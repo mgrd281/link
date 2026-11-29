@@ -6,9 +6,10 @@ import type { Block, Page } from "@linkyo/blocks";
  * (linktr.ee/elijahbuchan: Shop Buchan, his YouTube, his Vinted, and Instagram, TikTok and YouTube).
  *
  * Every fact comes from his own public channels, read on 29 Nov 2026:
- * - TikTok @elijah_buchan: 83,117 followers, 2.5M likes;
- * - Instagram @elijah_buchan: 68K followers; the brand's @buchan: 678K followers; the brand's TikTok
- *   @buchan: 102.7K followers;
+ * - TikTok @elijah_buchan: 83,117 followers, 2.5M likes; Instagram @elijah_buchan: 68K followers;
+ *   together with YouTube 161.9K, as his Linktree counts them;
+ * - the brand's Instagram @buchan: 678K followers and TikTok @buchan: 102.7K, together over 780K;
+ * - the shop's Members Club: free, 10 % off the first order with WELCOME10;
  * - YouTube @elijahbuchan (channel UCnaoQIlhW3dd4JwL8ktNH_g): every video ID checked with oEmbed
  *   (author "Elijah Buchan"), titles from oEmbed, views from the channel's feed or, rounded as YouTube
  *   shows them, from its tabs;
@@ -51,6 +52,7 @@ interface Copy {
   statLabels: [string, string, string];
   heroAlt: string;
   shop: { title: string; subtitle: string };
+  club: { title: string; subtitle: string; badge: string };
   bestsellers: string;
   products: [string, string, string, string];
   productAlts: [string, string, string, string];
@@ -62,6 +64,8 @@ interface Copy {
   shorts: string;
   shortTitles: [string, string, string, string, string, string];
   story: { title: string; text: string; portraitAlt: string; facts: [string, string][] };
+  milestones: { title: string; items: { role: string; org?: string; note: string }[] };
+  workedWith: { title: string; roles: [string, string, string, string] };
   more: string;
   vinted: { title: string; subtitle: string; url: string };
   brandInstagram: { title: string; subtitle: string };
@@ -74,10 +78,11 @@ const COPY: Record<Locale, Copy> = {
     bio: "Building BUCHAN in Ghent since 2020.",
     location: "Ghent, Belgium",
     tagline: "Founder & creative director of BUCHAN",
-    stats: ["83.1K", "68K", "2.5M"],
-    statLabels: ["TikTok", "Instagram", "TikTok likes"],
+    stats: ["161.9K", "2.5M", "780K"],
+    statLabels: ["Followers", "TikTok likes", "Brand followers"],
     heroAlt: "Elijah Buchan in a wet navy rain jacket on a beach at golden hour",
     shop: { title: "Shop BUCHAN", subtitle: "Water-reactive rain jackets & more" },
+    club: { title: "Join the Members Club", subtitle: "Free · code WELCOME10", badge: "−10%" },
     bestsellers: "Bestsellers",
     products: ["Rain Jacket", "Reversible Fleece", "Cheetah Puffer", "Beanie"],
     productAlts: [
@@ -114,6 +119,16 @@ const COPY: Record<Locale, Copy> = {
         ["Free shipping", "From €150"],
       ],
     },
+    milestones: {
+      title: "Milestones",
+      items: [
+        { role: "The cheetah print becomes a registered EU design", note: "Registered in September 2026" },
+        { role: "My own stores", org: "Ghent & Brussels", note: "The first one at 21, then a second in Brussels" },
+        { role: "Buchan Podcast", note: "20 episodes with Belgian creators and founders" },
+        { role: "Started BUCHAN in my bedroom", note: "My first 10 hoodies, cut by hand" },
+      ],
+    },
+    workedWith: { title: "Worked with", roles: ["Capsule collection", "Custom shoes", "Custom shoes", "Sponsored post"] },
     more: "More",
     vinted: { title: "My Vinted", subtitle: "Second-hand & samples · 4.8/5", url: "https://www.vinted.com/member/25416729" },
     brandInstagram: { title: "BUCHAN on Instagram", subtitle: "678K followers · @buchan" },
@@ -124,10 +139,11 @@ const COPY: Record<Locale, Copy> = {
     bio: "Ich baue BUCHAN seit 2020 in Gent auf.",
     location: "Gent, Belgien",
     tagline: "Gründer & Creative Director von BUCHAN",
-    stats: ["83,1 Tsd.", "68 Tsd.", "2,5 Mio."],
-    statLabels: ["TikTok", "Instagram", "TikTok-Likes"],
+    stats: ["161,9 Tsd.", "2,5 Mio.", "780 Tsd."],
+    statLabels: ["Follower", "TikTok-Likes", "Marken-Follower"],
     heroAlt: "Elijah Buchan in einer nassen dunkelblauen Regenjacke am Strand im Abendlicht",
     shop: { title: "Zum BUCHAN-Shop", subtitle: "Wasserreaktive Regenjacken & mehr" },
+    club: { title: "Members Club beitreten", subtitle: "Gratis · Code WELCOME10", badge: "−10 %" },
     bestsellers: "Bestseller",
     products: ["Regenjacke", "Wende-Fleece", "Cheetah-Puffer", "Wende-Beanie"],
     productAlts: [
@@ -164,6 +180,16 @@ const COPY: Record<Locale, Copy> = {
         ["Gratis-Versand", "Ab 150 €"],
       ],
     },
+    milestones: {
+      title: "Meilensteine",
+      items: [
+        { role: "Das Cheetah-Muster wird ein eingetragenes EU-Design", note: "Eingetragen im September 2026" },
+        { role: "Eigene Läden", org: "Gent & Brüssel", note: "Der erste mit 21, dann ein zweiter in Brüssel" },
+        { role: "Buchan Podcast", note: "20 Folgen mit belgischen Creatorn und Gründern" },
+        { role: "BUCHAN im Schlafzimmer gegründet", note: "Meine ersten zehn Hoodies, von Hand zugeschnitten" },
+      ],
+    },
+    workedWith: { title: "Zusammengearbeitet mit", roles: ["Capsule Collection", "Custom-Schuhe", "Custom-Schuhe", "Gesponserter Beitrag"] },
     more: "Mehr",
     vinted: { title: "Mein Vinted", subtitle: "Secondhand & Samples · 4,8/5", url: "https://www.vinted.de/member/25416729-elbuchan" },
     brandInstagram: { title: "BUCHAN auf Instagram", subtitle: "678 Tsd. Follower · @buchan" },
@@ -211,6 +237,26 @@ const SHORTS = [
   { id: "9Wc_sAeXkAE", views: 4400 },
 ] as const;
 
+/**
+ * Milestones, newest first, each from his own channels: the EU design registration (the shop's
+ * anti-counterfeit page), his stores (his videos "Ik Opende Mijn Eerste Winkel op 21" and "Ik Opende
+ * Mijn 2de Winkel in Brussel!"; whether they are open today is not said), the podcast (2023–24, 20
+ * episodes) and the start in his bedroom ("Our Story").
+ */
+const MILESTONES = [
+  { years: { from: 2026 }, url: `${SHOP}/pages/anti-counterfeit` },
+  { years: { from: 2025 }, url: "https://www.youtube.com/watch?v=5teDWyuZwIQ" },
+  { years: { from: 2023, to: 2024 } },
+  { years: { from: 2020 } },
+] as const satisfies readonly { years: { from: number; to?: number }; url?: string }[];
+
+/**
+ * Who he worked with, names only (no logos of others): America Today (a capsule collection in 13
+ * stores, Oct 2025, RetailDetail), Joost Klein and ACID (custom shoes, his shorts), KBC (a post marked
+ * #publiciteit on his TikTok, Nov 2026).
+ */
+const WORKED_WITH = ["America Today", "Joost Klein", "ACID", "KBC"] as const;
+
 function elijahPage(locale: Locale): Page {
   const copy = COPY[locale];
   const blocks: Block[] = [
@@ -226,6 +272,8 @@ function elijahPage(locale: Locale): Page {
       ],
     },
     { id: "shop", type: "link", visible: true, highlight: true, title: copy.shop.title, subtitle: copy.shop.subtitle, url: `${SHOP}/`, icon: "shop" },
+    // The shop's loyalty programme: free, and its first tier gives 10 % off the first order (WELCOME10).
+    { id: "club", type: "link", visible: true, highlight: false, title: copy.club.title, subtitle: copy.club.subtitle, badge: copy.club.badge, url: `${SHOP}/pages/loyalty-program`, icon: "gift" },
     { id: "bestsellers", type: "header", visible: true, highlight: false, title: copy.bestsellers },
     ...PRODUCTS.map(
       (product, index): Block => ({
@@ -304,8 +352,28 @@ function elijahPage(locale: Locale): Page {
       portrait: { src: `${CDN}/preview_images/314b29b546544484b444c8f2d3e2ca16.thumbnail.0000000000.jpg`, alt: copy.story.portraitAlt, tone: "dark", focal: [0.57, 0.45], w: 960, h: 720 },
       facts: copy.story.facts.map(([label, value]) => ({ label, value })),
     },
+    {
+      id: "milestones",
+      type: "timeline",
+      visible: true,
+      highlight: false,
+      title: copy.milestones.title,
+      items: MILESTONES.map((milestone, index) => {
+        const words = copy.milestones.items[index];
+        return { role: words?.role ?? copy.milestones.title, ...(words?.org ? { org: words.org } : {}), years: milestone.years, ...(words?.note ? { note: words.note } : {}), ...("url" in milestone ? { url: milestone.url } : {}) };
+      }),
+    },
+    {
+      id: "worked-with",
+      type: "brands",
+      visible: true,
+      highlight: false,
+      title: copy.workedWith.title,
+      columns: 2,
+      items: WORKED_WITH.map((name, index) => ({ name, role: copy.workedWith.roles[index] ?? copy.workedWith.title })),
+    },
     { id: "more", type: "header", visible: true, highlight: false, title: copy.more },
-    { id: "vinted", type: "link", visible: true, highlight: false, title: copy.vinted.title, subtitle: copy.vinted.subtitle, url: copy.vinted.url, icon: "tag" },
+    { id: "vinted", type: "link", visible: true, highlight: false, title: copy.vinted.title, subtitle: copy.vinted.subtitle, url: copy.vinted.url },
     { id: "brand-instagram", type: "link", visible: true, highlight: false, title: copy.brandInstagram.title, subtitle: copy.brandInstagram.subtitle, url: "https://www.instagram.com/buchan/" },
     { id: "brand-tiktok", type: "link", visible: true, highlight: false, title: copy.brandTiktok.title, subtitle: copy.brandTiktok.subtitle, url: "https://www.tiktok.com/@buchan" },
     { id: "contact", type: "link", visible: true, highlight: false, title: copy.contact, subtitle: "info@buchan-official.com", url: "mailto:info@buchan-official.com", icon: "mail" },

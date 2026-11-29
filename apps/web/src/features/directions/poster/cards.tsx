@@ -9,9 +9,9 @@ import { siYoutubeshorts } from "simple-icons";
 
 import { linkStyleClasses } from "@/features/creator/link-button";
 
-import { MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
+import { LinkGlyph, MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
-import { linkGlyph, LinkIconGlyph } from "../shared/link-icons";
+import { linkGlyph } from "../shared/link-icons";
 import { providerOf } from "../shared/providers";
 import { LiveNextRow } from "./live";
 import { linkDestination, RAIL_THRESHOLD, type RowBlock } from "./sections";
@@ -401,7 +401,7 @@ export function TextLink({ block, style }: { block: BlockOf<"link">; style: Crea
       {/* Icon tile, tinted from the button's own color so it works on every theme. */}
       <span className={cn("relative grid size-10 shrink-0 place-items-center rounded-creator-button", !onColor && "text-creator-accent-text")}>
         <span aria-hidden className="absolute inset-0 rounded-[inherit] bg-current opacity-pressed" />
-        {glyph.kind === "platform" ? <PlatformGlyph platform={glyph.platform} size="md" /> : <LinkIconGlyph icon={glyph.icon} size="md" />}
+        <LinkGlyph glyph={glyph} size="md" />
       </span>
       <span className="grid min-w-0 flex-1 gap-0.5 text-start">
         {/* Two lines before an ellipsis: headlines and long titles stay readable. */}

@@ -37,6 +37,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { SimpleIcon } from "simple-icons";
+import { siVinted } from "simple-icons";
 
 export const LINK_ICON_GLYPHS: Record<LinkIcon, LucideIcon> = {
   link: Link2,
@@ -136,11 +137,21 @@ const GLYPH_PLATFORMS = new Set<Platform>([
   "github",
 ]);
 
-export type LinkGlyphChoice = { kind: "platform"; platform: Platform } | { kind: "icon"; icon: LinkIcon };
+/**
+ * Marketplaces known by their mark: a link there shows the mark in its icon tile, like a platform's
+ * glyph, though they are no social profile (not in PLATFORMS). The address alone says which.
+ */
+export const LINK_MARKS = { vinted: siVinted } as const satisfies Record<string, SimpleIcon>;
+export type LinkMark = keyof typeof LINK_MARKS;
+
+/** Vinted's shops by country: vinted.com, .de, .fr, .co.uk … */
+const VINTED_HOST = /^vinted\.(?:[a-z]{2,3}|co\.uk)$/;
+
+export type LinkGlyphChoice = { kind: "platform"; platform: Platform } | { kind: "mark"; mark: LinkMark } | { kind: "icon"; icon: LinkIcon };
 
 /**
  * The icon in front of a link: the creator's choice, else what the address says (a phone number,
- * an email, WhatsApp, a PDF, a map, a booking tool, a known platform), else a plain link.
+ * an email, WhatsApp, a PDF, a map, a booking tool, a known platform or marketplace), else a plain link.
  */
 export function linkGlyph(url: string, chosen?: LinkIcon): LinkGlyphChoice {
   if (chosen) return { kind: "icon", icon: chosen };
@@ -157,6 +168,7 @@ export function linkGlyph(url: string, chosen?: LinkIcon): LinkGlyphChoice {
     const host = hostname.replace(/^www\./, "");
     if (host === "maps.app.goo.gl" || host === "maps.apple.com" || (host.startsWith("google.") && pathname.startsWith("/maps"))) return { kind: "icon", icon: "map" };
     if (host === "calendly.com" || host === "cal.com") return { kind: "icon", icon: "calendar" };
+    if (VINTED_HOST.test(host)) return { kind: "mark", mark: "vinted" };
   } catch {
     // Not a web address (validated elsewhere): a plain link icon.
   }

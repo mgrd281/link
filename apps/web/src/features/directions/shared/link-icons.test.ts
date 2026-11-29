@@ -22,6 +22,9 @@ describe("link icons", () => {
     ["https://www.google.com/maps/search/?api=1&query=Kiel", { kind: "icon", icon: "map" }],
     ["https://calendly.com/hanna/erstgespraech", { kind: "icon", icon: "calendar" }],
     ["https://www.eventim.de/event/x-123", { kind: "icon", icon: "ticket" }],
+    ["https://www.vinted.de/member/25416729-elbuchan", { kind: "mark", mark: "vinted" }],
+    ["https://www.vinted.co.uk/items/1", { kind: "mark", mark: "vinted" }],
+    ["https://vinted.example.com/a", { kind: "icon", icon: "link" }],
     ["https://example.com/anything", { kind: "icon", icon: "link" }],
   ])("%s → %o", (url, expected) => {
     expect(linkGlyph(url)).toEqual(expected);

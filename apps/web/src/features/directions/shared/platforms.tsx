@@ -26,7 +26,7 @@ import {
   siYoutubemusic,
 } from "simple-icons";
 
-import { GLOBE_GLYPH, LINKEDIN_GLYPH, MAIL_GLYPH } from "./link-icons";
+import { GLOBE_GLYPH, LINK_MARKS, LINKEDIN_GLYPH, LinkIconGlyph, MAIL_GLYPH, type LinkGlyphChoice } from "./link-icons";
 
 /**
  * Platform glyphs and names, and the `sizes` hints for pictures: small and free of the page
@@ -125,3 +125,9 @@ export function PlatformGlyph({
   return <PlatformIcon icon={SIMPLE[platform] ?? GLOBE_GLYPH} size={size} className={className} />;
 }
 
+/** The icon in front of a link (`linkGlyph`): a platform's glyph, a marketplace's mark, or a semantic icon. */
+export function LinkGlyph({ glyph, size = "md", className }: { glyph: LinkGlyphChoice; size?: "sm" | "md" | "lg"; className?: string | undefined }) {
+  if (glyph.kind === "platform") return <PlatformGlyph platform={glyph.platform} size={size} className={className} />;
+  if (glyph.kind === "mark") return <PlatformIcon icon={LINK_MARKS[glyph.mark]} size={size} className={className} />;
+  return <LinkIconGlyph icon={glyph.icon} size={size} className={className} />;
+}

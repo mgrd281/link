@@ -16,8 +16,8 @@ import { SortableBlocks, blockIcon, useSortableRow } from "@/features/directions
 import { thumbSizes } from "@/features/directions/editor/use-dashboard";
 import { blockSummary } from "@/features/directions/editor/use-editor";
 import { selfTitle } from "@/features/directions/poster/sections";
-import { PlatformGlyph, platformName } from "@/features/directions/shared/creator-kit";
-import { LinkIconGlyph, linkGlyph } from "@/features/directions/shared/link-icons";
+import { LinkGlyph, PlatformGlyph, platformName } from "@/features/directions/shared/creator-kit";
+import { linkGlyph } from "@/features/directions/shared/link-icons";
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
 import { Link } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
@@ -375,8 +375,7 @@ function Glyph({ block }: { block: Block }) {
   }
   if (block.type === "repo") return <PlatformGlyph platform="github" size="md" />;
   if (block.type === "link" || block.type === "card") {
-    const glyph = linkGlyph(block.url, block.type === "link" ? block.icon : undefined);
-    return glyph.kind === "platform" ? <PlatformGlyph platform={glyph.platform} size="md" /> : <LinkIconGlyph icon={glyph.icon} size="md" />;
+    return <LinkGlyph glyph={linkGlyph(block.url, block.type === "link" ? block.icon : undefined)} size="md" />;
   }
   return <Icon icon={blockIcon[block.type]} size="md" />;
 }

@@ -8,11 +8,11 @@ import { creatorOrigin } from "@/lib/page-url";
 
 import { resolveMedia } from "./media";
 import { PlainImage } from "./plain-image";
-import { mediaSizes, PlatformGlyph, platformName } from "./platforms";
+import { LinkGlyph, mediaSizes, PlatformGlyph, platformName } from "./platforms";
 import { PrivacySettingsLink } from "./privacy";
 import { isForeignImage } from "./remote-images";
 
-export { mediaSizes, PlatformGlyph, platformName };
+export { LinkGlyph, mediaSizes, PlatformGlyph, platformName };
 
 /**
  * A picture for sample assets (resolved here, on the server for a public page, so no picture records

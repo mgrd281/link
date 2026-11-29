@@ -1,7 +1,7 @@
 import type { BlockOf } from "@linkyo/blocks";
 
-import { PlatformGlyph } from "../shared/creator-kit";
-import { LinkIconGlyph, linkGlyph, type LinkGlyphChoice } from "../shared/link-icons";
+import { LinkGlyph } from "../shared/creator-kit";
+import { linkGlyph, type LinkGlyphChoice } from "../shared/link-icons";
 
 type Primary = NonNullable<BlockOf<"contact">["primary"]>;
 
@@ -13,9 +13,5 @@ type Primary = NonNullable<BlockOf<"contact">["primary"]>;
  */
 export function BarActionGlyph({ primary }: { primary: Primary }) {
   const glyph: LinkGlyphChoice = primary.icon ? { kind: "icon", icon: primary.icon } : linkGlyph(primary.url);
-  return glyph.kind === "platform" ? (
-    <PlatformGlyph platform={glyph.platform} size="md" className="@prose:hidden" />
-  ) : (
-    <LinkIconGlyph icon={glyph.icon} size="md" className="@prose:hidden" />
-  );
+  return <LinkGlyph glyph={glyph} size="md" className="@prose:hidden" />;
 }

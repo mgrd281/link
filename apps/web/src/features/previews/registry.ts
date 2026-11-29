@@ -58,6 +58,11 @@ export interface Preview {
   /** The preview shows example states (live now, the verified look) that are not carried over. */
   examples?: boolean;
   /**
+   * No "Claim it" bar under the page: the team shows the page to the person and hands it over itself
+   * (with the invite). The label and its note stay, so the page still says what it is.
+   */
+  noClaim?: boolean;
+  /**
    * An example page for a kind of creator (a fictional person), sent to anyone of that kind. It is
    * labelled as an example, and its call to action starts a new account with that kind's template.
    */
@@ -180,6 +185,8 @@ const HAND_MADE: Record<string, Preview> = {
     pages: { en: elijahEn, de: elijahDe },
     invite: { emailSha256: ["b59e6879b227138a5a64cea3ff5f197599380de658cda76689fc18784fd9c5ee"] },
     examples: true,
+    // The founder's choice for this client: no "Claim it" bar; the team hands the page over.
+    noClaim: true,
   },
   // An application page from the letter Sevag gave the team; a placeholder warehouse picture until he sends his own.
   // Laufbahn in navy, the blue of the picture's pallet racks.
