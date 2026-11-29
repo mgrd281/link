@@ -9,35 +9,38 @@ import type { Block, Page } from "@linkyo/blocks";
  * - TikTok @elijah_buchan: 83,117 followers, 2.5M likes;
  * - Instagram @elijah_buchan: 68K followers; the brand's @buchan: 678K followers; the brand's TikTok
  *   @buchan: 102.7K followers;
- * - YouTube @elijahbuchan (channel UCnaoQIlhW3dd4JwL8ktNH_g): 10.7K subscribers, every video ID checked
- *   with oEmbed (author "Elijah Buchan"); the "Behind Buchan" series; views from the channel's feed or
- *   its tabs (shorts rounded as YouTube shows them);
- * - buchan.store: the shop's best-selling order, prices in EUR, "Our Story" (his own words), the
- *   business e-mail from his newest video descriptions;
- * - Vinted member 25416729 (elbuchan, Gent): 4.8 stars from 1,107 reviews;
- * - the Buchan Podcast on Spotify (20 episodes, in Dutch).
+ * - YouTube @elijahbuchan (channel UCnaoQIlhW3dd4JwL8ktNH_g): every video ID checked with oEmbed
+ *   (author "Elijah Buchan"), titles from oEmbed, views from the channel's feed or, rounded as YouTube
+ *   shows them, from its tabs;
+ * - buchan.store: the shop's best-selling order, prices in EUR, its policies (free shipping from €150,
+ *   14-day returns), "Our Story" (his own words, and the poster of its founder video), the business
+ *   e-mail from his newest video descriptions;
+ * - Vinted member 25416729 (elbuchan, Gent): second-hand clothing and BUCHAN samples, 4.8 of 5 stars
+ *   from 1,107 reviews.
  *
  * Pictures are his own and his brand's, never copied: the channel avatar and video thumbnails
- * (yt3.googleusercontent.com, i.ytimg.com) and the shop's product and campaign photos
- * (cdn.shopify.com), all re-served by our image optimizer (PROXIED_IMAGE_HOSTS), so a visitor's
- * browser only talks to Linkyo. Temporary campaigns (the Black Friday sale and the Porsche giveaway,
- * both ending 30 Nov 2026) and unverified figures (revenue, customer counts) are left out on purpose.
- * The verified look is an example, said so on the page. Not listed anywhere, not indexed, removed on
- * request.
+ * (yt3.googleusercontent.com, i.ytimg.com) and the shop's product and campaign photos (his shop's
+ * folder on cdn.shopify.com), all re-served by our image optimizer (remote-images.ts), so a visitor's
+ * browser only talks to Linkyo. Left out on purpose: temporary campaigns (the Black Friday sale and
+ * the Porsche giveaway, both ending 30 Nov 2026), unverified figures (revenue, customer counts, the
+ * "8-figure" in one video title), his podcast (quiet since March 2024) and news that may be out of date
+ * (the stores in Ghent and Brussels). The verified look is an example, said so on the page. Not listed
+ * anywhere, not indexed, removed on request.
  */
 
 type Locale = "de" | "en";
 
 const SHOP = "https://buchan.store";
 const CDN = "https://cdn.shopify.com/s/files/1/0625/3235/4307/files";
-/** The shop's photos at the width a page needs (the originals are up to 5,000 px). */
-const shopPhoto = (file: string) => `${CDN}/${file}${file.includes("?") ? "&" : "?"}width=1600`;
+/** The shop's photos at the width a page needs (the originals are up to 5,000 px, PNG or HEIC). */
+const shopPhoto = (file: string) => `${CDN}/${file}${file.includes("?") ? "&" : "?"}width=1200`;
 
 const TIKTOK = "https://www.tiktok.com/@elijah_buchan";
 const INSTAGRAM = "https://www.instagram.com/elijah_buchan/";
 const YOUTUBE = "https://www.youtube.com/@elijahbuchan";
 
-const AVATAR = "https://yt3.googleusercontent.com/HJXVKtkJym-DWiy3sO4h1iZC1KxSVDTa7wt7FR5Cs60iSsJ8pc9Z8mrkkSdOfwM4OU2jwnpJi5I=s900-c-k-c0x00ffffff-no-rj";
+/** His channel avatar: a golden-hour selfie in a wet navy rain jacket (the original is 3,062 px). */
+const PORTRAIT = "https://yt3.googleusercontent.com/HJXVKtkJym-DWiy3sO4h1iZC1KxSVDTa7wt7FR5Cs60iSsJ8pc9Z8mrkkSdOfwM4OU2jwnpJi5I";
 
 /** The words that change with the language; everything else is shared. */
 interface Copy {
@@ -51,126 +54,129 @@ interface Copy {
   bestsellers: string;
   products: [string, string, string, string];
   productAlts: [string, string, string, string];
+  rain: { title: string; description: string; alt: string };
   lookbook: string;
-  lookbookAlts: [string, string, string, string, string, string];
+  lookbookAlts: [string, string, string, string, string];
   behind: string;
   videos: [string, string, string, string];
   shorts: string;
-  shortTitles: [string, string, string, string, string, string, string];
-  story: { title: string; text: string; facts: [string, string][] };
+  shortTitles: [string, string, string, string, string, string];
+  story: { title: string; text: string; portraitAlt: string; facts: [string, string][] };
   more: string;
   vinted: { title: string; subtitle: string; url: string };
-  podcast: { title: string; subtitle: string };
   brandInstagram: { title: string; subtitle: string };
   brandTiktok: { title: string; subtitle: string };
-  business: string;
-  contact: { title: string; subtitle: string };
+  contact: string;
 }
 
 const COPY: Record<Locale, Copy> = {
   en: {
-    bio: "Ghent 🇧🇪 Building BUCHAN since 2020 and taking you behind the scenes: the designs, the trips, the team.",
+    bio: "Building BUCHAN in Ghent since 2020.",
     location: "Ghent, Belgium",
     tagline: "Founder & creative director of BUCHAN",
     stats: ["83.1K", "68K", "2.5M"],
-    statLabels: ["TikTok followers", "Instagram followers", "Likes on TikTok"],
-    heroAlt: "Elijah Buchan in a BUCHAN rain jacket in front of a Scottish castle and a road sign that reads Buchan",
+    statLabels: ["TikTok", "Instagram", "TikTok likes"],
+    heroAlt: "Elijah Buchan in a wet navy rain jacket on a beach at golden hour",
     shop: { title: "Shop BUCHAN", subtitle: "Water-reactive rain jackets & more" },
     bestsellers: "Bestsellers",
-    products: ["Cheetah Rain Jacket", "Reversible Fleece", "Cheetah Puffer", "Reversible Beanie"],
-    productAlts: ["The black Water Reactive Cheetah Rain Jacket, its print showing", "The Reversible Buchan Fleece in brown and beige", "The Water Reactive Cheetah Puffer in brown", "The black Reversible Beanie with the buchan lettering"],
+    products: ["Rain Jacket", "Reversible Fleece", "Cheetah Puffer", "Beanie"],
+    productAlts: [
+      "The black Water Reactive Cheetah Rain Jacket, its print showing",
+      "The Reversible Buchan Fleece in brown and beige",
+      "The Water Reactive Cheetah Puffer in brown",
+      "The black Reversible Beanie with the “buchan” lettering",
+    ],
+    rain: {
+      title: "It looks plain. Until it rains.",
+      description: "Our best-known piece: waterproof to 7,000 mm, and the cheetah print only shows in the rain.",
+      alt: "The black BUCHAN rain jacket on gravel, and a close-up of raindrops bringing out its cheetah print",
+    },
     lookbook: "Lookbook",
     lookbookAlts: [
       "A woman in the brown and a man in the pink cheetah rain jacket in front of a waterfall",
       "Two women in the pink and the burgundy rain jacket on a cliff above the sea",
       "Two people in BUCHAN rain jackets beside a black off-roader in front of a Scottish castle",
-      "Two men in the water-reactive cheetah rain set with two dogs on the shore of a loch",
       "Two people from behind in the BUCHAN Studios fleeces, cheetah and fawn print, beside a helicopter",
-      "Friends in BUCHAN knits and hoodies making a heart with their hands by a lake at sunset",
+      "Friends in BUCHAN hoodies and knits, two of them making a heart with their hands, by the water at sunset",
     ],
-    behind: "Behind Buchan",
-    videos: ["A week in the Scottish countryside as an 8-figure founder", "pov: you're a 23-year-old brand owner doing business in China", "Visiting my manufacturer in Istanbul", "I flew my entire team out to New York"],
+    behind: "Behind the scenes",
+    videos: ["A week in the Scottish countryside", "pov: you're a 23-year-old brand owner doing business in China", "I flew my entire team out to New York", "Visiting my manufacturer in Istanbul"],
     shorts: "Shorts",
-    shortTitles: [
-      "The rain jacket whose cheetah print appears when it gets wet",
-      "Surprising ACID with custom shoes",
-      "I made shoes for Joost Klein",
-      "Are BUCHAN jackets waterproof?",
-      "When it rains: the print comes through",
-      "I'm opening a store in Brussels!",
-      "I built my own store at 21",
-    ],
+    shortTitles: ["Custom shoes for ACID", "I made shoes for Joost Klein", "I made your next rain jacket", "Are Buchan jackets waterproof?", "Water-reactive print when wet", "How do people pronounce our brand name?"],
     story: {
       title: "My story",
-      text: "I started BUCHAN in 2020 not in a design studio, but in my bedroom. I taught myself everything, cut my first pieces by hand, and sold my first 10 hoodies without a playbook.\n\nWhat grew from that isn't just a brand. It's a community of people who create, who move, who wear what they live. The mission is still the same: ideas turned into physical form.",
+      text: "I started Buchan in 2020, not in a design studio but in my bedroom. I taught myself everything, cut my first pieces by hand, and sold my first 10 hoodies without a playbook.\n\nWhat grew from that isn't just a brand. It's a community of people who create, who move, who wear what they live. The mission is still the same: ideas turned into physical form.",
+      portraitAlt: "Elijah Buchan sketching at his desk, colour swatches and a sewing machine beside him",
       facts: [
-        ["Based in", "Ghent, Belgium"],
-        ["BUCHAN since", "2020"],
+        ["Designed in", "Ghent, Belgium"],
         ["Known for", "Water-reactive cheetah print"],
-        ["Ships", "Worldwide"],
+        ["Ships", "Worldwide · 14-day returns"],
+        ["Free shipping", "From €150"],
       ],
     },
-    more: "More from me",
-    vinted: { title: "My Vinted", subtitle: "BUCHAN samples · 4.8 ★ (1,107)", url: "https://www.vinted.com/member/25416729" },
-    podcast: { title: "Buchan Podcast", subtitle: "20 episodes · in Dutch" },
+    more: "More",
+    vinted: { title: "My Vinted", subtitle: "Second-hand & samples · 4.8/5", url: "https://www.vinted.com/member/25416729" },
     brandInstagram: { title: "BUCHAN on Instagram", subtitle: "678K followers · @buchan" },
     brandTiktok: { title: "BUCHAN on TikTok", subtitle: "102.7K followers · @buchan" },
-    business: "Business",
-    contact: { title: "Business & collabs", subtitle: "info@buchan-official.com" },
+    contact: "Business contact",
   },
   de: {
-    bio: "Gent 🇧🇪 Ich baue BUCHAN seit 2020 auf und nehme euch mit hinter die Kulissen: Designs, Reisen, das Team.",
+    bio: "Ich baue BUCHAN seit 2020 in Gent auf.",
     location: "Gent, Belgien",
     tagline: "Gründer & Creative Director von BUCHAN",
-    stats: ["83.100", "68.000", "2,5 Mio."],
-    statLabels: ["TikTok-Follower", "Instagram-Follower", "Likes auf TikTok"],
-    heroAlt: "Elijah Buchan in einer BUCHAN-Regenjacke vor einem schottischen Schloss und einem Ortsschild mit der Aufschrift Buchan",
-    shop: { title: "Zum BUCHAN Shop", subtitle: "Wasserreaktive Regenjacken & mehr" },
+    stats: ["83,1 Tsd.", "68 Tsd.", "2,5 Mio."],
+    statLabels: ["TikTok", "Instagram", "TikTok-Likes"],
+    heroAlt: "Elijah Buchan in einer nassen dunkelblauen Regenjacke am Strand im Abendlicht",
+    shop: { title: "Zum BUCHAN-Shop", subtitle: "Wasserreaktive Regenjacken & mehr" },
     bestsellers: "Bestseller",
-    products: ["Cheetah-Regenjacke", "Wende-Fleece", "Cheetah-Pufferjacke", "Wende-Beanie"],
-    productAlts: ["Die schwarze wasserreaktive Cheetah-Regenjacke mit sichtbarem Muster", "Das Buchan Wende-Fleece in Braun und Beige", "Die wasserreaktive Cheetah-Pufferjacke in Braun", "Die schwarze Wende-Beanie mit dem Schriftzug buchan"],
+    products: ["Regenjacke", "Wende-Fleece", "Cheetah-Puffer", "Wende-Beanie"],
+    productAlts: [
+      "Die schwarze wasserreaktive Cheetah-Regenjacke mit sichtbarem Muster",
+      "Das wendbare BUCHAN-Fleece in Braun und Beige",
+      "Die wasserreaktive Cheetah-Pufferjacke in Braun",
+      "Die schwarze Wende-Beanie mit dem Schriftzug „buchan“",
+    ],
+    rain: {
+      title: "Sieht schlicht aus. Bis es regnet.",
+      description: "Unser bekanntestes Stück: wasserdicht bis 7.000 mm, und das Cheetah-Muster zeigt sich erst im Regen.",
+      alt: "Die schwarze BUCHAN-Regenjacke auf Kies und eine Nahaufnahme, in der Regentropfen das Cheetah-Muster sichtbar machen",
+    },
     lookbook: "Lookbook",
     lookbookAlts: [
       "Eine Frau in der braunen und ein Mann in der rosa Cheetah-Regenjacke vor einem Wasserfall",
       "Zwei Frauen in der rosa und der weinroten Regenjacke auf einer Klippe über dem Meer",
       "Zwei Menschen in BUCHAN-Regenjacken neben einem schwarzen Geländewagen vor einem schottischen Schloss",
-      "Zwei Männer im wasserreaktiven Cheetah-Regenset mit zwei Hunden am Ufer eines Sees",
       "Zwei Menschen von hinten in den BUCHAN-Studios-Fleeces mit Cheetah- und Rehkitz-Muster neben einem Hubschrauber",
-      "Freunde in BUCHAN-Strick und -Hoodies formen bei Sonnenuntergang am See mit den Händen ein Herz",
+      "Eine Gruppe in BUCHAN-Hoodies und -Strick, zwei formen mit den Händen ein Herz, bei Sonnenuntergang am Wasser",
     ],
-    behind: "Behind Buchan",
-    videos: ["Eine Woche auf dem schottischen Land als Gründer einer achtstelligen Marke", "POV: Du bist 23, hast eine Marke und machst Geschäfte in China", "Besuch bei meinem Hersteller in Istanbul", "Ich habe mein ganzes Team nach New York geflogen"],
+    behind: "Hinter den Kulissen",
+    videos: ["Eine Woche auf dem Land in Schottland", "POV: Du bist 23, hast eine Marke und machst Geschäfte in China", "Ich habe mein ganzes Team nach New York fliegen lassen", "Besuch bei meinem Hersteller in Istanbul"],
     shorts: "Shorts",
-    shortTitles: [
-      "Die Regenjacke, deren Cheetah-Muster erst bei Nässe erscheint",
-      "Überraschung für ACID mit Custom-Schuhen",
-      "Ich habe Schuhe für Joost Klein gemacht",
-      "Sind BUCHAN-Jacken wasserdicht?",
-      "Wenn es regnet, kommt das Muster",
-      "Ich eröffne einen Store in Brüssel!",
-      "Mein eigener Store mit 21",
-    ],
+    shortTitles: ["Custom-Schuhe für ACID", "Schuhe für Joost Klein gemacht", "Deine nächste Regenjacke", "Sind Buchan-Jacken wasserdicht?", "Wasserreaktives Muster bei Nässe", "Wie spricht man Buchan aus?"],
     story: {
       title: "Meine Geschichte",
-      text: "Ich habe BUCHAN 2020 gegründet, nicht in einem Designstudio, sondern in meinem Zimmer. Ich habe mir alles selbst beigebracht, die ersten Teile von Hand zugeschnitten und meine ersten 10 Hoodies ohne Plan verkauft.\n\nDaraus ist nicht nur eine Marke geworden, sondern eine Community von Menschen, die etwas erschaffen, die in Bewegung sind und tragen, was sie leben. Die Mission ist dieselbe geblieben: Ideen, die Form annehmen.",
+      text: "Ich habe Buchan 2020 gegründet, nicht in einem Designstudio, sondern in meinem Schlafzimmer. Ich habe mir alles selbst beigebracht, die ersten Teile von Hand zugeschnitten und meine ersten zehn Hoodies ohne Anleitung verkauft.\n\nDaraus ist nicht nur eine Marke geworden, sondern eine Community von Menschen, die etwas erschaffen, die in Bewegung sind und tragen, was sie leben. Die Mission ist dieselbe geblieben: Ideen, die Form annehmen.",
+      portraitAlt: "Elijah Buchan zeichnet an seinem Schreibtisch, neben ihm Farbmuster und eine Nähmaschine",
       facts: [
-        ["Zu Hause in", "Gent, Belgien"],
-        ["BUCHAN seit", "2020"],
+        ["Entworfen in", "Gent, Belgien"],
         ["Bekannt für", "Wasserreaktives Cheetah-Muster"],
-        ["Versand", "Weltweit"],
+        ["Versand", "Weltweit · 14 Tage Rückgabe"],
+        ["Gratis-Versand", "Ab 150 €"],
       ],
     },
-    more: "Mehr von mir",
-    vinted: { title: "Mein Vinted", subtitle: "BUCHAN-Samples · 4,8 ★ (1.107)", url: "https://www.vinted.de/member/25416729-elbuchan" },
-    podcast: { title: "Buchan Podcast", subtitle: "20 Folgen · auf Niederländisch" },
-    brandInstagram: { title: "BUCHAN auf Instagram", subtitle: "678.000 Follower · @buchan" },
-    brandTiktok: { title: "BUCHAN auf TikTok", subtitle: "102.700 Follower · @buchan" },
-    business: "Business",
-    contact: { title: "Business & Kooperationen", subtitle: "info@buchan-official.com" },
+    more: "Mehr",
+    vinted: { title: "Mein Vinted", subtitle: "Secondhand & Samples · 4,8/5", url: "https://www.vinted.de/member/25416729-elbuchan" },
+    brandInstagram: { title: "BUCHAN auf Instagram", subtitle: "678 Tsd. Follower · @buchan" },
+    brandTiktok: { title: "BUCHAN auf TikTok", subtitle: "102,7 Tsd. Follower · @buchan" },
+    contact: "Geschäftskontakt",
   },
 };
 
-/** The shop's four best sellers (buchan.store, sorted by best-selling): price in EUR, page, clean studio shot. */
+/**
+ * The best seller of each of the shop's top four product lines (buchan.store sorted by best-selling:
+ * #1, #5, #13 and #14; the others in between are colours of the rain jacket): price in EUR, page,
+ * clean studio shot (never the animated GIF the shop shows first).
+ */
 const PRODUCTS = [
   { id: "rain-jacket", price: 139, handle: "cheetah-rain-jacket-water-reactive", photo: "withcheetahcopy.jpg?v=1781611701" },
   { id: "fleece", price: 129, handle: "buchan-bram-fleece", photo: "BUCHANFLEECE_BROWN.png?v=1782300881" },
@@ -183,28 +189,26 @@ const LOOKBOOK = [
   { photo: "IMG_9592.jpg?v=1788934784", w: 3024, h: 4032, tone: "dark" },
   { photo: "Day2_IMG_4491.heic?v=1795536105", w: 3024, h: 3780, tone: "light" },
   { photo: "IceBlueRainJacket_IMG_2129.heic?v=1795553008", w: 2200, h: 2750, tone: "light" },
-  { photo: "Rain_Pants_Day3_IMG_7629.jpg?v=1795552604", w: 2200, h: 2750, tone: "light" },
   { photo: "grer.png?v=1795546547", w: 3024, h: 3780, tone: "light" },
   { photo: "IMG_0595.heic?v=1795560012", w: 2300, h: 2875, tone: "light" },
 ] as const;
 
-/** "Behind Buchan", his vlog series on YouTube: the four newest episodes (seconds from the channel). */
+/** His four newest long videos on YouTube, newest first (seconds from the channel). */
 const VIDEOS = [
   { id: "Yc-m9HyoNEg", duration: 485, tone: "light" },
   { id: "yYxc-bSt6TA", duration: 626, tone: "dark" },
-  { id: "eG30fNHkxYo", duration: 482, tone: "light" },
   { id: "HTmWAZ4sTM4", duration: 694, tone: "dark" },
+  { id: "eG30fNHkxYo", duration: 482, tone: "light" },
 ] as const;
 
 /** YouTube Shorts: views as the channel shows them on 29 Nov 2026 (exact from its feed where it has them). */
 const SHORTS = [
-  { id: "4hhafoqNFgc", views: 19285 },
   { id: "GCsu4zFa_9E", views: 80000 },
   { id: "1FZKItC8NYw", views: 52000 },
+  { id: "XHtPviOVGgk", views: 3626 },
   { id: "oJ4p-VoGE_4", views: 15000 },
-  { id: "Zlpa3laGVt0", views: 8196 },
-  { id: "7xBkllxRhyI", views: 1900 },
-  { id: "NWaS8UqlLCs", views: 2000 },
+  { id: "Zlpa3laGVt0", views: 8200 },
+  { id: "9Wc_sAeXkAE", views: 4400 },
 ] as const;
 
 function elijahPage(locale: Locale): Page {
@@ -233,9 +237,21 @@ function elijahPage(locale: Locale): Page {
         price: product.price,
         currency: "EUR",
         url: `${SHOP}/products/${product.handle}`,
-        image: { src: shopPhoto(product.photo), alt: copy.productAlts[index] ?? product.id, tone: "light", w: 1600, h: 1600 },
+        image: { src: shopPhoto(product.photo), alt: copy.productAlts[index] ?? product.id, tone: "light", w: 1200, h: 1200 },
       }),
     ),
+    {
+      id: "rain-test",
+      type: "card",
+      visible: true,
+      // Highlighted: the big card with the picture above the words, not a row. The title is the shop's own line.
+      highlight: true,
+      title: copy.rain.title,
+      description: copy.rain.description,
+      url: `${SHOP}/products/cheetah-rain-jacket-water-reactive`,
+      // Two pictures side by side (the jacket dry and wet); the strip at a third of the height shows both.
+      image: { src: shopPhoto("jacket_close.jpg?v=1795525136"), alt: copy.rain.alt, tone: "dark", focal: [0.5, 0.35], w: 1200, h: 1500 },
+    },
     {
       id: "lookbook",
       type: "gallery",
@@ -246,8 +262,8 @@ function elijahPage(locale: Locale): Page {
         src: shopPhoto(picture.photo),
         alt: copy.lookbookAlts[index] ?? copy.lookbook,
         tone: picture.tone,
-        w: 1600,
-        h: Math.round((1600 * picture.h) / picture.w),
+        w: 1200,
+        h: Math.round((1200 * picture.h) / picture.w),
       })),
     },
     { id: "behind", type: "header", visible: true, highlight: false, title: copy.behind },
@@ -284,15 +300,15 @@ function elijahPage(locale: Locale): Page {
       highlight: false,
       title: copy.story.title,
       text: copy.story.text,
+      // The poster of the founder video on the shop's "Our Story" page.
+      portrait: { src: `${CDN}/preview_images/314b29b546544484b444c8f2d3e2ca16.thumbnail.0000000000.jpg`, alt: copy.story.portraitAlt, tone: "dark", focal: [0.57, 0.45], w: 960, h: 720 },
       facts: copy.story.facts.map(([label, value]) => ({ label, value })),
     },
     { id: "more", type: "header", visible: true, highlight: false, title: copy.more },
     { id: "vinted", type: "link", visible: true, highlight: false, title: copy.vinted.title, subtitle: copy.vinted.subtitle, url: copy.vinted.url, icon: "tag" },
-    { id: "podcast", type: "link", visible: true, highlight: false, title: copy.podcast.title, subtitle: copy.podcast.subtitle, url: "https://open.spotify.com/show/6F4GxX5UfMGPErvPsdSM5Y", icon: "mic" },
     { id: "brand-instagram", type: "link", visible: true, highlight: false, title: copy.brandInstagram.title, subtitle: copy.brandInstagram.subtitle, url: "https://www.instagram.com/buchan/" },
     { id: "brand-tiktok", type: "link", visible: true, highlight: false, title: copy.brandTiktok.title, subtitle: copy.brandTiktok.subtitle, url: "https://www.tiktok.com/@buchan" },
-    { id: "business", type: "header", visible: true, highlight: false, title: copy.business },
-    { id: "contact", type: "link", visible: true, highlight: false, title: copy.contact.title, subtitle: copy.contact.subtitle, url: "mailto:info@buchan-official.com", icon: "mail" },
+    { id: "contact", type: "link", visible: true, highlight: false, title: copy.contact, subtitle: "info@buchan-official.com", url: "mailto:info@buchan-official.com", icon: "mail" },
   ];
   return {
     profile: {
@@ -300,8 +316,8 @@ function elijahPage(locale: Locale): Page {
       displayName: "Elijah Buchan",
       bio: copy.bio,
       location: copy.location,
-      avatar: { src: AVATAR, alt: "Elijah Buchan", tone: "dark", focal: [0.42, 0.42], w: 900, h: 900 },
-      hero: { src: "https://i.ytimg.com/vi/Yc-m9HyoNEg/maxresdefault.jpg", alt: copy.heroAlt, tone: "light", focal: [0.62, 0.42], w: 1280, h: 720 },
+      avatar: { src: `${PORTRAIT}=s900-c-k-c0x00ffffff-no-rj`, alt: "Elijah Buchan", tone: "dark", focal: [0.42, 0.4], w: 900, h: 900 },
+      hero: { src: `${PORTRAIT}=s2048-c-k-c0x00ffffff-no-rj`, alt: copy.heroAlt, tone: "dark", focal: [0.45, 0.4], w: 2048, h: 2048 },
       tagline: copy.tagline,
       stats: [
         { value: copy.stats[0], label: copy.statLabels[0], url: TIKTOK },

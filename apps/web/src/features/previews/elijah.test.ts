@@ -14,7 +14,10 @@ function pictures(page: Page): string[] {
     ...page.blocks.flatMap((block) => {
       switch (block.type) {
         case "product":
+        case "card":
           return [block.image.src];
+        case "about":
+          return block.portrait ? [block.portrait.src] : [];
         case "gallery":
           return block.images.map((image) => image.src);
         case "video":
@@ -59,8 +62,17 @@ describe("Elijah Buchan's preview", () => {
     }
   });
 
-  it("has the same blocks in both languages", () => {
+  it("has the same blocks in both languages, each page in its own language", () => {
     expect(pages.de?.blocks.map((block) => block.id)).toEqual(pages.en?.blocks.map((block) => block.id));
+    // Every text a visitor reads differs between the pages, except names, handles and words German uses as they are.
+    const same = new Set(["Elijah Buchan", "Lookbook", "Shorts", "Instagram", "TikTok", "info@buchan-official.com"]);
+    const texts = (page: Page | undefined): string[] =>
+      page
+        ? [page.profile.bio, page.profile.tagline ?? "", ...(page.profile.stats ?? []).map((stat) => stat.label), ...page.blocks.flatMap((block) => ("title" in block && typeof block.title === "string" ? [block.title] : []))]
+        : [];
+    const de = new Set(texts(pages.de));
+    const shared = texts(pages.en).filter((text) => de.has(text) && !same.has(text));
+    expect(shared).toEqual([]);
   });
 
   it("opens as his own account with his business e-mail, without the example badge", () => {

@@ -77,3 +77,21 @@ describe("pictures from someone else's server", () => {
     }
   });
 });
+
+describe("pictures in a named shop's folder", () => {
+  const folder = "https://cdn.shopify.com/s/files/1/0625/3235/4307/files/";
+
+  it("accepts the named shop's files, with their query", () => {
+    expect(isProxiedImage(`${folder}withcheetahcopy.jpg?v=1781611701&width=1200`)).toBe(true);
+    expect(isProxiedImage(`${folder}preview_images/poster.thumbnail.jpg`)).toBe(true);
+  });
+
+  it("refuses other shops on the same host, the host's root, a way out of the folder and SVG", () => {
+    expect(isProxiedImage("https://cdn.shopify.com/s/files/1/9999/9999/9999/files/a.jpg")).toBe(false);
+    expect(isProxiedImage("https://cdn.shopify.com/a.jpg")).toBe(false);
+    expect(isProxiedImage(`${folder}../../../../../9999/files/a.jpg`)).toBe(false);
+    expect(isProxiedImage(`${folder}logo.svg?v=1`)).toBe(false);
+    expect(isProxiedImage(`http://cdn.shopify.com/s/files/1/0625/3235/4307/files/a.jpg`)).toBe(false);
+    expect(isForeignImage("https://cdn.shopify.com/s/files/1/9999/files/a.jpg")).toBe(true);
+  });
+});

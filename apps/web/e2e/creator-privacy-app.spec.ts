@@ -51,6 +51,20 @@ test("nizar: nothing from Google or any other host before consent; his avatar co
   expect(await context.cookies()).toEqual([]);
 });
 
+test("elijahbuchan: his shop's photos come through our optimizer too, and nothing else leaves before consent", async ({ page, context, baseURL }) => {
+  const origin = new URL(baseURL ?? "http://localhost:3100").origin;
+  const foreign = foreignRequests(page, origin);
+  for (const locale of ["en", "de"] as const) {
+    expect(await visit(page, `/${locale}/p/elijahbuchan`)).toBe(200);
+    await expect(page.getByRole("region", { name: locale === "de" ? "Datenschutz" : "Privacy" })).toBeVisible();
+    const product = page.locator('img[src*="cdn.shopify.com"]').first();
+    await expect(product).toHaveAttribute("src", /^\/_next\/image\?url=https%3A%2F%2Fcdn\.shopify\.com%2Fs%2Ffiles%2F1%2F0625%2F3235%2F4307%2Ffiles%2F/);
+  }
+  expect(foreign).toEqual([]);
+  expect(await page.content()).not.toMatch(/src="https:\/\/cdn\.shopify\.com/);
+  expect(await context.cookies()).toEqual([]);
+});
+
 test.describe("every listed page under /p", () => {
   // In slices, so the workers share the list.
   const SLICES = 4;

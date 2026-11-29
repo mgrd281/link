@@ -152,8 +152,13 @@ function sevagPreview(): Preview {
   };
 }
 
-/** BUCHAN's chocolate brown, as on his shop (cocoa), with a warm sand accent; square buttons like the shop's. */
-const ELIJAH_THEME: CreatorThemeConfig = { template: "nocturne", accent: creatorTokens.swatches.sand, neutral: creatorTokens.swatches.cocoa, tint: 1, pairing: "grotesk", buttonStyle: "filled", buttonShape: "square" };
+/**
+ * Elijah Buchan's page looks like his shop (buchan.store): a warm cream page, near-black square
+ * buttons, section titles in capitals. The brand's brown comes from the photos; a swatch of its own
+ * would change the AI builder's catalogue (prompts.ts, ai-plan.ts), so the page keeps to the
+ * existing ones.
+ */
+const ELIJAH_THEME: CreatorThemeConfig = { template: "atelier", accent: creatorTokens.swatches.ink, neutral: creatorTokens.swatches.sand, tint: 0.3, pairing: "grotesk", buttonStyle: "filled", buttonShape: "square" };
 
 const HAND_MADE: Record<string, Preview> = {
   nizar: {
@@ -173,7 +178,7 @@ const HAND_MADE: Record<string, Preview> = {
     username: "elijahbuchan",
     theme: ELIJAH_THEME,
     pages: { en: elijahEn, de: elijahDe },
-    invite: { emailSha256: [emailHash("info@buchan-official.com")] },
+    invite: { emailSha256: ["b59e6879b227138a5a64cea3ff5f197599380de658cda76689fc18784fd9c5ee"] },
     examples: true,
   },
   // An application page from the letter Sevag gave the team; a placeholder warehouse picture until he sends his own.

@@ -27,6 +27,8 @@ later the editor fills in the real details.
 ## Pictures stay private
 
 - `features/directions/shared/remote-images.ts` → `PROXIED_IMAGE_HOSTS`, an exact host list.
+  A shared host that serves many owners' files (cdn.shopify.com holds every Shopify shop) never goes
+  on that list: add the one owner's folder to `PROXIED_IMAGE_FOLDERS` (host plus path prefix) instead.
 - `next.config.ts` builds `images.remotePatterns` from it, and `MediaImage` sends those hosts
   through `/_next/image`. A visitor's browser never contacts YouTube or Spotify.
 - The route returns a picture only if `isProxiedImage()` accepts it.
