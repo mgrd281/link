@@ -9,6 +9,7 @@ import { EXAMPLES } from "@/features/examples/catalog";
 import { isLook, LOOKS, type Look } from "@/features/examples/looks";
 
 import { applicationSample } from "./application-sample";
+import { elijahDe, elijahEn } from "./elijah";
 import { journalistAr, journalistDe, journalistEn } from "./journalist";
 import { starPage } from "./stars";
 import { STARS } from "./stars-data";
@@ -151,6 +152,9 @@ function sevagPreview(): Preview {
   };
 }
 
+/** BUCHAN's chocolate brown, as on his shop (cocoa), with a warm sand accent; square buttons like the shop's. */
+const ELIJAH_THEME: CreatorThemeConfig = { template: "nocturne", accent: creatorTokens.swatches.sand, neutral: creatorTokens.swatches.cocoa, tint: 1, pairing: "grotesk", buttonStyle: "filled", buttonShape: "square" };
+
 const HAND_MADE: Record<string, Preview> = {
   nizar: {
     name: { de: "Nizar", ar: "نزار" },
@@ -160,6 +164,16 @@ const HAND_MADE: Record<string, Preview> = {
     prepare: tonightAt(21),
     // The business email from his public TikTok profile; add the one he gives you with prepare-page.
     invite: { emailSha256: ["f162f82de536c27fc25ee9575813959d7f7ddbbd4603cdbc383112a487af2647"] },
+    examples: true,
+  },
+  // Built from Elijah Buchan's public channels and his brand's shop (./elijah.ts), in place of his Linktree.
+  // The business e-mail from his newest YouTube descriptions; add the one he gives you with prepare-page.
+  elijahbuchan: {
+    name: { en: "Elijah Buchan", de: "Elijah Buchan" },
+    username: "elijahbuchan",
+    theme: ELIJAH_THEME,
+    pages: { en: elijahEn, de: elijahDe },
+    invite: { emailSha256: [emailHash("info@buchan-official.com")] },
     examples: true,
   },
   // An application page from the letter Sevag gave the team; a placeholder warehouse picture until he sends his own.

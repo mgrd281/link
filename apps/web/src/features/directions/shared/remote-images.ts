@@ -20,6 +20,8 @@ export const PROXIED_IMAGE_HOSTS = [
   "is3-ssl.mzstatic.com",
   "is4-ssl.mzstatic.com",
   "is5-ssl.mzstatic.com",
+  // Product and campaign photos from a creator's own Shopify shop (product blocks, a lookbook).
+  "cdn.shopify.com",
 ] as const;
 
 /** Where public page pictures live in Supabase Storage (the `media` bucket). */
