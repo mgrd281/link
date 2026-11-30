@@ -337,6 +337,8 @@ exports[`PagePlan v1 > sends a stable schema (snapshot) 1`] = `
             "amethyst",
             "celeste",
             "cyan",
+            "umber",
+            "chartreuse",
           ],
           "type": "string",
         },

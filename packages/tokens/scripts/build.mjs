@@ -229,6 +229,10 @@ function webModel(dictionary) {
   const creatorColors = ["bg", "surface", "surface-2", "fg", "fg-muted", "accent", "accent-fg", "accent-text", "line", "line-strong", "glass", "glow-1", "glow-2"];
   const creator = [
     ...creatorColors.map((role) => [`--color-creator-${role}`, `var(--creator-${role})`]),
+    // The optional second colour (ADR 0094): a fill under its label only. The engine sets the pair only
+    // when the spot passes its guard; otherwise bg-creator-spot is surface-2 and text-creator-spot-fg is fg.
+    ["--color-creator-spot", "var(--creator-spot, var(--creator-surface-2))"],
+    ["--color-creator-spot-fg", "var(--creator-spot-fg, var(--creator-fg))"],
     ["--font-creator-display", "var(--creator-font-display)"],
     ["--font-creator-body", "var(--creator-font-body)"],
     ["--radius-creator-button", "var(--creator-radius-button)"],

@@ -72,3 +72,7 @@ in the gallery and in the hero deck.
 - Its page exists in German, English and Arabic, like the concept pages, so the deck shows the visitor's language.
 - One round now takes ten pages (about 90 seconds); the other rules above hold.
 
+
+**Note (2026-11-30).** His page now wears BUCHAN's brown on a near-white page instead of ink on cream
+([0094](0094-creator-page-conversion.md), "Brand colors"): still a light page between two dark ones. Its three deck
+pictures have to be retaken against a production build (`capture-example-shots.mjs concept:elijahbuchan`).

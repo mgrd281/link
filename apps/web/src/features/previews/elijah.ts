@@ -32,12 +32,26 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  */
 
 /**
- * Elijah Buchan's page looks like his shop (buchan.store): a warm cream page, near-black square
- * buttons, section titles in capitals. The brand's brown comes from the photos; a swatch of its own
- * would change the AI builder's catalogue (prompts.ts, ai-plan.ts), so the page keeps to the
- * existing ones.
+ * Elijah Buchan's page wears his shop's two colours (buchan.store, measured 30 Nov 2026; ADR 0094):
+ * - the brown of its header and bags (swatch `umber`) is the accent and the neutral, so Shop and every
+ *   filled button are brown with a white label (10.9:1) on a near-white page with a warm cast. The tint
+ *   was measured with the generator from 0.15 to 0.3: the page's lightness is fixed, so the tint only sets
+ *   the warmth, and 0.28 to 0.3 give the page (#F9F5F3) that is both the closest to white and in the
+ *   brown's own hue; lower tints read grey;
+ * - the lime of its announcement bar (swatch `chartreuse`) is the spot: a fill under a brown label
+ *   (8.87:1), on one element only (the Members Club code), never text.
+ * Square filled buttons and titles in capitals stay as before.
  */
-export const ELIJAH_THEME: CreatorThemeConfig = { template: "atelier", accent: creatorTokens.swatches.ink, neutral: creatorTokens.swatches.sand, tint: 0.3, pairing: "grotesk", buttonStyle: "filled", buttonShape: "square" };
+export const ELIJAH_THEME: CreatorThemeConfig = {
+  template: "atelier",
+  accent: creatorTokens.swatches.umber,
+  neutral: creatorTokens.swatches.umber,
+  tint: 0.3,
+  spot: creatorTokens.swatches.chartreuse,
+  pairing: "grotesk",
+  buttonStyle: "filled",
+  buttonShape: "square",
+};
 
 type Locale = "de" | "en" | "ar";
 

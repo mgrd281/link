@@ -40,7 +40,8 @@ const EXAMPLE_ANSWER = {
 describe("PagePlan v1", () => {
   it("sends a stable schema (snapshot)", () => {
     // plan-v5: one more pairing (grotesk, Laufbahn round 6), nothing else.
-    expect(PAGE_PLAN_VERSION).toBe("plan-v5");
+    // plan-v6: two more swatches (umber, chartreuse; ADR 0094), nothing else.
+    expect(PAGE_PLAN_VERSION).toBe("plan-v6");
     expect(PAGE_PLAN_JSON_SCHEMA).toMatchSnapshot();
   });
 

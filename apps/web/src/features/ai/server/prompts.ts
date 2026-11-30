@@ -13,7 +13,7 @@ import { promptSources, redactContacts, stableStringify, type SourceBundle } fro
  * Changing any text here is a new prompt version: bump PROMPT_VERSION.
  */
 
-export const PROMPT_VERSION = "core-v6";
+export const PROMPT_VERSION = "core-v7";
 
 export const SYSTEM_CORE_V1 = `You design pages for Linkyo, a link-in-bio service. A page has a profile (name, a one-line tagline, a short bio) and a list of blocks that visitors see from top to bottom on a phone. You receive what Linkyo's servers collected about one person or business, and you return one page plan as JSON that matches the schema.
 
@@ -87,7 +87,7 @@ Pairings (id: display face / body face):
 - stage: Anton in capitals / Inter
 - tech: Geist / Geist Mono
 Button styles: filled, outline, soft, glass, shadow (a flat card with a hairline border), minimal. Shapes: square, rounded, pill.
-Swatches (name hex): amethyst #7209B7, apricot #F4A261, aqua #00F5D4, brass #B8860B, caramel #D4A373, cedar #1F7A6D, celeste #74ACDF, clay #E07A5F, cyan #08B0D5, deep-sea #264653, flame #E4572E, flamingo #FF4FA3, gold-leaf #C9A227, grape #6A4C93, honey #C8811A, ink #111111, ink-blue #1D3557, lagoon #00A6A6, leaf #2B9348, lemon #FFD60A, marigold #F77F00, mauve #8E5572, mint #06A77D, navy #1F4E8C, oxblood #7B2D26, pine #2D6A4F, pitch #0B7A4B, poppy #E63946, rose #D63384, ruby #C0392B, saffron #E9C46A, sage #588157, sand #B08968, signal #E63B2E, sky #5B8CFF, tangerine #FF7F11, teal #2A9D8F, terracotta #E76F51, tomato #A4161A, wine #6D2E46.
+Swatches (name hex): amethyst #7209B7, apricot #F4A261, aqua #00F5D4, brass #B8860B, caramel #D4A373, cedar #1F7A6D, celeste #74ACDF, chartreuse #D9F523, clay #E07A5F, cyan #08B0D5, deep-sea #264653, flame #E4572E, flamingo #FF4FA3, gold-leaf #C9A227, grape #6A4C93, honey #C8811A, ink #111111, ink-blue #1D3557, lagoon #00A6A6, leaf #2B9348, lemon #FFD60A, marigold #F77F00, mauve #8E5572, mint #06A77D, navy #1F4E8C, oxblood #7B2D26, pine #2D6A4F, pitch #0B7A4B, poppy #E63946, rose #D63384, ruby #C0392B, saffron #E9C46A, sage #588157, sand #B08968, signal #E63B2E, sky #5B8CFF, tangerine #FF7F11, teal #2A9D8F, terracotta #E76F51, tomato #A4161A, umber #473A33, wine #6D2E46.
 Link icons: link, globe (website), shop, cart, tag, percent (discount), gift, truck (delivery), calendar (booking), clock (hours), phone, mail, chat (messenger), map (address), file (PDF or CV), download, play (video), mic (podcast), music, book, newspaper (press), briefcase (work), code, palette (design), chart, users (community), star, heart, sparkles, graduation (course), ticket, rocket (launch).`;
 
 export const EXAMPLE_V1 = `Example (fictional). <task>page language: de; owner language: de; photo colours: vibrant #C2410C, dominant #1C1917, mode dark; newsletter: no</task> <owner>Ich bin Lio, ich mache elektronische Musik und lege in Clubs auf. Leute sollen meine neue EP hören und Tickets kaufen.</owner> <sources>{"links":[{"id":"L1","type":"social","platform":"instagram","label":"Instagram"},{"id":"L2","type":"social","platform":"soundcloud","label":"SoundCloud"},{"id":"L3","type":"music","platform":"spotify","title":"Nachtstrom EP","author":"Lio Vance"},{"id":"L4","type":"events","platform":"eventim","label":"eventim.de"},{"id":"L5","type":"link","host":"lio-vance.de","title":"Booking"}],"profile":{"bio":"DJ & Producer. Berlin."}}</sources>
