@@ -35,11 +35,20 @@ export function RailButtonsIsland({ back, on, from = "prose" }: { back: ReactNod
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     element.addEventListener("scroll", measure, { passive: true });
+    // A split page's rows (ADR 0093): a card reached by Tab comes whole into view, not as a sliver at the
+    // edge (WCAG 2.4.12); at once with reduced motion.
+    const reveal = (event: FocusEvent) => {
+      if (!(event.target instanceof HTMLElement)) return;
+      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+      event.target.closest("li")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+    };
+    if (from === "work") element.addEventListener("focusin", reveal);
     return () => {
       observer.disconnect();
       element.removeEventListener("scroll", measure);
+      element.removeEventListener("focusin", reveal);
     };
-  }, []);
+  }, [from]);
 
   const page = (direction: 1 | -1) => {
     const element = rail();

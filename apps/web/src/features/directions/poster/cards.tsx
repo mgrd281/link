@@ -11,7 +11,7 @@ import { linkStyleClasses } from "@/features/creator/link-button";
 
 import { LinkGlyph, MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
-import { gridTile, splitSizes } from "../shared/platforms";
+import { gridTile, splitSizes, videoTile } from "../shared/platforms";
 import { RailButtons } from "../shared/rail-buttons";
 import { ScrollRegion } from "../shared/scroll-region";
 import { linkGlyph } from "../shared/link-icons";
@@ -266,10 +266,13 @@ function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
   const t = useTranslations("creator");
   const plan = videoDesk(videos.length, videos[0]?.highlight === true);
   const label = t("scroller", { title: t("videos") });
+  // The lead is a full player card (large play button, the whole question before loading); the row's
+  // tiles are compact, with the question set tight, and give their titles a third line.
   const item = (video: BlockOf<"video">, lead: boolean, sizes: string) => (
     <>
       <ClickToLoad
-        compact
+        compact={!lead}
+        {...(lead ? {} : { tight: true })}
         provider={providerName(video)}
         url={video.url}
         playback={video.playback}
@@ -278,12 +281,16 @@ function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
         poster={<MediaImage src={video.poster.src} focal={video.poster.focal} alt="" sizes={sizes} />}
       >
         {video.duration ? (
-          <span aria-hidden className="absolute end-2 bottom-2">
+          lead ? (
             <Duration seconds={video.duration} />
-          </span>
+          ) : (
+            <span aria-hidden className="absolute end-2 bottom-2">
+              <Duration seconds={video.duration} />
+            </span>
+          )
         ) : null}
       </ClickToLoad>
-      <p dir="auto" className={cn(pageSide, "line-clamp-2 text-body leading-snug font-semibold", lead && "@work:text-body-lg")}>{video.title}</p>
+      <p dir="auto" className={cn(pageSide, "line-clamp-2 text-body leading-snug font-semibold", lead ? "@work:text-body-lg" : "@work:line-clamp-3")}>{video.title}</p>
     </>
   );
   if (plan.kind === "rail") {
@@ -309,7 +316,7 @@ function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
           const lead = plan.lead && index === 0;
           return (
             <li key={video.id} data-block={video.id} className={cn("grid w-4/5 shrink-0 snap-start content-start gap-3 @prose:w-3/4 @work:w-auto", lead && DESK_SPAN[plan.columns])}>
-              {item(video, lead, lead ? splitSizes.column : splitSizes.videoThird)}
+              {item(video, lead, lead ? splitSizes.column : videoTile(plan.columns))}
             </li>
           );
         })}
@@ -323,9 +330,16 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
+  const label = t("scroller", { title: block.title ?? t("videos") });
+  // A split page (ADR 0093): every short is a button, so the row needs no stop of its own (Tab walks the
+  // cards and brings each whole into view; the buttons page it); the list keeps the row's name and 4 px
+  // around its cards, so their focus rings are never cut.
   const rail = (
-    <div role="region" aria-label={t("scroller", { title: block.title ?? t("videos") })} tabIndex={0} className={railFrame}>
-      <ul {...(desk ? { "data-rail-track": "" } : {})} className={cn("flex gap-2", railTrack)}>
+    <div {...(desk ? {} : { role: "region", "aria-label": label, tabIndex: 0 })} className={railFrame}>
+      <ul
+        {...(desk ? { "data-rail-track": "", "aria-label": label } : {})}
+        className={desk ? cn("flex gap-2", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1") : cn("flex gap-2", railTrack)}
+      >
         {block.items.map((item) => (
           <li key={item.url} className={desk ? "grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3 @work:w-[calc((100%-4*var(--spacing-2))/4.25)]" : "grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3"}>
             <ClickToLoad
@@ -348,7 +362,7 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
                 </span>
               ) : null}
             </ClickToLoad>
-            <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium")}>{item.title}</p>
+            <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{item.title}</p>
           </li>
         ))}
       </ul>
@@ -358,7 +372,8 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
   return (
     <div data-rail-group className="grid min-w-0 gap-3">
       {rail}
-      <RailButtons from="work" />
+      {/* Four fit the column: only a longer row needs back and forward. */}
+      {block.items.length > 4 ? <RailButtons from="work" /> : null}
     </div>
   );
 }
@@ -588,7 +603,7 @@ export function DeskGallery({ block, label }: { block: BlockOf<"gallery">; label
             ))}
           </ul>
         </div>
-        <RailButtons from="work" />
+        {block.images.length > 1 ? <RailButtons from="work" /> : null}
       </div>
     );
   }

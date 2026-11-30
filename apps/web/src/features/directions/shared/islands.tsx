@@ -23,6 +23,7 @@ export function ClickToLoad({
   children,
   compact = false,
   marked = false,
+  tight = false,
   url,
   playback = "inline",
 }: {
@@ -39,6 +40,8 @@ export function ClickToLoad({
   compact?: boolean;
   /** The card already shows the company's mark (the Shorts icon): a small card then needs no "From YouTube" corner. */
   marked?: boolean;
+  /** A very small card (a split page's row of three, ADR 0093): the question before loading sits tighter. */
+  tight?: boolean;
 }) {
   return (
     <ClickToLoadIsland
@@ -49,6 +52,7 @@ export function ClickToLoad({
       poster={poster}
       compact={compact}
       marked={marked}
+      {...(tight ? { tight } : {})}
       classes={{
         link: cn("group/video relative isolate block w-full overflow-hidden focus-visible:focus-ring", className),
         ended: cn("relative isolate grid w-full overflow-hidden", className),

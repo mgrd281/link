@@ -648,21 +648,17 @@ export function PosterHero({
         className={cn(
           "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-xl",
           treatment === "duotone" && "isolate bg-creator-bg",
-          desk && "@work:min-h-[calc(2*var(--spacing-24))] @work:shrink @work:animate-none @work:mask-b-from-60%",
+          desk && "@work:min-h-[calc(2*var(--spacing-24))] @work:shrink @work:animate-none @work:mask-b-from-60% @work:short:max-h-[calc(2*var(--spacing-24))]",
         )}
+        // A split page's photo, cut shorter than 4:5 on laptops, keeps the face: its focus moves down.
+        {...(desk ? { style: { "--focal-desk": deskFocal(photo.focal) } as CSSProperties } : {})}
       >
         <MediaImage
           src={photo.src} focal={photo.focal}
           alt={photo.alt}
           sizes={mediaSizes.column}
           priority={!preview}
-          className={
-            treatment === "duotone"
-              ? cn("grayscale contrast-125", photo.tone === "light" ? "mix-blend-multiply" : "mix-blend-screen")
-              : treatment === "mono"
-                ? "grayscale"
-                : undefined
-          }
+          className={desk ? cn(heroTone(treatment, photo.tone), "@work:[object-position:var(--focal-desk)]!") : heroTone(treatment, photo.tone)}
         />
         {/* A moving picture plays over the photo (the photo is its poster and its still version). */}
         {profile.motion ? <HeroMotion src={profile.motion.src} className={treatment === "mono" ? "grayscale" : undefined} /> : null}
@@ -676,7 +672,9 @@ export function PosterHero({
         "poster-hero-timeline grid",
         start ? "justify-items-stretch" : "justify-items-center text-center",
         wideInset && "@work:grid-cols-12 @work:items-end @work:gap-x-6 @work:pt-16",
-        desk && "@work:flex @work:min-h-0 @work:flex-col @work:items-center",
+        // The pinned column (ADR 0093): the header gives up its box, so its photo and its lines are the
+        // column's own flex items; the photo shrinks first, and past its floor the column scrolls.
+        desk && "@work:contents",
       )}
     >
       {media}
@@ -763,4 +761,19 @@ export function ProfileShare({ name }: { name: string }) {
       />
     </div>
   );
+}
+
+/** The colour treatment of the hero photo: toned (duotone), grey (mono) or as it is. */
+function heroTone(treatment: string, tone: "light" | "dark" | undefined): string | undefined {
+  if (treatment === "duotone") return cn("grayscale contrast-125", tone === "light" ? "mix-blend-multiply" : "mix-blend-screen");
+  return treatment === "mono" ? "grayscale" : undefined;
+}
+
+/**
+ * Where a split page's hero photo is focused once it is cut shorter than 4:5 (ADR 0093): a little below
+ * its own focal point, so eyes, nose and mouth stay above the name that overlaps its foot.
+ */
+export function deskFocal(focal: readonly [number, number] | undefined): string {
+  const [x, y] = focal ?? [0.5, 0.5];
+  return `${String(Math.round(x * 100))}% ${String(Math.round(Math.min(1, y + 0.22) * 100))}%`;
 }

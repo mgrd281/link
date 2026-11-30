@@ -24,18 +24,24 @@ zoom grafted from the others.
 3. **Grid.** The page column becomes the wide canvas box (1120 + gutters). `<main>` is two tracks: the
    profile, a new token `layout.profile` = 400 px, a gap of spacing 20, and the content, which is
    layout.prose (640) wide at 1160 and up. `profile + spacing 20 + prose = work` is asserted by a test.
-4. **The profile column** (`poster-profile`, globals.css) is sticky, never taller than the screen: the hero's
-   photo shrinks first (from 4:5 down to 2 × spacing 24), then the column scrolls on its own. It holds the
+4. **The profile column** (`poster-profile`, globals.css) is sticky, never taller than the screen. The hero's
+   `<header>` gives up its box there (`@work:contents`), so its photo and its lines are the column's own flex
+   items: the photo shrinks first (from 4:5 down to 2 × spacing 24, its focus moved down so the face stays
+   above the name), then the column scrolls on its own; nothing is ever drawn over the links. It holds the
    hero, the page's opening links when they are one to three plain links (`profileLinks`: Shop and the
    Members Club) and a quiet "Share page" (the compact bar, which it replaces, is hidden from `@work`). A
    page with players keeps the privacy bar's band free from the first paint (`data-notice`): the bar is drawn
    in the browser only, so nothing moves when it comes or goes. Very short screens (`short:`) scroll it with
-   the page. The ambient blur is hidden from `@work`; the preview label sits over the profile photo.
+   the page. The ambient blur is hidden from `@work`; the preview label is rendered in the column, so it stays on the
+   pinned photo. The footer is centred under the content column.
 5. **The content column.** Bestsellers stay the phone's 2 × 2, now 314 px tiles; the highlighted card is the
    column's width. A mouse cannot swipe, so a gallery that fits a grid becomes one (five or nine pictures: a
    bento, the first across two columns and two rows), videos with a highlighted first one become that lead
    across the column over a row of three, and shorts keep their shelf (four and a peek) with back and forward
-   buttons. A grid that does not scroll is no scroll region (`ScrollRegion`). Product and card pictures lean in
+   buttons (they appear only when the row can scroll; a card reached by Tab comes whole into view; the shorts
+   are buttons, so their row is no tab stop of its own). The lead video is a full player card, the row's tiles
+   compact with a tighter question before loading. A grid that does not scroll is no scroll region
+   (`ScrollRegion`). Product and card pictures lean in
    (1.03) under the pointer, never with reduced motion. About, timeline, brands and links are as on phones.
 6. **Reading order** stays the DOM order: label, socials, Shop, Club, Share, then the sections. The hero moves
    inside `<main>` on split pages, so a landmark jump never skips Shop. Arabic mirrors (logical properties
@@ -47,9 +53,12 @@ zoom grafted from the others.
 
 **Consequences.**
 
-- At 1280 × 720 to 2560 × 1440 the first screen shows who he is, Shop, the Members Club and the four
-  bestsellers; Shop stays in view while the sections scroll (`e2e/split-desktop.spec.ts`, axe clean in
-  de, en and ar).
+- From 1280 × 720 the first screen shows who he is, Shop and the Members Club beside the bestsellers (all four
+  whole from 1440 × 900); Shop stays in view while the sections scroll. In browser windows of 600–790 px the
+  column scrolls instead of covering anything (`e2e/split-desktop.spec.ts`, axe clean in de, en and ar).
+- An independent review (code, visual, accessibility) found the overlap on short windows, clipped focus rings,
+  the label leaving the pinned photo and a few smaller points; all are fixed and tested.
+- A split page needs a photo and sections left for the content column; otherwise it keeps the column.
 - Rollout (later): set `desktop: "split"` in a template's tokens, after giving its hero a profile-column variant
   (cinema, logo, halo, frame, arch, monogram, the contact row) and checking rows, events, releases and
   newsletters at 640 px. Each template that turns it on re-baselines its desktop pictures on purpose; phones

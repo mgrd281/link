@@ -226,8 +226,10 @@ export function PosterRenderer({
   const signposted = layout.headings === "signpost";
   // The split desktop layout (ADR 0093): from layout.work the profile stands pinned beside the sections,
   // with the page's opening links under it. Every class it adds is gated on `split`.
-  const split = !signposted && splitDesktop(layout);
-  const pinned = split ? profileLinks(sections) : undefined;
+  // Only with a photo (the profile column is tuned for one) and with sections left for the content column.
+  const opening = profileLinks(sections);
+  const split = !signposted && splitDesktop(layout) && hasImage(photo) && sections.length > (opening ? 1 : 0);
+  const pinned = split ? opening : undefined;
   const body = pinned ? sections.slice(1) : sections;
   // Their cover letter: the bleed hero's first action may lead to it, and its text reads as a letter.
   const letter = signposted ? letterOf(sections, profile.locale) : undefined;
@@ -441,17 +443,7 @@ export function PosterRenderer({
               )
         }
       >
-        {overlay ? (
-          <div
-            className={
-              split
-                ? "pointer-events-none absolute inset-x-0 top-3 layer-raised flex justify-center px-creator-gutter @prose:top-12 *:pointer-events-auto @work:inset-x-auto @work:start-creator-gutter @work:top-10 @work:w-profile"
-                : "pointer-events-none absolute inset-x-0 top-3 layer-raised flex justify-center px-creator-gutter @prose:top-12 *:pointer-events-auto"
-            }
-          >
-            {overlay}
-          </div>
-        ) : null}
+        {overlay && !split ? <div className="pointer-events-none absolute inset-x-0 top-3 layer-raised flex justify-center px-creator-gutter @prose:top-12 *:pointer-events-auto">{overlay}</div> : null}
         {signposted ? (
           <SignpostedBody
             profile={profile}
@@ -501,13 +493,19 @@ export function PosterRenderer({
           // beside the sections.
           <Main className="grid grid-cols-1 @work:grid-cols-[var(--container-profile)_minmax(0,1fr)] @work:items-start @work:gap-x-20">
             <div data-split-profile className="poster-profile min-w-0" data-notice={providers.length > 0 ? "" : undefined}>
+              {/* The label over the photo: below layout.work placed on the page column as everywhere (this
+                  column is not positioned there); from there it stays on the pinned photo. */}
+              {overlay ? (
+                <div className="pointer-events-none absolute inset-x-0 top-3 layer-raised flex justify-center px-creator-gutter @prose:top-12 *:pointer-events-auto @work:top-10">{overlay}</div>
+              ) : null}
               {hero}
               {/* Marks the end of the hero below layout.work; hidden from there, so a dock shows after the first scroll. */}
               <div data-poster-sentinel aria-hidden className="@work:hidden" />
               {pinned ? <div className="px-creator-gutter pt-10 @prose:px-0 @work:shrink-0 @work:pt-6">{sectionView(pinned)}</div> : null}
               <ProfileShare name={profile.displayName} />
             </div>
-            <div data-split-content className="grid min-w-0 grid-cols-1 gap-10 px-creator-gutter pt-10 @prose:px-0 @work:gap-12 @work:pt-8">
+            {/* The first title's capitals stand level with the photo's top edge (pt-8 less their side bearing). */}
+            <div data-split-content className="grid min-w-0 grid-cols-1 gap-10 px-creator-gutter pt-10 @prose:px-0 @work:gap-12 @work:pt-[calc(var(--spacing-8)-var(--spacing-1))]">
               {body.map(sectionView)}
             </div>
           </Main>
@@ -523,7 +521,8 @@ export function PosterRenderer({
           </Main>
         )}
         {/* Laufbahn draws its footer itself (inside its closing Kontakt band, on ink). */}
-        {signposted ? null : footer}
+        {/* A split page centres its footer under the content column (the profile has scrolled away by then). */}
+        {signposted ? null : split ? <div className="@work:ps-[calc(var(--container-profile)+var(--spacing-20))]">{footer}</div> : footer}
         {dock}
         {/* Over everything, including the claim bar, until the visitor has decided. */}
         {providers.length > 0 ? <PrivacyNotice providers={providers} {...(split ? { split: true } : {})} /> : null}

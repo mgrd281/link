@@ -52,7 +52,8 @@ for (const [width, height] of [
     const box = await measure(page);
     expect(box.desktop).toBe("split");
     expect(box.position).toBe("sticky");
-    expect(Math.abs((box.header?.width ?? 0) - 400)).toBeLessThanOrEqual(1);
+    // The header gives up its box there (its photo and lines are the column's own items): the photo is 400 wide.
+    expect(Math.abs((box.photo?.width ?? 0) - 400)).toBeLessThanOrEqual(1);
     expect(box.profile?.x ?? 0).toBeLessThan(box.content?.x ?? 0);
     expect(box.fits).toBe(true);
     expect(box.overflowX).toBeLessThanOrEqual(0);
@@ -64,14 +65,64 @@ for (const [width, height] of [
   });
 }
 
+/** Every control in the profile column is the topmost thing at its own centre: nothing is drawn over it. */
+async function profileControlsOnTop(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const profile = document.querySelector("[data-split-profile]");
+    const controls = [...(profile?.querySelectorAll<HTMLElement>("header a, a, button") ?? [])].filter((element) => element.offsetParent !== null);
+    return controls.flatMap((element) => {
+      const box = element.getBoundingClientRect();
+      if (box.bottom <= 0 || box.top >= window.innerHeight) return [];
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return hit && (hit === element || element.contains(hit)) ? [] : [element.getAttribute("aria-label") ?? (element.textContent.trim() || element.tagName)];
+    });
+  });
+}
+
+for (const [width, height] of [
+  [1366, 657],
+  [1280, 600],
+  [1440, 790],
+] as const) {
+  test(`${String(width)}×${String(height)} (a browser window on a laptop): nothing in the profile is covered; the column scrolls instead`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(PATH("de"));
+    const covered = await profileControlsOnTop(page);
+    // The privacy bar may cover the column's last stops until it is scrolled; nothing else may.
+    expect(covered.filter((name) => !/teilen|Members Club/.test(name))).toEqual([]);
+    const box = await measure(page);
+    // The social row ends above Shop.
+    const socialsBottom = await page.evaluate(() => {
+      const links = [...document.querySelectorAll("[data-split-profile] header a, [data-split-profile] a[aria-label]")];
+      return Math.max(...links.filter((link) => !link.closest("[data-block]")).map((link) => link.getBoundingClientRect().bottom));
+    });
+    expect(socialsBottom).toBeLessThanOrEqual((box.shop?.top ?? 0) + 1);
+    expect(box.overflowX).toBeLessThanOrEqual(0);
+  });
+}
+
 test("Shop stays in view while the sections scroll, and the page never scrolls sideways", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH("en"));
+  const before = await measure(page);
   await page.evaluate(() => window.scrollTo(0, 2500));
-  await expect.poll(async () => (await measure(page)).shop?.top ?? -1).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(2400);
   const box = await measure(page);
+  expect(Math.abs((box.shop?.top ?? 0) - (before.shop?.top ?? 0))).toBeLessThanOrEqual(1);
   expect(box.shop?.bottom ?? Infinity).toBeLessThanOrEqual(900);
   expect(box.overflowX).toBeLessThanOrEqual(0);
+  // The preview label stays on the pinned photo.
+  const label = await page.locator("[data-preview-badge]").boundingBox();
+  expect(label?.y ?? -1).toBeGreaterThanOrEqual((box.photo?.y ?? 0) - 1);
+});
+
+test("very short windows: the profile scrolls with the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 460 });
+  await page.goto(PATH("en"));
+  const box = await measure(page);
+  expect(box.desktop).toBe("split");
+  expect(box.position).toBe("static");
+  expect(box.photo?.height ?? Infinity).toBeLessThanOrEqual(193);
 });
 
 test("Arabic: mirrored, the profile on the right", async ({ page }) => {

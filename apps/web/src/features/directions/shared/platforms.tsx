@@ -154,5 +154,8 @@ export const splitSizes = {
   bentoTile: split((prose - 3 * gap("2")) / 4, mediaSizes.half),
 } as const;
 
+/** A video of a row of `columns` (gap 3) in the content column of a split page. */
+export const videoTile = (columns: number): string => split((prose - (columns - 1) * gap("3")) / columns, mediaSizes.column);
+
 /** A tile of an even grid of `columns` in the content column of a split page. */
 export const gridTile = (columns: number): string => split((prose - (columns - 1) * gap("2")) / columns, mediaSizes.half);

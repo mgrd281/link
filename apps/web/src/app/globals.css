@@ -118,9 +118,12 @@
   }
 
   /* A split creator page while the privacy bar is up (ADR 0093): a control reached by Tab stops above
-     the bar, never under it (WCAG 2.4.11). */
+     the bar, never under it (WCAG 2.4.11). Wide screens only, where the split begins (layout.work is
+     between lg and desk; the column page between lg and layout.work gets the same room). */
   html:has([data-desktop="split"]):has([data-privacy-notice="bar"]) {
-    scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4));
+    @variant lg {
+      scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4) + env(safe-area-inset-bottom));
+    }
   }
 
   /* Wide screens: each dashboard screen has a sticky 64 px toolbar (data-app-toolbar); a focused
@@ -332,12 +335,16 @@
     /* stylelint-disable-next-line nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
     &[data-notice] {
       padding-block-end: calc(var(--spacing-6) + var(--spacing-control-lg));
+
+      /* Once the column scrolls on its own, a link reached by Tab stops above the bar (WCAG 2.4.11). */
+      scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4));
     }
 
     @variant short {
       position: static;
       max-block-size: none;
       overflow-y: visible;
+      padding-block-end: var(--spacing-6);
     }
   }
 }

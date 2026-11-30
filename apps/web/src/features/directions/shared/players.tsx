@@ -97,6 +97,7 @@ export function ClickToLoadIsland({
   children,
   compact = false,
   marked = false,
+  tight = false,
   url,
   playback = "inline",
 }: {
@@ -110,6 +111,8 @@ export function ClickToLoadIsland({
   children?: ReactNode;
   compact?: boolean;
   marked?: boolean;
+  /** A very small card (ADR 0093): the question before loading sits tighter, so it fits a 205 × 115 tile. */
+  tight?: boolean;
 }) {
   const t = useTranslations("creator");
   const [step, setStep] = useState<"idle" | "ask" | "play">("idle");
@@ -203,7 +206,7 @@ export function ClickToLoadIsland({
           {poster}
         </span>
         <span aria-hidden className="absolute inset-0 bg-creator-bg opacity-secondary" />
-        <div role="group" aria-labelledby={`${askId}-title`} className="relative grid place-content-center justify-items-center gap-2 p-4 text-center">
+        <div role="group" aria-labelledby={`${askId}-title`} className={tight ? "relative grid place-content-center justify-items-center gap-1 p-2 text-center" : "relative grid place-content-center justify-items-center gap-2 p-4 text-center"}>
           <p id={`${askId}-title`} className="text-small font-semibold text-creator-fg">
             {t.rich("askTitle", { provider, bdi })}
           </p>
