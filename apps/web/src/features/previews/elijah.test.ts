@@ -32,14 +32,15 @@ function pictures(page: Page): string[] {
 }
 
 describe("Elijah Buchan's preview", () => {
-  const pages = { en: previewPage("elijahbuchan", "en")?.page, de: previewPage("elijahbuchan", "de")?.page };
+  const pages = { en: previewPage("elijahbuchan", "en")?.page, de: previewPage("elijahbuchan", "de")?.page, ar: previewPage("elijahbuchan", "ar")?.page };
 
-  it("is valid in English and German, and in no other language", () => {
+  it("is valid in English, German and Arabic; Arabic only on the Arabic page", () => {
     for (const [locale, page] of Object.entries(pages)) {
       expect(pageSchema.safeParse(page).success, locale).toBe(true);
       expect(page?.profile.locale).toBe(locale);
+      const arabic = /[\u0600-\u06FF]/.test(JSON.stringify(page));
+      expect(arabic, locale).toBe(locale === "ar");
     }
-    expect(previewPage("elijahbuchan", "ar")).toBeNull();
   });
 
   it("shows only pictures our optimizer re-serves (his channel, his brand's shop)", () => {
@@ -64,6 +65,7 @@ describe("Elijah Buchan's preview", () => {
 
   it("has the same blocks in both languages, each page in its own language", () => {
     expect(pages.de?.blocks.map((block) => block.id)).toEqual(pages.en?.blocks.map((block) => block.id));
+    expect(pages.ar?.blocks.map((block) => block.id)).toEqual(pages.en?.blocks.map((block) => block.id));
     // Every text a visitor reads differs between the pages, except names, handles and words German uses as they are.
     const same = new Set(["Elijah Buchan", "Lookbook", "Shorts", "Instagram", "TikTok", "info@buchan-official.com"]);
     const texts = (page: Page | undefined): string[] =>

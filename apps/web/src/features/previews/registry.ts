@@ -9,7 +9,7 @@ import { EXAMPLES } from "@/features/examples/catalog";
 import { isLook, LOOKS, type Look } from "@/features/examples/looks";
 
 import { applicationSample } from "./application-sample";
-import { elijahDe, elijahEn } from "./elijah";
+import { ELIJAH_THEME, elijahAr, elijahDe, elijahEn } from "./elijah";
 import { journalistAr, journalistDe, journalistEn } from "./journalist";
 import { starPage } from "./stars";
 import { STARS } from "./stars-data";
@@ -157,14 +157,6 @@ function sevagPreview(): Preview {
   };
 }
 
-/**
- * Elijah Buchan's page looks like his shop (buchan.store): a warm cream page, near-black square
- * buttons, section titles in capitals. The brand's brown comes from the photos; a swatch of its own
- * would change the AI builder's catalogue (prompts.ts, ai-plan.ts), so the page keeps to the
- * existing ones.
- */
-const ELIJAH_THEME: CreatorThemeConfig = { template: "atelier", accent: creatorTokens.swatches.ink, neutral: creatorTokens.swatches.sand, tint: 0.3, pairing: "grotesk", buttonStyle: "filled", buttonShape: "square" };
-
 const HAND_MADE: Record<string, Preview> = {
   nizar: {
     name: { de: "Nizar", ar: "نزار" },
@@ -179,10 +171,10 @@ const HAND_MADE: Record<string, Preview> = {
   // Built from Elijah Buchan's public channels and his brand's shop (./elijah.ts), in place of his Linktree.
   // The business e-mail from his newest YouTube descriptions; add the one he gives you with prepare-page.
   elijahbuchan: {
-    name: { en: "Elijah Buchan", de: "Elijah Buchan" },
+    name: { en: "Elijah Buchan", de: "Elijah Buchan", ar: "Elijah Buchan" },
     username: "elijahbuchan",
     theme: ELIJAH_THEME,
-    pages: { en: elijahEn, de: elijahDe },
+    pages: { en: elijahEn, de: elijahDe, ar: elijahAr },
     invite: { emailSha256: ["b59e6879b227138a5a64cea3ff5f197599380de658cda76689fc18784fd9c5ee"] },
     examples: true,
     // The founder's choice for this client: no "Claim it" bar; the team hands the page over.

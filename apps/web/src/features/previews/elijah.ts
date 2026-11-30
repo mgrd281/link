@@ -1,4 +1,6 @@
 import type { Block, Page } from "@linkyo/blocks";
+import { creatorTokens } from "@linkyo/tokens";
+import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 /**
  * Private preview prepared for Elijah Buchan (founder and creative director of the clothing brand
@@ -29,7 +31,15 @@ import type { Block, Page } from "@linkyo/blocks";
  * anywhere, not indexed, removed on request.
  */
 
-type Locale = "de" | "en";
+/**
+ * Elijah Buchan's page looks like his shop (buchan.store): a warm cream page, near-black square
+ * buttons, section titles in capitals. The brand's brown comes from the photos; a swatch of its own
+ * would change the AI builder's catalogue (prompts.ts, ai-plan.ts), so the page keeps to the
+ * existing ones.
+ */
+export const ELIJAH_THEME: CreatorThemeConfig = { template: "atelier", accent: creatorTokens.swatches.ink, neutral: creatorTokens.swatches.sand, tint: 0.3, pairing: "grotesk", buttonStyle: "filled", buttonShape: "square" };
+
+type Locale = "de" | "en" | "ar";
 
 const SHOP = "https://buchan.store";
 const CDN = "https://cdn.shopify.com/s/files/1/0625/3235/4307/files";
@@ -195,6 +205,67 @@ const COPY: Record<Locale, Copy> = {
     brandInstagram: { title: "BUCHAN auf Instagram", subtitle: "678 Tsd. Follower · @buchan" },
     brandTiktok: { title: "BUCHAN auf TikTok", subtitle: "102,7 Tsd. Follower · @buchan" },
     contact: "Geschäftskontakt",
+  },
+  ar: {
+    bio: "أبني BUCHAN في غنت منذ 2020.",
+    location: "غنت، بلجيكا",
+    tagline: "مؤسس BUCHAN ومديرها الإبداعي",
+    stats: ["161.9 ألف", "2.5 مليون", "780 ألف"],
+    statLabels: ["متابع", "إعجاب على TikTok", "متابعو العلامة"],
+    heroAlt: "إيلايجا بوكان بسترة مطر كحلية مبللة على الشاطئ وقت الغروب",
+    shop: { title: "تسوّق من BUCHAN", subtitle: "سترات مطر تتفاعل مع الماء والمزيد" },
+    club: { title: "انضم إلى Members Club", subtitle: "مجاناً · الكود WELCOME10", badge: "−10%" },
+    bestsellers: "الأكثر مبيعاً",
+    products: ["سترة المطر", "فليس بوجهين", "سترة الفهد المنفوخة", "قبعة بوجهين"],
+    productAlts: [
+      "سترة المطر السوداء ويظهر عليها نقش الفهد",
+      "الفليس ذو الوجهين من BUCHAN بالبني والبيج",
+      "السترة المنفوخة البنية بنقش الفهد المتفاعل مع الماء",
+      "القبعة السوداء ذات الوجهين وعليها كلمة «buchan»",
+    ],
+    rain: {
+      title: "تبدو بسيطة. حتى تمطر.",
+      description: "أشهر قطعة لدينا: مقاومة للماء حتى 7000 مم، ونقش الفهد لا يظهر إلا تحت المطر.",
+      alt: "سترة المطر السوداء من BUCHAN على الحصى، ولقطة قريبة لقطرات المطر وهي تُظهر نقش الفهد",
+    },
+    lookbook: "الإطلالات",
+    lookbookAlts: [
+      "امرأة بسترة المطر البنية ورجل بالوردية بنقش الفهد أمام شلال",
+      "امرأتان بسترتي المطر الوردية والعنابية على جرف فوق البحر",
+      "شخصان بستر مطر من BUCHAN بجانب سيارة دفع رباعي سوداء أمام قلعة اسكتلندية",
+      "شخصان من الخلف بفليس BUCHAN Studios بنقش الفهد ونقش الغزال بجانب مروحية",
+      "أصدقاء بهوديز وكنزات من BUCHAN، اثنان منهم يرسمان قلباً بأيديهما عند الماء وقت الغروب",
+    ],
+    behind: "خلف الكواليس",
+    videos: ["أسبوع في الريف الاسكتلندي", "تخيّل أن عمرك 23 وتملك علامة تجارية وتعمل مع الصين", "أخذت فريقي كله إلى نيويورك", "زيارة مصنّعي في إسطنبول"],
+    shorts: "مقاطع قصيرة",
+    shortTitles: ["أحذية مخصّصة لـ ACID", "صنعت أحذية لـ Joost Klein", "سترة المطر القادمة لك", "هل سترات Buchan مقاومة للماء؟", "نقش يظهر عند البلل", "كيف تُنطق Buchan؟"],
+    story: {
+      title: "قصتي",
+      text: "بدأت Buchan عام 2020، لا في استوديو تصميم بل في غرفة نومي. علّمت نفسي كل شيء، وقصصت قطعي الأولى بيدي، وبعت أول عشر هوديز دون أي دليل.\n\nما نشأ من ذلك ليس مجرد علامة تجارية، بل مجتمع من أناس يصنعون ويتحركون ويرتدون ما يعيشونه. وما زالت المهمة كما هي: أفكار تتحول إلى شيء ملموس.",
+      portraitAlt: "إيلايجا بوكان يرسم على مكتبه، وبجانبه عينات ألوان وماكينة خياطة",
+      facts: [
+        ["صُمّم في", "غنت، بلجيكا"],
+        ["معروف بـ", "نقش الفهد المتفاعل مع الماء"],
+        ["الشحن", "لكل العالم · إرجاع خلال 14 يوماً"],
+        ["شحن مجاني", "من 150 €"],
+      ],
+    },
+    milestones: {
+      title: "محطات",
+      items: [
+        { role: "نقش الفهد يصبح تصميماً مسجلاً في الاتحاد الأوروبي", note: "سُجّل في سبتمبر 2026" },
+        { role: "متاجري الخاصة", org: "غنت وبروكسل", note: "الأول وأنا في الحادية والعشرين، ثم الثاني في بروكسل" },
+        { role: "بودكاست Buchan", note: "20 حلقة مع صنّاع محتوى ورواد أعمال من بلجيكا" },
+        { role: "بدأت BUCHAN في غرفة نومي", note: "أول عشر هوديز، قصصتها بيدي" },
+      ],
+    },
+    workedWith: { title: "تعاونت مع", roles: ["مجموعة كبسولة", "أحذية مخصّصة", "أحذية مخصّصة", "منشور مموّل"] },
+    more: "المزيد",
+    vinted: { title: "متجري على Vinted", subtitle: "مستعمل وعينات · 4.8/5", url: "https://www.vinted.com/member/25416729" },
+    brandInstagram: { title: "BUCHAN على Instagram", subtitle: "678 ألف متابع · @buchan" },
+    brandTiktok: { title: "BUCHAN على TikTok", subtitle: "102.7 ألف متابع · @buchan" },
+    contact: "للتواصل التجاري",
   },
 };
 
@@ -401,3 +472,4 @@ function elijahPage(locale: Locale): Page {
 
 export const elijahEn: Page = elijahPage("en");
 export const elijahDe: Page = elijahPage("de");
+export const elijahAr: Page = elijahPage("ar");
