@@ -173,7 +173,9 @@ const HAND_MADE: Record<string, Preview> = {
   elijahbuchan: {
     name: { en: "Elijah Buchan", de: "Elijah Buchan", ar: "Elijah Buchan" },
     username: "elijahbuchan",
-    theme: ELIJAH_THEME,
+    // Pilot of the canvas desktop layout (ADR 0093): the portfolio's division on the wide canvas from layout.work.
+    // On the registry entry only, so "Use this template" (looks.ts) does not carry the pilot.
+    theme: { ...ELIJAH_THEME, desktop: "canvas" },
     pages: { en: elijahEn, de: elijahDe, ar: elijahAr },
     invite: { emailSha256: ["b59e6879b227138a5a64cea3ff5f197599380de658cda76689fc18784fd9c5ee"] },
     examples: true,

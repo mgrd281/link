@@ -23,6 +23,8 @@ export function ClickToLoad({
   children,
   compact = false,
   marked = false,
+  lead = false,
+  tight = false,
   url,
   playback = "inline",
 }: {
@@ -39,6 +41,10 @@ export function ClickToLoad({
   compact?: boolean;
   /** The card already shows the company's mark (the Shorts icon): a small card then needs no "From YouTube" corner. */
   marked?: boolean;
+  /** A canvas page's highlighted first video (ADR 0093), with `compact`: the small card below layout.work, the full card from there. */
+  lead?: boolean;
+  /** A very small card (a canvas page's row of four, ADR 0093): from layout.work the question before loading sits tighter. */
+  tight?: boolean;
 }) {
   return (
     <ClickToLoadIsland
@@ -49,6 +55,8 @@ export function ClickToLoad({
       poster={poster}
       compact={compact}
       marked={marked}
+      {...(lead ? { lead } : {})}
+      {...(tight ? { tight } : {})}
       classes={{
         link: cn("group/video relative isolate block w-full overflow-hidden focus-visible:focus-ring", className),
         ended: cn("relative isolate grid w-full overflow-hidden", className),
@@ -57,7 +65,7 @@ export function ClickToLoad({
         button: cn("group/video relative isolate block w-full overflow-hidden text-start focus-visible:focus-ring", className),
       }}
       icons={{
-        play: <Icon icon={Play} size={compact ? "sm" : "md"} solid className="translate-x-0.5" />,
+        play: <Icon icon={Play} size={compact ? "sm" : "md"} solid className={lead ? "translate-x-0.5 @work:size-icon-md" : "translate-x-0.5"} />,
         external: <Icon icon={ArrowUpRight} size="sm" />,
         shield: <Icon icon={ShieldCheck} size="lg" className="text-creator-accent-text" />,
       }}

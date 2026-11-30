@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName } from "../shared/creator-kit";
 import { LinkIconGlyph } from "../shared/link-icons";
+import { deskSizes } from "../shared/platforms";
 import { HeroMotion } from "../shared/motion";
 import { BarActionGlyph } from "./bar-action-glyph";
 import { HeroLive } from "./live";
@@ -88,6 +89,7 @@ export function Name({
   compact = false,
   scale,
   inset,
+  desk = false,
 }: {
   profile: Profile;
   isRtl: boolean;
@@ -96,6 +98,11 @@ export function Name({
   scale?: keyof typeof NAME_SCALE;
   /** What else shares the name's line or box (a title block's padding, a heading mark and an avatar), as a sum of tokens. */
   inset?: string | undefined;
+  /**
+   * A canvas page (ADR 0093): from layout.work the name stands in five of the canvas's twelve columns,
+   * beside the photo, and is fitted to them (as the plate's name is), not to the screen.
+   */
+  desk?: boolean | undefined;
 }) {
   const t = useTranslations("creator");
   const pairing = PAIRING_IDS.find((id) => creatorTokens.pairings[id] === theme.pairing) ?? "classic";
@@ -110,6 +117,8 @@ export function Name({
   const badge = profile.verified ? " - var(--spacing-icon-lg) - var(--spacing-2)" : "";
   const workRoom = scale === "plate" || scale === "block" ? `(${canvas} - 11 * var(--spacing-6)) * 5 / 12 + 4 * var(--spacing-6)${badge}${less}` : `${canvas}${badge}${less}`;
   const fit = scale ? { "--name-fit": `calc((${room}) / ${ems.toFixed(2)})`, "--name-fit-work": `calc((${workRoom}) / ${ems.toFixed(2)})` } : { "--name-fit": `calc((${room}) / ${ems.toFixed(2)})` };
+  const deskRoom = `(${canvas} - 11 * var(--spacing-6)) * 5 / 12 + 4 * var(--spacing-6)${badge}`;
+  const deskFit = desk ? { "--name-fit-desk": `calc((${deskRoom}) / ${ems.toFixed(2)})` } : {};
   return (
     <h1
       className={cn(
@@ -124,8 +133,9 @@ export function Name({
             ? "text-[length:clamp(var(--text-h2),var(--name-fit),var(--text-h1))] @prose:text-[length:clamp(var(--text-h2),var(--name-fit),var(--text-display-sm))]"
             : "text-[length:clamp(var(--text-h1),var(--name-fit),var(--text-display))] @prose:text-[length:clamp(var(--text-h1),var(--name-fit),var(--text-display-xl))]",
         !scale && (isRtl ? "leading-tight" : "leading-none"),
+        desk && "@work:text-[length:clamp(var(--text-h1),var(--name-fit-desk),var(--text-display-xl))]",
       )}
-      style={{ ...displayStyle, ...fit }}
+      style={{ ...displayStyle, ...fit, ...deskFit }}
       {...aiText(profile, "displayName")}
     >
       {/* The name runs in its own direction (a Latin name on an Arabic page, and the reverse), so its
@@ -196,10 +206,13 @@ export function Socials({
   solid = false,
   balance = false,
   inverse = false,
+  desk = false,
 }: {
   block: BlockOf<"socials">;
   plain: boolean;
   start?: boolean;
+  /** A canvas page (ADR 0093): from layout.work the row starts at the reading edge, beside the photo. */
+  desk?: boolean | undefined;
   solid?: boolean;
   balance?: boolean;
   /** On ink (Laufbahn's head): white glyphs and the white focus ring. */
@@ -219,6 +232,7 @@ export function Socials({
       className={cn(
         "flex flex-wrap",
         start ? "-ms-3 justify-start" : "justify-center",
+        desk && !start && (plain ? "@work:-ms-3 @work:justify-start" : "@work:justify-start"),
         plain ? "gap-2" : "gap-3",
         phone && "@preview:@max-prose:max-w-(--socials-row)",
         narrow && "@max-preview:max-w-(--socials-row-narrow)",
@@ -247,12 +261,21 @@ export function Socials({
 }
 
 /** Headline numbers: social proof right under the name, read as "value · label". */
-export function Stats({ stats, start = false }: { stats: NonNullable<Profile["stats"]>; start?: boolean }) {
+export function Stats({
+  stats,
+  start = false,
+  desk = false,
+}: {
+  stats: NonNullable<Profile["stats"]>;
+  start?: boolean;
+  /** A canvas page (ADR 0093): from layout.work the numbers start at the reading edge, as `start` does from the column on. */
+  desk?: boolean | undefined;
+}) {
   return (
-    <dl className={cn("mt-1 grid w-full max-w-prose auto-cols-fr grid-flow-col divide-x divide-creator-line", start && "@prose:w-auto @prose:auto-cols-max")}>
+    <dl className={cn("mt-1 grid w-full max-w-prose auto-cols-fr grid-flow-col divide-x divide-creator-line", start && "@prose:w-auto @prose:auto-cols-max", desk && "@work:w-auto @work:auto-cols-max")}>
       {stats.map((stat) => (
         // In a hero that starts at the reading edge the first number stands on that edge too.
-        <div key={stat.label} className={cn("flex min-w-0 flex-col-reverse gap-1", start ? "items-start px-4 first:ps-0 @prose:px-6" : "items-center px-2")}>
+        <div key={stat.label} className={cn("flex min-w-0 flex-col-reverse gap-1", start ? "items-start px-4 first:ps-0 @prose:px-6" : "items-center px-2", desk && !start && "@work:items-start @work:px-6 @work:first:ps-0")}>
           <dt className="text-caption text-balance text-creator-fg-muted">{stat.label}</dt>
           <dd className="text-h3 leading-none font-bold whitespace-nowrap">{stat.value}</dd>
         </div>
@@ -296,6 +319,7 @@ export function HeroActions({
   className,
   style,
   extra,
+  desk = false,
 }: {
   contact: Contact;
   /** `primaryAction()` of the page: the same action the bar and the closing band show. */
@@ -308,14 +332,21 @@ export function HeroActions({
   style?: CSSProperties | undefined;
   /** A quiet action after the CV link, in the same row (Laufbahn's "read on"). */
   extra?: ReactNode;
+  /** A canvas page (ADR 0093): centred on phones, at the reading edge from layout.work, beside the photo. */
+  desk?: boolean | undefined;
 }) {
   const t = useTranslations("creator");
   const line = status ? contactStatus(contact, now) : null;
   const cv = contact.links?.find((link) => link.kind === "cv");
   return (
-    <div data-hero-actions data-block={contact.id} className={cn("grid w-full grid-cols-1 gap-3", align === "start" ? "justify-items-start" : "justify-items-center", className)} style={style}>
+    <div
+      data-hero-actions
+      data-block={contact.id}
+      className={cn("grid w-full grid-cols-1 gap-3", align === "start" ? "justify-items-start" : "justify-items-center", desk && "@work:justify-items-start", className)}
+      style={style}
+    >
       {line ? <StatusLine text={line} /> : null}
-      <div className={cn("flex w-full flex-wrap items-center gap-x-5 gap-y-1", align === "start" ? "justify-start" : "justify-center")}>
+      <div className={cn("flex w-full flex-wrap items-center gap-x-5 gap-y-1", align === "start" ? "justify-start" : "justify-center", desk && "@work:justify-start")}>
         <a
           href={primary.url}
           className={cn(
@@ -388,6 +419,7 @@ export function PosterHero({
   primary,
   now,
   plate,
+  desk = false,
 }: {
   profile: Profile;
   socials: BlockOf<"socials"> | undefined;
@@ -400,6 +432,12 @@ export function PosterHero({
   now?: Date | undefined;
   /** Plate hero: the first project as the plate (`ProjectPlate`), when it has a picture. */
   plate?: ReactNode;
+  /**
+   * A canvas page (ADR 0093, portrait, mono and duotone heroes): from layout.work the header is a
+   * subgrid of the hero's twelve columns, its words in the first five beside the photo in the last six
+   * (4:5, never taller than the screen allows). The page puts its opening links under the words.
+   */
+  desk?: boolean | undefined;
 }) {
   const isRtl = profile.locale === "ar";
   const photo = profile.hero ?? profile.avatar;
@@ -409,7 +447,9 @@ export function PosterHero({
   // Each line of the hero rises in after the one before (newer templates only).
   const rise = (index: number) => (enter ? { className: "poster-rise", style: { "--poster-i": index } as CSSProperties } : { className: undefined, style: undefined });
   const actions = (align: "start" | "center", index: number, status = true) =>
-    contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align={align} status={status} className={rise(index).className} style={rise(index).style} /> : null;
+    contact && primary ? (
+      <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align={align} status={status} className={rise(index).className} style={rise(index).style} {...(desk ? { desk } : {})} />
+    ) : null;
 
   if (layout === "plate") {
     // The owner's own hero picture is the plate (it leads nowhere); else the first project's cover.
@@ -533,7 +573,7 @@ export function PosterHero({
       {live ? <HeroLive block={live} /> : null}
       {treatment === "logo" && profile.logo ? null : (
         <div className={rise(0).className} style={rise(0).style}>
-          <Name profile={profile} isRtl={isRtl} theme={theme} compact={treatment === "inset"} />
+          <Name profile={profile} isRtl={isRtl} theme={theme} compact={treatment === "inset"} desk={desk} />
         </div>
       )}
       {profile.tagline ? (
@@ -546,7 +586,7 @@ export function PosterHero({
           ) : null}
         </p>
       ) : null}
-      {profile.stats?.length ? <Stats stats={profile.stats} /> : null}
+      {profile.stats?.length ? <Stats stats={profile.stats} desk={desk} /> : null}
       {profile.bio ? (
         <p dir="auto" className={cn(pageSide, "max-w-prose text-body-lg text-balance text-creator-fg-muted", rise(2).className)} style={rise(2).style} {...aiText(profile, "bio")}>
           {profile.bio}
@@ -555,7 +595,7 @@ export function PosterHero({
       {actions(start ? "start" : "center", 3)}
       {socials ? (
         <div className={cn("pt-2", rise(3).className)} style={rise(3).style}>
-          <Socials block={socials} plain={plain} start={start} solid balance />
+          <Socials block={socials} plain={plain} start={start} solid balance desk={desk} />
         </div>
       ) : null}
     </>
@@ -632,20 +672,18 @@ export function PosterHero({
         className={cn(
           "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-xl",
           treatment === "duotone" && "isolate bg-creator-bg",
+          // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page),
+          // and never taller than the screen less the room above and below it (it crops around its focal point).
+          desk &&
+            "@work:col-span-6 @work:col-start-7 @work:row-span-4 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
         )}
       >
         <MediaImage
           src={photo.src} focal={photo.focal}
           alt={photo.alt}
-          sizes={mediaSizes.column}
+          sizes={desk ? deskSizes.heroPhoto : mediaSizes.column}
           priority={!preview}
-          className={
-            treatment === "duotone"
-              ? cn("grayscale contrast-125", photo.tone === "light" ? "mix-blend-multiply" : "mix-blend-screen")
-              : treatment === "mono"
-                ? "grayscale"
-                : undefined
-          }
+          className={heroTone(treatment, photo.tone)}
         />
         {/* A moving picture plays over the photo (the photo is its poster and its still version). */}
         {profile.motion ? <HeroMotion src={profile.motion.src} className={treatment === "mono" ? "grayscale" : undefined} /> : null}
@@ -654,13 +692,25 @@ export function PosterHero({
 
   const below = treatment === "halo" || treatment === "inset" || treatment === "frame" || treatment === "arch";
   return (
-    <header className={cn("poster-hero-timeline grid", start ? "justify-items-stretch" : "justify-items-center text-center", wideInset && "@work:grid-cols-12 @work:items-end @work:gap-x-6 @work:pt-16")}>
+    <header
+      className={cn(
+        "poster-hero-timeline grid",
+        start ? "justify-items-stretch" : "justify-items-center text-center",
+        wideInset && "@work:grid-cols-12 @work:items-end @work:gap-x-6 @work:pt-16",
+        // A canvas page (ADR 0093): the hero's twelve columns and four rows, shared with the opening links
+        // the page sets under the words (rows: room, words, links, room, so the two stand level with the
+        // photo's middle). The header keeps its box: the bar and the fade still follow it.
+        desk && "@work:col-span-12 @work:col-start-1 @work:row-span-4 @work:row-start-1 @work:grid-cols-subgrid @work:grid-rows-subgrid @work:justify-items-stretch @work:text-start",
+      )}
+    >
       {media}
       <div
         className={cn(
           "relative grid gap-3 px-creator-gutter",
           start ? "justify-items-start text-start @prose:px-0" : "justify-items-center",
           below ? "pt-6" : treatment === "logo" && profile.logo ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
+          // A canvas page: the words in the first five columns, beside the photo.
+          desk && "@work:col-span-5 @work:col-start-1 @work:row-start-2 @work:mt-0 @work:justify-items-start @work:px-0",
           // Folio on the wide canvas (C-06): the words in the first six columns, at the picture's foot.
           wideInset && "@work:col-span-6 @work:col-start-1 @work:row-start-1 @work:pt-0 @work:pb-2",
         )}
@@ -718,4 +768,10 @@ export function PosterBar({
       </div>
     </div>
   );
+}
+
+/** The colour treatment of the hero photo: toned (duotone), grey (mono) or as it is. */
+function heroTone(treatment: string, tone: "light" | "dark" | undefined): string | undefined {
+  if (treatment === "duotone") return cn("grayscale contrast-125", tone === "light" ? "mix-blend-multiply" : "mix-blend-screen");
+  return treatment === "mono" ? "grayscale" : undefined;
 }

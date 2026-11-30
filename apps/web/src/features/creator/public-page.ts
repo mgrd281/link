@@ -1,5 +1,5 @@
 import { blockSchema, isBlockActive, NO_IMAGE, profileSchema, type Block, type Page } from "@linkyo/blocks";
-import { BUTTON_SHAPES, BUTTON_STYLES, isTemplate, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
+import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { cache } from "react";
 
 import type { Legal } from "@/features/account/types";
@@ -129,6 +129,9 @@ export function parseTheme(raw: unknown): CreatorThemeConfig {
   // The one layout choice an owner makes: how a run of projects is shown.
   const projects = known(PROJECTS_STYLES, raw.projects);
   if (projects) theme.projects = projects;
+  // The canvas desktop layout (ADR 0093), kept when a prepared page is handed over; owners get no toggle yet.
+  const desktop = known(DESKTOP_STYLES, raw.desktop);
+  if (desktop) theme.desktop = desktop;
   return theme;
 }
 

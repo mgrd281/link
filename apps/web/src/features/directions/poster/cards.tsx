@@ -11,11 +11,15 @@ import { linkStyleClasses } from "@/features/creator/link-button";
 
 import { LinkGlyph, MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { deskRow, deskSizes } from "../shared/platforms";
+import { RailButtons } from "../shared/rail-buttons";
+import { ScrollRegion } from "../shared/scroll-region";
 import { linkGlyph } from "../shared/link-icons";
 import { providerOf } from "../shared/providers";
+import { brandColumns, DESK_COLUMNS, galleryDesk, productColumns, SHORTS_ROW, videoDesk } from "./desk";
 import { LiveNextRow } from "./live";
 import { linkDestination, RAIL_THRESHOLD, type RowBlock } from "./sections";
-import { cardHover, displayStyle, pageSide, pressable, railFrame, railTrack, type HeadingTag } from "./styles";
+import { cardHover, deskZoom, displayStyle, pageSide, pressable, railFrame, railTrack, type HeadingTag } from "./styles";
 
 /** Paid or commission links are labelled as advertising (DE: "Anzeige"). */
 export function AdLabel({ className }: { className?: string }) {
@@ -221,8 +225,9 @@ export function VideoFeature({ video }: { video: BlockOf<"video"> | undefined })
  * Two or more videos: a swipeable shelf. Titles sit under the frames (thumbnails often carry their
  * own lettering), with the duration on the frame — like a streaming app's row.
  */
-export function VideoRail({ videos }: { videos: BlockOf<"video">[] }) {
+export function VideoRail({ videos, desk = false }: { videos: BlockOf<"video">[]; /** A canvas page (ADR 0093): a feature or a grid from layout.work. */ desk?: boolean | undefined }) {
   const t = useTranslations("creator");
+  if (desk) return <VideoDesk videos={videos} />;
   return (
     <div role="region" aria-label={t("scroller", { title: t("videos") })} tabIndex={0} className={railFrame}>
       <ul className={cn("flex gap-3", railTrack)}>
@@ -251,54 +256,179 @@ export function VideoRail({ videos }: { videos: BlockOf<"video">[] }) {
   );
 }
 
+/**
+ * Videos on a canvas page (ADR 0093). Below layout.work the same shelf as everywhere; from there a mouse
+ * cannot swipe, so the run stands across the canvas (`videoDesk`): a highlighted first video as a
+ * feature, its player in eight columns and its title beside it, the others in an even row under it; or
+ * an even row; a run that fits no row keeps the shelf, with buttons. A grid that does not scroll is no
+ * scroll region (ScrollRegion drops the role and the tab stop).
+ */
+function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
+  const t = useTranslations("creator");
+  const plan = videoDesk(videos.length, videos[0]?.highlight === true);
+  const label = t("scroller", { title: t("videos") });
+  // Every card is the shelf's small card below layout.work. From there the lead is the full player card
+  // (large play button, the whole question before loading; `lead` adds only @work classes), and the
+  // row's tiles stay small, a row of four with the question set tight, and give their titles a third line.
+  const item = (video: BlockOf<"video">, lead: boolean, sizes: string, tight: boolean) => (
+    <>
+      <ClickToLoad
+        compact
+        {...(lead ? { lead } : {})}
+        {...(tight ? { tight } : {})}
+        provider={providerName(video)}
+        url={video.url}
+        playback={video.playback}
+        title={video.title}
+        className={cn("aspect-video rounded-creator-card", lead && "@work:col-span-8")}
+        poster={<MediaImage src={video.poster.src} focal={video.poster.focal} alt="" sizes={sizes} />}
+      >
+        {video.duration ? (
+          lead ? (
+            <Duration seconds={video.duration} />
+          ) : (
+            <span aria-hidden className="absolute end-2 bottom-2">
+              <Duration seconds={video.duration} />
+            </span>
+          )
+        ) : null}
+      </ClickToLoad>
+      <p
+        dir="auto"
+        className={cn(pageSide, "line-clamp-2 text-body leading-snug font-semibold", lead ? "@work:col-span-4 @work:line-clamp-4 @work:pb-1 @work:text-h3" : "@work:line-clamp-3")}
+      >
+        {video.title}
+      </p>
+    </>
+  );
+  if (plan.kind === "rail") {
+    return (
+      <div data-rail-group className="grid min-w-0 gap-3">
+        <div role="region" aria-label={label} tabIndex={0} className={railFrame}>
+          <ul data-rail-track className={cn("flex gap-3", railTrack)}>
+            {videos.map((video) => (
+              <li key={video.id} data-block={video.id} className="grid w-4/5 shrink-0 snap-start content-start gap-3 @prose:w-3/4 @work:w-[calc((100%-3*var(--spacing-3))/3.25)]">
+                {item(video, false, deskRow(3, "6", mediaSizes.column), false)}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <RailButtons from="work" />
+      </div>
+    );
+  }
+  const feature = plan.kind === "feature";
+  return (
+    <ScrollRegion label={label} className={cn(railFrame, "@work:overflow-visible")}>
+      <ul data-scroll-track className={cn("flex gap-3", railTrack, "@work:grid @work:gap-x-6 @work:gap-y-8 @work:overflow-visible @work:pb-0", DESK_COLUMNS[plan.columns])}>
+        {videos.map((video, index) => {
+          const lead = feature && index === 0;
+          return (
+            <li
+              key={video.id}
+              data-block={video.id}
+              className={cn("grid w-4/5 shrink-0 snap-start content-start gap-3 @prose:w-3/4 @work:w-auto", lead && "@work:col-span-full @work:grid-cols-12 @work:items-end @work:gap-x-6")}
+            >
+              {item(video, lead, lead ? deskSizes.leadVideo : deskRow(plan.columns, "6", mediaSizes.column), !lead && plan.columns === 4)}
+            </li>
+          );
+        })}
+      </ul>
+    </ScrollRegion>
+  );
+}
+
 /** Vertical clips: poster, platform mark, view count, title underneath. */
-export function ShortsRail({ block }: { block: BlockOf<"shorts"> }) {
+export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; /** A canvas page (ADR 0093): six to a row from layout.work, a longer row with buttons. */ desk?: boolean | undefined }) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
-  return (
-    <div role="region" aria-label={t("scroller", { title: block.title ?? t("videos") })} tabIndex={0} className={railFrame}>
-      <ul className={cn("flex gap-2", railTrack)}>
-        {block.items.map((item) => (
-          <li key={item.url} className="grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3">
-            <ClickToLoad
-              compact
-              marked
-              provider={providerOf(item.url) ?? "YouTube"}
-              url={item.url}
-              title={item.title}
-              className="aspect-short rounded-creator-card"
-              poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={mediaSizes.third} />}
-            >
-              <span aria-hidden className="absolute end-2 top-2 grid size-control-sm place-items-center rounded-full bg-creator-glass text-creator-fg backdrop-blur-glass">
-                <PlatformIcon icon={siYoutubeshorts} size="sm" />
+  const label = t("scroller", { title: block.title ?? t("videos") });
+  // A canvas page (ADR 0093): six stand whole across the canvas, so up to six the row is a scroll region
+  // only while it scrolls (ScrollRegion: below layout.work, as on every page), and from there no screen
+  // reader hears of a scrollable row. A longer row shows six and a half, so the cut card says there is
+  // more; every short is a button, so it needs no stop of its own (Tab walks the cards and brings each
+  // whole into view; the buttons page it), and the list keeps the row's name. The list keeps 4 px around
+  // its cards, so their focus rings are never cut.
+  const pages = block.items.length > SHORTS_ROW;
+  const scrolls = desk && !pages;
+  const track = (
+    <ul
+      {...(desk ? (pages ? { "data-rail-track": "", "aria-label": label } : { "data-scroll-track": "" }) : {})}
+      className={desk ? cn("flex gap-2", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1") : cn("flex gap-2", railTrack)}
+    >
+      {block.items.map((item) => (
+        <li
+          key={item.url}
+          className={cn(
+            "grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3",
+            desk && (pages ? "@work:w-[calc((100%-6*var(--spacing-2))/6.5)]" : "@work:w-[calc((100%-5*var(--spacing-2))/6)]"),
+          )}
+        >
+          <ClickToLoad
+            compact
+            marked
+            provider={providerOf(item.url) ?? "YouTube"}
+            url={item.url}
+            title={item.title}
+            className="aspect-short rounded-creator-card"
+            poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={desk ? deskRow(SHORTS_ROW, "2", mediaSizes.third) : mediaSizes.third} />}
+          >
+            <span aria-hidden className="absolute end-2 top-2 grid size-control-sm place-items-center rounded-full bg-creator-glass text-creator-fg backdrop-blur-glass">
+              <PlatformIcon icon={siYoutubeshorts} size="sm" />
+            </span>
+            {item.views ? (
+              <span className="absolute start-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-medium whitespace-nowrap text-creator-fg backdrop-blur-glass">
+                <Icon icon={Eye} size="sm" />
+                {f.compact(item.views)}
+                <span className="sr-only">{t("views", { count: f.compact(item.views) })}</span>
               </span>
-              {item.views ? (
-                <span className="absolute start-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-medium whitespace-nowrap text-creator-fg backdrop-blur-glass">
-                  <Icon icon={Eye} size="sm" />
-                  {f.compact(item.views)}
-                  <span className="sr-only">{t("views", { count: f.compact(item.views) })}</span>
-                </span>
-              ) : null}
-            </ClickToLoad>
-            <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium")}>{item.title}</p>
-          </li>
-        ))}
-      </ul>
+            ) : null}
+          </ClickToLoad>
+          <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{item.title}</p>
+        </li>
+      ))}
+    </ul>
+  );
+  const rail = scrolls ? (
+    <ScrollRegion label={label} className={railFrame}>
+      {track}
+    </ScrollRegion>
+  ) : (
+    <div {...(desk ? {} : { role: "region", "aria-label": label, tabIndex: 0 })} className={railFrame}>
+      {track}
+    </div>
+  );
+  if (!desk) return rail;
+  return (
+    <div data-rail-group className="grid min-w-0 gap-3">
+      {rail}
+      {/* Six fit the canvas: only a longer row needs back and forward. */}
+      {pages ? <RailButtons from="work" /> : null}
     </div>
   );
 }
 
-export function ProductGrid({ products, surface }: { products: BlockOf<"product">[]; surface: string }) {
+export function ProductGrid({
+  products,
+  surface,
+  desk = false,
+}: {
+  products: BlockOf<"product">[];
+  surface: string;
+  /** A canvas page (ADR 0093): from layout.work one row across the canvas (`productColumns`); the picture leans in under the pointer. */
+  desk?: boolean | undefined;
+}) {
   const locale = useLocale();
   const f = useCreatorFormat(locale);
+  const columns = productColumns(products.length);
   return (
-    <ul className="grid grid-cols-2 gap-3">
+    <ul className={desk ? cn("grid grid-cols-2 gap-3 @work:gap-6", DESK_COLUMNS[columns]) : "grid grid-cols-2 gap-3"}>
       {products.map((product) => (
         <li key={product.id} data-block={product.id} className="min-w-0">
-          <a href={product.url} className={cn("grid h-full content-start overflow-hidden rounded-creator-card", surface, pressable)}>
-            <span className="relative aspect-square">
-              <MediaImage src={product.image.src} focal={product.image.focal} alt={product.image.alt} sizes={mediaSizes.half} />
+          <a href={product.url} className={cn("grid h-full content-start overflow-hidden rounded-creator-card", surface, pressable, desk && "group")}>
+            <span className={desk ? "relative aspect-square @work:overflow-hidden" : "relative aspect-square"}>
+              <MediaImage src={product.image.src} focal={product.image.focal} alt={product.image.alt} sizes={desk ? deskRow(columns, "6", mediaSizes.half) : mediaSizes.half} {...(desk ? { className: deskZoom } : {})} />
             </span>
             <span className="grid gap-1 p-3 @preview:p-4">
               <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body leading-snug font-semibold")}>{product.title}</span>
@@ -336,10 +466,11 @@ export function ProductRow({ product, surface }: { product: BlockOf<"product"> |
 }
 
 /** Partners, sponsors, teams: logo tiles. Two columns carry the role, three show the name only. */
-export function BrandGrid({ block }: { block: BlockOf<"brands"> }) {
+export function BrandGrid({ block, desk = false }: { block: BlockOf<"brands">; /** A canvas page (ADR 0093): from layout.work one row across the canvas (`brandColumns`). */ desk?: boolean | undefined }) {
   const wide = block.columns === 2;
+  const columns = brandColumns(block);
   return (
-    <ul className={cn("grid gap-3", wide ? "grid-cols-2" : "grid-cols-3")}>
+    <ul className={cn("grid gap-3", wide ? "grid-cols-2" : "grid-cols-3", desk && "@work:gap-6", desk && DESK_COLUMNS[columns])}>
       {block.items.map((item) => {
         const body = (
           <>
@@ -347,7 +478,7 @@ export function BrandGrid({ block }: { block: BlockOf<"brands"> }) {
               {/* A client without a logo among clients with one: its initials on a fill step, never a "missing picture" sign
                   (a public page drops logos kept on other hosts). A block without any logo is a list of names instead. */}
               {hasImage(item.logo) ? (
-                <MediaImage src={item.logo.src} alt="" sizes={wide ? mediaSizes.half : mediaSizes.third} />
+                <MediaImage src={item.logo.src} alt="" sizes={desk ? deskRow(columns, "6", wide ? mediaSizes.half : mediaSizes.third) : wide ? mediaSizes.half : mediaSizes.third} />
               ) : (
                 <Monogram name={item.name} className="bg-creator-surface-2 text-h2 text-creator-fg-muted" />
               )}
@@ -457,17 +588,17 @@ export function LiveRow({ block, surface }: { block: BlockOf<"live">; surface: s
   );
 }
 
-export function FeaturedCard({ block, surface }: { block: BlockOf<"card">; surface: string }) {
+export function FeaturedCard({ block, surface, desk = false }: { block: BlockOf<"card">; surface: string; /** A canvas page (ADR 0093): from layout.work the picture in seven columns, the words beside it; the picture leans in under the pointer. */ desk?: boolean | undefined }) {
   return (
-    <a href={block.url} className={cn("grid overflow-hidden rounded-creator-card", surface, pressable)}>
-      <span className="relative aspect-video">
-        <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={mediaSizes.column} />
+    <a href={block.url} className={cn("grid overflow-hidden rounded-creator-card", surface, pressable, desk && "group @work:grid-cols-12 @work:items-center")}>
+      <span className={desk ? "relative aspect-video @work:col-span-7 @work:overflow-hidden" : "relative aspect-video"}>
+        <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={desk ? deskSizes.card : mediaSizes.column} {...(desk ? { className: deskZoom } : {})} />
       </span>
-      <span className="grid gap-1 p-4 @prose:p-5">
-        <span dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-tight")} style={displayStyle}>
+      <span className={cn("grid gap-1 p-4 @prose:p-5", desk && "@work:col-span-5 @work:gap-3 @work:p-10")}>
+        <span dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-tight", desk && "@work:text-h2")} style={displayStyle}>
           {block.title}
         </span>
-        {block.description ? <span dir="auto" className={cn(pageSide, "text-body text-creator-fg-muted")}>{block.description}</span> : null}
+        {block.description ? <span dir="auto" className={cn(pageSide, "text-body text-creator-fg-muted", desk && "@work:text-body-lg")}>{block.description}</span> : null}
         {block.affiliate ? <AdLabel className="justify-self-start text-creator-fg-muted" /> : null}
       </span>
     </a>
@@ -490,5 +621,49 @@ export function NewsletterCard({ block, surface, heading: Heading }: { block: Bl
       </div>
       <NewsletterForm />
     </section>
+  );
+}
+
+/**
+ * A gallery on a canvas page (ADR 0093). Below layout.work the phone's sideways rail; from there a
+ * mouse cannot swipe, so pictures that fit stand in a grid across the canvas (`galleryDesk`): five or
+ * nine as a bento with the first across two columns and two rows. A grid that does not scroll is no
+ * scroll region. Counts that fit no grid keep the rail, with buttons.
+ */
+export function DeskGallery({ block, label }: { block: BlockOf<"gallery">; label: string }) {
+  const plan = galleryDesk(block.images.length);
+  const frame = cn(railFrame, "snap-x scroll-px-creator-gutter overflow-x-auto @prose:scroll-px-0");
+  if (plan.kind === "rail") {
+    return (
+      <div data-rail-group className="grid min-w-0 gap-3">
+        <div role="region" aria-label={label} tabIndex={0} data-rail-track className={frame}>
+          <ul className="flex gap-2 px-creator-gutter @prose:px-0">
+            {block.images.map((image) => (
+              <li key={image.src} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-creator-card @work:w-[calc((100%-3*var(--spacing-2))/4.25)]">
+                <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={deskRow(4, "2", mediaSizes.half)} />
+              </li>
+            ))}
+          </ul>
+        </div>
+        {block.images.length > 4 ? <RailButtons from="work" /> : null}
+      </div>
+    );
+  }
+  return (
+    <ScrollRegion label={label} className={cn(frame, "@work:overflow-visible")}>
+      <ul className={cn("flex gap-2 px-creator-gutter @prose:px-0 @work:grid @work:gap-2", DESK_COLUMNS[plan.columns])}>
+        {block.images.map((image, index) => {
+          const lead = plan.lead && index === 0;
+          return (
+            <li
+              key={image.src}
+              className={cn("relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-creator-card @work:w-auto", lead && "@work:col-span-2 @work:row-span-2 @work:aspect-auto")}
+            >
+              <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={lead ? deskSizes.bentoLead : plan.lead ? deskSizes.bentoTile : deskRow(plan.columns, "2", mediaSizes.half)} />
+            </li>
+          );
+        })}
+      </ul>
+    </ScrollRegion>
   );
 }

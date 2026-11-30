@@ -97,6 +97,8 @@ export function ClickToLoadIsland({
   children,
   compact = false,
   marked = false,
+  lead = false,
+  tight = false,
   url,
   playback = "inline",
 }: {
@@ -110,6 +112,14 @@ export function ClickToLoadIsland({
   children?: ReactNode;
   compact?: boolean;
   marked?: boolean;
+  /**
+   * A canvas page's highlighted first video (ADR 0093), always with `compact`: the small card below
+   * layout.work, the full card from there (the large play button, the sentence at its foot, the whole
+   * question). Only `@work` classes tell them apart, so narrower screens draw the small card's pixels.
+   */
+  lead?: boolean;
+  /** A very small card (ADR 0093): from layout.work the question before loading sits tighter, so it fits a 262 × 147 tile. */
+  tight?: boolean;
 }) {
   const t = useTranslations("creator");
   const [step, setStep] = useState<"idle" | "ask" | "play">("idle");
@@ -131,7 +141,7 @@ export function ClickToLoadIsland({
         className={cx(
           "grid place-items-center rounded-full bg-creator-accent text-creator-accent-fg",
           "transition-[scale] duration-standard ease-standard group-hover/video:scale-lift motion-reduce:transition-none",
-          compact ? "size-control-md" : "size-control-xl",
+          compact ? (lead ? "size-control-md @work:size-control-xl" : "size-control-md") : "size-control-xl",
         )}
       >
         {icons.play}
@@ -154,9 +164,9 @@ export function ClickToLoadIsland({
             {theirs ? t.rich("opensOn", { provider, bdi }) : t("opensLink")}
             {icons.external}
           </span>
-          {compact ? null : children}
+          {compact ? (lead ? <span className="hidden @work:contents">{children}</span> : null) : children}
         </span>
-        {compact ? children : null}
+        {compact ? (lead ? <span aria-hidden className="absolute end-2 bottom-2 @work:hidden">{children}</span> : children) : null}
       </a>
     );
   }
@@ -203,11 +213,11 @@ export function ClickToLoadIsland({
           {poster}
         </span>
         <span aria-hidden className="absolute inset-0 bg-creator-bg opacity-secondary" />
-        <div role="group" aria-labelledby={`${askId}-title`} className="relative grid place-content-center justify-items-center gap-2 p-4 text-center">
+        <div role="group" aria-labelledby={`${askId}-title`} className={tight ? "relative grid place-content-center justify-items-center gap-2 p-4 text-center @work:gap-1 @work:p-2" : "relative grid place-content-center justify-items-center gap-2 p-4 text-center"}>
           <p id={`${askId}-title`} className="text-small font-semibold text-creator-fg">
             {t.rich("askTitle", { provider, bdi })}
           </p>
-          {compact ? null : <p className="max-w-prose text-caption text-creator-fg-muted">{t.rich("askBody", { provider, bdi })}</p>}
+          {compact && !lead ? null : <p className={cx("max-w-prose text-caption text-creator-fg-muted", lead && "hidden @work:block")}>{t.rich("askBody", { provider, bdi })}</p>}
           <button
             ref={loadButton}
             type="button"
@@ -216,12 +226,15 @@ export function ClickToLoadIsland({
           >
             {t("askLoad")}
           </button>
-          {compact ? null : (
+          {compact && !lead ? null : (
             <a
               href={youtubeWatchUrl(video)}
               target="_blank"
               rel="noopener"
-              className="inline-flex min-h-touch-target items-center gap-1 rounded-xs px-2 text-caption font-semibold text-creator-fg hover:text-creator-fg-muted focus-visible:focus-ring"
+              className={cx(
+                lead ? "hidden @work:inline-flex" : "inline-flex",
+                "min-h-touch-target items-center gap-1 rounded-xs px-2 text-caption font-semibold text-creator-fg hover:text-creator-fg-muted focus-visible:focus-ring",
+              )}
             >
               {t.rich("askOpen", { provider, bdi })}
               {icons.external}
@@ -250,19 +263,20 @@ export function ClickToLoadIsland({
           className={cx(
             "absolute top-2 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-semibold text-creator-fg backdrop-blur-glass",
             preview ? "end-2" : "start-2",
+            lead && "@work:hidden",
           )}
         >
           {t.rich("fromProvider", { provider, bdi })}
         </span>
       ) : null}
-      {!compact ? (
-        <span className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 text-caption">
+      {/* A lead (canvas page) is the small card below layout.work and the full card from there. */}
+      {!compact || lead ? (
+        <span className={cx("absolute inset-x-3 bottom-3", lead ? "hidden @work:flex" : "flex", "items-center justify-between gap-2 text-caption")}>
           {allowed ? <span /> : fromChip}
           {children}
         </span>
-      ) : (
-        children
-      )}
+      ) : null}
+      {compact ? (lead ? <span aria-hidden className="absolute end-2 bottom-2 @work:hidden">{children}</span> : children) : null}
     </button>
   );
 }

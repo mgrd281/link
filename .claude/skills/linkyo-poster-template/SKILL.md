@@ -32,6 +32,20 @@ and motion as layout options).
 | Example page | a `LOOKS` entry with `template: "<id>"` plus a page in `catalog-*.ts` (see `linkyo-example-page`) |
 | Decision | `docs/DECISIONS/00NN-*.md` + a row in its README, and a row in ADR 0012's table |
 
+## Canvas desktop (ADR 0093)
+
+- `desktop: "canvas"` (theme key, `DesktopStyle`) gives a link-in-bio page the portfolio's division of the
+  wide canvas from `@work`: the words and opening links beside a large photo, then every section across the
+  canvas under a numbered hairline, its media in grids. Set it on a page's theme (the pilot: Elijah Buchan's
+  registry entry) or, after the rollout checks in ADR 0093, in a template's tokens. `canvasDesktop()` in
+  `poster/desk.ts` draws it only on the column canvas with a portrait, mono or duotone hero and no signposts.
+- Every class it adds is gated on the canvas (`desk` in the renderer and on the cards); run
+  `markup-golden.test.ts`: every other page's markup must stay as it was. Never run Prettier on a renderer
+  file you only meant to edit: its Tailwind plugin reorders class strings and changes every page's markup.
+- Below `@work` a canvas page must draw the column's pixels. A JS prop (an island's `compact`, a `tight`)
+  applies at every width, so a desktop-only look goes through `@work` classes (`ClickToLoad`'s `lead`).
+  Prove it against the column render of the same page, not against an earlier canvas build.
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

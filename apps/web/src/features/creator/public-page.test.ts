@@ -76,6 +76,13 @@ describe("what visitors see", () => {
     expect(toPublicPage({ page: page([]), theme: { template: "werkbogen", projects: "rail", canvas: "column" } }, NOW)?.theme).toEqual({ template: "werkbogen", projects: "rail" });
   });
 
+  it("keeps the canvas desktop layout of a handed-over page (ADR 0093)", () => {
+    expect(parseTheme({ template: "atelier", desktop: "canvas" })).toEqual({ template: "atelier", desktop: "canvas" });
+    expect(parseTheme({ desktop: "column" })).toEqual({ desktop: "column" });
+    expect(parseTheme({ desktop: "spread" })).toEqual({});
+    expect(toPublicPage({ page: page([]), theme: { template: "atelier", desktop: "canvas" } }, NOW)?.theme).toEqual({ template: "atelier", desktop: "canvas" });
+  });
+
   it("never shows a confidential client's name", () => {
     const project = (extra: Partial<Extract<Block, { type: "project" }>>): Block => ({ id: "p", type: "project", slug: "kraftwerk", title: "Kraftwerk", summary: "A control room.", visible: true, highlight: false, ...extra });
     // A block that carries both cannot be saved through the schema; if one reaches the filter, the name goes.

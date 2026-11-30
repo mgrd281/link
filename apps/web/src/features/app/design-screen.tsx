@@ -117,7 +117,10 @@ export function DesignScreen() {
     bring(group);
   };
   const templateColor = () => setTheme({ accent: undefined, neutral: undefined, tint: undefined });
-  const customized = Object.keys(theme).some((key) => key !== "template");
+  // The canvas desktop (ADR 0093) is a page setting without a control here: it is no customisation, and
+  // picking a look or resetting keeps it.
+  const customized = Object.keys(theme).some((key) => key !== "template" && key !== "desktop");
+  const kept = theme.desktop ? { desktop: theme.desktop } : {};
   const mode: Mode = resolved.palette.mode;
   const accent = theme.accent?.toUpperCase();
   const named: SwatchName | undefined = SWATCHES.find((swatch) => swatch.hex === accent)?.name;
@@ -126,7 +129,7 @@ export function DesignScreen() {
   const pickTemplate = (template: CreatorTemplateId) => {
     // Every preview re-renders the whole page: the tap paints first and the new look follows (INP).
     startTransition(() => {
-      dispatch({ type: "theme", theme: { template } });
+      dispatch({ type: "theme", theme: { template, ...kept } });
     });
     // A new look shows from its top: the name, the portrait, the way it opens.
     bring("look");
@@ -310,7 +313,7 @@ export function DesignScreen() {
               icon={RotateCcw}
               onClick={() => {
                 const before = doc;
-                dispatch({ type: "theme", theme: { template: theme.template } });
+                dispatch({ type: "theme", theme: { template: theme.template, ...kept } });
                 bring("look");
                 toast({ title: t("resetDone"), undoable: { before, latestOnly: true }, action: { label: t("undo"), onAction: () => dispatch({ type: "undo" }) } });
               }}

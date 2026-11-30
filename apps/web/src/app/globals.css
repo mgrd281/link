@@ -117,6 +117,15 @@
     }
   }
 
+  /* A canvas creator page while the privacy bar is up (ADR 0093): a control reached by Tab stops above
+     the bar, never under it (WCAG 2.4.11). Wide screens only, where the canvas begins (layout.work is
+     between lg and desk; the column page between lg and layout.work gets the same room). */
+  html:has([data-desktop="canvas"]):has([data-privacy-notice="bar"]) {
+    @variant lg {
+      scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4) + env(safe-area-inset-bottom));
+    }
+  }
+
   /* Wide screens: each dashboard screen has a sticky 64 px toolbar (data-app-toolbar); a focused
      control scrolls clear of it (WCAG 2.4.11). */
   html:has([data-app-toolbar]) {

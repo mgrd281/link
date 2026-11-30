@@ -170,6 +170,9 @@ describe("import", () => {
     expect(imported({ template: "tiefdruck", projects: "bento", buttonShape: "pill" })).toEqual({ template: "tiefdruck", projects: "bento", buttonShape: "pill" });
     expect(imported({ template: "tiefdruck", projects: "masonry" })).toEqual({ template: "tiefdruck" });
     expect(imported({ projects: 3 })).toEqual({});
+    // The canvas desktop layout (ADR 0093) survives an export and an import.
+    expect(imported({ template: "atelier", desktop: "canvas" })).toEqual({ template: "atelier", desktop: "canvas" });
+    expect(imported({ template: "atelier", desktop: "spread" })).toEqual({ template: "atelier" });
     // What comes back resolves to the layout the owner chose, not to the template's own.
     expect(resolveCreatorTheme(imported({ template: "tiefdruck", projects: "bento" })).layout.projects).toBe("bento");
     expect(resolveCreatorTheme({ template: "tiefdruck" }).layout.projects).toBe("list");

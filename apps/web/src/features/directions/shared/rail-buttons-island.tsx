@@ -20,7 +20,7 @@ const BUTTON =
  * show once script runs and only when the row has more than fits. Phones swipe and see none. The
  * chevrons are drawn where the page is rendered (`./rail-buttons.tsx`).
  */
-export function RailButtonsIsland({ back, on }: { back: ReactNode; on: ReactNode }) {
+export function RailButtonsIsland({ back, on, from = "prose" }: { back: ReactNode; on: ReactNode; /** From the reading column (default) or from layout.work (a canvas page, ADR 0093). */ from?: "prose" | "work" | undefined }) {
   const t = useTranslations("creator.portfolio");
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{ start: boolean; end: boolean; scrolls: boolean } | null>(null);
@@ -35,11 +35,20 @@ export function RailButtonsIsland({ back, on }: { back: ReactNode; on: ReactNode
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     element.addEventListener("scroll", measure, { passive: true });
+    // A canvas page's rows (ADR 0093): a card reached by Tab comes whole into view, not as a sliver at the
+    // edge (WCAG 2.4.12); at once with reduced motion.
+    const reveal = (event: FocusEvent) => {
+      if (!(event.target instanceof HTMLElement)) return;
+      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+      event.target.closest("li")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+    };
+    if (from === "work") element.addEventListener("focusin", reveal);
     return () => {
       observer.disconnect();
       element.removeEventListener("scroll", measure);
+      element.removeEventListener("focusin", reveal);
     };
-  }, []);
+  }, [from]);
 
   const page = (direction: 1 | -1) => {
     const element = rail();
@@ -54,7 +63,7 @@ export function RailButtonsIsland({ back, on }: { back: ReactNode; on: ReactNode
 
   const shown = state?.scrolls === true;
   return (
-    <div ref={box} data-rail-buttons className={cx("hidden justify-end gap-2 @prose:flex", !shown && "invisible")}>
+    <div ref={box} data-rail-buttons className={cx(from === "work" ? "hidden justify-end gap-2 @work:flex" : "hidden justify-end gap-2 @prose:flex", !shown && "invisible")}>
       <button type="button" onClick={() => !state?.start && page(-1)} aria-label={t("railBack")} aria-disabled={!shown || state.start || undefined} className={BUTTON}>
         {back}
       </button>
