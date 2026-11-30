@@ -214,7 +214,7 @@ const COPY: Record<Locale, Copy> = {
     statLabels: ["متابع", "إعجاب على TikTok", "متابعو العلامة"],
     heroAlt: "إيلايجا بوكان بسترة مطر كحلية مبللة على الشاطئ وقت الغروب",
     shop: { title: "تسوّق من BUCHAN", subtitle: "سترات مطر تتفاعل مع الماء والمزيد" },
-    club: { title: "انضم إلى Members Club", subtitle: "مجاناً · الكود WELCOME10", badge: "−10%" },
+    club: { title: "انضم إلى نادي الأعضاء", subtitle: "مجاناً · الكود WELCOME10", badge: "−10%" },
     bestsellers: "الأكثر مبيعاً",
     products: ["سترة المطر", "فليس بوجهين", "سترة الفهد المنفوخة", "قبعة بوجهين"],
     productAlts: [

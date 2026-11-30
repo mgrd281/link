@@ -59,3 +59,16 @@ distinctive and very modern, 10 of 10, the best possible level, user experience 
 - arrow keys, Home and End walk the faces and wrap;
 - Arabic mirrors;
 - axe.
+
+## Update, 30 Nov 2026: a tenth page, a prepared preview
+
+The founder asked to show Elijah Buchan's page (founder of the clothing brand BUCHAN, who works with Linkyo)
+in the gallery and in the hero deck.
+
+- The deck holds ten pages. His is second, right after Taylor Swift: light cream (Atelier) between two dark pages.
+- It is not a concept page but a prepared preview (`features/previews/elijah.ts`): its chip says "Preview"
+  (`deck.previewTag`) instead of "Concept" (`PREVIEW_SHOTS` in `features/marketing/examples.ts`). The note under the
+  deck now says that Linkyo is not affiliated with the people on the concept pages.
+- Its page exists in German, English and Arabic, like the concept pages, so the deck shows the visitor's language.
+- One round now takes ten pages (about 90 seconds); the other rules above hold.
+

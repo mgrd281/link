@@ -95,24 +95,24 @@ test.describe("marketing home", () => {
     await expect(page.getByRole("button", { name: /^(Pause|Play) the template strip$/ })).toHaveCount(0);
   });
 
-  test("nine pages take turns, three in view; the one in front scrolls by itself; a face brings any page forward", async ({ page }) => {
+  test("ten pages take turns, three in view; the one in front scrolls by itself; a face brings any page forward", async ({ page }) => {
     const deck = page.getByRole("region", { name: "Example pages" });
     const tabs = deck.getByRole("tab");
-    // Nine pages, one face each (the face is the tab, the name its label).
-    await expect(tabs).toHaveCount(9);
+    // Ten pages, one face each (the face is the tab, the name its label).
+    await expect(tabs).toHaveCount(10);
     await expect(deck.getByRole("tab", { name: "Taylor Swift" })).toHaveAttribute("aria-selected", "true");
     // No pause button: choosing a page stops the deck, it ends by itself after one round, and it
     // holds under the mouse or keyboard focus (WCAG 2.2.2).
     await expect(deck.getByRole("button", { name: /Pause|Play/ })).toHaveCount(0);
 
-    // Three pages are in view; the other six wait out of sight.
+    // Three pages are in view; the other seven wait out of sight.
     await expect(deck.locator('[data-slot="front"], [data-slot="next"], [data-slot="prev"]')).toHaveCount(3);
     const waiting = deck.locator('[data-slot="after"], [data-slot="before"]');
-    await expect(waiting).toHaveCount(6);
+    await expect(waiting).toHaveCount(7);
     await expect(waiting.first()).toHaveCSS("opacity", "0");
     await expect(waiting.first()).toBeHidden();
     // Their pictures are fetched ahead, once the first is there: a chosen page shows at once.
-    await expect(deck.locator('[role="tabpanel"] img')).toHaveCount(9);
+    await expect(deck.locator('[role="tabpanel"] img')).toHaveCount(10);
 
     // The chip above the page in front is the link to it. Pages of well-known people are unofficial
     // concept pages: the chip shows the address with a "Concept" tag, and a note below says so too.
@@ -136,8 +136,12 @@ test.describe("marketing home", () => {
     await tour.evaluate((picture) => {
       for (const animation of picture.getAnimations()) animation.finish();
     });
-    await expect(deck.getByRole("tab", { name: "Cristiano Ronaldo" })).toHaveAttribute("aria-selected", "true");
-    await expect(deck.getByRole("link", { name: /View page, Cristiano Ronaldo/ })).toBeVisible();
+    // Second comes Elijah Buchan's prepared preview: a creator who works with Linkyo, tagged "Preview".
+    await expect(deck.getByRole("tab", { name: "Elijah Buchan" })).toHaveAttribute("aria-selected", "true");
+    const preview = deck.getByRole("link", { name: /View page, Elijah Buchan/ });
+    await expect(preview).toHaveAttribute("href", "/en/p/elijahbuchan");
+    await expect(preview).toContainText("Preview");
+    await expect(preview).not.toContainText("Concept");
 
     // Choosing a face stops the deck for good: nothing scrolls or changes on its own any more.
     await deck.getByRole("tab", { name: "Elon Musk" }).click();
@@ -152,8 +156,8 @@ test.describe("marketing home", () => {
     await expect(deck.locator("[data-ring][data-running]")).toHaveCount(0);
     // Arrow keys walk through the faces and wrap around at the ends.
     await deck.getByRole("tab", { name: "Elon Musk" }).press("End");
-    await expect(tabs.nth(8)).toBeFocused();
-    await tabs.nth(8).press("ArrowRight");
+    await expect(tabs.nth(9)).toBeFocused();
+    await tabs.nth(9).press("ArrowRight");
     await expect(tabs.nth(0)).toBeFocused();
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
 

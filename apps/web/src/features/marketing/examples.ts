@@ -42,6 +42,9 @@ import elonMuskEn from "@/assets/marketing/concepts/elon-musk.en.jpg";
 import jeffBezosAr from "@/assets/marketing/concepts/jeff-bezos.ar.jpg";
 import jeffBezosDe from "@/assets/marketing/concepts/jeff-bezos.de.jpg";
 import jeffBezosEn from "@/assets/marketing/concepts/jeff-bezos.en.jpg";
+import elijahBuchanAr from "@/assets/marketing/concepts/elijahbuchan.ar.jpg";
+import elijahBuchanDe from "@/assets/marketing/concepts/elijahbuchan.de.jpg";
+import elijahBuchanEn from "@/assets/marketing/concepts/elijahbuchan.en.jpg";
 import messiAr from "@/assets/marketing/concepts/messi.ar.jpg";
 import messiDe from "@/assets/marketing/concepts/messi.de.jpg";
 import messiEn from "@/assets/marketing/concepts/messi.en.jpg";
@@ -61,6 +64,7 @@ import alshamiFace from "@/assets/marketing/concepts/faces/alshami.jpg";
 import cristianoFace from "@/assets/marketing/concepts/faces/cristiano.jpg";
 import elonMuskFace from "@/assets/marketing/concepts/faces/elon-musk.jpg";
 import jeffBezosFace from "@/assets/marketing/concepts/faces/jeff-bezos.jpg";
+import elijahBuchanFace from "@/assets/marketing/concepts/faces/elijahbuchan.jpg";
 import messiFace from "@/assets/marketing/concepts/faces/messi.jpg";
 import moSalahFace from "@/assets/marketing/concepts/faces/mo-salah.jpg";
 import mrbeastFace from "@/assets/marketing/concepts/faces/mrbeast.jpg";
@@ -117,6 +121,8 @@ export type ExampleShot = keyof typeof EXAMPLE_SHOTS;
  */
 export const CONCEPT_SHOTS = {
   "taylor-swift": { de: taylorSwiftDe, en: taylorSwiftEn, ar: taylorSwiftAr },
+  // A prepared preview, not a concept page (the creator works with Linkyo): labelled "Preview" (PREVIEW_SHOTS).
+  elijahbuchan: { de: elijahBuchanDe, en: elijahBuchanEn, ar: elijahBuchanAr },
   cristiano: { de: cristianoDe, en: cristianoEn, ar: cristianoAr },
   "nadine-njeim": { de: nadineNjeimDe, en: nadineNjeimEn, ar: nadineNjeimAr },
   mrbeast: { de: mrbeastDe, en: mrbeastEn, ar: mrbeastAr },
@@ -130,11 +136,18 @@ export const CONCEPT_SHOTS = {
 export type ConceptShot = keyof typeof CONCEPT_SHOTS;
 
 /**
+ * Deck pages that are prepared previews of creators who work with Linkyo, not concept pages: their
+ * chip says "Preview" instead of "Concept", and their name comes from here (not from STARS).
+ */
+export const PREVIEW_SHOTS: Partial<Record<ConceptShot, string>> = { elijahbuchan: "Elijah Buchan" };
+
+/**
  * A face for each concept page, cut square from the page's own credited portrait (Al Shami: the
  * artwork of his official video, as on his page). They are the buttons under the hero's pages.
  */
 export const CONCEPT_FACES = {
   "taylor-swift": taylorSwiftFace,
+  elijahbuchan: elijahBuchanFace,
   cristiano: cristianoFace,
   "nadine-njeim": nadineNjeimFace,
   mrbeast: mrbeastFace,
