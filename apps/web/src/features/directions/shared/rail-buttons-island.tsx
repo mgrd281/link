@@ -20,7 +20,7 @@ const BUTTON =
  * show once script runs and only when the row has more than fits. Phones swipe and see none. The
  * chevrons are drawn where the page is rendered (`./rail-buttons.tsx`).
  */
-export function RailButtonsIsland({ back, on, from = "prose" }: { back: ReactNode; on: ReactNode; /** From the reading column (default) or from layout.work (a split page, ADR 0093). */ from?: "prose" | "work" | undefined }) {
+export function RailButtonsIsland({ back, on, from = "prose" }: { back: ReactNode; on: ReactNode; /** From the reading column (default) or from layout.work (a canvas page, ADR 0093). */ from?: "prose" | "work" | undefined }) {
   const t = useTranslations("creator.portfolio");
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{ start: boolean; end: boolean; scrolls: boolean } | null>(null);
@@ -35,7 +35,7 @@ export function RailButtonsIsland({ back, on, from = "prose" }: { back: ReactNod
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     element.addEventListener("scroll", measure, { passive: true });
-    // A split page's rows (ADR 0093): a card reached by Tab comes whole into view, not as a sliver at the
+    // A canvas page's rows (ADR 0093): a card reached by Tab comes whole into view, not as a sliver at the
     // edge (WCAG 2.4.12); at once with reduced motion.
     const reveal = (event: FocusEvent) => {
       if (!(event.target instanceof HTMLElement)) return;

@@ -129,7 +129,7 @@ export function parseTheme(raw: unknown): CreatorThemeConfig {
   // The one layout choice an owner makes: how a run of projects is shown.
   const projects = known(PROJECTS_STYLES, raw.projects);
   if (projects) theme.projects = projects;
-  // The split desktop layout (ADR 0093), kept when a prepared page is handed over; owners get no toggle yet.
+  // The canvas desktop layout (ADR 0093), kept when a prepared page is handed over; owners get no toggle yet.
   const desktop = known(DESKTOP_STYLES, raw.desktop);
   if (desktop) theme.desktop = desktop;
   return theme;

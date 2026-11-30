@@ -111,7 +111,7 @@ export function ClickToLoadIsland({
   children?: ReactNode;
   compact?: boolean;
   marked?: boolean;
-  /** A very small card (ADR 0093): the question before loading sits tighter, so it fits a 205 × 115 tile. */
+  /** A very small card (ADR 0093): the question before loading sits tighter, so it fits a 262 × 147 tile. */
   tight?: boolean;
 }) {
   const t = useTranslations("creator");

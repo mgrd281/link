@@ -105,8 +105,6 @@ public enum LinkyoTokens {
         public static let previewCompact: CGFloat = 320
         /// Max line length for long text.
         public static let prose: CGFloat = 640
-        /// The pinned profile column of a split creator page (layout.desktop "split", from layout.work; ADR 0093): profile + spacing 20 + prose = work. Gives w-profile; never use the @profile: container variant it also creates (it would fire at 400 px).
-        public static let profile: CGFloat = 400
         /// Menus and popovers (min width).
         public static let menu: CGFloat = 224
         /// The narrowest free space beside an open panel that toasts are placed in (a toast with an action needs it).

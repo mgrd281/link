@@ -81,7 +81,7 @@ export const railFrame = "-mx-creator-gutter min-w-0 rounded-creator-card focus-
 export const railTrack = "snap-x snap-mandatory scroll-px-creator-gutter overflow-x-auto px-creator-gutter pb-1 @prose:scroll-px-0 @prose:px-0";
 
 /**
- * A split page's picture under the pointer (ADR 0093): a product or the highlighted card leans in a
+ * A canvas page's picture under the pointer (ADR 0093): a product or the highlighted card leans in a
  * little, never with reduced motion. The picture's box clips it; its link carries `group`.
  */
 export const deskZoom = "@work:motion-safe:transition-[scale] @work:motion-safe:duration-slow @work:motion-safe:ease-standard @work:motion-safe:group-hover:scale-lift";

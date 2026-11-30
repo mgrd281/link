@@ -117,10 +117,10 @@
     }
   }
 
-  /* A split creator page while the privacy bar is up (ADR 0093): a control reached by Tab stops above
-     the bar, never under it (WCAG 2.4.11). Wide screens only, where the split begins (layout.work is
+  /* A canvas creator page while the privacy bar is up (ADR 0093): a control reached by Tab stops above
+     the bar, never under it (WCAG 2.4.11). Wide screens only, where the canvas begins (layout.work is
      between lg and desk; the column page between lg and layout.work gets the same room). */
-  html:has([data-desktop="split"]):has([data-privacy-notice="bar"]) {
+  html:has([data-desktop="canvas"]):has([data-privacy-notice="bar"]) {
     @variant lg {
       scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4) + env(safe-area-inset-bottom));
     }
@@ -309,42 +309,6 @@
 
     @media (prefers-reduced-motion: reduce) {
       animation-name: poster-hero-leave-still;
-    }
-  }
-}
-
-/* The profile column of a split creator page (layout.desktop "split", from layout.work; ADR 0093): pinned
-   beside the sections and never taller than the screen. Its photo gives up height first (PosterHero:
-   from 4:5 down to 2 × spacing 24); past that the column scrolls on its own. A page with players keeps
-   the privacy bar's band free from the first paint (data-notice; the bar is drawn in the browser only),
-   so nothing moves when it comes or goes. Very short screens (short:): it scrolls with the page. The
-   4 px inline padding keeps a full-width link's focus ring (2 + 2 px) inside the scroll box. */
-@utility poster-profile {
-  @variant @work {
-    position: sticky;
-    inset-block-start: 0;
-    align-self: start;
-    display: flex;
-    flex-direction: column;
-    max-block-size: 100dvh;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    margin-inline: calc(var(--spacing-1) * -1);
-    padding: var(--spacing-8) var(--spacing-1) var(--spacing-6);
-
-    /* stylelint-disable-next-line nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
-    &[data-notice] {
-      padding-block-end: calc(var(--spacing-6) + var(--spacing-control-lg));
-
-      /* Once the column scrolls on its own, a link reached by Tab stops above the bar (WCAG 2.4.11). */
-      scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4));
-    }
-
-    @variant short {
-      position: static;
-      max-block-size: none;
-      overflow-y: visible;
-      padding-block-end: var(--spacing-6);
     }
   }
 }

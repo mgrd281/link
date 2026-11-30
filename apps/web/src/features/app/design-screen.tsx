@@ -117,7 +117,7 @@ export function DesignScreen() {
     bring(group);
   };
   const templateColor = () => setTheme({ accent: undefined, neutral: undefined, tint: undefined });
-  // The split desktop (ADR 0093) is a page setting without a control here: it is no customisation, and
+  // The canvas desktop (ADR 0093) is a page setting without a control here: it is no customisation, and
   // picking a look or resetting keeps it.
   const customized = Object.keys(theme).some((key) => key !== "template" && key !== "desktop");
   const kept = theme.desktop ? { desktop: theme.desktop } : {};

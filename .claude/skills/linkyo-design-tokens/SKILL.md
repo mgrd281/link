@@ -215,10 +215,3 @@ pnpm --filter @linkyo/tokens test   # palette guard, AA checks, Arabic companion
 pnpm --filter @linkyo/ui test       # icons (mirroring, strokes, registry), kit components
 pnpm --filter @linkyo/config test   # lint rules, the lucide alias ban
 ```
-
-## Layout widths for the split desktop
-
-`layout.profile` (400 px) is the pinned profile column of a split creator page (ADR 0093):
-`profile + spacing 20 + prose = work`. Use `w-profile` or `var(--container-profile)`; never the `@profile:`
-container variant Tailwind also creates from it (it would fire at 400 px).
-

@@ -206,7 +206,7 @@ export interface PrivacyNoticeIcons {
  * filled with the creator's accent. Honest copy: there are no tracking cookies here. While the Linkyo
  * bar (dock) is shown under it, the bar sits right above it instead of covering it.
  */
-export function PrivacyNotice({ providers, icons, split = false }: { providers: string[]; icons: PrivacyNoticeIcons; /** A split page (ADR 0093): the row lines up with the canvas from layout.work. */ split?: boolean | undefined }) {
+export function PrivacyNotice({ providers, icons, canvas = false }: { providers: string[]; icons: PrivacyNoticeIcons; /** A canvas page (ADR 0093): the row lines up with the canvas from layout.work. */ canvas?: boolean | undefined }) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const choice = usePrivacyChoice();
@@ -312,7 +312,7 @@ export function PrivacyNotice({ providers, icons, split = false }: { providers: 
       {/* Room after the footer, so the bar never covers the page's last line. */}
       <div aria-hidden className="h-[calc(var(--spacing-control-lg)+env(safe-area-inset-bottom))]" />
       <section aria-label={t("privacyLabel")} data-privacy-notice="bar" className={noticeBar}>
-        <div className={split ? "mx-auto flex h-control-lg max-w-work items-center gap-2 px-3 @prose:px-creator-gutter @work:box-content" : "mx-auto flex h-control-lg max-w-work items-center gap-2 px-3 @prose:px-creator-gutter"}>
+        <div className={canvas ? "mx-auto flex h-control-lg max-w-work items-center gap-2 px-3 @prose:px-creator-gutter @work:box-content" : "mx-auto flex h-control-lg max-w-work items-center gap-2 px-3 @prose:px-creator-gutter"}>
           <p className="hidden min-w-0 flex-1 items-center gap-2 text-small font-semibold text-creator-accent-text @column-wide:flex">
             {icons.shield}
             <span className="truncate">{t("privacyTitle")}</span>

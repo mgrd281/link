@@ -70,12 +70,16 @@ const canvas = (share: number, phone: "100vw" | "50vw" | "80vw", column: number)
   `${narrow} ${phone}, (max-width: ${px(tokens.layout.work - 1)}) ${px(Math.round(tokens.layout.creator * column))}, ${px(Math.round(tokens.layout.work * share))}`;
 
 /**
- * `sizes` on a split page (ADR 0093): from layout.work the content column is layout.prose wide, and
- * each picture takes its share of it; below, the phone's value, so narrower screens pick the same file.
+ * `sizes` on a canvas page (ADR 0093): from layout.work the page is the wide canvas (layout.work wide),
+ * and each picture takes its share of it; below, the phone's value, so narrower screens pick the same file.
  */
-const prose = tokens.layout.prose;
-const gap = (key: "2" | "3") => tokens.spacing[key];
-const split = (width: number, phone: string): string => `(min-width: ${px(tokens.layout.work)}) ${px(Math.round(width))}, ${phone}`;
+const work = tokens.layout.work;
+const gap = (key: "2" | "6") => tokens.spacing[key];
+const atWork = (width: number, phone: string): string => `(min-width: ${px(work)}) ${px(Math.round(width))}, ${phone}`;
+/** `count` of the canvas's twelve columns (gap 6 between them). */
+const columns = (count: number): number => ((work - 11 * gap("6")) / 12) * count + (count - 1) * gap("6");
+/** One of `count` in a row across the canvas, `between` apart. */
+const share = (count: number, between: "2" | "6"): number => (work - (count - 1) * gap(between)) / count;
 
 /** `sizes` hints for next/image, derived from layout tokens (no raw lengths in components). */
 export const mediaSizes = {
@@ -140,22 +144,17 @@ export function LinkGlyph({ glyph, size = "md", className }: { glyph: LinkGlyphC
   return <LinkIconGlyph icon={glyph.icon} size={size} className={className} />;
 }
 
-export const splitSizes = {
-  /** Across the content column (a lead video, the highlighted card). */
-  column: split(prose, mediaSizes.column),
-  /** One of two (the bestsellers). */
-  half: split((prose - gap("3")) / 2, mediaSizes.half),
-  /** One of three under a lead video. */
-  videoThird: split((prose - 2 * gap("3")) / 3, mediaSizes.column),
-  /** A short: four and a quarter to a row. */
-  short: split((prose - 4 * gap("2")) / 4.25, mediaSizes.third),
-  /** The lookbook's bento: the lead (two columns and a gap of four) and a tile. */
-  bentoLead: split((prose - 3 * gap("2")) / 2 + gap("2"), mediaSizes.half),
-  bentoTile: split((prose - 3 * gap("2")) / 4, mediaSizes.half),
+export const deskSizes = {
+  /** The hero's photo: six of the twelve columns, beside the words. */
+  heroPhoto: atWork(columns(6), mediaSizes.column),
+  /** The highlighted card's picture: seven columns, its words beside it. */
+  card: atWork(columns(7), mediaSizes.column),
+  /** A highlighted first video: eight columns, its title beside it. */
+  leadVideo: atWork(columns(8), mediaSizes.column),
+  /** The lookbook's bento: the lead (two of four, and the gap between) and a tile. */
+  bentoLead: atWork(2 * share(4, "2") + gap("2"), mediaSizes.half),
+  bentoTile: atWork(share(4, "2"), mediaSizes.half),
 } as const;
 
-/** A video of a row of `columns` (gap 3) in the content column of a split page. */
-export const videoTile = (columns: number): string => split((prose - (columns - 1) * gap("3")) / columns, mediaSizes.column);
-
-/** A tile of an even grid of `columns` in the content column of a split page. */
-export const gridTile = (columns: number): string => split((prose - (columns - 1) * gap("2")) / columns, mediaSizes.half);
+/** One of `count` in a row across the canvas of a canvas page, `between` apart (gap 6 for cards, 2 for pictures). */
+export const deskRow = (count: number, between: "2" | "6", phone: string): string => atWork(share(count, between), phone);

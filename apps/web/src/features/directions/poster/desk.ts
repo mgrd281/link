@@ -1,43 +1,70 @@
+import type { Block, BlockOf } from "@linkyo/blocks";
 import type { DrawnLayout, HeroStyle } from "@linkyo/tokens/creator";
 
-import type { PosterSection } from "./sections";
+import { aboutSpansCanvas, type PosterItem, type PosterSection } from "./sections";
 
 /**
- * The split desktop layout (ADR 0093): from layout.work, a page that asks for it (`layout.desktop`
- * "split") pins its profile in a column beside its sections. Only the column canvas with a hero this
- * layout is tuned for (portrait, mono, duotone) and no signposts draws it; every other page reads it as
- * the column. Below layout.work nothing changes. Class names here stay whole literals for the Tailwind
- * scanner.
+ * The canvas desktop layout (ADR 0093): from layout.work, a page that asks for it (`layout.desktop`
+ * "canvas") takes the portfolio's division of the wide canvas. Its profile's words stand in the first
+ * five of twelve columns beside a large photo, with the page's opening links under them; every section
+ * then runs across the canvas under its title, its media in grids a mouse can see whole. Only the column
+ * canvas with a hero this layout is tuned for (portrait, mono, duotone) and no signposts draws it; every
+ * other page reads it as the column. Below layout.work nothing changes. Class names here stay whole
+ * literals for the Tailwind scanner.
  */
-const SPLIT_HEROES: ReadonlySet<HeroStyle> = new Set<HeroStyle>(["portrait", "mono", "duotone"]);
+const CANVAS_HEROES: ReadonlySet<HeroStyle> = new Set<HeroStyle>(["portrait", "mono", "duotone"]);
 
-export const splitDesktop = (layout: DrawnLayout): boolean =>
-  layout.desktop === "split" && layout.canvas === "column" && layout.headings !== "signpost" && SPLIT_HEROES.has(layout.hero);
+export const canvasDesktop = (layout: DrawnLayout): boolean =>
+  layout.desktop === "canvas" && layout.canvas === "column" && layout.headings !== "signpost" && CANVAS_HEROES.has(layout.hero);
 
-/** At most this many links stand pinned in the profile column. */
-export const PROFILE_LINKS = 3;
+/** At most this many links stand under the profile's words. */
+export const HERO_LINKS = 3;
 
 /**
  * The links that open the page (its untitled first section) when they are plain links only, one to
- * `PROFILE_LINKS` of them: on a split page they stand under the profile, pinned with it, so the
- * page's primary action never scrolls out of view. Anything else stays with the sections.
+ * `HERO_LINKS` of them: on a canvas page they stand under the profile's words, beside the photo, so the
+ * page's primary action is in the first view. Anything else stays with the sections.
  */
 export function profileLinks(sections: readonly PosterSection[]): PosterSection | undefined {
   const first = sections[0];
   if (first?.id !== "top" || first.title !== null) return undefined;
-  if (first.items.length < 1 || first.items.length > PROFILE_LINKS) return undefined;
+  if (first.items.length < 1 || first.items.length > HERO_LINKS) return undefined;
   return first.items.every((item) => item.kind === "block" && item.block.type === "link") ? first : undefined;
 }
 
-/** How a run of pictures or videos stands on a split page: a grid (optionally with a lead), or the rail. */
-export type DeskGrid = { kind: "grid"; columns: 1 | 2 | 3 | 4; lead: boolean } | { kind: "rail" };
+/** Blocks a canvas page lets run across the canvas, beyond the wide canvas's own (`groupSections`' span). */
+const CANVAS_MEDIA: ReadonlySet<Block["type"]> = new Set<Block["type"]>(["card", "shorts", "gallery", "brands", "quotes", "contact"]);
 
 /**
- * A gallery on a split page: a mouse cannot swipe, so pictures that fit stand in a grid. Five or nine
- * make a bento (the first spans two columns and two rows of four); counts no grid takes evenly stay a
- * rail with buttons.
+ * Media: what takes the canvas's width on a canvas page. A run of one video or product is drawn alone
+ * (a player, a row), so it keeps the reading column.
  */
-export function galleryDesk(count: number): DeskGrid {
+export const isCanvasMedia = (item: PosterItem): boolean => {
+  if (item.kind === "videos" || item.kind === "products") return item.blocks.length > 1;
+  if (item.kind === "projects") return true;
+  if (item.kind !== "block") return false;
+  return CANVAS_MEDIA.has(item.block.type) || (item.block.type === "about" && aboutSpansCanvas(item.block));
+};
+
+/**
+ * A section on a canvas page: across the canvas when it holds media (its words, links and text then keep
+ * the creator column, at the reading start), else its title in the first four columns and its content in
+ * the reading column beside it, as on the wide canvas.
+ */
+export const deskSpan = (section: PosterSection): PosterSection["span"] => (section.items.some(isCanvasMedia) ? "wide" : section.span);
+
+/** How a gallery stands on a canvas page: a grid (optionally a bento, its first picture leading), or the rail. */
+export type GalleryPlan = { kind: "grid"; columns: 2 | 3 | 4; lead: boolean } | { kind: "rail" };
+
+/** How a run of videos stands on a canvas page: a feature (the first leads, the rest in a row of `columns`), an even row, or the rail. */
+export type VideoPlan = { kind: "feature" | "grid"; columns: 2 | 3 | 4 } | { kind: "rail" };
+
+/**
+ * A gallery on a canvas page: a mouse cannot swipe, so pictures that fit stand in a grid across the
+ * canvas. Five or nine make a bento (the first spans two columns and two rows of four); counts no grid
+ * takes evenly stay a rail with buttons.
+ */
+export function galleryDesk(count: number): GalleryPlan {
   if (count >= 2 && count <= 4) return { kind: "grid", columns: count as 2 | 3 | 4, lead: false };
   if (count === 5 || count === 9) return { kind: "grid", columns: 4, lead: true };
   if (count === 6) return { kind: "grid", columns: 3, lead: false };
@@ -45,17 +72,34 @@ export function galleryDesk(count: number): DeskGrid {
   return { kind: "rail" };
 }
 
-/**
- * Videos on a split page: with a highlighted first video, that one across the column and the others
- * in a row under it; without, an even grid. Counts that do not fit stay a rail with buttons.
- */
-export function videoDesk(count: number, lead: boolean): DeskGrid {
-  const rest = lead ? count - 1 : count;
-  if (lead && rest === 1) return { kind: "grid", columns: 1, lead: true };
-  if (rest === 2 || rest === 4) return { kind: "grid", columns: 2, lead };
-  if (rest === 3 || rest === 6) return { kind: "grid", columns: 3, lead };
-  return { kind: "rail" };
+/** An even row for `count` cards: as many columns as fit evenly, four at most. */
+function evenColumns(count: number): 2 | 3 | 4 | undefined {
+  if (count === 2 || count === 3 || count === 4) return count;
+  if (count === 6) return 3;
+  if (count === 8) return 4;
+  return undefined;
 }
 
-export const DESK_COLUMNS = { 1: "@work:grid-cols-1", 2: "@work:grid-cols-2", 3: "@work:grid-cols-3", 4: "@work:grid-cols-4" } as const;
-export const DESK_SPAN = { 1: "@work:col-span-1", 2: "@work:col-span-2", 3: "@work:col-span-3", 4: "@work:col-span-4" } as const;
+/**
+ * Videos on a canvas page. A highlighted first video is a feature: the player in eight columns with its
+ * title beside it, the others in an even row under it. Without one, an even row. Counts no row takes
+ * evenly stay a rail with buttons.
+ */
+export function videoDesk(count: number, lead: boolean): VideoPlan {
+  // Two videos stand side by side, highlighted or not: a feature of one beside one would be a lone tile.
+  if (lead && count === 2) return { kind: "grid", columns: 2 };
+  const columns = evenColumns(lead ? count - 1 : count);
+  if (columns === undefined) return { kind: "rail" };
+  return { kind: lead ? "feature" : "grid", columns };
+}
+
+/** Products on a canvas page: four to a row; three or six in threes, two side by side. */
+export const productColumns = (count: number): 2 | 3 | 4 => (count === 2 ? 2 : count === 3 || count === 6 ? 3 : 4);
+
+/** Shorts that one row of the canvas shows whole (a longer row pages with buttons). */
+export const SHORTS_ROW = 6;
+
+/** Brand tiles on a canvas page: wide tiles (with a role) four to a row, small ones six. */
+export const brandColumns = (block: BlockOf<"brands">): 4 | 6 => (block.columns === 2 ? 4 : 6);
+
+export const DESK_COLUMNS = { 2: "@work:grid-cols-2", 3: "@work:grid-cols-3", 4: "@work:grid-cols-4", 6: "@work:grid-cols-6" } as const;

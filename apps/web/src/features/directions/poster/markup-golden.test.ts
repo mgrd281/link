@@ -25,8 +25,8 @@ import { portfolioSample, posterSamplePage } from "./sample";
 /**
  * The markup of every creator page the code itself knows, as a fingerprint per page: every template on
  * the music and the portfolio sample, every example and prepared page in each of its languages. A
- * change that should leave pages alone (an opt-in layout like the split desktop, ADR 0093) must leave
- * every fingerprint as it is. Elijah Buchan's page, the split pilot, is fingerprinted without its pilot
+ * change that should leave pages alone (an opt-in layout like the canvas desktop, ADR 0093) must leave
+ * every fingerprint as it is. Elijah Buchan's page, the canvas pilot, is fingerprinted without its pilot
  * key, so his phone and tablet markup is held too.
  *
  * Refresh on purpose only, after a change that is meant to alter pages, and say why in the commit:
@@ -82,7 +82,7 @@ function fingerprints(): Record<string, string> {
     for (const locale of Object.keys(preview.pages) as Locale[]) {
       const found = previewPage(slug, locale, NOW);
       if (!found) continue;
-      // The split pilot is held without its key: what every narrower screen gets.
+      // The canvas pilot is held without its key: what every narrower screen gets.
       const theme = slug === "elijahbuchan" ? ELIJAH_THEME : preview.theme;
       out[`preview/${slug}/${locale}`] = fingerprint(found.page, theme, locale, `/${locale}/p/${slug}`);
     }

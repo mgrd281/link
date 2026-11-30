@@ -40,7 +40,7 @@ export function parseImport(text: string): ImportedSite | null {
     // The owner's work layout is the one layout choice a theme stores. Only a known value is kept
     // (the list above checks length alone), so an export comes back as it went out.
     if (isProjectsStyle(site.theme.projects)) theme.projects = site.theme.projects;
-    // The split desktop layout (ADR 0093) comes back as it went out.
+    // The canvas desktop layout (ADR 0093) comes back as it went out.
     if (isDesktopStyle(site.theme.desktop)) theme.desktop = site.theme.desktop;
   }
 

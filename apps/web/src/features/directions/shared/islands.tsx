@@ -40,7 +40,7 @@ export function ClickToLoad({
   compact?: boolean;
   /** The card already shows the company's mark (the Shorts icon): a small card then needs no "From YouTube" corner. */
   marked?: boolean;
-  /** A very small card (a split page's row of three, ADR 0093): the question before loading sits tighter. */
+  /** A very small card (a canvas page's row of four, ADR 0093): the question before loading sits tighter. */
   tight?: boolean;
 }) {
   return (

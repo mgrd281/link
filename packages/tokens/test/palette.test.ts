@@ -176,10 +176,10 @@ describe("presets", () => {
     expect(resolveCreatorTheme({ template: "mono" }).palette.mode).toBe("light");
   });
 
-  it("every template keeps the column on wide screens; a page may ask for the split (ADR 0093)", () => {
+  it("every template keeps the column on wide screens; a page may ask for the canvas (ADR 0093)", () => {
     for (const template of TEMPLATE_IDS) expect(resolveCreatorTheme({ template }).layout.desktop, template).toBe("column");
-    expect(resolveCreatorTheme({ template: "atelier", desktop: "split" }).layout.desktop).toBe("split");
-    expect(resolveCreatorTheme({ template: "atelier", desktop: "spread" as never }).layout.desktop).toBe("column");
+    expect(resolveCreatorTheme({ template: "atelier", desktop: "canvas" }).layout.desktop).toBe("canvas");
+    expect(resolveCreatorTheme({ template: "atelier", desktop: "split" as never }).layout.desktop).toBe("column");
     expect(resolveCreatorTheme({ template: "atelier", desktop: 42 as never }).layout.desktop).toBe("column");
   });
 
