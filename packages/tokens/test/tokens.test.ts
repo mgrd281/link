@@ -209,6 +209,11 @@ describe("dashboard palette: black and grey (ADR 0062)", () => {
     expect(s.canvasMuted.console).toEqual({ light: "#F5F5F7", dark: s.canvasMuted.dark });
   });
 
+  it("the split desktop's profile column, its gap and the reading column make the wide canvas (ADR 0093)", () => {
+    expect(tokens.layout.profile).toBe(400);
+    expect(tokens.layout.profile + tokens.spacing["20"] + tokens.layout.prose).toBe(tokens.layout.work);
+  });
+
   it("the nav layout adds up to the former sidebar", () => {
     expect(tokens.layout.navRail).toBe(64);
     expect(tokens.layout.navPanel).toBe(184);

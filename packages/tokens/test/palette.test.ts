@@ -164,24 +164,31 @@ describe("presets", () => {
     expect(resolveCreatorTheme({ template: "marquee" }).layout.hero).toBe("logo");
     expect(resolveCreatorTheme({ template: "atelier" }).layout.headings).toBe("sans-upper");
     expect(resolveCreatorTheme({ template: "nocturne", mode: "light" }).palette.mode).toBe("light");
-    expect(resolveCreatorTheme({ preset: "midnight" }).layout).toEqual({ headings: "display", hero: "portrait", socials: "tiles", backdrop: "none", gallery: "rail", motion: "calm", projects: "auto", canvas: "column" });
-    expect(resolveCreatorTheme({ template: "mono" }).layout).toEqual({ headings: "sans-upper", hero: "mono", socials: "plain", backdrop: "none", gallery: "rail", motion: "calm", projects: "auto", canvas: "column" });
+    expect(resolveCreatorTheme({ preset: "midnight" }).layout).toEqual({ headings: "display", hero: "portrait", socials: "tiles", backdrop: "none", gallery: "rail", motion: "calm", projects: "auto", canvas: "column", desktop: "column" });
+    expect(resolveCreatorTheme({ template: "mono" }).layout).toEqual({ headings: "sans-upper", hero: "mono", socials: "plain", backdrop: "none", gallery: "rail", motion: "calm", projects: "auto", canvas: "column", desktop: "column" });
     // The five newer looks bring their own layouts.
-    expect(resolveCreatorTheme({ template: "studio" }).layout).toEqual({ headings: "numbered", hero: "cinema", socials: "plain", backdrop: "none", gallery: "rail", motion: "reveal", projects: "auto", canvas: "column" });
-    expect(resolveCreatorTheme({ template: "aura" }).layout).toEqual({ headings: "display", hero: "halo", socials: "tiles", backdrop: "aurora", gallery: "rail", motion: "reveal", projects: "auto", canvas: "column" });
+    expect(resolveCreatorTheme({ template: "studio" }).layout).toEqual({ headings: "numbered", hero: "cinema", socials: "plain", backdrop: "none", gallery: "rail", motion: "reveal", projects: "auto", canvas: "column", desktop: "column" });
+    expect(resolveCreatorTheme({ template: "aura" }).layout).toEqual({ headings: "display", hero: "halo", socials: "tiles", backdrop: "aurora", gallery: "rail", motion: "reveal", projects: "auto", canvas: "column", desktop: "column" });
     // Folio moved onto the wide canvas (C-06); everything else about it stays.
-    expect(resolveCreatorTheme({ template: "folio" }).layout).toEqual({ headings: "rule", hero: "inset", socials: "plain", backdrop: "none", gallery: "grid", motion: "reveal", projects: "auto", canvas: "wide" });
-    expect(resolveCreatorTheme({ template: "signal" }).layout).toEqual({ headings: "mono", hero: "frame", socials: "tiles", backdrop: "grid", gallery: "rail", motion: "reveal", projects: "auto", canvas: "column" });
-    expect(resolveCreatorTheme({ template: "bloom" }).layout).toEqual({ headings: "display", hero: "arch", socials: "tiles", backdrop: "none", gallery: "rail", motion: "reveal", projects: "auto", canvas: "column" });
+    expect(resolveCreatorTheme({ template: "folio" }).layout).toEqual({ headings: "rule", hero: "inset", socials: "plain", backdrop: "none", gallery: "grid", motion: "reveal", projects: "auto", canvas: "wide", desktop: "column" });
+    expect(resolveCreatorTheme({ template: "signal" }).layout).toEqual({ headings: "mono", hero: "frame", socials: "tiles", backdrop: "grid", gallery: "rail", motion: "reveal", projects: "auto", canvas: "column", desktop: "column" });
+    expect(resolveCreatorTheme({ template: "bloom" }).layout).toEqual({ headings: "display", hero: "arch", socials: "tiles", backdrop: "none", gallery: "rail", motion: "reveal", projects: "auto", canvas: "column", desktop: "column" });
     expect(resolveCreatorTheme({ template: "mono" }).palette.mode).toBe("light");
+  });
+
+  it("every template keeps the column on wide screens; a page may ask for the split (ADR 0093)", () => {
+    for (const template of TEMPLATE_IDS) expect(resolveCreatorTheme({ template }).layout.desktop, template).toBe("column");
+    expect(resolveCreatorTheme({ template: "atelier", desktop: "split" }).layout.desktop).toBe("split");
+    expect(resolveCreatorTheme({ template: "atelier", desktop: "spread" as never }).layout.desktop).toBe("column");
+    expect(resolveCreatorTheme({ template: "atelier", desktop: 42 as never }).layout.desktop).toBe("column");
   });
 
   it("Werkbogen and Tiefdruck: the layouts, and palettes that pass the audit", () => {
     // Every template is old or new, so a template added later has to be placed in one group.
     expect(TEMPLATE_IDS).toHaveLength(OLD_TEMPLATES.length + NEW_TEMPLATES.length);
     expect(OLD_TEMPLATES).toHaveLength(11);
-    expect(resolveCreatorTheme({ template: "werkbogen" }).layout).toEqual({ headings: "marker", hero: "plate", socials: "plain", backdrop: "none", gallery: "grid", motion: "calm", projects: "auto", canvas: "wide" });
-    expect(resolveCreatorTheme({ template: "tiefdruck" }).layout).toEqual({ headings: "headline", hero: "statement", socials: "plain", backdrop: "none", gallery: "grid", motion: "reveal", projects: "list", canvas: "wide" });
+    expect(resolveCreatorTheme({ template: "werkbogen" }).layout).toEqual({ headings: "marker", hero: "plate", socials: "plain", backdrop: "none", gallery: "grid", motion: "calm", projects: "auto", canvas: "wide", desktop: "column" });
+    expect(resolveCreatorTheme({ template: "tiefdruck" }).layout).toEqual({ headings: "headline", hero: "statement", socials: "plain", backdrop: "none", gallery: "grid", motion: "reveal", projects: "list", canvas: "wide", desktop: "column" });
     for (const template of PORTFOLIO_TEMPLATES) {
       for (const rtlScript of [false, true]) {
         const failed = auditPalette(resolveCreatorTheme({ template }, { rtlScript }).palette).filter((check) => !check.pass);
@@ -269,9 +276,9 @@ describe("presets", () => {
   it("Stage 3's looks: their layouts, palettes that pass the audit in light and dark, in both scripts", () => {
     // After every earlier template, in this order (the pickers' and the gallery's order).
     expect(TEMPLATE_IDS.slice(-STAGE3_TEMPLATES.length)).toEqual([...STAGE3_TEMPLATES]);
-    expect(resolveCreatorTheme({ template: "leuchttisch" }).layout).toEqual({ headings: "sans", hero: "strip", socials: "plain", backdrop: "none", gallery: "justified", motion: "calm", projects: "justified", canvas: "full" });
-    expect(resolveCreatorTheme({ template: "grundriss" }).layout).toEqual({ headings: "numbered", hero: "titleblock", socials: "plain", backdrop: "columns", gallery: "grid", motion: "calm", projects: "sheets", canvas: "wide" });
-    expect(resolveCreatorTheme({ template: "logbuch" }).layout).toEqual({ headings: "mono", hero: "readme", socials: "plain", backdrop: "none", gallery: "grid", motion: "calm", projects: "log", canvas: "wide" });
+    expect(resolveCreatorTheme({ template: "leuchttisch" }).layout).toEqual({ headings: "sans", hero: "strip", socials: "plain", backdrop: "none", gallery: "justified", motion: "calm", projects: "justified", canvas: "full", desktop: "column" });
+    expect(resolveCreatorTheme({ template: "grundriss" }).layout).toEqual({ headings: "numbered", hero: "titleblock", socials: "plain", backdrop: "columns", gallery: "grid", motion: "calm", projects: "sheets", canvas: "wide", desktop: "column" });
+    expect(resolveCreatorTheme({ template: "logbuch" }).layout).toEqual({ headings: "mono", hero: "readme", socials: "plain", backdrop: "none", gallery: "grid", motion: "calm", projects: "log", canvas: "wide", desktop: "column" });
     // Plan 4.2: the pairing each look is drawn in, and its buttons.
     expect(STAGE3_TEMPLATES.map((template) => resolveCreatorTheme({ template }).pairing.id)).toEqual(["classic", "modern", "tech"]);
     expect(STAGE3_TEMPLATES.map((template) => [resolveCreatorTheme({ template }).buttonStyle, resolveCreatorTheme({ template }).buttonShape])).toEqual([
@@ -338,7 +345,7 @@ describe("presets", () => {
   it("Laufbahn: signposts and the bleed hero, a light palette that passes the audit, and Sevag's navy", () => {
     // Laufbahn follows the two portfolio templates (Stage 3's templates come after it).
     expect(TEMPLATE_IDS.indexOf("laufbahn")).toBe(TEMPLATE_IDS.indexOf("tiefdruck") + 1);
-    expect(resolveCreatorTheme({ template: "laufbahn" }).layout).toEqual({ headings: "signpost", hero: "bleed", socials: "plain", backdrop: "none", gallery: "grid", motion: "reveal", projects: "auto", canvas: "wide" });
+    expect(resolveCreatorTheme({ template: "laufbahn" }).layout).toEqual({ headings: "signpost", hero: "bleed", socials: "plain", backdrop: "none", gallery: "grid", motion: "reveal", projects: "auto", canvas: "wide", desktop: "column" });
     // The new layout values belong to Laufbahn alone: every other template renders as before.
     for (const template of TEMPLATE_IDS.filter((id) => id !== "laufbahn")) {
       const { layout } = resolveCreatorTheme({ template });

@@ -16,6 +16,7 @@ import { Unblur } from "../shared/unblur";
 import { externalProviders } from "../shared/providers";
 import {
   BrandGrid,
+  DeskGallery,
   FeaturedCard,
   FeaturedRelease,
   LiveRow,
@@ -30,7 +31,8 @@ import {
 } from "./cards";
 import { AppFeature, AppList, RepoCard } from "./apps";
 import { EventTabs } from "./events";
-import { PosterBar, PosterHero } from "./hero";
+import { profileLinks, splitDesktop } from "./desk";
+import { PosterBar, PosterHero, ProfileShare } from "./hero";
 import { JustifiedRows, ratioOf, WIDE_ROW } from "./justified";
 // Laufbahn's index, its contents and the blocks it reads in its own way load with its pages only: these
 // client modules split them off (ADR 0008's page budget). Its bleed hero and its words are plain server code.
@@ -222,6 +224,11 @@ export function PosterRenderer({
   const titled = sections.filter((section) => section.title !== null);
   // Signposted templates (Laufbahn) list the titled sections as the page's contents (`./signposted.tsx`).
   const signposted = layout.headings === "signpost";
+  // The split desktop layout (ADR 0093): from layout.work the profile stands pinned beside the sections,
+  // with the page's opening links under it. Every class it adds is gated on `split`.
+  const split = !signposted && splitDesktop(layout);
+  const pinned = split ? profileLinks(sections) : undefined;
+  const body = pinned ? sections.slice(1) : sections;
   // Their cover letter: the bleed hero's first action may lead to it, and its text reads as a letter.
   const letter = signposted ? letterOf(sections, profile.locale) : undefined;
   // The position applied for (and the employer): the head shows them, About no longer repeats them.
@@ -241,6 +248,7 @@ export function PosterRenderer({
     onOpen: onOpenProject,
     now,
     wide,
+    ...(split ? { desk: true } : {}),
     ...(signposted ? { documents, head, paper: theme.palette.mode === "light" ? ("light" as const) : ("dark" as const) } : {}),
   };
   // The hero's own props, the same for every treatment.
@@ -303,6 +311,7 @@ export function PosterRenderer({
     ) : (
       <PosterHero
         {...heroProps}
+        {...(split ? { desk: true } : {})}
         plate={
           lead && firstRun ? (
             <ProjectPlate
@@ -334,18 +343,62 @@ export function PosterRenderer({
     />
   );
 
+  // One titled section (or an untitled run) as the page shows it; the same element on every page.
+  const sectionView = (section: Section) => (
+    <PosterSection
+      key={section.id}
+      title={section.title}
+      headings={layout.headings}
+      number={titled.indexOf(section) + 1}
+      reveal={layout.motion === "reveal"}
+      // The dashboard's preview finds the block being edited by these ids (a section by its title block).
+      blockIds={preview && section.title !== null ? section.id : undefined}
+      ai={isAiBlock(blocks.find((block) => block.id === section.id))}
+      wide={canvas}
+      airy={airy}
+      span={spanOf(section)}
+      // A section of work says how many projects it holds, the hero plate's project included.
+      projects={section.items.reduce((count, item) => (item.kind === "projects" ? count + item.blocks.length : count), 0)}
+    >
+      {section.items.map((item) => {
+        const view = (
+          <PosterItemView
+            key={itemKey(item)}
+            item={item}
+            linkStyle={linkStyle}
+            surface={surface}
+            label={section.title ?? profile.displayName}
+            nested={section.title !== null}
+            gallery={layout.gallery}
+            featured={featured}
+            portfolio={portfolio}
+            preview={preview}
+          />
+        );
+        return inColumn(section, item) ? (
+          <div key={itemKey(item)} data-column-item className="min-w-0 @work:max-w-creator">
+            {view}
+          </div>
+        ) : (
+          view
+        );
+      })}
+    </PosterSection>
+  );
+
   return (
     <div
       lang={profile.locale}
       dir={isRtl ? "rtl" : "ltr"}
       style={themeStyle(theme)}
+      data-desktop={split ? "split" : undefined}
       // The focus ring takes the page's accent text colour (AA on the page's own background, also on
       // dark templates); Linkyo's own chrome inside (`data-theme`) keeps its ring.
       className={cn("poster-scope @container relative isolate overflow-clip bg-creator-bg font-creator-body text-creator-fg [--color-focus:var(--creator-accent-text)]", preview ? "min-h-full" : "min-h-dvh")}
     >
       {/* Wide screens: the portrait becomes a soft ambient glow behind the column. Decorative. */}
       {ambient ? (
-        <div aria-hidden className="absolute inset-x-0 top-0 hidden h-dvh overflow-hidden opacity-secondary @prose:block">
+        <div aria-hidden className={split ? "absolute inset-x-0 top-0 hidden h-dvh overflow-hidden opacity-secondary @prose:block @work:hidden" : "absolute inset-x-0 top-0 hidden h-dvh overflow-hidden opacity-secondary @prose:block"}>
           <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.wide} className={cn("scale-lift blur-ambient", layout.hero === "mono" && "grayscale")} />
           <div className="absolute inset-0 bg-linear-to-b from-transparent to-creator-bg" />
         </div>
@@ -380,10 +433,25 @@ export function PosterRenderer({
         className={
           signposted
             ? "relative"
-            : cn("relative mx-auto max-w-creator @prose:pt-10", wide && "@work:box-content @work:max-w-work @work:px-creator-gutter", full && "@work:box-content @work:max-w-wall @work:px-creator-gutter")
+            : cn(
+                "relative mx-auto max-w-creator @prose:pt-10",
+                wide && "@work:box-content @work:max-w-work @work:px-creator-gutter",
+                full && "@work:box-content @work:max-w-wall @work:px-creator-gutter",
+                split && "@work:box-content @work:max-w-work @work:px-creator-gutter @work:pt-0",
+              )
         }
       >
-        {overlay ? <div className="pointer-events-none absolute inset-x-0 top-3 layer-raised flex justify-center px-creator-gutter @prose:top-12 *:pointer-events-auto">{overlay}</div> : null}
+        {overlay ? (
+          <div
+            className={
+              split
+                ? "pointer-events-none absolute inset-x-0 top-3 layer-raised flex justify-center px-creator-gutter @prose:top-12 *:pointer-events-auto @work:inset-x-auto @work:start-creator-gutter @work:top-10 @work:w-profile"
+                : "pointer-events-none absolute inset-x-0 top-3 layer-raised flex justify-center px-creator-gutter @prose:top-12 *:pointer-events-auto"
+            }
+          >
+            {overlay}
+          </div>
+        ) : null}
         {signposted ? (
           <SignpostedBody
             profile={profile}
@@ -419,15 +487,31 @@ export function PosterRenderer({
           />
         ) : (
           <>
-            <PosterBar profile={profile} primary={primary} primaryBlock={contact?.id} />
-            {hero}
+            <PosterBar profile={profile} primary={primary} primaryBlock={contact?.id} {...(split ? { className: "@work:hidden" } : {})} />
+            {split ? null : hero}
             {/* Marks the end of the hero: the Linkyo bar slides in once this has scrolled up. */}
-            <div data-poster-sentinel aria-hidden />
+            {split ? null : <div data-poster-sentinel aria-hidden />}
           </>
         )}
 
         {/* A preview sits inside the dashboard, which already has the page's one <main>. */}
-        {signposted ? null : (
+        {signposted ? null : split ? (
+          // Split (ADR 0093): below layout.work the boxes are the column's (the links' pt-10 and the
+          // sections' pt-10 make the column's pt-10 and gap-10); from there the profile column is pinned
+          // beside the sections.
+          <Main className="grid grid-cols-1 @work:grid-cols-[var(--container-profile)_minmax(0,1fr)] @work:items-start @work:gap-x-20">
+            <div data-split-profile className="poster-profile min-w-0" data-notice={providers.length > 0 ? "" : undefined}>
+              {hero}
+              {/* Marks the end of the hero below layout.work; hidden from there, so a dock shows after the first scroll. */}
+              <div data-poster-sentinel aria-hidden className="@work:hidden" />
+              {pinned ? <div className="px-creator-gutter pt-10 @prose:px-0 @work:shrink-0 @work:pt-6">{sectionView(pinned)}</div> : null}
+              <ProfileShare name={profile.displayName} />
+            </div>
+            <div data-split-content className="grid min-w-0 grid-cols-1 gap-10 px-creator-gutter pt-10 @prose:px-0 @work:gap-12 @work:pt-8">
+              {body.map(sectionView)}
+            </div>
+          </Main>
+        ) : (
           <Main
             className={
               airy
@@ -435,54 +519,14 @@ export function PosterRenderer({
                 : cn("grid grid-cols-1 gap-10 px-creator-gutter pt-10 @prose:px-0", canvas && "@work:gap-24 @work:pt-20")
             }
           >
-            {sections.map((section) => (
-              <PosterSection
-                key={section.id}
-                title={section.title}
-                headings={layout.headings}
-                number={titled.indexOf(section) + 1}
-                reveal={layout.motion === "reveal"}
-                // The dashboard's preview finds the block being edited by these ids (a section by its title block).
-                blockIds={preview && section.title !== null ? section.id : undefined}
-                ai={isAiBlock(blocks.find((block) => block.id === section.id))}
-                wide={canvas}
-                airy={airy}
-                span={spanOf(section)}
-                // A section of work says how many projects it holds, the hero plate's project included.
-                projects={section.items.reduce((count, item) => (item.kind === "projects" ? count + item.blocks.length : count), 0)}
-              >
-                {section.items.map((item) => {
-                  const view = (
-                    <PosterItemView
-                      key={itemKey(item)}
-                      item={item}
-                      linkStyle={linkStyle}
-                      surface={surface}
-                      label={section.title ?? profile.displayName}
-                      nested={section.title !== null}
-                      gallery={layout.gallery}
-                      featured={featured}
-                      portfolio={portfolio}
-                      preview={preview}
-                    />
-                  );
-                  return inColumn(section, item) ? (
-                    <div key={itemKey(item)} data-column-item className="min-w-0 @work:max-w-creator">
-                      {view}
-                    </div>
-                  ) : (
-                    view
-                  );
-                })}
-              </PosterSection>
-            ))}
+            {sections.map(sectionView)}
           </Main>
         )}
         {/* Laufbahn draws its footer itself (inside its closing Kontakt band, on ink). */}
         {signposted ? null : footer}
         {dock}
         {/* Over everything, including the claim bar, until the visitor has decided. */}
-        {providers.length > 0 ? <PrivacyNotice providers={providers} /> : null}
+        {providers.length > 0 ? <PrivacyNotice providers={providers} {...(split ? { split: true } : {})} /> : null}
         <Unblur />
       </div>
     </div>
@@ -641,6 +685,8 @@ interface PortfolioContext {
   now: Date;
   /** The wide canvas: the portfolio's sections spread over it (the full canvas keeps them in the column). */
   wide: boolean;
+  /** A split page (ADR 0093): runs of videos, products, shorts, the card and galleries take the content column from layout.work. */
+  desk?: boolean;
   /** Signposted templates: the section's title (a note's icon comes from it) and the page's cover letter block. */
   section?: { title: string | null; letter: string | undefined };
   /** Signposted templates: the documents the page offers, the head's facts (About leaves them out) and the letter's paper. */
@@ -727,9 +773,13 @@ function PosterItemBody({ item, linkStyle, surface, label, nested, gallery, feat
         </>
       );
     case "videos":
-      return item.blocks.length > 1 ? <VideoRail videos={item.blocks} /> : <VideoFeature video={item.blocks[0]} />;
+      return item.blocks.length > 1 ? <VideoRail videos={item.blocks} {...(portfolio.desk ? { desk: true } : {})} /> : <VideoFeature video={item.blocks[0]} />;
     case "products":
-      return item.blocks.length > 1 ? <ProductGrid products={item.blocks} surface={surface} /> : <ProductRow product={item.blocks[0]} surface={surface} />;
+      return item.blocks.length > 1 ? (
+        <ProductGrid products={item.blocks} surface={surface} {...(portfolio.desk ? { desk: true } : {})} />
+      ) : (
+        <ProductRow product={item.blocks[0]} surface={surface} />
+      );
     case "apps":
       return <AppList apps={item.blocks} surface={surface} heading={nested ? "h3" : "h2"} />;
     case "rows":
@@ -783,7 +833,7 @@ function PosterBlock({
     case "music":
       return <FeaturedRelease block={block} surface={surface} heading={heading} />;
     case "card":
-      return <FeaturedCard block={block} surface={surface} />;
+      return <FeaturedCard block={block} surface={surface} {...(portfolio.desk ? { desk: true } : {})} />;
     case "link":
       return <TextLink block={block} style={linkStyle} />;
     case "live":
@@ -791,7 +841,7 @@ function PosterBlock({
     case "events":
       return <EventTabs items={block.items} surface={surface} />;
     case "shorts":
-      return <ShortsRail block={block} />;
+      return <ShortsRail block={block} {...(portfolio.desk ? { desk: true } : {})} />;
     case "brands":
       // Partners with logos are tiles; clients without any logo are a list of names.
       return block.items.some((item) => hasImage(item.logo)) ? <BrandGrid block={block} /> : <BrandNames block={block} />;
@@ -840,6 +890,8 @@ function PosterBlock({
           </ul>
         );
       }
+      // A split page (ADR 0093): from layout.work a grid a mouse can see whole.
+      if (portfolio.desk) return <DeskGallery block={block} label={t("scroller", { title: block.title ?? t("gallery") })} />;
       return (
         // Photos hold nothing to tab to, so the region itself scrolls and takes focus (arrow keys scroll it).
         // Scroll padding as wide as the gutter puts the first snap point where the first photo starts.

@@ -11,11 +11,15 @@ import { linkStyleClasses } from "@/features/creator/link-button";
 
 import { LinkGlyph, MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { gridTile, splitSizes } from "../shared/platforms";
+import { RailButtons } from "../shared/rail-buttons";
+import { ScrollRegion } from "../shared/scroll-region";
 import { linkGlyph } from "../shared/link-icons";
 import { providerOf } from "../shared/providers";
+import { DESK_COLUMNS, DESK_SPAN, galleryDesk, videoDesk } from "./desk";
 import { LiveNextRow } from "./live";
 import { linkDestination, RAIL_THRESHOLD, type RowBlock } from "./sections";
-import { cardHover, displayStyle, pageSide, pressable, railFrame, railTrack, type HeadingTag } from "./styles";
+import { cardHover, deskZoom, displayStyle, pageSide, pressable, railFrame, railTrack, type HeadingTag } from "./styles";
 
 /** Paid or commission links are labelled as advertising (DE: "Anzeige"). */
 export function AdLabel({ className }: { className?: string }) {
@@ -221,8 +225,9 @@ export function VideoFeature({ video }: { video: BlockOf<"video"> | undefined })
  * Two or more videos: a swipeable shelf. Titles sit under the frames (thumbnails often carry their
  * own lettering), with the duration on the frame — like a streaming app's row.
  */
-export function VideoRail({ videos }: { videos: BlockOf<"video">[] }) {
+export function VideoRail({ videos, desk = false }: { videos: BlockOf<"video">[]; /** A split page (ADR 0093): a grid from layout.work. */ desk?: boolean | undefined }) {
   const t = useTranslations("creator");
+  if (desk) return <VideoDesk videos={videos} />;
   return (
     <div role="region" aria-label={t("scroller", { title: t("videos") })} tabIndex={0} className={railFrame}>
       <ul className={cn("flex gap-3", railTrack)}>
@@ -251,16 +256,78 @@ export function VideoRail({ videos }: { videos: BlockOf<"video">[] }) {
   );
 }
 
+/**
+ * Videos on a split page (ADR 0093). Below layout.work the same shelf as everywhere; from there a mouse
+ * cannot swipe, so a highlighted first video stands across the content column with the others in a
+ * row under it (`videoDesk`), and a run that fits no grid keeps the shelf with buttons. A grid that
+ * does not scroll is no scroll region (ScrollRegion drops the role and the tab stop).
+ */
+function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
+  const t = useTranslations("creator");
+  const plan = videoDesk(videos.length, videos[0]?.highlight === true);
+  const label = t("scroller", { title: t("videos") });
+  const item = (video: BlockOf<"video">, lead: boolean, sizes: string) => (
+    <>
+      <ClickToLoad
+        compact
+        provider={providerName(video)}
+        url={video.url}
+        playback={video.playback}
+        title={video.title}
+        className="aspect-video rounded-creator-card"
+        poster={<MediaImage src={video.poster.src} focal={video.poster.focal} alt="" sizes={sizes} />}
+      >
+        {video.duration ? (
+          <span aria-hidden className="absolute end-2 bottom-2">
+            <Duration seconds={video.duration} />
+          </span>
+        ) : null}
+      </ClickToLoad>
+      <p dir="auto" className={cn(pageSide, "line-clamp-2 text-body leading-snug font-semibold", lead && "@work:text-body-lg")}>{video.title}</p>
+    </>
+  );
+  if (plan.kind === "rail") {
+    return (
+      <div data-rail-group className="grid min-w-0 gap-3">
+        <div role="region" aria-label={label} tabIndex={0} className={railFrame}>
+          <ul data-rail-track className={cn("flex gap-3", railTrack)}>
+            {videos.map((video) => (
+              <li key={video.id} data-block={video.id} className="grid w-4/5 shrink-0 snap-start content-start gap-3 @prose:w-3/4">
+                {item(video, false, mediaSizes.column)}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <RailButtons from="work" />
+      </div>
+    );
+  }
+  return (
+    <ScrollRegion label={label} className={cn(railFrame, "@work:overflow-visible")}>
+      <ul data-scroll-track className={cn("flex gap-3", railTrack, "@work:grid @work:gap-x-3 @work:gap-y-6 @work:overflow-visible @work:pb-0", DESK_COLUMNS[plan.columns])}>
+        {videos.map((video, index) => {
+          const lead = plan.lead && index === 0;
+          return (
+            <li key={video.id} data-block={video.id} className={cn("grid w-4/5 shrink-0 snap-start content-start gap-3 @prose:w-3/4 @work:w-auto", lead && DESK_SPAN[plan.columns])}>
+              {item(video, lead, lead ? splitSizes.column : splitSizes.videoThird)}
+            </li>
+          );
+        })}
+      </ul>
+    </ScrollRegion>
+  );
+}
+
 /** Vertical clips: poster, platform mark, view count, title underneath. */
-export function ShortsRail({ block }: { block: BlockOf<"shorts"> }) {
+export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; /** A split page (ADR 0093): four and a peek, with buttons, from layout.work. */ desk?: boolean | undefined }) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
-  return (
+  const rail = (
     <div role="region" aria-label={t("scroller", { title: block.title ?? t("videos") })} tabIndex={0} className={railFrame}>
-      <ul className={cn("flex gap-2", railTrack)}>
+      <ul {...(desk ? { "data-rail-track": "" } : {})} className={cn("flex gap-2", railTrack)}>
         {block.items.map((item) => (
-          <li key={item.url} className="grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3">
+          <li key={item.url} className={desk ? "grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3 @work:w-[calc((100%-4*var(--spacing-2))/4.25)]" : "grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3"}>
             <ClickToLoad
               compact
               marked
@@ -268,7 +335,7 @@ export function ShortsRail({ block }: { block: BlockOf<"shorts"> }) {
               url={item.url}
               title={item.title}
               className="aspect-short rounded-creator-card"
-              poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={mediaSizes.third} />}
+              poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={desk ? splitSizes.short : mediaSizes.third} />}
             >
               <span aria-hidden className="absolute end-2 top-2 grid size-control-sm place-items-center rounded-full bg-creator-glass text-creator-fg backdrop-blur-glass">
                 <PlatformIcon icon={siYoutubeshorts} size="sm" />
@@ -287,18 +354,25 @@ export function ShortsRail({ block }: { block: BlockOf<"shorts"> }) {
       </ul>
     </div>
   );
+  if (!desk) return rail;
+  return (
+    <div data-rail-group className="grid min-w-0 gap-3">
+      {rail}
+      <RailButtons from="work" />
+    </div>
+  );
 }
 
-export function ProductGrid({ products, surface }: { products: BlockOf<"product">[]; surface: string }) {
+export function ProductGrid({ products, surface, desk = false }: { products: BlockOf<"product">[]; surface: string; /** A split page (ADR 0093): sized for the content column, the picture leans in under the pointer. */ desk?: boolean | undefined }) {
   const locale = useLocale();
   const f = useCreatorFormat(locale);
   return (
     <ul className="grid grid-cols-2 gap-3">
       {products.map((product) => (
         <li key={product.id} data-block={product.id} className="min-w-0">
-          <a href={product.url} className={cn("grid h-full content-start overflow-hidden rounded-creator-card", surface, pressable)}>
-            <span className="relative aspect-square">
-              <MediaImage src={product.image.src} focal={product.image.focal} alt={product.image.alt} sizes={mediaSizes.half} />
+          <a href={product.url} className={cn("grid h-full content-start overflow-hidden rounded-creator-card", surface, pressable, desk && "group")}>
+            <span className={desk ? "relative aspect-square @work:overflow-hidden" : "relative aspect-square"}>
+              <MediaImage src={product.image.src} focal={product.image.focal} alt={product.image.alt} sizes={desk ? splitSizes.half : mediaSizes.half} {...(desk ? { className: deskZoom } : {})} />
             </span>
             <span className="grid gap-1 p-3 @preview:p-4">
               <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body leading-snug font-semibold")}>{product.title}</span>
@@ -457,11 +531,11 @@ export function LiveRow({ block, surface }: { block: BlockOf<"live">; surface: s
   );
 }
 
-export function FeaturedCard({ block, surface }: { block: BlockOf<"card">; surface: string }) {
+export function FeaturedCard({ block, surface, desk = false }: { block: BlockOf<"card">; surface: string; /** A split page (ADR 0093): sized for the content column, the picture leans in under the pointer. */ desk?: boolean | undefined }) {
   return (
-    <a href={block.url} className={cn("grid overflow-hidden rounded-creator-card", surface, pressable)}>
-      <span className="relative aspect-video">
-        <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={mediaSizes.column} />
+    <a href={block.url} className={cn("grid overflow-hidden rounded-creator-card", surface, pressable, desk && "group")}>
+      <span className={desk ? "relative aspect-video @work:overflow-hidden" : "relative aspect-video"}>
+        <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={desk ? splitSizes.column : mediaSizes.column} {...(desk ? { className: deskZoom } : {})} />
       </span>
       <span className="grid gap-1 p-4 @prose:p-5">
         <span dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-tight")} style={displayStyle}>
@@ -490,5 +564,49 @@ export function NewsletterCard({ block, surface, heading: Heading }: { block: Bl
       </div>
       <NewsletterForm />
     </section>
+  );
+}
+
+/**
+ * A gallery on a split page (ADR 0093). Below layout.work the phone's sideways rail; from there a
+ * mouse cannot swipe, so pictures that fit stand in a grid (`galleryDesk`): five or nine as a bento
+ * with the first across two columns and two rows. A grid that does not scroll is no scroll region.
+ * Counts that fit no grid keep the rail, with buttons.
+ */
+export function DeskGallery({ block, label }: { block: BlockOf<"gallery">; label: string }) {
+  const plan = galleryDesk(block.images.length);
+  const frame = cn(railFrame, "snap-x scroll-px-creator-gutter overflow-x-auto @prose:scroll-px-0");
+  if (plan.kind === "rail") {
+    return (
+      <div data-rail-group className="grid min-w-0 gap-3">
+        <div role="region" aria-label={label} tabIndex={0} data-rail-track className={frame}>
+          <ul className="flex gap-2 px-creator-gutter @prose:px-0">
+            {block.images.map((image) => (
+              <li key={image.src} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-creator-card">
+                <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.half} />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <RailButtons from="work" />
+      </div>
+    );
+  }
+  return (
+    <ScrollRegion label={label} className={cn(frame, "@work:overflow-visible")}>
+      <ul className={cn("flex gap-2 px-creator-gutter @prose:px-0 @work:grid @work:gap-2", DESK_COLUMNS[plan.columns])}>
+        {block.images.map((image, index) => {
+          const lead = plan.lead && index === 0;
+          return (
+            <li
+              key={image.src}
+              className={cn("relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-creator-card @work:w-auto", lead && "@work:col-span-2 @work:row-span-2 @work:aspect-auto")}
+            >
+              <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={lead ? splitSizes.bentoLead : plan.lead ? splitSizes.bentoTile : gridTile(plan.columns)} />
+            </li>
+          );
+        })}
+      </ul>
+    </ScrollRegion>
   );
 }

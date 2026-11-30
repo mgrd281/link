@@ -69,6 +69,14 @@ const narrow = `(max-width: ${px(tokens.breakpoint.sm)})`;
 const canvas = (share: number, phone: "100vw" | "50vw" | "80vw", column: number): string =>
   `${narrow} ${phone}, (max-width: ${px(tokens.layout.work - 1)}) ${px(Math.round(tokens.layout.creator * column))}, ${px(Math.round(tokens.layout.work * share))}`;
 
+/**
+ * `sizes` on a split page (ADR 0093): from layout.work the content column is layout.prose wide, and
+ * each picture takes its share of it; below, the phone's value, so narrower screens pick the same file.
+ */
+const prose = tokens.layout.prose;
+const gap = (key: "2" | "3") => tokens.spacing[key];
+const split = (width: number, phone: string): string => `(min-width: ${px(tokens.layout.work)}) ${px(Math.round(width))}, ${phone}`;
+
 /** `sizes` hints for next/image, derived from layout tokens (no raw lengths in components). */
 export const mediaSizes = {
   avatar: px(tokens.size.avatar2xl),
@@ -131,3 +139,20 @@ export function LinkGlyph({ glyph, size = "md", className }: { glyph: LinkGlyphC
   if (glyph.kind === "mark") return <PlatformIcon icon={LINK_MARKS[glyph.mark]} size={size} className={className} />;
   return <LinkIconGlyph icon={glyph.icon} size={size} className={className} />;
 }
+
+export const splitSizes = {
+  /** Across the content column (a lead video, the highlighted card). */
+  column: split(prose, mediaSizes.column),
+  /** One of two (the bestsellers). */
+  half: split((prose - gap("3")) / 2, mediaSizes.half),
+  /** One of three under a lead video. */
+  videoThird: split((prose - 2 * gap("3")) / 3, mediaSizes.column),
+  /** A short: four and a quarter to a row. */
+  short: split((prose - 4 * gap("2")) / 4.25, mediaSizes.third),
+  /** The lookbook's bento: the lead (two columns and a gap of four) and a tile. */
+  bentoLead: split((prose - 3 * gap("2")) / 2 + gap("2"), mediaSizes.half),
+  bentoTile: split((prose - 3 * gap("2")) / 4, mediaSizes.half),
+} as const;
+
+/** A tile of an even grid of `columns` in the content column of a split page. */
+export const gridTile = (columns: number): string => split((prose - (columns - 1) * gap("2")) / columns, mediaSizes.half);

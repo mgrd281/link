@@ -26,6 +26,8 @@ export interface CreatorThemeConfig {
   background?: BackgroundKind | undefined;
   /** How a run of projects is laid out. The owner's choice; absent means the template decides. */
   projects?: ProjectsStyle | undefined;
+  /** Wide screens: the centred column or the split (ADR 0093). Absent means the template decides. */
+  desktop?: DesktopStyle | undefined;
 }
 
 /**
@@ -97,6 +99,16 @@ export const isProjectsStyle = (value: unknown): value is ProjectsStyle => typeo
  */
 export type CanvasStyle = "column" | "wide" | "full";
 
+/**
+ * Wide screens (from layout.work): the phone column in the middle with the portrait blurred behind it
+ * (column), or the profile pinned in a column beside the sections (split; ADR 0093). Split is drawn only
+ * on pages with the column canvas, a portrait, mono or duotone hero and no signposts; elsewhere it reads
+ * as column. A page key (like `projects`); absent means the template decides. No template sets it yet.
+ */
+export type DesktopStyle = "column" | "split";
+export const DESKTOP_STYLES = ["column", "split"] as const satisfies readonly DesktopStyle[];
+export const isDesktopStyle = (value: unknown): value is DesktopStyle => typeof value === "string" && (DESKTOP_STYLES as readonly string[]).includes(value);
+
 export interface CreatorLayout {
   headings: HeadingStyle;
   hero: HeroStyle;
@@ -106,6 +118,7 @@ export interface CreatorLayout {
   motion: MotionStyle;
   projects: TemplateProjectsStyle;
   canvas: CanvasStyle;
+  desktop: DesktopStyle;
 }
 
 /**
@@ -142,6 +155,7 @@ export function drawnLayout(layout: CreatorLayout): DrawnLayout {
     motion: drawn("motion"),
     projects: drawn("projects"),
     canvas: drawn("canvas"),
+    desktop: drawn("desktop"),
   };
 }
 
@@ -170,6 +184,7 @@ export const DEFAULT_LAYOUT: CreatorLayout = {
   motion: "calm",
   projects: "auto",
   canvas: "column",
+  desktop: "column",
 };
 export const PAIRING_IDS = Object.keys(creatorTokens.pairings) as CreatorPairingId[];
 export const BUTTON_STYLES = creatorTokens.buttonStyles;
@@ -230,6 +245,7 @@ interface TemplateDefaults {
   motion?: MotionStyle | undefined;
   projects?: TemplateProjectsStyle | undefined;
   canvas?: CanvasStyle | undefined;
+  desktop?: DesktopStyle | undefined;
   /** Weight of the display face on Arabic pages; wins over the Arabic companion's own weight. */
   arabicDisplayWeight?: 400 | 700 | undefined;
   /** This template's own Arabic faces (tokens: `arabic`), over its pairing's companions. */
@@ -351,6 +367,8 @@ export function resolveCreatorTheme(config: CreatorThemeConfig = {}, options: { 
     // The one layout key an owner may set; an unknown stored value falls back to the template.
     projects: (isProjectsStyle(config.projects) ? config.projects : undefined) ?? t.projects ?? DEFAULT_LAYOUT.projects,
     canvas: t.canvas ?? DEFAULT_LAYOUT.canvas,
+    // A page key too (the split desktop pilot, ADR 0093); an unknown stored value falls back.
+    desktop: (isDesktopStyle(config.desktop) ? config.desktop : undefined) ?? t.desktop ?? DEFAULT_LAYOUT.desktop,
   });
   const background = config.background ?? preset.background;
 

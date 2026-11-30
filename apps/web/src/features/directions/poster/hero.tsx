@@ -13,7 +13,7 @@ import { HeroMotion } from "../shared/motion";
 import { BarActionGlyph } from "./bar-action-glyph";
 import { HeroLive } from "./live";
 import { plateFrame, plateRatio } from "./projects";
-import { ShareButton } from "./share";
+import { ShareAction, ShareButton } from "./share";
 import { displayStyle, pageSide, pressable } from "./styles";
 
 type Profile = Page["profile"];
@@ -88,6 +88,7 @@ export function Name({
   compact = false,
   scale,
   inset,
+  pinned = false,
 }: {
   profile: Profile;
   isRtl: boolean;
@@ -96,6 +97,11 @@ export function Name({
   scale?: keyof typeof NAME_SCALE;
   /** What else shares the name's line or box (a title block's padding, a heading mark and an avatar), as a sum of tokens. */
   inset?: string | undefined;
+  /**
+   * In the pinned profile column of a split page (ADR 0093): from layout.work the name is fitted to
+   * that column (layout.profile), not to the screen. A thin scrollbar's width is kept free.
+   */
+  pinned?: boolean | undefined;
 }) {
   const t = useTranslations("creator");
   const pairing = PAIRING_IDS.find((id) => creatorTokens.pairings[id] === theme.pairing) ?? "classic";
@@ -110,6 +116,8 @@ export function Name({
   const badge = profile.verified ? " - var(--spacing-icon-lg) - var(--spacing-2)" : "";
   const workRoom = scale === "plate" || scale === "block" ? `(${canvas} - 11 * var(--spacing-6)) * 5 / 12 + 4 * var(--spacing-6)${badge}${less}` : `${canvas}${badge}${less}`;
   const fit = scale ? { "--name-fit": `calc((${room}) / ${ems.toFixed(2)})`, "--name-fit-work": `calc((${workRoom}) / ${ems.toFixed(2)})` } : { "--name-fit": `calc((${room}) / ${ems.toFixed(2)})` };
+  const profileRoom = `var(--container-profile) - 2 * var(--spacing-creator-gutter)${badge} - var(--spacing-3)`;
+  const pinnedFit = pinned ? { "--name-fit-profile": `calc((${profileRoom}) / ${ems.toFixed(2)})` } : {};
   return (
     <h1
       className={cn(
@@ -124,8 +132,9 @@ export function Name({
             ? "text-[length:clamp(var(--text-h2),var(--name-fit),var(--text-h1))] @prose:text-[length:clamp(var(--text-h2),var(--name-fit),var(--text-display-sm))]"
             : "text-[length:clamp(var(--text-h1),var(--name-fit),var(--text-display))] @prose:text-[length:clamp(var(--text-h1),var(--name-fit),var(--text-display-xl))]",
         !scale && (isRtl ? "leading-tight" : "leading-none"),
+        pinned && "@work:text-[length:clamp(var(--text-h1),var(--name-fit-profile),var(--text-display))]",
       )}
-      style={{ ...displayStyle, ...fit }}
+      style={{ ...displayStyle, ...fit, ...pinnedFit }}
       {...aiText(profile, "displayName")}
     >
       {/* The name runs in its own direction (a Latin name on an Arabic page, and the reverse), so its
@@ -388,6 +397,7 @@ export function PosterHero({
   primary,
   now,
   plate,
+  desk = false,
 }: {
   profile: Profile;
   socials: BlockOf<"socials"> | undefined;
@@ -400,6 +410,12 @@ export function PosterHero({
   now?: Date | undefined;
   /** Plate hero: the first project as the plate (`ProjectPlate`), when it has a picture. */
   plate?: ReactNode;
+  /**
+   * In the pinned profile column of a split page (ADR 0093, portrait, mono and duotone heroes): from
+   * layout.work the header is a flex column whose photo gives up height first (from 4:5 down to
+   * 2 × spacing 24), so name, lines and links always fit the screen; the photo stands still there.
+   */
+  desk?: boolean | undefined;
 }) {
   const isRtl = profile.locale === "ar";
   const photo = profile.hero ?? profile.avatar;
@@ -533,7 +549,7 @@ export function PosterHero({
       {live ? <HeroLive block={live} /> : null}
       {treatment === "logo" && profile.logo ? null : (
         <div className={rise(0).className} style={rise(0).style}>
-          <Name profile={profile} isRtl={isRtl} theme={theme} compact={treatment === "inset"} />
+          <Name profile={profile} isRtl={isRtl} theme={theme} compact={treatment === "inset"} pinned={desk} />
         </div>
       )}
       {profile.tagline ? (
@@ -632,6 +648,7 @@ export function PosterHero({
         className={cn(
           "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-xl",
           treatment === "duotone" && "isolate bg-creator-bg",
+          desk && "@work:min-h-[calc(2*var(--spacing-24))] @work:shrink @work:animate-none @work:mask-b-from-60%",
         )}
       >
         <MediaImage
@@ -654,11 +671,19 @@ export function PosterHero({
 
   const below = treatment === "halo" || treatment === "inset" || treatment === "frame" || treatment === "arch";
   return (
-    <header className={cn("poster-hero-timeline grid", start ? "justify-items-stretch" : "justify-items-center text-center", wideInset && "@work:grid-cols-12 @work:items-end @work:gap-x-6 @work:pt-16")}>
+    <header
+      className={cn(
+        "poster-hero-timeline grid",
+        start ? "justify-items-stretch" : "justify-items-center text-center",
+        wideInset && "@work:grid-cols-12 @work:items-end @work:gap-x-6 @work:pt-16",
+        desk && "@work:flex @work:min-h-0 @work:flex-col @work:items-center",
+      )}
+    >
       {media}
       <div
         className={cn(
           "relative grid gap-3 px-creator-gutter",
+          desk && "@work:w-full @work:shrink-0",
           start ? "justify-items-start text-start @prose:px-0" : "justify-items-center",
           below ? "pt-6" : treatment === "logo" && profile.logo ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
           // Folio on the wide canvas (C-06): the words in the first six columns, at the picture's foot.
@@ -681,14 +706,17 @@ export function PosterBar({
   profile,
   primary,
   primaryBlock,
+  className,
 }: {
   profile: Profile;
   primary?: Primary | null | undefined;
   /** The id of the contact block the primary action comes from (its block mark). */
   primaryBlock?: string | undefined;
+  /** A split page hides the bar from layout.work, where its profile column stays in view. */
+  className?: string | undefined;
 }) {
   return (
-    <div className="pointer-events-none sticky top-0 layer-sticky h-0">
+    <div className={cn("pointer-events-none sticky top-0 layer-sticky h-0", className)}>
       <div className="poster-bar pointer-events-auto relative flex h-control-xl items-center gap-3 border-b border-creator-line ps-creator-gutter pe-2 bg-creator-glass backdrop-blur-glass">
         <span className="relative size-control-sm shrink-0 overflow-hidden rounded-full bg-creator-surface-2 text-small">
           {hasImage(profile.avatar) ? <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={mediaSizes.thumb} /> : <Monogram name={profile.displayName} />}
@@ -716,6 +744,23 @@ export function PosterBar({
         ) : null}
         <ShareButton title={profile.displayName} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * "Share page" under the pinned links of a split page (ADR 0093): from layout.work the compact bar,
+ * whose share button it replaces, stays hidden. A quiet text action, centred like the hero.
+ */
+export function ProfileShare({ name }: { name: string }) {
+  const t = useTranslations("creator");
+  return (
+    <div className="hidden justify-center pt-3 @work:flex @work:shrink-0">
+      <ShareAction
+        title={name}
+        label={t("share")}
+        className="inline-flex min-h-touch-target items-center gap-2 rounded-xs text-small font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring"
+      />
     </div>
   );
 }
