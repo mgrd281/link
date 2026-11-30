@@ -1,3 +1,4 @@
+import type { Page } from "@linkyo/blocks";
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { NextIntlClientProvider } from "next-intl";
 import { createElement, type ReactNode } from "react";
@@ -25,11 +26,12 @@ type Locale = "de" | "en" | "ar";
 const MESSAGES = { de, en, ar };
 const NOW = new Date("2026-11-30T12:00:00Z");
 
-function markup(locale: Locale, config: CreatorThemeConfig): string {
+function markup(locale: Locale, config: CreatorThemeConfig, blocks?: (page: Page) => Page["blocks"]): string {
   const found = previewPage("elijahbuchan", locale, NOW);
   if (!found) throw new Error(`no ${locale} page`);
   const theme = resolveCreatorTheme(config, { rtlScript: locale === "ar" });
-  const element: ReactNode = createElement(PosterRenderer, { page: found.page, theme, projectBase: `/${locale}/p/elijahbuchan` });
+  const page = blocks ? { ...found.page, blocks: blocks(found.page) } : found.page;
+  const element: ReactNode = createElement(PosterRenderer, { page, theme, projectBase: `/${locale}/p/elijahbuchan` });
   return renderToStaticMarkup(createElement(NextIntlClientProvider, { locale, messages: MESSAGES[locale], timeZone: "Europe/Berlin", now: NOW, children: element }));
 }
 
@@ -74,6 +76,27 @@ describe("canvas desktop on Elijah Buchan's page", () => {
       expect(html).toMatch(/sizes="\(min-width: 1120px\) 548px, /);
     });
   }
+
+  it("below layout.work every video is the shelf's small card, as in the column", () => {
+    const canvas = markup("en", theme);
+    const column = markup("en", ELIJAH_THEME);
+    // Classes without their @work part: what a phone or a tablet gets.
+    const narrow = (html: string) => html.replace(/ ?@work:[^\s"]+/g, "");
+    const count = (html: string, pattern: RegExp) => html.match(pattern)?.length ?? 0;
+    // The "From YouTube" corner on every card, the large play button on none.
+    expect(count(canvas, /From <bdi>YouTube<\/bdi>/g)).toBe(count(column, /From <bdi>YouTube<\/bdi>/g));
+    expect(count(narrow(canvas), /size-control-xl/g)).toBe(count(column, /size-control-xl/g));
+    // From layout.work the highlighted first video is the full player card.
+    expect(count(canvas, /size-control-md @work:size-control-xl/g)).toBe(1);
+    expect(canvas).toContain("absolute inset-x-3 bottom-3 hidden @work:flex");
+  });
+
+  it("a page of only its opening links ends at them: no empty body above the footer", () => {
+    const html = markup("en", theme, (page) => page.blocks.filter((block) => ["socials", "shop", "club"].includes(block.id)));
+    expect(html).toContain('data-desktop="canvas"');
+    expect(html).toContain("data-desk-hero");
+    expect(html).not.toContain("data-desk-body");
+  });
 
   it("without the key the page is the column, as on every other page", () => {
     const html = markup("en", ELIJAH_THEME);

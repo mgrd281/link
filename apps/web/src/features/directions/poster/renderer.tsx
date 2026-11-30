@@ -504,9 +504,12 @@ export function PosterRenderer({
               <div data-poster-sentinel aria-hidden className="@work:col-span-full @work:row-start-5" />
               {lifted ? <div className="px-creator-gutter pt-10 @prose:px-0 @work:col-span-5 @work:col-start-1 @work:row-start-3 @work:px-0 @work:pt-8">{sectionView(lifted, false)}</div> : null}
             </div>
-            <div data-desk-body className="grid min-w-0 grid-cols-1 gap-10 px-creator-gutter pt-10 @prose:px-0 @work:gap-24 @work:pt-24">
-              {body.map((section) => sectionView(section))}
-            </div>
+            {/* A page of only its opening links has no body: no empty space above the footer. */}
+            {body.length > 0 ? (
+              <div data-desk-body className="grid min-w-0 grid-cols-1 gap-10 px-creator-gutter pt-10 @prose:px-0 @work:gap-24 @work:pt-24">
+                {body.map((section) => sectionView(section))}
+              </div>
+            ) : null}
           </Main>
         ) : (
           <Main

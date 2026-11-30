@@ -36,16 +36,22 @@ portfolio's division.
    opens under a hairline, with its number (01, 02 …) shown from `@work` only. A section holding media
    (`deskSpan`: runs of videos or products, shorts, the highlighted card, galleries, brands, quotes,
    contact, an about with a portrait or facts) takes all twelve columns, and words or links inside it keep
-   the creator column. Any other section has its title in the first four columns and its content beside it,
-   in the reading column: the milestones and the "More" links.
+   the creator column. So do projects: their grid is drawn for the column the template sets, so a run of
+   them stays one at the reading start. Any other section has its title in the first four columns and its
+   content beside it, in the reading column: the milestones and the "More" links. A page that holds only
+   its opening links has no body under the hero.
 5. **Media on the canvas.** A mouse cannot swipe, so rows become grids:
    - products stand four to a row (three or six in threes, two side by side);
    - the highlighted card puts its picture in seven columns, with its words beside it;
    - a gallery that fits a grid becomes one (five or nine pictures make a bento, the first across two columns
      and two rows);
    - a highlighted first video is a feature, its player in eight columns with its title beside it and the
-     others in an even row under it;
-   - six shorts stand whole in one row (a longer row shows six and a half, with back and forward buttons);
+     others in an even row under it. Below `@work` it is the shelf's small card like the others; the full
+     player card (large play button, the sentence at its foot, the whole question) comes only from `@work`
+     classes (`lead` on `ClickToLoad`);
+   - six shorts stand whole in one row (a longer row shows six and a half, with back and forward buttons).
+     Up to six the row is a scroll region only while it scrolls, so from `@work` no screen reader hears of
+     a scrollable row;
    - brand tiles stand four or six to a row.
 
    A grid that does not scroll is no scroll region (`ScrollRegion`). Product and card pictures lean in (1.03)
@@ -59,7 +65,9 @@ portfolio's division.
    the canvas (`desk` in the renderer and on the cards). `markup-golden.test.ts` holds the rendered markup of
    310 pages (every template on two samples, every example and prepared page in each language, Elijah's
    without the key) to SHA-256 fingerprints written before the change. Elijah's own page below layout.work
-   is pixel-identical to the column in de, en and ar, at 390, 768, 1024 and 1119 px.
+   is pixel-identical to the column in de, en and ar, at 390, 768, 1024 and 1119 px. The proof compares the
+   canvas render with the column render of the same page (and of variants: only links, projects, seven
+   shorts, a lone video, one picture, other templates), never with an earlier canvas build.
 
 **Consequences.**
 

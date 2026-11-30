@@ -42,6 +42,9 @@ and motion as layout options).
 - Every class it adds is gated on the canvas (`desk` in the renderer and on the cards); run
   `markup-golden.test.ts`: every other page's markup must stay as it was. Never run Prettier on a renderer
   file you only meant to edit: its Tailwind plugin reorders class strings and changes every page's markup.
+- Below `@work` a canvas page must draw the column's pixels. A JS prop (an island's `compact`, a `tight`)
+  applies at every width, so a desktop-only look goes through `@work` classes (`ClickToLoad`'s `lead`).
+  Prove it against the column render of the same page, not against an earlier canvas build.
 
 ## Steps
 

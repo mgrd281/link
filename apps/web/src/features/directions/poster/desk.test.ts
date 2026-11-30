@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { elijahEn } from "@/features/previews/elijah";
 
-import { brandColumns, canvasDesktop, deskSpan, galleryDesk, HERO_LINKS, productColumns, profileLinks, videoDesk } from "./desk";
+import { brandColumns, canvasDesktop, deskSpan, galleryDesk, HERO_LINKS, isCanvasMedia, productColumns, profileLinks, videoDesk } from "./desk";
 import { groupSections } from "./sections";
 
 const NOW = new Date("2026-11-30T12:00:00Z");
@@ -48,6 +48,8 @@ describe("canvas desktop (ADR 0093)", () => {
     // A lone video or product is drawn as a player or a row: it keeps the reading column.
     const lone = groupSections([{ id: "h", type: "header", title: "One", visible: true, highlight: false }, link("a")]);
     expect(lone.map(deskSpan)).toEqual(["text"]);
+    // Projects are drawn for the creator column (ProjectsGroup reads the template's canvas): they stay one.
+    expect(isCanvasMedia({ kind: "projects", blocks: [] })).toBe(false);
   });
 
   it("lays galleries out as grids a mouse sees whole, a bento for five and nine", () => {

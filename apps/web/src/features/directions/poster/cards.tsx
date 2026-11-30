@@ -267,12 +267,14 @@ function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
   const t = useTranslations("creator");
   const plan = videoDesk(videos.length, videos[0]?.highlight === true);
   const label = t("scroller", { title: t("videos") });
-  // The lead is a full player card (large play button, the whole question before loading); the row's
-  // tiles are compact, a row of four with the question set tight, and give their titles a third line.
+  // Every card is the shelf's small card below layout.work. From there the lead is the full player card
+  // (large play button, the whole question before loading; `lead` adds only @work classes), and the
+  // row's tiles stay small, a row of four with the question set tight, and give their titles a third line.
   const item = (video: BlockOf<"video">, lead: boolean, sizes: string, tight: boolean) => (
     <>
       <ClickToLoad
-        compact={!lead}
+        compact
+        {...(lead ? { lead } : {})}
         {...(tight ? { tight } : {})}
         provider={providerName(video)}
         url={video.url}
@@ -342,49 +344,59 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
   const locale = useLocale();
   const f = useCreatorFormat(locale);
   const label = t("scroller", { title: block.title ?? t("videos") });
-  // A canvas page (ADR 0093): every short is a button, so the row needs no stop of its own (Tab walks the
-  // cards and brings each whole into view; the buttons page it); the list keeps the row's name and 4 px
-  // around its cards, so their focus rings are never cut. Six stand whole across the canvas; a longer
-  // row shows six and a half, so the cut card says there is more.
+  // A canvas page (ADR 0093): six stand whole across the canvas, so up to six the row is a scroll region
+  // only while it scrolls (ScrollRegion: below layout.work, as on every page), and from there no screen
+  // reader hears of a scrollable row. A longer row shows six and a half, so the cut card says there is
+  // more; every short is a button, so it needs no stop of its own (Tab walks the cards and brings each
+  // whole into view; the buttons page it), and the list keeps the row's name. The list keeps 4 px around
+  // its cards, so their focus rings are never cut.
   const pages = block.items.length > SHORTS_ROW;
-  const rail = (
-    <div {...(desk ? {} : { role: "region", "aria-label": label, tabIndex: 0 })} className={railFrame}>
-      <ul
-        {...(desk ? { "data-rail-track": "", "aria-label": label } : {})}
-        className={desk ? cn("flex gap-2", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1") : cn("flex gap-2", railTrack)}
-      >
-        {block.items.map((item) => (
-          <li
-            key={item.url}
-            className={cn(
-              "grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3",
-              desk && (pages ? "@work:w-[calc((100%-6*var(--spacing-2))/6.5)]" : "@work:w-[calc((100%-5*var(--spacing-2))/6)]"),
-            )}
+  const scrolls = desk && !pages;
+  const track = (
+    <ul
+      {...(desk ? (pages ? { "data-rail-track": "", "aria-label": label } : { "data-scroll-track": "" }) : {})}
+      className={desk ? cn("flex gap-2", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1") : cn("flex gap-2", railTrack)}
+    >
+      {block.items.map((item) => (
+        <li
+          key={item.url}
+          className={cn(
+            "grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3",
+            desk && (pages ? "@work:w-[calc((100%-6*var(--spacing-2))/6.5)]" : "@work:w-[calc((100%-5*var(--spacing-2))/6)]"),
+          )}
+        >
+          <ClickToLoad
+            compact
+            marked
+            provider={providerOf(item.url) ?? "YouTube"}
+            url={item.url}
+            title={item.title}
+            className="aspect-short rounded-creator-card"
+            poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={desk ? deskRow(SHORTS_ROW, "2", mediaSizes.third) : mediaSizes.third} />}
           >
-            <ClickToLoad
-              compact
-              marked
-              provider={providerOf(item.url) ?? "YouTube"}
-              url={item.url}
-              title={item.title}
-              className="aspect-short rounded-creator-card"
-              poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={desk ? deskRow(SHORTS_ROW, "2", mediaSizes.third) : mediaSizes.third} />}
-            >
-              <span aria-hidden className="absolute end-2 top-2 grid size-control-sm place-items-center rounded-full bg-creator-glass text-creator-fg backdrop-blur-glass">
-                <PlatformIcon icon={siYoutubeshorts} size="sm" />
+            <span aria-hidden className="absolute end-2 top-2 grid size-control-sm place-items-center rounded-full bg-creator-glass text-creator-fg backdrop-blur-glass">
+              <PlatformIcon icon={siYoutubeshorts} size="sm" />
+            </span>
+            {item.views ? (
+              <span className="absolute start-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-medium whitespace-nowrap text-creator-fg backdrop-blur-glass">
+                <Icon icon={Eye} size="sm" />
+                {f.compact(item.views)}
+                <span className="sr-only">{t("views", { count: f.compact(item.views) })}</span>
               </span>
-              {item.views ? (
-                <span className="absolute start-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-medium whitespace-nowrap text-creator-fg backdrop-blur-glass">
-                  <Icon icon={Eye} size="sm" />
-                  {f.compact(item.views)}
-                  <span className="sr-only">{t("views", { count: f.compact(item.views) })}</span>
-                </span>
-              ) : null}
-            </ClickToLoad>
-            <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{item.title}</p>
-          </li>
-        ))}
-      </ul>
+            ) : null}
+          </ClickToLoad>
+          <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{item.title}</p>
+        </li>
+      ))}
+    </ul>
+  );
+  const rail = scrolls ? (
+    <ScrollRegion label={label} className={railFrame}>
+      {track}
+    </ScrollRegion>
+  ) : (
+    <div {...(desk ? {} : { role: "region", "aria-label": label, tabIndex: 0 })} className={railFrame}>
+      {track}
     </div>
   );
   if (!desk) return rail;

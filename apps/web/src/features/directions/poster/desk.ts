@@ -37,11 +37,11 @@ const CANVAS_MEDIA: ReadonlySet<Block["type"]> = new Set<Block["type"]>(["card",
 
 /**
  * Media: what takes the canvas's width on a canvas page. A run of one video or product is drawn alone
- * (a player, a row), so it keeps the reading column.
+ * (a player, a row), so it keeps the reading column. So do projects: their grid is drawn for the
+ * creator column (ProjectsGroup reads the template's canvas), so it stays one at the reading start.
  */
 export const isCanvasMedia = (item: PosterItem): boolean => {
   if (item.kind === "videos" || item.kind === "products") return item.blocks.length > 1;
-  if (item.kind === "projects") return true;
   if (item.kind !== "block") return false;
   return CANVAS_MEDIA.has(item.block.type) || (item.block.type === "about" && aboutSpansCanvas(item.block));
 };

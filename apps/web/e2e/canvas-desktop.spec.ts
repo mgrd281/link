@@ -94,8 +94,8 @@ test("sections run across the canvas: four products, the lookbook's bento, the v
     const widths = (selector: string) => [...document.querySelectorAll(selector)].map((element) => Math.round(element.getBoundingClientRect().width));
     return {
       products: tops("[data-desk-body] ul > li[data-block] > a[href*='/products/']"),
-      shorts: tops("[data-desk-body] [data-rail-track] > li"),
-      videos: widths("[data-desk-body] [data-scroll-track] > li > :first-child"),
+      shorts: tops("[data-desk-body] [data-scroll-track] > li:has(.aspect-short)"),
+      videos: widths("[data-desk-body] [data-scroll-track] > li:has(.aspect-video) > :first-child"),
     };
   });
   expect(rows.products).toHaveLength(4);
@@ -107,7 +107,13 @@ test("sections run across the canvas: four products, the lookbook's bento, the v
   // A grid that does not scroll is no scroll region, and nothing here needs paging.
   await expect(page.getByRole("region", { name: "Lookbook, scrollable row" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Videos, scrollable row" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Shorts, scrollable row" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: /scrollable row/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Scroll forward" })).toHaveCount(0);
+  // The highlighted video is the full player card, the row's tiles small ones.
+  const plays = await page.locator("[data-desk-body] [data-scroll-track] > li:has(.aspect-video) button > span.place-items-center[aria-hidden] > span").evaluateAll((spans) => spans.map((span) => Math.round(span.getBoundingClientRect().width)));
+  expect(plays).toEqual([56, 40, 40, 40]);
+  await expect(page.getByText("Loads from YouTube only after you tap.")).toHaveCount(1);
   // Titles open under a numbered hairline.
   await expect(page.getByRole("heading", { name: "Bestsellers" })).toContainText("01");
 });
@@ -138,6 +144,16 @@ test("below layout.work the page is the column it always was", async ({ page }) 
   expect(Math.round(box.photo?.width ?? 0)).toBe(560);
   // The portrait's ambient glow is still behind the column there.
   await expect(page.locator("[data-desktop] > div[aria-hidden]").first()).toBeVisible();
+});
+
+test("on a phone every video is the shelf's small card and the rows scroll, as in the column", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(PATH("en"));
+  const plays = await page.locator("[data-desk-body] [data-scroll-track] > li:has(.aspect-video) button > span.place-items-center[aria-hidden] > span").evaluateAll((spans) => spans.map((span) => Math.round(span.getBoundingClientRect().width)));
+  expect(plays).toEqual([40, 40, 40, 40]);
+  await expect(page.getByText("Loads from YouTube only after you tap.")).toBeHidden();
+  await expect(page.getByRole("region", { name: "Videos, scrollable row" })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Shorts, scrollable row" })).toHaveCount(1);
 });
 
 test("Tab reaches the socials, Shop and the Club before the sections", async ({ page }) => {
