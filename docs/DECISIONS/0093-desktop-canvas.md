@@ -4,6 +4,11 @@
 Builds on [0071](0071-wide-canvas.md) (the wide canvas and its `@work` width), [0077](0077-creator-page-polish.md)
 and [0049](0049-phone-first-screen.md) (phone first).
 
+**Note (2026-11-30).** His page now has five sections ([0094](0094-creator-page-conversion.md), "His page's
+content"): Shop (the rain card, then four products, then a line of text), Lookbook, Videos (five shorts, then the
+video feature), About (with the collaborations) and Contact & more; no milestones. The canvas draws them as
+below, numbered 01 to 05; the shorts row has five cards in its six places.
+
 **Context.** The founder asked for creator pages on a computer to keep their design but to be divided for a
 PC, "the same division as the portfolio". Link-in-bio templates keep the phone column (560 px) in the middle
 of any screen, with the portrait blurred behind it: at 1440 × 900 the first screen of Elijah Buchan's page was

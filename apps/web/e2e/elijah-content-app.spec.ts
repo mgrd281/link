@@ -1,0 +1,117 @@
+import { expect, test, type Locator } from "@playwright/test";
+
+/**
+ * Elijah Buchan's page after the audit (ADR 0094, items 4, 6, 7, 8, 9, 10, 22 and 45): the role, the
+ * product in his words and the Members Club's offer up top; five sections in order; Shop opened by the
+ * rain card and closed by what an order costs; the shorts led by the proof, without view counts; the
+ * collaborations in About. Phone and desktop, in de, en and ar.
+ */
+
+type Locale = "de" | "en" | "ar";
+const LOCALES = ["de", "en", "ar"] as const satisfies readonly Locale[];
+const PATH = (locale: Locale) => `/${locale}/p/elijahbuchan`;
+const SHOP = 'a[href="https://buchan.store/"]';
+const CLUB = 'a[href="https://buchan.store/pages/loyalty-program"]';
+const PRODUCT = (handle: string) => `https://buchan.store/products/${handle}`;
+
+const COPY: Record<Locale, { sections: string[]; tagline: string; club: RegExp; shipping: RegExp; firstShort: string; collaborations: string }> = {
+  en: {
+    sections: ["Shop", "Lookbook", "Videos", "About", "Contact & more"],
+    tagline: "Founder of BUCHAN · Ghent",
+    club: /^10% off your first order\s*Join the free Members Club · code\sWELCOME10$/,
+    shipping: /^Free shipping from €150 · ships worldwide$/,
+    firstShort: "Waterproof? We tested it",
+    collaborations: "Collaborations",
+  },
+  de: {
+    sections: ["Shop", "Lookbook", "Videos", "Über mich", "Kontakt & mehr"],
+    tagline: "Gründer von BUCHAN · Gent",
+    club: /^10\s% auf deine erste Bestellung\s*Gratis im Members Club · Code\sWELCOME10$/,
+    shipping: /^Preise inkl\. MwSt\. · Versandkostenfrei ab 150\s€ · Weltweiter Versand · Shop auf Englisch$/,
+    firstShort: "Wasserdicht? Getestet",
+    collaborations: "Kooperationen",
+  },
+  ar: {
+    sections: ["المتجر", "الإطلالات", "فيديوهات", "نبذة عني", "تواصل والمزيد"],
+    tagline: "مؤسس BUCHAN · غنت",
+    club: /^خصم 10% على طلبك الأول\s*انضم مجانًا إلى نادي الأعضاء · رمز الخصم\sWELCOME10$/,
+    shipping: /^شحن مجاني للطلبات من ⁦150\s€⁩ · شحن لكل العالم · المتجر بالإنجليزية$/,
+    firstShort: "مقاومة للماء؟ اختبرناها",
+    collaborations: "تعاونات",
+  },
+};
+
+/** A heading's words without its number (aria-hidden, shown from layout.work only). */
+const headingNames = (headings: Locator) =>
+  headings.evaluateAll((elements) =>
+    elements.map((heading) =>
+      [...heading.childNodes]
+        .filter((node) => !(node instanceof HTMLElement && node.getAttribute("aria-hidden") === "true"))
+        .map((node) => node.textContent ?? "")
+        .join("")
+        .trim(),
+    ),
+  );
+
+for (const locale of LOCALES) {
+  test(`${locale}: the role, Shop's destination and the Members Club's offer, without a badge`, async ({ page }) => {
+    await page.goto(PATH(locale));
+    await expect(page.locator("main").getByText(COPY[locale].tagline, { exact: true }).first()).toBeVisible();
+    await expect(page.locator(CLUB).first()).toHaveText(COPY[locale].club);
+    // Shop's second line says where it leads; in Arabic the line still runs right to left (it opens with U+200F).
+    const destination = page.locator(SHOP).first().locator("span[dir=auto]").nth(1);
+    await expect(destination).toContainText("buchan.store");
+    expect(await destination.evaluate((element) => getComputedStyle(element).direction)).toBe(locale === "ar" ? "rtl" : "ltr");
+  });
+
+  test(`${locale}: five sections, Shop opened by the rain card and closed by what an order costs`, async ({ page }) => {
+    await page.goto(PATH(locale));
+    const body = page.locator("[data-desk-body]");
+    expect(await headingNames(body.locator("h2"))).toEqual(COPY[locale].sections);
+    const shop = body.locator("section").first();
+    const links = await shop.locator("a").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
+    expect(links).toEqual([
+      PRODUCT("cheetah-rain-jacket-water-reactive"),
+      PRODUCT("water-reactive-cheetah-rain-jacket-burgundy"),
+      PRODUCT("buchan-bracelet"),
+      PRODUCT("buchan-bram-fleece"),
+      PRODUCT("reversible-beanie-black-1"),
+    ]);
+    // Regular prices only: €139, €34, €129, €34.
+    const prices = await shop.locator("ul > li[data-block] a").evaluateAll((anchors) => anchors.map((anchor) => (anchor.textContent.match(/\d+/g) ?? []).join(" ")));
+    expect(prices.map((text) => text.split(" ").at(-1))).toEqual(["139", "34", "129", "34"]);
+    // The line under the products, directly below them, in the page's muted text.
+    const line = shop.getByText(COPY[locale].shipping);
+    await expect(line).toBeVisible();
+    const grid = await shop.locator("ul:has(li[data-block])").boundingBox();
+    const under = await line.boundingBox();
+    expect(under?.y ?? 0).toBeGreaterThanOrEqual((grid?.y ?? Infinity) + (grid?.height ?? 0));
+  });
+
+  test(`${locale}: the collaborations close About, the shoes linked to their shorts`, async ({ page }) => {
+    await page.goto(PATH(locale));
+    const about = page.locator("[data-desk-body] section").nth(3);
+    await expect(about.getByText(COPY[locale].collaborations, { exact: true })).toBeVisible();
+    // In this order, whatever else a name's tile says.
+    const text = await about.evaluate((element) => element.textContent);
+    const at = ["Joost Klein", "America Today", "ACID", "KBC"].map((name) => text.indexOf(name));
+    expect(at.every((index) => index > text.indexOf(COPY[locale].collaborations))).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    await expect(about.getByRole("link", { name: "Joost Klein" })).toHaveAttribute("href", "https://www.youtube.com/shorts/1FZKItC8NYw");
+    await expect(about.getByRole("link", { name: "ACID" })).toHaveAttribute("href", "https://www.youtube.com/shorts/GCsu4zFa_9E");
+  });
+
+  for (const width of [360, 390]) {
+    test(`${locale} at ${String(width)} px: the shorts open with the proof, whole, and show no view counts`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(PATH(locale));
+      const cards = page.locator("[data-desk-body] li:has(.aspect-short)");
+      await expect(cards).toHaveCount(5);
+      const first = cards.first().locator(":scope > p");
+      await expect(first).toHaveText(COPY[locale].firstShort);
+      // Not cut by its two-line clamp: the keyword leads, and the whole title shows.
+      expect(await first.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(4);
+      await expect(cards.locator(".bottom-2")).toHaveCount(0);
+    });
+  }
+}

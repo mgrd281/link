@@ -34,15 +34,14 @@ describe("canvas desktop (ADR 0093)", () => {
 
   it("runs a section with media across the canvas, and keeps links and words beside their title", () => {
     const sections = groupSections(elijahEn.blocks.filter((block) => isBlockActive(block, NOW)));
+    // Five sections (ADR 0094): Shop (the card, products, a line of text), the lookbook, the shorts and videos
+    // under one title, the story with its collaborations, and the links beside their title.
     expect(Object.fromEntries(sections.map((section) => [section.id, deskSpan(section)]))).toEqual({
       top: "text",
-      bestsellers: "wide",
+      store: "wide",
       lookbook: "wide",
-      behind: "wide",
-      shorts: "wide",
+      videos: "wide",
       story: "wide",
-      milestones: "text",
-      "worked-with": "wide",
       more: "text",
     });
     // A lone video or product is drawn as a player or a row: it keeps the reading column.

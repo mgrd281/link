@@ -80,3 +80,84 @@ lost. A dark page keeps the lime but turns the whole page dark, unlike the shop.
 - Still to do outside the code: retake his three hero-deck pictures (`capture-example-shots.mjs
   concept:elijahbuchan`) against a production build, screenshots in de, en and ar at 390 and 1440, and a
   re-measure of item 18 (studio photo backgrounds against the label fill on a whiter page).
+
+## His page's content (audit items 4, 6, 7, 8, 9, 10, 22, 45; the data parts)
+
+**Context.** The page ran to eight sections of equal weight (4,747 px at 390 wide): the story twice (in "My
+story" and in "Milestones", which also showed the podcast and two stores the data's own header had left out),
+"Behind the scenes" and "Shorts" apart, and a bare "More". The role took two lines and the sentence under it said
+where, not what. The Members Club's title asked to join, its offer was a black −10% badge, and its code was cut
+at 360 px. Shipping and returns sat in the story, 67% down. The four products were a snapshot taken during a sale
+(a puffer at €159 under a €187 compare-at price), and the rain card, the strongest hook, came after the grid and
+led to the same product as its first tile. The shorts opened with shoes and showed view counts of 3.6K and 4.4K
+beside 161.9K followers. "Worked with" lost every role (the renderer shows names only).
+
+**Decision.** In `features/previews/elijah.ts`, Elijah's data alone, unless said otherwise:
+
+1. **First view (item 4, item 22's words).** Role: "Founder of BUCHAN · Ghent" / "Gründer von BUCHAN · Gent" /
+   "مؤسس BUCHAN · غنت". The bio is the product in his first person ("I design rain jackets whose cheetah print
+   only appears in the rain."). Shop's second line: "buchan.store · Ships worldwide" (no "14-day returns", a legal
+   right in the EU and no selling point, UCPD Annex I No. 10; no "€150", above the €139 best seller). The Club:
+   "10% off your first order" over "Join the free Members Club · code WELCOME10" (U+00A0 before the code), no
+   badge. German "10 %" with U+00A0.
+2. **Five sections** (item 6): 01 Shop, 02 Lookbook, 03 Videos, 04 About, 05 Contact & more ("Kontakt & mehr",
+   "تواصل والمزيد"). The renderer counts titled sections, so the numbers stay consecutive on the canvas. Milestones
+   is gone: the registered EU design is a fact of the story ("Protected · Registered EU design"), the capsule's
+   "13 stores · 2025" is America Today's role, and the stores and the podcast stay out until he confirms them.
+   - Videos: one header over the shorts and then the long videos. The shorts block has no title of its own, so it
+     opens no section; an untitled shorts rail is now named "Shorts" ("مقاطع قصيرة"), not "Videos"
+     (`creator.shorts`, `ShortsRail`), so the two rails are not both "Videos, scrollable row". This is the one
+     renderer line in this package; every other page's shorts carry a title, so only his markup changes.
+   - About: the story as one paragraph, so it is set in one size (`AboutSection` sets the first paragraph larger).
+     A brands block with a title of its own opens a section, so the collaborations stay in About untitled, with
+     their title as a muted line of text above the names ("Collaborations" / "Kooperationen" / "تعاونات"). When
+     the renderer can show a brands block's title inside a section, that line becomes the block's title.
+   - Contact & more: BUCHAN's Instagram and TikTok first, then the business e-mail, then his Vinted.
+3. **Shop (items 7, 8, 45).** The rain card leads the section, then four products, then one muted line of text:
+   "Free shipping from €150 · ships worldwide" / "Preise inkl. MwSt. · Versandkostenfrei ab 150 € · Weltweiter
+   Versand · Shop auf Englisch" / "شحن مجاني للطلبات من 150 € · شحن لكل العالم · المتجر بالإنجليزية". "Duties
+   included" waits for his word that it covers every destination. The products, read in a browser from
+   `/products/<handle>.js` and the shop sorted by best-selling on 30 Nov 2026: the burgundy rain jacket (#1, €139),
+   the bracelet (#4, €34), the reversible fleece (#9, €129) and the black beanie (#19, €34), in that order (the
+   handed-over list named the fleece before the bracelet; the shop's own order decides). Each is the best seller
+   of its line at its regular price, the in-stock price; the shop's "Pre-order and save 15%" prices (€119, €109)
+   are not shown. Both puffers sell under a compare-at price (#2 €124 for €146, #17 €159 for €187) and are left
+   out. The black rain jacket is the rain card's, so no tile leads there too. Photos are stills from each
+   product's own pictures, never the animated GIF the shop shows first; the burgundy jacket has no studio still,
+   so its tile is the shop's campaign photo with the jacket in front, cropped around it. The rain card's
+   description ends on "Waterproof to 7,000 mm" (U+00A0; "7.000 mm", "7000 مم"), never "fully waterproof".
+4. **Shorts (item 9).** The proof first: "Are Buchan Jackets Waterproof?", the print when wet, "I made your next
+   rain jacket", then the shoes for ACID and Joost Klein; the short on how to say the name is gone, and so are
+   view counts. Each title was set into the live page's own short card at 320, 360 and 390 px in de, en and ar.
+   A title whose keyword its two-line clamp cut leads with the keyword (item 33's rule): "Waterproof? We tested
+   it", "Wasserdicht? Getestet", "مقاومة للماء؟ اختبرناها"; German "Meine Regenjacke für dich" and "Meine Schuhe
+   für Joost Klein" instead of item 65's longer wording, which lost "Regenjacke" and "gemacht" at every width.
+5. **Collaborations (item 10, data).** Joost Klein (custom shoes, linked to his short), America Today
+   ("Capsule collection · 13 stores · 2025"), ACID (linked to its short), KBC ("Sponsored post", as he marked it).
+6. **Words (items 64, 65, where they sit in his data).** Arabic: "تخيّل أن عمرك 23 عامًا وتملك علامة أزياء وتعقد
+   صفقات في الصين", "صمّمتُ سترة مطرك القادمة", "أحذية مصمّمة خصيصًا لـ ACID", "دون أي خطة مسبقة", "ويلبسون ما
+   يشبههم", "متابع لـ BUCHAN". German: "ohne Blaupause", "Kooperationen", U+00A0 between numbers and units. Inside
+   Arabic text a domain or a price is wrapped in U+2066 … U+2069, so it reads left to right as one unit. Shop's
+   Arabic line opens with the domain, and `dir="auto"` takes the first strong letter even inside an isolate
+   (measured in Chromium: the line turned left to right), so it starts with U+200F. These marks leave the data
+   once the renderer isolates domains and prices itself (item 63). For the same reason the Arabic titles of
+   BUCHAN's accounts open with a word, "حساب BUCHAN على Instagram": starting with "BUCHAN", the line ran left to
+   right and read "Instagram على BUCHAN".
+
+**Consequences.**
+
+- Shorter and in one order: name, role, product, Shop, Club; then Shop with the hook first and what an order
+  costs at the moment of choice; the proof videos where a thumb lands first.
+- Tests: `elijah.test.ts` holds the words, the five sections, Shop's order and prices, the shorts and the
+  collaborations; `desk.test.ts` and `canvas.test.ts` the new sections; `e2e/elijah-content-app.spec.ts` checks
+  them on phone and desktop in de, en and ar (with the Arabic domain line right to left and the first short's
+  title whole at 360 and 390 px); `e2e/canvas-desktop.spec.ts` counts five shorts and numbers 01 to 05.
+- `markup-golden.json`: his three preview pages changed; every other fingerprint stayed.
+- Left for other packages, on purpose: the hero's order and the photo's height (item 1), two lines instead of an
+  ellipsis for a link's subtitle (item 22: until then the Club's longer line is cut before its code on phones, as
+  "Free · code WELCOME10" was at 360 px), the code chip and copy button (item 22), the rain card's square crop
+  and action line (item 8), the brands' roles on the page (item 10) and the aria-hidden view count for every
+  page (item 9).
+- Still to do outside the code: his confirmation of "duties included", of the stores and of the podcast; the
+  prices again after the shop's campaign ends (the in-stock prices shown are its regular ones); his three
+  hero-deck pictures, retaken with the brown (ADR 0045).

@@ -1,6 +1,7 @@
 import { pageSchema, type Page } from "@linkyo/blocks";
 import { describe, expect, it } from "vitest";
 
+import { groupSections } from "../directions/poster/sections";
 import { isProxiedImage } from "../directions/shared/remote-images";
 import { findPrepared } from "./claim";
 import { previewPage } from "./registry";
@@ -67,7 +68,7 @@ describe("Elijah Buchan's preview", () => {
     expect(pages.de?.blocks.map((block) => block.id)).toEqual(pages.en?.blocks.map((block) => block.id));
     expect(pages.ar?.blocks.map((block) => block.id)).toEqual(pages.en?.blocks.map((block) => block.id));
     // Every text a visitor reads differs between the pages, except names, handles and words German uses as they are.
-    const same = new Set(["Elijah Buchan", "Lookbook", "Shorts", "Instagram", "TikTok", "info@buchan-official.com"]);
+    const same = new Set(["Elijah Buchan", "Lookbook", "Shop", "Videos", "Instagram", "TikTok", "info@buchan-official.com"]);
     const texts = (page: Page | undefined): string[] =>
       page
         ? [page.profile.bio, page.profile.tagline ?? "", ...(page.profile.stats ?? []).map((stat) => stat.label), ...page.blocks.flatMap((block) => ("title" in block && typeof block.title === "string" ? [block.title] : []))]
@@ -75,6 +76,140 @@ describe("Elijah Buchan's preview", () => {
     const de = new Set(texts(pages.de));
     const shared = texts(pages.en).filter((text) => de.has(text) && !same.has(text));
     expect(shared).toEqual([]);
+  });
+
+  // The audit of 30 Nov 2026 (ADR 0094): what his page says and in which order.
+  type Locale = keyof typeof pages;
+  const LOCALES = ["en", "de", "ar"] as const satisfies readonly Locale[];
+  const page = (locale: Locale): Page => {
+    const found = pages[locale];
+    if (!found) throw new Error(`no ${locale} page`);
+    return found;
+  };
+  const block = <T extends Page["blocks"][number]["type"]>(locale: Locale, id: string, type: T) => {
+    const found = page(locale).blocks.find((candidate) => candidate.id === id);
+    if (found?.type !== type) throw new Error(`no ${type} ${id} on the ${locale} page`);
+    return found as Extract<Page["blocks"][number], { type: T }>;
+  };
+
+  it("says what he makes before anything else: one role line, the product in his words (item 4)", () => {
+    expect(LOCALES.map((locale) => page(locale).profile.tagline)).toEqual(["Founder of BUCHAN · Ghent", "Gründer von BUCHAN · Gent", "مؤسس BUCHAN · غنت"]);
+    expect(page("en").profile.bio).toBe("I design rain jackets whose cheetah print only appears in the rain.");
+    expect(page("de").profile.bio).toBe("Ich entwerfe Regenjacken, deren Cheetah-Muster erst im Regen erscheint.");
+    expect(page("ar").profile.bio).toBe("أصمّم سترات مطر لا يظهر نقش الفهد عليها إلا تحت المطر.");
+    // Shop says where it leads and that it ships worldwide; never a legal right as a selling point, never a threshold.
+    expect(LOCALES.map((locale) => block(locale, "shop", "link").subtitle)).toEqual(["buchan.store · Ships worldwide", "buchan.store · Weltweiter Versand", "\u200F\u2066buchan.store\u2069 · شحن إلى جميع أنحاء العالم"]);
+    for (const locale of LOCALES) expect(block(locale, "shop", "link").subtitle).not.toMatch(/€|return|Rückgabe|إرجاع|14/);
+  });
+
+  it("puts the offer in the Members Club's title and the code at the end of its line, without a badge (item 22)", () => {
+    expect(LOCALES.map((locale) => block(locale, "club", "link").title)).toEqual(["10% off your first order", "10\u00A0% auf deine erste Bestellung", "خصم 10% على طلبك الأول"]);
+    for (const locale of LOCALES) {
+      const club = block(locale, "club", "link");
+      expect(club.badge).toBeUndefined();
+      // The code never breaks away from its word.
+      expect(club.subtitle).toMatch(/\u00A0WELCOME10$/);
+    }
+  });
+
+  it("reads as five sections: Shop, Lookbook, Videos, About, Contact & more (item 6)", () => {
+    const titles = (locale: Locale) => groupSections(page(locale).blocks).flatMap((section) => (section.title === null ? [] : [section.title]));
+    expect(titles("en")).toEqual(["Shop", "Lookbook", "Videos", "About", "Contact & more"]);
+    expect(titles("de")).toEqual(["Shop", "Lookbook", "Videos", "Über mich", "Kontakt & mehr"]);
+    expect(titles("ar")).toEqual(["المتجر", "الإطلالات", "فيديوهات", "نبذة عني", "تواصل والمزيد"]);
+    for (const locale of LOCALES) {
+      expect(page(locale).blocks.some((candidate) => candidate.type === "timeline"), locale).toBe(false);
+      // One title over the shorts and the long videos: the shorts bring none of their own.
+      expect(block(locale, "shorts", "shorts").title).toBeUndefined();
+      // The story is one paragraph, so it is set in one size.
+      expect(block(locale, "story", "about").text).not.toMatch(/\n/);
+      // BUCHAN's own accounts open the last section.
+      const last = groupSections(page(locale).blocks).at(-1);
+      expect(last?.items.map((item) => (item.kind === "block" ? item.block.id : item.kind))).toEqual(["brand-instagram", "brand-tiktok", "contact", "vinted"]);
+    }
+  });
+
+  it("opens Shop with the rain card, then four products at their regular prices, then what an order costs (items 7, 8, 45)", () => {
+    for (const locale of LOCALES) {
+      const shop = groupSections(page(locale).blocks).find((section) => section.id === "store");
+      expect(shop?.items.map((item) => (item.kind === "block" ? item.block.id : item.kind)), locale).toEqual(["rain-test", "products", "shipping"]);
+      const products = page(locale).blocks.filter((candidate) => candidate.type === "product");
+      // The shop's best-selling order on 30 Nov 2026; never a sale price, and no second way to the rain card's jacket.
+      expect(products.map((product) => [product.url.replace("https://buchan.store/products/", ""), product.price])).toEqual([
+        ["water-reactive-cheetah-rain-jacket-burgundy", 139],
+        ["buchan-bracelet", 34],
+        ["buchan-bram-fleece", 129],
+        ["reversible-beanie-black-1", 34],
+      ]);
+      expect(products.map((product) => product.url)).not.toContain(block(locale, "rain-test", "card").url);
+      // A number and its unit stay on one line.
+      expect(block(locale, "rain-test", "card").description).toMatch(/7[,.]?000\u00A0(mm|مم)\.$/);
+      expect(block(locale, "rain-test", "card").description).not.toMatch(/fully waterproof|vollständig|بالكامل/i);
+    }
+    expect(LOCALES.map((locale) => block(locale, "shipping", "text").text)).toEqual([
+      "Free shipping from €150 · ships worldwide",
+      "Preise inkl. MwSt. · Versandkostenfrei ab 150\u00A0€ · Weltweiter Versand · Shop auf Englisch",
+      "شحن مجاني للطلبات من \u2066150\u00A0€\u2069 · شحن لكل العالم · المتجر بالإنجليزية",
+    ]);
+  });
+
+  it("leads the shorts with the proof, shows no view counts and keeps the facts honest (items 6, 9, 10)", () => {
+    for (const locale of LOCALES) {
+      const shorts = block(locale, "shorts", "shorts").items;
+      expect(shorts.map((short) => short.url.replace("https://www.youtube.com/shorts/", ""))).toEqual(["oJ4p-VoGE_4", "Zlpa3laGVt0", "XHtPviOVGgk", "GCsu4zFa_9E", "1FZKItC8NYw"]);
+      expect(shorts.every((short) => short.views === undefined)).toBe(true);
+      // Shipping and returns left the story for the line under the products; the registered design joined it.
+      const facts = block(locale, "story", "about").facts ?? [];
+      expect(facts).toHaveLength(3);
+      expect(JSON.stringify(facts)).not.toMatch(/€|14/);
+      // The collaborations, the capsule's 13 stores in its role, the sponsored post said as one, the shoes linked to their shorts.
+      const brands = block(locale, "collaborations", "brands").items;
+      expect(brands.map((brand) => brand.name)).toEqual(["Joost Klein", "America Today", "ACID", "KBC"]);
+      expect(brands[1]?.role).toMatch(/13/);
+      expect(brands.map((brand) => brand.url)).toEqual(["https://www.youtube.com/shorts/1FZKItC8NYw", undefined, "https://www.youtube.com/shorts/GCsu4zFa_9E", undefined]);
+    }
+    expect(LOCALES.map((locale) => block(locale, "collaborations", "brands").items[3]?.role)).toEqual(["Sponsored post", "Gesponserter Beitrag", "منشور مموَّل"]);
+    expect(LOCALES.map((locale) => block(locale, "collaborations-title", "text").text)).toEqual(["Collaborations", "Kooperationen", "تعاونات"]);
+    expect(LOCALES.map((locale) => block(locale, "story", "about").facts?.[2])).toEqual([
+      { label: "Protected", value: "Registered EU design" },
+      { label: "Geschützt", value: "Eingetragenes EU-Design" },
+      { label: "محمي", value: "تصميم مسجّل في الاتحاد الأوروبي" },
+    ]);
+  });
+
+  it("lets every Arabic line run right to left: its first strong letter is Arabic, or a right-to-left mark", () => {
+    const { profile, blocks } = page("ar");
+    const lines = [
+      profile.bio,
+      profile.tagline ?? "",
+      ...(profile.stats ?? []).map((stat) => stat.label),
+      ...blocks.flatMap((candidate): string[] => {
+        switch (candidate.type) {
+          case "link":
+            return [candidate.title, candidate.subtitle ?? ""];
+          case "card":
+            return [candidate.title, candidate.description ?? ""];
+          case "text":
+            return [candidate.text];
+          case "about":
+            return [candidate.title ?? "", candidate.text, ...(candidate.facts ?? []).flatMap((fact) => [fact.label, fact.value])];
+          case "brands":
+            return candidate.items.map((item) => item.role ?? "");
+          case "shorts":
+            return candidate.items.map((item) => item.title);
+          case "header":
+          case "product":
+          case "video":
+            return [candidate.title];
+          default:
+            return [];
+        }
+      }),
+    ];
+    // `dir="auto"` takes the first strong letter, even one inside an isolate (U+2066 … U+2069).
+    const first = (line: string) => /[A-Za-z\u00C0-\u024F\u0600-\u06FF\u200F]/u.exec(line)?.[0] ?? "";
+    const wrong = lines.filter((line) => /[\u0600-\u06FF]/u.test(line) && !/[\u0600-\u06FF\u200F]/u.test(first(line)));
+    expect(wrong).toEqual([]);
   });
 
   it("opens as his own account with his business e-mail, without the example badge", () => {

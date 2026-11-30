@@ -75,4 +75,5 @@ in the gallery and in the hero deck.
 
 **Note (2026-11-30).** His page now wears BUCHAN's brown on a near-white page instead of ink on cream
 ([0094](0094-creator-page-conversion.md), "Brand colors"): still a light page between two dark ones. Its three deck
-pictures have to be retaken against a production build (`capture-example-shots.mjs concept:elijahbuchan`).
+pictures have to be retaken against a production build (`capture-example-shots.mjs concept:elijahbuchan`). The same
+retake also catches his new first view (role, product line, Shop's and the Club's words; 0094, "His page's content").

@@ -86,7 +86,7 @@ test("1366×657 (a browser window on a laptop): nothing in the hero is covered b
   expect(box.photo?.bottom ?? Infinity).toBeLessThanOrEqual(657);
 });
 
-test("sections run across the canvas: four products, the lookbook's bento, the video feature and six shorts in one row", async ({ page }) => {
+test("sections run across the canvas: four products, the lookbook's bento, the video feature and the five shorts in one row", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH("en"));
   const rows = await page.evaluate(() => {
@@ -100,7 +100,7 @@ test("sections run across the canvas: four products, the lookbook's bento, the v
   });
   expect(rows.products).toHaveLength(4);
   expect(new Set(rows.products).size).toBe(1);
-  expect(rows.shorts).toHaveLength(6);
+  expect(rows.shorts).toHaveLength(5);
   expect(new Set(rows.shorts).size).toBe(1);
   // The highlighted video in eight columns, the three others a third each.
   expect(rows.videos[0] ?? 0).toBeGreaterThan(2 * (rows.videos[1] ?? Infinity));
@@ -114,8 +114,9 @@ test("sections run across the canvas: four products, the lookbook's bento, the v
   const plays = await page.locator("[data-desk-body] [data-scroll-track] > li:has(.aspect-video) button > span.place-items-center[aria-hidden] > span").evaluateAll((spans) => spans.map((span) => Math.round(span.getBoundingClientRect().width)));
   expect(plays).toEqual([56, 40, 40, 40]);
   await expect(page.getByText("Loads from YouTube only after you tap.")).toHaveCount(1);
-  // Titles open under a numbered hairline.
-  await expect(page.getByRole("heading", { name: "Bestsellers" })).toContainText("01");
+  // Titles open under a numbered hairline (ADR 0094: Shop, Lookbook, Videos, About, Contact & more).
+  await expect(page.getByRole("heading", { name: "Shop", exact: true })).toContainText("01");
+  await expect(page.getByRole("heading", { name: "Contact & more", exact: true })).toContainText("05");
 });
 
 test("the compact bar slides in once the hero has scrolled away", async ({ page }) => {

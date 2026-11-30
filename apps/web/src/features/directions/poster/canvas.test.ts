@@ -35,8 +35,9 @@ function markup(locale: Locale, config: CreatorThemeConfig, blocks?: (page: Page
   return renderToStaticMarkup(createElement(NextIntlClientProvider, { locale, messages: MESSAGES[locale], timeZone: "Europe/Berlin", now: NOW, children: element }));
 }
 
-const CLUB: Record<Locale, string> = { en: "Join the Members Club", de: "Members Club beitreten", ar: "انضم إلى نادي الأعضاء" };
-const BESTSELLERS: Record<Locale, string> = { en: "Bestsellers", de: "Bestseller", ar: "الأكثر مبيعاً" };
+const CLUB: Record<Locale, string> = { en: "10% off your first order", de: "10\u00A0% auf deine erste Bestellung", ar: "خصم 10% على طلبك الأول" };
+// The first section's title as its heading closes (the word "Shop" alone is also the Shop link's).
+const FIRST_SECTION: Record<Locale, string> = { en: ">Shop</span></h2>", de: ">Shop</span></h2>", ar: ">المتجر</span></h2>" };
 
 describe("canvas desktop on Elijah Buchan's page", () => {
   const theme = PREVIEWS.elijahbuchan?.theme ?? {};
@@ -57,7 +58,7 @@ describe("canvas desktop on Elijah Buchan's page", () => {
         return index;
       };
       // The name, Shop and the Club stand in the hero's grid, before the sections.
-      const order = [at("<main"), at("data-desk-hero"), at("<h1"), at('href="https://buchan.store/"'), at(CLUB[locale]), at("data-desk-body"), at(BESTSELLERS[locale])];
+      const order = [at("<main"), at("data-desk-hero"), at("<h1"), at('href="https://buchan.store/"'), at(CLUB[locale]), at("data-desk-body"), at(FIRST_SECTION[locale])];
       expect([...order].sort((a, b) => a - b)).toEqual(order);
       // The hero: a subgrid of twelve columns, the photo in the last six; the ambient blur gives way.
       expect(html).toContain("@work:grid-rows-subgrid");
@@ -66,7 +67,7 @@ describe("canvas desktop on Elijah Buchan's page", () => {
       // Sections under a hairline, numbered from layout.work.
       expect(html).toContain("@work:border-t @work:border-creator-line");
       expect(html).toMatch(/@work:inline">01<\/span>/);
-      // Media across the canvas: four products, the lookbook's bento, six shorts whole (no buttons), the video feature.
+      // Media across the canvas: four products, the lookbook's bento, the shorts six to a row (no buttons), the video feature.
       expect(html).toContain("@work:grid-cols-4");
       expect(html).toContain("@work:row-span-2");
       expect(html).toContain("@work:w-[calc((100%-5*var(--spacing-2))/6)]");

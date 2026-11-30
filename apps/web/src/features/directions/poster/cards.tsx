@@ -343,7 +343,8 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
-  const label = t("scroller", { title: block.title ?? t("videos") });
+  // An untitled rail (one that sits under its section's title, beside long videos) is named for what it holds.
+  const label = t("scroller", { title: block.title?.trim() ? block.title : t("shorts") });
   // A canvas page (ADR 0093): six stand whole across the canvas, so up to six the row is a scroll region
   // only while it scrolls (ScrollRegion: below layout.work, as on every page), and from there no screen
   // reader hears of a scrollable row. A longer row shows six and a half, so the cut card says there is
