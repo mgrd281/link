@@ -887,9 +887,10 @@
         "choose": "Beispielseite wählen",
         "view": "Seite ansehen",
         "viewNamed": "Seite ansehen, {name}",
-        "auto": "Die Seite vorn scrollt von selbst nach unten, dann kommt die nächste: alle 9 Sekunden, einmal durch alle neun, bis du selbst eine Seite wählst.",
+        "auto": "Die Seite vorn scrollt von selbst nach unten, dann kommt die nächste: alle 9 Sekunden, einmal durch alle zehn, bis du selbst eine Seite wählst.",
         "conceptTag": "Konzept",
-        "conceptNote": "Konzeptseiten sind inoffiziell: So könnte eine Linkyo-Seite aussehen. Wir sind nicht mit den gezeigten Personen verbunden."
+        "previewTag": "Vorschau",
+        "conceptNote": "Konzeptseiten sind inoffiziell: So könnte eine Linkyo-Seite aussehen. Wir sind nicht mit den Personen auf diesen Seiten verbunden."
       },
       "promises": "Was du bekommst"
     },

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
-import { PROXIED_IMAGE_HOSTS, STORAGE_MEDIA_PATH } from "./src/features/directions/shared/remote-images";
+import { PROXIED_IMAGE_FOLDERS, PROXIED_IMAGE_HOSTS, STORAGE_MEDIA_PATH } from "./src/features/directions/shared/remote-images";
 import { renamedExampleRedirects } from "./src/features/examples/renamed";
 import { legalReady } from "./src/features/legal/company";
 import { assertLiveReady } from "./src/features/legal/live-guard";
@@ -80,6 +80,7 @@ const config: NextConfig = {
     // Platform pictures (thumbnails, covers) are re-served by us, never loaded from the platform.
     remotePatterns: [
       ...PROXIED_IMAGE_HOSTS.map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/**" })),
+      ...PROXIED_IMAGE_FOLDERS.map(({ hostname, pathname }) => ({ protocol: "https" as const, hostname, pathname: `${pathname}**` })),
       ...(storage ? [storage.pattern] : []),
     ],
     ...(storage?.local ? { dangerouslyAllowLocalIP: true } : {}),

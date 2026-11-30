@@ -9,6 +9,7 @@ import { EXAMPLES } from "@/features/examples/catalog";
 import { isLook, LOOKS, type Look } from "@/features/examples/looks";
 
 import { applicationSample } from "./application-sample";
+import { ELIJAH_THEME, elijahAr, elijahDe, elijahEn } from "./elijah";
 import { journalistAr, journalistDe, journalistEn } from "./journalist";
 import { starPage } from "./stars";
 import { STARS } from "./stars-data";
@@ -56,6 +57,11 @@ export interface Preview {
   motionRotation?: readonly string[];
   /** The preview shows example states (live now, the verified look) that are not carried over. */
   examples?: boolean;
+  /**
+   * No "Claim it" bar under the page: the team shows the page to the person and hands it over itself
+   * (with the invite). The label and its note stay, so the page still says what it is.
+   */
+  noClaim?: boolean;
   /**
    * An example page for a kind of creator (a fictional person), sent to anyone of that kind. It is
    * labelled as an example, and its call to action starts a new account with that kind's template.
@@ -161,6 +167,18 @@ const HAND_MADE: Record<string, Preview> = {
     // The business email from his public TikTok profile; add the one he gives you with prepare-page.
     invite: { emailSha256: ["f162f82de536c27fc25ee9575813959d7f7ddbbd4603cdbc383112a487af2647"] },
     examples: true,
+  },
+  // Built from Elijah Buchan's public channels and his brand's shop (./elijah.ts), in place of his Linktree.
+  // The business e-mail from his newest YouTube descriptions; add the one he gives you with prepare-page.
+  elijahbuchan: {
+    name: { en: "Elijah Buchan", de: "Elijah Buchan", ar: "Elijah Buchan" },
+    username: "elijahbuchan",
+    theme: ELIJAH_THEME,
+    pages: { en: elijahEn, de: elijahDe, ar: elijahAr },
+    invite: { emailSha256: ["b59e6879b227138a5a64cea3ff5f197599380de658cda76689fc18784fd9c5ee"] },
+    examples: true,
+    // The founder's choice for this client: no "Claim it" bar; the team hands the page over.
+    noClaim: true,
   },
   // An application page from the letter Sevag gave the team; a placeholder warehouse picture until he sends his own.
   // Laufbahn in navy, the blue of the picture's pallet racks.

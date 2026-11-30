@@ -7,16 +7,17 @@ import type { CSSProperties } from "react";
 import { STARS } from "@/features/previews/stars-data";
 
 import { ClaimForm } from "./claim-form";
-import { CONCEPT_FACES, CONCEPT_SHOTS, type ConceptShot } from "./examples";
+import { CONCEPT_FACES, CONCEPT_SHOTS, PREVIEW_SHOTS, type ConceptShot } from "./examples";
 import { HeroDeck, type DeckPage } from "./hero-deck";
 import { source } from "./picture-source";
 
 export const order = (n: number) => ({ "--i": n }) as CSSProperties;
 
 /**
- * The nine pages that take turns in front, three in view at a time, in an order that keeps
- * neighbours different (dark beside light, one color beside another). All are well-known people:
- * theirs are unofficial concept pages, labelled as such (founder's decision, ADR 0043).
+ * The ten pages that take turns in front, three in view at a time, in an order that keeps
+ * neighbours different (dark beside light, one color beside another). Nine are well-known people:
+ * theirs are unofficial concept pages, labelled as such (founder's decision, ADR 0043); one is a
+ * prepared preview of a creator who works with Linkyo, labelled "Preview" (ADR 0045, update).
  */
 const STACK = Object.keys(CONCEPT_SHOTS) as ConceptShot[];
 
@@ -54,9 +55,10 @@ export function Hero() {
   // picture's address and size only: its blurred preview would travel in the page for nothing.
   const pages: DeckPage[] = STACK.map((slug) => ({
     slug,
-    concept: true,
+    concept: PREVIEW_SHOTS[slug] === undefined,
+    preview: PREVIEW_SHOTS[slug] !== undefined,
     face: source(CONCEPT_FACES[slug]),
-    name: STARS.find((star) => star.slug === slug)?.name[locale] ?? slug,
+    name: PREVIEW_SHOTS[slug] ?? STARS.find((star) => star.slug === slug)?.name[locale] ?? slug,
     href: `/${locale}/p/${slug}`,
     shot: source(CONCEPT_SHOTS[slug][locale]),
   }));

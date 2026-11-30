@@ -25,6 +25,8 @@ export interface DeckPage {
   shot: PictureSource;
   /** An unofficial concept page of a well-known person: its address carries a "Concept" tag. */
   concept?: boolean;
+  /** A prepared preview of a creator who works with Linkyo: its address carries a "Preview" tag. */
+  preview?: boolean;
 }
 
 /**
@@ -232,8 +234,8 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
                         <LogoSymbol className="size-4 text-primary" />
                         <span dir="ltr">{pageAddress(page.slug)}</span>
                         {/* A well-known person's page is never shown as theirs: the address carries a "Concept" tag (ADR 0020). */}
-                        {page.concept ? (
-                          <span className="rounded-full border border-line px-2 text-caption font-medium text-fg-secondary">{t("deck.conceptTag")}</span>
+                        {page.concept || page.preview ? (
+                          <span className="rounded-full border border-line px-2 text-caption font-medium text-fg-secondary">{t(page.concept ? "deck.conceptTag" : "deck.previewTag")}</span>
                         ) : null}
                         <span className="grid size-control-sm place-items-center rounded-full bg-primary text-primary-fg">
                           <Icon

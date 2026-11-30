@@ -2,6 +2,7 @@ import { creatorTokens } from "@linkyo/tokens";
 import { TEMPLATE_IDS, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 import type { CreatorKind } from "@/features/app/kinds";
+import { ELIJAH_THEME } from "@/features/previews/elijah";
 import { STAR_LOOKS } from "@/features/previews/stars-looks";
 
 /**
@@ -154,7 +155,7 @@ export const GALLERY_LEAD: readonly LookId[] = [
 
 /** Pages of well-known people, those creators know best first. */
 export const PEOPLE_ORDER: readonly string[] = [
-  "taylor-swift", "mrbeast", "cristiano", "messi", "mo-salah", "nadine-njeim", "alshami", "taim-hassan", "nizar",
+  "taylor-swift", "mrbeast", "cristiano", "messi", "mo-salah", "nadine-njeim", "alshami", "taim-hassan", "nizar", "elijahbuchan",
   "elon-musk", "jeff-bezos", "friedrich-merz", "donald-trump",
 ];
 
@@ -167,6 +168,8 @@ export const isLook = (value: unknown): value is LookId => typeof value === "str
 export const PEOPLE_LOOKS: Record<string, { kind: CreatorKind; theme: CreatorThemeConfig }> = {
   ...STAR_LOOKS,
   nizar: { kind: "tiktok", theme: { template: "nocturne" } },
+  // A prepared preview the founder chose to show (he works with Linkyo); labelled "Preview".
+  elijahbuchan: { kind: "store", theme: ELIJAH_THEME },
 };
 
 /**

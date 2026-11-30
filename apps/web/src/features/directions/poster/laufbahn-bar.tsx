@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
 
 import type { DocumentsView } from "@/features/documents/offer";
 
-import { initials, PlatformGlyph } from "../shared/creator-kit";
-import { LinkIconGlyph, linkGlyph } from "../shared/link-icons";
+import { initials, LinkGlyph } from "../shared/creator-kit";
+import { linkGlyph } from "../shared/link-icons";
 import { aiText } from "./hero";
 import { keepCounts } from "./laufbahn-content";
 import type { IndexEntry } from "./laufbahn-index";
@@ -92,8 +92,7 @@ const soft =
 
 /** The primary action's icon: the owner's choice, else what its address says (mail, phone, a platform). */
 function PrimaryGlyph({ primary }: { primary: Primary }): ReactNode {
-  const glyph = linkGlyph(primary.url, primary.icon);
-  return glyph.kind === "platform" ? <PlatformGlyph platform={glyph.platform} size="md" /> : <LinkIconGlyph icon={glyph.icon} size="md" className="shrink-0" />;
+  return <LinkGlyph glyph={linkGlyph(primary.url, primary.icon)} size="md" className="shrink-0" />;
 }
 
 /**

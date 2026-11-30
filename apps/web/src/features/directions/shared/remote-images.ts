@@ -22,6 +22,14 @@ export const PROXIED_IMAGE_HOSTS = [
   "is5-ssl.mzstatic.com",
 ] as const;
 
+/**
+ * Folders on a shared host whose pictures our optimizer re-serves, one per creator who asked for it:
+ * cdn.shopify.com holds every Shopify shop's files, so only a named shop's folder is accepted, never
+ * the whole host. next.config.ts adds each as a remote pattern (`pathname` + "**").
+ * - Elijah Buchan's brand BUCHAN (buchan.store): product and campaign photos on his prepared page.
+ */
+export const PROXIED_IMAGE_FOLDERS = [{ hostname: "cdn.shopify.com", pathname: "/s/files/1/0625/3235/4307/files/" }] as const;
+
 /** Where public page pictures live in Supabase Storage (the `media` bucket). */
 export const STORAGE_MEDIA_PATH = "/storage/v1/object/public/media/";
 
@@ -72,13 +80,18 @@ function isSvgAddress(src: string): boolean {
   }
 }
 
-/** A picture our optimizer re-serves: our own Storage, or an exact platform host, and never an SVG. */
+/**
+ * A picture our optimizer re-serves: our own Storage, an exact platform host, or a file in one of the
+ * named folders (the address as the URL parser reads it, so "../" cannot climb out), and never an SVG.
+ */
 export function isProxiedImage(src: string): boolean {
   if (isSvgAddress(src.trim())) return false;
   if (isStorageImage(src)) return true;
   if (!src.startsWith("https://")) return false;
   try {
-    return (PROXIED_IMAGE_HOSTS as readonly string[]).includes(new URL(src).hostname);
+    const { hostname, pathname } = new URL(src);
+    if ((PROXIED_IMAGE_HOSTS as readonly string[]).includes(hostname)) return true;
+    return PROXIED_IMAGE_FOLDERS.some((folder) => folder.hostname === hostname && pathname.startsWith(folder.pathname));
   } catch {
     return false;
   }

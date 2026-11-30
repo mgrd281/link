@@ -141,7 +141,7 @@ export async function previewChrome({
     </aside>
   );
 
-  const dock = (
+  const dock = preview.noClaim ? null : (
     <LinkyoDock
       title={sample || concept ? t("sampleDockTitle") : t("dockTitle")}
       cta={sample || concept ? t("sampleDockCta") : t("dockCta")}
