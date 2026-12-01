@@ -22,7 +22,7 @@ import { isStale, useSignedUrls } from "@/lib/supabase/signed";
 
 import { TextArea } from "../form";
 import { Sheet } from "../sheet";
-import { useSite, type SiteDoc } from "../site-context";
+import { useSite, withSettings, type SiteDoc } from "../site-context";
 import { useScrolled } from "../use-scrolled";
 
 import { isFinalRefusal, proposalView } from "./proposal-state";
@@ -290,8 +290,9 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
     setApplying(true);
     const use = edited ?? { page: draft.page, theme: draft.theme };
     const before = latest();
-    // The proposal's profile replaces the page's, including which texts came from an AI draft.
-    const applied: SiteDoc = { profile: { ...use.page.profile, username: account.username }, blocks: use.page.blocks, sizes: {}, theme: use.theme };
+    // The proposal's profile replaces the page's, including which texts came from an AI draft; the page's own
+    // settings (visibility, media kit) stay, already in place so the page takes this very object for the Undo below.
+    const applied: SiteDoc = withSettings({ profile: { ...use.page.profile, username: account.username }, blocks: use.page.blocks, sizes: {}, theme: use.theme }, before.profile);
     dispatch({ type: "replace", doc: applied });
     if (proposal.kind && isKind(proposal.kind)) {
       const kind = proposal.kind;

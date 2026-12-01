@@ -12,7 +12,7 @@ import { accountStore } from "@/features/account/store";
 import { readTryDraft } from "@/features/account/try-draft";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { storePreparedImage } from "@/features/app/media-upload";
-import { useSite, type SiteDoc } from "@/features/app/site-context";
+import { useSite, withSettings, type SiteDoc } from "@/features/app/site-context";
 import { useScrolled } from "@/features/app/use-scrolled";
 import { formatEuro, PRICES } from "@/features/payments/prices";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -247,7 +247,9 @@ export function BuildScreen() {
       }
     }
     const before = latest();
-    const applied: SiteDoc = { profile: { ...use.page.profile, username: account.username, avatar }, blocks: use.page.blocks, sizes: {}, theme: use.theme };
+    // With the page's own settings (visibility, media kit) already in place, the page takes this very object,
+    // so the toast's Undo below finds it.
+    const applied: SiteDoc = withSettings({ profile: { ...use.page.profile, username: account.username, avatar }, blocks: use.page.blocks, sizes: {}, theme: use.theme }, before.profile);
     dispatch({ type: "replace", doc: applied });
     if (draft.kind && isKind(draft.kind)) {
       const kind = draft.kind;

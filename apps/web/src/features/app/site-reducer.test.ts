@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { initialEditorState } from "@/features/directions/editor/state";
 
-import { siteReducer, type SiteDoc } from "./site-context";
+import { siteReducer, withSettings, type SiteDoc } from "./site-context";
 
 // Provenance on the owner's own edits: an AI block that is changed becomes "ai-edited"; the profile's
 // list of AI texts stays as it is when the owner edits them (only a new applied draft replaces it).
@@ -138,6 +138,22 @@ describe("siteReducer and the media kit", () => {
     expect(siteReducer(state, { type: "replace", doc: same }).present).toBe(same);
     const imported = withKit({ reach: [] }, paused);
     expect(siteReducer(state, { type: "replace", doc: imported, kit: "incoming" }).present).toBe(imported);
+  });
+
+  it("lets an applied AI draft or proposal be found again for its Undo: prepared with the page's settings, it is taken as it is", () => {
+    const paused = { paused: true };
+    const state = initialEditorState(withKit(kit, paused));
+    const draft: SiteDoc = { ...doc([link("ai-1", "ai")]), profile: { ...profile, displayName: "Neu" } };
+    // As the AI and proposal screens built it before: without the page's settings the page takes a copy, so
+    // `latest() === applied` (the toast's Undo) never held for a page with a kit.
+    expect(siteReducer(state, { type: "replace", doc: draft }).present).not.toBe(draft);
+    const applied = withSettings(draft, state.present.profile);
+    expect(applied.profile).toMatchObject({ displayName: "Neu", mediaKit: kit, visibility: paused });
+    const next = siteReducer(state, { type: "replace", doc: applied });
+    expect(next.present).toBe(applied);
+    expect(siteReducer(next, { type: "undo" }).present).toBe(state.present);
+    // A page without settings takes the draft itself, as before.
+    expect(withSettings(draft, initialEditorState(withKit()).present.profile)).toBe(draft);
   });
 
   it("is changed like any profile field, as one undoable step", () => {

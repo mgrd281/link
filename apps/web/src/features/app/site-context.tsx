@@ -51,8 +51,11 @@ const step = (state: EditorState<SiteDoc>, present: SiteDoc, selectedId = state.
  * `doc` with the settings of the page it replaces (`current`), whatever `doc` brought: the visibility settings
  * always (none when there were none), and the media kit unless `kit` is "incoming" (ADR 0095: an imported file's
  * kit content, prepared by `importedKit` with the current switch). An AI draft or a proposal never touches either.
+ *
+ * `replace` applies it; a caller that compares its document with `latest()` afterwards (the Undo of an applied
+ * AI draft or proposal) prepares the document with it first, so the page takes that very object.
  */
-function withSettings(doc: SiteDoc, current: Profile, { kit }: { kit?: "incoming" | undefined } = {}): SiteDoc {
+export function withSettings(doc: SiteDoc, current: Profile, { kit }: { kit?: "incoming" | undefined } = {}): SiteDoc {
   const visibility = current.visibility;
   const mediaKit = kit === "incoming" ? doc.profile.mediaKit : current.mediaKit;
   // The same document when it already carries them: callers compare it with `latest()` (an import's Undo).
