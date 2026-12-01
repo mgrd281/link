@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_PROJECTS, PLATFORMS, PROJECT_SLUG, PROJECT_SLUG_MAX, PROJECT_SLUG_MIN, RESERVED_PROJECT_SLUGS, USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "./rules";
+import { LINK_CODE, LINK_CODE_MAX, MAX_PROJECTS, PLATFORMS, PROJECT_SLUG, PROJECT_SLUG_MAX, PROJECT_SLUG_MIN, RESERVED_PROJECT_SLUGS, USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "./rules";
 
 /**
  * Block schemas — shared by the editor, the renderer and the API (and mirrored in Swift).
@@ -153,6 +153,11 @@ export const blockSchema = z.discriminatedUnion("type", [
     icon: z.enum(LINK_ICONS).optional(),
     thumbnail: image.optional(),
     badge: z.string().max(16).optional(),
+    /**
+     * A code visitors copy beside the button (a discount or member code; ADR 0094): stored trimmed, 1–32
+     * Latin letters, digits, "-" and "_". The page draws it as a chip with a copy button outside the link.
+     */
+    code: z.string().trim().min(1).max(LINK_CODE_MAX).regex(LINK_CODE).optional(),
     affiliate,
   }),
   base.extend({

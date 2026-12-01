@@ -33,3 +33,8 @@ had no glyph and showed as a globe.
   - concept pages use article, website and video icons.
 
 **Status.** Applied.
+
+**Note (2026-12-01).** A second line the creator wrote now takes two lines before an ellipsis (the address Linkyo
+writes in its place keeps one), and titles are balanced. A link can also carry a code (`code`, 1–32 letters, digits,
+"-" and "_"), shown under the button and outside the link as a chip with a copy button; a link with a picture and a
+code stays a button ([0094](0094-creator-page-conversion.md), "A link's code").

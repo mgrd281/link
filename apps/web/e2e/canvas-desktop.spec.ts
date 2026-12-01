@@ -30,6 +30,7 @@ async function measure(page: Page) {
         name: rect(document.querySelector("h1")),
         shop: rect(document.querySelector(shop)),
         club: rect(document.querySelector(club)),
+        code: rect(document.querySelector("[data-link-code]")),
         bar: rect(document.querySelector("[data-privacy-notice='bar']")),
         overflowX: document.documentElement.scrollWidth - window.innerWidth,
       };
@@ -62,6 +63,10 @@ for (const [width, height] of [
       expect(link?.right ?? Infinity).toBeLessThan(box.photo?.x ?? 0);
       expect(link?.bottom ?? Infinity).toBeLessThanOrEqual(height);
     }
+    // The Club's code (ADR 0094) stands under it, beside the photo too.
+    expect(box.code?.top ?? 0).toBeGreaterThanOrEqual((box.club?.bottom ?? Infinity) - 1);
+    expect(box.code?.right ?? Infinity).toBeLessThan(box.photo?.x ?? 0);
+    if (height >= 900) expect(box.code?.bottom ?? Infinity).toBeLessThanOrEqual(height);
     expect(box.bar).toBeNull();
     // The name stands on one line.
     expect(box.name?.height ?? Infinity).toBeLessThan(110);
@@ -160,7 +165,7 @@ test("on a phone every video is the shelf's small card and the rows scroll, as i
   await expect(page.getByRole("region", { name: "Shorts, scrollable row" })).toHaveCount(1);
 });
 
-test("Tab reaches the socials, Shop and the Club before the sections", async ({ page }) => {
+test("Tab reaches the socials, Shop, the Club and its code before the sections", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH("en"));
   const shop = page.locator(SHOP);
@@ -171,6 +176,9 @@ test("Tab reaches the socials, Shop and the Club before the sections", async ({ 
   await expect(shop).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator(CLUB)).toBeFocused();
+  // The button that copies the Club's code comes right after the Club (ADR 0094).
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Copy code WELCOME10", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator("[data-desk-body] a").first()).toBeFocused();
 });

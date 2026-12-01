@@ -115,7 +115,11 @@ describe("Elijah Buchan's preview", () => {
       expect(club.badge).toBeUndefined();
       // The code never breaks away from its word.
       expect(club.subtitle).toMatch(/\u00A0WELCOME10$/);
+      // And it is a code to copy, under the button, in every language (ADR 0094).
+      expect(club.code).toBe("WELCOME10");
     }
+    // His only code: the lime goes on one element.
+    for (const locale of LOCALES) expect(page(locale).blocks.filter((item) => item.type === "link" && item.code !== undefined).map((item) => item.id)).toEqual(["club"]);
   });
 
   it("reads as five sections: Shop, Lookbook, Videos, About, Contact & more (item 6)", () => {

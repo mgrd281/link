@@ -93,6 +93,14 @@ export const isProjectSlug = (value: string): boolean =>
   value.length >= PROJECT_SLUG_MIN && value.length <= PROJECT_SLUG_MAX && PROJECT_SLUG.test(value) && !RESERVED_PROJECT_SLUGS.has(value);
 
 /**
+ * A code a link carries for visitors to copy (a discount or member code, ADR 0094): 1–32 Latin letters,
+ * digits, "-" and "_", stored trimmed. Shops take codes like these; a space or a sign is a typing slip.
+ */
+export const LINK_CODE = /^[A-Za-z0-9_-]+$/;
+export const LINK_CODE_MAX = 32;
+export const isLinkCode = (value: string): boolean => value.length >= 1 && value.length <= LINK_CODE_MAX && LINK_CODE.test(value);
+
+/**
  * The PDFs of an application page (Laufbahn): /<username>/cv, /<username>/letter and
  * /<username>/application (the letter and the CV in one file), static siblings of the project segment
  * (apps/web/src/app/u/[username]/cv/route.ts and the others). Undotted: the proxy skips every path

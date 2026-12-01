@@ -478,6 +478,11 @@
     "code": "Code",
     "copyCode": "Copy code {code} for {app}",
     "copied": "Copied",
+    "linkCode": {
+      "label": "Code",
+      "copy": "Copy code {code}",
+      "copied": "Code copied"
+    },
     "copyInstall": "Copy the install command for {name}",
     "viewOnGithub": "View on GitHub",
     "skill": "Skill",
@@ -1429,7 +1434,8 @@
       "imageRequired": "Please add a picture.",
       "inviteMismatch": "This page was prepared for a different email. Use the email you gave the Linkyo team.",
       "reservedForCreator": "This address is reserved for a creator. Is it yours? Sign up with the email you gave us.",
-      "githubUrl": "A link to a GitHub repository or a skill’s folder."
+      "githubUrl": "A link to a GitHub repository or a skill’s folder.",
+      "codeChars": "Only A–Z, 0–9, dashes and underscores, without spaces."
     },
     "added": {
       "one": "{type} added",
@@ -1573,6 +1579,8 @@
       "clearTime": "No time",
       "subtitle": "Second line (optional)",
       "subtitleHint": "E.g. \"20 min · free\". Without it, the address is shown.",
+      "linkCode": "Code to copy (optional)",
+      "linkCodeHint": "A discount or member code, e.g. WELCOME10. It shows under the button, and visitors copy it in one tap.",
       "icon": "Icon",
       "iconAuto": "Automatic (from the link)",
       "icons": {

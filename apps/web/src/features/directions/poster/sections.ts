@@ -24,10 +24,13 @@ export type PosterItem =
 /** From this many consecutive media rows on, a section becomes a two-row horizontal rail. */
 export const RAIL_THRESHOLD = 4;
 
-/** Blocks shown as a media row: non-featured releases and cards, and links that carry an image. */
+/**
+ * Blocks shown as a media row: non-featured releases and cards, and links that carry an image. A link
+ * with a code stays a button, whose code needs the room under it (a row in a rail has none; ADR 0094).
+ */
 export function isRowBlock(block: Block): block is RowBlock {
   if (block.type === "music" || block.type === "card") return !block.highlight;
-  return block.type === "link" && block.thumbnail !== undefined;
+  return block.type === "link" && block.thumbnail !== undefined && block.code === undefined;
 }
 
 export interface PosterSection {

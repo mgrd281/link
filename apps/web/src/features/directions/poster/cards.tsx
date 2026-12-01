@@ -18,6 +18,7 @@ import { linkGlyph } from "../shared/link-icons";
 import { loadsPlayer, providerOf } from "../shared/providers";
 import { ltrIslands } from "../shared/ltr-islands";
 import { brandColumns, DESK_COLUMNS, galleryDesk, productColumns, SHORTS_ROW, videoDesk } from "./desk";
+import { LinkCode } from "./link-code";
 import { LiveNextRow } from "./live";
 import { linkDestination, RAIL_THRESHOLD, type RowBlock } from "./sections";
 import { cardHover, deskZoom, displayStyle, pageSide, pressable, railFrame, railTrack, type HeadingTag } from "./styles";
@@ -544,14 +545,15 @@ export function BrandGrid({ block, desk = false }: { block: BlockOf<"brands">; /
  * A link button: an icon that says where it goes (chosen, or read from the address), the title, and a
  * second line (the creator's subtitle, else the address so visitors know before they tap). The
  * highlighted link is the page's primary action, filled with the accent (on filled pages the other
- * links turn soft, see PosterRenderer), so one button always leads.
+ * links turn soft, see PosterRenderer), so one button always leads. A link with a code has it under the
+ * button, as its own chip and copy button outside the link (`LinkCode`, ADR 0094).
  */
 export function TextLink({ block, style }: { block: BlockOf<"link">; style: CreatorButtonStyle }) {
   const primary = block.highlight;
   const onColor = primary || style === "filled";
   const glyph = linkGlyph(block.url, block.icon);
   const tone = primary ? "bg-creator-accent text-creator-accent-fg" : linkStyleClasses[style];
-  return (
+  const link = (
     <a
       href={block.url}
       className={cn(
@@ -569,10 +571,12 @@ export function TextLink({ block, style }: { block: BlockOf<"link">; style: Crea
         <LinkGlyph glyph={glyph} size="md" />
       </span>
       <span className="grid min-w-0 flex-1 gap-0.5 text-start">
-        {/* Two lines before an ellipsis: headlines and long titles stay readable. */}
-        <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold")}>{block.title}</span>
+        {/* Two lines before an ellipsis: headlines and long titles stay readable, in lines of even length. */}
+        <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold text-balance")}>{block.title}</span>
         <span className={cn("flex min-w-0 items-center gap-2 text-small", !onColor && "text-creator-fg-muted")}>
-          <span dir="auto" className={cn(pageSide, "truncate")}>
+          {/* The creator's own line takes two lines before an ellipsis, so its last words (a code, a price)
+              are not cut on a phone (ADR 0094); the address Linkyo writes in its place keeps to one. */}
+          <span dir="auto" className={cn(pageSide, block.subtitle === undefined ? "truncate" : "line-clamp-2")}>
             {/* Hosts, emails and phone numbers read left to right, also on Arabic pages (+49 …), and so do
                 the handles and addresses in the creator's own line (ltrIslands). */}
             {block.subtitle === undefined ? <bdi dir="ltr">{linkDestination(block.url)}</bdi> : ltrIslands(block.subtitle)}
@@ -587,6 +591,13 @@ export function TextLink({ block, style }: { block: BlockOf<"link">; style: Crea
       ) : null}
       <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
     </a>
+  );
+  if (block.code === undefined) return link;
+  return (
+    <div className="grid min-w-0 gap-2">
+      {link}
+      <LinkCode code={block.code} />
+    </div>
   );
 }
 

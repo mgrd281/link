@@ -337,7 +337,8 @@ function elijahPage(locale: Locale): Page {
     },
     { id: "shop", type: "link", visible: true, highlight: true, title: copy.shop.title, subtitle: copy.shop.subtitle, url: `${SHOP}/`, icon: "shop" },
     // The shop's loyalty programme: free, and its first tier gives 10 % off the first order (WELCOME10).
-    { id: "club", type: "link", visible: true, highlight: false, title: copy.club.title, subtitle: copy.club.subtitle, url: `${SHOP}/pages/loyalty-program`, icon: "gift" },
+    // The code is also a chip under the button, to copy in one tap: the page's one lime element (ADR 0094).
+    { id: "club", type: "link", visible: true, highlight: false, title: copy.club.title, subtitle: copy.club.subtitle, url: `${SHOP}/pages/loyalty-program`, icon: "gift", code: "WELCOME10" },
     // 01 Shop: the rain card leads, then the four products, then what a first order costs.
     { id: "store", type: "header", visible: true, highlight: false, title: copy.sections.shop },
     {

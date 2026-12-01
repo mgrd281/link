@@ -155,6 +155,14 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 `features/app/blocks.ts`), its `desc.*` line and its search words (`app.add.keywords.*`), `dashboard.types.*` in three languages, the editor
 row's `Thumb` and `blockSummary`.
 
+## A new field on a block
+
+The schema in `packages/blocks/src/schema.ts` (with a test there), the edit form (`block-form.tsx`; rarely used
+fields go under "More options"), its label and hint in `app.fields.*` and, when the schema's own problem would read
+"Please check this field", a message of its own in `app.errors.*` mapped in `validate.ts`, all in de, en and ar.
+The AI plan (`ai-plan.ts`) mirrors a field only when the AI should write it, with the next plan and prompt versions
+(a link's `code` is not mirrored: ADR 0094).
+
 ## Acceptance for a dashboard change
 
 - `console-guard.test.ts`, `routes.test.ts`, the screen's unit tests; Playwright on desktop and

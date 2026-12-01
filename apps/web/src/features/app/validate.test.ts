@@ -110,6 +110,27 @@ describe("validateBlock: the other portfolio blocks", () => {
   });
 });
 
+describe("validateBlock: a link's code (ADR 0094)", () => {
+  const link = (code?: string): BlockOf<"link"> => ({ ...base, id: "club", type: "link", title: "10 % auf deine erste Bestellung", url: "https://buchan.store/pages/loyalty-program", ...(code === undefined ? {} : { code }) });
+
+  it("accepts a link without one, and a code of letters, digits, dashes and underscores", () => {
+    expect(validateBlock(link())).toBeNull();
+    expect(validateBlock(link("WELCOME10"))).toBeNull();
+    expect(validateBlock(link("summer-sale_26"))).toBeNull();
+  });
+
+  it("says which signs a code may have, in place of a bare 'check this field'", () => {
+    expect(validateBlock(link("WELCOME 10"))).toEqual({ code: "codeChars" });
+    expect(validateBlock(link("10%OFF"))).toEqual({ code: "codeChars" });
+    expect(validateBlock(link("خصم10"))).toEqual({ code: "codeChars" });
+  });
+
+  it("refuses more than 32 characters", () => {
+    expect(validateBlock(link("C".repeat(32)))).toBeNull();
+    expect(validateBlock(link("C".repeat(33)))).toEqual({ code: "tooLong" });
+  });
+});
+
 describe("validatePage", () => {
   it("names the page's rule breaks", () => {
     const page = { profile, blocks: [project(), project({ id: "p2" }), contact("c1"), contact("c2")] };

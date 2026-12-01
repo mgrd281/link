@@ -5,6 +5,7 @@ import {
   APP_STORES,
   CONTACT_KINDS,
   detectLink,
+  LINK_CODE_MAX,
   LINK_ICONS,
   NO_IMAGE,
   normalizeUrl,
@@ -166,6 +167,19 @@ export function BlockForm({ block, onChange: handOn, errors, creating = false }:
           {featured(block)}
           <Disclosure summary={t("moreOptions")}>
             <TextInput label={t("subtitle")} hint={t("subtitleHint")} value={block.subtitle ?? ""} onValue={(subtitle) => set(block, { subtitle: subtitle || undefined })} maxLength={80} />
+            {/* A code visitors copy under the button (ADR 0094): kept as typed (some shops tell cases apart), trimmed. */}
+            <TextInput
+              label={t("linkCode")}
+              hint={t("linkCodeHint")}
+              value={block.code ?? ""}
+              onValue={(code) => set(block, { code: code.trim() || undefined })}
+              maxLength={LINK_CODE_MAX}
+              error={err("code")}
+              ltr
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+            />
             <SelectField<LinkIcon | "auto">
               label={t("icon")}
               value={block.icon ?? "auto"}

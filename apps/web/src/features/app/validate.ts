@@ -107,6 +107,8 @@ export function validateBlock(block: Block): FieldErrors | null {
   const errors: FieldErrors = {};
   schemaErrors(block, errors);
   if (block.type === "image" && !hasImage(block.image)) errors["image.src"] = "imageRequired";
+  // A link's code in the owner's words: which signs it may have, not "check this field" (ADR 0094).
+  if (block.type === "link" && errors.code === "invalid") errors.code = "codeChars";
   // Owner and repository come from the GitHub address: a problem with them is a problem with the link.
   if (block.type === "repo" && (errors.owner || errors.repo || errors.url)) {
     delete errors.owner;

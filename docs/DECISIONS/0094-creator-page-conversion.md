@@ -322,3 +322,80 @@ the card's text alternative was "Linkyo", and on the Arabic page "@buchan" read 
   credit's address, a real tap, the mark's name, the card's alt and address, the "@" in front in Arabic; `@real`: a
   creator's own Arabic page at `/<username>` with its imprint).
 - Outside the code: the DNS of linkyo.app, BUCHAN's legal details for an imprint, and the handover.
+
+## A link's code (audit item 22, and where the spot appears)
+
+**Context.** The Members Club's code was the whole conversion payload of the page's second link, and it was cut:
+at 360 px the second line read "Free · code WELCOME…" (160 px of text in 154), in German "Gratis · Code WELCO…"
+at 360 and 375, because a link's second line was one line with an ellipsis (`truncate`) beside a −10% badge. At
+320 px the title itself was clamped. The whole card was one `<a>`, so the code could not be copied on its own, and
+the visitor needed it several screens later, at the checkout of another site. A copy button existed only for apps'
+promo codes and code samples (`apps.tsx`, `code-box.tsx`).
+
+**Decision.**
+
+1. **Two lines for the creator's own second line, for every creator** (`TextLink`, `poster/cards.tsx`). A link's
+   subtitle written by the creator is `line-clamp-2`; the address Linkyo writes when there is none stays on one line
+   (`truncate`, a domain cut at its end still says where it goes). The title keeps its two lines and is set with
+   `text-balance`. Losing content (WCAG 1.4.10, 1.4.12) weighs more than buttons of unequal height, so the shorter
+   words of "His page's content" stay too. Measured with the fonts' own advances (Geist SemiBold 18 px and Medium
+   14 px, IBM Plex Sans Arabic 700 and 400 with Arabic shaping, Latin in Geist as the page's `unicode-range` sends
+   it; text column = width − 148 px: 172, 212, 227 and 242 px at 320, 360, 375 and 390), the Club's title takes at
+   most two lines and its second line two (en 188 of 212 px on the first line at 360, de 163 of 172 at 320, ar 168
+   of 172 at 320), so nothing is clamped at any of the four widths in de, en or ar; the e2e spec measures it in the
+   browser (`scrollHeight` against `clientHeight`).
+2. **A link can carry a code** (`code` on the link block, `packages/blocks`): optional, stored trimmed, 1–32 Latin
+   letters, digits, "-" and "_" (`LINK_CODE`, `isLinkCode` in `rules.ts`). Shops take codes like these; a space or a
+   sign inside is a typing slip and refused, as are other scripts. It is checked on every page write with the rest
+   of the block; old pages have none.
+3. **The code stands under the button, outside the link** (`LinkCode`, `poster/link-code.tsx`): a sibling of the
+   `<a>` in one wrapper, never inside it (a button inside a link is no button). One row, at least 44 px high: the
+   word "Code" ("الرمز", without capitals or letter-spacing on Arabic) and the code in `<bdi dir="ltr">` (monospace,
+   as the apps' code chip, so O and 0 differ; a tap selects it whole, `select-all`; a long code wraps rather than
+   being cut), then a 44 × 44 copy button. It reuses the `CopyButton` island, which now takes the words to announce:
+   "Code copied" / "Code kopiert" / "تم نسخ الرمز" through its polite live region; the button is named "Copy code
+   WELCOME10" / "Code WELCOME10 kopieren" / "انسخ الرمز WELCOME10". Without JavaScript the button could not copy, so
+   `@media (scripting: none)` hides it and the code's own box closes its edge: the code stays as text to select.
+   The apps' code chip is unchanged.
+4. **The spot's one place.** The chip and its button are `bg-creator-spot` with `text-creator-spot-fg` and
+   `border-creator-line-strong` (the rule of "Brand colors": a bright spot on a light page is about 1.2:1, so a
+   control also needs an edge at 3:1). On Elijah's page that is BUCHAN's lime under the brown label (8.87:1), the
+   only lime on the page (a unit test counts two `bg-creator-spot` in his markup: the chip and its button). A page
+   without a spot gets surface-2 with the body colour from the same classes, without a branch.
+5. **A link with a picture and a code stays a button.** A link with a thumbnail is otherwise a media row, which in a
+   rail of four or more has no room under it; its code would have nowhere to go. So `isRowBlock` leaves such a link
+   a button (the picture is not shown then; the editor keeps it).
+6. **The creator types it in the link editor** under "More options", after the second line: "Code to copy
+   (optional)" / "Code zum Kopieren (optional)" / "رمز للنسخ (اختياري)", left to right, at most 32, trimmed as typed,
+   kept in the case typed (some shops tell cases apart; the apps' promo code is upper-cased, a link's is not). A
+   space or a sign is named in words, not "check this field": "Only A–Z, 0–9, dashes and underscores, without
+   spaces." / "Nur A–Z, 0–9, Binde- und Unterstriche, ohne Leerzeichen." / "الأحرف A–Z والأرقام 0–9 والشرطات (- و_)
+   فقط، دون مسافات." (`codeChars`). The dashboard's demo starts from a blank page and the sample page keeps its
+   links: Elijah's preview is where a code shows, so the picker's captures and the picture baselines stay as they
+   were.
+7. **The AI page plan does not write codes.** PagePlan's link mirrors title, subtitle, icon, highlight and the ad
+   label, not the badge or the picture. A code is a fact of a shop that the AI could only copy from a source or
+   invent, and an invented code that fails at checkout costs trust; the owner adds it. A code found in a source may
+   still land in a subtitle as words. No plan or prompt version changes.
+8. **Elijah's Club** gets `code: "WELCOME10"` in de, en and ar. The −10% badge was already gone ("His page's
+   content"). His second line keeps "· code WELCOME10" as the audit's final picture shows it: the line says what the
+   chip is for, and the chip copies it. Whether WELCOME10 works without joining, and so whether Shopify's
+   `/discount/WELCOME10` could apply it, is his to answer; by default nothing is applied, because that would take
+   away the reason to join.
+
+**Consequences.**
+
+- `markup-golden.json`: 238 of 310 fingerprints changed: every page with a link button (music 51, example 72,
+  preview 115) for the title's `text-balance`; 72 of them (example 33, preview 39) also because the creator's own
+  second line now takes two lines; Elijah's three pages also for the chip. The portfolio samples (51), 8 examples
+  and 13 previews without a link button stayed. A probe that maps these three changes back reproduced all 310
+  earlier fingerprints.
+- Tests: `schema-link-code.test.ts` (`packages/blocks`: optional, trimmed, 32, the signs, other scripts, the page
+  write), `validate.test.ts` (the words for a bad code), `link-code.test.ts` (outside the link, the names in three
+  languages, 44 px, the spot classes and the fallback, no JavaScript, no change without a code, a picture and a code,
+  the clamp and the balance, his chip the only lime), `elijah.test.ts`; e2e: the new `link-code-app.spec.ts` (the
+  chip under the Club in the lime with a brown label and an edge, a tap copies and announces, axe, no words lost at
+  320 to 390 px in de, en and ar, without JavaScript, the dashboard's editor) and `canvas-desktop.spec.ts` (the code
+  beside the photo, under the Club, and its button next in the Tab order).
+- Not done here: the badge field stays for other uses; example pages that put a code in a title (LOU15, MAYA15 and
+  others) keep their words until each is given the field.
