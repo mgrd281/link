@@ -14,6 +14,10 @@ below, numbered 01 to 05; the shorts row has five cards in its six places.
 scroll padding still applies while the bar is up near the videos. The lead video's chip below layout.work reads
 "YouTube · 8:05"; from layout.work the sentence names YouTube and the chip keeps the duration.
 
+**Note (2026-12-01).** The handover keeps the pilot: a unit test follows `desktop: "canvas"` and his colours from
+the invite through the first site and the `sites` row to `parseTheme` ([0094](0094-creator-page-conversion.md),
+"Trust and the footer"). His footer now leads to real pages and his card has the alt "{name}, {tagline}".
+
 **Context.** The founder asked for creator pages on a computer to keep their design but to be divided for a
 PC, "the same division as the portfolio". Link-in-bio templates keep the phone column (560 px) in the middle
 of any screen, with the portrait blurred behind it: at 1440 × 900 the first screen of Elijah Buchan's page was

@@ -244,3 +244,81 @@ the small cards' chip in `poster/cards.tsx`):
 - The picture baselines of `portfolio-baseline.review.spec.ts` that captured the bar at load differ on purpose.
 - Item 35's scroll padding (the bar over focused links at 390 px) still matters while the notice is up; it is its
   own package.
+
+## Trust and the footer (audit items 44, 43 and 42 in code, 46 and 63)
+
+**Context.** The footer of every page under `/p` offered "Imprint", "Privacy" and "Report" as `#imprint`,
+`#privacy` and `#report` with nothing behind them: a tap only changed the address and added a step to the history
+(the way back to TikTok took extra taps), on a shop's page with no reachable privacy notice or report form (DSA).
+"Made with Linkyo", the only way from his page to Linkyo (`noClaim`), led to `creatorOrigin()`, the creator
+domain `https://linkyo.app`, which does not resolve yet, with no language and no source. The page called him a
+"Verified creator" although he has verified nothing, Arabic called every creator a verified woman ("مبدعة موثّقة"),
+the card's text alternative was "Linkyo", and on the Arabic page "@buchan" read "buchan@".
+
+**Decision.**
+
+1. **Real footer links on every creator page (item 44).** `creatorFooterLinks` (`directions/shared/footer-links.ts`):
+   the privacy notice for creator pages (`/{locale}/datenschutz#creator-pages`), the report form with the page's
+   own address (`/{locale}/melden?url=…`), the creator's imprint only from their own complete notice (on `/u`
+   `#imprint`, the notice under the page), and the credit (2). `/u` and its project pages use it as before; `/p`
+   and its project pages now pass the same (`previewFooterLinks`, `features/previews/credit.ts`) on Linkyo's own
+   origin, with their `/p` address for the report form. A prepared preview has no imprint until its creator gives
+   their legal details at the handover; for Elijah these are BUCHAN's, and he has not given them yet. The `#key`
+   fallback is gone: a footer drawn without links (the dashboard's previews, the samples under `/directions`, the
+   prototypes) leads to the same pages on the origin it is served from, in its language, without an imprint.
+2. **"Made with Linkyo" starts a page on Linkyo's site (item 43, the code part).** `creditHref`:
+   `{site}/{locale}/signup?kind=…&from=…&look=…`. `site` is Linkyo's own origin (`siteUrl()`: `NEXT_PUBLIC_SITE_URL`,
+   else Vercel's production domain), read on the server; never `creatorOrigin()`. `locale` is the page's language.
+   `kind` only when it is a welcome-flow kind; `look` only when the gallery knows it (`findLook`: the examples'
+   looks and `PEOPLE_LOOKS`), so a template id such as "atelier" never becomes one; `from` is the page's slug or
+   username, in the address only (no cookie, nothing stored; the sign-up does not read it yet). Elijah's:
+   `kind=store&from=elijahbuchan&look=elijahbuchan` (his look is in `PEOPLE_LOOKS`: the brown look without the canvas
+   pilot). A page at `/u` gives `from` only: `public_page()` does not return the site's kind, and adding it needs a
+   migration. The referral code still does not ride on the credit ([0064](0064-invite-program.md) §9). Not code:
+   the DNS of linkyo.app (or `NEXT_PUBLIC_CREATOR_DOMAIN` set to a host that answers). Page addresses, QR codes,
+   canonical links and the address printed on the card still use the creator domain. The release check in
+   `linkyo-qa-release` (a HEAD request to the badge's link and to the card's printed address, 2xx or 3xx) fails
+   until then, on purpose.
+3. **The verified mark says what it is (item 46).** Arabic `creator.verified` is "حساب موثّق" for every creator. On a
+   preview the team has not verified (`preview.verified` not true), the renderer names the mark
+   `creator.verifiedExample` ("Verified mark (example)" / "Verifizierungszeichen (Beispiel)" / "علامة التوثيق
+   (مثال)"), through `PosterRenderer`'s `verifiedExample` to every hero. The preview's note names the person:
+   "The check mark appears once {name} confirms this page is his." / "Das Häkchen erscheint, sobald {name}
+   bestätigt, dass dies seine Seite ist." / "تظهر علامة التوثيق بعد أن يؤكد {name} أن هذه الصفحة صفحته." His
+   preview keeps the mark as an example; the handover carries no mark (`forClaim`), and showing one on `/u` stays
+   the team's verification. The mark's own look (a filled seal, a 44 px target, a "Verified by Linkyo" dialog) is
+   not part of this.
+4. **The card has a text alternative, and the handover keeps his look (item 42, the code part).** `og:image:alt` and
+   `twitter:image:alt` on `/p` and `/u` are "{name}, {line}" (`ogImageAlt`, `features/share/og-meta.ts`): the line is
+   the tagline, else the bio, as on the card (on `/u` the owner's search texts in their place, as on the card), at
+   most 140 characters, joined with the Arabic comma on Arabic pages. Next's `alt` export is one text per file, so
+   the page's metadata names the card itself (`creatorCardImage`: address, 1200 × 630, JPEG, alt); the card's
+   address loses Next's content hash (`?42c6…`) and no longer changes with the card's source file. `OG_SIZE` moved
+   to `og-meta.ts`. Project pages keep their cards as they were. The handover path was checked and keeps the look:
+   `findPrepared` returns the registry's theme (`ELIJAH_THEME` with `desktop: "canvas"` and the spot),
+   `preparedSite` keeps it, the `sites` row stores it as JSON and `parseTheme` reads `desktop` and `spot` back; a
+   unit test holds the whole chain. Nothing needed fixing. The launch itself (his sign-up with the business
+   address, `profile.locale = en`, the 308 from `/p`, the pictures in Storage, his legal details) is the handover,
+   not code; nothing was published.
+5. **Handles and addresses keep their order (item 63).** `ltrIslands` (`directions/shared/ltr-islands.tsx`) wraps
+   every @handle and e-mail address in a creator's own words in `<bdi dir="ltr">`: taglines, bios, link and media
+   subtitles, descriptions, captions, short titles, roles, the About text and facts, timeline notes, stat labels and
+   text blocks, on every page and in every language. A handle starts the text or follows a space or a sign (never a
+   letter or a digit, so the "@" inside an address is none) and ends on a letter, digit or underscore. Text without
+   either comes back as the same string, so its markup does not change. Markup, not invisible characters: the data
+   stays plain text (the isolates around a price and the shop's domain in his Arabic copy are not handles and stay).
+
+**Consequences.**
+
+- `markup-golden.json`: all 310 fingerprints changed (music 51, portfolio 51, example 80, preview 128), because every
+  page has a footer: no in-page anchors, no imprint without a creator's notice, the credit to `/{locale}/signup`. In
+  18 Arabic pages with a verified creator (the 16 music samples, Nizar's and Elijah's) the mark's name changed too,
+  and Elijah's three pages isolate "@buchan" and his business address. A probe that maps these three changes back
+  reproduced every earlier fingerprint.
+- Tests: `footer-links.test.ts` (the links, the credit, no `#` without links), `ltr-islands.test.ts`,
+  `og-meta.test.ts`, `verified-mark.test.ts` (the names in de, en and ar, the Arabic page's islands, no invisible
+  marks in his data), `elijah.test.ts` (the handover keeps the canvas and the colours); e2e: the new
+  `creator-trust-app.spec.ts` (every footer link of his preview, an example and a project page answers 200, the
+  credit's address, a real tap, the mark's name, the card's alt and address, the "@" in front in Arabic; `@real`: a
+  creator's own Arabic page at `/<username>` with its imprint).
+- Outside the code: the DNS of linkyo.app, BUCHAN's legal details for an imprint, and the handover.

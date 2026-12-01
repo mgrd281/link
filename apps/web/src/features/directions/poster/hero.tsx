@@ -11,6 +11,7 @@ import { MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName } from ".
 import { LinkIconGlyph } from "../shared/link-icons";
 import { deskSizes } from "../shared/platforms";
 import { HeroMotion } from "../shared/motion";
+import { ltrIslands } from "../shared/ltr-islands";
 import { BarActionGlyph } from "./bar-action-glyph";
 import { HeroLive } from "./live";
 import { plateFrame, plateRatio } from "./projects";
@@ -90,6 +91,7 @@ export function Name({
   scale,
   inset,
   desk = false,
+  example = false,
 }: {
   profile: Profile;
   isRtl: boolean;
@@ -103,6 +105,8 @@ export function Name({
    * beside the photo, and is fitted to them (as the plate's name is), not to the screen.
    */
   desk?: boolean | undefined;
+  /** The verified mark is an example (a prepared preview, ADR 0094): named so. */
+  example?: boolean | undefined;
 }) {
   const t = useTranslations("creator");
   const pairing = PAIRING_IDS.find((id) => creatorTokens.pairings[id] === theme.pairing) ?? "classic";
@@ -143,7 +147,7 @@ export function Name({
       <bdi dir="auto">{profile.displayName}</bdi>
       {profile.verified ? (
         <span className="ms-2 inline-block align-middle text-creator-accent-text">
-          <Icon icon={BadgeCheck} size="lg" label={t("verified")} />
+          <Icon icon={BadgeCheck} size="lg" label={t(example ? "verifiedExample" : "verified")} />
         </span>
       ) : null}
     </h1>
@@ -276,7 +280,7 @@ export function Stats({
       {stats.map((stat) => (
         // In a hero that starts at the reading edge the first number stands on that edge too.
         <div key={stat.label} className={cn("flex min-w-0 flex-col-reverse gap-1", start ? "items-start px-4 first:ps-0 @prose:px-6" : "items-center px-2", desk && !start && "@work:items-start @work:px-6 @work:first:ps-0")}>
-          <dt className="text-caption text-balance text-creator-fg-muted">{stat.label}</dt>
+          <dt className="text-caption text-balance text-creator-fg-muted">{ltrIslands(stat.label)}</dt>
           <dd className="text-h3 leading-none font-bold whitespace-nowrap">{stat.value}</dd>
         </div>
       ))}
@@ -420,6 +424,7 @@ export function PosterHero({
   now,
   plate,
   desk = false,
+  verifiedExample = false,
 }: {
   profile: Profile;
   socials: BlockOf<"socials"> | undefined;
@@ -438,6 +443,8 @@ export function PosterHero({
    * (4:5, never taller than the screen allows). The page puts its opening links under the words.
    */
   desk?: boolean | undefined;
+  /** The verified mark is an example (a prepared preview, ADR 0094). */
+  verifiedExample?: boolean | undefined;
 }) {
   const isRtl = profile.locale === "ar";
   const photo = profile.hero ?? profile.avatar;
@@ -483,7 +490,7 @@ export function PosterHero({
           <div className="flex min-w-0 items-center justify-between gap-4">
             {profile.tagline ? (
               <p dir="auto" className={cn(pageSide, "min-w-0 text-small text-balance break-words text-creator-fg-muted")} {...aiText(profile, "tagline")}>
-                {profile.tagline}
+                {ltrIslands(profile.tagline)}
               </p>
             ) : (
               <span />
@@ -496,13 +503,13 @@ export function PosterHero({
               )}
             </span>
           </div>
-          <Name profile={profile} isRtl={isRtl} theme={theme} scale="plate" />
+          <Name profile={profile} isRtl={isRtl} theme={theme} scale="plate" example={verifiedExample} />
         </div>
         {picture ? <div className="min-w-0 @work:col-span-7 @work:col-start-6 @work:row-span-2 @work:row-start-1">{picture}</div> : null}
         <div className={cn("grid min-w-0 grid-cols-1 justify-items-start gap-4", picture ? "@work:col-span-5 @work:col-start-1 @work:row-start-2" : "max-w-prose")}>
           {profile.bio ? (
             <p dir="auto" className={cn(pageSide, "line-clamp-3 w-full text-body-lg text-pretty break-words")} {...aiText(profile, "bio")}>
-              {profile.bio}
+              {ltrIslands(profile.bio)}
             </p>
           ) : null}
           {actions("start", 0)}
@@ -532,18 +539,18 @@ export function PosterHero({
           {line ? <StatusLine text={line} /> : null}
         </div>
         <div className={cn("w-full min-w-0 @work:col-span-12", rise(1).className)} style={rise(1).style}>
-          <Name profile={profile} isRtl={isRtl} theme={theme} scale="statement" />
+          <Name profile={profile} isRtl={isRtl} theme={theme} scale="statement" example={verifiedExample} />
         </div>
         {profile.tagline || profile.bio ? (
           <div className="contents @work:col-span-7 @work:grid @work:content-start @work:gap-5">
             {profile.tagline ? (
               <p dir="auto" className={cn(pageSide, "w-full max-w-prose text-h3 leading-snug text-balance break-words", rise(2).className)} style={rise(2).style} {...aiText(profile, "tagline")}>
-                {profile.tagline}
+                {ltrIslands(profile.tagline)}
               </p>
             ) : null}
             {profile.bio ? (
               <p dir="auto" className={cn(pageSide, "w-full max-w-prose text-body-lg text-pretty break-words text-creator-fg-muted", rise(3).className)} style={rise(3).style} {...aiText(profile, "bio")}>
-                {profile.bio}
+                {ltrIslands(profile.bio)}
               </p>
             ) : null}
           </div>
@@ -573,12 +580,12 @@ export function PosterHero({
       {live ? <HeroLive block={live} /> : null}
       {treatment === "logo" && profile.logo ? null : (
         <div className={rise(0).className} style={rise(0).style}>
-          <Name profile={profile} isRtl={isRtl} theme={theme} compact={treatment === "inset"} desk={desk} />
+          <Name profile={profile} isRtl={isRtl} theme={theme} compact={treatment === "inset"} desk={desk} example={verifiedExample} />
         </div>
       )}
       {profile.tagline ? (
         <p dir="auto" className={cn(pageSide, "text-small font-semibold tracking-wide text-balance uppercase", rise(1).className)} style={rise(1).style} {...aiText(profile, "tagline")}>
-          {profile.tagline}
+          {ltrIslands(profile.tagline)}
           {treatment === "frame" ? (
             <span aria-hidden className="poster-caret ms-1 text-creator-accent-text">
               ▍
@@ -589,7 +596,7 @@ export function PosterHero({
       {profile.stats?.length ? <Stats stats={profile.stats} desk={desk} /> : null}
       {profile.bio ? (
         <p dir="auto" className={cn(pageSide, "max-w-prose text-body-lg text-balance text-creator-fg-muted", rise(2).className)} style={rise(2).style} {...aiText(profile, "bio")}>
-          {profile.bio}
+          {ltrIslands(profile.bio)}
         </p>
       ) : null}
       {actions(start ? "start" : "center", 3)}

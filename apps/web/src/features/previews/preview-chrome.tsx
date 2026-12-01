@@ -75,7 +75,7 @@ export async function previewChrome({
     ? [t("sampleNote", { name, kind }), ...(portfolio && sample.credit ? [t(sample.drawings ? "samplePicturesDrawn" : "samplePictures"), t("photoCredit", { credit: sample.credit })] : [])]
     : concept
       ? [t("conceptNote", { name }), concept.credit ? t("photoCredit", { credit: concept.credit }) : null].filter(Boolean)
-      : [preview.fromOwner ? t("ownNote", { name }) : t("note"), page.profile.verified ? t("verifiedNote") : null, page.blocks.some((block) => block.type === "live") ? t("liveNote") : null].filter(Boolean);
+      : [preview.fromOwner ? t("ownNote", { name }) : t("note"), page.profile.verified ? t("verifiedNote", { name }) : null, page.blocks.some((block) => block.type === "live") ? t("liveNote") : null].filter(Boolean);
   // Pages that exist in several languages get a language menu next to the label.
   const languages = Object.keys(preview.pages);
   const claim = concept ? "/signup" : sample ? `/signup?kind=${sample.kind}${sample.look ? `&look=${sample.look}` : ""}` : `/signup?name=${preview.username}${preview.invite ? `&invite=${slug}` : ""}`;

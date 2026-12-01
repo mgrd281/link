@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { findProject, isAiProject, ProjectPage } from "@/features/directions/poster/project-page";
+import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome } from "@/features/previews/preview-chrome";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
 import { NOINDEX } from "@/lib/seo";
@@ -78,7 +79,16 @@ export default async function ExampleProjectRoute({ params }: Props) {
   return (
     <>
       <style>{`html,body{background-color:${theme.palette.bg}}`}</style>
-      <ProjectPage page={found.page} theme={theme} project={project} base={base} backHref={`${base}#${project.slug}`} overlay={chrome.badge} dock={chrome.dock} />
+      <ProjectPage
+        page={found.page}
+        theme={theme}
+        project={project}
+        base={base}
+        backHref={`${base}#${project.slug}`}
+        overlay={chrome.badge}
+        dock={chrome.dock}
+        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale, path: `/${project.slug}` })}
+      />
     </>
   );
 }

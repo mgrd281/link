@@ -376,6 +376,7 @@
   },
   "creator": {
     "verified": "Verified creator",
+    "verifiedExample": "Verified mark (example)",
     "listen": "Listen",
     "listenOn": "Listen on {platform}",
     "outNow": "Out now",
@@ -3462,7 +3463,7 @@
     "ownNote": "Prepared by Linkyo from the details {name} gave us. Not published yet.",
     "ctaLabel": "Claim this page",
     "cta": "Claim {url}",
-    "verifiedNote": "The check mark shows how the page looks once he verifies his account.",
+    "verifiedNote": "The check mark appears once {name} confirms this page is his.",
     "liveNote": "Live status and times are examples.",
     "more": "About this preview",
     "dockTitle": "Your page?",

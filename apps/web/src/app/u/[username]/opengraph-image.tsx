@@ -8,7 +8,8 @@ import { pageAddress } from "@/lib/page-url";
 /**
  * The link preview of a creator's page: their photo, name, line and address in their own template. The
  * owner's search title and description (Settings › Sichtbarkeit) take the name's and the line's place;
- * a paused page shows its name and photo only.
+ * a paused page shows its name and photo only. The page's metadata names this card itself, with what it
+ * shows as its alt (../page.tsx, `creatorCardImage`); this `alt` is only the fallback Next keeps for the file.
  */
 export const size = OG_SIZE;
 export const contentType = "image/jpeg";

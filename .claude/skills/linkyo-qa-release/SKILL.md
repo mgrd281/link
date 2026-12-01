@@ -162,6 +162,21 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
 Production is https://link-web-one.vercel.app. Vercel deploys each push in about a minute. Poll with
 curl until the new content appears, then check the changed URLs return 200.
 
+- **Where a creator page leads (release check, ADR 0094).** "Made with Linkyo" and the address printed on the
+  link preview card (`pageAddress`: the creator domain, `NEXT_PUBLIC_CREATOR_DOMAIN` or linkyo.app, then the
+  slug) must answer a HEAD request with 2xx or 3xx. Anything else (no DNS, 4xx, 5xx, a timeout) fails the
+  release; it fails today for linkyo.app until its DNS is set:
+
+  ```bash
+  check() { code=$(curl -sI -o /dev/null -w '%{http_code}' --max-time 15 "$1"); case "$code" in 2??|3??) echo "ok   $code $1" ;; *) echo "FAIL $code $1"; return 1 ;; esac; }
+  PAGE=https://link-web-one.vercel.app/en/p/elijahbuchan
+  BADGE=$(curl -s "$PAGE" | grep -oE 'data-credit[^>]*href="[^"]+"' | sed -E 's/.*href="([^"]+)"/\1/; s/&amp;/\&/g')
+  check "$BADGE"; check "https://${NEXT_PUBLIC_CREATOR_DOMAIN:-linkyo.app}/elijahbuchan"
+  ```
+
+  Never fix a failure by pointing the badge back at the creator domain or by changing Vercel or DNS settings from
+  a session: the DNS is the founder's step.
+
 - **Launch:** the launch build sets `LAUNCH=1` (with `LEGAL_REVIEWED=1` once the lawyer has
   reviewed the texts); it fails while the legal texts are drafts (ADR 0074).
 - **Build-time variables** (`LAUNCH`, `LEGAL_REVIEWED`, `EMAIL_TRANSPORT`) must be listed under

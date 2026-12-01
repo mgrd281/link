@@ -14,6 +14,7 @@ import { CreatorFooter, MediaImage, mediaSizes, type CreatorFooterLinks } from "
 import { PrivacyNotice } from "../shared/privacy-notice";
 import { Unblur } from "../shared/unblur";
 import { externalProviders } from "../shared/providers";
+import { ltrIslands } from "../shared/ltr-islands";
 import {
   BrandGrid,
   DeskGallery,
@@ -109,6 +110,7 @@ export function PosterRenderer({
   openProject,
   onOpenProject,
   documents = null,
+  verifiedExample = false,
 }: {
   page: Page;
   theme: ResolvedCreatorTheme;
@@ -129,6 +131,11 @@ export function PosterRenderer({
   onOpenProject?: ((id: string) => void) | undefined;
   /** Signposted templates (Laufbahn): the CV and cover letter the page offers as PDFs (features/documents/view.ts). */
   documents?: DocumentsView | null | undefined;
+  /**
+   * A prepared preview shows the verified look as an example (ADR 0094, audit item 46): the mark is
+   * named "Verified mark (example)", not "Verified creator", until the team verifies the creator.
+   */
+  verifiedExample?: boolean | undefined;
 }) {
   const { profile } = page;
   const now = new Date();
@@ -256,7 +263,7 @@ export function PosterRenderer({
     ...(signposted ? { documents, head, paper: theme.palette.mode === "light" ? ("light" as const) : ("dark" as const) } : {}),
   };
   // The hero's own props, the same for every treatment.
-  const heroProps = { profile, socials, live, theme, preview, contact, primary, now };
+  const heroProps = { profile, socials, live, theme, preview, contact, primary, now, ...(verifiedExample ? { verifiedExample } : {}) };
   const quotes = portfolio.quotes;
   const banner = overlay !== undefined && overlay !== null;
   // The bleed hero comes with Laufbahn's body (its first action needs the page's contents); every other
@@ -275,6 +282,7 @@ export function PosterRenderer({
           now={now}
           lead={undefined}
           banner={banner}
+          verifiedExample={verifiedExample}
         />
       )
     ) : layout.hero === "strip" ? (
@@ -939,7 +947,7 @@ function PosterBlock({
     }
     case "text":
       // Paragraphs typed in the editor's text area stay paragraphs on the page.
-      return <p dir="auto" className="text-body text-creator-fg-muted whitespace-pre-line">{block.text}</p>;
+      return <p dir="auto" className="text-body text-creator-fg-muted whitespace-pre-line">{ltrIslands(block.text)}</p>;
     case "divider":
       return <hr className="border-creator-line" />;
     case "video":

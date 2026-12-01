@@ -376,6 +376,7 @@
   },
   "creator": {
     "verified": "Verifizierter Creator",
+    "verifiedExample": "Verifizierungszeichen (Beispiel)",
     "listen": "Anhören",
     "listenOn": "Auf {platform} anhören",
     "outNow": "Jetzt erhältlich",
@@ -3462,7 +3463,7 @@
     "ownNote": "Von Linkyo vorbereitet – aus den Angaben, die {name} uns gegeben hat. Noch nicht veröffentlicht.",
     "ctaLabel": "Seite übernehmen",
     "cta": "{url} sichern",
-    "verifiedNote": "Das Häkchen zeigt, wie die Seite nach der Verifizierung seines Kontos aussieht.",
+    "verifiedNote": "Das Häkchen erscheint, sobald {name} bestätigt, dass dies seine Seite ist.",
     "liveNote": "Live-Status und Zeiten sind Beispiele.",
     "more": "Mehr zur Vorschau",
     "dockTitle": "Deine Seite?",

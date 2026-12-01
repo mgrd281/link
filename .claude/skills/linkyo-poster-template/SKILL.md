@@ -46,6 +46,15 @@ and motion as layout options).
   applies at every width, so a desktop-only look goes through `@work` classes (`ClickToLoad`'s `lead`).
   Prove it against the column render of the same page, not against an earlier canvas build.
 
+## Creator text and the footer (ADR 0094)
+
+- A creator's own words (tagline, bio, subtitles, descriptions, captions, roles, facts) go through `ltrIslands`
+  (`shared/ltr-islands.tsx`), which isolates @handles and e-mail addresses in `<bdi dir="ltr">`; never put
+  invisible direction marks into data for them.
+- The footer's links are real destinations (`shared/footer-links.ts`): a route passes `creatorFooterLinks` (or
+  `previewFooterLinks` under `/p`); without links the footer leads to the same pages on its own origin. Never an
+  in-page `#…` that names nothing.
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

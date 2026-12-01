@@ -16,6 +16,7 @@ import { RailButtons } from "../shared/rail-buttons";
 import { ScrollRegion } from "../shared/scroll-region";
 import { linkGlyph } from "../shared/link-icons";
 import { loadsPlayer, providerOf } from "../shared/providers";
+import { ltrIslands } from "../shared/ltr-islands";
 import { brandColumns, DESK_COLUMNS, galleryDesk, productColumns, SHORTS_ROW, videoDesk } from "./desk";
 import { LiveNextRow } from "./live";
 import { linkDestination, RAIL_THRESHOLD, type RowBlock } from "./sections";
@@ -60,7 +61,7 @@ export function MediaRow({
         <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold")}>{title}</span>
         {subtitle || ad ? (
           <span className="flex min-w-0 items-center gap-2 text-body text-creator-fg-muted">
-            {subtitle ? <span dir="auto" className={cn(pageSide, "line-clamp-2")}>{subtitle}</span> : null}
+            {subtitle ? <span dir="auto" className={cn(pageSide, "line-clamp-2")}>{typeof subtitle === "string" ? ltrIslands(subtitle) : subtitle}</span> : null}
             {ad ? <AdLabel /> : null}
           </span>
         ) : null}
@@ -246,7 +247,7 @@ export function VideoFeature({ video }: { video: BlockOf<"video"> | undefined })
       >
         {video.duration ? <Duration seconds={video.duration} /> : null}
       </ClickToLoad>
-      <figcaption dir="auto" className={cn(pageSide, "text-body-lg leading-snug font-semibold")}>{video.title}</figcaption>
+      <figcaption dir="auto" className={cn(pageSide, "text-body-lg leading-snug font-semibold")}>{ltrIslands(video.title)}</figcaption>
     </figure>
   );
 }
@@ -418,7 +419,7 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
               </span>
             ) : null}
           </ClickToLoad>
-          <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{item.title}</p>
+          <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{ltrIslands(item.title)}</p>
         </li>
       ))}
     </ul>
@@ -518,7 +519,7 @@ export function BrandGrid({ block, desk = false }: { block: BlockOf<"brands">; /
             </span>
             <span className={cn("grid gap-0.5", wide ? "px-1 pt-2" : "px-0.5 pt-2")}>
               <span dir="auto" className={cn(pageSide, "line-clamp-2 leading-snug font-semibold", wide ? "text-body" : "text-small")}>{item.name}</span>
-              {wide && item.role ? <span dir="auto" className={cn(pageSide, "truncate text-small text-creator-fg-muted")}>{item.role}</span> : null}
+              {wide && item.role ? <span dir="auto" className={cn(pageSide, "truncate text-small text-creator-fg-muted")}>{ltrIslands(item.role)}</span> : null}
             </span>
           </>
         );
@@ -572,8 +573,9 @@ export function TextLink({ block, style }: { block: BlockOf<"link">; style: Crea
         <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold")}>{block.title}</span>
         <span className={cn("flex min-w-0 items-center gap-2 text-small", !onColor && "text-creator-fg-muted")}>
           <span dir="auto" className={cn(pageSide, "truncate")}>
-            {/* Hosts, emails and phone numbers read left to right, also on Arabic pages (+49 …). */}
-            {block.subtitle ?? <bdi dir="ltr">{linkDestination(block.url)}</bdi>}
+            {/* Hosts, emails and phone numbers read left to right, also on Arabic pages (+49 …), and so do
+                the handles and addresses in the creator's own line (ltrIslands). */}
+            {block.subtitle === undefined ? <bdi dir="ltr">{linkDestination(block.url)}</bdi> : ltrIslands(block.subtitle)}
           </span>
           {block.affiliate ? <AdLabel /> : null}
         </span>
@@ -631,7 +633,7 @@ export function FeaturedCard({ block, surface, desk = false }: { block: BlockOf<
         <span dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-tight", desk && "@work:text-h2")} style={displayStyle}>
           {block.title}
         </span>
-        {block.description ? <span dir="auto" className={cn(pageSide, "text-body text-creator-fg-muted", desk && "@work:text-body-lg")}>{block.description}</span> : null}
+        {block.description ? <span dir="auto" className={cn(pageSide, "text-body text-creator-fg-muted", desk && "@work:text-body-lg")}>{ltrIslands(block.description)}</span> : null}
         {block.affiliate ? <AdLabel className="justify-self-start text-creator-fg-muted" /> : null}
       </span>
     </a>
@@ -649,7 +651,7 @@ export function NewsletterCard({ block, surface, heading: Heading }: { block: Bl
           <Heading dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-tight")} style={displayStyle}>
             {block.title}
           </Heading>
-          {block.description ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{block.description}</p> : null}
+          {block.description ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{ltrIslands(block.description)}</p> : null}
         </div>
       </div>
       <NewsletterForm />

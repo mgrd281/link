@@ -13,6 +13,7 @@ import { splitFigure } from "@/features/documents/offer";
 import { MediaImage } from "../shared/creator-kit";
 import { LinkIconGlyph } from "../shared/link-icons";
 import { HeroMotion } from "../shared/motion";
+import { ltrIslands } from "../shared/ltr-islands";
 import { aiText, GLYPH_WIDTH, isPdf, Socials } from "./hero";
 import { keepSeparators, lineEms } from "./laufbahn-content";
 import { HeroLive } from "./live";
@@ -81,7 +82,22 @@ function averageOf(theme: ResolvedCreatorTheme): number {
  * line in the words' eight columns. Arabic stops one step lower. The estimate errs a little wide
  * (× 1.04), so a fitted line never breaks by a hair.
  */
-function DossierName({ profile, theme, isRtl, className, style }: { profile: Profile; theme: ResolvedCreatorTheme; isRtl: boolean; className?: string | undefined; style?: CSSProperties | undefined }) {
+function DossierName({
+  profile,
+  theme,
+  isRtl,
+  className,
+  style,
+  example = false,
+}: {
+  profile: Profile;
+  theme: ResolvedCreatorTheme;
+  isRtl: boolean;
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+  /** The verified mark is an example (a prepared preview, ADR 0094): named so. */
+  example?: boolean | undefined;
+}) {
   const t = useTranslations("creator");
   const average = averageOf(theme);
   const name = profile.displayName.trim();
@@ -107,7 +123,7 @@ function DossierName({ profile, theme, isRtl, className, style }: { profile: Pro
       <bdi dir="auto">{profile.displayName}</bdi>
       {profile.verified ? (
         <span className="ms-2 inline-block align-middle text-white">
-          <Icon icon={BadgeCheck} size="lg" label={t("verified")} />
+          <Icon icon={BadgeCheck} size="lg" label={t(example ? "verifiedExample" : "verified")} />
         </span>
       ) : null}
     </h1>
@@ -323,6 +339,7 @@ export function DossierHero({
   banner = false,
   documents = null,
   head = { target: null, employer: null },
+  verifiedExample = false,
 }: {
   profile: Profile;
   socials: BlockOf<"socials"> | undefined;
@@ -341,6 +358,8 @@ export function DossierHero({
   documents?: DocumentsView | null | undefined;
   /** The position applied for and the employer, shown in the head (and no longer among About's facts). */
   head?: HeadFacts | undefined;
+  /** The verified mark is an example (a prepared preview, ADR 0094). */
+  verifiedExample?: boolean | undefined;
 }): ReactNode {
   const isRtl = profile.locale === "ar";
   const picture = hasImage(profile.hero) ? profile.hero : hasImage(profile.avatar) ? profile.avatar : null;
@@ -378,11 +397,11 @@ export function DossierHero({
           {status ? <StatusPill text={status} className={rise(0).className} style={rise(0).style} /> : null}
           <div className={cn("w-full min-w-0", rise(1).className)} style={rise(1).style}>
             {/* The name keeps its space under the live pill or the status; first in the head, it starts at the top. */}
-            <DossierName profile={profile} theme={theme} isRtl={isRtl} className={status || live ? undefined : "mt-0"} />
+            <DossierName profile={profile} theme={theme} isRtl={isRtl} className={status || live ? undefined : "mt-0"} example={verifiedExample} />
           </div>
           {profile.tagline ? (
             <p data-lb-role dir="auto" className={cn(pageSide, "mt-4 max-w-full text-h3 font-medium text-balance break-words @work:text-h2 rtl:leading-normal", rise(2).className)} style={rise(2).style} {...aiText(profile, "tagline")}>
-              {keepSeparators(profile.tagline)}
+              {ltrIslands(keepSeparators(profile.tagline))}
             </p>
           ) : null}
           {target ? (
@@ -416,7 +435,7 @@ export function DossierHero({
           ) : null}
           {profile.bio ? (
             <p dir="auto" className={cn(pageSide, "mt-4 max-w-prose text-body text-pretty break-words lb-ink-muted @work:text-body-lg")} {...aiText(profile, "bio")}>
-              {profile.bio}
+              {ltrIslands(profile.bio)}
             </p>
           ) : null}
           <DossierActions

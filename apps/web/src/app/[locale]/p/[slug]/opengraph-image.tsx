@@ -6,7 +6,11 @@ import { previewPage, PREVIEWS } from "@/features/previews/registry";
 import { OG_SIZE, ogCard } from "@/features/share/og-card";
 import { pageAddress } from "@/lib/page-url";
 
-/** The link preview of a page: its photo, name and address in its own template. */
+/**
+ * The link preview of a page: its photo, name and address in its own template. The page's metadata
+ * names this card itself, with "{name}, {tagline}" as its alt (../page.tsx, `creatorCardImage`); this
+ * `alt` is only the fallback Next keeps for the file.
+ */
 export const size = OG_SIZE;
 export const contentType = "image/jpeg";
 export const alt = "Linkyo";

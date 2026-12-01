@@ -9,6 +9,7 @@ import { useId, type ReactNode } from "react";
 
 import { MediaImage, mediaSizes } from "../shared/creator-kit";
 import { LinkIconGlyph } from "../shared/link-icons";
+import { ltrIslands } from "../shared/ltr-islands";
 import { aboutSpansCanvas, linkDestination, paragraphs } from "./sections";
 import { displayStyle, pageSide, pressable } from "./styles";
 
@@ -58,7 +59,7 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
           className={cn(pageSide, "col-span-5 whitespace-pre-line text-creator-fg", lead === "display" ? "font-creator-display text-h3 leading-snug text-pretty" : "text-body-lg", words)}
           style={lead === "display" ? displayStyle : undefined}
         >
-          {first}
+          {ltrIslands(first)}
         </p>
       ) : null}
       {portrait ? (
@@ -70,8 +71,8 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
         <dl className={cn("grid content-start gap-x-4", portrait ? "col-span-3 grid-cols-1 @prose:grid-cols-2" : "col-span-5 grid-cols-2", factsBeside)}>
           {facts.map((fact) => (
             <div key={`${fact.label}-${fact.value}`} className="grid min-w-0 content-start gap-0.5 border-t border-creator-line py-3">
-              <dt dir="auto" className={cn(pageSide, "text-caption text-creator-fg-muted")}>{fact.label}</dt>
-              <dd dir="auto" className={cn(pageSide, "text-small font-semibold break-words")}>{fact.value}</dd>
+              <dt dir="auto" className={cn(pageSide, "text-caption text-creator-fg-muted")}>{ltrIslands(fact.label)}</dt>
+              <dd dir="auto" className={cn(pageSide, "text-small font-semibold break-words")}>{ltrIslands(fact.value)}</dd>
             </div>
           ))}
         </dl>
@@ -80,7 +81,7 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
         <div className={cn("col-span-5 grid max-w-prose gap-4", words)}>
           {rest.map((part) => (
             <p key={part} dir="auto" className={cn(pageSide, "text-body whitespace-pre-line text-creator-fg")}>
-              {part}
+              {ltrIslands(part)}
             </p>
           ))}
         </div>
@@ -117,7 +118,7 @@ export function TimelineSection({ block, locale }: { block: BlockOf<"timeline">;
             <bdi dir={locale === "ar" ? "rtl" : "ltr"}>{formatYears(item.years, t("portfolio.untilNow"))}</bdi>
           </p>
           <div className="grid min-w-0 justify-items-start gap-0.5 @prose:col-span-3">
-            <p dir="auto" className={cn(pageSide, "text-title font-semibold")}>{item.role}</p>
+            <p dir="auto" className={cn(pageSide, "text-title font-semibold")}>{ltrIslands(item.role)}</p>
             {item.org ? (
               item.url ? (
                 <a href={item.url} className={cn("inline-flex min-h-touch-target max-w-full items-center gap-1", textLink)}>
@@ -134,7 +135,7 @@ export function TimelineSection({ block, locale }: { block: BlockOf<"timeline">;
                 <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
               </a>
             ) : null}
-            {item.note ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{item.note}</p> : null}
+            {item.note ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{ltrIslands(item.note)}</p> : null}
           </div>
         </li>
       ))}
@@ -177,7 +178,7 @@ function QuoteFigure({ item, alone, wide, project }: { item: Quote; alone: boole
           ) : null}
           <span className="grid min-w-0 gap-0.5">
             <span dir="auto" className={cn(pageSide, "text-small font-semibold")}>{item.name}</span>
-            <span dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{item.role}</span>
+            <span dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{ltrIslands(item.role)}</span>
           </span>
         </span>
         {project ? (
@@ -292,7 +293,7 @@ export function ContactBand({ block, now, wide }: { block: BlockOf<"contact">; n
         <h2 id={id} dir="auto" className={cn(pageSide, "font-creator-display text-h1 leading-tight text-balance break-words", wide && "@work:text-display-sm")} style={displayStyle}>
           {block.title}
         </h2>
-        {block.text ? <p dir="auto" className={cn(pageSide, "text-body-lg text-creator-fg-muted")}>{block.text}</p> : null}
+        {block.text ? <p dir="auto" className={cn(pageSide, "text-body-lg text-creator-fg-muted")}>{ltrIslands(block.text)}</p> : null}
       </div>
       {/* Title, text, then the status (plan 1.4.9): whoever lands on the heading still meets it. */}
       {status ? (

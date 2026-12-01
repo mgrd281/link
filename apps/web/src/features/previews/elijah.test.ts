@@ -1,9 +1,15 @@
 import { pageSchema, type Page } from "@linkyo/blocks";
+import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
 
+import { toJson } from "@/lib/supabase/json";
+
+import { firstSite } from "../account/site-builders";
+import { parseTheme } from "../creator/public-page";
 import { groupSections } from "../directions/poster/sections";
 import { isProxiedImage } from "../directions/shared/remote-images";
 import { findPrepared } from "./claim";
+import { ELIJAH_THEME } from "./elijah";
 import { previewPage } from "./registry";
 
 /** Every picture a page shows: avatar, hero, products, the lookbook, video and short posters. */
@@ -220,5 +226,24 @@ describe("Elijah Buchan's preview", () => {
     expect(result.page.profile.verified).toBe(false);
     // Anyone else asking for his address finds it reserved for him.
     expect(findPrepared({ email: "someone@example.com", username: "ElijahBuchan", locale: "en" }).kind).toBe("reserved");
+  });
+
+  // Audit item 42: the handover (invite, claim, first site, the sites row, the public page) keeps the
+  // canvas desktop and BUCHAN's colours, the lime spot included, and shows no verified mark.
+  it("keeps the canvas desktop and his brand colours from the invite to his public page", () => {
+    const claim = findPrepared({ email: "info@buchan-official.com", username: "elijahbuchan", locale: "en" });
+    expect(claim.kind).toBe("match");
+    if (claim.kind !== "match") return;
+    const expected = { ...ELIJAH_THEME, desktop: "canvas" };
+    expect(claim.theme).toEqual(expected);
+    const site = firstSite({ username: claim.username, email: "info@buchan-official.com", locale: "en", prepared: { page: claim.page, theme: claim.theme } });
+    expect(site.theme).toEqual(expected);
+    expect(site.page.profile.verified).toBe(false);
+    // As the sites row stores it (JSON) and the public page reads it back (parseTheme).
+    const stored = parseTheme(toJson(site.theme));
+    expect(stored).toEqual(expected);
+    const resolved = resolveCreatorTheme(stored);
+    expect(resolved.palette.spot).toBe(expected.spot);
+    expect(resolved.layout.desktop).toBe("canvas");
   });
 });

@@ -11,8 +11,11 @@ import { ImageResponse } from "next/og";
 import { isProxiedImage, isStorageImage, PROXIED_IMAGE_HOSTS } from "@/features/directions/shared/remote-images";
 
 import { jpegCard } from "./jpeg";
+import { OG_SIZE } from "./og-meta";
 import { drawablePicture, isDrawableHeader, MAX_PHOTO_BYTES } from "./og-picture";
 import { initials } from "./story-card";
+
+export { OG_SIZE };
 
 /**
  * Link previews (Open Graph images): the card WhatsApp, iMessage, X, LinkedIn or Slack shows when a
@@ -20,9 +23,9 @@ import { initials } from "./story-card";
  * in its template's colors and display face, so every share looks like the page it leads to.
  * Satori lays the card out; its style objects are pixels on a fixed 1200 × 630 canvas, not UI.
  * Page and project cards are served as JPEG (`./jpeg.ts`): with a photo, a PNG weighed up to 1 MB,
- * and WhatsApp skips previews over about 300 KB (E-07).
+ * and WhatsApp skips previews over about 300 KB (E-07). The size lives in `./og-meta.ts`, which page
+ * metadata reads without this drawing code.
  */
-export const OG_SIZE = { width: 1200, height: 630 } as const;
 const PHOTO_WIDTH = 470;
 
 const fontFile = (path: string) => readFile(join(process.cwd(), "node_modules", path));

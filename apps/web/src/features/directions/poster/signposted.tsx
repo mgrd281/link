@@ -40,6 +40,8 @@ export interface SignpostedHeroProps {
   contact: BlockOf<"contact"> | undefined;
   primary: BlockOf<"contact">["primary"] | null | undefined;
   now: Date;
+  /** The verified mark is an example (a prepared preview, ADR 0094). */
+  verifiedExample?: boolean | undefined;
 }
 
 /**

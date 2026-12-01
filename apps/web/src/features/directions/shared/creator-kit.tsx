@@ -1,11 +1,11 @@
 import { hasImage } from "@linkyo/blocks/rules";
 import { cn, Icon, LogoSymbol } from "@linkyo/ui";
 import { Image as ImageIcon } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { initials } from "@/features/share/story-card";
-import { creatorOrigin } from "@/lib/page-url";
 
+import { creatorFooterLinks, type CreatorFooterLinks } from "./footer-links";
 import { resolveMedia } from "./media";
 import { PlainImage } from "./plain-image";
 import { LinkGlyph, mediaSizes, PlatformGlyph, platformName } from "./platforms";
@@ -13,6 +13,7 @@ import { PrivacySettingsLink } from "./privacy";
 import { isForeignImage } from "./remote-images";
 
 export { LinkGlyph, mediaSizes, PlatformGlyph, platformName };
+export type { CreatorFooterLinks };
 
 /**
  * A picture for sample assets (resolved here, on the server for a public page, so no picture records
@@ -108,18 +109,11 @@ export function useCreatorFormat(locale: string) {
 }
 
 /**
- * Where a public page's footer links lead: the creator's own imprint on the page (only once they
- * filled it in), Linkyo's privacy notice for creator pages, and the place to report content (DSA).
- */
-export interface CreatorFooterLinks {
-  imprint?: string | undefined;
-  privacy: string;
-  report: string;
-}
-
-/**
  * Sticky-free footer: subtle "Made with Linkyo" (removable in Pro) + legal links (DSA "Report"). Pages
  * with embedded players also link to the privacy settings (there are no tracking cookies to manage).
+ * Every link is a real destination (./footer-links.ts, ADR 0094): the routes pass the page's own (its
+ * address for the report form, the sign-up "Made with Linkyo" starts); without them (the dashboard's
+ * previews, the samples) the footer leads to the same pages on the origin it is served from.
  * `tone="inverse"` (Laufbahn's closing Kontakt band, ADR 0069 round 6): on ink, the words in the
  * secondary white, white under the pointer, and the white focus ring.
  */
@@ -136,14 +130,16 @@ export function CreatorFooter({
   privacy?: boolean;
   /** The page shows the official App Store and Google Play badges: credit the marks, as Apple and Google ask. */
   trademarks?: boolean;
-  /** Public pages: real destinations. Without them (examples, previews) the links are in-page anchors. */
+  /** The page's own destinations (creatorFooterLinks). Without them: the same pages on this origin, in the page's language. */
   links?: CreatorFooterLinks | undefined;
   tone?: "default" | "inverse";
 }) {
   const t = useTranslations("creator");
+  const locale = useLocale();
   const inverse = tone === "inverse";
+  const to = links ?? creatorFooterLinks({ locale });
   const targets = (["imprint", "privacy", "report"] as const).flatMap((key) => {
-    const href = links ? links[key] : `#${key}`;
+    const href = to[key];
     return href ? [{ key, href }] : [];
   });
   const link = inverse
@@ -160,7 +156,7 @@ export function CreatorFooter({
         // data-credit: the iPhone app hides it in the dashboard's previews (app mode, globals.css).
         <a
           data-credit
-          href={creatorOrigin()}
+          href={to.credit}
           className={
             inverse
               ? "h-control-sm border-hover-inverse duration-micro hover:bg-hover-inverse focus-visible:focus-ring-inverse inline-flex items-center gap-2 rounded-full border px-3 font-medium text-white transition-colors"
