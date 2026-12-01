@@ -118,3 +118,8 @@ portfolio's division.
   (cinema, logo, halo, frame, arch, monogram) and checking rows, events, releases and newsletters across the
   canvas. Each template that turns it on re-baselines its desktop pictures on purpose; phones stay equal. An
   owner's toggle in Design needs its messages in de, en and ar.
+
+**Note (2026-12-01, [0095](0095-media-kit.md)).** A creator's media kit (`/<username>/media-kit`) always uses the wide
+canvas from layout.work, whatever the page's own `layout.desktop` says, as its project pages do: the kit is a
+document for brands, with its own grid (the cover's words in seven columns and a portrait in four, reach, work and
+services across the canvas). The page itself keeps its desktop layout; nothing here changes for it.

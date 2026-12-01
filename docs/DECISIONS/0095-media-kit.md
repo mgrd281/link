@@ -444,3 +444,128 @@ src/features/app/console-guard.test.ts src/i18n src/messages` (every format expe
 999,950 in German and the Arabic marks included; `paperStyle` over every template); `stylelint "src/**/*.css"`;
 the poster markup golden unchanged; `pnpm --filter @linkyo/web typecheck`; ESLint on every touched file;
 `pnpm check:tokens`.
+
+## Renderer and print (P4)
+
+The kit's page and its first route: `/<locale>/p/<slug>/media-kit` for prepared and example pages, Elijah Buchan's
+in de, en and ar. It draws exactly what `kitView` (P3) decides, in the creator's own look.
+
+### The page (`features/media-kit/page.tsx`, `MediaKitPage`)
+
+- **One component for every place.** The route renders it with `mode` (`public` for an example, `preview` for a page
+  prepared for a person), the dashboard's aside (P6) with `mode="owner"` and `inDashboard` (the main landmark a plain
+  box, no section ids, ids `mkp-*`, no style emitted, no Share, the way back plain text). It is isomorphic: hooks of
+  `next-intl` and server HTML only, so the dashboard can load it lazily.
+- **In reading order:** the bar (`bar.tsx`: the owner's photo and name back to the page, "Media kit" after a hairline
+  from layout.prose, the enquiry as an icon on phones and with its label from layout.prose, Share); Linkyo's label
+  under it on a prepared page; the cover (`cover.tsx`: avatar beside the kicker, the page's own `Name` unchanged, the
+  role, the introduction, one line of facts, the availability chip, the headline numbers (`headline.tsx`), and from
+  layout.prose "Write an enquiry" and "Save as PDF"; from layout.work the words in seven columns and a 4:5 portrait
+  in the last four); the numbered sections (`section.tsx`, heads in the template's own heading style); the "still
+  to add" panel of a prepared kit (`invite.tsx`); the contact panel (`contact.tsx`); the disclaimer; the page's footer.
+- **Sections:** reach (`reach.tsx`, subgrid cells that keep handles, figures, metrics and notes on the same lines,
+  each a link named by what it shows, never by an `aria-label`; two small groups side by side from layout.work),
+  audience (`audience.tsx`, the percentage first and a decorative bar on a hairline), past collaborations
+  (`collabs.tsx`, a client list set in the display face, a row with proof a link), selected work (`work.tsx`, 4:5
+  tiles that link out, nothing embedded), testimonials (`quotes.tsx`, the page's own `QuotesSection`), services
+  (`offer.tsx`, "from {price}" with the price isolated left to right inside the sentence, one VAT and guide-price
+  caption only when a price is shown). The owner sees a dashed placeholder where a part is empty
+  (`placeholder.tsx`), and a dashed "Number to come" cell for an account without its number.
+- **Contact without a program:** the e-mail as text with the page's copy button; "Write an enquiry" opens the
+  pre-written mail (`enquiryHref`); without an address no enquiry anywhere and no e-mail row, the panel keeps its
+  title, the contact block's own way in and the PDF.
+- **No motion** but hover and press (`pressable`, guarded colour changes, `deskZoom` on work tiles from layout.work).
+  No shadow, no underline (a test reads every class). Arabic mirrors through logical classes and `Icon`; handles,
+  e-mails, prices and percentages are isolated left to right, age ranges in the page's direction.
+
+### "Save as PDF" (`print-button.tsx`, `print-island.tsx`)
+
+The island loads the kit's lazy pictures (at most 3 s), waits for the faces, and calls `print()`. Its label never
+changes (WCAG 2.5.3); "Preparing the PDF…" is said in a polite live region. When no `beforeprint` followed within a
+second (an in-app browser ignores `print()`), a status line says so and offers "Copy link" (the line then says "Link
+copied"). Ctrl/Cmd+P loads the pictures too, as far as it can. Hidden without script, on paper and in Linkyo's iPhone
+app (`data-app-hide`). Its words come from the page as props, so no `mediaKit` message enters a client group.
+
+### Paper
+
+- **`print:` classes only, never the container queries for paper.** Tailwind writes `print:` utilities after the
+  `@prose:` and `@work:` blocks, so a single `print:` class wins over a container class of the same property; the
+  print screenshots confirm it (the name at `display-sm`, the avatar at `avatar-lg`, the cover's actions hidden). No
+  important modifier was needed.
+- **Print sizes.** On paper one rem is the letters' smallest body size (`tokens.print.type.letterBodyMin`, 10 pt;
+  `paperStyle` writes `html{font-size:10pt}` in its print block). On screen 1 rem is 16 px, 12 pt on paper, larger
+  than any of Linkyo's documents. Every size and space of the kit is in rem, so all of it steps down together.
+- **Elijah's kit prints on one A4 page** in de, en and ar (it was two before the print sizes). The sample kit at every
+  limit (8 accounts in two groups, the audience, 12 collaborations, 8 pieces of work, 3 testimonials, 6 services)
+  prints on **three pages under all 17 templates in de, en and ar** (51 PDFs, Chromium, measured by injecting the
+  sample's server markup into the built kit route). On paper: collaborations three across, work tiles square with
+  caption-size titles, testimonials three across in small type (styled from a wrapper, `QuotesSection` untouched),
+  section titles in the display face (display, headline) at `h3`, the contact panel in a hairline frame with its
+  title at `h3` and without its buttons, service details at caption size. Audience rows never split; its groups may
+  continue on the next page, so the audience never leaves half a page empty.
+- The kicker prints the kit's address on paper (every browser); the running footer prints it with "1 / 2" where the
+  browser draws margin boxes (Chromium). A development address with a port is left out of the margin box only.
+
+### The route (`app/[locale]/p/[slug]/media-kit/`)
+
+- `generateStaticParams`: every language of every prepared or example page whose kit is on, never a concept.
+  Prerendered, refreshed every five minutes; it never reads the request. Mode `preview` for a page prepared for a
+  person (`invite` and not `sample`), `public` for an example.
+- Metadata: "{name} · Media kit" (absolute), the description, Open Graph (`profile`, the page's locale), and never
+  indexed (`index: false, follow: false, nocache`). The card and its image follow with P5.
+- Viewport: the theme's background and colour scheme; `html,body` take the page's background, so the bar opens solid.
+- Not found (`not-found.tsx`): Linkyo's calm page with the way to the page (`KitNotFound`, loaded lazily).
+- **Budget (ADR 0008).** Measured first, at `46965fa` before any P4 change: page code of `/[locale]/p/[slug]`
+  34,868 B of 35,000 (132 B headroom), `/u/[username]` 33,552 B, `/u/[username]/[project]` 24,370 B,
+  `/[locale]/p/[slug]/[project]` 27,452 B, first load of `/[locale]/app` 328,756 B. After P4: the kit's route
+  30,683 B of 35,000 (in `CREATOR_ROUTES`, recorded in ADR 0008); the four creator routes unchanged (34,867 B for
+  `/[locale]/p/[slug]`, 1 B less from chunk naming); `/[locale]/app` 328,754 B.
+
+### Deviations from the specification (P4)
+
+- **The not-found page reads nothing from the request.** Next renders a segment's not-found element with every page
+  of the segment, so `getLocale()` there turned the whole kit route dynamic (`ƒ`, no prerender; observed in the
+  build), as `app/[locale]/not-found.tsx` warns. `not-found.tsx` passes the two lines in each language (`words`), and
+  `KitNotFound` picks the address's own (`fallback` the default language). P5's `/u` not-found must do the same.
+- **`KitNotFound` loads through its own `kit-not-found-lazy.tsx`,** not `not-found-lazy.tsx`: that module is read by
+  the not-found files of `/u/<name>`, its projects and the example projects, and one more loader there would add
+  bytes to each of those routes.
+- **Headline numbers on phones are fitted, not `text-h2`.** German and Arabic values ("161,9 Tsd. · 2,5 Mio. ·
+  780 Tsd.", "161.9 ألف") ran past the screen at `h2`. Below layout.prose each column is as wide as its value
+  (`grid-flow-col` with auto columns, not `auto-cols-fr`) and the values are set as large as the line allows (per
+  character like the name, `nameEms`), between `body` and `h2`; `h2` from layout.prose, `h1` on the canvas. Values
+  align at the top (`justify-end` in the reversed column), the last column has no end padding.
+- **Reach figures keep the space Intl writes before a unit** ("83,1 Tsd.") and set no gap of their own: `gap-x-1`
+  beside that space doubled it, and English ("83.1K") has none.
+- **Handles wrap at their own seams:** a break point after "_" and ".", then `wrap-anywhere` (the specification:
+  `break-all`, which broke "@elijah_buc|han" on a 320 px phone).
+- **An account still without its number has no arrow** (owner's view): there is nothing to check yet, and the arrow
+  took the room the handle needed in the dashed cell.
+- **Engagement:** one h3 ("Engagement rate") over the figure; the label is not repeated under it.
+- **The "still to add" panel's title is a paragraph,** not a heading: the outline stays one h1, an h2 per section and
+  the contact title (§11).
+- **The cover's `print:flex print:items-center print:gap-6`** is read as the avatar and kicker row on paper (avatar
+  `avatar-lg` beside the kicker with the address), the words below it.
+- **Paper layout beyond the specification's classes** (to keep a full kit on three pages, above): the print rem,
+  collaborations three across (`print:grid-cols-3`, the specification: two), square work tiles, the testimonials'
+  wrapper, smaller print titles, and audience groups that may break across pages (rows may not; the specification:
+  whole groups).
+- **The contact column of the actions** is left off paper when nothing in it prints (no contact block's own way in),
+  so the frame has no empty row. The contact title hyphenates in the page's language and its column fills the panel:
+  "Zusammenarbeit" alone was wider than a 320 px phone.
+- **Work for a project page on this site** shows no place line (the specification names a platform; a page of this
+  site has none, and its title names the link).
+- **The bar's avatar** falls back to the creator's initials (`Monogram`) without a photo; in the dashboard the way
+  back is plain text without an `aria-label` (a name on a `span` is not allowed).
+- **Added:** `island.tsx` (`islandIn`, a part isolated inside a translated sentence), `kitPrimaryButton` and
+  `kitSecondaryButton`, and `data-kit-*` hooks for the tests (`data-kit-bar`, `-enquiry`, `-reach`, `-figure`,
+  `-invite`, `-placeholder`, `-copy-link`, `-back`).
+- **Not in P4:** the kit's card image and `kitCardImage` (P5), the `/u` route (P5), the dashboard's aside (P6).
+
+**Verified (P4).** `pnpm --filter @linkyo/web exec vitest run src/features/media-kit src/features/creator` (with
+`render.test.ts`: Elijah in three languages and three modes, and the sample kit; `kit-golden.test.ts`: 34 sample
+fingerprints and 9 of Elijah, written once and stable); the poster markup golden unchanged; console guard;
+`pnpm --filter @linkyo/web build` and `node apps/web/scripts/check-route-budgets.mjs` (all budgets met, above);
+`e2e/media-kit-app.spec.ts` on desktop and mobile; typecheck, ESLint on every touched file, `pnpm check:tokens`.
+Reviewed by eye: screenshots at 390 × 844 and 1440 × 900 and print emulation in de, en and ar, 320 px in de and
+ar, 768 px in en, the owner's view at 390 px, and the PDFs.

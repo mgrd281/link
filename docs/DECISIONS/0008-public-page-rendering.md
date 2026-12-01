@@ -29,8 +29,8 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 **Decision.**
 
 1. **Budgets** (gzip at zlib's default level; 1 KB = 1,000 bytes):
-   - creator pages (`/u/<name>`, `/u/<name>/<project>`, `/<locale>/p/<slug>`, `/<locale>/p/<slug>/<project>`): page
-     code at most 35 KB;
+   - creator pages (`/u/<name>`, `/u/<name>/<project>`, `/<locale>/p/<slug>`, `/<locale>/p/<slug>/<project>`, and the
+     media kit `/<locale>/p/<slug>/media-kit`, [0095](0095-media-kit.md)): page code at most 35 KB;
    - the dashboard (`/<locale>/app`): first load (framework and page code) at most 350 KB, and a demo build ships no
      Supabase code to any `/app` route;
    - the home page (`/de`): its HTML at most 60 KB;
@@ -62,6 +62,7 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 | page code `/u/<name>/<project>` | 102.9 KB | 23.0 KB | 35 KB |
 | page code `/<locale>/p/<slug>` | 180.9 KB | 31.7 KB | 35 KB |
 | page code `/<locale>/p/<slug>/<project>` | 127.6 KB | 26.1 KB | 35 KB |
+| page code `/<locale>/p/<slug>/media-kit` ([0095](0095-media-kit.md), 2026-12-01) | – | 30.7 KB | 35 KB |
 | first load `/<locale>/app` | 605.3 KB | 319.6 KB | 350 KB |
 | `/app` routes with Supabase code (demo) | 16 | 0 | 0 |
 | HTML `/de` | 119.2 KB | 53.5 KB (after [0085](0085-home-page-speed.md); 72.2 KB with the site pages before it) | 60 KB |
