@@ -94,7 +94,8 @@ describe("canvas desktop on Elijah Buchan's page", () => {
       // Media across the canvas: four products, the lookbook's bento, the shorts six to a row (no buttons), the video feature.
       expect(html).toContain("@work:grid-cols-4");
       expect(html).toContain("@work:row-span-2");
-      expect(html).toContain("@work:w-[calc((100%-5*var(--spacing-2))/6)]");
+      // Rows keep 12 px between their cards at every width (ADR 0094, audit item 12).
+      expect(html).toContain("@work:w-[calc((100%-5*var(--spacing-3))/6)]");
       expect(html).not.toContain("data-rail-buttons");
       expect(html).toContain("@work:col-span-8");
       expect(html).toMatch(/sizes="\(min-width: 1120px\) 262px, /);

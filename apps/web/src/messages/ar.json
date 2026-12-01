@@ -400,6 +400,7 @@
     "askOpen": "شاهده على <bdi>{provider}</bdi>",
     "views": "{count} مشاهدة",
     "buy": "اشترِ",
+    "shopProduct": "تسوّق <bdi>{title}</bdi>",
     "subscribe": "اشترك",
     "emailLabel": "بريدك الإلكتروني",
     "emailPlaceholder": "you@example.com",

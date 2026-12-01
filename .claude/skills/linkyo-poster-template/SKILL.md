@@ -85,6 +85,16 @@ and motion as layout options).
   and Linkyo's dock keep the foot (globals.css). Anything new that sticks to the top or the foot of a creator page needs
   its band there too, and `e2e/focus-not-obscured-app.spec.ts` walks the page with Tab to prove nothing focused hides.
 
+## Cards and rows to swipe (ADR 0094)
+
+- A highlighted card at a product's address on the page sells it (`cardSales` in `poster/sections.ts`): square, on six
+  columns from layout.work, its words end in "Shop the {title} · {price}" read from the product, and the renderer leaves
+  the product out of the tiles (`unsold`; its mark rides on the card's line). Never type a price into a card's words.
+- Rows to swipe follow one rule on phones in every template: 12 px between cards (`gap-3`), shorts two fifths of the
+  row, a gallery's pictures four fifths (three fifths of the column from `@prose`), so the next card always shows; their
+  `sizes` are `mediaSizes.short` and `mediaSizes.gallery`. A new row keeps the rule (`rails.test.ts` checks every
+  template); a visible count beside its own words for screen readers is `aria-hidden`.
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

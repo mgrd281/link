@@ -45,7 +45,7 @@ import { ReadmeHero, StripHero, TitleBlockHero } from "./portfolio-heroes";
 import { AboutSection, BrandNames, ContactBand, QuotesSection, TimelineSection, ToolsSection } from "./portfolio-sections";
 import { ProjectPage } from "./project-page";
 import { ProjectPlate, ProjectsGroup, ProjectStrip } from "./projects";
-import { featuredApp, groupSections, type PosterItem, type PosterSection as Section } from "./sections";
+import { cardSales, featuredApp, groupSections, unsold, type PosterItem, type PosterSection as Section } from "./sections";
 import { cardSurface, pageSide, pressable, railFrame, sectionTitle, type HeadingTag } from "./styles";
 
 /** Leuchttisch's strip holds the first covers of the work: at most five, at least three when there are three. */
@@ -165,7 +165,10 @@ export function PosterRenderer({
   const live = lives.find((block) => block.isLive) ?? lives.find((block) => block.startsAt !== undefined);
   // One app on the page shows the official store badges; the trademarks are credited in the footer.
   const featured = featuredApp(blocks);
-  const grouped = groupSections(blocks, featured);
+  // A highlighted card that leads where a product on the page leads sells it (ADR 0094, audit item 8): the card shows
+  // the product's title and price, and the product is not drawn again as a tile.
+  const sales = cardSales(blocks);
+  const grouped = groupSections(unsold(blocks, sales), featured);
   const isRtl = profile.locale === "ar";
   const photo = profile.hero ?? profile.avatar;
   const surface = cardSurface[theme.buttonStyle];
@@ -269,6 +272,7 @@ export function PosterRenderer({
     suffix: projectSuffix,
     onOpen: onOpenProject,
     now,
+    sales,
     wide: wide || desk,
     ...(desk ? { desk: true } : {}),
     ...(signposted ? { documents, head, paper: theme.palette.mode === "light" ? ("light" as const) : ("dark" as const) } : {}),
@@ -726,6 +730,8 @@ interface PortfolioContext {
   suffix: string;
   onOpen: ((id: string) => void) | undefined;
   now: Date;
+  /** What the page's highlighted cards sell, by card id (`cardSales`): those products are drawn in their card. */
+  sales: ReadonlyMap<string, BlockOf<"product">>;
   /** The wide canvas: the portfolio's sections spread over it (the full canvas keeps them in the column). */
   wide: boolean;
   /** A canvas page (ADR 0093): runs of videos and products, shorts, the card, galleries and brands stand across the canvas from layout.work. */
@@ -771,6 +777,8 @@ interface ItemProps {
 function PosterItemView({ preview, ...props }: ItemProps & { preview: boolean }) {
   const { item } = props;
   const blocks: readonly Block[] = item.kind === "block" ? [item.block] : item.blocks;
+  // A card shows the product it sells (`cardSales`): the dashboard finds that product's block in the card.
+  const sold = item.kind === "block" ? props.portfolio.sales.get(item.block.id) : undefined;
   // A grouped item (a run of rows, videos, products or apps) is marked when any of its blocks is.
   const ai = blocks.some(isAiBlock);
   // A block of its own, or a run of one (a single video or product is drawn without its run's list).
@@ -786,7 +794,7 @@ function PosterItemView({ preview, ...props }: ItemProps & { preview: boolean })
     );
   }
   return (
-    <div data-block-ids={blocks.map((block) => block.id).join(" ")} className="min-w-0" {...mark} {...aiMark(ai)}>
+    <div data-block-ids={[...blocks, ...(sold ? [sold] : [])].map((block) => block.id).join(" ")} className="min-w-0" {...mark} {...aiMark(ai)}>
       <PosterItemBody {...props} />
     </div>
   );
@@ -875,8 +883,10 @@ function PosterBlock({
   switch (block.type) {
     case "music":
       return <FeaturedRelease block={block} surface={surface} heading={heading} />;
-    case "card":
-      return <FeaturedCard block={block} surface={surface} {...(portfolio.desk ? { desk: true } : {})} />;
+    case "card": {
+      const product = portfolio.sales.get(block.id);
+      return <FeaturedCard block={block} surface={surface} {...(portfolio.desk ? { desk: true } : {})} {...(product ? { product } : {})} />;
+    }
     case "link":
       return <TextLink block={block} style={linkStyle} />;
     case "live":
@@ -944,10 +954,12 @@ function PosterBlock({
           tabIndex={0}
           className={cn(railFrame, "snap-x scroll-px-creator-gutter overflow-x-auto @prose:scroll-px-0")}
         >
-          <ul className="flex gap-2 px-creator-gutter @prose:px-0">
+          {/* Four fifths of the row on a phone, so the next picture shows (audit item 12: one rule for every row, 12 px
+              apart); in the column from @prose three fifths, as before. */}
+          <ul className="flex gap-3 px-creator-gutter @prose:px-0">
             {block.images.map((image) => (
-              <li key={image.src} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-creator-card">
-                <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.half} />
+              <li key={image.src} className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5">
+                <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.gallery} />
               </li>
             ))}
           </ul>

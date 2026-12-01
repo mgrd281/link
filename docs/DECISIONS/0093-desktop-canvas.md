@@ -29,6 +29,13 @@ corners in the template's card radius, Share in its top end corner.
 compact bar too, and the compact bar runs across the window with its row in the canvas from layout.work
 ([0094](0094-creator-page-conversion.md), "The compact bar"); it offers Shop on his page.
 
+**Note (2026-12-01).** Point 5 changes for two media ([0094](0094-creator-page-conversion.md), "The rain card and
+the rows to swipe"): a highlighted card that sells a product on the page (his rain card) puts its square picture in
+six columns with their gaps, on the products' own lines, its words in the other six; a card that sells nothing keeps
+seven. The shorts row keeps 12 px between its cards like every row to swipe, so each of six is
+`(100% − 5 × spacing-3) / 6` wide. Below `@work` the rows follow the phone's one rule (shorts two fifths, the
+gallery's pictures four fifths, 12 px apart).
+
 **Context.** The founder asked for creator pages on a computer to keep their design but to be divided for a
 PC, "the same division as the portfolio". Link-in-bio templates keep the phone column (560 px) in the middle
 of any screen, with the portrait blurred behind it: at 1440 × 900 the first screen of Elijah Buchan's page was

@@ -74,12 +74,12 @@ const canvas = (share: number, phone: "100vw" | "50vw" | "80vw", column: number)
  * and each picture takes its share of it; below, the phone's value, so narrower screens pick the same file.
  */
 const work = tokens.layout.work;
-const gap = (key: "2" | "6") => tokens.spacing[key];
+const gap = (key: "2" | "3" | "6") => tokens.spacing[key];
 const atWork = (width: number, phone: string): string => `(min-width: ${px(work)}) ${px(Math.round(width))}, ${phone}`;
 /** `count` of the canvas's twelve columns (gap 6 between them). */
 const columns = (count: number): number => ((work - 11 * gap("6")) / 12) * count + (count - 1) * gap("6");
 /** One of `count` in a row across the canvas, `between` apart. */
-const share = (count: number, between: "2" | "6"): number => (work - (count - 1) * gap(between)) / count;
+const share = (count: number, between: "2" | "3" | "6"): number => (work - (count - 1) * gap(between)) / count;
 
 /** `sizes` hints for next/image, derived from layout tokens (no raw lengths in components). */
 export const mediaSizes = {
@@ -89,6 +89,10 @@ export const mediaSizes = {
   column: `${narrow} 100vw, ${px(tokens.layout.creator)}`,
   half: `${narrow} 50vw, ${px(Math.round(tokens.layout.creator / 2))}`,
   third: `${narrow} 33vw, ${px(Math.round(tokens.layout.creator / 3))}`,
+  // One rule for rows on phones (ADR 0094, audit item 12): a short is two fifths of the row, a gallery's picture four
+  // fifths (three fifths of the column from @prose), so the next card always shows.
+  short: `${narrow} 40vw, ${px(Math.round((tokens.layout.creator * 2) / 5))}`,
+  gallery: `${narrow} 80vw, ${px(Math.round((tokens.layout.creator * 3) / 5))}`,
   wide: `${narrow} 100vw, ${px(tokens.layout.content)}`,
   // The blurred glow behind the column (ADR 0094, audit item 31): blur-ambient leaves no detail, so the smallest
   // picture does; it asked for one as wide as the screen (3840 px, about 150 KB, to draw a haze).
@@ -152,12 +156,14 @@ export const deskSizes = {
   heroPhoto: atWork(columns(6), mediaSizes.column),
   /** The highlighted card's picture: seven columns, its words beside it. */
   card: atWork(columns(7), mediaSizes.column),
+  /** A highlighted card that sells a product (ADR 0094): six columns, square, its words beside it. */
+  productCard: atWork(columns(6), mediaSizes.column),
   /** A highlighted first video: eight columns, its title beside it. */
   leadVideo: atWork(columns(8), mediaSizes.column),
   /** The lookbook's bento: the lead (two of four, and the gap between) and a tile. */
-  bentoLead: atWork(2 * share(4, "2") + gap("2"), mediaSizes.half),
-  bentoTile: atWork(share(4, "2"), mediaSizes.half),
+  bentoLead: atWork(2 * share(4, "2") + gap("2"), mediaSizes.gallery),
+  bentoTile: atWork(share(4, "2"), mediaSizes.gallery),
 } as const;
 
-/** One of `count` in a row across the canvas of a canvas page, `between` apart (gap 6 for cards, 2 for pictures). */
-export const deskRow = (count: number, between: "2" | "6", phone: string): string => atWork(share(count, between), phone);
+/** One of `count` in a row across the canvas of a canvas page, `between` apart (gap 6 for cards, 3 for a row's, 2 for pictures). */
+export const deskRow = (count: number, between: "2" | "3" | "6", phone: string): string => atWork(share(count, between), phone);

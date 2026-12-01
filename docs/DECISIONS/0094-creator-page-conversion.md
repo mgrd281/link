@@ -586,3 +586,96 @@ rain card 56 px.
   the team sets both fields on prepared pages, and every edit keeps them (the profile form and the link form keep the
   fields they do not show). The AI plan does not write them.
 - The project page keeps its own bar and its own padding (`project-page.tsx`), as before.
+
+## The rain card and the rows to swipe (audit items 8, 9 and 12)
+
+**Context.** The rain card, the page's strongest hook, read as an appendix: a 16:9 strip of a 4:5 picture (45 % of
+it), no price, no word of what to do, and it led to the same jacket as a tile of the grid ("His page's content" moved
+it to the head of Shop and dropped that tile, but its words still ended without a way on). A short's view count was
+heard twice by a screen reader ("80K 80K views"): the figure, then the hidden words. On a phone the rows to swipe
+followed three rules: the lookbook's pictures were three fifths of the row (210 × 263 px at 390, the next 72 %
+visible), the videos four fifths, and the shorts a third of the row from 390 px (`@preview:w-1/3`), so the fourth
+short started at 394 px, just past the screen's edge at 390, 393, 402, 414 and 430 px: a row that looked whole and
+hid half of what it held. Cards stood 8 px apart in some rows and 12 px in others.
+
+**Decision.** For every Poster page (`poster/sections.ts`, `poster/cards.tsx`, `renderer.tsx`, `poster/projects.tsx`,
+`shared/platforms.tsx`), and in his data:
+
+1. **A card sells the product at its address** (`cardSales` in `sections.ts`). A highlighted card (the big card;
+   a card in a row of cards is unchanged) whose address is a product's on the page sells that product: the first such
+   product, one card per product. Addresses match as destinations: host without "www.", path without a closing
+   slash, and the query (it can name a variant); not the scheme or the fragment. A card that sells nothing is drawn
+   exactly as before.
+2. **What such a card shows** (`FeaturedCard`):
+   - its picture square (`aspect-square`), like the products under it, on phones and in the column; from layout.work
+     the picture takes six of the canvas's twelve columns and their gaps (`@work:gap-x-6`, `deskSizes.productCard`),
+     so its edge falls on the line between the second and third product, its words in the other six; mirrored in
+     Arabic;
+   - its words end in the way to the product, composed from the product's own title and price, never typed in the
+     card: "Shop the {title}" / "{title} shoppen" / "تسوّق {title}" (`creator.shopProduct`; the title isolated in a
+     `<bdi>`), then " · " and the price (`<bdi dir="ltr">`, the format of the product tiles), the arrow glued to the
+     price so it never stands on a line alone. It is set as a link is on a creator page (the body colour, bold, the
+     arrow, which mirrors in Arabic), but it is part of the card's one link: the card stays one tap target, and its
+     accessible name ends with these words. Under the pointer the line takes the muted text colour
+     (`group-hover`, over `duration-micro`, without a transition under reduced motion);
+   - a product marked as advertising labels the card too ("Anzeige" / "Ad"), as its price now stands in it.
+   - The card's title, in every highlighted card, is set in lines of even length (`text-balance`), as link titles are.
+3. **The product is not drawn again** (`unsold`): one way to it, not two. Its block is still on the page: the
+   card's line carries its mark (`data-block`, so the block marks test still finds every block, and a tap counts for
+   the card, whose link it is), and in the dashboard's preview the card names it in `data-block-ids`, so editing the
+   product scrolls to the card. Nothing else reads the pairing: the editor, the AI plan, the documents and the
+   project runs see the blocks as they are. A dashboard hint in the product's sheet ("shown in the card above") is a
+   follow-up.
+4. **A short's view count is heard once** (`ShortsRail`): the figure is `aria-hidden`, the words "80K views" /
+   "80.000 Aufrufe" / "80 ألف مشاهدة" stay for screen readers; a short without a count shows no chip, and a rail
+   whose shorts have none shows none at all.
+5. **One rule for rows to swipe on a phone** (every Poster template; the components are shared): 12 px between the
+   cards of every row (`gap-3`: the shorts, the gallery, the canvas gallery's rail, the two-row rail of media rows,
+   Leuchttisch's strip of covers; the videos and the projects' rail had it); a short is two fifths of the row at every
+   phone width (`@preview:w-1/3` is gone), a gallery's picture four fifths (three fifths of the column from `@prose`,
+   as before, `mediaSizes.gallery`), so the next card always shows. Measured with a dev server and headless Chromium
+   at 360, 390 and 430 px: shorts 128, 140 and 156 px wide with 47 % of the next one showing; the lookbook's pictures
+   256 × 320, 280 × 350 and 312 × 390 px (a third more picture) and the videos 256 to 312 px wide, each with 28 % of
+   the next; the two-row rail 19 %. The shorts' pictures ask for `mediaSizes.short` (40 vw, 224 px in the column).
+6. **The canvas** keeps its grids (the bento's 8 px, the video grid's and the products' 24 px; item 13 is a later
+   package). Its rows to swipe take the same 12 px: a row of six shorts is `(100% − 5 × spacing-3) / 6` wide each
+   (176.7 px instead of 180 px at 1,120), a longer one six and a half; a gallery that fits no grid four and a quarter.
+7. **His page:** the black rain jacket's product block (`product-rain-jacket-black`, €139 for every size in stock,
+   read from the shop on 1 Dec 2026; the "Pre-order and save 15%" price, €119, is not shown) stands under the rain
+   card at the card's address, named "Black Rain Jacket" / "Schwarze Regenjacke" / "سترة المطر السوداء" because the
+   grid's first tile is the burgundy one. The card ends in "Shop the Black Rain Jacket · €139" / "Schwarze Regenjacke
+   shoppen · 139 €" / "تسوّق سترة المطر السوداء · 139 €"; the four tiles under it are those of "His page's content".
+   The square shows the top four fifths of his two-photo picture (focal 0.35): the jacket's logo, its print dry and
+   the print in the rain.
+
+**Consequences.**
+
+- Measured on his page with a dev server and headless Chromium (en, de, ar): the card is square at every width, its
+  line in the body colour on one line at every width in Arabic, from 360 px in English and from 390 px in German (on
+  two at 320 px in English and at 320 and 360 px in German, the price and the arrow together); at 1440 × 900 the
+  picture is 548 × 548 px, from 160 to 708 px, the first two products' span (in Arabic from 732 to 1,280 px).
+- `markup-golden.json`: 79 of 310 fingerprints changed (music 51, portfolio 3, example 7, preview 18). Every music
+  sample (51) for the shorts (two fifths, 12 px, `sizes`), their view count's `aria-hidden` and the two-row rail's
+  12 px; the shorts also on 5 previews (his three, Nizar's two, whose two also carry counts); the gallery's four fifths
+  and 12 px on 12 (3 examples and 9 previews: his, Messi's, Golden Day's, Nina Falk's, Studio Mira's); the card title's
+  balance on 15 (3 examples, 12 previews); Leuchttisch's strip on 5 (its 3 portfolio samples, Merle Kastorf's example
+  and preview); his three pages for the card that sells the jacket. A probe that dumped every page's markup before and
+  after and mapped these changes back reproduced the earlier markup of the 76 other pages (a bundled picture's
+  `srcset` follows its `sizes`); his three differ besides only in the card (its classes and its line). The other 231
+  stayed byte for byte: no other page has a card that sells a product.
+- Tests: `poster/card-sales.test.ts` (the match and its limits, `unsold`, the line in three languages and from the
+  product's own price and currency, the square, no tile, the advertising label, the dashboard's ids, the canvas's six
+  columns, an unchanged card that sells nothing, his card in the column and on the canvas), `poster/rails.test.ts` (in
+  every template: 12 px in every row, shorts two fifths without `@preview`, pictures four fifths; the count heard
+  once in de, en and ar), `elijah.test.ts` (his card sells the black jacket at €139; the four tiles), `canvas.test.ts`
+  and `projects.test.ts`. E2E: the new `cards-rails-app.spec.ts` (the card at 390 and 1440 px in three languages, the
+  rows at 360, 390 and 430 px, a short's name on Nizar's page).
+- Every other Poster template's rows were measured at 360, 390 and 430 px on the music sample (all seventeen in
+  German), the portfolio sample (the six portfolio templates) and the example pages with a gallery: the same numbers
+  in every template, as the components are shared. Intended differences, named: Leuchttisch's strip of covers keeps
+  its own width (the widest cover takes the row less 32 px) and now 12 px between covers, so 13 % of the next shows at
+  390; galleries laid out as a grid or in rows of equal height (Werkbogen, Tiefdruck, Leuchttisch, Grundriss,
+  Logbuch) are no rows to swipe and are unchanged; a gallery of one picture (Golden Day) is four fifths wide and does
+  not scroll.
+- Still to do outside the code: his own short loop of the jacket in the rain for the card (section 6's first
+  addition) needs his footage.

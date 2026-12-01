@@ -6,7 +6,7 @@ import { toJson } from "@/lib/supabase/json";
 
 import { firstSite } from "../account/site-builders";
 import { parseTheme, toPublicPage } from "../creator/public-page";
-import { groupSections } from "../directions/poster/sections";
+import { cardSales, groupSections, unsold } from "../directions/poster/sections";
 import { isProxiedImage } from "../directions/shared/remote-images";
 import { findPrepared } from "./claim";
 import { ELIJAH_THEME } from "./elijah";
@@ -141,9 +141,16 @@ describe("Elijah Buchan's preview", () => {
 
   it("opens Shop with the rain card, then four products at their regular prices, then what an order costs (items 7, 8, 45)", () => {
     for (const locale of LOCALES) {
-      const shop = groupSections(page(locale).blocks).find((section) => section.id === "store");
+      // What the page draws: the rain card sells the black jacket (audit item 8), so that product is in the card.
+      const { blocks } = page(locale);
+      const sales = cardSales(blocks);
+      expect([...sales].map(([card, product]) => [card, product.id]), locale).toEqual([["rain-test", "product-rain-jacket-black"]]);
+      const sold = sales.get("rain-test");
+      expect(sold?.url).toBe(block(locale, "rain-test", "card").url);
+      expect(sold?.price).toBe(139);
+      const shop = groupSections(unsold(blocks, sales)).find((section) => section.id === "store");
       expect(shop?.items.map((item) => (item.kind === "block" ? item.block.id : item.kind)), locale).toEqual(["rain-test", "products", "shipping"]);
-      const products = page(locale).blocks.filter((candidate) => candidate.type === "product");
+      const products = shop?.items.flatMap((item) => (item.kind === "products" ? item.blocks : [])) ?? [];
       // The shop's best-selling order on 30 Nov 2026; never a sale price, and no second way to the rain card's jacket.
       expect(products.map((product) => [product.url.replace("https://buchan.store/products/", ""), product.price])).toEqual([
         ["water-reactive-cheetah-rain-jacket-burgundy", 139],

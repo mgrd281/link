@@ -16,10 +16,10 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   (author "Elijah Buchan"; the five shorts again on 30 Nov 2026), titles from oEmbed, durations from the
  *   channel's feed;
  * - buchan.store, read again on 30 Nov 2026 (`/products/<handle>.js` and the shop sorted by best-selling,
- *   in a browser): the four products, their regular prices in EUR and their photos; its policies (free
- *   shipping from €150, worldwide); "Our Story" (his own words, and the poster of its founder video); the
- *   anti-counterfeit page (the cheetah print a registered EU design, September 2026); the business e-mail
- *   from his newest video descriptions;
+ *   in a browser; the black rain jacket's again on 1 Dec 2026): the products, their regular prices in EUR
+ *   and their photos; its policies (free shipping from €150, worldwide); "Our Story" (his own words, and the
+ *   poster of its founder video); the anti-counterfeit page (the cheetah print a registered EU design,
+ *   September 2026); the business e-mail from his newest video descriptions;
  * - America Today: a capsule collection in 13 stores, October 2025 (RetailDetail); KBC: a post marked
  *   #publiciteit on his TikTok, November 2026;
  * - Vinted member 25416729 (elbuchan, Gent): second-hand clothing and BUCHAN samples, 4.8 of 5 stars
@@ -98,7 +98,8 @@ interface Copy {
   productAlts: [string, string, string, string];
   /** What a first order costs and where it ships, under the products. */
   shipping: string;
-  rain: { title: string; description: string; alt: string };
+  /** The rain card, and the name of the jacket it sells (its product block, shown in the card; audit item 8). */
+  rain: { title: string; description: string; alt: string; product: string };
   lookbook: string;
   lookbookAlts: [string, string, string, string, string];
   videos: [string, string, string, string];
@@ -134,6 +135,7 @@ const COPY: Record<Locale, Copy> = {
       title: "It looks plain. Until it rains.",
       description: "Our best-known piece: the cheetah print only shows in the rain. Waterproof to 7,000\u00A0mm.",
       alt: "The black BUCHAN rain jacket on gravel, and a close-up of raindrops bringing out its cheetah print",
+      product: "Black Rain Jacket",
     },
     lookbook: "Lookbook",
     lookbookAlts: [
@@ -183,6 +185,7 @@ const COPY: Record<Locale, Copy> = {
       title: "Sieht schlicht aus. Bis es regnet.",
       description: "Unser bekanntestes Stück: Das Cheetah-Muster zeigt sich erst im Regen. Wasserdicht bis 7.000\u00A0mm.",
       alt: "Die schwarze BUCHAN-Regenjacke auf Kies und eine Nahaufnahme, in der Regentropfen das Cheetah-Muster sichtbar machen",
+      product: "Schwarze Regenjacke",
     },
     lookbook: "Lookbook",
     lookbookAlts: [
@@ -232,6 +235,7 @@ const COPY: Record<Locale, Copy> = {
       title: "تبدو بسيطة. حتى تمطر.",
       description: "أشهر قطعة لدينا: نقش الفهد لا يظهر إلا تحت المطر. مقاومة للماء حتى 7000\u00A0مم.",
       alt: "سترة المطر السوداء من BUCHAN على الحصى، ولقطة قريبة لقطرات المطر وهي تُظهر نقش الفهد",
+      product: "سترة المطر السوداء",
     },
     lookbook: "الإطلالات",
     lookbookAlts: [
@@ -264,12 +268,12 @@ const COPY: Record<Locale, Copy> = {
 /**
  * Four products in the shop's best-selling order (buchan.store sorted by best-selling on 30 Nov 2026:
  * #1, #4, #9 and #19), the best seller of each line that sells at its regular price: the burgundy rain
- * jacket (the black one is the rain card's, so it is not a tile as well), the bracelet, the fleece and
- * the beanie. Prices in EUR as the shop charges them for a piece in stock, never a pre-order or sale price.
- * The puffers are left out: both sell under a compare-at price (the croco, #2, €124 for €146; the cheetah,
- * #17, €159 for €187). Photos: a still from the product's own pictures, never the animated GIF the shop
- * shows first; the burgundy jacket has no studio still, so it is the campaign photo with the jacket in
- * front (portrait, cropped around it).
+ * jacket (the black one is the rain card's: its product stands under the card, which shows its price, and
+ * it is not a tile as well; `RAIN_JACKET`), the bracelet, the fleece and the beanie. Prices in EUR as the
+ * shop charges them for a piece in stock, never a pre-order or sale price. The puffers are left out: both
+ * sell under a compare-at price (the croco, #2, €124 for €146; the cheetah, #17, €159 for €187). Photos: a
+ * still from the product's own pictures, never the animated GIF the shop shows first; the burgundy jacket
+ * has no studio still, so it is the campaign photo with the jacket in front (portrait, cropped around it).
  */
 const PRODUCTS = [
   { id: "rain-jacket", price: 139, handle: "water-reactive-cheetah-rain-jacket-burgundy", photo: "RubyRainJacket_IMG_1855.heic?v=1795552795", h: 1500, focal: [0.5, 0.55] },
@@ -277,6 +281,14 @@ const PRODUCTS = [
   { id: "fleece", price: 129, handle: "buchan-bram-fleece", photo: "BUCHANFLEECE_BROWN.png?v=1782300881", h: 1200 },
   { id: "beanie", price: 34, handle: "reversible-beanie-black-1", photo: "black1.png?v=1793533883", h: 1200 },
 ] as const satisfies readonly { id: string; price: number; handle: string; photo: string; h: number; focal?: readonly [number, number] }[];
+
+/**
+ * The rain card's jacket, the black one (`/products/cheetah-rain-jacket-water-reactive.js`, read on 1 Dec 2026): €139
+ * for every size in stock, the price a visitor pays today (the "Pre-order and save 15%" variants, €119, are not
+ * shown). Its product block gives the card its price (ADR 0094, audit item 8: never typed in the card's words), and
+ * the renderer draws it in the card, not as a tile.
+ */
+const RAIN_JACKET = { price: 139, url: `${SHOP}/products/cheetah-rain-jacket-water-reactive` } as const;
 
 /** Campaign photos from the shop's home and product pages, with their sizes (all portrait). */
 const LOOKBOOK = [
@@ -352,8 +364,20 @@ function elijahPage(locale: Locale): Page {
       highlight: true,
       title: copy.rain.title,
       description: copy.rain.description,
-      url: `${SHOP}/products/cheetah-rain-jacket-water-reactive`,
-      // Two pictures side by side (the jacket dry and wet); the strip at a third of the height shows both.
+      url: RAIN_JACKET.url,
+      // Two pictures side by side (the jacket dry and wet); the card's square shows the top four fifths of both.
+      image: { src: shopPhoto("jacket_close.jpg?v=1795525136"), alt: copy.rain.alt, tone: "dark", focal: [0.5, 0.35], w: 1200, h: 1500 },
+    },
+    // What the card sells: same address, so the card ends in "Shop the Black Rain Jacket · €139" and no tile repeats it.
+    {
+      id: "product-rain-jacket-black",
+      type: "product",
+      visible: true,
+      highlight: false,
+      title: copy.rain.product,
+      price: RAIN_JACKET.price,
+      currency: "EUR",
+      url: RAIN_JACKET.url,
       image: { src: shopPhoto("jacket_close.jpg?v=1795525136"), alt: copy.rain.alt, tone: "dark", focal: [0.5, 0.35], w: 1200, h: 1500 },
     },
     ...PRODUCTS.map(

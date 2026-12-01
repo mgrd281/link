@@ -400,6 +400,7 @@
     "askOpen": "Watch on <bdi>{provider}</bdi>",
     "views": "{count} views",
     "buy": "Buy",
+    "shopProduct": "Shop the <bdi>{title}</bdi>",
     "subscribe": "Subscribe",
     "emailLabel": "Your email",
     "emailPlaceholder": "you@example.com",
