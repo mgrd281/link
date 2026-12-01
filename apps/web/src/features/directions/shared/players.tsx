@@ -102,6 +102,10 @@ export interface ClickToLoadClasses {
   link: string;
   ended: string;
   ask: string;
+  /** "Play from YouTube" in the question (its padding follows the card's size). */
+  askButton: string;
+  /** "Watch on YouTube" under it: a link of the page. */
+  askLink: string;
   player: string;
   loaded: string;
   button: string;
@@ -109,13 +113,6 @@ export interface ClickToLoadClasses {
 
 /** A Latin name inside translated words keeps its own direction (in Arabic too). */
 const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
-
-/**
- * "Play from YouTube" before loading (audit item 23): the template's button shape, at least a control
- * high and growing with its words (a label that wraps is never cut or squeezed), touch grown to 44 px.
- */
-const askButton =
-  "relative inline-flex h-auto min-h-control-md max-w-full items-center justify-center rounded-creator-button bg-creator-accent py-2 text-center text-small leading-tight font-semibold text-balance wrap-anywhere text-creator-accent-fg transition-[scale] duration-micro focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none before:absolute before:inset-0 pointer-coarse:before:-inset-0.5";
 
 /**
  * Click-to-load embed (brand privacy promise; leftover 16). Nothing from another company loads before
@@ -295,8 +292,8 @@ export function ClickToLoadIsland({
           className={cx("grid place-content-center justify-items-center gap-2 text-center", compact ? "p-2" : "p-4", lead && "@work:p-4", tight && "@work:gap-1")}
         >
           {compact && !lead ? null : <p className={cx("max-w-prose text-caption text-creator-fg-muted", lead && "hidden @work:block")}>{t.rich("askBody", { provider, bdi })}</p>}
-          {/* A small card (a short is 112 px wide at 320) keeps its padding small, so a long word still fits a line. */}
-          <button ref={loadButton} type="button" onClick={play} className={cx(askButton, compact ? "px-2" : "px-4", lead && "@work:px-4")}>
+          {/* Its classes come joined from the server (`./islands.tsx`): the padding follows the card's size. */}
+          <button ref={loadButton} type="button" onClick={play} className={classes.askButton}>
             {/* One run of text, so the words wrap together inside the button. */}
             <span className="min-w-0">{t.rich("askPlay", { provider, bdi })}</span>
           </button>
@@ -304,7 +301,7 @@ export function ClickToLoadIsland({
             href={youtubeWatchUrl(video)}
             target="_blank"
             rel="noopener"
-            className="inline-flex min-h-touch-target max-w-full items-center gap-1 rounded-xs px-2 text-caption font-semibold text-creator-accent-text hover:text-creator-fg focus-visible:focus-ring"
+            className={classes.askLink}
           >
             <span className="min-w-0 wrap-anywhere">{t.rich("askOpen", { provider, bdi })}</span>
             {icons.external}
@@ -355,6 +352,18 @@ export interface NewsletterIcons {
   promise: ReactNode;
 }
 
+/** The newsletter form's longer class lists, joined where the page is rendered (`./islands.tsx`, ADR 0008). */
+export interface NewsletterClasses {
+  /** The note that an example sends nothing, and its icon's ring. */
+  example: string;
+  exampleIcon: string;
+  /** The field and the button: stacked on phones, side by side on wide screens. */
+  row: string;
+  field: string;
+  input: string;
+  submit: string;
+}
+
 /**
  * Newsletter sign-up: one field, one button in the creator's accent, a promise underneath. Stacks on
  * phones (a thumb-wide button), sits side by side on wide screens.
@@ -365,14 +374,14 @@ export interface NewsletterIcons {
  * and that nothing was sent or kept, words that are true on each of those surfaces. No request
  * leaves the page.
  */
-export function NewsletterFormIsland({ icons }: { icons: NewsletterIcons }) {
+export function NewsletterFormIsland({ icons, classes }: { icons: NewsletterIcons; classes: NewsletterClasses }) {
   const t = useTranslations("creator");
   const id = useId();
   const [example, setExample] = useState(false);
   if (example) {
     return (
-      <div role="status" data-newsletter-example className="flex items-start gap-3 rounded-creator-button border border-creator-line bg-creator-bg p-4">
-        <span className="grid size-control-md shrink-0 place-items-center rounded-full border border-creator-line-strong text-creator-fg">{icons.info}</span>
+      <div role="status" data-newsletter-example className={classes.example}>
+        <span className={classes.exampleIcon}>{icons.info}</span>
         <span className="grid min-w-0 gap-0.5">
           <span className="text-body font-semibold">{t("newsletter.exampleTitle")}</span>
           <span className="text-small text-creator-fg-muted">{t("newsletter.exampleBody")}</span>
@@ -389,11 +398,8 @@ export function NewsletterFormIsland({ icons }: { icons: NewsletterIcons }) {
       }}
       className="grid grid-cols-1 gap-3"
     >
-      <div className="grid grid-cols-1 gap-2 @prose:grid-cols-[minmax(0,1fr)_auto]">
-        <label
-          htmlFor={id}
-          className="flex h-control-lg min-w-0 items-center gap-3 rounded-creator-button border border-creator-line-strong bg-creator-bg px-4 transition-colors duration-micro focus-within:border-creator-accent-text focus-within:focus-field focus-within:outline-creator-accent-text"
-        >
+      <div className={classes.row}>
+        <label htmlFor={id} className={classes.field}>
           {icons.email}
           <span className="sr-only">{t("emailLabel")}</span>
           <input
@@ -404,13 +410,10 @@ export function NewsletterFormIsland({ icons }: { icons: NewsletterIcons }) {
             inputMode="email"
             dir="ltr"
             placeholder={t("emailPlaceholder")}
-            className="h-full w-full min-w-0 bg-transparent text-start text-body text-creator-fg outline-none placeholder:text-creator-fg-muted rtl:text-end"
+            className={classes.input}
           />
         </label>
-        <button
-          type="submit"
-          className="inline-flex h-control-lg w-full items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-6 text-body font-semibold text-creator-accent-fg transition-[scale,opacity] duration-micro focus-visible:focus-ring active:scale-pressed @prose:w-auto"
-        >
+        <button type="submit" className={classes.submit}>
           {t("subscribe")}
           {icons.submit}
         </button>

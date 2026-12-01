@@ -255,51 +255,15 @@ export function OwnerPreview({ children, bar = false }: { children: ReactNode; b
   );
 }
 
-/**
- * The settings layer: the sheet on the creator's surface, each category card on the page's own
- * background. The theme engine guarantees the switch's track (line-strong off, accent on) 3:1 against
- * `bg` (WCAG 1.4.11), not against `surface-2`, where it fell to about 2.6:1.
- */
-export const SETTINGS_SHEET_BG = "bg-creator-surface";
-export const SETTINGS_CARD_BG = "bg-creator-bg";
-
-/**
- * The bar's buttons: one control row, small type on phones so the three controls fit one line; a
- * label that still does not fit (a narrow phone, a wide face) wraps inside its button instead of
- * pushing the bar wider. Touch grows the tap area to the touch target.
- */
-const BAR_BUTTON = [
-  "relative inline-flex h-control-md min-w-0 items-center justify-center gap-2 rounded-creator-button px-3 text-center text-caption leading-tight font-semibold text-balance",
-  "transition-[scale,background-color,color] duration-micro focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none",
-  "before:absolute before:inset-0",
-] as const;
-/** Touch grows each button's target by 2 px around it (the bordered one by its border too, below). */
-const BAR_TOUCH = "pointer-coarse:before:-inset-0.5";
-const BAR_WIDE = "@prose:px-4 @prose:text-small";
-export const barButton = cx(...BAR_BUTTON, BAR_TOUCH, BAR_WIDE);
-/**
- * "Always ask" and "Allow YouTube" (audit item 49): one look for both, outlined in line-strong (3:1 against
- * the bar's surface, `auditPalette`) with no fill, so neither choice is pushed and neither looks like the
- * page's own filled action (Shop). The border is outside the extension's box, so the extension reaches 3 px.
- */
-export const choiceButton = cx(
-  ...BAR_BUTTON,
-  BAR_WIDE,
-  "border border-creator-line-strong text-creator-fg hover:bg-creator-surface-2 pointer-coarse:before:-inset-[calc(var(--spacing-0_5)_+_var(--border-width-hairline))]",
-);
-export const manageButton = cx(barButton, "me-auto shrink-0 text-creator-fg-muted hover:text-creator-fg @max-prose:w-control-md @max-prose:px-0 @column-wide:me-0");
-const sheetButton =
-  "min-h-control-lg w-full rounded-creator-button px-4 py-2 text-body font-semibold leading-tight text-balance transition-[scale,background-color] duration-micro focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none";
-export const saveButton = cx(sheetButton, "bg-creator-accent text-creator-accent-fg");
-export const settingsSheet = cx("layer-overlay fixed inset-x-0 bottom-0 max-h-dvh overflow-y-auto overscroll-contain border-t border-creator-line text-creator-fg", SETTINGS_SHEET_BG);
-export const settingsCard = cx("flex items-start gap-3 rounded-creator-card p-3", SETTINGS_CARD_BG);
-export const noticeBar = cx(
-  // It fades in where it stays (audit item 49): no slide; with reduced motion it is simply there.
-  "layer-overlay fixed inset-x-0 bottom-0 border-t border-creator-line bg-creator-surface pb-[env(safe-area-inset-bottom)] text-creator-fg motion-safe:animate-fade-in",
-  // Above the Linkyo bar while it is shown: its pill, the pill's padding and border, its own padding.
-  "transition-[bottom] duration-standard ease-standard motion-reduce:transition-none",
-  "[[data-shown]~&]:bottom-[calc(var(--spacing-control-md)+2*var(--spacing-1)+2*var(--border-width-hairline)+max(var(--spacing-3),env(safe-area-inset-bottom)))] [[data-shown]~&]:pb-0",
-);
+/** The notice's class lists, joined where the page is rendered (`./privacy-classes.ts`, ADR 0008). */
+export interface PrivacyNoticeClasses {
+  bar: string;
+  manage: string;
+  choice: string;
+  sheet: string;
+  card: string;
+  save: string;
+}
 
 /** The notice's shield, drawn where the page is rendered: in the titles, and on the phone's "Settings" button. */
 export interface PrivacyNoticeIcons {
@@ -319,7 +283,18 @@ const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
  * no cookies. While the Linkyo bar (dock) is shown under it, the bar sits right above it instead of
  * covering it.
  */
-export function PrivacyNotice({ providers, icons, canvas = false }: { providers: string[]; icons: PrivacyNoticeIcons; /** A canvas page (ADR 0093): the row lines up with the canvas from layout.work. */ canvas?: boolean | undefined }) {
+export function PrivacyNotice({
+  providers,
+  icons,
+  classes,
+  canvas = false,
+}: {
+  providers: string[];
+  icons: PrivacyNoticeIcons;
+  classes: PrivacyNoticeClasses;
+  /** A canvas page (ADR 0093): the row lines up with the canvas from layout.work. */
+  canvas?: boolean | undefined;
+}) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const choice = usePrivacyChoice();
@@ -425,7 +400,7 @@ export function PrivacyNotice({ providers, icons, canvas = false }: { providers:
     return (
       <>
         {status}
-        <section aria-label={t("privacyLabel")} data-privacy-notice="settings" className={settingsSheet}>
+        <section aria-label={t("privacyLabel")} data-privacy-notice="settings" className={classes.sheet}>
           <div className="mx-auto grid max-w-creator gap-4 px-5 pt-5 pb-[max(var(--spacing-5),env(safe-area-inset-bottom))]">
             <div className="grid gap-2">
               {/* Not a heading: the notice is no part of the creator's page outline (the region is labelled). */}
@@ -440,14 +415,14 @@ export function PrivacyNotice({ providers, icons, canvas = false }: { providers:
               <p className="text-small text-pretty text-creator-fg-muted">{sentence}</p>
             </div>
             <ul className="grid gap-2">
-              <li className={settingsCard}>
+              <li className={classes.card}>
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <span className="text-body font-semibold">{t("privacyNecessary")}</span>
                   <span className="text-small text-creator-fg-muted">{t("privacyNecessaryBody")}</span>
                 </span>
                 <span className="shrink-0 pt-0.5 text-small font-medium text-creator-fg-muted">{t("privacyAlwaysOn")}</span>
               </li>
-              <li className={settingsCard}>
+              <li className={classes.card}>
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <span className="text-body font-semibold">{t("privacyMedia")}</span>
                   <span className="text-small text-creator-fg-muted">{t("privacyMediaBody", { providers: list })}</span>
@@ -456,7 +431,7 @@ export function PrivacyNotice({ providers, icons, canvas = false }: { providers:
               </li>
             </ul>
             <div className="grid gap-2">
-              <button type="button" onClick={(event) => decide(media ? "media" : "essential", event)} className={saveButton}>
+              <button type="button" onClick={(event) => decide(media ? "media" : "essential", event)} className={classes.save}>
                 {t("privacySave")}
               </button>
               <button
@@ -478,21 +453,21 @@ export function PrivacyNotice({ providers, icons, canvas = false }: { providers:
       {status}
       {/* Room after the footer, so the bar never covers the page's last line. */}
       <div aria-hidden className="h-[calc(var(--spacing-control-lg)+env(safe-area-inset-bottom))]" />
-      <section ref={bar} aria-label={t("privacyLabel")} data-privacy-notice="bar" className={noticeBar}>
+      <section ref={bar} aria-label={t("privacyLabel")} data-privacy-notice="bar" className={classes.bar}>
         <div className={canvas ? "mx-auto flex h-control-lg max-w-work items-center gap-2 px-3 @prose:px-creator-gutter @work:box-content" : "mx-auto flex h-control-lg max-w-work items-center gap-2 px-3 @prose:px-creator-gutter"}>
           <p className="hidden min-w-0 flex-1 items-center gap-2 text-small font-semibold text-creator-accent-text @column-wide:flex">
             {icons.shield}
             <span className="truncate">{t("privacyTitle")}</span>
           </p>
           {/* Phones: the shield alone, named "Settings"; wider screens: the word (with the shield until the title carries it). */}
-          <button ref={manage} type="button" onClick={() => showDetails(true)} className={manageButton}>
+          <button ref={manage} type="button" onClick={() => showDetails(true)} className={classes.manage}>
             {icons.manage}
             <span className="@max-prose:sr-only">{t("privacyManage")}</span>
           </button>
-          <button type="button" onClick={(event) => decide("essential", event)} className={choiceButton}>
+          <button type="button" onClick={(event) => decide("essential", event)} className={classes.choice}>
             {t("privacyEssential")}
           </button>
-          <button type="button" onClick={(event) => decide("media", event)} aria-describedby={sentenceId} className={choiceButton}>
+          <button type="button" onClick={(event) => decide("media", event)} aria-describedby={sentenceId} className={classes.choice}>
             {/* One run of text (the company's name in it), so the label wraps as a whole inside its button. */}
             <span className="min-w-0">{t.rich("privacyAllow", { providers: list, bdi })}</span>
           </button>

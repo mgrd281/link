@@ -67,8 +67,13 @@ and motion as layout options).
   in `<main>`. A new hero treatment either joins that set (and is measured at 360 × 640 to 768 × 1024 in three languages,
   `e2e/hero-first-view-app.spec.ts`) or keeps its own order.
 - Every hero carries Share: a photo hero in its top end corner (the header's last child, `top-16` under a label laid
-  over it), a hero whose words open the page after its action as `HeroShare` (a hairline, then the button). Never in the
-  profiles' row. The compact bar is a named region (`creator.quickAccess`).
+  over it), a hero whose words open the page after its action as `HeroShare` (a hairline, then the button); the
+  statement hero (Tiefdruck) sets it on the action's last line, after the CV link (`HeroActions`' `extra`), so its first
+  project stays on a phone's first screen. Never in the profiles' row. The compact bar is a named region
+  (`creator.quickAccess`).
+- A creator page's islands take their class lists from the server, like their icons (`classes` props: the players,
+  the newsletter form, the privacy notice's `noticeClasses`): `/[locale]/p/[slug]` is at 34.9 of 35 KB of page code
+  (ADR 0008; `node scripts/check-route-budgets.mjs` after a build).
 - The column's ambient glow asks for `mediaSizes.ambient` (96 px); a canvas page has none.
 
 ## The compact bar (ADR 0094)

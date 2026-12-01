@@ -470,9 +470,9 @@ export function PosterHero({
   const enter = theme.layout.motion === "reveal";
   // Each line of the hero rises in after the one before (newer templates only).
   const rise = (index: number) => (enter ? { className: "poster-rise", style: { "--poster-i": index } as CSSProperties } : { className: undefined, style: undefined });
-  const actions = (align: "start" | "center", index: number, status = true) =>
+  const actions = (align: "start" | "center", index: number, status = true, extra?: ReactNode) =>
     contact && primary ? (
-      <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align={align} status={status} className={rise(index).className} style={rise(index).style} {...(desk ? { desk } : {})} />
+      <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align={align} status={status} className={rise(index).className} style={rise(index).style} {...(desk ? { desk } : {})} {...(extra ? { extra } : {})} />
     ) : null;
 
   if (layout === "plate") {
@@ -575,8 +575,11 @@ export function PosterHero({
         ) : null}
         <div className="contents @work:col-span-5 @work:col-start-8 @work:grid @work:content-start @work:justify-items-start @work:gap-5 @work:justify-self-stretch">
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
-          {actions("start", 4, false)}
-          <HeroShare title={profile.displayName} className={rise(4).className} style={rise(4).style} />
+          {/* Share closes the action's last line, beside the CV link when there is one, so the first project still
+              shows on a phone's first screen (Tiefdruck at 390 × 844); with no action it stands on its own line. */}
+          {actions("start", 4, false, <HeroShare title={profile.displayName} className="w-auto flex-1" />) ?? (
+            <HeroShare title={profile.displayName} className={rise(4).className} style={rise(4).style} />
+          )}
           {socials ? (
             <div className={rise(5).className} style={rise(5).style}>
               <Socials block={socials} plain={plain} start solid balance />

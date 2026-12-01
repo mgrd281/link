@@ -213,7 +213,13 @@ for (const locale of LOCALES) {
       await expect(watch).toBeVisible();
       await expect(watch).toHaveAttribute("href", /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/);
       // Whole: the button holds its words, and both controls stand inside the panel.
-      expect(await play.evaluate((element) => element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+      // (Its words' box, not the button's scroll size: on a touch screen the target's extension reaches 2 px past it.)
+      expect(
+        await play.evaluate((element) => {
+          const [outer, words] = [element.getBoundingClientRect(), element.querySelector("span")?.getBoundingClientRect()];
+          return words !== undefined && words.width > 0 && words.left >= outer.left - 0.5 && words.right <= outer.right + 0.5 && words.top >= outer.top - 0.5 && words.bottom <= outer.bottom + 0.5;
+        }),
+      ).toBe(true);
       const inside = await panel.evaluate((element) => {
         const outer = element.getBoundingClientRect();
         return [...element.querySelectorAll("button, a")].every((control) => {

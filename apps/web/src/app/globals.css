@@ -711,8 +711,10 @@
 @utility lb-bar {
   /* The bar's own controls sit inside the band the document keeps clear for the bar (its scroll
      padding), where the browser would scroll the page to "reveal" them on every focus, in vain: a
-     negative scroll margin as deep as that band exempts them, so Tab into the bar never moves the page. */
-  & :is(a, button) {
+     negative scroll margin as deep as that band exempts them, so Tab into the bar never moves the page.
+     Laufbahn's band is deeper than the other Poster pages' (poster-bar's own rule, ADR 0094), so this one
+     outranks it on the same bar. */
+  &:is(.poster-bar) :is(a, button) {
     scroll-margin-block-start: calc((var(--spacing-control-xl) + var(--spacing-4)) * -1);
   }
 

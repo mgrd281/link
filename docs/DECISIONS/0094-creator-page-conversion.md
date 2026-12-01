@@ -786,3 +786,46 @@ section had no way to his channel.
 - Not done here: a dashboard hint that a section's action shows at the title's row on wide pages; whether a titled
   block (a gallery with its own title) should take an action too (it would need the action on that block); the AI
   builder writing actions from a shop's own collection page (only with an address it read, a later plan version).
+
+## The release check (QA of everything since 1e88d38)
+
+**Context.** The QA step built the work of this ADR once (`next build`, demo mode) and ran every Playwright spec on
+phone and desktop with axe. First run: 2,197 passed, 49 failed, 495 skipped (the `@real` and environment-gated ones).
+Three of the failures were there before this work (below); the others were caused by it.
+
+**Decision.**
+
+1. **The compact bar decides again at the next frame** (`BarRevealIsland`). The observer measures a moment before its
+   call runs; a jump to the end and back to the top inside one frame could leave its next measure unchanged, so no call
+   followed and the bar stayed at the top of the page (one run in nine, alone). After every call the bar decides once
+   more in `requestAnimationFrame`, just before the observer measures again. 48 runs of the test in a row pass.
+2. **Laufbahn's bar keeps its own band.** The poster bar's negative scroll margin for its controls (`spacing-2`, this
+   ADR) came later in the style sheet than Laufbahn's (`spacing-4`) and won on Laufbahn's bar, so focusing the bar's
+   title scrolled the page by the difference; `lb-bar` now sets it with `:is(.poster-bar)`, which outranks the general
+   rule.
+3. **Share closes the action's last line in the statement hero** (Tiefdruck): after the CV link when there is one,
+   with the hairline between them (`HeroActions`' `extra`); without an action it keeps its own line. On its own line it
+   cost Tiefdruck's first screen the top of the first project (845.8 > 844 at 390 × 844 in German); now the project's
+   picture shows there again. The other words-first heroes are unchanged. `markup-golden.json`: 7 of 310 fingerprints
+   changed (portfolio 3: Tiefdruck in de, en and ar; example 2 and preview 2: Tobin Achterberg en, Jorinde Ahlfeld de);
+   music 0.
+4. **The page-code budget holds** (ADR 0008, 35 KB). This work had taken `/[locale]/p/[slug]` from 33,092 to 35,521
+   bytes (gzip). The class lists of three islands are now joined where the page is rendered and handed in, as their
+   icons already were: the privacy notice's (`privacy-classes.ts`, `noticeClasses`), the newsletter form's, and the
+   "Play from YouTube" button and "Watch on YouTube" link of the question before a video loads. The markup is the same
+   class for class (no fingerprint changed by it). Now 34,865 bytes: within budget, with 135 bytes to spare, so the
+   next island that grows must pay for itself.
+
+**Consequences.**
+
+- Specs corrected where they measured the wrong thing, never where a page was wrong: the Club's title in Arabic is
+  "cut" only by its face's ascent and descent (25 px of scroll height on a 23.4 px line, no ink lost: the clamp is now
+  checked by the box's height without it); the dashboard's code field is left to right through its box (`dir` on the
+  field's frame, the input inherits it); "Play from YouTube" holds its words (its touch extension reaches 2 px past it on
+  a phone); the rain card's line ends in the price and a space before the arrow; the bars are measured at rest, after
+  their fade; the try-it field is found by its exact label (the preview's bar now holds "Your name, back to top"); the
+  preview's label says "Das Häkchen erscheint, sobald Nizar bestätigt …" (item 46); the picture viewer's test brings
+  the picture clear of the dock's room before it presses it.
+- Failing before this work, at 1e88d38 too (run against that build): three Laufbahn specs (the section index's
+  `aria-current` at 820 × 1180, the About portrait's "Illustration:" alt and its moving still). Not part of this ADR;
+  left for Laufbahn's owner.

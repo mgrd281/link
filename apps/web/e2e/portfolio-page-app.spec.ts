@@ -225,6 +225,8 @@ test.describe("touch targets", () => {
       await expect(action).toBeVisible();
       expect(await action.innerText()).toBe(await hero.innerText());
       await expect(action).toHaveAttribute("href", (await hero.getAttribute("href")) ?? "");
+      // Measured at rest: the bar fades and settles in over a short, fixed time (ADR 0094, audit item 21).
+      await expect.poll(() => page.locator(".poster-bar").evaluate((bar) => bar.getAnimations().length)).toBe(0);
       const rect = await box(page, "[data-bar-action]");
       expect(rect.height).toBeGreaterThanOrEqual(44);
       expect(rect.width).toBeGreaterThanOrEqual(44);

@@ -207,13 +207,13 @@ test.describe("marketing home", () => {
 
   test("try it: watch the demo on demand and stop it with a touch", async ({ page }) => {
     const playground = page.locator("#try");
-    await playground.getByLabel("Your name").fill("Lea");
+    await playground.getByLabel("Your name", { exact: true }).fill("Lea");
     await playground.getByRole("button", { name: "Watch", exact: true }).click();
     // It starts from an empty page; while it plays, the same button stops it (WCAG 2.2.2).
-    await expect(playground.getByLabel("Your name")).toHaveValue("");
+    await expect(playground.getByLabel("Your name", { exact: true })).toHaveValue("");
     await expect(playground.getByRole("button", { name: /^Watch/ })).toHaveCount(0);
     await expect(playground.getByRole("button", { name: "Stop demo" })).toBeVisible();
-    await expect(playground.getByLabel("Your name")).toHaveValue("Lou Ferreira", { timeout: 8_000 });
+    await expect(playground.getByLabel("Your name", { exact: true })).toHaveValue("Lou Ferreira", { timeout: 8_000 });
     // A touch stops it where it is, and it can be watched again.
     await playground.getByRole("tab", { name: "Look" }).click();
     await expect(playground.getByRole("button", { name: "Watch again" })).toBeVisible();
@@ -280,7 +280,7 @@ test.describe("marketing home", () => {
     const playground = page.locator("#try");
     const tabs = playground.getByRole("tablist", { name: "Edit your page" });
     await tabs.getByRole("tab", { name: "Profile" }).click();
-    await playground.getByLabel("Your name").fill("Lea Hartmann");
+    await playground.getByLabel("Your name", { exact: true }).fill("Lea Hartmann");
     const preview = playground.locator("[data-try-preview]");
     await expect(preview.getByRole("heading", { level: 1, includeHidden: true })).toHaveText("Lea Hartmann");
     await expect(preview).toContainText("linkyo.app/lea-hartmann");
@@ -312,7 +312,7 @@ test.describe("marketing home", () => {
     await playground.evaluate((element) => {
       element.scrollIntoView({ block: "center", behavior: "instant" });
     });
-    const name = playground.getByLabel("Your name");
+    const name = playground.getByLabel("Your name", { exact: true });
     // The demo types the name about five seconds in; a busy test machine can take longer.
     await expect(name).toHaveValue("Lou Ferreira", { timeout: 15_000 });
     await name.click();
@@ -575,7 +575,7 @@ test("on phones the page sits above its controls; keeping it carries the visitor
   const tablist = await playground.getByRole("tablist").boundingBox();
   expect(preview && tablist && preview.y < tablist.y).toBe(true);
   const id = Date.now().toString(36);
-  await playground.getByLabel("Your name").fill(`Lea ${id}`);
+  await playground.getByLabel("Your name", { exact: true }).fill(`Lea ${id}`);
   await playground.getByLabel("One line about you").fill("Singer · Manchester");
   const chooser = page.waitForEvent("filechooser");
   await playground.getByRole("button", { name: "Add a photo" }).click();

@@ -26,12 +26,12 @@ test("the demo's own button stops it where it is, and it does not start again by
   await page.goto("/en");
   const playground = page.locator("#try");
   await playground.getByRole("button", { name: "Watch", exact: true }).click();
-  await expect(playground.getByLabel("Your name")).toHaveValue(/^Lou/, { timeout: 8_000 });
+  await expect(playground.getByLabel("Your name", { exact: true })).toHaveValue(/^Lou/, { timeout: 8_000 });
   await playground.getByRole("button", { name: "Stop demo" }).click();
   await expect(playground.getByRole("button", { name: "Watch again" })).toBeVisible();
-  const value = await playground.getByLabel("Your name").inputValue();
+  const value = await playground.getByLabel("Your name", { exact: true }).inputValue();
   await page.waitForTimeout(1500);
-  await expect(playground.getByLabel("Your name")).toHaveValue(value);
+  await expect(playground.getByLabel("Your name", { exact: true })).toHaveValue(value);
   await expect(playground.getByRole("tab", { name: "Profile" })).toHaveAttribute("aria-selected", "true");
 });
 
@@ -162,16 +162,16 @@ test("W6: before anything changes, the phone shows the example page and the cont
   await expect(sample.getByRole("heading", { level: 1, includeHidden: true })).toHaveText("Lou Ferreira", { timeout: 15_000 });
   await expect(sample).toContainText("“Soleil” necklace");
   await expect(playground.getByText("Example page", { exact: true })).toBeVisible();
-  await expect(playground.getByLabel("Your name")).toHaveValue("");
+  await expect(playground.getByLabel("Your name", { exact: true })).toHaveValue("");
   await expect(playground.getByRole("radio", { name: "Mono", includeHidden: true })).toHaveAttribute("aria-checked", "true");
   if (testInfo.project.name === "desktop") {
     // The fields start right under the tabs (not centred far below them).
-    const [tablist, field] = await Promise.all([playground.getByRole("tablist").boundingBox(), playground.getByLabel("Your name").boundingBox()]);
+    const [tablist, field] = await Promise.all([playground.getByRole("tablist").boundingBox(), playground.getByLabel("Your name", { exact: true }).boundingBox()]);
     if (!tablist || !field) throw new Error("No box for the tabs or the name field");
     expect(field.y - (tablist.y + tablist.height)).toBeLessThanOrEqual(48);
   }
   // The visitor's first touch: from now on the phone shows their own page.
-  await playground.getByLabel("Your name").fill("Mila");
+  await playground.getByLabel("Your name", { exact: true }).fill("Mila");
   await expect(playground.locator("[data-try-preview]").getByRole("heading", { level: 1, includeHidden: true })).toHaveText("Mila");
   await expect(sample).toHaveCount(0);
   await expect(playground.getByText("Example page", { exact: true })).toHaveCount(0);
@@ -213,7 +213,7 @@ test("W9: sign-up shows the page made in Try it, with the visitor's name", async
   await page.goto("/en");
   const playground = page.locator("#try");
   await playground.getByRole("tab", { name: "Profile" }).click();
-  await playground.getByLabel("Your name").fill("Mila Aurel");
+  await playground.getByLabel("Your name", { exact: true }).fill("Mila Aurel");
   await playground.getByRole("link", { name: "Keep this page" }).click();
   await page.waitForURL("**/en/signup?**");
   const draft = page.locator("figure").filter({ hasText: "Your page is coming along" });

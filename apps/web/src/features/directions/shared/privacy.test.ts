@@ -2,7 +2,8 @@ import type { Block } from "@linkyo/blocks";
 import { contrastRatio, PRESET_IDS, resolveCreatorTheme, TEMPLATE_IDS, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
 
-import { choiceButton, noticeGate, returnFocus, SETTINGS_CARD_BG } from "./privacy";
+import { noticeGate, returnFocus } from "./privacy";
+import { choiceButton, SETTINGS_CARD_BG } from "./privacy-classes";
 import { externalProviders } from "./providers";
 
 describe("privacy settings in the creator's colours", () => {

@@ -12,10 +12,11 @@ type Locale = "de" | "en" | "ar";
 const LOCALES = ["de", "en", "ar"] as const satisfies readonly Locale[];
 const PATH = (locale: Locale) => `/${locale}/p/elijahbuchan`;
 const RAIN = 'main a[href="https://buchan.store/products/cheetah-rain-jacket-water-reactive"]';
+// The line ends in the price; the arrow after it is an icon after a word space (no text), hence `\s?`.
 const LINE: Record<Locale, RegExp> = {
-  en: /Shop the Black Rain Jacket · €139$/,
-  de: /Schwarze Regenjacke shoppen · 139\s€$/,
-  ar: /تسوّق سترة المطر السوداء · \u200F?139\s€$/,
+  en: /Shop the Black Rain Jacket · €139\s?$/,
+  de: /Schwarze Regenjacke shoppen · 139\s€\s?$/,
+  ar: /تسوّق سترة المطر السوداء · \u200F?139\s€\s?$/,
 };
 
 /** Every row to swipe on the page: its gap, and how much of its first cut card shows (0 to 1). */

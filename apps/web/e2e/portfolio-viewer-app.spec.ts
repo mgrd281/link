@@ -83,6 +83,10 @@ test.describe("picture viewer", () => {
     await expect(link).toHaveAttribute("data-viewer", "3");
     await expect(link).toHaveAttribute("data-total", "11");
     await link.scrollIntoViewIfNeeded();
+    // The scroll brings Linkyo's dock up, and the page keeps room above it (ADR 0094, item 35): the picture is brought
+    // clear of that room too, where a visitor presses it, so the press itself moves nothing and the page must not move.
+    await expect(page.locator("[data-dock]")).toHaveAttribute("data-shown", "");
+    await link.scrollIntoViewIfNeeded();
     const before = await scrollY(page);
     const at = await entry(page);
 
@@ -121,6 +125,10 @@ test.describe("picture viewer", () => {
     await load(page, HAFENLICHT);
     await viewerReady(page);
     const link = page.locator("a[data-viewer]").nth(5);
+    await link.scrollIntoViewIfNeeded();
+    // The scroll brings Linkyo's dock up, and the page keeps room above it (ADR 0094, item 35): the picture is brought
+    // clear of that room too, where a visitor presses it, so the press itself moves nothing and the page must not move.
+    await expect(page.locator("[data-dock]")).toHaveAttribute("data-shown", "");
     await link.scrollIntoViewIfNeeded();
     const before = await scrollY(page);
     await press(link, touch);

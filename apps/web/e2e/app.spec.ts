@@ -561,9 +561,9 @@ test.describe("private previews", () => {
     test(`are labelled, not indexed and lead to sign-up (${locale})`, async ({ page }) => {
       await page.goto(`/${locale}/p/nizar`);
       await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
-      // The badge is explained in the label: it shows the look after verification.
+      // The badge is explained in the label: the check mark appears once he confirms the page (ADR 0094, item 46).
       await expect(page.getByRole("heading", { level: 1 }).getByRole("img")).toBeVisible();
-      await expect(page.getByRole("complementary").first()).toContainText(locale === "de" ? "Verifizierung" : "توثيق");
+      await expect(page.getByRole("complementary").first()).toContainText(locale === "de" ? "Das Häkchen erscheint, sobald Nizar bestätigt" : "تظهر علامة التوثيق بعد أن يؤكد نزار");
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
       // The claim bar slides in once the portrait has scrolled away.
       await page.mouse.wheel(0, 2000);

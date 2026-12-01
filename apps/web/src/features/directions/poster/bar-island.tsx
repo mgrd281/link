@@ -79,9 +79,16 @@ function watch(bar: HTMLElement, holder: HTMLElement, { end, hero, target }: Par
   // The band under the bar, at the top of the box the bar sticks in (the window's root is `null`).
   const below = { root: scrollRoot(bar), rootMargin: `-${String(height)}px 0% 0% 0%` };
   const watchers: IntersectionObserver[] = [];
+  // Gone above the bar's foot (not merely below the screen, as it is at the top of a long hero).
+  const decide = () => bar.toggleAttribute("data-bar-shown", end.getBoundingClientRect().top < holder.getBoundingClientRect().top + height);
+  let frame = 0;
   const reveal = new IntersectionObserver(() => {
-    // Gone above the bar's foot (not merely below the screen, as it is at the top of a long hero).
-    bar.toggleAttribute("data-bar-shown", end.getBoundingClientRect().top < holder.getBoundingClientRect().top + height);
+    decide();
+    // The observer measured a moment before this runs; a jump that moved the page in between (to the end and back to
+    // the top within a frame) can leave its next measure unchanged, and no call follows. Deciding again at the next
+    // frame, just before it measures again, keeps the bar with the page.
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(decide);
   }, below);
   reveal.observe(end);
   if (hero) reveal.observe(hero);
@@ -94,6 +101,7 @@ function watch(bar: HTMLElement, holder: HTMLElement, { end, hero, target }: Par
     watchers.push(seen);
   }
   return () => {
+    cancelAnimationFrame(frame);
     for (const watcher of watchers) watcher.disconnect();
   };
 }

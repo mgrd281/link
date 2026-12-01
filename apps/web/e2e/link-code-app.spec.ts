@@ -103,7 +103,15 @@ for (const locale of LOCALES) {
       const lines = await page.evaluate((club) => {
         const [title, second] = [...(document.querySelector(club)?.querySelectorAll<HTMLElement>("span[dir=auto]") ?? [])];
         const count = (element: HTMLElement) => Math.round(element.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(element).lineHeight));
-        const cut = (element: HTMLElement) => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1;
+        // Words hidden by the clamp: without it the box takes more lines, or the words run off its side. Not
+        // scrollHeight: an Arabic face's ascent and descent reach past a snug line with no ink cut (25 > 23 px).
+        const cut = (element: HTMLElement) => {
+          const shown = element.getBoundingClientRect().height;
+          element.style.setProperty("-webkit-line-clamp", "none");
+          const whole = element.getBoundingClientRect().height;
+          element.style.removeProperty("-webkit-line-clamp");
+          return whole > shown + 1 || element.scrollWidth > element.clientWidth + 1;
+        };
         const row = document.querySelector<HTMLElement>("[data-link-code]");
         return title && second && row
           ? { title: count(title), second: count(second), cut: [cut(title), cut(second)], code: row.scrollWidth <= row.clientWidth + 1, overflowX: document.documentElement.scrollWidth - window.innerWidth }
@@ -163,7 +171,9 @@ test.describe("the dashboard's link editor", () => {
     await edit.getByLabel("Link", { exact: true }).fill("https://shop.example.com/club");
     await edit.getByText("More options", { exact: true }).click();
     const code = edit.getByLabel("Code to copy (optional)");
-    await expect(code).toHaveAttribute("dir", "ltr");
+    // Left to right in every language: the field's box sets it (the `ltr` field of @linkyo/ui), the input inherits it.
+    await expect(code.locator("xpath=ancestor::*[@dir][1]")).toHaveAttribute("dir", "ltr");
+    await expect(code).toHaveCSS("direction", "ltr");
     await code.fill("WELCOME 10");
     await edit.getByRole("button", { name: "Add to page" }).click();
     await expect(edit.getByText("Only A–Z, 0–9, dashes and underscores, without spaces.").first()).toBeVisible();

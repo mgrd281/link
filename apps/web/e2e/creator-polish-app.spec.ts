@@ -361,6 +361,8 @@ for (const locale of ["de", "ar"] as const) {
       const action = page.locator("[data-bar-action]");
       await expect(action).toBeVisible();
       await expect(action).toHaveAccessibleName(PRIMARY[locale]);
+      // Measured at rest: the bar fades and settles in over a short, fixed time (ADR 0094, audit item 21).
+      await expect.poll(() => page.locator(".poster-bar").evaluate((bar) => bar.getAnimations().length)).toBe(0);
       const rect = await box(action);
       expect(rect.width).toBeGreaterThanOrEqual(44);
       expect(rect.height).toBeGreaterThanOrEqual(44);
