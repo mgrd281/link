@@ -22,6 +22,12 @@ describe("paperStyle", () => {
     expect(css).not.toContain("html,body");
   });
 
+  it("sets the kit's type at print sizes: one rem is the letters' smallest body size", () => {
+    for (const template of ["daylight", "nocturne"] as const) {
+      expect(paperStyle({ template }, "en", ADDRESS)).toContain(`html{font-size:${String(tokens.print.type.letterBodyMin.size)}pt}`);
+    }
+  });
+
   it("sets the footer in the page's body face, at the paper's footer size, in the paper's muted colour", () => {
     const paper = resolveCreatorTheme({ template: "nocturne", mode: "light" });
     const footer = box(paperStyle({ template: "nocturne" }, "en", ADDRESS), "bottom-left") ?? "";

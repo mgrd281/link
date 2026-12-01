@@ -40,6 +40,10 @@ const PRINTABLE_ADDRESS = /^[a-z0-9.-]+(\/[a-z0-9._-]+)*$/;
  *   and "1 / 2" at the end, in the page's body face at `tokens.print.type.footer.size` pt in the paper's muted
  *   colour. Margin boxes are physical, so Arabic swaps them. They are a progressive enhancement (Chromium 131
  *   and later); elsewhere the address still prints in the cover's kicker;
+ * - the kit's type at print sizes: one rem on paper is the letters' smallest body size
+ *   (`tokens.print.type.letterBodyMin`, 10 pt), not the screen's 16 px (12 pt on paper, larger than any of
+ *   Linkyo's documents). Every size and space of the kit is in rem, so all of it steps down together, and a kit at
+ *   every limit stays on three A4 pages;
  * - on a dark or vivid page, paper in the page's own hue: the document's background and every colour the kit
  *   reads, from the theme in light mode. `!important` is required: `themeStyle()` writes the theme's
  *   colours inline on the kit's root, and an inline declaration beats any normal stylesheet rule.
@@ -58,10 +62,12 @@ export function paperStyle(config: CreatorThemeConfig, locale: KitLocale, addres
   const where = address !== undefined && PRINTABLE_ADDRESS.test(address) ? `@bottom-${start}${box(`"${address}"`)}` : "";
   const count = `@bottom-${end}${box(`counter(page) " / " counter(pages)`)}`;
   const page = `@page{size:A4;margin:${String(m.top)}mm ${String(m.end)}mm;${where}${count}}`;
-  if (current.palette.mode === "light") return `@media print{${page}}`;
+  // The size is a print token (points), written into the print sheet.
+  const type = `html{font-size:${String(tokens.print.type.letterBodyMin.size)}pt}`;
+  if (current.palette.mode === "light") return `@media print{${page}${type}}`;
   const colours = PAPER_VARS.flatMap((name) => {
     const value = paper.cssVars[name];
     return value === undefined ? [] : [`${name}:${value} !important`];
   }).join(";");
-  return `@media print{${page}html,body{background-color:${paper.palette.bg} !important}[data-media-kit]{${colours}}}`;
+  return `@media print{${page}${type}html,body{background-color:${paper.palette.bg} !important}[data-media-kit]{${colours}}}`;
 }
