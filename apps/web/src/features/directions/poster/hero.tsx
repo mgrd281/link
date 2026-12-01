@@ -411,7 +411,10 @@ function Photo({ profile, preview, className, imageClass }: { profile: Profile; 
  * newer templates (motion "reveal") bring their lines in one after the other; never with reduced motion.
  *
  * A page with a contact block shows `HeroActions` in every hero; a page without one shows nothing
- * in its place.
+ * in its place. The portrait, mono and duotone heroes open with the page's actions (`opening`, ADR 0094):
+ * the photo capped by the screen's height, then the name, the role, the sentence, the contact action and
+ * the opening links, then the profiles and the numbers. Every hero carries Share (ADR 0094): in the
+ * photo's top end corner, or after the action behind a hairline (`HeroShare`) where words open the page.
  */
 export function PosterHero({
   profile,
@@ -425,6 +428,9 @@ export function PosterHero({
   plate,
   desk = false,
   verifiedExample = false,
+  opening = false,
+  links,
+  banner = false,
 }: {
   profile: Profile;
   socials: BlockOf<"socials"> | undefined;
@@ -445,6 +451,16 @@ export function PosterHero({
   desk?: boolean | undefined;
   /** The verified mark is an example (a prepared preview, ADR 0094). */
   verifiedExample?: boolean | undefined;
+  /**
+   * The hero opens with the page's actions (ADR 0094, audit item 1; the renderer decides, `opensWithActions`): the
+   * photo is never taller than the screen less 2 × spacing-32, and under the name come the role, the line about the
+   * work, the contact action and the opening links (`links`), then the profiles and the numbers.
+   */
+  opening?: boolean | undefined;
+  /** The page's opening links, drawn under the words of a hero that opens with actions. */
+  links?: ReactNode;
+  /** A label lies over the top of the hero (a preview's or an example's): the Share button stands below it. */
+  banner?: boolean | undefined;
 }) {
   const isRtl = profile.locale === "ar";
   const photo = profile.hero ?? profile.avatar;
@@ -513,6 +529,7 @@ export function PosterHero({
             </p>
           ) : null}
           {actions("start", 0)}
+          <HeroShare title={profile.displayName} />
           {/* Numbers follow the action here: the work, the sentence and the button come first. */}
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
           {socials ? <Socials block={socials} plain={plain} start solid balance /> : null}
@@ -558,6 +575,7 @@ export function PosterHero({
         <div className="contents @work:col-span-5 @work:col-start-8 @work:grid @work:content-start @work:justify-items-start @work:gap-5 @work:justify-self-stretch">
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
           {actions("start", 4, false)}
+          <HeroShare title={profile.displayName} className={rise(4).className} style={rise(4).style} />
           {socials ? (
             <div className={rise(5).className} style={rise(5).style}>
               <Socials block={socials} plain={plain} start solid balance />
@@ -575,7 +593,41 @@ export function PosterHero({
   // Folio has the wide canvas (C-06): from layout.work its words and its picture stand side by side.
   const wideInset = treatment === "inset" && theme.layout.canvas !== "column";
 
-  const lines = (
+  // The role line in small capitals; Arabic has no capitals and takes no letter-spacing.
+  const role = "text-small font-semibold tracking-wide text-balance uppercase rtl:tracking-normal rtl:normal-case";
+  const lines = opening ? (
+    // Opens with the page's actions (ADR 0094, audit item 1): the name, the role (spacing 2), the line about the
+    // work (3), then the contact action and the opening links (6, 3 between them; on the canvas the Share row
+    // closes them), then the profiles and under them the numbers (6). The groups stand apart, their lines close.
+    <>
+      {live ? <HeroLive block={live} /> : null}
+      <div className={cn(live && "mt-3", rise(0).className) || undefined} style={rise(0).style}>
+        <Name profile={profile} isRtl={isRtl} theme={theme} desk={desk} example={verifiedExample} />
+      </div>
+      {profile.tagline ? (
+        <p dir="auto" className={cn(pageSide, "mt-2", role, rise(1).className)} style={rise(1).style} {...aiText(profile, "tagline")}>
+          {ltrIslands(profile.tagline)}
+        </p>
+      ) : null}
+      {profile.bio ? (
+        <p dir="auto" className={cn(pageSide, "mt-3 max-w-prose text-body-lg text-balance text-creator-fg-muted", rise(2).className)} style={rise(2).style} {...aiText(profile, "bio")}>
+          {ltrIslands(profile.bio)}
+        </p>
+      ) : null}
+      <div data-hero-links className={cn("mt-6 grid w-full min-w-0 gap-3 text-start", rise(3).className)} style={rise(3).style}>
+        {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" {...(desk ? { desk } : {})} /> : null}
+        {links}
+        {/* The canvas sets Share at the end of the actions, after a hairline (below it, the photo's corner holds it). */}
+        {desk ? <HeroShare title={profile.displayName} className="hidden @work:flex" /> : null}
+      </div>
+      {socials || profile.stats?.length ? (
+        <div className={cn("mt-6 grid w-full min-w-0 justify-items-center gap-3", desk && "@work:justify-items-start", rise(4).className)} style={rise(4).style}>
+          {socials ? <Socials block={socials} plain={plain} solid balance desk={desk} /> : null}
+          {profile.stats?.length ? <Stats stats={profile.stats} desk={desk} /> : null}
+        </div>
+      ) : null}
+    </>
+  ) : (
     <>
       {live ? <HeroLive block={live} /> : null}
       {treatment === "logo" && profile.logo ? null : (
@@ -584,7 +636,7 @@ export function PosterHero({
         </div>
       )}
       {profile.tagline ? (
-        <p dir="auto" className={cn(pageSide, "text-small font-semibold tracking-wide text-balance uppercase", rise(1).className)} style={rise(1).style} {...aiText(profile, "tagline")}>
+        <p dir="auto" className={cn(pageSide, role, rise(1).className)} style={rise(1).style} {...aiText(profile, "tagline")}>
           {ltrIslands(profile.tagline)}
           {treatment === "frame" ? (
             <span aria-hidden className="poster-caret ms-1 text-creator-accent-text">
@@ -608,15 +660,25 @@ export function PosterHero({
     </>
   );
 
+  // Share, always there (ADR 0094, audit item 36): in the photo's top end corner (the start's mirror on Arabic
+  // pages), after the h1 in the order of the page, below a label laid over the hero (a preview's or an example's).
+  // A canvas page sets it at the end of its actions from layout.work; Folio's wide picture keeps it at its corner.
+  const corner = (
+    <div data-hero-share="corner" className={cn("absolute end-creator-gutter", banner ? "top-16" : "top-creator-gutter", desk && "@work:hidden", wideInset && "@work:end-0")}>
+      <ShareButton title={profile.displayName} className={heroShareButton} />
+    </div>
+  );
+
   // Studio: the name and lines sit low over the still, at the reading start.
   if (treatment === "cinema") {
     return (
-      <header className="poster-hero-timeline grid">
-        <div className="poster-hero-fade relative grid aspect-short max-h-dvh w-full content-end overflow-hidden @prose:rounded-t-xl">
+      <header className="poster-hero-timeline relative grid">
+        <div className="poster-hero-fade relative grid aspect-short max-h-dvh w-full content-end overflow-hidden @prose:rounded-t-creator-card">
           <Photo profile={profile} preview={preview} className="absolute! inset-0" imageClass="poster-settle" />
           <div aria-hidden className="absolute inset-0 bg-linear-to-t from-creator-bg from-10% to-transparent to-65%" />
           <div className="relative grid justify-items-start gap-3 px-creator-gutter pb-8 text-start">{lines}</div>
         </div>
+        {corner}
       </header>
     );
   }
@@ -630,7 +692,7 @@ export function PosterHero({
         </span>
       </div>
     ) : treatment === "logo" && profile.logo ? (
-      <div className="poster-hero-fade relative grid aspect-square w-full place-items-center overflow-hidden mask-b-from-55% mask-b-to-100% @prose:rounded-t-xl">
+      <div className="poster-hero-fade relative grid aspect-square w-full place-items-center overflow-hidden mask-b-from-55% mask-b-to-100% @prose:rounded-t-creator-card">
         <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.column} priority={!preview} className="scale-lift blur-glass" />
         <div aria-hidden className="absolute inset-0 bg-creator-bg opacity-secondary" />
         <h1 className="relative w-3/5">
@@ -677,12 +739,17 @@ export function PosterHero({
     ) : (
       <div
         className={cn(
-          "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-xl",
+          // On the column the photo's top corners take the template's card radius (ADR 0094, audit item 31).
+          "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-creator-card",
           treatment === "duotone" && "isolate bg-creator-bg",
+          // A hero that opens with actions (ADR 0094, audit item 1): 4:5, but never taller than the screen less
+          // 2 × spacing-32 (svh, so it does not jump while an in-app browser folds its bars), so the name, the line
+          // about the work and the first action fit in the first view. The source is cropped around its focal point.
+          opening && "max-h-[calc(100svh-2*var(--spacing-32))]",
           // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page),
           // and never taller than the screen less the room above and below it (it crops around its focal point).
           desk &&
-            "@work:col-span-6 @work:col-start-7 @work:row-span-4 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
+            "@work:col-span-6 @work:col-start-7 @work:row-span-3 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
         )}
       >
         <MediaImage
@@ -701,13 +768,12 @@ export function PosterHero({
   return (
     <header
       className={cn(
-        "poster-hero-timeline grid",
+        "poster-hero-timeline relative grid",
         start ? "justify-items-stretch" : "justify-items-center text-center",
         wideInset && "@work:grid-cols-12 @work:items-end @work:gap-x-6 @work:pt-16",
-        // A canvas page (ADR 0093): the hero's twelve columns and four rows, shared with the opening links
-        // the page sets under the words (rows: room, words, links, room, so the two stand level with the
-        // photo's middle). The header keeps its box: the bar and the fade still follow it.
-        desk && "@work:col-span-12 @work:col-start-1 @work:row-span-4 @work:row-start-1 @work:grid-cols-subgrid @work:grid-rows-subgrid @work:justify-items-stretch @work:text-start",
+        // A canvas page (ADR 0093): the hero's twelve columns and three rows (room, words, room), so the words
+        // stand level with the photo's middle. The header keeps its box: the bar and the fade still follow it.
+        desk && "@work:col-span-12 @work:col-start-1 @work:row-span-3 @work:row-start-1 @work:grid-cols-subgrid @work:grid-rows-subgrid @work:justify-items-stretch @work:text-start",
       )}
     >
       {media}
@@ -716,6 +782,9 @@ export function PosterHero({
           "relative grid gap-3 px-creator-gutter",
           start ? "justify-items-start text-start @prose:px-0" : "justify-items-center",
           below ? "pt-6" : treatment === "logo" && profile.logo ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
+          // Its groups set their own spacing, and its links take the column's width in every language (a box
+          // centred in the header would shrink to its words).
+          opening && "w-full gap-0",
           // A canvas page: the words in the first five columns, beside the photo.
           desk && "@work:col-span-5 @work:col-start-1 @work:row-start-2 @work:mt-0 @work:justify-items-start @work:px-0",
           // Folio on the wide canvas (C-06): the words in the first six columns, at the picture's foot.
@@ -724,7 +793,25 @@ export function PosterHero({
       >
         {lines}
       </div>
+      {corner}
     </header>
+  );
+}
+
+/** The hero's Share button (ADR 0094, audit item 36): 44 px, on the page's own fill, a hairline, the template's radius. */
+const heroShareButton = "rounded-creator-button border border-creator-line bg-creator-bg";
+
+/**
+ * Share in the flow of a hero (ADR 0094, audit item 36): a hairline, then the button at the line's end. Where no photo
+ * corner holds it: the heroes whose words open the page (plate, statement, strip, title block, README) and the canvas
+ * from layout.work. It closes the actions, so the profiles' row stays a row of profiles to follow.
+ */
+export function HeroShare({ title, className, style }: { title: string; className?: string | undefined; style?: CSSProperties | undefined }) {
+  return (
+    <div data-hero-share="row" className={cn("flex w-full min-w-0 items-center gap-4", className)} style={style}>
+      <span aria-hidden className="h-px min-w-6 flex-1 bg-creator-line" />
+      <ShareButton title={title} className={heroShareButton} />
+    </div>
   );
 }
 
@@ -732,7 +819,8 @@ export function PosterHero({
  * Compact bar that slides in once the hero has scrolled away: avatar, name, share; on a page with a
  * contact block also its primary action, as a small filled button before the share button.
  * Driven by the hero's view timeline; browsers without scroll-driven animations never show it.
- * Laufbahn draws its own bar, on ink (./laufbahn-bar.tsx).
+ * A named landmark (ADR 0094, audit item 36), heard only while it shows: hidden, it is out of the
+ * accessibility tree with everything in it. Laufbahn draws its own bar, on ink (./laufbahn-bar.tsx).
  */
 export function PosterBar({
   profile,
@@ -744,9 +832,10 @@ export function PosterBar({
   /** The id of the contact block the primary action comes from (its block mark). */
   primaryBlock?: string | undefined;
 }) {
+  const t = useTranslations("creator");
   return (
     <div className="pointer-events-none sticky top-0 layer-sticky h-0">
-      <div className="poster-bar pointer-events-auto relative flex h-control-xl items-center gap-3 border-b border-creator-line ps-creator-gutter pe-2 bg-creator-glass backdrop-blur-glass">
+      <section aria-label={t("quickAccess")} className="poster-bar pointer-events-auto relative flex h-control-xl items-center gap-3 border-b border-creator-line ps-creator-gutter pe-2 bg-creator-glass backdrop-blur-glass">
         <span className="relative size-control-sm shrink-0 overflow-hidden rounded-full bg-creator-surface-2 text-small">
           {hasImage(profile.avatar) ? <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={mediaSizes.thumb} /> : <Monogram name={profile.displayName} />}
         </span>
@@ -772,7 +861,7 @@ export function PosterBar({
           </a>
         ) : null}
         <ShareButton title={profile.displayName} />
-      </div>
+      </section>
     </div>
   );
 }

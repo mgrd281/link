@@ -32,7 +32,7 @@ import {
 } from "./cards";
 import { AppFeature, AppList, RepoCard } from "./apps";
 import { EventTabs } from "./events";
-import { canvasDesktop, deskSpan, isCanvasMedia, profileLinks } from "./desk";
+import { canvasDesktop, deskSpan, isCanvasMedia, opensWithActions, profileLinks } from "./desk";
 import { PosterBar, PosterHero } from "./hero";
 import { JustifiedRows, ratioOf, WIDE_ROW } from "./justified";
 // Laufbahn's index, its contents and the blocks it reads in its own way load with its pages only: these
@@ -177,7 +177,8 @@ export function PosterRenderer({
   const providers = preview ? [] : externalProviders(blocks);
   const { layout } = theme;
   // The blurred portrait behind the column suits photo-led heroes; the others bring their own backdrop,
-  // and the portfolio heroes and the bleed hero stand on the plain page.
+  // and the portfolio heroes and the bleed hero stand on the plain page. A canvas page has none at any width
+  // (ADR 0094, audit item 31; below).
   const ambient =
     hasImage(photo) &&
     layout.backdrop === "none" &&
@@ -229,7 +230,14 @@ export function PosterRenderer({
   // section across the canvas. Every class it adds is gated on `desk` and on layout.work. Only with a
   // photo (the hero is tuned for one).
   const desk = !signposted && canvasDesktop(layout) && hasImage(photo);
-  const lifted = desk ? profileLinks(sections) : undefined;
+  // A hero that opens with the page's actions (ADR 0094, audit item 1): on the portrait, mono and duotone heroes
+  // with a photo, the page's opening links (and its contact action) stand under the profile's words, before the
+  // profiles and the numbers, at every width. Such a hero stands inside <main>, as a canvas page's does, so a
+  // landmark jump never skips its links. Every other hero keeps its own order.
+  const actsInHero = !signposted && opensWithActions(layout) && hasImage(photo);
+  const lifted = actsInHero ? profileLinks(sections) : undefined;
+  const opening = actsInHero && (lifted !== undefined || contact !== undefined);
+  const inMain = desk || opening;
   const body = lifted ? sections.slice(1) : sections;
   // The full canvas gives its width to pictures only: a section of work or pictures runs across it, every
   // other section keeps its words in the creator column beside its title. Inside a section of work,
@@ -262,6 +270,51 @@ export function PosterRenderer({
     ...(desk ? { desk: true } : {}),
     ...(signposted ? { documents, head, paper: theme.palette.mode === "light" ? ("light" as const) : ("dark" as const) } : {}),
   };
+  // One titled section (or an untitled run) as the page shows it; the same element on every page. The opening
+  // links a hero sets under the profile's words keep the column's section (`spread` false).
+  const sectionView = (section: Section, spread: boolean = canvas || desk) => (
+    <PosterSection
+      key={section.id}
+      title={section.title}
+      headings={layout.headings}
+      number={titled.indexOf(section) + 1}
+      reveal={layout.motion === "reveal"}
+      // The dashboard's preview finds the block being edited by these ids (a section by its title block).
+      blockIds={preview && section.title !== null ? section.id : undefined}
+      ai={isAiBlock(blocks.find((block) => block.id === section.id))}
+      wide={spread}
+      airy={airy}
+      ruled={desk && spread}
+      span={spanOf(section)}
+      // A section of work says how many projects it holds, the hero plate's project included.
+      projects={section.items.reduce((count, item) => (item.kind === "projects" ? count + item.blocks.length : count), 0)}
+    >
+      {section.items.map((item) => {
+        const view = (
+          <PosterItemView
+            key={itemKey(item)}
+            item={item}
+            linkStyle={linkStyle}
+            surface={surface}
+            label={section.title ?? profile.displayName}
+            nested={section.title !== null}
+            gallery={layout.gallery}
+            featured={featured}
+            portfolio={portfolio}
+            preview={preview}
+          />
+        );
+        return inColumn(section, item) ? (
+          <div key={itemKey(item)} data-column-item className="min-w-0 @work:max-w-creator">
+            {view}
+          </div>
+        ) : (
+          view
+        );
+      })}
+    </PosterSection>
+  );
+
   // The hero's own props, the same for every treatment.
   const heroProps = { profile, socials, live, theme, preview, contact, primary, now, ...(verifiedExample ? { verifiedExample } : {}) };
   const quotes = portfolio.quotes;
@@ -324,6 +377,8 @@ export function PosterRenderer({
       <PosterHero
         {...heroProps}
         {...(desk ? { desk: true } : {})}
+        {...(opening ? { opening, links: lifted ? sectionView(lifted, false) : undefined } : {})}
+        {...(banner ? { banner } : {})}
         plate={
           lead && firstRun ? (
             <ProjectPlate
@@ -355,51 +410,6 @@ export function PosterRenderer({
     />
   );
 
-  // One titled section (or an untitled run) as the page shows it; the same element on every page. On a
-  // canvas page the opening links under the profile keep the column's section (`spread` false).
-  const sectionView = (section: Section, spread: boolean = canvas || desk) => (
-    <PosterSection
-      key={section.id}
-      title={section.title}
-      headings={layout.headings}
-      number={titled.indexOf(section) + 1}
-      reveal={layout.motion === "reveal"}
-      // The dashboard's preview finds the block being edited by these ids (a section by its title block).
-      blockIds={preview && section.title !== null ? section.id : undefined}
-      ai={isAiBlock(blocks.find((block) => block.id === section.id))}
-      wide={spread}
-      airy={airy}
-      ruled={desk && spread}
-      span={spanOf(section)}
-      // A section of work says how many projects it holds, the hero plate's project included.
-      projects={section.items.reduce((count, item) => (item.kind === "projects" ? count + item.blocks.length : count), 0)}
-    >
-      {section.items.map((item) => {
-        const view = (
-          <PosterItemView
-            key={itemKey(item)}
-            item={item}
-            linkStyle={linkStyle}
-            surface={surface}
-            label={section.title ?? profile.displayName}
-            nested={section.title !== null}
-            gallery={layout.gallery}
-            featured={featured}
-            portfolio={portfolio}
-            preview={preview}
-          />
-        );
-        return inColumn(section, item) ? (
-          <div key={itemKey(item)} data-column-item className="min-w-0 @work:max-w-creator">
-            {view}
-          </div>
-        ) : (
-          view
-        );
-      })}
-    </PosterSection>
-  );
-
   return (
     <div
       lang={profile.locale}
@@ -411,10 +421,12 @@ export function PosterRenderer({
       className={cn("poster-scope @container relative isolate overflow-clip bg-creator-bg font-creator-body text-creator-fg [--color-focus:var(--creator-accent-text)]", preview ? "min-h-full" : "min-h-dvh")}
     >
       {/* Wide screens: the portrait becomes a soft ambient glow behind the column. Decorative. */}
-      {ambient ? (
-        // A canvas page shows the photo itself beside its words from layout.work: no glow there.
-        <div aria-hidden className={desk ? "absolute inset-x-0 top-0 hidden h-dvh overflow-hidden opacity-secondary @prose:block @work:hidden" : "absolute inset-x-0 top-0 hidden h-dvh overflow-hidden opacity-secondary @prose:block"}>
-          <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.wide} className={cn("scale-lift blur-ambient", layout.hero === "mono" && "grayscale")} />
+      {ambient && !desk ? (
+        // A canvas page never has the glow (ADR 0094, audit item 31): on tablets it read as a grey halo, a shadow
+        // on a page that has none, and from layout.work the photo itself stands beside the words. The glow is
+        // blurred far beyond any detail, so it asks for the smallest picture (`mediaSizes.ambient`).
+        <div aria-hidden className="absolute inset-x-0 top-0 hidden h-dvh overflow-hidden opacity-secondary @prose:block">
+          <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.ambient} className={cn("scale-lift blur-ambient", layout.hero === "mono" && "grayscale")} />
           <div className="absolute inset-0 bg-linear-to-b from-transparent to-creator-bg" />
         </div>
       ) : null}
@@ -493,28 +505,27 @@ export function PosterRenderer({
         ) : (
           <>
             <PosterBar profile={profile} primary={primary} primaryBlock={contact?.id} />
-            {/* A canvas page sets its hero inside <main>, in the hero's grid with the opening links. */}
-            {desk ? null : hero}
+            {/* A canvas page, and a hero that opens with actions, set the hero inside <main>. */}
+            {inMain ? null : hero}
             {/* Marks the end of the hero: the Linkyo bar slides in once this has scrolled up. */}
-            {desk ? null : <div data-poster-sentinel aria-hidden />}
+            {inMain ? null : <div data-poster-sentinel aria-hidden />}
           </>
         )}
 
         {/* A preview sits inside the dashboard, which already has the page's one <main>. */}
-        {signposted ? null : desk ? (
-          // Canvas (ADR 0093): below layout.work the boxes are the column's (the links' pt-10 and the
-          // sections' pt-10 make the column's pt-10 and gap-10); from there the hero is a grid of twelve
-          // columns (rows: room, words, links, room) and the sections run across the canvas.
+        {signposted ? null : inMain ? (
+          // The hero inside <main> (ADR 0093, ADR 0094): the opening links stand in the hero, under the profile's
+          // words; the sections follow with the column's pt-10 and gap-10. Canvas: from layout.work the hero is a grid
+          // of twelve columns (rows: room, words, room) and the sections run across the canvas.
           <Main className="grid grid-cols-1">
-            <div data-desk-hero className="min-w-0 @work:grid @work:grid-cols-12 @work:grid-rows-[1fr_auto_auto_1fr] @work:gap-x-6 @work:pt-20">
+            <div data-desk-hero={desk ? "" : undefined} className={desk ? "min-w-0 @work:grid @work:grid-cols-12 @work:grid-rows-[1fr_auto_1fr] @work:gap-x-6 @work:pt-20" : "min-w-0"}>
               {hero}
               {/* Marks the end of the hero: under the words and the photo from layout.work. */}
-              <div data-poster-sentinel aria-hidden className="@work:col-span-full @work:row-start-5" />
-              {lifted ? <div className="px-creator-gutter pt-10 @prose:px-0 @work:col-span-5 @work:col-start-1 @work:row-start-3 @work:px-0 @work:pt-8">{sectionView(lifted, false)}</div> : null}
+              <div data-poster-sentinel aria-hidden className={desk ? "@work:col-span-full @work:row-start-4" : undefined} />
             </div>
             {/* A page of only its opening links has no body: no empty space above the footer. */}
             {body.length > 0 ? (
-              <div data-desk-body className="grid min-w-0 grid-cols-1 gap-10 px-creator-gutter pt-10 @prose:px-0 @work:gap-24 @work:pt-24">
+              <div data-desk-body={desk ? "" : undefined} className={cn("grid min-w-0 grid-cols-1 gap-10 px-creator-gutter pt-10 @prose:px-0", desk && "@work:gap-24 @work:pt-24")}>
                 {body.map((section) => sectionView(section))}
               </div>
             ) : null}

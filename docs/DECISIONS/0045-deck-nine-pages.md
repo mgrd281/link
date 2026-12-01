@@ -77,3 +77,8 @@ in the gallery and in the hero deck.
 ([0094](0094-creator-page-conversion.md), "Brand colors"): still a light page between two dark ones. Its three deck
 pictures have to be retaken against a production build (`capture-example-shots.mjs concept:elijahbuchan`). The same
 retake also catches his new first view (role, product line, Shop's and the Club's words; 0094, "His page's content").
+
+**Note (2026-12-01).** Every deck page now shows Share in its hero's corner, and the pages whose hero opens with
+links (his, Cristiano's, MrBeast's, Jeff Bezos's, Messi's among them) set Shop or their first link under the
+sentence, before the profiles and the numbers ([0094](0094-creator-page-conversion.md), "The first view"). Their
+pictures need retaking against a production build, with the retake the earlier notes ask for.

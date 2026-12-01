@@ -55,3 +55,8 @@ link needed); videos load only after a tap; ads labelled; month tabs and rails k
 bar over the creator's content; share button built in; Arabic/RTL in every template.
 
 **Status.** Proposed with ADR 0011 — confirm together.
+
+**Note (2026-12-01).** Share no longer lives in the compact bar alone: every Poster hero carries it from the first
+view, and the bar is a named region ([0094](0094-creator-page-conversion.md), "The first view"). The portrait,
+mono and duotone heroes open with the page's actions (name, role, sentence, actions, then the profiles and the
+numbers) when it has opening links or a contact action, under a photo capped by the screen's height.

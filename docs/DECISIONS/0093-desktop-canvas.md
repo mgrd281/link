@@ -18,6 +18,13 @@ scroll padding still applies while the bar is up near the videos. The lead video
 the invite through the first site and the `sites` row to `parseTheme` ([0094](0094-creator-page-conversion.md),
 "Trust and the footer"). His footer now leads to real pages and his card has the alt "{name}, {tagline}".
 
+**Note (2026-12-01).** The hero follows the first-view rule of [0094](0094-creator-page-conversion.md) ("The first
+view"): the opening links now stand inside the words, after the sentence, so the hero's grid has three rows (room,
+words, room) and the words column reads name, role, sentence, Shop, the Club and its code, Share after a hairline,
+the profiles and the numbers (point 6's reading order changes with it). The ambient glow is gone at every width, not
+only from `@work`. Below layout.work the photo is capped at `100svh − 2 × spacing-32` (644 px at 1119 × 900), its
+corners in the template's card radius, Share in its top end corner.
+
 **Context.** The founder asked for creator pages on a computer to keep their design but to be divided for a
 PC, "the same division as the portfolio". Link-in-bio templates keep the phone column (560 px) in the middle
 of any screen, with the portrait blurred behind it: at 1440 × 900 the first screen of Elijah Buchan's page was

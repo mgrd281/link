@@ -90,7 +90,8 @@ describe("social glyphs are uniformly solid", () => {
     const calls = (text: string) => text.match(/<Socials\b[^>]*\/>/g) ?? [];
     expect(calls(source("laufbahn-hero.tsx"))).toHaveLength(1);
     for (const call of calls(source("laufbahn-hero.tsx"))) expect(call).not.toMatch(/\bsolid\b/);
-    expect(calls(source("hero.tsx"))).toHaveLength(3);
+    // The two orders of the photo hero (ADR 0094: a hero that opens with actions sets the profiles after them), plate, statement.
+    expect(calls(source("hero.tsx"))).toHaveLength(4);
     for (const call of calls(source("hero.tsx"))) expect(call).toMatch(/\bsolid\b/);
   });
 

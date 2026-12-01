@@ -90,6 +90,9 @@ export const mediaSizes = {
   half: `${narrow} 50vw, ${px(Math.round(tokens.layout.creator / 2))}`,
   third: `${narrow} 33vw, ${px(Math.round(tokens.layout.creator / 3))}`,
   wide: `${narrow} 100vw, ${px(tokens.layout.content)}`,
+  // The blurred glow behind the column (ADR 0094, audit item 31): blur-ambient leaves no detail, so the smallest
+  // picture does; it asked for one as wide as the screen (3840 px, about 150 KB, to draw a haze).
+  ambient: px(tokens.spacing["24"]),
   // Portfolios: a picture across the canvas, on two thirds of it, on a half and on a third; the
   // hero plate beside the name (seven of twelve columns) and a card of a row to swipe.
   work: canvas(1, "100vw", 1),

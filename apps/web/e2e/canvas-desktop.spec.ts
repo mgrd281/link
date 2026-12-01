@@ -22,6 +22,7 @@ async function measure(page: Page) {
     ({ shop, club }) => {
       const rect = (element: Element | null) => (element ? element.getBoundingClientRect().toJSON() : null) as DOMRect | null;
       const hero = document.querySelector<HTMLElement>("[data-desk-hero]");
+      const corner = document.querySelector("[data-hero-share='corner']");
       return {
         desktop: document.querySelector("[data-desktop]")?.getAttribute("data-desktop") ?? null,
         display: hero ? getComputedStyle(hero).display : null,
@@ -31,6 +32,11 @@ async function measure(page: Page) {
         shop: rect(document.querySelector(shop)),
         club: rect(document.querySelector(club)),
         code: rect(document.querySelector("[data-link-code]")),
+        // Share at the end of the actions, after a hairline (ADR 0094, audit item 36): the row's button and its line.
+        share: rect(document.querySelector("[data-hero-share='row'] button")),
+        rule: rect(document.querySelector("[data-hero-share='row'] > span")),
+        corner: corner ? getComputedStyle(corner).display : null,
+        socials: rect(document.querySelector("[data-desk-hero] ul[data-block='socials']")),
         bar: rect(document.querySelector("[data-privacy-notice='bar']")),
         overflowX: document.documentElement.scrollWidth - window.innerWidth,
       };
@@ -67,6 +73,15 @@ for (const [width, height] of [
     expect(box.code?.top ?? 0).toBeGreaterThanOrEqual((box.club?.bottom ?? Infinity) - 1);
     expect(box.code?.right ?? Infinity).toBeLessThan(box.photo?.x ?? 0);
     if (height >= 900) expect(box.code?.bottom ?? Infinity).toBeLessThanOrEqual(height);
+    // Share closes the actions (audit item 36): under the code, at the column's end after a hairline, 44 px, before
+    // the profiles; the photo's corner holds none here.
+    expect(box.share?.top ?? 0).toBeGreaterThanOrEqual((box.code?.bottom ?? Infinity) - 1);
+    expect(Math.round(box.share?.width ?? 0)).toBe(44);
+    expect(Math.round(box.share?.height ?? 0)).toBe(44);
+    expect(Math.abs((box.share?.right ?? 0) - (box.shop?.right ?? Infinity))).toBeLessThanOrEqual(1);
+    expect(box.rule?.right ?? Infinity).toBeLessThan(box.share?.x ?? 0);
+    expect(box.socials?.top ?? 0).toBeGreaterThanOrEqual((box.share?.bottom ?? Infinity) - 1);
+    expect(box.corner).toBe("none");
     expect(box.bar).toBeNull();
     // The name stands on one line.
     expect(box.name?.height ?? Infinity).toBeLessThan(110);
@@ -145,14 +160,27 @@ test("Arabic: mirrored, the photo on the left", async ({ page }) => {
   expect(box.shop?.x ?? 0).toBeGreaterThan(box.photo?.right ?? Infinity);
 });
 
-test("below layout.work the page is the column it always was", async ({ page }) => {
+test("below layout.work the page is the column, its photo capped, no glow, Share in the photo's corner", async ({ page }) => {
   await page.setViewportSize({ width: 1119, height: 900 });
   await page.goto(PATH("en"));
   const box = await measure(page);
   expect(box.display).toBe("block");
   expect(Math.round(box.photo?.width ?? 0)).toBe(560);
-  // The portrait's ambient glow is still behind the column there.
-  await expect(page.locator("[data-desktop] > div[aria-hidden]").first()).toBeVisible();
+  // 4:5 would be 700 px; a hero that opens with actions is never taller than the screen less 2 × spacing-32
+  // (ADR 0094, audit item 1).
+  expect(Math.round(box.photo?.height ?? 0)).toBe(900 - 256);
+  expect(box.shop?.bottom ?? Infinity).toBeLessThanOrEqual(900);
+  // No ambient glow on a canvas page at any width (audit item 31).
+  await expect(page.locator("[data-desktop] > div[aria-hidden]")).toHaveCount(0);
+  await expect(page.locator("img.blur-ambient")).toHaveCount(0);
+  // Share stands in the photo's top end corner, below the preview's label (audit item 36).
+  expect(box.corner).toBe("block");
+  const share = page.getByRole("button", { name: "Share page" });
+  await expect(share).toHaveCount(1);
+  const corner = await share.boundingBox();
+  const label = await page.locator("[data-preview-badge]").boundingBox();
+  expect(corner?.y ?? 0).toBeGreaterThanOrEqual((label?.y ?? 0) + (label?.height ?? Infinity));
+  expect(Math.round((corner?.x ?? 0) + (corner?.width ?? 0))).toBe(Math.round((box.photo?.right ?? 0) - 20));
 });
 
 test("on a phone every video is the shelf's small card and the rows scroll, as in the column", async ({ page }) => {
@@ -165,7 +193,7 @@ test("on a phone every video is the shelf's small card and the rows scroll, as i
   await expect(page.getByRole("region", { name: "Shorts, scrollable row" })).toHaveCount(1);
 });
 
-test("Tab reaches the socials, Shop, the Club and its code before the sections", async ({ page }) => {
+test("Tab reaches Shop, the Club and its code, Share and the socials before the sections", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH("en"));
   const shop = page.locator(SHOP);
@@ -179,6 +207,13 @@ test("Tab reaches the socials, Shop, the Club and its code before the sections",
   // The button that copies the Club's code comes right after the Club (ADR 0094).
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Copy code WELCOME10", exact: true })).toBeFocused();
+  // Then Share, at the end of the actions (audit item 36), then the profiles to follow (audit item 1).
+  await page.keyboard.press("Tab");
+  await expect(page.locator("[data-hero-share='row'] button")).toBeFocused();
+  for (const name of ["Instagram", "TikTok", "YouTube"]) {
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[data-desk-hero]").getByRole("link", { name, exact: true })).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   await expect(page.locator("[data-desk-body] a").first()).toBeFocused();
 });

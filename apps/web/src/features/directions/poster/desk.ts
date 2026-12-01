@@ -17,13 +17,23 @@ const CANVAS_HEROES: ReadonlySet<HeroStyle> = new Set<HeroStyle>(["portrait", "m
 export const canvasDesktop = (layout: DrawnLayout): boolean =>
   layout.desktop === "canvas" && layout.canvas === "column" && layout.headings !== "signpost" && CANVAS_HEROES.has(layout.hero);
 
+/**
+ * A hero that opens with the page's actions (ADR 0094, audit item 1): the portrait, mono and duotone heroes (the
+ * canvas's own) set the page's opening links (`profileLinks`) and its contact action under the profile's words, so
+ * that on a phone the first view holds something to tap: the name, the role, the line about the work, the actions,
+ * then the profiles and the numbers, under a photo never taller than the screen allows. Every other hero keeps its
+ * own order. The renderer also needs a photo (without one the hero is the monogram).
+ */
+export const opensWithActions = (layout: DrawnLayout): boolean => layout.headings !== "signpost" && CANVAS_HEROES.has(layout.hero);
+
 /** At most this many links stand under the profile's words. */
 export const HERO_LINKS = 3;
 
 /**
  * The links that open the page (its untitled first section) when they are plain links only, one to
- * `HERO_LINKS` of them: on a canvas page they stand under the profile's words, beside the photo, so the
- * page's primary action is in the first view. Anything else stays with the sections.
+ * `HERO_LINKS` of them: on a hero that opens with actions (`opensWithActions`) they stand under the profile's
+ * words (beside the photo on a canvas page), so the page's primary action is in the first view. Anything else
+ * stays with the sections.
  */
 export function profileLinks(sections: readonly PosterSection[]): PosterSection | undefined {
   const first = sections[0];

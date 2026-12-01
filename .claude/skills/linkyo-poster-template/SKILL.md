@@ -59,6 +59,18 @@ and motion as layout options).
   never put a control inside a link. It is the spot's place (`bg-creator-spot` + `text-creator-spot-fg` +
   `border-creator-line-strong`).
 
+## The first view (ADR 0094)
+
+- The portrait, mono and duotone heroes open with the page's actions (`opensWithActions` in `poster/desk.ts`, the
+  renderer's `opening`): with opening links (`profileLinks`) or a contact action, the photo is capped at
+  `100svh − 2 × spacing-32` and the words read name, role, sentence, actions, then profiles and numbers; the hero stands
+  in `<main>`. A new hero treatment either joins that set (and is measured at 360 × 640 to 768 × 1024 in three languages,
+  `e2e/hero-first-view-app.spec.ts`) or keeps its own order.
+- Every hero carries Share: a photo hero in its top end corner (the header's last child, `top-16` under a label laid
+  over it), a hero whose words open the page after its action as `HeroShare` (a hairline, then the button). Never in the
+  profiles' row. The compact bar is a named region (`creator.quickAccess`).
+- The column's ambient glow asks for `mediaSizes.ambient` (96 px); a canvas page has none.
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

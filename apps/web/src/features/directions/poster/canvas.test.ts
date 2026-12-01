@@ -57,13 +57,30 @@ describe("canvas desktop on Elijah Buchan's page", () => {
         expect(index, needle).toBeGreaterThan(-1);
         return index;
       };
-      // The name, Shop and the Club stand in the hero's grid, before the sections.
-      const order = [at("<main"), at("data-desk-hero"), at("<h1"), at('href="https://buchan.store/"'), at(CLUB[locale]), at("data-desk-body"), at(FIRST_SECTION[locale])];
+      // The name, Shop and the Club stand in the hero's grid, then Share after a hairline, the profiles and the
+      // numbers (ADR 0094, audit items 1 and 36), before the sections.
+      const order = [
+        at("<main"),
+        at("data-desk-hero"),
+        at("<h1"),
+        at('href="https://buchan.store/"'),
+        at(CLUB[locale]),
+        at('data-hero-share="row"'),
+        at('href="https://www.instagram.com/elijah_buchan/"'),
+        at("<dl"),
+        at('data-hero-share="corner"'),
+        at("data-desk-body"),
+        at(FIRST_SECTION[locale]),
+      ];
       expect([...order].sort((a, b) => a - b)).toEqual(order);
-      // The hero: a subgrid of twelve columns, the photo in the last six; the ambient blur gives way.
+      // The hero: a subgrid of twelve columns and three rows, the photo in the last six. No ambient glow at any
+      // width (audit item 31); the corner's Share gives way to the row's from layout.work.
       expect(html).toContain("@work:grid-rows-subgrid");
+      expect(html).toContain("@work:grid-rows-[1fr_auto_1fr]");
       expect(html).toContain("@work:col-span-6 @work:col-start-7");
-      expect(html).toContain("@prose:block @work:hidden");
+      expect(html).not.toContain("blur-ambient");
+      expect(html).toContain('data-hero-share="row" class="w-full min-w-0 items-center gap-4 hidden @work:flex"');
+      expect(html).toMatch(/data-hero-share="corner" class="[^"]*@work:hidden/);
       // Sections under a hairline, numbered from layout.work.
       expect(html).toContain("@work:border-t @work:border-creator-line");
       expect(html).toMatch(/@work:inline">01<\/span>/);
@@ -109,6 +126,10 @@ describe("canvas desktop on Elijah Buchan's page", () => {
     expect(html).not.toContain("data-desk-hero");
     expect(html).not.toContain("@work:grid-rows-subgrid");
     expect(html).not.toContain("@work:hidden");
-    expect(html.indexOf("</header>")).toBeLessThan(html.indexOf('href="https://buchan.store/"'));
+    // The column's hero opens with his actions (ADR 0094, audit item 1): Shop inside it, in <main>.
+    expect(html.indexOf("<main")).toBeLessThan(html.indexOf("<header"));
+    expect(html.indexOf('href="https://buchan.store/"')).toBeLessThan(html.indexOf("</header>"));
+    // And it keeps the column's ambient glow, at the smallest picture (audit item 31).
+    expect(html).toMatch(/sizes="96px"[^>]*class="[^"]*blur-ambient|class="[^"]*blur-ambient[^"]*"[^>]*sizes="96px"/);
   });
 });

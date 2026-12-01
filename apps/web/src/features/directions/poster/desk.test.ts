@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { elijahEn } from "@/features/previews/elijah";
 
-import { brandColumns, canvasDesktop, deskSpan, galleryDesk, HERO_LINKS, isCanvasMedia, productColumns, profileLinks, videoDesk } from "./desk";
+import { brandColumns, canvasDesktop, deskSpan, galleryDesk, HERO_LINKS, isCanvasMedia, opensWithActions, productColumns, profileLinks, videoDesk } from "./desk";
 import { groupSections } from "./sections";
 
 const NOW = new Date("2026-11-30T12:00:00Z");
@@ -17,6 +17,13 @@ describe("canvas desktop (ADR 0093)", () => {
     // Their own heroes or canvases: the key reads as the column there.
     for (const template of ["studio", "aura", "signal", "bloom", "marquee", "folio", "werkbogen", "tiefdruck", "laufbahn", "leuchttisch", "grundriss", "logbuch"]) expect(canvas(template), template).toBe(false);
     expect(canvasDesktop(resolveCreatorTheme({ template: "atelier" }).layout)).toBe(false);
+  });
+
+  it("opens with the page's actions on the portrait, mono and duotone heroes at every width (ADR 0094, audit item 1)", () => {
+    const opens = (template?: string) => opensWithActions(resolveCreatorTheme(template ? { template: template as never } : {}).layout);
+    // The canvas's own heroes, with or without the canvas key; the default look is a portrait.
+    for (const template of ["atelier", "nocturne", "daylight", "mono", "pulse", undefined]) expect(opens(template), template).toBe(true);
+    for (const template of ["studio", "aura", "signal", "bloom", "marquee", "folio", "werkbogen", "tiefdruck", "laufbahn", "leuchttisch", "grundriss", "logbuch"]) expect(opens(template), template).toBe(false);
   });
 
   it("sets the page's opening links under the profile: one to three plain links, nothing else", () => {

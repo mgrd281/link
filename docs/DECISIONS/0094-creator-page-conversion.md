@@ -399,3 +399,91 @@ promo codes and code samples (`apps.tsx`, `code-box.tsx`).
   beside the photo, under the Club, and its button next in the Tab order).
 - Not done here: the badge field stays for other uses; example pages that put a code in a title (LOU15, MAYA15 and
   others) keep their words until each is given the field.
+
+## The first view (audit items 1, 36 and 31)
+
+**Context.** On every phone Shop started at 718 px (719 in Arabic), whatever the screen's height: the hero's photo
+was a fixed 4:5 (488 px at 390 wide), then came the name, a role on two lines, the numbers, the sentence and the
+social icons with 40 px of air, and only then the page's opening links. An in-app browser leaves about 610 to 670 px,
+so the first view held a face, three numbers and three ways back to the app the visitor came from. At 768 × 1024 Shop
+started at 995. Share lived only in the compact bar, `visibility: hidden` until the hero had gone: Tab skipped it,
+Shift+Tab hid the bar again, and the accessibility tree at load had no Share at all (WCAG 2.1.1). On tablets a 64 px
+blur of the portrait at 0.64 drew a grey halo around his page, which reads as a shadow on a page that has none, and
+it asked for the 3840 px picture (about 150 KB) to draw a haze; the photo's corners were a fixed 28 px against the
+6 px of everything else.
+
+**Decision.**
+
+1. **A hero that opens with actions, for every creator** (`opensWithActions`, `poster/desk.ts`; the renderer and
+   `PosterHero` with `opening`). The portrait, mono and duotone heroes (Nocturne, Daylight, Pulse, Atelier, Mono and
+   the default look), with a photo and without signposts, when the page opens with one to three plain links
+   (`profileLinks`) or has a contact action (`HeroActions`), in every language:
+   - **The photo** stays 4:5 but is never taller than `100svh − 2 × spacing-32`
+     (`max-h-[calc(100svh-2*var(--spacing-32))]`, so `min(1.25 × column width, 100svh − 256 px)`). `svh`, not `dvh`:
+     the height does not jump while an in-app browser folds its bars. It crops around its focal point. The rule holds
+     below layout.work and, on column pages, at every width (the column goes on there); a canvas page has its own
+     from layout.work.
+   - **The order:** the name, the role, the sentence (the line about the work), the contact action and the opening
+     links, then the profiles and under them the numbers. The words set their own spacing (`gap-0`): spacing 2
+     before the role, 3 before the sentence, 6 before the actions (instead of the body's `pt-10`), 3 between them, 6
+     before the profiles, 3 (and the numbers' own 1) before the numbers. Two group gaps instead of five uneven ones.
+   - **The hero stands inside `<main>`**, as a canvas page's does, so a landmark jump never skips Shop; the links are
+     not drawn again in the body. The compact bar and Linkyo's dock follow the hero's end, now after the links.
+   - **Everything else keeps its hero:** a page without opening links or a contact action (the music sample), and
+     every other hero (cinema, halo, inset, frame, arch, logo, the portfolio heroes), even with opening links.
+   - The role line takes no letter-spacing and no capitals on Arabic pages (`rtl:tracking-normal rtl:normal-case`),
+     in both orders.
+   - **Measured** on Elijah's page (Chromium, fonts loaded, the preview's label over the photo, no privacy bar at
+     load), the bottom of Shop: 360 × 640 en 552, de 601, ar 574; 375 × 667 582, 609, 603; 390 × 664 581, 581, 582;
+     390 × 844 660, 660, 662; 768 × 1024 938, 938, 913; 1024 × 768 750, 750, 725. Every one inside its screen.
+2. **Share, always there, on every Poster page that offers it** (`ShareButton` with `heroShareButton`: 44 px, the
+   page's own solid fill `bg-creator-bg`, a hairline `border-creator-line`, the template's `rounded-creator-button`).
+   - **Photo heroes** (portrait, mono, duotone, logo, cinema, the monogram, halo, inset, frame, arch): in the hero's
+     top end corner, a gutter from both edges (`end-creator-gutter`, mirrored on Arabic pages), as the `<header>`'s
+     last child, so after the `<h1>` in the page's order. Tab reaches it at load after the hero's own links (label,
+     Shop, the Club, its code, the profiles, Share). Under a label laid over the hero (a preview's or an example's
+     pill, 12 to 54 px) it stands lower (`top-16`, 64 to 108 px), so nothing overlaps. Folio's wide picture keeps it
+     at its corner from layout.work (`@work:end-0`).
+   - **Where words open the page** (plate, statement, strip, title block, README) their top corner holds the role
+     line's portrait, the title block's frame or the name bar, so a 44 px button there would cover something.
+     `HeroShare` sets it in the flow instead: a hairline, then the button at the line's end, right after the action
+     (inside the title block's last cell on Grundriss). **The canvas** does the same from layout.work, after Shop,
+     the Club and its code: the corner's Share is `display: none` there and the row's below it, so the
+     accessibility tree holds one Share at a time.
+   - The profiles' row stays a row of profiles to follow. Laufbahn keeps its own Share (its hero, its bar).
+   - **The compact bar is a named landmark:** `<section aria-label>` "Quick access" / "Schnellzugriff" / "وصول سريع"
+     (`creator.quickAccess`). While hidden it is out of the accessibility tree with everything in it, so no empty
+     region is announced at load.
+3. **Tablets** (audit item 31).
+   - **No ambient glow on a canvas page at any width** (it was hidden from layout.work only). The cap of point 1
+     gives the tablet its first view.
+   - **Other pages' glow asks for the smallest picture:** `mediaSizes.ambient` = 96 px (spacing 24); under
+     `blur-ambient` no detail is left to lose, so a 96 to 256 px file replaces the 3840 px one.
+   - **The hero picture's top corners** on the column take the template's card radius (`@prose:rounded-t-creator-card`
+     instead of `@prose:rounded-t-xl`) on the portrait, mono, duotone, cinema and logo heroes.
+4. **The canvas desktop keeps the same order** (ADR 0093): the hero's grid has three rows (room, words, room); the
+   words column holds the name, the role, the sentence, Shop, the Club and its code, Share after its hairline, the
+   profiles and the numbers, beside the photo, level with its middle.
+
+**Consequences.**
+
+- `markup-golden.json`: 300 of 310 fingerprints changed (music 48, portfolio 48, example 80, preview 124): every
+  page that is not Laufbahn's for Share, the bar's landmark and the header's `relative`; 102 of them (portfolio 15:
+  the portfolio sample in the five templates above, through its contact action; example 33; preview 54, his three
+  pages and the concept pages among them) also for the hero that opens with actions. The ten Laufbahn pages stayed.
+  A probe dumped the whole markup of every page before and after: on the 208 pages (of the probe's 313, his canvas
+  render included) whose hero does not open with actions, undoing the bar's tag, Share, the header's `relative`, the
+  radius, the glow's `sizes`, the Arabic role line and the title block's action cell gives back the earlier markup
+  byte for byte, so nothing else moved there.
+- Tests: `hero-first-view.test.ts` (the order and the spacing in de, en and ar, a contact action, pages and heroes
+  that keep theirs, Share per template, its corner and its place under a label, the bar's names, the glow's size,
+  the radius), `desk.test.ts` (`opensWithActions`), `canvas.test.ts`, `link-icons.test.ts`; e2e: the new
+  `hero-first-view-app.spec.ts` (Shop inside the first view at the five sizes in three languages, the photo's cap and
+  the order, Share in the corner at load, named, by Tab, mirrored, under the label, the bar as a region, axe, an
+  example's first link, the sample's full photo, the glow's size) and `canvas-desktop.spec.ts` (Share after the code
+  and before the profiles, the Tab order, no glow and the capped photo at 1119 × 900).
+- Not done here: a landscape phone (844 × 390) gets a band of photo 134 px high, with Shop inside the view (item 34,
+  P3, would add a token for a minimum). A name the estimate fits too large still breaks onto two lines (Lukas Weber
+  at 360 px in the `tech` face), which pushes that example's first link to 673 px at 360 × 640; it fits at 390 × 664.
+  The hero deck's pictures of the concept pages and the template picker's captures (ADR 0045, `template-previews`)
+  show the earlier hero until they are retaken against a production build.

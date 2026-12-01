@@ -9,7 +9,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { MediaImage, mediaSizes, Monogram } from "../shared/creator-kit";
 import { HeroMotion } from "../shared/motion";
 import { ltrIslands } from "../shared/ltr-islands";
-import { aiText, HeroActions, Name, Socials, Stats, StatusLine } from "./hero";
+import { aiText, HeroActions, HeroShare, Name, Socials, Stats, StatusLine } from "./hero";
 import { ratioOf } from "./justified";
 import { HeroLive } from "./live";
 import { plateFrame } from "./projects";
@@ -28,7 +28,8 @@ import { displayStyle, pageSide } from "./styles";
  *   line, the sentence and the action; beside them, a monospace list of facts (stack, place,
  *   availability, repositories) drawn from the page's own blocks, never typed twice.
  *
- * No picture carries text; nothing moves (the three looks are calm).
+ * No picture carries text; nothing moves (the three looks are calm). Share stands after the action, after a hairline
+ * (`HeroShare`, ADR 0094): their words open the page, so no photo corner holds it.
  */
 
 type Profile = Page["profile"];
@@ -106,6 +107,7 @@ export function StripHero(props: HeroProps & { strip?: ReactNode }): ReactNode {
         ) : null}
         <div className="grid w-full min-w-0 justify-items-start gap-5 @work:col-span-5 @work:col-start-8">
           {actionsOf(props, true)}
+          <HeroShare title={profile.displayName} />
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
           {socials ? <Socials block={socials} plain={plain} start solid balance /> : null}
         </div>
@@ -182,7 +184,11 @@ export function TitleBlockHero(props: HeroProps & { plate?: ReactNode }): ReactN
             ) : null}
           </dl>
         ) : null}
-        {actions ? <div className="p-4 @prose:p-5">{actions}</div> : null}
+        {/* The action, then Share after a hairline (ADR 0094, audit item 36). */}
+        <div className="grid gap-4 p-4 @prose:p-5">
+          {actions}
+          <HeroShare title={profile.displayName} />
+        </div>
       </div>
       {picture ? <div className="min-w-0 @work:col-span-7 @work:col-start-6 @work:row-span-2 @work:row-start-1">{picture}</div> : null}
       {profile.bio || profile.stats?.length || socials ? (
@@ -252,6 +258,7 @@ export function ReadmeHero(props: HeroProps & { tools?: BlockOf<"tools"> | undef
           </p>
         ) : null}
         {actionsOf(props, false)}
+        <HeroShare title={profile.displayName} />
         {socials ? <Socials block={socials} plain={plain} start solid balance /> : null}
       </div>
       {facts || profile.stats?.length ? (
