@@ -10,7 +10,7 @@ import { Sheet } from "@/features/app/sheet";
 import { Panel, Screen } from "@/features/app/screen";
 import { useNow } from "@/features/directions/poster/live";
 import { moderationTeam, useModerationTarget, useReports, useYearCounts } from "@/features/moderation/team";
-import { DECISIONS, dueAt, GROUNDS, LIMITS, overdue, PURGE_DAYS, REPORT_SLA_HOURS, type DecideError, type Decision, type Ground, type Report } from "@/features/moderation/types";
+import { DECISIONS, dueAt, GROUNDS, LIMITS, MEDIA_KIT_TARGET, overdue, PURGE_DAYS, REPORT_SLA_HOURS, type DecideError, type Decision, type Ground, type Report } from "@/features/moderation/types";
 import { Link } from "@/i18n/navigation";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -152,17 +152,21 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
             ) : blocks.length === 0 ? (
               <p className="text-small text-fg-secondary">{t("dialog.blockNone")}</p>
             ) : (
-              blocks.map((item) => (
-                <Choice
-                  key={item.id}
-                  name={blockName}
-                  value={item.id}
-                  checked={block === item.id}
-                  onChange={() => setBlock(item.id)}
-                  disabled={item.hidden}
-                  label={item.hidden ? t("dialog.blockHidden", { label: item.label }) : item.visible ? item.label : t("dialog.blockOff", { label: item.label })}
-                />
-              ))
+              blocks.map((item) => {
+                // The media kit is not a block: the console names it in its own words (ADR 0095).
+                const label = item.id === MEDIA_KIT_TARGET ? t("dialog.mediaKit") : item.label;
+                return (
+                  <Choice
+                    key={item.id}
+                    name={blockName}
+                    value={item.id}
+                    checked={block === item.id}
+                    onChange={() => setBlock(item.id)}
+                    disabled={item.hidden}
+                    label={item.hidden ? t("dialog.blockHidden", { label }) : item.visible ? label : t("dialog.blockOff", { label })}
+                  />
+                );
+              })
             )}
           </fieldset>
         ) : null}

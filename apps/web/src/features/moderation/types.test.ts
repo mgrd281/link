@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { NO_IMAGE, pageSchema } from "@linkyo/blocks";
 import { describe, expect, it } from "vitest";
 
-import { DECISIONS, dueAt, GROUNDS, LIMITS, overdue, PURGE_DAYS, REPORT_CATEGORIES, REPORT_SLA_HOURS } from "./types";
+import { SAMPLES } from "./sample";
+import { DECISIONS, dueAt, GROUNDS, LIMITS, MEDIA_KIT_LABEL, MEDIA_KIT_TARGET, overdue, PURGE_DAYS, REPORT_CATEGORIES, REPORT_SLA_HOURS } from "./types";
 
 const migration = readFileSync(join(process.cwd(), "../../supabase/migrations/20261128100000_reports.sql"), "utf8");
+const kitMigration = readFileSync(join(process.cwd(), "../../supabase/migrations/20261201100000_media_kit.sql"), "utf8");
 const quoted = (values: readonly string[]) => values.map((value) => `'${value}'`).join(", ");
 
 describe("the contract matches the migration (20261128100000_reports.sql)", () => {
@@ -31,6 +34,28 @@ describe("the contract matches the migration (20261128100000_reports.sql)", () =
     expect(migration).toContain("revoke execute on function public.submit_report(text, text, text, boolean, text, text, text, text) from public, anon, authenticated;");
     expect(migration).toContain("revoke all on public.reports from anon;");
     expect(migration).toContain("using (public.has_permission('reports.manage'))");
+  });
+});
+
+describe("the media kit as a moderation target (20261201100000_media_kit.sql, ADR 0095)", () => {
+  it("has the same id and label as in the database: listed after the blocks, hidden like one, left out for visitors", () => {
+    expect(kitMigration).toContain(`'id', '${MEDIA_KIT_TARGET}', 'type', 'mediaKit', 'label', '${MEDIA_KIT_LABEL}'`);
+    expect(kitMigration).toContain(`if target_block = '${MEDIA_KIT_TARGET}' then`);
+    expect(kitMigration).toContain(`select '${MEDIA_KIT_LABEL}' into label`);
+    expect(kitMigration).toContain(`and d.block_id = '${MEDIA_KIT_TARGET}'`);
+  });
+
+  it("is an id no block can carry", () => {
+    const profile = { username: "mila", displayName: "Mila", bio: "", avatar: { src: NO_IMAGE, alt: "" }, locale: "de" };
+    const block = { id: MEDIA_KIT_TARGET, type: "text", text: "Hallo" };
+    expect(pageSchema.safeParse({ profile, blocks: [block] }).success).toBe(false);
+    expect(pageSchema.safeParse({ profile, blocks: [{ ...block, id: "about" }] }).success).toBe(true);
+  });
+
+  it("appears in the demo as the database lists it: after the page's blocks", () => {
+    const withKit = SAMPLES.flatMap((sample) => (sample.target?.blocks.some((block) => block.id === MEDIA_KIT_TARGET) ? [sample.target] : []));
+    expect(withKit).toHaveLength(1);
+    expect(withKit[0]?.blocks.at(-1)).toEqual({ id: MEDIA_KIT_TARGET, type: "mediaKit", label: MEDIA_KIT_LABEL, visible: true, hidden: false });
   });
 });
 

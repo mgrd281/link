@@ -216,3 +216,89 @@ comment (read on 29 Nov 2026), switched on for the preview (`/<l>/p/elijahbuchan
 **Verified (P1).** `pnpm --filter @linkyo/blocks test` and `typecheck`; the web tests of the touched areas
 (creator, site reducer, import, settings, previews, lib, proxy) and the full web Vitest suite; the poster markup
 golden unchanged; ESLint on every touched file; `pnpm check:tokens`.
+
+## Privacy and moderation (P2)
+
+### The database strips a kit that is not public
+
+`public_page(handle)` is the one function the publishable key may call for a page, and that key ships in every
+browser bundle: anyone can call it for any address, past the app. So the privacy line is in SQL, and
+`toPublicPage` (P1) is the second line, never the only one.
+
+`supabase/migrations/20261201100000_media_kit.sql` (one migration, no table, no column) replaces `public_page`
+with the body of `20261128100000_reports.sql` and one change: `profile.mediaKit` stays in the answer only while
+all three hold, and is removed otherwise, with every figure, rate, audience share and address in it.
+
+1. **Its owner switched it on:** `on` is the JSON boolean `true`. Absent, `false` or the word `"true"` is off,
+   as the app's schema reads it.
+2. **The page is not paused:** `profile.visibility.paused` is not `true`.
+3. **The team has not hidden it:** no `hide_block` decision for `profile.mediaKit` is in force.
+
+A kit that is not an object (a string, a list) is removed as well: it cannot be read as a kit, and whatever it
+holds stays private. A page without a kit is passed on untouched (the kit is looked up first, so the page is not
+rewritten and `#-` never meets a `profile` that is not an object). The answer keeps its four keys; the block
+filter, the legal notice and the offline check are unchanged. The creator's own row and its history
+(`site_versions`) keep the kit: only visitors miss it.
+
+### The team can hide a kit like a block
+
+The kit is not a block, so it gets a pseudo-target: `profile.mediaKit`. No block can carry that id: `pageSchema`
+refuses block ids that start with `profile.` (P1).
+
+- **`admin_moderation_target`** lists the kit after the page's blocks whenever the stored page has a kit object,
+  on or off: `{id: "profile.mediaKit", type: "mediaKit", label: "Media-Kit", visible: <on>, hidden}`. `visible`
+  is the owner's switch (`false` when it was never set), as it is for a block.
+- **`admin_moderate('hide_block', …, 'profile.mediaKit')`** finds the kit while the stored page has a kit object
+  and labels the decision `Media-Kit`; without a kit it is `blockNotFound`, and a second time `alreadyDone`, as
+  for a block. The function is copied whole from its newest definition (`20261128100000_reports.sql`) with only
+  this branch added; the three bodies were diffed against the earlier ones before the commit.
+- **What a hidden kit means:** visitors get no kit, the page and its blocks stay online. Hiding a block leaves
+  the kit alone. A kit hidden while off stays hidden when its owner switches it on. Lifting the decision
+  (`admin_lift_moderation`) brings it back. Taking the page offline or suspending the account takes the kit
+  with it, as before (`public_page` answers null).
+- **The cache:** the moderation route drops `/u/<name>/media-kit` and its link preview with the page
+  (`creatorPaths`, P1), so a hidden kit is gone on the next visit.
+- **Names, translated.** The database stores the label `Media-Kit` (the decision and the activity log). The
+  console's decision sheet names the kit row with `admin.reports.dialog.mediaKit` in the console's language. The
+  statement of reasons names it with `email.statement.mediaKit` in the creator's language: `decide.ts` passes
+  `target: "mediaKit"` when a `hide_block` names `MEDIA_KIT_TARGET` (`features/moderation/types.ts`), so an
+  English creator reads "we hid the content “Media kit” on your page …". A block that only carries the same name
+  keeps its own. The queue's outcome line and the lift dialog show the stored label, as they do for every block:
+  they read `admin_reports`, which carries a decision's label, not its target id.
+- **Demo:** the sample page `studio-wellen` has a kit row (`features/moderation/sample.ts`), so the demo console
+  shows and hides it as the database would. `team.ts` needs no change: its demo decision reads the row like a
+  block's.
+- **The creator's side:** `my_moderation()` already answers `blockId: "profile.mediaKit"`; the dashboard can say
+  so from P6 on.
+
+### Before real accounts go live
+
+1. Apply `20261201100000_media_kit.sql` to the hosted project, after the local-only migrations before it. Then
+   check, read-only: `select prosrc like '%{profile,mediaKit}%' from pg_proc where oid =
+   'public.public_page(text)'::regprocedure;` answers `true`.
+2. Run the reserved-address query in the P1 section above (one copy of it) and handle each row there.
+3. The lawyer list and the manual print check follow with P7.
+
+### Deviations from the specification (P2)
+
+- **The demo's kit row** is in `features/moderation/sample.ts`, where the demo's targets live, not in `team.ts`.
+- **Added:** the contract constants `MEDIA_KIT_TARGET` and `MEDIA_KIT_LABEL` (`features/moderation/types.ts`),
+  which `types.test.ts` compares with the migration, as it does for the reports migration; a demo e2e case in
+  `e2e/reports-app.spec.ts` (the sheet offers the kit last, in the console's words, and hides it); a note in the
+  `linkyo-supabase` skill on replacing functions and on what `public_page` strips.
+- **`public_page` passes a page without a kit untouched** before it tests the three conditions (the spec's
+  `case` had two branches): no rewrite of every page, and no `#-` through a `profile` that is not an object
+  (that raises an error on a list; `sites_guard` makes such a profile impossible today, and the guard costs
+  nothing).
+- **`visible` is `coalesce(on = true, false)`,** so a kit without a switch reads `false`, never null.
+- **`pnpm db:types` itself was not run:** it calls `prettier --write`, which this run does not use. Instead the
+  types were generated raw from the local database before and after this migration: identical; and the
+  committed `database.types.ts` equals the generated types, formatting aside.
+
+**Verified (P2).** `pnpm db:start`, `pnpm db:reset`, `pnpm db:test` (10 files, 987 tests, 48 of them in
+`media_kit.test.sql`; `public_pages.test.sql` and `reports.test.sql` unchanged and green), `pnpm db:lint` (no
+errors); the new test run against the three old function bodies fails (12 failed assertions, then
+`blockNotFound`), so it tests the change. Vitest for moderation, admin, e-mail and messages; the poster markup
+golden unchanged; `pnpm --filter @linkyo/web typecheck`; ESLint on every touched file; `pnpm check:tokens`;
+`e2e/reports-app.spec.ts` on desktop and mobile (the demo cases, the new one included; the `@real` cases need a
+real-accounts build and were skipped).

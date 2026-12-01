@@ -65,6 +65,13 @@ describe("the statement of reasons (Art. 17 DSA)", () => {
     expect(statement("en", { action: "unpublish" }).subject).toBe("Your Linkyo page is offline");
   });
 
+  it("names a hidden media kit in the creator's language, whatever label the database gave it (ADR 0095)", () => {
+    expect(statement("en", { target: "mediaKit", blockLabel: "Media-Kit" }).text).toContain("we hid the content “Media kit” on your page linkyo.app/mila from visitors");
+    expect(statement("de", { target: "mediaKit", blockLabel: null }).text).toContain("den Inhalt „Media-Kit“ auf deiner Seite linkyo.app/mila");
+    expect(statement("ar", { target: "mediaKit", blockLabel: "Media-Kit" }).text).toContain("أخفينا المحتوى «الملف الإعلامي» على صفحتك");
+    expect(statement("en", { target: "mediaKit" }).subject).toBe("Content on your Linkyo page is hidden");
+  });
+
   it("is written in the creator's language, Arabic right to left", () => {
     const mail = statement("ar");
     expect(mail.html).toContain('dir="rtl"');
@@ -113,6 +120,7 @@ describe("the team digest (A-17)", () => {
       statement(locale),
       statement(locale, { action: "unpublish", ground: "terms" }),
       statement(locale, { action: "suspend", reportedAt: null }),
+      statement(locale, { target: "mediaKit", blockLabel: "Media-Kit" }),
       reportReceipt({ to: "a@example.com", locale, page: "mila", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", receivedAt: decidedAt }, t),
       ...(["hide_block", "unpublish", "suspend", "dismiss"] as const).map((decision) =>
         reportDecision({ to: "a@example.com", locale, page: "mila", id: "7c9e6679-7425-40de-944b-e07fc1f90ae7", receivedAt: decidedAt, decision, reason: "Nothing to restrict here.", contact: "team@example.com" }, t),

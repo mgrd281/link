@@ -4681,6 +4681,7 @@
         "blockNone": "Diese Seite hat keinen Inhalt, der sich ausblenden lässt.",
         "blockHidden": "{label} (schon ausgeblendet)",
         "blockOff": "{label} (vom Creator ausgeschaltet)",
+        "mediaKit": "Media-Kit",
         "loading": "Die Seite wird geladen …",
         "ground": "Grundlage",
         "reason": "Begründung für den Creator",
@@ -5252,6 +5253,7 @@
         "unpublish": "Wir haben deine Seite {page} am {date} für Besucher offline genommen, überall und bis wir die Entscheidung aufheben. Dein Konto bleibt bestehen, und du kannst dich weiter anmelden.",
         "suspend": "Wir haben dein Konto am {date} gesperrt. Deine Seite {page} ist offline, und du kannst dich nicht anmelden, bis wir die Sperre aufheben."
       },
+      "mediaKit": "Media-Kit",
       "whyTitle": "Warum",
       "fromReport": "Anlass war eine Meldung, die am {date} bei uns einging. Wer gemeldet hat, nennen wir nicht. Das haben wir festgestellt:",
       "ownFinding": "Anlass war eine eigene Prüfung unseres Teams. Das haben wir festgestellt:",

@@ -17,6 +17,8 @@ export interface StatementOfReasonsData {
   action: Restriction;
   /** The hidden block's name (hide_block only). */
   blockLabel?: string | null | undefined;
+  /** What was hidden when it is not a block: the media kit, named in the creator's language, not by `blockLabel`. */
+  target?: "mediaKit" | undefined;
   ground: Ground;
   /** The facts and circumstances, as the team wrote them. */
   reason: string;
@@ -37,7 +39,7 @@ export interface StatementOfReasonsData {
  */
 export function statementOfReasons(data: StatementOfReasonsData, t: EmailT): EmailMessage {
   const { locale } = data;
-  const block = data.blockLabel?.trim() ?? "";
+  const block = data.target === "mediaKit" ? t("email.statement.mediaKit") : (data.blockLabel?.trim() ?? "");
   const values = { page: data.page, block: block === "" ? "–" : block, date: shortDate(data.decidedAt, locale) };
   const blocks: EmailBlock[] = [
     { kind: "text", text: greeting(t, null) },

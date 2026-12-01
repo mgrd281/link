@@ -1,9 +1,10 @@
-import type { ModerationTarget, Report } from "./types";
+import { MEDIA_KIT_LABEL, MEDIA_KIT_TARGET, type ModerationTarget, type Report } from "./types";
 
 /**
  * Sample reports for the team console in demo mode: made-up pages, people and e-mail addresses on
  * example.com, so nothing here points to a real person or page. Times are relative to `now`, so the
- * queue shows one report past its target and others still inside it.
+ * queue shows one report past its target and others still inside it. One page has a media kit, listed
+ * after its blocks as the database lists it (ADR 0095).
  */
 
 const HOUR = 3_600_000;
@@ -83,6 +84,7 @@ export const SAMPLES: readonly Sample[] = [
     target: page("sample-wellen", "studio-wellen", [
       { id: "gallery", type: "gallery", label: "Arbeiten 2026", visible: true, hidden: false },
       { id: "contact", type: "contact", label: "Anfragen", visible: true, hidden: false },
+      { id: MEDIA_KIT_TARGET, type: "mediaKit", label: MEDIA_KIT_LABEL, visible: true, hidden: false },
     ]),
   },
   {

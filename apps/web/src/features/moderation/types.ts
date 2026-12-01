@@ -14,6 +14,8 @@
  *   admin_moderation_counts(year?) returns YearCounts                    -- reports.manage
  *   my_moderation() returns InForce[]                                    -- the creator's own
  *   moderation_digest() / moderation_purge()                             -- service role (digest, nightly purge)
+ *
+ * 20261201100000_media_kit.sql adds the media kit to the target and to `hide_block` (MEDIA_KIT_TARGET).
  */
 
 /** What a report is about (the form's choice). "minors" may be filed without a name (Art. 16(2)(c)). */
@@ -27,6 +29,16 @@ export const ANONYMOUS_CATEGORIES: readonly ReportCategory[] = ["minors"];
 export const DECISIONS = ["hide_block", "unpublish", "suspend", "dismiss"] as const;
 export type Decision = (typeof DECISIONS)[number];
 export type Restriction = Exclude<Decision, "dismiss">;
+
+/**
+ * The media kit (ADR 0095) is not a block, but the team hides it like one: `hide_block` with this id,
+ * which no block can carry (pageSchema refuses ids that start with "profile."). The team's target
+ * lists it after the blocks, as a row of type "mediaKit" labelled MEDIA_KIT_LABEL; the console and the
+ * statement of reasons name it in their reader's language instead
+ * (supabase/migrations/20261201100000_media_kit.sql; types.test.ts compares).
+ */
+export const MEDIA_KIT_TARGET = "profile.mediaKit";
+export const MEDIA_KIT_LABEL = "Media-Kit";
 
 /** Art. 17(3)(d)/(e): the content is illegal, or it breaks the terms. */
 export const GROUNDS = ["illegal", "terms"] as const;
@@ -116,9 +128,10 @@ export interface Report {
   decision: ReportDecision | null;
 }
 
-/** One block of the reported page (`admin_moderation_target`). */
+/** One block of the reported page (`admin_moderation_target`), or its media kit (MEDIA_KIT_TARGET). */
 export interface TargetBlock {
   id: string;
+  /** The block's type; "mediaKit" for the kit. */
   type: string;
   label: string;
   /** The owner's own switch. */

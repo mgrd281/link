@@ -4681,6 +4681,7 @@
         "blockNone": "This page has no content that can be hidden.",
         "blockHidden": "{label} (already hidden)",
         "blockOff": "{label} (switched off by the creator)",
+        "mediaKit": "Media kit",
         "loading": "Loading the page …",
         "ground": "Ground",
         "reason": "Reasons for the creator",
@@ -5252,6 +5253,7 @@
         "unpublish": "On {date} we took your page {page} offline for visitors, everywhere and until we lift the decision. Your account stays, and you can still sign in.",
         "suspend": "On {date} we suspended your account. Your page {page} is offline, and you can't sign in until we lift the suspension."
       },
+      "mediaKit": "Media kit",
       "whyTitle": "Why",
       "fromReport": "It followed a report we received on {date}. We don't say who reported it. This is what we found:",
       "ownFinding": "It followed our team's own review. This is what we found:",
