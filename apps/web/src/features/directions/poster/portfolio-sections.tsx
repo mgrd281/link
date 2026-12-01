@@ -9,6 +9,7 @@ import { useId, type ReactNode } from "react";
 
 import { MediaImage, mediaSizes } from "../shared/creator-kit";
 import { LinkIconGlyph } from "../shared/link-icons";
+import { ltrIslands } from "../shared/ltr-islands";
 import { aboutSpansCanvas, linkDestination, paragraphs } from "./sections";
 import { displayStyle, pageSide, pressable } from "./styles";
 
@@ -58,7 +59,7 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
           className={cn(pageSide, "col-span-5 whitespace-pre-line text-creator-fg", lead === "display" ? "font-creator-display text-h3 leading-snug text-pretty" : "text-body-lg", words)}
           style={lead === "display" ? displayStyle : undefined}
         >
-          {first}
+          {ltrIslands(first)}
         </p>
       ) : null}
       {portrait ? (
@@ -70,8 +71,8 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
         <dl className={cn("grid content-start gap-x-4", portrait ? "col-span-3 grid-cols-1 @prose:grid-cols-2" : "col-span-5 grid-cols-2", factsBeside)}>
           {facts.map((fact) => (
             <div key={`${fact.label}-${fact.value}`} className="grid min-w-0 content-start gap-0.5 border-t border-creator-line py-3">
-              <dt dir="auto" className={cn(pageSide, "text-caption text-creator-fg-muted")}>{fact.label}</dt>
-              <dd dir="auto" className={cn(pageSide, "text-small font-semibold break-words")}>{fact.value}</dd>
+              <dt dir="auto" className={cn(pageSide, "text-caption text-creator-fg-muted")}>{ltrIslands(fact.label)}</dt>
+              <dd dir="auto" className={cn(pageSide, "text-small font-semibold break-words")}>{ltrIslands(fact.value)}</dd>
             </div>
           ))}
         </dl>
@@ -80,7 +81,7 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
         <div className={cn("col-span-5 grid max-w-prose gap-4", words)}>
           {rest.map((part) => (
             <p key={part} dir="auto" className={cn(pageSide, "text-body whitespace-pre-line text-creator-fg")}>
-              {part}
+              {ltrIslands(part)}
             </p>
           ))}
         </div>
@@ -117,7 +118,7 @@ export function TimelineSection({ block, locale }: { block: BlockOf<"timeline">;
             <bdi dir={locale === "ar" ? "rtl" : "ltr"}>{formatYears(item.years, t("portfolio.untilNow"))}</bdi>
           </p>
           <div className="grid min-w-0 justify-items-start gap-0.5 @prose:col-span-3">
-            <p dir="auto" className={cn(pageSide, "text-title font-semibold")}>{item.role}</p>
+            <p dir="auto" className={cn(pageSide, "text-title font-semibold")}>{ltrIslands(item.role)}</p>
             {item.org ? (
               item.url ? (
                 <a href={item.url} className={cn("inline-flex min-h-touch-target max-w-full items-center gap-1", textLink)}>
@@ -134,7 +135,7 @@ export function TimelineSection({ block, locale }: { block: BlockOf<"timeline">;
                 <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
               </a>
             ) : null}
-            {item.note ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{item.note}</p> : null}
+            {item.note ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{ltrIslands(item.note)}</p> : null}
           </div>
         </li>
       ))}
@@ -177,7 +178,7 @@ function QuoteFigure({ item, alone, wide, project }: { item: Quote; alone: boole
           ) : null}
           <span className="grid min-w-0 gap-0.5">
             <span dir="auto" className={cn(pageSide, "text-small font-semibold")}>{item.name}</span>
-            <span dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{item.role}</span>
+            <span dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{ltrIslands(item.role)}</span>
           </span>
         </span>
         {project ? (
@@ -292,7 +293,7 @@ export function ContactBand({ block, now, wide }: { block: BlockOf<"contact">; n
         <h2 id={id} dir="auto" className={cn(pageSide, "font-creator-display text-h1 leading-tight text-balance break-words", wide && "@work:text-display-sm")} style={displayStyle}>
           {block.title}
         </h2>
-        {block.text ? <p dir="auto" className={cn(pageSide, "text-body-lg text-creator-fg-muted")}>{block.text}</p> : null}
+        {block.text ? <p dir="auto" className={cn(pageSide, "text-body-lg text-creator-fg-muted")}>{ltrIslands(block.text)}</p> : null}
       </div>
       {/* Title, text, then the status (plan 1.4.9): whoever lands on the heading still meets it. */}
       {status ? (
@@ -350,35 +351,48 @@ export function ContactBand({ block, now, wide }: { block: BlockOf<"contact">; n
   );
 }
 
-/** Text that finds its own direction without turning its box around (borders and padding keep the page's sides). */
-const ownDirection = "[unicode-bidi:plaintext]";
-
 /**
- * Clients without any logo: their names in the display face, flowing like a line of text, a
- * hairline between neighbours. A name with an address stays a link, marked by its colour.
+ * Clients and partners without any logo (ADR 0094, audit item 10): each name with its role under it, so a name
+ * that means nothing outside its country still says what the work was ("Capsule collection · 13 stores · 2025").
+ * Cells under a hairline, two across, and on the wide canvas four across on the products' lines (twelve columns,
+ * three each). Names are 18/600 in the body face (`text-title`), roles 14 in the muted colour. A name with an
+ * address is a link: the whole cell leads there (a 44 px target at least), the name in the link colour with an
+ * arrow that turns around in Arabic. A name runs in its own direction; the cell keeps the page's sides.
  */
-export function BrandNames({ block }: { block: BlockOf<"brands"> }): ReactNode {
+export function BrandNames({ block, wide = false }: { block: BlockOf<"brands">; /** The wide canvas: four across from layout.work. */ wide?: boolean | undefined }): ReactNode {
   return (
-    // The list is pulled one gap towards the start and clipped there, so the hairline before the
-    // first name of every line is cut off: hairlines only stand between names.
-    <div className="-mx-1 overflow-x-clip px-1">
-      <ul className="-ms-5 flex flex-wrap gap-y-1">
-        {block.items.map((item) => (
-          // The hairline stays on the page's start side whatever the name's script; the name itself
-          // runs in its own direction (a Latin name on an Arabic page keeps its punctuation in place).
-          <li key={item.name} className={cn("min-w-0 border-s border-creator-line px-5 py-2 font-creator-display text-h3 leading-tight break-words", ownDirection)} style={displayStyle}>
+    <ul className={cn("grid grid-cols-2 gap-x-3", wide && "@work:grid-cols-4 @work:gap-x-6")}>
+      {block.items.map((item) => {
+        const name = (
+          <span dir="auto" className={cn(pageSide, "min-w-0 text-title leading-snug font-semibold break-words")}>
+            {item.name}
+          </span>
+        );
+        const role = item.role ? (
+          <span dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>
+            {ltrIslands(item.role)}
+          </span>
+        ) : null;
+        return (
+          <li key={item.name} className="grid min-w-0 border-t border-creator-line">
             {item.url ? (
-              // The link is a full 44 px target (the spacing scale has no 10 px step to reach it by
-              // padding alone); the row's own padding is pulled back, so the row grows by 4 px at most.
-              <a href={item.url} className={cn("-my-2 inline-flex min-h-touch-target items-center rounded-xs text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring", ownDirection)}>
-                {item.name}
+              <a href={item.url} className="group grid min-h-touch-target content-start gap-0.5 rounded-xs py-3 focus-visible:focus-ring">
+                {/* The arrow stands outside the name's own direction, so it follows the page's (and turns in Arabic). */}
+                <span className="flex min-w-0 items-start gap-1 text-creator-accent-text transition-colors duration-micro group-hover:text-creator-fg motion-reduce:transition-none">
+                  {name}
+                  <Icon icon={ArrowUpRight} size="sm" className="mt-1 shrink-0" />
+                </span>
+                {role}
               </a>
             ) : (
-              item.name
+              <div className="grid content-start gap-0.5 py-3">
+                {name}
+                {role}
+              </div>
             )}
           </li>
-        ))}
-      </ul>
-    </div>
+        );
+      })}
+    </ul>
   );
 }

@@ -132,6 +132,8 @@ export function parseTheme(raw: unknown): CreatorThemeConfig {
   // The canvas desktop layout (ADR 0093), kept when a prepared page is handed over; owners get no toggle yet.
   const desktop = known(DESKTOP_STYLES, raw.desktop);
   if (desktop) theme.desktop = desktop;
+  // The second colour (ADR 0094), kept when a prepared page is handed over; owners get no control yet.
+  if (typeof raw.spot === "string" && HEX.test(raw.spot)) theme.spot = raw.spot;
   return theme;
 }
 

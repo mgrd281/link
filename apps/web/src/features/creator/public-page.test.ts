@@ -83,6 +83,13 @@ describe("what visitors see", () => {
     expect(toPublicPage({ page: page([]), theme: { template: "atelier", desktop: "canvas" } }, NOW)?.theme).toEqual({ template: "atelier", desktop: "canvas" });
   });
 
+  it("keeps a handed-over page's second colour when it is a hex colour (ADR 0094)", () => {
+    expect(parseTheme({ template: "atelier", spot: "#D9F523" })).toEqual({ template: "atelier", spot: "#D9F523" });
+    expect(parseTheme({ spot: "lime" })).toEqual({});
+    expect(parseTheme({ spot: "#D9F5" })).toEqual({});
+    expect(parseTheme({ spot: 42 })).toEqual({});
+  });
+
   it("never shows a confidential client's name", () => {
     const project = (extra: Partial<Extract<Block, { type: "project" }>>): Block => ({ id: "p", type: "project", slug: "kraftwerk", title: "Kraftwerk", summary: "A control room.", visible: true, highlight: false, ...extra });
     // A block that carries both cannot be saved through the schema; if one reaches the filter, the name goes.

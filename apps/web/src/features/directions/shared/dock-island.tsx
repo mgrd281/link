@@ -76,6 +76,7 @@ export function LinkyoDockIsland({ title, cta, href, closeLabel, parts }: { titl
   return (
     <div
       data-theme="dark"
+      data-dock=""
       data-shown={shown ? "" : undefined}
       aria-hidden={!shown}
       inert={!shown}

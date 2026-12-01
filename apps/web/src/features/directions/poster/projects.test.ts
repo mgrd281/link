@@ -524,7 +524,8 @@ describe("the work on the page", () => {
     const main = one(tree, tagged("main"), "main");
     expect(all(main, (element) => ["hafen", "bad", "termine", "halle"].includes(element.attrs.id ?? ""))).toHaveLength(4);
     expect(all(tree, (element) => element.attrs["data-plate"] !== undefined)).toEqual([]);
-    const page_ = one(tree, (element) => classes(element).includes("@work:max-w-work"), "canvas");
+    // The canvas (the compact bar's row, across the window, takes the same width from layout.work: ADR 0094).
+    const page_ = one(tree, (element) => classes(element).includes("@work:max-w-work") && classes(element).includes("@prose:pt-10"), "canvas");
     expect(classes(page_)).toContain("max-w-creator");
   });
 
@@ -534,7 +535,9 @@ describe("the work on the page", () => {
       all(rendered("de", [gallery], { theme: resolveCreatorTheme({ template }) }), (element) => element.tag === "img" && element.attrs.alt !== "").map((img) => img.attrs.sizes);
     expect(sizes("werkbogen")).toEqual([mediaSizes.workQuarter, mediaSizes.workQuarter]);
     expect(mediaSizes.workQuarter).toMatch(/ 50vw, \(max-width: 1119px\) 280px, 280px$/);
-    expect(sizes("atelier")).toEqual([mediaSizes.half, mediaSizes.half]);
+    // A row to swipe elsewhere (ADR 0094, audit item 12): four fifths of a phone, three fifths of the column.
+    expect(sizes("atelier")).toEqual([mediaSizes.gallery, mediaSizes.gallery]);
+    expect(mediaSizes.gallery).toBe("(max-width: 640px) 80vw, 336px");
   });
 
   it("the focus ring takes the page's accent text colour on every template", () => {

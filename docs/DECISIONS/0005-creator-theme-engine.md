@@ -11,3 +11,8 @@
 
 **Evidence.** 4,000 random seeds × both modes pass in CI; extreme seeds (#FFF, #000, #FFFF00, lime) pass;
 `test/fixtures/palettes.json` holds parity vectors for the Swift port (Phase 2).
+
+**Note (2026-11-30).** An optional second colour, the spot ([0094](0094-creator-page-conversion.md)), is the
+one exception to "only its lightness moves": it is a fill under text only, so it is never moved. Its label is
+the accent, a near-black in the neutral hue or white, whichever first reaches 4.5:1; when none does, the spot
+is dropped. `auditPalette` checks that pair when a spot is kept.

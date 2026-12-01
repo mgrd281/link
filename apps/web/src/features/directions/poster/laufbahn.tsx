@@ -8,7 +8,8 @@ import { MediaImage, mediaSizes } from "../shared/creator-kit";
 import { iconFor, readingMinutes, splitLead, textKind } from "./laufbahn-content";
 import { IndexList } from "./laufbahn-index";
 import { textLink } from "./portfolio-sections";
-import { linkDestination, paragraphs } from "./sections";
+import { SectionAction } from "./section-action";
+import { linkDestination, paragraphs, type SectionAction as SectionActionData } from "./sections";
 import { pageSide } from "./styles";
 
 /**
@@ -78,12 +79,15 @@ export function SignpostSection({
   entry,
   blockIds,
   ai,
+  action,
   children,
 }: {
   entry: Signpost | undefined;
   blockIds?: string | undefined;
   /** The title comes from an AI-written block. */
   ai: boolean;
+  /** The section's one action (ADR 0094, audit item 25): a full-width button under its content, at every width. */
+  action?: SectionActionData | undefined;
   children: ReactNode;
 }): ReactNode {
   const id = useId();
@@ -108,7 +112,17 @@ export function SignpostSection({
       >
         {entry.title}
       </h2>
-      <div className={CONTENT}>{children}</div>
+      <div className={CONTENT}>
+        {/* Without an action the children stand alone, as they did (an extra sibling would shift the React ids inside). */}
+        {action ? (
+          <>
+            {children}
+            <SectionAction action={action} block={entry.id} place="foot" />
+          </>
+        ) : (
+          children
+        )}
+      </div>
     </section>
   );
 }

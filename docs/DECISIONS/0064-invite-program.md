@@ -245,6 +245,9 @@ The program terms shown in the app (`app.invite.terms.*`) are drafts for legal r
   public yet (`public_page()` is unused; `/p/*` is examples only), so only the creator would see
   it. It returns with public pages and then needs a `referral_credit` column, a `creditHref`
   through the four renderers and `public_page().ref`.
+  - **Note (2026-12-01).** A `creditHref` now exists without the code ([0094](0094-creator-page-conversion.md),
+    "Trust and the footer"): the credit leads to the sign-up on Linkyo's own site with `kind`, `from` and a
+    registered `look`, passed through the footer's links. The code still does not ride on it.
 - **The FAQ block** (it repeats the rules, the sheet lead and the terms), **"New" badges** on
   milestones, **a Rewards pane** in the console.
 - **A "Start review" / `in_review` claim step.** The team is small; add it if two reviewers collide.

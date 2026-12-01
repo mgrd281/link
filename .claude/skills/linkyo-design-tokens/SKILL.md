@@ -51,7 +51,8 @@ reports unknown classes.
   - Surfaces and text: `bg-surface`, `bg-canvas`, `text-fg`, `text-fg-secondary`, `border-line`.
   - Brand: `bg-primary` / `text-primary-fg`.
   - Creator pages: `bg-creator-bg`, `bg-creator-surface(-2)`, `text-creator-fg(-muted)`,
-    `bg-creator-accent` / `text-creator-accent-fg`, `text-creator-accent-text`, `border-creator-line(-strong)`.
+    `bg-creator-accent` / `text-creator-accent-fg`, `text-creator-accent-text`, `border-creator-line(-strong)`;
+    `bg-creator-spot` / `text-creator-spot-fg` only as a pair, on one small element (ADR 0094).
 - **Stacking:** `layer-*` utilities (`layer-raised`, `layer-sticky`, `layer-overlay`, `layer-modal`),
   never `z-*`.
 - **Sizes:**
@@ -188,6 +189,11 @@ to the console palette. Its greys come from the cool `graphite` scale, never the
 - Creator pages are themed by `resolveCreatorTheme(config)` from `@linkyo/tokens/creator`. The config
   holds a template, accent, neutral, tint, mode, pairing, button style and button shape.
 - The engine guarantees WCAG AA. It adjusts lightness, never hue, so any accent is safe.
+- **The spot** (`spot`, ADR 0094) is an optional second colour: a fill under its label, never text, a
+  heading, an icon or a large background. The engine never moves it; its label is the accent, a
+  near-black in the neutral hue or white (4.5:1), else the spot is dropped and `bg-creator-spot` /
+  `text-creator-spot-fg` fall back to surface-2 and fg. A chip with a spot that is a control also needs
+  `border-creator-line-strong` (a bright spot on a light page is about 1.2:1).
 - Named accents live in `creator.swatch` in `tokens.json` and are read as `creatorTokens.swatches`.
   To add one:
   1. add `"name": { "$value": "#RRGGBB" }` under `creator.swatch`;

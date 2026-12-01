@@ -98,6 +98,115 @@ describe("creator palette contrast guard (brand §4.3)", () => {
   });
 });
 
+describe("the spot, a second colour under text only (ADR 0094)", () => {
+  const SW = creatorTokens.swatches;
+  const lime = SW.chartreuse;
+  const label = (palette: { spot?: string; spotFg?: string }) => contrastRatio(palette.spotFg ?? "#FFFFFF", palette.spot ?? "#FFFFFF");
+
+  it("keeps lime on a light page as it is, with a dark label at 4.5:1 or more", () => {
+    // Elijah Buchan's page: the brown is the accent, so it is the label (8.87:1).
+    const brand = generatePalette({ accent: SW.umber, neutral: SW.umber, tint: 0.3, mode: "light", spot: lime });
+    expect(brand.spot).toBe("#D9F523");
+    expect(brand.spotFg).toBe("#473A33");
+    expect(label(brand)).toBeGreaterThanOrEqual(4.5);
+    expect(auditPalette(brand).find((check) => check.pair === "spotFg/spot")).toMatchObject({ pass: true, ratio: 8.87 });
+    // An accent that is too light on the lime gives way to a near-black in the neutral hue (a green
+    // neutral here, so its hue is told apart from the blue accent's).
+    const sky = generatePalette({ accent: SW.sky, neutral: SW.pine, tint: 1, mode: "light", spot: lime });
+    expect(contrastRatio(sky.accent, lime)).toBeLessThan(4.5);
+    expect(sky.spot).toBe("#D9F523");
+    const nearBlack = hexToOklch(sky.spotFg ?? "");
+    expect(nearBlack.l).toBeCloseTo(0.17, 2);
+    expect(Math.abs(nearBlack.h - hexToOklch(SW.pine).h)).toBeLessThan(10);
+    expect(label(sky)).toBeGreaterThanOrEqual(4.5);
+    // A lowercase hex is the same colour.
+    expect(generatePalette({ accent: SW.umber, mode: "light", spot: "#d9f523" }).spot).toBe("#D9F523");
+  });
+
+  it("labels a dark spot in white when neither the accent nor the near-black reach 4.5:1", () => {
+    const navy = generatePalette({ accent: SW.ink, mode: "light", spot: SW.navy });
+    expect(navy).toMatchObject({ spot: SW.navy, spotFg: "#FFFFFF" });
+    expect(label(navy)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("drops a spot no label can pass, and an unreadable one, without touching the rest of the palette", () => {
+    // A middle grey: white reaches 4.48:1, the near-black and the ink accent less.
+    const grey = generatePalette({ accent: SW.ink, mode: "light", spot: "#777777" });
+    expect(grey.spot).toBeUndefined();
+    expect(grey.spotFg).toBeUndefined();
+    expect(grey).toEqual(generatePalette({ accent: SW.ink, mode: "light" }));
+    expect(auditPalette(grey).map((check) => check.pair)).not.toContain("spotFg/spot");
+    expect(generatePalette({ accent: SW.ink, mode: "light", spot: "lime" }).spot).toBeUndefined();
+    // The page then has no spot variables: bg-creator-spot falls back to surface-2, text-creator-spot-fg to fg.
+    const theme = resolveCreatorTheme({ template: "atelier", spot: "#777777" });
+    expect(Object.keys(theme.cssVars).filter((key) => key.startsWith("--creator-spot"))).toEqual([]);
+    expect(theme.cssVars).toEqual(resolveCreatorTheme({ template: "atelier" }).cssVars);
+  });
+
+  it("keeps the lime in dark and vivid mode too, with a label at 4.5:1 or more", () => {
+    // Dark: the brown accent moves lighter (3:1 on the page) and still labels the lime at 5.13:1.
+    const dark = generatePalette({ accent: SW.umber, neutral: SW.umber, tint: 0.3, mode: "dark", spot: lime });
+    expect(dark.spot).toBe("#D9F523");
+    expect(dark.spotFg).toBe(dark.accent);
+    expect(label(dark)).toBeGreaterThanOrEqual(4.5);
+    // A light accent on a dark page cannot label the lime: the near-black does.
+    const sky = generatePalette({ accent: SW.sky, mode: "dark", spot: lime });
+    expect(sky.spot).toBe("#D9F523");
+    expect(sky.spotFg).not.toBe(sky.accent);
+    expect(hexToOklch(sky.spotFg ?? "").l).toBeCloseTo(0.17, 2);
+    expect(label(sky)).toBeGreaterThanOrEqual(4.5);
+    // Vivid: the page's near-white accent cannot either.
+    const vivid = generatePalette({ accent: SW.umber, mode: "vivid", spot: lime });
+    expect(vivid.spot).toBe("#D9F523");
+    expect(label(vivid)).toBeGreaterThanOrEqual(4.5);
+    expect(auditPalette(vivid).every((check) => check.pass)).toBe(true);
+  });
+
+  it("never moves a spot: 3,000 random seeds in all three modes are kept exactly with a label at 4.5:1, or dropped", () => {
+    const random = rng(20261130);
+    const failures: string[] = [];
+    let kept = 0;
+    for (let i = 0; i < 1000; i++) {
+      const accent = randomHex(random);
+      const spot = randomHex(random);
+      for (const mode of ["light", "dark", "vivid"] as ThemeMode[]) {
+        const palette = generatePalette({ accent, tint: random(), mode, spot });
+        if (palette.spot === undefined) {
+          if (palette.spotFg !== undefined) failures.push(`${mode} ${accent} ${spot}: a label without a spot`);
+          continue;
+        }
+        kept++;
+        if (palette.spot !== spot) failures.push(`${mode} ${accent} ${spot}: moved to ${palette.spot}`);
+        if (![palette.accent, "#FFFFFF"].includes(palette.spotFg ?? "") && hexToOklch(palette.spotFg ?? "#FFFFFF").l > 0.18) failures.push(`${mode} ${accent} ${spot}: label ${palette.spotFg ?? "-"}`);
+        for (const check of auditPalette(palette)) if (!check.pass) failures.push(`${mode} ${accent} ${spot}: ${check.pair}=${check.ratio}`);
+      }
+    }
+    expect(failures.slice(0, 10)).toEqual([]);
+    // Almost every colour has a label: only a narrow band of middle greys and tones is dropped.
+    expect(kept).toBeGreaterThan(2900);
+  }, 30_000);
+
+  it("reaches the page as two variables only when it passed, and as Tailwind colours with a fallback", () => {
+    const theme = resolveCreatorTheme({ template: "atelier", accent: SW.umber, neutral: SW.umber, tint: 0.3, spot: lime });
+    expect(theme.cssVars["--creator-spot"]).toBe("#D9F523");
+    expect(theme.cssVars["--creator-spot-fg"]).toBe("#473A33");
+    expect(Object.keys(theme.cssVars)).toHaveLength(23);
+    // Without a spot nothing changes: the palette has no spot keys and the page keeps its 21 variables.
+    const plain = resolveCreatorTheme({ template: "atelier" });
+    expect("spot" in plain.palette).toBe(false);
+    expect(Object.keys(plain.cssVars)).toHaveLength(21);
+    const css = readFileSync(path.join(import.meta.dirname, "../dist/tailwind/theme.css"), "utf8");
+    expect(css).toContain("--color-creator-spot: var(--creator-spot, var(--creator-surface-2));");
+    expect(css).toContain("--color-creator-spot-fg: var(--creator-spot-fg, var(--creator-fg));");
+  });
+
+  it("the brand swatches: umber labels in white at 10.9:1, chartreuse is too light for text on white", () => {
+    expect(contrastRatio(SW.umber, "#FFFFFF")).toBeGreaterThan(10.9);
+    expect(contrastRatio(SW.chartreuse, "#FFFFFF")).toBeLessThan(1.3);
+    expect(contrastRatio(SW.umber, SW.chartreuse)).toBeGreaterThanOrEqual(8.8);
+  });
+});
+
 describe("presets", () => {
   it("defines the 12 brand presets", () => {
     expect(PRESET_IDS).toEqual([

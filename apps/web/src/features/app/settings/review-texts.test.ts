@@ -104,7 +104,8 @@ describe("the order screen", () => {
 describe("creator-written text on a page", () => {
   it("runs in its own direction wherever the page prints it", () => {
     const poster = (file: string) => source(`features/directions/poster/${file}`);
-    const marked = (code: string, text: string) => new RegExp(`dir="auto"[^<]*>\\s*(?:\\{/\\*[^*]*\\*/\\}\\s*)?\\{${text.replace(/[.?]/g, "\\$&")}`).test(code);
+    // Printed as it is, or through ltrIslands (its @handles and e-mail addresses isolated, ADR 0094).
+    const marked = (code: string, text: string) => new RegExp(`dir="auto"[^<]*>\\s*(?:\\{/\\*[^*]*\\*/\\}\\s*)?\\{(?:ltrIslands\\()?${text.replace(/[.?]/g, "\\$&")}`).test(code);
     for (const text of ["profile.displayName", "profile.tagline", "profile.bio"]) expect(marked(poster("hero.tsx"), text), text).toBe(true);
     for (const text of ["title", "block.title", "block.artist", "video.title", "item.title", "product.title", "item.name", "item.role", "block.description", "block.badge"]) {
       expect(marked(poster("cards.tsx"), text), text).toBe(true);

@@ -55,3 +55,18 @@ link needed); videos load only after a tap; ads labelled; month tabs and rails k
 bar over the creator's content; share button built in; Arabic/RTL in every template.
 
 **Status.** Proposed with ADR 0011 — confirm together.
+
+**Note (2026-12-01).** Share no longer lives in the compact bar alone: every Poster hero carries it from the first
+view, and the bar is a named region ([0094](0094-creator-page-conversion.md), "The first view"). The portrait,
+mono and duotone heroes open with the page's actions (name, role, sentence, actions, then the profiles and the
+numbers) when it has opening links or a contact action, under a photo capped by the screen's height.
+
+**Note (2026-12-01).** Point 5's compact bar is no longer glass and no longer tied to the scroll: it is solid (the page's
+own colour, a hairline), comes by an IntersectionObserver once the hero has gone (the same in every browser, never half
+there), runs across the window, and its avatar and name return to the top; it can offer a link the page names
+(`barAction`). The hero's own fade keeps its view timeline ([0094](0094-creator-page-conversion.md), "The compact bar").
+
+**Note (2026-12-01).** Point 4's `brands` block without any logo (a list of names) now shows each role under its name,
+in cells under a hairline, two across and four across on the wide canvas, the names 18/600 in the body face; a name
+with an address makes its cell a link ([0094](0094-creator-page-conversion.md), "The collaborations and a section's
+action"). Blocks with logos keep their tiles.

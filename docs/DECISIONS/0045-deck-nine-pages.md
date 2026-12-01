@@ -72,3 +72,13 @@ in the gallery and in the hero deck.
 - Its page exists in German, English and Arabic, like the concept pages, so the deck shows the visitor's language.
 - One round now takes ten pages (about 90 seconds); the other rules above hold.
 
+
+**Note (2026-11-30).** His page now wears BUCHAN's brown on a near-white page instead of ink on cream
+([0094](0094-creator-page-conversion.md), "Brand colors"): still a light page between two dark ones. Its three deck
+pictures have to be retaken against a production build (`capture-example-shots.mjs concept:elijahbuchan`). The same
+retake also catches his new first view (role, product line, Shop's and the Club's words; 0094, "His page's content").
+
+**Note (2026-12-01).** Every deck page now shows Share in its hero's corner, and the pages whose hero opens with
+links (his, Cristiano's, MrBeast's, Jeff Bezos's, Messi's among them) set Shop or their first link under the
+sentence, before the profiles and the numbers ([0094](0094-creator-page-conversion.md), "The first view"). Their
+pictures need retaking against a production build, with the retake the earlier notes ask for.

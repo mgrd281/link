@@ -568,7 +568,7 @@ describe("the Kontakt band on ink", () => {
   it("closes the page with the status, the title, the primary action and the rows, the footer inside", () => {
     expect(band).toMatch(/class="lb-ground text-white"/);
     const words = text(band);
-    for (const part of ["Verfügbar ab 1. März 2027", "Ich freue mich auf ein Gespräch.", "E-Mail schreiben", "E-Mail", "jonas.brandt@example.com", "Telefon", "+49 30 23125 457", "Lebenslauf · PDF", "Anschreiben · PDF", "Seite teilen", "Impressum"]) {
+    for (const part of ["Verfügbar ab 1. März 2027", "Ich freue mich auf ein Gespräch.", "E-Mail schreiben", "E-Mail", "jonas.brandt@example.com", "Telefon", "+49 30 23125 457", "Lebenslauf · PDF", "Anschreiben · PDF", "Seite teilen", "Datenschutz", "Melden"]) {
       expect(words, part).toContain(part);
     }
     expect(band).toMatch(/<footer class="text-caption lb-ink-muted/);

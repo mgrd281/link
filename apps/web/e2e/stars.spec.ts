@@ -51,13 +51,15 @@ test("a preview video plays 30 seconds here, then offers to keep watching on You
   const play = page.getByRole("button", { name: /^Play a 30-second preview from YouTube: / }).first();
   await play.scrollIntoViewIfNeeded();
   await play.click();
-  // "Essential only" was chosen: the card asks before it loads anything from YouTube (WP4.4).
-  await page.getByRole("button", { name: "Load video" }).click();
+  // "Always ask" was chosen: the card turns into a panel that asks before it loads anything from YouTube (WP4.4, audit item 23).
+  await page.getByRole("button", { name: "Play from YouTube" }).click();
   const frame = page.locator('iframe[src*="youtube-nocookie.com/embed/"]').first();
   await expect(frame).toHaveAttribute("src", /end=30&enablejsapi=1/);
   const keepWatching = page.getByRole("link", { name: "Keep watching on YouTube" });
   await expect(keepWatching).toBeVisible();
   await expect(keepWatching).toHaveAttribute("href", /youtube\.com\/watch\?v=[\w-]{11}&t=30s$/);
+  // The player had focus and is gone: focus moves to "Keep watching", never to the page itself (audit item 37).
+  await expect(keepWatching).toBeFocused();
 });
 
 test("a page prepared from a person's own application letter reads as his own page, unindexed, keeps the letter's paragraphs and is accessible", async ({ page }) => {

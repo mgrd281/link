@@ -323,7 +323,7 @@ test.describe("dashboard", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/en/app/preview");
     const notice = page.getByRole("region", { name: "Privacy" });
-    if (await notice.isVisible()) await notice.getByRole("button", { name: "Essential only" }).click();
+    if (await notice.isVisible()) await notice.getByRole("button", { name: "Always ask" }).click();
     // The only app on the page is its featured app: the official App Store badge leads to it.
     await expect(page.getByRole("link", { name: "Download on the App Store: Fokus Timer" })).toHaveAttribute("href", "https://apps.apple.com/de/app/fokus-timer/id1234567890");
     await expect(page.getByText("Rated 4.8 out of 5")).toBeAttached();
@@ -347,12 +347,12 @@ test.describe("dashboard", () => {
     // The owner's own view leaves the visitor's notice out (audit D-17); its footer link still opens it.
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(notice).toHaveCount(0);
-    await page.getByRole("button", { name: "Cookie settings" }).click();
+    await page.getByRole("button", { name: "Privacy settings" }).click();
     await expect(notice).toBeVisible();
     // Both reachable, neither on top of the other: the bar waits at the top.
     const [noticeBox, barBox] = [await notice.boundingBox(), await bar.boundingBox()];
     expect(noticeBox && barBox && barBox.y + barBox.height <= noticeBox.y).toBe(true);
-    await notice.getByRole("button", { name: "Essential only" }).click();
+    await notice.getByRole("button", { name: "Always ask" }).click();
     await expect(notice).toBeHidden();
     // Decided: the bar is back at the bottom.
     const after = await bar.boundingBox();
@@ -561,9 +561,9 @@ test.describe("private previews", () => {
     test(`are labelled, not indexed and lead to sign-up (${locale})`, async ({ page }) => {
       await page.goto(`/${locale}/p/nizar`);
       await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
-      // The badge is explained in the label: it shows the look after verification.
+      // The badge is explained in the label: the check mark appears once he confirms the page (ADR 0094, item 46).
       await expect(page.getByRole("heading", { level: 1 }).getByRole("img")).toBeVisible();
-      await expect(page.getByRole("complementary").first()).toContainText(locale === "de" ? "Verifizierung" : "توثيق");
+      await expect(page.getByRole("complementary").first()).toContainText(locale === "de" ? "Das Häkchen erscheint, sobald Nizar bestätigt" : "تظهر علامة التوثيق بعد أن يؤكد نزار");
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
       // The claim bar slides in once the portrait has scrolled away.
       await page.mouse.wheel(0, 2000);
@@ -600,16 +600,21 @@ test.describe("private previews", () => {
     await expect(page.getByLabel("LinkedIn")).toBeVisible();
   });
 
-  test("pages with players show a privacy notice in the page's own colors; the choice is kept", async ({ page }) => {
+  test("pages with players show a privacy notice near their videos, in the page's own colors; the choice is kept", async ({ page }) => {
     await page.goto("/de/p/nizar");
     const notice = page.getByRole("region", { name: "Datenschutz" });
-    await expect(notice).toContainText("Keine Tracking-Cookies");
+    // Never at load (audit item 49, ADR 0094): it comes once the visitor scrolls near the videos.
+    await expect(page.locator("[data-privacy-notice]")).toHaveCount(0);
+    await page.getByRole("button", { name: /^Video von YouTube abspielen: / }).first().scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 64);
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("Kein Tracking, keine Cookies");
     await expect(notice).toContainText("YouTube");
     expect(await axe(page)).toEqual([]);
-    // The button wears the creator's accent, not Linkyo's violet.
-    const allow = notice.getByRole("button", { name: "Externe Inhalte erlauben" });
-    const accent = await page.locator(".poster-scope").evaluate((element) => getComputedStyle(element).getPropertyValue("--creator-accent").trim());
-    const fill = await allow.evaluate((element) => getComputedStyle(element).backgroundColor);
+    // The two choices look alike: the creator's strong line round each, no fill on either.
+    const allow = notice.getByRole("button", { name: "YouTube erlauben" });
+    const ask = notice.getByRole("button", { name: "Immer fragen" });
+    const line = await page.locator(".poster-scope").evaluate((element) => getComputedStyle(element).getPropertyValue("--creator-line-strong").trim());
     const probe = await page.evaluate((color) => {
       const element = document.createElement("i");
       element.style.color = color;
@@ -617,14 +622,19 @@ test.describe("private previews", () => {
       const value = getComputedStyle(element).color;
       element.remove();
       return value;
-    }, accent);
-    expect(fill).toBe(probe);
+    }, line);
+    for (const choice of [allow, ask]) {
+      expect(await choice.evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(probe);
+      expect(await choice.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    }
     await allow.click();
     await expect(notice).toBeHidden();
     await page.reload();
-    await expect(page.getByText("Keine Tracking-Cookies")).toBeHidden();
+    await page.getByRole("button", { name: /^Video von YouTube abspielen: / }).first().scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 64);
+    await expect(page.getByText("Kein Tracking, keine Cookies")).toBeHidden();
     // It can always be changed from the footer, also per category in the settings.
-    await page.getByRole("button", { name: "Cookie-Einstellungen" }).click();
+    await page.getByRole("button", { name: "Datenschutz-Einstellungen" }).click();
     const again = page.getByRole("region", { name: "Datenschutz" });
     await expect(again).toBeVisible();
     await again.getByRole("button", { name: "Einstellungen", exact: true }).click();

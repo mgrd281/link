@@ -1,4 +1,4 @@
-import { contrastRatio, hexToOklch, oklchToHex, type Oklch } from "./color";
+import { contrastRatio, hexToOklch, oklchToHex, parseHex, toHex, type Oklch } from "./color";
 
 /**
  * Creator palette generator (brand §4.3).
@@ -29,6 +29,11 @@ export interface PaletteInput {
   /** 0 = neutral gray surfaces … 1 = strongly tinted. Default 0.35. */
   tint?: number | undefined;
   mode: ThemeMode;
+  /**
+   * An optional second colour (hex): a fill under text, never text itself (ADR 0094). Kept exactly as
+   * given when a label reaches 4.5:1 on it (`guardSpot`), dropped otherwise.
+   */
+  spot?: string | undefined;
 }
 
 export interface CreatorPalette {
@@ -47,6 +52,13 @@ export interface CreatorPalette {
   lineStrong: string;
   /** Soft background gradient (3 stops), all safe for fg/fgMuted. */
   gradient: readonly [string, string, string];
+  /**
+   * The second colour (ADR 0094), only when one was asked for and a label reaches 4.5:1 on it: a fill
+   * under `spotFg`, never text, never a large background. Absent: consumers fall back to surface2 and fg.
+   */
+  spot?: string;
+  /** The label on `spot`: the accent, else a near-black in the neutral hue, else white (≥ 4.5:1). */
+  spotFg?: string;
 }
 
 export const AA_TEXT = 4.5;
@@ -95,6 +107,27 @@ const passesAll =
   (hex: string): boolean =>
     backgrounds.every((bg) => contrastRatio(hex, bg) >= ratio);
 
+/** A near-black in a page's neutral hue: the label of light fills (accent and spot). */
+const nearBlackIn = (h: number, chroma: number): string => oklchToHex({ l: 0.17, c: Math.min(chroma, 0.02), h });
+
+/**
+ * The spot guard (ADR 0094). A spot is a fill under text, never text itself, so it is never moved: the
+ * creator's colour stays exactly as given (a brand's lime stays lime). Its label is the first of the
+ * page's accent, a near-black in the neutral hue and white that reaches 4.5:1 on it. When none does, or
+ * the seed is not a colour, there is no spot: consumers fall back to surface2 with fg on it.
+ */
+export function guardSpot(seed: string | undefined, labels: { accent: string; nearBlack: string }): { spot: string; spotFg: string } | undefined {
+  if (seed === undefined) return undefined;
+  let spot: string;
+  try {
+    spot = toHex(parseHex(seed));
+  } catch {
+    return undefined;
+  }
+  const spotFg = [labels.accent, labels.nearBlack, "#FFFFFF"].find((label) => contrastRatio(label, spot) >= AA_TEXT);
+  return spotFg ? { spot, spotFg } : undefined;
+}
+
 export function generatePalette(input: PaletteInput): CreatorPalette {
   if (input.mode === "vivid") return generateVividPalette(input);
   const mode = input.mode;
@@ -125,7 +158,7 @@ export function generatePalette(input: PaletteInput): CreatorPalette {
   const seed = monochrome ? { ...accentSeed, l: mode === "dark" ? MONOCHROME_L.dark : MONOCHROME_L.light } : accentSeed;
   let accent = adjustLightness(seed, away, passesAll([bg], AA_UI));
   const white = "#FFFFFF";
-  const nearBlack = oklchToHex({ l: 0.17, c: Math.min(nc, 0.02), h });
+  const nearBlack = nearBlackIn(h, nc);
   const pickText = (fill: string): string =>
     contrastRatio(white, fill) >= contrastRatio(nearBlack, fill) ? white : nearBlack;
   let accentFg = pickText(accent);
@@ -147,8 +180,9 @@ export function generatePalette(input: PaletteInput): CreatorPalette {
     return textSafe(candidate) ? candidate : bg;
   };
   const gradient = [bg, stop(28), stop(-32)] as const;
+  const spot = guardSpot(input.spot, { accent, nearBlack });
 
-  return { mode, bg, surface, surface2, fg, fgMuted, accent, accentFg, accentText, line, lineStrong, gradient };
+  return { mode, bg, surface, surface2, fg, fgMuted, accent, accentFg, accentText, line, lineStrong, gradient, ...spot };
 }
 
 /** Vivid mode constants: surfaces step up in lightness from the background; fg must reach 7:1 on all of them. */
@@ -193,8 +227,10 @@ function generateVividPalette(input: PaletteInput): CreatorPalette {
     return textSafe(candidate) ? candidate : bg;
   };
   const gradient = [bg, stop(-0.03, 18), stop(-0.06, -22)] as const;
+  // The page's neutrals take the seed's hue here, so the spot's near-black does too.
+  const spot = guardSpot(input.spot, { accent, nearBlack: nearBlackIn(h, c) });
 
-  return { mode: "vivid", bg, surface, surface2, fg, fgMuted, accent, accentFg, accentText, line, lineStrong, gradient };
+  return { mode: "vivid", bg, surface, surface2, fg, fgMuted, accent, accentFg, accentText, line, lineStrong, gradient, ...spot };
 }
 
 export interface ContrastCheck {
@@ -224,6 +260,8 @@ export function auditPalette(p: CreatorPalette): ContrastCheck[] {
   checks.push(["accent/bg", p.accent, p.bg, AA_UI]);
   checks.push(["lineStrong/bg", p.lineStrong, p.bg, AA_UI]);
   checks.push(["lineStrong/surface", p.lineStrong, p.surface, AA_UI]);
+  // The spot is only ever a fill under its label (ADR 0094): the label is the one pair to hold.
+  if (p.spot && p.spotFg) checks.push(["spotFg/spot", p.spotFg, p.spot, AA_TEXT]);
   return checks.map(([pair, a, b, min]) => {
     const ratio = contrastRatio(a, b);
     return { pair, ratio: Math.round(ratio * 100) / 100, min, pass: ratio >= min };

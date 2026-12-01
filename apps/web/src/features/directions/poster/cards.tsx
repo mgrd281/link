@@ -11,12 +11,15 @@ import { linkStyleClasses } from "@/features/creator/link-button";
 
 import { LinkGlyph, MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { HeroMotion } from "../shared/motion";
 import { deskRow, deskSizes } from "../shared/platforms";
 import { RailButtons } from "../shared/rail-buttons";
 import { ScrollRegion } from "../shared/scroll-region";
 import { linkGlyph } from "../shared/link-icons";
-import { providerOf } from "../shared/providers";
+import { loadsPlayer, providerOf } from "../shared/providers";
+import { ltrIslands } from "../shared/ltr-islands";
 import { brandColumns, DESK_COLUMNS, galleryDesk, productColumns, SHORTS_ROW, videoDesk } from "./desk";
+import { LinkCode } from "./link-code";
 import { LiveNextRow } from "./live";
 import { linkDestination, RAIL_THRESHOLD, type RowBlock } from "./sections";
 import { cardHover, deskZoom, displayStyle, pageSide, pressable, railFrame, railTrack, type HeadingTag } from "./styles";
@@ -60,7 +63,7 @@ export function MediaRow({
         <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold")}>{title}</span>
         {subtitle || ad ? (
           <span className="flex min-w-0 items-center gap-2 text-body text-creator-fg-muted">
-            {subtitle ? <span dir="auto" className={cn(pageSide, "line-clamp-2")}>{subtitle}</span> : null}
+            {subtitle ? <span dir="auto" className={cn(pageSide, "line-clamp-2")}>{typeof subtitle === "string" ? ltrIslands(subtitle) : subtitle}</span> : null}
             {ad ? <AdLabel /> : null}
           </span>
         ) : null}
@@ -180,7 +183,7 @@ export function RowGroup({ blocks, surface, label }: { blocks: RowBlock[]; surfa
   }
   return (
     <div role="region" aria-label={t("scroller", { title: label })} tabIndex={0} className={railFrame}>
-      <ul className={cn("grid auto-cols-[86%] grid-flow-col grid-rows-2 gap-2 @prose:auto-cols-[72%]", railTrack)}>
+      <ul className={cn("grid auto-cols-[86%] grid-flow-col grid-rows-2 gap-3 @prose:auto-cols-[72%]", railTrack)}>
         {blocks.map((block) => (
           <li key={block.id} data-block={block.id} className="min-w-0 snap-start">
             <RowCard block={block} surface={surface} inRail />
@@ -201,6 +204,36 @@ function Duration({ seconds, className }: { seconds: number; className?: string 
 
 const PROVIDER_NAMES = { youtube: "YouTube", vimeo: "Vimeo", tiktok: "TikTok", instagram: "Instagram", upload: "Linkyo" } as const;
 const providerName = (video: BlockOf<"video">) => PROVIDER_NAMES[video.provider];
+/** A card that plays here after a tap (YouTube, not set to open the platform): the cards the privacy notice speaks of. */
+const playsHere = (video: BlockOf<"video">) => loadsPlayer(providerName(video)) && video.playback !== "external";
+
+/**
+ * A small video card's one chip (audit item 47): the company it plays from, then how long it runs
+ * ("YouTube · 8:05"), where a second chip in the top corner said "From YouTube" over the picture. Read
+ * left to right in Arabic too, like a code. `narrow`: a canvas lead, whose full card from layout.work
+ * names the company in its sentence, so from there the chip keeps only the duration.
+ */
+function SourceChip({ source, seconds, narrow = false }: { source: string; seconds?: number | undefined; narrow?: boolean }) {
+  const locale = useLocale();
+  const f = useCreatorFormat(locale);
+  return (
+    <span dir="ltr" className={cn("inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption text-creator-fg backdrop-blur-glass", narrow && !seconds && "@work:hidden")}>
+      <bdi className={cn("font-semibold", narrow && "@work:hidden")}>{source}</bdi>
+      {seconds ? (
+        <>
+          <span className={narrow ? "@work:hidden" : undefined}>·</span>
+          <span className="font-mono">{f.duration(seconds)}</span>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+/** What a small card shows at its foot: the source chip on a card that plays here, else the duration. */
+function SmallCardChip({ video, narrow = false }: { video: BlockOf<"video">; narrow?: boolean }) {
+  if (playsHere(video)) return <SourceChip source={providerName(video)} seconds={video.duration} narrow={narrow} />;
+  return video.duration ? <Duration seconds={video.duration} /> : null;
+}
 
 export function VideoFeature({ video }: { video: BlockOf<"video"> | undefined }) {
   if (!video) return null;
@@ -216,7 +249,7 @@ export function VideoFeature({ video }: { video: BlockOf<"video"> | undefined })
       >
         {video.duration ? <Duration seconds={video.duration} /> : null}
       </ClickToLoad>
-      <figcaption dir="auto" className={cn(pageSide, "text-body-lg leading-snug font-semibold")}>{video.title}</figcaption>
+      <figcaption dir="auto" className={cn(pageSide, "text-body-lg leading-snug font-semibold")}>{ltrIslands(video.title)}</figcaption>
     </figure>
   );
 }
@@ -235,6 +268,7 @@ export function VideoRail({ videos, desk = false }: { videos: BlockOf<"video">[]
           <li key={video.id} data-block={video.id} className="grid w-4/5 shrink-0 snap-start content-start gap-3 @prose:w-3/4">
             <ClickToLoad
               compact
+              marked={playsHere(video)}
               provider={providerName(video)}
               url={video.url}
               playback={video.playback}
@@ -242,9 +276,9 @@ export function VideoRail({ videos, desk = false }: { videos: BlockOf<"video">[]
               className="aspect-video rounded-creator-card"
               poster={<MediaImage src={video.poster.src} focal={video.poster.focal} alt="" sizes={mediaSizes.column} />}
             >
-              {video.duration ? (
+              {playsHere(video) || video.duration ? (
                 <span aria-hidden className="absolute end-2 bottom-2">
-                  <Duration seconds={video.duration} />
+                  <SmallCardChip video={video} />
                 </span>
               ) : null}
             </ClickToLoad>
@@ -274,6 +308,7 @@ function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
     <>
       <ClickToLoad
         compact
+        marked={playsHere(video)}
         {...(lead ? { lead } : {})}
         {...(tight ? { tight } : {})}
         provider={providerName(video)}
@@ -283,12 +318,12 @@ function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
         className={cn("aspect-video rounded-creator-card", lead && "@work:col-span-8")}
         poster={<MediaImage src={video.poster.src} focal={video.poster.focal} alt="" sizes={sizes} />}
       >
-        {video.duration ? (
+        {playsHere(video) || video.duration ? (
           lead ? (
-            <Duration seconds={video.duration} />
+            <SmallCardChip video={video} narrow />
           ) : (
             <span aria-hidden className="absolute end-2 bottom-2">
-              <Duration seconds={video.duration} />
+              <SmallCardChip video={video} />
             </span>
           )
         ) : null}
@@ -343,7 +378,13 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
-  const label = t("scroller", { title: block.title ?? t("videos") });
+  // An untitled rail (one that sits under its section's title, beside long videos) is named for what it holds: the
+  // creator's own clips when every one is (ADR 0094), else shorts.
+  const own = block.items.every((item) => item.motion);
+  const label = t("scroller", { title: block.title?.trim() ? block.title : t(own ? "clips" : "shorts") });
+  // A canvas page: up to four own clips stand on the products' four columns (their gap too), not a sixth each with
+  // half the row left empty.
+  const columns = desk && own && block.items.length <= 4;
   // A canvas page (ADR 0093): six stand whole across the canvas, so up to six the row is a scroll region
   // only while it scrolls (ScrollRegion: below layout.work, as on every page), and from there no screen
   // reader hears of a scrollable row. A longer row shows six and a half, so the cut card says there is
@@ -355,37 +396,71 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
   const track = (
     <ul
       {...(desk ? (pages ? { "data-rail-track": "", "aria-label": label } : { "data-scroll-track": "" }) : {})}
-      className={desk ? cn("flex gap-2", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1") : cn("flex gap-2", railTrack)}
+      className={desk ? cn("flex gap-3", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1", columns && "@work:gap-6") : cn("flex gap-3", railTrack)}
     >
       {block.items.map((item) => (
+        // Two fifths of the row at every phone width, so the next card always shows (about half of it at 360 to
+        // 430 px; audit item 12): a row that looks whole hides that it goes on.
         <li
           key={item.url}
           className={cn(
-            "grid w-2/5 shrink-0 snap-start content-start gap-2 @preview:w-1/3",
-            desk && (pages ? "@work:w-[calc((100%-6*var(--spacing-2))/6.5)]" : "@work:w-[calc((100%-5*var(--spacing-2))/6)]"),
+            "grid w-2/5 shrink-0 snap-start content-start gap-2",
+            desk &&
+              (columns
+                ? "@work:w-[calc((100%-3*var(--spacing-6))/4)]"
+                : pages
+                  ? "@work:w-[calc((100%-6*var(--spacing-3))/6.5)]"
+                  : "@work:w-[calc((100%-5*var(--spacing-3))/6)]"),
           )}
         >
-          <ClickToLoad
-            compact
-            marked
-            provider={providerOf(item.url) ?? "YouTube"}
-            url={item.url}
-            title={item.title}
-            className="aspect-short rounded-creator-card"
-            poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={desk ? deskRow(SHORTS_ROW, "2", mediaSizes.third) : mediaSizes.third} />}
-          >
-            <span aria-hidden className="absolute end-2 top-2 grid size-control-sm place-items-center rounded-full bg-creator-glass text-creator-fg backdrop-blur-glass">
-              <PlatformIcon icon={siYoutubeshorts} size="sm" />
-            </span>
-            {item.views ? (
-              <span className="absolute start-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-medium whitespace-nowrap text-creator-fg backdrop-blur-glass">
-                <Icon icon={Eye} size="sm" />
-                {f.compact(item.views)}
-                <span className="sr-only">{t("views", { count: f.compact(item.views) })}</span>
+          {item.motion ? (
+            // The creator's own clip (ADR 0094): its first frame, the clip looping over it once it is in view (still
+            // for reduced motion and data saver, a button that pauses it), and its words leading to what it shows.
+            // It loads nothing from elsewhere, so the privacy notice does not speak of it.
+            <>
+              <span data-own-clip className="relative block aspect-short overflow-hidden rounded-creator-card bg-creator-surface-2">
+                <MediaImage src={item.poster.src} focal={item.poster.focal} alt={item.poster.alt} sizes={columns ? deskRow(4, "6", mediaSizes.short) : desk ? deskRow(SHORTS_ROW, "3", mediaSizes.short) : mediaSizes.short} />
+                <HeroMotion src={item.motion.src} />
               </span>
-            ) : null}
-          </ClickToLoad>
-          <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{item.title}</p>
+              <a
+                href={item.url}
+                dir="auto"
+                className={cn(
+                  pageSide,
+                  "line-clamp-2 rounded-xs text-small leading-snug font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none",
+                  desk && "@work:line-clamp-3",
+                )}
+              >
+                {ltrIslands(item.title)} <Icon icon={ArrowUpRight} size="sm" className="inline rtl:-scale-x-100" />
+              </a>
+            </>
+          ) : (
+            <>
+              <ClickToLoad
+                compact
+                marked
+                provider={providerOf(item.url) ?? "YouTube"}
+                url={item.url}
+                title={item.title}
+                className="aspect-short rounded-creator-card"
+                poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={desk ? deskRow(SHORTS_ROW, "3", mediaSizes.short) : mediaSizes.short} />}
+              >
+                <span aria-hidden className="absolute end-2 top-2 grid size-control-sm place-items-center rounded-full bg-creator-glass text-creator-fg backdrop-blur-glass">
+                  <PlatformIcon icon={siYoutubeshorts} size="sm" />
+                </span>
+                {/* A count where the creator gave one, nothing where none (audit item 9). A screen reader hears it once,
+                    as words ("80K views"), not the figure and then the words. */}
+                {item.views ? (
+                  <span className="absolute start-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-medium whitespace-nowrap text-creator-fg backdrop-blur-glass">
+                    <Icon icon={Eye} size="sm" />
+                    <span aria-hidden>{f.compact(item.views)}</span>
+                    <span className="sr-only">{t("views", { count: f.compact(item.views) })}</span>
+                  </span>
+                ) : null}
+              </ClickToLoad>
+              <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{ltrIslands(item.title)}</p>
+            </>
+          )}
         </li>
       ))}
     </ul>
@@ -485,7 +560,7 @@ export function BrandGrid({ block, desk = false }: { block: BlockOf<"brands">; /
             </span>
             <span className={cn("grid gap-0.5", wide ? "px-1 pt-2" : "px-0.5 pt-2")}>
               <span dir="auto" className={cn(pageSide, "line-clamp-2 leading-snug font-semibold", wide ? "text-body" : "text-small")}>{item.name}</span>
-              {wide && item.role ? <span dir="auto" className={cn(pageSide, "truncate text-small text-creator-fg-muted")}>{item.role}</span> : null}
+              {wide && item.role ? <span dir="auto" className={cn(pageSide, "truncate text-small text-creator-fg-muted")}>{ltrIslands(item.role)}</span> : null}
             </span>
           </>
         );
@@ -510,14 +585,15 @@ export function BrandGrid({ block, desk = false }: { block: BlockOf<"brands">; /
  * A link button: an icon that says where it goes (chosen, or read from the address), the title, and a
  * second line (the creator's subtitle, else the address so visitors know before they tap). The
  * highlighted link is the page's primary action, filled with the accent (on filled pages the other
- * links turn soft, see PosterRenderer), so one button always leads.
+ * links turn soft, see PosterRenderer), so one button always leads. A link with a code has it under the
+ * button, as its own chip and copy button outside the link (`LinkCode`, ADR 0094).
  */
 export function TextLink({ block, style }: { block: BlockOf<"link">; style: CreatorButtonStyle }) {
   const primary = block.highlight;
   const onColor = primary || style === "filled";
   const glyph = linkGlyph(block.url, block.icon);
   const tone = primary ? "bg-creator-accent text-creator-accent-fg" : linkStyleClasses[style];
-  return (
+  const link = (
     <a
       href={block.url}
       className={cn(
@@ -535,12 +611,15 @@ export function TextLink({ block, style }: { block: BlockOf<"link">; style: Crea
         <LinkGlyph glyph={glyph} size="md" />
       </span>
       <span className="grid min-w-0 flex-1 gap-0.5 text-start">
-        {/* Two lines before an ellipsis: headlines and long titles stay readable. */}
-        <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold")}>{block.title}</span>
+        {/* Two lines before an ellipsis: headlines and long titles stay readable, in lines of even length. */}
+        <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold text-balance")}>{block.title}</span>
         <span className={cn("flex min-w-0 items-center gap-2 text-small", !onColor && "text-creator-fg-muted")}>
-          <span dir="auto" className={cn(pageSide, "truncate")}>
-            {/* Hosts, emails and phone numbers read left to right, also on Arabic pages (+49 …). */}
-            {block.subtitle ?? <bdi dir="ltr">{linkDestination(block.url)}</bdi>}
+          {/* The creator's own line takes two lines before an ellipsis, so its last words (a code, a price)
+              are not cut on a phone (ADR 0094); the address Linkyo writes in its place keeps to one. */}
+          <span dir="auto" className={cn(pageSide, block.subtitle === undefined ? "truncate" : "line-clamp-2")}>
+            {/* Hosts, emails and phone numbers read left to right, also on Arabic pages (+49 …), and so do
+                the handles and addresses in the creator's own line (ltrIslands). */}
+            {block.subtitle === undefined ? <bdi dir="ltr">{linkDestination(block.url)}</bdi> : ltrIslands(block.subtitle)}
           </span>
           {block.affiliate ? <AdLabel /> : null}
         </span>
@@ -552,6 +631,13 @@ export function TextLink({ block, style }: { block: BlockOf<"link">; style: Crea
       ) : null}
       <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
     </a>
+  );
+  if (block.code === undefined) return link;
+  return (
+    <div className="grid min-w-0 gap-2">
+      {link}
+      <LinkCode code={block.code} />
+    </div>
   );
 }
 
@@ -588,18 +674,81 @@ export function LiveRow({ block, surface }: { block: BlockOf<"live">; surface: s
   );
 }
 
-export function FeaturedCard({ block, surface, desk = false }: { block: BlockOf<"card">; surface: string; /** A canvas page (ADR 0093): from layout.work the picture in seven columns, the words beside it; the picture leans in under the pointer. */ desk?: boolean | undefined }) {
+const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
+
+/**
+ * The highlighted card: its picture, then its words (a title set in the display face, in lines of even length).
+ * A card that sells a product on the page (`product`, from `cardSales`; ADR 0094, audit item 8) shows it like the
+ * products under it: its picture square, from layout.work on half the canvas (six of twelve columns with their gaps,
+ * the products' own lines); and its words end in the way to it, "Shop the {title} · {price}" in the product's own
+ * title and price, set as a link is (the body colour, bold, the arrow; the card itself is the link). That line names
+ * the product's block, so the dashboard finds the product in the card.
+ */
+export function FeaturedCard({
+  block,
+  surface,
+  desk = false,
+  product,
+}: {
+  block: BlockOf<"card">;
+  surface: string;
+  /** A canvas page (ADR 0093): from layout.work the picture in seven columns, the words beside it; the picture leans in under the pointer. */
+  desk?: boolean | undefined;
+  /** The product the card sells: a product on the page at the card's address. */
+  product?: BlockOf<"product"> | undefined;
+}) {
+  const t = useTranslations("creator");
+  const locale = useLocale();
+  const f = useCreatorFormat(locale);
   return (
-    <a href={block.url} className={cn("grid overflow-hidden rounded-creator-card", surface, pressable, desk && "group @work:grid-cols-12 @work:items-center")}>
-      <span className={desk ? "relative aspect-video @work:col-span-7 @work:overflow-hidden" : "relative aspect-video"}>
-        <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={desk ? deskSizes.card : mediaSizes.column} {...(desk ? { className: deskZoom } : {})} />
+    <a
+      href={block.url}
+      className={cn(
+        "grid overflow-hidden rounded-creator-card",
+        surface,
+        pressable,
+        desk && "group @work:grid-cols-12 @work:items-center",
+        product && (desk ? "@work:gap-x-6" : "group"),
+      )}
+    >
+      <span
+        className={
+          product
+            ? desk
+              ? "relative aspect-square @work:col-span-6 @work:overflow-hidden"
+              : "relative aspect-square"
+            : desk
+              ? "relative aspect-video @work:col-span-7 @work:overflow-hidden"
+              : "relative aspect-video"
+        }
+      >
+        <MediaImage
+          src={block.image.src}
+          focal={block.image.focal}
+          alt={block.image.alt}
+          sizes={desk ? (product ? deskSizes.productCard : deskSizes.card) : mediaSizes.column}
+          {...(desk ? { className: deskZoom } : {})}
+        />
       </span>
-      <span className={cn("grid gap-1 p-4 @prose:p-5", desk && "@work:col-span-5 @work:gap-3 @work:p-10")}>
-        <span dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-tight", desk && "@work:text-h2")} style={displayStyle}>
+      <span className={cn("grid gap-1 p-4 @prose:p-5", desk && (product ? "@work:col-span-6 @work:gap-3 @work:p-10" : "@work:col-span-5 @work:gap-3 @work:p-10"))}>
+        <span dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-tight text-balance", desk && "@work:text-h2")} style={displayStyle}>
           {block.title}
         </span>
-        {block.description ? <span dir="auto" className={cn(pageSide, "text-body text-creator-fg-muted", desk && "@work:text-body-lg")}>{block.description}</span> : null}
-        {block.affiliate ? <AdLabel className="justify-self-start text-creator-fg-muted" /> : null}
+        {block.description ? <span dir="auto" className={cn(pageSide, "text-body text-creator-fg-muted", desk && "@work:text-body-lg")}>{ltrIslands(block.description)}</span> : null}
+        {/* The card carries the product's price now, so the product's own label as advertising too. */}
+        {block.affiliate || product?.affiliate ? <AdLabel className="justify-self-start text-creator-fg-muted" /> : null}
+        {product ? (
+          <span
+            data-block={product.id}
+            className="justify-self-start pt-2 text-body font-semibold text-creator-accent-text transition-colors duration-micro group-hover:text-creator-fg motion-reduce:transition-none"
+          >
+            {t.rich("shopProduct", { title: product.title, bdi })} ·{" "}
+            {/* The price reads left to right in every language, and the arrow never leaves it for a line of its own. */}
+            <span className="whitespace-nowrap">
+              <bdi dir="ltr">{f.price(product.price, product.currency)}</bdi> <Icon icon={ArrowUpRight} size="sm" className="inline" />
+            </span>
+          </span>
+        ) : null}
       </span>
     </a>
   );
@@ -616,7 +765,7 @@ export function NewsletterCard({ block, surface, heading: Heading }: { block: Bl
           <Heading dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-tight")} style={displayStyle}>
             {block.title}
           </Heading>
-          {block.description ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{block.description}</p> : null}
+          {block.description ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{ltrIslands(block.description)}</p> : null}
         </div>
       </div>
       <NewsletterForm />
@@ -637,10 +786,10 @@ export function DeskGallery({ block, label }: { block: BlockOf<"gallery">; label
     return (
       <div data-rail-group className="grid min-w-0 gap-3">
         <div role="region" aria-label={label} tabIndex={0} data-rail-track className={frame}>
-          <ul className="flex gap-2 px-creator-gutter @prose:px-0">
+          <ul className="flex gap-3 px-creator-gutter @prose:px-0">
             {block.images.map((image) => (
-              <li key={image.src} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-creator-card @work:w-[calc((100%-3*var(--spacing-2))/4.25)]">
-                <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={deskRow(4, "2", mediaSizes.half)} />
+              <li key={image.src} className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5 @work:w-[calc((100%-3*var(--spacing-3))/4.25)]">
+                <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={deskRow(4, "3", mediaSizes.gallery)} />
               </li>
             ))}
           </ul>
@@ -651,15 +800,15 @@ export function DeskGallery({ block, label }: { block: BlockOf<"gallery">; label
   }
   return (
     <ScrollRegion label={label} className={cn(frame, "@work:overflow-visible")}>
-      <ul className={cn("flex gap-2 px-creator-gutter @prose:px-0 @work:grid @work:gap-2", DESK_COLUMNS[plan.columns])}>
+      <ul className={cn("flex gap-3 px-creator-gutter @prose:px-0 @work:grid @work:gap-2", DESK_COLUMNS[plan.columns])}>
         {block.images.map((image, index) => {
           const lead = plan.lead && index === 0;
           return (
             <li
               key={image.src}
-              className={cn("relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-creator-card @work:w-auto", lead && "@work:col-span-2 @work:row-span-2 @work:aspect-auto")}
+              className={cn("relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5 @work:w-auto", lead && "@work:col-span-2 @work:row-span-2 @work:aspect-auto")}
             >
-              <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={lead ? deskSizes.bentoLead : plan.lead ? deskSizes.bentoTile : deskRow(plan.columns, "2", mediaSizes.half)} />
+              <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={lead ? deskSizes.bentoLead : plan.lead ? deskSizes.bentoTile : deskRow(plan.columns, "2", mediaSizes.gallery)} />
             </li>
           );
         })}

@@ -4,6 +4,43 @@
 Builds on [0071](0071-wide-canvas.md) (the wide canvas and its `@work` width), [0077](0077-creator-page-polish.md)
 and [0049](0049-phone-first-screen.md) (phone first).
 
+**Note (2026-11-30).** His page now has five sections ([0094](0094-creator-page-conversion.md), "His page's
+content"): Shop (the rain card, then four products, then a line of text), Lookbook, Videos (five shorts, then the
+video feature), About (with the collaborations) and Contact & more; no milestones. The canvas draws them as
+below, numbered 01 to 05; the shorts row has five cards in its six places.
+
+**Note (2026-12-01).** The privacy bar no longer opens with the page ([0094](0094-creator-page-conversion.md),
+"Privacy notice and players"), so nothing lies over the first view at any of the widths checked; point 6's
+scroll padding still applies while the bar is up near the videos. The lead video's chip below layout.work reads
+"YouTube · 8:05"; from layout.work the sentence names YouTube and the chip keeps the duration.
+
+**Note (2026-12-01).** The handover keeps the pilot: a unit test follows `desktop: "canvas"` and his colours from
+the invite through the first site and the `sites` row to `parseTheme` ([0094](0094-creator-page-conversion.md),
+"Trust and the footer"). His footer now leads to real pages and his card has the alt "{name}, {tagline}".
+
+**Note (2026-12-01).** The hero follows the first-view rule of [0094](0094-creator-page-conversion.md) ("The first
+view"): the opening links now stand inside the words, after the sentence, so the hero's grid has three rows (room,
+words, room) and the words column reads name, role, sentence, Shop, the Club and its code, Share after a hairline,
+the profiles and the numbers (point 6's reading order changes with it). The ambient glow is gone at every width, not
+only from `@work`. Below layout.work the photo is capped at `100svh − 2 × spacing-32` (644 px at 1119 × 900), its
+corners in the template's card radius, Share in its top end corner.
+
+**Note (2026-12-01).** Point 6's scroll padding now holds at every width and on every creator page, at the top for the
+compact bar too, and the compact bar runs across the window with its row in the canvas from layout.work
+([0094](0094-creator-page-conversion.md), "The compact bar"); it offers Shop on his page.
+
+**Note (2026-12-01).** Point 5 changes for two media ([0094](0094-creator-page-conversion.md), "The rain card and
+the rows to swipe"): a highlighted card that sells a product on the page (his rain card) puts its square picture in
+six columns with their gaps, on the products' own lines, its words in the other six; a card that sells nothing keeps
+seven. The shorts row keeps 12 px between its cards like every row to swipe, so each of six is
+`(100% − 5 × spacing-3) / 6` wide. Below `@work` the rows follow the phone's one rule (shorts two fifths, the
+gallery's pictures four fifths, 12 px apart).
+
+**Note (2026-12-01).** Point 5's brands now stand as four cells on the products' lines when they are names (his
+collaborations, each with its role), and a section that runs across the canvas may end its title's row in its one
+action (his Shop's "All products", his Videos' "YouTube channel"); below layout.work the action is a full-width
+button under the section ([0094](0094-creator-page-conversion.md), "The collaborations and a section's action").
+
 **Context.** The founder asked for creator pages on a computer to keep their design but to be divided for a
 PC, "the same division as the portfolio". Link-in-bio templates keep the phone column (560 px) in the middle
 of any screen, with the portrait blurred behind it: at 1440 × 900 the first screen of Elijah Buchan's page was

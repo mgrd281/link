@@ -1,0 +1,62 @@
+import { isKind } from "@linkyo/blocks/kinds";
+
+/**
+ * Where a creator page's footer leads (audit items 43 and 44, ADR 0094): Linkyo's privacy notice for
+ * creator pages, the report form (DSA Art. 16) with the page's address filled in, the creator's own
+ * imprint on the page (only once they filled it in), and "Made with Linkyo", which starts a page of
+ * one's own on Linkyo's site. Every one is a real destination: no footer link is an in-page "#…" that
+ * leads nowhere.
+ */
+export interface CreatorFooterLinks {
+  imprint?: string | undefined;
+  privacy: string;
+  report: string;
+  /** "Made with Linkyo": the sign-up on Linkyo's own site, in the page's language. */
+  credit: string;
+}
+
+/**
+ * The sign-up behind "Made with Linkyo": `/{locale}/signup?kind=…&from=…&look=…` on Linkyo's own site
+ * (`site`, its origin; "" for a path on the origin the page is served from), never the creator domain.
+ * `kind` only when it is one of the welcome flow's kinds; `from` names the page the visitor came from;
+ * `look` is passed only by a caller that found it in the gallery (features/previews/credit.ts), so the
+ * sign-up starts with that look. All of it is in the address: no cookie, nothing stored.
+ */
+export function creditHref({ site = "", locale, from, kind, look }: { site?: string | undefined; locale: string; from?: string | undefined; kind?: string | undefined; look?: string | undefined }): string {
+  const query = new URLSearchParams();
+  if (isKind(kind)) query.set("kind", kind);
+  if (from) query.set("from", from);
+  if (look) query.set("look", look);
+  const search = query.toString();
+  return `${site}/${locale}/signup${search ? `?${search}` : ""}`;
+}
+
+/**
+ * A creator page's footer links. `site` is Linkyo's own origin (`siteUrl().origin` on the server; ""
+ * for paths on the origin the page is served from, as in the dashboard's previews and the samples);
+ * `address` the page's own address, which the report form takes (without one the form starts empty).
+ */
+export function creatorFooterLinks({
+  site = "",
+  locale,
+  address,
+  imprint,
+  from,
+  kind,
+  look,
+}: {
+  site?: string | undefined;
+  locale: string;
+  address?: string | undefined;
+  imprint?: string | undefined;
+  from?: string | undefined;
+  kind?: string | undefined;
+  look?: string | undefined;
+}): CreatorFooterLinks {
+  return {
+    ...(imprint ? { imprint } : {}),
+    privacy: `${site}/${locale}/datenschutz#creator-pages`,
+    report: `${site}/${locale}/melden${address ? `?url=${encodeURIComponent(address)}` : ""}`,
+    credit: creditHref({ site, locale, from, kind, look }),
+  };
+}

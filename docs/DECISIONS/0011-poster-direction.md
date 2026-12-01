@@ -31,5 +31,9 @@ sections, list cards) is a convention shared by the whole category; the expressi
 blocks under them are indented exactly as they group on the page, "Add section" is one click, light/dark is one switch,
 and the live preview uses the real renderer.
 
+**Note (2026-12-01).** A "header" block may carry one action, its words and an address
+([0094](0094-creator-page-conversion.md), "The collaborations and a section's action"): the section then ends in a
+full-width secondary button, or, on the wide canvas, the end of its title's row. Sections still need no containers.
+
 **Status.** Proposed — waiting for the founder to confirm. On confirmation, Phase 1 deletes the Gallery, Stage and
 Mosaic directions and Poster becomes the production renderer (ADR 0008 still applies).

@@ -42,6 +42,8 @@ export function parseImport(text: string): ImportedSite | null {
     if (isProjectsStyle(site.theme.projects)) theme.projects = site.theme.projects;
     // The canvas desktop layout (ADR 0093) comes back as it went out.
     if (isDesktopStyle(site.theme.desktop)) theme.desktop = site.theme.desktop;
+    // The second colour (ADR 0094) too, when it is a colour: the engine would drop anything else anyway.
+    if (typeof site.theme.spot === "string" && /^#[0-9a-f]{6}$/i.test(site.theme.spot)) theme.spot = site.theme.spot;
   }
 
   const legal = isRecord(site.legal)

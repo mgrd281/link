@@ -5,10 +5,12 @@ import {
   APP_STORES,
   CONTACT_KINDS,
   detectLink,
+  LINK_CODE_MAX,
   LINK_ICONS,
   NO_IMAGE,
   normalizeUrl,
   PLATFORMS,
+  SECTION_ACTION_LABEL_MAX,
   VIDEO_PLAYBACK,
   type AppPricing,
   type AppStore,
@@ -166,6 +168,19 @@ export function BlockForm({ block, onChange: handOn, errors, creating = false }:
           {featured(block)}
           <Disclosure summary={t("moreOptions")}>
             <TextInput label={t("subtitle")} hint={t("subtitleHint")} value={block.subtitle ?? ""} onValue={(subtitle) => set(block, { subtitle: subtitle || undefined })} maxLength={80} />
+            {/* A code visitors copy under the button (ADR 0094): kept as typed (some shops tell cases apart), trimmed. */}
+            <TextInput
+              label={t("linkCode")}
+              hint={t("linkCodeHint")}
+              value={block.code ?? ""}
+              onValue={(code) => set(block, { code: code.trim() || undefined })}
+              maxLength={LINK_CODE_MAX}
+              error={err("code")}
+              ltr
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+            />
             <SelectField<LinkIcon | "auto">
               label={t("icon")}
               value={block.icon ?? "auto"}
@@ -191,9 +206,24 @@ export function BlockForm({ block, onChange: handOn, errors, creating = false }:
         </>
       );
       break;
-    case "header":
-      fields = <TextInput label={t("sectionTitle")} hint={t("sectionHint")} value={block.title} onValue={(title) => set(block, { title })} maxLength={80} error={err("title")} />;
+    case "header": {
+      // The section's one action (ADR 0094, audit item 25): its words and where it leads. Both empty is none; one
+      // without the other waits with an error under the field that is missing.
+      const action = (patch: Partial<NonNullable<BlockOf<"header">["action"]>>) => {
+        const next = { label: block.action?.label ?? "", url: block.action?.url ?? "", ...patch };
+        set(block, { action: next.label.trim() === "" && next.url.trim() === "" ? undefined : next });
+      };
+      fields = (
+        <>
+          <TextInput label={t("sectionTitle")} hint={t("sectionHint")} value={block.title} onValue={(title) => set(block, { title })} maxLength={80} error={err("title")} />
+          <FormSection title={t("sectionAction")} description={t("sectionActionHint")}>
+            <TextInput label={t("sectionActionLabel")} value={block.action?.label ?? ""} onValue={(label) => action({ label })} maxLength={SECTION_ACTION_LABEL_MAX} error={err("action.label")} />
+            <UrlInput label={t("url")} value={block.action?.url ?? ""} onValue={(url) => action({ url })} error={err("action.url")} />
+          </FormSection>
+        </>
+      );
       break;
+    }
     case "text":
       fields = <TextArea label={t("text")} value={block.text} onValue={(text) => set(block, { text })} max={2000} rows={6} error={err("text")} />;
       break;

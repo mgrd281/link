@@ -35,6 +35,9 @@ must leave the demo deployment exactly as it is until the founder switches it.
 - **One page-URL helper:** `lib/page-url.ts` — `pageAddress(name)` for what people read
   (`linkyo.app/mila`), `pageUrl(name)` and `creatorOrigin()` for links, QR codes and sharing;
   `NEXT_PUBLIC_CREATOR_DOMAIN` switches the domain in one place.
+  - **Note (2026-12-01).** "Made with Linkyo" no longer uses `creatorOrigin()`: it leads to the sign-up on the site's
+    own origin (`siteUrl()`), in the page's language ([0094](0094-creator-page-conversion.md), "Trust and the
+    footer"). Addresses, QR codes, canonical links and the card's printed address keep the creator domain.
 
 ### 2. Pictures in Storage
 

@@ -339,10 +339,10 @@ describe("the renderer and the portfolio blocks", () => {
     const plain = html("de", { blocks: [names] });
     expect(plain).toContain("Kunden");
     expect(plain).not.toContain(TILE);
-    expect(plain).toMatch(/<li[^>]*>Stadtwerk Beispiel<\/li>/);
-    expect(plain).toMatch(/<li[^>]*>Bäckerei Beispiel<\/li>/);
-    // A name that led somewhere still does.
-    expect(plain).toMatch(/<li[^>]*><a href="https:\/\/example\.com\/kiez-radio"[^>]*>Kiez Radio<\/a><\/li>/);
+    expect(plain).toMatch(/<li[^>]*><div[^>]*><span dir="auto"[^>]*>Stadtwerk Beispiel<\/span><\/div><\/li>/);
+    expect(plain).toMatch(/<li[^>]*><div[^>]*><span dir="auto"[^>]*>Bäckerei Beispiel<\/span><\/div><\/li>/);
+    // A name that led somewhere still does (the whole cell, ADR 0094).
+    expect(plain).toMatch(/<li[^>]*><a href="https:\/\/example\.com\/kiez-radio"[^>]*><span[^>]*><span dir="auto"[^>]*>Kiez Radio<\/span>/);
     // Without a title the block is still on the page.
     const untitled = html("de", { blocks: [{ ...names, title: undefined }] });
     expect(untitled).toContain("Stadtwerk Beispiel");

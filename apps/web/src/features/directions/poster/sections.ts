@@ -24,10 +24,13 @@ export type PosterItem =
 /** From this many consecutive media rows on, a section becomes a two-row horizontal rail. */
 export const RAIL_THRESHOLD = 4;
 
-/** Blocks shown as a media row: non-featured releases and cards, and links that carry an image. */
+/**
+ * Blocks shown as a media row: non-featured releases and cards, and links that carry an image. A link
+ * with a code stays a button, whose code needs the room under it (a row in a rail has none; ADR 0094).
+ */
 export function isRowBlock(block: Block): block is RowBlock {
   if (block.type === "music" || block.type === "card") return !block.highlight;
-  return block.type === "link" && block.thumbnail !== undefined;
+  return block.type === "link" && block.thumbnail !== undefined && block.code === undefined;
 }
 
 export interface PosterSection {
@@ -40,7 +43,19 @@ export interface PosterSection {
    * the reading column beside their title. Templates with the narrow column ignore it.
    */
   span: "wide" | "text";
+  /**
+   * The section's one action (ADR 0094, audit item 25), from the header block that opened it: a way to see more
+   * where the section ends ("All products"). Sections a titled block opens have none.
+   */
+  action?: SectionAction | undefined;
 }
+
+/** A section's action as its header block holds it: the words on its button and where it leads. */
+export type SectionAction = NonNullable<BlockOf<"header">["action"]>;
+
+/** An action to draw: both its words and its address are there (a draft in the editor may hold one alone). */
+export const drawnAction = (action: SectionAction | undefined): SectionAction | undefined =>
+  action && action.label.trim() !== "" && action.url.trim() !== "" ? action : undefined;
 
 // Which block brings a title for its own section is one rule, shared with the suggested order
 // (`suggestBlockOrder`), so the two can never read a page differently.
@@ -68,7 +83,8 @@ export function groupSections(blocks: readonly Block[], featured?: string): Post
   for (const block of blocks) {
     if (block.type === "socials") continue; // rendered in the hero
     if (block.type === "header") {
-      sections.push({ id: block.id, title: block.title, items: [], span: "text" });
+      const action = drawnAction(block.action);
+      sections.push({ id: block.id, title: block.title, items: [], span: "text", ...(action ? { action } : {}) });
       closed = false;
       continue;
     }
@@ -115,6 +131,47 @@ export function groupSections(blocks: readonly Block[], featured?: string): Post
   return sections
     .filter((section) => section.items.length > 0 || section.title !== null)
     .map((section) => (section.items.some((item) => itemSpan(item) === "wide") ? { ...section, span: "wide" } : section));
+}
+
+/**
+ * An address as a destination: the host without "www.", the path without a closing slash, and the query (it can
+ * name a variant); the scheme and the fragment do not change where a visitor lands. Not an address: as written.
+ */
+function destination(url: string): string {
+  try {
+    const parsed = new URL(url.trim());
+    return `${parsed.hostname.replace(/^www\./, "")}${parsed.pathname.replace(/\/+$/, "")}${parsed.search}`;
+  } catch {
+    return url.trim();
+  }
+}
+
+/**
+ * What a highlighted card sells (ADR 0094, audit item 8): the first product on the page that leads where the card
+ * leads. The card ends in the way to it with the product's own title and price ("Shop the Rain Jacket · €139"), so
+ * a price is never typed twice, and the product is not drawn again as a tile: one way to it, not two. A product is
+ * sold by one card at most (the first); a card in a row of cards (not highlighted) sells nothing. Keyed by card id.
+ */
+export function cardSales(blocks: readonly Block[]): Map<string, BlockOf<"product">> {
+  const products = blocks.filter((block): block is BlockOf<"product"> => block.type === "product");
+  const sales = new Map<string, BlockOf<"product">>();
+  if (products.length === 0) return sales;
+  const taken = new Set<string>();
+  for (const block of blocks) {
+    if (block.type !== "card" || !block.highlight) continue;
+    const product = products.find((candidate) => !taken.has(candidate.id) && destination(candidate.url) === destination(block.url));
+    if (!product) continue;
+    sales.set(block.id, product);
+    taken.add(product.id);
+  }
+  return sales;
+}
+
+/** The blocks a page draws on their own: every block but the products its cards sell (`cardSales`). */
+export function unsold(blocks: readonly Block[], sales: ReadonlyMap<string, BlockOf<"product">>): readonly Block[] {
+  if (sales.size === 0) return blocks;
+  const sold = new Set([...sales.values()].map((product) => product.id));
+  return blocks.filter((block) => !sold.has(block.id));
 }
 
 /** Where a link leads, shown under its title so visitors know before they tap. */

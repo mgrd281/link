@@ -39,10 +39,11 @@ describe("prompts", () => {
     // core-v4: laufbahn's description (its sections lost their letters and gained a contents menu), nothing else.
     // core-v5: three more templates (grundriss, leuchttisch, logbuch), nothing else.
     // core-v6: one more pairing (grotesk) and laufbahn's description (Laufbahn round 6), nothing else.
-    expect(sha256(CATALOGUE_V1)).toBe("a653c6baba023deb2587124dfe0cb2f3cd58cd986630f61440468657062db14d");
+    // core-v7: two more swatches (chartreuse, umber; ADR 0094), nothing else.
+    expect(sha256(CATALOGUE_V1)).toBe("703c864a03a95e5ad21dbee092a889dfb17538fb513c9f259436ebda879289d0");
     expect(sha256(EXAMPLE_V1)).toBe("a8f7cc40b2ba0811b70a63fb4c4a9bf458f9bfe2241e345a690bd97203db3742");
     expect(CATALOGUE_AND_EXAMPLE_V1).toBe(`${CATALOGUE_V1}\n\n${EXAMPLE_V1}`);
-    expect(PROMPT_VERSION).toBe("core-v6");
+    expect(PROMPT_VERSION).toBe("core-v7");
   });
 
   it("hold nothing that changes per run (the cached prefix stays the same)", () => {

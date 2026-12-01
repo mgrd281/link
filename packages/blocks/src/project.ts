@@ -12,6 +12,7 @@ import type { Block, BlockOf, CodeLang, Page } from "./schema";
 export type Project = BlockOf<"project">;
 type Quotes = BlockOf<"quotes">;
 type Contact = BlockOf<"contact">;
+type Link = BlockOf<"link">;
 type Picture = NonNullable<Project["pictures"]>[number];
 type ProjectImage = NonNullable<Project["cover"]>;
 
@@ -392,6 +393,18 @@ function active(block: Block, now: Date): boolean {
  */
 export function primaryAction(blocks: readonly Block[], now: Date = new Date()): Contact["primary"] | null {
   return blocks.find((block): block is Contact => block.type === "contact" && active(block, now))?.primary ?? null;
+}
+
+/**
+ * The link the page's compact bar offers once the hero has gone (ADR 0094, audit item 21): the active link block
+ * the profile names in `barAction`, or null. Chosen, never guessed: without `barAction` nothing is promoted (a
+ * highlighted link stays where it is), and the bar falls back to the contact block's action (`primaryAction`).
+ * A link marked as advertising (`affiliate`) is not offered there: the bar has no room for its label.
+ */
+export function barLink(blocks: readonly Block[], barAction: string | undefined, now: Date = new Date()): Link | null {
+  if (barAction === undefined) return null;
+  const block = blocks.find((candidate) => candidate.id === barAction);
+  return block?.type === "link" && active(block, now) && block.affiliate !== true ? block : null;
 }
 
 /** The availability line, or null when there is none or its last day (`statusUntil`) has passed. */

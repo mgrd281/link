@@ -46,6 +46,74 @@ and motion as layout options).
   applies at every width, so a desktop-only look goes through `@work` classes (`ClickToLoad`'s `lead`).
   Prove it against the column render of the same page, not against an earlier canvas build.
 
+## Creator text and the footer (ADR 0094)
+
+- A creator's own words (tagline, bio, subtitles, descriptions, captions, roles, facts) go through `ltrIslands`
+  (`shared/ltr-islands.tsx`), which isolates @handles and e-mail addresses in `<bdi dir="ltr">`; never put
+  invisible direction marks into data for them.
+- The footer's links are real destinations (`shared/footer-links.ts`): a route passes `creatorFooterLinks` (or
+  `previewFooterLinks` under `/p`); without links the footer leads to the same pages on its own origin. Never an
+  in-page `#…` that names nothing.
+- A creator's own second line on a link button takes two lines (`line-clamp-2`); only the address Linkyo writes is
+  `truncate`. A short with `motion` (the creator's own clip, ADR 0094) is drawn by `ShortsRail` as a silent loop over its
+  first frame (`HeroMotion`) with its words as a link to `url`, never a player. A link's `code` is drawn by `LinkCode` (`poster/link-code.tsx`) under the button, in its middle, outside the `<a>`:
+  never put a control inside a link. It is the spot's place (`bg-creator-spot` + `text-creator-spot-fg` +
+  `border-creator-line-strong`).
+
+## The first view (ADR 0094)
+
+- The portrait, mono and duotone heroes open with the page's actions (`opensWithActions` in `poster/desk.ts`, the
+  renderer's `opening`): with opening links (`profileLinks`) or a contact action, the photo is capped at
+  `100svh − 2 × spacing-24` and the words read name, role, sentence, actions, then profiles and numbers; the hero stands
+  in `<main>`. A new hero treatment either joins that set (and is measured at 360 × 640 to 768 × 1024 in three languages,
+  `e2e/hero-first-view-app.spec.ts`) or keeps its own order.
+- Every hero carries Share: a photo hero in its top end corner (the header's last child, `top-16` under a label laid
+  over it), except a hero that opens with actions, which carries none (the founder's choice: the compact bar has
+  Share once the hero has gone by); a hero whose words open the page after its action as `HeroShare` (a hairline,
+  then the button); the
+  statement hero (Tiefdruck) sets it on the action's last line, after the CV link (`HeroActions`' `extra`), so its first
+  project stays on a phone's first screen. Never in the profiles' row. The compact bar is a named region
+  (`creator.quickAccess`).
+- A creator page's islands take their class lists from the server, like their icons (`classes` props: the players,
+  the newsletter form, the privacy notice's `noticeClasses`): `/[locale]/p/[slug]` is at 34.9 of 35 KB of page code
+  (ADR 0008; `node scripts/check-route-budgets.mjs` after a build).
+- The column's ambient glow asks for `mediaSizes.ambient` (96 px); a canvas page has none.
+
+## The compact bar (ADR 0094)
+
+- `PosterBar` (`poster/hero.tsx`) is solid (`bg-creator-bg`, a hairline), a child of the page's root (out of the column,
+  across the window; its row the column, from layout.work the canvas). Never glass, never tied to the scroll:
+  `BarRevealIsland` (`poster/bar-island.tsx`) sets `data-bar-shown` from an IntersectionObserver on the hero and its end
+  (`[data-poster-sentinel]`), and `poster-bar` in globals.css fades it in over a fixed time. A new hero keeps that end
+  marker after everything it shows.
+- Its start is one button back to the top (avatar and name, `BarTopIsland`); its action is the link the profile names
+  (`barAction`, `barLink`; the link's own short words `barLabel`, named by its title; the icon below `@phone`), else the
+  contact action. Never promote a link on your own.
+- A page in the window marks the bar `data-poster-bar`, which keeps `scroll-padding-block-start` for it; the privacy bar
+  and Linkyo's dock keep the foot (globals.css). Anything new that sticks to the top or the foot of a creator page needs
+  its band there too, and `e2e/focus-not-obscured-app.spec.ts` walks the page with Tab to prove nothing focused hides.
+
+## Cards and rows to swipe (ADR 0094)
+
+- A highlighted card at a product's address on the page sells it (`cardSales` in `poster/sections.ts`): square, on six
+  columns from layout.work, its words end in "Shop the {title} · {price}" read from the product, and the renderer leaves
+  the product out of the tiles (`unsold`; its mark rides on the card's line). Never type a price into a card's words.
+- Rows to swipe follow one rule on phones in every template: 12 px between cards (`gap-3`), shorts two fifths of the
+  row, a gallery's pictures four fifths (three fifths of the column from `@prose`), so the next card always shows; their
+  `sizes` are `mediaSizes.short` and `mediaSizes.gallery`. A new row keeps the rule (`rails.test.ts` checks every
+  template); a visible count beside its own words for screen readers is `aria-hidden`.
+
+## Names and a section's action (ADR 0094)
+
+- A brands block without any logo is `BrandNames`: each name in a cell under a hairline with its role under it (muted,
+  through `ltrIslands`), two across, four across on the wide canvas (`wide`, on the products' lines). Names are 18/600 in
+  the body face; a name with an address makes its whole cell the link. Never drop a field the creator wrote.
+- A header block's `action` is drawn by `SectionAction` (`poster/section-action.tsx`): the foot (a full-width secondary
+  button under the section's content) everywhere, and on the wide canvas, for a section that runs across it under its
+  title, the head at the end of the title's row from layout.work, the foot hidden there. One element per width, never
+  both shown. A page without an action must render byte for byte as before: no wrapper around the title, no sibling
+  beside the section's children (it would shift React ids); run `markup-golden.test.ts`.
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.
@@ -53,8 +121,9 @@ and motion as layout options).
 2. Implement any new layout option in the hero or renderer with token classes only.
 3. Wire the picker, gallery and texts.
 4. Look at the sample page in the new look: build, start, then for de and ar open
-   `/<locale>/directions/poster?template=<id>&chrome=0` at 390 × 844 (Playwright screenshot). Click
-   "Nur notwendige" / "الضروري فقط" first so the privacy notice is gone. The marketing site shows
+   `/<locale>/directions/poster?template=<id>&chrome=0` at 390 × 844 (Playwright screenshot). The privacy
+   notice never shows at load (it comes near the videos, ADR 0094); for a tall capture store a choice first
+   (`localStorage` `linkyo.privacy.v1` = `essential`) so it stays away. The marketing site shows
    templates through the real renderer (picker, gallery, playground), so there are no phone captures
    to keep in step.
 5. Build an example page in the new look (the template as it comes, `theme: { template: "<id>" }`),

@@ -12,10 +12,11 @@ import de from "../src/messages/de.json" with { type: "json" };
  * the laptop:
  *
  * - before any choice, a YouTube card says where its video comes from and one tap, on a button whose
- *   name says YouTube, loads the player;
- * - after "Externe Inhalte erlauben", a tap plays;
- * - after "Nur notwendige", a tap first asks in the card ("Dieses Video kommt von YouTube. Laden?"),
- *   and only "Video laden" loads it;
+ *   name says YouTube, loads the player; the privacy notice is not there at load and comes once the
+ *   visitor scrolls near the videos (audit item 49, ADR 0094);
+ * - after "YouTube erlauben", a tap plays;
+ * - after "Immer fragen", a tap first turns the card into a plain panel with one button, "Von YouTube
+ *   abspielen", and the link "Auf YouTube ansehen" (audit item 23), and only that button loads it;
  * - nothing leaves our origin before that action (the player's address is answered here, so no test
  *   reaches YouTube), and no card says "Der Player lädt hier" any more: a TikTok card is a link that
  *   says what a tap opens.
@@ -69,6 +70,16 @@ async function shot(page: Page, locator: Locator, name: string, project: string)
 const player = (page: Page) => page.locator('iframe[src^="https://www.youtube-nocookie.com/embed/"]');
 const notice = (page: Page, locale: Locale) => page.getByRole("region", { name: MESSAGES[locale].privacyLabel });
 
+/** Scrolls the card into view with a scroll the page notices: the notice waits for both (ADR 0094). */
+async function near(page: Page, card: Locator): Promise<void> {
+  await card.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const before = window.scrollY;
+    window.scrollBy({ top: 64, behavior: "instant" });
+    if (window.scrollY === before) window.scrollBy({ top: -64, behavior: "instant" });
+  });
+}
+
 for (const locale of ["de", "ar"] as const) {
   const t = MESSAGES[locale];
   const address = `/${locale}/p/nizar`;
@@ -77,11 +88,13 @@ for (const locale of ["de", "ar"] as const) {
     test("before any choice: the card names YouTube, and one tap loads the player", async ({ page, baseURL }, info) => {
       const seen = await watch(page, new URL(baseURL ?? "").origin);
       await open(page, address);
-      await expect(notice(page, locale)).toBeVisible();
+      // Never at load: the notice waits until the visitor comes near the videos.
+      await expect(page.locator("[data-privacy-notice]")).toHaveCount(0);
       const card = firstCard(page, locale);
-      await card.scrollIntoViewIfNeeded();
-      // Where the video comes from, before anything loads: the sentence on a large card, the corner of a small one.
-      await expect(card).toContainText(new RegExp(`${escape(words(t.loadsFrom, { provider: "YouTube" }))}|${escape(words(t.fromProvider, { provider: "YouTube" }))}`));
+      await near(page, card);
+      await expect(notice(page, locale)).toBeVisible();
+      // Where the video comes from, before anything loads: the sentence on a large card, the chip of a small one ("YouTube · 8:05").
+      await expect(card).toContainText(new RegExp(`${escape(words(t.loadsFrom, { provider: "YouTube" }))}|YouTube·`));
       await expect(card.locator("bdi").filter({ hasText: "YouTube" }).first()).toBeAttached();
       await shot(page, card, `${locale}-before`, info.project.name);
       expect(seen.players).toEqual([]);
@@ -93,19 +106,23 @@ for (const locale of ["de", "ar"] as const) {
       expect(await page.content()).not.toContain(words(de.creator.noVideo, { provider: "YouTube" }));
     });
 
-    test("after \"Nur notwendige\": a tap asks in the card, and only \"Video laden\" loads", async ({ page, baseURL }, info) => {
+    test("after \"Immer fragen\": a tap turns the card into a plain panel, and only \"Von YouTube abspielen\" loads", async ({ page, baseURL }, info) => {
       const seen = await watch(page, new URL(baseURL ?? "").origin);
       await open(page, address);
+      const card = firstCard(page, locale);
+      await near(page, card);
       await notice(page, locale).getByRole("button", { name: t.privacyEssential }).click();
       await expect(notice(page, locale)).toBeHidden();
-      const card = firstCard(page, locale);
       await card.scrollIntoViewIfNeeded();
       await card.click();
       const ask = page.locator("[data-video-ask]");
       await expect(ask).toHaveCount(1);
-      await expect(ask.getByRole("group", { name: words(t.askTitle, { provider: "YouTube" }) })).toBeVisible();
-      const load = ask.getByRole("button", { name: t.askLoad });
-      // Focus moves to the question's answer (the button that was pressed is gone).
+      // A plain panel: no picture under its words, one button that says where it plays from, the platform's page under it.
+      await expect(ask.locator("img")).toHaveCount(0);
+      await expect(ask.getByRole("button")).toHaveCount(1);
+      await expect(ask.getByRole("link", { name: words(t.askOpen, { provider: "YouTube" }) })).toBeVisible();
+      const load = ask.getByRole("button", { name: words(t.askPlay, { provider: "YouTube" }) });
+      // Focus moves to the panel's button (the card that was pressed is gone).
       await expect(load).toBeFocused();
       await shot(page, ask, `${locale}-ask`, info.project.name);
       await expect(player(page)).toHaveCount(0);
@@ -116,14 +133,15 @@ for (const locale of ["de", "ar"] as const) {
       expect(seen.foreign).toEqual([]);
     });
 
-    test("after \"Externe Inhalte erlauben\": a tap plays at once", async ({ page, baseURL }) => {
+    test("after \"YouTube erlauben\": a tap plays at once", async ({ page, baseURL }) => {
       const seen = await watch(page, new URL(baseURL ?? "").origin);
       await open(page, address);
-      await notice(page, locale).getByRole("button", { name: t.privacyAllow }).click();
       const card = firstCard(page, locale);
+      await near(page, card);
+      await notice(page, locale).getByRole("button", { name: words(t.privacyAllow, { providers: "YouTube" }) }).click();
       await card.scrollIntoViewIfNeeded();
-      // Allowed: the card no longer needs to say it.
-      for (const said of [t.loadsFrom, t.fromProvider]) await expect(card.getByText(words(said, { provider: "YouTube" }), { exact: true })).toHaveCount(0);
+      // Allowed: the card no longer needs to say when it loads.
+      await expect(card.getByText(words(t.loadsFrom, { provider: "YouTube" }), { exact: true })).toHaveCount(0);
       await card.click();
       await expect(page.locator("[data-video-ask]")).toHaveCount(0);
       await expect(player(page)).toHaveCount(1);

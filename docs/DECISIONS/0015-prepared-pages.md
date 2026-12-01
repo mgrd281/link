@@ -24,6 +24,11 @@ simply there, page included.
 - **Only what is real carries over.** Example states shown in the preview (live now, a planned live, the verified
   look) are removed when the creator takes the page over.
 
+**Note (2026-12-01).** On a preview the team has not verified, the check mark is now named "Verified mark
+(example)" and the note says it appears once the person confirms the page is theirs; a preview's footer leads to
+the privacy notice and the report form like a creator's own page, without an imprint until the handover
+([0094](0094-creator-page-conversion.md), "Trust and the footer").
+
 **Security.** In demo mode emails are not verified, so the check only decides what a browser-local demo account starts
 with. In Phase 1 the claim runs after Supabase Auth has verified the email (Google OAuth or a magic link), so only the
 owner of the invited address can take the page over; invites move to a `prepared_pages` table readable only by the

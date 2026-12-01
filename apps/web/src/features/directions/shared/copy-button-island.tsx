@@ -11,19 +11,22 @@ import { CONFIRM_MS } from "./copy-confirm";
  * Copies a short text in one tap (an install command, a promo code). The icon turns into a check
  * that pops in, and screen readers hear "Copied". Nothing leaves the page: the text goes to the
  * visitor's own clipboard. Where the clipboard is refused, the text stays visible to select. Its
- * class and icons come whole from where the page is rendered (`./copy-button.tsx`).
+ * class and icons come whole from where the page is rendered (`./copy-button.tsx`), and so may the
+ * words heard after a copy (`announce`, "Code copied"; "Copied" otherwise).
  */
 export function CopyButtonIsland({
   value,
   label,
   className,
   icons,
+  announce,
   children,
 }: {
   value: string;
   label: string;
   className: string;
   icons: { copy: ReactNode; copied: ReactNode };
+  announce?: string | undefined;
   children?: ReactNode;
 }) {
   const t = useTranslations("creator");
@@ -50,7 +53,7 @@ export function CopyButtonIsland({
         <Fragment key={copied ? "copied" : "copy"}>{copied ? icons.copied : icons.copy}</Fragment>
       </button>
       <span aria-live="polite" className="sr-only">
-        {copied ? t("copied") : ""}
+        {copied ? (announce ?? t("copied")) : ""}
       </span>
     </>
   );

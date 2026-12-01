@@ -8,7 +8,8 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { MediaImage, mediaSizes, Monogram } from "../shared/creator-kit";
 import { HeroMotion } from "../shared/motion";
-import { aiText, HeroActions, Name, Socials, Stats, StatusLine } from "./hero";
+import { ltrIslands } from "../shared/ltr-islands";
+import { aiText, HeroActions, HeroShare, Name, Socials, Stats, StatusLine } from "./hero";
 import { ratioOf } from "./justified";
 import { HeroLive } from "./live";
 import { plateFrame } from "./projects";
@@ -27,7 +28,8 @@ import { displayStyle, pageSide } from "./styles";
  *   line, the sentence and the action; beside them, a monospace list of facts (stack, place,
  *   availability, repositories) drawn from the page's own blocks, never typed twice.
  *
- * No picture carries text; nothing moves (the three looks are calm).
+ * No picture carries text; nothing moves (the three looks are calm). Share stands after the action, after a hairline
+ * (`HeroShare`, ADR 0094): their words open the page, so no photo corner holds it.
  */
 
 type Profile = Page["profile"];
@@ -43,6 +45,8 @@ interface HeroProps {
   contact?: Contact | undefined;
   primary?: Contact["primary"] | null | undefined;
   now: Date;
+  /** The verified mark is an example (a prepared preview, ADR 0094). */
+  verifiedExample?: boolean | undefined;
 }
 
 function actionsOf({ contact, primary, now }: HeroProps, status: boolean): ReactNode {
@@ -81,13 +85,13 @@ export function StripHero(props: HeroProps & { strip?: ReactNode }): ReactNode {
             <bdi dir="auto">{profile.displayName}</bdi>
             {profile.verified ? (
               <span className="ms-2 inline-block align-middle text-creator-accent-text">
-                <Icon icon={BadgeCheck} size="sm" label={t("verified")} />
+                <Icon icon={BadgeCheck} size="sm" label={t(props.verifiedExample ? "verifiedExample" : "verified")} />
               </span>
             ) : null}
           </h1>
           {profile.tagline ? (
             <p dir="auto" className={cn(pageSide, "min-w-0 text-small break-words text-creator-fg-muted")} {...aiText(profile, "tagline")}>
-              {profile.tagline}
+              {ltrIslands(profile.tagline)}
             </p>
           ) : null}
         </div>
@@ -98,11 +102,12 @@ export function StripHero(props: HeroProps & { strip?: ReactNode }): ReactNode {
       <div className="grid grid-cols-1 justify-items-start gap-5 px-creator-gutter @prose:px-0 @work:grid-cols-12 @work:gap-x-6">
         {profile.bio ? (
           <p dir="auto" className={cn(pageSide, "w-full max-w-creator text-body-lg text-pretty break-words @work:col-span-6")} {...aiText(profile, "bio")}>
-            {profile.bio}
+            {ltrIslands(profile.bio)}
           </p>
         ) : null}
         <div className="grid w-full min-w-0 justify-items-start gap-5 @work:col-span-5 @work:col-start-8">
           {actionsOf(props, true)}
+          <HeroShare title={profile.displayName} />
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
           {socials ? <Socials block={socials} plain={plain} start solid balance /> : null}
         </div>
@@ -156,14 +161,14 @@ export function TitleBlockHero(props: HeroProps & { plate?: ReactNode }): ReactN
           </div>
         ) : null}
         <div className="min-w-0 border-b border-creator-line-strong px-4 pt-4 pb-5 @prose:px-5">
-          <Name profile={profile} isRtl={isRtl} theme={theme} scale="block" inset="2 * var(--spacing-5) + var(--spacing-1)" />
+          <Name profile={profile} isRtl={isRtl} theme={theme} scale="block" inset="2 * var(--spacing-5) + var(--spacing-1)" example={props.verifiedExample} />
         </div>
         {profile.tagline || profile.location || status ? (
           <dl className="grid grid-cols-1">
             {profile.tagline ? (
               <TitleRow label={t("titleblock.discipline")}>
                 <span dir="auto" className={cn(pageSide, "block")} {...aiText(profile, "tagline")}>
-                  {profile.tagline}
+                  {ltrIslands(profile.tagline)}
                 </span>
               </TitleRow>
             ) : null}
@@ -179,14 +184,18 @@ export function TitleBlockHero(props: HeroProps & { plate?: ReactNode }): ReactN
             ) : null}
           </dl>
         ) : null}
-        {actions ? <div className="p-4 @prose:p-5">{actions}</div> : null}
+        {/* The action, then Share after a hairline (ADR 0094, audit item 36). */}
+        <div className="grid gap-4 p-4 @prose:p-5">
+          {actions}
+          <HeroShare title={profile.displayName} />
+        </div>
       </div>
       {picture ? <div className="min-w-0 @work:col-span-7 @work:col-start-6 @work:row-span-2 @work:row-start-1">{picture}</div> : null}
       {profile.bio || profile.stats?.length || socials ? (
         <div className={cn("grid min-w-0 grid-cols-1 justify-items-start gap-4", picture ? "@work:col-span-5 @work:col-start-1 @work:row-start-2" : "max-w-prose")}>
           {profile.bio ? (
             <p dir="auto" className={cn(pageSide, "w-full text-body-lg text-pretty break-words")} {...aiText(profile, "bio")}>
-              {profile.bio}
+              {ltrIslands(profile.bio)}
             </p>
           ) : null}
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
@@ -228,13 +237,13 @@ export function ReadmeHero(props: HeroProps & { tools?: BlockOf<"tools"> | undef
           <span aria-hidden className="shrink-0 font-creator-body text-h2 leading-none font-semibold text-creator-accent-text">
             #
           </span>
-          <Name profile={profile} isRtl={isRtl} theme={theme} scale="block" inset="var(--spacing-6) + var(--spacing-3)" />
+          <Name profile={profile} isRtl={isRtl} theme={theme} scale="block" inset="var(--spacing-6) + var(--spacing-3)" example={props.verifiedExample} />
         </div>
         {/* The role line, with the small avatar at its inline end. */}
         <div className="flex w-full min-w-0 items-center justify-between gap-4">
           {profile.tagline ? (
             <p dir="auto" className={cn(pageSide, "min-w-0 text-title text-balance break-words")} {...aiText(profile, "tagline")}>
-              {profile.tagline}
+              {ltrIslands(profile.tagline)}
             </p>
           ) : (
             <span />
@@ -245,10 +254,11 @@ export function ReadmeHero(props: HeroProps & { tools?: BlockOf<"tools"> | undef
         </div>
         {profile.bio ? (
           <p dir="auto" className={cn(pageSide, "w-full max-w-prose text-body text-pretty break-words text-creator-fg-muted")} {...aiText(profile, "bio")}>
-            {profile.bio}
+            {ltrIslands(profile.bio)}
           </p>
         ) : null}
         {actionsOf(props, false)}
+        <HeroShare title={profile.displayName} />
         {socials ? <Socials block={socials} plain={plain} start solid balance /> : null}
       </div>
       {facts || profile.stats?.length ? (

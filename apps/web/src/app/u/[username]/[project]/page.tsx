@@ -6,6 +6,7 @@ import { setRequestLocale } from "next-intl/server";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import { loadPublicPage } from "@/features/creator/public-page";
 import { findProject, isAiProject, ProjectPage } from "@/features/directions/poster/project-page";
+import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { projectUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
 
@@ -88,13 +89,15 @@ export default async function CreatorProjectRoute({ params }: Props) {
         project={lookup.project}
         base={`/${username}`}
         backHref={`/${username}#${lookup.project.slug}`}
-        footerLinks={{
-          // The creator's imprint lives on their page.
-          ...(hasCreatorLegal(found.legal) ? { imprint: `/${username}#imprint` } : {}),
-          privacy: `${site}/${locale}/datenschutz#creator-pages`,
-          // The report form names this project's page (DSA Art. 16: the exact address).
-          report: `${site}/${locale}/melden?url=${encodeURIComponent(projectUrl(username, lookup.project.slug))}`,
-        }}
+        // The creator's imprint lives on their page; the report form names this project's page (DSA
+        // Art. 16: the exact address).
+        footerLinks={creatorFooterLinks({
+          site,
+          locale,
+          address: projectUrl(username, lookup.project.slug),
+          imprint: hasCreatorLegal(found.legal) ? `/${username}#imprint` : undefined,
+          from: username,
+        })}
       />
     </>
   );

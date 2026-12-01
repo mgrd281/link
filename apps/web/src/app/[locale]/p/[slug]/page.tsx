@@ -6,9 +6,11 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { documentsView } from "@/features/documents/view";
+import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome, sampleLabel } from "@/features/previews/preview-chrome";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
 import { rotationTurn, withRotationClip } from "@/features/previews/rotation";
+import { creatorCardImage } from "@/features/share/og-meta";
 import { RotationAddress } from "@/features/previews/rotation-address";
 import { ROTATION_PARAM } from "@/features/previews/rotation-param";
 
@@ -64,13 +66,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const line = [profile.tagline, profile.bio].map((text) => text?.trim() ?? "").find(Boolean) ?? "";
   const description = line.length > 160 ? `${line.slice(0, 159).trimEnd()}…` : line;
   const said = description ? { description } : {};
+  // The card (./opengraph-image.tsx) with a text alternative of its own: "{name}, {tagline}" (audit item 42).
+  const images = [creatorCardImage(`/${locale}/p/${slug}/opengraph-image`, profile)];
   return {
     title: {
       absolute: own ?? (sample ? t("sampleTitle", { kind: label }) : found.preview.concept ? t("conceptTitle", { name }) : t("title", { name })),
     },
     ...said,
-    openGraph: { title: ogTitle, ...said, type: "profile", siteName: "Linkyo", locale: OG_LOCALES[locale] ?? "en_US" },
-    twitter: { card: "summary_large_image", title: ogTitle, ...said },
+    openGraph: { title: ogTitle, ...said, type: "profile", siteName: "Linkyo", locale: OG_LOCALES[locale] ?? "en_US", images },
+    twitter: { card: "summary_large_image", title: ogTitle, ...said, images },
     robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   };
 }
@@ -115,7 +119,18 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
       {/* The bleed hero's label lies over the picture (labelInFlow), so its colour is the top's. */}
       <style>{rootBackground(page.profile, theme)}</style>
       {chrome.above}
-      <PosterRenderer page={page} theme={theme} overlay={chrome.overlay} dock={chrome.dock} projectBase={`/${locale}/p/${slug}`} documents={documents} />
+      <PosterRenderer
+        page={page}
+        theme={theme}
+        overlay={chrome.overlay}
+        dock={chrome.dock}
+        projectBase={`/${locale}/p/${slug}`}
+        documents={documents}
+        // The same real footer links as a creator's own page (audit item 44); no imprint until the handover.
+        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale })}
+        // The verified look on a preview is an example until the team verifies the creator (audit item 46).
+        verifiedExample={found.preview.verified !== true}
+      />
       {turn ? <RotationAddress next={turn.next.key} /> : null}
     </>
   );

@@ -11,7 +11,9 @@ import { MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName } from ".
 import { LinkIconGlyph } from "../shared/link-icons";
 import { deskSizes } from "../shared/platforms";
 import { HeroMotion } from "../shared/motion";
+import { ltrIslands } from "../shared/ltr-islands";
 import { BarActionGlyph } from "./bar-action-glyph";
+import { BarRevealIsland, BarTopIsland } from "./bar-island";
 import { HeroLive } from "./live";
 import { plateFrame, plateRatio } from "./projects";
 import { ShareButton } from "./share";
@@ -90,6 +92,7 @@ export function Name({
   scale,
   inset,
   desk = false,
+  example = false,
 }: {
   profile: Profile;
   isRtl: boolean;
@@ -103,6 +106,8 @@ export function Name({
    * beside the photo, and is fitted to them (as the plate's name is), not to the screen.
    */
   desk?: boolean | undefined;
+  /** The verified mark is an example (a prepared preview, ADR 0094): named so. */
+  example?: boolean | undefined;
 }) {
   const t = useTranslations("creator");
   const pairing = PAIRING_IDS.find((id) => creatorTokens.pairings[id] === theme.pairing) ?? "classic";
@@ -143,7 +148,7 @@ export function Name({
       <bdi dir="auto">{profile.displayName}</bdi>
       {profile.verified ? (
         <span className="ms-2 inline-block align-middle text-creator-accent-text">
-          <Icon icon={BadgeCheck} size="lg" label={t("verified")} />
+          <Icon icon={BadgeCheck} size="lg" label={t(example ? "verifiedExample" : "verified")} />
         </span>
       ) : null}
     </h1>
@@ -276,7 +281,7 @@ export function Stats({
       {stats.map((stat) => (
         // In a hero that starts at the reading edge the first number stands on that edge too.
         <div key={stat.label} className={cn("flex min-w-0 flex-col-reverse gap-1", start ? "items-start px-4 first:ps-0 @prose:px-6" : "items-center px-2", desk && !start && "@work:items-start @work:px-6 @work:first:ps-0")}>
-          <dt className="text-caption text-balance text-creator-fg-muted">{stat.label}</dt>
+          <dt className="text-caption text-balance text-creator-fg-muted">{ltrIslands(stat.label)}</dt>
           <dd className="text-h3 leading-none font-bold whitespace-nowrap">{stat.value}</dd>
         </div>
       ))}
@@ -407,7 +412,11 @@ function Photo({ profile, preview, className, imageClass }: { profile: Profile; 
  * newer templates (motion "reveal") bring their lines in one after the other; never with reduced motion.
  *
  * A page with a contact block shows `HeroActions` in every hero; a page without one shows nothing
- * in its place.
+ * in its place. The portrait, mono and duotone heroes open with the page's actions (`opening`, ADR 0094):
+ * the photo capped by the screen's height, then the name, the role, the sentence, the contact action and
+ * the opening links, then the profiles and the numbers. Every other hero carries Share (ADR 0094): in the
+ * photo's top end corner, or after the action behind a hairline (`HeroShare`) where words open the page. A hero
+ * that opens with actions carries none (the founder's choice): its page offers Share in the compact bar.
  */
 export function PosterHero({
   profile,
@@ -420,6 +429,10 @@ export function PosterHero({
   now,
   plate,
   desk = false,
+  verifiedExample = false,
+  opening = false,
+  links,
+  banner = false,
 }: {
   profile: Profile;
   socials: BlockOf<"socials"> | undefined;
@@ -438,6 +451,18 @@ export function PosterHero({
    * (4:5, never taller than the screen allows). The page puts its opening links under the words.
    */
   desk?: boolean | undefined;
+  /** The verified mark is an example (a prepared preview, ADR 0094). */
+  verifiedExample?: boolean | undefined;
+  /**
+   * The hero opens with the page's actions (ADR 0094, audit item 1; the renderer decides, `opensWithActions`): the
+   * photo is never taller than the screen less 2 × spacing-32, and under the name come the role, the line about the
+   * work, the contact action and the opening links (`links`), then the profiles and the numbers.
+   */
+  opening?: boolean | undefined;
+  /** The page's opening links, drawn under the words of a hero that opens with actions. */
+  links?: ReactNode;
+  /** A label lies over the top of the hero (a preview's or an example's): the Share button stands below it. */
+  banner?: boolean | undefined;
 }) {
   const isRtl = profile.locale === "ar";
   const photo = profile.hero ?? profile.avatar;
@@ -446,9 +471,9 @@ export function PosterHero({
   const enter = theme.layout.motion === "reveal";
   // Each line of the hero rises in after the one before (newer templates only).
   const rise = (index: number) => (enter ? { className: "poster-rise", style: { "--poster-i": index } as CSSProperties } : { className: undefined, style: undefined });
-  const actions = (align: "start" | "center", index: number, status = true) =>
+  const actions = (align: "start" | "center", index: number, status = true, extra?: ReactNode) =>
     contact && primary ? (
-      <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align={align} status={status} className={rise(index).className} style={rise(index).style} {...(desk ? { desk } : {})} />
+      <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align={align} status={status} className={rise(index).className} style={rise(index).style} {...(desk ? { desk } : {})} {...(extra ? { extra } : {})} />
     ) : null;
 
   if (layout === "plate") {
@@ -483,7 +508,7 @@ export function PosterHero({
           <div className="flex min-w-0 items-center justify-between gap-4">
             {profile.tagline ? (
               <p dir="auto" className={cn(pageSide, "min-w-0 text-small text-balance break-words text-creator-fg-muted")} {...aiText(profile, "tagline")}>
-                {profile.tagline}
+                {ltrIslands(profile.tagline)}
               </p>
             ) : (
               <span />
@@ -496,16 +521,17 @@ export function PosterHero({
               )}
             </span>
           </div>
-          <Name profile={profile} isRtl={isRtl} theme={theme} scale="plate" />
+          <Name profile={profile} isRtl={isRtl} theme={theme} scale="plate" example={verifiedExample} />
         </div>
         {picture ? <div className="min-w-0 @work:col-span-7 @work:col-start-6 @work:row-span-2 @work:row-start-1">{picture}</div> : null}
         <div className={cn("grid min-w-0 grid-cols-1 justify-items-start gap-4", picture ? "@work:col-span-5 @work:col-start-1 @work:row-start-2" : "max-w-prose")}>
           {profile.bio ? (
             <p dir="auto" className={cn(pageSide, "line-clamp-3 w-full text-body-lg text-pretty break-words")} {...aiText(profile, "bio")}>
-              {profile.bio}
+              {ltrIslands(profile.bio)}
             </p>
           ) : null}
           {actions("start", 0)}
+          <HeroShare title={profile.displayName} />
           {/* Numbers follow the action here: the work, the sentence and the button come first. */}
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
           {socials ? <Socials block={socials} plain={plain} start solid balance /> : null}
@@ -532,25 +558,29 @@ export function PosterHero({
           {line ? <StatusLine text={line} /> : null}
         </div>
         <div className={cn("w-full min-w-0 @work:col-span-12", rise(1).className)} style={rise(1).style}>
-          <Name profile={profile} isRtl={isRtl} theme={theme} scale="statement" />
+          <Name profile={profile} isRtl={isRtl} theme={theme} scale="statement" example={verifiedExample} />
         </div>
         {profile.tagline || profile.bio ? (
           <div className="contents @work:col-span-7 @work:grid @work:content-start @work:gap-5">
             {profile.tagline ? (
               <p dir="auto" className={cn(pageSide, "w-full max-w-prose text-h3 leading-snug text-balance break-words", rise(2).className)} style={rise(2).style} {...aiText(profile, "tagline")}>
-                {profile.tagline}
+                {ltrIslands(profile.tagline)}
               </p>
             ) : null}
             {profile.bio ? (
               <p dir="auto" className={cn(pageSide, "w-full max-w-prose text-body-lg text-pretty break-words text-creator-fg-muted", rise(3).className)} style={rise(3).style} {...aiText(profile, "bio")}>
-                {profile.bio}
+                {ltrIslands(profile.bio)}
               </p>
             ) : null}
           </div>
         ) : null}
         <div className="contents @work:col-span-5 @work:col-start-8 @work:grid @work:content-start @work:justify-items-start @work:gap-5 @work:justify-self-stretch">
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
-          {actions("start", 4, false)}
+          {/* Share closes the action's last line, beside the CV link when there is one, so the first project still
+              shows on a phone's first screen (Tiefdruck at 390 × 844); with no action it stands on its own line. */}
+          {actions("start", 4, false, <HeroShare title={profile.displayName} className="w-auto flex-1" />) ?? (
+            <HeroShare title={profile.displayName} className={rise(4).className} style={rise(4).style} />
+          )}
           {socials ? (
             <div className={rise(5).className} style={rise(5).style}>
               <Socials block={socials} plain={plain} start solid balance />
@@ -568,17 +598,49 @@ export function PosterHero({
   // Folio has the wide canvas (C-06): from layout.work its words and its picture stand side by side.
   const wideInset = treatment === "inset" && theme.layout.canvas !== "column";
 
-  const lines = (
+  // The role line in small capitals; Arabic has no capitals and takes no letter-spacing.
+  const role = "text-small font-semibold tracking-wide text-balance uppercase rtl:tracking-normal rtl:normal-case";
+  const lines = opening ? (
+    // Opens with the page's actions (ADR 0094, audit item 1): the name, the role (spacing 2), the line about the
+    // work (3), then the contact action and the opening links (6, 3 between them; on the canvas the Share row
+    // closes them), then the profiles and under them the numbers (6). The groups stand apart, their lines close.
+    <>
+      {live ? <HeroLive block={live} /> : null}
+      <div className={cn(live && "mt-3", rise(0).className) || undefined} style={rise(0).style}>
+        <Name profile={profile} isRtl={isRtl} theme={theme} desk={desk} example={verifiedExample} />
+      </div>
+      {profile.tagline ? (
+        <p dir="auto" className={cn(pageSide, "mt-2", role, rise(1).className)} style={rise(1).style} {...aiText(profile, "tagline")}>
+          {ltrIslands(profile.tagline)}
+        </p>
+      ) : null}
+      {profile.bio ? (
+        <p dir="auto" className={cn(pageSide, "mt-3 max-w-prose text-body-lg text-balance text-creator-fg-muted", rise(2).className)} style={rise(2).style} {...aiText(profile, "bio")}>
+          {ltrIslands(profile.bio)}
+        </p>
+      ) : null}
+      <div data-hero-links className={cn("mt-6 grid w-full min-w-0 gap-3 text-start", rise(3).className)} style={rise(3).style}>
+        {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" {...(desk ? { desk } : {})} /> : null}
+        {links}
+      </div>
+      {socials || profile.stats?.length ? (
+        <div className={cn("mt-6 grid w-full min-w-0 justify-items-center gap-3", desk && "@work:justify-items-start", rise(4).className)} style={rise(4).style}>
+          {socials ? <Socials block={socials} plain={plain} solid balance desk={desk} /> : null}
+          {profile.stats?.length ? <Stats stats={profile.stats} desk={desk} /> : null}
+        </div>
+      ) : null}
+    </>
+  ) : (
     <>
       {live ? <HeroLive block={live} /> : null}
       {treatment === "logo" && profile.logo ? null : (
         <div className={rise(0).className} style={rise(0).style}>
-          <Name profile={profile} isRtl={isRtl} theme={theme} compact={treatment === "inset"} desk={desk} />
+          <Name profile={profile} isRtl={isRtl} theme={theme} compact={treatment === "inset"} desk={desk} example={verifiedExample} />
         </div>
       )}
       {profile.tagline ? (
-        <p dir="auto" className={cn(pageSide, "text-small font-semibold tracking-wide text-balance uppercase", rise(1).className)} style={rise(1).style} {...aiText(profile, "tagline")}>
-          {profile.tagline}
+        <p dir="auto" className={cn(pageSide, role, rise(1).className)} style={rise(1).style} {...aiText(profile, "tagline")}>
+          {ltrIslands(profile.tagline)}
           {treatment === "frame" ? (
             <span aria-hidden className="poster-caret ms-1 text-creator-accent-text">
               ▍
@@ -589,7 +651,7 @@ export function PosterHero({
       {profile.stats?.length ? <Stats stats={profile.stats} desk={desk} /> : null}
       {profile.bio ? (
         <p dir="auto" className={cn(pageSide, "max-w-prose text-body-lg text-balance text-creator-fg-muted", rise(2).className)} style={rise(2).style} {...aiText(profile, "bio")}>
-          {profile.bio}
+          {ltrIslands(profile.bio)}
         </p>
       ) : null}
       {actions(start ? "start" : "center", 3)}
@@ -601,15 +663,27 @@ export function PosterHero({
     </>
   );
 
+  // Share, always there (ADR 0094, audit item 36): in the photo's top end corner (the start's mirror on Arabic
+  // pages), after the h1 in the order of the page, below a label laid over the hero (a preview's or an example's).
+  // A hero that opens with actions has none at all (the founder's choice, ADR 0094): nothing on its photo, nothing
+  // under its actions; the compact bar offers Share once the hero has gone by. A canvas page without them keeps it at
+  // the photo's corner. Folio's wide picture keeps it at its corner.
+  const corner = opening ? null : (
+    <div data-hero-share="corner" className={cn("absolute end-creator-gutter", banner ? "top-16" : "top-creator-gutter", wideInset && "@work:end-0")}>
+      <ShareButton title={profile.displayName} className={heroShareButton} />
+    </div>
+  );
+
   // Studio: the name and lines sit low over the still, at the reading start.
   if (treatment === "cinema") {
     return (
-      <header className="poster-hero-timeline grid">
-        <div className="poster-hero-fade relative grid aspect-short max-h-dvh w-full content-end overflow-hidden @prose:rounded-t-xl">
+      <header className="poster-hero-timeline relative grid">
+        <div className="poster-hero-fade relative grid aspect-short max-h-dvh w-full content-end overflow-hidden @prose:rounded-t-creator-card">
           <Photo profile={profile} preview={preview} className="absolute! inset-0" imageClass="poster-settle" />
           <div aria-hidden className="absolute inset-0 bg-linear-to-t from-creator-bg from-10% to-transparent to-65%" />
           <div className="relative grid justify-items-start gap-3 px-creator-gutter pb-8 text-start">{lines}</div>
         </div>
+        {corner}
       </header>
     );
   }
@@ -623,7 +697,7 @@ export function PosterHero({
         </span>
       </div>
     ) : treatment === "logo" && profile.logo ? (
-      <div className="poster-hero-fade relative grid aspect-square w-full place-items-center overflow-hidden mask-b-from-55% mask-b-to-100% @prose:rounded-t-xl">
+      <div className="poster-hero-fade relative grid aspect-square w-full place-items-center overflow-hidden mask-b-from-55% mask-b-to-100% @prose:rounded-t-creator-card">
         <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.column} priority={!preview} className="scale-lift blur-glass" />
         <div aria-hidden className="absolute inset-0 bg-creator-bg opacity-secondary" />
         <h1 className="relative w-3/5">
@@ -670,12 +744,19 @@ export function PosterHero({
     ) : (
       <div
         className={cn(
-          "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-xl",
+          // On the column the photo's top corners take the template's card radius (ADR 0094, audit item 31).
+          "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-creator-card",
           treatment === "duotone" && "isolate bg-creator-bg",
+          // A hero that opens with actions (ADR 0094, audit item 1): 4:5, but never taller than the screen less
+          // 2 × spacing-24 (svh, so it does not jump while an in-app browser folds its bars). On most phones that is
+          // the whole 4:5 photo, as before item 1 (the founder's choice: 2 × spacing-32 cut it too short on a phone
+          // whose browser shows its bars), and the name, the line about the work and Shop still fit in the first
+          // view. The source is cropped around its focal point.
+          opening && "max-h-[calc(100svh-2*var(--spacing-24))]",
           // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page),
           // and never taller than the screen less the room above and below it (it crops around its focal point).
           desk &&
-            "@work:col-span-6 @work:col-start-7 @work:row-span-4 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
+            "@work:col-span-6 @work:col-start-7 @work:row-span-3 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
         )}
       >
         <MediaImage
@@ -694,13 +775,12 @@ export function PosterHero({
   return (
     <header
       className={cn(
-        "poster-hero-timeline grid",
+        "poster-hero-timeline relative grid",
         start ? "justify-items-stretch" : "justify-items-center text-center",
         wideInset && "@work:grid-cols-12 @work:items-end @work:gap-x-6 @work:pt-16",
-        // A canvas page (ADR 0093): the hero's twelve columns and four rows, shared with the opening links
-        // the page sets under the words (rows: room, words, links, room, so the two stand level with the
-        // photo's middle). The header keeps its box: the bar and the fade still follow it.
-        desk && "@work:col-span-12 @work:col-start-1 @work:row-span-4 @work:row-start-1 @work:grid-cols-subgrid @work:grid-rows-subgrid @work:justify-items-stretch @work:text-start",
+        // A canvas page (ADR 0093): the hero's twelve columns and three rows (room, words, room), so the words
+        // stand level with the photo's middle. The header keeps its box: the bar and the fade still follow it.
+        desk && "@work:col-span-12 @work:col-start-1 @work:row-span-3 @work:row-start-1 @work:grid-cols-subgrid @work:grid-rows-subgrid @work:justify-items-stretch @work:text-start",
       )}
     >
       {media}
@@ -709,6 +789,10 @@ export function PosterHero({
           "relative grid gap-3 px-creator-gutter",
           start ? "justify-items-start text-start @prose:px-0" : "justify-items-center",
           below ? "pt-6" : treatment === "logo" && profile.logo ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
+          // Its groups set their own spacing, and its links take the column's width in every language (a box
+          // centred in the header would shrink to its words): from layout.prose without the gutter, as the sections
+          // below drop it, so the opening links are as wide as every link under them.
+          opening && "w-full gap-0 @prose:px-0",
           // A canvas page: the words in the first five columns, beside the photo.
           desk && "@work:col-span-5 @work:col-start-1 @work:row-start-2 @work:mt-0 @work:justify-items-start @work:px-0",
           // Folio on the wide canvas (C-06): the words in the first six columns, at the picture's foot.
@@ -717,55 +801,134 @@ export function PosterHero({
       >
         {lines}
       </div>
+      {corner}
     </header>
   );
 }
 
+/** The hero's Share button (ADR 0094, audit item 36): 44 px, on the page's own fill, a hairline, the template's radius. */
+const heroShareButton = "rounded-creator-button border border-creator-line bg-creator-bg";
+
 /**
- * Compact bar that slides in once the hero has scrolled away: avatar, name, share; on a page with a
- * contact block also its primary action, as a small filled button before the share button.
- * Driven by the hero's view timeline; browsers without scroll-driven animations never show it.
- * Laufbahn draws its own bar, on ink (./laufbahn-bar.tsx).
+ * Share in the flow of a hero (ADR 0094, audit item 36): a hairline, then the button at the line's end. Where no photo
+ * corner holds it: the heroes whose words open the page (plate, statement, strip, title block, README) and the canvas
+ * from layout.work. It closes the actions, so the profiles' row stays a row of profiles to follow.
+ */
+export function HeroShare({ title, className, style }: { title: string; className?: string | undefined; style?: CSSProperties | undefined }) {
+  return (
+    <div data-hero-share="row" className={cn("flex w-full min-w-0 items-center gap-4", className)} style={style}>
+      <span aria-hidden className="h-px min-w-6 flex-1 bg-creator-line" />
+      <ShareButton title={title} className={heroShareButton} />
+    </div>
+  );
+}
+
+/** True when the words of `label` stand in `name` (case and accents aside): a button showing `label` may be named `name` (WCAG 2.5.3). */
+const namedBy = (label: string, name: string): boolean => {
+  const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}+/gu, "").toLocaleLowerCase();
+  return fold(name).includes(fold(label));
+};
+
+/**
+ * The link the profile names for the bar (`profile.barAction`, ADR 0094, audit item 21): a small text button in the
+ * accent, 32 px to the eye and 48 px to a finger (a 2 × 8 px extension inside the bar's 56). It shows the link's own
+ * short words (`barLabel`), else its title, and is named by its title ("Shop BUCHAN"), which holds the words it shows
+ * (else they come first, WCAG 2.5.3). Narrower than 360 px (`@phone`) its icon takes the words' place. Marked as the
+ * block's (`data-block`), so a tap counts for the link.
+ */
+function BarLink({ link }: { link: BlockOf<"link"> }) {
+  const label = link.barLabel ?? link.title;
+  const name = namedBy(label, link.title) ? link.title : `${label} · ${link.title}`;
+  return (
+    <a
+      href={link.url}
+      data-bar-action
+      data-block={link.id}
+      aria-label={name}
+      className={cn(
+        "inline-flex h-control-sm max-w-2/5 shrink-0 items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-3 text-small font-semibold text-creator-accent-fg data-twin:hidden",
+        pressable,
+        "before:absolute before:inset-x-0 before:-inset-y-2",
+      )}
+    >
+      <BarActionGlyph primary={{ label, url: link.url, ...(link.icon ? { icon: link.icon } : {}) }} from="phone" />
+      <span dir="auto" className="truncate @max-phone:sr-only">
+        {label}
+      </span>
+    </a>
+  );
+}
+
+/**
+ * The compact bar (ADR 0094, audit item 21): solid, in the page's own colour with a hairline at its foot, across the
+ * window, its row in the page's column (from layout.work in the wide canvas). It fades in once the hero's end has
+ * passed under it (`BarRevealIsland`, `poster-bar`): never tied to the scroll, never caught half there, the same in
+ * every browser; with reduced motion it simply appears.
+ *
+ * Start: the avatar and the name, one button back to the top. End: the link the profile names (`barAction`), else
+ * the contact block's primary action, then Share. A named landmark (ADR 0094, audit item 36), heard only while it
+ * shows: hidden, it is out of the accessibility tree with everything in it. Laufbahn draws its own bar, on ink
+ * (./laufbahn-bar.tsx).
  */
 export function PosterBar({
   profile,
+  link,
   primary,
   primaryBlock,
+  wide = false,
+  page = true,
 }: {
   profile: Profile;
+  /** The link the profile names for the bar (`barLink`); it wins over the contact block's action. */
+  link?: BlockOf<"link"> | null | undefined;
   primary?: Primary | null | undefined;
   /** The id of the contact block the primary action comes from (its block mark). */
   primaryBlock?: string | undefined;
+  /** The wide canvas (wide, full or the canvas desktop): from layout.work the row is as wide as its content. */
+  wide?: boolean | undefined;
+  /** A page in the window (not the dashboard's preview): the document keeps the bar's band clear for focus. */
+  page?: boolean | undefined;
 }) {
+  const t = useTranslations("creator");
   return (
     <div className="pointer-events-none sticky top-0 layer-sticky h-0">
-      <div className="poster-bar pointer-events-auto relative flex h-control-xl items-center gap-3 border-b border-creator-line ps-creator-gutter pe-2 bg-creator-glass backdrop-blur-glass">
-        <span className="relative size-control-sm shrink-0 overflow-hidden rounded-full bg-creator-surface-2 text-small">
-          {hasImage(profile.avatar) ? <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={mediaSizes.thumb} /> : <Monogram name={profile.displayName} />}
-        </span>
-        <p dir="auto" className={cn(pageSide, "min-w-0 flex-1 truncate text-body font-semibold")} {...aiText(profile, "displayName")}>
-          {profile.displayName}
-        </p>
-        {primary ? (
-          // Phones (audit C-08): the action's icon in a filled touch target, named by its whole label, so
-          // neither the name nor the action is cut short; wider: the label itself.
-          <a
-            href={primary.url}
-            data-bar-action
-            data-block={primaryBlock}
-            className={cn(
-              "inline-flex min-h-touch-target w-touch-target shrink-0 items-center justify-center rounded-creator-button bg-creator-accent text-small font-semibold text-creator-accent-fg @prose:w-auto @prose:max-w-2/5 @prose:px-4",
-              pressable,
-            )}
+      <section aria-label={t("quickAccess")} data-poster-bar={page ? "" : undefined} className="poster-bar pointer-events-auto relative border-b border-creator-line bg-creator-bg">
+        <div className={cn("mx-auto flex h-control-xl max-w-creator items-center gap-3 ps-creator-gutter pe-2", wide && "@work:box-content @work:max-w-work @work:px-creator-gutter")}>
+          <BarTopIsland
+            label={t("backToTop", { name: profile.displayName })}
+            className={cn("me-auto flex min-h-touch-target min-w-0 items-center gap-3 rounded-creator-button text-start", pressable)}
           >
-            <BarActionGlyph primary={primary} />
-            <span dir="auto" className="@max-prose:sr-only @prose:truncate">
-              {primary.label}
+            <span className="relative size-control-sm shrink-0 overflow-hidden rounded-full bg-creator-surface-2 text-small">
+              {hasImage(profile.avatar) ? <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={mediaSizes.thumb} /> : <Monogram name={profile.displayName} />}
             </span>
-          </a>
-        ) : null}
-        <ShareButton title={profile.displayName} />
-      </div>
+            <span dir="auto" className={cn(pageSide, "block min-w-0 truncate text-body font-semibold")} {...aiText(profile, "displayName")}>
+              {profile.displayName}
+            </span>
+          </BarTopIsland>
+          {link ? (
+            <BarLink link={link} />
+          ) : primary ? (
+            // Phones (audit C-08): the action's icon in a filled touch target, named by its whole label, so
+            // neither the name nor the action is cut short; wider: the label itself.
+            <a
+              href={primary.url}
+              data-bar-action
+              data-block={primaryBlock}
+              className={cn(
+                "inline-flex min-h-touch-target w-touch-target shrink-0 items-center justify-center rounded-creator-button bg-creator-accent text-small font-semibold text-creator-accent-fg @prose:w-auto @prose:max-w-2/5 @prose:px-4",
+                pressable,
+              )}
+            >
+              <BarActionGlyph primary={primary} />
+              <span dir="auto" className="@max-prose:sr-only @prose:truncate">
+                {primary.label}
+              </span>
+            </a>
+          ) : null}
+          <ShareButton title={profile.displayName} />
+        </div>
+        <BarRevealIsland twin={link?.id} />
+      </section>
     </div>
   );
 }

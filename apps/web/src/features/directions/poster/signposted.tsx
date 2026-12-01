@@ -40,6 +40,8 @@ export interface SignpostedHeroProps {
   contact: BlockOf<"contact"> | undefined;
   primary: BlockOf<"contact">["primary"] | null | undefined;
   now: Date;
+  /** The verified mark is an example (a prepared preview, ADR 0094). */
+  verifiedExample?: boolean | undefined;
 }
 
 /**
@@ -129,7 +131,13 @@ export default function SignpostedBody({
       >
         {signposts.length > 1 ? <SignpostIndex entries={signposts} /> : null}
         {content.map((section) => (
-          <SignpostSection key={section.id} entry={titled.find((sign) => sign.id === section.id)} blockIds={marks[section.id]?.blockIds} ai={marks[section.id]?.ai ?? false}>
+          <SignpostSection
+            key={section.id}
+            entry={titled.find((sign) => sign.id === section.id)}
+            blockIds={marks[section.id]?.blockIds}
+            ai={marks[section.id]?.ai ?? false}
+            {...(section.action ? { action: section.action } : {})}
+          >
             {items[section.id]}
           </SignpostSection>
         ))}

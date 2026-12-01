@@ -28,6 +28,12 @@ export interface CreatorThemeConfig {
   projects?: ProjectsStyle | undefined;
   /** Wide screens: the centred column or the canvas (ADR 0093). Absent means the template decides. */
   desktop?: DesktopStyle | undefined;
+  /**
+   * A second colour (hex, ADR 0094), such as a brand's highlight: only ever a fill under text on one
+   * small element, never text, a heading, an icon or a large background. The engine keeps it exactly
+   * when a label reaches 4.5:1 on it and drops it otherwise (`guardSpot`). No template sets one.
+   */
+  spot?: string | undefined;
 }
 
 /**
@@ -343,6 +349,7 @@ export function resolveCreatorTheme(config: CreatorThemeConfig = {}, options: { 
     neutral: config.neutral ?? (config.accent ? undefined : preset.neutral),
     tint: config.tint ?? preset.tint,
     mode: config.mode ?? preset.mode,
+    spot: config.spot,
   });
 
   // The pairing the page chose (or its template's). Arabic content reports the Arabic pairing (its
@@ -394,6 +401,9 @@ export function resolveCreatorTheme(config: CreatorThemeConfig = {}, options: { 
     "--creator-accent": palette.accent,
     "--creator-accent-fg": palette.accentFg,
     "--creator-accent-text": palette.accentText,
+    // Only when the page has a spot that passed the guard (ADR 0094); without it the classes fall back
+    // to surface-2 and fg (the token build), so every other page's style stays as it was.
+    ...(palette.spot && palette.spotFg ? { "--creator-spot": palette.spot, "--creator-spot-fg": palette.spotFg } : {}),
     "--creator-line": palette.line,
     "--creator-line-strong": palette.lineStrong,
     "--creator-glass": `color-mix(in oklab, ${palette.surface} ${Math.round(tokens.opacity.glass * 100)}%, transparent)`,

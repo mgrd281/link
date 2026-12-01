@@ -28,6 +28,7 @@ import { jsonLd } from "@/lib/json-ld";
 import { CopyButton } from "../shared/copy-button";
 import { CreatorFooter, MediaImage, mediaSizes, useCreatorFormat, type CreatorFooterLinks } from "../shared/creator-kit";
 import { LinkIconGlyph } from "../shared/link-icons";
+import { ltrIslands } from "../shared/ltr-islands";
 import { resolveMedia } from "../shared/media";
 import { PictureViewer } from "../shared/picture-viewer";
 import { Unblur } from "../shared/unblur";
@@ -622,7 +623,7 @@ function ProjectQuotes({ items, ownerName }: { items: Quotes["items"]; ownerName
                 {item.name}
               </span>
               <span dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>
-                {item.role}
+                {ltrIslands(item.role)}
               </span>
             </span>
           </figcaption>
@@ -740,7 +741,7 @@ function PictureFigure({
         </span>
         {picture.caption?.trim() ? (
           <span dir="auto" data-caption className="min-w-0 break-words">
-            {picture.caption}
+            {ltrIslands(picture.caption)}
           </span>
         ) : null}
       </figcaption>

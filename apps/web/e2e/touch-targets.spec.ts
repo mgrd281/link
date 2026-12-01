@@ -115,20 +115,22 @@ async function targets(page: Page, scope?: string): Promise<TargetRow[]> {
 }
 
 /**
- * A creator page's controls: those in the page with the page at its top (the label pill, the cards, the
- * privacy notice; Linkyo's bar is inert there), then Linkyo's bar and the privacy notice with the page
- * scrolled past the hero, where the bar is shown. Two passes, because the page's compact top bar comes in
- * as it scrolls away and covers the pill's buttons (which is right: a visitor at that scroll position
- * cannot press them either).
+ * A creator page's controls: those in the page with the page at its top (the label pill, the cards;
+ * Linkyo's bar is inert there and the privacy notice not there yet), then Linkyo's bar and the privacy
+ * notice with the page scrolled past the hero to its first video, where both are shown. Two passes,
+ * because the page's compact top bar comes in as it scrolls away and covers the pill's buttons (which is
+ * right: a visitor at that scroll position cannot press them either).
  */
 async function creatorPageTargets(page: Page): Promise<TargetRow[]> {
   await page.goto("/de/p/messi");
   await page.evaluate(() => document.fonts.ready);
-  // The privacy notice is there from the start; Linkyo's bar slides in once the hero has gone by.
-  await expect(page.getByRole("button", { name: "Externe Inhalte erlauben" })).toBeVisible();
+  // The privacy notice waits for the videos (ADR 0094); Linkyo's bar slides in once the hero has gone by.
+  await expect(page.locator("[data-privacy-notice]")).toHaveCount(0);
   const top = await targets(page);
   await page.evaluate(() => window.scrollTo(0, 1500));
+  await page.getByRole("button", { name: /^Video von YouTube abspielen: / }).first().scrollIntoViewIfNeeded();
   await expect(page.locator("[data-theme='dark'][data-shown]")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "YouTube erlauben" })).toBeVisible();
   const scrolled = await targets(page, "[data-theme='dark'][data-shown], [data-privacy-notice]");
   return [...top, ...scrolled];
 }
@@ -170,7 +172,7 @@ test.describe("on a phone", () => {
   test("the creator page's own controls are among them: the label pill's buttons and Linkyo's bar", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const names = (await creatorPageTargets(page)).map((row) => row.name);
-    for (const name of ["Sprache wählen", "Mehr zur Vorschau", "Kostenlos registrieren", "Leiste schließen", "Nur notwendige", "Einstellungen"]) {
+    for (const name of ["Sprache wählen", "Mehr zur Vorschau", "Kostenlos registrieren", "Leiste schließen", "Immer fragen", "YouTube erlauben", "Einstellungen"]) {
       expect(names, `${name} was measured`).toContain(name);
     }
   });

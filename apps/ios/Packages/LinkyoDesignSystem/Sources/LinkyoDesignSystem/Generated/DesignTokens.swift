@@ -103,6 +103,8 @@ public enum LinkyoTokens {
         public static let preview: CGFloat = 390
         /// Compact live phone preview (desk to xl).
         public static let previewCompact: CGFloat = 320
+        /// The narrowest common phone screen. Below it a creator page's compact bar shows its link as an icon (ADR 0094).
+        public static let phone: CGFloat = 360
         /// Max line length for long text.
         public static let prose: CGFloat = 640
         /// Menus and popovers (min width).

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { cx } from "./cx";
-import { usePrivacyChoice } from "./privacy";
+import { registerPlayerCard, usePrivacyChoice } from "./privacy";
 import { loadsPlayer, PREVIEW_SECONDS, providerOf, youtubeEnded, youtubeId, youtubeWatchUrl } from "./providers";
 
 const YOUTUBE_EMBED_ORIGIN = "https://www.youtube-nocookie.com";
@@ -27,6 +27,10 @@ function startsMuted(): boolean {
  */
 function YouTubePlayer({ video, title, preview, className, onEnded }: { video: string; title: string; preview: boolean; className: string; onEnded: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  // It takes the place of the button that started it, and focus goes with it (audit item 37).
+  useEffect(() => {
+    frame.current?.focus();
+  }, []);
   useEffect(() => {
     if (!preview) return;
     const onMessage = (event: MessageEvent) => {
@@ -53,6 +57,35 @@ function YouTubePlayer({ video, title, preview, className, onEnded }: { video: s
   );
 }
 
+/**
+ * The one player that plays on the page (audit item 23): a module-level store, so starting a player
+ * returns every other one to its poster (no two sounds, no stack of players fetching at once).
+ */
+let playing: string | null = null;
+const playingListeners = new Set<() => void>();
+
+/** The player `id` starts: every other player hears it and goes back to its poster. */
+export function startPlaying(id: string): void {
+  playing = id;
+  for (const listener of [...playingListeners]) listener();
+}
+
+/** The player `id` is gone (its card left the page): nothing plays any more if it did. */
+export function stopPlaying(id: string): void {
+  if (playing === id) playing = null;
+}
+
+/** The id of the player that plays now, or null. */
+export const nowPlaying = (): string | null => playing;
+
+/** Calls `listener` whenever a player starts. */
+export function onPlayingChange(listener: () => void): () => void {
+  playingListeners.add(listener);
+  return () => {
+    playingListeners.delete(listener);
+  };
+}
+
 /** The player's icons, drawn where the page is rendered (`./islands.tsx`). */
 export interface ClickToLoadIcons {
   play: ReactNode;
@@ -62,11 +95,17 @@ export interface ClickToLoadIcons {
 
 /**
  * Each state's classes, the caller's `className` merged in where the page is rendered: the link to the
- * platform, the ended preview, the player, the note once loaded, and the poster button.
+ * platform, the ended preview, the question before loading, the player, the note once loaded, and the
+ * poster button.
  */
 export interface ClickToLoadClasses {
   link: string;
   ended: string;
+  ask: string;
+  /** "Play from YouTube" in the question (its padding follows the card's size). */
+  askButton: string;
+  /** "Watch on YouTube" under it: a link of the page. */
+  askLink: string;
   player: string;
   loaded: string;
   button: string;
@@ -81,8 +120,10 @@ const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
  *
  * - A YouTube card (the only player a page embeds, in privacy mode) says where the video comes from.
  *   Before any choice, a tap on it loads the player: one action whose name says YouTube. After
- *   "Allow external content" a tap plays at once. After "Essential only" the card first asks ("This
- *   video comes from YouTube. Load it?") and loads only on "Load video".
+ *   "Allow YouTube" a tap plays at once. After "Always ask" the card first turns into a plain panel
+ *   with one button, "Play from YouTube", and the link "Watch on YouTube" (audit item 23); only the
+ *   button loads it. Starting one player returns every other one to its poster, and focus follows
+ *   the visitor into the player, the question and the ended preview (item 37).
  * - A YouTube address that names no video (a channel; an example page's made-up address) loads no
  *   player: the tap says so.
  * - TikTok, Instagram, Vimeo and every other address: no player exists, so the card is a link that
@@ -124,17 +165,50 @@ export function ClickToLoadIsland({
   const t = useTranslations("creator");
   const [step, setStep] = useState<"idle" | "ask" | "play">("idle");
   const [ended, setEnded] = useState(false);
+  const self = useId();
+  const card = useRef<HTMLButtonElement>(null);
   const loadButton = useRef<HTMLButtonElement>(null);
-  const askId = useId();
+  const continueLink = useRef<HTMLAnchorElement>(null);
+  const note = useRef<HTMLDivElement>(null);
   const choice = usePrivacyChoice();
-  // Once a visitor has allowed external content, the per-player notice is no longer needed.
+  // Once a visitor has allowed external content, the card no longer needs to say when it loads.
   const allowed = choice === "media";
   const player = loadsPlayer(provider);
   const video = player && url ? youtubeId(url) : null;
   const preview = playback === "preview" && video !== null;
+  // While no choice is stored, the poster tells the privacy notice it is there (it comes when a card is near).
+  const waiting = choice === null && step === "idle" && !ended;
+  useEffect(() => {
+    const element = card.current;
+    if (!waiting || !element) return;
+    return registerPlayerCard(element);
+  }, [waiting]);
+  // Another player starts: this one goes back to its poster.
+  useEffect(() => {
+    if (!video) return;
+    const stop = onPlayingChange(() => {
+      if (nowPlaying() !== self) setStep((current) => (current === "play" ? "idle" : current));
+    });
+    return () => {
+      stop();
+      stopPlaying(self);
+    };
+  }, [self, video]);
+  // Focus follows the visitor (item 37): to the question's button, to the note that no player loads, and,
+  // when the preview ends while the player had focus, to "Keep watching" (the player is gone).
   useEffect(() => {
     if (step === "ask") loadButton.current?.focus();
-  }, [step]);
+    if (step === "play" && !video) note.current?.focus();
+  }, [step, video]);
+  useEffect(() => {
+    if (!ended) return;
+    const active = document.activeElement;
+    if (active === null || active === document.body) continueLink.current?.focus();
+  }, [ended]);
+  const play = () => {
+    setStep("play");
+    if (video) startPlaying(self);
+  };
   const playButton = (
     <span className="absolute inset-0 grid place-items-center" aria-hidden>
       <span
@@ -182,6 +256,7 @@ export function ClickToLoadIsland({
         <div className="relative grid place-content-center justify-items-center gap-3 p-4 text-center" role="status">
           <p className="text-small font-semibold text-creator-fg">{t("previewEnded")}</p>
           <a
+            ref={continueLink}
             href={youtubeWatchUrl(video, PREVIEW_SECONDS)}
             target="_blank"
             rel="noopener"
@@ -198,48 +273,39 @@ export function ClickToLoadIsland({
   if (step === "play" && video) return <YouTubePlayer video={video} title={title} preview={preview} className={classes.player} onEnded={() => setEnded(true)} />;
   if (step === "play") {
     return (
-      <div className={classes.loaded} role="status">
+      <div ref={note} tabIndex={-1} className={classes.loaded} role="status">
         {icons.shield}
         <p className="max-w-prose">{t.rich("noVideo", { provider, bdi })}</p>
       </div>
     );
   }
 
-  // "Essential only" was chosen: the card asks before it loads anything from the company.
+  // "Always ask" was chosen: before anything loads from the company, the card turns into a plain panel
+  // in the creator's surface (no picture under the words, so they read at any width) with one button that
+  // says where it plays from, and the platform's own page under it at every width (audit item 23).
   if (step === "ask" && video) {
     return (
-      <div className={classes.ended} data-video-ask="">
-        <span aria-hidden className="absolute inset-0 opacity-secondary">
-          {poster}
-        </span>
-        <span aria-hidden className="absolute inset-0 bg-creator-bg opacity-secondary" />
-        <div role="group" aria-labelledby={`${askId}-title`} className={tight ? "relative grid place-content-center justify-items-center gap-2 p-4 text-center @work:gap-1 @work:p-2" : "relative grid place-content-center justify-items-center gap-2 p-4 text-center"}>
-          <p id={`${askId}-title`} className="text-small font-semibold text-creator-fg">
-            {t.rich("askTitle", { provider, bdi })}
-          </p>
+      <div className={classes.ask} data-video-ask="">
+        <div
+          role="group"
+          aria-label={title}
+          className={cx("grid place-content-center justify-items-center gap-2 text-center", compact ? "p-2" : "p-4", lead && "@work:p-4", tight && "@work:gap-1")}
+        >
           {compact && !lead ? null : <p className={cx("max-w-prose text-caption text-creator-fg-muted", lead && "hidden @work:block")}>{t.rich("askBody", { provider, bdi })}</p>}
-          <button
-            ref={loadButton}
-            type="button"
-            onClick={() => setStep("play")}
-            className="inline-flex h-control-md items-center gap-2 rounded-full bg-creator-accent px-4 text-small font-semibold text-creator-accent-fg focus-visible:focus-ring"
-          >
-            {t("askLoad")}
+          {/* Its classes come joined from the server (`./islands.tsx`): the padding follows the card's size. */}
+          <button ref={loadButton} type="button" onClick={play} className={classes.askButton}>
+            {/* One run of text, so the words wrap together inside the button. */}
+            <span className="min-w-0">{t.rich("askPlay", { provider, bdi })}</span>
           </button>
-          {compact && !lead ? null : (
-            <a
-              href={youtubeWatchUrl(video)}
-              target="_blank"
-              rel="noopener"
-              className={cx(
-                lead ? "hidden @work:inline-flex" : "inline-flex",
-                "min-h-touch-target items-center gap-1 rounded-xs px-2 text-caption font-semibold text-creator-fg hover:text-creator-fg-muted focus-visible:focus-ring",
-              )}
-            >
-              {t.rich("askOpen", { provider, bdi })}
-              {icons.external}
-            </a>
-          )}
+          <a
+            href={youtubeWatchUrl(video)}
+            target="_blank"
+            rel="noopener"
+            className={classes.askLink}
+          >
+            <span className="min-w-0 wrap-anywhere">{t.rich("askOpen", { provider, bdi })}</span>
+            {icons.external}
+          </a>
         </div>
       </div>
     );
@@ -247,7 +313,7 @@ export function ClickToLoadIsland({
 
   const fromChip = <span className="rounded-full bg-creator-glass px-2 py-1 text-creator-fg backdrop-blur-glass">{t.rich("loadsFrom", { provider, bdi })}</span>;
   return (
-    <button type="button" onClick={() => setStep(choice === "essential" && video ? "ask" : "play")} className={classes.button}>
+    <button ref={card} type="button" onClick={() => (choice === "essential" && video ? setStep("ask") : play())} className={classes.button}>
       <span className="sr-only">{t(preview ? "playPreview" : "playVideo", { title, provider, seconds: PREVIEW_SECONDS })}</span>
       {poster}
       {playButton}
@@ -256,17 +322,14 @@ export function ClickToLoadIsland({
           {t("previewChip", { seconds: PREVIEW_SECONDS })}
         </span>
       ) : null}
-      {/* A small card has no room for the sentence below: its corner names the company. */}
-      {compact && !marked && !allowed ? (
+      {/* A small card has no room for the sentence below: a chip at its foot names the company, where a
+          caller that names it itself (`marked`: the Shorts mark, "YouTube · 8:05") draws its own. */}
+      {compact && !marked ? (
         <span
           aria-hidden
-          className={cx(
-            "absolute top-2 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-semibold text-creator-fg backdrop-blur-glass",
-            preview ? "end-2" : "start-2",
-            lead && "@work:hidden",
-          )}
+          className={cx("absolute end-2 bottom-2 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-semibold text-creator-fg backdrop-blur-glass", lead && "@work:hidden")}
         >
-          {t.rich("fromProvider", { provider, bdi })}
+          <bdi>{provider}</bdi>
         </span>
       ) : null}
       {/* A lead (canvas page) is the small card below layout.work and the full card from there. */}
@@ -289,6 +352,18 @@ export interface NewsletterIcons {
   promise: ReactNode;
 }
 
+/** The newsletter form's longer class lists, joined where the page is rendered (`./islands.tsx`, ADR 0008). */
+export interface NewsletterClasses {
+  /** The note that an example sends nothing, and its icon's ring. */
+  example: string;
+  exampleIcon: string;
+  /** The field and the button: stacked on phones, side by side on wide screens. */
+  row: string;
+  field: string;
+  input: string;
+  submit: string;
+}
+
 /**
  * Newsletter sign-up: one field, one button in the creator's accent, a promise underneath. Stacks on
  * phones (a thumb-wide button), sits side by side on wide screens.
@@ -299,14 +374,14 @@ export interface NewsletterIcons {
  * and that nothing was sent or kept, words that are true on each of those surfaces. No request
  * leaves the page.
  */
-export function NewsletterFormIsland({ icons }: { icons: NewsletterIcons }) {
+export function NewsletterFormIsland({ icons, classes }: { icons: NewsletterIcons; classes: NewsletterClasses }) {
   const t = useTranslations("creator");
   const id = useId();
   const [example, setExample] = useState(false);
   if (example) {
     return (
-      <div role="status" data-newsletter-example className="flex items-start gap-3 rounded-creator-button border border-creator-line bg-creator-bg p-4">
-        <span className="grid size-control-md shrink-0 place-items-center rounded-full border border-creator-line-strong text-creator-fg">{icons.info}</span>
+      <div role="status" data-newsletter-example className={classes.example}>
+        <span className={classes.exampleIcon}>{icons.info}</span>
         <span className="grid min-w-0 gap-0.5">
           <span className="text-body font-semibold">{t("newsletter.exampleTitle")}</span>
           <span className="text-small text-creator-fg-muted">{t("newsletter.exampleBody")}</span>
@@ -323,11 +398,8 @@ export function NewsletterFormIsland({ icons }: { icons: NewsletterIcons }) {
       }}
       className="grid grid-cols-1 gap-3"
     >
-      <div className="grid grid-cols-1 gap-2 @prose:grid-cols-[minmax(0,1fr)_auto]">
-        <label
-          htmlFor={id}
-          className="flex h-control-lg min-w-0 items-center gap-3 rounded-creator-button border border-creator-line-strong bg-creator-bg px-4 transition-colors duration-micro focus-within:border-creator-accent-text focus-within:focus-field focus-within:outline-creator-accent-text"
-        >
+      <div className={classes.row}>
+        <label htmlFor={id} className={classes.field}>
           {icons.email}
           <span className="sr-only">{t("emailLabel")}</span>
           <input
@@ -338,13 +410,10 @@ export function NewsletterFormIsland({ icons }: { icons: NewsletterIcons }) {
             inputMode="email"
             dir="ltr"
             placeholder={t("emailPlaceholder")}
-            className="h-full w-full min-w-0 bg-transparent text-start text-body text-creator-fg outline-none placeholder:text-creator-fg-muted rtl:text-end"
+            className={classes.input}
           />
         </label>
-        <button
-          type="submit"
-          className="inline-flex h-control-lg w-full items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-6 text-body font-semibold text-creator-accent-fg transition-[scale,opacity] duration-micro focus-visible:focus-ring active:scale-pressed @prose:w-auto"
-        >
+        <button type="submit" className={classes.submit}>
           {t("subscribe")}
           {icons.submit}
         </button>

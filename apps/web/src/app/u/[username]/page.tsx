@@ -6,10 +6,12 @@ import { setRequestLocale } from "next-intl/server";
 
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
 import { PausedPage } from "@/features/creator/paused-page";
-import { indexable, loadPublicPage, searchTexts } from "@/features/creator/public-page";
+import { cardPage, indexable, loadPublicPage, searchTexts } from "@/features/creator/public-page";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
+import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { documentsView } from "@/features/documents/view";
+import { creatorCardImage } from "@/features/share/og-meta";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
 
@@ -40,14 +42,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const said = description ? { description } : {};
   // Paused, or "Auf Suchmaschinen zeigen" off: search engines are asked to leave the page out.
   const index = indexable(found);
+  // The card (./opengraph-image.tsx) with a text alternative of its own: what it shows, "{name}, {line}"
+  // (the owner's search texts in their place, as on the card; audit item 42).
+  const images = [creatorCardImage(`/u/${username}/opengraph-image`, cardPage(found).profile)];
   return {
     metadataBase: siteUrl(),
     title,
     ...said,
     icons: { icon: "/favicon.svg" },
     alternates: { canonical: pageUrl(username) },
-    openGraph: { title, ...said, type: "profile", siteName: "Linkyo", url: pageUrl(username), locale: OG_LOCALES[profile.locale] ?? "de_DE" },
-    twitter: { card: "summary_large_image", title, ...said },
+    openGraph: { title, ...said, type: "profile", siteName: "Linkyo", url: pageUrl(username), locale: OG_LOCALES[profile.locale] ?? "de_DE", images },
+    twitter: { card: "summary_large_image", title, ...said, images },
     robots: { index, follow: index },
     formatDetection: { telephone: false, email: false, address: false },
     // Machine-readable marking of AI-written content (AI Act Art. 50(2)): an AI block, or a name,
@@ -107,12 +112,9 @@ export default async function CreatorRoute({ params }: Props) {
         // Cards of projects with a page of their own lead to /<username>/<slug>.
         projectBase={`/${page.profile.username}`}
         documents={documents}
-        footerLinks={{
-          ...(hasCreatorLegal(legal) ? { imprint: "#imprint" } : {}),
-          privacy: `${site}/${locale}/datenschutz#creator-pages`,
-          // The report form, with this page's address filled in (DSA Art. 16).
-          report: `${site}/${locale}/melden?url=${encodeURIComponent(pageUrl(name))}`,
-        }}
+        // The imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with this
+        // page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
+        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name })}
       />
       <CreatorLegal legal={legal} theme={theme} locale={locale} />
     </>

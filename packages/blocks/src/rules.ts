@@ -93,6 +93,28 @@ export const isProjectSlug = (value: string): boolean =>
   value.length >= PROJECT_SLUG_MIN && value.length <= PROJECT_SLUG_MAX && PROJECT_SLUG.test(value) && !RESERVED_PROJECT_SLUGS.has(value);
 
 /**
+ * A code a link carries for visitors to copy (a discount or member code, ADR 0094): 1–32 Latin letters,
+ * digits, "-" and "_", stored trimmed. Shops take codes like these; a space or a sign is a typing slip.
+ */
+export const LINK_CODE = /^[A-Za-z0-9_-]+$/;
+export const LINK_CODE_MAX = 32;
+export const isLinkCode = (value: string): boolean => value.length >= 1 && value.length <= LINK_CODE_MAX && LINK_CODE.test(value);
+
+/**
+ * The page's compact bar (ADR 0094, audit item 21): the profile names one link there by its block id
+ * (`barAction`, at most 100 characters, as long as any id the editor makes), and that link may carry its own
+ * short words for it (`barLabel`, 1–16 characters: "Shop", "Tickets", "Termin buchen").
+ */
+export const BAR_ACTION_MAX = 100;
+export const BAR_LABEL_MAX = 16;
+
+/**
+ * A section's one action (ADR 0094, audit item 25): the words on its button, 1–40 characters stored trimmed
+ * ("All products", "YouTube channel"), as long as the page's primary action may be (the contact block's).
+ */
+export const SECTION_ACTION_LABEL_MAX = 40;
+
+/**
  * The PDFs of an application page (Laufbahn): /<username>/cv, /<username>/letter and
  * /<username>/application (the letter and the CV in one file), static siblings of the project segment
  * (apps/web/src/app/u/[username]/cv/route.ts and the others). Undotted: the proxy skips every path

@@ -11,11 +11,25 @@ export { CONFIRM_MS } from "./copy-confirm";
  * (`./copy-button-island.tsx`) with its class and icons drawn here, on the server for a public page,
  * so the visitor's browser loads no icon kit and no class merging for it (ADR 0008).
  */
-export function CopyButton({ value, label, className, children }: { value: string; label: string; className?: string; children?: ReactNode }) {
+export function CopyButton({
+  value,
+  label,
+  className,
+  announce,
+  children,
+}: {
+  value: string;
+  label: string;
+  className?: string;
+  /** What screen readers hear once it is copied ("Code copied"); "Copied" when not given. */
+  announce?: string | undefined;
+  children?: ReactNode;
+}) {
   return (
     <CopyButtonIsland
       value={value}
       label={label}
+      announce={announce}
       className={cn("transition-[background-color,scale] duration-micro active:scale-pressed focus-visible:focus-ring motion-reduce:active:scale-none", className)}
       icons={{
         copy: <Icon icon={Copy} size="sm" className="shrink-0" />,

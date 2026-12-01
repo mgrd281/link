@@ -100,7 +100,7 @@ test("the playground's other panels and the looks' typefaces come when the playg
   // The first screen fetches the website's own typeface only (and no creator page's).
   expect((await fontsFetched(page)).filter((name) => CREATOR_FACES.test(name))).toEqual([]);
   // The panels out of sight hold nothing yet; the one in front is whole.
-  await expect(playground.getByLabel("Your name")).toHaveCount(1);
+  await expect(playground.getByLabel("Your name", { exact: true })).toHaveCount(1);
   await expect(playground.getByRole("radio", { includeHidden: true })).toHaveCount(0);
   await expect(playground.getByRole("textbox", { name: "Paste or type a link", includeHidden: true })).toHaveCount(0);
 

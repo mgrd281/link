@@ -35,8 +35,9 @@ function markup(locale: Locale, config: CreatorThemeConfig, blocks?: (page: Page
   return renderToStaticMarkup(createElement(NextIntlClientProvider, { locale, messages: MESSAGES[locale], timeZone: "Europe/Berlin", now: NOW, children: element }));
 }
 
-const CLUB: Record<Locale, string> = { en: "Join the Members Club", de: "Members Club beitreten", ar: "انضم إلى نادي الأعضاء" };
-const BESTSELLERS: Record<Locale, string> = { en: "Bestsellers", de: "Bestseller", ar: "الأكثر مبيعاً" };
+const CLUB: Record<Locale, string> = { en: "10% off your first order", de: "10\u00A0% auf deine erste Bestellung", ar: "خصم 10% على طلبك الأول" };
+// The first section's title as its heading closes (the word "Shop" alone is also the Shop link's).
+const FIRST_SECTION: Record<Locale, string> = { en: ">Shop</span></h2>", de: ">Shop</span></h2>", ar: ">المتجر</span></h2>" };
 
 describe("canvas desktop on Elijah Buchan's page", () => {
   const theme = PREVIEWS.elijahbuchan?.theme ?? {};
@@ -51,25 +52,47 @@ describe("canvas desktop on Elijah Buchan's page", () => {
       const html = markup(locale, theme);
       expect(html).toContain('data-desktop="canvas"');
       expect(html.match(/<main/g)).toHaveLength(1);
+      // The compact bar stands before the column, across the window, its row as wide as the canvas from layout.work;
+      // it offers Shop (ADR 0094, audit item 21). The order below is the page's without it.
+      const bar = /<section [^>]*class="poster-bar[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+      expect(html.indexOf(bar)).toBeLessThan(html.indexOf("<main"));
+      expect(bar).toContain("@work:box-content @work:max-w-work @work:px-creator-gutter");
+      expect(bar).toMatch(/<a href="https:\/\/buchan\.store\/" data-bar-action="true" data-block="shop"/);
+      const page = html.replace(bar, "");
       const at = (needle: string) => {
-        const index = html.indexOf(needle);
+        const index = page.indexOf(needle);
         expect(index, needle).toBeGreaterThan(-1);
         return index;
       };
-      // The name, Shop and the Club stand in the hero's grid, before the sections.
-      const order = [at("<main"), at("data-desk-hero"), at("<h1"), at('href="https://buchan.store/"'), at(CLUB[locale]), at("data-desk-body"), at(BESTSELLERS[locale])];
+      // The name, Shop and the Club stand in the hero's grid, then the profiles and the numbers (ADR 0094, audit
+      // item 1), before the sections. No Share in the hero (the founder's choice): the compact bar carries it.
+      const order = [
+        at("<main"),
+        at("data-desk-hero"),
+        at("<h1"),
+        at('href="https://buchan.store/"'),
+        at(CLUB[locale]),
+        at('href="https://www.instagram.com/elijah_buchan/"'),
+        at("<dl"),
+        at("data-desk-body"),
+        at(FIRST_SECTION[locale]),
+      ];
       expect([...order].sort((a, b) => a - b)).toEqual(order);
-      // The hero: a subgrid of twelve columns, the photo in the last six; the ambient blur gives way.
+      // The hero: a subgrid of twelve columns and three rows, the photo in the last six. No ambient glow at any
+      // width (audit item 31); no Share in the hero, neither at the photo's corner nor under the actions.
       expect(html).toContain("@work:grid-rows-subgrid");
+      expect(html).toContain("@work:grid-rows-[1fr_auto_1fr]");
       expect(html).toContain("@work:col-span-6 @work:col-start-7");
-      expect(html).toContain("@prose:block @work:hidden");
+      expect(html).not.toContain("blur-ambient");
+      expect(html).not.toContain("data-hero-share");
       // Sections under a hairline, numbered from layout.work.
       expect(html).toContain("@work:border-t @work:border-creator-line");
       expect(html).toMatch(/@work:inline">01<\/span>/);
-      // Media across the canvas: four products, the lookbook's bento, six shorts whole (no buttons), the video feature.
+      // Media across the canvas: four products, the lookbook's bento, the shorts six to a row (no buttons), the video feature.
       expect(html).toContain("@work:grid-cols-4");
       expect(html).toContain("@work:row-span-2");
-      expect(html).toContain("@work:w-[calc((100%-5*var(--spacing-2))/6)]");
+      // Rows keep 12 px between their cards at every width (ADR 0094, audit item 12).
+      expect(html).toContain("@work:w-[calc((100%-5*var(--spacing-3))/6)]");
       expect(html).not.toContain("data-rail-buttons");
       expect(html).toContain("@work:col-span-8");
       expect(html).toMatch(/sizes="\(min-width: 1120px\) 262px, /);
@@ -83,8 +106,12 @@ describe("canvas desktop on Elijah Buchan's page", () => {
     // Classes without their @work part: what a phone or a tablet gets.
     const narrow = (html: string) => html.replace(/ ?@work:[^\s"]+/g, "");
     const count = (html: string, pattern: RegExp) => html.match(pattern)?.length ?? 0;
-    // The "From YouTube" corner on every card, the large play button on none.
-    expect(count(canvas, /From <bdi>YouTube<\/bdi>/g)).toBe(count(column, /From <bdi>YouTube<\/bdi>/g));
+    // The one chip at every video card's foot, "YouTube · 8:05" (audit item 47; no corner over the picture), the large play button on none.
+    const chips = /<bdi class="font-semibold[^"]*">YouTube<\/bdi>/g;
+    expect(count(column, chips)).toBeGreaterThan(0);
+    // The lead draws its chip twice: at the small card's corner below layout.work, in the full card's row from there.
+    expect(count(canvas, chips)).toBe(count(column, chips) + 1);
+    expect(canvas).not.toMatch(/From <bdi>YouTube<\/bdi>/);
     expect(count(narrow(canvas), /size-control-xl/g)).toBe(count(column, /size-control-xl/g));
     // From layout.work the highlighted first video is the full player card.
     expect(count(canvas, /size-control-md @work:size-control-xl/g)).toBe(1);
@@ -98,12 +125,27 @@ describe("canvas desktop on Elijah Buchan's page", () => {
     expect(html).not.toContain("data-desk-body");
   });
 
+  it("a canvas page without opening links or a contact block keeps Share at the photo's corner from layout.work", () => {
+    // No row of actions to close: the corner's Share is the hero's one Share at every width (ADR 0094, audit item 36).
+    const html = markup("en", theme, (page) => page.blocks.filter((block) => block.type !== "contact" && !["shop", "club"].includes(block.id)));
+    expect(html).toContain('data-desktop="canvas"');
+    expect(html).not.toContain("data-hero-links");
+    expect(html).not.toContain('data-hero-share="row"');
+    const corners = html.match(/data-hero-share="corner" class="[^"]*"/g) ?? [];
+    expect(corners).toHaveLength(1);
+    expect(corners[0]).not.toContain("@work:hidden");
+  });
+
   it("without the key the page is the column, as on every other page", () => {
     const html = markup("en", ELIJAH_THEME);
     expect(html).not.toContain("data-desktop");
     expect(html).not.toContain("data-desk-hero");
     expect(html).not.toContain("@work:grid-rows-subgrid");
     expect(html).not.toContain("@work:hidden");
-    expect(html.indexOf("</header>")).toBeLessThan(html.indexOf('href="https://buchan.store/"'));
+    // The column's hero opens with his actions (ADR 0094, audit item 1): Shop inside it, in <main>.
+    expect(html.indexOf("<main")).toBeLessThan(html.indexOf("<header"));
+    expect(html.indexOf('href="https://buchan.store/"')).toBeLessThan(html.indexOf("</header>"));
+    // And it keeps the column's ambient glow, at the smallest picture (audit item 31).
+    expect(html).toMatch(/sizes="96px"[^>]*class="[^"]*blur-ambient|class="[^"]*blur-ambient[^"]*"[^>]*sizes="96px"/);
   });
 });
