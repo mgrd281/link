@@ -215,8 +215,32 @@ describe("the media kit's page", () => {
       expect(headings(html, 1)).toHaveLength(1);
       expect(headings(html, 2)).toHaveLength(7);
       expect(html.match(/data-kit-reach=/g)).toHaveLength(8);
-      expect(html.match(/<li class="grid min-w-0 border-b/g)).toHaveLength(12);
+      // The twelve collaboration rows, each under its own hairline (no line under the last).
+      expect(html.match(/<li class="grid min-w-0 border-t/g)).toHaveLength(12);
+      expect(html).not.toMatch(/<li [^>]*border-b/);
       expect(html).toContain(MESSAGES[locale].mediaKit.offer.guide);
     }
+  });
+
+  it("never starts a wrapped line of facts or of things still to add with a separator", () => {
+    for (const locale of LOCALES) {
+      const sample = render(locale, "public", sampleKitPage(locale));
+      // Each fact has its own glyph instead of a separator before it; topics, and a reach cell's second number, bind
+      // each dot to the word before it.
+      expect(sample).not.toMatch(/<span aria-hidden="true">·<\/span>/);
+      expect(sample).toContain((sampleKitPage(locale).profile.mediaKit?.topics ?? []).join("\u00A0· "));
+      expect(sample).toMatch(/<span class="text-creator-fg-muted">\u00A0· /);
+      expect(sample).not.toMatch(/<span class="text-creator-fg-muted"> · /);
+      // Each item still to add has its own mark.
+      const invite = /<div data-kit-invite[^>]*>(.*?)<\/ul>/.exec(render(locale, "preview"))?.[1] ?? "";
+      expect(invite.match(/<li /g)?.length).toBe(invite.match(/rounded-full border border-current/g)?.length);
+      expect(invite).not.toContain("·");
+    }
+  });
+
+  it("keeps each testimonial whole on one sheet of paper, framed instead of filled", () => {
+    const html = render("en", "public", sampleKitPage("en"));
+    expect(html).toContain("print:[&amp;_figure]:break-inside-avoid");
+    expect(html).toContain("print:[&amp;_figure]:bg-transparent");
   });
 });

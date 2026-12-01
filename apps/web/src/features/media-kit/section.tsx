@@ -14,6 +14,9 @@ export const kitHeadingId = (key: KitSectionKey | "contact", inDashboard: boolea
  * canvas's heads mirrored, `PosterSection` untouched), the number at every width, a meta line beside the title on
  * the wide canvas (the date of the figures, the source of the audience), then its content. The section is its own
  * address (`/media-kit#services`) on a routed kit; in the dashboard's aside it carries no id.
+ *
+ * Every rule in a section opens what follows it: the head's hairline, then a hairline above each cell or row, none
+ * under the last. So the end of one section and the head of the next never draw two lines a gap apart.
  */
 export function KitSection({
   sectionKey,
@@ -53,7 +56,10 @@ export function KitSection({
   );
 }
 
-/** The section's number in the heading style's own way ("01"; "// 01" in mono), hidden from screen readers. */
+/**
+ * The section's number in the heading style's own way ("01"; "// 01" in mono), hidden from screen readers. `muted`
+ * is the number of the sans, sans-upper, display, signpost and rule titles.
+ */
 function SectionNumber({ number, kind }: { number: string; kind: ReturnType<typeof sectionHead>["number"] }) {
   switch (kind) {
     case "accent":
@@ -76,8 +82,10 @@ function SectionNumber({ number, kind }: { number: string; kind: ReturnType<type
         </span>
       );
     case "muted":
+      // In the title's own face and size, lighter and muted, as the page's own canvas numbers its sections
+      // ("01  SHOP"): the kit and the page read as one document, and the number is a chapter's mark, not a footnote's.
       return (
-        <span aria-hidden className="font-creator-body text-small font-semibold tracking-normal normal-case text-creator-fg-muted tabular-nums">
+        <span aria-hidden className="font-medium text-creator-fg-muted tabular-nums">
           {number}
         </span>
       );

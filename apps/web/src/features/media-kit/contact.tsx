@@ -18,7 +18,8 @@ import type { ContactView } from "./view";
  * then "Write an enquiry" (a pre-written e-mail in the page's language), "Save as PDF" with its hint, and the
  * contact block's own way in when it is not an e-mail (a calendar). Without an address the panel keeps its title,
  * that way in and the PDF; the owner sees a placeholder line instead. From layout.work the words take six columns
- * and the actions the last five. On paper: a hairline frame, the e-mail as text, no buttons.
+ * and the actions the last five, the two buttons side by side. On paper: a hairline frame, the e-mail as text, no
+ * buttons.
  */
 export function KitContact({ contact, name, enquiry, inDashboard }: { contact: ContactView; name: string; enquiry: string | null; inDashboard: boolean }) {
   const t = useTranslations("mediaKit");
@@ -63,21 +64,24 @@ export function KitContact({ contact, name, enquiry, inDashboard }: { contact: C
           </p>
         ) : null}
       </div>
-      {/* On paper the buttons are gone: without the contact block's own way in, nothing of this column prints. */}
+      {/* On the wide canvas the two buttons share the actions' five columns in one row, flush with its edges (each on
+          a row of its own when their labels need more), and the column sits at the panel's foot: the title and the
+          address against a row of actions. On paper the buttons are gone: without the contact block's own way in,
+          nothing of this column prints. */}
       <div
         className={cn(
-          "grid w-full min-w-0 content-start justify-items-stretch gap-3 @prose:w-auto @prose:justify-items-start @work:col-span-5 @work:col-start-8 @work:self-end",
+          "grid w-full min-w-0 content-start justify-items-stretch gap-3 @prose:w-auto @prose:justify-items-start @work:col-span-5 @work:col-start-8 @work:w-full @work:self-end @work:justify-items-stretch",
           contact.action ? undefined : "print:hidden",
         )}
       >
-        <div className="flex w-full flex-col gap-3 @prose:w-auto @prose:flex-row @prose:flex-wrap @work:flex-col @work:items-stretch print:hidden">
+        <div className="flex w-full flex-col gap-3 @prose:w-auto @prose:flex-row @prose:flex-wrap @work:w-full print:hidden">
           {enquiry ? (
-            <a href={enquiry} data-kit-enquiry="contact" className={cn(kitPrimaryButton, pressable)}>
+            <a href={enquiry} data-kit-enquiry="contact" className={cn(kitPrimaryButton, pressable, "@work:flex-1 @work:px-4 @work:whitespace-nowrap")}>
               <Icon icon={Mail} size="sm" className="shrink-0" />
               {t("contact.write")}
             </a>
           ) : null}
-          <PrintButton />
+          <PrintButton className="@work:flex-1 @work:px-4 @work:whitespace-nowrap" />
         </div>
         {/* The hint goes wherever "Save as PDF" goes: not without script, not on paper, not in the iPhone app. */}
         <p data-app-hide className="text-caption text-creator-fg-muted [@media(scripting:none)]:hidden print:hidden">

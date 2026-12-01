@@ -2,7 +2,7 @@ import { hasImage, type Profile } from "@linkyo/blocks";
 import { tokens } from "@linkyo/tokens";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
-import { Mail, MapPin } from "lucide-react";
+import { Hash, Languages, Mail, MapPin, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -51,21 +51,13 @@ export function KitCover({
   const rtl = locale === "ar";
   const date = cover.asOf ? kitDate(cover.asOf, locale, "monthYear") : null;
   const portrait = hasImage(profile.hero) ? profile.hero : hasImage(profile.avatar) ? profile.avatar : null;
-  const facts: { key: string; label: string; body: ReactNode }[] = [];
-  if (cover.facts.location) {
-    facts.push({
-      key: "location",
-      label: t("facts.location"),
-      body: (
-        <>
-          <Icon icon={MapPin} size="sm" className="shrink-0" />
-          <span dir="auto">{cover.facts.location}</span>
-        </>
-      ),
-    });
-  }
-  if (cover.facts.topics.length > 0) facts.push({ key: "topics", label: t("facts.topics"), body: <span dir="auto">{cover.facts.topics.join(" · ")}</span> });
-  if (cover.facts.languages.length > 0) facts.push({ key: "languages", label: t("facts.languages"), body: languageList(cover.facts.languages, locale) });
+  // Each fact carries its own mark (a pin, a hash, the languages glyph) instead of a separator between facts: a
+  // wrapped line then starts with a mark, never with a stray " · ". Topics keep their dots, each bound to the word
+  // before it (a no-break space), so no line of them starts with one either.
+  const facts: { key: string; label: string; icon: LucideIcon; body: ReactNode }[] = [];
+  if (cover.facts.location) facts.push({ key: "location", label: t("facts.location"), icon: MapPin, body: <span dir="auto">{cover.facts.location}</span> });
+  if (cover.facts.topics.length > 0) facts.push({ key: "topics", label: t("facts.topics"), icon: Hash, body: <span dir="auto">{cover.facts.topics.join("\u00A0· ")}</span> });
+  if (cover.facts.languages.length > 0) facts.push({ key: "languages", label: t("facts.languages"), icon: Languages, body: languageList(cover.facts.languages, locale) });
 
   return (
     <header className="grid min-w-0 grid-cols-1 gap-8 @work:grid-cols-12 @work:gap-x-6">
@@ -103,11 +95,14 @@ export function KitCover({
           </p>
         ) : null}
         {facts.length > 0 ? (
-          <ul className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-creator-fg-muted">
-            {facts.map((fact, index) => (
-              <li key={fact.key} className="inline-flex min-w-0 items-center gap-x-2">
-                {index > 0 ? <span aria-hidden>·</span> : null}
-                <span className="inline-flex min-w-0 items-center gap-1">
+          <ul className="flex flex-wrap items-start gap-x-5 gap-y-1 text-small text-creator-fg-muted">
+            {facts.map((fact) => (
+              <li key={fact.key} className="flex min-w-0 items-start gap-1">
+                {/* The glyph sits on the first line's middle (the small text's line box), however the fact wraps. */}
+                <span aria-hidden className="flex h-lh shrink-0 items-center">
+                  <Icon icon={fact.icon} size="sm" />
+                </span>
+                <span className="min-w-0">
                   <span className="sr-only">{`${fact.label}: `}</span>
                   {fact.body}
                 </span>

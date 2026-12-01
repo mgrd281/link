@@ -102,7 +102,8 @@ function ReachCell({ account, locale }: { account: MediaKitReach; locale: KitLoc
       )}
       <span className="mt-2 text-small font-medium print:mt-1">
         {t(`metric.${account.metric}`)}
-        {account.extra ? <span className="text-creator-fg-muted">{` · ${t(`extra.${account.extra.metric}`, { value: compact(account.extra.value, locale, thousands) })}`}</span> : null}
+        {/* The dot stays with the metric before it (a no-break space): a narrow cell wraps after it, never before. */}
+        {account.extra ? <span className="text-creator-fg-muted">{`\u00A0· ${t(`extra.${account.extra.metric}`, { value: compact(account.extra.value, locale, thousands) })}`}</span> : null}
       </span>
       {account.note ? (
         <span dir="auto" className={cn(pageSide, "mt-1 text-caption text-creator-fg-muted")}>
@@ -117,7 +118,8 @@ function ReachCell({ account, locale }: { account: MediaKitReach; locale: KitLoc
       data-kit-reach={account.id}
       className={cn(
         "row-span-4 grid min-w-0 grid-rows-subgrid print:break-inside-avoid",
-        pending ? "rounded-creator-card border border-dashed border-creator-line-strong px-4" : "border-b border-creator-line",
+        // A hairline above each figure, as above each row of the kit: the section ends on its last figure, not a line.
+        pending ? "rounded-creator-card border border-dashed border-creator-line-strong px-4" : "border-t border-creator-line",
       )}
     >
       {account.url ? (

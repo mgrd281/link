@@ -18,7 +18,7 @@ export function KitOffer({ offer, locale }: { offer: OfferView; locale: KitLocal
     <div className="grid min-w-0 gap-4">
       <ul className="grid min-w-0 gap-x-6 @prose:grid-cols-2 @work:grid-cols-3 print:grid-cols-3">
         {offer.items.map((item) => (
-          <li key={item.id} className="grid min-w-0 content-start gap-2 border-b border-creator-line py-4 print:break-inside-avoid print:py-3">
+          <li key={item.id} className="grid min-w-0 content-start gap-2 border-t border-creator-line py-4 print:break-inside-avoid print:py-3">
             <span dir="auto" className={cn(pageSide, "text-title leading-snug font-semibold break-words")}>
               {item.title}
             </span>
