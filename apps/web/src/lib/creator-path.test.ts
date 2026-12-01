@@ -101,6 +101,31 @@ describe("creator page addresses", () => {
     expect(creatorRedirect("/Mila/Lebenslauf")).toBeNull();
   });
 
+  it("serves a page's media kit from its route under the creator, and leads every word for it there (ADR 0095)", () => {
+    expect(creatorRewrite("/mila/media-kit", true)).toBe("/u/mila/media-kit");
+    expect(creatorRewrite("/mila/media-kit/", true)).toBe("/u/mila/media-kit");
+    expect(creatorRewrite("/mila/media-kit", false)).toBeNull();
+    expect(creatorRewrite("/mila/media-kit/x", true)).toBeNull();
+    expect(creatorRewrite("/templates/media-kit", true)).toBeNull();
+    expect(creatorRewrite("/de/media-kit", true)).toBeNull();
+    // The words people type: reserved, never a project, each a permanent redirect to the one address.
+    for (const word of ["kit", "mediakit", "press-kit", "presskit", "presse", "pressemappe"]) {
+      expect(creatorRewrite(`/mila/${word}`, true), word).toBeNull();
+      expect(creatorRedirect(`/mila/${word}`), word).toBe("/mila/media-kit");
+    }
+    expect(creatorRedirect("/mila/MediaKit")).toBe("/mila/media-kit");
+    expect(creatorRedirect("/Mila/pressemappe")).toBe("/mila/media-kit");
+    expect(creatorRedirect("/Mila/Presse/")).toBe("/mila/media-kit");
+    expect(creatorRedirect("/Mila/Media-Kit")).toBe("/mila/media-kit");
+    expect(creatorRedirect("/mila/media-kit")).toBeNull();
+    expect(creatorRedirect("/mila/media-kit/x")).toBeNull();
+    expect(creatorRedirect("/mila/kit/x")).toBeNull();
+    // Only under a name someone could have.
+    expect(creatorRedirect("/templates/kit")).toBeNull();
+    expect(creatorRedirect("/de/presse")).toBeNull();
+    expect(creatorRedirect("/ma/kit")).toBeNull();
+  });
+
   it("rewrites no project address in a demo build", () => {
     expect(creatorRewrite("/mats/tidewatch", false)).toBeNull();
   });

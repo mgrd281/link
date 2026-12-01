@@ -24,7 +24,12 @@ export interface SiteDoc extends EditorDoc {
 export type SiteAction =
   | EditorAction
   | { type: "profile"; patch: Partial<Profile> }
-  | { type: "replace"; doc: SiteDoc }
+  /**
+   * A whole new page in one step: an AI draft, a proposal, an imported file. The page's own settings stay
+   * (`withSettings`); with `kit: "incoming"` (an import) the media kit comes from `doc`, which `importedKit`
+   * prepared with the current switch.
+   */
+  | { type: "replace"; doc: SiteDoc; kit?: "incoming" | undefined }
   /** Several blocks at once (a pasted list of links): one step in the history, so one undo takes them all back. */
   | { type: "addMany"; blocks: Block[]; index: number }
   /** Takes several blocks off the page in one step (the Undo of an `addMany`). */
@@ -42,12 +47,18 @@ const step = (state: EditorState<SiteDoc>, present: SiteDoc, selectedId = state.
   selectedId,
 });
 
-/** `doc` with the visibility settings `kept` (none when `kept` is undefined), whatever `doc` brought. */
-function withVisibility(doc: SiteDoc, kept: Profile["visibility"]): SiteDoc {
+/**
+ * `doc` with the settings of the page it replaces (`current`), whatever `doc` brought: the visibility settings
+ * always (none when there were none), and the media kit unless `kit` is "incoming" (ADR 0095: an imported file's
+ * kit content, prepared by `importedKit` with the current switch). An AI draft or a proposal never touches either.
+ */
+function withSettings(doc: SiteDoc, current: Profile, { kit }: { kit?: "incoming" | undefined } = {}): SiteDoc {
+  const visibility = current.visibility;
+  const mediaKit = kit === "incoming" ? doc.profile.mediaKit : current.mediaKit;
   // The same document when it already carries them: callers compare it with `latest()` (an import's Undo).
-  if (doc.profile.visibility === kept) return doc;
-  const { visibility: _brought, ...profile } = doc.profile;
-  return { ...doc, profile: kept ? { ...profile, visibility: kept } : profile };
+  if (doc.profile.visibility === visibility && doc.profile.mediaKit === mediaKit) return doc;
+  const { visibility: _visibility, mediaKit: _mediaKit, ...profile } = doc.profile;
+  return { ...doc, profile: { ...profile, ...(visibility ? { visibility } : {}), ...(mediaKit ? { mediaKit } : {}) } };
 }
 
 export function siteReducer(state: EditorState<SiteDoc>, action: SiteAction): EditorState<SiteDoc> {
@@ -68,8 +79,9 @@ export function siteReducer(state: EditorState<SiteDoc>, action: SiteAction): Ed
   if (action.type === "replace") {
     // Importing a page is one step in the history, so it can be undone like any edit. Visibility
     // (Settings › Sichtbarkeit) is a setting of this page, not content: an AI draft, a proposal or an
-    // imported file never pauses, unpauses, hides or retitles it (the AI never publishes).
-    const present = withVisibility(action.doc, state.present.profile.visibility);
+    // imported file never pauses, unpauses, hides or retitles it (the AI never publishes). The media kit
+    // holds the creator's own figures: only an imported file brings one, and never switched on.
+    const present = withSettings(action.doc, state.present.profile, { kit: action.kit });
     return { ...state, past: [...state.past, state.present].slice(-HISTORY_LIMIT), present, future: [], selectedId: null };
   }
   if (action.type === "profile") {

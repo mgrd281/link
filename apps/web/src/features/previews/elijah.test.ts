@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { pageSchema, type Page } from "@linkyo/blocks";
+import { isKitOn, kitEmail, kitReadiness, kitWork, reachGroups } from "@linkyo/blocks/media-kit";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
 
@@ -285,6 +286,103 @@ describe("Elijah Buchan's preview", () => {
       // The bar's button is named by the title, which holds those words (WCAG 2.5.3).
       expect(shop?.type === "link" ? shop.title.toLowerCase().includes(words[locale].toLowerCase()) : false, locale).toBe(true);
     }
+  });
+
+  // ADR 0095: his media kit, from the facts in the header of elijah.ts only.
+  const kit = (locale: Locale) => {
+    const found = page(locale).profile.mediaKit;
+    if (!found) throw new Error(`no media kit on the ${locale} page`);
+    return found;
+  };
+
+  it("has a media kit with his recorded figures only, as of 29 Nov 2026", () => {
+    for (const locale of LOCALES) {
+      const { reach = [], collabs = [], reachAsOf, on } = kit(locale);
+      expect(on, locale).toBe(true);
+      expect(reachAsOf).toBe("2026-11-29");
+      expect(reach.map((account) => [account.id, account.platform, account.handle, account.url, account.group ?? null, account.metric, account.value ?? null, account.extra ?? null])).toEqual([
+        ["tiktok", "tiktok", "@elijah_buchan", "https://www.tiktok.com/@elijah_buchan", null, "followers", 83_117, { metric: "likes", value: 2_500_000 }],
+        ["instagram", "instagram", "@elijah_buchan", "https://www.instagram.com/elijah_buchan/", null, "followers", 68_000, null],
+        // His channel's subscriber count was not recorded: his to fill, never derived.
+        ["youtube", "youtube", "@elijahbuchan", "https://www.youtube.com/@elijahbuchan", null, "subscribers", null, null],
+        ["brand-instagram", "instagram", "@buchan", "https://www.instagram.com/buchan/", "BUCHAN", "followers", 678_000, null],
+        ["brand-tiktok", "tiktok", "@buchan", "https://www.tiktok.com/@buchan", "BUCHAN", "followers", 102_700, null],
+      ]);
+      expect(collabs.map((collab) => [collab.brand, collab.year ?? null, collab.url ?? null])).toEqual([
+        ["America Today", 2025, null],
+        ["KBC", 2026, null],
+        ["Joost Klein", null, "https://www.youtube.com/shorts/1FZKItC8NYw"],
+        ["ACID", null, "https://www.youtube.com/shorts/GCsu4zFa_9E"],
+      ]);
+      // What each was, in the page's own words; the capsule's year stands in its own column.
+      const roles = block(locale, "collaborations", "brands").items.map((item) => item.role);
+      expect(collabs.map((collab) => collab.work)).toEqual([collabs[0]?.work, roles[3], roles[0], roles[2]]);
+      expect(collabs[0]?.work).not.toMatch(/2025/);
+    }
+    expect(LOCALES.map((locale) => kit(locale).collabs?.[0]?.work)).toEqual(["Capsule collection · 13 stores", "Capsule-Kollektion · 13 Läden", "تشكيلة كبسولة · 13 متجرًا"]);
+  });
+
+  it("leaves empty in his media kit what he has to fill in himself", () => {
+    for (const locale of LOCALES) {
+      const found = kit(locale);
+      for (const key of ["intro", "topics", "languages", "audience", "offers", "currency", "vat", "email", "representedBy", "reply", "status", "statusUntil", "quotes", "headline", "footerLink"] as const) {
+        expect(found[key], `${locale} ${key}`).toBeUndefined();
+      }
+      expect(found.reach?.find((account) => account.platform === "youtube")?.value).toBeUndefined();
+      // Brands write to the business e-mail of his link block "contact".
+      expect(kitEmail(page(locale))).toBe("info@buchan-official.com");
+      expect(kitReadiness(page(locale))).toEqual({ email: true, reach: true });
+    }
+  });
+
+  it("shows his own accounts under his name and BUCHAN's under the brand's, the YouTube channel only to him", () => {
+    const titled = (mode: "public" | "preview" | "owner") => reachGroups(kit("en"), "Elijah Buchan", mode).map((group) => [group.title, group.items.map((account) => account.id)]);
+    expect(titled("preview")).toEqual([
+      ["Elijah Buchan", ["tiktok", "instagram"]],
+      ["BUCHAN", ["brand-instagram", "brand-tiktok"]],
+    ]);
+    expect(titled("public")).toEqual(titled("preview"));
+    expect(titled("owner")[0]).toEqual(["Elijah Buchan", ["tiktok", "instagram", "youtube"]]);
+  });
+
+  it("shows four pieces of his own work in his media kit, none of them a collaboration's proof", () => {
+    const proofs = kit("en").collabs?.flatMap((collab) => (collab.url ? [collab.url] : [])) ?? [];
+    expect(proofs).toHaveLength(2);
+    for (const locale of LOCALES) {
+      const work = kitWork(page(locale), { base: `/${locale}/p/elijahbuchan` });
+      expect(work.map((tile) => tile.href), locale).toEqual([
+        "https://www.youtube.com/shorts/oJ4p-VoGE_4",
+        "https://www.youtube.com/shorts/Zlpa3laGVt0",
+        "https://www.youtube.com/shorts/XHtPviOVGgk",
+        "https://buchan.store/products/cheetah-rain-jacket-water-reactive",
+      ]);
+      for (const tile of work) expect(proofs, tile.href).not.toContain(tile.href);
+      expect(work.map((tile) => tile.title)).toEqual([...block(locale, "shorts", "shorts").items.slice(0, 3).map((item) => item.title), block(locale, "rain-test", "card").title]);
+    }
+  });
+
+  it("links each headline number to where it can be checked", () => {
+    for (const locale of LOCALES) {
+      expect(page(locale).profile.stats?.map((stat) => stat.url)).toEqual(["https://www.tiktok.com/@elijah_buchan", "https://www.tiktok.com/@elijah_buchan", "https://www.instagram.com/buchan/"]);
+    }
+  });
+
+  it("hands his media kit over with every value, switched off: public only once he switches it on", () => {
+    const claim = findPrepared({ email: "info@buchan-official.com", username: "elijahbuchan", locale: "en" });
+    expect(claim.kind).toBe("match");
+    if (claim.kind !== "match") return;
+    const { on: _on, ...prepared } = kit("en");
+    expect(claim.page.profile.mediaKit).toEqual(prepared);
+    const site = firstSite({ username: claim.username, email: "info@buchan-official.com", locale: "en", prepared: { page: claim.page, theme: claim.theme } });
+    // As the sites row stores it, the kit keeps every value…
+    const stored = toJson(site.page) as { profile: { mediaKit?: unknown } };
+    expect(stored.profile.mediaKit).toEqual(prepared);
+    // …and his public page carries none of it until he switches it on.
+    const shown = toPublicPage({ page: stored, theme: toJson(site.theme) });
+    expect(shown?.page.profile).not.toHaveProperty("mediaKit");
+    expect(shown && isKitOn(shown.page.profile)).toBe(false);
+    const switchedOn = toPublicPage({ page: { ...stored, profile: { ...stored.profile, mediaKit: { ...prepared, on: true } } }, theme: toJson(site.theme) });
+    expect(switchedOn?.page.profile.mediaKit?.reach).toHaveLength(5);
   });
 
   it("ends Shop in every product, one action, the other sections none (item 25; Videos' action moved to Contact & more)", () => {

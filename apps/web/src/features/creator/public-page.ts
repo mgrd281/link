@@ -142,13 +142,24 @@ export function parseLegal(raw: unknown): Legal {
   return { name: text(legal.name), address: text(legal.address), email: text(legal.email), phone: text(legal.phone) };
 }
 
+/**
+ * The media kit only while its owner has it switched on (ADR 0095): an off kit (its figures, rates and override
+ * e-mail) never reaches a visitor. `public_page()` already leaves it out in SQL; this is the second line of
+ * defence, for an answer from elsewhere (a stub, a database without that migration yet).
+ */
+function withoutOffKit(page: Page): Page {
+  if (page.profile.mediaKit === undefined || page.profile.mediaKit.on === true) return page;
+  const { mediaKit: _off, ...profile } = page.profile;
+  return { ...page, profile };
+}
+
 /** The answer of `public_page()` as a page visitors may see, or null. A paused page keeps only its name and photo (`pausedPage`). */
 export function toPublicPage(raw: unknown, now: Date = new Date()): PublicPage | null {
   if (!isRecord(raw)) return null;
   const page = parsePage(raw.page);
   if (!page) return null;
   const paused = page.profile.visibility?.paused === true;
-  const shown = paused ? pausedPage(page) : filterPublic(page, now);
+  const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(page, now));
   return { page: withoutThirdParties(shown), theme: parseTheme(raw.theme), legal: parseLegal(raw.legal), updatedAt: text(raw.updatedAt), paused };
 }
 

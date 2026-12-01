@@ -1,4 +1,4 @@
-import { isProjectSlug, isUsernameFormat } from "@linkyo/blocks/rules";
+import { isProjectSlug, isUsernameFormat, MEDIA_KIT_SEGMENT } from "@linkyo/blocks/rules";
 import { revalidatePath } from "next/cache";
 
 import type { Db } from "@/lib/supabase/server";
@@ -17,12 +17,15 @@ import type { Db } from "@/lib/supabase/server";
 
 /**
  * The internal paths of a creator address (proxy.ts rewrites `/<name>` to `/u/<name>`): the page and
- * its link preview, then each project page with its link preview.
+ * its link preview, its media kit and the kit's link preview (always: a kit switched off must not stay
+ * cached, ADR 0095), then each project page with its link preview.
  */
 export function creatorPaths(username: string, slugs: readonly string[] = []): string[] {
   return [
     `/u/${username}`,
     `/u/${username}/opengraph-image`,
+    `/u/${username}/${MEDIA_KIT_SEGMENT}`,
+    `/u/${username}/${MEDIA_KIT_SEGMENT}/opengraph-image`,
     ...slugs.flatMap((slug) => [`/u/${username}/${slug}`, `/u/${username}/${slug}/opengraph-image`]),
   ];
 }

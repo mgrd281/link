@@ -99,3 +99,51 @@ describe("siteReducer and the page's visibility", () => {
     expect(siteReducer(state, { type: "reset", doc: withVisibility() }).present.profile.visibility).toBeUndefined();
   });
 });
+
+// ADR 0095: the media kit holds the creator's own figures and its switch; only an imported file brings one.
+describe("siteReducer and the media kit", () => {
+  const kit: NonNullable<Page["profile"]["mediaKit"]> = { on: true, reachAsOf: "2026-11-29", reach: [{ id: "ig", platform: "instagram", handle: "@lio", metric: "followers", value: 12_000 }] };
+  const withKit = (mediaKit?: Page["profile"]["mediaKit"], visibility?: Page["profile"]["visibility"]): SiteDoc => ({
+    ...doc([link("a")]),
+    profile: { ...profile, ...(visibility ? { visibility } : {}), ...(mediaKit ? { mediaKit } : {}) },
+  });
+
+  it("is kept when an AI draft or a proposal replaces the page, whatever it brought", () => {
+    const state = initialEditorState(withKit(kit));
+    const draft: SiteDoc = { ...doc([link("ai-1", "ai")]), profile: { ...profile, displayName: "Neu" } };
+    expect(siteReducer(state, { type: "replace", doc: draft }).present.profile.mediaKit).toBe(kit);
+    const other = withKit({ on: true, reach: [] });
+    expect(siteReducer(state, { type: "replace", doc: other }).present.profile.mediaKit).toBe(kit);
+    // A page without a kit gets none from a draft.
+    expect(siteReducer(initialEditorState(withKit()), { type: "replace", doc: other }).present.profile).not.toHaveProperty("mediaKit");
+  });
+
+  it("comes from the document when an import says so (`kit: \"incoming\"`), the visibility still the page's own", () => {
+    const paused = { paused: true };
+    const state = initialEditorState(withKit(kit, paused));
+    const incoming = { reach: [{ id: "tt", platform: "tiktok" as const, handle: "@lio", metric: "followers" as const, value: 3_000 }] };
+    const next = siteReducer(state, { type: "replace", doc: withKit(incoming, { paused: false }), kit: "incoming" });
+    expect(next.present.profile.mediaKit).toBe(incoming);
+    expect(next.present.profile.visibility).toBe(paused);
+    // A file without a kit, taken as it is, leaves the page without one.
+    expect(siteReducer(state, { type: "replace", doc: withKit(undefined, paused), kit: "incoming" }).present.profile).not.toHaveProperty("mediaKit");
+    // One step: undo brings the kit back.
+    expect(siteReducer(next, { type: "undo" }).present.profile.mediaKit).toBe(kit);
+  });
+
+  it("takes a document that already carries the page's settings as it is (an import's Undo compares it)", () => {
+    const paused = { paused: true };
+    const state = initialEditorState(withKit(kit, paused));
+    const same = withKit(kit, paused);
+    expect(siteReducer(state, { type: "replace", doc: same }).present).toBe(same);
+    const imported = withKit({ reach: [] }, paused);
+    expect(siteReducer(state, { type: "replace", doc: imported, kit: "incoming" }).present).toBe(imported);
+  });
+
+  it("is changed like any profile field, as one undoable step", () => {
+    const state = initialEditorState(withKit());
+    const next = siteReducer(state, { type: "profile", patch: { mediaKit: kit } });
+    expect(next.present.profile.mediaKit).toBe(kit);
+    expect(siteReducer(next, { type: "undo" }).present.profile.mediaKit).toBeUndefined();
+  });
+});

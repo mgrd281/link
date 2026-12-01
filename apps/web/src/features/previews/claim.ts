@@ -17,11 +17,14 @@ export type ClaimResult =
 /**
  * A creator takes over the real page. "Live now" never carries over (it is a moment, not content);
  * a preview's example states (planned live, the verified look) are removed; the badge stays only
- * when the team verified the creator.
+ * when the team verified the creator. A prepared media kit comes with every value but switched off
+ * (ADR 0095): it is public only once its owner has checked it and switches it on.
  */
 export function forClaim(page: Page, options: { examples?: boolean | undefined; verified?: boolean | undefined } = {}): Page {
+  const { mediaKit, ...profile } = page.profile;
+  const { on: _prepared, ...kit } = mediaKit ?? {};
   return {
-    profile: { ...page.profile, verified: options.verified === true },
+    profile: { ...profile, verified: options.verified === true, ...(mediaKit ? { mediaKit: kit } : {}) },
     blocks: page.blocks.map((block) => (block.type === "live" ? { ...block, isLive: false, ...(options.examples ? { startsAt: undefined } : {}) } : block)),
   };
 }

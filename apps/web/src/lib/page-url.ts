@@ -22,3 +22,13 @@ export const qrPageUrl = (username: string): string => `${pageUrl(username)}?src
 
 /** A project's own address, for canonical links and sharing: "https://linkyo.app/mila/hafenlicht". */
 export const projectUrl = (username: string, slug: string): string => `${pageUrl(username)}/${slug}`;
+
+/**
+ * A creator's media kit, for links, QR codes and sharing: "https://linkyo.app/mila/media-kit" (ADR 0095). The
+ * segment is `MEDIA_KIT_SEGMENT` (@linkyo/blocks/rules), written out: this file ships in the site's own pages,
+ * which need none of the rules (page-url.test.ts keeps the two the same).
+ */
+export const kitUrl = (username: string): string => `${pageUrl(username)}/media-kit`;
+
+/** A creator's media kit, shown to people and printed on its PDF: "linkyo.app/mila/media-kit". */
+export const kitAddress = (username: string): string => `${pageAddress(username)}/media-kit`;

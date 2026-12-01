@@ -90,11 +90,12 @@ const post = (body?: unknown, token = "good-token") =>
   new Request("http://localhost/api", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const forCustomer = { params: Promise.resolve({ id: CUSTOMER }) };
 const dropped = () => state.log.filter((entry) => entry.startsWith("revalidate "));
-const PAGE = ["revalidate /u/mila", "revalidate /u/mila/opengraph-image"];
-/** The page, its link preview and every project page with its link preview. */
+/** The page and its link preview, the media kit and its link preview (ADR 0095). */
+const own = (name: string) => [`revalidate /u/${name}`, `revalidate /u/${name}/opengraph-image`, `revalidate /u/${name}/media-kit`, `revalidate /u/${name}/media-kit/opengraph-image`];
+const PAGE = own("mila");
+/** The page, its link preview, its media kit with its link preview, and every project page with its link preview. */
 const under = (name: string) => [
-  `revalidate /u/${name}`,
-  `revalidate /u/${name}/opengraph-image`,
+  ...own(name),
   ...["tidewatch", "tide-old", "harbour"].flatMap((slug) => [`revalidate /u/${name}/${slug}`, `revalidate /u/${name}/${slug}/opengraph-image`]),
 ];
 
@@ -107,14 +108,15 @@ beforeEach(() => {
 });
 
 describe("dropping a creator page from the cache", () => {
-  it("names the internal page and its link preview, then each project page and its link preview", () => {
-    expect(creatorPaths("mila")).toEqual(["/u/mila", "/u/mila/opengraph-image"]);
-    expect(creatorPaths("mila", ["tidewatch"])).toEqual(["/u/mila", "/u/mila/opengraph-image", "/u/mila/tidewatch", "/u/mila/tidewatch/opengraph-image"]);
+  it("names the internal page and its link preview, the media kit and its link preview, then each project page and its link preview", () => {
+    const kit = ["/u/mila/media-kit", "/u/mila/media-kit/opengraph-image"];
+    expect(creatorPaths("mila")).toEqual(["/u/mila", "/u/mila/opengraph-image", ...kit]);
+    expect(creatorPaths("mila", ["tidewatch"])).toEqual(["/u/mila", "/u/mila/opengraph-image", ...kit, "/u/mila/tidewatch", "/u/mila/tidewatch/opengraph-image"]);
   });
 
   it("drops each address once and skips what is not an address", () => {
     expect(revalidateCreatorPages(["mila", " Mila ", null, undefined, "../admin", "a", "de/app", "mila-aurel"])).toEqual(["mila", "mila-aurel"]);
-    expect(dropped()).toEqual([...PAGE, "revalidate /u/mila-aurel", "revalidate /u/mila-aurel/opengraph-image"]);
+    expect(dropped()).toEqual([...PAGE, ...own("mila-aurel")]);
   });
 
   it("drops each project page under each address once, and skips slugs that are not a project address", () => {
@@ -123,8 +125,7 @@ describe("dropping a creator page from the cache", () => {
       ...PAGE,
       "revalidate /u/mila/tidewatch",
       "revalidate /u/mila/tidewatch/opengraph-image",
-      "revalidate /u/mila-aurel",
-      "revalidate /u/mila-aurel/opengraph-image",
+      ...own("mila-aurel"),
       "revalidate /u/mila-aurel/tidewatch",
       "revalidate /u/mila-aurel/tidewatch/opengraph-image",
     ]);

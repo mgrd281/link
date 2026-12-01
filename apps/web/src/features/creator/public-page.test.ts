@@ -168,6 +168,41 @@ describe("nothing from another origin (GDPR)", () => {
   });
 });
 
+/** ADR 0095: the media kit reaches visitors only while its owner has it on. */
+describe("the media kit", () => {
+  const kit = { reach: [{ id: "ig", platform: "instagram", handle: "@mila", metric: "followers", value: 83_117 }], offers: [{ id: "o", title: "Video", from: 1200 }], email: "kit@example.com", work: [{ block: "card" }] };
+  const answer = (mediaKit: Record<string, unknown>, visibility?: Record<string, unknown>) => ({
+    page: {
+      profile: { username: "mila", displayName: "Mila", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de", mediaKit, ...(visibility ? { visibility } : {}) },
+      blocks: [{ id: "card", type: "card", title: "Work", url: "https://example.com/work", image: { src: "https://tracker.example/p.jpg", alt: "" }, visible: true, highlight: false }],
+    },
+  });
+
+  it("is kept while it is on", () => {
+    expect(toPublicPage(answer({ ...kit, on: true }), NOW)?.page.profile.mediaKit).toEqual({ ...kit, on: true });
+  });
+
+  it("is dropped when it is off, with every figure, rate and address in it", () => {
+    for (const off of [{ ...kit }, { ...kit, on: false }, { ...kit, on: "yes" }]) {
+      const found = toPublicPage(answer(off), NOW);
+      expect(found?.page.profile).not.toHaveProperty("mediaKit");
+      expect(JSON.stringify(found)).not.toMatch(/83117|1200|kit@example\.com/);
+    }
+  });
+
+  it("is dropped on a paused page, even when it is on", () => {
+    const found = toPublicPage(answer({ ...kit, on: true }, { paused: true }), NOW);
+    expect(found?.page.profile).not.toHaveProperty("mediaKit");
+  });
+
+  it("changes nothing about foreign pictures: the work it names still loses them", () => {
+    const found = toPublicPage(answer({ ...kit, on: true }), NOW);
+    const card = found?.page.blocks.find((block) => block.id === "card");
+    expect(card?.type === "card" ? card.image.src : null).toBe("none:");
+    expect(JSON.stringify(found?.page)).not.toContain("tracker.example");
+  });
+});
+
 /** D-09: Settings › Sichtbarkeit, as the public page reads it. */
 describe("a paused page", () => {
   const answer = (visibility: Record<string, unknown> | undefined) => ({

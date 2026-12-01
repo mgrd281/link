@@ -39,7 +39,7 @@ import { browserSupabase } from "@/lib/supabase/browser";
 
 import { useLegalDraft } from "./drafts";
 import { pickFiles } from "./images";
-import { parseImport, type ImportedSite } from "./import";
+import { importedKit, parseImport, type ImportedSite } from "./import";
 import { InstallRow } from "./install/install-row";
 import { legalStatus } from "./legal";
 import { ListGroup, ListRow, PickerRow, SegmentedRow } from "./list";
@@ -140,11 +140,12 @@ function DataGroup() {
     const imported: SiteDoc = {
       ...doc,
       // The page's own visibility settings stay (the reducer keeps them anyway; the same object lets Undo find it).
-      profile: { ...incoming.page.profile, username: account.username, visibility: doc.profile.visibility },
+      // The file's media kit comes with the page's current switch: an import never publishes one (ADR 0095).
+      profile: { ...incoming.page.profile, username: account.username, visibility: doc.profile.visibility, mediaKit: importedKit(incoming.page.profile.mediaKit, doc.profile.mediaKit) },
       blocks: incoming.page.blocks,
       theme: incoming.theme,
     };
-    dispatch({ type: "replace", doc: imported });
+    dispatch({ type: "replace", doc: imported, kit: "incoming" });
     const { legal } = incoming;
     const legalBefore = site.legal;
     const draftBefore = legalDraft;
