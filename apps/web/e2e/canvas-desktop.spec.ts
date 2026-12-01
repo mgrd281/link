@@ -35,7 +35,7 @@ async function measure(page: Page) {
         code: rect(document.querySelector("[data-link-code]")),
         // Share alone at the end of the actions (ADR 0094, audit item 36): the row's button, and no line before it.
         share: rect(document.querySelector("[data-hero-share='row'] button")),
-        rule: rect(document.querySelector("[data-hero-share='row'] > span")),
+        rule: rect(document.querySelector("[data-hero-share='row'] > span.h-px")),
         corner: corner ? getComputedStyle(corner).display : null,
         socials: rect(document.querySelector("[data-desk-hero] ul[data-block='socials']")),
         bar: rect(document.querySelector("[data-privacy-notice='bar']")),
