@@ -302,3 +302,145 @@ errors); the new test run against the three old function bodies fails (12 failed
 golden unchanged; `pnpm --filter @linkyo/web typecheck`; ESLint on every touched file; `pnpm check:tokens`;
 `e2e/reports-app.spec.ts` on desktop and mobile (the demo cases, the new one included; the `@real` cases need a
 real-accounts build and were skipped).
+
+## Words, formatting, paper (P3)
+
+The renderer's foundations, without markup: what the kit says in three languages, how it writes a figure, what
+its enquiry and its paper look like, and which parts it shows in which mode. The page (P4) draws exactly this.
+
+### Words: `mediaKit.*`, rendered on the server
+
+- A new top-level namespace in `messages/{de,en,ar}.json`, with every public word of the kit: the bar, the
+  section titles, metrics, units, the notes and captions, the audience, services and VAT, the contact panel, the
+  PDF button and its fallback, the enquiry, the disclaimers, the footer link, the facts, the placeholders, the
+  "still to add" panel and the not-found page.
+- **It never travels to creator pages or the website.** It is not in `CREATOR_ISLANDS` or `SITE`;
+  `client-messages.test.ts` holds both groups free of any `mediaKit` key, at any depth. Public kits render it on
+  the server; the dashboard's aside reads it through `app: ["*"]` (and P6's `kitMessages` subset).
+- **Natural, not literal.** German and Arabic were written for their readers, not translated line by line (the
+  differences from the specification's table are listed below). Arabic uses Latin digits and never genders a verb
+  for the creator's name (a name may be anyone's): "ملف {name} الإعلامي" instead of a prefix glued to a Latin name,
+  "وما زال بانتظار مراجعة {name}" instead of a passive with "من قِبل".
+- `parity.test.ts` now holds the kit's words to the v7 checks (they format without an ICU error in every language,
+  Arabic has no Arabic-Indic digits) and to their placeholders: a translation that drops or renames `{date}`,
+  `{name}`, `{price}` … fails.
+
+### Formatting (`features/media-kit/format.ts`)
+
+- `fmtLocale`: Arabic as `ar-u-nu-latn`, German and English as they are.
+- `compactParts(value, locale, thousands)`: exact and grouped below 10,000 in every language ("8,311", "8.311":
+  an exact small number reads as more credible than "8.3K"); from 10,000 Intl's compact notation in English and
+  Arabic ("83.1K", "83.1 ألف", "2.5M"); in German thousands as "Tsd." with one decimal ("83,1 Tsd.", German's short
+  compact notation does not shorten thousands), and Intl's millions once the value rounds to 1,000 Tsd., so
+  999,950 is "1 Mio.", never "1.000 Tsd.". The space before a unit is the no-break space Intl writes.
+  `figureRuns` joins the parts into the runs the page draws (the number never broken, the unit apart), `compact`
+  into one string (the dashboard's hint, a card).
+- `percent`, `price` (whole units, never cents: the kit's prices are guide prices), `kitDate` (an ISO day or a
+  page's timestamp, in Berlin; `long` or `monthYear`), `countryName`, `languageName`, `languageList` and `ageBand`
+  ("18–24").
+- The editor's lists: `countries.ts` (every ISO 3166-1 alpha-2 code, 249) and `languages.ts` (every ISO 639-1
+  code, 183), names never stored; a test checks that Intl names every code in all three languages.
+
+### The enquiry (`features/media-kit/enquiry.ts`)
+
+`enquiryHref({ email, subject, body })` is `mailto:<email>?subject=…&body=…`: every line break CRLF and
+percent-encoded, under 2,000 characters (the body goes first when it would not fit). The address is placed as it
+is, so it must pass the schema's own pattern (`isKitEmail`), which has no "?", "&", "%" or line break to carry a
+header; anything else gives null. The words are `mediaKit.enquiry.*` in the page's language.
+
+### Paper (`features/media-kit/paper.ts`, `print-exact`)
+
+`paperStyle(config, locale, address?)` is one `@media print{…}` block:
+
+- `@page{size:A4;margin:20mm 20mm}` from `tokens.print.margin` (top and end);
+- a running footer in the bottom margin boxes: the kit's address at the start and "1 / 2" at the end, swapped in
+  Arabic (margin boxes are physical), at `tokens.print.type.footer.size` pt in the paper's muted colour. The
+  address is printed only when it is lowercase host and path parts (`/^[a-z0-9.-]+(\/[a-z0-9._-]+)*$/`), so it can
+  never leave the CSS string; a development host with a port is left out. Margin boxes are a progressive
+  enhancement (Chromium 131 and later); the cover's kicker prints the address everywhere;
+- on a dark or vivid page (the resolved mode, the page's own choice included), paper in the page's own hue: the
+  document's background and the twelve colours the kit reads (the spot pair only when the paper palette keeps
+  one), from the theme in light mode, each `!important`, because `themeStyle()` writes the theme inline on the
+  kit's root. A light page gets the sheet and the footer only. A test runs every template.
+
+`@utility print-exact` (`globals.css`) keeps a fill on paper whatever the dialog's "Background graphics" says;
+only the audience bars and the availability chip use it.
+
+### What the kit shows (`features/media-kit/view.ts`)
+
+`kitView(page, { mode, base, now, updatedAt })` decides, without words or markup:
+
+- **Sections** in one order (reach, audience, collaborations, work, testimonials, services), each with its address
+  (`/media-kit#services`) and title, numbered "01", "02" … over the sections shown, so there are no gaps; the
+  contact panel follows, unnumbered. Empty parts are left out for brands and in a preview; the owner sees every
+  part but the testimonials, with a placeholder (its title from `KIT_FILL`) where one is empty.
+- **Reach:** `reachGroups` with count-based columns (`gridColumns`: never more than three from layout.prose, four
+  from layout.work and on paper only when the count divides by four), and two groups of at most two accounts side
+  by side from layout.work and on paper (Elijah's preview). An account without its number shows only to its
+  owner.
+- **The "still to add" panel** (preview only), in the kit's order: each account without its number ("Subscribers
+  on YouTube"), then audience, collaborations, work and services where they are missing.
+- **Services:** "from {price}" or "Rate on request" per service and one VAT and guide-price caption when any price
+  is shown; when none is, no price line, no caption, and the section's meta says "Rates on request".
+- **Audience:** countries by share, age bands by age, women, men and "other or not stated" (100 − women − men, in
+  tenths, from 0.5 on, only when both are given), the engagement rate, and its source line.
+- **Cover and contact:** the kicker's date (the reach's, else the page's last change), the intro (the kit's, else
+  the bio), the facts, the availability while it is current, the headline numbers as written; the address brands
+  write to (without one, no enquiry and no e-mail row, the panel stays; the owner sees a placeholder line), the
+  contact block's own way in when it is not an e-mail, "bookings via" and the reply time.
+- **The disclaimer:** the creator's in public and owner mode; Linkyo's in a preview, dated by the reach.
+- `sectionHead(headings)` mirrors the wide canvas's section heads per heading style (the number in the accent, set
+  small in the body face, after "//", or muted; a hairline above, or `rule`'s trailing rule) without sharing
+  `PosterSection`, so the pages' markup never moves for the kit.
+
+`sample.ts` (`sampleKitPage(locale)`): a fictional creator (Mila Aurel in German and English, Nour Haddad in
+Arabic, the directions' sample creators) at every limit: 8 accounts in two groups, the full audience, 12
+collaborations, 8 pieces of work of every kind, 6 services with and without prices, testimonials, figures that
+cover each way a number is written (8,311; 128.4K; 999,950; 12.4M). Every brand, person, address and figure in
+it is invented. It parses with `pageSchema` with nothing dropped, in all three languages.
+
+The console guard reads `features/media-kit` as part of the page renderer (rule 5: no app role the dashboard
+recolours) and adds rule 6: the kit's renderer takes only `cn` and `Icon` from `@linkyo/ui`, no Linkyo component.
+
+### Deviations from the specification (P3)
+
+- **English dates put the day first** ("29 November 2026", `en-GB`), as the specification's own example and the
+  application documents do; numbers keep `en`. German and Arabic as specified.
+- **`percent` writes the unit "percent"** (`style: "unit"`) instead of `style: "percent"` of `share / 100`: the
+  same text in all three languages, without the division's binary error (4.85 read as "4.8%").
+- **The footer's face is the theme's resolved body stack, written out,** not `var(--creator-font-body)`: the
+  margin boxes belong to the page context, which inherits from the document's root, where that variable is not
+  set (it is set on the kit's root), so the variable would always fall back. The line carries an ESLint disable
+  with that reason (the token guard reads any "font-family:" in a string as a raw face).
+- **One key added:** `mediaKit.disclaimerPreparedUndated`, for a prepared kit without a reach date (the prepared
+  disclaimer names a date, and inventing one, or falling back to the creator's own disclaimer, would be untrue).
+- **The "still to add" panel names the reach** (`sections.reach`) when a prepared kit has no account at all; the
+  specification lists only accounts without their number.
+- **`enquiryHref` returns null** for an address that is not well formed, rather than a string: a page then draws
+  no enquiry, as it does without an address.
+- **Side-by-side reach groups keep their gap on paper** (`print:gap-x-6` beside the specified classes).
+- **Wording, against the specification's table** (all three files keep the same keys):
+  - English: the enquiry's first sentence starts with a capital ("We saw your media kit"); VAT none reads "(small
+    business exemption)".
+  - German: "Standort" for the location ("Sitz" is a company's seat); "Buchung über {agency}"; "Richtpreise"
+    (prices, not "Richtwerte"); the small-business note in its usual legal form, "Gemäß § 19 UStG wird keine
+    Umsatzsteuer berechnet." (on the lawyer list with the other VAT lines); "Laut {platform}-Statistik, Stand
+    {date}."; numbers "verlinken auf ihr Profil"/"ihre Quelle"; "Alle Angaben stammen von {name}."; "Noch zu
+    ergänzen, sobald du die Seite übernimmst"; "PDF wird vorbereitet…" without a space, as elsewhere in the app.
+  - Arabic: "ملف {name} الإعلامي" in the description and the image's text; "يرتبط كل رقم بمصدره/بحسابه" instead of
+    the literal "يقود إلى حيث"; the prepared disclaimer without a passive calque or a gendered verb; "الفئات
+    العمرية" for the age bands; "الموقع" for the location; "المحتوى المطلوب" for deliverables in the enquiry; the
+    small-business note "(إعفاء المشاريع الصغيرة)"; "بانتظار {name} لإضافتها" and "ما تبقّى لتضيفه بعد استلام صفحتك"
+    without a gendered verb.
+- **Added:** `figureRuns`, `compact`, `languageList`, `ageBand`, `isCountryCode`, `isLanguageCode`, `audienceView`,
+  `offerView`, `sectionHead`, `KIT_SECTIONS`, `KIT_FILL` and `REACH_SIDE_BY_SIDE` (the page and the dashboard read
+  them); the console guard's rule 6; the placeholder check in `parity.test.ts`.
+- **For P6 and P7:** the dashboard's German metric words should match the page's ("Abonnenten", "monatliche
+  Hörer"), and the kit's disclaimer says each number links to where it can be checked: the editor should ask for
+  an account's profile address, which the schema leaves optional.
+
+**Verified (P3).** `pnpm --filter @linkyo/web exec vitest run src/features/media-kit
+src/features/app/console-guard.test.ts src/i18n src/messages` (every format expectation of the specification,
+999,950 in German and the Arabic marks included; `paperStyle` over every template); `stylelint "src/**/*.css"`;
+the poster markup golden unchanged; `pnpm --filter @linkyo/web typecheck`; ESLint on every touched file;
+`pnpm check:tokens`.
