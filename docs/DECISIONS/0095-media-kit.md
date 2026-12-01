@@ -569,3 +569,22 @@ fingerprints and 9 of Elijah, written once and stable); the poster markup golden
 `e2e/media-kit-app.spec.ts` on desktop and mobile; typecheck, ESLint on every touched file, `pnpm check:tokens`.
 Reviewed by eye: screenshots at 390 × 844 and 1440 × 900 and print emulation in de, en and ar, 320 px in de and
 ar, 768 px in en, the owner's view at 390 px, and the PDFs.
+
+## Review of P1 to P4
+
+A second engineer read P1 to P4 against the specification: the schema with hostile input (null, lists, strings,
+out-of-range figures, unsafe addresses: every one leaves the profile parsing), the SQL strip and its three gates,
+the handover, the import and its Undo, the redirects, the words in three languages, the outline and link names in
+Chromium's accessibility tree, keyboard order and focus at 390 px in en and ar, 320, 768 and 1024 px, print in en
+and ar, and the route budgets. Two faults were found and fixed; nothing else was changed.
+
+- **The Undo of an applied AI draft or proposal lost track of it on a page with a kit (P1).** `replace` keeps the
+  page's own settings (`withSettings`), so for a page with a media kit the reducer stored a copy of the draft, and
+  the toast's `latest() === applied` never held: Undo replaced the page with the one before as a new step instead of
+  stepping back (⌘Z then brought the draft back, and redo was gone). Before the kit this happened only on a page with
+  visibility settings. The AI and proposal screens now prepare the draft with the page's settings (`withSettings`,
+  exported), and the reducer takes that very object. `site-reducer.test.ts` covers it.
+- **The PDF hint stayed where its button was hidden (P4).** "Save as PDF" is hidden in Linkyo's iPhone app
+  (`data-app-hide`: its web view cannot print), but the line under it ("Opens your browser's print dialog …") was
+  not. The hint now carries `data-app-hide` like its button; `render.test.ts` checks the two hide together, and
+  `kit-golden.json` was written again for this one change (every kit has the line).

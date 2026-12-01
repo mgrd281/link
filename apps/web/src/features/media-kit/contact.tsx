@@ -79,7 +79,10 @@ export function KitContact({ contact, name, enquiry, inDashboard }: { contact: C
           ) : null}
           <PrintButton />
         </div>
-        <p className="text-caption text-creator-fg-muted [@media(scripting:none)]:hidden print:hidden">{t("pdf.hint")}</p>
+        {/* The hint goes wherever "Save as PDF" goes: not without script, not on paper, not in the iPhone app. */}
+        <p data-app-hide className="text-caption text-creator-fg-muted [@media(scripting:none)]:hidden print:hidden">
+          {t("pdf.hint")}
+        </p>
         {contact.action ? (
           <a href={contact.action.url} className={cn("inline-flex min-h-touch-target max-w-full items-center gap-2 text-small print:min-h-0", textLink)}>
             {contact.action.icon ? <LinkIconGlyph icon={contact.action.icon} size="sm" className="shrink-0" /> : null}

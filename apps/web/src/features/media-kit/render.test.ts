@@ -191,6 +191,19 @@ describe("the media kit's page", () => {
     expect(html).toContain("Save as PDF");
   });
 
+  it("hides the PDF hint wherever its button is hidden: without script, on paper and in the iPhone app", () => {
+    for (const mode of MODES) {
+      const html = render("en", mode);
+      const hint = new RegExp(`<p [^>]*>${MESSAGES.en.mediaKit.pdf.hint.replace(/[.']/g, (char) => (char === "'" ? "&#x27;" : "\\."))}</p>`).exec(html)?.[0] ?? "";
+      expect(hint, mode).not.toBe("");
+      // The button's own wrapper (print-island.tsx) carries the same three.
+      for (const tag of [hint, tagWith(html, "data-app-hide")]) {
+        expect(tag, mode).toContain("data-app-hide");
+        expect(classOf(tag), mode).toEqual(expect.arrayContaining(["[@media(scripting:none)]:hidden", "print:hidden"]));
+      }
+    }
+  });
+
   it("the public kit names nothing as missing; the prepared kit names what its person adds", () => {
     expect(render("en", "public")).not.toContain("Still to add");
     expect(text(/<div data-kit-invite[^>]*>(.*?)<\/div>/.exec(render("en", "preview"))?.[1] ?? "")).toBe("Still to add once you take overSubscribers on YouTubeAudience factsServices and rates");
