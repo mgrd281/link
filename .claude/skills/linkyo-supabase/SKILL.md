@@ -14,6 +14,7 @@ them the demo store runs. Both must keep working (ADR 0030).
 |---|---|
 | Schema, RLS, functions | `supabase/migrations/*.sql`: core (profiles, sites, history, public_page), security (sign_ins, blocked_ips, retention), team (roles, audit, billing, notes, `admin_*` functions), referrals (the invite program, ADR 0064: codes, `referrals`, `rewards`, `verification_requests`, `settle_referral`, hourly cron); v7: `public_pages` (`block_is_public`, the filtered `public_page`, reserved names), `media` (Storage buckets `media`/`briefing`/`deliverables`, their policies, `storage_purge`), `billing` (entitlements, orders, proposals, checkout intents, Stripe events, withdrawals, cancellations, `has_pro`, two daily jobs; ADR 0066), `ai` (settings, runs, budget, usage, `ai_reserve_run`/`ai_settle_run`, 5-minute cleanup; ADR 0065); after the v7 review: `review_fixes` (`legal_is_complete`, the stricter `public_page`, `has_pro`, `record_refund`) and `team_fixes` (`admin_refund_order`, `settle_withdrawal`, the withdrawal and cancellation decisions, `team_may_upload_for`, `story_handed_to_me` and their Storage policies) |
 | Notice and action | `20261128100000_reports.sql`: `reports`, `moderation_decisions`, `submit_report` (service role only), `admin_reports`, `admin_moderation_target`, `admin_moderate`, `admin_lift_moderation`, `admin_moderation_counts`, `my_moderation`, `moderation_digest`, the nightly `moderation_purge` (reporters' details after 180 days); `public_page()` without restricted content; tests `reports.test.sql` |
+| Media kit (ADR 0095) | `20261201100000_media_kit.sql`: `public_page()` strips `profile.mediaKit` unless the kit is on (`on` is the boolean true), the page is not paused and no `hide_block` decision for `profile.mediaKit` is in force; the team's pseudo-target `profile.mediaKit` (type `mediaKit`, label `Media-Kit`, after the blocks) in `admin_moderation_target` and `admin_moderate`; tests `media_kit.test.sql`. The app names it in the reader's language (`MEDIA_KIT_TARGET` in `features/moderation/types.ts`); the kit is never a column or a table. **Go-live blocker:** this migration must reach the hosted project before real accounts go live |
 | DB tests (pgTAP) | `supabase/tests/access.test.sql`, run as customer, visitor, server, owner and viewer; `supabase/tests/referrals.test.sql` (codes, sign-up attribution, the abuse checks, counting, rewards, verification, team writes, privacy); one file per v7 migration: `public_pages.test.sql`, `media.test.sql`, `billing.test.sql`, `ai.test.sql` |
 | Storage (v7, ADR 0067) | `features/app/media-upload.ts` (`uploadToBucket`, `storePreparedImage`), `features/account/media-migrate.ts` (data URLs → Storage on save), `lib/server/storage-purge.ts` (`removePrefix`, `drainStoragePurge`), `app/api/maintenance/storage-purge`, `app/api/account/delete`, `app/api/admin/customers/[id]/delete` |
 | Server helpers (v7) | `lib/server/user.ts` (`requireUser`: RPCs as the user, so SQL enforces team permissions), `lib/server/ip-hash.ts` (daily-salted HMAC) |
@@ -117,8 +118,17 @@ them the demo store runs. Both must keep working (ADR 0030).
   delete from everyone but the service role: writes go through functions.
 - **Mirrored numbers:** `ai_settings` ↔ `features/ai/limits.ts`, `RESERVED_USERNAMES` ↔ the
   `reserved_usernames` inserts, `referral_rule()` ↔ `features/referrals/rules.ts`,
-  `legal_is_complete()` ↔ `missingLegalFields()` in `features/app/legal.ts`. Each pair has a
-  test that reads the migrations; change both sides together.
+  `legal_is_complete()` ↔ `missingLegalFields()` in `features/app/legal.ts`, the kit's moderation id
+  and label ↔ `MEDIA_KIT_TARGET` and `MEDIA_KIT_LABEL` in `features/moderation/types.ts`. Each pair
+  has a test that reads the migrations; change both sides together.
+- **Replacing a function** (`create or replace`): copy its whole current body from the newest
+  migration that defines it, change only what the new migration is about, keep the signature,
+  `security definer`, `search_path` and grants (so `db:types` does not change), and say in the
+  header which migration it was copied from. Diff the bodies before committing.
+- **Anything of a site that visitors must not see** is stripped in `public_page()`, the one function
+  the public key may call for it: the legal notice (`sites.legal`) until it is complete, blocks that
+  are off, scheduled or hidden by the team, and the media kit unless it is public. The app strips
+  the same again (`toPublicPage`), never instead.
 - **"Today" and "this month" are Europe/Berlin** (`(now() at time zone 'Europe/Berlin')::date`).
 
 ## Workflow
