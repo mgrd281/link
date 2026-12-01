@@ -1,0 +1,19 @@
+import type { Metadata } from "next";
+import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
+
+import { loadKitMessages } from "@/features/app/media-kit/kit-messages";
+import { MediaKitScreen } from "@/features/app/media-kit/media-kit-screen";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "app.meta" });
+  return { title: t("mediaKit") };
+}
+
+/** The media kit's editor (ADR 0095). Its preview speaks the page's language: the kit's words come in all three. */
+export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const kitMessages = await loadKitMessages((language) => getMessages({ locale: language }));
+  return <MediaKitScreen kitMessages={kitMessages} />;
+}

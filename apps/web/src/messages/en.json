@@ -1516,6 +1516,7 @@
       "design": "Design",
       "analytics": "Analytics",
       "invite": "Invite friends",
+      "mediaKit": "Media kit",
       "settings": "Settings",
       "welcome": "Welcome",
       "preview": "Preview",
@@ -1566,7 +1567,8 @@
       "settings": "Settings",
       "add": "Add",
       "panel": "Sidebar",
-      "work": "Work"
+      "work": "Work",
+      "mediaKit": "Media kit"
     },
     "navPanel": {
       "sources": "Sources"
@@ -3457,6 +3459,124 @@
         "body": "Show what you have worked on: a title, a sentence and, if you like, pictures."
       }
     },
+    "mediaKit": {
+      "lead": "A page for brands: your reach, past collaborations, services and how to contact you. Brands can save it as a PDF.",
+      "sections": {
+        "status": "Status",
+        "intro": "Introduction",
+        "reach": "Reach",
+        "audience": "Audience",
+        "collabs": "Past collaborations",
+        "work": "Selected work",
+        "offer": "Services",
+        "quotes": "Testimonials",
+        "contact": "Business contact"
+      },
+      "status": {
+        "public": "Public",
+        "off": "Off",
+        "on": "On",
+        "switch": "Show my media kit",
+        "switchHint": "Off: nobody can open it. What you entered stays saved.",
+        "switchHintOn": "On: anyone with the address can open it. Search engines never list it.",
+        "switchHintDemo": "Demo: there is no public page yet. Your media kit stays in this browser.",
+        "ready": "Your media kit is ready. Switch it on when you want brands to see it.",
+        "brokenEmail": "Your media kit is public but has no business e-mail: brands can't write to you.",
+        "brokenReach": "Your media kit is public but shows no account with a number.",
+        "hidden": "The Linkyo team has hidden your media kit. Brands can't open it, even while it is switched on. Our e-mail to you gives the reasons.",
+        "address": "Address",
+        "copy": "Copy link",
+        "share": "Share",
+        "qr": "QR code",
+        "open": "Open media kit",
+        "onPage": "On your page",
+        "footerLink": "Link it in my page's footer",
+        "footerLinkHint": "A small “{label}” link at the end of your page.",
+        "addButton": "Add a button to my page",
+        "addButtonHint": "A “{label}” button at the end of your page. Move it like any other.",
+        "buttonAdded": "Button added to your page",
+        "published": "Your media kit is public",
+        "turnedOff": "Your media kit is off",
+        "stale": "Your numbers are from {date}. Time to update them.",
+        "demoNote": "The demo has no public address. Open the media kit to see it as brands will.",
+        "legalHint": "Brands expect an imprint.",
+        "legalLink": "Complete your legal notice"
+      },
+      "needs": {
+        "email": "Add a business e-mail",
+        "reach": "Add an account with its number"
+      },
+      "checklist": {
+        "title": "What brands look for",
+        "done": "done",
+        "todo": "still open"
+      },
+      "reach": {
+        "add": "Add account",
+        "addTitle": "New account",
+        "editTitle": "Edit account",
+        "suggest": "Take accounts from my page",
+        "taken": "{count, plural, one {# account added} other {# accounts added}}",
+        "nothingToTake": "Your page has no accounts to take.",
+        "update": "Update numbers",
+        "updateHint": "Saving sets the date to today.",
+        "updated": "Numbers updated",
+        "footer": "As of {date}. The date moves on when you change a number. Each number links to its profile, so brands can check it.",
+        "footerUndated": "Each number links to its profile, so brands can check it.",
+        "empty": "No accounts yet.",
+        "noValue": "No number yet",
+        "platform": "Platform",
+        "handle": "Account name",
+        "handleHint": "As shown on the platform, like @name",
+        "url": "Profile address",
+        "urlHint": "Where brands can check the number.",
+        "metric": "What is counted",
+        "metrics": {
+          "followers": "Followers",
+          "subscribers": "Subscribers",
+          "listeners": "Monthly listeners"
+        },
+        "value": "Number",
+        "valueHint": "Shown as {preview}",
+        "extra": "Second number (optional)",
+        "extras": {
+          "likes": "Likes",
+          "views": "Views"
+        },
+        "extraValue": "Second number",
+        "group": "Group (optional)",
+        "groupHint": "For accounts that are not your own, like your brand's: BUCHAN",
+        "note": "Note",
+        "noteHint": "A short line under the number",
+        "remove": "Remove account",
+        "removed": "{name} removed"
+      },
+      "contact": {
+        "email": "Business e-mail",
+        "emailHint": "Brands write to this address. It is shown on your media kit.",
+        "fromPage": "From your page: {email}",
+        "represented": "Bookings via (optional)",
+        "representedHint": "Your agency or management, if any",
+        "reply": "Reply time (optional)",
+        "replyHint": "Like: Replies within 2 working days",
+        "status": "Availability (optional)",
+        "statusHint": "Like: Booking for March 2027",
+        "until": "Show until",
+        "subject": "Enquiries start with: {subject}"
+      },
+      "preview": {
+        "label": "Media kit preview",
+        "owner": "How brands see your media kit"
+      },
+      "errors": {
+        "needsEmail": "Add a business e-mail first.",
+        "needsReach": "Add at least one account with its number first.",
+        "count": "Enter a whole number, like 83117 or 83.1K.",
+        "share": "Enter a percentage from 0 to 100.",
+        "sharesOver": "Together these are more than 100 %.",
+        "urlForNumber": "Add the profile address, so brands can check this number."
+      }
+    },
     "install": {
       "row": "Linkyo as an app",
       "installedValue": "Installed",
@@ -3519,6 +3639,7 @@
         "page": "content blocks editor",
         "design": "colours colors fonts buttons template look",
         "analytics": "views clicks numbers",
+        "mediaKit": "brands media kit press kit rates collaborations pdf",
         "plan": "subscription pro price invoice billing",
         "account": "email sign-in delete",
         "address": "url link name username",

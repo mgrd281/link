@@ -4,10 +4,41 @@ import { isReachWay, reachesBy } from "./reach";
 
 /**
  * Field errors by path ("title", "items.0.url"), as message keys under app.errors; keys that start
- * with "portfolio." are under app.portfolio ("portfolio.slugTaken"). The path "page" holds a problem
- * of the page as a whole (a 25th project, a second contact block).
+ * with "portfolio." are under app.portfolio ("portfolio.slugTaken"), keys that start with "mediaKit."
+ * under app.mediaKit.errors ("mediaKit.count", ADR 0095). The path "page" holds a problem of the page
+ * as a whole (a 25th project, a second contact block).
  */
 export type FieldErrors = Record<string, string>;
+
+/** A schema's problem as Zod reports it: where, and what kind (the parts `zodFieldErrors` reads). */
+export interface SchemaIssue {
+  path: readonly PropertyKey[];
+  code: string;
+  origin?: string | undefined;
+  format?: string | undefined;
+}
+
+/**
+ * A schema's problems as field errors: the first per path, in the dashboard's words (required, too long, a
+ * web address, "at least one", else "check this field"). Paths already in `errors` keep their message.
+ */
+export function zodFieldErrors(issues: readonly SchemaIssue[], errors: FieldErrors = {}): FieldErrors {
+  for (const issue of issues) {
+    const path = issue.path.map(String).join(".");
+    if (errors[path]) continue;
+    errors[path] =
+      issue.code === "too_small"
+        ? issue.origin === "array"
+          ? "atLeastOne"
+          : "required"
+        : issue.code === "too_big"
+          ? "tooLong"
+          : issue.code === "invalid_format" && issue.format === "url"
+            ? "url"
+            : "invalid";
+  }
+  return errors;
+}
 
 /** At most this many lines in a project's code sample (the schema caps the characters). */
 export const MAX_CODE_LINES = 30;
@@ -39,21 +70,15 @@ const codeLines = (text: string): number => text.replace(/\n+$/, "").split("\n")
 function schemaErrors(block: Block, errors: FieldErrors) {
   const result = blockSchema.safeParse(block);
   if (result.success) return;
-  for (const issue of result.error.issues) {
-    const path = issue.path.join(".");
-    if (errors[path]) continue;
-    const origin = "origin" in issue ? issue.origin : undefined;
-    errors[path] =
-      issue.code === "too_small"
-        ? origin === "array"
-          ? "atLeastOne"
-          : "required"
-        : issue.code === "too_big"
-          ? "tooLong"
-          : issue.code === "invalid_format" && "format" in issue && issue.format === "url"
-            ? "url"
-            : "invalid";
-  }
+  zodFieldErrors(
+    result.error.issues.map((issue) => ({
+      path: issue.path,
+      code: issue.code,
+      origin: "origin" in issue ? String(issue.origin) : undefined,
+      format: "format" in issue ? String(issue.format) : undefined,
+    })),
+    errors,
+  );
 }
 
 /** What the portfolio blocks need beyond the schema, and the schema's problems in their own words. */

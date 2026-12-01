@@ -94,6 +94,10 @@ interface ListRowCommon {
   tone?: "default" | "danger";
   /** A finished step: a success tile and a struck-through title. */
   done?: boolean;
+  /** With `href`: a page outside the dashboard, opened in a new tab (the row's accessory says so with its arrow). */
+  external?: boolean;
+  /** The row's control's id, so a message elsewhere can lead to it. */
+  id?: string | undefined;
   className?: string;
 }
 
@@ -106,7 +110,7 @@ export type ListRowProps = ListRowCommon &
  * as VoiceOver reads a Settings cell.
  */
 export function ListRow(props: ListRowProps) {
-  const { icon, leading, title, subtitle, subtitleDir, subtitleWrap = false, value, accessory, tone = "default", done = false, className } = props;
+  const { icon, leading, title, subtitle, subtitleDir, subtitleWrap = false, value, accessory, tone = "default", done = false, external = false, id, className } = props;
   const interactive = props.href !== undefined || props.onClick !== undefined;
   const end = accessory === undefined ? (interactive ? "chevron" : "none") : accessory;
 
@@ -132,11 +136,17 @@ export function ListRow(props: ListRowProps) {
   return (
     <li className={cn(separator(Boolean(icon ?? leading)), className)}>
       {props.href !== undefined ? (
-        <Link href={props.href} className={control}>
-          {content}
-        </Link>
+        external ? (
+          <a id={id} href={props.href} target="_blank" rel="noopener noreferrer" className={control}>
+            {content}
+          </a>
+        ) : (
+          <Link id={id} href={props.href} className={control}>
+            {content}
+          </Link>
+        )
       ) : props.onClick !== undefined ? (
-        <button type="button" onClick={props.onClick} className={control}>
+        <button id={id} type="button" onClick={props.onClick} className={control}>
           {content}
         </button>
       ) : (
@@ -231,7 +241,8 @@ export function FieldGroup({
   return (
     <section id={id} aria-labelledby={title ? headingId : undefined} className="grid gap-2">
       {title ? (
-        <h2 id={headingId} className="px-4 text-small font-semibold text-fg-secondary">
+        // With a known id the heading is a jump target of the section panel, so it can take focus (as ListGroup's).
+        <h2 id={headingId} tabIndex={titleId ? -1 : undefined} className="px-4 text-small font-semibold text-fg-secondary outline-none">
           {title}
         </h2>
       ) : null}

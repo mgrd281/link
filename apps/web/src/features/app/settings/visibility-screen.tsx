@@ -62,9 +62,28 @@ function useRefreshWhenSaved(): () => void {
   };
 }
 
-/** A row of the grouped list with a switch: the tile, the label and what it does, then the switch. */
-function SwitchListRow({ icon, label, description, checked, onChecked }: { icon: LucideIcon; label: string; description: string; checked: boolean; onChecked: (checked: boolean) => void }) {
-  const id = useId();
+/**
+ * A row of the grouped list with a switch: the tile, the label and what it does, then the switch. Shared with
+ * the media kit's editor (ADR 0095), whose switches belong to the same kind of list. `id` names the switch, so
+ * a message elsewhere can lead to it.
+ */
+export function SwitchListRow({
+  icon,
+  label,
+  description,
+  checked,
+  onChecked,
+  id: given,
+}: {
+  icon: LucideIcon;
+  label: string;
+  description: string;
+  checked: boolean;
+  onChecked: (checked: boolean) => void;
+  id?: string | undefined;
+}) {
+  const auto = useId();
+  const id = given ?? auto;
   return (
     <li className="relative flex items-start gap-4 px-4 py-3 not-first:before:absolute not-first:before:start-16 not-first:before:end-0 not-first:before:top-0 not-first:before:border-t not-first:before:border-line">
       <Tile icon={icon} />

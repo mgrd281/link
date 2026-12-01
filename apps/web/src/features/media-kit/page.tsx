@@ -58,6 +58,7 @@ export function MediaKitPage({
   verifiedExample = false,
   paper,
   inDashboard = false,
+  share = true,
   now = new Date(),
 }: {
   page: Page;
@@ -79,6 +80,8 @@ export function MediaKitPage({
   /** The print sheet (`paperStyle`), emitted by a routed kit only. */
   paper?: string | undefined;
   inDashboard?: boolean | undefined;
+  /** The bar's Share: off in the owner's full view in the dashboard (ADR 0095), whose address is not the kit's. */
+  share?: boolean | undefined;
   now?: Date | undefined;
 }) {
   const t = useTranslations("mediaKit");
@@ -114,7 +117,7 @@ export function MediaKitPage({
       {inDashboard ? null : <style>{"html{scroll-padding-top:var(--spacing-16)}"}</style>}
       {inDashboard || !paper ? null : <style>{paper}</style>}
       <Unblur />
-      <KitBar profile={profile} base={base} enquiry={enquiry} inDashboard={inDashboard} />
+      <KitBar profile={profile} base={base} enquiry={enquiry} inDashboard={inDashboard} share={share} />
       {/* Linkyo's own label on a prepared page, in the flow under the bar: it never covers the kit. */}
       {overlay ? <div className="flex justify-center px-creator-gutter pt-4 print:hidden">{overlay}</div> : null}
       <div className={KIT_COLUMN}>

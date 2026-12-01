@@ -1516,6 +1516,7 @@
       "design": "Design",
       "analytics": "Statistik",
       "invite": "Freund:innen einladen",
+      "mediaKit": "Media-Kit",
       "settings": "Einstellungen",
       "welcome": "Willkommen",
       "preview": "Vorschau",
@@ -1566,7 +1567,8 @@
       "settings": "Einstellungen",
       "add": "Hinzufügen",
       "panel": "Seitenleiste",
-      "work": "Arbeiten"
+      "work": "Arbeiten",
+      "mediaKit": "Media-Kit"
     },
     "navPanel": {
       "sources": "Herkunft"
@@ -3457,6 +3459,124 @@
         "body": "Zeig, woran du gearbeitet hast: ein Titel, ein Satz und, wenn du magst, Bilder."
       }
     },
+    "mediaKit": {
+      "lead": "Eine Seite für Marken: deine Reichweite, bisherige Kooperationen, deine Leistungen und wie man dich erreicht. Marken können sie als PDF speichern.",
+      "sections": {
+        "status": "Status",
+        "intro": "Vorstellung",
+        "reach": "Reichweite",
+        "audience": "Publikum",
+        "collabs": "Bisherige Kooperationen",
+        "work": "Ausgewählte Arbeiten",
+        "offer": "Leistungen",
+        "quotes": "Stimmen",
+        "contact": "Geschäftskontakt"
+      },
+      "status": {
+        "public": "Öffentlich",
+        "off": "Aus",
+        "on": "An",
+        "switch": "Media-Kit zeigen",
+        "switchHint": "Aus: Niemand kann es öffnen. Deine Angaben bleiben gespeichert.",
+        "switchHintOn": "An: Jeder mit der Adresse kann es öffnen. Suchmaschinen führen es nie.",
+        "switchHintDemo": "Demo: Es gibt noch keine öffentliche Seite. Dein Media-Kit bleibt in diesem Browser.",
+        "ready": "Dein Media-Kit ist bereit. Schalte es ein, wenn Marken es sehen sollen.",
+        "brokenEmail": "Dein Media-Kit ist öffentlich, hat aber keine geschäftliche E-Mail: Marken können dir nicht schreiben.",
+        "brokenReach": "Dein Media-Kit ist öffentlich, zeigt aber kein Konto mit Zahl.",
+        "hidden": "Das Linkyo-Team hat dein Media-Kit ausgeblendet. Marken können es nicht öffnen, auch wenn es eingeschaltet ist. Die Gründe stehen in unserer E-Mail an dich.",
+        "address": "Adresse",
+        "copy": "Link kopieren",
+        "share": "Teilen",
+        "qr": "QR-Code",
+        "open": "Media-Kit öffnen",
+        "onPage": "Auf deiner Seite",
+        "footerLink": "Im Fuß meiner Seite verlinken",
+        "footerLinkHint": "Ein kleiner Link „{label}“ am Ende deiner Seite.",
+        "addButton": "Button auf meiner Seite hinzufügen",
+        "addButtonHint": "Ein Button „{label}“ am Ende deiner Seite. Du kannst ihn verschieben wie jeden anderen.",
+        "buttonAdded": "Button zu deiner Seite hinzugefügt",
+        "published": "Dein Media-Kit ist öffentlich",
+        "turnedOff": "Dein Media-Kit ist ausgeschaltet",
+        "stale": "Deine Zahlen sind vom {date}. Zeit, sie zu aktualisieren.",
+        "demoNote": "In der Demo gibt es keine öffentliche Adresse. Öffne das Media-Kit, um es so zu sehen wie Marken.",
+        "legalHint": "Marken erwarten ein Impressum.",
+        "legalLink": "Impressum vervollständigen"
+      },
+      "needs": {
+        "email": "Geschäftliche E-Mail hinzufügen",
+        "reach": "Konto mit Zahl hinzufügen"
+      },
+      "checklist": {
+        "title": "Worauf Marken achten",
+        "done": "erledigt",
+        "todo": "noch offen"
+      },
+      "reach": {
+        "add": "Konto hinzufügen",
+        "addTitle": "Neues Konto",
+        "editTitle": "Konto bearbeiten",
+        "suggest": "Konten von meiner Seite übernehmen",
+        "taken": "{count, plural, one {# Konto übernommen} other {# Konten übernommen}}",
+        "nothingToTake": "Deine Seite hat keine Konten zum Übernehmen.",
+        "update": "Zahlen aktualisieren",
+        "updateHint": "Beim Speichern wird das Datum auf heute gesetzt.",
+        "updated": "Zahlen aktualisiert",
+        "footer": "Stand {date}. Das Datum rückt nach, wenn du eine Zahl änderst. Jede Zahl führt zu ihrem Profil, so können Marken sie prüfen.",
+        "footerUndated": "Jede Zahl führt zu ihrem Profil, so können Marken sie prüfen.",
+        "empty": "Noch keine Konten.",
+        "noValue": "Noch keine Zahl",
+        "platform": "Plattform",
+        "handle": "Kontoname",
+        "handleHint": "Wie auf der Plattform, z. B. @name",
+        "url": "Profil-Adresse",
+        "urlHint": "Dort können Marken die Zahl prüfen.",
+        "metric": "Was gezählt wird",
+        "metrics": {
+          "followers": "Follower",
+          "subscribers": "Abonnenten",
+          "listeners": "Monatliche Hörer"
+        },
+        "value": "Zahl",
+        "valueHint": "Wird als {preview} gezeigt",
+        "extra": "Zweite Zahl (optional)",
+        "extras": {
+          "likes": "Likes",
+          "views": "Aufrufe"
+        },
+        "extraValue": "Zweite Zahl",
+        "group": "Gruppe (optional)",
+        "groupHint": "Für Konten, die nicht deine eigenen sind, z. B. deiner Marke: BUCHAN",
+        "note": "Hinweis",
+        "noteHint": "Eine kurze Zeile unter der Zahl",
+        "remove": "Konto entfernen",
+        "removed": "{name} entfernt"
+      },
+      "contact": {
+        "email": "Geschäftliche E-Mail",
+        "emailHint": "An diese Adresse schreiben Marken. Sie steht in deinem Media-Kit.",
+        "fromPage": "Von deiner Seite: {email}",
+        "represented": "Buchung über (optional)",
+        "representedHint": "Deine Agentur oder dein Management, falls vorhanden",
+        "reply": "Antwortzeit (optional)",
+        "replyHint": "Z. B. Antwort innerhalb von 2 Werktagen",
+        "status": "Verfügbarkeit (optional)",
+        "statusHint": "Z. B. Buchbar ab März 2027",
+        "until": "Zeigen bis",
+        "subject": "Anfragen beginnen mit: {subject}"
+      },
+      "preview": {
+        "label": "Vorschau des Media-Kits",
+        "owner": "So sehen Marken dein Media-Kit"
+      },
+      "errors": {
+        "needsEmail": "Füge zuerst eine geschäftliche E-Mail-Adresse hinzu.",
+        "needsReach": "Füge zuerst mindestens ein Konto mit Zahl hinzu.",
+        "count": "Gib eine ganze Zahl ein, z. B. 83117 oder 83,1K.",
+        "share": "Gib einen Prozentwert von 0 bis 100 ein.",
+        "sharesOver": "Zusammen sind das mehr als 100 %.",
+        "urlForNumber": "Füge die Profil-Adresse hinzu, damit Marken die Zahl prüfen können."
+      }
+    },
     "install": {
       "row": "Linkyo als App",
       "installedValue": "Installiert",
@@ -3519,6 +3639,7 @@
         "page": "Inhalte Blöcke Editor",
         "design": "Farben Schriften Buttons Vorlage Look",
         "analytics": "Aufrufe Klicks Zahlen",
+        "mediaKit": "Marken Media-Kit Pressemappe Preise Kooperationen PDF",
         "plan": "Abo Pro Preis Rechnung",
         "account": "E-Mail Anmeldung löschen",
         "address": "URL Link Name",

@@ -2,7 +2,7 @@
 
 import { tokens } from "@linkyo/tokens";
 import { cn, Icon, icons, LogoSymbol, Tooltip } from "@linkyo/ui";
-import { ChartNoAxesColumn, CircleHelp, Eye, Gift, House, Palette, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, CircleHelp, Eye, FileUser, Gift, House, Palette, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 
@@ -34,12 +34,16 @@ export const sectionPanelShown = (section: SectionKey): boolean => hasSectionPan
 /** A click that opens a new tab or window, which leaves this page as it is. */
 export const modified = (event: MouseEvent) => event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
-/** The places in the rail, in order; Team area and Settings sit at its bottom. */
+/**
+ * The places in the rail, in order; Team area and Settings sit at its bottom. The media kit (ADR 0095)
+ * has `FileUser`: `Handshake` and `FileText` already mean other things in the dashboard.
+ */
 const PLACES: readonly { key: SectionKey; icon: LucideIcon }[] = [
   { key: "home", icon: House },
   { key: "page", icon: icons.page },
   { key: "design", icon: Palette },
   { key: "analytics", icon: ChartNoAxesColumn },
+  { key: "mediaKit", icon: FileUser },
   { key: "invite", icon: Gift },
 ];
 
@@ -265,6 +269,14 @@ function usePanelItems(section: SectionKey): PanelItem[] {
         anchor(NAV_ANCHORS.inviteRewards, t("invite.rewards.title")),
         ...(peopleShown ? [anchor(NAV_ANCHORS.invitePeople, t("invite.people.title"))] : []),
         anchor(NAV_ANCHORS.inviteRules, t("invite.rules.title")),
+      ];
+    case "mediaKit":
+      // The editor's parts, in its order, under its own words. Introduction, audience, collaborations, work
+      // and services join with their groups (ADR 0095, P7); until then their anchors have no target.
+      return [
+        anchor(NAV_ANCHORS.kitStatus, t("mediaKit.sections.status")),
+        anchor(NAV_ANCHORS.kitReach, t("mediaKit.sections.reach")),
+        anchor(NAV_ANCHORS.kitContact, t("mediaKit.sections.contact")),
       ];
     case "settings":
       return SETTINGS_PANES.map((pane) => ({ kind: "route", key: pane, label: t(`settings.panes.${pane}`), href: `${SETTINGS_HREF}/${pane}` }));

@@ -185,26 +185,27 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
 }
 
 /**
- * Wide screens: the page stays in view next to whatever you edit. Compact (320 px) from the desk
+ * Wide screens: a preview stays in view next to whatever you edit. Compact (320 px) from the desk
  * breakpoint, so a 13–14" laptop window sees it too; full width from xl. Mounted only where it shows,
- * so smaller screens do not render the page twice. Its header shares the 64 px toolbar line with the
- * sidebar logo and the screen's toolbar; the frame ends 16 px above the window's bottom.
+ * so smaller screens do not render it twice. Its header shares the 64 px toolbar line with the sidebar
+ * logo and the screen's toolbar; the frame ends 16 px above the window's bottom. `label` names the
+ * column and its header, `openHref` is where "Open" leads (inside the dashboard: an eye), `children`
+ * the frame (`PreviewAside`: the page; the media kit's editor: its kit, ADR 0095).
  */
-export function PreviewAside() {
+export function PreviewColumn({ label, openHref, children }: { label: string; openHref: string; children: ReactNode }) {
   const t = useTranslations("app.preview");
-  const { previewHref } = useSite();
   const desk = useMediaQuery(DESK_QUERY);
   if (!desk) return null;
   return (
     <aside
       data-preview-aside
-      aria-label={t("label")}
+      aria-label={label}
       className="sticky top-0 hidden h-dvh shrink-0 flex-col gap-3 border-s border-line bg-canvas-muted px-4 pb-4 desk:flex desk:w-[calc(var(--container-preview-compact)+var(--spacing-8))] xl:w-[calc(var(--container-preview)+var(--spacing-8))]"
     >
       <div className="flex h-16 shrink-0 items-center justify-between gap-2">
-        <p className="text-small font-medium">{t("label")}</p>
+        <p className="text-small font-medium">{label}</p>
         <Link
-          href={previewHref}
+          href={openHref}
           className="inline-flex h-control-sm items-center gap-2 rounded-sm px-2 text-small font-semibold text-link transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
         >
           {t("open")}
@@ -212,8 +213,19 @@ export function PreviewAside() {
           <Icon icon={Eye} size="sm" />
         </Link>
       </div>
-      <PhonePreview hint className="min-h-0 flex-1 max-w-preview-compact xl:max-w-preview" />
+      {children}
     </aside>
+  );
+}
+
+/** The page beside the screen (`Screen`'s `preview`): the live page in a phone frame. */
+export function PreviewAside() {
+  const t = useTranslations("app.preview");
+  const { previewHref } = useSite();
+  return (
+    <PreviewColumn label={t("label")} openHref={previewHref}>
+      <PhonePreview hint className="min-h-0 flex-1 max-w-preview-compact xl:max-w-preview" />
+    </PreviewColumn>
   );
 }
 
@@ -243,8 +255,11 @@ export function PlainPreviewAside() {
   );
 }
 
-/** Smaller screens: one tap shows the page full-height, one tap back. */
-export function PreviewButton({ className, label }: { className?: string; label?: "full" | "icon" }) {
+/**
+ * Smaller screens: one tap shows the page full-height, one tap back. `title` and `children` show something
+ * else in its place (the media kit's editor: its kit, ADR 0095); the button keeps its words.
+ */
+export function PreviewButton({ className, label, title, children }: { className?: string | undefined; label?: "full" | "icon"; title?: string | undefined; children?: ReactNode }) {
   const t = useTranslations("app.preview");
   const [open, setOpen] = useState(false);
   return (
@@ -262,12 +277,12 @@ export function PreviewButton({ className, label }: { className?: string; label?
         <Dialog.Overlay className="layer-modal fixed inset-0 bg-scrim motion-safe:animate-fade-in" />
         <Dialog.Content aria-describedby={undefined} className="layer-modal fixed inset-0 flex flex-col gap-3 p-3 outline-none motion-safe:animate-pop-in sm:p-6">
           <div className="mx-auto flex w-full max-w-preview items-center justify-between gap-2">
-            <Dialog.Title className="rounded-full border border-line bg-surface-elevated px-3 py-1 text-small font-medium text-fg">{t("label")}</Dialog.Title>
+            <Dialog.Title className="rounded-full border border-line bg-surface-elevated px-3 py-1 text-small font-medium text-fg">{title ?? t("label")}</Dialog.Title>
             <Dialog.Close asChild>
               <IconButton icon={X} label={t("close")} variant="secondary" />
             </Dialog.Close>
           </div>
-          <PhonePreview className="min-h-0 flex-1" />
+          {children ?? <PhonePreview className="min-h-0 flex-1" />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -45,10 +45,12 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   Invite) mark no tab (`markedTab`). The chosen tab: tint, `icon.stroke-strong` (2.25) and a semibold
   label, never colour alone. A second view of a tab (Arbeiten under Page) keeps the tab chosen with
   `aria-current="true"`; tapping the tab there opens the tab's own screen.
-- **Rail** (`nav.tsx`, `lg` up): symbol, Add, the places, Team area and Settings, View my page, the
-  save status and the fold toggle.
+- **Rail** (`nav.tsx`, `lg` up): symbol, Add, the places (Home, Page, Design, Stats, Media kit, Invite), Team area
+  and Settings, View my page, the save status and the fold toggle. A new place goes into `PLACES` (nav.tsx),
+  `SPLASH_NAV` (gate.tsx, so the loading frame does not jump), `SectionKey`/`SECTION_HREF` and `ROUTES` (routes.ts),
+  the palette (`command-palette.tsx`, with `app.palette.words.*` in three languages) and `app.nav.*`/`app.meta.*`.
 - **Section panel**: only for places with four or more parts or panes of their own
-  (`hasSectionPanel`: Stats while it counts, Invite, Settings). Home, Page and Design have none; there
+  (`hasSectionPanel`: Stats while it counts, Media kit, Invite, Settings). Home, Page and Design have none; there
   the rail shows the save status and no fold toggle. Panel items are anchors (`NAV_ANCHORS`, focusable
   targets) or routes (Settings panes). A `#hash` jump works on every screen (`useJumpToHash`).
 
@@ -117,6 +119,36 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   with its neighbour (`swapProject`, one `replace` = one undo). The three ways to add
   (`AddWorkWays`): type it (edit sheet), from photos (picked in the tap), from a link (the Add sheet's
   `workLink` door, `OpenAddContext`). `WorkLayoutControl` writes `theme.projects` (also on Design).
+
+## The media kit's editor (`/app/media-kit`, ADR 0095)
+
+- **Place:** a rail place (`FileUser`) with a section panel on laptops; on phones a pushed screen (`tab: null`,
+  `parent: "origin"`: back leads to the tab it came from), reached from ⌘K (the Home and Settings rows come with P7).
+  `grow`, so `ColumnGroups` stands it in two columns from `column-wide` (status and the ways in, then the content).
+- **Parts** (`features/app/media-kit/`): `status-panel.tsx` (the switch, gated by `kitReadiness`: off stays off and a
+  `role="alert"` names what is missing with a button to each field; the team's hide from `my_moderation()`; the
+  freshness note; "What brands look for"; the imprint row; the address with Copy, Share, QR and Open, only while the
+  kit is on; the footer link and "Add a button"), `reach-list.tsx` (rows with a ⋯ menu, add, take from the page,
+  Update numbers), `reach-sheet.tsx` and `update-numbers-sheet.tsx` (the `EditForm` pattern: discard dialog,
+  `besidePreview`, error summary, first invalid field focused, Enter saves), `contact-group.tsx` (fields written on
+  blur, Enter and when the screen is left). Every change is one `{type: "profile", patch: {mediaKit: storedKit(…)}}`:
+  one undo step. Numbers are read by `parse-count.ts` (never guessed: "83.1" is refused, "83.1K" is 83,100), checked
+  by `validate-kit.ts` (`zodFieldErrors` from `validate.ts`; keys `mediaKit.*` resolve under `app.mediaKit.errors`).
+- **Preview:** `Screen`'s `previewAside` takes a `PreviewColumn` (`preview.tsx`; `PreviewAside` is the same column
+  with the page, markup unchanged); `PreviewButton` takes `title` and `children` for phones. The kit's renderer loads
+  through `next/dynamic` (never in the first load) and speaks the **page's** language: the route passes the kit's
+  words in all three (`kitMessages`, `KIT_MESSAGE_PATHS`) and `KitWords` (`kit-words.tsx`) nests a provider. A word
+  the kit starts reading must join `KIT_MESSAGE_PATHS`; `kit-preview.test.ts` fails on any MISSING_MESSAGE. Lines
+  of the editor that quote the kit (the enquiry's subject, the footer link's words) use `PageWords` (a render prop
+  under the kit's provider; only strings leave it). `createTranslator` is not used: it grew the next-intl chunk that
+  every creator page shares.
+- **Cache:** `useKitRefresh()` (mounted once in `shell.tsx`) drops the cached `/u` kit and its card after any saved
+  change of `on` or `footerLink`, an undo included; demo accounts send nothing.
+- **Owner's full view:** `/app/preview/media-kit` (`owner-kit-screen.tsx`, outside the shell like View my page): the
+  kit as brands see it (`mode="public"`, `share={false}`), with a grey `data-console="local"` bar (Done, Edit) that
+  never prints.
+- `SwitchListRow` is exported from `settings/visibility-screen.tsx`; `ListRow` takes `external` (a new tab, with the
+  arrow) and `id`; `FieldGroup`'s titled heading is a jump target like `ListGroup`'s.
 
 ## Demo vs real
 

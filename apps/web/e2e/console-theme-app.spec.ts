@@ -150,6 +150,31 @@ test.describe("black-and-grey dashboard (ADR 0062)", () => {
     await expect(bar.getByRole("link", { name: "Edit" })).toHaveCSS("background-color", rgb(s.primary.console.light));
   });
 
+  test("the media kit's editor is grey, its kit keeps the page's colours, and its full view has a grey bar only (ADR 0095)", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the kit's preview column shows from the desk breakpoint");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signedIn(page);
+    await page.goto("/en/app/media-kit");
+    await expect(page.locator("#main h1").first()).toHaveText("Media kit");
+    await expect.poll(() => rootVar(page, "--color-primary")).toBe(consoleLight);
+    const kit = page.getByRole("complementary", { name: "Media kit preview" }).locator("[data-media-kit]");
+    await expect(kit).toHaveCount(1);
+    const accent = await cssVar(kit, "--creator-accent");
+    expect(accent).not.toBe("");
+    // A switch off is grey, never teal.
+    const off = page.getByRole("switch", { name: "Show my media kit" });
+    await expect(off).toHaveAttribute("aria-checked", "false");
+    expect(await off.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(rgb(TEAL.toUpperCase()));
+
+    // The full view, as brands see it: the kit's own colours; grey only on the owner's bar above it.
+    await page.goto("/en/app/preview/media-kit");
+    const full = page.locator("[data-media-kit]");
+    await expect(full).toBeVisible();
+    expect(await cssVar(full, "--creator-accent")).toBe(accent);
+    const bar = page.locator('nav[data-console="local"]');
+    expect(await cssVar(bar, "--color-primary")).toBe(consoleLight);
+  });
+
   test("leaving the dashboard brings the teal back", async ({ page }) => {
     expect(TEAL).toBe("#00454c");
     await signedIn(page);

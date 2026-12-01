@@ -101,6 +101,11 @@ interface ScreenProps {
   grow?: boolean;
   /** A pushed screen (a Settings pane): the desktop toolbar leads with "‹ label". */
   back?: { href: string; label: string } | undefined;
+  /**
+   * Something else beside the screen in place of the live page (`PreviewColumn`): the media kit's editor shows
+   * its kit (ADR 0095). Inside the shell only.
+   */
+  previewAside?: ReactNode;
 }
 
 /** A dashboard screen: title + actions, a readable column, and (optionally) the live page beside it. */
@@ -122,7 +127,7 @@ const gutters =
  * name). Wide screens: a sticky 64 px toolbar with the title and the screen's actions, on the solid
  * ground; its hairline appears only once content scrolls under it. One h1 either way.
  */
-function ShellScreen({ title, lead, actions, children, preview = false, wide = false, grow = false, back, chrome }: ScreenProps & { chrome: ShellChrome }) {
+function ShellScreen({ title, lead, actions, children, preview = false, wide = false, grow = false, back, previewAside, chrome }: ScreenProps & { chrome: ShellChrome }) {
   const scrolled = useScrolled();
   const rtl = isRtl(useLocale());
   const heading = useRef<HTMLHeadingElement>(null);
@@ -176,7 +181,7 @@ function ShellScreen({ title, lead, actions, children, preview = false, wide = f
           </div>
         </div>
       </div>
-      {preview ? <PreviewAside /> : null}
+      {previewAside ?? (preview ? <PreviewAside /> : null)}
     </div>
   );
 }

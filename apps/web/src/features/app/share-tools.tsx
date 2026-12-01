@@ -21,22 +21,28 @@ export { pageUrl };
 const QrSheet = dynamic(() => import("./share-qr").then((module) => module.QrSheet), { ssr: false });
 
 /**
- * Copy and share for one page address: the system share sheet where there is one (in the iPhone app,
- * the app's own, through the bridge), copy everywhere else.
+ * Copy and share for one address of a page: the system share sheet where there is one (in the iPhone app,
+ * the app's own, through the bridge), copy everywhere else. The page itself by default; `url` and `title`
+ * name another of its addresses (its media kit, ADR 0095).
  */
-function useShareLink(username: string) {
+export function useShareLink(username: string, url: string = pageUrl(username), title: string = pageAddress(username)) {
   const t = useTranslations("app.share");
-  const url = pageUrl(username);
   const copy = async () => {
     const ok = await copyText(url);
     toast({ title: ok ? t("copied") : t("copyFailed"), tone: ok ? "success" : "danger" });
   };
   const share = () => {
-    if (bridgeAvailable()) void appShare({ title: pageAddress(username), url });
-    else if (typeof navigator.share === "function") void navigator.share({ title: pageAddress(username), url }).catch(() => undefined);
+    if (bridgeAvailable()) void appShare({ title, url });
+    else if (typeof navigator.share === "function") void navigator.share({ title, url }).catch(() => undefined);
     else void copy();
   };
   return { copy, share };
+}
+
+/** Another address of the page to copy or share (its media kit): the link and the address people read. */
+export interface ShareTarget {
+  url: string;
+  address: string;
 }
 
 /** Copy / share the page address as two buttons (the welcome flow's done step). */
@@ -56,9 +62,9 @@ export function ShareButtons({ username, compact = false }: { username: string; 
 }
 
 /** Copy belongs with the address it copies: a quiet icon button at the end of the address line. */
-export function CopyLinkButton({ username }: { username: string }) {
+export function CopyLinkButton({ username, target }: { username: string; target?: ShareTarget | undefined }) {
   const t = useTranslations("app.share");
-  const { copy } = useShareLink(username);
+  const { copy } = useShareLink(username, target?.url, target?.address);
   return (
     <IconButton
       variant="tinted"
@@ -76,9 +82,19 @@ export function CopyLinkButton({ username }: { username: string }) {
  * Hands the address to the phone's share sheet (iOS includes Copy there). Home's one primary once the
  * page is ready; while it is still being built, the next step is the primary and this one is tinted.
  */
-export function ShareLinkButton({ username, className, variant = "primary" }: { username: string; className?: string; variant?: "primary" | "tinted" }) {
+export function ShareLinkButton({
+  username,
+  target,
+  className,
+  variant = "primary",
+}: {
+  username: string;
+  target?: ShareTarget | undefined;
+  className?: string;
+  variant?: "primary" | "tinted";
+}) {
   const t = useTranslations("app.share");
-  const { share } = useShareLink(username);
+  const { share } = useShareLink(username, target?.url, target?.address);
   return (
     <Button
       variant={variant}

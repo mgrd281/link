@@ -17,8 +17,8 @@ import { pageUrl } from "@/lib/page-url";
 import { isReturnPath, LAST_APP_PATH_KEY } from "./routes";
 import { useSite } from "./site-context";
 
-/** The dashboard screen the page was opened from (the shell remembers it), else Start. */
-function readReturnPath(): string {
+/** The dashboard screen the page was opened from (the shell remembers it), else Start. Also "Done" of the media kit's full view. */
+export function readReturnPath(): string {
   try {
     const path = window.sessionStorage.getItem(LAST_APP_PATH_KEY);
     return isReturnPath(path) ? path : "/app";

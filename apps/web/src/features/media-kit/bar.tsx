@@ -6,24 +6,35 @@ import { useTranslations } from "next-intl";
 
 import { ShareButton } from "@/features/directions/poster/share";
 import { pressable } from "@/features/directions/poster/styles";
-import { MediaImage, Monogram } from "@/features/directions/shared/creator-kit";
+import { initials, MediaImage } from "@/features/directions/shared/creator-kit";
 
 const px = (n: number): string => `${String(n)}px`;
 
 /**
  * The kit's bar (ADR 0095), solid and flush with the top from the first paint, on the project page's structure
- * (`ProjectBar`, left as it is): the way back to the page (its owner's photo and name, the only thing a phone has
- * room for), "Media kit" after a hairline from the column width on, then the enquiry (an icon on phones, its label
- * from layout.prose) and Share. Never on paper. In the dashboard's aside the way back is plain text and there is
- * no Share: the aside is no address of its own.
+ * (`ProjectBar`, left as it is): the way back to the page (its owner's photo, or initials, and name, the only thing a
+ * phone has room for), "Media kit" after a hairline from the column width on, then the enquiry (an icon on phones,
+ * its label from layout.prose) and Share. Never on paper. In the dashboard's aside the way back is plain text and
+ * there is no Share: the aside is no address of its own; nor in the owner's full view (`share={false}`), whose
+ * address is the dashboard's.
  */
-export function KitBar({ profile, base, enquiry, inDashboard }: { profile: Profile; base: string; enquiry: string | null; inDashboard: boolean }) {
+export function KitBar({ profile, base, enquiry, inDashboard, share = true }: { profile: Profile; base: string; enquiry: string | null; inDashboard: boolean; share?: boolean }) {
   const t = useTranslations("mediaKit");
   const name = profile.displayName;
   const owner = (
     <>
       <span className="relative size-control-sm shrink-0 overflow-hidden rounded-full bg-creator-surface-2">
-        {hasImage(profile.avatar) ? <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={px(tokens.size.controlSm)} /> : <Monogram name={name} className="text-small" />}
+        {hasImage(profile.avatar) ? (
+          <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={px(tokens.size.controlSm)} />
+        ) : (
+          // The initials are a picture of the owner, drawn as generated content: as text they would join the way back's
+          // visible words ("MA Mila Aurel") and leave its name ("Mila Aurel · Page") behind them (WCAG 2.5.3).
+          <span
+            aria-hidden
+            data-initials={initials(name)}
+            className="absolute inset-0 grid place-items-center bg-creator-accent font-creator-display text-small text-creator-accent-fg after:content-[attr(data-initials)]"
+          />
+        )}
       </span>
       <span className="truncate text-small font-semibold">
         <bdi dir="auto">{name}</bdi>
@@ -59,7 +70,7 @@ export function KitBar({ profile, base, enquiry, inDashboard }: { profile: Profi
             <span className="@max-prose:sr-only">{t("contact.write")}</span>
           </a>
         ) : null}
-        {inDashboard ? null : <ShareButton title={t("meta.title", { name })} />}
+        {inDashboard || !share ? null : <ShareButton title={t("meta.title", { name })} />}
       </div>
     </header>
   );

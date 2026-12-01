@@ -816,3 +816,158 @@ page prerendered for port 3100 and passed 16 of 16 on a second run). On paper: E
 and ar; the sample kit at every limit is three pages or fewer under all 17 templates in de, en and ar (51 PDFs); dark
 and vivid templates print dark text in their own hue on light paper. Reviewed by eye at 320, 390, 768 and 1440 px in
 de, en and ar, the first screen at 390 × 844, print emulation and the PDFs.
+
+## Dashboard (P6)
+
+The kit's editor: its place in the dashboard, its status and the ways to it, the reach, the business contact, the
+kit beside them in the page's own language, and the owner's full view. The introduction, audience, collaborations,
+work, services, testimonials and the Home and Settings doors follow in P7.
+
+### The place
+
+- **Laptops:** a rail place between Stats and Invite (`FileUser`; `Handshake` and `FileText` mean other things),
+  with a section panel (`hasSectionPanel("mediaKit")`): Status, Reach, Business contact so far, each an anchor
+  (`NAV_ANCHORS.kit*`, `kit-*`, never the renderer's `mk-*`/`mkp-*`). The loading frame draws the place too
+  (`SPLASH_NAV`).
+- **Phones:** a pushed screen (`tab: null`, `parent: "origin"`): no tab is marked, back leads to the tab it was opened
+  from. The way in is ⌘K (the top bar's search): "Media kit", and words people use for it ("brands", "press kit",
+  "Pressemappe", "ملف إعلامي"; `app.palette.words.mediaKit`). Home's row and Settings' row come with P7.
+- **Routes:** `app/[locale]/app/(shell)/media-kit/page.tsx` (`grow`) and `app/[locale]/app/preview/media-kit/page.tsx`
+  (outside the shell, not a return path for "Done"). Both pass the kit's words in all three languages
+  (`kitMessages`: `mediaKit` and the eleven creator words the renderer reads, `KIT_MESSAGE_PATHS`).
+
+### The screen (`features/app/media-kit/`)
+
+Grouped lists in the console's black and grey, as Settings › Visibility: from `layout.column-wide` (1920) two columns
+(`ColumnGroups`): the status and the ways to the kit, then its content; at 1440 one column between the panel and the
+kit. Every change is one `{type: "profile", patch: {mediaKit: storedKit(…)}}`: one undo step, ⌘Z included, saved by
+the usual autosave.
+
+- **Status** (`status-panel.tsx`): "Show my media kit". While there is no address to write to or no account with its
+  number (`kitReadiness`), a tap leaves it off and a `role="alert"` says what is missing, with a button to each (the
+  e-mail field; the first account still without its number, else "Add account"); it disappears as each is added.
+  Switched on: a toast, with "Copy link" for real accounts. On but no longer ready (an address deleted later): the
+  same alert in the "broken" words, persistent. A kit that is ready but off (a handover) says so under the group. Old
+  numbers (`kitStale`, 90 days) get a note with "Update numbers". "What brands look for" lists reach,
+  collaborations, work, services and audience, each done or open in words and shape (no score). Without a complete
+  legal notice a row leads to it ("Complete your legal notice", "Brands expect an imprint"). The group's head says
+  "Public" or "Off" ("On" in the demo, which has no public page).
+- **The team's decision:** a real account whose kit the team hid (`my_moderation()`, `hide_block` on
+  `profile.mediaKit`, `moderation.ts`) is told at the top of the status: brands cannot open it, even switched on, and
+  the e-mail gives the reasons.
+- **Address** (real accounts): `linkyo.app/<name>/media-kit` with Copy, Share, its QR code (`<name>-media-kit`) and
+  "Open media kit" in a new tab, while the kit is on; off, the address is shown but not handed out and "Open" shows
+  the owner's full view. The demo has no address: a note and the full view.
+- **On your page:** the footer link's switch (`footerLink`), and for real accounts, while no link on the page leads to
+  the kit, "Add a button to my page": a link block at the end of the page, titled in the page's language, one undo
+  step, with a toast that takes it back.
+- **Reach** (`reach-list.tsx`, `reach-sheet.tsx`, `update-numbers-sheet.tsx`): a row per account (the platform's
+  glyph, the handle left to right, platform, what it counts and its group, the number as the dashboard writes it or
+  "–"), a ⋯ menu (Edit, Move up, Move down, Remove with Undo), "Add account", "Take accounts from my page"
+  (`suggestReach`: the page's profiles, never with a number; one step, with Undo) and "Update numbers" (every number
+  in one form, one step, dated today). The account's sheet follows the edit sheet's pattern (discard dialog, the kit
+  beside it, an error summary, the first field to fix focused, Enter saves): platform (which sets what is counted),
+  handle (an "@" added where the platform writes one), the profile address, what is counted, the number with "Shown
+  as 83.1K" in the page's own way of writing it, and under "More options" a second number, a group and a note. A
+  changed number dates the reach today (`berlinDay`).
+- **Numbers as people type them** (`parse-count.ts`): "83117", "83,117", "83.117", "83 117", "83'117", "83.1K",
+  "2,5M", the kit's own "83,1 Tsd.", "2,5 Mio.", "83.1 ألف", Arabic-Indic and Persian digits with the Arabic
+  separators. Never guessed: "83.1" and "8,31" are refused in words ("Enter a whole number, like 83117 or 83.1K").
+- **Business contact** (`contact-group.tsx`): the e-mail (the page's own as placeholder, "From your page: …"), a badly
+  formed one said under its field and kept out of the page; "Bookings via", reply time, availability and the day it
+  ends; the enquiry's subject as brands receive it, in the page's language. Written on blur, Enter and when the
+  screen is left.
+- **Checks** (`validate-kit.ts`): the schema's own problems in the dashboard's words (`zodFieldErrors`, exported from
+  `validate.ts`, generalised from its private reader), plus `mediaKit.count` and `mediaKit.urlForNumber` (keys under
+  `app.mediaKit.errors`).
+
+### The kit beside it, in the page's language
+
+- `Screen` takes `previewAside`; `PreviewColumn` (`preview.tsx`) is the column, and `PreviewAside` is that column with
+  the page (its markup unchanged). On phones the toolbar's `PreviewButton` (now with `title` and `children`) shows the
+  kit full height; sheets show it beside them (`besidePreview`).
+- The renderer loads through `next/dynamic`, `mode="owner"`, `inDashboard`, inert: every part with dashed
+  placeholders where empty, the open sheet's draft live (`setProfileDraft`), and the part being edited scrolled into
+  view (the renderer's `mkp-*` heading ids).
+- **The page's language, not the dashboard's:** `KitWords` (`kit-words.tsx`) nests a `NextIntlClientProvider` with
+  the page's locale and `kitMessages`; the editor's own lines that quote the kit use `PageWords`.
+  `kit-preview.test.ts` draws Elijah's kit and the sample kit under every pair of dashboard and page language, as the
+  aside and as the full view, and fails on any missing word; it also holds the kit's ids apart from the editor's.
+
+### The owner's full view (`/app/preview/media-kit`)
+
+Modelled on "View my page": the kit exactly as brands see it (`mode="public"`, no placeholders, the creator's own
+disclaimer, no Share: `share={false}`), its PDF working with the page's paper and, for real accounts, the kit's
+public address printed; above it a grey bar (`data-console="local"`, never on paper) with "Done" and "Edit". The kit's
+way back leads to the public page (real accounts) or to "View my page" (demo).
+
+### The cache follows the switch
+
+`useKitRefresh()` (`use-kit-refresh.ts`, mounted once in `shell.tsx`): once a change of `on` or `footerLink` is saved,
+from any screen and by any means (the switch, ⌘Z, an import), the cached `/u` page, kit and cards are dropped
+(`refreshPublicPage`, `creatorPaths`). Content edits keep the one-minute window; the demo sends nothing.
+`use-kit-refresh.test.ts` covers the switch, its undo, the footer link, content edits and the demo.
+
+### Budgets
+
+First load of `/[locale]/app`: 328,771 B before this package, 329,800 B after (+1,029 B; 350 KB budget): the rail's
+place, the palette's entry and the refresh hook. The editor and the kit's renderer are their own chunks. The creator
+routes did not move (−4 to 0 B, chunk naming). A first build used next-intl's `createTranslator` for the page's
+words: it grew the next-intl chunk every creator page shares by about 110 B gzip; the render prop under the kit's own
+provider (`PageWords`) costs nothing there.
+
+### Deviations from the specification (P6)
+
+- **Status, address and "On your page" are grouped lists,** not one `Panel`: `SwitchListRow` is a list row, and the
+  screen reads like Settings › Visibility. The anchor `kit-status` is the first group's title.
+- **Copy, Share and the QR code show only while the kit is on:** a link that answers "not found" is never handed out.
+- **"What brands look for" is one row of the status group** (wrapped items, a ring or a tick each), not a group of its
+  own: five rows pushed the reach below the first screen on phones. **The imprint** is a row that links to the legal
+  notice (its words the specification's two lines), so the link stands on its own, never in running text.
+- **The demo says "On", not "Public",** and its switch says the kit stays in this browser (`status.on`,
+  `status.switchHintDemo`): the demo has no public page.
+- **The page's button is titled in the page's language** (`mediaKit.label`, read through `PageWords`), not in the
+  dashboard's (`status.buttonTitle`, not added): visitors read it.
+- **An account with a number needs its profile address** (`mediaKit.urlForNumber`; the schema keeps it optional): the
+  kit tells brands that each number links to where it can be checked. "Update numbers" asks the same.
+- **The account's sheet** uses `SelectField` for the platform and a labelled `Segmented` for what is counted (the
+  specification's `PickerRow` and `SegmentedRow` are rows of a grouped list); the row's menu uses the editor's short
+  words (Edit, Move up, Move down) and "Remove account".
+- **`parseCount` also reads the kit's own units** (Tsd., Mio., ألف, مليون) and Persian digits.
+- **The kit beside the editor has the dark bezel** of every preview column (Page, Design, Visibility), not a hairline.
+- **The owner's full view has "Edit"** beside "Done", as "View my page" has. In the demo its project tiles lead to
+  addresses the dashboard does not have (the demo has no public page to send them to); real accounts' lead to the
+  public project pages.
+- **`validateCollab`, `validateOffer` and `validateAudience`** come with their sheets in P7.
+- **The legal check** reads `legalStatus` (`features/app/legal.ts`): `hasCreatorLegal` lives in a server module.
+- **Small additions:** `ListRow` takes `external` and `id`, `FieldGroup`'s heading is a jump target like
+  `ListGroup`'s, `useShareLink` takes the kit's address and title, `SwitchListRow` takes an `id`; keys added beyond
+  the specification's table: `status.on`, `status.switchHintOn`, `status.switchHintDemo`, `status.hidden`,
+  `status.onPage`, `status.addButtonHint`, `status.turnedOff`, `reach.updated`, `reach.footerUndated`, `reach.noValue`,
+  `reach.urlHint`, `reach.extraValue`, `reach.remove`, `reach.removed`, `contact.emailHint`, `errors.urlForNumber`.
+- **A fix in the renderer (P4):** without a photo, the bar's initials were text inside the way back, so its visible
+  words ("MA Mila Aurel") were not inside its name ("Mila Aurel · Page"; WCAG 2.5.3, axe's
+  `label-content-name-mismatch` on the demo's full view). They are now drawn as generated content
+  (`data-initials`); the goldens do not change (their pages have photos). `MediaKitPage` also takes `share`.
+
+### Looked at, and changed after looking
+
+Screenshots of `/de`, `/en` and `/ar` `/app/media-kit` at 390 × 844 and 1440 × 900 (and 1920 × 1080 in English), with the
+account's sheet and "Update numbers" open, the kit beside the editor, the empty kit's alert and the owner's full view,
+read beside Settings, Visibility and Stats. Changed after looking: the demo no longer says "Public" or "anyone with the
+address"; "Open media kit" carries a chevron, not a second eye; the kit beside the editor took the dark bezel of the
+page's preview column; an account's figure and its line read in the dashboard's direction ("128.4 ألف" as the kit
+writes it, "المتابعون · Instagram" from the right); "Update numbers" heads each account with its glyph and name and
+parts them with hairlines instead of framed fieldsets; the full view's bar got "Edit" and wraps its line on a phone
+instead of cutting it.
+
+**Verified (P6).** `pnpm --filter @linkyo/web exec vitest run src/features/app src/features/app-mode src/features/media-kit
+src/messages src/i18n src/features/directions/poster/markup-golden.test.ts` (61 files, 730 tests: `parse-count`,
+`validate-kit`, `use-kit-refresh`, `moderation` and `kit-preview` among them; the poster markup golden and
+`kit-golden.json` unchanged; the missing-word test fails when a path is taken out of `KIT_MESSAGE_PATHS`);
+`pnpm --filter @linkyo/web typecheck`; ESLint on every touched file; `pnpm check:tokens`. `pnpm --filter @linkyo/web
+build` and `node apps/web/scripts/check-route-budgets.mjs`: every budget met (above). Playwright on desktop and mobile
+against the demo build: `media-kit-editor-app` (steps 1–10 and "take from my page"), `dashboard-polish` (the 44 px
+hit test at 390 with the kit's screen, and its two columns at 1920), `nav-panel-app` (the kit's panel walked),
+`palette-app` (the kit found in three languages), `console-theme-app` and `media-kit-app`: 164 passed, 17 skipped by
+the specs' own phone or laptop guards, none failed.

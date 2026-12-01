@@ -137,6 +137,24 @@ test.describe("the ⌘K palette (D-15)", () => {
     await page.waitForURL("**/en/app/analytics");
   });
 
+  test("finds the media kit by its own words in each language (ADR 0095)", async ({ page }) => {
+    for (const [locale, words] of [
+      ["en", "brands"],
+      ["de", "Pressemappe"],
+      ["ar", "ملف إعلامي"],
+    ] as const) {
+      const m = locale === "en" ? await signedIn(page) : MESSAGES[locale];
+      await page.goto(`/${locale}/app`);
+      await expect(heading(page)).toBeVisible();
+      await openWithKeys(page, locale);
+      await combobox(page, locale).fill(words);
+      await expect(page.getByRole("option").first()).toHaveText(m.app.nav.mediaKit);
+      await page.keyboard.press("Enter");
+      await page.waitForURL(`**/${locale}/app/media-kit`);
+      await expect(heading(page)).toHaveText(m.app.nav.mediaKit);
+    }
+  });
+
   test("adds a block type: the Add sheet opens at that type's form", async ({ page }) => {
     const m = await signedIn(page);
     await page.goto("/en/app/design");
