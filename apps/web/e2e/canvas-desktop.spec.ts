@@ -75,14 +75,14 @@ for (const [width, height] of [
     expect(box.code?.right ?? Infinity).toBeLessThan(box.photo?.x ?? 0);
     if (height >= 900) expect(box.code?.bottom ?? Infinity).toBeLessThanOrEqual(height);
     // Share closes the actions (audit item 36): under the code, at the column's end with no hairline, 44 px, before
-    // the profiles; the photo's corner holds none here.
+    // the profiles; the photo's corner holds none at any width.
     expect(box.share?.top ?? 0).toBeGreaterThanOrEqual((box.code?.bottom ?? Infinity) - 1);
     expect(Math.round(box.share?.width ?? 0)).toBe(44);
     expect(Math.round(box.share?.height ?? 0)).toBe(44);
     expect(Math.abs((box.share?.right ?? 0) - (box.shop?.right ?? Infinity))).toBeLessThanOrEqual(1);
     expect(box.rule).toBeNull();
     expect(box.socials?.top ?? 0).toBeGreaterThanOrEqual((box.share?.bottom ?? Infinity) - 1);
-    expect(box.corner).toBe("none");
+    expect(box.corner).toBeNull();
     expect(box.bar).toBeNull();
     // The name stands on one line.
     expect(box.name?.height ?? Infinity).toBeLessThan(110);
@@ -177,27 +177,28 @@ test("Arabic: mirrored, the photo on the left", async ({ page }) => {
   expect(box.shop?.x ?? 0).toBeGreaterThan(box.photo?.right ?? Infinity);
 });
 
-test("below layout.work the page is the column, its photo capped, no glow, Share in the photo's corner", async ({ page }) => {
+test("below layout.work the page is the column, its photo capped, no glow, Share under the actions", async ({ page }) => {
   await page.setViewportSize({ width: 1119, height: 900 });
   await page.goto(PATH("en"));
   const box = await measure(page);
   expect(box.display).toBe("block");
   expect(Math.round(box.photo?.width ?? 0)).toBe(560);
-  // 4:5 would be 700 px; a hero that opens with actions is never taller than the screen less 2 × spacing-32
-  // (ADR 0094, audit item 1).
-  expect(Math.round(box.photo?.height ?? 0)).toBe(900 - 256);
-  expect(box.shop?.bottom ?? Infinity).toBeLessThanOrEqual(900);
+  // 4:5 (700 px): a hero that opens with actions is never taller than the screen less 2 × spacing-24 (708 px here,
+  // ADR 0094, audit item 1), so at this size it is the whole 4:5 photo.
+  expect(Math.round(box.photo?.height ?? 0)).toBe(Math.min(700, 900 - 192));
+  // Shop starts in the first view, a whole finger's target (44 px) of it at least.
+  expect((box.shop?.top ?? Infinity) + 44).toBeLessThanOrEqual(900);
   // No ambient glow on a canvas page at any width (audit item 31).
   await expect(page.locator("[data-desktop] > div[aria-hidden]")).toHaveCount(0);
   await expect(page.locator("img.blur-ambient")).toHaveCount(0);
-  // Share stands in the photo's top end corner, below the preview's label (audit item 36).
-  expect(box.corner).toBe("block");
+  // Share closes the actions, in the middle under them; nothing sits on the photo (audit item 36, the founder's choice).
+  expect(box.corner).toBeNull();
   const share = page.getByRole("button", { name: "Share page" });
   await expect(share).toHaveCount(1);
-  const corner = await share.boundingBox();
-  const label = await page.locator("[data-preview-badge]").boundingBox();
-  expect(corner?.y ?? 0).toBeGreaterThanOrEqual((label?.y ?? 0) + (label?.height ?? Infinity));
-  expect(Math.round((corner?.x ?? 0) + (corner?.width ?? 0))).toBe(Math.round((box.photo?.right ?? 0) - 20));
+  const row = await share.boundingBox();
+  expect(row?.y ?? 0).toBeGreaterThanOrEqual((box.code?.bottom ?? Infinity) - 1);
+  expect(row?.y ?? 0).toBeGreaterThanOrEqual(box.photo?.bottom ?? Infinity);
+  expect(Math.abs((row?.x ?? 0) + (row?.width ?? 0) / 2 - ((box.shop?.x ?? 0) + (box.shop?.width ?? 0) / 2))).toBeLessThanOrEqual(1);
 });
 
 test("on a phone every video is the shelf's small card and the rows scroll, as in the column", async ({ page }) => {

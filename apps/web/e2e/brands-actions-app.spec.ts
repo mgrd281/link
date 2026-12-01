@@ -5,7 +5,8 @@ import { enterDemoCode } from "./auth";
 
 /**
  * A section's one action and the collaborations' roles (ADR 0094, audit items 25 and 10), on Elijah Buchan's page:
- * Shop ends in "All products" and Videos in his YouTube channel. On a phone and in the column the action is a
+ * Shop ends in "All products"; Videos ends in nothing (his channel is a link in Contact & more, the founder's choice of
+ * 1 Dec 2026). On a phone and in the column the action is a
  * full-width secondary button under the section (a strong edge, no fill, 44 px, its arrow turned around in Arabic);
  * from layout.work it stands at the end of the section's title row, and only one of the two is ever shown. Every
  * collaboration says what it was under its name: two across on a phone under a hairline each, four across on the
@@ -19,9 +20,9 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const ALL = "https://buchan.store/collections/all";
 const CHANNEL = "https://www.youtube.com/@elijahbuchan";
 const WORDS: Record<Locale, { all: string; channel: string; roles: string[] }> = {
-  en: { all: "All products", channel: "YouTube channel", roles: ["Custom shoes", "Capsule collection · 13 stores · 2025", "Custom shoes", "Sponsored post"] },
-  de: { all: "Alle Produkte", channel: "YouTube-Kanal", roles: ["Custom-Schuhe", "Capsule-Kollektion · 13 Läden · 2025", "Custom-Schuhe", "Gesponserter Beitrag"] },
-  ar: { all: "كل المنتجات", channel: "قناة YouTube", roles: ["أحذية مخصّصة", "تشكيلة كبسولة · 13 متجرًا · 2025", "أحذية مخصّصة", "منشور مموَّل"] },
+  en: { all: "All products", channel: "My YouTube", roles: ["Custom shoes", "Capsule collection · 13 stores · 2025", "Custom shoes", "Sponsored post"] },
+  de: { all: "Alle Produkte", channel: "Mein YouTube", roles: ["Custom-Schuhe", "Capsule-Kollektion · 13 Läden · 2025", "Custom-Schuhe", "Gesponserter Beitrag"] },
+  ar: { all: "كل المنتجات", channel: "قناتي على YouTube", roles: ["أحذية مخصّصة", "تشكيلة كبسولة · 13 متجرًا · 2025", "أحذية مخصّصة", "منشور مموَّل"] },
 };
 
 /** Every section action on the page: where it stands, whether it shows, and how it looks. */
@@ -51,7 +52,7 @@ async function actions(page: Page) {
 }
 
 for (const locale of LOCALES) {
-  test(`${locale}: Shop ends in every product and Videos in his channel, one action per section at every width`, async ({ page }) => {
+  test(`${locale}: Shop ends in every product, one action at every width; his channel is in Contact & more`, async ({ page }) => {
     for (const [width, height] of [
       [390, 844],
       [768, 1024],
@@ -64,7 +65,6 @@ for (const locale of LOCALES) {
       // One shown per section: the title row's on the canvas, the foot's below it.
       expect(found.filter((action) => action.shown).map(({ place, block, href }) => ({ place, block, href }))).toEqual([
         { place: canvas ? "head" : "foot", block: "store", href: ALL },
-        { place: canvas ? "head" : "foot", block: "videos", href: CHANNEL },
       ]);
       const shown = found.filter((action) => action.shown);
       for (const action of shown) {
@@ -83,7 +83,10 @@ for (const locale of LOCALES) {
         expect(action.arrowScale).toBe(locale === "ar" ? "-1 1" : "none");
       }
       await expect(page.getByRole("link", { name: WORDS[locale].all, exact: true })).toBeVisible();
-      await expect(page.getByRole("link", { name: WORDS[locale].channel, exact: true })).toBeVisible();
+      // His channel: a link of its own in Contact & more, after BUCHAN's accounts.
+      const channel = page.locator("main a", { hasText: WORDS[locale].channel });
+      await expect(channel).toHaveCount(1);
+      await expect(channel).toHaveAttribute("href", CHANNEL);
     }
   });
 

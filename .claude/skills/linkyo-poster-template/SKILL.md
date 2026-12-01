@@ -63,11 +63,13 @@ and motion as layout options).
 
 - The portrait, mono and duotone heroes open with the page's actions (`opensWithActions` in `poster/desk.ts`, the
   renderer's `opening`): with opening links (`profileLinks`) or a contact action, the photo is capped at
-  `100svh − 2 × spacing-32` and the words read name, role, sentence, actions, then profiles and numbers; the hero stands
+  `100svh − 2 × spacing-24` and the words read name, role, sentence, actions, Share, then profiles and numbers; the hero stands
   in `<main>`. A new hero treatment either joins that set (and is measured at 360 × 640 to 768 × 1024 in three languages,
   `e2e/hero-first-view-app.spec.ts`) or keeps its own order.
 - Every hero carries Share: a photo hero in its top end corner (the header's last child, `top-16` under a label laid
-  over it), a hero whose words open the page after its action as `HeroShare` (a hairline, then the button); the
+  over it), except a hero that opens with actions, which sets it after them as `HeroShare line={false}` (in the
+  middle on a phone, at the column's end on the canvas) so nothing sits on its photo; a hero whose words open the
+  page after its action as `HeroShare` (a hairline, then the button); the
   statement hero (Tiefdruck) sets it on the action's last line, after the CV link (`HeroActions`' `extra`), so its first
   project stays on a phone's first screen. Never in the profiles' row. The compact bar is a named region
   (`creator.quickAccess`).

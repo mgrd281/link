@@ -851,3 +851,17 @@ Three changes after the founder saw the preview of Elijah's page:
   10 px around them, 12 px apart so the extensions meet without overlapping) and 32 px with a mouse. It is Linkyo's
   own chrome on every prepared, concept and example page, so the change reaches all of them; the Share corner
   (`top-16` under a label) is unchanged.
+
+A second look the same day changed four more things:
+
+- **The photo is taller again.** A hero that opens with actions caps its photo at `100svh − 2 × spacing-24`
+  (`max-h-[calc(100svh-2*var(--spacing-24))]`, 192 px) instead of `2 × spacing-32` (256 px). On most phones that is
+  the whole 4:5 photo, as before item 1: on a 390 × 664 in-app browser 472 px instead of 408 (4:5 is 488). The price
+  is a smaller margin for the first action on the smallest screens; what the e2e now measures is in
+  `hero-first-view-app.spec.ts`.
+- **Nothing sits on the photo.** A hero that opens with actions no longer puts Share in the photo's corner. It closes
+  the actions at every width (`HeroShare line={false}`): in the middle under them on a phone and in the column, at
+  the column's end beside the photo on the canvas. Heroes without opening actions keep the corner. The compact bar
+  keeps its own Share once the hero has gone by.
+- **The Videos section ends without an action.** His channel moved to Contact & more as a link of its own ("My
+  YouTube" · "Vlogs · @elijahbuchan", after BUCHAN's accounts). Shop keeps "All products".

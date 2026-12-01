@@ -95,7 +95,7 @@ interface Copy {
   /** The five sections' own titles (Lookbook and About bring theirs with their block). */
   sections: { shop: string; videos: string; more: string };
   /** The words of the sections' actions (audit item 25): Shop's to every product, Videos' to his channel. */
-  actions: { shop: string; videos: string };
+  actions: { shop: string };
   products: [string, string, string, string];
   productAlts: [string, string, string, string];
   /** What a first order costs and where it ships, under the products. */
@@ -109,6 +109,8 @@ interface Copy {
   about: { title: string; text: string; portraitAlt: string; facts: [string, string][] };
   collaborations: { title: string; roles: [string, string, string, string] };
   vinted: { title: string; subtitle: string; url: string };
+  /** His own YouTube channel, in Contact & more (the Videos section ends without an action). */
+  youtube: { title: string; subtitle: string };
   brandInstagram: { title: string; subtitle: string };
   brandTiktok: { title: string; subtitle: string };
   contact: string;
@@ -125,7 +127,7 @@ const COPY: Record<Locale, Copy> = {
     shop: { title: "Shop BUCHAN", subtitle: "buchan.store · Ships worldwide", bar: "Shop" },
     club: { title: "10% off your first order", subtitle: "Join the free Members Club · code\u00A0WELCOME10" },
     sections: { shop: "Shop", videos: "Videos", more: "Contact & more" },
-    actions: { shop: "All products", videos: "YouTube channel" },
+    actions: { shop: "All products" },
     products: ["Rain Jacket", "Bracelet", "Reversible Fleece", "Beanie"],
     productAlts: [
       "A woman in the burgundy cheetah rain jacket, hood up, the print showing where it is wet, in front of a stone building",
@@ -162,6 +164,7 @@ const COPY: Record<Locale, Copy> = {
     },
     collaborations: { title: "Collaborations", roles: ["Custom shoes", "Capsule collection · 13 stores · 2025", "Custom shoes", "Sponsored post"] },
     vinted: { title: "My Vinted", subtitle: "Second-hand & samples · 4.8/5", url: "https://www.vinted.com/member/25416729" },
+    youtube: { title: "My YouTube", subtitle: "Vlogs · @elijahbuchan" },
     brandInstagram: { title: "BUCHAN on Instagram", subtitle: "678K followers · @buchan" },
     brandTiktok: { title: "BUCHAN on TikTok", subtitle: "102.7K followers · @buchan" },
     contact: "Business contact",
@@ -176,7 +179,7 @@ const COPY: Record<Locale, Copy> = {
     shop: { title: "Zum BUCHAN-Shop", subtitle: "buchan.store · Weltweiter Versand", bar: "Shop" },
     club: { title: "10\u00A0% auf deine erste Bestellung", subtitle: "Gratis im Members Club · Code\u00A0WELCOME10" },
     sections: { shop: "Shop", videos: "Videos", more: "Kontakt & mehr" },
-    actions: { shop: "Alle Produkte", videos: "YouTube-Kanal" },
+    actions: { shop: "Alle Produkte" },
     products: ["Regenjacke", "Armband", "Wende-Fleece", "Wende-Beanie"],
     productAlts: [
       "Eine Frau in der weinroten Cheetah-Regenjacke mit aufgesetzter Kapuze, das Muster zeigt sich, wo sie nass ist, vor einem Steingebäude",
@@ -213,6 +216,7 @@ const COPY: Record<Locale, Copy> = {
     },
     collaborations: { title: "Kooperationen", roles: ["Custom-Schuhe", "Capsule-Kollektion · 13 Läden · 2025", "Custom-Schuhe", "Gesponserter Beitrag"] },
     vinted: { title: "Mein Vinted", subtitle: "Secondhand & Samples · 4,8/5", url: "https://www.vinted.de/member/25416729-elbuchan" },
+    youtube: { title: "Mein YouTube", subtitle: "Vlogs · @elijahbuchan" },
     brandInstagram: { title: "BUCHAN auf Instagram", subtitle: "678 Tsd. Follower · @buchan" },
     brandTiktok: { title: "BUCHAN auf TikTok", subtitle: "102,7 Tsd. Follower · @buchan" },
     contact: "Geschäftskontakt",
@@ -227,7 +231,7 @@ const COPY: Record<Locale, Copy> = {
     shop: { title: "تسوّق من BUCHAN", subtitle: "\u200F\u2066buchan.store\u2069 · شحن إلى جميع أنحاء العالم", bar: "تسوّق" },
     club: { title: "خصم 10% على طلبك الأول", subtitle: "انضم مجانًا إلى نادي الأعضاء · رمز الخصم\u00A0WELCOME10" },
     sections: { shop: "المتجر", videos: "فيديوهات", more: "تواصل والمزيد" },
-    actions: { shop: "كل المنتجات", videos: "قناة YouTube" },
+    actions: { shop: "كل المنتجات" },
     products: ["سترة المطر", "سوار", "فليس بوجهين", "قبعة بوجهين"],
     productAlts: [
       "امرأة بسترة المطر العنابية بنقش الفهد، والقلنسوة على رأسها، ويظهر النقش حيث ابتلّت، أمام مبنى حجري",
@@ -264,6 +268,7 @@ const COPY: Record<Locale, Copy> = {
     },
     collaborations: { title: "تعاونات", roles: ["أحذية مخصّصة", "تشكيلة كبسولة · 13 متجرًا · 2025", "أحذية مخصّصة", "منشور مموَّل"] },
     vinted: { title: "متجري على Vinted", subtitle: "مستعمل وعينات · 4.8/5", url: "https://www.vinted.com/member/25416729" },
+    youtube: { title: "قناتي على YouTube", subtitle: "فلوغات · @elijahbuchan" },
     brandInstagram: { title: "حساب BUCHAN على Instagram", subtitle: "678 ألف متابع · @buchan" },
     brandTiktok: { title: "حساب BUCHAN على TikTok", subtitle: "102.7 ألف متابع · @buchan" },
     contact: "للتواصل التجاري",
@@ -415,9 +420,9 @@ function elijahPage(locale: Locale): Page {
         h: Math.round((1200 * picture.h) / picture.w),
       })),
     },
-    // 03 Videos: one title over the shorts (untitled, so they stay in this section) and the long videos, and the way to
-    // his channel (the section's action). One per section: the shorts here are his YouTube shorts, so no TikTok profile.
-    { id: "videos", type: "header", visible: true, highlight: false, title: copy.sections.videos, action: { label: copy.actions.videos, url: YOUTUBE } },
+    // 03 Videos: one title over the shorts (untitled, so they stay in this section) and the long videos. No action at
+    // the section's end (the founder's choice, 1 Dec 2026): his channel is a link in Contact & more.
+    { id: "videos", type: "header", visible: true, highlight: false, title: copy.sections.videos },
     {
       id: "shorts",
       type: "shorts",
@@ -465,10 +470,11 @@ function elijahPage(locale: Locale): Page {
       columns: 2,
       items: COLLABORATIONS.map((brand, index) => ({ ...brand, role: copy.collaborations.roles[index] ?? copy.collaborations.title })),
     },
-    // 05 Contact & more: BUCHAN's own accounts first, then the business contact and his Vinted.
+    // 05 Contact & more: BUCHAN's own accounts first, then his YouTube channel, the business contact and his Vinted.
     { id: "more", type: "header", visible: true, highlight: false, title: copy.sections.more },
     { id: "brand-instagram", type: "link", visible: true, highlight: false, title: copy.brandInstagram.title, subtitle: copy.brandInstagram.subtitle, url: "https://www.instagram.com/buchan/" },
     { id: "brand-tiktok", type: "link", visible: true, highlight: false, title: copy.brandTiktok.title, subtitle: copy.brandTiktok.subtitle, url: "https://www.tiktok.com/@buchan" },
+    { id: "youtube", type: "link", visible: true, highlight: false, title: copy.youtube.title, subtitle: copy.youtube.subtitle, url: YOUTUBE },
     { id: "contact", type: "link", visible: true, highlight: false, title: copy.contact, subtitle: "info@buchan-official.com", url: "mailto:info@buchan-official.com", icon: "mail" },
     { id: "vinted", type: "link", visible: true, highlight: false, title: copy.vinted.title, subtitle: copy.vinted.subtitle, url: copy.vinted.url },
   ];

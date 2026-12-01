@@ -133,9 +133,10 @@ describe("Elijah Buchan's preview", () => {
       expect(block(locale, "shorts", "shorts").title).toBeUndefined();
       // The story is one paragraph, so it is set in one size.
       expect(block(locale, "story", "about").text).not.toMatch(/\n/);
-      // BUCHAN's own accounts open the last section.
+      // BUCHAN's own accounts open the last section, then his YouTube channel (no longer the Videos section's action).
       const last = groupSections(page(locale).blocks).at(-1);
-      expect(last?.items.map((item) => (item.kind === "block" ? item.block.id : item.kind))).toEqual(["brand-instagram", "brand-tiktok", "contact", "vinted"]);
+      expect(last?.items.map((item) => (item.kind === "block" ? item.block.id : item.kind))).toEqual(["brand-instagram", "brand-tiktok", "youtube", "contact", "vinted"]);
+      expect(block(locale, "youtube", "link").url).toBe("https://www.youtube.com/@elijahbuchan");
     }
   });
 
@@ -274,19 +275,16 @@ describe("Elijah Buchan's preview", () => {
     }
   });
 
-  it("ends Shop in every product and Videos in his channel, one action each, the other sections none (item 25)", () => {
-    const words = {
-      en: ["All products", "YouTube channel"],
-      de: ["Alle Produkte", "YouTube-Kanal"],
-      ar: ["كل المنتجات", "قناة YouTube"],
-    } as const;
+  it("ends Shop in every product, one action, the other sections none (item 25; Videos' action moved to Contact & more)", () => {
+    const words = { en: "All products", de: "Alle Produkte", ar: "كل المنتجات" } as const;
     for (const locale of LOCALES) {
       const headers = (pages[locale]?.blocks ?? []).filter((candidate) => candidate.type === "header");
       expect(headers.map((header) => [header.id, header.action?.label ?? null, header.action?.url ?? null]), locale).toEqual([
-        ["store", words[locale][0], "https://buchan.store/collections/all"],
-        ["videos", words[locale][1], "https://www.youtube.com/@elijahbuchan"],
+        ["store", words[locale], "https://buchan.store/collections/all"],
+        ["videos", null, null],
         ["more", null, null],
       ]);
     }
   });
+
 });

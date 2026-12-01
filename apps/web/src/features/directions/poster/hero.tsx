@@ -621,8 +621,9 @@ export function PosterHero({
       <div data-hero-links className={cn("mt-6 grid w-full min-w-0 gap-3 text-start", rise(3).className)} style={rise(3).style}>
         {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" {...(desk ? { desk } : {})} /> : null}
         {links}
-        {/* The canvas sets Share at the end of the actions, without a hairline (below it, the photo's corner holds it). */}
-        {desk ? <HeroShare title={profile.displayName} line={false} className="hidden @work:flex" /> : null}
+        {/* Share at the end of the actions, never on the photo (the founder's choice, ADR 0094): in the middle under
+            them on a phone, at the column's end beside the photo on a canvas page. No hairline before it. */}
+        <HeroShare title={profile.displayName} line={false} className={cn("justify-center", desk && "@work:justify-end")} />
       </div>
       {socials || profile.stats?.length ? (
         <div className={cn("mt-6 grid w-full min-w-0 justify-items-center gap-3", desk && "@work:justify-items-start", rise(4).className)} style={rise(4).style}>
@@ -666,10 +667,10 @@ export function PosterHero({
 
   // Share, always there (ADR 0094, audit item 36): in the photo's top end corner (the start's mirror on Arabic
   // pages), after the h1 in the order of the page, below a label laid over the hero (a preview's or an example's).
-  // A canvas page that opens with actions sets it at the end of them from layout.work (the corner then steps aside);
+  // A hero that opens with actions sets it at the end of them at every width instead, so nothing sits on its photo;
   // a canvas page without them keeps it at the photo's corner. Folio's wide picture keeps it at its corner.
-  const corner = (
-    <div data-hero-share="corner" className={cn("absolute end-creator-gutter", banner ? "top-16" : "top-creator-gutter", desk && opening && "@work:hidden", wideInset && "@work:end-0")}>
+  const corner = opening ? null : (
+    <div data-hero-share="corner" className={cn("absolute end-creator-gutter", banner ? "top-16" : "top-creator-gutter", wideInset && "@work:end-0")}>
       <ShareButton title={profile.displayName} className={heroShareButton} />
     </div>
   );
@@ -748,9 +749,11 @@ export function PosterHero({
           "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-creator-card",
           treatment === "duotone" && "isolate bg-creator-bg",
           // A hero that opens with actions (ADR 0094, audit item 1): 4:5, but never taller than the screen less
-          // 2 × spacing-32 (svh, so it does not jump while an in-app browser folds its bars), so the name, the line
-          // about the work and the first action fit in the first view. The source is cropped around its focal point.
-          opening && "max-h-[calc(100svh-2*var(--spacing-32))]",
+          // 2 × spacing-24 (svh, so it does not jump while an in-app browser folds its bars). On most phones that is
+          // the whole 4:5 photo, as before item 1 (the founder's choice: 2 × spacing-32 cut it too short on a phone
+          // whose browser shows its bars), and the name, the line about the work and Shop still fit in the first
+          // view. The source is cropped around its focal point.
+          opening && "max-h-[calc(100svh-2*var(--spacing-24))]",
           // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page),
           // and never taller than the screen less the room above and below it (it crops around its focal point).
           desk &&

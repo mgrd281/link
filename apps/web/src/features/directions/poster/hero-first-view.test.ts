@@ -64,7 +64,7 @@ function inOrder(text: string, needles: readonly string[]): void {
 
 const ROLE: Record<Locale, string> = { en: "Founder of BUCHAN · Ghent", de: "Gründer von BUCHAN · Gent", ar: "مؤسس BUCHAN · غنت" };
 const SHARE: Record<Locale, string> = { en: "Share page", de: "Seite teilen", ar: "شارك الصفحة" };
-const CAP = "max-h-[calc(100svh-2*var(--spacing-32))]";
+const CAP = "max-h-[calc(100svh-2*var(--spacing-24))]";
 
 describe("a hero that opens with actions (audit item 1)", () => {
   for (const locale of ["en", "de", "ar"] as const) {
@@ -79,16 +79,19 @@ describe("a hero that opens with actions (audit item 1)", () => {
         "data-hero-links",
         'href="https://buchan.store/"',
         'href="https://buchan.store/pages/loyalty-program"',
+        'data-hero-share="row"',
         'data-block="socials"',
         "<dl",
-        'data-hero-share="corner"',
       ]);
+      // Share closes the actions at every width, in the middle on a phone; nothing sits on the photo.
+      expect(hero).not.toContain('data-hero-share="corner"');
+      expect(hero).toContain('data-hero-share="row" class="flex w-full min-w-0 items-center gap-4 justify-center"');
       // The hero stands inside <main>, so a landmark jump never skips Shop; its links are not drawn twice (the bar
       // offers Shop once the hero has gone, audit item 21).
       expect(html.indexOf("<main")).toBeLessThan(html.indexOf("<header"));
       expect(withoutBar(html).match(/data-block="shop"/g)).toHaveLength(1);
       expect(html.match(/data-block="shop"/g)).toHaveLength(2);
-      // The photo: 4:5, but never taller than the screen less 2 × spacing-32 (svh).
+      // The photo: 4:5, but never taller than the screen less 2 × spacing-24 (svh).
       expect(hero).toContain(`aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-creator-card ${CAP}`);
       // The spacing: the words set their own (name, role 2, line 3, actions 6, profiles 6), the actions 3 apart; from
       // layout.prose without the gutter, as the sections below, so the opening links are the column's width.
@@ -161,7 +164,9 @@ describe("Share in every Poster hero (audit item 36)", () => {
   it("stands at the end of the inline axis (the start's mirror on Arabic pages) and below a label over the hero", () => {
     const plain = header(render(music("ar"), { template: "nocturne" }, "ar"));
     expect(plain).toContain('data-hero-share="corner" class="absolute end-creator-gutter top-creator-gutter"');
-    const labelled = header(render(elijah("ar"), ELIJAH_THEME, "ar", createElement("aside", { "data-preview-badge": "" }, "Preview")));
+    // A hero without opening links keeps the corner (his page opened by its rain card, without Shop and the Club).
+    const bare = elijah("ar");
+    const labelled = header(render({ ...bare, blocks: bare.blocks.filter((block) => block.id !== "shop" && block.id !== "club") }, ELIJAH_THEME, "ar", createElement("aside", { "data-preview-badge": "" }, "Preview")));
     expect(labelled).toContain('data-hero-share="corner" class="absolute end-creator-gutter top-16"');
     expect(labelled).toContain(`aria-label="${SHARE.ar}"`);
   });

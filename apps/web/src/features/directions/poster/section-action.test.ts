@@ -135,26 +135,25 @@ describe("a section's action (ADR 0094, audit item 25)", () => {
 
 describe("Elijah Buchan's sections (audit items 10 and 25)", () => {
   const theme = PREVIEWS.elijahbuchan?.theme ?? {};
-  const WORDS: Record<Locale, { all: string; channel: string; capsule: string; sponsored: string }> = {
-    en: { all: "All products", channel: "YouTube channel", capsule: "Capsule collection · 13 stores · 2025", sponsored: "Sponsored post" },
-    de: { all: "Alle Produkte", channel: "YouTube-Kanal", capsule: "Capsule-Kollektion · 13 Läden · 2025", sponsored: "Gesponserter Beitrag" },
-    ar: { all: "كل المنتجات", channel: "قناة YouTube", capsule: "تشكيلة كبسولة · 13 متجرًا · 2025", sponsored: "منشور مموَّل" },
+  const WORDS: Record<Locale, { all: string; capsule: string; sponsored: string }> = {
+    en: { all: "All products", capsule: "Capsule collection · 13 stores · 2025", sponsored: "Sponsored post" },
+    de: { all: "Alle Produkte", capsule: "Capsule-Kollektion · 13 Läden · 2025", sponsored: "Gesponserter Beitrag" },
+    ar: { all: "كل المنتجات", capsule: "تشكيلة كبسولة · 13 متجرًا · 2025", sponsored: "منشور مموَّل" },
   };
   for (const locale of ["en", "de", "ar"] as const) {
-    it(`${locale}: Shop ends in every product and Videos in his channel; the collaborations say what each was`, () => {
+    it(`${locale}: Shop ends in every product, Videos in nothing; the collaborations say what each was`, () => {
       const found = previewPage("elijahbuchan", locale, NOW);
       if (!found) throw new Error("no page");
       const markup = html(createElement(PosterRenderer, { page: found.page, theme: resolveCreatorTheme(theme, { rtlScript: locale === "ar" }) }), locale);
       const drawn = actions(markup);
-      // Each in the title's row on the canvas and under the section below it: two sections, one action each.
+      // In the title's row on the canvas and under the section below it: one section, one action. Videos has none
+      // (the founder's choice): his channel is a link in Contact & more.
       expect(drawn.map(({ url, block, place }) => `${place} ${block} ${url ?? ""}`)).toEqual([
         "head store https://buchan.store/collections/all",
         "foot store https://buchan.store/collections/all",
-        "head videos https://www.youtube.com/@elijahbuchan",
-        "foot videos https://www.youtube.com/@elijahbuchan",
       ]);
       const words = drawn.map(({ inner }) => /<span dir="auto"[^>]*>([^<]*)<\/span>/.exec(inner)?.[1]);
-      expect(words).toEqual([WORDS[locale].all, WORDS[locale].all, WORDS[locale].channel, WORDS[locale].channel]);
+      expect(words).toEqual([WORDS[locale].all, WORDS[locale].all]);
       // The roles the renderer used to drop (the audit counted "Capsule collection" zero times in the page).
       expect(markup).toContain(`>${WORDS[locale].capsule}</span>`);
       expect(markup).toContain(`>${WORDS[locale].sponsored}</span>`);
