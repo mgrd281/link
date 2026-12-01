@@ -414,8 +414,9 @@ function Photo({ profile, preview, className, imageClass }: { profile: Profile; 
  * A page with a contact block shows `HeroActions` in every hero; a page without one shows nothing
  * in its place. The portrait, mono and duotone heroes open with the page's actions (`opening`, ADR 0094):
  * the photo capped by the screen's height, then the name, the role, the sentence, the contact action and
- * the opening links, then the profiles and the numbers. Every hero carries Share (ADR 0094): in the
- * photo's top end corner, or after the action behind a hairline (`HeroShare`) where words open the page.
+ * the opening links, then the profiles and the numbers. Every other hero carries Share (ADR 0094): in the
+ * photo's top end corner, or after the action behind a hairline (`HeroShare`) where words open the page. A hero
+ * that opens with actions carries none (the founder's choice): its page offers Share in the compact bar.
  */
 export function PosterHero({
   profile,
@@ -621,9 +622,6 @@ export function PosterHero({
       <div data-hero-links className={cn("mt-6 grid w-full min-w-0 gap-3 text-start", rise(3).className)} style={rise(3).style}>
         {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" {...(desk ? { desk } : {})} /> : null}
         {links}
-        {/* Share at the end of the actions, never on the photo (the founder's choice, ADR 0094): in the middle under
-            them on a phone, at the column's end beside the photo on a canvas page. No hairline before it. */}
-        <HeroShare title={profile.displayName} line={false} className={cn("justify-center", desk && "@work:justify-end")} />
       </div>
       {socials || profile.stats?.length ? (
         <div className={cn("mt-6 grid w-full min-w-0 justify-items-center gap-3", desk && "@work:justify-items-start", rise(4).className)} style={rise(4).style}>
@@ -667,8 +665,9 @@ export function PosterHero({
 
   // Share, always there (ADR 0094, audit item 36): in the photo's top end corner (the start's mirror on Arabic
   // pages), after the h1 in the order of the page, below a label laid over the hero (a preview's or an example's).
-  // A hero that opens with actions sets it at the end of them at every width instead, so nothing sits on its photo;
-  // a canvas page without them keeps it at the photo's corner. Folio's wide picture keeps it at its corner.
+  // A hero that opens with actions has none at all (the founder's choice, ADR 0094): nothing on its photo, nothing
+  // under its actions; the compact bar offers Share once the hero has gone by. A canvas page without them keeps it at
+  // the photo's corner. Folio's wide picture keeps it at its corner.
   const corner = opening ? null : (
     <div data-hero-share="corner" className={cn("absolute end-creator-gutter", banner ? "top-16" : "top-creator-gutter", wideInset && "@work:end-0")}>
       <ShareButton title={profile.displayName} className={heroShareButton} />
@@ -813,23 +812,12 @@ const heroShareButton = "rounded-creator-button border border-creator-line bg-cr
 /**
  * Share in the flow of a hero (ADR 0094, audit item 36): a hairline, then the button at the line's end. Where no photo
  * corner holds it: the heroes whose words open the page (plate, statement, strip, title block, README) and the canvas
- * from layout.work. It closes the actions, so the profiles' row stays a row of profiles to follow. On the canvas it
- * stands alone at the actions' end, without the hairline (`line={false}`): the code chip above already closes them.
+ * from layout.work. It closes the actions, so the profiles' row stays a row of profiles to follow.
  */
-export function HeroShare({
-  title,
-  line = true,
-  className,
-  style,
-}: {
-  title: string;
-  line?: boolean | undefined;
-  className?: string | undefined;
-  style?: CSSProperties | undefined;
-}) {
+export function HeroShare({ title, className, style }: { title: string; className?: string | undefined; style?: CSSProperties | undefined }) {
   return (
-    <div data-hero-share="row" className={cn("flex w-full min-w-0 items-center justify-end gap-4", className)} style={style}>
-      {line ? <span aria-hidden className="h-px min-w-6 flex-1 bg-creator-line" /> : null}
+    <div data-hero-share="row" className={cn("flex w-full min-w-0 items-center gap-4", className)} style={style}>
+      <span aria-hidden className="h-px min-w-6 flex-1 bg-creator-line" />
       <ShareButton title={title} className={heroShareButton} />
     </div>
   );

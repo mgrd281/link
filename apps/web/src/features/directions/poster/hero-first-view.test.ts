@@ -16,7 +16,7 @@ import { PosterRenderer } from "./renderer";
 import { portfolioSample, posterSamplePage } from "./sample";
 
 // The first view of a Poster page (ADR 0094, audit items 1, 36 and 31): what the markup promises. The pixels (the first
-// action above the fold at five screen sizes, Share in the photo's corner) are held by e2e/hero-first-view-app.spec.ts.
+// action above the fold at five screen sizes, no Share in such a hero) are held by e2e/hero-first-view-app.spec.ts.
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, ...rest }: { href: string; children?: unknown }) => createElement("a", { href, ...rest }, children as never),
@@ -79,13 +79,13 @@ describe("a hero that opens with actions (audit item 1)", () => {
         "data-hero-links",
         'href="https://buchan.store/"',
         'href="https://buchan.store/pages/loyalty-program"',
-        'data-hero-share="row"',
         'data-block="socials"',
         "<dl",
       ]);
-      // Share closes the actions at every width, in the middle on a phone; nothing sits on the photo.
-      expect(hero).not.toContain('data-hero-share="corner"');
-      expect(hero).toContain('data-hero-share="row" class="flex w-full min-w-0 items-center gap-4 justify-center"');
+      // No Share in a hero that opens with actions (the founder's choice): not on the photo, not under the code.
+      // The compact bar carries it once the hero has gone by.
+      expect(hero).not.toContain("data-hero-share");
+      expect(html.slice(html.indexOf("data-poster-bar"))).toContain(`aria-label="${SHARE[locale]}"`);
       // The hero stands inside <main>, so a landmark jump never skips Shop; its links are not drawn twice (the bar
       // offers Shop once the hero has gone, audit item 21).
       expect(html.indexOf("<main")).toBeLessThan(html.indexOf("<header"));

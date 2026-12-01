@@ -64,15 +64,14 @@ describe("canvas desktop on Elijah Buchan's page", () => {
         expect(index, needle).toBeGreaterThan(-1);
         return index;
       };
-      // The name, Shop and the Club stand in the hero's grid, then Share (no hairline), the profiles and the
-      // numbers (ADR 0094, audit items 1 and 36), before the sections. Nothing on the photo.
+      // The name, Shop and the Club stand in the hero's grid, then the profiles and the numbers (ADR 0094, audit
+      // item 1), before the sections. No Share in the hero (the founder's choice): the compact bar carries it.
       const order = [
         at("<main"),
         at("data-desk-hero"),
         at("<h1"),
         at('href="https://buchan.store/"'),
         at(CLUB[locale]),
-        at('data-hero-share="row"'),
         at('href="https://www.instagram.com/elijah_buchan/"'),
         at("<dl"),
         at("data-desk-body"),
@@ -80,15 +79,12 @@ describe("canvas desktop on Elijah Buchan's page", () => {
       ];
       expect([...order].sort((a, b) => a - b)).toEqual(order);
       // The hero: a subgrid of twelve columns and three rows, the photo in the last six. No ambient glow at any
-      // width (audit item 31); Share is the row's at every width, none at the photo's corner.
+      // width (audit item 31); no Share in the hero, neither at the photo's corner nor under the actions.
       expect(html).toContain("@work:grid-rows-subgrid");
       expect(html).toContain("@work:grid-rows-[1fr_auto_1fr]");
       expect(html).toContain("@work:col-span-6 @work:col-start-7");
       expect(html).not.toContain("blur-ambient");
-      expect(html).toContain('data-hero-share="row" class="flex w-full min-w-0 items-center gap-4 justify-center @work:justify-end"');
-      // The canvas row is the Share button alone at the actions' end: no hairline before it.
-      expect(html).not.toMatch(/data-hero-share="row"[^>]*><span aria-hidden="true" class="h-px/);
-      expect(html).not.toContain('data-hero-share="corner"');
+      expect(html).not.toContain("data-hero-share");
       // Sections under a hairline, numbered from layout.work.
       expect(html).toContain("@work:border-t @work:border-creator-line");
       expect(html).toMatch(/@work:inline">01<\/span>/);

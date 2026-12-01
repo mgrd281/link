@@ -74,14 +74,10 @@ for (const [width, height] of [
     expect(box.code?.top ?? 0).toBeGreaterThanOrEqual((box.club?.bottom ?? Infinity) - 1);
     expect(box.code?.right ?? Infinity).toBeLessThan(box.photo?.x ?? 0);
     if (height >= 900) expect(box.code?.bottom ?? Infinity).toBeLessThanOrEqual(height);
-    // Share closes the actions (audit item 36): under the code, at the column's end with no hairline, 44 px, before
-    // the profiles; the photo's corner holds none at any width.
-    expect(box.share?.top ?? 0).toBeGreaterThanOrEqual((box.code?.bottom ?? Infinity) - 1);
-    expect(Math.round(box.share?.width ?? 0)).toBe(44);
-    expect(Math.round(box.share?.height ?? 0)).toBe(44);
-    expect(Math.abs((box.share?.right ?? 0) - (box.shop?.right ?? Infinity))).toBeLessThanOrEqual(1);
+    // No Share in the hero (the founder's choice): not under the code, not on the photo. The profiles follow the code.
+    expect(box.share).toBeNull();
     expect(box.rule).toBeNull();
-    expect(box.socials?.top ?? 0).toBeGreaterThanOrEqual((box.share?.bottom ?? Infinity) - 1);
+    expect(box.socials?.top ?? 0).toBeGreaterThanOrEqual((box.code?.bottom ?? Infinity) - 1);
     expect(box.corner).toBeNull();
     expect(box.bar).toBeNull();
     // The name stands on one line.
@@ -177,7 +173,7 @@ test("Arabic: mirrored, the photo on the left", async ({ page }) => {
   expect(box.shop?.x ?? 0).toBeGreaterThan(box.photo?.right ?? Infinity);
 });
 
-test("below layout.work the page is the column, its photo capped, no glow, Share under the actions", async ({ page }) => {
+test("below layout.work the page is the column, its photo capped, no glow, no Share in the hero", async ({ page }) => {
   await page.setViewportSize({ width: 1119, height: 900 });
   await page.goto(PATH("en"));
   const box = await measure(page);
@@ -191,14 +187,10 @@ test("below layout.work the page is the column, its photo capped, no glow, Share
   // No ambient glow on a canvas page at any width (audit item 31).
   await expect(page.locator("[data-desktop] > div[aria-hidden]")).toHaveCount(0);
   await expect(page.locator("img.blur-ambient")).toHaveCount(0);
-  // Share closes the actions, in the middle under them; nothing sits on the photo (audit item 36, the founder's choice).
+  // No Share in the hero (the founder's choice): the compact bar carries it once the hero has gone by.
   expect(box.corner).toBeNull();
-  const share = page.getByRole("button", { name: "Share page" });
-  await expect(share).toHaveCount(1);
-  const row = await share.boundingBox();
-  expect(row?.y ?? 0).toBeGreaterThanOrEqual((box.code?.bottom ?? Infinity) - 1);
-  expect(row?.y ?? 0).toBeGreaterThanOrEqual(box.photo?.bottom ?? Infinity);
-  expect(Math.abs((row?.x ?? 0) + (row?.width ?? 0) / 2 - ((box.shop?.x ?? 0) + (box.shop?.width ?? 0) / 2))).toBeLessThanOrEqual(1);
+  expect(box.share).toBeNull();
+  await expect(page.getByRole("button", { name: "Share page" })).toHaveCount(0);
 });
 
 test("on a phone every video is the shelf's small card and the rows scroll, as in the column", async ({ page }) => {
@@ -211,7 +203,7 @@ test("on a phone every video is the shelf's small card and the rows scroll, as i
   await expect(page.getByRole("region", { name: "Shorts, scrollable row" })).toHaveCount(1);
 });
 
-test("Tab reaches Shop, the Club and its code, Share and the socials before the sections", async ({ page }) => {
+test("Tab reaches Shop, the Club and its code, and the socials before the sections", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH("en"));
   const shop = page.locator(SHOP);
@@ -225,9 +217,7 @@ test("Tab reaches Shop, the Club and its code, Share and the socials before the 
   // The button that copies the Club's code comes right after the Club (ADR 0094).
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Copy code WELCOME10", exact: true })).toBeFocused();
-  // Then Share, at the end of the actions (audit item 36), then the profiles to follow (audit item 1).
-  await page.keyboard.press("Tab");
-  await expect(page.locator("[data-hero-share='row'] button")).toBeFocused();
+  // Then the profiles to follow (audit item 1); the hero has no Share (the founder's choice).
   for (const name of ["Instagram", "TikTok", "YouTube"]) {
     await page.keyboard.press("Tab");
     await expect(page.locator("[data-desk-hero]").getByRole("link", { name, exact: true })).toBeFocused();

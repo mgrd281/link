@@ -6,9 +6,9 @@ import { expect, test, type Page } from "@playwright/test";
  * portrait, mono and duotone heroes with the page's opening links or its contact action) caps its photo at the
  * screen less 2 × spacing-24 and sets the name, the role, the line about the work and the actions before the
  * profiles and the numbers, so the first action is in the first view of the phones most visitors come from
- * (an in-app browser leaves about 610 to 670 px). Share is always there: in the middle under the actions (never on
- * the photo), reachable by Tab and named at load. The compact bar is a named landmark. The privacy notice never
- * shows at load.
+ * (an in-app browser leaves about 610 to 670 px). Such a hero has no Share (the founder's choice): the compact
+ * bar carries it once the hero has gone by. The compact bar is a named landmark. The privacy notice never shows at
+ * load.
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -76,43 +76,23 @@ for (const locale of ["en", "de", "ar"] as const) {
     }
   });
 
-  test(`${locale}: Share stands in the middle under the actions, not on the photo, named and reachable at load`, async ({ page }) => {
+  test(`${locale}: no Share in the hero (not on the photo, not under the code); the compact bar carries it`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 });
     await page.goto(`/${locale}/p/elijahbuchan`);
-    // One Share in the accessibility tree at load (the compact bar's is hidden until the hero has gone by).
+    // The founder's choice (ADR 0094): the hero that opens with actions has no Share at all. At load there is none in
+    // the accessibility tree (the compact bar's is hidden until the hero has gone by).
+    await expect(page.locator("[data-hero-share]")).toHaveCount(0);
     const share = page.getByRole("button", { name: SHARE[locale], exact: true });
-    await expect(share).toHaveCount(1);
-    await expect(share).toBeVisible();
-    expect(await page.locator("header").ariaSnapshot()).toContain(`button "${SHARE[locale]}"`);
-    const box = await share.boundingBox();
-    const hero = await heroBoxes(page);
-    expect(Math.round(box?.width ?? 0)).toBe(44);
-    expect(Math.round(box?.height ?? 0)).toBe(44);
-    // In the middle of the line, under the Club (and its code), above the profiles; nothing on the photo.
-    expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - hero.width / 2)).toBeLessThanOrEqual(1);
-    expect(box?.y ?? 0).toBeGreaterThanOrEqual(hero.club?.bottom ?? Infinity);
-    expect(box?.y ?? 0).toBeGreaterThanOrEqual(hero.photo?.bottom ?? Infinity);
-    expect((box?.y ?? Infinity) + (box?.height ?? 0)).toBeLessThanOrEqual(hero.socials?.top ?? 0);
-    await expect(page.locator("[data-hero-share='corner']")).toHaveCount(0);
-    // A solid fill (the page's own colour), a hairline, the template's square corners.
-    const look = await share.evaluate((button) => {
-      const style = getComputedStyle(button);
-      const page = getComputedStyle(document.querySelector(".poster-scope") ?? document.body);
-      return { fill: style.backgroundColor, page: page.backgroundColor, border: style.borderTopWidth, radius: style.borderTopLeftRadius, shadow: style.boxShadow };
-    });
-    expect(look.fill).toBe(look.page);
-    expect(look.border).toBe("1px");
-    expect(Number.parseFloat(look.radius)).toBeLessThan(22);
-    expect(look.shadow).toBe("none");
-    // Tab reaches it with the page at its top, after the hero's own links.
-    for (let presses = 0; presses < 20; presses += 1) {
-      await page.keyboard.press("Tab");
-      if (await share.evaluate((element) => element === document.activeElement)) break;
-    }
-    await expect(share).toBeFocused();
-    await expect(page.locator(SHOP)).not.toBeFocused();
+    await expect(share).toHaveCount(0);
+    expect(await page.locator("header").ariaSnapshot()).not.toContain(SHARE[locale]);
     // The profiles' row stays a row of profiles to follow.
     await expect(page.locator("header ul[data-block='socials']").getByRole("button")).toHaveCount(0);
+    // Once the hero has gone by, the bar offers it, 44 px to a finger.
+    await page.evaluate(() => window.scrollTo(0, 2400));
+    await expect(share).toHaveCount(1);
+    await expect(share).toBeVisible();
+    const box = await share.boundingBox();
+    expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
   });
 
   test(`${locale}: the compact bar is a named landmark once it shows`, async ({ page }) => {
@@ -143,7 +123,7 @@ test("every page whose hero opens with links gets the rule: an example's first l
   // His name takes two lines (audit item 15), so under the taller photo (2 × spacing-24) the link starts in the first
   // view and at least a whole finger's target (44 px) of it is there.
   expect((box?.y ?? Infinity) + 44).toBeLessThanOrEqual(664);
-  await expect(page.getByRole("button", { name: SHARE.de, exact: true })).toHaveCount(1);
+  await expect(page.locator("[data-hero-share]")).toHaveCount(0);
 });
 
 test("a hero without opening links keeps its order and its full photo (the sample page)", async ({ page }) => {

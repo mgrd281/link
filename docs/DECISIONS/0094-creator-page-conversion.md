@@ -859,9 +859,10 @@ A second look the same day changed four more things:
   the whole 4:5 photo, as before item 1: on a 390 × 664 in-app browser 472 px instead of 408 (4:5 is 488). The price
   is a smaller margin for the first action on the smallest screens; what the e2e now measures is in
   `hero-first-view-app.spec.ts`.
-- **Nothing sits on the photo.** A hero that opens with actions no longer puts Share in the photo's corner. It closes
-  the actions at every width (`HeroShare line={false}`): in the middle under them on a phone and in the column, at
-  the column's end beside the photo on the canvas. Heroes without opening actions keep the corner. The compact bar
-  keeps its own Share once the hero has gone by.
+- **No Share in a hero that opens with actions.** It no longer puts Share in the photo's corner, and (after a third
+  look) not under the code either: the hero holds the name, the words, the actions and the profiles, nothing else.
+  Share stays in the compact bar, which shows once the hero has gone by. This sets aside audit item 36 for these
+  heroes (Share reachable at load); heroes without opening actions keep the corner, and the words-first heroes their
+  row after a hairline.
 - **The Videos section ends without an action.** His channel moved to Contact & more as a link of its own ("My
   YouTube" · "Vlogs · @elijahbuchan", after BUCHAN's accounts). Shop keeps "All products".
