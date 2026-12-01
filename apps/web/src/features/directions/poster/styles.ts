@@ -78,7 +78,9 @@ export type HeadingTag = "h2" | "h3";
 
 /** Horizontal scrollers bleed to the screen edge on phones and align with the column on wide screens. */
 export const railFrame = "-mx-creator-gutter min-w-0 rounded-creator-card focus-visible:focus-ring @prose:mx-0";
-export const railTrack = "snap-x snap-mandatory scroll-px-creator-gutter overflow-x-auto px-creator-gutter pb-1 @prose:scroll-px-0 @prose:px-0";
+// No scrollbar (the founder's choice, 1 Dec 2026): on a phone the grey bar under a row while it is swiped read as a stray
+// line; the cut card at the row's end already says there is more.
+export const railTrack = "mk-no-scrollbar snap-x snap-mandatory scroll-px-creator-gutter overflow-x-auto px-creator-gutter pb-1 @prose:scroll-px-0 @prose:px-0";
 
 /**
  * A canvas page's picture under the pointer (ADR 0093): a product or the highlighted card leans in a
