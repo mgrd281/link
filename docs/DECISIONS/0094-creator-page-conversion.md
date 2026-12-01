@@ -60,11 +60,16 @@ lost. A dark page keeps the lime but turns the whole page dark, unlike the shop.
    - `parseTheme` (a handed-over page) and the import keep a hex spot. Design has no control for it yet. Like
      an accent, it goes when a look is picked or everything is reset. "Use this look" from the gallery copies it
      with the rest of the look.
-4. **The lime appears on one element only.** It is the spot of Elijah's page (brown label, 8.87:1) and will fill
-   the Members Club's code chip (WELCOME10), as the shop marks its one highlighted tag. It never fills a large
-   background, a heading, an icon or a button. In this change nothing renders it yet; the code chip's package
-   puts it there. A spot is not the only cue of a control: where a chip with a spot is interactive, its edge is
-   `border-creator-line-strong` (3:1), because lime against a near-white page is about 1.2:1.
+4. **The lime appears on one element only.** It is the spot of Elijah's page (brown label, 8.87:1) and fills the
+   Members Club's code chip (WELCOME10), as the shop marks its one highlighted tag. It never fills text, a heading,
+   an icon, a large background or the page's buttons (they stay in the accent). The chip's own copy button is part
+   of that one chip and takes the spot with it (see "A link's code"). A spot is not the only cue of a control: where
+   a chip with a spot is interactive, its edge is `border-creator-line-strong` (3:1), because lime against a
+   near-white page is about 1.2:1.
+
+   *Note, 2026-12-01:* this item first said the lime never fills "a button" and that nothing rendered it yet; the
+   code chip's package then put it on the chip and its copy button. The rule now names the page's buttons, as the
+   design-token skill does, so the ADR no longer contradicts "A link's code".
 5. **No dark mode by default.** The shop is white and its product photos are brown; brown on a near-white
    page is enough.
 
@@ -223,7 +228,8 @@ the small cards' chip in `poster/cards.tsx`):
    picture under its words, so they pass 1.4.3 at any width), one button, "Play from YouTube" / "Von YouTube
    abspielen" / "تشغيل من YouTube", in the template's button shape (`rounded-creator-button`, the accent fill,
    `min-h-control-md h-auto`, touch grown to 44 px), whose words wrap as one run and break inside a word only as a
-   last resort (`wrap-anywhere`), and under it "Watch on YouTube ↗" at every width. A large card keeps the sentence
+   last resort (`wrap-anywhere`), and under it "Watch on YouTube ↗" at every width, in the link colour, turning to the
+   body colour under the pointer, as every link on a creator page (ADR 0041). A large card keeps the sentence
    "Loading it connects your browser to YouTube." above the button; the panel is a group named by the video's
    title. The full-screen player of item 23 ("then", M) is P2 and not part of this.
 
@@ -427,6 +433,9 @@ it asked for the 3840 px picture (about 150 KB) to draw a haze; the photo's corn
      links, then the profiles and under them the numbers. The words set their own spacing (`gap-0`): spacing 2
      before the role, 3 before the sentence, 6 before the actions (instead of the body's `pt-10`), 3 between them, 6
      before the profiles, 3 (and the numbers' own 1) before the numbers. Two group gaps instead of five uneven ones.
+     The words drop their gutter from layout.prose (`@prose:px-0`), as the sections below do, so the opening links
+     are as wide as the column and as every link under them (560 px), not 40 px narrower. (The measurements below
+     were taken with the gutter; on tablets the words now wrap in 560 px instead of 520, never into more lines.)
    - **The hero stands inside `<main>`**, as a canvas page's does, so a landmark jump never skips Shop; the links are
      not drawn again in the body. The compact bar and Linkyo's dock follow the hero's end, now after the links.
    - **Everything else keeps its hero:** a page without opening links or a contact action (the music sample), and
@@ -449,7 +458,9 @@ it asked for the 3840 px picture (about 150 KB) to draw a haze; the photo's corn
      `HeroShare` sets it in the flow instead: a hairline, then the button at the line's end, right after the action
      (inside the title block's last cell on Grundriss). **The canvas** does the same from layout.work, after Shop,
      the Club and its code: the corner's Share is `display: none` there and the row's below it, so the
-     accessibility tree holds one Share at a time.
+     accessibility tree holds one Share at a time. Only a canvas hero that opens with actions has that row; a canvas
+     page without opening links or a contact block keeps the corner's Share at every width (`desk && opening` gates
+     `@work:hidden`), so no hero is ever without Share.
    - The profiles' row stays a row of profiles to follow. Laufbahn keeps its own Share (its hero, its bar).
    - **The compact bar is a named landmark:** `<section aria-label>` "Quick access" / "Schnellzugriff" / "وصول سريع"
      (`creator.quickAccess`). While hidden it is out of the accessibility tree with everything in it, so no empty
@@ -530,7 +541,11 @@ rain card 56 px.
 6. **It comes by an IntersectionObserver, not the scroll** (`BarRevealIsland`, as Laufbahn's `lb-bar`). It watches the
    hero's end (`[data-poster-sentinel]`) and the hero itself (so a jump from the top to the end is reported too) and
    sets `data-bar-shown` from where the end stands against the bar's place (the window's top, or the dashboard
-   preview's frame). The bar then fades in and settles 8 px over `duration-standard`, so it is never caught half
+   preview's frame). The observers measure against the box the bar sticks in (their `root`: the nearest ancestor that
+   is a scroll container, else the window), so in the preview the band under the bar is the frame's top band and the
+   bar goes again back at the top. An edit in the preview can draw the hero, its end or the bar's link anew (a first
+   link moves the hero into `<main>`): a `MutationObserver` on the page compares them and watches the new ones. The
+   bar then fades in and settles 8 px over `duration-standard`, so it is never caught half
    there; with reduced motion it simply appears, without moving. Every browser behaves the same. It stays while focus
    is inside it. Without the script it stays away (Share and the links are in the hero). The scroll-driven keyframes
    (`poster-bar-enter`) are gone; the hero's own fade keeps its view timeline.
@@ -614,10 +629,11 @@ hid half of what it held. Cards stood 8 px apart in some rows and 12 px in other
    - its words end in the way to the product, composed from the product's own title and price, never typed in the
      card: "Shop the {title}" / "{title} shoppen" / "تسوّق {title}" (`creator.shopProduct`; the title isolated in a
      `<bdi>`), then " · " and the price (`<bdi dir="ltr">`, the format of the product tiles), the arrow glued to the
-     price so it never stands on a line alone. It is set as a link is on a creator page (the body colour, bold, the
-     arrow, which mirrors in Arabic), but it is part of the card's one link: the card stays one tap target, and its
-     accessible name ends with these words. Under the pointer the line takes the muted text colour
-     (`group-hover`, over `duration-micro`, without a transition under reduced motion);
+     price so it never stands on a line alone. It is set as a link is on a creator page (the link colour
+     `text-creator-accent-text`, bold, the arrow, which mirrors in Arabic), but it is part of the card's one link:
+     the card stays one tap target, and its accessible name ends with these words. Under the pointer the line takes
+     the body colour (`group-hover:text-creator-fg`, over `duration-micro`, without a transition under reduced
+     motion), as every link on a creator page does (ADR 0041);
    - a product marked as advertising labels the card too ("Anzeige" / "Ad"), as its price now stands in it.
    - The card's title, in every highlighted card, is set in lines of even length (`text-balance`), as link titles are.
 3. **The product is not drawn again** (`unsold`): one way to it, not two. Its block is still on the page: the
@@ -716,7 +732,8 @@ section had no way to his channel.
      phones and in the column at every width;
    - on the wide canvas, for a section whose content runs across the canvas under its title, at the end of the
      title's row from layout.work (`TitleRow`: the title takes the room and shares a baseline with the action), in the
-     link style (the body colour, bold, an arrow, the muted colour under the pointer), its target grown to 48 px by an
+     link style of a creator page (the link colour `text-creator-accent-text`, bold, an arrow, the body colour under the
+     pointer, ADR 0041), its target grown to 48 px by an
      invisible extension so the row keeps the title's height; the foot is then hidden from layout.work
      (`@work:hidden`), the head below it (`hidden @work:inline-flex`). Two elements, one shown per width, as the hero's
      Share does, so the reading and Tab order always match what is seen;

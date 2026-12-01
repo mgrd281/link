@@ -304,7 +304,7 @@ export function ClickToLoadIsland({
             href={youtubeWatchUrl(video)}
             target="_blank"
             rel="noopener"
-            className="inline-flex min-h-touch-target max-w-full items-center gap-1 rounded-xs px-2 text-caption font-semibold text-creator-fg hover:text-creator-fg-muted focus-visible:focus-ring"
+            className="inline-flex min-h-touch-target max-w-full items-center gap-1 rounded-xs px-2 text-caption font-semibold text-creator-accent-text hover:text-creator-fg focus-visible:focus-ring"
           >
             <span className="min-w-0 wrap-anywhere">{t.rich("askOpen", { provider, bdi })}</span>
             {icons.external}

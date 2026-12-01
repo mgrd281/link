@@ -97,6 +97,9 @@ describe("a section's action (ADR 0094, audit item 25)", () => {
     expect(found.map(({ place }) => place)).toEqual(["head", "foot"]);
     const [head, foot] = found;
     expect(head?.className.split(" ")).toEqual(expect.arrayContaining(["hidden", "@work:inline-flex", "before:absolute", "before:-inset-y-3"]));
+    // A creator page's link: the link colour and bold, the body colour under the pointer (ADR 0041).
+    expect(head?.className.split(" ")).toEqual(expect.arrayContaining(["text-creator-accent-text", "font-semibold", "hover:text-creator-fg"]));
+    expect(head?.className).not.toMatch(/fg-muted/);
     expect(foot?.className.split(" ")).toContain("@work:hidden");
     // The head shares the title's row: the title takes the room, the action stands at its end.
     expect(markup).toMatch(/<div class="flex min-w-0 items-baseline justify-between gap-6"><h2 [^>]*class="[^"]*min-w-0 flex-1[^"]*"[^>]*>.*?<\/h2><a href="[^"]*" data-block="shop" data-section-action="head"/);

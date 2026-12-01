@@ -11,10 +11,16 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
  * When the bar shows: once the end of the hero (`[data-poster-sentinel]`, after its links, profiles and numbers)
  * has passed under the bar's foot, and not before. An IntersectionObserver watches that end and the hero itself (a
  * jump from the top to far down, which the end alone would not report: it is out of view before and after), and sets
- * `data-bar-shown` on the bar from where the end then stands against the bar's place (the window's top, or the
- * dashboard preview's frame). The bar then fades in over a short, fixed time (`poster-bar` in globals.css), so it is
- * never caught half there when the page stops, and it never slides with the scroll. Every browser does the same;
- * without this script the bar stays away (Share and the page's links are in the hero).
+ * `data-bar-shown` on the bar from where the end then stands against the bar's place. The bar then fades in over a
+ * short, fixed time (`poster-bar` in globals.css), so it is never caught half there when the page stops, and it never
+ * slides with the scroll. Every browser does the same; without this script the bar stays away (Share and the page's
+ * links are in the hero).
+ *
+ * The observers measure against the box the bar sticks in (`scrollRoot`): the window, or the dashboard preview's
+ * frame, so the band under the bar is the frame's top band there too and the bar goes again at the top of the
+ * preview. An edit in the preview (or a page synced from another tab) can draw the hero, its end or the bar's link
+ * anew, as when a first link moves the hero into <main>: whenever one of them is a new element, they are watched
+ * again, never the old ones left behind.
  *
  * `twin`: the id of the link the bar offers (`profile.barAction`). While that link itself is on screen below the
  * bar, the bar's copy of it steps aside (`data-twin`), so the page never shows two of the same button at once.
@@ -27,45 +33,82 @@ export function BarRevealIsland({ twin }: { twin?: string | undefined }): ReactN
     // The bar's sticky holder: where the bar stands, without the bar's own movement as it fades.
     const holder = bar?.parentElement;
     const page = bar?.closest(".poster-scope");
-    const end = page?.querySelector("[data-poster-sentinel]");
-    if (!bar || !holder || !page || !end) return;
-    const hero = page.querySelector(".poster-hero-timeline") ?? end.previousElementSibling;
-    // The bar's height while hidden is its height when shown (visibility keeps its box).
-    const height = Math.round(bar.getBoundingClientRect().height);
-    const below = { rootMargin: `-${String(height)}px 0% 0% 0%` };
-    const watchers: IntersectionObserver[] = [];
-    const reveal = new IntersectionObserver(() => {
-      // Gone above the bar's foot (not merely below the screen, as it is at the top of a long hero).
-      bar.toggleAttribute("data-bar-shown", end.getBoundingClientRect().top < holder.getBoundingClientRect().top + height);
-    }, below);
-    reveal.observe(end);
-    if (hero) reveal.observe(hero);
-    watchers.push(reveal);
-    const action = twin === undefined ? null : bar.querySelector<HTMLElement>("[data-bar-action]");
-    // The link where the page draws it: its own element (an item of one block is a box without a box of its own).
-    const own = twin === undefined ? undefined : Array.from(page.querySelectorAll(`[data-block="${CSS.escape(twin)}"]`)).find((element) => !bar.contains(element));
-    const target = own?.querySelector("a[href]") ?? own;
-    if (action && target) {
-      const seen = new IntersectionObserver(([entry]) => {
-        action.toggleAttribute("data-twin", entry?.isIntersecting === true);
-      }, below);
-      seen.observe(target);
-      watchers.push(seen);
-    }
+    if (!bar || !holder || !page) return;
+    // The parts of the page the bar answers to, as the page draws them now.
+    const parts = (): Parts => {
+      const end = page.querySelector("[data-poster-sentinel]");
+      // The link where the page draws it: its own element (an item of one block is a box without a box of its own).
+      const own = twin === undefined ? undefined : Array.from(page.querySelectorAll(`[data-block="${CSS.escape(twin)}"]`)).find((element) => !bar.contains(element));
+      return { end, hero: page.querySelector(".poster-hero-timeline") ?? end?.previousElementSibling ?? null, target: own?.querySelector("a[href]") ?? own ?? null };
+    };
+    let watched = parts();
+    let stop = watch(bar, holder, watched);
+    const redraws = new MutationObserver(() => {
+      const now = parts();
+      if (now.end === watched.end && now.hero === watched.hero && now.target === watched.target) return;
+      stop();
+      watched = now;
+      stop = watch(bar, holder, now);
+    });
+    redraws.observe(page, { childList: true, subtree: true });
     return () => {
-      for (const watcher of watchers) watcher.disconnect();
+      redraws.disconnect();
+      stop();
     };
   }, [twin]);
   return <span ref={marker} hidden />;
 }
 
-/** The element the page scrolls in: the window, or the dashboard preview's frame around it. */
-function scroller(from: Element): Element | Window {
-  for (let node = from.parentElement; node; node = node.parentElement) {
-    const { overflowY } = getComputedStyle(node);
-    if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) return node;
+/** The hero's end, the hero, and the bar's link where the page draws it. */
+interface Parts {
+  end: Element | null;
+  hero: Element | null;
+  target: Element | null;
+}
+
+/** Watches the hero's end (and the bar's link where the page draws it) against the band under the bar; returns the stop. */
+function watch(bar: HTMLElement, holder: HTMLElement, { end, hero, target }: Parts): () => void {
+  const action = bar.querySelector<HTMLElement>("[data-bar-action]");
+  action?.removeAttribute("data-twin");
+  if (!end) {
+    bar.removeAttribute("data-bar-shown");
+    return () => undefined;
   }
-  return window;
+  // The bar's height while hidden is its height when shown (visibility keeps its box).
+  const height = Math.round(bar.getBoundingClientRect().height);
+  // The band under the bar, at the top of the box the bar sticks in (the window's root is `null`).
+  const below = { root: scrollRoot(bar), rootMargin: `-${String(height)}px 0% 0% 0%` };
+  const watchers: IntersectionObserver[] = [];
+  const reveal = new IntersectionObserver(() => {
+    // Gone above the bar's foot (not merely below the screen, as it is at the top of a long hero).
+    bar.toggleAttribute("data-bar-shown", end.getBoundingClientRect().top < holder.getBoundingClientRect().top + height);
+  }, below);
+  reveal.observe(end);
+  if (hero) reveal.observe(hero);
+  watchers.push(reveal);
+  if (action && target) {
+    const seen = new IntersectionObserver(([entry]) => {
+      action.toggleAttribute("data-twin", entry?.isIntersecting === true);
+    }, below);
+    seen.observe(target);
+    watchers.push(seen);
+  }
+  return () => {
+    for (const watcher of watchers) watcher.disconnect();
+  };
+}
+
+/**
+ * The box the bar sticks in and the page scrolls in: the nearest ancestor that is a scroll container (the dashboard
+ * preview's frame), else the window (`null`). Whether it holds more than it shows yet does not matter (a short page,
+ * pictures still loading): a sticky element sticks to it all the same.
+ */
+function scrollRoot(from: Element): Element | null {
+  for (let node = from.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY !== "visible" && overflowY !== "clip") return node;
+  }
+  return null;
 }
 
 /**
@@ -79,7 +122,7 @@ export function BarTopIsland({ label, className, children }: { label: string; cl
     const page = event.currentTarget.closest(".poster-scope");
     if (!page) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scroller(page).scrollTo({ top: 0, behavior: still ? "instant" : "smooth" });
+    (scrollRoot(page) ?? window).scrollTo({ top: 0, behavior: still ? "instant" : "smooth" });
     const name = page.querySelector<HTMLElement>("h1");
     if (!name) return;
     if (!name.hasAttribute("tabindex")) name.tabIndex = -1;

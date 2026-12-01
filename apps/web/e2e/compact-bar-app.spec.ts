@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { enterDemoCode } from "./auth";
 
 /**
  * The compact bar of a creator page (ADR 0094, audit item 21), on Elijah Buchan's page: away at load, there once the
@@ -174,4 +175,69 @@ test.describe("from layout.work", () => {
       await expect(page.getByRole("region", { name: QUICK[locale], exact: true }).getByRole("link", { name: NAMED[locale], exact: true })).toHaveText(SHOWN[locale]);
     });
   }
+});
+
+test.describe("in the dashboard's preview", () => {
+  test.skip(({ isMobile }) => isMobile, "the live preview sits beside the dashboard on wide screens");
+
+  let counter = 0;
+  /** A demo account past the welcome flow (everything lives in this browser's storage). */
+  async function signedIn(page: Page) {
+    const name = `bar-${Date.now().toString(36)}${(counter++).toString(36)}`;
+    await page.goto(`/en/signup?name=${name}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator("#signup-email").fill(`${name}@example.com`);
+    await page.locator("form button[type=submit]").click();
+    await enterDemoCode(page);
+    await page.waitForURL("**/en/app/welcome");
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await page.waitForURL("**/en/app");
+  }
+
+  /** Scrolls the preview's frame from one place to another in wheel-sized steps, a frame apart, as a visitor does. */
+  async function glide(frame: Locator, from: number, to: number) {
+    await frame.evaluate(async (element, [start, stop]) => {
+      const step = start < stop ? 40 : -40;
+      for (let y = start; step > 0 ? y < stop : y > stop; y += step) {
+        element.scrollTop = y;
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }
+      element.scrollTop = stop;
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }, [from, to] as const);
+  }
+
+  test("it goes by the frame, not the window: there once the hero has gone by, away again back at the top, also after a redraw", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signedIn(page);
+    // The preview's screen: the first region in the aside (the page's own rails come inside it).
+    const frame = page.locator("[data-preview-aside] [role=region]").first();
+    const bar = frame.locator("section.poster-bar");
+    await expect(bar).toHaveCount(1);
+    // A new page is short: room under it, so the frame scrolls well past the hero.
+    await frame.evaluate((element) => {
+      const scope = element.querySelector<HTMLElement>(".poster-scope");
+      if (scope) scope.style.minHeight = "4000px";
+    });
+    await expect(bar).not.toHaveAttribute("data-bar-shown");
+    const end = await frame.evaluate((element) => {
+      const sentinel = element.querySelector("[data-poster-sentinel]");
+      return Math.round((sentinel?.getBoundingClientRect().top ?? 0) - element.getBoundingClientRect().top + element.scrollTop);
+    });
+    await glide(frame, 0, end + 240);
+    await expect(bar).toHaveAttribute("data-bar-shown", "");
+    // Back up to the top in steps: the hero's end comes in under the frame's top, and the bar goes again.
+    await glide(frame, end + 240, 0);
+    await expect(bar).not.toHaveAttribute("data-bar-shown");
+
+    // An edit can draw the hero's end anew (a first link moves the hero into <main>): the new one is watched.
+    await frame.evaluate((element) => {
+      const sentinel = element.querySelector("[data-poster-sentinel]");
+      sentinel?.replaceWith(sentinel.cloneNode());
+    });
+    await glide(frame, 0, end + 240);
+    await expect(bar).toHaveAttribute("data-bar-shown", "");
+    await glide(frame, end + 240, 0);
+    await expect(bar).not.toHaveAttribute("data-bar-shown");
+  });
 });

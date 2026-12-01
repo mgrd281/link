@@ -369,13 +369,15 @@ export function PrivacyNotice({ providers, icons, canvas = false }: { providers:
     (details ? settingsTitle.current : manage.current)?.focus();
   }, [details]);
   // The bar comes while a visitor may be moving through the page with Tab (audit item 35, WCAG 2.4.11): the element
-  // they are on is brought clear of it, above the room the page now keeps at its foot (globals.css).
+  // they are on is brought clear of it, above the room the page now keeps at its foot (globals.css). Only when the bar
+  // covers it: an element further down, out of the window, stays where it is, so the page never jumps away.
   useEffect(() => {
     if (!visible || details) return;
     const focused = document.activeElement;
     const edge = bar.current?.getBoundingClientRect().top;
     if (!(focused instanceof HTMLElement) || focused === document.body || edge === undefined || focused.closest("[data-privacy-notice]")) return;
-    if (focused.getBoundingClientRect().bottom > edge) focused.scrollIntoView({ block: "nearest" });
+    const box = focused.getBoundingClientRect();
+    if (box.bottom > edge && box.top < window.innerHeight) focused.scrollIntoView({ block: "nearest" });
   }, [visible, details]);
   // The first time focus enters the notice, keep where it came from (the event's related target).
   useEffect(() => {

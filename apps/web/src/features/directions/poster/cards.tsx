@@ -704,7 +704,7 @@ export function FeaturedCard({
         {product ? (
           <span
             data-block={product.id}
-            className="justify-self-start pt-2 text-body font-semibold text-creator-fg transition-colors duration-micro group-hover:text-creator-fg-muted motion-reduce:transition-none"
+            className="justify-self-start pt-2 text-body font-semibold text-creator-accent-text transition-colors duration-micro group-hover:text-creator-fg motion-reduce:transition-none"
           >
             {t.rich("shopProduct", { title: product.title, bdi })} ·{" "}
             {/* The price reads left to right in every language, and the arrow never leaves it for a line of its own. */}

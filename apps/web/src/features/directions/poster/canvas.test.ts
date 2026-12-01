@@ -128,6 +128,17 @@ describe("canvas desktop on Elijah Buchan's page", () => {
     expect(html).not.toContain("data-desk-body");
   });
 
+  it("a canvas page without opening links or a contact block keeps Share at the photo's corner from layout.work", () => {
+    // No row of actions to close: the corner's Share is the hero's one Share at every width (ADR 0094, audit item 36).
+    const html = markup("en", theme, (page) => page.blocks.filter((block) => block.type !== "contact" && !["shop", "club"].includes(block.id)));
+    expect(html).toContain('data-desktop="canvas"');
+    expect(html).not.toContain("data-hero-links");
+    expect(html).not.toContain('data-hero-share="row"');
+    const corners = html.match(/data-hero-share="corner" class="[^"]*"/g) ?? [];
+    expect(corners).toHaveLength(1);
+    expect(corners[0]).not.toContain("@work:hidden");
+  });
+
   it("without the key the page is the column, as on every other page", () => {
     const html = markup("en", ELIJAH_THEME);
     expect(html).not.toContain("data-desktop");

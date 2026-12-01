@@ -663,9 +663,10 @@ export function PosterHero({
 
   // Share, always there (ADR 0094, audit item 36): in the photo's top end corner (the start's mirror on Arabic
   // pages), after the h1 in the order of the page, below a label laid over the hero (a preview's or an example's).
-  // A canvas page sets it at the end of its actions from layout.work; Folio's wide picture keeps it at its corner.
+  // A canvas page that opens with actions sets it at the end of them from layout.work (the corner then steps aside);
+  // a canvas page without them keeps it at the photo's corner. Folio's wide picture keeps it at its corner.
   const corner = (
-    <div data-hero-share="corner" className={cn("absolute end-creator-gutter", banner ? "top-16" : "top-creator-gutter", desk && "@work:hidden", wideInset && "@work:end-0")}>
+    <div data-hero-share="corner" className={cn("absolute end-creator-gutter", banner ? "top-16" : "top-creator-gutter", desk && opening && "@work:hidden", wideInset && "@work:end-0")}>
       <ShareButton title={profile.displayName} className={heroShareButton} />
     </div>
   );
@@ -784,8 +785,9 @@ export function PosterHero({
           start ? "justify-items-start text-start @prose:px-0" : "justify-items-center",
           below ? "pt-6" : treatment === "logo" && profile.logo ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
           // Its groups set their own spacing, and its links take the column's width in every language (a box
-          // centred in the header would shrink to its words).
-          opening && "w-full gap-0",
+          // centred in the header would shrink to its words): from layout.prose without the gutter, as the sections
+          // below drop it, so the opening links are as wide as every link under them.
+          opening && "w-full gap-0 @prose:px-0",
           // A canvas page: the words in the first five columns, beside the photo.
           desk && "@work:col-span-5 @work:col-start-1 @work:row-start-2 @work:mt-0 @work:justify-items-start @work:px-0",
           // Folio on the wide canvas (C-06): the words in the first six columns, at the picture's foot.

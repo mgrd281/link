@@ -5707,7 +5707,7 @@
           "items": {
             "cookies": "Creator-Seiten setzen keine Cookies. Auf dem Gerät gespeichert wird nur, ob ein Besucher externe Inhalte erlaubt hat; die Zählung speichert dort nichts.",
             "thirdParty": "Von sich aus laden sie nichts von anderen Anbietern: keine Tracker, keine Werbung, keine fremden Schriften. Bilder, auch die Cover von Spotify oder YouTube, liefern wir selbst aus.",
-            "embeds": "Ein YouTube-Video spielt auf der Seite erst nach einem Tipp, im erweiterten Datenschutzmodus (youtube-nocookie.com). Videos von TikTok, Instagram und Vimeo lädt die Seite nicht, und Musik-Blöcke sind Links zu den Diensten. Vor einer Wahl und nach „YouTube erlauben“ spielt der erste Tipp; nach „Immer fragen“ fragt jedes Video noch einmal. Vor einem Tipp lädt so oder so nichts."
+            "embeds": "Ein YouTube-Video spielt auf der Seite erst nach einem Tipp, im erweiterten Datenschutzmodus (youtube-nocookie.com). Videos von TikTok, Instagram und Vimeo lädt die Seite nicht, und Musik-Blöcke sind Links zu den Diensten. Vor einer Wahl und nach „YouTube erlauben“ startet ein Video beim ersten Tippen; nach „Immer fragen“ fragt jedes Video vorher noch einmal. Vor einem Tipp lädt so oder so nichts."
           }
         },
         "hosting": {

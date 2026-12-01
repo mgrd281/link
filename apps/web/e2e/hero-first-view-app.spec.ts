@@ -160,3 +160,17 @@ test("tablets: the column's glow asks for the smallest picture, and a canvas pag
   await page.goto("/en/p/elijahbuchan");
   await expect(page.locator("img.blur-ambient")).toHaveCount(0);
 });
+
+test("tablets: the opening links are as wide as the column, as every link below them is", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  for (const locale of ["en", "ar"] as const) {
+    await page.goto(`/${locale}/p/elijahbuchan`);
+    const widths = await page.evaluate(() => ({
+      shop: document.querySelector('header [data-hero-links] a[href="https://buchan.store/"]')?.getBoundingClientRect().width ?? 0,
+      column: document.querySelector("main")?.clientWidth ?? -1,
+    }));
+    // The column: 560 px (max-w-creator); the words box drops its gutter from layout.prose, as the sections below do.
+    expect(Math.round(widths.column)).toBe(560);
+    expect(Math.round(widths.shop), locale).toBe(Math.round(widths.column));
+  }
+});

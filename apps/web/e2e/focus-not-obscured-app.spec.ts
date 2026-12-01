@@ -5,7 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
  * Buchan's page at 390 px, forward to its end and back to its top, in en, de and ar; every element that takes focus
  * is 0 % covered by the compact bar at the top (once it shows) or the privacy bar at the foot (once it comes near the
  * videos). The page keeps room for both at every width (scroll padding: control-xl + spacing-2 at the top, the
- * privacy bar's row at the foot), and the privacy bar, when it comes, moves the focused element clear of itself.
+ * privacy bar's row at the foot), and the privacy bar, when it comes, moves the focused element clear of itself (only
+ * when it covers it: an element further down stays where it is).
  */
 
 const PATH = (locale: string) => `/${locale}/p/elijahbuchan`;
@@ -101,6 +102,27 @@ test("the privacy bar, when it comes, moves the focused element clear of itself"
       }),
     )
     .toBe(0);
+});
+
+test("an element focused further down, out of the window, stays there: the page does not jump when the privacy bar comes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(PATH("en"));
+  await page.evaluate(() => document.fonts.ready);
+  // Focus far below, on the footer's last link (as after a jump down and a click there), then up to the videos.
+  const far = page.locator("footer a[href]").last();
+  await far.evaluate((element) => {
+    element.focus({ preventScroll: true });
+  });
+  await page.locator('[data-block="video-Yc-m9HyoNEg"]').evaluate((element) => {
+    window.scrollTo(0, Math.round(element.getBoundingClientRect().top + window.scrollY - 200));
+  });
+  await expect(page.locator("[data-privacy-notice='bar']")).toBeVisible();
+  await expect(far).toBeFocused();
+  const at = await page.evaluate(() => Math.round(window.scrollY));
+  // The focused link is out of the window, below it: nothing of it is under the bar, so nothing moves.
+  expect(await far.evaluate((element) => element.getBoundingClientRect().top > window.innerHeight)).toBe(true);
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(at);
 });
 
 test("the room the page keeps for its bars, at every width", async ({ page }) => {

@@ -117,7 +117,7 @@ describe("a card that sells a product", () => {
       expect(markup).toContain("<bdi>Hoodie</bdi>");
       expect(markup).toContain('data-icon-dir="mirror"');
       // The body colour, bold, and the muted colour while the card is under the pointer (never with motion forced on).
-      expect(markup).toContain("text-body font-semibold text-creator-fg transition-colors duration-micro group-hover:text-creator-fg-muted motion-reduce:transition-none");
+      expect(markup).toContain("text-body font-semibold text-creator-accent-text transition-colors duration-micro group-hover:text-creator-fg motion-reduce:transition-none");
     }
   });
 

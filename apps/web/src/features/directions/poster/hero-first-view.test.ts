@@ -90,8 +90,9 @@ describe("a hero that opens with actions (audit item 1)", () => {
       expect(html.match(/data-block="shop"/g)).toHaveLength(2);
       // The photo: 4:5, but never taller than the screen less 2 × spacing-32 (svh).
       expect(hero).toContain(`aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-creator-card ${CAP}`);
-      // The spacing: the words set their own (name, role 2, line 3, actions 6, profiles 6), the actions 3 apart.
-      expect(hero).toMatch(/class="relative grid px-creator-gutter justify-items-center -mt-16 w-full gap-0"/);
+      // The spacing: the words set their own (name, role 2, line 3, actions 6, profiles 6), the actions 3 apart; from
+      // layout.prose without the gutter, as the sections below, so the opening links are the column's width.
+      expect(hero).toMatch(/class="relative grid px-creator-gutter justify-items-center -mt-16 w-full gap-0 @prose:px-0"/);
       expect(hero).toMatch(/<p dir="auto" class="[^"]* mt-2 text-small font-semibold tracking-wide text-balance uppercase rtl:tracking-normal rtl:normal-case"/);
       expect(hero).toMatch(/<p dir="auto" class="[^"]* mt-3 max-w-prose text-body-lg/);
       expect(hero).toContain('data-hero-links="true" class="mt-6 grid w-full min-w-0 gap-3 text-start"');

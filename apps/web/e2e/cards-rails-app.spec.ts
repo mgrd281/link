@@ -55,15 +55,21 @@ for (const locale of LOCALES) {
     // Square: about four fifths of the 4:5 picture, the jacket and its print whole.
     const picture = await card.locator(":scope > span").first().boundingBox();
     expect(Math.abs((picture?.width ?? 0) - (picture?.height ?? Infinity))).toBeLessThanOrEqual(1);
-    // The way to the jacket, in the body colour and bold, its price the product's; the link's name ends with it.
+    // The way to the jacket, set as a link is on a creator page (the link colour, bold), its price the product's;
+    // the link's name ends with it.
     const line = card.locator('[data-block="product-rain-jacket-black"]');
     await expect(line).toHaveText(LINE[locale]);
     const style = await line.evaluate((element) => {
       const own = getComputedStyle(element);
-      const title = element.parentElement?.querySelector("span[dir=auto]");
-      return { color: own.color, weight: own.fontWeight, body: title ? getComputedStyle(title).color : "" };
+      // The page's link colour, as the browser resolves it.
+      const probe = document.createElement("span");
+      probe.style.color = "var(--creator-accent-text)";
+      element.append(probe);
+      const link = getComputedStyle(probe).color;
+      probe.remove();
+      return { color: own.color, weight: own.fontWeight, link };
     });
-    expect(style.color).toBe(style.body);
+    expect(style.color).toBe(style.link);
     expect(Number(style.weight)).toBeGreaterThanOrEqual(600);
     await expect(card).toHaveAccessibleName(LINE[locale]);
     // Four tiles under it, none of them to the card's jacket.
