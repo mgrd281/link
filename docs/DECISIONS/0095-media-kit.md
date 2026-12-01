@@ -747,3 +747,72 @@ desktop, which followed a page prerendered for port 3100 while the run served 33
 the real-accounts build with the stand-in: the `/u` kit cases of `stub-app`, `creator-privacy` and `portfolio-perf`
 (all passed; the stub's suspension case and an axe finding on a hero link of the "api" case fail without any part of
 this package). The cards and the Arabic `/u` kit reviewed by eye.
+
+## Design pass (after P5)
+
+The public kit read as an editorial designer reads a document: Elijah Buchan's kit in de, en and ar at 320, 390, 768
+and 1440 px, its first screen at 390 × 844, print emulation and A4 PDFs, his main page beside it, and the sample kit
+at every limit under a light, a dark (`tiefdruck`, `signal`) and the vivid (`pulse`) template. The kit was already
+sound; these were the places where it fell short of a calm, precise document, and what changed.
+
+- **Section numbers like the page's own.** The page's wide canvas numbers its sections in the title's own face and
+  size, lighter and muted ("01  SHOP"); the kit set the number small and semibold in the body face, so beside an
+  uppercase or display title it read as a footnote's mark. The `muted` number (sans, sans-upper, display, signpost,
+  rule) now inherits the title's face and size at `font-medium`, at every width. The accent, headline and mono numbers
+  are unchanged; both kinds of page now head their sections alike.
+- **Every rule opens what follows it.** Reach cells, collaboration rows and service cells drew a hairline under each
+  item, so a section ended on a line and the next section's head drew another a gap later (two rules 48 px apart on a
+  phone). Each item now has its hairline above it, as the page's own collaborations and facts do; a section ends on
+  its last figure, row or price, and the only line between two sections is the head's.
+- **No line starts with a separator.** The cover's facts and the "still to add" list put a " · " before each item, so
+  a wrapped line began with a stray dot (the "still to add" line at 390 px in all three languages, the sample's
+  facts). Each fact now carries its own glyph (a pin for the place, a hash for the topics, the languages glyph),
+  centred on its first line, with a hanging indent when it wraps; topics keep their dots, each bound to the word
+  before it by a no-break space, as is the dot before a reach cell's second number ("followers · 2.5M likes"). Each
+  item still to add has an open ring (still to do) instead of a separator.
+- **Collaborations side by side keep their own top.** Two rows in one grid row stretched to the taller one, and the
+  shorter row spread its brand and its work apart ("Dünenwerk" … "Remix"); rows now keep their content at the top.
+- **The contact panel's actions on the canvas.** "Write an enquiry" and "Save as PDF" stacked at their own width at
+  the start of columns 8–12, with the hint running past them. They now share those five columns in one row, flush
+  with both edges, at the panel's foot beside the address; a language whose labels need more width than half the
+  column gives each its own row, full width (a label never wraps inside a button).
+- **Paper.** Up to four collaborations print two across (four in a square, not three and a lone fourth; the
+  specification's `print:grid-cols-2`); more print three across, as P4 set them. A testimonial no longer splits
+  across two sheets: Chromium drew the split card's lines over each other (seen on the sample under `tiefdruck`).
+  Each quote now stays whole and, on paper, is framed by a hairline instead of its fill, as the contact panel is, so
+  the sheet looks the same with or without background graphics.
+
+What did not change, after looking: the cover's order and its first screen (the first headline figure ends at 469,
+463 and 465 px of 664 in en, de and ar); the figures' faces, units and fitted headline numbers; the work tiles; the
+bar; the colours; Arabic mirroring (age ranges read right to left in Arabic, the specification's choice); the main
+page's way in.
+
+### Departures from the specification's §2 (design pass)
+
+- Section number (`muted`): the title's face and size at `font-medium`, not `font-creator-body text-small
+  font-semibold`.
+- Reach cell, collaboration row and service cell: `border-t`, not `border-b`. Collaboration row: `content-start`.
+- Facts line: a glyph per fact (`MapPin`, `Hash`, `Languages`) with `gap-x-5`, not " · " separators; the topics
+  joined with a no-break space before each dot.
+- "Still to add": an open ring per item, `gap-x-5`, not " · " separators.
+- Contact panel from layout.work: the two buttons in one row (`@work:flex-1 @work:px-4 @work:whitespace-nowrap`,
+  wrapping to a row each), not stacked at their own width (P4).
+- Collaborations on paper: `print:grid-cols-2` up to four rows, `print:grid-cols-3` beyond (P4: three always).
+- Testimonials on paper: `break-inside-avoid` and a hairline frame per quote, styled from the kit's wrapper
+  (`QuotesSection` untouched).
+
+**Verified (design pass).** `pnpm --filter @linkyo/web exec vitest run src/features/media-kit src/features/creator
+src/features/share src/features/directions/shared src/features/directions/poster/markup-golden.test.ts
+src/features/app/console-guard.test.ts` (32 files, 370 tests; the poster markup golden unchanged; `kit-golden.json`
+written again for these deliberate changes; `render.test.ts` now checks that no row draws a line under itself, that
+no wrapped fact or item still to add can start with a separator, and that testimonials stay whole and framed on
+paper); `pnpm --filter @linkyo/web typecheck`; ESLint on `src/features/media-kit`; `pnpm check:tokens`. The demo build
+and `node apps/web/scripts/check-route-budgets.mjs`: every budget met and none moved (the kit's routes 30.7 KB and
+29.2 KB, `/[locale]/p/[slug]` 34.1 KB, `/u/[username]` 32.3 KB, first load of `/[locale]/app` 328.8 KB). Playwright on
+desktop and mobile: `media-kit`, `creator-privacy`, `focus-not-obscured`, `icons-rtl`, `portfolio-perf`,
+`creator-trust` and `elijah-content` (155 passed; failing without any part of this pass: `elijah-content`'s Shop and
+shorts counts, 18 cases, which predate the kit, and `creator-trust`'s privacy-link click, 5 cases, which followed a
+page prerendered for port 3100 and passed 16 of 16 on a second run). On paper: Elijah's kit is one A4 page in en, de
+and ar; the sample kit at every limit is three pages or fewer under all 17 templates in de, en and ar (51 PDFs); dark
+and vivid templates print dark text in their own hue on light paper. Reviewed by eye at 320, 390, 768 and 1440 px in
+de, en and ar, the first screen at 390 × 844, print emulation and the PDFs.
