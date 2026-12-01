@@ -13,6 +13,7 @@ import { deskSizes } from "../shared/platforms";
 import { HeroMotion } from "../shared/motion";
 import { ltrIslands } from "../shared/ltr-islands";
 import { BarActionGlyph } from "./bar-action-glyph";
+import { BarRevealIsland, BarTopIsland } from "./bar-island";
 import { HeroLive } from "./live";
 import { plateFrame, plateRatio } from "./projects";
 import { ShareButton } from "./share";
@@ -815,52 +816,111 @@ export function HeroShare({ title, className, style }: { title: string; classNam
   );
 }
 
+/** True when the words of `label` stand in `name` (case and accents aside): a button showing `label` may be named `name` (WCAG 2.5.3). */
+const namedBy = (label: string, name: string): boolean => {
+  const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}+/gu, "").toLocaleLowerCase();
+  return fold(name).includes(fold(label));
+};
+
 /**
- * Compact bar that slides in once the hero has scrolled away: avatar, name, share; on a page with a
- * contact block also its primary action, as a small filled button before the share button.
- * Driven by the hero's view timeline; browsers without scroll-driven animations never show it.
- * A named landmark (ADR 0094, audit item 36), heard only while it shows: hidden, it is out of the
- * accessibility tree with everything in it. Laufbahn draws its own bar, on ink (./laufbahn-bar.tsx).
+ * The link the profile names for the bar (`profile.barAction`, ADR 0094, audit item 21): a small text button in the
+ * accent, 32 px to the eye and 48 px to a finger (a 2 × 8 px extension inside the bar's 56). It shows the link's own
+ * short words (`barLabel`), else its title, and is named by its title ("Shop BUCHAN"), which holds the words it shows
+ * (else they come first, WCAG 2.5.3). Narrower than 360 px (`@phone`) its icon takes the words' place. Marked as the
+ * block's (`data-block`), so a tap counts for the link.
+ */
+function BarLink({ link }: { link: BlockOf<"link"> }) {
+  const label = link.barLabel ?? link.title;
+  const name = namedBy(label, link.title) ? link.title : `${label} · ${link.title}`;
+  return (
+    <a
+      href={link.url}
+      data-bar-action
+      data-block={link.id}
+      aria-label={name}
+      className={cn(
+        "inline-flex h-control-sm max-w-2/5 shrink-0 items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-3 text-small font-semibold text-creator-accent-fg data-twin:hidden",
+        pressable,
+        "before:absolute before:inset-x-0 before:-inset-y-2",
+      )}
+    >
+      <BarActionGlyph primary={{ label, url: link.url, ...(link.icon ? { icon: link.icon } : {}) }} from="phone" />
+      <span dir="auto" className="truncate @max-phone:sr-only">
+        {label}
+      </span>
+    </a>
+  );
+}
+
+/**
+ * The compact bar (ADR 0094, audit item 21): solid, in the page's own colour with a hairline at its foot, across the
+ * window, its row in the page's column (from layout.work in the wide canvas). It fades in once the hero's end has
+ * passed under it (`BarRevealIsland`, `poster-bar`): never tied to the scroll, never caught half there, the same in
+ * every browser; with reduced motion it simply appears.
+ *
+ * Start: the avatar and the name, one button back to the top. End: the link the profile names (`barAction`), else
+ * the contact block's primary action, then Share. A named landmark (ADR 0094, audit item 36), heard only while it
+ * shows: hidden, it is out of the accessibility tree with everything in it. Laufbahn draws its own bar, on ink
+ * (./laufbahn-bar.tsx).
  */
 export function PosterBar({
   profile,
+  link,
   primary,
   primaryBlock,
+  wide = false,
+  page = true,
 }: {
   profile: Profile;
+  /** The link the profile names for the bar (`barLink`); it wins over the contact block's action. */
+  link?: BlockOf<"link"> | null | undefined;
   primary?: Primary | null | undefined;
   /** The id of the contact block the primary action comes from (its block mark). */
   primaryBlock?: string | undefined;
+  /** The wide canvas (wide, full or the canvas desktop): from layout.work the row is as wide as its content. */
+  wide?: boolean | undefined;
+  /** A page in the window (not the dashboard's preview): the document keeps the bar's band clear for focus. */
+  page?: boolean | undefined;
 }) {
   const t = useTranslations("creator");
   return (
     <div className="pointer-events-none sticky top-0 layer-sticky h-0">
-      <section aria-label={t("quickAccess")} className="poster-bar pointer-events-auto relative flex h-control-xl items-center gap-3 border-b border-creator-line ps-creator-gutter pe-2 bg-creator-glass backdrop-blur-glass">
-        <span className="relative size-control-sm shrink-0 overflow-hidden rounded-full bg-creator-surface-2 text-small">
-          {hasImage(profile.avatar) ? <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={mediaSizes.thumb} /> : <Monogram name={profile.displayName} />}
-        </span>
-        <p dir="auto" className={cn(pageSide, "min-w-0 flex-1 truncate text-body font-semibold")} {...aiText(profile, "displayName")}>
-          {profile.displayName}
-        </p>
-        {primary ? (
-          // Phones (audit C-08): the action's icon in a filled touch target, named by its whole label, so
-          // neither the name nor the action is cut short; wider: the label itself.
-          <a
-            href={primary.url}
-            data-bar-action
-            data-block={primaryBlock}
-            className={cn(
-              "inline-flex min-h-touch-target w-touch-target shrink-0 items-center justify-center rounded-creator-button bg-creator-accent text-small font-semibold text-creator-accent-fg @prose:w-auto @prose:max-w-2/5 @prose:px-4",
-              pressable,
-            )}
+      <section aria-label={t("quickAccess")} data-poster-bar={page ? "" : undefined} className="poster-bar pointer-events-auto relative border-b border-creator-line bg-creator-bg">
+        <div className={cn("mx-auto flex h-control-xl max-w-creator items-center gap-3 ps-creator-gutter pe-2", wide && "@work:box-content @work:max-w-work @work:px-creator-gutter")}>
+          <BarTopIsland
+            label={t("backToTop", { name: profile.displayName })}
+            className={cn("me-auto flex min-h-touch-target min-w-0 items-center gap-3 rounded-creator-button text-start", pressable)}
           >
-            <BarActionGlyph primary={primary} />
-            <span dir="auto" className="@max-prose:sr-only @prose:truncate">
-              {primary.label}
+            <span className="relative size-control-sm shrink-0 overflow-hidden rounded-full bg-creator-surface-2 text-small">
+              {hasImage(profile.avatar) ? <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={mediaSizes.thumb} /> : <Monogram name={profile.displayName} />}
             </span>
-          </a>
-        ) : null}
-        <ShareButton title={profile.displayName} />
+            <span dir="auto" className={cn(pageSide, "block min-w-0 truncate text-body font-semibold")} {...aiText(profile, "displayName")}>
+              {profile.displayName}
+            </span>
+          </BarTopIsland>
+          {link ? (
+            <BarLink link={link} />
+          ) : primary ? (
+            // Phones (audit C-08): the action's icon in a filled touch target, named by its whole label, so
+            // neither the name nor the action is cut short; wider: the label itself.
+            <a
+              href={primary.url}
+              data-bar-action
+              data-block={primaryBlock}
+              className={cn(
+                "inline-flex min-h-touch-target w-touch-target shrink-0 items-center justify-center rounded-creator-button bg-creator-accent text-small font-semibold text-creator-accent-fg @prose:w-auto @prose:max-w-2/5 @prose:px-4",
+                pressable,
+              )}
+            >
+              <BarActionGlyph primary={primary} />
+              <span dir="auto" className="@max-prose:sr-only @prose:truncate">
+                {primary.label}
+              </span>
+            </a>
+          ) : null}
+          <ShareButton title={profile.displayName} />
+        </div>
+        <BarRevealIsland twin={link?.id} />
       </section>
     </div>
   );

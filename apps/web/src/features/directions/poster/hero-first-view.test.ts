@@ -49,6 +49,8 @@ const music = (locale: Locale): Page => {
 
 /** The markup of the page's hero (its <header>). */
 const header = (html: string): string => html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+/** The page without its compact bar (the bar stands before the column and repeats the bar's link, ADR 0094 item 21). */
+const withoutBar = (html: string): string => html.replace(/<section [^>]*class="poster-bar[\s\S]*?<\/section>/, "");
 
 /** Asserts that each needle occurs in `text`, in the order given. */
 function inOrder(text: string, needles: readonly string[]): void {
@@ -81,9 +83,11 @@ describe("a hero that opens with actions (audit item 1)", () => {
         "<dl",
         'data-hero-share="corner"',
       ]);
-      // The hero stands inside <main>, so a landmark jump never skips Shop; its links are not drawn twice.
+      // The hero stands inside <main>, so a landmark jump never skips Shop; its links are not drawn twice (the bar
+      // offers Shop once the hero has gone, audit item 21).
       expect(html.indexOf("<main")).toBeLessThan(html.indexOf("<header"));
-      expect(html.match(/data-block="shop"/g)).toHaveLength(1);
+      expect(withoutBar(html).match(/data-block="shop"/g)).toHaveLength(1);
+      expect(html.match(/data-block="shop"/g)).toHaveLength(2);
       // The photo: 4:5, but never taller than the screen less 2 × spacing-32 (svh).
       expect(hero).toContain(`aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-creator-card ${CAP}`);
       // The spacing: the words set their own (name, role 2, line 3, actions 6, profiles 6), the actions 3 apart.
@@ -122,7 +126,7 @@ describe("a hero that opens with actions (audit item 1)", () => {
 
   it("other heroes keep their own order, even with opening links (Studio, Aura, Signal on Elijah's page)", () => {
     for (const template of ["studio", "aura", "signal", "bloom", "marquee", "folio"] as const) {
-      const html = render(elijah("en"), { ...ELIJAH_THEME, template }, "en");
+      const html = withoutBar(render(elijah("en"), { ...ELIJAH_THEME, template }, "en"));
       expect(html, template).not.toContain("data-hero-links");
       expect(html.indexOf("</header>"), template).toBeLessThan(html.indexOf('href="https://buchan.store/"'));
     }
@@ -168,9 +172,9 @@ describe("Share in every Poster hero (audit item 36)", () => {
   });
 
   it("the compact bar is a named landmark, in three languages", () => {
-    expect(render(music("en"), { template: "nocturne" }, "en")).toContain('<section aria-label="Quick access" class="poster-bar ');
-    expect(render(music("de"), { template: "nocturne" }, "de")).toContain('<section aria-label="Schnellzugriff" class="poster-bar ');
-    expect(render(music("ar"), { template: "nocturne" }, "ar")).toContain('<section aria-label="وصول سريع" class="poster-bar ');
+    expect(render(music("en"), { template: "nocturne" }, "en")).toContain('<section aria-label="Quick access" data-poster-bar="" class="poster-bar ');
+    expect(render(music("de"), { template: "nocturne" }, "de")).toContain('<section aria-label="Schnellzugriff" data-poster-bar="" class="poster-bar ');
+    expect(render(music("ar"), { template: "nocturne" }, "ar")).toContain('<section aria-label="وصول سريع" data-poster-bar="" class="poster-bar ');
   });
 });
 

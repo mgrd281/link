@@ -11,7 +11,8 @@ import { expect, test, type Page } from "@playwright/test";
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SHOP = 'a[href="https://buchan.store/"]';
+// The page's own Shop (in <main>), not the compact bar's copy of it (ADR 0094, audit item 21).
+const SHOP = 'main a[href="https://buchan.store/"]';
 const CLUB = 'a[href="https://buchan.store/pages/loyalty-program"]';
 const SHARE = { en: "Share page", de: "Seite teilen", ar: "شارك الصفحة" } as const;
 const QUICK = { en: "Quick access", de: "Schnellzugriff", ar: "وصول سريع" } as const;

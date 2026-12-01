@@ -60,3 +60,8 @@ bar over the creator's content; share button built in; Arabic/RTL in every templ
 view, and the bar is a named region ([0094](0094-creator-page-conversion.md), "The first view"). The portrait,
 mono and duotone heroes open with the page's actions (name, role, sentence, actions, then the profiles and the
 numbers) when it has opening links or a contact action, under a photo capped by the screen's height.
+
+**Note (2026-12-01).** Point 5's compact bar is no longer glass and no longer tied to the scroll: it is solid (the page's
+own colour, a hairline), comes by an IntersectionObserver once the hero has gone (the same in every browser, never half
+there), runs across the window, and its avatar and name return to the top; it can offer a link the page names
+(`barAction`). The hero's own fade keeps its view timeline ([0094](0094-creator-page-conversion.md), "The compact bar").

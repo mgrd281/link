@@ -117,12 +117,25 @@
     }
   }
 
-  /* A canvas creator page while the privacy bar is up (ADR 0093): a control reached by Tab stops above
-     the bar, never under it (WCAG 2.4.11). Wide screens only, where the canvas begins (layout.work is
-     between lg and desk; the column page between lg and layout.work gets the same room). */
-  html:has([data-desktop="canvas"]):has([data-privacy-notice="bar"]) {
-    @variant lg {
-      scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4) + env(safe-area-inset-bottom));
+  /* A creator page (ADR 0094, audit item 35): a control reached by Tab or a screen reader stops clear of the
+     compact bar at the top (56 px and its hairline) and, while it is up, of the privacy bar at the foot (one
+     control row), never under either (WCAG 2.4.11), at every width. The top only for a page in the window
+     (data-poster-bar): the dashboard's preview scrolls in its own frame. */
+  html:has([data-poster-bar]) {
+    scroll-padding-block-start: calc(var(--spacing-control-xl) + var(--spacing-2));
+  }
+
+  html:has([data-privacy-notice="bar"]) {
+    scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4) + env(safe-area-inset-bottom));
+  }
+
+  /* Linkyo's dock at the foot of example and concept pages, while it shows (its pill, the pill's padding and
+     hairline, its own padding, as the privacy bar stands above it), and the privacy bar on top of it. */
+  html:has([data-dock][data-shown]) {
+    scroll-padding-block-end: calc(var(--spacing-control-md) + 2 * var(--spacing-1) + 2 * var(--border-width-hairline) + max(var(--spacing-3), env(safe-area-inset-bottom)) + var(--spacing-2));
+
+    &:has([data-privacy-notice="bar"]) {
+      scroll-padding-block-end: calc(var(--spacing-control-md) + 2 * var(--spacing-1) + 2 * var(--border-width-hairline) + max(var(--spacing-3), env(safe-area-inset-bottom)) + var(--spacing-control-lg) + var(--spacing-4));
     }
   }
 
@@ -247,10 +260,10 @@
 }
 
 /*
- * Poster: scroll-driven hero and compact bar (progressive enhancement, zero JavaScript).
- * The hero names a view timeline; its photo softens and fades as it leaves the screen, and the
- * compact bar slides in once it is gone. Browsers without scroll-driven animations keep the
- * static layout and never show the bar. Reduced motion: opacity only, no movement or blur.
+ * Poster: scroll-driven hero (progressive enhancement, zero JavaScript). The hero names a view
+ * timeline; its photo softens and fades as it leaves the screen. Browsers without scroll-driven
+ * animations keep the static layout. Reduced motion: opacity only, no movement or blur. The compact
+ * bar is not tied to the scroll (poster-bar, below).
  */
 @keyframes poster-hero-leave {
   to {
@@ -263,32 +276,6 @@
 @keyframes poster-hero-leave-still {
   to {
     opacity: 0;
-  }
-}
-
-@keyframes poster-bar-enter {
-  from {
-    opacity: 0;
-    translate: 0 -100%;
-    visibility: hidden;
-  }
-
-  to {
-    opacity: 1;
-    translate: 0 0;
-    visibility: visible;
-  }
-}
-
-@keyframes poster-bar-enter-still {
-  from {
-    opacity: 0;
-    visibility: hidden;
-  }
-
-  to {
-    opacity: 1;
-    visibility: visible;
   }
 }
 
@@ -313,19 +300,43 @@
   }
 }
 
+/* stylelint-disable nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
+
+/* The compact bar of a Poster page (ADR 0094, audit item 21), as an app's navigation bar: away while the
+   hero is on screen, there once the hero's end has passed under it (BarRevealIsland sets data-bar-shown from
+   an IntersectionObserver, the same in every browser). It fades in and settles over a short, fixed time,
+   never tied to the scroll, so it is never caught half there when the page stops; with reduced motion it
+   simply appears. It stays while focus is inside it. Without the script it stays away. */
 @utility poster-bar {
   visibility: hidden;
+  opacity: 0;
+  translate: 0 calc(var(--spacing-2) * -1);
+  transition:
+    opacity var(--duration-standard) var(--ease-standard),
+    translate var(--duration-standard) var(--ease-standard),
+    visibility 0s linear var(--duration-standard);
 
-  @supports (animation-timeline: view()) {
-    animation: poster-bar-enter linear both;
-    animation-timeline: --poster-hero;
-    animation-range: exit 80% exit 100%;
+  /* Its own controls sit inside the band the page keeps clear for it (its scroll padding), where the
+     browser would scroll the page to "reveal" them on every focus, in vain: a negative scroll margin as
+     deep as that band exempts them. */
+  & :is(a, button) {
+    scroll-margin-block-start: calc((var(--spacing-control-xl) + var(--spacing-2)) * -1);
+  }
 
-    @media (prefers-reduced-motion: reduce) {
-      animation-name: poster-bar-enter-still;
-    }
+  &:is([data-bar-shown], :focus-within) {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    translate: none;
+    transition: none;
   }
 }
+
+/* stylelint-enable nesting-selector-no-missing-scoping-root */
 
 /*
  * The five newer Poster templates (Studio, Aura, Folio, Signal, Bloom) each move in their own way:

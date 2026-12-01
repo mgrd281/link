@@ -52,8 +52,15 @@ describe("canvas desktop on Elijah Buchan's page", () => {
       const html = markup(locale, theme);
       expect(html).toContain('data-desktop="canvas"');
       expect(html.match(/<main/g)).toHaveLength(1);
+      // The compact bar stands before the column, across the window, its row as wide as the canvas from layout.work;
+      // it offers Shop (ADR 0094, audit item 21). The order below is the page's without it.
+      const bar = /<section [^>]*class="poster-bar[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+      expect(html.indexOf(bar)).toBeLessThan(html.indexOf("<main"));
+      expect(bar).toContain("@work:box-content @work:max-w-work @work:px-creator-gutter");
+      expect(bar).toMatch(/<a href="https:\/\/buchan\.store\/" data-bar-action="true" data-block="shop"/);
+      const page = html.replace(bar, "");
       const at = (needle: string) => {
-        const index = html.indexOf(needle);
+        const index = page.indexOf(needle);
         expect(index, needle).toBeGreaterThan(-1);
         return index;
       };

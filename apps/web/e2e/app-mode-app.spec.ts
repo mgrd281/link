@@ -121,8 +121,8 @@ async function seed(page: Page, { more = false }: { more?: boolean } = {}) {
 }
 
 /**
- * A creator page's share button: in its compact bar, which slides in once the hero has scrolled away
- * (poster-bar), so the page is scrolled to its end first.
+ * A creator page's share button: in its compact bar, which comes once the hero has gone by (poster-bar, an
+ * IntersectionObserver), so the page is scrolled to its end first.
  */
 async function pageShareButton(page: Page, label: string) {
   // Room below a short page (a test page has four blocks), so its hero can scroll away.

@@ -524,7 +524,8 @@ describe("the work on the page", () => {
     const main = one(tree, tagged("main"), "main");
     expect(all(main, (element) => ["hafen", "bad", "termine", "halle"].includes(element.attrs.id ?? ""))).toHaveLength(4);
     expect(all(tree, (element) => element.attrs["data-plate"] !== undefined)).toEqual([]);
-    const page_ = one(tree, (element) => classes(element).includes("@work:max-w-work"), "canvas");
+    // The canvas (the compact bar's row, across the window, takes the same width from layout.work: ADR 0094).
+    const page_ = one(tree, (element) => classes(element).includes("@work:max-w-work") && classes(element).includes("@prose:pt-10"), "canvas");
     expect(classes(page_)).toContain("max-w-creator");
   });
 

@@ -11,7 +11,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PATH = (locale: string) => `/${locale}/p/elijahbuchan`;
-const SHOP = 'a[href="https://buchan.store/"]';
+// The page's own Shop (in <main>), not the compact bar's copy of it (ADR 0094, audit item 21).
+const SHOP = 'main a[href="https://buchan.store/"]';
 const CLUB = 'a[href="https://buchan.store/pages/loyalty-program"]';
 
 test.skip(({ isMobile }) => isMobile, "desktop widths only");
@@ -142,13 +143,29 @@ test("sections run across the canvas: four products, the lookbook's bento, the v
   await expect(page.getByRole("heading", { name: "Contact & more", exact: true })).toContainText("05");
 });
 
-test("the compact bar slides in once the hero has scrolled away", async ({ page }) => {
+test("the compact bar comes once the hero has gone by, across the window, its row in the canvas, with Shop", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(PATH("en"));
   await expect(page.locator(".poster-bar")).toBeHidden();
   await page.evaluate(() => window.scrollTo(0, 2000));
   await expect(page.locator(".poster-bar")).toBeVisible();
   expect((await measure(page)).overflowX).toBeLessThanOrEqual(0);
+  // ADR 0094, audit item 21: solid and across the window (a hairline from edge to edge), its row the canvas's 1120 px;
+  // Shop in its own word, named by its title; the avatar and the name one button back to the top.
+  const bar = await page.locator("section.poster-bar").evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const avatar = element.querySelector("button > span")?.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return { x: box.x, width: box.width, window: document.documentElement.clientWidth, avatar: avatar?.left ?? 0, blur: style.backdropFilter, fill: style.backgroundColor };
+  });
+  expect(bar.x).toBe(0);
+  expect(Math.round(bar.width)).toBe(bar.window);
+  expect(Math.round(bar.avatar)).toBe(Math.round((bar.window - 1120) / 2));
+  expect(bar.blur).toBe("none");
+  expect(bar.fill).toBe("rgb(249, 245, 243)");
+  const shop = page.locator("section.poster-bar").getByRole("link", { name: "Shop BUCHAN", exact: true });
+  await expect(shop).toHaveText("Shop");
+  await expect(page.locator("section.poster-bar").getByRole("button", { name: "Elijah Buchan, back to top", exact: true })).toBeVisible();
 });
 
 test("Arabic: mirrored, the photo on the left", async ({ page }) => {

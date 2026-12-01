@@ -411,6 +411,7 @@
     "share": "Share page",
     "shareCopied": "Link copied.",
     "quickAccess": "Quick access",
+    "backToTop": "{name}, back to top",
     "shareFailed": "The link couldn't be copied.",
     "socialLabel": "{platform}",
     "menu": "More",

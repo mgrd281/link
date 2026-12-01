@@ -38,3 +38,8 @@ had no glyph and showed as a globe.
 writes in its place keeps one), and titles are balanced. A link can also carry a code (`code`, 1–32 letters, digits,
 "-" and "_"), shown under the button and outside the link as a chip with a copy button; a link with a picture and a
 code stays a button ([0094](0094-creator-page-conversion.md), "A link's code").
+
+**Note (2026-12-01).** "One primary action" still comes from nowhere but the contact block, and a highlighted link is
+still never promoted. A page may now name one link for its compact bar, explicitly (`profile.barAction`, a link's id),
+and the link may carry its own short words there (`barLabel`, 1–16 characters); the bar shows that link, named by its
+title, instead of the contact action ([0094](0094-creator-page-conversion.md), "The compact bar").

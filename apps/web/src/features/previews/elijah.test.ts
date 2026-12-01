@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { toJson } from "@/lib/supabase/json";
 
 import { firstSite } from "../account/site-builders";
-import { parseTheme } from "../creator/public-page";
+import { parseTheme, toPublicPage } from "../creator/public-page";
 import { groupSections } from "../directions/poster/sections";
 import { isProxiedImage } from "../directions/shared/remote-images";
 import { findPrepared } from "./claim";
@@ -249,5 +249,21 @@ describe("Elijah Buchan's preview", () => {
     const resolved = resolveCreatorTheme(stored);
     expect(resolved.palette.spot).toBe(expected.spot);
     expect(resolved.layout.desktop).toBe("canvas");
+    // The compact bar's Shop (audit item 21) travels with the page: the profile's barAction and the link's own words.
+    const shown = toPublicPage({ page: toJson(site.page), theme: toJson(site.theme) });
+    expect(shown?.page.profile.barAction).toBe("shop");
+    const shop = shown?.page.blocks.find((block) => block.id === "shop");
+    expect(shop?.type === "link" ? shop.barLabel : undefined).toBe("Shop");
+  });
+
+  it("offers Shop in the compact bar, in its own short words, in every language (item 21)", () => {
+    const words = { en: "Shop", de: "Shop", ar: "تسوّق" } as const;
+    for (const [locale, page] of Object.entries(pages) as [keyof typeof words, Page | undefined][]) {
+      expect(page?.profile.barAction, locale).toBe("shop");
+      const shop = page?.blocks.find((block) => block.id === "shop");
+      expect(shop?.type === "link" ? shop.barLabel : undefined, locale).toBe(words[locale]);
+      // The bar's button is named by the title, which holds those words (WCAG 2.5.3).
+      expect(shop?.type === "link" ? shop.title.toLowerCase().includes(words[locale].toLowerCase()) : false, locale).toBe(true);
+    }
   });
 });

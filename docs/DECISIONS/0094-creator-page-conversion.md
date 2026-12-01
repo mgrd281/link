@@ -487,3 +487,102 @@ it asked for the 3840 px picture (about 150 KB) to draw a haze; the photo's corn
   at 360 px in the `tech` face), which pushes that example's first link to 673 px at 360 × 640; it fits at 390 × 664.
   The hero deck's pictures of the concept pages and the template picker's captures (ADR 0045, `template-previews`)
   show the earlier hero until they are retaken against a production build.
+
+## The compact bar (audit items 21 and 35)
+
+**Context.** The compact bar was 56 px of avatar, name and Share. Its action came only from a contact block
+(`primaryAction`; a highlighted link is never promoted, [0022](0022-link-buttons.md) and `hero-actions.test.ts`), so
+on his page, which has no contact block, the shop was out of reach for 62 % of the page once the hero had gone. The bar
+was glass (the page's colour at 0.62 with a 20 px blur), so "BESTSELLERS" and "Beanie €34" showed through it, against
+the rule of solid sticky bars. Its entrance was tied to the scroll (80 to 100 % of the hero's exit): at 600 px it stood
+at 0.43 opacity and −57 %, and a visitor could leave it there, half drawn, anywhere in a band of about 140 px; a browser
+without `animation-timeline` never showed it. On a computer it floated 1,120 px wide with about 900 px of nothing in
+it. Separately (WCAG 2.4.11, item 35), the room a page keeps for the privacy bar applied only from `lg` on canvas
+pages: at 390 × 844 the footer's links were 100 % under the privacy bar in all three languages, the Club 53 % (70 % in
+Arabic), at 768 × 1024 Shop 70 %; going up with Shift+Tab, video cards stopped 29 px under the compact bar and the
+rain card 56 px.
+
+**Decision.** For every Poster page (`poster/hero.tsx` `PosterBar`, `poster/bar-island.tsx`, `renderer.tsx`,
+`globals.css`), and in his data:
+
+1. **`profile.barAction`** (`packages/blocks`, `profileSchema`): the id of a link block the bar offers once the hero
+   has gone (trimmed, 1 to 100 characters; a value that does not parse is dropped on its own). `barLink(blocks,
+   barAction, now)` (`project.ts`) returns that link while it is visible and in its schedule, never a link marked as
+   advertising (the bar has no room for its label), else null; the bar then falls back to the contact block's action
+   as before. Chosen, never guessed: `primaryAction` is unchanged, and without `barAction` a highlighted link is still
+   not promoted (the hero-actions tests stand as they were).
+2. **The link's own short words, `barLabel`** (link block, trimmed, 1 to 16 characters, dropped on its own when it
+   does not parse). The audit's "the block's own short label if one exists" did not exist; it is now a field of the
+   link, so the words go with the link if the bar is pointed elsewhere and each language's page carries its own.
+   Without it the bar shows the title (cut with an ellipsis).
+3. **The bar's link:** a text button, `h-control-sm` in the accent (`bg-creator-accent`, `text-creator-accent-fg`,
+   the template's radius), 32 px to the eye and 48 px to a finger (`before:-inset-y-2` inside the 56 px bar), marked
+   `data-block` with the link's id so a tap counts for the link. Named by the link's title when the title holds the
+   words it shows (case and accents aside), else "{words} · {title}", so the name starts with what is seen (WCAG
+   2.5.3). Narrower than 360 px its icon takes the words' place (`BarActionGlyph from="phone"`), named the same; 360 px
+   is a new layout token, `phone` (`@phone`, Swift `Layout.phone`). The contact action keeps its own button (C-08 in
+   [0077](0077-creator-page-polish.md): the icon below 640 px, the label above).
+4. **Never two of the same button on screen:** the bar comes only once the hero's end has passed under it, so Shop
+   in the hero is gone by then; and while the named link is on screen anywhere else (a creator whose bar link stands
+   in the body), the bar's copy steps aside (`data-twin`).
+5. **Solid:** `bg-creator-bg` with `border-b border-creator-line`; no glass, no blur, no shadow, in every Poster
+   template. Laufbahn keeps its own bar on ink ([0069](0069-laufbahn-template.md)).
+6. **It comes by an IntersectionObserver, not the scroll** (`BarRevealIsland`, as Laufbahn's `lb-bar`). It watches the
+   hero's end (`[data-poster-sentinel]`) and the hero itself (so a jump from the top to the end is reported too) and
+   sets `data-bar-shown` from where the end stands against the bar's place (the window's top, or the dashboard
+   preview's frame). The bar then fades in and settles 8 px over `duration-standard`, so it is never caught half
+   there; with reduced motion it simply appears, without moving. Every browser behaves the same. It stays while focus
+   is inside it. Without the script it stays away (Share and the links are in the hero). The scroll-driven keyframes
+   (`poster-bar-enter`) are gone; the hero's own fade keeps its view timeline.
+7. **Back to top:** the avatar and the name are one button (`BarTopIsland`), named "{name}, back to top" /
+   "{name}, nach oben" / "{name}، إلى الأعلى" (`creator.backToTop`: it starts with the name it shows). It scrolls the
+   window (or the preview's frame) to the top, gliding unless the visitor prefers less motion, and moves focus to the
+   page's name (`<h1>`, `tabindex="-1"`, without scrolling), so focus never stays in a bar that then hides.
+8. **Across the window:** the bar left the column. It is a child of the page's root (in one slot with the glow, so
+   React's ids after it stay as they were), its hairline runs from edge to edge at every width, and its row keeps to
+   the page's column (`max-w-creator`); on the wide and full canvas and the canvas desktop it is the canvas's 1,120 px
+   from layout.work (`@work:box-content @work:max-w-work @work:px-creator-gutter`), so the avatar starts where the
+   page's words do and Share ends where the canvas ends. Mirrored in Arabic.
+9. **Focus is never hidden under a bar (item 35):** `html:has([data-poster-bar])` keeps `scroll-padding-block-start`
+   of `control-xl + spacing-2` (64 px) on a page in the window (a dashboard preview carries no `data-poster-bar`: it
+   scrolls in its own frame), and `html:has([data-privacy-notice="bar"])` keeps `scroll-padding-block-end` of
+   `control-lg + spacing-4` and the safe area at every width on every creator page (the `lg` and canvas conditions are
+   gone). While Linkyo's dock shows at the foot of an example or concept page (`data-dock`), the foot keeps its band
+   too (the pill, its padding and hairline, and the privacy bar's row when that stands on it). The bar's own controls
+   carry a negative scroll margin as deep as the top band, as Laufbahn's do, so Tab into the bar never moves the page.
+   When the privacy bar comes while the focused element stands at the foot, that element is scrolled clear of it
+   (`privacy.tsx`): without this a player focused at the foot stayed 47 px under it.
+10. **His page:** `barAction: "shop"`; Shop's short words "Shop" / "Shop" / "تسوّق", its button named "Shop BUCHAN" /
+    "Zum BUCHAN-Shop" / "تسوّق من BUCHAN" (each holds its word).
+
+**Consequences.**
+
+- Measured on his page with a dev server and headless Chromium: the bar is away at load and there, opaque, at the
+  window's top after the hero, in de, en and ar, at 320 to 1440 px; after a jump to the end it shows and after a jump
+  back to the top it goes; at 13 stops around the moment it comes it is always at opacity 0 or 1 after 400 ms, and
+  never with the hero's Shop on screen; at 340 px its Shop is the 44 px icon; at 1440 × 900 the bar spans the window,
+  its avatar at 160 px and Share's end at 1,280 px (mirrored in Arabic); axe finds nothing in it. Tab through the
+  whole page and back at 390 × 844 (122 steps in each of en, de and ar, the privacy bar coming near the videos):
+  nothing focused is covered by either bar; the same at 768 × 1024, 1440 × 900 and 360 × 640. Without the scroll
+  padding the same walk left 17 steps covered (products 23 % under the compact bar, "My Vinted" 70 % and the hero's
+  profiles 88 % under the privacy bar). With Linkyo's dock (Lea Hartmann's example, Messi's concept page with its
+  videos, Ronja Feldkamp's portfolio, at 390 × 844) the walk also leaves nothing covered.
+- `markup-golden.json`: 300 of 310 fingerprints changed (music 48, portfolio 48, example 80, preview 124), every page
+  but Laufbahn's for the bar: out of the column into the page's root, solid, its row, the back-to-top button,
+  `data-poster-bar` and the island's marker; his three pages also for Shop in the bar. The ten Laufbahn pages (music
+  and portfolio samples, Jonas Brandt, Karim Nasser, Sevag) stayed byte for byte. A probe dumped the whole markup of
+  every page (and his canvas render) before and after: removing the bar from both gives the same markup on all 301.
+- Tests: `packages/blocks/test/schema-bar-action.test.ts` (the two fields, `barLink`), `poster/bar.test.ts` (his
+  bar in three languages, solid in every template, what the bar offers and its fallbacks, the preview without the
+  scroll padding's mark), `elijah.test.ts` (his fields, and the handover keeps them to the public page),
+  `hero-first-view.test.ts`, `canvas.test.ts` and `projects.test.ts` (the bar before the column). E2E: the new
+  `compact-bar-app.spec.ts` (item 21) and `focus-not-obscured-app.spec.ts` (item 35: Tab forward and back at 390 px in
+  three languages with 0 % covered, the privacy bar moving the focused element clear, the scroll padding at 390, 768 and
+  1440 px); `canvas-desktop.spec.ts` (the bar across the window with Shop); Shop's selector in `brand-colors-app`,
+  `canvas-desktop`, `elijah-content-app` and `hero-first-view-app` is now the page's own (`main`), not the bar's copy.
+- **Follow-up: the dashboard.** There is no control yet. Design edits the look (the theme), not the page, so it is no
+  natural place; the natural one is the link's own editor (a switch "In the bar" and its short words), which writes a
+  profile field from a block's sheet and needs both in one undo step, and the messages in de, en and ar. Until then
+  the team sets both fields on prepared pages, and every edit keeps them (the profile form and the link form keep the
+  fields they do not show). The AI plan does not write them.
+- The project page keeps its own bar and its own padding (`project-page.tsx`), as before.

@@ -25,6 +25,10 @@ the profiles and the numbers (point 6's reading order changes with it). The ambi
 only from `@work`. Below layout.work the photo is capped at `100svh − 2 × spacing-32` (644 px at 1119 × 900), its
 corners in the template's card radius, Share in its top end corner.
 
+**Note (2026-12-01).** Point 6's scroll padding now holds at every width and on every creator page, at the top for the
+compact bar too, and the compact bar runs across the window with its row in the canvas from layout.work
+([0094](0094-creator-page-conversion.md), "The compact bar"); it offers Shop on his page.
+
 **Context.** The founder asked for creator pages on a computer to keep their design but to be divided for a
 PC, "the same division as the portfolio". Link-in-bio templates keep the phone column (560 px) in the middle
 of any screen, with the portrait blurred behind it: at 1440 × 900 the first screen of Elijah Buchan's page was

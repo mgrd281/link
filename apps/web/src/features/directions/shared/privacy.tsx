@@ -335,6 +335,7 @@ export function PrivacyNotice({ providers, icons, canvas = false }: { providers:
   const sentenceId = useId();
   const manage = useRef<HTMLButtonElement>(null);
   const settingsTitle = useRef<HTMLParagraphElement>(null);
+  const bar = useRef<HTMLElement>(null);
   // Focus follows the visitor between the bar and the settings (the button they pressed is gone).
   const moveFocus = useRef(false);
   // Where focus was before it first entered the notice (item 37): it returns there after a choice.
@@ -367,6 +368,15 @@ export function PrivacyNotice({ providers, icons, canvas = false }: { providers:
     moveFocus.current = false;
     (details ? settingsTitle.current : manage.current)?.focus();
   }, [details]);
+  // The bar comes while a visitor may be moving through the page with Tab (audit item 35, WCAG 2.4.11): the element
+  // they are on is brought clear of it, above the room the page now keeps at its foot (globals.css).
+  useEffect(() => {
+    if (!visible || details) return;
+    const focused = document.activeElement;
+    const edge = bar.current?.getBoundingClientRect().top;
+    if (!(focused instanceof HTMLElement) || focused === document.body || edge === undefined || focused.closest("[data-privacy-notice]")) return;
+    if (focused.getBoundingClientRect().bottom > edge) focused.scrollIntoView({ block: "nearest" });
+  }, [visible, details]);
   // The first time focus enters the notice, keep where it came from (the event's related target).
   useEffect(() => {
     if (!visible) return;
@@ -466,7 +476,7 @@ export function PrivacyNotice({ providers, icons, canvas = false }: { providers:
       {status}
       {/* Room after the footer, so the bar never covers the page's last line. */}
       <div aria-hidden className="h-[calc(var(--spacing-control-lg)+env(safe-area-inset-bottom))]" />
-      <section aria-label={t("privacyLabel")} data-privacy-notice="bar" className={noticeBar}>
+      <section ref={bar} aria-label={t("privacyLabel")} data-privacy-notice="bar" className={noticeBar}>
         <div className={canvas ? "mx-auto flex h-control-lg max-w-work items-center gap-2 px-3 @prose:px-creator-gutter @work:box-content" : "mx-auto flex h-control-lg max-w-work items-center gap-2 px-3 @prose:px-creator-gutter"}>
           <p className="hidden min-w-0 flex-1 items-center gap-2 text-small font-semibold text-creator-accent-text @column-wide:flex">
             {icons.shield}

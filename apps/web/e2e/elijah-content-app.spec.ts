@@ -10,7 +10,8 @@ import { expect, test, type Locator } from "@playwright/test";
 type Locale = "de" | "en" | "ar";
 const LOCALES = ["de", "en", "ar"] as const satisfies readonly Locale[];
 const PATH = (locale: Locale) => `/${locale}/p/elijahbuchan`;
-const SHOP = 'a[href="https://buchan.store/"]';
+// The page's own Shop (in <main>), not the compact bar's copy of it (ADR 0094, audit item 21).
+const SHOP = 'main a[href="https://buchan.store/"]';
 const CLUB = 'a[href="https://buchan.store/pages/loyalty-program"]';
 const PRODUCT = (handle: string) => `https://buchan.store/products/${handle}`;
 

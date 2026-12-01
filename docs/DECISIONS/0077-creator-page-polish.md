@@ -10,6 +10,10 @@ changed: "Kein Tracking, keine Cookies", the sentence behind "Einstellungen", an
 footer. One row, "Einstellungen", the spacer, the place above the Linkyo bar and the owner's preview (item 2) stand.
 Removing the notice altogether still waits for F2.
 
+**Note (2026-12-01).** Point 5 still holds for the contact action. A link the page names for the bar (`barAction`,
+[0094](0094-creator-page-conversion.md), "The compact bar") shows its own short words from 360 px and its icon below,
+and the bar is solid, across the window, with the name as a button back to the top.
+
 **Context.** The audit (plan §2.5, §2.3) found four things that make a creator page look unfinished on a
 phone. The privacy notice covered 35–40 % of the first screen on every page with a player, although
 players already load only on a tap (C-05). The same visitor notice covered the owner's own preview in

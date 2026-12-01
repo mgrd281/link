@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { LINK_CODE, LINK_CODE_MAX, MAX_PROJECTS, PLATFORMS, PROJECT_SLUG, PROJECT_SLUG_MAX, PROJECT_SLUG_MIN, RESERVED_PROJECT_SLUGS, USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "./rules";
+import { BAR_ACTION_MAX, BAR_LABEL_MAX, LINK_CODE, LINK_CODE_MAX, MAX_PROJECTS, PLATFORMS, PROJECT_SLUG, PROJECT_SLUG_MAX, PROJECT_SLUG_MIN, RESERVED_PROJECT_SLUGS, USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "./rules";
 
 /**
  * Block schemas — shared by the editor, the renderer and the API (and mirrored in Swift).
@@ -158,6 +158,12 @@ export const blockSchema = z.discriminatedUnion("type", [
      * Latin letters, digits, "-" and "_". The page draws it as a chip with a copy button outside the link.
      */
     code: z.string().trim().min(1).max(LINK_CODE_MAX).regex(LINK_CODE).optional(),
+    /**
+     * The link's own short words for the page's compact bar ("Shop"), when the profile names it there
+     * (`profile.barAction`; ADR 0094): stored trimmed, 1–16 characters. Without them the bar shows the title.
+     * A value that does not parse is dropped on its own, so it never takes the link down.
+     */
+    barLabel: z.string().trim().min(1).max(BAR_LABEL_MAX).optional().catch(undefined),
     affiliate,
   }),
   base.extend({
@@ -487,6 +493,13 @@ export const profileSchema = z.object({
   aiFields: z.array(z.enum(AI_PROFILE_FIELDS)).max(3).optional(),
   /** Pause, search engines, search title and description (`visibilitySchema`). */
   visibility: visibilitySchema.optional().catch(undefined),
+  /**
+   * The link the page's compact bar offers once the hero has scrolled away (ADR 0094, audit item 21): the id of a
+   * link block on the page. Chosen, never guessed: a highlighted link is not promoted on its own. When it names no
+   * active link, the bar falls back to the contact block's action (`barLink`, `primaryAction`). A value that does
+   * not parse is dropped on its own.
+   */
+  barAction: z.string().trim().min(1).max(BAR_ACTION_MAX).optional().catch(undefined),
 });
 export type Profile = z.infer<typeof profileSchema>;
 

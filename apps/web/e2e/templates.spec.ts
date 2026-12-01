@@ -407,7 +407,7 @@ test.describe("apps and skills on example pages", () => {
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("MERVE30");
     // Screen readers hear it too (a polite live region in the button).
     await expect(page.getByText("Kopiert", { exact: true }).first()).toBeAttached();
-    // From the top: the compact bar fades in with the scroll, half-faded text is not a resting state.
+    // From the top: the compact bar is away there (it comes once the hero has gone by, ADR 0094).
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
@@ -427,7 +427,7 @@ test.describe("apps and skills on example pages", () => {
     await expect(card.getByRole("link", { name: "View on GitHub" })).toHaveAttribute("href", "https://example.com/arjun-mehta/brand-voice");
     // A collection is a repository, not a skill.
     await expect(page.getByRole("article").filter({ hasText: "Agent skills" }).getByText("Skill", { exact: true })).toHaveCount(0);
-    // From the top: the compact bar fades in with the scroll, half-faded text is not a resting state.
+    // From the top: the compact bar is away there (it comes once the hero has gone by, ADR 0094).
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);

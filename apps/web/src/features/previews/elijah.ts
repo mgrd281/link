@@ -89,7 +89,8 @@ interface Copy {
   stats: [string, string, string];
   statLabels: [string, string, string];
   heroAlt: string;
-  shop: { title: string; subtitle: string };
+  /** Shop's title, its second line, and its own words in the compact bar (`barLabel`, audit item 21). */
+  shop: { title: string; subtitle: string; bar: string };
   club: { title: string; subtitle: string };
   /** The five sections' own titles (Lookbook and About bring theirs with their block). */
   sections: { shop: string; videos: string; more: string };
@@ -118,7 +119,7 @@ const COPY: Record<Locale, Copy> = {
     stats: ["161.9K", "2.5M", "780K"],
     statLabels: ["Followers", "TikTok likes", "Brand followers"],
     heroAlt: "Elijah Buchan in a wet navy rain jacket on a beach at golden hour",
-    shop: { title: "Shop BUCHAN", subtitle: "buchan.store · Ships worldwide" },
+    shop: { title: "Shop BUCHAN", subtitle: "buchan.store · Ships worldwide", bar: "Shop" },
     club: { title: "10% off your first order", subtitle: "Join the free Members Club · code\u00A0WELCOME10" },
     sections: { shop: "Shop", videos: "Videos", more: "Contact & more" },
     products: ["Rain Jacket", "Bracelet", "Reversible Fleece", "Beanie"],
@@ -167,7 +168,7 @@ const COPY: Record<Locale, Copy> = {
     stats: ["161,9 Tsd.", "2,5 Mio.", "780 Tsd."],
     statLabels: ["Follower", "TikTok-Likes", "Marken-Follower"],
     heroAlt: "Elijah Buchan in einer nassen dunkelblauen Regenjacke am Strand im Abendlicht",
-    shop: { title: "Zum BUCHAN-Shop", subtitle: "buchan.store · Weltweiter Versand" },
+    shop: { title: "Zum BUCHAN-Shop", subtitle: "buchan.store · Weltweiter Versand", bar: "Shop" },
     club: { title: "10\u00A0% auf deine erste Bestellung", subtitle: "Gratis im Members Club · Code\u00A0WELCOME10" },
     sections: { shop: "Shop", videos: "Videos", more: "Kontakt & mehr" },
     products: ["Regenjacke", "Armband", "Wende-Fleece", "Wende-Beanie"],
@@ -216,7 +217,7 @@ const COPY: Record<Locale, Copy> = {
     stats: ["161.9 ألف", "2.5 مليون", "780 ألف"],
     statLabels: ["متابع", "إعجاب على TikTok", "متابع لـ BUCHAN"],
     heroAlt: "إيلايجا بوكان بسترة مطر كحلية مبللة على الشاطئ وقت الغروب",
-    shop: { title: "تسوّق من BUCHAN", subtitle: "\u200F\u2066buchan.store\u2069 · شحن إلى جميع أنحاء العالم" },
+    shop: { title: "تسوّق من BUCHAN", subtitle: "\u200F\u2066buchan.store\u2069 · شحن إلى جميع أنحاء العالم", bar: "تسوّق" },
     club: { title: "خصم 10% على طلبك الأول", subtitle: "انضم مجانًا إلى نادي الأعضاء · رمز الخصم\u00A0WELCOME10" },
     sections: { shop: "المتجر", videos: "فيديوهات", more: "تواصل والمزيد" },
     products: ["سترة المطر", "سوار", "فليس بوجهين", "قبعة بوجهين"],
@@ -335,7 +336,9 @@ function elijahPage(locale: Locale): Page {
         { platform: "youtube", url: YOUTUBE },
       ],
     },
-    { id: "shop", type: "link", visible: true, highlight: true, title: copy.shop.title, subtitle: copy.shop.subtitle, url: `${SHOP}/`, icon: "shop" },
+    // Shop is also the compact bar's action once the hero has gone (profile.barAction, ADR 0094 audit item 21), in its
+    // own short words there; the bar's button is named by the title.
+    { id: "shop", type: "link", visible: true, highlight: true, title: copy.shop.title, subtitle: copy.shop.subtitle, url: `${SHOP}/`, icon: "shop", barLabel: copy.shop.bar },
     // The shop's loyalty programme: free, and its first tier gives 10 % off the first order (WELCOME10).
     // The code is also a chip under the button, to copy in one tap: the page's one lime element (ADR 0094).
     { id: "club", type: "link", visible: true, highlight: false, title: copy.club.title, subtitle: copy.club.subtitle, url: `${SHOP}/pages/loyalty-program`, icon: "gift", code: "WELCOME10" },
@@ -454,6 +457,8 @@ function elijahPage(locale: Locale): Page {
       ],
       verified: true,
       locale,
+      // The bar offers Shop from the first scroll past the hero to the page's end (audit item 21).
+      barAction: "shop",
     },
     blocks,
   };

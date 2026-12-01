@@ -366,7 +366,7 @@ for (const locale of ["de", "ar"] as const) {
       expect(rect.height).toBeGreaterThanOrEqual(44);
       // Nothing in the bar is cut short: the name and a visible label show in full.
       const cut = await page.locator(".poster-bar").evaluate((bar) =>
-        Array.from(bar.querySelectorAll("p, a span"))
+        Array.from(bar.querySelectorAll("button > span, a span"))
           .filter((element) => element.getClientRects().length > 0 && element.clientWidth > 1)
           .filter((element) => element.scrollWidth > element.clientWidth)
           .map((element) => element.textContent),

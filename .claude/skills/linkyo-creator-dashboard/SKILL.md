@@ -161,7 +161,9 @@ The schema in `packages/blocks/src/schema.ts` (with a test there), the edit form
 fields go under "More options"), its label and hint in `app.fields.*` and, when the schema's own problem would read
 "Please check this field", a message of its own in `app.errors.*` mapped in `validate.ts`, all in de, en and ar.
 The AI plan (`ai-plan.ts`) mirrors a field only when the AI should write it, with the next plan and prompt versions
-(a link's `code` is not mirrored: ADR 0094).
+(a link's `code` is not mirrored: ADR 0094). Two fields have no control yet: the compact bar's link (`profile.barAction`)
+and a link's short words for it (`barLabel`); the team sets them on prepared pages, every form keeps them, and their
+editor (a switch in the link's sheet, one undo step for both) is ADR 0094's follow-up.
 
 ## Acceptance for a dashboard change
 

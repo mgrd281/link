@@ -71,6 +71,20 @@ and motion as layout options).
   profiles' row. The compact bar is a named region (`creator.quickAccess`).
 - The column's ambient glow asks for `mediaSizes.ambient` (96 px); a canvas page has none.
 
+## The compact bar (ADR 0094)
+
+- `PosterBar` (`poster/hero.tsx`) is solid (`bg-creator-bg`, a hairline), a child of the page's root (out of the column,
+  across the window; its row the column, from layout.work the canvas). Never glass, never tied to the scroll:
+  `BarRevealIsland` (`poster/bar-island.tsx`) sets `data-bar-shown` from an IntersectionObserver on the hero and its end
+  (`[data-poster-sentinel]`), and `poster-bar` in globals.css fades it in over a fixed time. A new hero keeps that end
+  marker after everything it shows.
+- Its start is one button back to the top (avatar and name, `BarTopIsland`); its action is the link the profile names
+  (`barAction`, `barLink`; the link's own short words `barLabel`, named by its title; the icon below `@phone`), else the
+  contact action. Never promote a link on your own.
+- A page in the window marks the bar `data-poster-bar`, which keeps `scroll-padding-block-start` for it; the privacy bar
+  and Linkyo's dock keep the foot (globals.css). Anything new that sticks to the top or the foot of a creator page needs
+  its band there too, and `e2e/focus-not-obscured-app.spec.ts` walks the page with Tab to prove nothing focused hides.
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

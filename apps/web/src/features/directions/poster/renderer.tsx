@@ -1,5 +1,5 @@
 import { hasImage, isBlockActive, type Block, type BlockOf, type Page, type Profile } from "@linkyo/blocks";
-import { coverImage, coverMode, primaryAction } from "@linkyo/blocks/project";
+import { barLink, coverImage, coverMode, primaryAction } from "@linkyo/blocks/project";
 import { FEATURED_PROJECTS } from "@linkyo/blocks/rules";
 import type { CreatorButtonStyle } from "@linkyo/tokens";
 import type { CreatorLayout, HeadingStyle, ResolvedCreatorTheme } from "@linkyo/tokens/creator";
@@ -203,6 +203,9 @@ export function PosterRenderer({
   // The page's one primary action comes from its contact block and from nowhere else.
   const primary = primaryAction(blocks, now);
   const contact = primary ? blocks.find((block): block is BlockOf<"contact"> => block.type === "contact") : undefined;
+  // What the compact bar offers once the hero has gone (ADR 0094, audit item 21): the link the profile names
+  // (`barAction`), else the contact block's action. Chosen, never guessed.
+  const barAction = barLink(blocks, profile.barAction, now);
   // What the portfolio's blocks need to know about their page.
   const runs = grouped.flatMap((section) => section.items).filter((item) => item.kind === "projects");
   // The plate hero (Werkbogen) and the title block (Grundriss) open with the first project of the first
@@ -420,16 +423,25 @@ export function PosterRenderer({
       // dark templates); Linkyo's own chrome inside (`data-theme`) keeps its ring.
       className={cn("poster-scope @container relative isolate overflow-clip bg-creator-bg font-creator-body text-creator-fg [--color-focus:var(--creator-accent-text)]", preview ? "min-h-full" : "min-h-dvh")}
     >
-      {/* Wide screens: the portrait becomes a soft ambient glow behind the column. Decorative. */}
-      {ambient && !desk ? (
-        // A canvas page never has the glow (ADR 0094, audit item 31): on tablets it read as a grey halo, a shadow
-        // on a page that has none, and from layout.work the photo itself stands beside the words. The glow is
-        // blurred far beyond any detail, so it asks for the smallest picture (`mediaSizes.ambient`).
-        <div aria-hidden className="absolute inset-x-0 top-0 hidden h-dvh overflow-hidden opacity-secondary @prose:block">
-          <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.ambient} className={cn("scale-lift blur-ambient", layout.hero === "mono" && "grayscale")} />
-          <div className="absolute inset-0 bg-linear-to-b from-transparent to-creator-bg" />
-        </div>
-      ) : null}
+      {/* One slot for the glow and the compact bar, so the parts after them keep their places in React's tree (and
+          their ids): a template without the bar (Laufbahn) renders as it did. */}
+      <>
+        {/* Wide screens: the portrait becomes a soft ambient glow behind the column. Decorative. */}
+        {ambient && !desk ? (
+          // A canvas page never has the glow (ADR 0094, audit item 31): on tablets it read as a grey halo, a shadow
+          // on a page that has none, and from layout.work the photo itself stands beside the words. The glow is
+          // blurred far beyond any detail, so it asks for the smallest picture (`mediaSizes.ambient`).
+          <div aria-hidden className="absolute inset-x-0 top-0 hidden h-dvh overflow-hidden opacity-secondary @prose:block">
+            <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.ambient} className={cn("scale-lift blur-ambient", layout.hero === "mono" && "grayscale")} />
+            <div className="absolute inset-0 bg-linear-to-b from-transparent to-creator-bg" />
+          </div>
+        ) : null}
+        {/* The compact bar, across the window (ADR 0094, audit item 21): out of the column, so its hairline runs from
+            edge to edge; its row keeps to the page's column. Laufbahn draws its own (SignpostedBody). */}
+        {signposted ? null : (
+          <PosterBar profile={profile} link={barAction} primary={primary} primaryBlock={contact?.id} wide={canvas || desk} page={!preview} />
+        )}
+      </>
       {/* Aura: the page's colors drift slowly along the page, behind frosted cards. Decorative. */}
       {layout.backdrop === "aurora" ? (
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -504,7 +516,6 @@ export function PosterRenderer({
           />
         ) : (
           <>
-            <PosterBar profile={profile} primary={primary} primaryBlock={contact?.id} />
             {/* A canvas page, and a hero that opens with actions, set the hero inside <main>. */}
             {inMain ? null : hero}
             {/* Marks the end of the hero: the Linkyo bar slides in once this has scrolled up. */}
