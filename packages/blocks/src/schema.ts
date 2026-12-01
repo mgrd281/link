@@ -1,6 +1,30 @@
 import { z } from "zod";
 
-import { BAR_ACTION_MAX, BAR_LABEL_MAX, LINK_CODE, LINK_CODE_MAX, MAX_PROJECTS, SECTION_ACTION_LABEL_MAX, PLATFORMS, PROJECT_SLUG, PROJECT_SLUG_MAX, PROJECT_SLUG_MIN, RESERVED_PROJECT_SLUGS, USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "./rules";
+import {
+  AGE_BANDS,
+  BAR_ACTION_MAX,
+  BAR_LABEL_MAX,
+  CURRENCIES,
+  KIT_EMAIL,
+  KIT_EMAIL_MAX,
+  LINK_CODE,
+  LINK_CODE_MAX,
+  MAX_PROJECTS,
+  MEDIA_KIT_EXTRAS,
+  MEDIA_KIT_LIMITS,
+  MEDIA_KIT_METRICS,
+  MEDIA_KIT_PLATFORMS,
+  SECTION_ACTION_LABEL_MAX,
+  PLATFORMS,
+  PROJECT_SLUG,
+  PROJECT_SLUG_MAX,
+  PROJECT_SLUG_MIN,
+  RESERVED_PROJECT_SLUGS,
+  USERNAME_MAX,
+  USERNAME_MIN,
+  USERNAME_PATTERN,
+  VAT_NOTES,
+} from "./rules";
 
 /**
  * Block schemas — shared by the editor, the renderer and the API (and mirrored in Swift).
@@ -267,7 +291,7 @@ export const blockSchema = z.discriminatedUnion("type", [
     type: z.literal("product"),
     title: z.string().min(1).max(120),
     price: z.number().nonnegative(),
-    currency: z.enum(["EUR", "USD", "GBP", "CHF"]),
+    currency: z.enum(CURRENCIES),
     url,
     image,
     affiliate,
@@ -498,6 +522,170 @@ export const visibilitySchema = z.object({
 });
 export type Visibility = z.infer<typeof visibilitySchema>;
 
+// ─── The media kit (ADR 0095) ─────────────────────────────────────────────────────────────────
+
+/** An address a kit links to: http(s) only (a profile, a piece of work), never mailto or javascript. */
+const kitUrl = z.url({ protocol: /^https?$/ }).max(MEDIA_KIT_LIMITS.url);
+const kitId = z.string().min(1).max(64);
+const count = z.number().int().min(0).max(MEDIA_KIT_LIMITS.count);
+const percent = z.number().min(0).max(100);
+
+/** The entries of `raw` that parse, without later duplicates (by `key`), at most `max`. */
+function parsedEntries<T extends z.ZodType>(raw: readonly unknown[], item: T, max: number, key?: (value: z.output<T>) => string): z.output<T>[] {
+  const seen = new Set<string>();
+  return raw
+    .flatMap((entry) => {
+      const parsed = item.safeParse(entry);
+      if (!parsed.success) return [];
+      const k = key?.(parsed.data);
+      if (k !== undefined) {
+        if (seen.has(k)) return [];
+        seen.add(k);
+      }
+      return [parsed.data];
+    })
+    .slice(0, max);
+}
+
+/** A list whose bad entries drop themselves; later duplicates (by `key`) drop; a longer list keeps its first `max`. Not a list: absent. */
+function lenientList<T extends z.ZodType>(item: T, max: number, key?: (value: z.output<T>) => string) {
+  return z
+    .array(z.unknown())
+    .transform((raw): z.output<T>[] => parsedEntries(raw, item, max, key))
+    .optional()
+    .catch(undefined);
+}
+
+/** As `lenientList`, and dropped whole when its shares add up to more than 100.5 (a typing slip, not a rounding); empty: absent. */
+function shareList<T extends z.ZodType<{ share: number }>>(item: T, max: number, key: (value: z.output<T>) => string) {
+  return z
+    .array(z.unknown())
+    .transform((raw): z.output<T>[] | undefined => {
+      const list = parsedEntries(raw, item, max, key);
+      const sum = list.reduce((total, entry) => total + entry.share, 0);
+      return list.length === 0 || sum > 100.5 ? undefined : list;
+    })
+    .optional()
+    .catch(undefined);
+}
+
+/** One account in the kit's reach: the creator's own, or one they speak for (`group`, a brand they founded). */
+export const mediaKitReachSchema = z.object({
+  id: kitId,
+  platform: z.enum(MEDIA_KIT_PLATFORMS),
+  /** As the platform shows it ("@elijah_buchan"). */
+  handle: z.string().trim().min(1).max(MEDIA_KIT_LIMITS.handle),
+  /** The profile, where the number can be checked. */
+  url: kitUrl.optional(),
+  /** Accounts that are not the creator's own (a brand they founded): "BUCHAN". Ungrouped accounts are the creator's. */
+  group: z.string().trim().min(1).max(MEDIA_KIT_LIMITS.group).optional(),
+  metric: z.enum(MEDIA_KIT_METRICS),
+  /** Absent: not filled in yet. Never shown publicly. Always the creator's own figure: Linkyo never computes one. */
+  value: count.optional(),
+  /** A second number of the same account ("2.5M likes"). */
+  extra: z.object({ metric: z.enum(MEDIA_KIT_EXTRAS), value: count }).optional(),
+  /** A short line under the number. */
+  note: z.string().trim().min(1).max(MEDIA_KIT_LIMITS.note).optional(),
+});
+export type MediaKitReach = z.infer<typeof mediaKitReachSchema>;
+
+/** A past collaboration: the brand or partner, what it was, the year, and where the work can be seen. */
+export const mediaKitCollabSchema = z.object({
+  id: kitId,
+  brand: z.string().trim().min(1).max(MEDIA_KIT_LIMITS.brand),
+  work: z.string().trim().min(1).max(MEDIA_KIT_LIMITS.collabWork).optional(),
+  year: year.optional(),
+  /** Proof of the work (a video, a post, a press article). */
+  url: kitUrl.optional(),
+});
+export type MediaKitCollab = z.infer<typeof mediaKitCollabSchema>;
+
+/** A service a brand can book. */
+export const mediaKitOfferSchema = z.object({
+  id: kitId,
+  title: z.string().trim().min(1).max(MEDIA_KIT_LIMITS.offerTitle),
+  detail: z.string().trim().min(1).max(MEDIA_KIT_LIMITS.offerDetail).optional(),
+  /** "from {from}" in the kit's currency, whole units; absent: on request. A rate not shown is never stored. */
+  from: z.number().int().min(0).max(MEDIA_KIT_LIMITS.amount).optional(),
+});
+export type MediaKitOffer = z.infer<typeof mediaKitOfferSchema>;
+
+/**
+ * Audience facts, copied by the creator from a platform's own statistics, with their source and date. Each
+ * part drops on its own: a list whose shares add up to more than 100 %, and women and men together over 100 %.
+ */
+export const mediaKitAudienceSchema = z
+  .object({
+    platform: z.enum(MEDIA_KIT_PLATFORMS).optional().catch(undefined),
+    asOf: z.iso.date().optional().catch(undefined),
+    /** ISO 3166-1 alpha-2 codes. */
+    countries: shareList(z.object({ code: z.string().regex(/^[A-Z]{2}$/), share: percent }), MEDIA_KIT_LIMITS.countries, (country) => country.code),
+    ages: shareList(z.object({ band: z.enum(AGE_BANDS), share: percent }), AGE_BANDS.length, (age) => age.band),
+    women: percent.optional().catch(undefined),
+    men: percent.optional().catch(undefined),
+    engagement: percent.optional().catch(undefined),
+  })
+  .transform((audience): typeof audience => {
+    if (audience.women === undefined || audience.men === undefined || audience.women + audience.men <= 100.5) return audience;
+    const { women: _women, men: _men, ...rest } = audience;
+    return rest;
+  });
+export type MediaKitAudience = z.infer<typeof mediaKitAudienceSchema>;
+
+/** A piece of work shown in the kit, by reference: a block on the page, never a copy of it. */
+export const mediaKitWorkSchema = z.object({
+  /** A block id on the page: video, shorts, project or card. Unknown or inactive ids are ignored. */
+  block: z.string().min(1).max(BAR_ACTION_MAX),
+  /** In a shorts block: the address of the one item meant. */
+  item: kitUrl.optional(),
+});
+export type MediaKitWork = z.infer<typeof mediaKitWorkSchema>;
+
+/**
+ * The media kit for brands (ADR 0095): a page of its own at /<username>/media-kit, in the page's look, with the
+ * creator's reach, past collaborations, selected work, services and business contact. Settings and the creator's
+ * own figures live here; the photo, name, bio, videos and projects are read from the page, never copied.
+ * Every part is tolerant: a bad entry of a list drops itself, a bad field drops itself, and a kit that is not
+ * an object drops the kit, so nothing here can fail the profile (which would take the whole page down).
+ * Absent is the default everywhere (`storedKit`, ./media-kit, stores only what differs from it).
+ */
+export const mediaKitSchema = z.object({
+  /** Shown to visitors. Absent: off. A handover drops it, an import never sets it: only the owner switches it on. */
+  on: z.boolean().optional().catch(undefined),
+  /** Absent: the page's footer links to the kit. */
+  footerLink: z.boolean().optional().catch(undefined),
+  /** Absent: the cover repeats the page's own headline numbers (`profile.stats`). */
+  headline: z.boolean().optional().catch(undefined),
+  /** The kit's introduction for brands. Absent or empty: the bio. */
+  intro: z.string().trim().max(MEDIA_KIT_LIMITS.intro).optional().catch(undefined),
+  topics: lenientList(z.string().trim().min(1).max(MEDIA_KIT_LIMITS.topic), MEDIA_KIT_LIMITS.topics, (topic) => topic.toLowerCase()),
+  /** ISO 639-1 codes of the languages the creator makes content in. */
+  languages: lenientList(z.string().regex(/^[a-z]{2}$/), MEDIA_KIT_LIMITS.languages, (language) => language),
+  /** The day the reach numbers were last changed (Berlin). */
+  reachAsOf: z.iso.date().optional().catch(undefined),
+  reach: lenientList(mediaKitReachSchema, MEDIA_KIT_LIMITS.reach, (account) => account.id),
+  audience: mediaKitAudienceSchema.optional().catch(undefined),
+  collabs: lenientList(mediaKitCollabSchema, MEDIA_KIT_LIMITS.collabs, (collab) => collab.id),
+  work: lenientList(mediaKitWorkSchema, MEDIA_KIT_LIMITS.work, (work) => `${work.block} ${work.item ?? ""}`),
+  offers: lenientList(mediaKitOfferSchema, MEDIA_KIT_LIMITS.offers, (offer) => offer.id),
+  /** Absent: EUR. */
+  currency: z.enum(CURRENCIES).optional().catch(undefined),
+  /** Absent: prices plus VAT. */
+  vat: z.enum(VAT_NOTES).optional().catch(undefined),
+  /** The id of a quotes block on the page, shown as the kit's testimonials. */
+  quotes: z.string().min(1).max(BAR_ACTION_MAX).optional().catch(undefined),
+  /** The business e-mail. Absent: the page's own (`kitEmail`, ./media-kit). */
+  email: z.email({ pattern: KIT_EMAIL }).max(KIT_EMAIL_MAX).optional().catch(undefined),
+  /** "Bookings via {agency}". */
+  representedBy: z.string().trim().max(MEDIA_KIT_LIMITS.represented).optional().catch(undefined),
+  /** The reply time, in the creator's words. */
+  reply: z.string().trim().max(MEDIA_KIT_LIMITS.reply).optional().catch(undefined),
+  /** Availability, in the creator's words ("Booking for March 2027"), shown until `statusUntil`. */
+  status: z.string().trim().max(MEDIA_KIT_LIMITS.status).optional().catch(undefined),
+  statusUntil: z.iso.date().optional().catch(undefined),
+});
+export type MediaKit = z.infer<typeof mediaKitSchema>;
+
 export const profileSchema = z.object({
   username: z.string().min(USERNAME_MIN).max(USERNAME_MAX).regex(USERNAME_PATTERN, "lowercase letters, numbers and dashes"),
   displayName: z.string().min(1).max(60),
@@ -531,20 +719,25 @@ export const profileSchema = z.object({
    * not parse is dropped on its own.
    */
   barAction: z.string().trim().min(1).max(BAR_ACTION_MAX).optional().catch(undefined),
+  /** The media kit for brands (ADR 0095): settings and the creator's own figures. Dropped on its own when it does not parse. */
+  mediaKit: mediaKitSchema.optional().catch(undefined),
 });
 export type Profile = z.infer<typeof profileSchema>;
 
 /**
  * The page rules (at most 24 projects, every project address distinct and not reserved, one contact
- * block) guard examples, imports and tests. They do not repair: whoever builds a page (the editor's
- * "Duplicate", the welcome flow, the AI mapper) fixes duplicates before it parses, because one failed
- * parse there loses a whole draft. Saved pages are read block by block and never pass through here.
+ * block, no block id in the profile's own ids) guard examples, imports and tests. They do not repair:
+ * whoever builds a page (the editor's "Duplicate", the welcome flow, the AI mapper) fixes duplicates
+ * before it parses, because one failed parse there loses a whole draft. Saved pages are read block by
+ * block and never pass through here.
  */
 export const pageSchema = z.object({ profile: profileSchema, blocks: z.array(blockSchema).max(200) }).superRefine((page, context) => {
   let projects = 0;
   let contacts = 0;
   const taken = new Set<string>();
   page.blocks.forEach((block, index) => {
+    // "profile.mediaKit" names the media kit where the team hides content (moderation, ADR 0095): no block may share it.
+    if (block.id.startsWith("profile.")) context.addIssue({ code: "custom", path: ["blocks", index, "id"], message: "this id is reserved" });
     if (block.type === "contact") {
       contacts += 1;
       if (contacts > 1) context.addIssue({ code: "custom", path: ["blocks", index], message: "a page has one contact block" });

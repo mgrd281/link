@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DOCUMENT_SEGMENTS, MAX_PROJECTS, PROJECT_SLUG_MAX, RESERVED_PROJECT_SLUGS, isProjectSlug } from "../src/rules";
+import { DOCUMENT_SEGMENTS, isMediaKitSegment, MAX_PROJECTS, MEDIA_KIT_ALIASES, MEDIA_KIT_SEGMENT, PROJECT_SLUG_MAX, RESERVED_PROJECT_SLUGS, isProjectSlug } from "../src/rules";
 import { blockSchema, CODE_LANGS, pageSchema } from "../src/schema";
 
 const profile = { username: "mats", displayName: "Mats Brandt", bio: "", avatar: { src: "none:", alt: "" }, locale: "de" as const };
@@ -175,6 +175,19 @@ describe("page rules", () => {
       expect(RESERVED_PROJECT_SLUGS.has(slug), slug).toBe(true);
       expect(isProjectSlug(slug), slug).toBe(false);
     }
+  });
+
+  it("keep the media kit's address and the words people type for it free of projects (ADR 0095)", () => {
+    expect(MEDIA_KIT_SEGMENT).toBe("media-kit");
+    expect([...MEDIA_KIT_ALIASES]).toEqual(["kit", "mediakit", "press-kit", "presskit", "presse", "pressemappe"]);
+    for (const slug of [MEDIA_KIT_SEGMENT, ...MEDIA_KIT_ALIASES]) {
+      expect(RESERVED_PROJECT_SLUGS.has(slug), slug).toBe(true);
+      expect(isProjectSlug(slug), slug).toBe(false);
+      expect(pageOk([project({ slug })]), slug).toBe(false);
+    }
+    expect(isProjectSlug("media-kit")).toBe(false);
+    expect(isMediaKitSegment("media-kit")).toBe(true);
+    expect(isMediaKitSegment("kit")).toBe(false);
   });
 
   it("refuse a reserved address", () => {

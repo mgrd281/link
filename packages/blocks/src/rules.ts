@@ -88,6 +88,8 @@ export const RESERVED_PROJECT_SLUGS = new Set([
   "privacy", "datenschutz", "legal", "report", "melden",
   // The application documents (`DOCUMENT_SEGMENTS`) and the words people may try for them.
   "letter", "application", "lebenslauf", "anschreiben", "bewerbung", "unterlagen",
+  // The media kit (`MEDIA_KIT_SEGMENT`, ADR 0095) and the words people type for it (`MEDIA_KIT_ALIASES`).
+  "media-kit", "kit", "mediakit", "press-kit", "presskit", "presse", "pressemappe",
 ]);
 export const isProjectSlug = (value: string): boolean =>
   value.length >= PROJECT_SLUG_MIN && value.length <= PROJECT_SLUG_MAX && PROJECT_SLUG.test(value) && !RESERVED_PROJECT_SLUGS.has(value);
@@ -123,3 +125,89 @@ export const SECTION_ACTION_LABEL_MAX = 40;
 export const DOCUMENT_SEGMENTS = { cv: "cv", letter: "letter", application: "application" } as const;
 export type DocumentSegment = (typeof DOCUMENT_SEGMENTS)[keyof typeof DOCUMENT_SEGMENTS];
 export const isDocumentSegment = (value: string): value is DocumentSegment => (Object.values(DOCUMENT_SEGMENTS) as string[]).includes(value);
+
+// ─── The media kit (ADR 0095) ─────────────────────────────────────────────────────────────────
+
+/** The media kit's address part: /<username>/media-kit (ADR 0095). Undotted: the proxy skips dotted paths. */
+export const MEDIA_KIT_SEGMENT = "media-kit";
+export const isMediaKitSegment = (value: string): boolean => value === MEDIA_KIT_SEGMENT;
+/**
+ * Words people type for it: each answers with a permanent redirect to /<username>/media-kit
+ * (apps/web/src/lib/creator-path.ts). Each is a reserved project address (above), as the kit's own is.
+ */
+export const MEDIA_KIT_ALIASES: ReadonlySet<string> = new Set(["kit", "mediakit", "press-kit", "presskit", "presse", "pressemappe"]);
+
+type PlatformId = (typeof PLATFORMS)[number];
+
+/** Platforms whose public profile shows an audience number: the accounts a kit's reach can list. */
+export const MEDIA_KIT_PLATFORMS = [
+  "instagram",
+  "tiktok",
+  "youtube",
+  "twitch",
+  "kick",
+  "x",
+  "threads",
+  "bluesky",
+  "facebook",
+  "linkedin",
+  "spotify",
+  "soundcloud",
+  "telegram",
+  "github",
+] as const satisfies readonly PlatformId[];
+export type MediaKitPlatform = (typeof MEDIA_KIT_PLATFORMS)[number];
+export const isMediaKitPlatform = (value: string): value is MediaKitPlatform => (MEDIA_KIT_PLATFORMS as readonly string[]).includes(value);
+
+/** What a reach number counts, and what its optional second number counts. */
+export const MEDIA_KIT_METRICS = ["followers", "subscribers", "listeners"] as const;
+export type MediaKitMetric = (typeof MEDIA_KIT_METRICS)[number];
+export const MEDIA_KIT_EXTRAS = ["likes", "views"] as const;
+
+/** The audience's age bands, youngest first (the order the kit draws them in). */
+export const AGE_BANDS = ["13-17", "18-24", "25-34", "35-44", "45-54", "55+"] as const;
+/** The currencies a price can be in: a product's, and the media kit's services. */
+export const CURRENCIES = ["EUR", "USD", "GBP", "CHF"] as const;
+/** How a kit's prices stand to VAT: plus VAT, including it, or none charged (a small business). Absent means "plus". */
+export const VAT_NOTES = ["plus", "incl", "none"] as const;
+
+/** How much a media kit holds, and how long each of its texts may be. */
+export const MEDIA_KIT_LIMITS = {
+  reach: 8,
+  collabs: 12,
+  offers: 6,
+  work: 8,
+  topics: 5,
+  countries: 5,
+  languages: 4,
+  intro: 280,
+  handle: 40,
+  group: 32,
+  note: 32,
+  brand: 80,
+  collabWork: 80,
+  offerTitle: 60,
+  offerDetail: 140,
+  reply: 80,
+  status: 40,
+  topic: 24,
+  represented: 60,
+  url: 2048,
+  amount: 1_000_000,
+  count: 10_000_000_000,
+} as const;
+
+/** What a platform's audience is called: subscribers on YouTube and Telegram, monthly listeners on Spotify, else followers. */
+export const defaultMetric = (platform: PlatformId): MediaKitMetric =>
+  platform === "youtube" || platform === "telegram" ? "subscribers" : platform === "spotify" ? "listeners" : "followers";
+
+/** How many days after `reachAsOf` the dashboard asks for fresh numbers. */
+export const MEDIA_KIT_STALE_DAYS = 90;
+
+/**
+ * A business e-mail a kit can show and write to: at most 254 characters, in this form (Zod's own e-mail
+ * pattern, named here so the schema and the browser-side `kitEmail` test the very same thing).
+ */
+export const KIT_EMAIL = /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
+export const KIT_EMAIL_MAX = 254;
+export const isKitEmail = (value: string): boolean => value.length <= KIT_EMAIL_MAX && KIT_EMAIL.test(value);
