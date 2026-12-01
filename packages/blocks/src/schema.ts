@@ -210,7 +210,23 @@ export const blockSchema = z.discriminatedUnion("type", [
   base.extend({
     type: z.literal("shorts"),
     title: z.string().max(80).optional(),
-    items: z.array(z.object({ title: z.string().max(120), url, poster: image, views: z.number().int().nonnegative().optional() })).min(1).max(12),
+    items: z
+      .array(
+        z.object({
+          title: z.string().max(120),
+          url,
+          poster: image,
+          views: z.number().int().nonnegative().optional(),
+          /**
+           * The creator's own clip (ADR 0094): a short silent loop served by Linkyo ("sample:motion-<key>"), which
+           * plays in its place, muted and looped, where the short would load its platform's player. The poster is
+           * its first frame, and `url` is where its words lead (the product it shows).
+           */
+          motion: z.object({ src: z.string().min(1).max(2048) }).optional(),
+        }),
+      )
+      .min(1)
+      .max(12),
   }),
   base.extend({
     type: z.literal("music"),

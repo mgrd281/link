@@ -7,6 +7,9 @@ import exBakery from "@/assets/examples/ex-bakery.jpg";
 import exBank from "@/assets/examples/ex-bank.jpg";
 import exBarber from "@/assets/examples/ex-barber.jpg";
 import exCare from "@/assets/examples/ex-care.jpg";
+import exClipBuchanFleece from "@/assets/examples/ex-clip-buchan-fleece.jpg";
+import exClipBuchanPuffer from "@/assets/examples/ex-clip-buchan-puffer.jpg";
+import exClipBuchanRain from "@/assets/examples/ex-clip-buchan-rain.jpg";
 import exComedian from "@/assets/examples/ex-comedian.jpg";
 import exCouncillor from "@/assets/examples/ex-councillor.jpg";
 import exDentist from "@/assets/examples/ex-dentist.jpg";
@@ -273,6 +276,10 @@ export const exampleMedia = {
   "sample:ex-bank": exBank,
   "sample:ex-barber": exBarber,
   "sample:ex-care": exCare,
+  // The first frames of BUCHAN's own shop clips on Elijah Buchan's preview (/media/motion/buchan-*.mp4).
+  "sample:ex-clip-buchan-fleece": exClipBuchanFleece,
+  "sample:ex-clip-buchan-puffer": exClipBuchanPuffer,
+  "sample:ex-clip-buchan-rain": exClipBuchanRain,
   "sample:ex-comedian": exComedian,
   "sample:ex-councillor": exCouncillor,
   "sample:ex-dentist": exDentist,

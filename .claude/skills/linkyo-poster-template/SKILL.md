@@ -55,7 +55,8 @@ and motion as layout options).
   `previewFooterLinks` under `/p`); without links the footer leads to the same pages on its own origin. Never an
   in-page `#…` that names nothing.
 - A creator's own second line on a link button takes two lines (`line-clamp-2`); only the address Linkyo writes is
-  `truncate`. A link's `code` is drawn by `LinkCode` (`poster/link-code.tsx`) under the button, in its middle, outside the `<a>`:
+  `truncate`. A short with `motion` (the creator's own clip, ADR 0094) is drawn by `ShortsRail` as a silent loop over its
+  first frame (`HeroMotion`) with its words as a link to `url`, never a player. A link's `code` is drawn by `LinkCode` (`poster/link-code.tsx`) under the button, in its middle, outside the `<a>`:
   never put a control inside a link. It is the spot's place (`bg-creator-spot` + `text-creator-spot-fg` +
   `border-creator-line-strong`).
 

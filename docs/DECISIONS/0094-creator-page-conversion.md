@@ -866,3 +866,15 @@ A second look the same day changed four more things:
   row after a hairline.
 - **The Videos section ends without an action.** His channel moved to Contact & more as a link of its own ("My
   YouTube" · "Vlogs · @elijahbuchan", after BUCHAN's accounts). Shop keeps "All products".
+
+A fourth change the same day: **BUCHAN's own clips in Shop.** The founder sent three of the shop's product videos
+(buchan.store): water bringing out the print on the pink rain jacket and on the brown puffer, and the reversible fleece
+turned to its waterproof side. They stand in a row under the rain card. To carry them, a short in a `shorts` block may
+now hold `motion: { src }`, the creator's own clip: it plays in its place as the hero's moving picture does
+(`HeroMotion`: muted, looped, only while in view, still for reduced motion and data saver, a button that pauses it),
+over its first frame, and its words become a link to `url` (the product it shows), in the link colour. It never loads a
+platform's player, so the privacy notice does not count it. A row whose shorts are all own clips is named "Clips"
+(`creator.clips`). The files are re-encoded without sound (0.4 to 0.7 MB), the fleece cut before the shop's English
+lettering, and served from `/media/motion/buchan-*.mp4` like every sample clip; their first frames are sample pictures
+(`sample:ex-clip-buchan-*`), credited in `src/assets/examples/CREDITS.md`. Follow-up: the dashboard's shorts editor
+has no field for an own clip yet (a creator's upload would go to Storage, as the hero's clip will).

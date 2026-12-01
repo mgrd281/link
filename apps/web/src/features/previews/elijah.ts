@@ -102,6 +102,8 @@ interface Copy {
   shipping: string;
   /** The rain card, and the name of the jacket it sells (its product block, shown in the card; audit item 8). */
   rain: { title: string; description: string; alt: string; product: string };
+  /** BUCHAN's own shop clips under the rain card: what each link says, and what its first frame shows. */
+  clips: { titles: [string, string, string]; alts: [string, string, string] };
   lookbook: string;
   lookbookAlts: [string, string, string, string, string];
   videos: [string, string, string, string];
@@ -136,6 +138,14 @@ const COPY: Record<Locale, Copy> = {
       "The black Reversible Beanie with the “buchan” lettering",
     ],
     shipping: "Free shipping from €150 · ships worldwide",
+    clips: {
+      titles: ["Pink Rain Jacket in the rain", "Brown Puffer in the rain", "Reversible Fleece, both sides"],
+      alts: [
+        "Video: water poured over the pink BUCHAN rain jacket brings out its cheetah print",
+        "Video: water poured over the brown BUCHAN puffer brings out its cheetah print",
+        "Video: a woman turns the BUCHAN Reversible Fleece from its beige fleece side to its black waterproof side",
+      ],
+    },
     rain: {
       title: "It looks plain. Until it rains.",
       description: "Our best-known piece: the cheetah print only shows in the rain. Waterproof to 7,000\u00A0mm.",
@@ -188,6 +198,14 @@ const COPY: Record<Locale, Copy> = {
       "Die schwarze Wende-Beanie mit dem Schriftzug „buchan“",
     ],
     shipping: "Preise inkl. MwSt. · Versandkostenfrei ab 150\u00A0€ · Weltweiter Versand · Shop auf Englisch",
+    clips: {
+      titles: ["Rosa Regenjacke im Regen", "Braune Pufferjacke im Regen", "Wende-Fleece, beide Seiten"],
+      alts: [
+        "Video: Wasser auf der rosa BUCHAN-Regenjacke bringt ihr Cheetah-Muster hervor",
+        "Video: Wasser auf der braunen BUCHAN-Pufferjacke bringt ihr Cheetah-Muster hervor",
+        "Video: Eine Frau wendet das BUCHAN-Wende-Fleece von der beigen Fleeceseite auf die schwarze, wasserdichte Seite",
+      ],
+    },
     rain: {
       title: "Sieht schlicht aus. Bis es regnet.",
       description: "Unser bekanntestes Stück: Das Cheetah-Muster zeigt sich erst im Regen. Wasserdicht bis 7.000\u00A0mm.",
@@ -240,6 +258,14 @@ const COPY: Record<Locale, Copy> = {
       "القبعة السوداء ذات الوجهين وعليها كلمة «buchan»",
     ],
     shipping: "شحن مجاني للطلبات من \u2066150\u00A0€\u2069 · شحن لكل العالم · المتجر بالإنجليزية",
+    clips: {
+      titles: ["سترة المطر الوردية تحت المطر", "البافر البني تحت المطر", "فليس بوجهين: وجه مقاوم للماء"],
+      alts: [
+        "فيديو: الماء على سترة المطر الوردية من BUCHAN يُظهر نقش الفهد عليها",
+        "فيديو: الماء على جاكيت البافر البني من BUCHAN يُظهر نقش الفهد عليه",
+        "فيديو: امرأة تقلب فليس BUCHAN من وجهه البيج إلى وجهه الأسود المقاوم للماء",
+      ],
+    },
     rain: {
       title: "تبدو بسيطة. حتى تمطر.",
       description: "أشهر قطعة لدينا: نقش الفهد لا يظهر إلا تحت المطر. مقاومة للماء حتى 7000\u00A0مم.",
@@ -299,6 +325,18 @@ const PRODUCTS = [
  * the renderer draws it in the card, not as a tile.
  */
 const RAIN_JACKET = { price: 139, url: `${SHOP}/products/cheetah-rain-jacket-water-reactive` } as const;
+
+/**
+ * BUCHAN's own clips from buchan.store (the shop's product videos, read on 1 Dec 2026), served by Linkyo from
+ * /media/motion so the page loads nothing from elsewhere: re-encoded without sound, the fleece cut before the shop's
+ * English lettering ("Reversible & Waterproof", "Online Now"). Each first frame is its sample picture, and each leads
+ * to the product it shows (all three in stock on 1 Dec 2026).
+ */
+const CLIPS = [
+  { key: "buchan-rain", handle: "water-reactive-cheetah-rain-jacket-pink", w: 270, h: 480 },
+  { key: "buchan-puffer", handle: "water-reactive-cheetah-puffer-brown", w: 360, h: 640 },
+  { key: "buchan-fleece", handle: "reversible-buchan-fleece-brown-black", w: 270, h: 480 },
+] as const;
 
 /** Campaign photos from the shop's home and product pages, with their sizes (all portrait). */
 const LOOKBOOK = [
@@ -364,8 +402,8 @@ function elijahPage(locale: Locale): Page {
     // The shop's loyalty programme: free, and its first tier gives 10 % off the first order (WELCOME10).
     // The code is also a chip under the button, to copy in one tap: the page's one lime element (ADR 0094).
     { id: "club", type: "link", visible: true, highlight: false, title: copy.club.title, subtitle: copy.club.subtitle, url: `${SHOP}/pages/loyalty-program`, icon: "gift", code: "WELCOME10" },
-    // 01 Shop: the rain card leads, then the four products, then what a first order costs, then the way to every
-    // product (the section's action, audit item 25: the only link to the shop's whole range besides Shop itself).
+    // 01 Shop: the rain card leads, then BUCHAN's clips, then the four products, then what a first order costs, then the
+    // way to every product (the section's action, audit item 25: the only link to the shop's whole range besides Shop).
     { id: "store", type: "header", visible: true, highlight: false, title: copy.sections.shop, action: { label: copy.actions.shop, url: `${SHOP}/collections/all` } },
     {
       id: "rain-test",
@@ -390,6 +428,20 @@ function elijahPage(locale: Locale): Page {
       currency: "EUR",
       url: RAIN_JACKET.url,
       image: { src: shopPhoto("jacket_close.jpg?v=1795525136"), alt: copy.rain.alt, tone: "dark", focal: [0.5, 0.35], w: 1200, h: 1500 },
+    },
+    // BUCHAN's own clips under the card (the founder's choice, 1 Dec 2026): the print appearing in water on the pink
+    // rain jacket and the brown puffer, and the fleece turned to its waterproof side. They loop silently in place.
+    {
+      id: "shop-clips",
+      type: "shorts",
+      visible: true,
+      highlight: false,
+      items: CLIPS.map((clip, index) => ({
+        title: copy.clips.titles[index] ?? clip.key,
+        url: `${SHOP}/products/${clip.handle}`,
+        poster: { src: `sample:ex-clip-${clip.key}`, alt: copy.clips.alts[index] ?? "", tone: "light" as const, w: clip.w, h: clip.h },
+        motion: { src: `sample:motion-${clip.key}` },
+      })),
     },
     ...PRODUCTS.map(
       (product, index): Block => ({

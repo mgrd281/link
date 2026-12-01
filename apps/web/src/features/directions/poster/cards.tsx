@@ -11,6 +11,7 @@ import { linkStyleClasses } from "@/features/creator/link-button";
 
 import { LinkGlyph, MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { HeroMotion } from "../shared/motion";
 import { deskRow, deskSizes } from "../shared/platforms";
 import { RailButtons } from "../shared/rail-buttons";
 import { ScrollRegion } from "../shared/scroll-region";
@@ -377,8 +378,13 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
-  // An untitled rail (one that sits under its section's title, beside long videos) is named for what it holds.
-  const label = t("scroller", { title: block.title?.trim() ? block.title : t("shorts") });
+  // An untitled rail (one that sits under its section's title, beside long videos) is named for what it holds: the
+  // creator's own clips when every one is (ADR 0094), else shorts.
+  const own = block.items.every((item) => item.motion);
+  const label = t("scroller", { title: block.title?.trim() ? block.title : t(own ? "clips" : "shorts") });
+  // A canvas page: up to four own clips stand on the products' four columns (their gap too), not a sixth each with
+  // half the row left empty.
+  const columns = desk && own && block.items.length <= 4;
   // A canvas page (ADR 0093): six stand whole across the canvas, so up to six the row is a scroll region
   // only while it scrolls (ScrollRegion: below layout.work, as on every page), and from there no screen
   // reader hears of a scrollable row. A longer row shows six and a half, so the cut card says there is
@@ -390,7 +396,7 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
   const track = (
     <ul
       {...(desk ? (pages ? { "data-rail-track": "", "aria-label": label } : { "data-scroll-track": "" }) : {})}
-      className={desk ? cn("flex gap-3", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1") : cn("flex gap-3", railTrack)}
+      className={desk ? cn("flex gap-3", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1", columns && "@work:gap-6") : cn("flex gap-3", railTrack)}
     >
       {block.items.map((item) => (
         // Two fifths of the row at every phone width, so the next card always shows (about half of it at 360 to
@@ -399,32 +405,62 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
           key={item.url}
           className={cn(
             "grid w-2/5 shrink-0 snap-start content-start gap-2",
-            desk && (pages ? "@work:w-[calc((100%-6*var(--spacing-3))/6.5)]" : "@work:w-[calc((100%-5*var(--spacing-3))/6)]"),
+            desk &&
+              (columns
+                ? "@work:w-[calc((100%-3*var(--spacing-6))/4)]"
+                : pages
+                  ? "@work:w-[calc((100%-6*var(--spacing-3))/6.5)]"
+                  : "@work:w-[calc((100%-5*var(--spacing-3))/6)]"),
           )}
         >
-          <ClickToLoad
-            compact
-            marked
-            provider={providerOf(item.url) ?? "YouTube"}
-            url={item.url}
-            title={item.title}
-            className="aspect-short rounded-creator-card"
-            poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={desk ? deskRow(SHORTS_ROW, "3", mediaSizes.short) : mediaSizes.short} />}
-          >
-            <span aria-hidden className="absolute end-2 top-2 grid size-control-sm place-items-center rounded-full bg-creator-glass text-creator-fg backdrop-blur-glass">
-              <PlatformIcon icon={siYoutubeshorts} size="sm" />
-            </span>
-            {/* A count where the creator gave one, nothing where none (audit item 9). A screen reader hears it once,
-                as words ("80K views"), not the figure and then the words. */}
-            {item.views ? (
-              <span className="absolute start-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-medium whitespace-nowrap text-creator-fg backdrop-blur-glass">
-                <Icon icon={Eye} size="sm" />
-                <span aria-hidden>{f.compact(item.views)}</span>
-                <span className="sr-only">{t("views", { count: f.compact(item.views) })}</span>
+          {item.motion ? (
+            // The creator's own clip (ADR 0094): its first frame, the clip looping over it once it is in view (still
+            // for reduced motion and data saver, a button that pauses it), and its words leading to what it shows.
+            // It loads nothing from elsewhere, so the privacy notice does not speak of it.
+            <>
+              <span data-own-clip className="relative block aspect-short overflow-hidden rounded-creator-card bg-creator-surface-2">
+                <MediaImage src={item.poster.src} focal={item.poster.focal} alt={item.poster.alt} sizes={columns ? deskRow(4, "6", mediaSizes.short) : desk ? deskRow(SHORTS_ROW, "3", mediaSizes.short) : mediaSizes.short} />
+                <HeroMotion src={item.motion.src} />
               </span>
-            ) : null}
-          </ClickToLoad>
-          <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{ltrIslands(item.title)}</p>
+              <a
+                href={item.url}
+                dir="auto"
+                className={cn(
+                  pageSide,
+                  "line-clamp-2 rounded-xs text-small leading-snug font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none",
+                  desk && "@work:line-clamp-3",
+                )}
+              >
+                {ltrIslands(item.title)} <Icon icon={ArrowUpRight} size="sm" className="inline rtl:-scale-x-100" />
+              </a>
+            </>
+          ) : (
+            <>
+              <ClickToLoad
+                compact
+                marked
+                provider={providerOf(item.url) ?? "YouTube"}
+                url={item.url}
+                title={item.title}
+                className="aspect-short rounded-creator-card"
+                poster={<MediaImage src={item.poster.src} focal={item.poster.focal} alt="" sizes={desk ? deskRow(SHORTS_ROW, "3", mediaSizes.short) : mediaSizes.short} />}
+              >
+                <span aria-hidden className="absolute end-2 top-2 grid size-control-sm place-items-center rounded-full bg-creator-glass text-creator-fg backdrop-blur-glass">
+                  <PlatformIcon icon={siYoutubeshorts} size="sm" />
+                </span>
+                {/* A count where the creator gave one, nothing where none (audit item 9). A screen reader hears it once,
+                    as words ("80K views"), not the figure and then the words. */}
+                {item.views ? (
+                  <span className="absolute start-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-medium whitespace-nowrap text-creator-fg backdrop-blur-glass">
+                    <Icon icon={Eye} size="sm" />
+                    <span aria-hidden>{f.compact(item.views)}</span>
+                    <span className="sr-only">{t("views", { count: f.compact(item.views) })}</span>
+                  </span>
+                ) : null}
+              </ClickToLoad>
+              <p dir="auto" className={cn(pageSide, "line-clamp-2 text-small leading-snug font-medium", desk && "@work:line-clamp-3")}>{ltrIslands(item.title)}</p>
+            </>
+          )}
         </li>
       ))}
     </ul>

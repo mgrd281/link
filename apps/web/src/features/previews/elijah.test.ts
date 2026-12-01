@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import { pageSchema, type Page } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
@@ -54,9 +57,10 @@ describe("Elijah Buchan's preview", () => {
     for (const page of Object.values(pages)) {
       const sources = page ? pictures(page) : [];
       expect(sources.length).toBeGreaterThan(20);
-      for (const src of sources) expect(isProxiedImage(src), src).toBe(true);
+      // His brand's shop clips are the exception: their first frames are bundled sample pictures (served by us too).
+      for (const src of sources) expect(isProxiedImage(src) || /^sample:ex-clip-buchan-(rain|puffer|fleece)$/.test(src), src).toBe(true);
       // Never an animated GIF (the shop's first product pictures are): the optimizer passes those through whole.
-      for (const src of sources) expect(new URL(src).pathname).not.toMatch(/\.gif$/i);
+      for (const src of sources.filter((source) => !source.startsWith("sample:"))) expect(new URL(src).pathname).not.toMatch(/\.gif$/i);
     }
   });
 
@@ -150,7 +154,15 @@ describe("Elijah Buchan's preview", () => {
       expect(sold?.url).toBe(block(locale, "rain-test", "card").url);
       expect(sold?.price).toBe(139);
       const shop = groupSections(unsold(blocks, sales)).find((section) => section.id === "store");
-      expect(shop?.items.map((item) => (item.kind === "block" ? item.block.id : item.kind)), locale).toEqual(["rain-test", "products", "shipping"]);
+      expect(shop?.items.map((item) => (item.kind === "block" ? item.block.id : item.kind)), locale).toEqual(["rain-test", "shop-clips", "products", "shipping"]);
+      // BUCHAN's own clips under the card: served by us (sample clips), each leading to the product it shows.
+      const clips = block(locale, "shop-clips", "shorts").items;
+      expect(clips.map((clip) => [clip.motion?.src, clip.poster.src, clip.url.replace("https://buchan.store/products/", "")])).toEqual([
+        ["sample:motion-buchan-rain", "sample:ex-clip-buchan-rain", "water-reactive-cheetah-rain-jacket-pink"],
+        ["sample:motion-buchan-puffer", "sample:ex-clip-buchan-puffer", "water-reactive-cheetah-puffer-brown"],
+        ["sample:motion-buchan-fleece", "sample:ex-clip-buchan-fleece", "reversible-buchan-fleece-brown-black"],
+      ]);
+      for (const clip of clips) expect(existsSync(join(process.cwd(), "public", "media", "motion", `${clip.motion?.src.replace("sample:motion-", "") ?? ""}.mp4`))).toBe(true);
       const products = shop?.items.flatMap((item) => (item.kind === "products" ? item.blocks : [])) ?? [];
       // The shop's best-selling order on 30 Nov 2026; never a sale price, and no second way to the rain card's jacket.
       expect(products.map((product) => [product.url.replace("https://buchan.store/products/", ""), product.price])).toEqual([
