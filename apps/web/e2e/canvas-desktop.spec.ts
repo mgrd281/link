@@ -33,7 +33,7 @@ async function measure(page: Page) {
         shop: rect(document.querySelector(shop)),
         club: rect(document.querySelector(club)),
         code: rect(document.querySelector("[data-link-code]")),
-        // Share at the end of the actions, after a hairline (ADR 0094, audit item 36): the row's button and its line.
+        // Share alone at the end of the actions (ADR 0094, audit item 36): the row's button, and no line before it.
         share: rect(document.querySelector("[data-hero-share='row'] button")),
         rule: rect(document.querySelector("[data-hero-share='row'] > span")),
         corner: corner ? getComputedStyle(corner).display : null,
@@ -74,13 +74,13 @@ for (const [width, height] of [
     expect(box.code?.top ?? 0).toBeGreaterThanOrEqual((box.club?.bottom ?? Infinity) - 1);
     expect(box.code?.right ?? Infinity).toBeLessThan(box.photo?.x ?? 0);
     if (height >= 900) expect(box.code?.bottom ?? Infinity).toBeLessThanOrEqual(height);
-    // Share closes the actions (audit item 36): under the code, at the column's end after a hairline, 44 px, before
+    // Share closes the actions (audit item 36): under the code, at the column's end with no hairline, 44 px, before
     // the profiles; the photo's corner holds none here.
     expect(box.share?.top ?? 0).toBeGreaterThanOrEqual((box.code?.bottom ?? Infinity) - 1);
     expect(Math.round(box.share?.width ?? 0)).toBe(44);
     expect(Math.round(box.share?.height ?? 0)).toBe(44);
     expect(Math.abs((box.share?.right ?? 0) - (box.shop?.right ?? Infinity))).toBeLessThanOrEqual(1);
-    expect(box.rule?.right ?? Infinity).toBeLessThan(box.share?.x ?? 0);
+    expect(box.rule).toBeNull();
     expect(box.socials?.top ?? 0).toBeGreaterThanOrEqual((box.share?.bottom ?? Infinity) - 1);
     expect(box.corner).toBe("none");
     expect(box.bar).toBeNull();

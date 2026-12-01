@@ -621,8 +621,8 @@ export function PosterHero({
       <div data-hero-links className={cn("mt-6 grid w-full min-w-0 gap-3 text-start", rise(3).className)} style={rise(3).style}>
         {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" {...(desk ? { desk } : {})} /> : null}
         {links}
-        {/* The canvas sets Share at the end of the actions, after a hairline (below it, the photo's corner holds it). */}
-        {desk ? <HeroShare title={profile.displayName} className="hidden @work:flex" /> : null}
+        {/* The canvas sets Share at the end of the actions, without a hairline (below it, the photo's corner holds it). */}
+        {desk ? <HeroShare title={profile.displayName} line={false} className="hidden @work:flex" /> : null}
       </div>
       {socials || profile.stats?.length ? (
         <div className={cn("mt-6 grid w-full min-w-0 justify-items-center gap-3", desk && "@work:justify-items-start", rise(4).className)} style={rise(4).style}>
@@ -810,12 +810,23 @@ const heroShareButton = "rounded-creator-button border border-creator-line bg-cr
 /**
  * Share in the flow of a hero (ADR 0094, audit item 36): a hairline, then the button at the line's end. Where no photo
  * corner holds it: the heroes whose words open the page (plate, statement, strip, title block, README) and the canvas
- * from layout.work. It closes the actions, so the profiles' row stays a row of profiles to follow.
+ * from layout.work. It closes the actions, so the profiles' row stays a row of profiles to follow. On the canvas it
+ * stands alone at the actions' end, without the hairline (`line={false}`): the code chip above already closes them.
  */
-export function HeroShare({ title, className, style }: { title: string; className?: string | undefined; style?: CSSProperties | undefined }) {
+export function HeroShare({
+  title,
+  line = true,
+  className,
+  style,
+}: {
+  title: string;
+  line?: boolean | undefined;
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+}) {
   return (
-    <div data-hero-share="row" className={cn("flex w-full min-w-0 items-center gap-4", className)} style={style}>
-      <span aria-hidden className="h-px min-w-6 flex-1 bg-creator-line" />
+    <div data-hero-share="row" className={cn("flex w-full min-w-0 items-center justify-end gap-4", className)} style={style}>
+      {line ? <span aria-hidden className="h-px min-w-6 flex-1 bg-creator-line" /> : null}
       <ShareButton title={title} className={heroShareButton} />
     </div>
   );

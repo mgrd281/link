@@ -9,14 +9,14 @@ import { CopyButton } from "../shared/copy-button";
  * spot gets surface-2 and the body colour from the same classes). Its edge is `border-creator-line-strong`,
  * because a bright spot on a light page is about 1.2:1 and the button must still show where it is.
  *
- * The code reads left to right in every language, and a tap selects it whole. Without JavaScript the
+ * The chip sits in the middle under its link. The code reads left to right in every language, and a tap selects it whole. Without JavaScript the
  * button could not copy, so it is not shown (`scripting: none`): the code stays, as text to select. The
  * button's name says what it copies; after a copy screen readers hear "Code copied".
  */
 export function LinkCode({ code }: { code: string }) {
   const t = useTranslations("creator.linkCode");
   return (
-    <div data-link-code className="flex max-w-full justify-self-start">
+    <div data-link-code className="flex max-w-full justify-self-center">
       <p className="flex min-h-touch-target min-w-0 items-center gap-2 rounded-s-creator-button border border-e-0 border-creator-line-strong bg-creator-spot px-3 py-2 text-small text-creator-spot-fg [@media(scripting:none)]:rounded-e-creator-button [@media(scripting:none)]:border-e">
         <span className="text-caption font-semibold tracking-wide uppercase rtl:tracking-normal rtl:normal-case">{t("label")}</span>{" "}
         {/* The space keeps "Code WELCOME10" one phrase for screen readers and voice control. */}

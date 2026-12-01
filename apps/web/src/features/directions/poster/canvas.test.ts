@@ -86,7 +86,9 @@ describe("canvas desktop on Elijah Buchan's page", () => {
       expect(html).toContain("@work:grid-rows-[1fr_auto_1fr]");
       expect(html).toContain("@work:col-span-6 @work:col-start-7");
       expect(html).not.toContain("blur-ambient");
-      expect(html).toContain('data-hero-share="row" class="w-full min-w-0 items-center gap-4 hidden @work:flex"');
+      expect(html).toContain('data-hero-share="row" class="w-full min-w-0 items-center justify-end gap-4 hidden @work:flex"');
+      // The canvas row is the Share button alone at the actions' end: no hairline before it.
+      expect(html).not.toMatch(/data-hero-share="row"[^>]*><span aria-hidden="true" class="h-px/);
       expect(html).toMatch(/data-hero-share="corner" class="[^"]*@work:hidden/);
       // Sections under a hairline, numbered from layout.work.
       expect(html).toContain("@work:border-t @work:border-creator-line");

@@ -68,10 +68,10 @@ for (const locale of LOCALES) {
     if (!box) return;
     expect(box.sibling).toBe(true);
     expect(box.inside).toBe(0);
-    // Under the link, from the same edge (the start: the right in Arabic).
+    // Under the link, in its middle: the chip's centre (code and button together) is the link's centre.
     expect(box.text.top).toBeGreaterThanOrEqual(box.link.bottom - 1);
-    if (locale === "ar") expect(Math.abs(box.text.right - box.link.right)).toBeLessThanOrEqual(1);
-    else expect(Math.abs(box.text.left - box.link.left)).toBeLessThanOrEqual(1);
+    const chip = { left: Math.min(box.text.left, box.button.left), right: Math.max(box.text.right, box.button.right) };
+    expect(Math.abs((chip.left + chip.right) / 2 - (box.link.left + box.link.right) / 2)).toBeLessThanOrEqual(1);
     expect(box.rtl).toBe(locale === "ar");
     // 44 px: the code and the button, side by side on one line.
     expect(box.text.height).toBeGreaterThanOrEqual(44);

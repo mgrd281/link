@@ -834,3 +834,20 @@ Three of the failures were there before this work (below); the others were cause
 - Failing before this work, at 1e88d38 too (run against that build): three Laufbahn specs (the section index's
   `aria-current` at 820 × 1180, the About portrait's "Illustration:" alt and its moving still). Not part of this ADR;
   left for Laufbahn's owner.
+
+## The founder's look at the preview (2026-12-01)
+
+Three changes after the founder saw the preview of Elijah's page:
+
+- **No hairline before Share on the canvas.** From `layout.work` the canvas closes its actions with the Share button
+  alone at the column's end (`HeroShare` with `line={false}`). The code chip above already closes the actions, and the
+  line under it read as a stray divider. The words-first heroes (plate, statement, strip, title block, README) keep
+  their hairline, where it is the only thing between the actions and the profiles.
+- **A link's code stands in the middle under its link** (`LinkCode`: `justify-self-center`), in every language. On a
+  phone the hero is centred, and a chip at the start edge sat off its own axis.
+- **The preview's label is smaller and higher.** Its pill is 30 px tall instead of 42 (Linkyo's mark and the round
+  buttons are `size-icon-lg`, 24 px), and it sits 8 px from the top on a phone (`top-2`) and 16 px from `@prose`
+  (`@prose:top-4`), where it was 12 and 48. The round buttons keep a 44 px target on a touch screen (an invisible
+  10 px around them, 12 px apart so the extensions meet without overlapping) and 32 px with a mouse. It is Linkyo's
+  own chrome on every prepared, concept and example page, so the change reaches all of them; the Share corner
+  (`top-16` under a label) is unchanged.

@@ -14,11 +14,12 @@ import type { Preview } from "./registry";
 const LANGUAGE_NAMES: Record<string, string> = { de: "Deutsch", en: "English", ar: "العربية" };
 
 /**
- * The label's round buttons (language, more): 32 px to the eye. On a touch screen an invisible extension of
- * 6 px on every side makes each a 44 px target (the same as `IconButton`'s 2 px around 40, here around 32).
+ * The label's round buttons (language, more): 24 px to the eye, so the label stays a small line over the photo.
+ * An invisible extension makes each a 44 px target on a touch screen (10 px on every side), and 32 px with a
+ * mouse (4 px), so the target is never smaller than the old 32 px button.
  */
 const pillButton =
-  "relative size-control-sm text-fg-secondary hover:bg-hover hover:text-fg focus-visible:focus-ring grid place-items-center rounded-full before:absolute before:inset-0 pointer-coarse:before:inset-[calc((var(--spacing-control-sm)_-_var(--spacing-touch-target))_/_2)]";
+  "relative size-icon-lg text-fg-secondary hover:bg-hover hover:text-fg focus-visible:focus-ring grid place-items-center rounded-full before:absolute before:inset-[calc((var(--spacing-icon-lg)_-_var(--spacing-control-sm))_/_2)] pointer-coarse:before:inset-[calc((var(--spacing-icon-lg)_-_var(--spacing-touch-target))_/_2)]";
 
 /** What an example page is an example of: its gallery category, or else its kind of page. */
 export async function sampleLabel(locale: string, sample: { kind: string; category?: string | undefined }): Promise<string> {
@@ -82,9 +83,9 @@ export async function previewChrome({
 
   const badge = (
     // Linkyo's own chrome (not the creator's theme): dark, Geist, Linkyo Teal.
-    <aside data-theme="dark" data-preview-badge aria-label={t("label")} className="border-line bg-surface text-caption text-fg flex items-center gap-2 rounded-full border py-1 ps-2 pe-1 font-sans">
-      <span className="size-control-sm bg-primary text-primary-fg grid place-items-center rounded-full">
-        <LogoGlyph className="size-icon-sm" />
+    <aside data-theme="dark" data-preview-badge aria-label={t("label")} className="border-line bg-surface text-caption text-fg flex items-center gap-2 rounded-full border py-0.5 ps-0.5 pe-1 font-sans">
+      <span className="size-icon-lg bg-primary text-primary-fg grid place-items-center rounded-full">
+        <LogoGlyph className="size-icon-xs" />
       </span>
       <span className="font-semibold">{label}</span>
       {languages.length > 1 ? (
@@ -124,7 +125,7 @@ export async function previewChrome({
         </>
       ) : null}
       {/* After the language button the two sit 12 px apart on a touch screen (8 otherwise), so that their 6 px extensions meet without overlapping. */}
-      <button type="button" popoverTarget="preview-info" aria-label={t("more")} className={cn(pillButton, languages.length > 1 && "pointer-coarse:ms-1")}>
+      <button type="button" popoverTarget="preview-info" aria-label={t("more")} className={cn(pillButton, languages.length > 1 && "pointer-coarse:ms-3")}>
         <Icon icon={Info} size="sm" />
       </button>
       <div

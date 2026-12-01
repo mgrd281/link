@@ -487,7 +487,7 @@ export function PosterRenderer({
               )
         }
       >
-        {overlay ? <div className="pointer-events-none absolute inset-x-0 top-3 layer-raised flex justify-center px-creator-gutter @prose:top-12 *:pointer-events-auto">{overlay}</div> : null}
+        {overlay ? <div className="pointer-events-none absolute inset-x-0 top-2 layer-raised flex justify-center px-creator-gutter @prose:top-4 *:pointer-events-auto">{overlay}</div> : null}
         {signposted ? (
           <SignpostedBody
             profile={profile}
