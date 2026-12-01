@@ -4,7 +4,8 @@ import { expect, test, type Locator } from "@playwright/test";
  * Elijah Buchan's page after the audit (ADR 0094, items 4, 6, 7, 8, 9, 10, 22 and 45): the role, the
  * product in his words and the Members Club's offer up top; five sections in order; Shop opened by the
  * rain card and closed by what an order costs; the shorts led by the proof, without view counts; the
- * collaborations in About. Phone and desktop, in de, en and ar.
+ * collaborations in About; and from the footer, his media kit with the same partners and proof (ADR 0095). Phone and
+ * desktop, in de, en and ar.
  */
 
 type Locale = "de" | "en" | "ar";
@@ -113,6 +114,24 @@ for (const locale of LOCALES) {
     // Each with what it was, under its name (audit item 10): the capsule's 13 stores, the sponsored post said as one.
     await expect(about.getByText(COPY[locale].capsule, { exact: true })).toBeVisible();
     await expect(about.getByText(COPY[locale].sponsored, { exact: true })).toBeVisible();
+  });
+
+  test(`${locale}: after Contact & more, the footer leads to his media kit, which names the same partners and proof (ADR 0095)`, async ({ page }) => {
+    await page.goto(PATH(locale));
+    // Outside the sections: the page's own five stay as they are, and the kit's way in is in the footer, once.
+    expect(await headingNames(page.locator("[data-desk-body] h2"))).toEqual(COPY[locale].sections);
+    await expect(page.locator("[data-desk-body] a[data-kit-link]")).toHaveCount(0);
+    const link = page.locator("footer a[data-kit-link]");
+    await expect(link).toHaveCount(1);
+    await page.goto((await link.getAttribute("href")) ?? "");
+    // The kit's collaborations are the page's, in its own order (the ones on record with their year first), and the
+    // shoes keep their shorts as proof.
+    const rows = page.locator("#collaborations li");
+    await expect(rows).toHaveCount(4);
+    const names = await rows.evaluateAll((items) => items.map((item) => item.textContent));
+    expect(["America Today", "KBC", "Joost Klein", "ACID"].map((name) => names.findIndex((text) => text.includes(name)))).toEqual([0, 1, 2, 3]);
+    await expect(rows.nth(2).locator("a")).toHaveAttribute("href", "https://www.youtube.com/shorts/1FZKItC8NYw");
+    await expect(rows.nth(3).locator("a")).toHaveAttribute("href", "https://www.youtube.com/shorts/GCsu4zFa_9E");
   });
 
   for (const width of [360, 390]) {

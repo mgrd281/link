@@ -261,6 +261,8 @@ test.describe("directional icons mirror exactly once in Arabic", () => {
       ["ronja project", "/de/p/ronja-feldkamp/hafenlicht", "/de/p/ronja-feldkamp/hafenlicht", "ltr"],
       ["elena", "/ar/p/elena-novak", "/ar/p/elena-novak", "rtl"],
       ["elena project", "/ar/p/elena-novak/accountant-to-analyst", "/ar/p/elena-novak/accountant-to-analyst", "rtl"],
+      // A media kit (ADR 0095): the arrows of its reach, collaborations and work point the reading way.
+      ["elijah media kit", "/ar/p/elijahbuchan/media-kit", "/ar/p/elijahbuchan/media-kit", "rtl"],
     ] as const) {
       await page.goto(url);
       await expect(page).toHaveURL((address) => address.pathname === lands);

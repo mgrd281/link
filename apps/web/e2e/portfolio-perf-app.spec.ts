@@ -183,6 +183,9 @@ test.describe("example creator pages under /p", () => {
     { address: "/de/p/ronja-feldkamp/hafenlicht", locale: "de" },
     { address: "/ar/p/elena-novak", locale: "ar" },
     { address: "/ar/p/elena-novak/accountant-to-analyst", locale: "ar" },
+    // The media kit (ADR 0095): its own route within the same budget, and every word it reads on the page.
+    { address: "/de/p/elijahbuchan/media-kit", locale: "de" },
+    { address: "/ar/p/elijahbuchan/media-kit", locale: "ar" },
   ] as const) {
     test(`${address} loads at most 35 KB of page code and misses no word`, async ({ page, baseURL }, testInfo) => {
       const watched = watch(page, new URL(baseURL ?? "").origin);
@@ -211,8 +214,11 @@ test.describe("example creator pages under /p", () => {
 test.describe("a real creator page under /u (stub)", () => {
   test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
 
-  /** A page with a video, a row of four projects and a project with pictures, made in the stand-in. */
-  async function seed(locale: Locale): Promise<string> {
+  /**
+   * A page with a video, a row of four projects and a project with pictures, made in the stand-in; with `kit`, its
+   * media kit switched on (ADR 0095): an account with its number, the projects as its work.
+   */
+  async function seed(locale: Locale, kit = false): Promise<string> {
     const id = randomUUID();
     const username = `perf-${randomUUID().replaceAll("-", "").slice(0, 8)}`;
     const sample = (n: number) => `sample:ex-pf-ronja-${String(n).padStart(2, "0")}`;
@@ -228,7 +234,25 @@ test.describe("a real creator page under /u (stub)", () => {
       pictures: [1, 2, 3, 4].map((k) => ({ image: { src: sample(n + k), alt: `Bild ${String(k)}` } })),
     });
     const page = {
-      profile: { username, displayName: "Mira Feld", bio: "Fotografin am Hafen.", avatar: { src: sample(1), alt: "" }, verified: false, locale },
+      profile: {
+        username,
+        displayName: "Mira Feld",
+        bio: "Fotografin am Hafen.",
+        avatar: { src: sample(1), alt: "" },
+        verified: false,
+        locale,
+        ...(kit
+          ? {
+              mediaKit: {
+                on: true,
+                email: "mira@example.com",
+                reachAsOf: "2026-11-20",
+                reach: [{ id: "ig", platform: "instagram", handle: "@mira_feld", url: "https://www.instagram.com/mira_feld", metric: "followers", value: 12_400 }],
+                work: [1, 2, 3, 4].map((n) => ({ block: `p${String(n)}` })),
+              },
+            }
+          : {}),
+      },
       blocks: [
         { id: "v1", type: "video", title: "Hafen bei Nacht", provider: "youtube", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", poster: { src: sample(9), alt: "" }, visible: true, highlight: false },
         ...[1, 2, 3, 4].map(project),
@@ -282,6 +306,24 @@ test.describe("a real creator page under /u (stub)", () => {
       await visit(page, `/${username}/studie-1`);
       await lean(page, `/${username}/studie-1`, locale, watched);
       await viewerOpens(page, testInfo.project.name === "mobile");
+      expect(watched.missing).toEqual([]);
+    });
+
+    test(`${locale}: the media kit within budget, counting nothing, and missing no word (ADR 0095)`, async ({ page, baseURL }) => {
+      const username = await seed(locale, true);
+      const collected: string[] = [];
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname === "/api/collect") collected.push(request.method());
+      });
+      const watched = watch(page, new URL(baseURL ?? "").origin);
+      await visit(page, `/${username}/media-kit`);
+      await lean(page, `/${username}/media-kit`, locale, watched);
+      await expect(page.locator("[data-media-kit]")).toHaveAttribute("data-uncounted");
+      // A tap on its links counts nothing either (the counter stopped at the start).
+      await page.locator("[data-kit-reach] a").first().evaluate((element) => element.addEventListener("click", (event) => event.preventDefault()));
+      await page.locator("[data-kit-reach] a").first().click();
+      await page.waitForTimeout(500);
+      expect(collected).toEqual([]);
       expect(watched.missing).toEqual([]);
     });
   }

@@ -10,7 +10,8 @@ import en from "../src/messages/en.json" with { type: "json" };
  * on a phone and a laptop and on paper, in en, de and ar: the outline and the figures, no sideways scroll from 320 px
  * on, the headline numbers in the first screen, the solid bar, axe (WCAG 2.2 AA), nothing loaded from elsewhere and
  * no cookie, the pre-written enquiry, the e-mail's copy button, the "still to add" panel of a prepared kit, the PDF
- * button's fallback where a browser cannot print, and A4: what paper hides, the name's size, at most two pages.
+ * button's fallback where a browser cannot print, and A4: what paper hides, the name's size, at most two pages. And the
+ * way in (P5): the page's footer leads to the kit, which has its own link preview card and is never indexed.
  */
 
 type Locale = "de" | "en" | "ar";
@@ -182,4 +183,46 @@ test("a page without a kit answers not found, with the way to the page", async (
   expect(response?.status()).toBe(404);
   await expect(page.locator("h1")).toHaveText(de.mediaKit.notFound.title);
   await expect(page.locator("a[data-kit-back]")).toHaveAttribute("href", "/de/p/journalist");
+  // Its page has no way to a kit either.
+  await page.goto("/de/p/journalist");
+  await expect(page.locator("a[data-kit-link]")).toHaveCount(0);
 });
+
+for (const locale of LOCALES) {
+  const words = MESSAGES[locale].mediaKit;
+
+  test(`${locale}: the page's footer leads to its kit ("${words.footerLink}"), first, and the way back leads home`, async ({ page }) => {
+    // A stored choice keeps the privacy notice away while the test scrolls to the footer.
+    await page.addInitScript(() => window.localStorage.setItem("linkyo.privacy.v1", "essential"));
+    await page.goto(`/${locale}/p/elijahbuchan`);
+    const footer = page.locator("footer").filter({ has: page.locator("a[data-kit-link]") });
+    await expect(footer).toHaveCount(1);
+    const link = footer.locator("a[data-kit-link]");
+    await expect(link).toHaveText(words.footerLink);
+    await expect(link).toHaveAttribute("href", PATH(locale));
+    // First in the footer, before "Made with Linkyo" and the legal links.
+    expect(await footer.locator("a[href]").first().getAttribute("data-kit-link")).not.toBeNull();
+    await link.scrollIntoViewIfNeeded();
+    await link.click();
+    await expect(page).toHaveURL((address) => address.pathname === PATH(locale));
+    await expect(page.locator("h1")).toHaveText(/^Elijah Buchan/);
+    // The kit leads back through its bar, never to itself from its own footer.
+    await expect(page.locator("a[data-kit-link]")).toHaveCount(0);
+    await page.locator("header[data-kit-bar] a").first().click();
+    await expect(page).toHaveURL((address) => address.pathname === `/${locale}/p/elijahbuchan`);
+  });
+
+  test(`${locale}: the kit has its own card, named with its own alt, and is never indexed`, async ({ page }) => {
+    await page.goto(PATH(locale));
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex, nofollow/);
+    const alt = words.meta.imageAlt.replace("{name}", "Elijah Buchan");
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", alt);
+    await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute("content", alt);
+    const image = new URL((await page.locator('meta[property="og:image"]').getAttribute("content")) ?? "", page.url());
+    expect(image.pathname).toBe(`${PATH(locale)}/opengraph-image`);
+    const card = await page.request.get(image.pathname);
+    expect(card.status()).toBe(200);
+    expect(card.headers()["content-type"]).toBe("image/jpeg");
+    expect((await card.body()).length).toBeLessThan(300_000);
+  });
+}

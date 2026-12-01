@@ -5,6 +5,9 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
+
 /**
  * Real-mode screens driven in a browser without the local database stack: public creator pages,
  * the order screen, the checkouts with a payment form, and the texts that only show where contracts
@@ -271,6 +274,110 @@ test.describe("public creator pages (stub)", () => {
     expect((await refreshed).status()).toBe(200);
     expect((await page.goto(`/${who.username}`))?.status()).toBe(404);
     expect((await page.goto(`/${next}`))?.status()).toBe(200);
+  });
+});
+
+/** A media kit switched on (ADR 0095), with an override e-mail, two figures and a service with its rate. */
+const kitOf = (extra: Record<string, unknown> = {}) => ({
+  on: true,
+  email: "kit-desk@example.com",
+  reachAsOf: "2026-11-20",
+  reach: [
+    { id: "ig", platform: "instagram", handle: "@mila_berg", url: "https://www.instagram.com/mila_berg", metric: "followers", value: 83_117 },
+    { id: "tt", platform: "tiktok", handle: "@mila_berg", url: "https://www.tiktok.com/@mila_berg", metric: "followers", value: 12_400 },
+  ],
+  offers: [{ id: "reel", title: "Reel package", from: 1_200 }],
+  ...extra,
+});
+
+/** Every POST to the page counter from here on. */
+function collected(page: Page): string[] {
+  const posts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/collect") posts.push(request.postData() ?? "");
+  });
+  return posts;
+}
+
+// The stand-in answers `public_page()` verbatim, kit and all: these cases test the app's own strip (`toPublicPage`) and
+// routes; the database's strip is pgTAP's (supabase/tests/media_kit.test.sql).
+test.describe("a creator's media kit under /u (stub)", () => {
+  test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
+
+  test("switched off: not found, no card, no way to it from the page, and none of its figures or its address reach a visitor", async ({ page }) => {
+    const who = await account("kitoff", "de", { profile: profilePage("x", "de", "Mila Berg", { mediaKit: kitOf({ on: false }) }), blocks: [] });
+    const response = await page.goto(`/${who.username}/media-kit`);
+    expect(response?.status()).toBe(404);
+    // Linkyo's calm page in the page's language, with the way to the page.
+    await expect(page.locator("h1")).toHaveText(de.mediaKit.notFound.title);
+    await expect(page.locator("a[data-kit-back]")).toHaveAttribute("href", `/${who.username}`);
+    expect((await page.request.get(`/u/${who.username}/media-kit/opengraph-image`)).status()).toBe(404);
+    const main = await page.goto(`/${who.username}`);
+    expect(main?.status()).toBe(200);
+    await expect(page.locator("a[data-kit-link]")).toHaveCount(0);
+    // The HTML and the React payload inside it: nothing of the kit at all.
+    const html = (await main?.text()) ?? "";
+    for (const secret of ["kit-desk@example.com", "83117", "Reel package", "mediaKit"]) expect(html, secret).not.toContain(secret);
+  });
+
+  test("switched on: the page's footer leads to it; served in the page's language, never indexed, its canonical and card; it counts nothing", async ({ page, baseURL }) => {
+    const who = await account("kiton", "ar", { profile: profilePage("x", "ar", "ميلا برغ", { tagline: "مصممة · برلين", mediaKit: kitOf() }), blocks: [] });
+    const posts = collected(page);
+    await page.addInitScript(() => window.localStorage.setItem("linkyo.privacy.v1", "essential"));
+    expect((await page.goto(`/${who.username}`))?.status()).toBe(200);
+    // The page itself is counted (the control): one view.
+    await expect.poll(() => posts.length).toBe(1);
+    const link = page.locator("footer a[data-kit-link]");
+    await expect(link).toHaveText(ar.mediaKit.footerLink);
+    await expect(link).toHaveAttribute("href", `/${who.username}/media-kit`);
+    await link.scrollIntoViewIfNeeded();
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/${who.username}/media-kit$`));
+    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator("h1")).toContainText("ميلا برغ");
+    await expect(page.locator('[data-kit-reach="ig"] [data-kit-figure]')).toHaveAttribute("value", "83117");
+    for (const enquiry of await page.locator("a[data-kit-enquiry]").all()) await expect(enquiry).toHaveAttribute("href", /^mailto:kit-desk@example\.com\?subject=/);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`^https?://[^/]+/${who.username}/media-kit$`));
+    const alt = ar.mediaKit.meta.imageAlt.replace("{name}", "ميلا برغ");
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", alt);
+    const og = new URL((await page.locator('meta[property="og:image"]').getAttribute("content")) ?? "");
+    expect(og.pathname).toBe(`/u/${who.username}/media-kit/opengraph-image`);
+    const card = await page.request.get(og.pathname);
+    expect(card.status()).toBe(200);
+    expect(card.headers()["content-type"]).toBe("image/jpeg");
+    expect((await card.body()).length).toBeLessThan(300_000);
+    // No view and no tap of the kit is counted (data-uncounted): the one POST is still the page's.
+    await page.locator('[data-kit-reach="ig"] a').evaluate((element) => element.addEventListener("click", (event) => event.preventDefault()));
+    await page.locator('[data-kit-reach="ig"] a').click();
+    await page.waitForTimeout(500);
+    expect(posts).toHaveLength(1);
+    expect(new URL(baseURL ?? "").origin).toBe(new URL(page.url()).origin);
+    await expectAccessible(page);
+    await shot(page, "kit-ar", true);
+  });
+
+  test("a paused page has no kit, even switched on; without its footer link the kit stays and the page shows no way to it", async ({ page }) => {
+    const paused = await account("kitpause", "de", { profile: profilePage("x", "de", "Mila Berg", { visibility: { paused: true }, mediaKit: kitOf() }), blocks: [] });
+    expect((await page.goto(`/${paused.username}/media-kit`))?.status()).toBe(404);
+    expect((await page.request.get(`/u/${paused.username}/media-kit/opengraph-image`)).status()).toBe(404);
+    const quiet = await account("kitquiet", "de", { profile: profilePage("x", "de", "Mila Berg", { mediaKit: kitOf({ footerLink: false }) }), blocks: [] });
+    expect((await page.goto(`/${quiet.username}/media-kit`))?.status()).toBe(200);
+    expect((await page.goto(`/${quiet.username}`))?.status()).toBe(200);
+    await expect(page.locator("a[data-kit-link]")).toHaveCount(0);
+  });
+
+  test("a deleted account's kit and its card are gone on the very next visit", async ({ page }) => {
+    const who = await account("kitgone", "de", { profile: profilePage("x", "de", "Mila Berg", { mediaKit: kitOf() }), blocks: [] });
+    expect((await page.goto(`/${who.username}/media-kit`))?.status()).toBe(200);
+    // Cached now: a second visit is served from the cache.
+    expect((await page.goto(`/${who.username}/media-kit`))?.status()).toBe(200);
+    expect((await page.request.get(`/u/${who.username}/media-kit/opengraph-image`)).status()).toBe(200);
+    const deleted = await page.request.post("/api/account/delete", { headers: { Authorization: `Bearer ${who.token}` } });
+    expect(deleted.status()).toBe(200);
+    expect((await page.goto(`/${who.username}/media-kit`))?.status()).toBe(404);
+    expect((await page.request.get(`/u/${who.username}/media-kit/opengraph-image`)).status()).toBe(404);
   });
 });
 

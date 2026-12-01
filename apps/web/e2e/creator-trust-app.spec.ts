@@ -12,7 +12,8 @@ import { createRealAccount, expect, realEnabled, seedPage, test, uniqueName } fr
  * - every link in the footer is a real destination that answers 200: the privacy notice for creator
  *   pages, the report form with the page's address, the creator's imprint on the page (only once they
  *   gave one) and "Made with Linkyo", which starts a page of one's own on Linkyo's site in the page's
- *   language; no "#…" that leads nowhere and adds to the history;
+ *   language, after the page's media kit when it has one switched on (ADR 0095); no "#…" that leads nowhere
+ *   and adds to the history;
  * - on a prepared preview the check mark is named an example, and the link preview card has an alt of
  *   its own ("{name}, {tagline}");
  * - on an Arabic page an @handle keeps its "@" in front and an address its order (markup, not marks).
@@ -58,10 +59,12 @@ for (const locale of ["en", "de", "ar"] as const) {
     const response = await page.goto(`/${locale}/p/elijahbuchan`);
     baseExpect(response?.status()).toBe(200);
     const links = await footerLinks(page, locale);
-    // No imprint until he gives BUCHAN's legal details; no in-page anchor at all.
-    baseExpect(links.map((link) => link.name)).toEqual([m.madeWith, m.privacy, m.report]);
+    // His media kit first (it is switched on, ADR 0095); no imprint until he gives BUCHAN's legal details; no
+    // in-page anchor at all.
+    baseExpect(links.map((link) => link.name)).toEqual([MESSAGES[locale].mediaKit.footerLink, m.madeWith, m.privacy, m.report]);
     baseExpect(links.filter((link) => link.href.startsWith("#"))).toEqual([]);
-    const [credit, privacy, report] = links;
+    const [kit, credit, privacy, report] = links;
+    baseExpect(kit?.path).toBe(`/${locale}/p/elijahbuchan/media-kit`);
     const madeWith = new URL(credit?.href ?? "", page.url());
     baseExpect(madeWith.host).not.toMatch(/linkyo\.app$/);
     baseExpect(madeWith.pathname).toBe(`/${locale}/signup`);
