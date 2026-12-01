@@ -174,3 +174,20 @@ test("tablets: the opening links are as wide as the column, as every link below 
     expect(Math.round(widths.shop), locale).toBe(Math.round(widths.column));
   }
 });
+
+test("a hero still at the top is not leaving: its photo is sharp and whole at load, though the page keeps a band for its bars", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const locale of ["en", "ar"] as const) {
+    await page.goto(`/${locale}/directions/poster?chrome=0&template=nocturne`);
+    // The band the page keeps clear for the compact bar (ADR 0094, item 35) …
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBlockStart)).not.toBe("auto");
+    // … is not the hero's timeline: at the top of the page the photo has not begun to fade, soften or move.
+    const look = await page.locator(".poster-hero-fade").first().evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { filter: style.filter, opacity: style.opacity, translate: style.translate };
+    });
+    expect(look.filter, locale).toMatch(/^(none|blur\(0px\))$/);
+    expect(look.opacity, locale).toBe("1");
+    expect(look.translate, locale).toMatch(/^(none|0px( 0(px|%))?)$/);
+  }
+});

@@ -285,6 +285,10 @@
 
 @utility poster-hero-timeline {
   view-timeline: --poster-hero block;
+
+  /* Measured against the whole window, not the band the page keeps clear for its bars (scroll padding, ADR 0094):
+     a hero still at the top of the screen is not leaving it, so its photo is sharp at load. */
+  view-timeline-inset: 0;
 }
 
 /* stylelint-disable no-invalid-position-declaration -- Tailwind @utility bodies are the scoping root. */

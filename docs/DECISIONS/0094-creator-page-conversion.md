@@ -815,6 +815,11 @@ Three of the failures were there before this work (below); the others were cause
    "Play from YouTube" button and "Watch on YouTube" link of the question before a video loads. The markup is the same
    class for class (no fingerprint changed by it). Now 34,865 bytes: within budget, with 135 bytes to spare, so the
    next island that grows must pay for itself.
+5. **The hero's leave timeline ignores the bars' band** (`view-timeline-inset: 0` on `poster-hero-timeline`). A view
+   timeline's inset defaults to the scroll padding, so the 64 px the page now keeps at the top for the compact bar
+   (item 35) made every hero shorter than the window count as leaving at load: Nocturne's photo stood at 12 % of its
+   fade (blur 2.4 px, opacity 0.88) before any scroll, where 1e88d38 shows it sharp. Found in the screenshots, not by a
+   spec; `hero-first-view-app.spec.ts` now holds it (en, ar).
 
 **Consequences.**
 
