@@ -612,6 +612,113 @@
       "exampleBody": "Newsletter sign-ups aren't available yet: nothing is sent here, and your email address was not stored."
     }
   },
+  "mediaKit": {
+    "label": "Media kit",
+    "kicker": "Media kit · As of {date}",
+    "meta": {
+      "title": "{name} · Media kit",
+      "description": "{name}'s media kit: reach, past collaborations and how to work together.",
+      "imageAlt": "{name}'s media kit"
+    },
+    "bar": {
+      "toPage": "{name} · Page"
+    },
+    "sections": {
+      "reach": "Reach",
+      "audience": "Audience",
+      "collabs": "Past collaborations",
+      "work": "Selected work",
+      "quotes": "Testimonials",
+      "offer": "Services"
+    },
+    "metric": {
+      "followers": "followers",
+      "subscribers": "subscribers",
+      "listeners": "monthly listeners"
+    },
+    "metricName": {
+      "followers": "Followers",
+      "subscribers": "Subscribers",
+      "listeners": "Monthly listeners"
+    },
+    "extra": {
+      "likes": "{value} likes",
+      "views": "{value} views"
+    },
+    "units": {
+      "thousands": "K"
+    },
+    "reach": {
+      "note": "Numbers from the public profiles, as of {date}. Each one links to its profile, where it can be checked."
+    },
+    "audience": {
+      "countries": "Top countries",
+      "ages": "Age",
+      "gender": "Gender",
+      "women": "Women",
+      "men": "Men",
+      "other": "Other or not stated",
+      "engagement": "Engagement rate",
+      "source": "From {platform} analytics, as of {date}.",
+      "sourceDate": "As of {date}."
+    },
+    "offer": {
+      "from": "from {price}",
+      "onRequest": "Rate on request",
+      "allOnRequest": "Rates on request",
+      "vat": {
+        "plus": "Prices plus VAT.",
+        "incl": "Prices include VAT.",
+        "none": "No VAT is charged (small business exemption)."
+      },
+      "guide": "Guide prices. A binding quote follows the brief."
+    },
+    "contact": {
+      "title": "Work with {name}",
+      "via": "Bookings via {agency}",
+      "write": "Write an enquiry",
+      "email": "Business e-mail",
+      "copy": "Copy e-mail address",
+      "copied": "E-mail address copied"
+    },
+    "pdf": {
+      "save": "Save as PDF",
+      "preparing": "Preparing the PDF…",
+      "hint": "Opens your browser's print dialog. Choose PDF as the destination.",
+      "unsupported": "This app can't save PDFs. Open the page in your browser.",
+      "copyLink": "Copy link",
+      "copied": "Link copied"
+    },
+    "enquiry": {
+      "subject": "Partnership enquiry for {name}",
+      "body": "Hello {name},\n\nWe saw your media kit and would like to work with you.\n\nBrand:\nCampaign or product:\nDeliverables:\nUsage rights:\nTiming:\nBudget:\n\nBest regards\n"
+    },
+    "disclaimer": "Figures as entered by {name}. Each number links to where it can be checked; Linkyo does not verify them.",
+    "disclaimerPrepared": "Prepared by Linkyo from public sources, as of {date}; {name} has not reviewed it yet. Each number links to where it can be checked.",
+    "disclaimerPreparedUndated": "Prepared by Linkyo from public sources; {name} has not reviewed it yet. Each number links to where it can be checked.",
+    "footerLink": "Media kit for brands",
+    "facts": {
+      "location": "Based in",
+      "topics": "Topics",
+      "languages": "Languages",
+      "availability": "Availability"
+    },
+    "fill": {
+      "other": "{name} adds this.",
+      "owner": "Add this in the media kit editor.",
+      "number": "Number to come",
+      "offer": "Services and rates",
+      "audience": "Audience facts",
+      "invite": {
+        "title": "Still to add once you take over",
+        "number": "{metric} on {platform}"
+      }
+    },
+    "notFound": {
+      "title": "This media kit is not available.",
+      "back": "Go to the page"
+    }
+  },
   "directions": {
     "title": "Directions",
     "lead": "New: Poster, built from the pages you sent and set in Linkyo's own design. The three earlier directions stay here for comparison until you confirm.",

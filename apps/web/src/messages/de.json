@@ -612,6 +612,113 @@
       "exampleBody": "Newsletter-Anmeldungen gibt es noch nicht: Hier wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
     }
   },
+  "mediaKit": {
+    "label": "Media-Kit",
+    "kicker": "Media-Kit · Stand {date}",
+    "meta": {
+      "title": "{name} · Media-Kit",
+      "description": "Das Media-Kit von {name}: Reichweite, bisherige Kooperationen und Kontakt für eine Zusammenarbeit.",
+      "imageAlt": "Media-Kit von {name}"
+    },
+    "bar": {
+      "toPage": "{name} · Seite"
+    },
+    "sections": {
+      "reach": "Reichweite",
+      "audience": "Publikum",
+      "collabs": "Bisherige Kooperationen",
+      "work": "Ausgewählte Arbeiten",
+      "quotes": "Stimmen",
+      "offer": "Leistungen"
+    },
+    "metric": {
+      "followers": "Follower",
+      "subscribers": "Abonnenten",
+      "listeners": "monatliche Hörer"
+    },
+    "metricName": {
+      "followers": "Follower",
+      "subscribers": "Abonnenten",
+      "listeners": "Monatliche Hörer"
+    },
+    "extra": {
+      "likes": "{value} Likes",
+      "views": "{value} Aufrufe"
+    },
+    "units": {
+      "thousands": "Tsd."
+    },
+    "reach": {
+      "note": "Zahlen aus den öffentlichen Profilen, Stand {date}. Jede Zahl verlinkt auf ihr Profil, wo sie sich prüfen lässt."
+    },
+    "audience": {
+      "countries": "Top-Länder",
+      "ages": "Alter",
+      "gender": "Geschlecht",
+      "women": "Frauen",
+      "men": "Männer",
+      "other": "Divers oder keine Angabe",
+      "engagement": "Engagement-Rate",
+      "source": "Laut {platform}-Statistik, Stand {date}.",
+      "sourceDate": "Stand {date}."
+    },
+    "offer": {
+      "from": "ab {price}",
+      "onRequest": "Preis auf Anfrage",
+      "allOnRequest": "Preise auf Anfrage",
+      "vat": {
+        "plus": "Preise zzgl. USt.",
+        "incl": "Preise inkl. USt.",
+        "none": "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
+      },
+      "guide": "Richtpreise. Ein verbindliches Angebot folgt nach dem Briefing."
+    },
+    "contact": {
+      "title": "Zusammenarbeit mit {name}",
+      "via": "Buchung über {agency}",
+      "write": "Anfrage schreiben",
+      "email": "Geschäftliche E-Mail",
+      "copy": "E-Mail-Adresse kopieren",
+      "copied": "E-Mail-Adresse kopiert"
+    },
+    "pdf": {
+      "save": "Als PDF speichern",
+      "preparing": "PDF wird vorbereitet…",
+      "hint": "Öffnet den Druckdialog des Browsers. Dort PDF als Ziel wählen.",
+      "unsupported": "Diese App kann keine PDFs speichern. Bitte die Seite im Browser öffnen.",
+      "copyLink": "Link kopieren",
+      "copied": "Link kopiert"
+    },
+    "enquiry": {
+      "subject": "Kooperationsanfrage an {name}",
+      "body": "Hallo {name},\n\nwir haben dein Media-Kit gesehen und würden gern mit dir zusammenarbeiten.\n\nMarke:\nKampagne oder Produkt:\nLeistungen:\nNutzungsrechte:\nZeitraum:\nBudget:\n\nViele Grüße\n"
+    },
+    "disclaimer": "Alle Angaben stammen von {name}. Jede Zahl verlinkt auf ihre Quelle, wo sie sich prüfen lässt; Linkyo prüft sie nicht.",
+    "disclaimerPrepared": "Von Linkyo aus öffentlichen Quellen zusammengestellt, Stand {date}. {name} hat es noch nicht geprüft. Jede Zahl verlinkt auf ihre Quelle, wo sie sich prüfen lässt.",
+    "disclaimerPreparedUndated": "Von Linkyo aus öffentlichen Quellen zusammengestellt. {name} hat es noch nicht geprüft. Jede Zahl verlinkt auf ihre Quelle, wo sie sich prüfen lässt.",
+    "footerLink": "Media-Kit für Marken",
+    "facts": {
+      "location": "Standort",
+      "topics": "Themen",
+      "languages": "Sprachen",
+      "availability": "Verfügbarkeit"
+    },
+    "fill": {
+      "other": "Ergänzt {name}.",
+      "owner": "Ergänze das im Media-Kit-Editor.",
+      "number": "Zahl folgt",
+      "offer": "Leistungen und Preise",
+      "audience": "Daten zum Publikum",
+      "invite": {
+        "title": "Noch zu ergänzen, sobald du die Seite übernimmst",
+        "number": "{metric} auf {platform}"
+      }
+    },
+    "notFound": {
+      "title": "Dieses Media-Kit ist nicht verfügbar.",
+      "back": "Zur Seite"
+    }
+  },
   "directions": {
     "title": "Richtungen",
     "lead": "Neu: Poster – gebaut nach den Seiten, die du geschickt hast, im eigenen Linkyo-Design. Die drei früheren Richtungen bleiben zum Vergleich hier, bis du bestätigst.",

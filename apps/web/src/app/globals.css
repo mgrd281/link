@@ -670,6 +670,12 @@
   hyphenate-limit-chars: 12 5 5;
 }
 
+/* Kept on paper whether or not the print dialog's "Background graphics" is ticked: only the media kit's
+   audience bars and its availability chip, whose fill is what they say (ADR 0095). Nothing else uses it. */
+@utility print-exact {
+  print-color-adjust: exact;
+}
+
 /* The focus ring on ink: white (the page's accent ring is about 2.3 : 1 there). */
 @utility focus-ring-inverse {
   outline: var(--border-width-focus) solid var(--color-white);

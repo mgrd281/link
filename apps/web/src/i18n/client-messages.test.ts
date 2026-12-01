@@ -99,6 +99,17 @@ describe("client messages per route group (E-03)", () => {
     expect((clientMessages(DE, "site") as { creator: unknown }).creator).toEqual((clientMessages(DE, "creator") as { creator: unknown }).creator);
   });
 
+  it("keeps the media kit's words out of creator pages and the website: the kit is rendered on the server (ADR 0095)", () => {
+    for (const group of ["creator", "site"] as const) {
+      const messages = clientMessages(DE, group);
+      expect(has(messages, "mediaKit"), group).toBe(false);
+      // Not under another namespace either: no key of any depth is called mediaKit.
+      expect(JSON.stringify(messages), group).not.toContain('"mediaKit"');
+    }
+    // The dashboard's aside draws the kit in the browser, so its group carries them.
+    expect(has(clientMessages(DE, "app"), "mediaKit.sections.reach")).toBe(true);
+  });
+
   it("gives creator pages their islands' words and not the portfolio's server-rendered ones", () => {
     const creator = clientMessages(DE, "creator");
     expect(has(creator, "creator.portfolio.viewer")).toBe(true);

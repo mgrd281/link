@@ -70,8 +70,11 @@ const V7 = [
   "creator.notFound",
   "creator.legalTitle",
 ];
-const inV7 = (key: string) => V7.some((prefix) => key === prefix || key.startsWith(`${prefix}.`));
-const v7Keys = [...flat.de.keys()].filter(inV7);
+const under = (prefixes: readonly string[]) => (key: string) => prefixes.some((prefix) => key === prefix || key.startsWith(`${prefix}.`));
+const v7Keys = [...flat.de.keys()].filter(under(V7));
+/** Namespaces added since, held to the same checks: the media kit's public words (ADR 0095). */
+const LATER = ["mediaKit"];
+const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER]));
 
 type Value = string | number | Date | ((chunks: string) => string);
 
@@ -105,11 +108,11 @@ describe("messages", () => {
   });
 
   for (const locale of LOCALES) {
-    it(`format every v7 string without an ICU error (${locale})`, () => {
+    it(`format every v7 and later string without an ICU error (${locale})`, () => {
       const errors: string[] = [];
       // Keys are dynamic here, so the translator is used without its key types.
       const t = createTranslator({ locale, messages: FILES[locale], onError: (error) => errors.push(`${error.code}: ${error.message}`) }) as unknown as LooseTranslator;
-      for (const key of v7Keys) {
+      for (const key of checkedKeys) {
         const message = flat[locale].get(key);
         if (Array.isArray(message)) {
           expect(message.length, key).toBe((flat.de.get(key) as unknown[]).length);
@@ -139,7 +142,15 @@ describe("messages", () => {
   });
 
   it("write Arabic numbers with Western digits", () => {
-    const offenders = v7Keys.filter((key) => /[٠-٩۰-۹]/.test(JSON.stringify(flat.ar.get(key))));
+    const offenders = checkedKeys.filter((key) => /[٠-٩۰-۹]/.test(JSON.stringify(flat.ar.get(key))));
     expect(offenders).toEqual([]);
+  });
+
+  it("hold the media kit's words to their placeholders in every language", () => {
+    // The kit fills these from the page: a translation that drops or renames one would print a raw brace or lose a figure.
+    const names = (message: unknown) => [...String(message).matchAll(/\{\s*(\w+)/g)].map(([, name]) => name).sort();
+    const kit = [...flat.en.keys()].filter(under(LATER));
+    expect(kit.length).toBeGreaterThan(60);
+    for (const key of kit) for (const locale of ["de", "ar"] as const) expect(names(flat[locale].get(key)), `${key} in ${locale}`).toEqual(names(flat.en.get(key)));
   });
 });
