@@ -28,3 +28,12 @@ export function ogImageAlt(profile: { displayName: string; tagline?: string | un
 export function creatorCardImage(url: string, profile: Parameters<typeof ogImageAlt>[0]) {
   return { url, ...OG_SIZE, type: "image/jpeg", alt: ogImageAlt(profile) };
 }
+
+/**
+ * A media kit's card as its metadata names it (ADR 0095): the card's address (the kit route's own
+ * `opengraph-image`), its size and type, and the alt the kit's words give it ("Elijah Buchan's media kit",
+ * `mediaKit.meta.imageAlt`).
+ */
+export function kitCardImage(url: string, alt: string) {
+  return { url, ...OG_SIZE, type: "image/jpeg", alt };
+}

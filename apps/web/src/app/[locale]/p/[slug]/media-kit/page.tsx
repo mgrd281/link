@@ -9,6 +9,7 @@ import { paperStyle } from "@/features/media-kit/paper";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome } from "@/features/previews/preview-chrome";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
+import { kitCardImage } from "@/features/share/og-meta";
 import { NOINDEX } from "@/lib/seo";
 import { previewKitAddress, siteUrl } from "@/lib/site-url";
 
@@ -47,11 +48,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = t("title", { name });
   const description = t("description", { name });
   const url = new URL(`/${locale}/p/${slug}/media-kit`, siteUrl()).toString();
+  // The kit's own card (./opengraph-image.tsx), named here with an alt of its own ("Elijah Buchan's media kit").
+  const images = [kitCardImage(`/${locale}/p/${slug}/media-kit/opengraph-image`, t("imageAlt", { name }))];
   return {
     title: { absolute: title },
     description,
-    openGraph: { title, description, type: "profile", siteName: "Linkyo", url, locale: OG_LOCALES[locale] ?? "en_US" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, type: "profile", siteName: "Linkyo", url, locale: OG_LOCALES[locale] ?? "en_US", images },
+    twitter: { card: "summary_large_image", title, description, images },
     // Never indexed (ADR 0095): self-reported figures about a person, and a page that would compete with theirs.
     robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   };

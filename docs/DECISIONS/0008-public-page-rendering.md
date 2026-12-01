@@ -30,7 +30,8 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 
 1. **Budgets** (gzip at zlib's default level; 1 KB = 1,000 bytes):
    - creator pages (`/u/<name>`, `/u/<name>/<project>`, `/<locale>/p/<slug>`, `/<locale>/p/<slug>/<project>`, and the
-     media kit `/<locale>/p/<slug>/media-kit`, [0095](0095-media-kit.md)): page code at most 35 KB;
+     media kits `/u/<name>/media-kit` and `/<locale>/p/<slug>/media-kit`, [0095](0095-media-kit.md)): page code at most
+     35 KB;
    - the dashboard (`/<locale>/app`): first load (framework and page code) at most 350 KB, and a demo build ships no
      Supabase code to any `/app` route;
    - the home page (`/de`): its HTML at most 60 KB;
@@ -63,6 +64,7 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 | page code `/<locale>/p/<slug>` | 180.9 KB | 31.7 KB | 35 KB |
 | page code `/<locale>/p/<slug>/<project>` | 127.6 KB | 26.1 KB | 35 KB |
 | page code `/<locale>/p/<slug>/media-kit` ([0095](0095-media-kit.md), 2026-12-01) | – | 30.7 KB | 35 KB |
+| page code `/u/<name>/media-kit` ([0095](0095-media-kit.md), 2026-12-01) | – | 29.2 KB | 35 KB |
 | first load `/<locale>/app` | 605.3 KB | 319.6 KB | 350 KB |
 | `/app` routes with Supabase code (demo) | 16 | 0 | 0 |
 | HTML `/de` | 119.2 KB | 53.5 KB (after [0085](0085-home-page-speed.md); 72.2 KB with the site pages before it) | 60 KB |
@@ -76,5 +78,9 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
   [0085](0085-home-page-speed.md) brought it to 53.5 KB without a visible change.
 - A new island on creator pages counts against 35 KB; a client component that starts reading a namespace adds it to
   its route group's list.
+- A segment's picture files count too: whatever client component an `opengraph-image.tsx` imports, even only through
+  a module it reads for one helper, joins the route's script (`opengraph-image--metadata` in the client manifest).
+  The media kit's first card brought the preview dock that way, 4.7 KB ([0095](0095-media-kit.md)); cards import
+  only server code.
 
 **Status.** Revised (Stage 4, WP4.3); the spike's proposal above is superseded by this revision.

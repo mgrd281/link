@@ -1,0 +1,46 @@
+import { isKitOn } from "@linkyo/blocks/media-kit";
+import { resolveCreatorTheme } from "@linkyo/tokens/creator";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+
+import { kitCard } from "@/features/media-kit/card";
+import { previewPage, PREVIEWS } from "@/features/previews/registry";
+import { OG_SIZE } from "@/features/share/og-meta";
+import { kitAddress } from "@/lib/page-url";
+
+/**
+ * The link preview of a prepared or example page's media kit (ADR 0095): the kit's own card, in the page's look,
+ * with the address the kit will have once its person takes the page over (as the page's own card shows its future
+ * address). The kit's metadata names this card itself, with its own alt (./page.tsx, `kitCardImage`); this `alt` is
+ * only the fallback Next keeps for the file. Drawn at build time for every kit the route prerenders, never for a
+ * concept.
+ *
+ * It imports nothing that holds a client component (not `previewChrome`'s module, which brings the dock): a picture
+ * file's client references join its route's script, and the kit's page code would carry them (ADR 0008).
+ */
+export const size = OG_SIZE;
+export const contentType = "image/jpeg";
+export const alt = "Linkyo";
+
+export function generateStaticParams() {
+  return Object.entries(PREVIEWS).flatMap(([slug, preview]) =>
+    preview.concept ? [] : Object.entries(preview.pages).flatMap(([locale, page]) => (isKitOn(page.profile) ? [{ locale, slug }] : [])),
+  );
+}
+export const dynamicParams = false;
+
+export default async function Image({ params }: { params: Promise<{ locale: string; slug: string }> }) {
+  const { locale, slug } = await params;
+  const found = previewPage(slug, locale);
+  if (!found || found.preview.concept || !isKitOn(found.page.profile)) notFound();
+  // An example says what it is, in the card too, as the page's own card does (../opengraph-image.tsx).
+  const sample = found.preview.sample;
+  const kind = sample?.category
+    ? (await getTranslations({ locale, namespace: "examples.categories" }))(sample.category)
+    : sample
+      ? (await getTranslations({ locale, namespace: "app.welcome.kinds" }))(`${sample.kind}.label`)
+      : "";
+  const badge = sample ? (await getTranslations({ locale, namespace: "preview" }))("sampleBadge", { kind }) : undefined;
+  const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
+  return kitCard({ page: found.page, theme, address: kitAddress(slug), badge });
+}

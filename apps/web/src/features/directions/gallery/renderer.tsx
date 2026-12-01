@@ -7,7 +7,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { CreatorLink } from "@/features/creator/link-button";
 import { themeStyle } from "@/features/creator/theme";
 
-import { CreatorFooter, MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
+import { CreatorFooter } from "../shared/creator-footer";
+import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
 
 /**

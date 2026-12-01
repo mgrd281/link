@@ -6,7 +6,8 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
-import { CreatorFooter, platformName, type CreatorFooterLinks } from "@/features/directions/shared/creator-kit";
+import { CreatorFooter, type CreatorFooterLinks } from "@/features/directions/shared/creator-footer";
+import { platformName } from "@/features/directions/shared/creator-kit";
 import { Unblur } from "@/features/directions/shared/unblur";
 
 import { KitAudience } from "./audience";

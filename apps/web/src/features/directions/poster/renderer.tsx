@@ -10,7 +10,8 @@ import { useId, type CSSProperties, type ReactNode } from "react";
 import { themeStyle } from "@/features/creator/theme";
 import { targetFacts, type DocumentsView } from "@/features/documents/offer";
 
-import { CreatorFooter, MediaImage, mediaSizes, type CreatorFooterLinks } from "../shared/creator-kit";
+import { CreatorFooter, type CreatorFooterLinks } from "../shared/creator-footer";
+import { MediaImage, mediaSizes } from "../shared/creator-kit";
 import { PrivacyNotice } from "../shared/privacy-notice";
 import { Unblur } from "../shared/unblur";
 import { externalProviders } from "../shared/providers";

@@ -5,7 +5,7 @@ import { isKind } from "@linkyo/blocks/kinds";
  * creator pages, the report form (DSA Art. 16) with the page's address filled in, the creator's own
  * imprint on the page (only once they filled it in), and "Made with Linkyo", which starts a page of
  * one's own on Linkyo's site. Every one is a real destination: no footer link is an in-page "#…" that
- * leads nowhere.
+ * leads nowhere. A page whose media kit is public also leads to it, first (ADR 0095).
  */
 export interface CreatorFooterLinks {
   imprint?: string | undefined;
@@ -13,6 +13,18 @@ export interface CreatorFooterLinks {
   report: string;
   /** "Made with Linkyo": the sign-up on Linkyo's own site, in the page's language. */
   credit: string;
+  /**
+   * The page's media kit ("Media kit for brands"), only while it is public and its owner keeps the link
+   * (`kitFooterLink`, features/media-kit/entry.ts). Its words come from the server, so no kit message
+   * reaches a client bundle.
+   */
+  kit?: CreatorFooterLink | undefined;
+}
+
+/** A footer link with its own words. */
+export interface CreatorFooterLink {
+  href: string;
+  label: string;
 }
 
 /**
@@ -34,7 +46,8 @@ export function creditHref({ site = "", locale, from, kind, look }: { site?: str
 /**
  * A creator page's footer links. `site` is Linkyo's own origin (`siteUrl().origin` on the server; ""
  * for paths on the origin the page is served from, as in the dashboard's previews and the samples);
- * `address` the page's own address, which the report form takes (without one the form starts empty).
+ * `address` the page's own address, which the report form takes (without one the form starts empty);
+ * `kit` the page's media kit, passed through as the route found it.
  */
 export function creatorFooterLinks({
   site = "",
@@ -44,6 +57,7 @@ export function creatorFooterLinks({
   from,
   kind,
   look,
+  kit,
 }: {
   site?: string | undefined;
   locale: string;
@@ -52,11 +66,13 @@ export function creatorFooterLinks({
   from?: string | undefined;
   kind?: string | undefined;
   look?: string | undefined;
+  kit?: CreatorFooterLink | undefined;
 }): CreatorFooterLinks {
   return {
     ...(imprint ? { imprint } : {}),
     privacy: `${site}/${locale}/datenschutz#creator-pages`,
     report: `${site}/${locale}/melden${address ? `?url=${encodeURIComponent(address)}` : ""}`,
     credit: creditHref({ site, locale, from, kind, look }),
+    ...(kit ? { kit } : {}),
   };
 }

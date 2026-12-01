@@ -3,6 +3,7 @@
 import { Button, Icon, Logo } from "@linkyo/ui";
 import { ArrowRight } from "lucide-react";
 import { useParams } from "next/navigation";
+import { useLocale } from "next-intl";
 
 /** The page's two lines in one language. */
 export interface KitNotFoundWords {
@@ -15,12 +16,15 @@ export interface KitNotFoundWords {
  * calm page, with the way to the page it would belong to: `/<username>` for a creator, `/<locale>/p/<slug>` for a
  * prepared page. A `not-found.tsx` receives no params and must not read the request (it would make the kit's own
  * route dynamic), so this reads the address in the browser and takes its words in the address's language from
- * `words` (`fallback` when the address names none). The words arrive as props, so no `mediaKit` message enters a
- * client group. Loaded through `./kit-not-found-lazy.tsx`, so its code comes with this page only (ADR 0008).
+ * `words`: a prepared page's address names its language; a creator's (`/<username>/media-kit`) does not, and there
+ * the layout's provider speaks the page's own (`app/u/[username]/layout.tsx`); `fallback` when neither is known. The
+ * words arrive as props, so no `mediaKit` message enters a client group. Loaded through `./kit-not-found-lazy.tsx`,
+ * so its code comes with this page only (ADR 0008).
  */
 export function KitNotFound({ words, fallback }: { words: Readonly<Record<string, KitNotFoundWords>>; fallback: string }) {
   const params = useParams<{ username?: string; locale?: string; slug?: string }>();
-  const said = (params.locale ? words[params.locale] : undefined) ?? words[fallback];
+  const provided = useLocale();
+  const said = words[params.locale ?? provided] ?? words[fallback];
   const href = params.username ? `/${params.username}` : params.locale && params.slug ? `/${params.locale}/p/${params.slug}` : null;
   if (!said) return null;
   return (

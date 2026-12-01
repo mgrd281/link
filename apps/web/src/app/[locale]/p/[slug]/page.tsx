@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { documentsView } from "@/features/documents/view";
+import { kitFooterLink } from "@/features/media-kit/entry";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome, sampleLabel } from "@/features/previews/preview-chrome";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
@@ -114,6 +115,9 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   // An application page (Laufbahn) offers its Lebenslauf and Anschreiben as PDFs under its own address
   // (features/documents): never indexed, never cached in a shared cache, no public address on paper.
   const documents = await documentsView(page, { base: `/${locale}/p/${slug}`, signposted: theme.layout.headings === "signpost", now: new Date(), asOf: null, publicAddress: null });
+  // "Media kit for brands" in the footer while the page's kit is on (ADR 0095); a concept (a real public figure)
+  // never has a kit, so it never leads to one.
+  const kit = found.preview.concept ? undefined : await kitFooterLink({ page, base: `/${locale}/p/${slug}`, locale });
   return (
     <>
       {/* The bleed hero's label lies over the picture (labelInFlow), so its colour is the top's. */}
@@ -127,7 +131,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         projectBase={`/${locale}/p/${slug}`}
         documents={documents}
         // The same real footer links as a creator's own page (audit item 44); no imprint until the handover.
-        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale })}
+        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale, kit })}
         // The verified look on a preview is an example until the team verifies the creator (audit item 46).
         verifiedExample={found.preview.verified !== true}
       />

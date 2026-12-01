@@ -265,7 +265,7 @@ describe("console guard (ADR 0062)", () => {
   it("scans the dashboard and the page renderer", () => {
     expect(app.map((source) => source.file)).toEqual(expect.arrayContaining(["features/app/shell.tsx", "features/app/home/link-card.tsx"]));
     expect(ai.map((source) => source.file)).toEqual(expect.arrayContaining(["features/ai/run-view.tsx", "features/ai/build-screen.tsx"]));
-    expect(renderer.map((source) => source.file)).toEqual(expect.arrayContaining(["features/directions/poster/renderer.tsx", "features/directions/shared/creator-kit.tsx", `${MEDIA_KIT}/view.ts`]));
+    expect(renderer.map((source) => source.file)).toEqual(expect.arrayContaining(["features/directions/poster/renderer.tsx", "features/directions/shared/creator-kit.tsx", "features/directions/shared/creator-footer.tsx", `${MEDIA_KIT}/view.ts`]));
     // The allowances are still needed (otherwise drop them).
     for (const [file, allowed] of Object.entries(PALETTE_ALLOWED)) {
       const source = app.find((candidate) => candidate.file === file);

@@ -11,6 +11,7 @@ import { browserThemeColor, rootBackground } from "@/features/directions/poster/
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { documentsView } from "@/features/documents/view";
+import { kitFooterLink } from "@/features/media-kit/entry";
 import { creatorCardImage } from "@/features/share/og-meta";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
@@ -103,6 +104,8 @@ export default async function CreatorRoute({ params }: Props) {
     asOf: found.updatedAt,
     publicAddress: pageAddress(name),
   });
+  // "Media kit for brands" in the footer while the kit is public (ADR 0095): server HTML, no script.
+  const kit = await kitFooterLink({ page, base: `/${name}`, locale });
   return (
     <>
       <style>{rootBackground(page.profile, theme)}</style>
@@ -112,9 +115,9 @@ export default async function CreatorRoute({ params }: Props) {
         // Cards of projects with a page of their own lead to /<username>/<slug>.
         projectBase={`/${page.profile.username}`}
         documents={documents}
-        // The imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with this
-        // page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
-        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name })}
+        // The media kit, the imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with
+        // this page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
+        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit })}
       />
       <CreatorLegal legal={legal} theme={theme} locale={locale} />
     </>

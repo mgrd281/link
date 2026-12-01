@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { findProject, isAiProject, ProjectPage } from "@/features/directions/poster/project-page";
+import { kitFooterLink } from "@/features/media-kit/entry";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome } from "@/features/previews/preview-chrome";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
@@ -76,6 +77,8 @@ export default async function ExampleProjectRoute({ params }: Props) {
   const { project } = lookup;
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
   const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme, path: `/${project.slug}` });
+  // The page's media kit, as in the page's own footer (ADR 0095); never on a concept.
+  const kit = found.preview.concept ? undefined : await kitFooterLink({ page: found.page, base, locale });
   return (
     <>
       <style>{`html,body{background-color:${theme.palette.bg}}`}</style>
@@ -87,7 +90,7 @@ export default async function ExampleProjectRoute({ params }: Props) {
         backHref={`${base}#${project.slug}`}
         overlay={chrome.badge}
         dock={chrome.dock}
-        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale, path: `/${project.slug}` })}
+        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale, path: `/${project.slug}`, kit })}
       />
     </>
   );

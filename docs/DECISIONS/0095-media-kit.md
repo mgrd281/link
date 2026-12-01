@@ -588,3 +588,162 @@ and ar, and the route budgets. Two faults were found and fixed; nothing else was
   (`data-app-hide`: its web view cannot print), but the line under it ("Opens your browser's print dialog …") was
   not. The hint now carries `data-app-hide` like its button; `render.test.ts` checks the two hide together, and
   `kit-golden.json` was written again for this one change (every kit has the line).
+
+## Real addresses, cards, counting (P5)
+
+The kit of a real creator, the way into it from the page, its link preview card, and what is (not) counted.
+
+### `/<username>/media-kit` (`app/u/[username]/media-kit/`)
+
+- **The route.** The proxy already rewrites `/<username>/media-kit` to `/u/<username>/media-kit` (P1). Rendered on the
+  first visit, then served from the cache and refreshed at most once a minute, as the page itself
+  (`revalidate = 60`, no static params). It shows the kit while `public_page()` answers the page, the page is not
+  paused and the kit is on (`isKitOn`); a kit the team hid never arrives (P2). Brands see it as it is (`public`: no
+  placeholder, the creator's own disclaimer), dated by the reach, else by the page's last change (`updatedAt`).
+- **Language.** The `/u` layout sets the request's language to the page's (`setRequestLocale(profile.locale)`), and
+  the kit's route does too: its text and its words are the page's language, whatever the reader's browser prefers
+  (the review's note for P5).
+- **Addresses.** The way back leads to `/<username>`; the kicker and the paper's running footer print `kitAddress`
+  ("linkyo.app/mila/media-kit"); the report form names the kit's own address (`kitUrl`, DSA Art. 16); the imprint
+  lives on the page (`/<username>#imprint`, as on project pages); paper takes the page's own hue (`paperStyle` of the
+  page's theme).
+- **Metadata.** "{name} · Media kit" and the kit's description; `metadataBase`, the canonical `kitUrl(username)`,
+  Open Graph (`profile`, the page's locale) with the kit's own card, `summary_large_image`, the favicon, no format
+  detection. **Never indexed** (`noindex, nofollow`), not in the sitemap, not disallowed in robots.txt. The project
+  pages' hard `index: true` is not copied (the known bug noted in P1 stays as it is).
+- **Viewport.** Device width, `viewport-fit=cover`, the theme's background and colour scheme; `html` and `body` take
+  the page's background, so the kit opens with a solid bar.
+- **Not found** (`not-found.tsx`): a kit switched off, never made, hidden, on a paused page, or a name nobody has.
+  Linkyo's calm page with the way to `/<username>`, status 404. As on `/p` it reads nothing from the request: its two
+  lines come in each language, and `KitNotFound` picks the one the layout's provider speaks (the page's).
+- **Caching.** `creatorPaths` (P1) already names `/u/<n>/media-kit` and its card, so deleting or suspending an
+  account, a moderation decision and a change of address drop the kit with the page at once (the stub e2e checks the
+  deletion). The refresh after its owner switches it off is P6's `useKitRefresh`.
+
+### The card (`features/share/og-card.tsx` `ogMediaKitCard`, `features/media-kit/card.ts`)
+
+- **A document's card, in the page's own look:** the page's colours and display face; the kicker "Media kit · As of
+  November 2026" (dated as the kit's own kicker: the reach's date, else the page's last change); the name on one
+  line; the role line; then a hairline and up to three figures in one row, in the order the kit shows them (the
+  creator's own accounts first, then each group: `reachGroups`), each written exactly as the kit writes it ("83.1K",
+  "83,1 Tsd.", "83.1 ألف": the number in the display face, the unit at half size in the body face), with its
+  platform and what it counts. An account that is not the creator's own carries its group ("Instagram · BUCHAN"), so
+  a brand's followers are never read as the creator's. No total is ever added up, and an account without its number
+  is left out (never a zero). Then `CardFoot` with the kit's address and Linkyo's mark. No photo: the page's own card
+  has it, and this one reads as the document it leads to.
+- **Arabic** is set word by word (`RtlText`, `ArabicWord`): the figure's number to the right of its unit, the row
+  of figures from the right.
+- **Examples** carry their badge ("Beispiel · Musik") at the far end of the kicker's line, so the figures keep their
+  room. Concepts never get a kit, so never a kit card.
+- **Where:** `app/u/[username]/media-kit/opengraph-image.tsx` (refreshed every minute, the same guards as the page:
+  found, not paused, kit on) and `app/[locale]/p/[slug]/media-kit/opengraph-image.tsx` (prerendered for the same
+  kits as the page, `dynamicParams = false`; the address is the one the kit will have on the creator domain, as the
+  page's own card shows its future address). Both pages name their card with `kitCardImage(url, alt)`
+  (`features/share/og-meta.ts`), the alt from `mediaKit.meta.imageAlt` ("Elijah Buchan's media kit").
+- **Weight:** Elijah's three cards are 54 to 60 KB; `card.test.ts` draws them, and the sample kit at its limits
+  under all 17 templates in German and Arabic with a badge, each under 300 KB (the build's card check covers the
+  prerendered ones too).
+
+### The way in (`features/media-kit/entry.ts`)
+
+- `kitFooterLink({ page, base, locale })` (server only) answers `{ href: "<base>/media-kit", label }` while the kit is
+  public and its owner keeps the link (`footerLink`, absent: kept); its words are `mediaKit.footerLink` ("Media kit
+  for brands"), read on the server.
+- `CreatorFooterLinks.kit` (`features/directions/shared/footer-links.ts`); `creatorFooterLinks()` and
+  `previewFooterLinks()` (`features/previews/credit.ts`) pass it through. `CreatorFooter`
+  (`features/directions/shared/creator-footer.tsx`) draws it first, above "Made
+  with Linkyo": the page's accent text, semibold, the `FileUser` icon (hidden from screen readers, the words name the
+  link), a 44 px target, `hover:text-creator-fg`, no underline; in Laufbahn's ink band the band's own link tone.
+- Passed by the page and its project pages, on `/u` and `/p` (never on a concept, which has no kit). The kit itself
+  leads back through its bar, not through its footer. The dashboard's previews pass no footer links, so they show
+  none.
+- **No script on the main pages:** the link is server HTML; the routes' page code did not grow (below).
+- **The goldens stay put.** The link shares the credit's place in React's tree (one slot, a fragment only when there
+  is a kit), so a footer without a kit renders exactly as before, down to the ids React gives the logo's mask: the
+  poster markup golden and `kit-golden.json` are unchanged.
+
+### Counting
+
+The beacon (`features/analytics/beacon-script.ts`) stops at `[data-paused],[data-uncounted]`: the kit's root carries
+`data-uncounted` (P4), so a kit counts no view and no tap, though the `/u` layout writes the counter into every page
+it serves. A brand that goes from the kit to the page is one visit: that view is a step inside the page (`s: "page"`,
+the referrer's first path segment is the page's). The script stays under 1 KB gzip (`beacon.test.ts`).
+
+### Budgets (ADR 0008)
+
+`/u/[username]/media-kit` joins `CREATOR_ROUTES` (35 KB of page code). Measured with the same script, demo build,
+before this package (at `5de0a33`) and after it:
+
+| page code (gzip) | before (`5de0a33`) | after | budget |
+|---|---|---|---|
+| `/u/[username]` | 33,552 B | 32,346 B | 35 KB |
+| `/u/[username]/[project]` | 24,370 B | 24,370 B | 35 KB |
+| `/u/[username]/media-kit` (new) | – | 29,248 B | 35 KB |
+| `/[locale]/p/[slug]` | 34,867 B | 34,115 B | 35 KB |
+| `/[locale]/p/[slug]/[project]` | 27,452 B | 27,452 B | 35 KB |
+| `/[locale]/p/[slug]/media-kit` | 30,683 B | 30,684 B | 35 KB |
+| first load `/[locale]/app` | 328,763 B | 328,771 B | 350 KB |
+
+- **The main pages did not grow;** they lost gzip bytes without losing code: their raw script is byte for byte
+  the same size (49,607 B of the two chunks that changed on `/p`, 46,998 B on `/u`), but with the footer out of
+  Laufbahn's client parts the bundler groups those modules into one larger chunk, which compresses better. The
+  kit's link adds no client code to either.
+- **The kit's cards:** Elijah's 57,608 B (en), 58,639 B (de), 54,803 B (ar); the largest card of the build is
+  still 233.1 KB, all 181 prerendered cards under 300 KB.
+- `/[locale]/p/[slug]/media-kit` moved by 1 B and `/app` by 8 B: chunk names (content hashes), no code.
+
+### Deviations from the specification (P5)
+
+- **The `/u` kit's not-found page does not call `getLocale()`** (the specification: `getLocale()` and `{title,
+  back}`). It follows P4's `/p` page: no request read, every language's two lines passed, and `KitNotFound` now
+  takes the language of the layout's `NextIntlClientProvider` when the address names none (the `/u` layout speaks
+  the page's language). A `getLocale()` there risked the route's caching, as P4 observed on `/p`.
+- **The card, beyond the specification's list:** the kicker is dated (a figure on a card cached in a chat should say
+  when it was true); a figure from a grouped account names its group; no photo (the list names none); an example's
+  badge stands on the kicker's line; the unit is drawn at half size, as on the kit. The card's words are read by
+  `kitCard` (`features/media-kit/card.ts`, server only) and its figures by the pure `kitCardFigures`.
+- **The `/u` kit's e2e cases are in `e2e/stub-app.spec.ts`,** not `e2e/public-page-app.spec.ts`. The specification
+  asks for them "with the stub", which answers `public_page()` verbatim and so tests the app's own strip; the stub's
+  real-mode specs live in `stub-app.spec.ts`, while `public-page-app.spec.ts`'s `@real` cases need the local
+  database (whose strip pgTAP covers). The cases: off is a 404 (page and card) with no way in and none of its
+  figures, rates or address in the page's HTML; on, the footer leads to it, in the page's language and direction,
+  `noindex, nofollow`, the canonical `kitUrl`, its card (JPEG under 300 KB) with its alt, no `POST /api/collect`
+  for a view or a tap while the page itself counts one view, axe clean; a paused page has no kit; `footerLink:
+  false` keeps the kit without the link; a deleted account's kit and card are gone on the next visit.
+- **`CreatorFooter` moved to its own module** (`features/directions/shared/creator-footer.tsx`; the specification
+  names `shared/creator-kit.tsx`). Laufbahn's client parts read `creator-kit.tsx` for its pictures and glyphs, and a
+  module rides along whole: the footer, its privacy link and now the kit's link and icon were in Laufbahn's lazily
+  loaded script, and the extra bytes made the bundler split one of those lazy chunks in two, which lengthened the
+  loader list inside the page code of `/[locale]/p/[slug]` and `/u/[username]` (+10 B gzip each, measured). The
+  footer is drawn on the server only, so it now lives apart; its markup is unchanged (both goldens hold).
+- **A kit card imports no client component.** A picture file's client references join its route's script
+  (`opengraph-image--metadata` in the route's client manifest): the first build of the `/p` card brought the dock
+  and the privacy notice through `previewChrome`'s module (+4.7 KB, over the kit route's budget), and the platform
+  names through the icon components' client context. The `/p` card now writes its example badge as the page's own
+  card does, and the card takes its platform names from the icon data (`KIT_PLATFORM_NAMES`, held equal to
+  `platformName` by `card.test.ts`).
+- **Added:** the kit's card on the `/p` kit's metadata (P4 had none yet); `data-kit-link` on the footer link for the
+  tests; a beacon test for the step from the kit to the page; the kit in `creator-privacy` (Elijah's kit in three
+  languages, and the `/u` kit in its stub case), `focus-not-obscured` (Tab through the kit at 390 px in en and ar,
+  nothing under its bar), `icons-rtl` (the Arabic kit's arrows mirrored once), `portfolio-perf` (Elijah's kit in de
+  and ar, and the `/u` kit in the stub: within budget, no missing word, nothing counted) and `elijah-content` (the
+  footer leads to his kit, which names the page's partners with their proof).
+
+**Seen, not changed:** on a card, `RtlText` can draw an Arabic word wider than it measured it (the fictional
+sample's role line "منسّقة موسيقى" lost its word space on the kit card; probably the `TUCK` estimate for a final alef
+maksura after qaf, not measured). It is the cards' shared Arabic layout (any card with such a word), not the
+kit's; Elijah's cards are not affected. Left for the share-images owner to measure with the skill's probe scripts.
+
+**Verified (P5).** Vitest for analytics, share, directions (both markup goldens unchanged: the poster golden and
+`kit-golden.json`), previews, media-kit, creator, app-mode, i18n, messages and the console guard (84 files, 1,074
+tests, `kit-not-found.test.ts` among them: the `/u` 404 speaks the page's language); `pnpm --filter @linkyo/web
+typecheck`; ESLint on every touched file; `pnpm check:tokens`. The demo build and
+`node apps/web/scripts/check-route-budgets.mjs` (every budget met, the table above), and the same on a build with real
+accounts (the stand-in's configuration, as CI's second budget run: every budget met). Playwright on desktop and
+mobile against the demo build: `media-kit`, `public-page`, `creator-privacy`, `focus-not-obscured`, `icons-rtl`,
+`portfolio-perf`, `elijah-content` and `creator-trust` (161 passed; the failures are listed in the package's report:
+`elijah-content`'s Shop and shorts counts, which predate this package, and `creator-trust`'s privacy-link click on
+desktop, which followed a page prerendered for port 3100 while the run served 3300, and passed on a second run). On
+the real-accounts build with the stand-in: the `/u` kit cases of `stub-app`, `creator-privacy` and `portfolio-perf`
+(all passed; the stub's suspension case and an axe finding on a hero link of the "api" case fail without any part of
+this package). The cards and the Arabic `/u` kit reviewed by eye.

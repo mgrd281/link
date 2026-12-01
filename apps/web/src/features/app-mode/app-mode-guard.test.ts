@@ -289,7 +289,7 @@ describe("app mode: the chrome the app replaces", () => {
   });
 
   it("marks the creator page's credit link, which the dashboard's previews hide in the app", () => {
-    const credit = elements("features/directions/shared/creator-kit.tsx", has("data-credit"));
+    const credit = elements("features/directions/shared/creator-footer.tsx", has("data-credit"));
     expect(credit).toHaveLength(1);
     expect(credit[0]).toContain("href");
   });

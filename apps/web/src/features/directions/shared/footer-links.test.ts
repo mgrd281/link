@@ -8,7 +8,7 @@ import { PREVIEWS } from "@/features/previews/registry";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 
-import { CreatorFooter } from "./creator-kit";
+import { CreatorFooter } from "./creator-footer";
 import { creatorFooterLinks, creditHref } from "./footer-links";
 
 const MESSAGES = { de, ar };
@@ -64,5 +64,45 @@ describe("creator page footer links (audit items 43 and 44)", () => {
       "https://linkyo.example/de/datenschutz#creator-pages",
       "https://linkyo.example/de/melden?url=https%3A%2F%2Flinkyo.example%2Fmila",
     ]);
+  });
+});
+
+describe("the way into a media kit from the page's footer (ADR 0095)", () => {
+  const kit = { href: "/mila/media-kit", label: "Media-Kit für Marken" };
+
+  it("is passed through only when the route found one", () => {
+    expect(creatorFooterLinks({ locale: "de", kit }).kit).toEqual(kit);
+    expect(creatorFooterLinks({ locale: "de" })).not.toHaveProperty("kit");
+    expect(creatorFooterLinks({ locale: "de", kit: undefined })).not.toHaveProperty("kit");
+    const elijah = PREVIEWS.elijahbuchan;
+    if (!elijah) throw new Error("no Elijah");
+    expect(previewFooterLinks({ slug: "elijahbuchan", preview: elijah, locale: "en", kit: { href: "/en/p/elijahbuchan/media-kit", label: "Media kit for brands" } }).kit).toEqual({
+      href: "/en/p/elijahbuchan/media-kit",
+      label: "Media kit for brands",
+    });
+    expect(previewFooterLinks({ slug: "elijahbuchan", preview: elijah, locale: "en" })).not.toHaveProperty("kit");
+  });
+
+  it("comes first, above Made with Linkyo, in the page's accent with its icon; the icon is not read out", () => {
+    const html = footer("de", creatorFooterLinks({ site: "https://linkyo.example", locale: "de", address: "https://linkyo.example/mila", from: "mila", kit }));
+    expect(hrefs(html)[0]).toBe("/mila/media-kit");
+    const link = /<a data-kit-link="true" href="\/mila\/media-kit" class="([^"]*)">(.*?)<\/a>/.exec(html);
+    expect(link).not.toBeNull();
+    const [, classes = "", inner = ""] = link ?? [];
+    for (const name of ["min-h-touch-target", "text-small", "font-semibold", "text-creator-accent-text", "hover:text-creator-fg", "focus-visible:focus-ring", "motion-reduce:transition-none"]) expect(classes.split(" "), name).toContain(name);
+    expect(inner).toMatch(/^<svg[^>]*aria-hidden="true"[^>]*>.*<\/svg>Media-Kit für Marken$/);
+    expect(inner).toContain("lucide-file-user");
+    // No underline, ever (ADR 0041).
+    expect(classes).not.toMatch(/underline|decoration-/);
+  });
+
+  it("takes the inverse tone in Laufbahn's ink band, and is absent without a kit", () => {
+    const inverse = renderToStaticMarkup(
+      createElement(NextIntlClientProvider, { locale: "de", messages: de, timeZone: "Europe/Berlin", children: createElement(CreatorFooter, { links: creatorFooterLinks({ locale: "de", kit }), tone: "inverse" }) }),
+    );
+    const classes = /<a data-kit-link="true" href="[^"]*" class="([^"]*)"/.exec(inverse)?.[1] ?? "";
+    expect(classes.split(" ")).toEqual(expect.arrayContaining(["hover:text-white", "focus-visible:focus-ring-inverse", "font-semibold"]));
+    expect(classes).not.toContain("text-creator-accent-text");
+    expect(footer("de", creatorFooterLinks({ locale: "de" }))).not.toContain("data-kit-link");
   });
 });
