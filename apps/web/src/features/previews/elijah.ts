@@ -537,7 +537,8 @@ function elijahPage(locale: Locale): Page {
       bio: copy.bio,
       location: copy.location,
       avatar: { src: `${PORTRAIT}=s900-c-k-c0x00ffffff-no-rj`, alt: "Elijah Buchan", tone: "dark", focal: [0.42, 0.4], w: 900, h: 900 },
-      hero: { src: `${PORTRAIT}=s2048-c-k-c0x00ffffff-no-rj`, alt: copy.heroAlt, tone: "dark", focal: [0.45, 0.4], w: 2048, h: 2048 },
+      // `top`: the rock along the photo's top edge (measured on 1 Dec 2026), so a phone's top bar runs on from the photo.
+      hero: { src: `${PORTRAIT}=s2048-c-k-c0x00ffffff-no-rj`, alt: copy.heroAlt, tone: "dark", focal: [0.45, 0.4], w: 2048, h: 2048, top: "#21231F" },
       tagline: copy.tagline,
       stats: [
         { value: copy.stats[0], label: copy.statLabels[0], url: TIKTOK },

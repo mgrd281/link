@@ -18,15 +18,33 @@ export function heroTop(_profile: Pick<Page["profile"], "hero" | "avatar">, them
   return theme.layout.hero === "bleed" ? tokens.color.ink : null;
 }
 
-/** The page's `theme-color`: the head's ink on Laufbahn, the page's own colour else. */
+/**
+ * Below layout.prose a portrait hero's photo opens the page edge to edge (its column is the screen). Where the photo
+ * carries the colour along its top edge (`hero.top`, ADR 0094, the founder's choice), the browser's top area takes
+ * that colour on a phone, so the photo runs on into it as on a dark page. From layout.prose the photo stands in the
+ * column on the page's own ground, and so does the top. Not for the toned heroes (mono, duotone): their photo is
+ * no longer the colour it was measured in.
+ */
+const PHONE = "(max-width: 639.98px)";
+export function phoneTop(profile: Pick<Page["profile"], "hero" | "avatar">, theme: ResolvedCreatorTheme): string | null {
+  return theme.layout.hero === "portrait" && profile.hero?.top ? profile.hero.top : null;
+}
+
+/** The page's `theme-color`: the head's ink on Laufbahn, a portrait photo's top edge on a phone, the page's own colour else. */
 export function browserThemeColor(profile: Pick<Page["profile"], "hero" | "avatar">, theme: ResolvedCreatorTheme): NonNullable<Viewport["themeColor"]> {
-  return heroTop(profile, theme) ?? theme.palette.bg;
+  const top = heroTop(profile, theme);
+  if (top) return top;
+  const phone = phoneTop(profile, theme);
+  return phone ? [{ media: PHONE, color: phone }, { media: "(min-width: 640px)", color: theme.palette.bg }] : theme.palette.bg;
 }
 
 /**
  * The document's background (html and body) behind the page: what Safari 26 tints its bars from and
- * what shows in the safe areas and when the page is pulled past its top or its foot.
+ * what shows in the safe areas and when the page is pulled past its top or its foot. The page's root paints its
+ * own colour over it, so a phone's photo-coloured ground shows only above the page and past its ends.
  */
 export function rootBackground(profile: Pick<Page["profile"], "hero" | "avatar">, theme: ResolvedCreatorTheme): string {
-  return `html,body{background-color:${heroTop(profile, theme) ?? theme.palette.bg}}`;
+  const base = `html,body{background-color:${heroTop(profile, theme) ?? theme.palette.bg}}`;
+  const phone = heroTop(profile, theme) ? null : phoneTop(profile, theme);
+  return phone ? `${base}@media ${PHONE}{html,body{background-color:${phone}}}` : base;
 }

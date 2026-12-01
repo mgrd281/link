@@ -72,6 +72,11 @@ const image = z
     focal: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).optional(),
     /** Dominant luminance, measured at upload. Lets a page match its mode and tone the photo. */
     tone: z.enum(["light", "dark"]).optional(),
+    /**
+     * The colour along the picture's top edge (#RRGGBB). On a hero photo that opens the page edge to edge on a phone,
+     * the browser's own top area (status bar, address bar) takes it, so the photo runs on into it (ADR 0094).
+     */
+    top: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
     /** Intrinsic size of the stored file in px, measured at upload. Both or neither. */
     w: z.number().int().min(1).max(8192).optional(),
     h: z.number().int().min(1).max(8192).optional(),
