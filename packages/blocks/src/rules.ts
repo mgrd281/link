@@ -109,6 +109,12 @@ export const BAR_ACTION_MAX = 100;
 export const BAR_LABEL_MAX = 16;
 
 /**
+ * A section's one action (ADR 0094, audit item 25): the words on its button, 1–40 characters stored trimmed
+ * ("All products", "YouTube channel"), as long as the page's primary action may be (the contact block's).
+ */
+export const SECTION_ACTION_LABEL_MAX = 40;
+
+/**
  * The PDFs of an application page (Laufbahn): /<username>/cv, /<username>/letter and
  * /<username>/application (the letter and the CV in one file), static siblings of the project segment
  * (apps/web/src/app/u/[username]/cv/route.ts and the others). Undotted: the proxy skips every path

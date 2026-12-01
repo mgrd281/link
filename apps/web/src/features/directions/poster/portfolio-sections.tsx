@@ -351,35 +351,48 @@ export function ContactBand({ block, now, wide }: { block: BlockOf<"contact">; n
   );
 }
 
-/** Text that finds its own direction without turning its box around (borders and padding keep the page's sides). */
-const ownDirection = "[unicode-bidi:plaintext]";
-
 /**
- * Clients without any logo: their names in the display face, flowing like a line of text, a
- * hairline between neighbours. A name with an address stays a link, marked by its colour.
+ * Clients and partners without any logo (ADR 0094, audit item 10): each name with its role under it, so a name
+ * that means nothing outside its country still says what the work was ("Capsule collection · 13 stores · 2025").
+ * Cells under a hairline, two across, and on the wide canvas four across on the products' lines (twelve columns,
+ * three each). Names are 18/600 in the body face (`text-title`), roles 14 in the muted colour. A name with an
+ * address is a link: the whole cell leads there (a 44 px target at least), the name in the link colour with an
+ * arrow that turns around in Arabic. A name runs in its own direction; the cell keeps the page's sides.
  */
-export function BrandNames({ block }: { block: BlockOf<"brands"> }): ReactNode {
+export function BrandNames({ block, wide = false }: { block: BlockOf<"brands">; /** The wide canvas: four across from layout.work. */ wide?: boolean | undefined }): ReactNode {
   return (
-    // The list is pulled one gap towards the start and clipped there, so the hairline before the
-    // first name of every line is cut off: hairlines only stand between names.
-    <div className="-mx-1 overflow-x-clip px-1">
-      <ul className="-ms-5 flex flex-wrap gap-y-1">
-        {block.items.map((item) => (
-          // The hairline stays on the page's start side whatever the name's script; the name itself
-          // runs in its own direction (a Latin name on an Arabic page keeps its punctuation in place).
-          <li key={item.name} className={cn("min-w-0 border-s border-creator-line px-5 py-2 font-creator-display text-h3 leading-tight break-words", ownDirection)} style={displayStyle}>
+    <ul className={cn("grid grid-cols-2 gap-x-3", wide && "@work:grid-cols-4 @work:gap-x-6")}>
+      {block.items.map((item) => {
+        const name = (
+          <span dir="auto" className={cn(pageSide, "min-w-0 text-title leading-snug font-semibold break-words")}>
+            {item.name}
+          </span>
+        );
+        const role = item.role ? (
+          <span dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>
+            {ltrIslands(item.role)}
+          </span>
+        ) : null;
+        return (
+          <li key={item.name} className="grid min-w-0 border-t border-creator-line">
             {item.url ? (
-              // The link is a full 44 px target (the spacing scale has no 10 px step to reach it by
-              // padding alone); the row's own padding is pulled back, so the row grows by 4 px at most.
-              <a href={item.url} className={cn("-my-2 inline-flex min-h-touch-target items-center rounded-xs text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring", ownDirection)}>
-                {item.name}
+              <a href={item.url} className="group grid min-h-touch-target content-start gap-0.5 rounded-xs py-3 focus-visible:focus-ring">
+                {/* The arrow stands outside the name's own direction, so it follows the page's (and turns in Arabic). */}
+                <span className="flex min-w-0 items-start gap-1 text-creator-accent-text transition-colors duration-micro group-hover:text-creator-fg motion-reduce:transition-none">
+                  {name}
+                  <Icon icon={ArrowUpRight} size="sm" className="mt-1 shrink-0" />
+                </span>
+                {role}
               </a>
             ) : (
-              item.name
+              <div className="grid content-start gap-0.5 py-3">
+                {name}
+                {role}
+              </div>
             )}
           </li>
-        ))}
-      </ul>
-    </div>
+        );
+      })}
+    </ul>
   );
 }

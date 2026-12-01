@@ -679,3 +679,93 @@ hid half of what it held. Cards stood 8 px apart in some rows and 12 px in other
   not scroll.
 - Still to do outside the code: his own short loop of the jacket in the rain for the card (section 6's first
   addition) needs his footage.
+
+## The collaborations and a section's action (audit items 10 and 25)
+
+**Context.** The roles of his collaborations were written in three languages, but the list of names
+(`BrandNames`, a brands block without any logo) drew the name alone: "Capsule collection" appeared zero times in the
+page, so "ACID" and "KBC" meant nothing outside Belgium and the page's strongest outside proof (a capsule in 13 stores)
+was lost. The names flowed like a line of text with a hairline between them, so on a phone the hairlines stood at
+different places on each line, and on the canvas the names filled 160 to 663 px of a 1,120 px row. The page had eight
+links to the shop and only one to its whole range (Shop itself); no section ended in a way to see more, and the video
+section had no way to his channel.
+
+**Decision.**
+
+1. **Names with their roles, for every page** (`BrandNames` in `poster/portfolio-sections.tsx`). Each name stands in a
+   cell under a hairline (`border-t border-creator-line`), its role under it in the muted colour (`text-small
+   text-creator-fg-muted`, through `ltrIslands`); a name without a role stands alone. Two cells across (`gap-x-3`), and
+   on the wide canvas (`portfolio.wide`: the wide templates and a canvas page) four across from layout.work with the
+   products' 24 px (`@work:grid-cols-4 @work:gap-x-6`), so the cells stand on the products' own lines (three of twelve
+   columns each). The names are 18/600 in the body face (`text-title font-semibold leading-snug`), the size the audit
+   gives partner names (item 16's direction, applied inside this block only); the display face and its case are gone
+   from the block, so Arabic never gets capitals or letter-spacing there. A name with an address makes the whole cell
+   its link (44 px at least; the name in the link colour `text-creator-accent-text`, turning to the body colour under
+   the pointer, with an arrow that stands outside the name's own direction and so turns around in Arabic). Each name
+   and role finds its own direction (`dir="auto"`, `pageSide`); the cells keep the page's sides. Blocks with logos keep
+   their tiles (`BrandGrid`).
+2. **A section's one action** (`header.action` in `packages/blocks`): the words on its button (trimmed, 1–40
+   characters, `SECTION_ACTION_LABEL_MAX`) and an address (the schema's `url`: https, mailto or tel). It lives on the
+   header block, so a section holds one at most; sections a titled block opens (a titled gallery, shorts or events)
+   have none. A draft holding only one of the two is not drawn (`drawnAction`); a saved one needs both (the editor puts
+   the error under the missing field). The AI plan does not write it (its header stays `title` only, no plan or prompt
+   version change): an invented address would lead nowhere.
+3. **Where it stands** (`SectionAction`, `poster/section-action.tsx`; `PosterSection` in `renderer.tsx`):
+   - under the section's content, as its last element: a full-width secondary button (`border-creator-line-strong`,
+     no fill, the body colour, semibold, an arrow, at least 44 px, the template's button radius, `pressable`), on
+     phones and in the column at every width;
+   - on the wide canvas, for a section whose content runs across the canvas under its title, at the end of the
+     title's row from layout.work (`TitleRow`: the title takes the room and shares a baseline with the action), in the
+     link style (the body colour, bold, an arrow, the muted colour under the pointer), its target grown to 48 px by an
+     invisible extension so the row keeps the title's height; the foot is then hidden from layout.work
+     (`@work:hidden`), the head below it (`hidden @work:inline-flex`). Two elements, one shown per width, as the hero's
+     Share does, so the reading and Tab order always match what is seen;
+   - a section whose title stands beside its content (the first four columns) and Werkbogen's marker titles (their row
+     ends in the project count) keep the foot at every width, in the content's column; Laufbahn draws the foot under its
+     section's content (`SignpostSection`).
+   - The words go through `ltrIslands` and find their own direction; the arrow (`ArrowUpRight`) stands outside them, so
+     it mirrors in Arabic. The action carries its header's id (`data-block`), so a tap counts for that block.
+   - A page without an action renders exactly as before: the title is not wrapped and the content's children are not
+     given a sibling (a sibling would shift the React ids inside the section).
+4. **Dashboard** (`block-form.tsx`): the section title's editor has "Button at the end (optional)" / "Button am Ende
+   (optional)" / "زر في نهاية القسم (اختياري)" with its hint, the button's words ("Button text" / "Text auf dem Button"
+   / "نص الزر") and its link; both empty is none (`app.fields.sectionAction`, `sectionActionHint`,
+   `sectionActionLabel` in de, en and ar). The schema's own messages are enough ("Please fill this in.", "Enter a full
+   web address").
+5. **His page:** 01 Shop ends in "All products" / "Alle Produkte" / "كل المنتجات" to
+   `https://buchan.store/collections/all`, 03 Videos in "YouTube channel" / "YouTube-Kanal" / "قناة YouTube" to his
+   channel (both answered 200 on 1 Dec 2026). One per section: the audit's third, "TikTok profile" for the shorts, is
+   not offered, as his shorts on the page are YouTube's and share the Videos section. His collaborations now say what
+   each was: Joost Klein and ACID "Custom shoes" (linked to their shorts), America Today "Capsule collection · 13
+   stores · 2025", KBC "Sponsored post", in three languages.
+
+**Consequences.**
+
+- Measured on his page with a dev server and headless Chromium in en, de and ar: at 360, 390 and 768 px the two
+  actions are 44 px tall and as wide as the column (320, 350 and 560 px), with a 1 px strong edge and no fill; at
+  1440 × 900 each stands at the end of its title's row (ending at 1,280 px, in Arabic starting at 160 px), 25 px to the
+  eye and 49 px to a finger, the foot hidden. The arrow is mirrored in Arabic only. The collaborations' cells start and
+  end exactly where the product tiles do: 20–189 and 201–370 px at 390, 104–378 and 390–664 px at 768, and 160–422,
+  446–708, 732–994, 1,018–1,280 px at 1440 (mirrored in Arabic); no horizontal scroll. axe (WCAG 2.2 AA) finds nothing
+  on the actions and the collaborations at 390 and 1440 px in three languages. Tab from his socials reaches "All
+  products" in 01's title row first.
+- `markup-golden.json`: 58 of 310 fingerprints changed (portfolio 51, example 2, preview 5). Every page with a brands
+  block without logos changed for the cells, the roles and the body face: the portfolio sample in all seventeen
+  templates and three languages, Ronja Feldkamp's and Merle Kastorf's examples and previews, and his three previews,
+  which also carry the two actions. A probe that put back the earlier `BrandNames` and took the actions out of his
+  data reproduced all 310 earlier fingerprints. Music 51 and every other example and preview stayed byte for byte: no
+  other page has a list of names or an action.
+- Tests: `packages/blocks/test/schema-section-action.test.ts` (optional, trimmed words of 1 to 40 characters, both
+  parts, the schema's addresses only, one action, kept as saved), `poster/section-action.test.ts` (drawn only whole;
+  the column's foot after the content; the canvas's head in the title's row and the foot hidden from layout.work;
+  beside a title, after a marker's count and on Laufbahn the foot only; unchanged markup without one; a handle isolated
+  and the arrow outside the words; his two actions and the collaborations' roles in three languages),
+  `portfolio-sections.test.ts` (cells, roles, the whole cell as the link, two and four across, Arabic directions, no
+  physical sides), `sections.test.ts` and `validate.test.ts` (the error under the missing field). E2E: the new
+  `brands-actions-app.spec.ts` (one action per section at 390, 768 and 1440 px, the foot's look, the head in the title's
+  row, the arrow in Arabic; the roles, two and four across on the products' lines; axe; the dashboard's section editor),
+  and `elijah-content-app.spec.ts`, `cards-rails-app.spec.ts` and `canvas-desktop.spec.ts` (Shop's links now end in, or
+  on the canvas start with, "All products"; the roles; the first Tab into the sections).
+- Not done here: a dashboard hint that a section's action shows at the title's row on wide pages; whether a titled
+  block (a gallery with its own title) should take an action too (it would need the action on that block); the AI
+  builder writing actions from a shop's own collection page (only with an address it read, a later plan version).

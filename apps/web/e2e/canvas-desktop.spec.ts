@@ -231,8 +231,10 @@ test("Tab reaches Shop, the Club and its code, Share and the socials before the 
     await page.keyboard.press("Tab");
     await expect(page.locator("[data-desk-hero]").getByRole("link", { name, exact: true })).toBeFocused();
   }
+  // Then the first section, from its title's row: Shop's way to every product (ADR 0094, audit item 25).
   await page.keyboard.press("Tab");
   await expect(page.locator("[data-desk-body] a").first()).toBeFocused();
+  await expect(page.locator("[data-desk-body] a").first()).toHaveAttribute("data-section-action", "head");
 });
 
 for (const [locale, width, height] of [

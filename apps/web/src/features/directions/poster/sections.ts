@@ -43,7 +43,19 @@ export interface PosterSection {
    * the reading column beside their title. Templates with the narrow column ignore it.
    */
   span: "wide" | "text";
+  /**
+   * The section's one action (ADR 0094, audit item 25), from the header block that opened it: a way to see more
+   * where the section ends ("All products"). Sections a titled block opens have none.
+   */
+  action?: SectionAction | undefined;
 }
+
+/** A section's action as its header block holds it: the words on its button and where it leads. */
+export type SectionAction = NonNullable<BlockOf<"header">["action"]>;
+
+/** An action to draw: both its words and its address are there (a draft in the editor may hold one alone). */
+export const drawnAction = (action: SectionAction | undefined): SectionAction | undefined =>
+  action && action.label.trim() !== "" && action.url.trim() !== "" ? action : undefined;
 
 // Which block brings a title for its own section is one rule, shared with the suggested order
 // (`suggestBlockOrder`), so the two can never read a page differently.
@@ -71,7 +83,8 @@ export function groupSections(blocks: readonly Block[], featured?: string): Post
   for (const block of blocks) {
     if (block.type === "socials") continue; // rendered in the hero
     if (block.type === "header") {
-      sections.push({ id: block.id, title: block.title, items: [], span: "text" });
+      const action = drawnAction(block.action);
+      sections.push({ id: block.id, title: block.title, items: [], span: "text", ...(action ? { action } : {}) });
       closed = false;
       continue;
     }

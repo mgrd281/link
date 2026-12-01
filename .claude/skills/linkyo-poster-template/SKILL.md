@@ -95,6 +95,17 @@ and motion as layout options).
   `sizes` are `mediaSizes.short` and `mediaSizes.gallery`. A new row keeps the rule (`rails.test.ts` checks every
   template); a visible count beside its own words for screen readers is `aria-hidden`.
 
+## Names and a section's action (ADR 0094)
+
+- A brands block without any logo is `BrandNames`: each name in a cell under a hairline with its role under it (muted,
+  through `ltrIslands`), two across, four across on the wide canvas (`wide`, on the products' lines). Names are 18/600 in
+  the body face; a name with an address makes its whole cell the link. Never drop a field the creator wrote.
+- A header block's `action` is drawn by `SectionAction` (`poster/section-action.tsx`): the foot (a full-width secondary
+  button under the section's content) everywhere, and on the wide canvas, for a section that runs across it under its
+  title, the head at the end of the title's row from layout.work, the foot hidden there. One element per width, never
+  both shown. A page without an action must render byte for byte as before: no wrapper around the title, no sibling
+  beside the section's children (it would shift React ids); run `markup-golden.test.ts`.
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

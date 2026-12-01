@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { BAR_ACTION_MAX, BAR_LABEL_MAX, LINK_CODE, LINK_CODE_MAX, MAX_PROJECTS, PLATFORMS, PROJECT_SLUG, PROJECT_SLUG_MAX, PROJECT_SLUG_MIN, RESERVED_PROJECT_SLUGS, USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "./rules";
+import { BAR_ACTION_MAX, BAR_LABEL_MAX, LINK_CODE, LINK_CODE_MAX, MAX_PROJECTS, SECTION_ACTION_LABEL_MAX, PLATFORMS, PROJECT_SLUG, PROJECT_SLUG_MAX, PROJECT_SLUG_MIN, RESERVED_PROJECT_SLUGS, USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "./rules";
 
 /**
  * Block schemas — shared by the editor, the renderer and the API (and mirrored in Swift).
@@ -174,7 +174,17 @@ export const blockSchema = z.discriminatedUnion("type", [
     image,
     affiliate,
   }),
-  base.extend({ type: z.literal("header"), title: z.string().min(1).max(80) }),
+  base.extend({
+    type: z.literal("header"),
+    title: z.string().min(1).max(80),
+    /**
+     * The section's one action (ADR 0094, audit item 25): a way to see more where the section ends ("All
+     * products" to the shop, "YouTube channel"). Words stored trimmed, 1–40 characters, and an address. One per
+     * section at most, since a section is what a title opens. The page draws it at the end of the title's row on
+     * the wide canvas and as a full-width button under the section's content elsewhere.
+     */
+    action: z.object({ label: z.string().trim().min(1).max(SECTION_ACTION_LABEL_MAX), url }).optional(),
+  }),
   base.extend({ type: z.literal("text"), text: z.string().min(1).max(2000) }),
   base.extend({ type: z.literal("divider") }),
   base.extend({

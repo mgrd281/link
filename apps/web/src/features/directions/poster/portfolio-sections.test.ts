@@ -273,21 +273,52 @@ describe("clients", () => {
   /** The picture box of a partner tile (the grid with logos). */
   const TILE = "relative block aspect-square overflow-hidden rounded-creator-card";
 
-  it("a list of names in the display face, a name with an address stays a link", () => {
-    const markup = html(createElement(BrandNames, { block: names }));
+  /** The name in a cell: 18/600 in the body face (ADR 0094, audit item 10). */
+  const NAME = /<span dir="auto" class="[^"]*\btext-title leading-snug font-semibold\b[^"]*">([^<]*)<\/span>/g;
+  const names_ = (markup: string): string[] => [...markup.matchAll(NAME)].map((match) => match[1] ?? "");
+
+  it("each name in a cell under a hairline, its role under it; a name with an address is a link, the whole cell", () => {
+    const withRoles: BlockOf<"brands"> = {
+      ...names,
+      items: [{ name: "Magazine", role: "Porträts · 2024" }, { name: "Stiftungen", role: "Jahresbericht", url: "https://example.com/stiftungen" }, { name: "Museen" }],
+    };
+    const markup = html(createElement(BrandNames, { block: withRoles }));
     expect(count(markup, /<ul\b/g)).toBe(1);
-    expect(count(markup, /<li\b/g)).toBe(3);
-    expect(count(markup, /font-creator-display/g)).toBe(3);
+    expect(count(markup, /<li class="grid min-w-0 border-t border-creator-line">/g)).toBe(3);
+    expect(names_(markup)).toEqual(["Magazine", "Stiftungen", "Museen"]);
+    // No display face and no pairing case: one size and weight for names, inside this block (audit item 16's direction).
+    expect(markup).not.toContain("font-creator-display");
+    expect(markup).not.toContain("style=");
     expect(markup).not.toContain("<img");
+    // The roles, under their names, in the muted colour; a name without one stands alone.
+    expect([...markup.matchAll(/<span dir="auto" class="[^"]*\btext-small text-creator-fg-muted">([^<]*)<\/span>/g)].map((match) => match[1])).toEqual(["Porträts · 2024", "Jahresbericht"]);
+    expect(text(markup)).toBe("MagazinePorträts · 2024StiftungenJahresberichtMuseen");
+    // The name with an address: the cell is the link, 44 px at least, its name in the link colour with an arrow.
     expect([...markup.matchAll(/<a href="([^"]*)"/g)].map((match) => match[1])).toEqual(["https://example.com/stiftungen"]);
-    // A 44 px target (the type alone is 24 px tall), pulled into the row's own padding.
-    expect(markup).toMatch(/<li[^>]*text-h3 leading-tight[^>]*><a href="https:\/\/example\.com\/stiftungen" class="-my-2 [^"]*\bmin-h-touch-target\b/);
+    const link = /<a href="https:\/\/example\.com\/stiftungen"[^>]*>.*?<\/a>/.exec(markup)?.[0] ?? "";
+    expect(link).toMatch(/^<a [^>]*class="[^"]*\bmin-h-touch-target\b[^"]*\bfocus-visible:focus-ring\b/);
+    expect(text(link)).toBe("StiftungenJahresbericht");
+    expect(link).toContain("text-creator-accent-text");
+    expect(link).toContain("group-hover:text-creator-fg");
+    expect(count(link, /lucide-arrow-up-right/g)).toBe(1);
+    // Names without one have no arrow.
+    expect(count(markup, /lucide-arrow-up-right/g)).toBe(1);
+  });
+
+  it("two across, and four across on the wide canvas on the products' lines", () => {
+    const column = html(createElement(BrandNames, { block: names }));
+    expect(column).toMatch(/^<ul class="grid grid-cols-2 gap-x-3">/);
+    expect(column).not.toContain("@work:");
+    const wide = html(createElement(BrandNames, { block: names, wide: true }));
+    expect(wide).toMatch(/^<ul class="grid grid-cols-2 gap-x-3 @work:grid-cols-4 @work:gap-x-6">/);
   });
 
   it("the page shows names when no client has a logo and tiles as soon as one has", () => {
     const withoutLogos = html(createElement(PosterRenderer, { page: page([names]), theme, preview: true }));
-    expect(count(withoutLogos, /font-creator-display text-h3 leading-tight/g)).toBe(3);
+    expect(names_(withoutLogos)).toEqual(["Magazine", "Stiftungen", "Museen"]);
     expect(withoutLogos).not.toContain(TILE);
+    // Werkbogen is a wide-canvas template: four across from layout.work.
+    expect(withoutLogos).toContain("@work:grid-cols-4 @work:gap-x-6");
     const first = names.items[0];
     const withLogo: BlockOf<"brands"> = { ...names, items: [{ name: first?.name ?? "", logo: { src: "sample:ex-pf-tobin-01", alt: "" } }, ...names.items.slice(1)] };
     const tiles = html(createElement(PosterRenderer, { page: page([withLogo]), theme, preview: true }));
@@ -298,11 +329,16 @@ describe("clients", () => {
     expect([...tiles.matchAll(/<span aria-hidden="true" class="[^"]*bg-creator-surface-2 text-h2 text-creator-fg-muted">([^<]*)<\/span>/g)].map((match) => match[1])).toEqual(["S", "M"]);
   });
 
-  it("a name runs in its own direction while its hairline stays on the page's start side", () => {
-    const markup = html(createElement(BrandNames, { block: names }), "ar");
-    // No `dir` on the items (that would turn their borders around): the text alone finds its direction.
-    expect(markup).not.toMatch(/<li[^>]*\bdir=/);
-    expect(count(markup, /<li[^>]*class="[^"]*border-s[^"]*\[unicode-bidi:plaintext\]/g)).toBe(3);
+  it("a name and its role run in their own direction; the cell and the arrow keep the page's", () => {
+    const markup = html(createElement(BrandNames, { block: { ...names, items: [...names.items, { name: "Joost Klein", role: "أحذية مخصّصة", url: "https://www.youtube.com/shorts/1FZKItC8NYw" }] } }), "ar");
+    // No `dir` on the cells (they keep the page's sides): the words alone find their direction.
+    expect(markup).not.toMatch(/<(?:li|a|div)\b[^>]*\bdir=/);
+    expect(count(markup, /<span dir="auto" class="[^"]*\btext-title\b/g)).toBe(4);
+    // The arrow stands beside the name, outside its own direction, so it turns around on the Arabic page.
+    expect(markup).toMatch(/<span dir="auto"[^>]*>Joost Klein<\/span><svg[^>]*lucide-arrow-up-right/);
+    expect(markup).toMatch(/<span dir="auto" class="[^"]*text-small text-creator-fg-muted">أحذية مخصّصة<\/span>/);
+    // Logical sides only.
+    expect(physicalClasses(markup)).toEqual([]);
   });
 });
 

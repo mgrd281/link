@@ -15,7 +15,7 @@ const SHOP = 'main a[href="https://buchan.store/"]';
 const CLUB = 'a[href="https://buchan.store/pages/loyalty-program"]';
 const PRODUCT = (handle: string) => `https://buchan.store/products/${handle}`;
 
-const COPY: Record<Locale, { sections: string[]; tagline: string; club: RegExp; shipping: RegExp; firstShort: string; collaborations: string }> = {
+const COPY: Record<Locale, { sections: string[]; tagline: string; club: RegExp; shipping: RegExp; firstShort: string; collaborations: string; capsule: string; sponsored: string }> = {
   en: {
     sections: ["Shop", "Lookbook", "Videos", "About", "Contact & more"],
     tagline: "Founder of BUCHAN · Ghent",
@@ -23,6 +23,8 @@ const COPY: Record<Locale, { sections: string[]; tagline: string; club: RegExp; 
     shipping: /^Free shipping from €150 · ships worldwide$/,
     firstShort: "Waterproof? We tested it",
     collaborations: "Collaborations",
+    capsule: "Capsule collection · 13 stores · 2025",
+    sponsored: "Sponsored post",
   },
   de: {
     sections: ["Shop", "Lookbook", "Videos", "Über mich", "Kontakt & mehr"],
@@ -31,6 +33,8 @@ const COPY: Record<Locale, { sections: string[]; tagline: string; club: RegExp; 
     shipping: /^Preise inkl\. MwSt\. · Versandkostenfrei ab 150\s€ · Weltweiter Versand · Shop auf Englisch$/,
     firstShort: "Wasserdicht? Getestet",
     collaborations: "Kooperationen",
+    capsule: "Capsule-Kollektion · 13 Läden · 2025",
+    sponsored: "Gesponserter Beitrag",
   },
   ar: {
     sections: ["المتجر", "الإطلالات", "فيديوهات", "نبذة عني", "تواصل والمزيد"],
@@ -39,6 +43,8 @@ const COPY: Record<Locale, { sections: string[]; tagline: string; club: RegExp; 
     shipping: /^شحن مجاني للطلبات من ⁦150\s€⁩ · شحن لكل العالم · المتجر بالإنجليزية$/,
     firstShort: "مقاومة للماء؟ اختبرناها",
     collaborations: "تعاونات",
+    capsule: "تشكيلة كبسولة · 13 متجرًا · 2025",
+    sponsored: "منشور مموَّل",
   },
 };
 
@@ -70,14 +76,18 @@ for (const locale of LOCALES) {
     const body = page.locator("[data-desk-body]");
     expect(await headingNames(body.locator("h2"))).toEqual(COPY[locale].sections);
     const shop = body.locator("section").first();
-    const links = await shop.locator("a").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
-    expect(links).toEqual([
+    const links = await shop.locator("a:visible").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
+    const products = [
       PRODUCT("cheetah-rain-jacket-water-reactive"),
       PRODUCT("water-reactive-cheetah-rain-jacket-burgundy"),
       PRODUCT("buchan-bracelet"),
       PRODUCT("buchan-bram-fleece"),
       PRODUCT("reversible-beanie-black-1"),
-    ]);
+    ];
+    // The section's way to every product (ADR 0094, audit item 25): at the end of its title's row on the canvas, the
+    // section's last link everywhere else.
+    const all = "https://buchan.store/collections/all";
+    expect(links).toEqual((page.viewportSize()?.width ?? 0) >= 1120 ? [all, ...products] : [...products, all]);
     // Regular prices only: €139, €34, €129, €34.
     const prices = await shop.locator("ul > li[data-block] a").evaluateAll((anchors) => anchors.map((anchor) => (anchor.textContent.match(/\d+/g) ?? []).join(" ")));
     expect(prices.map((text) => text.split(" ").at(-1))).toEqual(["139", "34", "129", "34"]);
@@ -100,6 +110,9 @@ for (const locale of LOCALES) {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     await expect(about.getByRole("link", { name: "Joost Klein" })).toHaveAttribute("href", "https://www.youtube.com/shorts/1FZKItC8NYw");
     await expect(about.getByRole("link", { name: "ACID" })).toHaveAttribute("href", "https://www.youtube.com/shorts/GCsu4zFa_9E");
+    // Each with what it was, under its name (audit item 10): the capsule's 13 stores, the sponsored post said as one.
+    await expect(about.getByText(COPY[locale].capsule, { exact: true })).toBeVisible();
+    await expect(about.getByText(COPY[locale].sponsored, { exact: true })).toBeVisible();
   });
 
   for (const width of [360, 390]) {

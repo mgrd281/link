@@ -45,7 +45,8 @@ import { ReadmeHero, StripHero, TitleBlockHero } from "./portfolio-heroes";
 import { AboutSection, BrandNames, ContactBand, QuotesSection, TimelineSection, ToolsSection } from "./portfolio-sections";
 import { ProjectPage } from "./project-page";
 import { ProjectPlate, ProjectsGroup, ProjectStrip } from "./projects";
-import { cardSales, featuredApp, groupSections, unsold, type PosterItem, type PosterSection as Section } from "./sections";
+import { SectionAction } from "./section-action";
+import { cardSales, featuredApp, groupSections, unsold, type PosterItem, type PosterSection as Section, type SectionAction as Action } from "./sections";
 import { cardSurface, pageSide, pressable, railFrame, sectionTitle, type HeadingTag } from "./styles";
 
 /** Leuchttisch's strip holds the first covers of the work: at most five, at least three when there are three. */
@@ -293,6 +294,8 @@ export function PosterRenderer({
       airy={airy}
       ruled={desk && spread}
       span={spanOf(section)}
+      action={section.action}
+      sectionId={section.id}
       // A section of work says how many projects it holds, the hero plate's project included.
       projects={section.items.reduce((count, item) => (item.kind === "projects" ? count + item.blocks.length : count), 0)}
     >
@@ -601,6 +604,8 @@ function PosterSection({
   span,
   projects,
   ruled = false,
+  action,
+  sectionId,
   children,
 }: {
   title: string | null;
@@ -622,6 +627,9 @@ function PosterSection({
    * canvas, its title numbered (01, 02 …) like a portfolio's, and its items stand further apart.
    */
   ruled?: boolean | undefined;
+  /** The section's one action (ADR 0094, audit item 25), from its header block (`sectionId`). */
+  action?: Action | undefined;
+  sectionId: string;
   children: ReactNode;
 }) {
   const id = useId();
@@ -632,6 +640,11 @@ function PosterSection({
     const marker = headings === "marker";
     const count = String(number).padStart(2, "0");
     const Box = title === null ? "div" : "section";
+    // The section's one action (ADR 0094, audit item 25): from layout.work at the end of the title's row when the
+    // section runs across the canvas under its title; under its content below layout.work, beside a title in its
+    // first columns, and after a marker's count. One element per width, so only one is ever read or reached.
+    const head = action !== undefined && title !== null && !beside && !marker ? action : undefined;
+    const foot = action ? <SectionAction action={action} block={sectionId} place="foot" className={head ? "@work:hidden" : undefined} /> : null;
     return (
       <Box
         aria-labelledby={title === null ? undefined : id}
@@ -661,29 +674,42 @@ function PosterSection({
         ) : (
           // Beside its content a title stands at the top of the section, not in the middle of a long list
           // (the numbered, rule and mono titles centre their own parts with items-center).
-          <h2 id={id} className={cn(heading.className, beside && "@work:col-span-4 @work:self-start")} style={heading.style} {...aiMark(ai)}>
-            {headings === "headline" || headings === "numbered" ? (
-              // The number is a small figure in the body face, whatever the title's own face.
-              <span aria-hidden className={cn("text-creator-accent-text tabular-nums", headings === "headline" && "font-creator-body text-small font-semibold tracking-normal")}>
-                {count}
+          <TitleRow action={head} block={sectionId}>
+            <h2 id={id} className={cn(heading.className, beside && "@work:col-span-4 @work:self-start", head && "min-w-0 flex-1")} style={heading.style} {...aiMark(ai)}>
+              {headings === "headline" || headings === "numbered" ? (
+                // The number is a small figure in the body face, whatever the title's own face.
+                <span aria-hidden className={cn("text-creator-accent-text tabular-nums", headings === "headline" && "font-creator-body text-small font-semibold tracking-normal")}>
+                  {count}
+                </span>
+              ) : headings === "mono" ? (
+                <span aria-hidden className="text-creator-accent-text">
+                  {"//"}
+                </span>
+              ) : ruled ? (
+                // Its number only from layout.work, in the title's line (phones keep the title alone).
+                <span aria-hidden className="hidden font-medium text-creator-fg-muted tabular-nums @work:me-4 @work:inline">
+                  {count}
+                </span>
+              ) : null}
+              <span dir="auto" className={cn(pageSide, "min-w-0")}>
+                {title}
               </span>
-            ) : headings === "mono" ? (
-              <span aria-hidden className="text-creator-accent-text">
-                {"//"}
-              </span>
-            ) : ruled ? (
-              // Its number only from layout.work, in the title's line (phones keep the title alone).
-              <span aria-hidden className="hidden font-medium text-creator-fg-muted tabular-nums @work:me-4 @work:inline">
-                {count}
-              </span>
-            ) : null}
-            <span dir="auto" className={cn(pageSide, "min-w-0")}>
-              {title}
-            </span>
-            {headings === "rule" ? <span aria-hidden className="h-px min-w-6 flex-1 bg-creator-line-strong" /> : null}
-          </h2>
+              {headings === "rule" ? <span aria-hidden className="h-px min-w-6 flex-1 bg-creator-line-strong" /> : null}
+            </h2>
+          </TitleRow>
         )}
-        <div className={cn("grid min-w-0 grid-cols-1 gap-3", ruled && !beside && "@work:gap-8", beside && "@work:col-span-8 @work:col-start-5 @work:max-w-creator")}>{children}</div>
+        <div className={cn("grid min-w-0 grid-cols-1 gap-3", ruled && !beside && "@work:gap-8", beside && "@work:col-span-8 @work:col-start-5 @work:max-w-creator")}>
+          {/* With an action the content and its foot are siblings; without one the children stand alone, as they did
+              (an extra sibling would shift the React ids of everything inside). */}
+          {foot ? (
+            <>
+              {children}
+              {foot}
+            </>
+          ) : (
+            children
+          )}
+        </div>
       </Box>
     );
   }
@@ -709,8 +735,29 @@ function PosterSection({
         <span dir="auto" className={cn(pageSide, "min-w-0")}>{title}</span>
         {headings === "rule" ? <span aria-hidden className="h-px min-w-6 flex-1 bg-creator-line-strong" /> : null}
       </h2>
-      {children}
+      {action ? (
+        <>
+          {children}
+          <SectionAction action={action} block={sectionId} place="foot" />
+        </>
+      ) : (
+        children
+      )}
     </section>
+  );
+}
+
+/**
+ * A title with its section's action at the end of its row (ADR 0094, audit item 25): the two share a baseline, the
+ * title takes the room and wraps before it. Without an action the title stands alone, as it always did.
+ */
+function TitleRow({ action, block, children }: { action: Action | undefined; block: string; children: ReactNode }) {
+  if (!action) return children;
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-6">
+      {children}
+      <SectionAction action={action} block={block} place="head" />
+    </div>
   );
 }
 
@@ -897,7 +944,7 @@ function PosterBlock({
       return <ShortsRail block={block} {...(portfolio.desk ? { desk: true } : {})} />;
     case "brands":
       // Partners with logos are tiles; clients without any logo are a list of names.
-      return block.items.some((item) => hasImage(item.logo)) ? <BrandGrid block={block} {...(portfolio.desk ? { desk: true } : {})} /> : <BrandNames block={block} />;
+      return block.items.some((item) => hasImage(item.logo)) ? <BrandGrid block={block} {...(portfolio.desk ? { desk: true } : {})} /> : <BrandNames block={block} wide={portfolio.wide} />;
     case "about":
       // Werkbogen (marker titles) sets the lead in its display face; Tiefdruck and the others in the body face.
       return <AboutSection block={block} wide={portfolio.wide} lead={portfolio.theme.layout.headings === "marker" ? "display" : "body"} />;

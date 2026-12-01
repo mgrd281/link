@@ -131,6 +131,22 @@ describe("validateBlock: a link's code (ADR 0094)", () => {
   });
 });
 
+describe("validateBlock: a section's action (ADR 0094, audit item 25)", () => {
+  const header = (action?: { label: string; url: string }): BlockOf<"header"> => ({ ...base, id: "store", type: "header", title: "Shop", ...(action ? { action } : {}) });
+
+  it("accepts a title without one, and words with an address", () => {
+    expect(validateBlock(header())).toBeNull();
+    expect(validateBlock(header({ label: "Alle Produkte", url: "https://buchan.store/collections/all" }))).toBeNull();
+  });
+
+  it("puts the error under the field that is missing", () => {
+    expect(validateBlock(header({ label: "Alle Produkte", url: "" }))).toEqual({ "action.url": "url" });
+    expect(validateBlock(header({ label: "Alle Produkte", url: "buchan" }))).toEqual({ "action.url": "url" });
+    expect(validateBlock(header({ label: "  ", url: "https://buchan.store/collections/all" }))).toEqual({ "action.label": "required" });
+    expect(validateBlock(header({ label: "x".repeat(41), url: "https://buchan.store/collections/all" }))).toEqual({ "action.label": "tooLong" });
+  });
+});
+
 describe("validatePage", () => {
   it("names the page's rule breaks", () => {
     const page = { profile, blocks: [project(), project({ id: "p2" }), contact("c1"), contact("c2")] };

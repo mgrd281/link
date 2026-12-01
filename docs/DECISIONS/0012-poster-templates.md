@@ -65,3 +65,8 @@ numbers) when it has opening links or a contact action, under a photo capped by 
 own colour, a hairline), comes by an IntersectionObserver once the hero has gone (the same in every browser, never half
 there), runs across the window, and its avatar and name return to the top; it can offer a link the page names
 (`barAction`). The hero's own fade keeps its view timeline ([0094](0094-creator-page-conversion.md), "The compact bar").
+
+**Note (2026-12-01).** Point 4's `brands` block without any logo (a list of names) now shows each role under its name,
+in cells under a hairline, two across and four across on the wide canvas, the names 18/600 in the body face; a name
+with an address makes its cell a link ([0094](0094-creator-page-conversion.md), "The collaborations and a section's
+action"). Blocks with logos keep their tiles.

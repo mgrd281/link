@@ -94,6 +94,8 @@ interface Copy {
   club: { title: string; subtitle: string };
   /** The five sections' own titles (Lookbook and About bring theirs with their block). */
   sections: { shop: string; videos: string; more: string };
+  /** The words of the sections' actions (audit item 25): Shop's to every product, Videos' to his channel. */
+  actions: { shop: string; videos: string };
   products: [string, string, string, string];
   productAlts: [string, string, string, string];
   /** What a first order costs and where it ships, under the products. */
@@ -123,6 +125,7 @@ const COPY: Record<Locale, Copy> = {
     shop: { title: "Shop BUCHAN", subtitle: "buchan.store · Ships worldwide", bar: "Shop" },
     club: { title: "10% off your first order", subtitle: "Join the free Members Club · code\u00A0WELCOME10" },
     sections: { shop: "Shop", videos: "Videos", more: "Contact & more" },
+    actions: { shop: "All products", videos: "YouTube channel" },
     products: ["Rain Jacket", "Bracelet", "Reversible Fleece", "Beanie"],
     productAlts: [
       "A woman in the burgundy cheetah rain jacket, hood up, the print showing where it is wet, in front of a stone building",
@@ -173,6 +176,7 @@ const COPY: Record<Locale, Copy> = {
     shop: { title: "Zum BUCHAN-Shop", subtitle: "buchan.store · Weltweiter Versand", bar: "Shop" },
     club: { title: "10\u00A0% auf deine erste Bestellung", subtitle: "Gratis im Members Club · Code\u00A0WELCOME10" },
     sections: { shop: "Shop", videos: "Videos", more: "Kontakt & mehr" },
+    actions: { shop: "Alle Produkte", videos: "YouTube-Kanal" },
     products: ["Regenjacke", "Armband", "Wende-Fleece", "Wende-Beanie"],
     productAlts: [
       "Eine Frau in der weinroten Cheetah-Regenjacke mit aufgesetzter Kapuze, das Muster zeigt sich, wo sie nass ist, vor einem Steingebäude",
@@ -223,6 +227,7 @@ const COPY: Record<Locale, Copy> = {
     shop: { title: "تسوّق من BUCHAN", subtitle: "\u200F\u2066buchan.store\u2069 · شحن إلى جميع أنحاء العالم", bar: "تسوّق" },
     club: { title: "خصم 10% على طلبك الأول", subtitle: "انضم مجانًا إلى نادي الأعضاء · رمز الخصم\u00A0WELCOME10" },
     sections: { shop: "المتجر", videos: "فيديوهات", more: "تواصل والمزيد" },
+    actions: { shop: "كل المنتجات", videos: "قناة YouTube" },
     products: ["سترة المطر", "سوار", "فليس بوجهين", "قبعة بوجهين"],
     productAlts: [
       "امرأة بسترة المطر العنابية بنقش الفهد، والقلنسوة على رأسها، ويظهر النقش حيث ابتلّت، أمام مبنى حجري",
@@ -354,8 +359,9 @@ function elijahPage(locale: Locale): Page {
     // The shop's loyalty programme: free, and its first tier gives 10 % off the first order (WELCOME10).
     // The code is also a chip under the button, to copy in one tap: the page's one lime element (ADR 0094).
     { id: "club", type: "link", visible: true, highlight: false, title: copy.club.title, subtitle: copy.club.subtitle, url: `${SHOP}/pages/loyalty-program`, icon: "gift", code: "WELCOME10" },
-    // 01 Shop: the rain card leads, then the four products, then what a first order costs.
-    { id: "store", type: "header", visible: true, highlight: false, title: copy.sections.shop },
+    // 01 Shop: the rain card leads, then the four products, then what a first order costs, then the way to every
+    // product (the section's action, audit item 25: the only link to the shop's whole range besides Shop itself).
+    { id: "store", type: "header", visible: true, highlight: false, title: copy.sections.shop, action: { label: copy.actions.shop, url: `${SHOP}/collections/all` } },
     {
       id: "rain-test",
       type: "card",
@@ -409,8 +415,9 @@ function elijahPage(locale: Locale): Page {
         h: Math.round((1200 * picture.h) / picture.w),
       })),
     },
-    // 03 Videos: one title over the shorts (untitled, so they stay in this section) and the long videos.
-    { id: "videos", type: "header", visible: true, highlight: false, title: copy.sections.videos },
+    // 03 Videos: one title over the shorts (untitled, so they stay in this section) and the long videos, and the way to
+    // his channel (the section's action). One per section: the shorts here are his YouTube shorts, so no TikTok profile.
+    { id: "videos", type: "header", visible: true, highlight: false, title: copy.sections.videos, action: { label: copy.actions.videos, url: YOUTUBE } },
     {
       id: "shorts",
       type: "shorts",

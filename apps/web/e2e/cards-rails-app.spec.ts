@@ -50,7 +50,8 @@ for (const locale of LOCALES) {
     const shop = page.locator("[data-desk-body] section").first();
     const card = page.locator(RAIN);
     await expect(card).toHaveCount(1);
-    expect(await shop.locator("a").first().getAttribute("href")).toBe("https://buchan.store/products/cheetah-rain-jacket-water-reactive");
+    // The first link a phone shows (the section's action for the canvas stands hidden in its title's row, ADR 0094).
+    expect(await shop.locator("a:visible").first().getAttribute("href")).toBe("https://buchan.store/products/cheetah-rain-jacket-water-reactive");
     // Square: about four fifths of the 4:5 picture, the jacket and its print whole.
     const picture = await card.locator(":scope > span").first().boundingBox();
     expect(Math.abs((picture?.width ?? 0) - (picture?.height ?? Infinity))).toBeLessThanOrEqual(1);

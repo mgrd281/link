@@ -273,4 +273,20 @@ describe("Elijah Buchan's preview", () => {
       expect(shop?.type === "link" ? shop.title.toLowerCase().includes(words[locale].toLowerCase()) : false, locale).toBe(true);
     }
   });
+
+  it("ends Shop in every product and Videos in his channel, one action each, the other sections none (item 25)", () => {
+    const words = {
+      en: ["All products", "YouTube channel"],
+      de: ["Alle Produkte", "YouTube-Kanal"],
+      ar: ["كل المنتجات", "قناة YouTube"],
+    } as const;
+    for (const locale of LOCALES) {
+      const headers = (pages[locale]?.blocks ?? []).filter((candidate) => candidate.type === "header");
+      expect(headers.map((header) => [header.id, header.action?.label ?? null, header.action?.url ?? null]), locale).toEqual([
+        ["store", words[locale][0], "https://buchan.store/collections/all"],
+        ["videos", words[locale][1], "https://www.youtube.com/@elijahbuchan"],
+        ["more", null, null],
+      ]);
+    }
+  });
 });
