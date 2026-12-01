@@ -84,8 +84,12 @@ describe("canvas desktop on Elijah Buchan's page", () => {
     // Classes without their @work part: what a phone or a tablet gets.
     const narrow = (html: string) => html.replace(/ ?@work:[^\s"]+/g, "");
     const count = (html: string, pattern: RegExp) => html.match(pattern)?.length ?? 0;
-    // The "From YouTube" corner on every card, the large play button on none.
-    expect(count(canvas, /From <bdi>YouTube<\/bdi>/g)).toBe(count(column, /From <bdi>YouTube<\/bdi>/g));
+    // The one chip at every video card's foot, "YouTube · 8:05" (audit item 47; no corner over the picture), the large play button on none.
+    const chips = /<bdi class="font-semibold[^"]*">YouTube<\/bdi>/g;
+    expect(count(column, chips)).toBeGreaterThan(0);
+    // The lead draws its chip twice: at the small card's corner below layout.work, in the full card's row from there.
+    expect(count(canvas, chips)).toBe(count(column, chips) + 1);
+    expect(canvas).not.toMatch(/From <bdi>YouTube<\/bdi>/);
     expect(count(narrow(canvas), /size-control-xl/g)).toBe(count(column, /size-control-xl/g));
     // From layout.work the highlighted first video is the full player card.
     expect(count(canvas, /size-control-md @work:size-control-xl/g)).toBe(1);

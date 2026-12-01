@@ -53,8 +53,9 @@ and motion as layout options).
 2. Implement any new layout option in the hero or renderer with token classes only.
 3. Wire the picker, gallery and texts.
 4. Look at the sample page in the new look: build, start, then for de and ar open
-   `/<locale>/directions/poster?template=<id>&chrome=0` at 390 × 844 (Playwright screenshot). Click
-   "Nur notwendige" / "الضروري فقط" first so the privacy notice is gone. The marketing site shows
+   `/<locale>/directions/poster?template=<id>&chrome=0` at 390 × 844 (Playwright screenshot). The privacy
+   notice never shows at load (it comes near the videos, ADR 0094); for a tall capture store a choice first
+   (`localStorage` `linkyo.privacy.v1` = `essential`) so it stays away. The marketing site shows
    templates through the real renderer (picker, gallery, playground), so there are no phone captures
    to keep in step.
 5. Build an example page in the new look (the template as it comes, `theme: { template: "<id>" }`),

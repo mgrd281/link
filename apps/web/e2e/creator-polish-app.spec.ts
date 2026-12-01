@@ -6,7 +6,8 @@ import { enterDemoCode } from "./auth";
 
 /**
  * Creator pages open calm on a phone (audit WP2.5): the privacy notice is one slim bar at the bottom
- * (C-05) whose choices still work and persist; the owner's own preview shows the page without that
+ * (C-05), shown only once the visitor comes near the videos (audit item 49, ADR 0094), whose two equal
+ * choices still work and persist; the owner's own preview shows the page without that
  * visitor-only notice (D-17); social rows are uniformly solid (C-07); long Latin and Arabic names fit
  * the Arabic hero of every template (C-04); the compact bar keeps both the name and the action (C-08).
  * Fictional example pages only.
@@ -33,11 +34,32 @@ const box = async (locator: Locator) => {
 
 const privacy = { de: "Datenschutz", en: "Privacy", ar: "الخصوصية" } as const;
 const WORDS = {
-  de: { allow: "Externe Inhalte erlauben", essential: "Nur notwendige", manage: "Einstellungen", footer: "Cookie-Einstellungen", media: "Externe Medien", save: "Auswahl speichern" },
-  ar: { allow: "السماح بالمحتوى الخارجي", essential: "الضروري فقط", manage: "الإعدادات", footer: "إعدادات ملفات تعريف الارتباط", media: "الوسائط الخارجية", save: "حفظ اختياري" },
+  de: { allow: "YouTube erlauben", essential: "Immer fragen", manage: "Einstellungen", footer: "Datenschutz-Einstellungen", media: "Externe Medien", save: "Auswahl speichern" },
+  ar: { allow: "اسمح بـ YouTube", essential: "اسألني دائمًا", manage: "الإعدادات", footer: "إعدادات الخصوصية", media: "الوسائط الخارجية", save: "حفظ الإعدادات" },
 } as const;
 /** Fictional example pages with a YouTube player (so they carry the notice). */
 const WITH_PLAYER = { de: "/de/p/lena-vogt", ar: "/ar/p/adam-nour" } as const;
+/** The name of a YouTube card's button: "Video von YouTube abspielen: …" / "شغّل الفيديو من YouTube: …". */
+const VIDEO = { de: /^Video von YouTube abspielen: /, ar: /^شغّل الفيديو من YouTube: / } as const;
+
+/**
+ * Brings the first YouTube card near, with a scroll the page notices: the notice is never there at load
+ * and comes once the visitor has scrolled and a video is within about a screen (ADR 0094).
+ */
+async function nearVideo(page: Page, locale: "de" | "ar"): Promise<void> {
+  await expect(page.locator("[data-privacy-notice]")).toHaveCount(0);
+  await page.getByRole("button", { name: VIDEO[locale] }).first().scrollIntoViewIfNeeded();
+  await nudge(page);
+}
+
+/** A small scroll the page notices: down, or up where the page ends. */
+async function nudge(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const before = window.scrollY;
+    window.scrollBy({ top: 64, behavior: "instant" });
+    if (window.scrollY === before) window.scrollBy({ top: -64, behavior: "instant" });
+  });
+}
 
 test.describe("the privacy notice is one line at the bottom (C-05)", () => {
   for (const locale of ["de", "ar"] as const) {
@@ -53,9 +75,20 @@ test.describe("the privacy notice is one line at the bottom (C-05)", () => {
         await page.goto(WITH_PLAYER[locale]);
         await page.evaluate(() => document.fonts.ready);
         const notice = page.getByRole("region", { name: privacy[locale] });
+        await nearVideo(page, locale);
         await expect(notice).toBeVisible();
-        // At the very bottom (once it has risen in), across the screen, one control row high: the photo stays uncovered.
-        await expect.poll(async () => Math.round((await box(notice)).y + (await box(notice)).height), { timeout: 10_000 }).toBe(viewport.height);
+        // At the very bottom, or right above Linkyo's bar when that has come in too (the page is scrolled past
+        // its hero now), across the screen, one control row high.
+        const dock = page.locator('[data-theme="dark"][data-shown]');
+        await expect
+          .poll(
+            async () => {
+              const floor = (await dock.count()) > 0 ? (await box(dock)).y : viewport.height;
+              return Math.round((await box(notice)).y + (await box(notice)).height) - Math.round(floor);
+            },
+            { timeout: 10_000 },
+          )
+          .toBe(0);
         const bar = await box(notice);
         expect(bar.height).toBeLessThanOrEqual(BAR_MAX);
         expect(bar.width).toBe(viewport.width);
@@ -90,9 +123,17 @@ test.describe("the privacy notice is one line at the bottom (C-05)", () => {
         const allow = notice.getByRole("button", { name: WORDS[locale].allow });
         const essential = notice.getByRole("button", { name: WORDS[locale].essential });
         await expect(notice.getByRole("button", { name: WORDS[locale].manage, exact: true })).toBeVisible();
-        // The main choice ends the row: at the right in German, at the left in Arabic (mirrored).
+        // "Allow YouTube" ends the row: at the right in German, at the left in Arabic (mirrored).
         const [allowBox, essentialBox] = [await box(allow), await box(essential)];
         expect(locale === "ar" ? allowBox.x < essentialBox.x : allowBox.x > essentialBox.x).toBe(true);
+        // The two choices look alike (audit item 49): the same outline, no fill on either.
+        const look = (element: Element) => {
+          const style = getComputedStyle(element);
+          return { border: style.borderTopColor, width: style.borderTopWidth, fill: style.backgroundColor, color: style.color };
+        };
+        const [allowLook, essentialLook] = [await allow.evaluate(look), await essential.evaluate(look)];
+        expect(allowLook).toEqual(essentialLook);
+        expect(allowLook.fill).toBe("rgba(0, 0, 0, 0)");
         // The full sentence (which companies, and when) is read with the main choice.
         await expect(allow).toHaveAccessibleDescription(/YouTube/);
         // Players stay click-to-load: nothing is embedded yet.
@@ -108,10 +149,14 @@ test.describe("the privacy notice is one line at the bottom (C-05)", () => {
       await page.setViewportSize(PHONE);
       await page.goto(WITH_PLAYER[locale]);
       const notice = page.getByRole("region", { name: privacy[locale] });
+      await nearVideo(page, locale);
       await notice.getByRole("button", { name: WORDS[locale].allow }).click();
       await expect(notice).toBeHidden();
       expect(await page.evaluate(() => window.localStorage.getItem("linkyo.privacy.v1"))).toBe("media");
       await page.reload();
+      await page.getByRole("button", { name: VIDEO[locale] }).first().scrollIntoViewIfNeeded();
+      await nudge(page);
+      // A stored choice keeps it away, near the videos too.
       await expect(page.locator("[data-privacy-notice]")).toHaveCount(0);
 
       // The footer brings it back; "Settings" opens the sentence and a switch per category.
@@ -138,8 +183,10 @@ test.describe("the privacy notice is one line at the bottom (C-05)", () => {
     await page.setViewportSize(PHONE);
     await page.goto(WITH_PLAYER.de);
     const notice = page.getByRole("region", { name: privacy.de });
-    await expect(notice).toBeVisible();
     await page.mouse.wheel(0, 1200);
+    await page.getByRole("button", { name: VIDEO.de }).first().scrollIntoViewIfNeeded();
+    await nudge(page);
+    await expect(notice).toBeVisible();
     const dock = page.locator('[data-theme="dark"][data-shown]');
     await expect(dock).toBeVisible();
     await expect
@@ -205,19 +252,20 @@ test("the owner's preview shows the page without the visitor's notice; the foote
   });
   expect(beside).toBe("the page");
 
-  // The footer's "Cookie settings" is no dead button there: it opens the notice, the bar steps aside.
-  await page.getByRole("button", { name: "Cookie settings" }).click();
+  // The footer's "Privacy settings" is no dead button there: it opens the notice, the bar steps aside.
+  await page.getByRole("button", { name: "Privacy settings" }).click();
   await expect(notice).toBeVisible();
   const [noticeBox, barBox] = [await box(notice), await box(ownerBar)];
   expect(barBox.y + barBox.height).toBeLessThanOrEqual(noticeBox.y);
-  await notice.getByRole("button", { name: "Essential only" }).click();
+  await notice.getByRole("button", { name: "Always ask" }).click();
   await expect(notice).toBeHidden();
   await expect.poll(async () => (await box(ownerBar)).y).toBeGreaterThan(viewport.height / 2);
 
-  // A visitor (a fresh browser) still gets the notice on a page with a player.
+  // A visitor (a fresh browser) still gets the notice on a page with a player, near its videos.
   const visitor = await browser.newContext({ viewport: PHONE, ...(baseURL ? { baseURL } : {}) });
   const visit = await visitor.newPage();
   await visit.goto(WITH_PLAYER.de);
+  await nearVideo(visit, "de");
   await expect(visit.getByRole("region", { name: privacy.de })).toBeVisible();
   await visitor.close();
 });

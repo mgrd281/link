@@ -28,7 +28,7 @@ const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
 const WORDS = {
   de: {
     privacy: "Datenschutz",
-    allow: "Externe Inhalte erlauben",
+    allow: "YouTube erlauben",
     video: /^Video von YouTube abspielen: |^Vorschau von YouTube abspielen, /,
     noVideo: "Diese Adresse nennt kein Video von YouTube: Hier lädt kein Player.",
     on: "Weiterblättern",
@@ -36,7 +36,7 @@ const WORDS = {
   },
   ar: {
     privacy: "الخصوصية",
-    allow: "السماح بالمحتوى الخارجي",
+    allow: "اسمح بـ YouTube",
     video: /^شغّل الفيديو من YouTube: |^تشغيل معاينة \d+ ثانية من YouTube: /,
     noVideo: "هذا العنوان لا يشير إلى فيديو على YouTube: لن يُحمَّل أي مشغّل هنا.",
     on: "تمرير للأمام",
@@ -109,17 +109,23 @@ async function fakePlayers(page: Page): Promise<string[]> {
 }
 
 /**
- * The privacy notice is there before a choice; a video card loads its player only when pressed (a real
- * YouTube address gets the embed; an example's address, which names no real video, says that no player
- * loads); "allow" is kept.
+ * The privacy notice is there before a choice once the visitor has scrolled near a video (ADR 0094); a
+ * video card loads its player only when pressed (a real YouTube address gets the embed; an example's
+ * address, which names no real video, says that no player loads); "allow" is kept.
  */
 async function playerAndNotice(page: Page, locale: Locale, asked: string[], { embed }: { embed: boolean }): Promise<void> {
   const words = WORDS[locale];
   const notice = page.getByRole("region", { name: words.privacy });
+  const card = page.getByRole("button", { name: words.video }).first();
+  await card.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const before = window.scrollY;
+    window.scrollBy({ top: 64, behavior: "instant" });
+    if (window.scrollY === before) window.scrollBy({ top: -64, behavior: "instant" });
+  });
   await expect(notice).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
   expect(asked).toEqual([]);
-  const card = page.getByRole("button", { name: words.video }).first();
   await card.scrollIntoViewIfNeeded();
   await card.click();
   if (embed) {

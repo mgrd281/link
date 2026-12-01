@@ -9,6 +9,11 @@ content"): Shop (the rain card, then four products, then a line of text), Lookbo
 video feature), About (with the collaborations) and Contact & more; no milestones. The canvas draws them as
 below, numbered 01 to 05; the shorts row has five cards in its six places.
 
+**Note (2026-12-01).** The privacy bar no longer opens with the page ([0094](0094-creator-page-conversion.md),
+"Privacy notice and players"), so nothing lies over the first view at any of the widths checked; point 6's
+scroll padding still applies while the bar is up near the videos. The lead video's chip below layout.work reads
+"YouTube · 8:05"; from layout.work the sentence names YouTube and the chip keeps the duration.
+
 **Context.** The founder asked for creator pages on a computer to keep their design but to be divided for a
 PC, "the same division as the portfolio". Link-in-bio templates keep the phone column (560 px) in the middle
 of any screen, with the portrait blurred behind it: at 1440 × 900 the first screen of Elijah Buchan's page was

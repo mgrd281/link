@@ -73,13 +73,6 @@ const TEMPLATES = Object.fromEntries(
 const looks = readFileSync(path.resolve(HERE, "../src/features/examples/looks.ts"), "utf8");
 const localeOf = (slug) => new RegExp(`"?${slug}"?: \\{[^}]*?locale: "(\\w+)"`).exec(looks)?.[1];
 
-/** "Essential only" on the privacy note, in each language (the note is not part of the picture). */
-const essential = Object.fromEntries(
-  LOCALES.map((locale) => {
-    const messages = readFileSync(path.resolve(HERE, `../src/messages/${locale}.json`), "utf8");
-    return [locale, /"privacyEssential": "([^"]+)"/.exec(messages)?.[1] ?? ""];
-  }),
-);
 
 /**
  * What to take: [locale, slug, file, tall, viewport, path]. Examples in their own language, concepts
@@ -162,6 +155,9 @@ for (const [locale, slug, file, tall, viewport, address] of jobs) {
   // Phone pictures are saved 640 px wide; a laptop's at its own size; template previews at 1.5 ×.
   const scale = isTemplate ? TEMPLATE_SCALE : viewport === PHONE ? PICTURE_WIDTH / PHONE.width : 1;
   const context = await browser.newContext({ viewport, deviceScaleFactor: scale, reducedMotion: "reduce" });
+  // The privacy note is not part of the picture: a stored choice keeps it away, also while a tall
+  // capture walks down to the videos, where it would come (ADR 0094).
+  await context.addInitScript(() => window.localStorage.setItem("linkyo.privacy.v1", "essential"));
   const page = await context.newPage();
   const response = await page.goto(isTemplate ? `${BASE}/${locale}/${address}` : `${BASE}/${locale}/p/${address}`, { waitUntil: "networkidle" });
   if (!response?.ok()) {
@@ -169,12 +165,6 @@ for (const [locale, slug, file, tall, viewport, address] of jobs) {
     failed += 1;
     await context.close();
     continue;
-  }
-  const note = page.getByRole("button", { name: essential[locale], exact: true });
-  if ((await note.count()) > 0) {
-    await note.first().click();
-    // The pointer leaves the spot: whatever lies under the closed note must not be pictured hovered.
-    await page.mouse.move(0, 0);
   }
   await page.evaluate(() => document.fonts.ready);
   let height = viewport.height;

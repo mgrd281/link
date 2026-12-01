@@ -4,6 +4,12 @@
 Extends [0088](0088-app-sync.md) (the iPhone app's two routes get limits, a body cap and their own 405; the device binding
 was dropped after review) and [0008](0008-creator-page-performance.md) (creator pages stay ISR: no nonce).
 
+**Note (2026-12-01).** Decision 5's words and the question changed ([0094](0094-creator-page-conversion.md),
+"Privacy notice and players"): the choices are "Immer fragen" and "YouTube erlauben"; after "Immer fragen" a tap turns
+the card into a plain panel with one button, "Von YouTube abspielen", and "Auf YouTube ansehen" (no title "Laden?",
+no "Video laden"); a small card names YouTube in its chip at the foot ("YouTube · 8:05") instead of "Von YouTube" in
+the corner; the large card says "Lädt erst beim Abspielen von YouTube."; one player plays at a time.
+
 **Context.** Pages that render user content had no Content-Security-Policy (E-05). The routes that cost something
 per request had no limit (E-06): `/api/import-links` fetches a page from another host, `/api/link-metadata` asks a
 platform (and spends the shared 60-an-hour GitHub quota), `/api/admin/verify` checks the team code, `/api/auth/code`

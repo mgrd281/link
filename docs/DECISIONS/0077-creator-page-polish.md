@@ -3,6 +3,13 @@
 **Status.** Accepted (Stage 2, WP2.5, 2026-11-24). The privacy bar's wording goes to the founder and the
 lawyer (F2) for confirmation; it is reversible and reuses the existing strings.
 
+**Note (2026-12-01).** Item 1's bar no longer opens with the page ([0094](0094-creator-page-conversion.md),
+"Privacy notice and players"): it comes once the visitor scrolls near a click-to-load video, fades in without
+rising, and its two choices are equal outlines, "Immer fragen" and "YouTube erlauben" (no accent fill). Its words
+changed: "Kein Tracking, keine Cookies", the sentence behind "Einstellungen", and "Datenschutz-Einstellungen" in the
+footer. One row, "Einstellungen", the spacer, the place above the Linkyo bar and the owner's preview (item 2) stand.
+Removing the notice altogether still waits for F2.
+
 **Context.** The audit (plan §2.5, §2.3) found four things that make a creator page look unfinished on a
 phone. The privacy notice covered 35–40 % of the first screen on every page with a player, although
 players already load only on a tap (C-05). The same visitor notice covered the owner's own preview in

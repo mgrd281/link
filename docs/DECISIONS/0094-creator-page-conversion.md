@@ -161,3 +161,86 @@ beside 161.9K followers. "Worked with" lost every role (the renderer shows names
 - Still to do outside the code: his confirmation of "duties included", of the stores and of the podcast; the
   prices again after the shop's campaign ends (the in-stock prices shown are its regular ones); his three
   hero-deck pictures, retaken with the brown (ADR 0045).
+
+## Privacy notice and players (audit items 49, 47, 37 and 23 "now")
+
+**Context.** On every page with a YouTube card the privacy notice was a fixed bar that the browser mounted after
+hydration (2.8–3.6 s, after a first paint at 1.2–1.7 s) and slid up over 320 ms: a privacy question on the first
+screen about videos nobody had seen yet, at 390 × 844 over the footer's links and half the Members Club, with
+"Allow external content" filled like Shop. Before any choice a tap on the card loaded the player anyway, so
+"Allow" changed little. Its words contradicted each other ("This page stores nothing about you" beside "Only
+remembers your choice on this device"; "Cookie settings" on a page that sets none; "after you tap" to a mouse
+user; a "From YouTube" chip over faces on every small card). A choice left focus on the page itself (BODY), and so
+did a started player. Several players played at once, and after "Essential only" a card asked in five lines over
+a half-covered poster (a burnt-in caption under it failed 1.4.3), with a 40 px pill that wrapped to two lines and
+no "Watch on YouTube" on phones.
+
+**Decision.** For every creator page (`features/directions/shared/privacy.tsx`, `players.tsx`, `islands.tsx`;
+the small cards' chip in `poster/cards.tsx`):
+
+1. **The notice waits for the videos (item 49, the deferral variant).** It is never shown at load. A click-to-load
+   card (a YouTube card not set to open the platform) tells the notice it is there while no choice is stored; the
+   notice comes once the visitor has scrolled and one of these cards is within about one screen of view
+   (`IntersectionObserver`, a screen's height above and below the view, `noticeGate`). "Comes within" is read as
+   after a scroll, so a page whose first video already stands in the first screen asks on the first scroll, never
+   at load; a page that loads already scrolled (a reload half way down) counts as scrolled. A page without such a
+   card never shows it; a stored choice (`linkyo.privacy.v1`) still keeps it away; the footer's "Privacy settings"
+   still opens it. It fades in where it stays (`animate-fade-in`, no movement); with reduced motion it is simply
+   there. The two choices look alike, an outline in `border-creator-line-strong` (3:1 against the bar's surface,
+   held by `auditPalette` and a unit test) and no fill: "Always ask" / "Immer fragen" / "اسألني دائمًا" (stored as
+   `essential`: each video asks before it loads) and "Allow YouTube" / "YouTube erlauben" / "اسمح بـ YouTube"
+   (`media`; the companies come from the page's players, joined by `Intl.ListFormat`). "Settings" stays beside them.
+   Because the notice never shows at load, it needs no server render or head script.
+   - Not decided here: removing the notice altogether, with the tap on a card that names YouTube as the moment of
+     consent (ADR 0077 item 1 changed for pages whose players are all click-to-load). That waits for the lawyer's
+     (F2) sign-off. The privacy policy's sentence ("laden erst, wenn Sie es auf der Seite erlauben") is unchanged:
+     the tap on a card that names YouTube is still the allowing.
+   - The cards counted are those `externalProviders` counts, so an example page's YouTube card whose made-up
+     address names no video also brings the notice, as it did at load before.
+2. **One set of words (item 47)**, in de, en and ar. The sentence behind "Settings", read with "Allow YouTube":
+   "No tracking, no cookies. Videos from {providers} load only when you tap one, and this page remembers that
+   choice on this device only." The bar's title: "No tracking, no cookies" / "Kein Tracking, keine Cookies" / "لا
+   تتبّع ولا ملفات تعريف ارتباط". The footer and the settings' title: "Privacy settings" /
+   "Datenschutz-Einstellungen" / "إعدادات الخصوصية". Arabic "Save": "حفظ الإعدادات". The large card's line: "Loads
+   from YouTube only when you play it." / "Lädt erst beim Abspielen von YouTube." / "لا يُحمَّل من YouTube إلا عند
+   تشغيله.". A small card no longer carries "From YouTube" in its top corner over the picture: the company joins the
+   one chip at its foot, "YouTube · 8:05" (left to right in Arabic too, like a code; on a canvas lead from
+   layout.work the sentence names the company and the chip keeps the duration). A card that draws such a chip
+   passes `marked`; a small card without one (the design-direction prototypes) gets a chip with the company's name
+   at its foot. `fromProvider`, `askTitle` and `askLoad` are gone.
+3. **Focus is never left on the page (item 37).** After a choice in the bar or the settings, focus goes back to the
+   element that had it before it first entered the notice (the related target of that first `focusin`), else to the
+   footer's "Privacy settings" (`data-privacy-settings`), checked to have really taken it (`returnFocus`). A keyboard
+   choice scrolls that element into view; after a pointer the page stays put (`preventScroll`). A polite status line,
+   present from hydration, says what was saved: "Saved: always ask" / "Gespeichert: immer fragen" / "تم الحفظ:
+   اسألني دائمًا", or "Saved: YouTube allowed" / "Gespeichert: YouTube erlaubt" / "تم الحفظ: السماح بـ YouTube". The
+   audit's wording "Saved: essential only" follows the bar's new labels, so the words heard are the ones pressed. A
+   player takes focus when it mounts; when a preview ends while its player had focus, "Keep watching on YouTube"
+   takes it; a card whose address names no video focuses its note.
+4. **One player at a time; a plain question (item 23, "now").** A module-level store in `players.tsx`
+   (`startPlaying`, `onPlayingChange`): starting a player returns every other one on the page to its poster. After
+   "Always ask" a card turns into a plain panel: the creator's surface with a hairline (`border-creator-line`, no
+   picture under its words, so they pass 1.4.3 at any width), one button, "Play from YouTube" / "Von YouTube
+   abspielen" / "تشغيل من YouTube", in the template's button shape (`rounded-creator-button`, the accent fill,
+   `min-h-control-md h-auto`, touch grown to 44 px), whose words wrap as one run and break inside a word only as a
+   last resort (`wrap-anywhere`), and under it "Watch on YouTube ↗" at every width. A large card keeps the sentence
+   "Loading it connects your browser to YouTube." above the button; the panel is a group named by the video's
+   title. The full-screen player of item 23 ("then", M) is P2 and not part of this.
+
+**Consequences.**
+
+- The first screen of every page with videos asks nothing; the question comes beside the videos it is about, and
+  neither of its answers looks like the page's own action.
+- `markup-golden.json`: 154 of 310 fingerprints changed, every page with a click-to-load YouTube card or the
+  footer's privacy link: music 51 (every template's sample has a video), example 34, preview 69; portfolio 0. The
+  causes are the small cards' chip, the large card's line, the footer's label and its `data-privacy-settings`. The
+  notice and the question render nothing on the server, so they do not reach the fingerprints.
+- Tests: `privacy.test.ts` (the gate, `returnFocus`, both choices at 3:1 on every palette), `players.test.ts` (the
+  store), `canvas.test.ts` (the chip); e2e: the new `privacy-players-app.spec.ts` (no notice at load, no slide, two
+  equal choices, focus back and announced in de, en and ar, "Privacy settings" as the fallback, the settings' Save,
+  the player's focus and one player at a time, the chip, the panel whole and readable at 320, 360 and 390 px) and
+  updated `creator-consent-app`, `creator-polish-app`, `app`, `touch-targets`, `canvas-desktop`, `portfolio-perf-app`
+  and `stars`. `capture-example-shots.mjs` stores a choice before it captures instead of pressing "Essential only".
+- The picture baselines of `portfolio-baseline.review.spec.ts` that captured the bar at load differ on purpose.
+- Item 35's scroll padding (the bar over focused links at 390 px) still matters while the notice is up; it is its
+  own package.

@@ -44,10 +44,11 @@ for (const [width, height] of [
   [1440, 900],
   [1920, 1080],
 ] as const) {
-  test(`${String(width)}×${String(height)}: the words and both links beside the photo, in the first view above the privacy bar`, async ({ page }) => {
+  test(`${String(width)}×${String(height)}: the words and both links beside the photo, in the first view, no privacy bar over them`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto(PATH("en"));
-    await expect(page.locator("[data-privacy-notice='bar']")).toBeVisible();
+    // The privacy bar waits for the videos (ADR 0094): nothing covers the first view.
+    await expect(page.locator("[data-privacy-notice]")).toHaveCount(0);
     const box = await measure(page);
     expect(box.desktop).toBe("canvas");
     expect(box.display).toBe("grid");
@@ -59,25 +60,27 @@ for (const [width, height] of [
     expect(box.photo?.bottom ?? Infinity).toBeLessThanOrEqual(height);
     for (const link of [box.shop, box.club]) {
       expect(link?.right ?? Infinity).toBeLessThan(box.photo?.x ?? 0);
-      expect(link?.bottom ?? Infinity).toBeLessThanOrEqual(box.bar?.top ?? height);
+      expect(link?.bottom ?? Infinity).toBeLessThanOrEqual(height);
     }
+    expect(box.bar).toBeNull();
     // The name stands on one line.
     expect(box.name?.height ?? Infinity).toBeLessThan(110);
     expect(box.overflowX).toBeLessThanOrEqual(0);
   });
 }
 
-test("1366×657 (a browser window on a laptop): nothing in the hero is covered by anything but the privacy bar", async ({ page }) => {
+test("1366×657 (a browser window on a laptop): nothing in the hero is covered", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 657 });
   await page.goto(PATH("de"));
+  // No privacy bar at load (ADR 0094), so nothing at all lies over the hero's links.
+  await expect(page.locator("[data-privacy-notice]")).toHaveCount(0);
   const covered = await page.evaluate(() => {
     const hero = document.querySelector("[data-desk-hero]");
-    const bar = document.querySelector("[data-privacy-notice='bar']");
     return [...(hero?.querySelectorAll<HTMLElement>("a, button") ?? [])].flatMap((element) => {
       const box = element.getBoundingClientRect();
       if (box.bottom <= 0 || box.top >= window.innerHeight) return [];
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      if (!hit || hit === element || element.contains(hit) || bar?.contains(hit)) return [];
+      if (!hit || hit === element || element.contains(hit)) return [];
       return [element.getAttribute("aria-label") ?? (element.textContent.trim() || element.tagName)];
     });
   });
@@ -113,7 +116,7 @@ test("sections run across the canvas: four products, the lookbook's bento, the v
   // The highlighted video is the full player card, the row's tiles small ones.
   const plays = await page.locator("[data-desk-body] [data-scroll-track] > li:has(.aspect-video) button > span.place-items-center[aria-hidden] > span").evaluateAll((spans) => spans.map((span) => Math.round(span.getBoundingClientRect().width)));
   expect(plays).toEqual([56, 40, 40, 40]);
-  await expect(page.getByText("Loads from YouTube only after you tap.")).toHaveCount(1);
+  await expect(page.getByText("Loads from YouTube only when you play it.")).toHaveCount(1);
   // Titles open under a numbered hairline (ADR 0094: Shop, Lookbook, Videos, About, Contact & more).
   await expect(page.getByRole("heading", { name: "Shop", exact: true })).toContainText("01");
   await expect(page.getByRole("heading", { name: "Contact & more", exact: true })).toContainText("05");
@@ -152,7 +155,7 @@ test("on a phone every video is the shelf's small card and the rows scroll, as i
   await page.goto(PATH("en"));
   const plays = await page.locator("[data-desk-body] [data-scroll-track] > li:has(.aspect-video) button > span.place-items-center[aria-hidden] > span").evaluateAll((spans) => spans.map((span) => Math.round(span.getBoundingClientRect().width)));
   expect(plays).toEqual([40, 40, 40, 40]);
-  await expect(page.getByText("Loads from YouTube only after you tap.")).toBeHidden();
+  await expect(page.getByText("Loads from YouTube only when you play it.")).toBeHidden();
   await expect(page.getByRole("region", { name: "Videos, scrollable row" })).toHaveCount(1);
   await expect(page.getByRole("region", { name: "Shorts, scrollable row" })).toHaveCount(1);
 });

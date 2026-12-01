@@ -30,3 +30,7 @@ Tests:
 - an end-to-end test of the whole preview flow, with YouTube's player stubbed.
 
 **Status.** Applied.
+
+**Note (2026-12-01).** One player plays at a time: starting one returns every other player on the page to its
+poster, and the player takes focus when it starts; when a preview ends while its player had focus, "Keep watching
+on YouTube" takes it ([0094](0094-creator-page-conversion.md), "Privacy notice and players").

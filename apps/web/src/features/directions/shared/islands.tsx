@@ -39,7 +39,7 @@ export function ClickToLoad({
   /** Overlay content (e.g. duration). */
   children?: ReactNode;
   compact?: boolean;
-  /** The card already shows the company's mark (the Shorts icon): a small card then needs no "From YouTube" corner. */
+  /** The card names its company itself (the Shorts mark, or a chip such as "YouTube · 8:05"): a small card then draws no chip of its own. */
   marked?: boolean;
   /** A canvas page's highlighted first video (ADR 0093), with `compact`: the small card below layout.work, the full card from there. */
   lead?: boolean;
@@ -60,8 +60,10 @@ export function ClickToLoad({
       classes={{
         link: cn("group/video relative isolate block w-full overflow-hidden focus-visible:focus-ring", className),
         ended: cn("relative isolate grid w-full overflow-hidden", className),
+        // Before loading after "Always ask" (audit item 23): a plain panel, a hairline round it, the card's own shape.
+        ask: cn("relative isolate grid w-full overflow-hidden border border-creator-line bg-creator-surface", className),
         player: cn("block w-full border-0 bg-creator-surface-2", className),
-        loaded: cn("grid place-items-center gap-2 bg-creator-surface-2 p-6 text-center text-small text-creator-fg-muted", className),
+        loaded: cn("grid place-items-center gap-2 bg-creator-surface-2 p-6 text-center text-small text-creator-fg-muted focus-visible:focus-ring", className),
         button: cn("group/video relative isolate block w-full overflow-hidden text-start focus-visible:focus-ring", className),
       }}
       icons={{

@@ -15,7 +15,7 @@ import { deskRow, deskSizes } from "../shared/platforms";
 import { RailButtons } from "../shared/rail-buttons";
 import { ScrollRegion } from "../shared/scroll-region";
 import { linkGlyph } from "../shared/link-icons";
-import { providerOf } from "../shared/providers";
+import { loadsPlayer, providerOf } from "../shared/providers";
 import { brandColumns, DESK_COLUMNS, galleryDesk, productColumns, SHORTS_ROW, videoDesk } from "./desk";
 import { LiveNextRow } from "./live";
 import { linkDestination, RAIL_THRESHOLD, type RowBlock } from "./sections";
@@ -201,6 +201,36 @@ function Duration({ seconds, className }: { seconds: number; className?: string 
 
 const PROVIDER_NAMES = { youtube: "YouTube", vimeo: "Vimeo", tiktok: "TikTok", instagram: "Instagram", upload: "Linkyo" } as const;
 const providerName = (video: BlockOf<"video">) => PROVIDER_NAMES[video.provider];
+/** A card that plays here after a tap (YouTube, not set to open the platform): the cards the privacy notice speaks of. */
+const playsHere = (video: BlockOf<"video">) => loadsPlayer(providerName(video)) && video.playback !== "external";
+
+/**
+ * A small video card's one chip (audit item 47): the company it plays from, then how long it runs
+ * ("YouTube · 8:05"), where a second chip in the top corner said "From YouTube" over the picture. Read
+ * left to right in Arabic too, like a code. `narrow`: a canvas lead, whose full card from layout.work
+ * names the company in its sentence, so from there the chip keeps only the duration.
+ */
+function SourceChip({ source, seconds, narrow = false }: { source: string; seconds?: number | undefined; narrow?: boolean }) {
+  const locale = useLocale();
+  const f = useCreatorFormat(locale);
+  return (
+    <span dir="ltr" className={cn("inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption text-creator-fg backdrop-blur-glass", narrow && !seconds && "@work:hidden")}>
+      <bdi className={cn("font-semibold", narrow && "@work:hidden")}>{source}</bdi>
+      {seconds ? (
+        <>
+          <span className={narrow ? "@work:hidden" : undefined}>·</span>
+          <span className="font-mono">{f.duration(seconds)}</span>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+/** What a small card shows at its foot: the source chip on a card that plays here, else the duration. */
+function SmallCardChip({ video, narrow = false }: { video: BlockOf<"video">; narrow?: boolean }) {
+  if (playsHere(video)) return <SourceChip source={providerName(video)} seconds={video.duration} narrow={narrow} />;
+  return video.duration ? <Duration seconds={video.duration} /> : null;
+}
 
 export function VideoFeature({ video }: { video: BlockOf<"video"> | undefined }) {
   if (!video) return null;
@@ -235,6 +265,7 @@ export function VideoRail({ videos, desk = false }: { videos: BlockOf<"video">[]
           <li key={video.id} data-block={video.id} className="grid w-4/5 shrink-0 snap-start content-start gap-3 @prose:w-3/4">
             <ClickToLoad
               compact
+              marked={playsHere(video)}
               provider={providerName(video)}
               url={video.url}
               playback={video.playback}
@@ -242,9 +273,9 @@ export function VideoRail({ videos, desk = false }: { videos: BlockOf<"video">[]
               className="aspect-video rounded-creator-card"
               poster={<MediaImage src={video.poster.src} focal={video.poster.focal} alt="" sizes={mediaSizes.column} />}
             >
-              {video.duration ? (
+              {playsHere(video) || video.duration ? (
                 <span aria-hidden className="absolute end-2 bottom-2">
-                  <Duration seconds={video.duration} />
+                  <SmallCardChip video={video} />
                 </span>
               ) : null}
             </ClickToLoad>
@@ -274,6 +305,7 @@ function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
     <>
       <ClickToLoad
         compact
+        marked={playsHere(video)}
         {...(lead ? { lead } : {})}
         {...(tight ? { tight } : {})}
         provider={providerName(video)}
@@ -283,12 +315,12 @@ function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
         className={cn("aspect-video rounded-creator-card", lead && "@work:col-span-8")}
         poster={<MediaImage src={video.poster.src} focal={video.poster.focal} alt="" sizes={sizes} />}
       >
-        {video.duration ? (
+        {playsHere(video) || video.duration ? (
           lead ? (
-            <Duration seconds={video.duration} />
+            <SmallCardChip video={video} narrow />
           ) : (
             <span aria-hidden className="absolute end-2 bottom-2">
-              <Duration seconds={video.duration} />
+              <SmallCardChip video={video} />
             </span>
           )
         ) : null}

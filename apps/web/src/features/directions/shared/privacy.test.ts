@@ -2,7 +2,7 @@ import type { Block } from "@linkyo/blocks";
 import { contrastRatio, PRESET_IDS, resolveCreatorTheme, TEMPLATE_IDS, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
 
-import { SETTINGS_CARD_BG } from "./privacy";
+import { choiceButton, noticeGate, returnFocus, SETTINGS_CARD_BG } from "./privacy";
 import { externalProviders } from "./providers";
 
 describe("privacy settings in the creator's colours", () => {
@@ -25,6 +25,101 @@ describe("privacy settings in the creator's colours", () => {
       expect(contrastRatio(palette.lineStrong, card), `${name} off`).toBeGreaterThanOrEqual(3);
       expect(contrastRatio(palette.accent, card), `${name} on`).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it("draws both choices of the bar alike, outlined at 3:1 against the bar's surface, never filled (audit item 49)", () => {
+    expect(choiceButton).toContain("border-creator-line-strong");
+    expect(choiceButton).not.toMatch(/(^| )bg-creator-accent( |$)/);
+    const configs: CreatorThemeConfig[] = [
+      ...TEMPLATE_IDS.map((template) => ({ template })),
+      ...PRESET_IDS.flatMap((preset) => [{ preset }, { preset, mode: "light" as const }, { preset, mode: "dark" as const }]),
+      ...["#00454C", "#E11D48", "#FACC15", "#473A33", "#FFFFFF", "#000000"].flatMap((accent) => [{ accent, mode: "light" as const }, { accent, mode: "dark" as const }]),
+    ];
+    for (const config of configs) {
+      const palette = resolveCreatorTheme(config).palette;
+      expect(contrastRatio(palette.lineStrong, palette.surface), JSON.stringify(config)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(palette.fg, palette.surface), JSON.stringify(config)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe("when the notice comes (audit item 49)", () => {
+  it("never before the visitor scrolls, even with a card in the first screen", () => {
+    let due = 0;
+    const gate = noticeGate(() => (due += 1));
+    gate.card("first", true);
+    expect(due).toBe(0);
+    gate.scrolled();
+    expect(due).toBe(1);
+  });
+
+  it("only once a card is near after a scroll, and only once", () => {
+    let due = 0;
+    const gate = noticeGate(() => (due += 1));
+    gate.scrolled();
+    expect(due).toBe(0);
+    gate.card("far", false);
+    expect(due).toBe(0);
+    gate.card("near", true);
+    gate.card("other", true);
+    gate.scrolled();
+    expect(due).toBe(1);
+  });
+
+  it("not for a card that went out of range before the visitor scrolled", () => {
+    let due = 0;
+    const gate = noticeGate(() => (due += 1));
+    gate.card("card", true);
+    gate.card("card", false);
+    gate.scrolled();
+    expect(due).toBe(0);
+  });
+});
+
+describe("focus after a choice (audit item 37)", () => {
+  /** A stand-in for the document's focus: an element takes focus when it can. */
+  function fakePage() {
+    const page = { activeElement: null as unknown };
+    const element = (name: string, { connected = true, focusable = true, insideNotice = false } = {}) => {
+      const node = {
+        name,
+        isConnected: connected,
+        ownerDocument: page,
+        closest: (selector: string) => (selector === "[data-privacy-notice]" && insideNotice ? node : null),
+        focus: () => {
+          if (focusable) page.activeElement = node;
+        },
+      };
+      return node as unknown as HTMLElement;
+    };
+    return { page, element };
+  }
+
+  it("goes back to the element it came from", () => {
+    const { page, element } = fakePage();
+    const from = element("card");
+    expect(returnFocus(from, element("settings"), true)).toBe(from);
+    expect(page.activeElement).toBe(from);
+  });
+
+  it("goes to \"Privacy settings\" when it came from nowhere, from a removed element or from one that takes no focus", () => {
+    for (const from of [null, fakePage().element("gone", { connected: false })]) {
+      const { page, element } = fakePage();
+      const settings = element("settings");
+      expect(returnFocus(from, settings, false)).toBe(settings);
+      expect(page.activeElement).toBe(settings);
+    }
+    const { page, element } = fakePage();
+    const settings = element("settings");
+    expect(returnFocus(element("text", { focusable: false }), settings, true)).toBe(settings);
+    expect(page.activeElement).toBe(settings);
+  });
+
+  it("never stays inside the notice that is about to close", () => {
+    const { page, element } = fakePage();
+    const settings = element("settings");
+    expect(returnFocus(element("allow", { insideNotice: true }), settings, true)).toBe(settings);
+    expect(page.activeElement).toBe(settings);
   });
 });
 
