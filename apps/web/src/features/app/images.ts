@@ -5,6 +5,8 @@
  * address; our image optimizer serves the sizes.
  */
 
+import { inPool } from "./pool";
+
 export const IMAGE_SIDE = { avatar: 512, photo: 1080, logo: 640, thumb: 480, work: 2400 } as const;
 export type ImageKind = keyof typeof IMAGE_SIDE;
 
@@ -16,6 +18,12 @@ export const workImageKind = (real: boolean): ImageKind => (real ? "work" : "pho
 
 /** Pictures one project holds: 20, or 6 in the demo (the same storage reason). */
 export const projectPictureLimit = (real: boolean): number => (real ? 20 : 6);
+
+/**
+ * Gallery photos: 1080 px with real accounts; 480 px in the demo (about 40 to 60 KB each as JPEG), so a
+ * full gallery of 50 fits the browser's few MB (the same storage reason, ADR 0096).
+ */
+export const galleryImageKind = (real: boolean): ImageKind => (real ? "photo" : "thumb");
 
 /** A prepared picture as a page keeps it: its address, tone and measured size (`w`/`h`). */
 export const storedImage = (prepared: PreparedImage, alt = ""): { src: string; alt: string; tone: "light" | "dark"; w: number; h: number } => ({
@@ -109,4 +117,68 @@ export function pickFiles(options: { multiple?: boolean; accept?: string } = {})
     input.addEventListener("cancel", () => resolve([]), { once: true });
     input.click();
   });
+}
+
+/** What a batch of picked pictures came to: the prepared ones in picked order, and what went wrong. */
+export interface PrepareAllResult {
+  /** The pictures prepared (and stored), in the order they were picked. */
+  images: PreparedImage[];
+  /** Pictures that could not be prepared or stored. */
+  failed: number;
+  /** The batch was stopped (its signal aborted) before it was through. */
+  aborted: boolean;
+  /** Why the first failed picture (in picked order) failed, in `imageErrors.*` words; null when none failed. */
+  reason: ImageError["reason"] | null;
+}
+
+/**
+ * Prepares and stores many picked pictures, three at a time (ADR 0096): decoding them all at once would
+ * hold about 48 MB per 12 MP photo and end the tab on a phone. It never rejects: a picture that fails is
+ * counted, and the others still come back, so one bad photo does not lose the ones already stored.
+ *
+ * - `onImage(image, index)` hands each prepared picture over in the picked order, as soon as it and
+ *   every picture picked before it have settled, so a form can apply them one by one to its latest draft.
+ * - `onProgress(settled, total)` counts the pictures done, failed ones included.
+ * - Once `signal` is aborted (the form closed), no further picture starts and neither callback runs
+ *   again; the at most `parallel` in flight finish, are listed in `images`, and the caller drops them.
+ * - `prepare` is the work done per picture: `prepareAndStore` unless a test hands in its own.
+ */
+export async function prepareAll(
+  files: readonly File[],
+  kind: ImageKind,
+  owner: string | null | undefined,
+  options: {
+    parallel?: number;
+    onProgress?: (settled: number, total: number) => void;
+    onImage?: (image: PreparedImage, index: number) => void;
+    signal?: AbortSignal;
+    prepare?: (file: File, kind: ImageKind, owner?: string | null) => Promise<PreparedImage>;
+  } = {},
+): Promise<PrepareAllResult> {
+  const { parallel = 3, onProgress, onImage, signal, prepare = prepareAndStore } = options;
+  const total = files.length;
+  const done = new Map<number, PreparedImage | null>();
+  let handed = 0;
+  const results = await inPool(files, parallel, (file) => prepare(file, kind, owner), {
+    ...(signal ? { signal } : {}),
+    onSettled: (settled, index) => {
+      done.set(index, settled.status === "fulfilled" ? settled.value : null);
+      if (signal?.aborted) return;
+      onProgress?.(done.size, total);
+      // Hand over every picture whose turn has come: all those picked before it have settled.
+      for (; done.has(handed); handed += 1) {
+        const image = done.get(handed);
+        if (image) onImage?.(image, handed);
+      }
+    },
+  });
+  const images = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+  const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+  const [first] = failures;
+  return {
+    images,
+    failed: failures.length,
+    aborted: signal?.aborted === true,
+    reason: failures.length === 0 ? null : first instanceof ImageError ? first.reason : "decode",
+  };
 }
