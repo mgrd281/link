@@ -3478,6 +3478,7 @@
         "on": "An",
         "switch": "Media-Kit zeigen",
         "switchHint": "Aus: Niemand kann es öffnen. Deine Angaben bleiben gespeichert.",
+        "switchHintNeeds": "Aus. Zum Einschalten fehlt noch {missing, select, email {eine geschäftliche E-Mail} reach {ein Konto mit Zahl} other {eine geschäftliche E-Mail und ein Konto mit Zahl}}.",
         "switchHintOn": "An: Jeder mit der Adresse kann es öffnen. Suchmaschinen zeigen es nie an.",
         "switchHintDemo": "Demo: Es gibt noch keine öffentliche Seite. Dein Media-Kit bleibt in diesem Browser.",
         "switchHintBlocked": "An, aber Marken können es gerade nicht öffnen. Der Hinweis oben sagt, warum.",

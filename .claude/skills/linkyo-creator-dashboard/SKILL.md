@@ -160,6 +160,12 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   never prints.
 - `SwitchListRow` is exported from `settings/visibility-screen.tsx`; `ListRow` takes `external` (a new tab, with the
   arrow) and `id`; `FieldGroup`'s titled heading is a jump target like `ListGroup`'s.
+- **Design pass:** the status's state is a `Badge` with a dot (success while it does what the switch says, warning
+  while on but closed to brands, outline while off); notes inside a group are inset on every side when they open it
+  (`first:pt-4`); a switch inside a `FieldGroup` is a hairline-topped row, never a framed `SwitchRow` inside the group's
+  frame. A sheet's header action with no description keeps to the end of its line (`sheet.tsx`); the full-screen
+  preview (`PreviewButton`) focuses the dialog itself on open, so the close button's tooltip does not open over it
+  and one Escape closes it.
 
 ## Demo vs real
 

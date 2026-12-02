@@ -18,6 +18,7 @@ import { useSite } from "../site-context";
 import type { FieldErrors } from "../validate";
 
 import { KitPreviewButton, PageWords } from "./kit-preview";
+import { SEGMENTS_FILL } from "./kit-sheet";
 import { pagePart } from "./kit-words";
 import { newReachId, useRemoveAccount, type ReachEditing } from "./reach-list";
 import { useKitChange } from "./status-panel";
@@ -187,7 +188,7 @@ export function ReachSheet({ editing, onDone }: { editing: ReachEditing; onDone:
               value={draft.metric}
               onValueChange={(metric) => set({ metric })}
               options={MEDIA_KIT_METRICS.map((metric) => ({ value: metric, label: t(`metrics.${metric}`) }))}
-              className="justify-self-start"
+              className={SEGMENTS_FILL}
             />
           </div>
           <PageWords>
@@ -218,7 +219,7 @@ export function ReachSheet({ editing, onDone }: { editing: ReachEditing; onDone:
                   value={draft.extraMetric}
                   onValueChange={(extraMetric) => set({ extraMetric })}
                   options={MEDIA_KIT_EXTRAS.map((metric) => ({ value: metric, label: t(`extras.${metric}`) }))}
-                  className="justify-self-start"
+                  className={SEGMENTS_FILL}
                 />
                 <TextInput label={t("extraValue")} value={draft.extra} onValue={(extra) => set({ extra })} inputMode="text" ltr autoComplete="off" error={errorText(errors["extra.value"])} />
               </fieldset>

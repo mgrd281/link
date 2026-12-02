@@ -2,7 +2,7 @@
 
 import type { BlockOf, MediaKit } from "@linkyo/blocks";
 import { kitChecklist, kitReadiness, kitStale, storedKit } from "@linkyo/blocks/media-kit";
-import { Button, cn, Icon, toast } from "@linkyo/ui";
+import { Badge, Button, cn, Icon, toast } from "@linkyo/ui";
 import { ArrowUpRight, ChevronRight, Circle, CircleAlert, CircleCheck, CirclePause, Eye, EyeOff, FileUser, Link2, PanelBottom, Plus, RefreshCw, Scale, Share, ShieldAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
@@ -60,11 +60,18 @@ export function useKitChange(): { kit: MediaKit; change: (patch: Partial<MediaKi
   };
 }
 
-/** A message under the switch: what stands in the way, and a button to each fix. `role="alert"`: it follows a tap. */
-function Needs({ words, email, reach, kit }: { words: string[]; email: string | null; reach: string | null; kit: MediaKit }) {
+/** A fix button inside a message: its words wrap when the line is too short for them. */
+const FIX_BUTTON = "h-auto min-h-control-sm max-w-full whitespace-normal py-1 text-start";
+
+/**
+ * A message under the switch: what stands in the way, and a button to each fix. `role="alert"`: it follows a tap, or
+ * says that a kit already switched on has lost what brands need. A tap on a switch that cannot turn on yet is a step
+ * still to take (amber); a kit switched on without an address or a number is broken (red).
+ */
+function Needs({ words, email, reach, kit, tone }: { words: string[]; email: string | null; reach: string | null; kit: MediaKit; tone: "warning" | "danger" }) {
   return (
-    <li className="px-4 pb-4">
-      <div role="alert" className="grid gap-3 rounded-md bg-danger-subtle p-3 text-small text-danger-strong">
+    <li className="px-4 pb-4 first:pt-4">
+      <div role="alert" className={cn("grid gap-3 rounded-md p-3 text-small", tone === "warning" ? "bg-warning-subtle text-warning-strong" : "bg-danger-subtle text-danger-strong")}>
         <p className="flex items-start gap-2">
           <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
           <span className="grid gap-1">
@@ -73,14 +80,16 @@ function Needs({ words, email, reach, kit }: { words: string[]; email: string | 
             ))}
           </span>
         </p>
+        {/* Under the words, at their indent; a label longer than the line ("Geschäftliche E-Mail hinzufügen" at
+            320 px) wraps inside its button instead of running past the message. */}
         <div className="flex flex-wrap gap-2 ps-6">
           {email ? (
-            <Button size="sm" variant="secondary" onClick={() => lead(KIT_EMAIL_FIELD)}>
+            <Button size="sm" variant="secondary" className={FIX_BUTTON} onClick={() => lead(KIT_EMAIL_FIELD)}>
               {email}
             </Button>
           ) : null}
           {reach ? (
-            <Button size="sm" variant="secondary" onClick={() => lead(kitReachTarget(kit))}>
+            <Button size="sm" variant="secondary" className={FIX_BUTTON} onClick={() => lead(kitReachTarget(kit))}>
               {reach}
             </Button>
           ) : null}
@@ -90,10 +99,13 @@ function Needs({ words, email, reach, kit }: { words: string[]; email: string | 
   );
 }
 
-/** A quiet line inside the group (the kit's freshness, the team's decision), with an optional action. */
+/**
+ * A quiet line inside the group (the kit's freshness, the team's decision), with an optional action. Inset on every
+ * side when it opens the group, so it never touches the group's edge.
+ */
 function NoteRow({ icon, tone, children, action, ...data }: { icon: typeof CircleAlert; tone: "warning" | "danger"; children: ReactNode; action?: ReactNode; [data: `data-${string}`]: string }) {
   return (
-    <li className="px-4 pb-4" {...data}>
+    <li className="px-4 pb-4 first:pt-4" {...data}>
       <div className={cn("grid gap-3 rounded-md p-3 text-small", tone === "warning" ? "bg-warning-subtle text-warning-strong" : "bg-danger-subtle text-danger-strong")}>
         <p className="flex items-start gap-2">
           <Icon icon={icon} size="sm" className="mt-0.5 shrink-0" />
@@ -151,19 +163,22 @@ export function KitStatusGroup({ hidden, onUpdateNumbers }: { hidden: boolean; o
 
   const missing = (words: (key: "email" | "reach") => string) => [...(ready.email ? [] : [words("email")]), ...(ready.reach ? [] : [words("reach")])];
   const state = !on ? t("status.off") : real && live ? t("status.public") : t("status.on");
-  // Green where it does what the switch says (the demo too); amber while switched on but closed to brands.
-  const dot = !on ? "bg-fg-tertiary" : live || !real ? "bg-success" : "bg-warning";
-  const hint = !on ? t("status.switchHint") : !real ? t("status.switchHintDemo") : live ? t("status.switchHintOn") : t("status.switchHintBlocked");
+  // Off and not ready yet: the line says what the switch waits for, before a tap has to (after a tap, the alert
+  // under it says so, with a button to each, and the line goes back to what "off" means).
+  const waiting = ready.email ? "reach" : ready.reach ? "email" : "both";
+  const hint = !on ? (isReady || needs ? t("status.switchHint") : t("status.switchHintNeeds", { missing: waiting })) : !real ? t("status.switchHintDemo") : live ? t("status.switchHintOn") : t("status.switchHintBlocked");
+  // The state as a badge beside the group's title: green where it does what the switch says (the demo too), amber
+  // while switched on but closed to brands, outlined while off. Words carry it; the colour only repeats them.
+  const tone = !on ? "outline" : live || !real ? "success" : "warning";
 
   return (
     <ListGroup
       title={t("sections.status")}
       titleId={NAV_ANCHORS.kitStatus}
       trailing={
-        <span data-kit-state className={cn("inline-flex items-center gap-2 text-small font-semibold", on ? "text-fg" : "text-fg-secondary")}>
-          <span aria-hidden className={cn("size-2 rounded-full", dot)} />
+        <Badge data-kit-state tone={tone} dot>
           {state}
-        </span>
+        </Badge>
       }
       footer={!on && content && isReady ? t("status.ready") : undefined}
     >
@@ -190,8 +205,8 @@ export function KitStatusGroup({ hidden, onUpdateNumbers }: { hidden: boolean; o
         </NoteRow>
       ) : null}
       <SwitchListRow id="kit-switch" icon={FileUser} label={t("status.switch")} description={hint} checked={on} onChecked={flip} />
-      {needs ? <Needs kit={kit} words={missing((key) => t(key === "email" ? "errors.needsEmail" : "errors.needsReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
-      {broken ? <Needs kit={kit} words={missing((key) => t(key === "email" ? "status.brokenEmail" : "status.brokenReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
+      {needs ? <Needs tone="warning" kit={kit} words={missing((key) => t(key === "email" ? "errors.needsEmail" : "errors.needsReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
+      {broken ? <Needs tone="danger" kit={kit} words={missing((key) => t(key === "email" ? "status.brokenEmail" : "status.brokenReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
       {stale && staleDate ? (
         <NoteRow
           icon={RefreshCw}

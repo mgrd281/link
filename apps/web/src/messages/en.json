@@ -3478,6 +3478,7 @@
         "on": "On",
         "switch": "Show my media kit",
         "switchHint": "Off: nobody can open it. What you entered stays saved.",
+        "switchHintNeeds": "Off. To switch it on, add {missing, select, email {a business e-mail} reach {an account with its number} other {a business e-mail and an account with its number}}.",
         "switchHintOn": "On: anyone with the address can open it. Search engines never list it.",
         "switchHintDemo": "Demo: there is no public page yet. Your media kit stays in this browser.",
         "switchHintBlocked": "On, but brands can't open it right now. The note above says why.",

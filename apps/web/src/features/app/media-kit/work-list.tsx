@@ -85,7 +85,8 @@ export function WorkList({ onChoose }: { onChoose: () => void }) {
           onRemove={() => remove(item.key, item.title)}
         />
       ))}
-      <ListRow icon={LayoutGrid} title={t("work.choose")} value={shown.length > 0 ? t("work.chosen", { count: shown.length }) : undefined} onClick={onChoose} accessory="none" />
+      {/* The count under the words, not beside them: beside them it squeezed "Von meiner Seite auswählen" into four lines. */}
+      <ListRow icon={LayoutGrid} title={t("work.choose")} subtitle={shown.length > 0 ? t("work.chosen", { count: shown.length }) : undefined} onClick={onChoose} accessory="none" />
     </ListGroup>
   );
 }

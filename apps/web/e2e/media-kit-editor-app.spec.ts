@@ -668,3 +668,48 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
     expect(await axe(page)).toEqual([]);
   });
 });
+
+test.describe("the media kit's editor, design pass (ADR 0095)", () => {
+  test("on a 320 px phone in German nothing in a row is cut off: a number moves under its words, segments share the row", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the narrowest phone");
+    await page.setViewportSize({ width: 320, height: 700 });
+    const m = await signedIn(page, "de");
+    const k = m.app.mediaKit;
+    await seed(page, { pageLocale: "de", email: false, kit: { ...TWO_ACCOUNTS, offers: [{ id: "o1", title: "Gesponsertes Video", detail: "Ein Video, 60 Sekunden", from: 1200 }] } });
+    await page.goto("/de/app/media-kit");
+    // Before a tap, the switch's line says what it waits for.
+    await expect(page.getByText("Aus. Zum Einschalten fehlt noch eine geschäftliche E-Mail.")).toBeVisible();
+    // The handle and the service's title keep their room: the number and the price stand under the words, nothing is
+    // cut off with an ellipsis.
+    for (const row of [accounts(page).first(), page.locator("#main [data-kit-item^=offer-]").first()]) {
+      const [words, value] = [row.locator("button > span").nth(1), row.locator("button > span").nth(2)];
+      const [above, below] = [await words.boundingBox(), await value.boundingBox()];
+      expect(below!.y).toBeGreaterThanOrEqual(above!.y + above!.height - 1);
+      expect(await row.evaluate((item) => [...item.querySelectorAll("*")].filter((node) => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).textOverflow === "ellipsis").length)).toBe(0);
+    }
+    await expect(accounts(page).first()).toContainText("@mila.aurel");
+    // The account's sheet: what is counted fits the row, every segment inside the sheet.
+    await accounts(page).first().locator("button[id^=kit-row-]").click();
+    const sheet = page.getByRole("dialog", { name: k.reach.editTitle });
+    const group = sheet.getByRole("radiogroup", { name: k.reach.metric });
+    const box = (await group.boundingBox())!;
+    for (const segment of await group.getByRole("radio").all()) {
+      const own = (await segment.boundingBox())!;
+      expect(own.x).toBeGreaterThanOrEqual(box.x - 1);
+      expect(own.x + own.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    }
+  });
+
+  test("the kit's preview on a phone closes with one Escape: focus starts on the dialog, no tooltip in the way", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the preview button shows below the desk width");
+    const m = await signedIn(page);
+    await seed(page, { kit: TWO_ACCOUNTS });
+    await page.goto("/en/app/media-kit");
+    await preview(page, true);
+    const dialog = page.getByRole("dialog", { name: m.app.mediaKit.preview.label });
+    await expect(dialog).toBeFocused();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+});

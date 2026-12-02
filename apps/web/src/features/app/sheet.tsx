@@ -355,9 +355,10 @@ export function Sheet({
               footer && confirm && "max-lg:pb-[max(var(--spacing-5),env(safe-area-inset-bottom))]",
             )}
           >
-            {/* The navigation row only has room for the title: the explanation and the extra control open the body. */}
+            {/* The navigation row only has room for the title: the explanation and the extra control open the body. The
+                control keeps to the end of the line, beside the explanation or alone, as in a toolbar. */}
             {confirm && (describe || headerAction) ? (
-              <div className="mb-6 flex items-start justify-between gap-3">
+              <div className={cn("mb-6 flex items-start gap-3", describe ? "justify-between" : "justify-end")}>
                 {describe}
                 {headerAction}
               </div>

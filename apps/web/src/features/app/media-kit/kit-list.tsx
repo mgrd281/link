@@ -35,9 +35,23 @@ export function focusAfterRemoval(row: HTMLElement | null): void {
 }
 
 /**
+ * The anatomy of a kit row's button (accounts, collaborations, work, services): what leads it, its words, and a value
+ * at the end. On a narrow row (under `preview-compact`, 320 px: a 320 px phone) the value moves under the words
+ * instead of squeezing them, so a handle or a title is never cut off or broken inside a word ("@mila.aure|l").
+ * The row (`li`) is the container the parts ask.
+ */
+export const kitRow = {
+  item: "@container group relative flex min-h-control-lg items-center gap-2 pe-2 not-first:before:absolute not-first:before:start-16 not-first:before:end-0 not-first:before:top-0 not-first:before:border-t not-first:before:border-line lg:pointer-fine:min-h-touch-target",
+  body: (value: boolean) => cn("grid min-w-0 flex-1 items-center gap-x-4 gap-y-0.5 py-2 ps-4 text-start", value ? "grid-cols-[auto_minmax(0,1fr)_auto]" : "grid-cols-[auto_minmax(0,1fr)]"),
+  leading: "grid @max-preview-compact:row-span-2",
+  value: "@max-preview-compact:col-start-2 @max-preview-compact:row-start-2 @max-preview-compact:justify-self-start",
+};
+
+/**
  * One entry: what leads it (a tile, a picture), its title, a line under it and a value at its end. A tap (`onEdit`)
  * opens it; without `onEdit` the row only carries its menu. The button stretches over the row, so the whole row
- * answers a tap but the menu.
+ * answers a tap but the menu. The title is never cut off; the line under it, a service's details, stops after two
+ * lines.
  */
 export function KitItemRow({
   id,
@@ -77,19 +91,19 @@ export function KitItemRow({
   const row = useRef<HTMLLIElement>(null);
   const content = (
     <>
-      {leading}
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate text-body leading-snug">{title}</span>
-        {subtitle ? <span className="truncate text-small font-regular text-fg-secondary">{subtitle}</span> : null}
+      <span className={kitRow.leading}>{leading}</span>
+      <span className="grid min-w-0 gap-0.5">
+        <span className="text-body leading-snug text-pretty wrap-anywhere">{title}</span>
+        {subtitle ? <span className="line-clamp-2 text-small font-regular text-fg-secondary wrap-anywhere">{subtitle}</span> : null}
       </span>
-      {value ? <span className="shrink-0 text-small text-fg-secondary">{value}</span> : null}
+      {value ? <span className={cn("text-small text-fg-secondary", kitRow.value)}>{value}</span> : null}
     </>
   );
   return (
     <li
       ref={row}
       data-kit-item={data}
-      className="group relative flex min-h-control-lg items-center gap-2 pe-2 not-first:before:absolute not-first:before:start-16 not-first:before:end-0 not-first:before:top-0 not-first:before:border-t not-first:before:border-line lg:pointer-fine:min-h-touch-target"
+      className={kitRow.item}
     >
       {onEdit ? (
         <button
@@ -97,14 +111,14 @@ export function KitItemRow({
           id={id}
           onClick={onEdit}
           className={cn(
-            "flex min-w-0 flex-1 items-center gap-4 py-2 ps-4 text-start outline-none",
-            "after:absolute after:inset-0 after:transition-colors after:duration-micro group-hover:after:bg-hover active:after:bg-pressed focus-visible:after:focus-field",
+            kitRow.body(Boolean(value)),
+            "outline-none after:absolute after:inset-0 after:transition-colors after:duration-micro group-hover:after:bg-hover active:after:bg-pressed focus-visible:after:focus-field",
           )}
         >
           {content}
         </button>
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-4 py-2 ps-4">{content}</div>
+        <div className={kitRow.body(Boolean(value))}>{content}</div>
       )}
       <Menu
         trigger={<IconButton icon={icons.more} label={menuLabel} className="layer-raised" />}

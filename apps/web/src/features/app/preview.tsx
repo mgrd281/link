@@ -262,6 +262,7 @@ export function PlainPreviewAside() {
 export function PreviewButton({ className, label, title, children }: { className?: string | undefined; label?: "full" | "icon"; title?: string | undefined; children?: ReactNode }) {
   const t = useTranslations("app.preview");
   const [open, setOpen] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
@@ -275,7 +276,17 @@ export function PreviewButton({ className, label, title, children }: { className
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="layer-modal fixed inset-0 bg-scrim motion-safe:animate-fade-in" />
-        <Dialog.Content aria-describedby={undefined} className="layer-modal fixed inset-0 flex flex-col gap-3 p-3 outline-none motion-safe:animate-pop-in sm:p-6">
+        {/* Focus starts on the dialog, not on its close button: focused by the dialog itself, that button opened its
+            tooltip over the preview, and the first Escape only closed the tooltip. Tab reaches the button next. */}
+        <Dialog.Content
+          ref={content}
+          aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            content.current?.focus();
+          }}
+          className="layer-modal fixed inset-0 flex flex-col gap-3 p-3 outline-none motion-safe:animate-pop-in sm:p-6"
+        >
           <div className="mx-auto flex w-full max-w-preview items-center justify-between gap-2">
             <Dialog.Title className="rounded-full border border-line bg-surface-elevated px-3 py-1 text-small font-medium text-fg">{title ?? t("label")}</Dialog.Title>
             <Dialog.Close asChild>

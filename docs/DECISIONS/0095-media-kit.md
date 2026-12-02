@@ -1263,3 +1263,73 @@ account (the paused note's link, Copy and Share hidden on a paused page, the dea
 the refresh after a quick flip back) are covered by the render and unit tests only, not by a real-accounts build; the
 Arabic page count in a real print dialog waits for the manual print check.
 
+## Dashboard design pass (after the review fixes)
+
+The editor read as a product designer reads a console screen: `/de`, `/en` and `/ar` `/app/media-kit` at 320 × 700,
+390 × 844 and 1440 × 900, the fresh demo page, the filled kit (Mila Aurel's demo page: Elijah Buchan's prepared kit
+cannot be opened in the demo, since taking it over needs the invited address), every sheet (account, "Update numbers",
+collaboration, work, service, audience), the readiness alert, the paused page and old numbers, the kit beside the
+editor and behind the phone's preview button, the owner's full view and the Home and Settings doors, beside
+Settings › Visibility, Stats and Arbeiten. The team's hidden note cannot be shown in the demo (`my_moderation()` is asked
+for real accounts only); it is the same note row as the paused page's. What fell short, and what changed:
+
+- **The status reads first.** Its state stands beside the group's title as a badge with a dot (`Badge`: green while
+  the kit does what the switch says, the demo's "On" too; amber while switched on but closed to brands; outlined
+  while off), where a dot and a word had read like another label. A note that opens the group (the team's decision,
+  a paused page) touched the group's top edge; notes are inset on every side now. Before a tap, the switch's line says
+  what it still waits for ("Off. To switch it on, add a business e-mail and an account with its number.",
+  `status.switchHintNeeds`, naming only what is missing). The alert after a tap is amber, a step still to take; a kit
+  switched on that has lost its address or number keeps the red one. Once the alert shows, the line goes back to what
+  "off" means, so the two never repeat each other. The alert's buttons wrap their words: "Geschäftliche E-Mail
+  hinzufügen" ran past the message at 320 px.
+- **Rows never cut off their names.** At 320 px in German an account read "@mila.aur…" beside "128,4 Tsd.", a service
+  "Gespons…" beside "ab 1.200 €", and "Von meiner Seite auswählen" stood in four lines beside "2 von 8 ausgewählt".
+  Every kit row (accounts, collaborations, work, services) is now built from `kitRow` (`kit-list.tsx`): the row is a
+  container, and on a row narrower than `preview-compact` (320 px: a 320 px phone) the value moves under the words. The
+  platform line and a title wrap; a service's details stop after two lines. The work's count is the row's second line,
+  not its value.
+- **No frame inside a frame.** "Show my page's headline numbers" was a framed `SwitchRow` in caption-sized words inside
+  the introduction's own frame; it is a row under a hairline in a list row's words (body and small). The enquiry's
+  subject, the business contact's last line, is set apart the same way and led by an envelope: it previews a line of
+  the e-mail.
+- **Sheets.** On phones the kit's preview button stood alone at the start of every sheet without a description
+  (account, collaboration, service), like a stray icon; a sheet's header action keeps to the end of its line now
+  (`sheet.tsx`, every dashboard sheet). "What is counted" scrolled sideways at 320 px in German and hid "Monatliche
+  Hörer": a `Segmented` in a kit sheet takes `SEGMENTS_FILL` (`kit-sheet.tsx`: the row's width on phones, as on Design
+  and Stats, 48 px tall on touch, a long label wrapping inside its segment; its own width from `sm`), the service's rate
+  and the second number's kind too.
+- **The preview on a phone.** Opening the kit's full-screen preview focused its close button, which opened that
+  button's tooltip over the kit, and the first Escape only closed the tooltip. `PreviewButton` focuses the dialog itself
+  now (Tab reaches "Close" next): one Escape closes it, for the page's preview too.
+
+Looked at and left: Topics and Languages keep the chips of the page editor's project and block forms (field, hint,
+"Add", chips), so the kit's editor is not the one screen with another chips input; an empty list keeps its quiet line
+("No accounts yet.") above its add row; status, address and "On your page" stay three groups, as Settings › Visibility;
+a picker row's label may take two lines at 320 px ("Testimonials from my page", Arabic "VAT"), as in Settings; from the
+desk width a sheet with no description still keeps the empty line of the preview button it hides (24 px), as before.
+
+### Departures from the specification (design pass)
+
+- The state beside "Status" is a `Badge` (P6: a dot and a word); the alert after a tap is amber, the "broken" one red
+  (P6: one red alert); the switch's line names what is missing before a tap (`status.switchHintNeeds`, a key beyond
+  the specification's table, in de, en and ar).
+- A kit row's value moves under its words on a row under 320 px (the grouped list's anatomy keeps it at the end);
+  "Choose from my page" shows its count as its second line, not as its value.
+- The headline numbers' switch is a row under a hairline, not a `SwitchRow`; segments in kit sheets fill the row on
+  phones (`justify-self-start` before).
+
+### Budgets and verification (design pass)
+
+First load of `/[locale]/app`: 330,679 B (review fixes: 330,659 B; +20 B, the preview dialog's focus and the sheet's
+alignment, both in the shell's code; 350 KB budget). The editor's own route: 482,602 B (482,900 B). Creator routes:
+`/u/[username]` 32,345 B, `/[locale]/p/[slug]` 34,112 B; the two kit routes unchanged (29,247 B, 30,684 B).
+
+**Verified.** Vitest: `src/features/app`, `src/features/app-mode`, `src/messages` and `src/i18n` (54 files, 593 tests,
+with a new `status-panel.test.ts` case: the switch's line names what is missing in each state, no missing word in de
+or ar); `pnpm --filter @linkyo/web typecheck`; ESLint on every touched file; `pnpm check:tokens`; the demo build and
+`check-route-budgets.mjs` (every budget met). Playwright on desktop and mobile against the demo build:
+`media-kit-editor-app`, `dashboard-polish`, `nav-panel-app`, `console-theme-app` and `ui-fixes-app` (99 passed, 18
+skipped by the specs' own guards), then the two new steps (passed): at 320 px in German no kit row has an ellipsis, a
+number and a price stand under their words, and every metric segment lies inside its group; one Escape closes the
+kit's preview on a phone, focus starting on the dialog with no tooltip open. Reviewed by eye at 320, 390 and 1440 px in
+de, en and ar before and after.

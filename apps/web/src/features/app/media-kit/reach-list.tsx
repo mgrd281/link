@@ -15,7 +15,7 @@ import { ListGroup, ListRow } from "../list";
 import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
 
-import { focusAfterRemoval, isolated, useAnnounceMove } from "./kit-list";
+import { focusAfterRemoval, isolated, kitRow, useAnnounceMove } from "./kit-list";
 import { seedReach } from "./seeds";
 import { KIT_REACH_ADD, kitRowId, useKitChange } from "./status-panel";
 
@@ -51,31 +51,29 @@ function AccountRow({ account, first, last, onEdit, onMove, onRemove }: { accoun
   const line = useAccountLine();
   const row = useRef<HTMLLIElement>(null);
   return (
-    <li
-      ref={row}
-      data-kit-account={account.id}
-      className="group relative flex min-h-control-lg items-center gap-2 pe-2 not-first:before:absolute not-first:before:start-16 not-first:before:end-0 not-first:before:top-0 not-first:before:border-t not-first:before:border-line lg:pointer-fine:min-h-touch-target"
-    >
+    <li ref={row} data-kit-account={account.id} className={kitRow.item}>
       <button
         type="button"
         id={kitRowId(account.id)}
         onClick={onEdit}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-4 py-2 ps-4 text-start outline-none",
-          "after:absolute after:inset-0 after:transition-colors after:duration-micro group-hover:after:bg-hover active:after:bg-pressed focus-visible:after:focus-field",
+          kitRow.body(true),
+          "outline-none after:absolute after:inset-0 after:transition-colors after:duration-micro group-hover:after:bg-hover active:after:bg-pressed focus-visible:after:focus-field",
         )}
       >
-        <span className="grid size-control-sm shrink-0 place-items-center rounded-sm bg-tinted text-tinted-fg">
+        <span className={cn("grid size-control-sm shrink-0 place-items-center rounded-sm bg-tinted text-tinted-fg", kitRow.leading)}>
           <PlatformGlyph platform={account.platform} size="sm" />
         </span>
-        <span className="grid min-w-0 flex-1 gap-0.5">
-          <span className="truncate text-body leading-snug">
+        {/* Nothing of the account is cut off: the line wraps, and on a narrow row the number moves under it
+            (`kitRow`), so the handle keeps its room. */}
+        <span className="grid min-w-0 gap-0.5">
+          <span className="text-body leading-snug wrap-anywhere">
             <bdi dir="ltr">{account.handle}</bdi>
           </span>
           {/* In the dashboard's own direction: "المتابعون · Instagram" reads from the right in Arabic. */}
-          <span className="truncate text-small font-regular text-fg-secondary">{line(account)}</span>
+          <span className="text-small font-regular text-pretty text-fg-secondary">{line(account)}</span>
         </span>
-        <span className={cn("shrink-0 text-small tabular-nums", account.value === undefined ? "text-fg-tertiary" : "font-semibold text-fg")}>
+        <span className={cn("text-small tabular-nums", kitRow.value, account.value === undefined ? "text-fg-tertiary" : "font-semibold text-fg")}>
           {account.value === undefined ? (
             <>
               <span aria-hidden>–</span>

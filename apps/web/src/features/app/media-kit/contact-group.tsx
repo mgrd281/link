@@ -3,6 +3,8 @@
 import type { MediaKit } from "@linkyo/blocks";
 import { kitEmail } from "@linkyo/blocks/media-kit";
 import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
+import { Icon } from "@linkyo/ui";
+import { Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -142,11 +144,15 @@ export function ContactGroup({ onFocus }: { onFocus: (focus: KitFocus) => void }
           onBlur={leave}
         />
       ) : null}
-      {/* What brands' e-mails start with, in the page's language: read only. */}
+      {/* What brands' e-mails start with, in the page's language: read only, set apart from the fields by a hairline
+          and led by the envelope, as a line of the e-mail it previews. */}
       <PageWords>
         {(words) => (
-          <p data-kit-subject className="text-small font-regular text-fg-secondary">
-            {t.rich("subject", { subject: words("enquiry.subject", { name: doc.profile.displayName }), page: pagePart(doc.profile.locale) })}
+          <p data-kit-subject className="flex items-start gap-3 border-t border-line pt-5 text-small font-regular text-fg-secondary">
+            <Icon icon={Mail} size="sm" className="mt-0.5 shrink-0 text-fg-tertiary" />
+            <span className="min-w-0 text-pretty wrap-anywhere">
+              {t.rich("subject", { subject: words("enquiry.subject", { name: doc.profile.displayName }), page: pagePart(doc.profile.locale) })}
+            </span>
           </p>
         )}
       </PageWords>

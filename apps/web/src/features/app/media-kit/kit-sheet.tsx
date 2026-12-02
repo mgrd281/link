@@ -12,6 +12,14 @@ import { useSite } from "../site-context";
 import { KitPreviewButton } from "./kit-preview";
 
 /**
+ * A `Segmented` in a kit sheet: on phones its segments share the row (as Design's and Stats' do, 48 px tall on touch)
+ * and a long word wraps inside its segment ("Monatliche Hörer" at 320 px) instead of running past the edge; from `sm`
+ * the segments sit at their own width at the start of the line.
+ */
+export const SEGMENTS_FILL =
+  "h-auto min-h-control-md w-full pointer-coarse:min-h-control-lg *:min-w-0 *:flex-1 *:shrink max-sm:*:whitespace-normal max-sm:*:px-2 max-sm:*:py-1 max-sm:*:text-center max-sm:*:leading-snug sm:w-auto sm:justify-self-start sm:*:flex-none";
+
+/**
  * The sheet every part of the kit is edited in (ADR 0095), on the edit sheet's pattern: Save and Cancel, a
  * question before a changed draft is thrown away, the kit beside it (`besidePreview`; the toolbar's preview on
  * smaller screens), a summary of what to fix at the top, Enter saves, and Remove for an existing entry (in the

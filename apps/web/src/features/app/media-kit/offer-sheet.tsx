@@ -15,7 +15,7 @@ import type { FieldErrors } from "../validate";
 import { PageWords } from "./kit-preview";
 import { isolated, newKitId, useKitEntries, withEntry } from "./kit-list";
 import { pagePart } from "./kit-words";
-import { KitSheet, useKitDraft } from "./kit-sheet";
+import { KitSheet, SEGMENTS_FILL, useKitDraft } from "./kit-sheet";
 import { parseAmount } from "./parse-count";
 import { useFocusFirstError, useKitErrorText } from "./reach-sheet";
 import { emptyOfferDraft, offerDraft, offerFromDraft, type OfferDraft } from "./validate-kit";
@@ -98,7 +98,7 @@ export function OfferSheet({ editing, onDone }: { editing: OfferEditing; onDone:
             { value: "onRequest", label: t("onRequest") },
             { value: "from", label: t("from") },
           ]}
-          className="justify-self-start"
+          className={SEGMENTS_FILL}
         />
       </div>
       {draft.rate === "from" ? (

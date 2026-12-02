@@ -151,6 +151,22 @@ describe("the status and the address, for a real account (ADR 0095)", () => {
   });
 });
 
+describe("before the kit can be switched on (ADR 0095, design pass)", () => {
+  it("says under the switch what it still waits for, before a tap has to", () => {
+    const both = render([status()], { profile: { mediaKit: {} } });
+    expect(state(both)).toBe(en.app.mediaKit.status.off);
+    expect(both).toContain("Off. To switch it on, add a business e-mail and an account with its number.");
+    const reachOnly = render([status()], { profile: { mediaKit: { email: READY.email } } });
+    expect(reachOnly).toContain("Off. To switch it on, add an account with its number.");
+    const emailOnly = render([status()], { profile: { mediaKit: { reach: READY.reach, reachAsOf: READY.reachAsOf } } });
+    expect(emailOnly).toContain("Off. To switch it on, add a business e-mail.");
+    // Ready but off: what "off" means instead.
+    expect(render([status()], { profile: { mediaKit: { ...READY, on: undefined } } })).toContain(en.app.mediaKit.status.switchHint);
+    for (const dashboard of ["de", "ar"] as const) render([status()], { dashboard, profile: { mediaKit: {} } });
+    expect(errors).toEqual([]);
+  });
+});
+
 describe("the kit on the page (ADR 0095)", () => {
   const onPage = (hidden = false) => createElement(KitOnPageGroup, { hidden });
 

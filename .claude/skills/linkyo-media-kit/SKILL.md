@@ -124,7 +124,10 @@ language's two lines to `KitNotFound` (`features/creator/kit-not-found.tsx`, loa
   focused, Enter saves) and show their draft live (`useKitDraft` → `setProfileDraft`). Lists use `KitItemRow` and
   `useKitEntries` (`kit-list.tsx`: ⋯ menu to move and remove, Undo in the toast). A move is announced
   (`useAnnounceMove`, the page editor's words); a removal through the ⋯ menu moves focus on (`focusAfterRemoval`);
-  a row's ⋯ is named so that two rows never share a name (accounts: handle and platform).
+  a row's ⋯ is named so that two rows never share a name (accounts: handle and platform). Every kit row (accounts
+  too) is built from `kitRow` (`kit-list.tsx`): the `li` is a container, and on a row under `preview-compact` (a 320 px
+  phone) the value moves under the words; a handle or a title is never truncated. A `Segmented` in a kit sheet takes
+  `SEGMENTS_FILL` (`kit-sheet.tsx`): the row's width on phones, a long label wrapping inside its segment.
 - Typed values are read, never guessed (`parse-count.ts`): counts ("83.1K", "83.117", Arabic digits; "83.1" and, with a
   unit, a three-digit fraction such as "1.500 Tsd." refused),
   amounts, shares (tenths, 0–100), years (1950–2100). Checks in `validate-kit.ts` (the schema's problems through

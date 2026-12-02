@@ -1,7 +1,7 @@
 "use client";
 
 import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
-import { Button, cn, Icon } from "@linkyo/ui";
+import { Button, cn, Icon, Switch } from "@linkyo/ui";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -9,9 +9,10 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import { languageName } from "@/features/media-kit/format";
 import { LANGUAGE_CODES } from "@/features/media-kit/languages";
 import type { Locale } from "@/i18n/routing";
+import { haptic } from "@/lib/haptics";
 
 import { ChipsInput } from "../chips-input";
-import { SwitchRow, TextArea } from "../form";
+import { TextArea } from "../form";
 import { FieldGroup } from "../list";
 import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
@@ -121,6 +122,33 @@ function LanguagesField({ values, onValues, onFocus }: { values: readonly string
 }
 
 /**
+ * A switch at the foot of a field group: a hairline above it and the words of a list row (body and small), not a
+ * framed box inside the group's own frame.
+ */
+function FootSwitch({ label, description, checked, onChecked }: { label: string; description: string; checked: boolean; onChecked: (checked: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className="flex items-start gap-4 border-t border-line pt-5">
+      <label htmlFor={id} className="grid min-w-0 flex-1 gap-0.5">
+        <span className="text-body leading-snug">{label}</span>
+        <span id={`${id}-description`} className="text-small text-pretty text-fg-secondary">
+          {description}
+        </span>
+      </label>
+      <Switch
+        id={id}
+        aria-describedby={`${id}-description`}
+        checked={checked}
+        onCheckedChange={(value) => {
+          haptic();
+          onChecked(value);
+        }}
+      />
+    </div>
+  );
+}
+
+/**
  * How the kit introduces the creator to brands (ADR 0095): a few lines of their own (empty: the page's bio), the
  * topics they cover, the languages they make their work in, and whether the cover repeats the page's own headline
  * numbers. The text is written when the field is left and when the screen is left; topics, languages and the switch
@@ -166,7 +194,7 @@ export function IntroGroup({ onFocus }: { onFocus: (focus: KitFocus) => void }) 
       />
       <ChipsInput label={t("topics.label")} hint={t("topics.hint")} values={kit.topics ?? []} onValues={(topics) => change({ topics })} max={MEDIA_KIT_LIMITS.topics} maxLength={MEDIA_KIT_LIMITS.topic} />
       <LanguagesField values={kit.languages ?? []} onValues={(languages) => change({ languages })} onFocus={focus} />
-      {stats.length > 0 ? <SwitchRow label={t("intro.headline")} description={t("intro.headlineHint")} checked={kit.headline !== false} onChecked={(next) => change({ headline: next })} /> : null}
+      {stats.length > 0 ? <FootSwitch label={t("intro.headline")} description={t("intro.headlineHint")} checked={kit.headline !== false} onChecked={(next) => change({ headline: next })} /> : null}
     </FieldGroup>
   );
 }
