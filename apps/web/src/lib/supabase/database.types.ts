@@ -1257,6 +1257,36 @@ export type Database = {
           },
         ];
       };
+      site_releases: {
+        Row: {
+          page: NonNullable<Json>;
+          profile_id: string;
+          published_at: string;
+          theme: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          page: NonNullable<Json>;
+          profile_id: string;
+          published_at?: string;
+          theme: NonNullable<Json>;
+        };
+        Update: {
+          page?: NonNullable<Json>;
+          profile_id?: string;
+          published_at?: string;
+          theme?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "site_releases_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: true;
+            referencedRelation: "sites";
+            referencedColumns: ["profile_id"];
+          },
+        ];
+      };
       site_versions: {
         Row: {
           created_at: string;
@@ -1790,6 +1820,7 @@ export type Database = {
       page_stats_salt: { Args: Record<PropertyKey, never>; Returns: Json };
       proposal_kit_complete: { Args: { extras: Json; story_paths: string[] }; Returns: boolean };
       public_page: { Args: { handle: string }; Returns: Json };
+      publish_my_page: { Args: { expected: string }; Returns: Json };
       purge_form_limits: { Args: Record<PropertyKey, never>; Returns: number };
       purge_old_sign_ins: { Args: Record<PropertyKey, never>; Returns: number };
       purge_unconfirmed_accounts: { Args: Record<PropertyKey, never>; Returns: number };
@@ -1870,6 +1901,7 @@ export type Database = {
       referral_count: { Args: { inviter: string }; Returns: number };
       referral_inviter: { Args: { code: string }; Returns: Json };
       referral_rule: { Args: { name: string }; Returns: number };
+      release_copy: { Args: { page: Json }; Returns: Json };
       reports_accepting: { Args: Record<PropertyKey, never>; Returns: boolean };
       request_verification: { Args: { links: string[]; note?: string }; Returns: string };
       require_permission: { Args: { wanted: string }; Returns: undefined };
@@ -1890,6 +1922,9 @@ export type Database = {
       settle_pending_referrals: { Args: Record<PropertyKey, never>; Returns: number };
       settle_referral: { Args: { invitee: string; ref?: string }; Returns: string };
       settle_withdrawal: { Args: { target: string }; Returns: undefined };
+      shown_page: { Args: { release: Json; working: Json }; Returns: Json };
+      start_manual_publishing: { Args: Record<PropertyKey, never>; Returns: Json };
+      stop_manual_publishing: { Args: { expected: string }; Returns: Json };
       story_handed_to_me: { Args: { path: string }; Returns: boolean };
       submit_report: {
         Args: {

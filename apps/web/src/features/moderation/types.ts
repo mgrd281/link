@@ -16,6 +16,8 @@
  *   moderation_digest() / moderation_purge()                             -- service role (digest, nightly purge)
  *
  * 20261201100000_media_kit.sql adds the media kit to the target and to `hide_block` (MEDIA_KIT_TARGET).
+ * 20261204100000_manual_publishing.sql (ADR 0098) lists what visitors see first and marks the blocks only the working
+ * copy has (TargetBlock.unpublished); `hide_block` also finds a block only the published copy still has.
  */
 
 /** What a report is about (the form's choice). "minors" may be filed without a name (Art. 16(2)(c)). */
@@ -138,6 +140,11 @@ export interface TargetBlock {
   visible: boolean;
   /** The team hid it. */
   hidden: boolean;
+  /**
+   * Manual publishing (ADR 0098): the block is only in the working copy, so visitors do not see it yet. Such blocks
+   * are listed after the published ones; the key is absent on every other row.
+   */
+  unpublished?: boolean;
 }
 
 /** A restriction in force on an account. */

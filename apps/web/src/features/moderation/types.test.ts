@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { NO_IMAGE, pageSchema } from "@linkyo/blocks";
@@ -10,6 +10,29 @@ import { DECISIONS, dueAt, GROUNDS, LIMITS, MEDIA_KIT_LABEL, MEDIA_KIT_TARGET, o
 const migration = readFileSync(join(process.cwd(), "../../supabase/migrations/20261128100000_reports.sql"), "utf8");
 const kitMigration = readFileSync(join(process.cwd(), "../../supabase/migrations/20261201100000_media_kit.sql"), "utf8");
 const quoted = (values: readonly string[]) => values.map((value) => `'${value}'`).join(", ");
+
+/** supabase/migrations, in the order Supabase applies them (file name order). */
+const MIGRATIONS = join(process.cwd(), "../../supabase/migrations");
+const migrations = readdirSync(MIGRATIONS)
+  .filter((file) => file.endsWith(".sql"))
+  .sort()
+  .map((file) => ({ file, sql: readFileSync(join(MIGRATIONS, file), "utf8") }));
+
+/**
+ * The newest definition of a function, by file name order (PLAN §4.2 rule 2): from its `create … function` to the
+ * end of its body. Several features replace the moderation functions, each copying the newest body.
+ */
+function newestDefinition(name: string): { file: string; body: string } {
+  const start = new RegExp(String.raw`create\s+(?:or\s+replace\s+)?function\s+public\.${name}\(`, "gi");
+  for (const { file, sql } of [...migrations].reverse()) {
+    const last = [...sql.matchAll(start)].at(-1);
+    if (last?.index === undefined) continue;
+    const open = sql.indexOf("$$", last.index);
+    const close = sql.indexOf("$$", open + 2);
+    return { file, body: sql.slice(last.index, close + 2) };
+  }
+  throw new Error(`no migration defines public.${name}`);
+}
 
 describe("the contract matches the migration (20261128100000_reports.sql)", () => {
   it("names the same categories, decisions and grounds", () => {
@@ -56,6 +79,26 @@ describe("the media kit as a moderation target (20261201100000_media_kit.sql, AD
     const withKit = SAMPLES.flatMap((sample) => (sample.target?.blocks.some((block) => block.id === MEDIA_KIT_TARGET) ? [sample.target] : []));
     expect(withKit).toHaveLength(1);
     expect(withKit[0]?.blocks.at(-1)).toEqual({ id: MEDIA_KIT_TARGET, type: "mediaKit", label: MEDIA_KIT_LABEL, visible: true, hidden: false });
+  });
+});
+
+describe("the newest moderation functions (file name order)", () => {
+  it("list the blocks only the working copy has as unpublished, and the media kit row after them (ADR 0098, ADR 0095)", () => {
+    const target = newestDefinition("admin_moderation_target");
+    expect(target.file >= "20261204100000_manual_publishing.sql", target.file).toBe(true);
+    expect(target.body).toContain("'unpublished', true");
+    expect(target.body).toContain("public.shown_page(s.page, r.page)");
+    expect(target.body).toContain("order by listed.src, listed.position");
+    expect(target.body).toContain(`'id', '${MEDIA_KIT_TARGET}', 'type', 'mediaKit', 'label', '${MEDIA_KIT_LABEL}'`);
+    expect(target.body.indexOf("'unpublished', true")).toBeLessThan(target.body.indexOf(`'id', '${MEDIA_KIT_TARGET}'`));
+  });
+
+  it("hide a block found in what visitors see first, then in the working copy, and still take the media kit", () => {
+    const moderate = newestDefinition("admin_moderate");
+    expect(moderate.body).toContain("public.shown_page(s.page, r.page)");
+    expect(moderate.body).toContain("order by e.pref");
+    expect(moderate.body).toContain(`if target_block = '${MEDIA_KIT_TARGET}' then`);
+    expect(moderate.body).toContain(`select '${MEDIA_KIT_LABEL}' into label`);
   });
 });
 
