@@ -9,6 +9,8 @@ import {
   KIT_EMAIL_MAX,
   LINK_CODE,
   LINK_CODE_MAX,
+  MAX_EVENT_DATES,
+  MAX_GALLERY_IMAGES,
   MAX_PROJECTS,
   MEDIA_KIT_EXTRAS,
   MEDIA_KIT_LIMITS,
@@ -221,7 +223,7 @@ export const blockSchema = z.discriminatedUnion("type", [
     items: z.array(z.object({ platform: platformSchema, url })).max(12),
   }),
   base.extend({ type: z.literal("image"), image, url: url.optional() }),
-  base.extend({ type: z.literal("gallery"), title: z.string().max(80).optional(), images: z.array(image).min(1).max(24) }),
+  base.extend({ type: z.literal("gallery"), title: z.string().max(80).optional(), images: z.array(image).min(1).max(MAX_GALLERY_IMAGES) }),
   base.extend({
     type: z.literal("video"),
     title: z.string().min(1).max(120),
@@ -285,7 +287,7 @@ export const blockSchema = z.discriminatedUnion("type", [
         }),
       )
       .min(1)
-      .max(50),
+      .max(MAX_EVENT_DATES),
   }),
   base.extend({
     type: z.literal("product"),

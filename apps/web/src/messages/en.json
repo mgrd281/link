@@ -1626,7 +1626,7 @@
       "platform": "Platform",
       "addProfile": "Add profile",
       "photos": "Photos",
-      "photosHint": "Up to 24 photos, shown as a swipeable row.",
+      "photosHint": "Up to {max} photos. Your template shows them as a row or a grid.",
       "photoN": "Photo {n}",
       "addPhoto": "Add photo",
       "videoUrl": "Video link",
@@ -3807,6 +3807,10 @@
       },
       "homePaused": "Paused: visitors now see only your name and photo.",
       "ownPagePaused": "Paused: visitors see only your name and photo."
+    },
+    "limits": {
+      "galleryTooMany": "A gallery holds at most {max} photos. Remove some or spread them over a second gallery.",
+      "eventsTooMany": "An events block holds at most {max} shows. Remove past ones or add a second block."
     }
   },
   "preview": {

@@ -23,6 +23,7 @@ import {
   type Platform,
   type VideoPlayback,
 } from "@linkyo/blocks";
+import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -40,6 +41,15 @@ import { inPage, type FieldErrors } from "./validate";
 import { yearOf } from "./year";
 
 const noImage = { src: NO_IMAGE, alt: "" };
+
+/**
+ * Values for the error messages that name a number: the caps of the list blocks (ADR 0096), from rules.ts, so the
+ * words follow the code.
+ */
+const ERROR_VALUES: Record<string, Record<string, number>> = {
+  "limits.galleryTooMany": { max: MAX_GALLERY_IMAGES },
+  "limits.eventsTooMany": { max: MAX_EVENT_DATES },
+};
 const platformOptions = PLATFORMS.map((value) => ({ value, label: platformName(value) }));
 
 /** The platform a pasted URL belongs to, when we recognise it. */
@@ -137,6 +147,7 @@ export function BlockForm({ block, onChange: handOn, errors, creating = false }:
   const t = useTranslations("app.fields");
   const tErr = useTranslations("app.errors");
   const tPortfolio = useTranslations("app.portfolio");
+  const tLimits = useTranslations("app.limits");
   const { doc, site } = useSite();
   // Every draft is checked against the page it is edited on (a taken address, a second contact block).
   const onChange = (next: Block) => handOn(inPage(next, doc.blocks));
@@ -144,7 +155,10 @@ export function BlockForm({ block, onChange: handOn, errors, creating = false }:
   const err = (path: string) => {
     const key = errors[path];
     if (!key) return undefined;
-    return key.startsWith("portfolio.") ? tPortfolio(key.slice("portfolio.".length) as "slugTaken") : tErr(key as "required");
+    if (key.startsWith("portfolio.")) return tPortfolio(key.slice("portfolio.".length) as "slugTaken");
+    // A list over its block's cap (an imported file or a hand-made page): the words name the cap (ADR 0096).
+    if (key.startsWith("limits.")) return tLimits(key.slice("limits.".length) as "galleryTooMany", ERROR_VALUES[key]);
+    return tErr(key as "required");
   };
   const set = <B extends Block>(current: B, patch: Partial<B>) => onChange({ ...current, ...patch });
   const kind = site.kind as CreatorKind | undefined;
@@ -268,12 +282,12 @@ export function BlockForm({ block, onChange: handOn, errors, creating = false }:
       fields = (
         <>
           <TextInput label={t("titleOptional")} value={block.title ?? ""} onValue={(title) => set(block, { title: title || undefined })} maxLength={80} />
-          <FormSection title={t("photos")} description={err("images") ?? t("photosHint")}>
+          <FormSection title={t("photos")} description={err("images") ?? t("photosHint", { max: MAX_GALLERY_IMAGES })}>
             <Repeater<BlockOf<"gallery">["images"][number]>
               items={block.images}
               onItems={(images) => set(block, { images })}
               make={() => noImage}
-              max={24}
+              max={MAX_GALLERY_IMAGES}
               itemLabel={(_, index) => t("photoN", { n: index + 1 })}
               addLabel={t("addPhoto")}
               render={(image, update, index) => <ImageInput label={t("photoN", { n: index + 1 })} image={image} onImage={(next) => update(next ?? noImage)} error={err(`images.${index}.src`)} />}
@@ -377,7 +391,7 @@ export function BlockForm({ block, onChange: handOn, errors, creating = false }:
             // A further show starts without a date too: the form asks for it before it is shown.
             make={() => ({ date: "", city: "", venue: "", url: "", status: "onsale" as const })}
             min={1}
-            max={50}
+            max={MAX_EVENT_DATES}
             itemLabel={(item, index) => [item.name, item.city].find((text) => text?.trim()) ?? t("showN", { n: index + 1 })}
             addLabel={t("addShow")}
             render={(item, update, index) => (

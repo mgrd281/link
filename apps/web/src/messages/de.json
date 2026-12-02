@@ -1626,7 +1626,7 @@
       "platform": "Plattform",
       "addProfile": "Profil hinzufügen",
       "photos": "Fotos",
-      "photosHint": "Bis zu 24 Fotos, als wischbare Reihe.",
+      "photosHint": "Bis zu {max} Fotos. Deine Vorlage zeigt sie als Reihe oder Raster.",
       "photoN": "Foto {n}",
       "addPhoto": "Foto hinzufügen",
       "videoUrl": "Video-Link",
@@ -3807,6 +3807,10 @@
       },
       "homePaused": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto.",
       "ownPagePaused": "Pausiert: Besucher sehen nur deinen Namen und dein Foto."
+    },
+    "limits": {
+      "galleryTooMany": "Eine Galerie fasst höchstens {max} Fotos. Entferne einige oder verteil sie auf eine zweite Galerie.",
+      "eventsTooMany": "Ein Termine-Block fasst höchstens {max} Shows. Entferne vergangene oder leg einen zweiten Block an."
     }
   },
   "preview": {

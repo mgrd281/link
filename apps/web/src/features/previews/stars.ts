@@ -1,4 +1,5 @@
 import type { Block, BlockOf, LinkIcon, Page, Platform, VideoPlayback } from "@linkyo/blocks";
+import { MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 /**
@@ -143,7 +144,7 @@ export function starPage(star: Star, locale: StarLocale): Page {
   }
 
   if (star.gallery?.length) {
-    blocks.push({ ...base("gallery"), type: "gallery", title: HEADINGS.moments[locale], images: star.gallery.slice(0, 24).map((photo) => ({ src: photo.image, alt: photo.alt[locale] })) });
+    blocks.push({ ...base("gallery"), type: "gallery", title: HEADINGS.moments[locale], images: star.gallery.slice(0, MAX_GALLERY_IMAGES).map((photo) => ({ src: photo.image, alt: photo.alt[locale] })) });
   }
 
   if (star.works?.length) {

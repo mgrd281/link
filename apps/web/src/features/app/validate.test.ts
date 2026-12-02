@@ -1,4 +1,5 @@
 import { MAX_PROJECTS, type Block, type BlockOf } from "@linkyo/blocks";
+import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { describe, expect, it } from "vitest";
 
 import { inPage, PAGE_SIZE_WARNING, storedSize, validateBlock, validatePage } from "./validate";
@@ -144,6 +145,46 @@ describe("validateBlock: a section's action (ADR 0094, audit item 25)", () => {
     expect(validateBlock(header({ label: "Alle Produkte", url: "buchan" }))).toEqual({ "action.url": "url" });
     expect(validateBlock(header({ label: "  ", url: "https://buchan.store/collections/all" }))).toEqual({ "action.label": "required" });
     expect(validateBlock(header({ label: "x".repeat(41), url: "https://buchan.store/collections/all" }))).toEqual({ "action.label": "tooLong" });
+  });
+});
+
+describe("validateBlock: the caps of the list blocks (ADR 0096)", () => {
+  const gallery = (count: number): BlockOf<"gallery"> => ({
+    ...base,
+    id: "gallery",
+    type: "gallery",
+    images: Array.from({ length: count }, (_, index) => ({ src: `https://media.example.com/m/photo-${String(index)}.jpg`, alt: "" })),
+  });
+  const events = (count: number): BlockOf<"events"> => ({
+    ...base,
+    id: "tour",
+    type: "events",
+    items: Array.from({ length: count }, (_, index) => ({
+      date: new Date(Date.UTC(2027, 0, 3 + index * 3)).toISOString().slice(0, 10),
+      city: "Leipzig",
+      venue: "Werk 2",
+      url: `https://tickets.example.com/show/${String(index + 1)}`,
+      status: "onsale" as const,
+    })),
+  });
+
+  it("accepts a full gallery and a full date list", () => {
+    expect(MAX_GALLERY_IMAGES).toBe(50);
+    expect(MAX_EVENT_DATES).toBe(100);
+    expect(validateBlock(gallery(50))).toBeNull();
+    expect(validateBlock(events(100))).toBeNull();
+  });
+
+  it("names the cap of a list that is over it, in place of 'this is a bit long'", () => {
+    expect(validateBlock(gallery(51))).toEqual({ images: "limits.galleryTooMany" });
+    expect(validateBlock(events(101))).toEqual({ items: "limits.eventsTooMany" });
+  });
+
+  it("still asks for at least one photo and a picture in every slot", () => {
+    expect(validateBlock(gallery(0))?.images).toBe("atLeastOne");
+    const blank = gallery(51);
+    blank.images[50] = { src: "none:", alt: "" };
+    expect(validateBlock(blank)).toEqual({ images: "limits.galleryTooMany", "images.50.src": "imageRequired" });
   });
 });
 

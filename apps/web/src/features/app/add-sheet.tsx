@@ -1,6 +1,7 @@
 "use client";
 
 import { detectLink, detectMany, normalizeUrl, slugWord, type Block, type BlockOf, type BlockType, type CreatorKind, type Detection, type Platform } from "@linkyo/blocks";
+import { MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { Badge, Button, cn, ConfirmDialog, Icon, toast } from "@linkyo/ui";
 import { Building2, CircleAlert, ClipboardPaste, FolderKanban, ImagePlus, Images, Link2, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -358,9 +359,10 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
     setUploading(true);
     try {
       const real = supabaseEnabled;
-      // A project keeps its cover and as many pictures as it holds: only those are prepared and stored
-      // (a file uploaded and then dropped would wait in Storage with nothing pointing to it).
-      const cap = as === "project" ? projectPictureLimit(real) + 1 : 24;
+      // A project keeps its cover and as many pictures as it holds, a gallery as many photos as it holds (ADR 0096):
+      // only those are prepared and stored (a file uploaded and then dropped would wait in Storage with nothing
+      // pointing to it).
+      const cap = as === "project" ? projectPictureLimit(real) + 1 : MAX_GALLERY_IMAGES;
       const images = await Promise.all(files.slice(0, cap).map((file) => prepareAndStore(file, as === "project" ? workImageKind(real) : "photo", owner)));
       setPhotos(null);
       if (as === "project") {
