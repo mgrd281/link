@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountSnapshot, Result } from "./types";
+import type { AccountSnapshot, PublishResult, Result } from "./types";
 
 /** The real store and Supabase's client, as stand-ins: what the deferred store loads and hands calls to. */
 const loads = vi.hoisted(() => ({ client: 0, failNext: false }));
+/** What the real store's publishing methods were asked (ADR 0098). */
+const publishing = vi.hoisted(() => ({ calls: [] as unknown[][] }));
 const realStore = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   let snapshot: { status: string } = { status: "signedOut" };
@@ -42,6 +44,18 @@ vi.mock("./supabase-store", () => ({
     flush = () => Promise.resolve({ updatedAt: "2026-11-26T10:00:00.000001+00:00" });
     reload = () => {
       realStore.set({ status: "reloaded" });
+      return Promise.resolve();
+    };
+    setManualPublishing = (on: boolean): Promise<PublishResult> => {
+      publishing.calls.push(["setManualPublishing", on]);
+      return Promise.resolve(on ? { ok: true, publishedAt: "2026-12-02T10:00:00.000001+00:00" } : { ok: false, error: "stale" });
+    };
+    publish = (): Promise<PublishResult> => {
+      publishing.calls.push(["publish"]);
+      return Promise.resolve({ ok: false, error: "notManual" });
+    };
+    refreshRelease = (options?: { force?: boolean }): Promise<void> => {
+      publishing.calls.push(["refreshRelease", options]);
       return Promise.resolve();
     };
   },
@@ -87,6 +101,18 @@ describe("the real-account store, loaded when first asked for (ADR 0008)", () =>
     expect(await store.flush()).toEqual({ updatedAt: "2026-11-26T10:00:00.000001+00:00" });
     await store.reload();
     expect(store.getSnapshot()).toEqual({ status: "reloaded" });
+  });
+
+  it("hands manual publishing's three methods to the real store, with their arguments and answers (ADR 0098)", async () => {
+    publishing.calls = [];
+    const store = new DeferredAccountStore();
+    expect(await store.setManualPublishing(true)).toEqual({ ok: true, publishedAt: "2026-12-02T10:00:00.000001+00:00" });
+    expect(await store.setManualPublishing(false)).toEqual({ ok: false, error: "stale" });
+    expect(await store.publish()).toEqual({ ok: false, error: "notManual" });
+    await store.refreshRelease({ force: true });
+    await store.refreshRelease();
+    expect(publishing.calls).toEqual([["setManualPublishing", true], ["setManualPublishing", false], ["publish"], ["refreshRelease", { force: true }], ["refreshRelease", undefined]]);
+    expect(loads.client).toBe(1);
   });
 
   it("tries again after a failed load (offline)", async () => {

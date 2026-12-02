@@ -246,4 +246,24 @@ export interface AccountStore {
   requestVerification(input: { links: string[]; note?: string | undefined }): Promise<VerificationResult>;
   /** For the sign-up page: the inviter's public page name (`name: null` if not shown), or null for an unknown code. */
   referralInviter(code: string): Promise<{ name: string | null } | null>;
+
+  // ── Manual publishing (ADR 0098) ──
+  /**
+   * Manual publishing on (visitors keep the page as it is saved now) or off (the saved page is public again). Saves
+   * what is waiting first. "stale" when switching off met a newer version from elsewhere while saving (it is loaded,
+   * nothing changes); "notReady" before the welcome flow is finished.
+   */
+  setManualPublishing(on: boolean): Promise<PublishResult>;
+  /**
+   * Makes the saved page the one visitors see (manual publishing only). Saves what is waiting first. "stale" when
+   * that save met a newer version from elsewhere, or when the page changed elsewhere before the publish arrived: the
+   * newer version is loaded and nothing is published. A version that moved only by this tab's own late save or by the
+   * server (badge, address) is published after one retry.
+   */
+  publish(): Promise<PublishResult>;
+  /**
+   * Reads the published copy again (another tab or device may have published or switched). Real accounts only, at
+   * most every 30 s unless `force`; the demo keeps it with the site, so there it does nothing.
+   */
+  refreshRelease(options?: { force?: boolean }): Promise<void>;
 }

@@ -5,8 +5,11 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 
 import { uploadDataUrl } from "@/features/app/media-upload";
+import { type PublishAction, postPublishing } from "@/features/publishing/client";
+import { releaseCopy } from "@/features/publishing/release";
 import type { ReferralOverview, VerificationResult } from "@/features/referrals/types";
 import { canonical } from "@/lib/canonical-json";
+import { manualPublishingEnabled } from "@/lib/flags";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { fromJson, toJson } from "@/lib/supabase/json";
@@ -23,6 +26,9 @@ import type {
   DeviceInfo,
   Legal,
   LoginEvent,
+  PublishError,
+  PublishResult,
+  Release,
   Result,
   Site,
   UsernameStatus,
@@ -36,9 +42,14 @@ import { localUsernameStatus, normalizeEmail, normalizeUsername } from "./userna
  *   and suspended accounts and write the security log; the browser then adopts the session.
  * - The page is edited in memory and saved in the background (debounced, retried on failure).
  * - Everything else talks to Postgres directly with the publishable key, inside row-level security.
+ * - Manual publishing (ADR 0098): the published copy (`site_releases`) is read with the row and changed only through
+ *   POST /api/account/publish; a publish never puts up a version the creator has not seen (`publish`).
  */
 
 type SiteRow = Tables<"sites">;
+type ReleaseRow = Pick<Tables<"site_releases">, "page" | "theme" | "published_at">;
+/** A read of the row: `release` when it embedded the published copy (null: there is none), no key when it did not. */
+type SiteRead = SiteRow & { release?: ReleaseRow | ReleaseRow[] | null };
 type SignInRow = Pick<Tables<"sign_ins">, "id" | "at" | "result" | "ip" | "country" | "city" | "device" | "device_id" | "signature">;
 type Client = SupabaseClient<Database>;
 
@@ -51,6 +62,17 @@ const SAVE_DELAY = 400;
 /** Requests with `keepalive` (the only kind that survives closing the tab) may carry at most 64 KB. */
 const KEEPALIVE_LIMIT = 60_000;
 const RETRY_DELAYS = [2_000, 5_000, 15_000, 30_000];
+/** The published copy as `sites` embeds it: one-to-one through site_releases_profile_id_fkey, null without one. */
+const RELEASE_EMBED = "release:site_releases(page, theme, published_at)";
+type EmbeddedColumns = "*, release:site_releases(page, theme, published_at)";
+/**
+ * The columns of the four reads of the row (`load`, `adoptServerVersion`, `readRow`, `reload`): with the published copy
+ * while this build has manual publishing. The insert in `load` keeps "*": a new row has no published copy.
+ */
+const SITE_SELECT = manualPublishingEnabled ? ("*, release:site_releases(page, theme, published_at)" as const) : ("*" as const);
+type SiteColumns = EmbeddedColumns | "*";
+/** Focus and a tab coming back read the published copy again at most this often (`refreshRelease`), unless forced. */
+export const RELEASE_REFRESH = 30_000;
 /**
  * How long a hidden tab waits for a save on its way, or the read-back of one whose answer was lost,
  * before it sends what is left anyway (with the exact guard): a phone may freeze the page soon after.
@@ -72,8 +94,20 @@ const VERIFICATION_ERRORS: readonly VerificationError[] = ["invalidLinks", "alre
 const verificationError = (answer: string): VerificationError => VERIFICATION_ERRORS.find((known) => known === answer) ?? "serverError";
 const emptyLegal: Legal = { name: "", address: "", email: "", phone: "" };
 
-function fromRow(row: SiteRow): Site {
+/** The published copy an embed carries (PostgREST answers a one-to-one embed as an object; an array is read alike). */
+function releaseFrom(embedded: ReleaseRow | ReleaseRow[] | null | undefined): Release | undefined {
+  const row = Array.isArray(embedded) ? embedded[0] : embedded;
+  return row ? { page: fromJson<Page>(row.page), theme: fromJson<CreatorThemeConfig>(row.theme), publishedAt: row.published_at } : undefined;
+}
+
+/**
+ * The site a read of the row describes. A read that embedded the published copy says what is published now (null:
+ * nothing); one without the embed (the insert, a database without `site_releases`) knows nothing about it, so
+ * `previous` stays. Exported for its tests.
+ */
+export function fromRow(row: SiteRead, previous?: Release): Site {
   const prepared = fromJson<Site["prepared"] | null>(row.prepared);
+  const release = "release" in row ? releaseFrom(row.release) : previous;
   return {
     page: fromJson<Page>(row.page),
     theme: fromJson<CreatorThemeConfig>(row.theme),
@@ -82,8 +116,33 @@ function fromRow(row: SiteRow): Site {
     ...(row.kind ? { kind: row.kind } : {}),
     ...(prepared ? { prepared } : {}),
     updatedAt: row.updated_at,
+    ...(release ? { release } : {}),
   };
 }
+
+/** `site` with `release` as its published copy (none when undefined: the key is left out). */
+function withRelease(site: Site, release: Release | undefined): Site {
+  const { release: _replaced, ...rest } = site;
+  return release ? { ...rest, release } : rest;
+}
+
+/**
+ * Two reads of the published copy name the same publish: every start and publish stamps a new time (to the
+ * microsecond, as Postgres writes it both in the embed and in the route's answer).
+ */
+const sameRelease = (a: Release | undefined, b: Release | undefined) => a === b || (a !== undefined && a.publishedAt === b?.publishedAt);
+
+const fail = (error: PublishError): PublishResult => ({ ok: false, error });
+
+/**
+ * A read of the account's row with `columns`. Typed as the embedded read: a read without the embed answers the same
+ * row without the `release` key, which `fromRow` tells apart from a null release.
+ */
+const siteQuery = (client: Client, id: string, columns: SiteColumns) =>
+  client
+    .from("sites")
+    .select(columns as EmbeddedColumns)
+    .eq("profile_id", id);
 
 function toRow(site: Site) {
   return {
@@ -232,6 +291,17 @@ export class SupabaseAccountStore implements AccountStore {
   private failed = false;
   private revision = 0;
   private conflicts = 0;
+  /**
+   * This database has no published copies (ADR 0098): the embed answered PGRST200 (no `site_releases`), or the publish
+   * route answered "unavailable". The row is read without the embed from then on, and the snapshot says
+   * `publishing: "unavailable"`, so every publishing control hides: a build flag set before the migration reached the
+   * database never locks anyone out of the dashboard. For the whole session (it is the database's, not an account's).
+   */
+  private releaseUnavailable = false;
+  /** When the published copy was last read for the snapshot (`load`, `refreshRelease`): the 30 s throttle. */
+  private releaseReadAt = 0;
+  /** Counts the published copies this tab set itself (publish, switch): a refresh that started before keeps out. */
+  private releaseSets = 0;
 
   constructor(
     private readonly client: () => Client,
@@ -278,9 +348,15 @@ export class SupabaseAccountStore implements AccountStore {
       }, 0);
     });
     // Save what is pending when the tab is hidden (another tab, another app on a phone: the page keeps
-    // running) or goes away (closing, reloading: no code runs after this).
+    // running) or goes away (closing, reloading: no code runs after this). A tab coming back, or the window
+    // getting focus, reads the published copy again: another tab or device may have published or switched
+    // manual publishing meanwhile (`refreshRelease`, at most every 30 s).
     window.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") this.saveWhenHidden();
+      else void this.refreshRelease();
+    });
+    window.addEventListener("focus", () => {
+      void this.refreshRelease();
     });
     window.addEventListener("pagehide", () => {
       this.saveOnExit(this.sending.size > 0 || this.lostOpen());
@@ -323,14 +399,14 @@ export class SupabaseAccountStore implements AccountStore {
     if (switching) this.resetSaves();
     const [profileResult, siteResult] = await Promise.all([
       supabase.from("profiles").select("id, username, locale, status, created_at").eq("id", id).maybeSingle(),
-      supabase.from("sites").select("*").eq("profile_id", id).maybeSingle(),
+      this.readSite((columns) => siteQuery(supabase, id, columns).maybeSingle()),
     ]);
     const profile = profileResult.data;
     if (profile?.status !== "active") {
       await supabase.auth.signOut({ scope: "local" });
       return;
     }
-    let row = siteResult.data;
+    let row: SiteRead | null = siteResult.data;
     if (!row) {
       // Accounts confirmed before their first page was written start with a blank one.
       const locale = profile.locale === "en" || profile.locale === "ar" ? profile.locale : "de";
@@ -349,7 +425,38 @@ export class SupabaseAccountStore implements AccountStore {
     const site = fromRow(row);
     this.base = row.updated_at;
     this.baseContent = toRow(site);
-    this.set({ status: "signedIn", account, site, sync: "saved", baseUpdatedAt: row.updated_at, revision: this.revision, conflicts: this.conflicts });
+    this.releaseReadAt = Date.now();
+    this.set({
+      status: "signedIn",
+      account,
+      site,
+      sync: "saved",
+      baseUpdatedAt: row.updated_at,
+      revision: this.revision,
+      conflicts: this.conflicts,
+      ...(this.releaseUnavailable ? { publishing: "unavailable" as const } : {}),
+    });
+  }
+
+  /**
+   * One read of the row with the published copy embedded (`SITE_SELECT`). A database without `site_releases` answers
+   * PostgREST's PGRST200 (no such relationship): the row is read again without the embed, and publishing is
+   * unavailable for the session. `read` builds the whole query, so a retry asks exactly as the first attempt did.
+   */
+  private async readSite<T extends { error: { code?: string } | null }>(read: (columns: SiteColumns) => PromiseLike<T>): Promise<T> {
+    const columns: SiteColumns = this.releaseUnavailable ? "*" : SITE_SELECT;
+    const answer = await read(columns);
+    if (columns === "*" || answer.error?.code !== "PGRST200") return answer;
+    this.publishingUnavailable();
+    return await read("*");
+  }
+
+  /** This database has no manual publishing (`releaseUnavailable`): the snapshot says so, and every control hides. */
+  private publishingUnavailable() {
+    if (this.releaseUnavailable) return;
+    this.releaseUnavailable = true;
+    const now = this.snapshot;
+    if (now.status === "signedIn") this.set({ ...now, publishing: "unavailable" });
   }
 
   /** Takes over the session our server opened (after a correct code). */
@@ -453,7 +560,7 @@ export class SupabaseAccountStore implements AccountStore {
    */
   private async adoptServerVersion(id: string): Promise<void> {
     if (this.saving) await this.saving;
-    const { data: row } = await this.client().from("sites").select("*").eq("profile_id", id).maybeSingle();
+    const { data: row } = await this.readSite((columns) => siteQuery(this.client(), id, columns).maybeSingle());
     const now = this.snapshot;
     // A save that started meanwhile finds the new version itself (refused as this tab's own).
     if (!row || this.saving || now.status !== "signedIn" || now.account.id !== id || row.updated_at === this.base) return;
@@ -470,9 +577,11 @@ export class SupabaseAccountStore implements AccountStore {
     const next = update(current);
     if (next === current) return { ok: true };
     this.dirty = true;
+    // The published copy changes only by publishing (ADR 0098): whatever the callback did to it, the known one stays.
+    const kept = next.release === current.release ? next : withRelease(next, current.release);
     // A change is a new attempt: a page that was too large may fit now.
     const { syncError: _previous, ...rest } = this.snapshot;
-    this.set({ ...rest, site: { ...next, updatedAt: new Date().toISOString() }, sync: "saving" });
+    this.set({ ...rest, site: { ...kept, updatedAt: new Date().toISOString() }, sync: "saving" });
     this.schedule(SAVE_DELAY);
     return { ok: true };
   }
@@ -610,7 +719,12 @@ export class SupabaseAccountStore implements AccountStore {
    * nothing: the next save's guard, a refusal's next read, or the hidden tab's keepalive decides.
    */
   private async readRow(id: string, quick = pageHidden()) {
-    const query = this.client().from("sites").select("*").eq("profile_id", id);
+    // Both ways read the row with its published copy (`readSite`, which reads again without it on PGRST200).
+    const query = {
+      maybeSingle: () => this.readSite((columns) => siteQuery(this.client(), id, columns).maybeSingle()),
+      /** One attempt, without postgrest-js's retries, ended by `signal`; one time limit for both reads of `readSite`. */
+      once: (signal: AbortSignal) => this.readSite((columns) => siteQuery(this.client(), id, columns).retry(false).abortSignal(signal).maybeSingle()),
+    };
     if (!quick) return await query.maybeSingle();
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
@@ -618,7 +732,7 @@ export class SupabaseAccountStore implements AccountStore {
     }, READ_BACK_LIMIT);
     const read = (async () => {
       try {
-        return await query.retry(false).abortSignal(controller.signal).maybeSingle();
+        return await query.once(controller.signal);
       } finally {
         window.clearTimeout(timer);
       }
@@ -806,7 +920,7 @@ export class SupabaseAccountStore implements AccountStore {
     await this.flush();
     const snapshot = this.snapshot;
     if (snapshot.status !== "signedIn") return;
-    const { data: row, error } = await this.client().from("sites").select("*").eq("profile_id", snapshot.account.id).maybeSingle();
+    const { data: row, error } = await this.readSite((columns) => siteQuery(this.client(), snapshot.account.id, columns).maybeSingle());
     if (error || !row) throw new Error("reloadFailed");
     const now = this.snapshot;
     if (now.status !== "signedIn" || now.account.id !== snapshot.account.id || row.updated_at === this.base) return;
@@ -1096,14 +1210,15 @@ export class SupabaseAccountStore implements AccountStore {
   }
 
   /** The page from the server replaces the one here, and the editor starts over from it (`revision`). */
-  private replace(row: SiteRow, conflict: boolean) {
+  private replace(row: SiteRead, conflict: boolean) {
     const now = this.snapshot;
     if (now.status !== "signedIn") return;
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
     }
-    const site = fromRow(row);
+    // A row read without the embed keeps the published copy known here.
+    const site = fromRow(row, now.site.release);
     this.dirty = false;
     this.failed = false;
     this.retries = 0;
@@ -1183,6 +1298,177 @@ export class SupabaseAccountStore implements AccountStore {
     }
     await supabase.auth.signOut({ scope: "local" });
     return { ok: true };
+  }
+
+  // ── Manual publishing (ADR 0098): through POST /api/account/publish; the store never writes the release ──
+
+  /**
+   * Makes the saved page the one visitors see. Everything waiting is saved first, and the version that save answers is
+   * the one published (`expected`): the server refuses any other, so a version the creator has not seen is never put
+   * up (spec §5.4):
+   * - the save met a newer version from elsewhere: it was loaded (the revision moved), and nothing is posted ("stale");
+   * - the version moved after the save: by this tab's own late save (enrich, a keepalive) or by the server alone
+   *   (badge, address), the version it builds on now is sent once more; changed elsewhere, the newer page is loaded and
+   *   nothing is published ("stale");
+   * - "notManual" (switched off elsewhere): the published copy is read again.
+   */
+  publish = async (): Promise<PublishResult> => {
+    if (!manualPublishingEnabled || this.releaseUnavailable) return fail("unavailable");
+    const rev = this.revision;
+    let flushed: string | null;
+    try {
+      flushed = (await this.flush()).updatedAt;
+    } catch {
+      return fail("serverError");
+    }
+    // The flush met a newer version from elsewhere: replace() dropped the waiting change and loaded it. The creator has
+    // not seen it, so nothing is published.
+    if (this.revision !== rev) return fail("stale");
+    const id = this.signedInId();
+    if (flushed === null || id === null) return fail("serverError");
+    const { answer, sent } = await this.sendGuarded("publish", rev, flushed, id);
+    if (answer.ok) {
+      const publishedAt = answer.publishedAt ?? new Date().toISOString();
+      this.setReleaseFrom(id, sent, publishedAt);
+      return { ok: true, publishedAt };
+    }
+    if (answer.error === "notManual") await this.refreshRelease({ force: true });
+    return answer;
+  };
+
+  /**
+   * Manual publishing on or off, after saving what waits. On: the server copies the saved page (there is no version to
+   * check: with the mode off, the saved page is already what visitors see). Off: the saved page goes public, so it
+   * takes the same version check as `publish`; already off elsewhere ("notManual") is what was asked for.
+   */
+  setManualPublishing = async (on: boolean): Promise<PublishResult> => {
+    if (!manualPublishingEnabled || this.releaseUnavailable) return fail("unavailable");
+    const rev = this.revision;
+    let flushed: string | null;
+    try {
+      flushed = (await this.flush()).updatedAt;
+    } catch {
+      return fail("serverError");
+    }
+    const id = this.signedInId();
+    if (flushed === null || id === null) return fail("serverError");
+    if (on) {
+      const sent = this.baseContent;
+      const answer = await this.send({ action: "start" });
+      if (!answer.ok) return answer;
+      const publishedAt = answer.publishedAt ?? new Date().toISOString();
+      this.setReleaseFrom(id, sent, publishedAt);
+      return { ok: true, publishedAt };
+    }
+    // The save loaded a version from elsewhere: switching off now would put up a page the creator has not seen.
+    if (this.revision !== rev) return fail("stale");
+    const { answer } = await this.sendGuarded("stop", rev, flushed, id);
+    if (!answer.ok && answer.error !== "notManual") return answer;
+    this.setRelease(id, undefined);
+    return { ok: true, publishedAt: null };
+  };
+
+  /**
+   * Reads the published copy again, for a publish or a switch made in another tab or on another device: when the tab
+   * comes back or the window gets focus (at most every `RELEASE_REFRESH` ms), and forced before a discard and after
+   * "notManual". A failed read changes nothing; a publish or switch of this tab's own made meanwhile is newer.
+   */
+  refreshRelease = async (options?: { force?: boolean }): Promise<void> => {
+    if (!manualPublishingEnabled || this.releaseUnavailable) return;
+    const snapshot = this.snapshot;
+    if (snapshot.status !== "signedIn") return;
+    const startedAt = Date.now();
+    if (options?.force !== true && startedAt - this.releaseReadAt < RELEASE_REFRESH) return;
+    const previousRead = this.releaseReadAt;
+    this.releaseReadAt = startedAt;
+    const id = snapshot.account.id;
+    const sets = this.releaseSets;
+    const { data, error } = await this.client().from("sites").select(RELEASE_EMBED).eq("profile_id", id).maybeSingle();
+    if (error?.code === "PGRST200") {
+      this.publishingUnavailable();
+      return;
+    }
+    if (error || !data || !("release" in data)) {
+      // The next focus tries again.
+      if (this.releaseReadAt === startedAt) this.releaseReadAt = previousRead;
+      return;
+    }
+    const now = this.snapshot;
+    if (this.releaseSets !== sets || now.status !== "signedIn" || now.account.id !== id) return;
+    const release = releaseFrom(data.release);
+    if (sameRelease(now.site.release, release)) return;
+    this.set({ ...now, site: withRelease(now.site, release) });
+  };
+
+  /**
+   * Sends `action` with the version `flushed` (what this tab saved last, and the creator saw). A "stale" answer means
+   * the row moved after that save. One more try, on the version this tab builds on once its own saves have landed and
+   * a server-only change is adopted (`adoptServerVersion`); a page changed elsewhere is loaded instead (`reload`), and
+   * the answer stays "stale". `sent` is the content of the version that was sent last.
+   */
+  private async sendGuarded(action: "publish" | "stop", rev: number, flushed: string, id: string): Promise<{ answer: PublishResult; sent: SiteContent | null }> {
+    let sent = this.baseContent;
+    let answer = await this.send({ action, expected: flushed });
+    if (answer.ok || answer.error !== "stale") return { answer, sent };
+    try {
+      await this.flush();
+    } catch {
+      return { answer: fail("serverError"), sent };
+    }
+    if (this.revision !== rev) return { answer: fail("stale"), sent };
+    await this.adoptServerVersion(id);
+    if (this.base !== null && this.base !== flushed) {
+      sent = this.baseContent;
+      answer = await this.send({ action, expected: this.base });
+    }
+    if (!answer.ok && answer.error === "stale") {
+      await this.reload().catch(() => undefined);
+      return { answer: fail("stale"), sent };
+    }
+    return { answer, sent };
+  }
+
+  /** One request to the publish route as the signed-in user. "unavailable" from the route hides publishing for the session. */
+  private async send(body: { action: PublishAction; expected?: string }): Promise<PublishResult> {
+    const token = await this.accessToken();
+    // No session (it ended meanwhile): nothing to say about the database, so not "unavailable".
+    if (!token) return fail("serverError");
+    const answer = await postPublishing(body, { token: () => Promise.resolve(token) });
+    if (!answer.ok && answer.error === "unavailable") this.publishingUnavailable();
+    return answer;
+  }
+
+  /** The session's access token (refreshed by Supabase when it has expired), or the last one this store was told. */
+  private async accessToken(): Promise<string | null> {
+    try {
+      return (await this.client().auth.getSession()).data.session?.access_token ?? this.token;
+    } catch {
+      return this.token;
+    }
+  }
+
+  private signedInId(): string | null {
+    return this.snapshot.status === "signedIn" ? this.snapshot.account.id : null;
+  }
+
+  /**
+   * This tab published or switched on: the published copy is the version the server copied, `content` (what the row
+   * held at the version that was sent; the page here when that is not known), without the live settings, as
+   * release_copy stores it. Not the page here as such: a change made while the request was on its way is not published.
+   */
+  private setReleaseFrom(id: string, content: SiteContent | null, publishedAt: string) {
+    const now = this.snapshot;
+    const source = content ?? (now.status === "signedIn" ? toRow(now.site) : null);
+    if (!source) return;
+    this.setRelease(id, { page: releaseCopy(fromJson<Page>(source.page)), theme: fromJson<CreatorThemeConfig>(source.theme), publishedAt });
+  }
+
+  /** This tab published or switched: the snapshot's published copy is what the server now holds. */
+  private setRelease(id: string, release: Release | undefined) {
+    this.releaseSets += 1;
+    const now = this.snapshot;
+    if (now.status !== "signedIn" || now.account.id !== id) return;
+    this.set({ ...now, site: withRelease(now.site, release) });
   }
 
   // ── Invite program (ADR 0064): database functions only; customers never read the tables ─────

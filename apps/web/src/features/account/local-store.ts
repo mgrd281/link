@@ -1,3 +1,4 @@
+import { releaseCopy } from "@/features/publishing/release";
 import { emailIdentity, isReferralCode, newReferralCode, REFERRAL_RULES } from "@/features/referrals/rules";
 import type {
   CustomerReferrals,
@@ -12,7 +13,19 @@ import type {
 
 import { handOverPendingEdits } from "./pending-edits";
 import { firstSite } from "./site-builders";
-import type { Account, AccountSnapshot, AccountStore, CodeRequest, LoginContext, LoginEvent, Result, Site, UsernameStatus } from "./types";
+import type {
+  Account,
+  AccountSnapshot,
+  AccountStore,
+  CodeRequest,
+  LoginContext,
+  LoginEvent,
+  PublishError,
+  PublishResult,
+  Result,
+  Site,
+  UsernameStatus,
+} from "./types";
 import { localUsernameStatus, normalizeEmail, normalizeUsername } from "./username";
 
 export { preparedSite, starterSite } from "./site-builders";
@@ -23,6 +36,7 @@ export { preparedSite, starterSite } from "./site-builders";
  *   code comes back in the answer and is shown on screen. Codes live only in memory.
  * - Snapshots are cached by the raw string, so `useSyncExternalStore` re-renders only on change.
  * - Other tabs stay in sync through the `storage` event.
+ * - Manual publishing (ADR 0098): the published copy is the site's `release`, kept with it under the same key.
  * Nothing is sent anywhere: no cookies, no network.
  */
 
@@ -89,6 +103,7 @@ interface DemoVerification {
 interface Db {
   version: 1;
   accounts: StoredAccount[];
+  /** Each account's site, with its published copy (`release`) while manual publishing is on. */
   sites: Record<string, Site>;
   session: { accountId: string; since: string } | null;
   /** Sign-ins and failed attempts per account (30 days, at most 50), for account security. */
@@ -162,6 +177,17 @@ function parse(raw: string | null): Db {
 }
 
 const publicAccount = ({ id, email, username, createdAt }: StoredAccount): Account => ({ id, email, username, createdAt });
+
+const failed = (error: PublishError): PublishResult => ({ ok: false, error });
+
+/** `site` with `release` as the published copy (none when undefined: the key is left out, as JSON would drop it). */
+function withRelease(site: Site, release: Site["release"]): Site {
+  const { release: _replaced, ...rest } = site;
+  return release ? { ...rest, release } : rest;
+}
+
+/** The working copy as visitors will see it from now on: without the live settings (release_copy), stamped now. */
+const releaseOf = (site: Site): NonNullable<Site["release"]> => ({ page: releaseCopy(site.page), theme: site.theme, publishedAt: now() });
 
 export class LocalAccountStore implements AccountStore {
   readonly demo = true;
@@ -407,7 +433,62 @@ export class LocalAccountStore implements AccountStore {
     if (!id || !site) return { ok: false, error: "notFound" };
     const next = update(site);
     if (next === site) return { ok: true };
-    return this.write({ ...db, sites: { ...db.sites, [id]: { ...next, updatedAt: now() } } });
+    // The published copy changes only by publishing (ADR 0098): whatever the callback did to it, the stored one stays.
+    const kept = next.release === site.release ? next : withRelease(next, site.release);
+    return this.write({ ...db, sites: { ...db.sites, [id]: { ...kept, updatedAt: now() } } });
+  }
+
+  // ── Manual publishing (ADR 0098): the demo keeps the published copy with the site ────────────
+
+  /**
+   * On: visitors keep the page as it is now (the first switch-on takes the copy; switching on again keeps it, as SQL's
+   * start does). Off: the saved page is public again (the dashboard has confirmed that). Neither changes the page's
+   * version (`updatedAt`): the published copy is not part of it, as it is not part of the `sites` row.
+   */
+  setManualPublishing(on: boolean): Promise<PublishResult> {
+    return Promise.resolve(this.setManualPublishingNow(on));
+  }
+
+  private setManualPublishingNow(on: boolean): PublishResult {
+    const db = this.db();
+    const id = this.currentId(db);
+    const site = id ? db.sites[id] : undefined;
+    if (!id || !site) return failed("serverError");
+    if (on) {
+      if (!site.onboarded) return failed("notReady");
+      if (site.release) return { ok: true, publishedAt: site.release.publishedAt };
+      const release = releaseOf(site);
+      return this.writeSite(db, id, withRelease(site, release), release.publishedAt);
+    }
+    // Already off (switched off in another tab): nothing to do, as real accounts treat notManual on stop.
+    if (!site.release) return { ok: true, publishedAt: null };
+    return this.writeSite(db, id, withRelease(site, undefined), null);
+  }
+
+  /** Makes the saved page the one visitors see. The demo saves every change at once, so nothing waits. */
+  publish(): Promise<PublishResult> {
+    return Promise.resolve(this.publishNow());
+  }
+
+  private publishNow(): PublishResult {
+    const db = this.db();
+    const id = this.currentId(db);
+    const site = id ? db.sites[id] : undefined;
+    if (!id || !site) return failed("serverError");
+    if (!site.release) return failed("notManual");
+    const release = releaseOf(site);
+    return this.writeSite(db, id, withRelease(site, release), release.publishedAt);
+  }
+
+  /** The published copy lives with the site in this browser's storage, so every snapshot already has the latest. */
+  refreshRelease(_options?: { force?: boolean }): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Stores the site; a full storage (`storageFull`) or none at all is a failure the dashboard can try again. */
+  private writeSite(db: Db, id: string, site: Site, publishedAt: string | null): PublishResult {
+    const written = this.write({ ...db, sites: { ...db.sites, [id]: site } });
+    return written.ok ? { ok: true, publishedAt } : failed("serverError");
   }
 
   exportData(): Promise<string> {
@@ -418,8 +499,8 @@ export class LocalAccountStore implements AccountStore {
     const db = this.db();
     const account = db.accounts.find((candidate) => candidate.id === this.currentId(db));
     if (!account) return "{}";
-    // Everything kept about the account, its sign-in log and invite program included (GDPR Art. 15
-    // and 20). The people it invited appear without names: those are other people's data.
+    // Everything kept about the account, its sign-in log, invite program and published copy (`site.release`)
+    // included (GDPR Art. 15 and 20). The people it invited appear without names: those are other people's data.
     const program = this.overviewOf(db, account.id);
     const referrals = program
       ? {
