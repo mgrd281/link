@@ -17,8 +17,11 @@ import { canonical } from "@/lib/canonical-json";
 type Profile = Page["profile"];
 type Fields = Record<string, unknown>;
 
-/** D1 (OD-2): accounts that finish the welcome flow start with manual publishing on. False = opt-in for everyone. */
-export const MANUAL_FOR_NEW_ACCOUNTS = true;
+/**
+ * D1 (OD-2): accounts that finish the welcome flow start with manual publishing on. False = opt-in for everyone.
+ * Typed as a boolean, not as `true`, so the code that reads it stays checked for both answers.
+ */
+export const MANUAL_FOR_NEW_ACCOUNTS = true as boolean;
 /** The profile keys visitors always get from the working copy (mirrors release_copy and shown_page). */
 export const LIVE_PROFILE_KEYS = ["visibility", "mediaKit"] as const;
 /** Written by the server from profiles (sites_guard); shown_page copies them from the working copy, never content. */

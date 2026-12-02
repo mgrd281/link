@@ -1580,7 +1580,8 @@
       "saving": "Saving…",
       "error": "Not saved",
       "unsavedLegal": "Legal notice not saved",
-      "tooLarge": "Not saved: your page is too large. Remove a few large pictures."
+      "tooLarge": "Not saved: your page is too large. Remove a few large pictures.",
+      "unpublished": "Saved, not published"
     },
     "form": {
       "upload": "Upload",
@@ -3808,6 +3809,98 @@
       },
       "homePaused": "Paused: visitors now see only your name and photo.",
       "ownPagePaused": "Paused: visitors see only your name and photo."
+    },
+    "publishing": {
+      "button": "Publish",
+      "buttonLong": "Publish changes",
+      "pending": "Changes are not public yet",
+      "busy": "Publishing…",
+      "previewLabel": "Preview of your changes",
+      "panel": {
+        "title": "Your changes are still private",
+        "body": "Visitors see the version from {date}.",
+        "preview": "Preview"
+      },
+      "intro": {
+        "title": "Show changes only when they're ready",
+        "body": "With “Publish manually”, everything you change stays private until you publish it.",
+        "on": "Turn on",
+        "dismiss": "Dismiss"
+      },
+      "sheet": {
+        "title": "Publish changes",
+        "description": "Visitors will then see this version of your page.",
+        "what": "What changes",
+        "added": "{count, plural, one {# new block} other {# new blocks}}",
+        "changed": "{count, plural, one {# block changed} other {# blocks changed}}",
+        "removed": "{count, plural, one {# block removed} other {# blocks removed}}",
+        "moved": "Order changed",
+        "profile": "Name, photo or intro changed",
+        "theme": "Design changed",
+        "none": "Everything is published.",
+        "always": "Pause, search engines, legal notice, media kit, “Live now” and hidden blocks always apply at once.",
+        "preview": "See the preview",
+        "discard": "Discard changes",
+        "confirm": "Publish"
+      },
+      "discard": {
+        "title": "Discard changes?",
+        "body": "Your page goes back to the version visitors have seen since {date}. Pause, search engines, legal notice and media kit stay as they are.",
+        "confirm": "Discard"
+      },
+      "toast": {
+        "published": {
+          "title": "Published",
+          "body": "Visitors now see the new version.",
+          "view": "View"
+        },
+        "discarded": "Changes discarded",
+        "stale": {
+          "title": "Your page was changed somewhere else",
+          "body": "We loaded the newest version. Check it, then publish."
+        },
+        "notManual": {
+          "title": "Manual publishing is off",
+          "body": "It was turned off on another device. Your saved changes are public."
+        },
+        "suspended": "Your account is suspended for now. Please contact Linkyo support.",
+        "unavailable": "Publishing isn't available right now.",
+        "failed": {
+          "title": "Not published",
+          "body": "We couldn't reach the server. Try again in a moment.",
+          "retry": "Try again"
+        },
+        "tooMany": "Too many tries. Wait a minute.",
+        "on": {
+          "title": "Manual publishing is on",
+          "body": "Visitors see your page as it is now until you publish."
+        },
+        "off": {
+          "title": "Manual publishing is off",
+          "body": "Saved changes are public again within a minute."
+        }
+      },
+      "appliedNote": "Not public yet: publish when everything looks right.",
+      "setting": {
+        "group": "Publishing",
+        "label": "Publish manually",
+        "hint": "Your changes stay private until you publish them.",
+        "on": "Visitors see the version from {date}.",
+        "onPending": "Visitors see the version from {date}. Your newer changes are still private.",
+        "off": "Saved changes are public within a minute.",
+        "demo": "Demo: there is no public page. “Live” in your page view shows what visitors would see.",
+        "always": "Always applied at once: pause, search engines, search texts, legal notice, media kit, “Live now” and hidden blocks.",
+        "offTitle": "Turn off manual publishing?",
+        "offBody": "Your private changes will be published. If you don't want them, discard them first.",
+        "offConfirm": "Publish and turn off"
+      },
+      "preview": {
+        "choose": "Which version",
+        "changes": "With changes",
+        "live": "Live",
+        "changesNote": "Only you can see this preview.",
+        "liveNote": "This is what visitors see, published on {date}."
+      }
     }
   },
   "preview": {

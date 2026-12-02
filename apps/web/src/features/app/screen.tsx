@@ -5,10 +5,15 @@ import { ChevronLeft, Redo2, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import { Link } from "@/i18n/navigation";
+import { useAppMode } from "@/features/app-mode/use-app-mode";
+import { Link, usePathname } from "@/i18n/navigation";
 import { isRtl } from "@/i18n/routing";
 
 import { PlainPreviewAside, PreviewAside } from "./preview";
+import { PublishButton } from "./publishing/publish-button";
+import { PublishPanel } from "./publishing/publish-panel";
+import { usePublishing } from "./publishing/publishing-context";
+import { TAB_HREF, WORK_HREF } from "./routes";
 import { useSite } from "./site-context";
 import { useScrolled } from "./use-scrolled";
 
@@ -123,6 +128,12 @@ const gutters =
   "pl-[max(var(--spacing-4),env(safe-area-inset-left))] pr-[max(var(--spacing-4),env(safe-area-inset-right))] md:pl-[max(var(--spacing-8),env(safe-area-inset-left))] md:pr-[max(var(--spacing-8),env(safe-area-inset-right))] lg:ps-10 lg:pe-8";
 
 /**
+ * Inside Linkyo's iPhone app the web's bars are hidden (ADR 0087), and with them the publish buttons: these
+ * screens start with the publish panel there instead (ADR 0098). Home, Page, Arbeiten and Design.
+ */
+const APP_PUBLISH_PANEL: readonly string[] = [TAB_HREF.home, TAB_HREF.page, WORK_HREF, TAB_HREF.design];
+
+/**
  * Inside the shell. Phones: an iOS large title that scrolls up under the top bar (which then shows the
  * name). Wide screens: a sticky 64 px toolbar with the title and the screen's actions, on the solid
  * ground; its hairline appears only once content scrolls under it. One h1 either way.
@@ -131,6 +142,13 @@ function ShellScreen({ title, lead, actions, children, preview = false, wide = f
   const scrolled = useScrolled();
   const rtl = isRtl(useLocale());
   const heading = useRef<HTMLHeadingElement>(null);
+  // Manual publishing (ADR 0098): "Änderungen veröffentlichen" after the screen's own actions (laptops; phones
+  // have it in the top bar), and in the iPhone app the panel at the top of Home, Page, Arbeiten and Design.
+  const publishing = usePublishing();
+  const publishable = publishing?.manual === true && publishing.unpublished;
+  const app = useAppMode();
+  const pathname = usePathname();
+  const appPanel = app && APP_PUBLISH_PANEL.includes(pathname);
   // A pane opened from inside the app (a Settings row) slides in from the reading direction and takes
   // focus, as a pushed screen does on iOS. Moves through history skip both: Safari has already
   // animated its snapshot, and a direct load has nothing to come from. So do moves from the chrome
@@ -171,11 +189,18 @@ function ShellScreen({ title, lead, actions, children, preview = false, wide = f
             >
               {title}
             </h1>
-            {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+            {actions || publishable ? (
+              // The publish button alone is a laptop control: the box then takes no room on phones.
+              <div className={cn("flex shrink-0 flex-wrap items-center gap-2", !actions && "max-lg:hidden")}>
+                {actions}
+                <PublishButton placement="toolbar" />
+              </div>
+            ) : null}
           </div>
         </header>
         <div className={cn(gutters, "pt-4 pb-10 lg:pt-2")}>
           <div data-screen-column className={cn("mx-auto grid grid-cols-1 gap-6", align, column)}>
+            {appPanel ? <PublishPanel /> : null}
             {lead ? <div className="text-small font-regular text-fg-secondary">{lead}</div> : null}
             {children}
           </div>

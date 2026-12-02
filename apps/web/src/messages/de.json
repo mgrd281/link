@@ -1580,7 +1580,8 @@
       "saving": "Speichert …",
       "error": "Nicht gespeichert",
       "unsavedLegal": "Impressum nicht gespeichert",
-      "tooLarge": "Nicht gespeichert: Deine Seite ist zu groß. Entferne ein paar große Bilder."
+      "tooLarge": "Nicht gespeichert: Deine Seite ist zu groß. Entferne ein paar große Bilder.",
+      "unpublished": "Gespeichert, nicht veröffentlicht"
     },
     "form": {
       "upload": "Hochladen",
@@ -3808,6 +3809,98 @@
       },
       "homePaused": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto.",
       "ownPagePaused": "Pausiert: Besucher sehen nur deinen Namen und dein Foto."
+    },
+    "publishing": {
+      "button": "Veröffentlichen",
+      "buttonLong": "Änderungen veröffentlichen",
+      "pending": "Änderungen sind noch nicht öffentlich",
+      "busy": "Wird veröffentlicht …",
+      "previewLabel": "Vorschau deiner Änderungen",
+      "panel": {
+        "title": "Deine Änderungen sind noch privat",
+        "body": "Besucher sehen die Version vom {date}.",
+        "preview": "Vorschau"
+      },
+      "intro": {
+        "title": "Änderungen erst zeigen, wenn sie fertig sind",
+        "body": "Mit „Manuell veröffentlichen“ bleibt alles, was du änderst, privat, bis du es veröffentlichst.",
+        "on": "Einschalten",
+        "dismiss": "Ausblenden"
+      },
+      "sheet": {
+        "title": "Änderungen veröffentlichen",
+        "description": "Danach sehen Besucher diese Version deiner Seite.",
+        "what": "Was sich ändert",
+        "added": "{count, plural, one {# neuer Block} other {# neue Blöcke}}",
+        "changed": "{count, plural, one {# Block geändert} other {# Blöcke geändert}}",
+        "removed": "{count, plural, one {# Block entfernt} other {# Blöcke entfernt}}",
+        "moved": "Reihenfolge geändert",
+        "profile": "Name, Foto oder Text oben geändert",
+        "theme": "Design geändert",
+        "none": "Alles ist veröffentlicht.",
+        "always": "Pause, Suchmaschinen, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke gelten immer sofort.",
+        "preview": "Vorschau ansehen",
+        "discard": "Änderungen verwerfen",
+        "confirm": "Veröffentlichen"
+      },
+      "discard": {
+        "title": "Änderungen verwerfen?",
+        "body": "Deine Seite geht zurück zu der Version, die Besucher seit dem {date} sehen. Pause, Suchmaschinen, Impressum und Media-Kit bleiben, wie sie sind.",
+        "confirm": "Verwerfen"
+      },
+      "toast": {
+        "published": {
+          "title": "Veröffentlicht",
+          "body": "Besucher sehen jetzt die neue Version.",
+          "view": "Ansehen"
+        },
+        "discarded": "Änderungen verworfen",
+        "stale": {
+          "title": "Deine Seite wurde woanders geändert",
+          "body": "Wir haben die neueste Fassung geladen. Sieh sie dir an und veröffentliche dann."
+        },
+        "notManual": {
+          "title": "Manuell veröffentlichen ist aus",
+          "body": "Es wurde auf einem anderen Gerät ausgeschaltet. Deine gespeicherten Änderungen sind öffentlich."
+        },
+        "suspended": "Dein Konto ist vorübergehend gesperrt. Bitte wende dich an den Linkyo-Support.",
+        "unavailable": "Veröffentlichen ist gerade nicht verfügbar.",
+        "failed": {
+          "title": "Nicht veröffentlicht",
+          "body": "Der Server war nicht erreichbar. Versuch es gleich noch einmal.",
+          "retry": "Erneut versuchen"
+        },
+        "tooMany": "Zu viele Versuche. Warte eine Minute.",
+        "on": {
+          "title": "Manuell veröffentlichen ist an",
+          "body": "Besucher sehen deine Seite so wie jetzt, bis du veröffentlichst."
+        },
+        "off": {
+          "title": "Manuell veröffentlichen ist aus",
+          "body": "Gespeicherte Änderungen sind wieder nach spätestens einer Minute öffentlich."
+        }
+      },
+      "appliedNote": "Noch nicht öffentlich: Veröffentliche, wenn alles passt.",
+      "setting": {
+        "group": "Veröffentlichen",
+        "label": "Manuell veröffentlichen",
+        "hint": "Änderungen bleiben privat, bis du sie veröffentlichst.",
+        "on": "Besucher sehen die Version vom {date}.",
+        "onPending": "Besucher sehen die Version vom {date}. Deine neueren Änderungen sind noch privat.",
+        "off": "Gespeicherte Änderungen sind nach spätestens einer Minute öffentlich.",
+        "demo": "Demo: Es gibt keine öffentliche Seite. „Live“ in der Ansicht deiner Seite zeigt, was Besucher sehen würden.",
+        "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
+        "offTitle": "Manuell veröffentlichen ausschalten?",
+        "offBody": "Deine Änderungen, die noch privat sind, werden dabei veröffentlicht. Möchtest du sie nicht, verwirf sie vorher.",
+        "offConfirm": "Veröffentlichen und ausschalten"
+      },
+      "preview": {
+        "choose": "Welche Version",
+        "changes": "Mit Änderungen",
+        "live": "Live",
+        "changesNote": "Nur du siehst diese Vorschau.",
+        "liveNote": "So sehen Besucher deine Seite, veröffentlicht am {date}."
+      }
     }
   },
   "preview": {

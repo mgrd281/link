@@ -12,7 +12,9 @@ import { blockTitle } from "@/features/directions/editor/use-editor";
 import { isRtl } from "@/i18n/routing";
 
 import { insertAt } from "./blocks";
+import { enrichTracker } from "./enrich-tracker";
 import { fetchLinkMetadata, metadataPatch, metadataUrl } from "./metadata";
+import { PublishingProvider } from "./publishing/publishing-context";
 
 type Profile = Page["profile"];
 
@@ -133,6 +135,12 @@ interface SiteContextValue {
   addBlocks: (blocks: Block[], options?: { open?: boolean; index?: number | undefined }) => void;
   /** Fills in title and picture of freshly added songs and videos from their platform. */
   enrich: (blocks: Block[]) => void;
+  /**
+   * Resolves once the details `enrich` is still fetching are in the document (at once when none are on their
+   * way), or after `ENRICH_WAIT_MS` at most. The welcome flow's default switch-on of manual publishing waits for
+   * them, so the first published version has the songs' titles and pictures (ADR 0098).
+   */
+  whenEnriched: () => Promise<void>;
   removeBlock: (block: Block) => void;
   /** The block added last (pasted, picked or restored), until the next change: the editor marks and shows it. */
   justAdded: string | null;
@@ -182,7 +190,7 @@ const writeDoc = (doc: SiteDoc) =>
   }));
 
 /** How often the store has replaced the page from the server so far (`AccountSnapshot.revision`). */
-const storeRevision = () => {
+export const storeRevision = () => {
   const now = accountStore.getSnapshot();
   return now.status === "signedIn" ? (now.revision ?? 0) : 0;
 };
@@ -196,10 +204,12 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   // A change made on a page the store has since replaced (a newer version from elsewhere, ADR 0088)
   // is never written over it: the editor starts over from the newer one instead.
   const write = useCallback((doc: SiteDoc): Result => (storeRevision() === revision ? writeDoc(doc) : { ok: true }), [revision]);
+  // Publishing (ADR 0098) lives here, inside the creator's own editor: the shell, Settings, the welcome flow and
+  // "View my page" all have it, and the team area's bare EditorProvider for prepared pages does not.
   return (
     <EditorProvider account={account} site={site} write={write} revision={revision} conflicts={conflicts}>
       <PendingEdits />
-      {children}
+      <PublishingProvider>{children}</PublishingProvider>
     </EditorProvider>
   );
 }
@@ -380,20 +390,36 @@ export function EditorProvider({
     docRef.current = doc;
   }, [doc]);
   const latest = useCallback(() => docRef.current, []);
+
+  // The link details on their way (`whenEnriched`). A fetch that brought details counts until the document holds
+  // them: the effect below ends it after the commit that took them in, once the autosave effect above has seen
+  // that document, so a `flush()` right after `whenEnriched()` hands them over.
+  const [tracker] = useState(() => enrichTracker());
+  const enrichedPending = useRef(0);
+  useEffect(() => {
+    for (; enrichedPending.current > 0; enrichedPending.current -= 1) tracker.done();
+  }, [doc, tracker]);
   const enrich = useCallback(
     (blocks: Block[]) => {
       for (const added of blocks) {
         const url = metadataUrl(added);
         if (!url) continue;
+        tracker.start();
         void fetchLinkMetadata(url).then((meta) => {
           const current = docRef.current.blocks.find((block) => block.id === added.id);
           const patch = meta && current ? metadataPatch(current, added, meta) : null;
-          if (patch) dispatch({ type: "enrich", id: added.id, patch });
+          if (!patch) {
+            tracker.done();
+            return;
+          }
+          enrichedPending.current += 1;
+          dispatch({ type: "enrich", id: added.id, patch });
         });
       }
     },
-    [dispatch],
+    [dispatch, tracker],
   );
+  const whenEnriched = useCallback(() => tracker.whenIdle(), [tracker]);
 
   const addBlocks = useCallback(
     (blocks: Block[], options: { open?: boolean; index?: number | undefined } = {}) => {
@@ -487,6 +513,7 @@ export function EditorProvider({
     addIndex: add.index,
     addBlocks,
     enrich,
+    whenEnriched,
     removeBlock,
     justAdded,
     announce,

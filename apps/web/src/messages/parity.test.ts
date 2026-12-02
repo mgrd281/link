@@ -1,5 +1,7 @@
-import { createTranslator } from "next-intl";
+import { createFormatter, createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+
+import { publishedDateOptions } from "@/features/app/publishing/dates";
 
 import ar from "./ar.json";
 import de from "./de.json";
@@ -74,7 +76,9 @@ const under = (prefixes: readonly string[]) => (key: string) => prefixes.some((p
 const v7Keys = [...flat.de.keys()].filter(under(V7));
 /** Namespaces added since, held to the same checks: the media kit's public words (ADR 0095). */
 const LATER = ["mediaKit"];
-const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER]));
+/** Manual publishing's dashboard words (ADR 0098), held to the same checks. */
+const PUBLISHING = ["app.publishing", "app.save.unpublished"];
+const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER, ...PUBLISHING]));
 
 type Value = string | number | Date | ((chunks: string) => string);
 
@@ -162,5 +166,75 @@ describe("messages", () => {
         expect(names(message).filter((name) => !own.includes(name)), `${key} in ${locale}`).toEqual(english);
       }
     }
+  });
+});
+
+describe("manual publishing's words (ADR 0098)", () => {
+  const keys = [...flat.de.keys()].filter(under(PUBLISHING));
+
+  it("are all there, the preview's label included (in app.publishing, not in the website's words)", () => {
+    for (const key of [
+      "app.publishing.button",
+      "app.publishing.buttonLong",
+      "app.publishing.pending",
+      "app.publishing.busy",
+      "app.publishing.previewLabel",
+      "app.publishing.panel.title",
+      "app.publishing.panel.body",
+      "app.publishing.panel.preview",
+      "app.publishing.intro.title",
+      "app.publishing.intro.dismiss",
+      "app.publishing.sheet.added",
+      "app.publishing.sheet.always",
+      "app.publishing.sheet.discard",
+      "app.publishing.sheet.confirm",
+      "app.publishing.discard.body",
+      "app.publishing.toast.published.view",
+      "app.publishing.toast.failed.retry",
+      "app.publishing.toast.tooMany",
+      "app.publishing.toast.off.body",
+      "app.publishing.appliedNote",
+      "app.publishing.setting.offConfirm",
+      "app.publishing.preview.liveNote",
+      "app.save.unpublished",
+    ]) {
+      for (const locale of LOCALES) expect(typeof flat[locale].get(key), `${key} in ${locale}`).toBe("string");
+    }
+    // 64 in app.publishing (spec §8.1 with previewLabel) and app.save.unpublished.
+    expect(keys.length).toBeGreaterThanOrEqual(65);
+    // The words "Entwurf" and "draft" belong to the AI's drafts: publishing never says them.
+    expect(keys.filter((key) => /entw(u|ü)rf|draft/i.test(`${String(flat.de.get(key))} ${String(flat.en.get(key))}`))).toEqual([]);
+  });
+
+  it("keep their placeholders in every language", () => {
+    const names = (message: unknown) => [...new Set([...String(message).matchAll(/\{\s*(\w+)/g)].map(([, name]) => name))].sort();
+    for (const key of keys) for (const locale of ["en", "ar"] as const) expect(names(flat[locale].get(key)), `${key} in ${locale}`).toEqual(names(flat.de.get(key)));
+  });
+
+  it("give every Arabic plural all six forms", () => {
+    const plurals = keys.filter((key) => /\{\s*\w+\s*,\s*plural\b/.test(String(flat.ar.get(key))));
+    expect(plurals.length).toBeGreaterThanOrEqual(3);
+    for (const key of plurals) {
+      const message = String(flat.ar.get(key));
+      for (const form of ["zero", "one", "two", "few", "many", "other"]) expect(message, `${key}: ${form}`).toMatch(new RegExp(`[\\s,]${form}\\s*\\{`));
+    }
+    // And they read as Arabic counts: one, two, a few, many.
+    const t = createTranslator({ locale: "ar", messages: ar, namespace: "app.publishing.sheet" });
+    expect(t("added", { count: 1 })).toBe("عنصر جديد واحد");
+    expect(t("added", { count: 2 })).toBe("عنصران جديدان");
+    expect(t("changed", { count: 3 })).toBe("تغيّرت 3 عناصر");
+    expect(t("removed", { count: 11 })).toBe("حُذف 11 عنصرًا");
+  });
+
+  it("date a published version in the creator's time zone, with Latin digits in Arabic", () => {
+    const at = new Date("2026-12-02T09:05:00Z");
+    for (const locale of LOCALES) {
+      const text = createFormatter({ locale }).dateTime(at, publishedDateOptions("Asia/Dubai"));
+      expect(text, locale).toMatch(/2026/);
+      // 09:05 UTC is 13:05 in Dubai (or 1:05 PM).
+      expect(text, locale).toMatch(/\b(13|1):05\b/);
+      expect(text, locale).not.toMatch(/[٠-٩۰-۹]/);
+    }
+    expect(publishedDateOptions(undefined)).not.toHaveProperty("timeZone");
   });
 });

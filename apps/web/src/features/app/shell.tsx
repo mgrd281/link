@@ -23,6 +23,8 @@ import { useKitRefresh } from "./media-kit/use-kit-refresh";
 import { AddSheet, EditSheet } from "./sheets-lazy";
 import { isPaletteKey, isShortcutsKey, isTyping, openDialog } from "./keys";
 import { modified, NavRail, SectionPanel, sectionPanelShown, useJumpToHash } from "./nav";
+import { PublishButton } from "./publishing/publish-button";
+import { handOffFocus, usePublishing } from "./publishing/publishing-context";
 import { LAST_APP_PATH_KEY, markedTab, ORIGIN_TAB_KEY, routeInfo, SETTINGS_HREF, TAB_HREF, TABS, type TabKey } from "./routes";
 import { BackLink, ShellBackContext, ShellChromeContext } from "./screen";
 import { useSite } from "./site-context";
@@ -103,16 +105,19 @@ export function ProfileAvatar({ size = "md", className }: { size?: "sm" | "md" |
 /** "Saving…" shows only once a save has taken this long: local saves finish sooner and never flash. */
 const SAVING_SETTLE = 1000;
 
-type ShownSave = "saved" | "saving" | "error" | "tooLarge" | "unsavedLegal";
+type ShownSave = "saved" | "saving" | "error" | "tooLarge" | "unsavedLegal" | "unpublished";
 
 /**
  * What the save status says. An unsaved legal notice comes first (it is the only thing that waits
  * for an explicit save), then an error (a page too large to save says so: retrying cannot help),
- * then a save that is taking a while; otherwise "Saved".
+ * then a save that is taking a while, then saved changes that visitors do not see yet (manual
+ * publishing, ADR 0098); otherwise "Saved".
  */
 function useShownSave(): ShownSave {
   const { save, account } = useSite();
   const unsavedLegal = useHasUnsavedDraft(account.id);
+  const publishing = usePublishing();
+  const unpublished = publishing?.manual === true && publishing.unpublished;
   const snapshot = useAccount();
   const tooLarge = snapshot.status === "signedIn" && snapshot.syncError === "tooLarge";
   const state = save === "saved" ? "saved" : save === "saving" ? "saving" : "error";
@@ -127,7 +132,8 @@ function useShownSave(): ShownSave {
   }, [state]);
   if (unsavedLegal) return "unsavedLegal";
   if (state === "error") return tooLarge ? "tooLarge" : "error";
-  return state === "saving" && slow ? "saving" : "saved";
+  if (state === "saving" && slow) return "saving";
+  return unpublished ? "unpublished" : "saved";
 }
 
 /**
@@ -140,10 +146,15 @@ function useShownSave(): ShownSave {
  *
  * Only one of them is visible at any width (phone bar `lg:hidden`, panel `nav-folded:hidden`, rail
  * `hidden nav-folded:contents`), so only one live region speaks.
+ *
+ * "Gespeichert, nicht veröffentlicht" (manual publishing, ADR 0098) is a button that opens the publish sheet,
+ * as the unsaved legal notice is a link to its pane. `quiet`: only the status text, for screen readers, where
+ * the phone bar's slot shows the publish button instead (one live region still speaks).
  */
-export function SaveStatus({ layout }: { layout: "compact" | "panel" }) {
+export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "panel"; quiet?: boolean }) {
   const t = useTranslations("app.save");
   const shown = useShownSave();
+  const publishing = usePublishing();
   const text = t(shown);
   const compact = layout === "compact";
   const failed = shown === "error" || shown === "tooLarge";
@@ -152,11 +163,22 @@ export function SaveStatus({ layout }: { layout: "compact" | "panel" }) {
       <Spinner className={compact ? "size-icon-md" : "size-icon-sm"} />
     ) : (
       <Icon
-        icon={shown === "saved" ? Check : failed ? CircleAlert : CircleDot}
+        icon={shown === "saved" ? Check : failed ? CircleAlert : shown === "unpublished" ? icons.upload : CircleDot}
         size={compact ? "md" : "sm"}
         className={shown === "saved" ? "text-success-strong" : failed ? "text-danger-strong" : undefined}
       />
     );
+  const openSheet = () => {
+    if (!publishing?.busy) publishing?.openSheet();
+  };
+
+  if (quiet) {
+    return (
+      <p role="status" className="sr-only">
+        {text}
+      </p>
+    );
+  }
 
   if (compact) {
     return (
@@ -172,6 +194,16 @@ export function SaveStatus({ layout }: { layout: "compact" | "panel" }) {
             {glyph}
             <span className="sr-only">{text}</span>
           </Link>
+        ) : shown === "unpublished" ? (
+          <button
+            ref={handOffFocus}
+            type="button"
+            onClick={openSheet}
+            className="grid size-touch-target place-items-center rounded-md text-fg transition-colors duration-micro hover:bg-hover active:bg-pressed focus-visible:focus-ring"
+          >
+            {glyph}
+            <span className="sr-only">{text}</span>
+          </button>
         ) : (
           <>
             {glyph}
@@ -196,10 +228,38 @@ export function SaveStatus({ layout }: { layout: "compact" | "panel" }) {
         <Link href={LEGAL_HREF} className="flex min-w-0 items-start gap-2 rounded-sm font-semibold text-link transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring">
           {content}
         </Link>
+      ) : shown === "unpublished" ? (
+        <button
+          ref={handOffFocus}
+          type="button"
+          onClick={openSheet}
+          className="flex min-w-0 items-start gap-2 rounded-sm text-start font-semibold text-link transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
+        >
+          {content}
+        </button>
       ) : (
         <span className="flex min-w-0 items-start gap-2">{content}</span>
       )}
     </p>
+  );
+}
+
+/**
+ * The phone top bar's one 44 px slot beside search and "View my page" (ADR 0098). A save error or an unsaved legal
+ * notice comes first: the save status as always (nothing can be published then). Otherwise, while manual
+ * publishing has saved changes that visitors do not see, the publish button, with the save status reduced to its
+ * words for screen readers. Otherwise the save status.
+ */
+function BarSlot() {
+  const shown = useShownSave();
+  const publishing = usePublishing();
+  const blocked = shown === "error" || shown === "tooLarge" || shown === "unsavedLegal";
+  if (blocked || !publishing?.manual || !publishing.unpublished) return <SaveStatus layout="compact" />;
+  return (
+    <>
+      <PublishButton placement="bar" />
+      <SaveStatus layout="compact" quiet />
+    </>
   );
 }
 
@@ -539,7 +599,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Icon icon={Search} size="md" />
                   </button>
                 )}
-                <SaveStatus layout="compact" />
+                <BarSlot />
                 <Link
                   href="/app/preview"
                   aria-label={t("viewPage")}

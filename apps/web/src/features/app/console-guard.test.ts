@@ -263,7 +263,17 @@ describe("console guard (ADR 0062)", () => {
   const renderer = RENDERER_DIRS.flatMap((dir) => sources(dir, false)).filter((source) => !RENDERER_EXCEPTIONS.has(source.file));
 
   it("scans the dashboard and the page renderer", () => {
-    expect(app.map((source) => source.file)).toEqual(expect.arrayContaining(["features/app/shell.tsx", "features/app/home/link-card.tsx"]));
+    expect(app.map((source) => source.file)).toEqual(
+      expect.arrayContaining([
+        "features/app/shell.tsx",
+        "features/app/home/link-card.tsx",
+        // Manual publishing's controls and sheet (ADR 0098).
+        "features/app/publishing/publish-button.tsx",
+        "features/app/publishing/publish-panel.tsx",
+        "features/app/publishing/publish-sheet.tsx",
+        "features/app/publishing/publishing-context.tsx",
+      ]),
+    );
     expect(ai.map((source) => source.file)).toEqual(expect.arrayContaining(["features/ai/run-view.tsx", "features/ai/build-screen.tsx"]));
     expect(renderer.map((source) => source.file)).toEqual(expect.arrayContaining(["features/directions/poster/renderer.tsx", "features/directions/shared/creator-kit.tsx", "features/directions/shared/creator-footer.tsx", `${MEDIA_KIT}/view.ts`]));
     // The allowances are still needed (otherwise drop them).

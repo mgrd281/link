@@ -1,0 +1,82 @@
+"use client";
+
+import { Button, IconButton, icons } from "@linkyo/ui";
+import { useTranslations } from "next-intl";
+import { useEffect, useId, useState } from "react";
+
+import { useSite } from "../site-context";
+import { handOffFocus, usePublishing } from "./publishing-context";
+
+/** A save shows as running only once it has taken this long, as the save status does: quick saves never flash. */
+const SAVING_SETTLE = 1000;
+
+/** True while a save has been running for a moment (the bar's button then shows the spinner, and stays usable). */
+function useSlowSave(): boolean {
+  const { save } = useSite();
+  const saving = save === "saving";
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!saving) return;
+    const timer = window.setTimeout(() => setSlow(true), SAVING_SETTLE);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [saving]);
+  return saving && slow;
+}
+
+/**
+ * "Änderungen veröffentlichen" (ADR 0098), shown only while manual publishing is on and the saved page differs from
+ * what visitors see. It opens the publish sheet.
+ *
+ * - `bar`: the phone's top bar, an icon button in its one 44 px slot (the label is its name and tooltip). While a
+ *   save runs its glyph is the spinner; it stays usable, because publishing saves first.
+ * - `toolbar`: the screen's toolbar from `lg`, after the screen's own actions (the phone has the bar).
+ * - `strip`: "View my page"'s strip, beside its status line.
+ *
+ * While a publish, a discard or a switch is on its way the button shows `loading`, is `aria-disabled` (never
+ * `disabled`: keyboard focus stays) and says so through `aria-describedby`; a press then does nothing.
+ */
+export function PublishButton({ placement }: { placement: "bar" | "toolbar" | "strip" }) {
+  const t = useTranslations("app.publishing");
+  const publishing = usePublishing();
+  const saving = useSlowSave();
+  const noteId = useId();
+  if (!publishing?.manual || !publishing.unpublished) return null;
+  const { busy, openSheet } = publishing;
+  const open = () => {
+    if (!busy) openSheet();
+  };
+  // The bar's icon says "Änderungen sind noch nicht öffentlich" beside its name; every placement says "Wird
+  // veröffentlicht …" while busy.
+  const note = busy ? t("busy") : placement === "bar" ? t("pending") : null;
+  const described = note ? (
+    <span id={noteId} className="sr-only">
+      {note}
+    </span>
+  ) : null;
+  const common = {
+    ref: handOffFocus,
+    "aria-disabled": busy ? true : undefined,
+    "aria-describedby": note ? noteId : undefined,
+    onClick: open,
+  } as const;
+
+  if (placement === "bar") {
+    return (
+      <span className="grid size-touch-target place-items-center">
+        <IconButton {...common} variant="primary" icon={icons.upload} label={t("buttonLong")} loading={busy || saving} className="aria-disabled:opacity-disabled" />
+        {described}
+      </span>
+    );
+  }
+  return (
+    <>
+      <Button {...common} variant="primary" size={placement === "toolbar" ? "md" : "sm"} icon={icons.upload} loading={busy} className={placement === "toolbar" ? "hidden lg:inline-flex" : undefined}>
+        {t("buttonLong")}
+      </Button>
+      {described}
+    </>
+  );
+}

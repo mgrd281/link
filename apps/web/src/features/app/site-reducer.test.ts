@@ -1,7 +1,9 @@
 import type { Block, Page } from "@linkyo/blocks";
 import { describe, expect, it } from "vitest";
 
+import type { Release } from "@/features/account/types";
 import { initialEditorState } from "@/features/directions/editor/state";
+import { discardDoc } from "@/features/publishing/release";
 
 import { siteReducer, withSettings, type SiteDoc } from "./site-context";
 
@@ -161,5 +163,58 @@ describe("siteReducer and the media kit", () => {
     const next = siteReducer(state, { type: "profile", patch: { mediaKit: kit } });
     expect(next.present.profile.mediaKit).toBe(kit);
     expect(siteReducer(next, { type: "undo" }).present.profile.mediaKit).toBeUndefined();
+  });
+});
+
+// ADR 0098: "Änderungen verwerfen" is a client-side `replace` of the working copy with what visitors see.
+describe("siteReducer and a discard of unpublished changes", () => {
+  type LiveBlock = Extract<Block, { type: "live" }>;
+  type LinkBlock = Extract<Block, { type: "link" }>;
+  const live = (patch: Partial<LiveBlock>): LiveBlock => ({ id: "live", type: "live", platform: "twitch", channel: "lio", url: "https://www.twitch.tv/lio", isLive: false, visible: true, highlight: false, ...patch });
+  const kit: NonNullable<Page["profile"]["mediaKit"]> = { on: true, reach: [] };
+  const visibility = { paused: true, title: "Lio Vance – DJ" };
+  // What visitors see: the profile as published, three blocks in the published order and an older look.
+  const release: Release = {
+    page: { profile: { ...profile, bio: "Veröffentlicht." }, blocks: [link("a"), live({ title: "Freitag" }), link("b")] },
+    theme: { template: "daylight" },
+    publishedAt: "2026-12-01T09:00:00.000Z",
+  };
+  // The working copy since: a new bio and a new block, "a" retitled and switched off, the live block on air with a new
+  // title, a new look, and the page's own settings.
+  const working: SiteDoc = {
+    profile: { ...profile, bio: "Noch privat.", visibility, mediaKit: kit },
+    blocks: [{ ...(link("a") as LinkBlock), title: "Neu", visible: false }, live({ title: "Samstag", isLive: true, viewers: 40 }), link("b"), link("c")],
+    sizes: {},
+    theme: { template: "nocturne" },
+  };
+
+  it("goes back to the published content and look in one undo step", () => {
+    const state = initialEditorState(working);
+    const doc = withSettings(discardDoc({ release }, working), working.profile);
+    const next = siteReducer(state, { type: "replace", doc });
+    // The page takes this very object, so the toast's Undo (`latest() === doc`) finds it.
+    expect(next.present).toBe(doc);
+    expect(next.present.profile.bio).toBe("Veröffentlicht.");
+    expect(next.present.blocks.map((block) => block.id)).toEqual(["a", "live", "b"]);
+    expect(next.present.blocks[0]).toMatchObject({ title: "Link a" });
+    expect(next.present.blocks[1]).toMatchObject({ title: "Freitag" });
+    expect(next.present.theme).toEqual({ template: "daylight" });
+    expect(next.past).toHaveLength(1);
+    expect(next.future).toEqual([]);
+    expect(siteReducer(next, { type: "undo" }).present).toBe(working);
+  });
+
+  it("keeps the page's settings, the live status and the hides, which already apply without a publish", () => {
+    const next = siteReducer(initialEditorState(working), { type: "replace", doc: discardDoc({ release }, working) });
+    expect(next.present.profile.visibility).toBe(visibility);
+    expect(next.present.profile.mediaKit).toBe(kit);
+    expect(next.present.blocks[1]).toMatchObject({ isLive: true, viewers: 40 });
+    // Hide wins: the block switched off since stays off; going back never shows it again.
+    expect(next.present.blocks[0]).toMatchObject({ visible: false });
+    expect(next.present.blocks[2]).toMatchObject({ visible: true });
+  });
+
+  it("changes nothing without a published copy (manual publishing is off)", () => {
+    expect(discardDoc({}, working)).toBe(working);
   });
 });
