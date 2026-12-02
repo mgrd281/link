@@ -14,6 +14,9 @@ export interface SiteState {
   statistics: boolean;
 }
 
+/** One switch of `SiteState`: what a help article may follow (`HelpArticle.requires`). */
+export type SiteStateKey = keyof SiteState;
+
 /** "now": it is there today. "launch": it comes when Linkyo starts selling (payments on). "planned": later. */
 export type When = "now" | "launch" | "planned";
 

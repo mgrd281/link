@@ -29,6 +29,15 @@ const CREATOR_ISLANDS = [
 const TRY_AI = TRY_AI_ANY ? (["ai.run", "app.ai.platform", "app.ai.review.topics"] as const) : (["!marketing.try.ai"] as const);
 
 /**
+ * Island words that no example page renders, left out of the website's words (`SITE`) only: creator
+ * pages (`creator`) and the dashboard keep them. The website's Arabic words are budgeted at 9,000 B
+ * gzip (ADR 0008), and every byte travels inside every page's HTML. An entry is a `!path`, appended in
+ * feature order; `site-excludes.test.ts` renders every example and prepared page under /p and fails
+ * when one of them reads an excluded word.
+ */
+export const SITE_EXCLUDES: readonly `!${string}`[] = [];
+
+/**
  * What the website's client components read: the root layout of `/<locale>` passes it to the home page
  * and to every page without a group of its own below (templates, portfolio, service, the example pages
  * under /p, invitations, errors). Everything else on those pages is rendered on the server.
@@ -67,6 +76,8 @@ const SITE = [
   "dashboard.invalid",
   "dashboard.undo",
   ...TRY_AI,
+  // Last, so they leave out what the entries above added.
+  ...SITE_EXCLUDES,
 ] as const;
 
 /**

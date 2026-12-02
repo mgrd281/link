@@ -7,7 +7,7 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import { articleKeys, HELP_ARTICLES, HELP_GROUPS, HELP_SLUGS, helpHref, isHelpSlug } from "./articles";
+import { articleKeys, articleListed, HELP_ARTICLES, HELP_GROUPS, HELP_SLUGS, helpHref, isHelpSlug, type HelpArticle } from "./articles";
 import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./search";
 
 /**
@@ -28,7 +28,8 @@ function articlesIn(locale: Locale, statistics = true): SearchableArticle[] {
     },
   });
   const plain = (key: string) => t.markup(key as never, { ...SITE_NUMBERS, ...plainTags } as never);
-  return HELP_ARTICLES.map((article) => {
+  // As the help page lists them: an article that follows another switch (`requires`) is off here.
+  return HELP_ARTICLES.filter((article) => articleListed(article, { statistics })).map((article) => {
     const base = `help.articles.${article.slug}`;
     const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, statistics);
     return { slug: article.slug, title: plain(`${base}.title`), summary: plain(summary), body: body.map(plain) };
@@ -73,6 +74,15 @@ describe("help articles", () => {
       for (const article of off) for (const paragraph of [article.summary, ...article.body]) expect(paragraph, article.slug).not.toMatch(/[{}<>]/);
     });
   }
+
+  it("lists an article that follows a switch (`requires`) only while that switch is on (PLAN I-19)", () => {
+    const article: HelpArticle = { slug: "beispiel", group: "page", requires: "payments" };
+    expect(articleListed(article, {})).toBe(false);
+    expect(articleListed(article, { payments: false, statistics: true })).toBe(false);
+    expect(articleListed(article, { payments: true })).toBe(true);
+    // An article without a switch is always listed.
+    for (const entry of HELP_ARTICLES) expect(articleListed(entry, {}), entry.slug).toBe(!("requires" in entry));
+  });
 
   it("puts the QR count right after the paragraph about the QR code, only while pages are counted", () => {
     const teilen = HELP_ARTICLES.find((article) => article.slug === "teilen");

@@ -1,4 +1,5 @@
 import { COMPANY } from "./company";
+import type { LegalOptions } from "./options";
 
 /**
  * Linkyo's own legal texts, as German DRAFTS for the lawyer (plan v7 §1.8.4). They render in every
@@ -125,7 +126,7 @@ function statistik(): LegalBlock[] {
  * `statistics`: the cookie-free counting of creator-page visits runs (the server switch), so the text
  * describes it; otherwise it says that no visits are counted.
  */
-export function datenschutz(options: { statistics?: boolean } = {}): LegalDoc {
+export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
   return [
     h2("Verantwortlicher"),
@@ -223,8 +224,8 @@ export function datenschutz(options: { statistics?: boolean } = {}): LegalDoc {
   ];
 }
 
-/** Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. */
-export function agb(): LegalDoc {
+/** Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. No switch changes them yet. */
+export function agb(_options: LegalOptions = {}): LegalDoc {
   return [
     h2("§ 1 Geltungsbereich"),
     p(

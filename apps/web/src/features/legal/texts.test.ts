@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { contractTexts } from "@/features/email/templates/order-confirmation";
+import { emailTranslator } from "@/features/email/templates/render";
+import de from "@/messages/de.json";
 
 import { COMPANY } from "./company";
+import { legalOptions } from "./options";
 import { agb, ALLOWED_PLACEHOLDERS, datenschutz, impressum, LEGAL_TEXT_LOCALES, musterWiderrufsformular, widerrufsbelehrung, type LegalDoc } from "./texts";
 
 /** Anlage 2 zu Art. 246a § 1 Abs. 2 Satz 1 Nr. 1 EGBGB, as quoted in the legal report (r3 §4.5). */
@@ -123,5 +128,32 @@ describe("legal texts (drafts)", () => {
 
   it("states the § 36 VSBG position as a draft", () => {
     expect(textOf(DOCS.impressum ?? [])).toContain("Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.");
+  });
+});
+
+describe("legal options (one type for every switch, PLAN I-12)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on", () => {
+    vi.stubEnv("LINKYO_ANALYTICS", undefined);
+    expect(legalOptions()).toEqual({ statistics: false });
+    vi.stubEnv("LINKYO_ANALYTICS", "on");
+    expect(legalOptions()).toEqual({ statistics: true });
+  });
+
+  it("render the Datenschutz as before: no options is every switch off", () => {
+    expect(datenschutz({ statistics: false })).toEqual(datenschutz());
+    vi.stubEnv("LINKYO_ANALYTICS", "on");
+    expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true }));
+  });
+
+  it("give the contract e-mails the AGB the site shows with the same options (§ 312f BGB)", () => {
+    const t = emailTranslator("de", de);
+    for (const options of [{}, { statistics: true }, legalOptions()]) {
+      const blocks = contractTexts(t, "de", SITE, options);
+      expect(blocks.filter((block) => block.kind === "legal").at(-1)).toEqual({ kind: "legal", doc: agb(options) });
+    }
   });
 });

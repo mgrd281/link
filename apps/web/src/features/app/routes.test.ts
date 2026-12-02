@@ -10,6 +10,7 @@ import {
   DESIGN_TABS,
   designTabFrom,
   hasSectionPanel,
+  HELP_SWITCHES,
   helpFor,
   helpLink,
   INVITE_HREF,
@@ -224,6 +225,13 @@ describe("help for a screen (W-04)", () => {
       const slug = helpFor(path);
       expect(slug && isHelpSlug(slug), path).toBe(true);
     }
+  });
+
+  it("links an article that follows a switch only while the browser knows that switch is on (PLAN I-19)", () => {
+    // Build flags only: the counting switch is a server variable the dashboard cannot read.
+    expect(HELP_SWITCHES).not.toHaveProperty("statistics");
+    // Articles without a switch are linked whatever the switches say.
+    for (const path of ["/app", "/app/editor", "/app/analytics", "/app/settings/account"]) expect(helpFor(path, {}), path).toBe(helpFor(path));
   });
 
   it("links to the help page in the same language, with the article as its anchor", () => {

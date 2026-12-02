@@ -1,4 +1,4 @@
-import { helpHref, type HelpSlug } from "@/features/help/articles";
+import { articleListed, HELP_ARTICLES, helpHref, type HelpSlug, type HelpSwitches } from "@/features/help/articles";
 
 /*
  * The dashboard's places, in one table: the name each screen shows in the bars, the tab it belongs
@@ -206,8 +206,17 @@ const HELP_FOR: Readonly<Record<string, HelpSlug>> = {
   "/app/settings/account": "konto-loeschen",
 };
 
-export function helpFor(pathname: string): HelpSlug | undefined {
-  return HELP_FOR[pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname];
+/**
+ * The switches the dashboard's help links follow (`HelpArticle.requires`), as the browser can read them:
+ * build flags, never a server variable. An article whose switch is missing here is never linked from
+ * the dashboard; a feature whose article follows a switch adds that switch here.
+ */
+export const HELP_SWITCHES: HelpSwitches = {};
+
+export function helpFor(pathname: string, switches: HelpSwitches = HELP_SWITCHES): HelpSlug | undefined {
+  const slug = HELP_FOR[pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname];
+  const article = HELP_ARTICLES.find((entry) => entry.slug === slug);
+  return article && articleListed(article, switches) ? article.slug : undefined;
 }
 
 /**

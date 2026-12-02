@@ -1,3 +1,5 @@
+import type { SiteStateKey } from "@/features/marketing/pricing";
+
 /**
  * The help articles of /hilfe, as data. Each has a stable slug: it is the article's anchor on the
  * help page (`/de/hilfe#statistik`) and the name other places link to (the dashboard's help entry,
@@ -5,7 +7,8 @@
  * (`title`, `summary`, `body`: a list of paragraphs) in German, English and Arabic.
  *
  * Every article describes what the product does today. Something that is planned says so in its own
- * words ("geplant", "planned", "مخطط له").
+ * words ("geplant", "planned", "مخطط له"). An article about a part that only some builds have names the
+ * switch it follows (`requires`), and shows only where that part is on.
  */
 
 export const HELP_GROUPS = ["start", "page", "share", "account"] as const;
@@ -24,7 +27,18 @@ export interface HelpArticle {
    * which its `counting` paragraph stands, shown only while pages are counted.
    */
   counting?: "explains" | { after: number };
+  /**
+   * The switch the whole article follows (`siteState()[requires]`): the help page, its search and the
+   * dashboard's help links list it only while that switch is on. Paragraphs keep `counting`.
+   */
+  requires?: SiteStateKey;
 }
+
+/** The switches an article may follow, as one place knows them (missing: off). */
+export type HelpSwitches = Partial<Readonly<Record<SiteStateKey, boolean>>>;
+
+/** Whether a build with these switches lists the article: always, or while the switch it `requires` is on. */
+export const articleListed = (article: HelpArticle, switches: HelpSwitches): boolean => article.requires === undefined || switches[article.requires] === true;
 
 /** In reading order: getting started, the page, sharing and counting, the account and its data. */
 export const HELP_ARTICLES = [
