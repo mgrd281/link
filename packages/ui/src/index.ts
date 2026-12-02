@@ -24,6 +24,7 @@ export { DIRECTIONAL, ICON_GROUPS, ICON_MEANINGS, icons, isDirectional, MEDIA_TR
 export { Kbd } from "./kbd";
 export { KpiTile, sparklinePoints, type KpiDelta, type KpiTileProps } from "./kpi-tile";
 export { cn } from "./lib/cn";
+export { consoleSurface } from "./lib/console-surface";
 export { Menu, type MenuItem } from "./menu";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./segmented";
 export { Select, type SelectOption, type SelectProps } from "./select";

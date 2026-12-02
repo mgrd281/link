@@ -4,6 +4,7 @@ import { AlertDialog } from "radix-ui";
 import { useRef, type ReactNode } from "react";
 
 import { Button } from "./button";
+import { consoleSurface } from "./lib/console-surface";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -21,6 +22,12 @@ export interface ConfirmDialogProps {
   children?: ReactNode;
   /** Where focus goes when the dialog opens: Cancel (the safe choice), or the first field in `children`. */
   initialFocus?: "cancel" | "first-field";
+  /**
+   * The creator dashboard's black and grey (ADR 0062), on the dialog and its backdrop: for a dashboard route
+   * outside the dashboard's frame ("View my page", ADR 0098). Inside the frame it changes nothing; the team area
+   * never passes it.
+   */
+  console?: boolean | undefined;
 }
 
 /** Confirmation dialog. The only place where destructive buttons are filled (brand §7). */
@@ -37,6 +44,7 @@ export function ConfirmDialog({
   confirmDisabled = false,
   children,
   initialFocus = "cancel",
+  console: consoleOn = false,
 }: ConfirmDialogProps) {
   const content = useRef<HTMLDivElement>(null);
   // Where focus was when the dialog opened. It opens from state, not from an AlertDialog.Trigger, so
@@ -45,8 +53,9 @@ export function ConfirmDialog({
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="layer-modal fixed inset-0 bg-scrim motion-safe:animate-fade-in" />
+        <AlertDialog.Overlay {...consoleSurface(consoleOn)} className="layer-modal fixed inset-0 bg-scrim motion-safe:animate-fade-in" />
         <AlertDialog.Content
+          {...consoleSurface(consoleOn)}
           ref={content}
           // Radix focuses Cancel unless this handler prevents it; a dialog that asks for typing starts in its field.
           onOpenAutoFocus={(event) => {
