@@ -32,6 +32,8 @@ import { inPage } from "./validate";
 
 // Whether the clipboard can be read never changes while the page is open; the server can't know it.
 const never = () => () => undefined;
+/** The form's changes while the sheet slides away: none are taken (a photo that arrives late is not applied). */
+const closedForm = () => undefined;
 
 /**
  * Add anything from one sheet: paste a link (we recognise the platform and make the right block),
@@ -402,15 +404,16 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
         back={step ? { label: tEdit("back"), onBack: back } : undefined}
         // Hidden where the page shows beside the sheet: from desk in the dashboard, from xl in the team area.
         headerAction={step ? <PreviewButton className={inShell ? "desk:hidden" : "xl:hidden"} /> : undefined}
-        // The navigation row has room for one short word; the button's name stays "Add to page".
-        confirm={step ? { label: tEdit("addShort"), ariaLabel: tEdit("add"), onConfirm: save } : undefined}
+        // The navigation row has room for one short word; the button's name stays "Add to page". While photos are
+        // still being prepared, Add says it waits and does nothing (ADR 0096).
+        confirm={step ? { label: tEdit("addShort"), ariaLabel: tEdit("add"), onConfirm: save, busy: editor.busy } : undefined}
         footer={
           step ? (
             <>
               <Button variant="ghost" onClick={requestClose}>
                 {tEdit("cancel")}
               </Button>
-              <Button variant="primary" onClick={save}>
+              <Button variant="primary" loading={editor.busy} aria-disabled={editor.busy || undefined} onClick={save}>
                 {tEdit("add")}
               </Button>
             </>
@@ -422,7 +425,9 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
             <p role="status" className="rounded-md border border-line-strong bg-surface p-3 text-small empty:hidden">
               {spoken}
             </p>
-            <BlockEditorFields editor={{ ...editor, draft: editor.draft }} creating onSave={save} />
+            {/* While the sheet slides away the form is still shown but takes no change: a gallery's photos that arrive
+                then would put the block back into the preview (the sheet's closing stops their batch once it is gone). */}
+            <BlockEditorFields editor={{ ...editor, draft: editor.draft, ...(addOpen ? {} : { change: closedForm }) }} creating onSave={save} />
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6">

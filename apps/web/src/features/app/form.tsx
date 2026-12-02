@@ -398,6 +398,11 @@ export interface RepeaterFold<T> {
    * with a problem opens and stays open.
    */
   attempt?: number;
+  /**
+   * Opens one item and puts focus in its first field, once for each new `seq` (the gallery's "Add descriptions"
+   * opens the first photo without one, at its description).
+   */
+  show?: { index: number; seq: number } | undefined;
 }
 
 /** Where focus goes once the list has its new items: the added item's first field, a row after a removal, the moved row's arrow, an opened row. */
@@ -408,6 +413,9 @@ type FocusRequest =
   | { kind: "open"; index: number };
 
 const noProblem = () => null;
+
+/** An item's first field: where focus goes when an item opens for the creator to fill in. */
+const FIRST_FIELD = "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)";
 
 /** The controls in a row's header, in their order: the toggle (folded lists only), up, down, remove. */
 function rowControls(row: Element | null | undefined) {
@@ -431,8 +439,9 @@ function reveal(element: Element) {
  * line, a problem line while folded) with up, down and remove; only the item the creator opened, the one just
  * added and the first one with a problem at the last failed save show their fields (the others are not mounted).
  * Focus follows the work: after Add the new item's first field, after a removal the next row's toggle (the
- * previous one for the last row), after a move the moved row's arrow. Below `fold.from` the markup is as without
- * `fold`. `limitNote` is said in place of the Add button once the list is full.
+ * previous one for the last row), after a move the moved row's arrow, and `fold.show` opens one item at its first
+ * field. Below `fold.from` the markup is as without `fold`. `limitNote` is said in place of the Add button once the
+ * list is full.
  */
 export function Repeater<T>({
   items,
@@ -468,6 +477,15 @@ export function Repeater<T>({
   // rendering, so the revealed item's fields are on the page when the editor focuses the first field to fix.
   const synced = fold ? syncFold(state, items, attempt, fold.problem ?? noProblem) : state;
   if (synced !== state) setState(synced);
+  // The form asks for one item to open at its first field ("Add descriptions"): taken in while rendering too, and
+  // focused once its fields are on the page.
+  const show = fold?.show;
+  const [shown, setShown] = useState<{ index: number; seq: number } | null>(null);
+  if (show && show.seq !== shown?.seq) {
+    setShown(show);
+    setState((current) => ({ ...current, opened: show.index }));
+  }
+  const focusedShow = useRef<number | null>(null);
   const folded = fold !== undefined && items.length >= fold.from;
   const open = fold ? openItems({ count: items.length, from: fold.from, opened: synced.opened, added: synced.added, revealed: synced.revealed }) : null;
 
@@ -478,7 +496,7 @@ export function Repeater<T>({
     focusNext.current = null;
     const rows = list.current?.children;
     if (request.kind === "add") {
-      const field = rows?.[request.index]?.querySelector<HTMLElement>("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)");
+      const field = rows?.[request.index]?.querySelector<HTMLElement>(FIRST_FIELD);
       if (!field) return;
       field.focus({ preventScroll: true });
       reveal(field);
@@ -497,6 +515,14 @@ export function Repeater<T>({
       if (header) reveal(header);
     }
   });
+  useEffect(() => {
+    if (!shown || shown.seq === focusedShow.current) return;
+    focusedShow.current = shown.seq;
+    const field = list.current?.children[shown.index]?.querySelector<HTMLElement>(FIRST_FIELD);
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    reveal(field);
+  }, [shown]);
 
   /** A change the list makes itself: its open items move with it, and focus goes where `request` says. */
   const change = (next: T[], moveOpen: ((open: number | null) => number | null) | null, request: FocusRequest | null, added: number | null = null) => {

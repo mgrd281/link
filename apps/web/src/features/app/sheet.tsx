@@ -215,9 +215,10 @@ export function Sheet({
   headerAction?: ReactNode;
   /**
    * The confirming action of the phone's navigation row ("Save", "Add"). A short `label` fits the row;
-   * `ariaLabel` then keeps the full name ("Add to page"), so the visible word is part of it.
+   * `ariaLabel` then keeps the full name ("Add to page"), so the visible word is part of it. While `busy`
+   * (photos still being prepared) it shows that it waits, stays focusable, and does nothing.
    */
-  confirm?: { label: string; ariaLabel?: string | undefined; onConfirm: () => void } | undefined;
+  confirm?: { label: string; ariaLabel?: string | undefined; onConfirm: () => void; busy?: boolean | undefined } | undefined;
   /** The cancelling action of the phone's navigation row. Without it, the row's start just closes the sheet. */
   cancel?: { label: string; onCancel: () => void } | undefined;
   /** Which screen of the sheet is showing; when it changes, the new one slides in. */
@@ -324,7 +325,17 @@ export function Sheet({
                   </Dialog.Close>
                 )}
                 <Dialog.Title className="line-clamp-2 text-center text-body font-semibold text-balance lg:flex-1 lg:self-center lg:text-start lg:text-h3">{title}</Dialog.Title>
-                <Button variant="primary" size="sm" className="justify-self-end lg:hidden" aria-label={confirm.ariaLabel} onClick={confirm.onConfirm}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="justify-self-end lg:hidden"
+                  aria-label={confirm.ariaLabel}
+                  loading={confirm.busy}
+                  aria-disabled={confirm.busy ? true : undefined}
+                  onClick={() => {
+                    if (!confirm.busy) confirm.onConfirm();
+                  }}
+                >
                   {confirm.label}
                 </Button>
                 {close}

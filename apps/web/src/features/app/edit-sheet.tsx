@@ -54,6 +54,7 @@ export function useShowRules<S extends Block | null>(editor: BlockEditor<S>): Bl
     errors,
     failedSaves: editor.failedSaves + tried,
     save: () => {
+      if (editor.busy) return false;
       if (showProblems(draft)) {
         setTries((current) => ({ key: draft.id, count: (current.key === draft.id ? current.count : 0) + 1 }));
         return false;
@@ -124,8 +125,9 @@ function EditForm({ source, creating, index, onDone }: { source: Block; creating
         besidePreview
         // Hidden where the page shows beside the sheet: from desk in the dashboard, from xl in the team area.
         headerAction={<PreviewButton className={inShell ? "desk:hidden" : "xl:hidden"} />}
-        // The navigation row has room for one short word; the button's name stays "Add to page".
-        confirm={creating ? { label: t("addShort"), ariaLabel: t("add"), onConfirm: save } : { label: t("save"), onConfirm: save }}
+        // The navigation row has room for one short word; the button's name stays "Add to page". While photos are
+        // still being prepared, Save says it waits and does nothing (ADR 0096).
+        confirm={creating ? { label: t("addShort"), ariaLabel: t("add"), onConfirm: save, busy: editor.busy } : { label: t("save"), onConfirm: save, busy: editor.busy }}
         cancel={{ label: t("cancel"), onCancel: close }}
         footer={
           <>
@@ -137,7 +139,7 @@ function EditForm({ source, creating, index, onDone }: { source: Block; creating
             <Button variant="ghost" onClick={close}>
               {t("cancel")}
             </Button>
-            <Button variant="primary" onClick={save}>
+            <Button variant="primary" loading={editor.busy} aria-disabled={editor.busy || undefined} onClick={save}>
               {creating ? t("add") : t("save")}
             </Button>
           </>

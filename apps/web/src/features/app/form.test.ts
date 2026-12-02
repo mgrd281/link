@@ -125,6 +125,24 @@ describe("a folded Repeater (from fold.from items)", () => {
   });
 });
 
+describe("a folded Repeater asked to show one item (the gallery's Add descriptions)", () => {
+  it("opens that item, and only that one, with its fields on the page", () => {
+    const markup = repeater(names(8), 100, { fold: { from: FOLD_FROM, show: { index: 3, seq: 1 } } });
+    expect(markup.match(/aria-expanded="true"/g)).toHaveLength(1);
+    expect(markup.match(/aria-expanded="false"/g)).toHaveLength(7);
+    const row = markup.split(/<li\b(?!ne)/)[4] ?? "";
+    expect(row).toContain('aria-expanded="true"');
+    expect(row).toContain("aria-controls");
+    expect(row).toContain('value="Stadt 4"');
+    expect(markup.match(/<input/g)).toHaveLength(1);
+  });
+
+  it("changes nothing below the fold, where every item is open", () => {
+    const shown = repeater(names(3), 100, { fold: { from: FOLD_FROM, show: { index: 1, seq: 1 } } });
+    expect(shown).toBe(repeater(names(3), 100, { fold: { from: FOLD_FROM } }));
+  });
+});
+
 describe("the limit note", () => {
   it("takes the Add button's place once the list is full", () => {
     const full = repeater(names(3), 3, { limitNote: "Dieser Block ist voll." });

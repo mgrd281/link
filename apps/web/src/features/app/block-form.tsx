@@ -35,6 +35,7 @@ import { STORE_NAMES } from "@/features/directions/shared/stores";
 
 import { ChipsInput } from "./chips-input";
 import { FormSection, ImageInput, Repeater, SelectField, SwitchRow, TextArea, TextInput, UrlInput } from "./form";
+import { GalleryFields } from "./gallery-fields";
 import { fetchLinkMetadata, installCommand } from "./metadata";
 import { ProjectForm } from "./project-form";
 import { ReachInput } from "./reach-input";
@@ -154,6 +155,7 @@ export function BlockForm({
   errors,
   creating = false,
   attempt = 0,
+  onBusy,
 }: {
   block: Block;
   onChange: (block: Block) => void;
@@ -161,6 +163,8 @@ export function BlockForm({
   creating?: boolean;
   /** The editor's failed saves (`editor.failedSaves`): a long list opens its first item to fix after each one. */
   attempt?: number;
+  /** Told while photos are being prepared (`editor.setBusy`), so Save waits for them (ADR 0096). */
+  onBusy?: ((busy: boolean) => void) | undefined;
 }) {
   const t = useTranslations("app.fields");
   const tErr = useTranslations("app.errors");
@@ -297,22 +301,9 @@ export function BlockForm({
       );
       break;
     case "gallery":
-      fields = (
-        <>
-          <TextInput label={t("titleOptional")} value={block.title ?? ""} onValue={(title) => set(block, { title: title || undefined })} maxLength={80} />
-          <FormSection title={t("photos")} description={err("images") ?? t("photosHint", { max: MAX_GALLERY_IMAGES })}>
-            <Repeater<BlockOf<"gallery">["images"][number]>
-              items={block.images}
-              onItems={(images) => set(block, { images })}
-              make={() => noImage}
-              max={MAX_GALLERY_IMAGES}
-              itemLabel={(_, index) => t("photoN", { n: index + 1 })}
-              addLabel={t("addPhoto")}
-              render={(image, update, index) => <ImageInput label={t("photoN", { n: index + 1 })} image={image} onImage={(next) => update(next ?? noImage)} error={err(`images.${index}.src`)} />}
-            />
-          </FormSection>
-        </>
-      );
+      // Many photos at once, applied one by one to the latest draft while Save waits (ADR 0096). Keyed by the block:
+      // another gallery (the Add sheet's next form) starts without the last one's batch.
+      fields = <GalleryFields key={block.id} block={block} onChange={onChange} err={err} onBusy={onBusy} attempt={attempt} />;
       break;
     case "video":
       fields = (
