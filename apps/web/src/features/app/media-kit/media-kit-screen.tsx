@@ -13,6 +13,7 @@ import { ContactGroup } from "./contact-group";
 import { IntroGroup } from "./intro-group";
 import type { KitMessages } from "./kit-messages";
 import { KitMessagesContext, KitPreviewAside, KitPreviewButton, type KitFocus } from "./kit-preview";
+import { useKitHidden } from "./moderation";
 import { OfferList } from "./offer-list";
 import { OfferSheet, type OfferEditing } from "./offer-sheet";
 import { QuotesRow } from "./quotes-row";
@@ -49,6 +50,8 @@ export function MediaKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
   const t = useTranslations("app");
   const [focus, setFocus] = useState<KitFocus | undefined>(undefined);
   const [open, setOpen] = useState<Open | null>(null);
+  // The team's decision on the kit (`my_moderation()`), asked once for the groups that say whether brands can open it.
+  const hidden = useKitHidden();
   const show = (next: Open, section: KitFocus["section"]) => {
     setOpen(next);
     setFocus({ section });
@@ -70,9 +73,9 @@ export function MediaKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
         }
       >
         <ColumnGroups>
-          <KitStatusGroup onUpdateNumbers={() => show({ sheet: "update" }, "reach")} />
-          <KitAddressGroup />
-          <KitOnPageGroup />
+          <KitStatusGroup hidden={hidden} onUpdateNumbers={() => show({ sheet: "update" }, "reach")} />
+          <KitAddressGroup hidden={hidden} />
+          <KitOnPageGroup hidden={hidden} />
           <IntroGroup onFocus={setFocus} />
           <ReachList onEdit={(editing) => show({ sheet: "reach", editing }, "reach")} onUpdate={() => show({ sheet: "update" }, "reach")} />
           <div className="break-before-column">

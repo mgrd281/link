@@ -60,7 +60,10 @@ export function paperStyle(config: CreatorThemeConfig, locale: KitLocale, addres
     `{content:${content};font-size:${String(tokens.print.type.footer.size)}pt;font-family:${paper.cssVars["--creator-font-body"] ?? paper.pairing.body.stack};color:${paper.palette.fgMuted}}`;
   const [start, end] = locale === "ar" ? (["right", "left"] as const) : (["left", "right"] as const);
   const where = address !== undefined && PRINTABLE_ADDRESS.test(address) ? `@bottom-${start}${box(`"${address}"`)}` : "";
-  const count = `@bottom-${end}${box(`counter(page) " / " counter(pages)`)}`;
+  // The count reads left to right in every language ("1 / 2"): in Arabic the page context's rtl would draw "2 / 1"
+  // (the spaced slash is neutral between two numbers), so a left-to-right isolate holds it.
+  const figures = `counter(page) " / " counter(pages)`;
+  const count = `@bottom-${end}${box(locale === "ar" ? `"\\2066" ${figures} "\\2069"` : figures)}`;
   const page = `@page{size:A4;margin:${String(m.top)}mm ${String(m.end)}mm;${where}${count}}`;
   // The size is a print token (points), written into the print sheet.
   const type = `html{font-size:${String(tokens.print.type.letterBodyMin.size)}pt}`;

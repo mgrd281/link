@@ -64,6 +64,18 @@ export function toggleWork(chosen: readonly MediaKitWork[], ref: MediaKitWork): 
 }
 
 /**
+ * What "Choose from my page" saves: the ticked references in the order they were ticked, then the stored ones the
+ * sheet could not offer (a block switched off or out of its schedule for now: they come back with their block, as
+ * when a tile is moved), eight at most, the ticked ones first. A reference whose block is gone is dropped.
+ */
+export function savedWork(page: KitPage, chosen: readonly MediaKitWork[], now: Date = new Date()): MediaKitWork[] {
+  const offered = new Set(workChoices(page, now).map((choice) => workRefKey(choice.ref)));
+  const ids = new Set(page.blocks.map((block) => block.id));
+  const resting = (page.profile.mediaKit?.work ?? []).filter((ref) => !offered.has(workRefKey(ref)) && ids.has(ref.block));
+  return [...chosen, ...resting].slice(0, MEDIA_KIT_LIMITS.work);
+}
+
+/**
  * The kit's stored references with one tile moved by one place among the tiles shown. References that make no tile
  * now (a block switched off or out of its schedule) keep their places: they come back with their block.
  */

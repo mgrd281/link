@@ -206,7 +206,7 @@ describe("the media kit's page", () => {
 
   it("the public kit names nothing as missing; the prepared kit names what its person adds", () => {
     expect(render("en", "public")).not.toContain("Still to add");
-    expect(text(/<div data-kit-invite[^>]*>(.*?)<\/div>/.exec(render("en", "preview"))?.[1] ?? "")).toBe("Still to add once you take overSubscribers on YouTubeAudience factsServices and rates");
+    expect(text(/<div data-kit-invite[^>]*>(.*?)<\/div>/.exec(render("en", "preview"))?.[1] ?? "")).toBe("Still to add once you claim this pageSubscribers on YouTubeAudience factsServices and rates");
   });
 
   it("the sample kit at every limit draws every part, prices with their one caption", () => {

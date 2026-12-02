@@ -12,11 +12,15 @@ reach them, in the page's own look, phone first, and a real A4 PDF from the brow
 ## Rules that never bend
 
 - **Every number is the creator's own.** Linkyo never computes, estimates, totals or fills in a figure: no sum of
-  followers, no number derived by subtraction, no number from a platform API, no sample number on a real kit. "Take
-  from my page" adds accounts without numbers. An account without its number is shown only to its owner.
+  followers, no number derived by subtraction, no number from a platform API, no sample number on a real kit. "Import
+  accounts from my page" adds accounts without numbers. An account without its number is shown only to its owner.
 - **Each number links to where it can be checked** (the account's profile address; the editor asks for it before it
   takes a number: `mediaKit.urlForNumber`), carries an "as of" date (`reachAsOf`, set by the editor whenever a number
-  changes) and is labelled as the creator's figure (the disclaimer).
+  changes) and is labelled as the creator's figure (the disclaimer, which promises a link only for the numbers under
+  "Reach": the cover's headline numbers and the audience never link).
+- **"Public" only where brands can open it** (`kitLive`: `isKitOn`, the routes' own rule, and not hidden by the team).
+  The dashboard hands out the kit's address (Copy, Share, QR, "Open", the Home door's line, the PDF's footer) only
+  then: a link that answers "not found" is never handed out, and a button to a kit that is off gets "Hide the button".
 - **Off until its owner switches it on.** A handover drops `on` (`forClaim`), an import keeps the page's own switch
   (`importedKit`), AI drafts and proposals never touch the kit (`withSettings`). Never add a path that sets `on`.
 - **Private by default:** never indexed, not in the sitemap, no cookies, nothing loaded from elsewhere, no view counted
@@ -118,12 +122,18 @@ language's two lines to `KitNotFound` (`features/creator/kit-not-found.tsx`, loa
   `offer-list.tsx` + `offer-sheet.tsx`, `quotes-row.tsx`, `contact-group.tsx`.
 - Sheets use `KitSheet` (`kit-sheet.tsx`: discard question, the kit beside it, error summary, first invalid field
   focused, Enter saves) and show their draft live (`useKitDraft` → `setProfileDraft`). Lists use `KitItemRow` and
-  `useKitEntries` (`kit-list.tsx`: ⋯ menu to move and remove, Undo in the toast).
-- Typed values are read, never guessed (`parse-count.ts`): counts ("83.1K", "83.117", Arabic digits; "83.1" refused),
+  `useKitEntries` (`kit-list.tsx`: ⋯ menu to move and remove, Undo in the toast). A move is announced
+  (`useAnnounceMove`, the page editor's words); a removal through the ⋯ menu moves focus on (`focusAfterRemoval`);
+  a row's ⋯ is named so that two rows never share a name (accounts: handle and platform).
+- Typed values are read, never guessed (`parse-count.ts`): counts ("83.1K", "83.117", Arabic digits; "83.1" and, with a
+  unit, a three-digit fraction such as "1.500 Tsd." refused),
   amounts, shares (tenths, 0–100), years (1950–2100). Checks in `validate-kit.ts` (the schema's problems through
   `zodFieldErrors`; keys `mediaKit.*` resolve under `app.mediaKit.errors`).
 - The preview speaks the **page's** language: `KitWords` nests a provider with `kitMessages`. A word the renderer starts
-  reading joins `KIT_MESSAGE_PATHS` (`kit-messages.ts`); `kit-preview.test.ts` fails on any MISSING_MESSAGE.
+  reading joins `KIT_MESSAGE_PATHS` (`kit-messages.ts`); `kit-preview.test.ts` fails on any MISSING_MESSAGE. A dashboard
+  sentence that quotes the kit wraps its words in a `<page>` tag and draws them with `pagePart` (`t.rich`): the page's
+  `lang` and `dir` (WCAG 3.1.2). A preview that follows typing ("Shown as …") is a field's `note`, never its live
+  message.
 
 ## Checklists
 

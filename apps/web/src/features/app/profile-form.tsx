@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 
 import { libraryClip } from "@/features/creator/motion-library";
 
-import { Disclosure } from "./disclosure";
+import { Disclosure, focusFirstInvalid } from "./disclosure";
 import { ImageInput, SelectField, TextArea, TextInput } from "./form";
 import { MotionPicker } from "./motion-picker";
 import { PreviewButton } from "./preview";
@@ -177,19 +177,6 @@ export function useProfileDraft() {
   };
 }
 
-/** Focuses the first field that needs fixing, opening "More for the header" first when it is in there. */
-function focusFirstInvalid() {
-  const field = document.querySelector<HTMLElement>("[role=dialog] [aria-invalid=true]");
-  if (!field) return;
-  const folded = field.closest("[inert]")?.parentElement;
-  if (!folded?.id) {
-    field.focus();
-    return;
-  }
-  document.querySelector<HTMLButtonElement>(`[aria-controls="${CSS.escape(folded.id)}"]`)?.click();
-  requestAnimationFrame(() => field.focus());
-}
-
 /** Profile in a sheet (from the page editor, the home checklist and Settings). */
 export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("app.profile");
@@ -199,7 +186,8 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   const inShell = useShellChrome();
   const [discard, setDiscard] = useState(false);
   const [failedSaves, setFailedSaves] = useState(0);
-  // After a save that needs fixes, the first field to fix takes focus once it shows its error.
+  // After a save that needs fixes, the first field to fix takes focus once it shows its error, opening "More for the
+  // header" first when it is in there.
   useEffect(() => {
     if (failedSaves > 0) focusFirstInvalid();
   }, [failedSaves]);

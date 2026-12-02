@@ -11,6 +11,12 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   /** Visually hide the label (it stays available to screen readers). */
   hideLabel?: boolean | undefined;
   hint?: ReactNode;
+  /**
+   * A line under the field that follows what is typed ("Shown as 83.1K"). It is part of the field's description,
+   * read when the field is focused, but it sits outside the live message, so it is not read out on every keystroke.
+   * An error takes its place.
+   */
+  note?: ReactNode;
   /** Error message. Says what happened and how to fix it (brand §2). */
   error?: string | undefined;
   icon?: LucideIcon | undefined;
@@ -34,13 +40,16 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
 }
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, hideLabel = false, hint, error, icon, leading, trailing, ltr = false, size = "md", variant = "outline", live = false, className, id, disabled, ...props },
+  { label, hideLabel = false, hint, note, error, icon, leading, trailing, ltr = false, size = "md", variant = "outline", live = false, className, id, disabled, ...props },
   ref,
 ) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const messageId = `${inputId}-message`;
   const hasMessage = live || hint !== undefined || error !== undefined;
+  const noteId = `${inputId}-note`;
+  const showNote = note !== undefined && note !== null && !error;
+  const describedBy = [hasMessage ? messageId : null, showNote ? noteId : null].filter(Boolean).join(" ") || undefined;
   // Free text runs in its own direction: a German name on an Arabic page reads left to right, with its
   // full stop at the end. An empty field follows the page (placeholder and caret on the page's side).
   // Left-to-right boxes, and dates, times and numbers (the browser lays those out), keep their direction.
@@ -80,7 +89,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           id={inputId}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
-          aria-describedby={hasMessage ? messageId : undefined}
+          aria-describedby={describedBy}
           dir={textDir}
           className="h-full min-w-0 flex-1 bg-transparent text-start text-inherit outline-none placeholder:text-fg-tertiary disabled:cursor-not-allowed"
           {...props}
@@ -100,6 +109,11 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
             <span className="block font-regular text-fg-secondary">{hint}</span>
           ) : null}
         </div>
+      ) : null}
+      {showNote ? (
+        <p id={noteId} className="text-small font-regular text-fg-secondary">
+          {note}
+        </p>
       ) : null}
     </div>
   );

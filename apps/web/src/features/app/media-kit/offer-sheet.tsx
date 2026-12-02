@@ -14,6 +14,7 @@ import type { FieldErrors } from "../validate";
 
 import { PageWords } from "./kit-preview";
 import { isolated, newKitId, useKitEntries, withEntry } from "./kit-list";
+import { pagePart } from "./kit-words";
 import { KitSheet, useKitDraft } from "./kit-sheet";
 import { parseAmount } from "./parse-count";
 import { useFocusFirstError, useKitErrorText } from "./reach-sheet";
@@ -105,8 +106,9 @@ export function OfferSheet({ editing, onDone }: { editing: OfferEditing; onDone:
           {(words) => (
             <TextInput
               label={t("amount")}
-              // How the kit will write it, in the page's own language: "ab 1.200 €" on a German page.
-              hint={amount === undefined ? undefined : t("amountHint", { price: isolated(words("offer.from", { price: price(amount, currency, doc.profile.locale) })) })}
+              // How the kit will write it, in the page's own language and marked with it: "ab 1.200 €" on a German page.
+              // A note, not the live message: read with the field, not on every keystroke.
+              note={amount === undefined ? undefined : t.rich("amountHint", { price: words("offer.from", { price: price(amount, currency, doc.profile.locale) }), page: pagePart(doc.profile.locale) })}
               value={draft.amount}
               onValue={(typed) => set({ amount: typed })}
               leading={currencySign(currency, locale)}

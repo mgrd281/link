@@ -57,3 +57,20 @@ export function Disclosure({
     </div>
   );
 }
+
+/**
+ * After a save that needs fixes: focus on the open sheet's first field to fix, opening the `Disclosure` it is folded
+ * into first (closed, its content is inert: the field could take no focus, and its error would be neither seen nor
+ * heard). The content's wrapper carries the id the trigger controls.
+ */
+export function focusFirstInvalid() {
+  const field = document.querySelector<HTMLElement>("[role=dialog] [aria-invalid=true]");
+  if (!field) return;
+  const folded = field.closest("[inert]")?.parentElement;
+  if (!folded?.id) {
+    field.focus();
+    return;
+  }
+  document.querySelector<HTMLButtonElement>(`[aria-controls="${CSS.escape(folded.id)}"]`)?.click();
+  requestAnimationFrame(() => field.focus());
+}

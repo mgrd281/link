@@ -1,5 +1,6 @@
 "use client";
 
+import { isKitOn } from "@linkyo/blocks/media-kit";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Button, Icon } from "@linkyo/ui";
 import { Pencil } from "lucide-react";
@@ -26,7 +27,8 @@ import type { KitMessages } from "./kit-messages";
  * with "Done", back where the owner came from, and what this is. No Share: this address is the dashboard's.
  *
  * The kit's way back leads to the page: the public page of a real account, the owner's own view of it in the demo.
- * Real accounts print the kit's public address; the demo has none to print.
+ * Real accounts print the kit's public address while it answers (`isKitOn`); a kit that is off or on a paused page,
+ * and the demo, print none: a PDF never carries an address that leads to "not found".
  */
 export function OwnerKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
   const t = useTranslations("app");
@@ -34,7 +36,7 @@ export function OwnerKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
   const { previewPage, doc, account, site } = useSite();
   const pageLocale = previewPage.profile.locale;
   const theme = useMemo(() => resolveCreatorTheme(doc.theme, { rtlScript: pageLocale === "ar" }), [doc.theme, pageLocale]);
-  const address = accountStore.demo ? undefined : kitAddress(account.username);
+  const address = !accountStore.demo && isKitOn(doc.profile) ? kitAddress(account.username) : undefined;
   const paper = useMemo(() => paperStyle(doc.theme, pageLocale, address), [doc.theme, pageLocale, address]);
   const base = accountStore.demo ? `/${locale}/app/preview` : pageUrl(account.username);
   // Read once: this screen only renders in the browser (behind AppGate's splash).

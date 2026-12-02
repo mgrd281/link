@@ -72,6 +72,9 @@ describe("paperStyle", () => {
     const css = paperStyle({ template: "daylight" }, "ar", ADDRESS);
     expect(box(css, "bottom-right")).toContain(`content:"${ADDRESS}"`);
     expect(box(css, "bottom-left")).toContain("counter(page)");
+    // The count reads "1 / 2", left to right, inside the page context's rtl.
+    expect(box(css, "bottom-left")).toContain('content:"\\2066" counter(page) " / " counter(pages) "\\2069"');
+    expect(box(paperStyle({ template: "daylight" }, "en", ADDRESS), "bottom-right")).toContain('content:counter(page) " / " counter(pages);');
     // In the Arabic companion's face first.
     expect(box(css, "bottom-left")).toContain(resolveCreatorTheme({ template: "daylight" }, { rtlScript: true }).cssVars["--creator-font-body"] ?? "?");
   });

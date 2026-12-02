@@ -1,7 +1,7 @@
 "use client";
 
 import type { MediaKit } from "@linkyo/blocks";
-import { kitStale } from "@linkyo/blocks/rules";
+import { isKitOn, kitStale } from "@linkyo/blocks/rules";
 import { FileUser } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -19,9 +19,10 @@ export const kitStarted = (kit: MediaKit | undefined): boolean => kit !== undefi
 
 /**
  * The door to the media kit's editor (ADR 0095) from Home and from Settings › Your page, the ways in on phones
- * (where there is no rail). Its value says whether brands can open the kit ("Public", "On" in the demo, which has no
- * public page, or "Off"). On Home it also says what to do or where the kit is: numbers older than 90 days ask to be
- * updated, a public kit names its address.
+ * (where there is no rail). Its value says whether brands can open the kit ("Public": switched on and the page not
+ * paused, `isKitOn`; "On" in the demo, which has no public page, and on a paused page; or "Off"). On Home it also says
+ * what to do or where the kit is: numbers older than 90 days ask to be updated, a public kit names its address. A kit
+ * the team hid is known only to the editor (`my_moderation()`, asked there, not on every Home visit).
  */
 export function KitDoor({ place }: { place: "home" | "settings" }) {
   const t = useTranslations("app");
@@ -30,10 +31,11 @@ export function KitDoor({ place }: { place: "home" | "settings" }) {
   const kit = doc.profile.mediaKit;
   const on = kit?.on === true;
   const real = !accountStore.demo;
-  const state = on ? t(real ? "mediaKit.status.public" : "mediaKit.status.on") : t("mediaKit.status.off");
+  const open = real && isKitOn(doc.profile);
+  const state = on ? t(open ? "mediaKit.status.public" : "mediaKit.status.on") : t("mediaKit.status.off");
   if (place === "settings") return <ListRow icon={FileUser} title={t("nav.mediaKit")} value={state} href={MEDIA_KIT_HREF} />;
   const staleDate = kitStale(kit) && kit?.reachAsOf ? kitDate(kit.reachAsOf, locale, "long") : null;
-  const address = on && real && !staleDate;
+  const address = open && !staleDate;
   return (
     <ListRow
       icon={FileUser}
@@ -41,7 +43,7 @@ export function KitDoor({ place }: { place: "home" | "settings" }) {
       value={state}
       subtitle={staleDate ? t("mediaKit.status.stale", { date: staleDate }) : address ? kitAddress(account.username) : undefined}
       {...(address ? { subtitleDir: "ltr" as const } : {})}
-      subtitleWrap={Boolean(staleDate)}
+      subtitleWrap={Boolean(staleDate) || address}
       href={MEDIA_KIT_HREF}
     />
   );

@@ -82,7 +82,7 @@ export function CollabsList({ onEdit }: { onEdit: (editing: CollabEditing) => vo
           first={index === 0}
           last={index === entries.length - 1}
           onEdit={() => onEdit({ kind: "edit", id: collab.id })}
-          onMove={(delta) => move(index, delta)}
+          onMove={(delta) => move(index, delta, collab.brand)}
           onRemove={() => remove(collab, t("collabs.removed", { name: isolated(collab.brand) }))}
         />
       ))}

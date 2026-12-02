@@ -7,7 +7,7 @@ import { Fragment, type ReactNode } from "react";
 import { displayStyle, pageSide } from "@/features/directions/poster/styles";
 import { PlatformGlyph, platformName } from "@/features/directions/shared/creator-kit";
 
-import { compact, compactParts, figureRuns, type KitLocale } from "./format";
+import { compact, COMPACT_FROM, compactParts, figureRuns, type KitLocale } from "./format";
 import { REACH_SIDE_BY_SIDE, type ReachView } from "./view";
 
 /** A reach figure: the creator's display face, large; on paper one size. */
@@ -103,7 +103,11 @@ function ReachCell({ account, locale }: { account: MediaKitReach; locale: KitLoc
       <span className="mt-2 text-small font-medium print:mt-1">
         {t(`metric.${account.metric}`)}
         {/* The dot stays with the metric before it (a no-break space): a narrow cell wraps after it, never before. */}
-        {account.extra ? <span className="text-creator-fg-muted">{`\u00A0· ${t(`extra.${account.extra.metric}`, { value: compact(account.extra.value, locale, thousands) })}`}</span> : null}
+        {/* `count` picks the Arabic noun's form after a figure written exactly ("4,350 إعجابًا"); a short one ends in its unit
+            ("2.5 مليون إعجاب"), read as a round hundred. German and English ignore it. */}
+        {account.extra ? (
+          <span className="text-creator-fg-muted">{`\u00A0· ${t(`extra.${account.extra.metric}`, { value: compact(account.extra.value, locale, thousands), count: account.extra.value < COMPACT_FROM ? account.extra.value : 100 })}`}</span>
+        ) : null}
       </span>
       {account.note ? (
         <span dir="auto" className={cn(pageSide, "mt-1 text-caption text-creator-fg-muted")}>

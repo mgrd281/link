@@ -1,6 +1,6 @@
 import { mediaKitCollabSchema, mediaKitOfferSchema, mediaKitReachSchema, type MediaKitAudience, type MediaKitCollab, type MediaKitOffer, type MediaKitReach } from "@linkyo/blocks";
 import { hasAudience } from "@linkyo/blocks/media-kit";
-import { AGE_BANDS, defaultMetric, isKitEmail, type MEDIA_KIT_EXTRAS, type MediaKitMetric, type MediaKitPlatform } from "@linkyo/blocks/rules";
+import { AGE_BANDS, defaultMetric, isKitEmail, MEDIA_KIT_LIMITS, type MEDIA_KIT_EXTRAS, type MediaKitMetric, type MediaKitPlatform } from "@linkyo/blocks/rules";
 import type { z } from "zod";
 
 import { zodFieldErrors, type FieldErrors } from "../validate";
@@ -39,6 +39,15 @@ export function withAt(platform: MediaKitPlatform, handle: string): string {
   const trimmed = handle.trim();
   if (trimmed === "" || !AT_PLATFORMS.has(platform) || trimmed.startsWith("@")) return trimmed;
   return `@${trimmed}`;
+}
+
+/**
+ * The longest handle its field takes: one less once it holds a bare name the sheet will add the "@" to (the stored
+ * form counts it). Empty, the full limit, so a pasted "@name" of the full length is not cut short.
+ */
+export function handleMax(platform: MediaKitPlatform, handle: string): number {
+  const trimmed = handle.trim();
+  return AT_PLATFORMS.has(platform) && trimmed !== "" && !trimmed.startsWith("@") ? MEDIA_KIT_LIMITS.handle - 1 : MEDIA_KIT_LIMITS.handle;
 }
 
 /** A count as the sheet shows it to be edited: plain digits, never a rounded "83.1K". */
@@ -121,7 +130,8 @@ export const validateReach = (draft: ReachDraft): FieldErrors | null => reachFro
 
 /**
  * A number typed in "Update numbers": the count it reads as (undefined: left empty), or the error to show. An
- * account without its profile address gets no number (the kit promises a way to check each one).
+ * account without its profile address (saved, or typed in the same form) gets no number: the kit promises a way to
+ * check each one.
  */
 export function updatedCount(typed: string, account: Pick<MediaKitReach, "url">): { value: number | undefined } | { error: string } {
   const trimmed = typed.trim();
@@ -130,6 +140,51 @@ export function updatedCount(typed: string, account: Pick<MediaKitReach, "url">)
   if (value === null) return { error: "mediaKit.count" };
   if (account.url === undefined) return { error: "mediaKit.urlForNumber" };
   return { value };
+}
+
+/** The fields of "Update numbers" by account id, as typed. */
+export type TypedNumbers = Record<string, { value: string; extra: string; url: string }>;
+
+/** "Update numbers" as it opens: each saved number as digits, the address empty (it shows only where none is saved). */
+export const typedNumbers = (accounts: readonly MediaKitReach[]): TypedNumbers =>
+  Object.fromEntries(
+    accounts.map((account) => [account.id, { value: account.value === undefined ? "" : String(account.value), extra: account.extra === undefined ? "" : String(account.extra.value), url: "" }]),
+  );
+
+/**
+ * The accounts with their numbers as the sheet's fields make them, and the errors by field ("<id>.value",
+ * "<id>.extra", "<id>.url"). Null accounts while any field is in error. An account saved without its profile takes
+ * the address here, so it can be given a number in the same save (the kit links each one); a number without it is
+ * said at the address, the field that fixes it.
+ */
+export function updatedReach(accounts: readonly MediaKitReach[], typed: TypedNumbers): { reach: MediaKitReach[] | null; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const reach = accounts.map((account): MediaKitReach => {
+    const fields = typed[account.id];
+    if (!fields) return account;
+    const typedUrl = account.url === undefined ? fields.url.trim() : "";
+    const url = account.url ?? (typedUrl === "" ? undefined : typedUrl);
+    // The schema's own rule for a profile (http(s), at most 2048): a "mailto:" reads as "check the address".
+    if (account.url === undefined && url !== undefined && !mediaKitReachSchema.shape.url.safeParse(url).success) errors[`${account.id}.url`] = "url";
+    const value = updatedCount(fields.value, { url });
+    const extra = account.extra ? updatedCount(fields.extra, { url }) : { value: undefined };
+    for (const [key, counted] of [
+      ["value", value],
+      ["extra", extra],
+    ] as const) {
+      if (!("error" in counted)) continue;
+      if (counted.error === "mediaKit.urlForNumber") errors[`${account.id}.url`] ??= counted.error;
+      else errors[`${account.id}.${key}`] = counted.error;
+    }
+    const { value: _value, extra: _extra, url: _url, ...rest } = account;
+    return {
+      ...rest,
+      ...(url === undefined ? {} : { url }),
+      ...("value" in value && value.value !== undefined ? { value: value.value } : {}),
+      ...(account.extra && "value" in extra && extra.value !== undefined ? { extra: { metric: account.extra.metric, value: extra.value } } : {}),
+    };
+  });
+  return { reach: Object.keys(errors).length > 0 ? null : reach, errors };
 }
 
 /** The business e-mail as typed: fine when empty (the page's own is used) or well formed; else the error to show. */

@@ -14,7 +14,10 @@ import { enterDemoCode } from "./auth";
  * own language, ⌘Z, "Update numbers", Arabic, axe in light and dark, the console's colours, and the owner's full
  * view on a dark template with its paper palette. P7: the introduction, collaborations taken from the page (moved,
  * removed and back with Undo), services with a price and how VAT is noted (the kit's caption only then), the audience
- * and its bars, the work checklist and its cap of eight, the Home and Settings doors, and Arabic.
+ * and its bars, the work checklist and its cap of eight, the Home and Settings doors, and Arabic. Review fixes: focus
+ * after a removal and after the audience's rows change, moves said out loud, accounts named by their platform, a badly
+ * formed e-mail kept while another field is written, a language added only with its button, the work's place in the
+ * checkbox's name, an error folded into "More options", and the full view's own title.
  */
 
 const MESSAGES = { de, en, ar } as const;
@@ -117,6 +120,10 @@ async function preview(page: Page, isMobile: boolean, locale: Locale = "en"): Pr
   await page.locator("#main header").getByRole("button", { name: MESSAGES[locale].app.preview.show }).click();
   return page.getByRole("dialog", { name: label }).locator("[data-kit-preview]");
 }
+/** What the dashboard's polite live region for moves, undo and redo says (visually hidden; "Saved" has its own). */
+const announced = (page: Page, text: RegExp) => page.locator("p[role=status].sr-only").filter({ hasText: text });
+/** "More for @mila.aurel (Instagram)": a reach account's ⋯ button, by its handle and platform (isolated in the name). */
+const accountMore = (page: Page, platform: string) => page.locator("#main").getByRole("button", { name: new RegExp(`^More for \u2068?@mila\\.aurel \\(${platform}\\)\u2069?$`) });
 /** "15 January 2026" as the kit writes a day in English (en-GB, Berlin). */
 const longDate = (day: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", day: "numeric", month: "long", year: "numeric" }).format(day);
 
@@ -178,6 +185,17 @@ test.describe("the media kit's editor (ADR 0095)", () => {
     await expect(sheet.getByLabel(k.reach.value, { exact: true })).toBeFocused();
     await sheet.getByLabel(k.reach.value, { exact: true }).fill("83.1K");
     await expect(sheet.getByText("Shown as 83.1K")).toBeVisible();
+    // An unreadable second number folded away under "More options": the save opens the fold and focuses the field.
+    const fold = sheet.getByRole("button", { name: m.app.fields.moreOptions });
+    await fold.click();
+    await sheet.getByLabel(k.reach.extraValue, { exact: true }).fill("1.2");
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await sheet.getByRole("button", { name: m.app.edit.save }).click();
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await expect(sheet.getByLabel(k.reach.extraValue, { exact: true })).toBeFocused();
+    await expect(sheet.getByText(k.errors.count)).toBeVisible();
+    await sheet.getByLabel(k.reach.extraValue, { exact: true }).fill("");
     await sheet.getByRole("button", { name: m.app.edit.save }).click();
     await expect(sheet).toBeHidden();
     await expect(accounts(page)).toHaveCount(1);
@@ -194,7 +212,8 @@ test.describe("the media kit's editor (ADR 0095)", () => {
     await expect(alert).toBeHidden();
     await on.click();
     await expect(on).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByText(k.status.published, { exact: true })).toBeVisible();
+    // The demo has no public page: "switched on", never "public".
+    await expect(page.getByText(k.status.switchedOn, { exact: true })).toBeVisible();
     await expect.poll(async () => (await storedKit(page))?.on).toBe(true);
 
     // 5. ⌘Z: one step back, and the kit is off again; ⇧⌘Z brings it back.
@@ -271,6 +290,45 @@ test.describe("the media kit's editor (ADR 0095)", () => {
     await expect.poll(async () => ((await storedKit(page))?.reach as { value?: number }[] | undefined)?.map((account) => account.value ?? null)).toEqual([null, null]);
   });
 
+  test("accounts: each ⋯ names its platform; a move is said; a removal hands focus to the next row", async ({ page }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: TWO_ACCOUNTS });
+    await page.goto("/en/app/media-kit");
+    // One handle on two platforms: two ⋯ buttons, two names.
+    await expect(accountMore(page, "Instagram")).toHaveCount(1);
+    await expect(accountMore(page, "TikTok")).toHaveCount(1);
+    await accountMore(page, "Instagram").click();
+    await page.getByRole("menuitem", { name: m.app.editor.moveDown }).click();
+    await expect(accounts(page).nth(1)).toContainText("128.4K");
+    await expect(announced(page, /^\u2068?@mila\.aurel \(Instagram\)\u2069? moved to position 2\.\s?$/)).toBeAttached();
+    // Removed with its ⋯ menu: the row that takes its place has focus, not the page's top.
+    await accountMore(page, "TikTok").click();
+    await page.getByRole("menuitem", { name: k.reach.remove }).click();
+    await expect(accounts(page)).toHaveCount(1);
+    await expect(accounts(page).first().getByRole("button").first()).toBeFocused();
+    await expect(page.getByText(/^\u2068?@mila\.aurel \(TikTok\)\u2069? removed/)).toBeVisible();
+  });
+
+  test("a badly formed e-mail stays as typed, with its error, while another field is written", async ({ page }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: { ...TWO_ACCOUNTS, email: "hello@mila-aurel.example" } });
+    await page.goto("/en/app/media-kit");
+    const email = page.getByLabel(k.contact.email, { exact: true });
+    await email.fill("mila@");
+    await email.press("Tab");
+    const error = page.locator("#main").getByText(m.app.errors.invalidEmail);
+    await expect(error).toBeVisible();
+    const reply = page.getByLabel(k.contact.reply, { exact: true });
+    await reply.fill("Replies within 2 working days");
+    await reply.press("Tab");
+    await expect.poll(async () => (await storedKit(page))?.reply).toBe("Replies within 2 working days");
+    await expect(email).toHaveValue("mila@");
+    await expect(error).toBeVisible();
+    expect((await storedKit(page))?.email).toBe("hello@mila-aurel.example");
+  });
+
   test("7. Arabic is mirrored; handles and the address read left to right", async ({ page, isMobile }) => {
     const m = await signedIn(page, "ar");
     await seed(page, { pageLocale: "ar", kit: { ...TWO_ACCOUNTS, on: true } });
@@ -328,6 +386,8 @@ test.describe("the media kit's editor (ADR 0095)", () => {
     const m = await signedIn(page);
     await seed(page, { kit: TWO_ACCOUNTS, template: "nocturne" });
     await page.goto("/en/app/preview/media-kit");
+    // Its own title, apart from the editor's.
+    await expect(page).toHaveTitle(new RegExp(`^${m.app.mediaKit.preview.label}`));
     const name = page.locator("[data-media-kit] h1");
     await expect(name).toHaveText("Mila Aurel");
     await expect(page.getByRole("navigation", { name: m.app.mediaKit.preview.owner })).toBeVisible();
@@ -387,9 +447,13 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
     await rows.nth(0).getByRole("button", { name: m.app.editor.more.replace("{title}", "Dünenwerk") }).click();
     await page.getByRole("menuitem", { name: m.app.editor.moveDown }).click();
     await expect(rows.nth(1)).toContainText("Dünenwerk");
+    // Said out loud, in the page editor's words.
+    await expect(announced(page, /^\u2068?Dünenwerk\u2069? moved to position 2\.\s?$/)).toBeAttached();
     await rows.nth(1).getByRole("button", { name: m.app.editor.more.replace("{title}", "Dünenwerk") }).click();
     await page.getByRole("menuitem", { name: k.collabs.remove }).click();
     await expect(rows).toHaveCount(2);
+    // Focus goes to the row now in its place (Funkhaus Ost), never to the page's top.
+    await expect(rows.nth(1).getByRole("button").first()).toBeFocused();
     // The toast's Undo (the toolbar's has the same name, as an icon).
     await page.getByText(m.app.undo, { exact: true }).click();
     await expect(rows).toHaveCount(3);
@@ -471,6 +535,10 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
     await sheet.getByLabel(k.audience.inPercent.replace("{label}", k.audience.men), { exact: true }).fill("38");
     await sheet.getByRole("button", { name: m.app.edit.save }).click();
     await expect(sheet.getByText(k.errors.sharesOver)).toBeVisible();
+    // The group's share fields are marked and described by the group's message; the first takes focus.
+    await expect(sheet.getByLabel(k.audience.share, { exact: true }).first()).toBeFocused();
+    await expect(sheet.getByLabel(k.audience.share, { exact: true }).nth(1)).toHaveAttribute("aria-invalid", "true");
+    await expect(sheet.getByLabel(k.audience.share, { exact: true }).first()).toHaveAccessibleDescription(new RegExp(k.errors.sharesOver));
     expect(await axe(page)).toEqual([]);
     await sheet.getByLabel(k.audience.share, { exact: true }).nth(1).fill("18");
     await sheet.getByRole("button", { name: m.app.edit.save }).click();
@@ -482,6 +550,35 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
     // The bars: one per row, as wide as its share.
     await expect(kit.locator("[style*='--w']").first()).toBeAttached();
     expect(await kit.locator("[style*='--w']").count()).toBeGreaterThanOrEqual(5);
+  });
+
+  test("audience facts: focus keeps its place as country rows come and go, and after the facts are removed", async ({ page }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: { ...TWO_ACCOUNTS, audience: { asOf: "2026-11-20", countries: [{ code: "DE", share: 42 }] } } });
+    await page.goto("/en/app/media-kit");
+    await page.getByRole("button", { name: new RegExp(`^${k.audience.countries}`) }).click();
+    const sheet = page.getByRole("dialog", { name: k.audience.edit });
+    const add = sheet.getByRole("button", { name: k.audience.addCountry });
+    // Each new row's country takes focus; the fifth row takes the button's place.
+    for (let row = 1; row <= 4; row++) {
+      await add.click();
+      await expect(sheet.locator(`[data-kit-country="${String(row)}"] select`)).toBeFocused();
+    }
+    await expect(add).toHaveCount(0);
+    // The last row's ✕ goes with it: the row before takes focus.
+    await sheet.locator('[data-kit-country="4"] [data-kit-country-remove]').click();
+    await expect(sheet.locator('[data-kit-country="3"] [data-kit-country-remove]')).toBeFocused();
+    for (const row of [3, 2, 1]) await sheet.locator(`[data-kit-country="${String(row)}"] [data-kit-country-remove]`).click();
+    await expect(sheet.locator("[data-kit-country]")).toHaveCount(1);
+    // Nothing changed: saved without a step, closed.
+    await sheet.getByRole("button", { name: m.app.edit.save }).click();
+    await expect(sheet).toBeHidden();
+
+    // Removing the facts takes their rows: "Add audience facts" keeps the place.
+    await page.getByRole("button", { name: k.audience.remove }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: k.audience.removeConfirm }).click();
+    await expect(page.getByRole("button", { name: k.audience.add, exact: true })).toBeFocused();
   });
 
   test("the work checklist offers the page's videos and stops at eight", async ({ page }) => {
@@ -498,6 +595,9 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
     await expect(sheet.getByText("8 of 8 chosen")).toBeVisible();
     await expect(boxes.nth(8)).toBeDisabled();
     await expect(boxes.nth(0)).toBeChecked();
+    // The place in the kit is part of each ticked box's name, not only drawn in its circle.
+    await expect(boxes.nth(0)).toHaveAccessibleName(/No\. 1 in the media kit$/);
+    await expect(boxes.nth(7)).toHaveAccessibleName(/No\. 8 in the media kit$/);
     expect(await axe(page)).toEqual([]);
     await sheet.getByRole("button", { name: m.app.edit.save }).click();
     await expect(sheet).toBeHidden();
@@ -515,9 +615,20 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
     await intro.blur();
     const topics = page.getByLabel(k.topics.label, { exact: true });
     await topics.fill("Music, Fashion,");
-    await page.getByLabel(k.languages.label, { exact: true }).selectOption("de");
+    // Choosing in the list adds nothing (arrow keys change a closed list on Windows, Linux and ChromeOS): "Add
+    // language" does, and focus stays on the list.
+    const languages = page.getByRole("combobox", { name: k.languages.label });
+    await languages.focus();
+    for (let step = 0; step < 3; step++) await languages.press("ArrowDown");
+    await languages.selectOption("de");
+    await page.getByRole("button", { name: k.languages.add }).click();
     await expect.poll(async () => await storedKit(page)).toMatchObject({ intro: "Sound design and live sets for fashion and film.", topics: ["Music", "Fashion"], languages: ["de"] });
+    await expect(languages).toBeFocused();
     await expect(page.getByRole("list", { name: k.languages.label })).toContainText("German");
+    // Its chip's ✕ goes with it: focus returns to the list.
+    await page.getByRole("button", { name: m.app.portfolio.removeChip.replace("{label}", "German") }).click();
+    await expect(page.getByRole("list", { name: k.languages.label })).toHaveCount(0);
+    await expect(languages).toBeFocused();
   });
 
   test("the doors: Home and Settings lead to the kit on phones", async ({ page }) => {

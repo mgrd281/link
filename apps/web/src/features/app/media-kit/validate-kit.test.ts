@@ -15,11 +15,14 @@ import {
   emptyCollabDraft,
   emptyOfferDraft,
   emptyReachDraft,
+  handleMax,
   offerDraft,
   offerFromDraft,
   reachDraft,
   reachFromDraft,
+  typedNumbers,
   updatedCount,
+  updatedReach,
   validateAudience,
   validateCollab,
   validateOffer,
@@ -84,6 +87,15 @@ describe("the reach sheet's checks (ADR 0095)", () => {
     expect(withAt("twitch", "mila")).toBe("mila");
     expect(withAt("youtube", "  ")).toBe("");
   });
+
+  it("counts the @ the sheet adds against the handle's 40 characters: a bare name stops at 39", () => {
+    expect(handleMax("instagram", "")).toBe(40);
+    expect(handleMax("instagram", "a")).toBe(39);
+    expect(handleMax("bluesky", "@a")).toBe(40);
+    expect(handleMax("twitch", "a")).toBe(40);
+    expect(validateReach(draft({ platform: "instagram", handle: "a".repeat(39) }))).toBeNull();
+    expect(reachFromDraft(draft({ handle: "a".repeat(39) })).account?.handle).toBe(`@${"a".repeat(39)}`);
+  });
 });
 
 describe("Update numbers (ADR 0095)", () => {
@@ -93,6 +105,43 @@ describe("Update numbers (ADR 0095)", () => {
     expect(updatedCount(" ", withUrl)).toEqual({ value: undefined });
     expect(updatedCount("83.1", withUrl)).toEqual({ error: "mediaKit.count" });
     expect(updatedCount("83117", {})).toEqual({ error: "mediaKit.urlForNumber" });
+  });
+
+  const bare = { id: "a", platform: "tiktok" as const, handle: "@m", metric: "followers" as const };
+  const fields = (patch: Partial<{ value: string; extra: string; url: string }>) => ({ a: { value: "", extra: "", url: "", ...patch } });
+
+  it("opens with each saved number as digits and no address typed", () => {
+    expect(typedNumbers([{ ...bare, value: 83_117, extra: { metric: "likes", value: 2_500_000 } }])).toEqual({ a: { value: "83117", extra: "2500000", url: "" } });
+  });
+
+  it("takes the profile address of an account saved without one, with its number, in one save", () => {
+    const { reach, errors } = updatedReach([bare], fields({ value: "83117", url: "https://www.tiktok.com/@m" }));
+    expect(errors).toEqual({});
+    expect(reach).toEqual([{ ...bare, url: "https://www.tiktok.com/@m", value: 83_117 }]);
+  });
+
+  it("asks for the address at its own field when a number comes without it", () => {
+    const { reach, errors } = updatedReach([bare], fields({ value: "83117" }));
+    expect(reach).toBeNull();
+    expect(errors).toEqual({ "a.url": "mediaKit.urlForNumber" });
+  });
+
+  it("reads the address as the schema does: a mailto: or javascript: one is to be checked", () => {
+    expect(updatedReach([bare], fields({ value: "83117", url: "mailto:x@y.z" })).errors).toEqual({ "a.url": "url" });
+    expect(updatedReach([bare], fields({ url: "javascript:x" })).errors).toEqual({ "a.url": "url" });
+  });
+
+  it("saves an imported account that has a number but no address once the address is typed, its number kept", () => {
+    const imported = { ...bare, value: 83_117 };
+    expect(updatedReach([imported], typedNumbers([imported])).errors).toEqual({ "a.url": "mediaKit.urlForNumber" });
+    const { reach, errors } = updatedReach([imported], fields({ value: "83117", url: "https://www.tiktok.com/@m" }));
+    expect(errors).toEqual({});
+    expect(reach).toEqual([{ ...imported, url: "https://www.tiktok.com/@m" }]);
+  });
+
+  it("keeps a saved address as it is, whatever was typed for one", () => {
+    const saved = { ...bare, url: "https://www.tiktok.com/@m", value: 1 };
+    expect(updatedReach([saved], fields({ value: "2", url: "javascript:x" }))).toEqual({ reach: [{ ...saved, value: 2 }], errors: {} });
   });
 });
 

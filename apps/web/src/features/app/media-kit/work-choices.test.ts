@@ -3,7 +3,7 @@ import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
 import { describe, expect, it } from "vitest";
 
 import { seedCollabs, seedReach } from "./seeds";
-import { chosenWork, moveWork, toggleWork, workChoices, workRefKey } from "./work-choices";
+import { chosenWork, moveWork, savedWork, toggleWork, workChoices, workRefKey } from "./work-choices";
 
 const now = new Date("2026-12-02T12:00:00Z");
 const picture = (src: string) => ({ src, alt: "" });
@@ -76,6 +76,13 @@ describe("the work the editor offers (ADR 0095, P7)", () => {
     expect(moveWork(stored, shown, 1, -1)).toEqual([{ block: "c" }, { block: "off" }, { block: "v" }]);
     // Past either end nothing moves.
     expect(moveWork(stored, shown, 1, 1)).toEqual(stored);
+  });
+
+  it("keeps a switched-off block's reference when the choice is saved again, and drops one whose block is gone", () => {
+    const p = page([video("v"), card("c"), card("off", { visible: false })], { work: [{ block: "v" }, { block: "off" }, { block: "gone" }] });
+    expect(savedWork(p, [{ block: "c" }, { block: "v" }], now)).toEqual([{ block: "c" }, { block: "v" }, { block: "off" }]);
+    const full = Array.from({ length: 8 }, (_, index) => ({ block: `b${String(index)}` }));
+    expect(savedWork(p, full, now)).toEqual(full);
   });
 });
 

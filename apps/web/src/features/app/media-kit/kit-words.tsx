@@ -43,6 +43,19 @@ export function PageWordsOf({ locale, children }: { locale: Profile["locale"]; c
 }
 
 /**
+ * The page's words inside a sentence of the dashboard's (a message's `<page>` tag, through `t.rich`): marked with the
+ * page's language, so a screen reader reads them in its voice (WCAG 3.1.2), and with its direction, which also keeps
+ * them apart from the sentence around them ("ملف إعلامي" in a German line, "ab 1.200 €" in an Arabic one).
+ */
+export const pagePart =
+  (locale: Profile["locale"]) =>
+  (chunks: ReactNode): ReactNode => (
+    <span lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+      {chunks}
+    </span>
+  );
+
+/**
  * The kit speaks the page's language, not the dashboard's: a German dashboard previews an Arabic page's kit in
  * Arabic. Its words come from the route in every language; the dashboard's time zone stays.
  */

@@ -12,6 +12,7 @@ import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
 
 import { PageWords, type KitFocus } from "./kit-preview";
+import { pagePart } from "./kit-words";
 import { useKitErrorText } from "./reach-sheet";
 import { KIT_EMAIL_FIELD, useKitChange } from "./status-panel";
 import { contactEmailError } from "./validate-kit";
@@ -31,8 +32,9 @@ const fieldsOf = (kit: MediaKit): ContactFields => ({
  * The kit's business contact (ADR 0095): the address brands write to (the page's own unless another is given),
  * the agency that takes bookings, the reply time and the availability with the day it ends. The fields are written
  * when they are left, on Enter, and when the screen is left (as Settings › Visibility does); each write is one undo
- * step. A badly formed address is said under its field and kept out of the page. The enquiry's subject is shown as
- * brands will receive it, in the page's language.
+ * step. A badly formed address is said under its field and kept out of the page; it stays in its field while the
+ * other fields are written. The enquiry's subject is shown as brands will receive it, in the page's language and
+ * marked with it.
  */
 export function ContactGroup({ onFocus }: { onFocus: (focus: KitFocus) => void }) {
   const t = useTranslations("app.mediaKit.contact");
@@ -43,11 +45,17 @@ export function ContactGroup({ onFocus }: { onFocus: (focus: KitFocus) => void }
   const saved = fieldsOf(kit);
   const [fields, setFields] = useState(saved);
   const [emailChecked, setEmailChecked] = useState(false);
-  // An undo, a redo or a change from another device brings other values: the fields follow them.
+  // An undo, a redo or a change from another device brings other values: a field follows only when its own value
+  // moved, so a badly formed address, which is never saved, stays as typed with its error while another field is
+  // written. (`shown` is the value of this render, so the order of the two updates does not matter.)
   const [shown, setShown] = useState(saved);
   if (JSON.stringify(shown) !== JSON.stringify(saved)) {
     setShown(saved);
-    setFields(saved);
+    setFields((current) => {
+      const next = { ...current };
+      for (const key of Object.keys(saved) as (keyof ContactFields)[]) if (shown[key] !== saved[key]) next[key] = saved[key];
+      return next;
+    });
   }
   const emailError = contactEmailError(fields.email);
   const commit = (current: ContactFields = fields) => {
@@ -138,7 +146,7 @@ export function ContactGroup({ onFocus }: { onFocus: (focus: KitFocus) => void }
       <PageWords>
         {(words) => (
           <p data-kit-subject className="text-small font-regular text-fg-secondary">
-            {t("subject", { subject: `\u2068${words("enquiry.subject", { name: doc.profile.displayName })}\u2069` })}
+            {t.rich("subject", { subject: words("enquiry.subject", { name: doc.profile.displayName }), page: pagePart(doc.profile.locale) })}
           </p>
         )}
       </PageWords>

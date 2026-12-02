@@ -17,6 +17,9 @@ import { useSite } from "../site-context";
 
 import { useKitChange } from "./status-panel";
 
+/** "Add audience facts": where focus goes once the facts are removed. */
+const KIT_AUDIENCE_ADD = "kit-audience-add";
+
 /** "Germany 42 % · Austria 18 %": each share isolated left to right, so it keeps its sign in an Arabic line. */
 function Shares({ items }: { items: readonly { label: string; share: number }[] }) {
   const locale = useLocale() as Locale;
@@ -52,6 +55,9 @@ export function AudiencePanel({ onEdit }: { onEdit: () => void }) {
     const before = latest();
     change({ audience: undefined });
     toast({ title: t("audience.removed"), undoable: { before, latestOnly: true }, action: { label: tApp("undo"), onAction: () => dispatch({ type: "undo" }) } });
+    // The Remove row goes with the facts, and the dialog has no opener to hand focus back to: "Add audience facts"
+    // keeps the place.
+    window.requestAnimationFrame(() => document.getElementById(KIT_AUDIENCE_ADD)?.focus({ preventScroll: true }));
   };
 
   const date = view?.meta ? kitDate(view.meta.date, locale, "long") : null;
@@ -62,7 +68,7 @@ export function AudiencePanel({ onEdit }: { onEdit: () => void }) {
     <>
       <ListGroup title={t("sections.audience")} titleId={NAV_ANCHORS.kitAudience} footer={source ?? t("audience.hint")}>
         {view === null ? (
-          <ListRow icon={Plus} title={t("audience.add")} onClick={onEdit} accessory="none" />
+          <ListRow id={KIT_AUDIENCE_ADD} icon={Plus} title={t("audience.add")} onClick={onEdit} accessory="none" />
         ) : (
           <>
             {view.countries.length > 0 ? (

@@ -10,14 +10,14 @@ import { useSite } from "../site-context";
 
 import { KitSheet, useKitDraft } from "./kit-sheet";
 import { useKitChange } from "./status-panel";
-import { chosenWork, toggleWork, workChoices, workRefKey } from "./work-choices";
+import { chosenWork, savedWork, toggleWork, workChoices, workRefKey } from "./work-choices";
 import { useWorkPlace, WorkThumb } from "./work-list";
 
 /**
  * "Choose from my page" (ADR 0095): every piece of the page the kit can show as a tile (videos, each short, projects,
  * cards with a picture), each a checkbox. Chosen ones carry their place in the kit (1, 2, 3 …: the order they were
  * chosen in), eight at most; once eight are chosen the others wait. The kit beside it follows; saving is one undo
- * step.
+ * step, and keeps the references whose block is switched off for now.
  */
 export function WorkSheet({ onDone }: { onDone: () => void }) {
   const t = useTranslations("app.mediaKit.work");
@@ -28,15 +28,18 @@ export function WorkSheet({ onDone }: { onDone: () => void }) {
   const [chosen, setChosen] = useState<MediaKitWork[]>(() => chosenWork(doc).map((choice) => choice.ref));
   const [initial] = useState(chosen);
   const full = chosen.length >= MEDIA_KIT_LIMITS.work;
+  const dirty = JSON.stringify(chosen) !== JSON.stringify(initial);
   useKitDraft({ work: chosen });
 
+  // Nothing changed: nothing written (no step in the history). A reference the sheet could not offer (its block
+  // switched off for now) stays after the ticked ones.
   const onSave = () => {
-    change({ work: chosen });
+    if (dirty) change({ work: savedWork(doc, chosen) });
     onDone();
   };
 
   return (
-    <KitSheet title={t("choose")} description={t("hint")} form="work" dirty={JSON.stringify(chosen) !== JSON.stringify(initial)} errorCount={0} onSave={onSave} onDone={onDone}>
+    <KitSheet title={t("choose")} description={t("hint")} form="work" dirty={dirty} errorCount={0} onSave={onSave} onDone={onDone}>
       {choices.length === 0 ? (
         <p className="text-small font-regular text-fg-secondary">{t("none")}</p>
       ) : (
@@ -68,16 +71,19 @@ export function WorkSheet({ onDone }: { onDone: () => void }) {
                       </span>
                       <span className="truncate text-small font-regular text-fg-secondary">{place(item)}</span>
                     </span>
-                    {/* The box: empty, or the tile's place in the kit. The checkbox itself carries the state for assistive tech. */}
+                    {/* The box: empty (framed at 3:1, as the review's checkboxes), or the tile's place in the kit. It is drawn
+                        for the eye; the checkbox carries the state, and the line after it the place, for assistive tech. */}
                     <span
                       aria-hidden
                       className={cn(
                         "grid size-6 shrink-0 place-items-center rounded-full border text-caption font-semibold tabular-nums transition-colors duration-micro motion-reduce:transition-none",
-                        checked ? "border-primary bg-primary text-primary-fg" : "border-line-strong",
+                        checked ? "border-primary bg-primary text-primary-fg" : "border-line-input bg-surface",
                       )}
                     >
                       {checked ? String(position + 1) : null}
                     </span>
+                    {/* The end of the checkbox's name: "Session 1, YouTube, No. 1 in the media kit". */}
+                    {checked ? <span className="sr-only">{t("placeInKit", { position: position + 1 })}</span> : null}
                   </label>
                 </li>
               );

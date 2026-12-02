@@ -22,13 +22,19 @@ export const kitRefreshKey = (kit: MediaKit | undefined): string => `${kit?.on =
 
 /**
  * Remembers the switch the cache was last refreshed for, starting from the page as it loaded. Each saved state
- * is passed in: a new key while everything is saved sends one refresh (`send`); an unsaved one waits for its save,
- * and the same key again sends nothing. In the demo nothing is ever sent.
+ * is passed in: any change of the key since the last refresh sends one refresh (`send`) at the next saved state,
+ * even if the key came back before its save was confirmed (switched on and off again quickly: the database may
+ * have held "on" for a moment, and a visit then cached it). An unsaved state waits for its save; the same key
+ * again, with no change between, sends nothing. In the demo nothing is ever sent.
  */
 export function kitRefresher(initial: string, { demo, send }: { demo: boolean; send: () => void }): (saved: boolean, key: string) => boolean {
   let last = initial;
+  // A key that moved and came back before its save was confirmed may still have reached the database.
+  let moved = false;
   return (saved, key) => {
-    if (!saved || key === last) return false;
+    if (key !== last) moved = true;
+    if (!saved || !moved) return false;
+    moved = false;
     last = key;
     if (demo) return false;
     send();

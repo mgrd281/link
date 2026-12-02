@@ -20,6 +20,7 @@ describe("parseCount (ADR 0095)", () => {
     expect(parseCount("2,5M")).toBe(2_500_000);
     expect(parseCount("2.5m")).toBe(2_500_000);
     expect(parseCount("1M")).toBe(1_000_000);
+    expect(parseCount("1.25M")).toBe(1_250_000);
   });
 
   it("reads a figure typed the way the kit writes it in German and Arabic", () => {
@@ -37,6 +38,9 @@ describe("parseCount (ADR 0095)", () => {
     expect(parseCount("1,234.567")).toBeNull();
     expect(parseCount("1.234,5")).toBeNull();
     expect(parseCount("83..117")).toBeNull();
+    // With a unit, a fraction of three digits could be a group of thousands ("1.500 Tsd." is 1.5 million in German).
+    for (const typed of ["1.500 Tsd.", "1,200K", "1.234K", "1.234M", "١٬٥٠٠ ألف"]) expect(parseCount(typed), typed).toBeNull();
+    expect(parseAmount("1.500K")).toBeNull();
   });
 
   it("reads Arabic-Indic digits and the Arabic separators", () => {

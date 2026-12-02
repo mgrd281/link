@@ -2,6 +2,7 @@
 
 import { cn, Icon } from "@linkyo/ui";
 import { ChevronRight, ChevronsUpDown, type LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 
 import { Link } from "@/i18n/navigation";
@@ -85,7 +86,10 @@ interface ListRowCommon {
   subtitle?: ReactNode;
   /** Wraps the subtitle in <bdi> with this direction (addresses and emails: "ltr"; names: "auto"). */
   subtitleDir?: "ltr" | "auto";
-  /** Lets a subtitle that is a sentence (not a value) wrap instead of being cut off on phones. */
+  /**
+   * Lets a subtitle that is a sentence (not a value) wrap instead of being cut off on phones; an address that cannot
+   * break at a space breaks inside a word as a last resort (`wrap-anywhere`), never cut off.
+   */
   subtitleWrap?: boolean;
   /** The current value, at the end of the row. */
   value?: ReactNode;
@@ -94,7 +98,10 @@ interface ListRowCommon {
   tone?: "default" | "danger";
   /** A finished step: a success tile and a struck-through title. */
   done?: boolean;
-  /** With `href`: a page outside the dashboard, opened in a new tab (the row's accessory says so with its arrow). */
+  /**
+   * With `href`: a page outside the dashboard, opened in a new tab. The row's accessory shows it with its arrow, and
+   * screen readers hear it (`app.newTab`).
+   */
   external?: boolean;
   /** The row's control's id, so a message elsewhere can lead to it. */
   id?: string | undefined;
@@ -120,7 +127,7 @@ export function ListRow(props: ListRowProps) {
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className={cn("text-body leading-snug", tone === "danger" && "text-danger-strong", done && "text-fg-secondary line-through")}>{title}</span>
         {subtitle ? (
-          <span className={cn(subtitleWrap ? "text-pretty" : "truncate", "text-small font-regular text-fg-secondary")}>{subtitleDir ? <bdi dir={subtitleDir}>{subtitle}</bdi> : subtitle}</span>
+          <span className={cn(subtitleWrap ? "text-pretty wrap-anywhere" : "truncate", "text-small font-regular text-fg-secondary")}>{subtitleDir ? <bdi dir={subtitleDir}>{subtitle}</bdi> : subtitle}</span>
         ) : null}
       </span>
       {value ? <span className="min-w-0 shrink truncate text-small text-fg-secondary">{value}</span> : null}
@@ -139,6 +146,7 @@ export function ListRow(props: ListRowProps) {
         external ? (
           <a id={id} href={props.href} target="_blank" rel="noopener noreferrer" className={control}>
             {content}
+            <NewTabNote />
           </a>
         ) : (
           <Link id={id} href={props.href} className={control}>
@@ -154,6 +162,12 @@ export function ListRow(props: ListRowProps) {
       )}
     </li>
   );
+}
+
+/** The words a screen reader hears for the arrow of a row that opens a new tab (only that row reads messages). */
+function NewTabNote() {
+  const t = useTranslations("app");
+  return <span className="sr-only">{t("newTab")}</span>;
 }
 
 /**

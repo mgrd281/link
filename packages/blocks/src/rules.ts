@@ -209,6 +209,13 @@ let berlinDays: Intl.DateTimeFormat | undefined;
 const berlinDay = (now: Date): string => (berlinDays ??= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" })).format(now);
 
 /**
+ * The kit is shown: its owner switched it on and the page is not paused (the public routes' own rule). Here, with the
+ * rules, for the same reason as `kitStale`: the dashboard's Home asks it on its first load.
+ */
+export const isKitOn = (profile: { mediaKit?: { on?: boolean | undefined } | undefined; visibility?: { paused?: boolean | undefined } | undefined }): boolean =>
+  profile.mediaKit?.on === true && profile.visibility?.paused !== true;
+
+/**
  * The numbers are more than `MEDIA_KIT_STALE_DAYS` days old (by `reachAsOf`): time to ask for fresh ones. Here, with
  * the rules, rather than with the kit's other derived data (./media-kit): the dashboard's Home asks it on its first
  * load, which should not carry the rest.

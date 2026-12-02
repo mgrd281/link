@@ -11,16 +11,17 @@ import { berlinDay } from "@/features/analytics/days";
 import { platformName } from "@/features/directions/shared/platforms";
 import { compact } from "@/features/media-kit/format";
 
-import { Disclosure } from "../disclosure";
+import { Disclosure, focusFirstInvalid } from "../disclosure";
 import { SelectField, TextInput, UrlInput } from "../form";
 import { Sheet } from "../sheet";
 import { useSite } from "../site-context";
 import type { FieldErrors } from "../validate";
 
 import { KitPreviewButton, PageWords } from "./kit-preview";
+import { pagePart } from "./kit-words";
 import { newReachId, useRemoveAccount, type ReachEditing } from "./reach-list";
 import { useKitChange } from "./status-panel";
-import { emptyReachDraft, reachDraft, reachFromDraft, withAt, type ReachDraft } from "./validate-kit";
+import { emptyReachDraft, handleMax, reachDraft, reachFromDraft, withAt, type ReachDraft } from "./validate-kit";
 
 /** An error key as words: "mediaKit.*" under app.mediaKit.errors, the rest under app.errors. */
 export function useKitErrorText() {
@@ -32,10 +33,13 @@ export function useKitErrorText() {
   };
 }
 
-/** After a save that needs fixes, the first field to fix takes focus once it shows its error (the edit sheet's rule). */
+/**
+ * After a save that needs fixes, the first field to fix takes focus once it shows its error (the edit sheet's rule),
+ * opening "More options" first when it is folded in there (`focusFirstInvalid`, the profile sheet's rule).
+ */
 export function useFocusFirstError(tries: number) {
   useEffect(() => {
-    if (tries > 0) document.querySelector<HTMLElement>("[role=dialog] [aria-invalid=true]")?.focus();
+    if (tries > 0) focusFirstInvalid();
   }, [tries]);
 }
 
@@ -164,7 +168,8 @@ export function ReachSheet({ editing, onDone }: { editing: ReachEditing; onDone:
             value={draft.handle}
             onValue={(handle) => set({ handle })}
             onBlur={() => set({ handle: withAt(draft.platform, draft.handle) })}
-            maxLength={MEDIA_KIT_LIMITS.handle}
+            // The stored form counts the "@" the sheet adds: a bare name stops one short of the limit.
+            maxLength={handleMax(draft.platform, draft.handle)}
             ltr
             autoCapitalize="none"
             autoCorrect="off"
@@ -189,8 +194,9 @@ export function ReachSheet({ editing, onDone }: { editing: ReachEditing; onDone:
             {(words) => (
               <TextInput
                 label={t("value")}
-                // How the kit will write it, in the page's own language: "83,1 Tsd." on a German page.
-                hint={value === undefined ? undefined : t("valueHint", { preview: compact(value, doc.profile.locale, words("units.thousands")) })}
+                // How the kit will write it, in the page's own language and marked with it: "83,1 Tsd." on a German page.
+                // A note, not the live message: read with the field, not on every keystroke.
+                note={value === undefined ? undefined : t.rich("valueHint", { preview: compact(value, doc.profile.locale, words("units.thousands")), page: pagePart(doc.profile.locale) })}
                 value={draft.value}
                 onValue={(typed) => set({ value: typed })}
                 inputMode="text"

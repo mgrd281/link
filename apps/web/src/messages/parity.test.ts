@@ -148,9 +148,19 @@ describe("messages", () => {
 
   it("hold the media kit's words to their placeholders in every language", () => {
     // The kit fills these from the page: a translation that drops or renames one would print a raw brace or lose a figure.
-    const names = (message: unknown) => [...String(message).matchAll(/\{\s*(\w+)/g)].map(([, name]) => name).sort();
+    // A language may add a plural of its own that only picks a form (Arabic's count nouns, by `count`, which the kit
+    // passes in every language); what it prints must stay the same.
+    const names = (message: unknown) => [...new Set([...String(message).matchAll(/\{\s*(\w+)/g)].map(([, name]) => name))].sort();
+    const plurals = (message: unknown) => [...String(message).matchAll(/\{\s*(\w+)\s*,\s*plural\b/g)].map(([, name]) => name);
     const kit = [...flat.en.keys()].filter(under(LATER));
     expect(kit.length).toBeGreaterThan(60);
-    for (const key of kit) for (const locale of ["de", "ar"] as const) expect(names(flat[locale].get(key)), `${key} in ${locale}`).toEqual(names(flat.en.get(key)));
+    for (const key of kit) {
+      const english = names(flat.en.get(key));
+      for (const locale of ["de", "ar"] as const) {
+        const message = flat[locale].get(key);
+        const own = plurals(message).filter((name) => !english.includes(name));
+        expect(names(message).filter((name) => !own.includes(name)), `${key} in ${locale}`).toEqual(english);
+      }
+    }
   });
 });

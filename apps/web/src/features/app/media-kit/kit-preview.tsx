@@ -32,9 +32,11 @@ export function PageWords({ children }: { children: (words: PageWords) => ReactN
  * The owner's kit at phone width, as the dashboard shows it (`mode="owner"`: every part, empty ones as dashed
  * placeholders), with the sheet's draft in it while one is open (`previewPage`). It is a picture, not a second
  * page: inert, so no link leaves the dashboard and no heading joins its outline; the frame scrolls, with the
- * keyboard too. `focus` brings the part being edited into view.
+ * keyboard too. `focus` brings the part being edited into view. Its region has a name of its own, apart from the
+ * column's or the dialog's around it. With `hint` (only where an "Open" link sits next to it), screen readers are told
+ * the frame is view only and "Open" shows the full view.
  */
-export function KitPhone({ className, frame, focus }: { className?: string | undefined; frame?: "bezel" | "hairline"; focus?: KitFocus | undefined }) {
+export function KitPhone({ className, hint = false, frame, focus }: { className?: string | undefined; hint?: boolean; frame?: "bezel" | "hairline"; focus?: KitFocus | undefined }) {
   const t = useTranslations("app");
   const { previewPage, doc, site, account } = useSite();
   const locale = previewPage.profile.locale;
@@ -61,8 +63,8 @@ export function KitPhone({ className, frame, focus }: { className?: string | und
         className="absolute inset-0 overflow-y-auto overscroll-contain bg-creator-bg"
         tabIndex={0}
         role="region"
-        aria-label={t("mediaKit.preview.label")}
-        aria-describedby={hintId}
+        aria-label={t("mediaKit.preview.owner")}
+        aria-describedby={hint ? hintId : undefined}
       >
         <div inert className="grid min-h-full">
           <KitWords locale={locale}>
@@ -70,9 +72,11 @@ export function KitPhone({ className, frame, focus }: { className?: string | und
           </KitWords>
         </div>
       </div>
-      <p id={hintId} className="sr-only">
-        {t("preview.regionHint")}
-      </p>
+      {hint ? (
+        <p id={hintId} className="sr-only">
+          {t("preview.regionHint")}
+        </p>
+      ) : null}
     </PhoneFrame>
   );
 }
@@ -83,7 +87,7 @@ export function KitPreviewAside({ focus }: { focus?: KitFocus | undefined }) {
   return (
     <PreviewColumn label={t("label")} openHref={OWNER_KIT_HREF}>
       {/* The dark bezel of every preview column (the page's on Page, Design and Visibility): one look for both. */}
-      <KitPhone focus={focus} className="min-h-0 flex-1 max-w-preview-compact xl:max-w-preview" />
+      <KitPhone hint focus={focus} className="min-h-0 flex-1 max-w-preview-compact xl:max-w-preview" />
     </PreviewColumn>
   );
 }

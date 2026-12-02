@@ -1,7 +1,7 @@
 import { detectLink } from "./detect";
 import { blockActive, contactStatus, primaryAction, projectTarget, shownPictures } from "./project";
 import { defaultMetric, hasImage, isKitEmail, isMediaKitPlatform, MEDIA_KIT_LIMITS, PLATFORMS, type MediaKitMetric, type MediaKitPlatform } from "./rules";
-import type { Block, BlockOf, MediaKit, MediaKitAudience, MediaKitCollab, MediaKitOffer, MediaKitReach, Page, Profile } from "./schema";
+import type { Block, BlockOf, MediaKit, MediaKitAudience, MediaKitCollab, MediaKitOffer, MediaKitReach, Page } from "./schema";
 
 /**
  * The media kit's rules as pure functions (ADR 0095): whether it is on, which address brands write to,
@@ -25,8 +25,8 @@ const blank = (value: unknown): boolean => typeof value === "string" && value.tr
 
 // ─── On or off ────────────────────────────────────────────────────────────────────────────────
 
-/** The kit is shown: its owner switched it on and the page is not paused. */
-export const isKitOn = (profile: Pick<Profile, "mediaKit" | "visibility">): boolean => profile.mediaKit?.on === true && profile.visibility?.paused !== true;
+/** The kit is shown: its owner switched it on and the page is not paused. With the rules (./rules): Home asks it too. */
+export { isKitOn } from "./rules";
 
 // ─── Contact ──────────────────────────────────────────────────────────────────────────────────
 

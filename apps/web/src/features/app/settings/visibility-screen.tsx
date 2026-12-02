@@ -77,7 +77,7 @@ export function SwitchListRow({
 }: {
   icon: LucideIcon;
   label: string;
-  description: string;
+  description: ReactNode;
   checked: boolean;
   onChecked: (checked: boolean) => void;
   id?: string | undefined;

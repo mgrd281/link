@@ -15,7 +15,7 @@ import { ListGroup, ListRow } from "../list";
 import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
 
-import { isolated, KitItemRow } from "./kit-list";
+import { isolated, KitItemRow, useAnnounceMove } from "./kit-list";
 import { useKitChange } from "./status-panel";
 import { chosenWork, moveWork, workRefKey } from "./work-choices";
 
@@ -53,6 +53,7 @@ export function WorkList({ onChoose }: { onChoose: () => void }) {
   const { doc, latest, dispatch } = useSite();
   const { kit, change } = useKitChange();
   const place = useWorkPlace();
+  const announceMove = useAnnounceMove();
   const shown = chosenWork(doc);
   const stored = kit.work ?? [];
 
@@ -76,7 +77,11 @@ export function WorkList({ onChoose }: { onChoose: () => void }) {
           removeLabel={t("work.remove")}
           first={index === 0}
           last={index === shown.length - 1}
-          onMove={(delta) => change({ work: moveWork(stored, shown, index, delta) })}
+          onMove={(delta) => {
+            // `moveWork` swaps the tile with its neighbour: it ends at `index + delta`.
+            change({ work: moveWork(stored, shown, index, delta) });
+            announceMove(item.title, index + delta + 1);
+          }}
           onRemove={() => remove(item.key, item.title)}
         />
       ))}

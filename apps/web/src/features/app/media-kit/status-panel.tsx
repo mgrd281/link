@@ -3,12 +3,13 @@
 import type { BlockOf, MediaKit } from "@linkyo/blocks";
 import { kitChecklist, kitReadiness, kitStale, storedKit } from "@linkyo/blocks/media-kit";
 import { Button, cn, Icon, toast } from "@linkyo/ui";
-import { ArrowUpRight, Circle, CircleAlert, CircleCheck, Eye, FileUser, Link2, PanelBottom, Plus, RefreshCw, Scale, Share, ShieldAlert } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Circle, CircleAlert, CircleCheck, CirclePause, Eye, EyeOff, FileUser, Link2, PanelBottom, Plus, RefreshCw, Scale, Share, ShieldAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import { accountStore } from "@/features/account/store";
 import type { Locale } from "@/i18n/routing";
+import { Link } from "@/i18n/navigation";
 import { kitDate } from "@/features/media-kit/format";
 import { kitAddress, kitUrl } from "@/lib/page-url";
 
@@ -20,8 +21,9 @@ import { SwitchListRow } from "../settings/visibility-screen";
 import { CopyLinkButton, QrButton, ShareToolRow, useShareLink } from "../share-tools";
 import { useSite } from "../site-context";
 
+import { kitButtons, kitLive } from "./kit-live";
 import { OWNER_KIT_HREF, PageWords } from "./kit-preview";
-import { useKitHidden } from "./moderation";
+import { pagePart } from "./kit-words";
 
 /** Where the fix buttons lead: the business e-mail field, and the first account still without its number (or "Add account"). */
 export const KIT_EMAIL_FIELD = "kit-email";
@@ -31,6 +33,8 @@ export const kitReachTarget = (kit: MediaKit | undefined): string => {
 };
 export const kitRowId = (id: string): string => `kit-row-${id}`;
 export const KIT_REACH_ADD = "kit-reach-add";
+/** The footer link's switch: where focus goes when a row of "On your page" goes away under it. */
+export const KIT_FOOTER_SWITCH = "kit-footer-link";
 
 /** Brings a field or row into view and gives it focus, as the section panel does. */
 function lead(id: string) {
@@ -87,9 +91,9 @@ function Needs({ words, email, reach, kit }: { words: string[]; email: string | 
 }
 
 /** A quiet line inside the group (the kit's freshness, the team's decision), with an optional action. */
-function NoteRow({ icon, tone, children, action }: { icon: typeof CircleAlert; tone: "warning" | "danger"; children: ReactNode; action?: ReactNode }) {
+function NoteRow({ icon, tone, children, action, ...data }: { icon: typeof CircleAlert; tone: "warning" | "danger"; children: ReactNode; action?: ReactNode; [data: `data-${string}`]: string }) {
   return (
-    <li className="px-4 pb-4">
+    <li className="px-4 pb-4" {...data}>
       <div className={cn("grid gap-3 rounded-md p-3 text-small", tone === "warning" ? "bg-warning-subtle text-warning-strong" : "bg-danger-subtle text-danger-strong")}>
         <p className="flex items-start gap-2">
           <Icon icon={icon} size="sm" className="mt-0.5 shrink-0" />
@@ -103,18 +107,24 @@ function NoteRow({ icon, tone, children, action }: { icon: typeof CircleAlert; t
 
 /**
  * The kit's status (ADR 0095): the switch that publishes it, gated by what brands need (an address to write to and
- * an account with its number), what stands in the way or broke since, the team's decision when it hid the kit, the
- * freshness of the numbers, what brands look for, and the imprint brands expect. One undo step per change.
+ * an account with its number), what stands in the way or broke since, the team's decision when it hid the kit, a
+ * paused page, the freshness of the numbers, what brands look for, and the imprint brands expect. One undo step per
+ * change.
+ *
+ * "Public" means brands can open it (`kitLive`): switched on, the page not paused, the kit not hidden by the team
+ * (`hidden`, read once by the screen). Switched on without that, it says "On", and nothing hands out its address.
  */
-export function KitStatusGroup({ onUpdateNumbers }: { onUpdateNumbers: () => void }) {
+export function KitStatusGroup({ hidden, onUpdateNumbers }: { hidden: boolean; onUpdateNumbers: () => void }) {
   const t = useTranslations("app.mediaKit");
+  const tVisibility = useTranslations("app.visibility");
   const locale = useLocale() as Locale;
   const { doc, account, site } = useSite();
   const { kit, change } = useKitChange();
-  const hidden = useKitHidden();
   const real = !accountStore.demo;
   const { copy } = useShareLink(account.username, kitUrl(account.username), kitAddress(account.username));
   const on = kit.on === true;
+  const paused = doc.profile.visibility?.paused === true;
+  const live = kitLive(doc.profile, hidden);
   const ready = kitReadiness(doc);
   const isReady = ready.email && ready.reach;
   // A tap on the switch while something is missing: it stays off and says what, until both are there.
@@ -133,24 +143,26 @@ export function KitStatusGroup({ onUpdateNumbers }: { onUpdateNumbers: () => voi
     }
     setTried(false);
     change({ on: next });
-    toast(
-      next
-        ? { title: t("status.published"), tone: "success", ...(real ? { action: { label: t("status.copy"), onAction: () => void copy() } } : {}) }
-        : { title: t("status.turnedOff") },
-    );
+    if (!next) toast({ title: t("status.turnedOff") });
+    // Public only where brands can open it: the demo has no public page, a paused page or a hidden kit answers "not found".
+    else if (real && !paused && !hidden) toast({ title: t("status.published"), tone: "success", action: { label: t("status.copy"), onAction: () => void copy() } });
+    else toast({ title: t("status.switchedOn"), ...(paused ? { description: t("status.paused") } : hidden ? { description: t("status.hiddenShort") } : {}) });
   };
 
   const missing = (words: (key: "email" | "reach") => string) => [...(ready.email ? [] : [words("email")]), ...(ready.reach ? [] : [words("reach")])];
+  const state = !on ? t("status.off") : real && live ? t("status.public") : t("status.on");
+  // Green where it does what the switch says (the demo too); amber while switched on but closed to brands.
+  const dot = !on ? "bg-fg-tertiary" : live || !real ? "bg-success" : "bg-warning";
+  const hint = !on ? t("status.switchHint") : !real ? t("status.switchHintDemo") : live ? t("status.switchHintOn") : t("status.switchHintBlocked");
 
   return (
     <ListGroup
       title={t("sections.status")}
       titleId={NAV_ANCHORS.kitStatus}
       trailing={
-        <span className={cn("inline-flex items-center gap-2 text-small font-semibold", on ? "text-fg" : "text-fg-secondary")}>
-          <span aria-hidden className={cn("size-2 rounded-full", on ? "bg-success" : "bg-fg-tertiary")} />
-          {/* The demo has no public page: "on", never "public". */}
-          {on ? t(real ? "status.public" : "status.on") : t("status.off")}
+        <span data-kit-state className={cn("inline-flex items-center gap-2 text-small font-semibold", on ? "text-fg" : "text-fg-secondary")}>
+          <span aria-hidden className={cn("size-2 rounded-full", dot)} />
+          {state}
         </span>
       }
       footer={!on && content && isReady ? t("status.ready") : undefined}
@@ -160,7 +172,24 @@ export function KitStatusGroup({ onUpdateNumbers }: { onUpdateNumbers: () => voi
           {t("status.hidden")}
         </NoteRow>
       ) : null}
-      <SwitchListRow id="kit-switch" icon={FileUser} label={t("status.switch")} description={on ? t(real ? "status.switchHintOn" : "status.switchHintDemo") : t("status.switchHint")} checked={on} onChecked={flip} />
+      {on && paused ? (
+        <NoteRow
+          data-kit-paused=""
+          icon={CirclePause}
+          tone="warning"
+          action={
+            <Button asChild size="sm" variant="secondary">
+              <Link href="/app/settings/visibility">
+                {tVisibility("title")}
+                <Icon icon={ChevronRight} size="sm" />
+              </Link>
+            </Button>
+          }
+        >
+          {t("status.paused")}
+        </NoteRow>
+      ) : null}
+      <SwitchListRow id="kit-switch" icon={FileUser} label={t("status.switch")} description={hint} checked={on} onChecked={flip} />
       {needs ? <Needs kit={kit} words={missing((key) => t(key === "email" ? "errors.needsEmail" : "errors.needsReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
       {broken ? <Needs kit={kit} words={missing((key) => t(key === "email" ? "status.brokenEmail" : "status.brokenReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
       {stale && staleDate ? (
@@ -213,15 +242,15 @@ function Checklist({ items }: { items: ReturnType<typeof kitChecklist> }) {
 
 /**
  * Where the kit lives and how to hand it out (real accounts): its address with Copy, Share, its QR code, and the
- * way to open it. A kit that is off answers nobody, so its address is shown but never handed out, and "Open" shows
- * the owner's full view instead. The demo has no public address: a note, and the full view.
+ * way to open it, while brands can open it (`kitLive`). A kit that is off, on a paused page or hidden by the team
+ * answers "not found", so its address is shown but never handed out, and "Open" shows the owner's full view
+ * instead. The address wraps at its seams, never cut off. The demo has no public address: a note, and the full view.
  */
-export function KitAddressGroup() {
+export function KitAddressGroup({ hidden }: { hidden: boolean }) {
   const t = useTranslations("app.mediaKit");
-  const { account } = useSite();
-  const { kit } = useKitChange();
+  const { account, doc } = useSite();
   const { share } = useShareLink(account.username, kitUrl(account.username), kitAddress(account.username));
-  const on = kit.on === true;
+  const live = kitLive(doc.profile, hidden);
   const target = { url: kitUrl(account.username), address: kitAddress(account.username) };
 
   if (accountStore.demo) {
@@ -235,13 +264,14 @@ export function KitAddressGroup() {
     <ListGroup title={t("status.address")}>
       <li className="flex min-h-control-lg items-center gap-4 px-4 py-2 lg:pointer-fine:min-h-touch-target">
         <Tile icon={Link2} />
-        {/* An address reads left to right in every language; in Arabic it still hugs the start (right). */}
-        <p dir="ltr" data-kit-address className={cn("min-w-0 flex-1 truncate text-start text-body font-semibold rtl:text-right", on ? "text-fg" : "text-fg-secondary")}>
+        {/* An address reads left to right in every language; in Arabic it still hugs the start (right). It breaks
+            after a slash where it must, and inside a long name only as a last resort. */}
+        <p dir="ltr" data-kit-address className={cn("min-w-0 flex-1 wrap-anywhere text-start text-body font-semibold rtl:text-right", live ? "text-fg" : "text-fg-secondary")}>
           {target.address}
         </p>
-        {on ? <CopyLinkButton username={account.username} target={target} /> : null}
+        {live ? <CopyLinkButton username={account.username} target={target} /> : null}
       </li>
-      {on ? (
+      {live ? (
         <>
           <li className="relative before:absolute before:start-16 before:end-0 before:top-0 before:border-t before:border-line">
             <ShareToolRow icon={Share} label={t("status.share")} onClick={share} />
@@ -259,27 +289,55 @@ export function KitAddressGroup() {
   );
 }
 
+/** The row that goes away under focus hands it to the footer link's switch, just before it. */
+const focusFooterSwitch = () => requestAnimationFrame(() => document.getElementById(KIT_FOOTER_SWITCH)?.focus());
+
 /**
- * The way in from the page: the small footer link (on unless switched off) and, for real accounts, a button of its
- * own at the end of the page, offered while no link there leads to the kit. The button is one step of the page's
- * history, with a toast to take it back. Its words are the page's, in the page's language.
+ * The way in from the page: the small footer link (on unless switched off; it shows only while brands can open the
+ * kit) and, for real accounts, a button of its own at the end of the page, offered while the kit can be opened and
+ * nothing on the page leads to it yet (a button switched off on the page is switched on again, never added twice).
+ * While the kit cannot be opened, a button to it that visitors still see gets a note and "Hide the button": it would
+ * lead to "not found". Each is one step of the page's history, with a toast to take it back. The page's words are in
+ * the page's language, marked with it.
  */
-export function KitOnPageGroup() {
+export function KitOnPageGroup({ hidden }: { hidden: boolean }) {
   const t = useTranslations("app");
   const { doc, account, dispatch, latest } = useSite();
   const { kit, change } = useKitChange();
   const url = kitUrl(account.username);
-  const linked = doc.blocks.some((block) => block.type === "link" && block.url === url);
+  const real = !accountStore.demo;
+  // A paused page shows visitors no buttons at all: only a kit that is off or hidden leaves one leading nowhere.
+  const reachable = kit.on === true && !hidden;
+  const buttons = kitButtons(doc.blocks, url);
+  const dead = real && !reachable ? buttons.shown[0] : undefined;
+  const lang = pagePart(doc.profile.locale);
 
   const addButton = (title: string) => {
     const before = latest();
-    const block: BlockOf<"link"> = { id: newBlockId("link"), type: "link", visible: true, highlight: false, title, url, icon: "briefcase" };
-    dispatch({ type: "add", block, index: doc.blocks.length });
+    const resting = buttons.hidden[0];
+    let undo: () => void;
+    if (resting) {
+      dispatch({ type: "update", id: resting.id, patch: { visible: true } });
+      undo = () => dispatch({ type: "update", id: resting.id, patch: { visible: false } });
+    } else {
+      const block: BlockOf<"link"> = { id: newBlockId("link"), type: "link", visible: true, highlight: false, title, url, icon: "briefcase" };
+      dispatch({ type: "add", block, index: doc.blocks.length });
+      undo = () => dispatch({ type: "removeIds", ids: [block.id] });
+    }
+    // The row goes away once the page links to the kit.
+    focusFooterSwitch();
+    toast({ title: t("mediaKit.status.buttonAdded"), tone: "success", undoable: { before }, action: { label: t("undo"), onAction: undo } });
+  };
+
+  const hideButton = (id: string) => {
+    const before = latest();
+    dispatch({ type: "update", id, patch: { visible: false } });
+    // The note goes with the button.
+    focusFooterSwitch();
     toast({
-      title: t("mediaKit.status.buttonAdded"),
-      tone: "success",
+      title: t("mediaKit.status.buttonHidden"),
       undoable: { before },
-      action: { label: t("undo"), onAction: () => dispatch({ type: "removeIds", ids: [block.id] }) },
+      action: { label: t("undo"), onAction: () => dispatch({ type: "update", id, patch: { visible: true } }) },
     });
   };
 
@@ -289,22 +347,37 @@ export function KitOnPageGroup() {
       {(words) => (
         <ListGroup title={t("mediaKit.status.onPage")}>
           <SwitchListRow
+            id={KIT_FOOTER_SWITCH}
             icon={PanelBottom}
             label={t("mediaKit.status.footerLink")}
-            description={t("mediaKit.status.footerLinkHint", { label: words("footerLink") })}
+            description={t.rich("mediaKit.status.footerLinkHint", { label: words("footerLink"), page: lang })}
             checked={kit.footerLink !== false}
             onChecked={(next) => change({ footerLink: next })}
           />
-          {accountStore.demo || linked ? null : (
+          {real && reachable && buttons.shown.length === 0 ? (
             <ListRow
               icon={Plus}
               title={t("mediaKit.status.addButton")}
-              subtitle={t("mediaKit.status.addButtonHint", { label: words("label") })}
+              subtitle={t.rich("mediaKit.status.addButtonHint", { label: words("label"), page: lang })}
               subtitleWrap
               onClick={() => addButton(words("label"))}
               accessory="none"
             />
-          )}
+          ) : null}
+          {dead ? (
+            <NoteRow
+              data-kit-dead-button=""
+              icon={CircleAlert}
+              tone="warning"
+              action={
+                <Button size="sm" variant="secondary" icon={EyeOff} onClick={() => hideButton(dead.id)}>
+                  {t("mediaKit.status.hideButton")}
+                </Button>
+              }
+            >
+              {t("mediaKit.status.buttonDead")}
+            </NoteRow>
+          ) : null}
         </ListGroup>
       )}
     </PageWords>

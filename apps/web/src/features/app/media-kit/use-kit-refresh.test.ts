@@ -34,6 +34,21 @@ describe("the kit's cache follows its switch (ADR 0095)", () => {
     expect(send).toHaveBeenCalledTimes(3);
   });
 
+  it("refreshes once for a switch flipped and flipped back before its save was confirmed", () => {
+    const send = vi.fn();
+    const off = kitRefreshKey(undefined);
+    const on = kitRefreshKey({ on: true });
+    const seen = kitRefresher(off, { demo: false, send });
+    // On (sent, not confirmed), off again before the save landed: the database may have held "on" for a moment.
+    expect(seen(false, on)).toBe(false);
+    expect(seen(false, off)).toBe(false);
+    expect(seen(true, off)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    // Nothing moved since: nothing more.
+    expect(seen(true, off)).toBe(false);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("sends nothing for content edits", () => {
     const send = vi.fn();
     const seen = kitRefresher(kitRefreshKey({ on: true }), { demo: false, send });

@@ -846,37 +846,58 @@ the usual autosave.
 - **Status** (`status-panel.tsx`): "Show my media kit". While there is no address to write to or no account with its
   number (`kitReadiness`), a tap leaves it off and a `role="alert"` says what is missing, with a button to each (the
   e-mail field; the first account still without its number, else "Add account"); it disappears as each is added.
-  Switched on: a toast, with "Copy link" for real accounts. On but no longer ready (an address deleted later): the
-  same alert in the "broken" words, persistent. A kit that is ready but off (a handover) says so under the group. Old
+  Switched on: a toast, with "Copy link" where brands can open the kit (below). On but no longer ready (an address
+  deleted later): the same alert in the "broken" words ("switched on but …"), persistent. A kit that is ready but off (a handover) says so under the group. Old
   numbers (`kitStale`, 90 days) get a note with "Update numbers". "What brands look for" lists reach,
   collaborations, work, services and audience, each done or open in words and shape (no score). Without a complete
-  legal notice a row leads to it ("Complete your legal notice", "Brands expect an imprint"). The group's head says
-  "Public" or "Off" ("On" in the demo, which has no public page).
+  legal notice a row leads to it ("Complete your legal notice", "Brands expect a legal notice"). The group's head says
+  "Public" only while brands can open the kit (`kitLive`: `isKitOn`, the public routes' own rule, and not hidden by
+  the team), "On" while it is switched on without that (and in the demo, which has no public page), or "Off".
+- **A paused page:** a kit switched on while the page is paused (Settings › Visibility) gets a note, "Your page is
+  paused, so brands can't open your media kit either", with a button to Visibility; the switch's line says it is on
+  but closed for now, and the toast on switching on says the same instead of offering "Copy link".
 - **The team's decision:** a real account whose kit the team hid (`my_moderation()`, `hide_block` on
   `profile.mediaKit`, `moderation.ts`) is told at the top of the status: brands cannot open it, even switched on, and
   the e-mail gives the reasons.
 - **Address** (real accounts): `linkyo.app/<name>/media-kit` with Copy, Share, its QR code (`<name>-media-kit`) and
-  "Open media kit" in a new tab, while the kit is on; off, the address is shown but not handed out and "Open" shows
-  the owner's full view. The demo has no address: a note and the full view.
-- **On your page:** the footer link's switch (`footerLink`), and for real accounts, while no link on the page leads to
-  the kit, "Add a button to my page": a link block at the end of the page, titled in the page's language, one undo
-  step, with a toast that takes it back.
+  "Open media kit" in a new tab, while brands can open the kit (`kitLive`); off, on a paused page or hidden by the
+  team, the address is shown but not handed out and "Open" shows the owner's full view. The address wraps at its
+  seams (`wrap-anywhere`), never cut off, here and on Home's door. "Open media kit" tells screen readers that it opens
+  a new tab (`app.newTab`, an sr-only line in `ListRow`'s external branch). The demo has no address: a note and the
+  full view.
+- **On your page:** the footer link's switch (`footerLink`), and for real accounts, while the kit is on and not hidden
+  and no button visitors see leads to it (`kitButtons`), "Add a button to my page": a link block at the end of the
+  page, titled in the page's language, one undo step, with a toast that takes it back; a button to the kit switched
+  off on the page is switched on again, never added twice. Focus moves to the footer link's switch, since the row goes
+  away. While the kit is off or hidden, a button to it that visitors still see gets a note and "Hide the button" (one
+  undo step, with a toast): it would lead to "not found".
 - **Reach** (`reach-list.tsx`, `reach-sheet.tsx`, `update-numbers-sheet.tsx`): a row per account (the platform's
   glyph, the handle left to right, platform, what it counts and its group, the number as the dashboard writes it or
-  "–"), a ⋯ menu (Edit, Move up, Move down, Remove with Undo), "Add account", "Take accounts from my page"
+  "–"), a ⋯ menu named by the handle and the platform ("More for @mila.aurel (Instagram)": one handle often stands on
+  several platforms; the removal's toast names both too) (Edit, Move up, Move down, Remove with Undo), "Add account",
+  "Import accounts from my page"
   (`suggestReach`: the page's profiles, never with a number; one step, with Undo) and "Update numbers" (every number
   in one form, one step, dated today). The account's sheet follows the edit sheet's pattern (discard dialog, the kit
   beside it, an error summary, the first field to fix focused, Enter saves): platform (which sets what is counted),
   handle (an "@" added where the platform writes one), the profile address, what is counted, the number with "Shown
   as 83.1K" in the page's own way of writing it, and under "More options" a second number, a group and a note. A
-  changed number dates the reach today (`berlinDay`).
+  changed number dates the reach today (`berlinDay`). The handle's 40 characters count the "@" the sheet adds, so a
+  bare name stops at 39 (`handleMax`). An error folded into "More options" opens the fold and takes focus
+  (`focusFirstInvalid`, moved from the profile sheet to `disclosure.tsx`). "Shown as …" is a `note` of the field
+  (`TextField`'s new prop): part of its description, outside its live message, so it is read with the field and not
+  on every keystroke (a refinement of the specification's "live hint", which stays visually live).
 - **Numbers as people type them** (`parse-count.ts`): "83117", "83,117", "83.117", "83 117", "83'117", "83.1K",
   "2,5M", the kit's own "83,1 Tsd.", "2,5 Mio.", "83.1 ألف", Arabic-Indic and Persian digits with the Arabic
   separators. Never guessed: "83.1" and "8,31" are refused in words ("Enter a whole number, like 83117 or 83.1K").
+  With a unit, a fraction of one or two digits is a decimal ("1.25M"); three digits could be a group of thousands
+  ("1.500 Tsd." is 1.5 million in German, "1,200K" 1.2 million in English), so they are refused too (the specification
+  read any fraction as a decimal; `parseAmount` follows).
 - **Business contact** (`contact-group.tsx`): the e-mail (the page's own as placeholder, "From your page: …"), a badly
   formed one said under its field and kept out of the page; "Bookings via", reply time, availability and the day it
-  ends; the enquiry's subject as brands receive it, in the page's language. Written on blur, Enter and when the
-  screen is left.
+  ends; the enquiry's subject as brands receive it ("Subject of enquiries: …"), in the page's language. Written on
+  blur, Enter and when the screen is left. The fields follow saved changes (undo, redo, another device) one field at a
+  time: a field takes the saved value only when that value moved, so a badly formed address stays as typed, with its
+  error, while another field is written.
 - **Checks** (`validate-kit.ts`): the schema's own problems in the dashboard's words (`zodFieldErrors`, exported from
   `validate.ts`, generalised from its private reader), plus `mediaKit.count` and `mediaKit.urlForNumber` (keys under
   `app.mediaKit.errors`).
@@ -893,20 +914,32 @@ the usual autosave.
   the page's locale and `kitMessages`; the editor's own lines that quote the kit use `PageWords`.
   `kit-preview.test.ts` draws Elijah's kit and the sample kit under every pair of dashboard and page language, as the
   aside and as the full view, and fails on any missing word; it also holds the kit's ids apart from the editor's.
+- **Quoted page words carry the page's language** (WCAG 3.1.2): the five messages that quote the kit in a dashboard
+  sentence (`status.footerLinkHint`, `status.addButtonHint`, `contact.subject`, `reach.valueHint`,
+  `offer.amountHint`) wrap it in a `<page>` tag, drawn by `pagePart` (`kit-words.tsx`) as a span with the page's
+  `lang` and `dir`, which also isolates it (no more U+2068/U+2069 there). `status-panel.test.ts` checks a German
+  dashboard on an Arabic page.
+- **The kit's frame** is a region of its own name ("How brands see your media kit"), apart from the column or dialog
+  around it; "View only. "Open" shows the full page." describes it only in the column, where "Open" is.
 
 ### The owner's full view (`/app/preview/media-kit`)
 
 Modelled on "View my page": the kit exactly as brands see it (`mode="public"`, no placeholders, the creator's own
-disclaimer, no Share: `share={false}`), its PDF working with the page's paper and, for real accounts, the kit's
-public address printed; above it a grey bar (`data-console="local"`, never on paper) with "Done" and "Edit". The kit's
+disclaimer, no Share: `share={false}`), its PDF working with the page's paper and, for real accounts whose kit
+brands can open (`isKitOn`), the kit's public address printed (a kit that is off or on a paused page prints none: a
+PDF never carries an address that answers "not found"; the specification printed it for every real account); its
+title is the preview's ("Media kit preview", apart from the editor's "Media kit"); above it a grey bar (`data-console="local"`, never on paper) with "Done" and "Edit". The kit's
 way back leads to the public page (real accounts) or to "View my page" (demo).
 
 ### The cache follows the switch
 
 `useKitRefresh()` (`use-kit-refresh.ts`, mounted once in `shell.tsx`): once a change of `on` or `footerLink` is saved,
 from any screen and by any means (the switch, ⌘Z, an import), the cached `/u` page, kit and cards are dropped
-(`refreshPublicPage`, `creatorPaths`). Content edits keep the one-minute window; the demo sends nothing.
-`use-kit-refresh.test.ts` covers the switch, its undo, the footer link, content edits and the demo.
+(`refreshPublicPage`, `creatorPaths`). Content edits keep the one-minute window; the demo sends nothing. A switch
+flipped and flipped back before its save was confirmed still refreshes once at the next saved state (the database
+may have held "on" for a moment, and a visit then cached it). `use-kit-refresh.test.ts` covers the switch, its undo,
+the quick flip back, the footer link, content edits and the demo. Known limit: a tab closed before its save is
+confirmed sends no refresh, so the cache keeps its one-minute window, as with the Visibility pause.
 
 ### Budgets
 
@@ -920,7 +953,10 @@ provider (`PageWords`) costs nothing there.
 
 - **Status, address and "On your page" are grouped lists,** not one `Panel`: `SwitchListRow` is a list row, and the
   screen reads like Settings › Visibility. The anchor `kit-status` is the first group's title.
-- **Copy, Share and the QR code show only while the kit is on:** a link that answers "not found" is never handed out.
+- **Copy, Share and the QR code show only while brands can open the kit** (switched on, the page not paused, not hidden
+  by the team): a link that answers "not found" is never handed out. "Public" means the same, everywhere in the
+  dashboard; Home's door knows the pause but not the team's decision (`my_moderation()` is asked by the editor, not
+  on every Home visit), so a hidden kit can still read "Public" there.
 - **"What brands look for" is one row of the status group** (wrapped items, a ring or a tick each), not a group of its
   own: five rows pushed the reach below the first screen on phones. **The imprint** is a row that links to the legal
   notice (its words the specification's two lines), so the link stands on its own, never in running text.
@@ -929,7 +965,10 @@ provider (`PageWords`) costs nothing there.
 - **The page's button is titled in the page's language** (`mediaKit.label`, read through `PageWords`), not in the
   dashboard's (`status.buttonTitle`, not added): visitors read it.
 - **An account with a number needs its profile address** (`mediaKit.urlForNumber`; the schema keeps it optional): the
-  kit tells brands that each number links to where it can be checked. "Update numbers" asks the same.
+  kit tells brands that each number links to where it can be checked. "Update numbers" asks the same, and shows the
+  profile-address field for each account that has none, so it can be filled in the same save (the error stands at
+  that field, which `useFocusFirstError` then focuses; a `mailto:` or `javascript:` address is refused by the schema's
+  own rule).
 - **The account's sheet** uses `SelectField` for the platform and a labelled `Segmented` for what is counted (the
   specification's `PickerRow` and `SegmentedRow` are rows of a grouped list); the row's menu uses the editor's short
   words (Edit, Move up, Move down) and "Remove account".
@@ -996,7 +1035,11 @@ editor follows every open sheet's draft (`useKitDraft`) and scrolls to the part 
   up to five countries (every ISO 3166-1 code, named in the dashboard's language, alphabetically), the six age groups,
   women and men, the engagement rate. Shares are read as the platforms show them ("42,5 %", Arabic digits), kept in
   tenths, each from 0 to 100, and each group's shares together at most 100 % (100.5, the schema's own limit for rounded
-  figures); a country needs its share and is listed once. A sheet left without a fact takes the audience out.
+  figures); a country needs its share and is listed once. A sheet left without a fact takes the audience out. A group
+  over 100 % marks its share fields invalid and describes each with the group's message (the first takes focus). Each
+  country row is a group named by its country; its errors hang under their own fields and its ✕ stays level with the
+  boxes. Focus keeps its place: a new row's country takes it, the row before takes it when the last ✕ goes, and "Add
+  audience facts" when the facts are removed.
 - **Past collaborations** (`collabs-list.tsx`, `collab-sheet.tsx`): rows of brand (led by its first letter: the kit
   has no logos), what it was and the year, in the creator's order; "Add collaboration" (brand 80, what it was 80, a
   year of four digits from 1950 to 2100, the proof link); "Take from my page" (`seedCollabs`: the brands blocks and the
@@ -1006,8 +1049,10 @@ editor follows every open sheet's draft (`useKitDraft`) and scrolls to the part 
   small 4:5 picture each; "Choose from my page" opens a checklist of every piece the kit can show as a tile (the
   renderer's own `kitWork` decides: videos, each short with a web address, projects that lead somewhere, cards with a
   picture), each numbered by its place in the kit as it is ticked, eight at most (the others wait, with "8 of 8
-  chosen"). Moving keeps the place of a reference whose block is hidden for now; choosing again saves exactly what is
-  ticked.
+  chosen"). Moving keeps the place of a reference whose block is hidden for now; choosing again saves what is ticked
+  and keeps such a reference after it (eight at most, the ticked ones first: `savedWork`); a save with nothing changed
+  writes nothing. Each ticked box's name ends with its place ("No. 1 in the media kit"): the circle is drawn for the
+  eye; its unticked frame is `border-line-input` (3:1, WCAG 1.4.11).
 - **Services** (`offer-list.tsx`, `offer-sheet.tsx`): rows of title, detail and rate ("from €1,200", "On request");
   the sheet's rate is on request or "From" an amount typed as people write prices ("1.200", "€1,200", "1,2K"; whole
   units up to 1,000,000), shown back as the kit will write it in the page's language ("Shown as ab 1.200 €"). A rate on
@@ -1016,7 +1061,9 @@ editor follows every open sheet's draft (`useKitDraft`) and scrolls to the part 
 - **Testimonials** (`quotes-row.tsx`): while the page has a quotes section, one row to show one of them (or none); a
   hidden section is named as hidden (the kit leaves it out until it is shown).
 - **Lists and sheets:** `KitItemRow` and `useKitEntries` (`kit-list.tsx`: a ⋯ menu to edit, move and remove; a removal
-  says so with Undo) and `KitSheet` (`kit-sheet.tsx`: the edit sheet's pattern, as the account's sheet in P6).
+  says so with Undo; a move is said to screen readers in the page editor's words, "Dünenwerk moved to position 2.",
+  through the shell's live region, in every kit list; removing through the ⋯ menu moves focus to the next row, else
+  the previous one, else the group's heading, `focusAfterRemoval`, WCAG 2.4.3, as the page editor does) and `KitSheet` (`kit-sheet.tsx`: the edit sheet's pattern, as the account's sheet in P6).
 - **Checks** (`validate-kit.ts`): `validateCollab`, `validateOffer` and `validateAudience` beside `validateReach`;
   the schema's own problems in the dashboard's words, plus `mediaKit.year`, `mediaKit.amount`, `mediaKit.share`,
   `mediaKit.sharesOver` and `mediaKit.countryTwice`. Typed values: `parseAmount`, `parseShare` and `parseYear` beside
@@ -1025,8 +1072,9 @@ editor follows every open sheet's draft (`useKitDraft`) and scrolls to the part 
 ### The doors
 
 - **Home** (`kit-door.tsx`): once the page is ready, or once the kit was started (a handed-over kit too), a row "Media
-  kit" in one group with Invite: its value says Public (On in the demo) or Off, its line the freshness reminder ("Your
-  numbers are from …") or, for a public kit, its address.
+  kit" in one group with Invite: its value says Public (`isKitOn`, now in `@linkyo/blocks/rules` beside `kitStale`),
+  On (in the demo, or switched on while the page is paused) or Off, its line the freshness reminder ("Your numbers are
+  from …") or, for a public kit, its address, wrapped rather than cut off.
 - **Settings › Your page:** a row "Media kit" with the same value, after Visibility.
 - Phones reach the editor from both and from ⌘K; laptops from the rail too.
 
@@ -1053,7 +1101,11 @@ A first build grew `/app`'s first load by 3.1 KB: the Home row imported `kitStal
   group, and a field written on blur would save a group half typed. The screen shows the audience as the kit reads it,
   a row per part; a sheet saves it in one step, as accounts are.
 - **Languages are chips added from a list** (the system's own select), not a `Repeater` of `PickerRow`s: the same look
-  as the topics above them, and no empty rows to manage.
+  as the topics above them, and no empty rows to manage. A language is added with "Add language", never on the list's
+  change event (arrow keys and type-ahead change a closed select on Windows, Linux and ChromeOS: choosing must not
+  act, WCAG G80/F37); the list stays mounted, disabled at four, so its label always has its field; focus returns as
+  in `ChipsInput` (to the list after an addition, to the new chip's ✕ at four, to the next chip's ✕ or the list after
+  a removal).
 - **The year is checked, not only read:** four digits from 1950 to 2100, Arabic digits read too (`parseYear`, error
   `mediaKit.year`); `yearOf` alone reads "20x5" as 20. `yearOf` moved to `features/app/year.ts` (the block form imports
   it there; the specification: export it from `block-form.tsx`), so the kit's editor does not load the block form.
@@ -1092,11 +1144,12 @@ their kit. Until then they are warnings in the editor, never gates.
 3. **Guide prices** (`mediaKit.offer.guide`: "Guide prices. A binding quote follows the brief."): that the line keeps
    the "from" prices an invitation to make an offer, not an offer.
 4. **The imprint duty** (§ 5 DDG) for a creator who offers paid services in their kit: the editor warns while the
-   legal notice is incomplete ("Brands expect an imprint", a row to it) and the kit links the page's imprint when there
+   legal notice is incomplete ("Brands expect a legal notice", a row to it) and the kit links the page's imprint when there
    is one; whether a kit with prices must not go public without one (a gate) is the lawyer's call (the specification
    chose a warning).
 5. **The disclaimers** (`mediaKit.disclaimer`, `disclaimerPrepared`): self-reported figures, "Linkyo does not verify
-   them"; a prepared kit "from public sources … has not reviewed it yet".
+   them"; a prepared kit "from public sources … has not reviewed it yet"; each number under "Reach" links to its
+   profile (the cover's headline numbers and the audience figures have no link, so the promise names the reach).
 6. **Naming partners:** brand names as plain text (no logos), the editor's line "Name only partners you may name"
    (`app.mediaKit.collabs.footer`); prepared kits name only partners on record.
 7. **Audience figures** copied from a platform's statistics: aggregate shares, no personal data; whether the platforms'
@@ -1120,8 +1173,10 @@ CI counts pages in headless Chromium only (`e2e/media-kit-app.spec.ts`). Once be
 2. In the dialog keep the default margins and switch "Headers and footers" on; choose "Save as PDF".
 3. Check: A4, one page; the kit's address and "1 / 1" at the foot do not run into Chrome's own header and footer (the
    page's title, the address, the date); links in the PDF open; nothing of the bar, the buttons or the footer prints.
-4. The same in Arabic (`/ar/p/elijahbuchan/media-kit`): the address at the right, the page count at the left, Arabic
-   shaped, and on a dark template (any example with one) dark words on light paper with "Background graphics" off.
+   On a kit of two pages, the count reads "1 / 2", left to right.
+4. The same in Arabic (`/ar/p/elijahbuchan/media-kit`): the address at the right, the page count at the left and
+   reading "1 / 2" left to right (a left-to-right isolate in `paper.ts`; without it the page context's rtl drew
+   "2 / 1"), Arabic shaped, and on a dark template (any example with one) dark words on light paper with "Background graphics" off.
 5. Note the browser version, the result and any overlap here.
 
 **Not done yet** (2026-12-02).
@@ -1134,3 +1189,77 @@ line; the audience refused over 100 % and its bars in the kit; the work checklis
 Home and Settings doors; Arabic with axe), `dashboard-polish`, `nav-panel-app` (the full panel walked) and
 `console-theme-app`. Reviewed by eye: every new group and sheet at 390 × 844 and 1440 × 900 in de and ar, Home and
 Settings, the empty state, and Arabic in dark mode.
+
+## Review fixes (after P7)
+
+An independent review of P6 and P7 found 26 problems (8 of correctness, 18 of accessibility and design) and a native
+editor proposed 22 wording changes. Each fix is recorded in the bullet it changes above; this section gathers what
+departs from the specification and what was decided about the words.
+
+### Departures from the specification (review)
+
+- **"Public" means brands can open the kit** (`kitLive` in `kit-live.ts`: `isKitOn` and not hidden by the team). The
+  specification said "Public" while `on`; a paused page or a hidden kit answers "not found", so the status says "On",
+  the address is not handed out, the toast offers no "Copy link", and a paused page gets its own note
+  (`status.paused`). The demo's toast says "Your media kit is switched on" too (it said "public" before, against the
+  P6 rule that the demo never claims a public page). `isKitOn` moved to `@linkyo/blocks/rules` (re-exported by `./media-kit`) so Home can ask it
+  without loading the kit's derived data.
+- **The owner's full view prints the kit's address only while `isKitOn`** (specification: for every real account).
+- **"Add a button to my page" is offered only while the kit is on and not hidden** (it switches a hidden button on
+  again rather than adding a second); while the kit is off or hidden, a visible button to it gets a note and "Hide the
+  button" (one undo step). Same reason: a link that answers "not found" is never handed out.
+- **`parseCount` refuses a three-digit fraction with a unit** ("1.500 Tsd.", "1,200K"): the specification read any
+  fraction after a unit as a decimal, which stored 1.5 million as 1,500.
+- **"Update numbers" asks for the profile address** of an account saved without one, in the same save.
+- **"Choose from my page" keeps references whose block is switched off for now,** after the ticked ones, and a save
+  with nothing changed writes nothing (specification: save exactly what is ticked).
+- **Languages are added with "Add language",** not on the list's change (above, P7 deviations).
+- **"Shown as …" is a note of the field, not its live message;** `TextField` takes `note` for it.
+- **The full view's title is the preview's** (`app.mediaKit.preview.label`, an existing key) instead of
+  `app.meta.mediaKit`, which the editor keeps.
+- **The kit's frame is named "How brands see your media kit"** (`preview.owner`, an existing key) and carries the "Open"
+  hint only in the column.
+- **Country rows in the audience sheet** are groups named by their country, laid out from the top; the ✕ sits in a cell
+  as tall as a label line plus a box (a structure, not a margin: the spacing scale has no 28 px step).
+
+### The words (native-editor review)
+
+All 22 proposals were applied, with one change: `app.mediaKit.languages.add` ("Add language") was proposed for deletion
+as unused, but the languages fix now reads it, so it stays; `mediaKit.fill.other` and `app.mediaKit.status.qr` were
+deleted from all three files. Applied: the closing line names the reach as what links to its profile (W1, with
+Linkyo masculine in Arabic, W4); the Arabic PDF count reads "1 / 2" (W2, `paper.ts`); the reach group's hint no
+longer shows a real person's brand (W3); the Arabic lead, testimonials and percent labels (W5, W6, W15); "Import"
+instead of "Take" in English and Arabic (W7); the hints' examples as `e.g. “…”` / `z. B. „…“` / `مثال: «…»` (W8);
+"Subject of enquiries" (W9); "legal notice" in English (W10); the German footer link, search-engine line, PDF lines and
+reach footer (W11 to W14); Arabic "متوقف" and "تعود أرقامك إلى" (W16, W17); "Age groups" on the kit and the removal
+question's names (W18); "once you claim this page" (W19); Arabic count nouns after an exact figure ("4,350 إعجابًا",
+"1,005 مشاهدات") through a `count` the renderer passes in every language (W20; `COMPACT_FROM` exported from
+`format.ts`); and the Arabic ⌘K synonyms (W22). The parity test lets a language add a plural that only picks a form;
+what it prints must still match English.
+
+Keys added: `app.mediaKit.status.switchHintBlocked`, `hiddenShort`, `paused`, `switchedOn`, `buttonDead`,
+`hideButton`, `buttonHidden`; `app.mediaKit.work.placeInKit`; `app.newTab`. `status.brokenEmail` and `brokenReach`
+say "switched on" instead of "public". Five messages wrap the page's words in `<page>` (above). `kit-golden.json` was
+refreshed: every entry changed with the closing line (and, in Arabic, the testimonials' title).
+
+### Budgets and verification (review fixes)
+
+First load of `/[locale]/app`: 330,659 B (P7: 330,436 B; +223 B, the doors' `isKitOn` and `ListRow`'s new-tab line;
+350 KB budget). The editor's own route: 482,900 B (P7: 480,864 B). Creator routes within 2 B, the two kit routes
+unchanged.
+
+**Verified.** Vitest: `src/features/app`, `src/features/app-mode`, `src/features/media-kit`, `src/messages`, `src/i18n`
+and the poster markup golden (63 files, 769 tests, among them the new `status-panel.test.ts`: "Public", the paused
+note, no Copy, Share or QR on a paused page or a hidden kit, the dead button's note, and `lang="ar"` around the page's
+words under a German dashboard), `packages/blocks` and `packages/ui`; `pnpm --filter @linkyo/web typecheck`; ESLint on
+every touched file; `pnpm check:tokens`; the demo build and `check-route-budgets.mjs` (every budget met). Playwright on
+desktop and mobile against the demo build: `media-kit-editor-app` (40 passed, with the new steps: the ⋯ names of one
+handle on two platforms, moves announced, focus after a removal from the reach and the collaborations, the e-mail kept
+while the reply time is written, an error folded into "More options", the audience group's invalid fields and its
+rows' focus, focus after "Remove audience facts", the work's place in the checkbox's name, languages added only with
+their button, the full view's title), `media-kit-app` and `palette-app` (96 passed, 2 skipped by the specs' own
+guards), and `dashboard-polish`'s 44 px and column tests with the kit's screen. Not run here: the paths of a real
+account (the paused note's link, Copy and Share hidden on a paused page, the dead button's note and "Hide the button",
+the refresh after a quick flip back) are covered by the render and unit tests only, not by a real-accounts build; the
+Arabic page count in a real print dialog waits for the manual print check.
+

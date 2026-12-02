@@ -5,7 +5,8 @@ import { yearOf } from "../year";
 /*
  * A follower count as people type it (ADR 0095): "83117", "83,117", "83.117", "83 117", "83'117", "83.1K",
  * "2,5M", in Arabic-Indic digits too ("٨٣٬١١٧", "٨٣٫١K"). Never guessed: "83.1" could be 83.1 thousand or a
- * mistyped 831, so it is refused, and the form asks again in words.
+ * mistyped 831, and "1.500 Tsd." 1.5 million or 1,500 thousand, so they are refused, and the form asks again in
+ * words.
  */
 
 /** Arabic-Indic (U+0660…) and Persian (U+06F0…) digits as Latin ones; the Arabic decimal and thousands signs as such. */
@@ -30,10 +31,12 @@ const UNITS: readonly (readonly [RegExp, number])[] = [
 const GROUPED = /^\d{1,3}(?:([\s\u00a0\u202f.,'\u2019])\d{3})?(?:\1\d{3})*$/u;
 
 /**
- * The whole number a count field holds, or null. With a unit (K, M, Tsd., Mio., ألف, مليون) one "." or "," is a
- * decimal sign ("83.1K" is 83,100, "2,5M" 2,500,000). Without one, separators may only stand between groups of
- * exactly three digits, and all of the same kind ("83.117" is 83,117; "83.1" and "8,31" are refused). Anything
- * else, and anything above `MEDIA_KIT_LIMITS.count`, is null.
+ * The whole number a count field holds, or null. With a unit (K, M, Tsd., Mio., ألف, مليون) one "." or "," followed
+ * by one or two digits is a decimal sign ("83.1K" is 83,100, "2,5M" 2,500,000, "1.25M" 1,250,000); three digits could
+ * be a group of thousands ("1.500 Tsd.", "1,200K": 1.5 or 1.2 million, or 1,500 and 1,200), so they are refused.
+ * Without a unit, separators may only stand between groups of exactly three digits, and all of the same kind
+ * ("83.117" is 83,117; "83.1" and "8,31" are refused). Anything else, and anything above `MEDIA_KIT_LIMITS.count`,
+ * is null.
  */
 export function parseCount(text: string): number | null {
   const typed = latin(text).trim();
@@ -42,7 +45,7 @@ export function parseCount(text: string): number | null {
     const match = pattern.exec(typed);
     if (!match) continue;
     const number = (match[1] ?? "").trim();
-    if (!/^\d+(?:[.,]\d+)?$/.test(number)) return null;
+    if (!/^\d+(?:[.,]\d{1,2})?$/.test(number)) return null;
     return within(Math.round(Number(number.replace(",", ".")) * factor));
   }
   if (/^\d+$/.test(typed)) return within(Number(typed));

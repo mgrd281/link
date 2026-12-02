@@ -5,6 +5,7 @@ import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
 import { cn, IconButton, icons, Menu, toast } from "@linkyo/ui";
 import { ArrowDown, ArrowUp, Import, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useRef } from "react";
 
 import { PlatformGlyph, platformName } from "@/features/directions/shared/platforms";
 import { compact, kitDate } from "@/features/media-kit/format";
@@ -14,6 +15,7 @@ import { ListGroup, ListRow } from "../list";
 import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
 
+import { focusAfterRemoval, isolated, useAnnounceMove } from "./kit-list";
 import { seedReach } from "./seeds";
 import { KIT_REACH_ADD, kitRowId, useKitChange } from "./status-panel";
 
@@ -23,6 +25,13 @@ export const newReachId = (): string => `reach-${Date.now().toString(36)}-${(cou
 
 /** Which account a sheet edits: a new one, or one of the kit's by id. */
 export type ReachEditing = { kind: "create" } | { kind: "edit"; id: string };
+
+/**
+ * "@mila.aurel (Instagram)", isolated: one handle often stands on several platforms ("Take accounts from my page"
+ * gives exactly that), so the platform tells the rows' menus and toasts apart, and the name reads left to right as one
+ * piece inside an Arabic sentence.
+ */
+export const accountName = (account: MediaKitReach): string => isolated(`${account.handle} (${platformName(account.platform)})`);
 
 /** "Instagram · Followers · BUCHAN": where the account is, what it counts, and the group it stands for. */
 function useAccountLine() {
@@ -40,8 +49,10 @@ function AccountRow({ account, first, last, onEdit, onMove, onRemove }: { accoun
   const tUnits = useTranslations("mediaKit.units");
   const locale = useLocale() as Locale;
   const line = useAccountLine();
+  const row = useRef<HTMLLIElement>(null);
   return (
     <li
+      ref={row}
       data-kit-account={account.id}
       className="group relative flex min-h-control-lg items-center gap-2 pe-2 not-first:before:absolute not-first:before:start-16 not-first:before:end-0 not-first:before:top-0 not-first:before:border-t not-first:before:border-line lg:pointer-fine:min-h-touch-target"
     >
@@ -77,12 +88,20 @@ function AccountRow({ account, first, last, onEdit, onMove, onRemove }: { accoun
         </span>
       </button>
       <Menu
-        trigger={<IconButton icon={icons.more} label={t("editor.more", { title: account.handle })} className="layer-raised" />}
+        trigger={<IconButton icon={icons.more} label={t("editor.more", { title: accountName(account) })} className="layer-raised" />}
         items={[
           { label: t("editor.edit"), icon: Pencil, onSelect: onEdit },
           ...(first ? [] : [{ label: t("editor.moveUp"), icon: ArrowUp, onSelect: () => onMove(-1) }]),
           ...(last ? [] : [{ label: t("editor.moveDown"), icon: ArrowDown, onSelect: () => onMove(1) }]),
-          { label: t("mediaKit.reach.remove"), icon: Trash2, destructive: true, onSelect: onRemove },
+          {
+            label: t("mediaKit.reach.remove"),
+            icon: Trash2,
+            destructive: true,
+            onSelect: () => {
+              focusAfterRemoval(row.current);
+              onRemove();
+            },
+          },
         ]}
       />
     </li>
@@ -97,9 +116,8 @@ export function useRemoveAccount() {
   return (account: MediaKitReach) => {
     const before = latest();
     change({ reach: (kit.reach ?? []).filter((candidate) => candidate.id !== account.id) });
-    // The handle reads left to right inside an Arabic sentence (first-strong isolate).
     toast({
-      title: t("mediaKit.reach.removed", { name: `\u2068${account.handle}\u2069` }),
+      title: t("mediaKit.reach.removed", { name: accountName(account) }),
       undoable: { before, latestOnly: true },
       action: { label: t("undo"), onAction: () => dispatch({ type: "undo" }) },
     });
@@ -118,6 +136,7 @@ export function ReachList({ onEdit, onUpdate }: { onEdit: (editing: ReachEditing
   const { doc, latest, dispatch } = useSite();
   const { kit, change } = useKitChange();
   const remove = useRemoveAccount();
+  const announceMove = useAnnounceMove();
   const accounts = kit.reach ?? [];
   const date = kit.reachAsOf ? kitDate(kit.reachAsOf, locale, "long") : null;
 
@@ -127,6 +146,8 @@ export function ReachList({ onEdit, onUpdate }: { onEdit: (editing: ReachEditing
     if (!account) return;
     next.splice(index + delta, 0, account);
     change({ reach: next });
+    // Named as its ⋯ button names it: the handle and the platform.
+    announceMove(`${account.handle} (${platformName(account.platform)})`, index + delta + 1);
   };
 
   const take = () => {

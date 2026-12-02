@@ -1,54 +1,29 @@
 "use client";
 
-import type { MediaKitReach } from "@linkyo/blocks";
 import { Button, ConfirmDialog, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
 import { berlinDay } from "@/features/analytics/days";
 import { PlatformGlyph, platformName } from "@/features/directions/shared/platforms";
+import { compact } from "@/features/media-kit/format";
 
-import { TextInput } from "../form";
+import { TextInput, UrlInput } from "../form";
 import { Sheet } from "../sheet";
 import { useSite } from "../site-context";
 
-import { KitPreviewButton } from "./kit-preview";
+import { KitPreviewButton, PageWords } from "./kit-preview";
+import { pagePart } from "./kit-words";
+import { parseCount } from "./parse-count";
 import { useFocusFirstError, useKitErrorText } from "./reach-sheet";
 import { useKitChange } from "./status-panel";
-import { updatedCount } from "./validate-kit";
-
-type Typed = Record<string, { value: string; extra: string }>;
-
-const typedOf = (accounts: readonly MediaKitReach[]): Typed =>
-  Object.fromEntries(accounts.map((account) => [account.id, { value: account.value === undefined ? "" : String(account.value), extra: account.extra === undefined ? "" : String(account.extra.value) }]));
-
-/**
- * The accounts with their numbers as the sheet's fields make them, and the errors by field ("<id>.value",
- * "<id>.extra"). Null accounts while any field is in error.
- */
-export function updatedReach(accounts: readonly MediaKitReach[], typed: Typed): { reach: MediaKitReach[] | null; errors: Record<string, string> } {
-  const errors: Record<string, string> = {};
-  const reach = accounts.map((account): MediaKitReach => {
-    const fields = typed[account.id];
-    if (!fields) return account;
-    const value = updatedCount(fields.value, account);
-    const extra = account.extra ? updatedCount(fields.extra, account) : { value: undefined };
-    if ("error" in value) errors[`${account.id}.value`] = value.error;
-    if ("error" in extra) errors[`${account.id}.extra`] = extra.error;
-    const { value: _value, extra: _extra, ...rest } = account;
-    return {
-      ...rest,
-      ...("value" in value && value.value !== undefined ? { value: value.value } : {}),
-      ...(account.extra && "value" in extra && extra.value !== undefined ? { extra: { metric: account.extra.metric, value: extra.value } } : {}),
-    };
-  });
-  return { reach: Object.keys(errors).length > 0 ? null : reach, errors };
-}
+import { typedNumbers, updatedReach, type TypedNumbers } from "./validate-kit";
 
 /**
  * "Update numbers" (ADR 0095): every account's number, and its second number where it has one, in one form, for
- * the day the creator copies them from their apps. One save is one step of the page's history and dates the reach
- * today, whatever changed: the creator has checked them all.
+ * the day the creator copies them from their apps, with the profile's address for an account saved without one. One
+ * save is one step of the page's history and dates the reach today, whatever changed: the creator has checked them
+ * all.
  */
 export function UpdateNumbersSheet({ onDone }: { onDone: () => void }) {
   const t = useTranslations("app.mediaKit.reach");
@@ -57,7 +32,7 @@ export function UpdateNumbersSheet({ onDone }: { onDone: () => void }) {
   const { doc, setProfileDraft } = useSite();
   const { kit, change } = useKitChange();
   const accounts = useMemo(() => kit.reach ?? [], [kit.reach]);
-  const [typed, setTyped] = useState<Typed>(() => typedOf(accounts));
+  const [typed, setTyped] = useState<TypedNumbers>(() => typedNumbers(accounts));
   const [initial] = useState(typed);
   const [tries, setTries] = useState(0);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -86,7 +61,7 @@ export function UpdateNumbersSheet({ onDone }: { onDone: () => void }) {
     if (dirty) setConfirmDiscard(true);
     else onDone();
   };
-  const set = (id: string, patch: Partial<Typed[string]>) => setTyped((current) => ({ ...current, [id]: { value: "", extra: "", ...current[id], ...patch } }));
+  const set = (id: string, patch: Partial<TypedNumbers[string]>) => setTyped((current) => ({ ...current, [id]: { value: "", extra: "", url: "", ...current[id], ...patch } }));
   const errorCount = Object.keys(errors).length;
 
   return (
@@ -128,42 +103,58 @@ export function UpdateNumbersSheet({ onDone }: { onDone: () => void }) {
               {tEdit("fixErrors", { count: errorCount })}
             </p>
           ) : null}
-          {accounts.map((account) => (
-            // One account after the other, a hairline between them; its name heads its fields (a floated legend is
-            // laid out as a row of the grid, not drawn on a frame).
-            <fieldset key={account.id} data-kit-update={account.id} className="grid grid-cols-1 gap-4 border-t border-line pt-6 first-of-type:border-t-0 first-of-type:pt-0">
-              <legend className="float-start flex w-full min-w-0 items-center gap-3 text-body font-semibold">
-                <span className="grid size-control-sm shrink-0 place-items-center rounded-sm bg-tinted text-tinted-fg">
-                  <PlatformGlyph platform={account.platform} size="sm" />
-                </span>
-                <bdi dir="ltr" className="min-w-0 truncate">
-                  {account.handle}
-                </bdi>
-                <span className="shrink-0 text-small font-regular text-fg-secondary">{platformName(account.platform)}</span>
-              </legend>
-              <TextInput
-                label={t(`metrics.${account.metric}`)}
-                value={typed[account.id]?.value ?? ""}
-                onValue={(value) => set(account.id, { value })}
-                inputMode="text"
-                ltr
-                autoComplete="off"
-                enterKeyHint="done"
-                error={errorText(errors[`${account.id}.value`])}
-              />
-              {account.extra ? (
-                <TextInput
-                  label={t(`extras.${account.extra.metric}`)}
-                  value={typed[account.id]?.extra ?? ""}
-                  onValue={(extra) => set(account.id, { extra })}
-                  inputMode="text"
-                  ltr
-                  autoComplete="off"
-                  error={errorText(errors[`${account.id}.extra`])}
-                />
-              ) : null}
-            </fieldset>
-          ))}
+          {/* The kit's words in the page's language, for the line under each number: how the kit will write it. */}
+          <PageWords>
+            {(words) => {
+              const shownAs = (typedValue: string | undefined) => {
+                const count = typedValue === undefined || typedValue.trim() === "" ? null : parseCount(typedValue);
+                return count === null ? undefined : t.rich("valueHint", { preview: compact(count, doc.profile.locale, words("units.thousands")), page: pagePart(doc.profile.locale) });
+              };
+              return accounts.map((account) => (
+                // One account after the other, a hairline between them; its name heads its fields (a floated legend is
+                // laid out as a row of the grid, not drawn on a frame).
+                <fieldset key={account.id} data-kit-update={account.id} className="grid grid-cols-1 gap-4 border-t border-line pt-6 first-of-type:border-t-0 first-of-type:pt-0">
+                  <legend className="float-start flex w-full min-w-0 items-center gap-3 text-body font-semibold">
+                    <span className="grid size-control-sm shrink-0 place-items-center rounded-sm bg-tinted text-tinted-fg">
+                      <PlatformGlyph platform={account.platform} size="sm" />
+                    </span>
+                    <bdi dir="ltr" className="min-w-0 truncate">
+                      {account.handle}
+                    </bdi>
+                    <span className="shrink-0 text-small font-regular text-fg-secondary">{platformName(account.platform)}</span>
+                  </legend>
+                  {/* Only for an account saved without its profile (the saved kit decides, so the field stays while it is
+                      typed): a number needs it, and this is where it can be given. */}
+                  {account.url === undefined ? (
+                    <UrlInput label={t("url")} hint={t("urlHint")} value={typed[account.id]?.url ?? ""} onValue={(url) => set(account.id, { url })} error={errorText(errors[`${account.id}.url`])} />
+                  ) : null}
+                  <TextInput
+                    label={t(`metrics.${account.metric}`)}
+                    value={typed[account.id]?.value ?? ""}
+                    onValue={(value) => set(account.id, { value })}
+                    inputMode="text"
+                    ltr
+                    autoComplete="off"
+                    enterKeyHint="done"
+                    note={shownAs(typed[account.id]?.value)}
+                    error={errorText(errors[`${account.id}.value`])}
+                  />
+                  {account.extra ? (
+                    <TextInput
+                      label={t(`extras.${account.extra.metric}`)}
+                      value={typed[account.id]?.extra ?? ""}
+                      onValue={(extra) => set(account.id, { extra })}
+                      inputMode="text"
+                      ltr
+                      autoComplete="off"
+                      note={shownAs(typed[account.id]?.extra)}
+                      error={errorText(errors[`${account.id}.extra`])}
+                    />
+                  ) : null}
+                </fieldset>
+              ));
+            }}
+          </PageWords>
           <button type="submit" hidden aria-hidden tabIndex={-1} />
         </form>
       </Sheet>

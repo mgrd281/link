@@ -4,7 +4,7 @@ import type { MediaKit } from "@linkyo/blocks";
 import { cn, IconButton, icons, Menu, toast } from "@linkyo/ui";
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { useSite } from "../site-context";
 
@@ -21,6 +21,18 @@ export const newKitId = (prefix: string): string => `${prefix}-${Date.now().toSt
 
 /** First-strong isolates: a name keeps its own direction inside a sentence of the other ("أُزيل ACID"). */
 export const isolated = (name: string): string => `⁨${name}⁩`;
+
+/**
+ * The ⋯ menu's button goes away with its row, so focus moves on, as in the page editor: to the next row's button,
+ * else the previous row's, else the group's heading (a `ListGroup` heading with an id takes focus: tabIndex -1).
+ * Found before the row is gone, focused once it is (Radix's own close focus finds no trigger and leaves it there).
+ */
+export function focusAfterRemoval(row: HTMLElement | null): void {
+  const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
+  const heading = row?.closest("section")?.querySelector<HTMLElement>("h2[tabindex], h3[tabindex]") ?? null;
+  const target = neighbour?.querySelector<HTMLElement>("button, a[href]") ?? heading;
+  requestAnimationFrame(() => (target?.isConnected ? target : heading)?.focus());
+}
 
 /**
  * One entry: what leads it (a tile, a picture), its title, a line under it and a value at its end. A tap (`onEdit`)
@@ -62,6 +74,7 @@ export function KitItemRow({
   onRemove: () => void;
 }) {
   const t = useTranslations("app.editor");
+  const row = useRef<HTMLLIElement>(null);
   const content = (
     <>
       {leading}
@@ -74,6 +87,7 @@ export function KitItemRow({
   );
   return (
     <li
+      ref={row}
       data-kit-item={data}
       className="group relative flex min-h-control-lg items-center gap-2 pe-2 not-first:before:absolute not-first:before:start-16 not-first:before:end-0 not-first:before:top-0 not-first:before:border-t not-first:before:border-line lg:pointer-fine:min-h-touch-target"
     >
@@ -98,7 +112,15 @@ export function KitItemRow({
           ...(onEdit ? [{ label: editLabel ?? t("edit"), icon: Pencil, onSelect: onEdit }] : []),
           ...(first ? [] : [{ label: t("moveUp"), icon: ArrowUp, onSelect: () => onMove(-1) }]),
           ...(last ? [] : [{ label: t("moveDown"), icon: ArrowDown, onSelect: () => onMove(1) }]),
-          { label: removeLabel, icon: Trash2, destructive: true, onSelect: onRemove },
+          {
+            label: removeLabel,
+            icon: Trash2,
+            destructive: true,
+            onSelect: () => {
+              focusAfterRemoval(row.current);
+              onRemove();
+            },
+          },
         ]}
       />
     </li>
@@ -114,25 +136,35 @@ export function withEntry<T extends { id: string }>(entries: readonly T[], entry
 type IdList = "collabs" | "offers";
 type Entry<K extends IdList> = NonNullable<MediaKit[K]>[number];
 
+/** Says a move out loud, in the page editor's words ("Dünenwerk moved to position 2."): the order changes silently. */
+export function useAnnounceMove() {
+  const tDash = useTranslations("dashboard");
+  const { announce } = useSite();
+  return (name: string, position: number) => announce(tDash("reorderAnnounce", { title: isolated(name), position }));
+}
+
 /**
  * A list of the kit's entries (`collabs`, `offers`) as one undo step per change: the entries, saving one (new ones
- * join at the end), moving one by one place, and removing one with a toast that puts it back.
+ * join at the end), moving one by one place (said to screen readers), and removing one with a toast that puts it
+ * back.
  */
 export function useKitEntries<K extends IdList>(key: K) {
   const tApp = useTranslations("app");
   const { latest, dispatch } = useSite();
+  const announceMove = useAnnounceMove();
   const { kit, change } = useKitChange();
   const entries = (kit[key] ?? []) as Entry<K>[];
   const write = (next: Entry<K>[]) => change({ [key]: next });
   return {
     entries,
     save: (entry: Entry<K>) => write(withEntry(entries, entry)),
-    move: (index: number, delta: -1 | 1) => {
+    move: (index: number, delta: -1 | 1, name: string) => {
       const next = [...entries];
       const [entry] = next.splice(index, 1);
       if (!entry) return;
       next.splice(index + delta, 0, entry);
       write(next);
+      announceMove(name, index + delta + 1);
     },
     remove: (entry: Entry<K>, said: string) => {
       const before = latest();

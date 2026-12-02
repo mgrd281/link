@@ -28,7 +28,7 @@ function numberFormat(tag: string, options: Intl.NumberFormatOptions = {}): Intl
 
 const COMPACT: Intl.NumberFormatOptions = { notation: "compact", maximumFractionDigits: 1 };
 /** From here on a figure is written short ("83.1K"); below it, exactly. */
-const COMPACT_FROM = 10_000;
+export const COMPACT_FROM = 10_000;
 /** The space Intl writes between a figure and its unit ("2,5 Mio."), kept for "Tsd." too: they never part. */
 const NBSP = " ";
 

@@ -66,7 +66,7 @@ export function OfferList({ onEdit }: { onEdit: (editing: OfferEditing) => void 
           first={index === 0}
           last={index === entries.length - 1}
           onEdit={() => onEdit({ kind: "edit", id: offer.id })}
-          onMove={(delta) => move(index, delta)}
+          onMove={(delta) => move(index, delta, offer.title)}
           onRemove={() => remove(offer, t("offer.removed", { name: isolated(offer.title) }))}
         />
       ))}
