@@ -1,7 +1,7 @@
 import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
 import { describe, expect, it } from "vitest";
 
-import { parseCount } from "./parse-count";
+import { parseAmount, parseCount, parseShare, parseYear } from "./parse-count";
 
 describe("parseCount (ADR 0095)", () => {
   it("reads a count written with any group separator", () => {
@@ -52,5 +52,34 @@ describe("parseCount (ADR 0095)", () => {
     expect(parseCount(String(MEDIA_KIT_LIMITS.count))).toBe(MEDIA_KIT_LIMITS.count);
     expect(parseCount(String(MEDIA_KIT_LIMITS.count + 1))).toBeNull();
     expect(parseCount("10001M")).toBeNull();
+  });
+});
+
+describe("parseAmount, parseShare and parseYear (ADR 0095, P7)", () => {
+  it("reads a service's price in whole units, with or without its currency, never a guessed decimal", () => {
+    for (const typed of ["1200", "1.200", "1,200", "1 200", "€1,200", "1.200 €", "CHF 1'200", "1,2K", "١٢٠٠", "USD 1200"]) expect(parseAmount(typed), typed).toBe(1200);
+    expect(parseAmount("0")).toBe(0);
+    expect(parseAmount(String(MEDIA_KIT_LIMITS.amount))).toBe(MEDIA_KIT_LIMITS.amount);
+    for (const typed of ["", "1.2", "1200.50", "12,5", "free", String(MEDIA_KIT_LIMITS.amount + 1), "2M"]) expect(parseAmount(typed), typed).toBeNull();
+  });
+
+  it("reads a share in percent as the platforms show it, kept in tenths, from 0 to 100", () => {
+    expect(parseShare("42")).toBe(42);
+    expect(parseShare("42.5")).toBe(42.5);
+    expect(parseShare("42,5 %")).toBe(42.5);
+    expect(parseShare("٤٢٫٥٪")).toBe(42.5);
+    expect(parseShare("‎42%‎")).toBe(42);
+    expect(parseShare("33.33")).toBe(33.3);
+    expect(parseShare("0")).toBe(0);
+    expect(parseShare("100")).toBe(100);
+    for (const typed of ["", "100.1", "101", "-3", "4 2", "half", "42%%", "1e2"]) expect(parseShare(typed), typed).toBeNull();
+  });
+
+  it("reads a year of four digits from 1950 to 2100, Arabic digits too", () => {
+    expect(parseYear("2025")).toBe(2025);
+    expect(parseYear(" ٢٠٢٦ ")).toBe(2026);
+    expect(parseYear("1950")).toBe(1950);
+    expect(parseYear("2100")).toBe(2100);
+    for (const typed of ["", "25", "1949", "2101", "2025.5", "20x5", "two thousand"]) expect(parseYear(typed), typed).toBeNull();
   });
 });

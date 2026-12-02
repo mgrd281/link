@@ -4,7 +4,32 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import { contactEmailError, emptyReachDraft, reachDraft, reachFromDraft, updatedCount, validateReach, withAt, type ReachDraft } from "./validate-kit";
+import { mediaKitAudienceSchema } from "@linkyo/blocks";
+
+import {
+  audienceDraft,
+  audienceFromDraft,
+  collabDraft,
+  collabFromDraft,
+  contactEmailError,
+  emptyCollabDraft,
+  emptyOfferDraft,
+  emptyReachDraft,
+  offerDraft,
+  offerFromDraft,
+  reachDraft,
+  reachFromDraft,
+  updatedCount,
+  validateAudience,
+  validateCollab,
+  validateOffer,
+  validateReach,
+  withAt,
+  type AudienceDraft,
+  type CollabDraft,
+  type OfferDraft,
+  type ReachDraft,
+} from "./validate-kit";
 
 const draft = (patch: Partial<ReachDraft>): ReachDraft => ({ ...emptyReachDraft("acct-1"), handle: "@mila", url: "https://www.instagram.com/mila/", ...patch });
 
@@ -80,10 +105,109 @@ describe("the business e-mail", () => {
   });
 });
 
+describe("a collaboration's checks (P7)", () => {
+  const collab = (patch: Partial<CollabDraft>): CollabDraft => ({ ...emptyCollabDraft("c-1"), brand: "America Today", ...patch });
+
+  it("keeps a brand, what it was, a year and the proof, trimmed", () => {
+    const { collab: saved, errors } = collabFromDraft(collab({ brand: " America Today ", work: " Capsule collection ", year: "2025", url: "https://example.com/capsule" }));
+    expect(errors).toBeNull();
+    expect(saved).toEqual({ id: "c-1", brand: "America Today", work: "Capsule collection", year: 2025, url: "https://example.com/capsule" });
+    if (!saved) throw new Error("no collaboration");
+    expect(collabFromDraft(collabDraft(saved)).collab).toEqual(saved);
+  });
+
+  it("needs only a brand; the year, when given, is four digits from 1950 to 2100", () => {
+    expect(collabFromDraft(collab({})).collab).toEqual({ id: "c-1", brand: "America Today" });
+    expect(validateCollab(collab({ brand: "  " }))).toEqual({ brand: "required" });
+    expect(validateCollab(collab({ year: "25" }))).toEqual({ year: "mediaKit.year" });
+    expect(validateCollab(collab({ year: "2101" }))).toEqual({ year: "mediaKit.year" });
+    expect(collabFromDraft(collab({ year: "٢٠٢٦" })).collab?.year).toBe(2026);
+    expect(validateCollab(collab({ brand: "B".repeat(81) }))).toEqual({ brand: "tooLong" });
+    expect(validateCollab(collab({ url: "javascript:alert(1)" }))).toEqual({ url: "url" });
+  });
+});
+
+describe("a service's checks (P7)", () => {
+  const offer = (patch: Partial<OfferDraft>): OfferDraft => ({ ...emptyOfferDraft("o-1"), title: "Sponsored video", ...patch });
+
+  it("stores no amount for a rate on request, even one typed before switching", () => {
+    expect(offerFromDraft(offer({ rate: "onRequest", amount: "1200" })).offer).toEqual({ id: "o-1", title: "Sponsored video" });
+  });
+
+  it("reads “from” as a whole amount, and asks for one", () => {
+    expect(offerFromDraft(offer({ rate: "from", amount: "€1.200", detail: " One video, 60 s " })).offer).toEqual({ id: "o-1", title: "Sponsored video", detail: "One video, 60 s", from: 1200 });
+    expect(validateOffer(offer({ rate: "from", amount: "" }))).toEqual({ from: "required" });
+    expect(validateOffer(offer({ rate: "from", amount: "12.5" }))).toEqual({ from: "mediaKit.amount" });
+    expect(validateOffer(offer({ rate: "from", amount: "2000000" }))).toEqual({ from: "mediaKit.amount" });
+    expect(validateOffer(offer({ title: "" }))).toEqual({ title: "required" });
+    expect(validateOffer(offer({ detail: "d".repeat(141) }))).toEqual({ detail: "tooLong" });
+  });
+
+  it("edits a saved price as digits", () => {
+    expect(offerDraft({ id: "o-2", title: "Talk", from: 800 })).toEqual({ id: "o-2", title: "Talk", detail: "", rate: "from", amount: "800" });
+    expect(offerDraft({ id: "o-3", title: "Talk" }).rate).toBe("onRequest");
+  });
+});
+
+describe("the audience's checks (P7)", () => {
+  const today = "2026-12-02";
+  const blank = audienceDraft(undefined, { platform: "instagram", today });
+  const audience = (patch: Partial<AudienceDraft>): AudienceDraft => ({ ...blank, ...patch });
+
+  it("starts with the kit's first platform and today, and one empty country row", () => {
+    expect(blank).toMatchObject({ platform: "instagram", asOf: today, countries: [{ code: "", share: "" }], women: "", men: "", engagement: "" });
+    expect(Object.values(blank.ages).every((share) => share === "")).toBe(true);
+    // Nothing typed is no audience: the kit keeps none.
+    expect(audienceFromDraft(blank)).toEqual({ audience: null, errors: null });
+  });
+
+  it("makes the kit's audience from what is typed, in tenths, empty rows left out", () => {
+    const { audience: made, errors } = audienceFromDraft(
+      audience({ countries: [{ code: "DE", share: "42,5" }, { code: "", share: "" }, { code: "AT", share: "18" }], ages: { ...blank.ages, "18-24": "31", "25-34": "40.04" }, women: "61", men: "38", engagement: "4,8 %" }),
+    );
+    expect(errors).toBeNull();
+    expect(made).toEqual({
+      platform: "instagram",
+      asOf: today,
+      countries: [{ code: "DE", share: 42.5 }, { code: "AT", share: 18 }],
+      ages: [{ band: "18-24", share: 31 }, { band: "25-34", share: 40 }],
+      women: 61,
+      men: 38,
+      engagement: 4.8,
+    });
+    // What the editor saves, the schema keeps whole.
+    expect(mediaKitAudienceSchema.parse(made)).toEqual(made);
+  });
+
+  it("refuses shares that add up to more than 100 %, group by group, as the schema would drop them", () => {
+    expect(validateAudience(audience({ countries: [{ code: "DE", share: "60" }, { code: "AT", share: "41" }] }))).toEqual({ countries: "mediaKit.sharesOver" });
+    expect(validateAudience(audience({ ages: { ...blank.ages, "13-17": "50", "55+": "51" } }))).toEqual({ ages: "mediaKit.sharesOver" });
+    expect(validateAudience(audience({ women: "70", men: "40" }))).toEqual({ gender: "mediaKit.sharesOver" });
+    // Rounded figures may add up to a little over 100: the schema keeps up to 100.5.
+    expect(validateAudience(audience({ countries: [{ code: "DE", share: "33.4" }, { code: "AT", share: "33.4" }, { code: "CH", share: "33.4" }] }))).toBeNull();
+  });
+
+  it("says which share does not read as one, which country is missing or listed twice, and asks for the date", () => {
+    expect(validateAudience(audience({ engagement: "lots" }))).toEqual({ engagement: "mediaKit.share" });
+    expect(validateAudience(audience({ women: "101" }))).toEqual({ women: "mediaKit.share" });
+    expect(validateAudience(audience({ countries: [{ code: "", share: "20" }] }))).toEqual({ "countries.0.code": "required" });
+    expect(validateAudience(audience({ countries: [{ code: "DE", share: "" }] }))).toEqual({ "countries.0.share": "required" });
+    expect(validateAudience(audience({ countries: [{ code: "DE", share: "20" }, { code: "DE", share: "10" }] }))).toEqual({ "countries.1.code": "mediaKit.countryTwice" });
+    expect(validateAudience(audience({ asOf: "", engagement: "4" }))).toEqual({ asOf: "required" });
+  });
+
+  it("edits a saved audience as it was typed, and names no platform when none was", () => {
+    const saved = { asOf: "2026-11-01", countries: [{ code: "BE", share: 51.2 }], women: 48 };
+    const draft = audienceDraft(saved, { platform: "tiktok", today });
+    expect(draft).toMatchObject({ platform: "", asOf: "2026-11-01", countries: [{ code: "BE", share: "51.2" }], women: "48", men: "" });
+    expect(audienceFromDraft(draft).audience).toEqual(saved);
+  });
+});
+
 describe("the errors' words", () => {
   it("exist in every language for every key the checks give", () => {
     for (const messages of [de, en, ar]) {
-      for (const key of ["count", "urlForNumber", "needsEmail", "needsReach"] as const) expect(messages.app.mediaKit.errors[key].length, key).toBeGreaterThan(0);
+      for (const key of ["count", "urlForNumber", "needsEmail", "needsReach", "share", "sharesOver", "year", "amount", "countryTwice"] as const) expect(messages.app.mediaKit.errors[key].length, key).toBeGreaterThan(0);
       for (const key of ["required", "tooLong", "url", "invalidEmail"] as const) expect(messages.app.errors[key].length, key).toBeGreaterThan(0);
     }
   });

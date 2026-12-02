@@ -122,18 +122,29 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 
 ## The media kit's editor (`/app/media-kit`, ADR 0095)
 
-- **Place:** a rail place (`FileUser`) with a section panel on laptops; on phones a pushed screen (`tab: null`,
-  `parent: "origin"`: back leads to the tab it came from), reached from ⌘K (the Home and Settings rows come with P7).
-  `grow`, so `ColumnGroups` stands it in two columns from `column-wide` (status and the ways in, then the content).
+- **Place:** a rail place (`FileUser`) with a section panel on laptops (its parts in the kit's own order); on phones a
+  pushed screen (`tab: null`, `parent: "origin"`: back leads to the tab it came from), reached from Home (a row once
+  the page is ready or the kit was started), Settings › Your page (a row with On/Off) and ⌘K (`kit-door.tsx`; Home's
+  first load reads only `kitStale` from `@linkyo/blocks/rules` and `kitDate` from `features/media-kit/dates.ts`, not
+  the kit's other modules). `grow`, so `ColumnGroups` stands it in two columns from `column-wide` (status, the ways
+  in, the introduction and the reach; then the rest). The full how-to is the skill `linkyo-media-kit`.
 - **Parts** (`features/app/media-kit/`): `status-panel.tsx` (the switch, gated by `kitReadiness`: off stays off and a
   `role="alert"` names what is missing with a button to each field; the team's hide from `my_moderation()`; the
   freshness note; "What brands look for"; the imprint row; the address with Copy, Share, QR and Open, only while the
-  kit is on; the footer link and "Add a button"), `reach-list.tsx` (rows with a ⋯ menu, add, take from the page,
-  Update numbers), `reach-sheet.tsx` and `update-numbers-sheet.tsx` (the `EditForm` pattern: discard dialog,
-  `besidePreview`, error summary, first invalid field focused, Enter saves), `contact-group.tsx` (fields written on
-  blur, Enter and when the screen is left). Every change is one `{type: "profile", patch: {mediaKit: storedKit(…)}}`:
-  one undo step. Numbers are read by `parse-count.ts` (never guessed: "83.1" is refused, "83.1K" is 83,100), checked
-  by `validate-kit.ts` (`zodFieldErrors` from `validate.ts`; keys `mediaKit.*` resolve under `app.mediaKit.errors`).
+  kit is on; the footer link and "Add a button"), `intro-group.tsx` (intro, topics as chips, languages from a list,
+  the headline switch), `reach-list.tsx` (rows with a ⋯ menu, add, take from the page, Update numbers),
+  `reach-sheet.tsx` and `update-numbers-sheet.tsx`, `audience-panel.tsx` + `audience-sheet.tsx` (folded until facts
+  are added; shares checked per group), `collabs-list.tsx` + `collab-sheet.tsx` (take from the page), `work-list.tsx` +
+  `work-sheet.tsx` (a checklist of what `kitWork` can show, eight at most, numbered in the order chosen),
+  `offer-list.tsx` + `offer-sheet.tsx` (currency and VAT rows once a price is shown), `quotes-row.tsx` (only while the
+  page has a quotes section), `contact-group.tsx` (fields written on blur, Enter and when the screen is left). New
+  sheets use `KitSheet` (`kit-sheet.tsx`: the `EditForm` pattern: discard dialog, `besidePreview`, error summary, first
+  invalid field focused, Enter saves, Remove in the footer from `lg` and at the form's end on phones) and `useKitDraft`
+  for the live preview; lists use `KitItemRow` and `useKitEntries` (`kit-list.tsx`).
+- Every change is one `{type: "profile", patch: {mediaKit: storedKit(…)}}`: one undo step. Typed values are read by
+  `parse-count.ts` (never guessed: "83.1" is refused, "83.1K" is 83,100; also amounts, shares in tenths and years) and
+  checked by `validate-kit.ts` (`zodFieldErrors` from `validate.ts`; keys `mediaKit.*` resolve under
+  `app.mediaKit.errors`). `SelectField` takes an `error` like a text field; `yearOf` lives in `year.ts`.
 - **Preview:** `Screen`'s `previewAside` takes a `PreviewColumn` (`preview.tsx`; `PreviewAside` is the same column
   with the page, markup unchanged); `PreviewButton` takes `title` and `children` for phones. The kit's renderer loads
   through `next/dynamic` (never in the first load) and speaks the **page's** language: the route passes the kit's

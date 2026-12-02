@@ -69,6 +69,12 @@ reports unknown classes.
 - **Opacity:** `opacity-hover`, `opacity-pressed`, `opacity-secondary` (overlays use `bg-current`
   with these).
 - **Radii:** `rounded-creator-button`, `rounded-creator-card`, `rounded-xl`. Depth: borders and fills only (see the first rule).
+- **Print (the media kit, ADR 0095):** layout on paper only through `print:` variants, never container queries. The
+  `@page` sheet, its margins (`tokens.print.margin`) and the running footer in the bottom margin boxes (address and
+  page count at `tokens.print.type.footer`) are written in TypeScript from the tokens (`features/media-kit/paper.ts`),
+  so no raw millimetre or point value enters CSS. `print-exact` (`@utility` in `globals.css`, `print-color-adjust:
+  exact`) keeps a fill on paper whatever the dialog says; use it only where the fill is the content (the kit's audience
+  bars and availability chip). Dark and vivid templates print in the light palette of their own hue.
 - **Button shapes (one rule, D-14):** every button is `rounded-md` (the default): in cards, lists,
   sheets, dialogs, toolbars and empty states. A pill (`rounded-full`) only for the footer of a
   step-by-step flow (welcome, checkout: Weiter / Zurück) and for the lone call to action of a

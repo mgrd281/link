@@ -277,7 +277,7 @@ refuses block ids that start with `profile.` (P1).
    check, read-only: `select prosrc like '%{profile,mediaKit}%' from pg_proc where oid =
    'public.public_page(text)'::regprocedure;` answers `true`.
 2. Run the reserved-address query in the P1 section above (one copy of it) and handle each row there.
-3. The lawyer list and the manual print check follow with P7.
+3. Go through the lawyer list and make the manual print check, both in the P7 section below.
 
 ### Deviations from the specification (P2)
 
@@ -971,3 +971,166 @@ against the demo build: `media-kit-editor-app` (steps 1–10 and "take from my p
 hit test at 390 with the kit's screen, and its two columns at 1920), `nav-panel-app` (the kit's panel walked),
 `palette-app` (the kit found in three languages), `console-theme-app` and `media-kit-app`: 164 passed, 17 skipped by
 the specs' own phone or laptop guards, none failed.
+
+## Dashboard II and docs (P7)
+
+The rest of the editor (the introduction, the audience, past collaborations, selected work, services, testimonials),
+the ways to it from Home and Settings, the documents, and this record's last pass before real accounts.
+
+### The rest of the editor (`features/app/media-kit/`)
+
+The screen follows the kit's own order: status and the ways to it, then the introduction, reach, audience,
+collaborations, work, services, testimonials and the business contact. The section panel lists the same parts (all
+but the testimonials, a single row). From `layout.column-wide` the second column starts at the audience. Every change
+is still one `{type: "profile", patch: {mediaKit: storedKit(…)}}`, one undo step, ⌘Z included; the kit beside the
+editor follows every open sheet's draft (`useKitDraft`) and scrolls to the part being edited.
+
+- **Introduction** (`intro-group.tsx`): the kit's own lines for brands (280 characters; empty, the bio is shown and is
+  the placeholder), topics as chips (5 × 24), the languages the creator makes their work in (four, named in the
+  dashboard's language, added from the full ISO 639-1 list), and "Show my page's headline numbers" while the page has
+  any. The text is written when it is left and when the screen is left; chips, languages and the switch at once.
+- **Audience** (`audience-panel.tsx`, `audience-sheet.tsx`): folded until "Add audience facts"; then a row per part as
+  the kit will read it ("Germany 42 % · Austria 18 %", the age groups, women and men, the engagement rate), each opening
+  the sheet, the source and date under the group, and "Remove audience facts" (asked first, with Undo). The sheet: the
+  platform (the kit's first account's, or none named), the day (today for a new one; required once there is a fact),
+  up to five countries (every ISO 3166-1 code, named in the dashboard's language, alphabetically), the six age groups,
+  women and men, the engagement rate. Shares are read as the platforms show them ("42,5 %", Arabic digits), kept in
+  tenths, each from 0 to 100, and each group's shares together at most 100 % (100.5, the schema's own limit for rounded
+  figures); a country needs its share and is listed once. A sheet left without a fact takes the audience out.
+- **Past collaborations** (`collabs-list.tsx`, `collab-sheet.tsx`): rows of brand (led by its first letter: the kit
+  has no logos), what it was and the year, in the creator's order; "Add collaboration" (brand 80, what it was 80, a
+  year of four digits from 1950 to 2100, the proof link); "Take from my page" (`seedCollabs`: the brands blocks and the
+  projects with a client, never a confidential one, once per brand, one step with Undo). The footer: name only partners
+  you may name.
+- **Selected work** (`work-list.tsx`, `work-sheet.tsx`, `work-choices.ts`): the tiles the kit shows, in its order, a
+  small 4:5 picture each; "Choose from my page" opens a checklist of every piece the kit can show as a tile (the
+  renderer's own `kitWork` decides: videos, each short with a web address, projects that lead somewhere, cards with a
+  picture), each numbered by its place in the kit as it is ticked, eight at most (the others wait, with "8 of 8
+  chosen"). Moving keeps the place of a reference whose block is hidden for now; choosing again saves exactly what is
+  ticked.
+- **Services** (`offer-list.tsx`, `offer-sheet.tsx`): rows of title, detail and rate ("from €1,200", "On request");
+  the sheet's rate is on request or "From" an amount typed as people write prices ("1.200", "€1,200", "1,2K"; whole
+  units up to 1,000,000), shown back as the kit will write it in the page's language ("Shown as ab 1.200 €"). A rate on
+  request stores no amount. Once a service has a price, the currency and how VAT is noted follow as rows (the kit
+  prints its VAT and guide-price line only then).
+- **Testimonials** (`quotes-row.tsx`): while the page has a quotes section, one row to show one of them (or none); a
+  hidden section is named as hidden (the kit leaves it out until it is shown).
+- **Lists and sheets:** `KitItemRow` and `useKitEntries` (`kit-list.tsx`: a ⋯ menu to edit, move and remove; a removal
+  says so with Undo) and `KitSheet` (`kit-sheet.tsx`: the edit sheet's pattern, as the account's sheet in P6).
+- **Checks** (`validate-kit.ts`): `validateCollab`, `validateOffer` and `validateAudience` beside `validateReach`;
+  the schema's own problems in the dashboard's words, plus `mediaKit.year`, `mediaKit.amount`, `mediaKit.share`,
+  `mediaKit.sharesOver` and `mediaKit.countryTwice`. Typed values: `parseAmount`, `parseShare` and `parseYear` beside
+  `parseCount` (`parse-count.ts`).
+
+### The doors
+
+- **Home** (`kit-door.tsx`): once the page is ready, or once the kit was started (a handed-over kit too), a row "Media
+  kit" in one group with Invite: its value says Public (On in the demo) or Off, its line the freshness reminder ("Your
+  numbers are from …") or, for a public kit, its address.
+- **Settings › Your page:** a row "Media kit" with the same value, after Visibility.
+- Phones reach the editor from both and from ⌘K; laptops from the rail too.
+
+### Budgets
+
+Measured on the demo build with `check-route-budgets.mjs`, against P6's final build:
+
+| gzip | P6 | P7 | budget |
+|---|---|---|---|
+| first load `/[locale]/app` | 329,800 B | 330,436 B (+636 B: the Home row) | 350 KB |
+| page code `/[locale]/p/[slug]` | 34,111 B | 34,111 B | 35 KB |
+| page code `/u/[username]` | 32,346 B | 32,343 B | 35 KB |
+| page code of the two kit routes | 30,684 B, 29,247 B | unchanged | 35 KB |
+| `/[locale]/app/media-kit` (the editor, its own route) | 467,959 B | 480,864 B | – |
+
+A first build grew `/app`'s first load by 3.1 KB: the Home row imported `kitStale` from `@linkyo/blocks/media-kit` and
+`kitDate` from `features/media-kit/format.ts`, and the bundler carried both modules whole. `kitStale` now lives in
+`@linkyo/blocks/rules` (re-exported by `./media-kit`, so every other import stands), and `fmtLocale` and `kitDate` in
+`features/media-kit/dates.ts` (re-exported by `format.ts`).
+
+### Deviations from the specification (P7)
+
+- **The audience is edited in a sheet,** not in fields of an unfolded panel: its shares are checked together, group by
+  group, and a field written on blur would save a group half typed. The screen shows the audience as the kit reads it,
+  a row per part; a sheet saves it in one step, as accounts are.
+- **Languages are chips added from a list** (the system's own select), not a `Repeater` of `PickerRow`s: the same look
+  as the topics above them, and no empty rows to manage.
+- **The year is checked, not only read:** four digits from 1950 to 2100, Arabic digits read too (`parseYear`, error
+  `mediaKit.year`); `yearOf` alone reads "20x5" as 20. `yearOf` moved to `features/app/year.ts` (the block form imports
+  it there; the specification: export it from `block-form.tsx`), so the kit's editor does not load the block form.
+- **Testimonials are a group of one row** with no panel anchor (the specification lists none either); the picker marks a
+  hidden section.
+- **Currency and VAT show once a price does** (the specification: always under the services); without a price the kit
+  prints neither.
+- **Work thumbnails are 4:5, 32 px wide and 40 tall** (the specification: 40 px): the kit's own crop, and the row's
+  hairline still meets the text as on every other row.
+- **The Home row shows once the page is ready or the kit was started,** not on a page still being built, where Home
+  offers one next step; Settings and ⌘K always lead to the kit.
+- **Rows of collaborations lead with the brand's first letter;** services with a tag tile.
+- **`SelectField` takes an `error`** (a country still to choose), drawn as a text field's.
+- **Keys beyond the specification's table:** `languages.choose`; `collabs.nothingToTake`, `urlHint`, `remove`,
+  `removed`; `work.project`, `remove`, `removed`; `offer.titleHint`, `fromPrice`, `amountHint`, `remove`, `removed`;
+  `audience.title`, `edit`, `sourceNone`, `chooseCountry`, `agesHint`, `gender`, `inPercent`, `removed`, `sourceLine`,
+  `dateLine`; `quotes.label`, `quotes.hint`; `errors.year`, `errors.amount`, `errors.countryTwice`. "Women", "Men" and
+  "Engagement rate" are names (the audience rows use them) and the fields read "{label} in %"; optional fields say so
+  ("What it was (optional)", "Year (optional)", "Details (optional)").
+- **The install screen's lead was reworded** (`app.install.lead`, three languages): it said "always up to date" (de "immer
+  auf dem neuesten Stand", ar "محدّثة دائمًا"), a line on the list below.
+- **Pre-existing lint errors fixed in passing** (from 06c2fdc, before the kit): `browser-top.ts` wrote the phone
+  breakpoint of the `theme-color` queries as raw lengths ("639.98px", "640px"); they now come from `tokens.layout.prose`,
+  with the same values, so the root `pnpm lint` passes.
+
+### The lawyer list (before real accounts)
+
+None of these blocks the demo or a prepared page; each is for a lawyer to confirm before real accounts sell through
+their kit. Until then they are warnings in the editor, never gates.
+
+1. **VAT lines** on the kit (`mediaKit.offer.vat.*`: "Prices plus VAT.", "Prices include VAT.", German "Gemäß § 19
+   UStG wird keine Umsatzsteuer berechnet.", the Arabic lines) and the editor's choices (`app.mediaKit.offer.vat*`,
+   German "Keine USt. (§ 19 UStG)").
+2. **Net prices on a public page.** The kit speaks to businesses, but anyone can open it: are "from" prices plus VAT
+   allowed there, or must a page a consumer can reach show gross prices (PAngV)? Today the creator chooses.
+3. **Guide prices** (`mediaKit.offer.guide`: "Guide prices. A binding quote follows the brief."): that the line keeps
+   the "from" prices an invitation to make an offer, not an offer.
+4. **The imprint duty** (§ 5 DDG) for a creator who offers paid services in their kit: the editor warns while the
+   legal notice is incomplete ("Brands expect an imprint", a row to it) and the kit links the page's imprint when there
+   is one; whether a kit with prices must not go public without one (a gate) is the lawyer's call (the specification
+   chose a warning).
+5. **The disclaimers** (`mediaKit.disclaimer`, `disclaimerPrepared`): self-reported figures, "Linkyo does not verify
+   them"; a prepared kit "from public sources … has not reviewed it yet".
+6. **Naming partners:** brand names as plain text (no logos), the editor's line "Name only partners you may name"
+   (`app.mediaKit.collabs.footer`); prepared kits name only partners on record.
+7. **Audience figures** copied from a platform's statistics: aggregate shares, no personal data; whether the platforms'
+   terms allow showing them.
+8. **The privacy notice:** the kit processes nothing new (no cookie, no counting, no third party; the enquiry opens the
+   visitor's own mail program), so the Datenschutz text is unchanged; to be confirmed with the text's review.
+
+### The competitor wording, checked (P7)
+
+The six lines of the list at the top ("always up to date", "always current", "same link", "branded media kit",
+"Insights", "Show brands who you are") and their German and Arabic equivalents were searched in every message file, the
+features, the routes, the components, the iPhone app's texts and the docs. One hit in Linkyo's own voice, the install
+screen's lead, was reworded (above). Two fictional example pages describe a playlist card as "immer aktuell" (their
+creators' words about a playlist, not Linkyo's about a page or kit) and stay. The kit's own words never had one.
+
+### The manual print check (before release, by a person)
+
+CI counts pages in headless Chromium only (`e2e/media-kit-app.spec.ts`). Once before release, in a desktop Chrome:
+
+1. Open Elijah Buchan's kit (`/en/p/elijahbuchan/media-kit`) and press "Save as PDF" (and once Ctrl/Cmd+P).
+2. In the dialog keep the default margins and switch "Headers and footers" on; choose "Save as PDF".
+3. Check: A4, one page; the kit's address and "1 / 1" at the foot do not run into Chrome's own header and footer (the
+   page's title, the address, the date); links in the PDF open; nothing of the bar, the buttons or the footer prints.
+4. The same in Arabic (`/ar/p/elijahbuchan/media-kit`): the address at the right, the page count at the left, Arabic
+   shaped, and on a dark template (any example with one) dark words on light paper with "Background graphics" off.
+5. Note the browser version, the result and any overlap here.
+
+**Not done yet** (2026-12-02).
+
+**Verified (P7).** Listed in the package's report: Vitest for the editor (`validate-kit`, `parse-count`,
+`work-choices`, `kit-preview` and the rest), the root `pnpm lint`, `pnpm typecheck` and `pnpm test`, the demo build and
+`check-route-budgets.mjs` (the table above), and Playwright on desktop and mobile for `media-kit-editor-app` (with the
+P7 cases: collaborations taken from the page, moved and removed with Undo; a service with a price and the kit's VAT
+line; the audience refused over 100 % and its bars in the kit; the work checklist's cap of eight; the introduction; the
+Home and Settings doors; Arabic with axe), `dashboard-polish`, `nav-panel-app` (the full panel walked) and
+`console-theme-app`. Reviewed by eye: every new group and sheet at 390 × 844 and 1440 × 900 in de and ar, Home and
+Settings, the empty state, and Arabic in dark mode.

@@ -37,6 +37,7 @@ import { ReachInput } from "./reach-input";
 import { isReachWay, reachFrom, shapeWay } from "./reach";
 import { useSite } from "./site-context";
 import { inPage, type FieldErrors } from "./validate";
+import { yearOf } from "./year";
 
 const noImage = { src: NO_IMAGE, alt: "" };
 const platformOptions = PLATFORMS.map((value) => ({ value, label: platformName(value) }));
@@ -695,12 +696,6 @@ function ScheduleRows({ block, onChange }: { block: Block; onChange: (block: Blo
 }
 
 type Err = (path: string) => string | undefined;
-
-/** A year typed into a field: a whole number, or nothing. */
-const yearOf = (text: string): number | undefined => {
-  const value = Number.parseInt(text, 10);
-  return Number.isInteger(value) ? value : undefined;
-};
 
 /** A section's own title, or none (the section then has no title of its own). */
 function SectionTitle({ value, onValue }: { value: string | undefined; onValue: (title: string | undefined) => void }) {

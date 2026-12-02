@@ -1,6 +1,6 @@
 import { detectLink } from "./detect";
 import { blockActive, contactStatus, primaryAction, projectTarget, shownPictures } from "./project";
-import { defaultMetric, hasImage, isKitEmail, isMediaKitPlatform, MEDIA_KIT_LIMITS, MEDIA_KIT_STALE_DAYS, PLATFORMS, type MediaKitMetric, type MediaKitPlatform } from "./rules";
+import { defaultMetric, hasImage, isKitEmail, isMediaKitPlatform, MEDIA_KIT_LIMITS, PLATFORMS, type MediaKitMetric, type MediaKitPlatform } from "./rules";
 import type { Block, BlockOf, MediaKit, MediaKitAudience, MediaKitCollab, MediaKitOffer, MediaKitReach, Page, Profile } from "./schema";
 
 /**
@@ -173,17 +173,8 @@ export function kitReadiness(page: KitPage, now: Date = new Date()): { email: bo
   return { email: kitEmail(page, now) !== null, reach: hasValuedAccount(page.profile.mediaKit) };
 }
 
-let berlinDays: Intl.DateTimeFormat | undefined;
-/** Today in Berlin as YYYY-MM-DD: the day `reachAsOf` is written in. */
-const berlinDay = (now: Date): string => (berlinDays ??= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" })).format(now);
-
-/** The numbers are more than `MEDIA_KIT_STALE_DAYS` days old (by `reachAsOf`): time to ask for fresh ones. */
-export function kitStale(kit: Pick<MediaKit, "reachAsOf"> | undefined, now: Date = new Date()): boolean {
-  const asOf = kit?.reachAsOf;
-  if (asOf === undefined) return false;
-  const days = (Date.parse(berlinDay(now)) - Date.parse(asOf)) / 86_400_000;
-  return days > MEDIA_KIT_STALE_DAYS;
-}
+/** The numbers are more than 90 days old: the rule lives with the rules (./rules), so a light screen can ask it alone. */
+export { kitStale } from "./rules";
 
 /** Any audience fact at all: a country, an age band, a gender share or the engagement rate. */
 export function hasAudience(audience: MediaKitAudience | undefined): boolean {

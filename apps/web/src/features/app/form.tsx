@@ -164,14 +164,18 @@ export function SelectField<T extends string>({
   onValue,
   options,
   className,
+  error,
 }: {
   label: string;
   value: T;
   onValue: (value: T) => void;
   options: readonly { value: T; label: string }[];
-  className?: string;
+  className?: string | undefined;
+  /** Said under the field, as a text field's (a choice still to make). */
+  error?: string | undefined;
 }) {
   const id = useId();
+  const messageId = `${id}-message`;
   return (
     <div className={cn("grid grid-cols-1 gap-2", className)}>
       <label htmlFor={id} className="text-small text-fg">
@@ -183,7 +187,14 @@ export function SelectField<T extends string>({
           id={id}
           value={value}
           onChange={(event) => onValue(event.target.value as T)}
-          className="h-control-lg min-w-0 appearance-none rounded-md border border-line-input bg-surface-elevated ps-4 pe-10 text-body text-fg outline-none transition-[border-color,background-color] duration-micro ease-standard hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field lg:pointer-fine:h-control-md lg:pointer-fine:ps-3"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? messageId : undefined}
+          className={cn(
+            "h-control-lg min-w-0 appearance-none rounded-md border ps-4 pe-10 text-body text-fg outline-none transition-[border-color,background-color] duration-micro ease-standard focus-visible:focus-field lg:pointer-fine:h-control-md lg:pointer-fine:ps-3",
+            error
+              ? "border-danger-strong bg-danger-subtle focus-visible:border-danger-strong [--color-focus:var(--color-danger-strong)]"
+              : "border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus",
+          )}
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -193,6 +204,12 @@ export function SelectField<T extends string>({
         </select>
         <Icon icon={ChevronDown} size="sm" className="pointer-events-none absolute inset-y-0 end-3 my-auto text-fg-tertiary" />
       </div>
+      {error ? (
+        <p id={messageId} className="flex items-start gap-2 text-small text-danger-strong">
+          <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

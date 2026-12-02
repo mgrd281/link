@@ -25,7 +25,9 @@ export function heroTop(_profile: Pick<Page["profile"], "hero" | "avatar">, them
  * column on the page's own ground, and so does the top. Not for the toned heroes (mono, duotone): their photo is
  * no longer the colour it was measured in.
  */
-const PHONE = "(max-width: 639.98px)";
+// layout.prose (640 px), where the photo stops opening the page edge to edge; below it to the hundredth of a pixel.
+const PHONE = `(max-width: ${String(tokens.layout.prose - 0.02)}px)`;
+const WIDER = `(min-width: ${String(tokens.layout.prose)}px)`;
 export function phoneTop(profile: Pick<Page["profile"], "hero" | "avatar">, theme: ResolvedCreatorTheme): string | null {
   return theme.layout.hero === "portrait" && profile.hero?.top ? profile.hero.top : null;
 }
@@ -35,7 +37,7 @@ export function browserThemeColor(profile: Pick<Page["profile"], "hero" | "avata
   const top = heroTop(profile, theme);
   if (top) return top;
   const phone = phoneTop(profile, theme);
-  return phone ? [{ media: PHONE, color: phone }, { media: "(min-width: 640px)", color: theme.palette.bg }] : theme.palette.bg;
+  return phone ? [{ media: PHONE, color: phone }, { media: WIDER, color: theme.palette.bg }] : theme.palette.bg;
 }
 
 /**

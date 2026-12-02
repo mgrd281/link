@@ -43,6 +43,7 @@ import { importedKit, parseImport, type ImportedSite } from "./import";
 import { InstallRow } from "./install/install-row";
 import { legalStatus } from "./legal";
 import { ListGroup, ListRow, PickerRow, SegmentedRow } from "./list";
+import { KitDoor } from "./media-kit/kit-door";
 import { ProfileSheet } from "./profile-form";
 import { helpLink, INVITE_HREF } from "./routes";
 import { Screen } from "./screen";
@@ -324,6 +325,8 @@ export function SettingsScreen() {
             href="/app/settings/legal"
           />
           <ListRow icon={View} title={t("rows.visibility")} value={<VisibilityValue />} href="/app/settings/visibility" />
+          {/* The media kit belongs to the page; on phones this row and Home's are its doors (ADR 0095). */}
+          <KitDoor place="settings" />
           <PickerRow
             icon={Languages}
             label={t("rows.pageLanguage")}

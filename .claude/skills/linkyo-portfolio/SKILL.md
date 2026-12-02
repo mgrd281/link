@@ -35,6 +35,12 @@ templates: Leuchttisch, Grundriss, Logbuch).
   its first link, then the repository, else nothing (`projectTarget`).
 - **Addresses never move.** Slugs are made by code (`slugFor`), unique, never reserved; renaming keeps the old
   slug in `was` and the route redirects. Example projects choose their slug by hand (`h.project(..., { slug })`).
+- **Reserved project addresses** (`RESERVED_PROJECT_SLUGS`, `rules.ts`): the documents (`cv`, `letter`,
+  `application`, ADR 0089) and the media kit's `media-kit` with the six words people type for it (`MEDIA_KIT_ALIASES`:
+  kit, mediakit, press-kit, presskit, presse, pressemappe; ADR 0095). The schema refuses a project there, `slugProblem`
+  says why in the editor, and `creatorRedirect` sends `/<name>/<word>` to `/<name>/media-kit` (308, any case). A new
+  second part of a creator address (`isSecondPart`, `lib/creator-path.ts`) needs its words reserved here and the live
+  query of ADR 0089/0095 run before release.
 - **Every card has a cover, never a placeholder** (`coverMode`: picture, else first figure, else title). A title
   cover is a project with no cover, no pictures and no results.
 - **Confidential means no stored client name** (schema refuses `confidential` with a `client`).

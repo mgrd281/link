@@ -12,7 +12,9 @@ import { enterDemoCode } from "./auth";
  * The media kit's editor (ADR 0095, P6) in the demo: its place in the rail and in ⌘K, the switch gated by what
  * brands need, an account typed as people write numbers, the business e-mail, the preview beside it in the page's
  * own language, ⌘Z, "Update numbers", Arabic, axe in light and dark, the console's colours, and the owner's full
- * view on a dark template with its paper palette. The Home and Settings doors follow with P7.
+ * view on a dark template with its paper palette. P7: the introduction, collaborations taken from the page (moved,
+ * removed and back with Undo), services with a price and how VAT is noted (the kit's caption only then), the audience
+ * and its bars, the work checklist and its cap of eight, the Home and Settings doors, and Arabic.
  */
 
 const MESSAGES = { de, en, ar } as const;
@@ -46,10 +48,12 @@ interface Seed {
   kit?: Record<string, unknown>;
   email?: boolean;
   template?: string;
+  /** More blocks after the profiles and links (P7: brands, projects, videos, quotes). */
+  blocks?: Record<string, unknown>[];
 }
 
 /** Writes a page with social profiles (and an e-mail link) and, optionally, a kit straight into the demo's storage. */
-async function seed(page: Page, { pageLocale = "en", kit, email = true, template }: Seed = {}) {
+async function seed(page: Page, { pageLocale = "en", kit, email = true, template, blocks = [] }: Seed = {}) {
   await page.evaluate(
     ([key, options]) => {
       const db = JSON.parse(window.localStorage.getItem(key) ?? "{}") as {
@@ -71,12 +75,13 @@ async function seed(page: Page, { pageLocale = "en", kit, email = true, template
         }),
         block("l-1", { type: "link", title: "Booking", url: "https://example.com/booking" }),
         ...(options.email ? [block("l-2", { type: "link", title: "E-Mail", url: "mailto:hello@mila-aurel.example" })] : []),
+        ...options.blocks.map((extra) => block(String(extra.id), extra)),
       ];
       if (options.kit) site.page.profile.mediaKit = options.kit;
       if (options.template) site.theme = { template: options.template };
       window.localStorage.setItem(key, JSON.stringify(db));
     },
-    [STORAGE_KEY, { pageLocale, kit, email, template }] as const,
+    [STORAGE_KEY, { pageLocale, kit, email, template, blocks }] as const,
   );
   await page.reload();
   await expect(heading(page)).toBeVisible();
@@ -348,5 +353,207 @@ test.describe("the media kit's editor (ADR 0095)", () => {
     await page.emulateMedia({ media: "screen" });
     await page.getByRole("link", { name: m.app.ownPage.back }).click();
     await page.waitForURL(/\/en\/app(\/|$)/);
+  });
+});
+
+test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
+  /** A brands block and two projects with a client, one of them confidential. */
+  const PARTNERS = [
+    { id: "b-1", type: "brands", title: "Worked with", columns: 2, items: [{ name: "Dünenwerk", role: "Remix" }, { name: "Kolibri Records" }] },
+    { id: "p-1", type: "project", slug: "nachtfahrt", title: "Nachtfahrt", summary: "A live set.", client: "Funkhaus Ost", year: { from: 2025 } },
+    { id: "p-2", type: "project", slug: "secret", title: "Secret", summary: "Under NDA.", client: "Hidden Co", confidential: true },
+  ];
+  const video = (n: number) => ({ id: `v-${String(n)}`, type: "video", title: `Session ${String(n)}`, provider: "youtube", url: `https://www.youtube.com/watch?v=s${String(n)}`, poster: { src: "sample:mila-avatar", alt: "" } });
+
+  test("collaborations come from the page in one step, move, and come back with Undo after a removal", async ({ page }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: TWO_ACCOUNTS, blocks: PARTNERS });
+    await page.goto("/en/app/media-kit");
+    const rows = page.locator("#main [data-kit-item^=collab-]");
+    await page.getByRole("button", { name: k.collabs.take, exact: true }).click();
+    await expect(page.getByText("3 collaborations added", { exact: true })).toBeVisible();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("Dünenwerk");
+    await expect(rows.nth(0)).toContainText("Remix");
+    await expect(rows.nth(2)).toContainText("Funkhaus Ost");
+    await expect(rows.nth(2)).toContainText("2025");
+    await expect(page.locator("#main")).not.toContainText("Hidden Co");
+    // Nothing new on a second tap.
+    await page.getByRole("button", { name: k.collabs.take, exact: true }).click();
+    await expect(page.getByText(k.collabs.nothingToTake, { exact: true })).toBeVisible();
+
+    // The ⋯ menu moves a row, and removes it with Undo.
+    await rows.nth(0).getByRole("button", { name: m.app.editor.more.replace("{title}", "Dünenwerk") }).click();
+    await page.getByRole("menuitem", { name: m.app.editor.moveDown }).click();
+    await expect(rows.nth(1)).toContainText("Dünenwerk");
+    await rows.nth(1).getByRole("button", { name: m.app.editor.more.replace("{title}", "Dünenwerk") }).click();
+    await page.getByRole("menuitem", { name: k.collabs.remove }).click();
+    await expect(rows).toHaveCount(2);
+    // The toast's Undo (the toolbar's has the same name, as an icon).
+    await page.getByText(m.app.undo, { exact: true }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toContainText("Dünenwerk");
+    await expect.poll(async () => ((await storedKit(page))?.collabs as { brand: string }[] | undefined)?.map((collab) => collab.brand)).toEqual(["Kolibri Records", "Dünenwerk", "Funkhaus Ost"]);
+
+    // A collaboration of its own: a year is four digits.
+    await page.getByRole("button", { name: k.collabs.add, exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: k.collabs.addTitle });
+    await sheet.getByLabel(k.collabs.brand, { exact: true }).fill("Nordlicht");
+    await sheet.getByLabel(k.collabs.year, { exact: true }).fill("26");
+    await sheet.getByRole("button", { name: m.app.edit.save }).click();
+    await expect(sheet.getByText(k.errors.year)).toBeVisible();
+    await expect(sheet.getByLabel(k.collabs.year, { exact: true })).toBeFocused();
+    expect(await axe(page)).toEqual([]);
+    await sheet.getByLabel(k.collabs.year, { exact: true }).fill("2026");
+    await sheet.getByRole("button", { name: m.app.edit.save }).click();
+    await expect(sheet).toBeHidden();
+    await expect(rows).toHaveCount(4);
+  });
+
+  test("a service with a price brings the kit's VAT line; on request it has none", async ({ page, isMobile }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: TWO_ACCOUNTS });
+    await page.goto("/en/app/media-kit");
+    const kit = isMobile ? null : await preview(page, false);
+    const caption = (vat: keyof typeof en.mediaKit.offer.vat) => `${en.mediaKit.offer.vat[vat]} ${en.mediaKit.offer.guide}`;
+
+    await page.getByRole("button", { name: k.offer.add, exact: true }).click();
+    let sheet = page.getByRole("dialog", { name: k.offer.addTitle });
+    await sheet.getByLabel(k.offer.title, { exact: true }).fill("Sponsored video");
+    await sheet.getByRole("button", { name: m.app.edit.save }).click();
+    await expect(sheet).toBeHidden();
+    const row = page.locator("#main [data-kit-item^=offer-]");
+    await expect(row).toContainText(k.offer.onRequest);
+    // No price anywhere: no VAT line, and no currency or VAT to choose.
+    if (kit) {
+      await expect(kit.getByText(en.mediaKit.offer.allOnRequest, { exact: true })).toBeVisible();
+      await expect(kit.getByText(caption("plus"))).toHaveCount(0);
+    }
+    await expect(page.getByRole("combobox", { name: k.offer.vat })).toHaveCount(0);
+
+    // A price: typed as people write it, shown back as the kit will write it.
+    await row.locator("button").first().click();
+    sheet = page.getByRole("dialog", { name: k.offer.editTitle });
+    await sheet.getByText(k.offer.from, { exact: true }).click();
+    await sheet.getByLabel(k.offer.amount, { exact: true }).fill("1.200");
+    // The kit's words stand isolated in the dashboard's sentence (first-strong isolates around them).
+    await expect(sheet.getByText(/^Shown as \u2068?from €1,200\u2069?$/)).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    await sheet.getByRole("button", { name: m.app.edit.save }).click();
+    await expect(sheet).toBeHidden();
+    await expect(row).toContainText(/from \u2068?€1,200/);
+    if (kit) await expect(kit.getByText(caption("plus"))).toBeVisible();
+
+    // How VAT is noted: the kit's line follows.
+    await page.getByRole("combobox", { name: k.offer.vat }).selectOption("incl");
+    if (kit) await expect(kit.getByText(caption("incl"))).toBeVisible();
+    await expect.poll(async () => await storedKit(page)).toMatchObject({ offers: [{ title: "Sponsored video", from: 1200 }], vat: "incl" });
+  });
+
+  test("audience facts: shares that add up past 100 % are refused, the kit draws its bars", async ({ page, isMobile }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: TWO_ACCOUNTS });
+    await page.goto("/en/app/media-kit");
+    await page.getByRole("button", { name: k.audience.add, exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: k.audience.add });
+    // A new audience names the kit's first platform and today.
+    await expect(sheet.getByLabel(k.audience.source, { exact: true })).toHaveValue("instagram");
+    await sheet.getByLabel(k.audience.country, { exact: true }).selectOption("DE");
+    await sheet.getByLabel(k.audience.share, { exact: true }).fill("62");
+    await sheet.getByRole("button", { name: k.audience.addCountry }).click();
+    await sheet.getByLabel(k.audience.country, { exact: true }).nth(1).selectOption("AT");
+    await sheet.getByLabel(k.audience.share, { exact: true }).nth(1).fill("41");
+    await sheet.getByLabel("18–24", { exact: true }).fill("31,5");
+    await sheet.getByLabel(k.audience.inPercent.replace("{label}", k.audience.women), { exact: true }).fill("61");
+    await sheet.getByLabel(k.audience.inPercent.replace("{label}", k.audience.men), { exact: true }).fill("38");
+    await sheet.getByRole("button", { name: m.app.edit.save }).click();
+    await expect(sheet.getByText(k.errors.sharesOver)).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    await sheet.getByLabel(k.audience.share, { exact: true }).nth(1).fill("18");
+    await sheet.getByRole("button", { name: m.app.edit.save }).click();
+    await expect(sheet).toBeHidden();
+    await expect.poll(async () => (await storedKit(page))?.audience).toMatchObject({ platform: "instagram", countries: [{ code: "DE", share: 62 }, { code: "AT", share: 18 }], ages: [{ band: "18-24", share: 31.5 }], women: 61, men: 38 });
+    await expect(page.locator("#main").getByText("Germany 62%")).toBeVisible();
+    const kit = await preview(page, isMobile);
+    await expect(kit.getByRole("heading", { name: en.mediaKit.sections.audience })).toBeVisible();
+    // The bars: one per row, as wide as its share.
+    await expect(kit.locator("[style*='--w']").first()).toBeAttached();
+    expect(await kit.locator("[style*='--w']").count()).toBeGreaterThanOrEqual(5);
+  });
+
+  test("the work checklist offers the page's videos and stops at eight", async ({ page }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: TWO_ACCOUNTS, blocks: Array.from({ length: 9 }, (_, index) => video(index + 1)) });
+    await page.goto("/en/app/media-kit");
+    await expect(page.locator("#main").getByText(k.work.empty)).toBeVisible();
+    await page.getByRole("button", { name: k.work.choose }).click();
+    const sheet = page.getByRole("dialog", { name: k.work.choose });
+    const boxes = sheet.getByRole("checkbox");
+    await expect(boxes).toHaveCount(9);
+    for (let index = 0; index < 8; index++) await sheet.locator("[data-kit-work-choice]").nth(index).click();
+    await expect(sheet.getByText("8 of 8 chosen")).toBeVisible();
+    await expect(boxes.nth(8)).toBeDisabled();
+    await expect(boxes.nth(0)).toBeChecked();
+    expect(await axe(page)).toEqual([]);
+    await sheet.getByRole("button", { name: m.app.edit.save }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.locator("#main [data-kit-item^=work-]")).toHaveCount(8);
+    await expect.poll(async () => ((await storedKit(page))?.work as unknown[] | undefined)?.length).toBe(8);
+  });
+
+  test("the introduction: its own words, topics and languages, written as the creator leaves them", async ({ page }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: TWO_ACCOUNTS });
+    await page.goto("/en/app/media-kit");
+    const intro = page.getByLabel(k.intro.label, { exact: true });
+    await intro.fill("Sound design and live sets for fashion and film.");
+    await intro.blur();
+    const topics = page.getByLabel(k.topics.label, { exact: true });
+    await topics.fill("Music, Fashion,");
+    await page.getByLabel(k.languages.label, { exact: true }).selectOption("de");
+    await expect.poll(async () => await storedKit(page)).toMatchObject({ intro: "Sound design and live sets for fashion and film.", topics: ["Music", "Fashion"], languages: ["de"] });
+    await expect(page.getByRole("list", { name: k.languages.label })).toContainText("German");
+  });
+
+  test("the doors: Home and Settings lead to the kit on phones", async ({ page }) => {
+    const m = await signedIn(page);
+    await seed(page, { kit: { ...TWO_ACCOUNTS, on: true } });
+    await page.goto("/en/app");
+    const home = page.locator("#main").getByRole("link", { name: new RegExp(`^${m.app.nav.mediaKit}`) });
+    // Its numbers are from January: the door says so.
+    await expect(home).toContainText(m.app.mediaKit.status.stale.split("{date}")[0] ?? "-");
+    await expect(home).toContainText(m.app.mediaKit.status.on);
+    await home.click();
+    await page.waitForURL("**/en/app/media-kit");
+    await expect(heading(page)).toHaveText(m.app.nav.mediaKit);
+    await page.goto("/en/app/settings");
+    const settings = page.locator("#main").getByRole("link", { name: new RegExp(`^${m.app.nav.mediaKit}`) });
+    await expect(settings).toContainText(m.app.mediaKit.status.on);
+    await settings.click();
+    await page.waitForURL("**/en/app/media-kit");
+  });
+
+  test("Arabic: the new parts mirror, numbers and shares read left to right, axe finds nothing", async ({ page }) => {
+    const m = await signedIn(page, "ar");
+    const k = m.app.mediaKit;
+    await seed(page, {
+      pageLocale: "ar",
+      kit: { ...TWO_ACCOUNTS, collabs: [{ id: "c1", brand: "Dünenwerk", work: "ريمكس", year: 2025 }], offers: [{ id: "o1", title: "فيديو مموَّل", from: 1200 }], audience: { asOf: "2026-11-20", countries: [{ code: "DE", share: 42 }], engagement: 4.8 } },
+      blocks: PARTNERS,
+    });
+    await page.goto("/ar/app/media-kit");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator("#main [data-kit-item^=offer-]")).toContainText("1,200");
+    await expect(page.getByRole("button", { name: new RegExp(`^${k.audience.countries}`) })).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole("button", { name: k.audience.engagement }).click();
+    const sheet = page.getByRole("dialog", { name: k.audience.edit });
+    await expect(sheet.getByLabel(k.audience.inPercent.replace("{label}", k.audience.engagement), { exact: true })).toHaveValue("4.8");
+    expect(await axe(page)).toEqual([]);
   });
 });

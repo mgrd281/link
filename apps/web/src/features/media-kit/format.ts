@@ -1,5 +1,7 @@
 import type { Profile } from "@linkyo/blocks";
 
+import { fmtLocale } from "./dates";
+
 /**
  * How a media kit writes its numbers, prices, percentages, dates and names (ADR 0095), in the page's
  * language. Arabic keeps Latin digits (`ar-u-nu-latn`): a brand copies a figure as it reads it. Every
@@ -9,14 +11,8 @@ import type { Profile } from "@linkyo/blocks";
 
 export type KitLocale = Profile["locale"];
 
-/** The locale Intl formats a kit's numbers in: Arabic with Latin digits, German and English as they are. */
-export const fmtLocale = (locale: KitLocale): string => (locale === "ar" ? "ar-u-nu-latn" : locale);
-
-/**
- * The locale dates are written in. English days stand before their month ("29 November 2026"), as on
- * the application documents (`laufbahn-documents.tsx`): the kit is a European document, read in Europe.
- */
-const dateLocale = (locale: KitLocale): string => (locale === "en" ? "en-GB" : fmtLocale(locale));
+// The locale and the dates live in a module of their own (./dates), which the dashboard's Home reads alone.
+export { fmtLocale, kitDate } from "./dates";
 
 const formats = new Map<string, Intl.NumberFormat>();
 /** One formatter per locale and options: a kit writes a dozen figures, a golden test thousands. */
@@ -97,22 +93,6 @@ export const percent = (share: number, locale: KitLocale): string => numberForma
 /** A whole price in its currency ("€1,200", "1.200 €"), never with cents: the kit's prices are guide prices. */
 export const price = (amount: number, currency: string, locale: KitLocale): string =>
   numberFormat(fmtLocale(locale), { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount);
-
-const DATE_STYLES = {
-  long: { day: "numeric", month: "long", year: "numeric" },
-  monthYear: { month: "long", year: "numeric" },
-} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
-
-/**
- * A day as the kit writes it: "29 November 2026" (`long`) or "November 2026" (`monthYear`), in Berlin
- * time. Takes an ISO day ("2026-11-29", read at noon, so it is that day everywhere) or a timestamp (a
- * page's `updatedAt`); null when it is neither.
- */
-export function kitDate(value: string, locale: KitLocale, style: keyof typeof DATE_STYLES): string | null {
-  const time = /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(`${value}T12:00:00Z`) : Date.parse(value);
-  if (Number.isNaN(time)) return null;
-  return new Intl.DateTimeFormat(dateLocale(locale), { timeZone: "Europe/Berlin", ...DATE_STYLES[style] }).format(time);
-}
 
 function displayName(code: string, locale: KitLocale, type: "region" | "language"): string {
   try {

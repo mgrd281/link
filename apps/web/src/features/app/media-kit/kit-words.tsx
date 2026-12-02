@@ -4,6 +4,8 @@ import type { Profile } from "@linkyo/blocks";
 import { NextIntlClientProvider, useTimeZone, useTranslations } from "next-intl";
 import { createContext, useContext, type ReactNode } from "react";
 
+import type { KitSectionKey } from "@/features/media-kit/view";
+
 import type { KitMessages } from "./kit-messages";
 
 /*
@@ -54,9 +56,12 @@ export function KitWords({ locale, children }: { locale: Profile["locale"]; chil
   );
 }
 
-/** A part of the kit the preview should show: the one being edited. A new object asks again. */
+/**
+ * A part of the kit the preview should show: the one being edited (a section by its key, the contact panel), or
+ * the cover at the top (`null`: the introduction). A new object asks again.
+ */
 export interface KitFocus {
-  section: "reach" | "contact" | null;
+  section: KitSectionKey | "contact" | null;
 }
 
 /** The heading id the kit's renderer gives a part in the dashboard (`kitHeadingId(key, true)`, kept equal by a test). */

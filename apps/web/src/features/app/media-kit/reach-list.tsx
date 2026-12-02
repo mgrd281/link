@@ -1,7 +1,6 @@
 "use client";
 
 import type { MediaKitReach } from "@linkyo/blocks";
-import { suggestReach } from "@linkyo/blocks/media-kit";
 import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
 import { cn, IconButton, icons, Menu, toast } from "@linkyo/ui";
 import { ArrowDown, ArrowUp, Import, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
@@ -15,6 +14,7 @@ import { ListGroup, ListRow } from "../list";
 import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
 
+import { seedReach } from "./seeds";
 import { KIT_REACH_ADD, kitRowId, useKitChange } from "./status-panel";
 
 /** A new account's id in the kit: unique on the page, short (`kitId`: 1–64 characters). */
@@ -130,15 +130,15 @@ export function ReachList({ onEdit, onUpdate }: { onEdit: (editing: ReachEditing
   };
 
   const take = () => {
-    const suggestions = suggestReach(doc);
-    if (suggestions.length === 0) {
+    const taken = seedReach(doc, newReachId);
+    if (taken.length === 0) {
       toast({ title: t("reach.nothingToTake") });
       return;
     }
     const before = latest();
-    change({ reach: [...accounts, ...suggestions.map((suggestion) => ({ id: newReachId(), ...suggestion }))] });
+    change({ reach: [...accounts, ...taken] });
     toast({
-      title: t("reach.taken", { count: suggestions.length }),
+      title: t("reach.taken", { count: taken.length }),
       tone: "success",
       undoable: { before, latestOnly: true },
       action: { label: tApp("undo"), onAction: () => dispatch({ type: "undo" }) },

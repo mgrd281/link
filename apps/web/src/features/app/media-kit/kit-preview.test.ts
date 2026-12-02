@@ -120,11 +120,12 @@ describe("the kit beside the editor", () => {
   });
 
   it("finds the part being edited by the renderer's own heading id", () => {
-    expect(previewHeadingId("reach")).toBe(kitHeadingId("reach", true));
-    expect(previewHeadingId("contact")).toBe(kitHeadingId("contact", true));
+    const parts = ["reach", "audience", "collaborations", "work", "testimonials", "services", "contact"] as const;
+    for (const part of parts) expect(previewHeadingId(part)).toBe(kitHeadingId(part, true));
     const html = render("de", pages("de").elijah, "owner", true);
-    expect(html).toContain(`id="${previewHeadingId("reach")}"`);
-    expect(html).toContain(`id="${previewHeadingId("contact")}"`);
+    // The owner sees every part (a placeholder where one is empty) but the testimonials, which Elijah has none of.
+    for (const part of parts.filter((key) => key !== "testimonials")) expect(html, part).toContain(`id="${previewHeadingId(part)}"`);
+    expect(render("en", pages("en").sample, "owner", true)).toContain(`id="${previewHeadingId("testimonials")}"`);
   });
 
   it("leaves Share out of the owner's full view: its address is the dashboard's", () => {

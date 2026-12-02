@@ -1,0 +1,143 @@
+"use client";
+
+import type { MediaKit } from "@linkyo/blocks";
+import { cn, IconButton, icons, Menu, toast } from "@linkyo/ui";
+import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+
+import { useSite } from "../site-context";
+
+import { useKitChange } from "./status-panel";
+
+/*
+ * The rows of the kit's lists (collaborations, work, services; ADR 0095), as the reach's: the whole row edits the
+ * entry, its ⋯ menu moves and removes it. Every change is one undo step; a removal says so with Undo.
+ */
+
+/** A new entry's id in the kit: unique on the page, short (`kitId`: 1–64 characters). */
+let counter = 0;
+export const newKitId = (prefix: string): string => `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
+
+/** First-strong isolates: a name keeps its own direction inside a sentence of the other ("أُزيل ACID"). */
+export const isolated = (name: string): string => `⁨${name}⁩`;
+
+/**
+ * One entry: what leads it (a tile, a picture), its title, a line under it and a value at its end. A tap (`onEdit`)
+ * opens it; without `onEdit` the row only carries its menu. The button stretches over the row, so the whole row
+ * answers a tap but the menu.
+ */
+export function KitItemRow({
+  id,
+  data,
+  leading,
+  title,
+  subtitle,
+  value,
+  menuLabel,
+  editLabel,
+  removeLabel,
+  first,
+  last,
+  onEdit,
+  onMove,
+  onRemove,
+}: {
+  /** The row's control's id, so a message elsewhere can lead to it. */
+  id?: string | undefined;
+  /** The row's test hook (`data-kit-item`). */
+  data: string;
+  leading: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  value?: ReactNode;
+  /** The ⋯ button's name: "More for {title}". */
+  menuLabel: string;
+  editLabel?: string | undefined;
+  removeLabel: string;
+  first: boolean;
+  last: boolean;
+  onEdit?: (() => void) | undefined;
+  onMove: (delta: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  const t = useTranslations("app.editor");
+  const content = (
+    <>
+      {leading}
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className="truncate text-body leading-snug">{title}</span>
+        {subtitle ? <span className="truncate text-small font-regular text-fg-secondary">{subtitle}</span> : null}
+      </span>
+      {value ? <span className="shrink-0 text-small text-fg-secondary">{value}</span> : null}
+    </>
+  );
+  return (
+    <li
+      data-kit-item={data}
+      className="group relative flex min-h-control-lg items-center gap-2 pe-2 not-first:before:absolute not-first:before:start-16 not-first:before:end-0 not-first:before:top-0 not-first:before:border-t not-first:before:border-line lg:pointer-fine:min-h-touch-target"
+    >
+      {onEdit ? (
+        <button
+          type="button"
+          id={id}
+          onClick={onEdit}
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-4 py-2 ps-4 text-start outline-none",
+            "after:absolute after:inset-0 after:transition-colors after:duration-micro group-hover:after:bg-hover active:after:bg-pressed focus-visible:after:focus-field",
+          )}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center gap-4 py-2 ps-4">{content}</div>
+      )}
+      <Menu
+        trigger={<IconButton icon={icons.more} label={menuLabel} className="layer-raised" />}
+        items={[
+          ...(onEdit ? [{ label: editLabel ?? t("edit"), icon: Pencil, onSelect: onEdit }] : []),
+          ...(first ? [] : [{ label: t("moveUp"), icon: ArrowUp, onSelect: () => onMove(-1) }]),
+          ...(last ? [] : [{ label: t("moveDown"), icon: ArrowDown, onSelect: () => onMove(1) }]),
+          { label: removeLabel, icon: Trash2, destructive: true, onSelect: onRemove },
+        ]}
+      />
+    </li>
+  );
+}
+
+/** The list with this entry in it: in its place when it is there, else at the end. */
+export function withEntry<T extends { id: string }>(entries: readonly T[], entry: T): T[] {
+  return entries.some((candidate) => candidate.id === entry.id) ? entries.map((candidate) => (candidate.id === entry.id ? entry : candidate)) : [...entries, entry];
+}
+
+/** The kit's lists of entries with an id. */
+type IdList = "collabs" | "offers";
+type Entry<K extends IdList> = NonNullable<MediaKit[K]>[number];
+
+/**
+ * A list of the kit's entries (`collabs`, `offers`) as one undo step per change: the entries, saving one (new ones
+ * join at the end), moving one by one place, and removing one with a toast that puts it back.
+ */
+export function useKitEntries<K extends IdList>(key: K) {
+  const tApp = useTranslations("app");
+  const { latest, dispatch } = useSite();
+  const { kit, change } = useKitChange();
+  const entries = (kit[key] ?? []) as Entry<K>[];
+  const write = (next: Entry<K>[]) => change({ [key]: next });
+  return {
+    entries,
+    save: (entry: Entry<K>) => write(withEntry(entries, entry)),
+    move: (index: number, delta: -1 | 1) => {
+      const next = [...entries];
+      const [entry] = next.splice(index, 1);
+      if (!entry) return;
+      next.splice(index + delta, 0, entry);
+      write(next);
+    },
+    remove: (entry: Entry<K>, said: string) => {
+      const before = latest();
+      write(entries.filter((candidate) => candidate.id !== entry.id));
+      toast({ title: said, undoable: { before, latestOnly: true }, action: { label: tApp("undo"), onAction: () => dispatch({ type: "undo" }) } });
+    },
+  };
+}

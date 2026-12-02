@@ -3511,6 +3511,22 @@
         "done": "erledigt",
         "todo": "noch offen"
       },
+      "intro": {
+        "label": "Vorstellung für Marken",
+        "hint": "Leer: Deine Bio wird gezeigt.",
+        "headline": "Kennzahlen meiner Seite zeigen",
+        "headlineHint": "Die Zahlen unter deinem Namen, genau wie auf deiner Seite."
+      },
+      "topics": {
+        "label": "Themen",
+        "hint": "Bis zu 5, z. B. Mode oder Reisen."
+      },
+      "languages": {
+        "label": "Sprachen",
+        "add": "Sprache hinzufügen",
+        "choose": "Sprache wählen",
+        "hint": "Die Sprachen, in denen du Inhalte machst, bis zu 4."
+      },
       "reach": {
         "add": "Konto hinzufügen",
         "addTitle": "Neues Konto",
@@ -3551,6 +3567,90 @@
         "remove": "Konto entfernen",
         "removed": "{name} entfernt"
       },
+      "audience": {
+        "add": "Daten zum Publikum hinzufügen",
+        "title": "Daten zum Publikum",
+        "edit": "Daten zum Publikum bearbeiten",
+        "hint": "Übernimm sie aus der Statistik deiner Plattform. Marken sehen sie als deine Angaben, mit Datum.",
+        "source": "Von welcher Plattform",
+        "sourceNone": "Ohne Angabe",
+        "asOf": "Stand",
+        "countries": "Top-Länder",
+        "addCountry": "Land hinzufügen",
+        "country": "Land",
+        "chooseCountry": "Land wählen",
+        "share": "Anteil in %",
+        "ages": "Altersgruppen",
+        "agesHint": "Anteil in % je Gruppe. Lass eine Gruppe leer, wenn du sie nicht kennst.",
+        "gender": "Geschlecht",
+        "women": "Frauen",
+        "men": "Männer",
+        "engagement": "Engagement-Rate",
+        "inPercent": "{label} in %",
+        "remove": "Daten zum Publikum entfernen",
+        "removeTitle": "Daten zum Publikum entfernen?",
+        "removeBody": "Länder, Alter, Geschlecht und Engagement werden aus deinem Media-Kit entfernt.",
+        "removeConfirm": "Entfernen",
+        "removed": "Daten zum Publikum entfernt",
+        "sourceLine": "Laut {platform}, Stand {date}",
+        "dateLine": "Stand {date}"
+      },
+      "collabs": {
+        "add": "Kooperation hinzufügen",
+        "addTitle": "Neue Kooperation",
+        "editTitle": "Kooperation bearbeiten",
+        "empty": "Noch keine Kooperationen.",
+        "take": "Von meiner Seite übernehmen",
+        "taken": "{count, plural, one {# Kooperation übernommen} other {# Kooperationen übernommen}}",
+        "nothingToTake": "Deine Seite hat keine Partner zum Übernehmen.",
+        "brand": "Marke oder Partner",
+        "work": "Was es war (optional)",
+        "workHint": "Z. B. Capsule-Kollektion, gesponsertes Video",
+        "year": "Jahr (optional)",
+        "url": "Link zur Arbeit (optional)",
+        "urlHint": "Ein Post, Video oder Artikel, der sie zeigt. Marken öffnen ihn über die Zeile.",
+        "footer": "Nenne nur Partner, die du nennen darfst.",
+        "remove": "Kooperation entfernen",
+        "removed": "{name} entfernt"
+      },
+      "work": {
+        "choose": "Von meiner Seite auswählen",
+        "hint": "Bis zu 8 Videos, Projekte oder Karten mit Bild.",
+        "chosen": "{count} von 8 ausgewählt",
+        "empty": "Noch keine Arbeiten ausgewählt.",
+        "none": "Deine Seite hat noch keine Videos, Projekte oder Karten mit Bild.",
+        "project": "Projektseite",
+        "remove": "Aus dem Media-Kit entfernen",
+        "removed": "{name} aus dem Media-Kit entfernt"
+      },
+      "offer": {
+        "add": "Leistung hinzufügen",
+        "addTitle": "Neue Leistung",
+        "editTitle": "Leistung bearbeiten",
+        "empty": "Noch keine Leistungen.",
+        "title": "Leistung",
+        "titleHint": "Z. B. Gesponsertes Video, Produktdesign",
+        "detail": "Details (optional)",
+        "rate": "Preis",
+        "onRequest": "Auf Anfrage",
+        "from": "Ab",
+        "fromPrice": "ab {price}",
+        "amount": "Betrag",
+        "amountHint": "Wird als {price} gezeigt",
+        "currency": "Währung",
+        "vat": "Umsatzsteuer",
+        "vatPlus": "Zzgl. USt.",
+        "vatIncl": "Inkl. USt.",
+        "vatNone": "Keine USt. (§ 19 UStG)",
+        "footer": "Preise erscheinen als Richtpreise („ab“). Lass einen Preis auf Anfrage, um ihn je Briefing zu vereinbaren.",
+        "remove": "Leistung entfernen",
+        "removed": "{name} entfernt"
+      },
+      "quotes": {
+        "label": "Stimmen von meiner Seite",
+        "none": "Keine",
+        "hint": "Ein Stimmen-Abschnitt deiner Seite, im Media-Kit so gezeigt, wie er ist."
+      },
       "contact": {
         "email": "Geschäftliche E-Mail",
         "emailHint": "An diese Adresse schreiben Marken. Sie steht in deinem Media-Kit.",
@@ -3574,14 +3674,17 @@
         "count": "Gib eine ganze Zahl ein, z. B. 83117 oder 83,1K.",
         "share": "Gib einen Prozentwert von 0 bis 100 ein.",
         "sharesOver": "Zusammen sind das mehr als 100 %.",
-        "urlForNumber": "Füge die Profil-Adresse hinzu, damit Marken die Zahl prüfen können."
+        "urlForNumber": "Füge die Profil-Adresse hinzu, damit Marken die Zahl prüfen können.",
+        "year": "Gib ein Jahr zwischen 1950 und 2100 ein.",
+        "amount": "Gib einen ganzen Betrag ein, z. B. 1200.",
+        "countryTwice": "Dieses Land steht schon in der Liste."
       }
     },
     "install": {
       "row": "Linkyo als App",
       "installedValue": "Installiert",
       "title": "Linkyo als App",
-      "lead": "Öffne dein Dashboard über ein eigenes Symbol, in einem eigenen Fenster. Es ist dasselbe Dashboard wie hier und immer auf dem neuesten Stand.",
+      "lead": "Öffne dein Dashboard über ein eigenes Symbol, in einem eigenen Fenster. Es ist dasselbe Dashboard wie hier: Was du änderst, siehst du in beiden.",
       "close": "Schließen",
       "prompt": {
         "body": "Dein Browser kann Linkyo direkt installieren.",

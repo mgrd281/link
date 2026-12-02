@@ -204,6 +204,22 @@ export const defaultMetric = (platform: PlatformId): MediaKitMetric =>
 /** How many days after `reachAsOf` the dashboard asks for fresh numbers. */
 export const MEDIA_KIT_STALE_DAYS = 90;
 
+let berlinDays: Intl.DateTimeFormat | undefined;
+/** Today in Berlin as YYYY-MM-DD: the day `reachAsOf` is written in. */
+const berlinDay = (now: Date): string => (berlinDays ??= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" })).format(now);
+
+/**
+ * The numbers are more than `MEDIA_KIT_STALE_DAYS` days old (by `reachAsOf`): time to ask for fresh ones. Here, with
+ * the rules, rather than with the kit's other derived data (./media-kit): the dashboard's Home asks it on its first
+ * load, which should not carry the rest.
+ */
+export function kitStale(kit: { reachAsOf?: string | undefined } | undefined, now: Date = new Date()): boolean {
+  const asOf = kit?.reachAsOf;
+  if (asOf === undefined) return false;
+  const days = (Date.parse(berlinDay(now)) - Date.parse(asOf)) / 86_400_000;
+  return days > MEDIA_KIT_STALE_DAYS;
+}
+
 /**
  * A business e-mail a kit can show and write to: at most 254 characters, in this form (Zod's own e-mail
  * pattern, named here so the schema and the browser-side `kitEmail` test the very same thing).

@@ -45,6 +45,8 @@ export function KitPhone({ className, frame, focus }: { className?: string | und
     const box = scroller.current;
     if (!box || !focus) return;
     const heading = focus.section ? box.querySelector<HTMLElement>(`#${previewHeadingId(focus.section)}`) : null;
+    // A part the kit does not draw (testimonials not chosen yet): the kit stays where it is.
+    if (focus.section && !heading) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // The part a little below the kit's own bar (64 px), or the top.
     const top = heading ? heading.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 4 : 0;

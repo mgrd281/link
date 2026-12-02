@@ -48,6 +48,12 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   names, a focusable scroller) and never weaken the test.
 - **Look at it:** take Playwright screenshots at 390 × 844 for the changed pages, in each language
   that changed. Check RTL on Arabic pages.
+- **Media kit (ADR 0095, skill `linkyo-media-kit`):** `e2e/media-kit-app.spec.ts` (the public kit: first screen, axe,
+  no outside request, the in-app PDF fallback, print emulation and `page.pdf` with at most two A4 pages for Elijah in
+  de, en and ar, counted as `/Type /Page`) and `e2e/media-kit-editor-app.spec.ts` (the dashboard's editor). Before a
+  release a person makes one PDF through the real Chrome print dialog with the default margins and "Headers and
+  footers" on, in en and ar, and checks that the browser's own header and footer do not run over the kit's address and
+  page count (ADR 0095, "Before real accounts go live").
 
 ## Picture baselines (existing pages never change)
 

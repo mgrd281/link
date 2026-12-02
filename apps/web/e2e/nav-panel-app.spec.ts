@@ -138,10 +138,10 @@ test.describe("the section panel", () => {
     await expect(heading(page)).toHaveText("Stats");
     await walkPanel(page, ["Views per day", "Top links", "Sources", "Countries", "Devices"]);
 
-    // The media kit's editor (ADR 0095): its parts so far (P7 adds the introduction, collaborations, work …).
+    // The media kit's editor (ADR 0095): its parts in the kit's own order.
     await place(page, "Media kit").click();
     await expect(heading(page)).toHaveText("Media kit");
-    await walkPanel(page, ["Status", "Reach", "Business contact"]);
+    await walkPanel(page, ["Status", "Introduction", "Reach", "Audience", "Past collaborations", "Selected work", "Services", "Business contact"]);
 
     await place(page, "Invite").click();
     await expect(heading(page)).toHaveText("Invite friends");

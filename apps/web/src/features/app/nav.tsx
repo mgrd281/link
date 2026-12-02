@@ -271,11 +271,16 @@ function usePanelItems(section: SectionKey): PanelItem[] {
         anchor(NAV_ANCHORS.inviteRules, t("invite.rules.title")),
       ];
     case "mediaKit":
-      // The editor's parts, in its order, under its own words. Introduction, audience, collaborations, work
-      // and services join with their groups (ADR 0095, P7); until then their anchors have no target.
+      // The editor's parts, in its order (the kit's own), under its own words (ADR 0095). Testimonials stand only
+      // while the page has a quotes section, a single row: the panel leaves them out.
       return [
         anchor(NAV_ANCHORS.kitStatus, t("mediaKit.sections.status")),
+        anchor(NAV_ANCHORS.kitIntro, t("mediaKit.sections.intro")),
         anchor(NAV_ANCHORS.kitReach, t("mediaKit.sections.reach")),
+        anchor(NAV_ANCHORS.kitAudience, t("mediaKit.sections.audience")),
+        anchor(NAV_ANCHORS.kitCollabs, t("mediaKit.sections.collabs")),
+        anchor(NAV_ANCHORS.kitWork, t("mediaKit.sections.work")),
+        anchor(NAV_ANCHORS.kitOffer, t("mediaKit.sections.offer")),
         anchor(NAV_ANCHORS.kitContact, t("mediaKit.sections.contact")),
       ];
     case "settings":

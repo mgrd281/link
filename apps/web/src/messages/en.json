@@ -3511,6 +3511,22 @@
         "done": "done",
         "todo": "still open"
       },
+      "intro": {
+        "label": "Introduction for brands",
+        "hint": "Empty: your bio is shown.",
+        "headline": "Show my page's headline numbers",
+        "headlineHint": "The numbers under your name, exactly as on your page."
+      },
+      "topics": {
+        "label": "Topics",
+        "hint": "Up to 5, like Fashion or Travel."
+      },
+      "languages": {
+        "label": "Languages",
+        "add": "Add language",
+        "choose": "Choose a language",
+        "hint": "The languages you create in, up to 4."
+      },
       "reach": {
         "add": "Add account",
         "addTitle": "New account",
@@ -3551,6 +3567,90 @@
         "remove": "Remove account",
         "removed": "{name} removed"
       },
+      "audience": {
+        "add": "Add audience facts",
+        "title": "Audience facts",
+        "edit": "Edit audience facts",
+        "hint": "Copy them from your platform's analytics. Brands see them as your figures, with the date.",
+        "source": "From which platform",
+        "sourceNone": "Not named",
+        "asOf": "As of",
+        "countries": "Top countries",
+        "addCountry": "Add country",
+        "country": "Country",
+        "chooseCountry": "Choose a country",
+        "share": "Share in %",
+        "ages": "Age groups",
+        "agesHint": "Share in % for each group. Leave a group empty if you don't know it.",
+        "gender": "Gender",
+        "women": "Women",
+        "men": "Men",
+        "engagement": "Engagement rate",
+        "inPercent": "{label} in %",
+        "remove": "Remove audience facts",
+        "removeTitle": "Remove audience facts?",
+        "removeBody": "Countries, ages, gender and engagement are removed from your media kit.",
+        "removeConfirm": "Remove",
+        "removed": "Audience facts removed",
+        "sourceLine": "From {platform}, as of {date}",
+        "dateLine": "As of {date}"
+      },
+      "collabs": {
+        "add": "Add collaboration",
+        "addTitle": "New collaboration",
+        "editTitle": "Edit collaboration",
+        "empty": "No collaborations yet.",
+        "take": "Take from my page",
+        "taken": "{count, plural, one {# collaboration added} other {# collaborations added}}",
+        "nothingToTake": "Your page has no partners to take.",
+        "brand": "Brand or partner",
+        "work": "What it was (optional)",
+        "workHint": "Like: Capsule collection, sponsored video",
+        "year": "Year (optional)",
+        "url": "Link to the work (optional)",
+        "urlHint": "A post, video or article that shows it. Brands can open it from the row.",
+        "footer": "Name only partners you may name.",
+        "remove": "Remove collaboration",
+        "removed": "{name} removed"
+      },
+      "work": {
+        "choose": "Choose from my page",
+        "hint": "Up to 8 videos, projects or cards with a picture.",
+        "chosen": "{count} of 8 chosen",
+        "empty": "No work chosen yet.",
+        "none": "Your page has no videos, projects or cards with a picture yet.",
+        "project": "Project page",
+        "remove": "Remove from the media kit",
+        "removed": "{name} removed from the media kit"
+      },
+      "offer": {
+        "add": "Add service",
+        "addTitle": "New service",
+        "editTitle": "Edit service",
+        "empty": "No services yet.",
+        "title": "Service",
+        "titleHint": "Like: Sponsored video, product design",
+        "detail": "Details (optional)",
+        "rate": "Rate",
+        "onRequest": "On request",
+        "from": "From",
+        "fromPrice": "from {price}",
+        "amount": "Amount",
+        "amountHint": "Shown as {price}",
+        "currency": "Currency",
+        "vat": "VAT",
+        "vatPlus": "Plus VAT",
+        "vatIncl": "Including VAT",
+        "vatNone": "No VAT (small business)",
+        "footer": "Prices appear as guide prices (“from”). Keep a rate on request to agree it per brief.",
+        "remove": "Remove service",
+        "removed": "{name} removed"
+      },
+      "quotes": {
+        "label": "Quotes from my page",
+        "none": "None",
+        "hint": "A quotes section of your page, shown in the media kit as it is."
+      },
       "contact": {
         "email": "Business e-mail",
         "emailHint": "Brands write to this address. It is shown on your media kit.",
@@ -3574,14 +3674,17 @@
         "count": "Enter a whole number, like 83117 or 83.1K.",
         "share": "Enter a percentage from 0 to 100.",
         "sharesOver": "Together these are more than 100 %.",
-        "urlForNumber": "Add the profile address, so brands can check this number."
+        "urlForNumber": "Add the profile address, so brands can check this number.",
+        "year": "Enter a year from 1950 to 2100.",
+        "amount": "Enter a whole amount, like 1200.",
+        "countryTwice": "This country is already listed."
       }
     },
     "install": {
       "row": "Linkyo as an app",
       "installedValue": "Installed",
       "title": "Linkyo as an app",
-      "lead": "Open your dashboard from its own icon, in its own window. It's the same dashboard as here, always up to date.",
+      "lead": "Open your dashboard from its own icon, in its own window. It's the same dashboard as here: what you change shows in both.",
       "close": "Close",
       "prompt": {
         "body": "Your browser can install Linkyo right away.",

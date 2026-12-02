@@ -20,6 +20,7 @@ import { ProposalCard } from "./home/proposal-card";
 import { HomeIntents } from "./install/home-intents";
 import { InstallHint } from "./install/install-hint";
 import { ListGroup, ListRow } from "./list";
+import { KitDoor, kitStarted } from "./media-kit/kit-door";
 import { ProfileSheet } from "./profile-sheet-lazy";
 import { startedBlock } from "./project-start";
 import { INVITE_HREF, NAV_ANCHORS } from "./routes";
@@ -159,18 +160,22 @@ export function HomeScreen() {
           <WeekStats />
         </div>
       ) : null}
-      {/* Once the page is worth sharing, the invite program (the rail's Invite on wide screens). The
-          subtitle names the rewards, never a count: no request, no numbers to load. */}
-      {ready ? (
+      {/* Once the page is worth sharing (or the kit was started, a handed-over one too), the media kit for brands:
+          on phones Home and Settings are its doors (ADR 0095). Then the invite program (the rail's Invite on wide
+          screens); its subtitle names the rewards, never a count: no request, no numbers to load. */}
+      {ready || kitStarted(doc.profile.mediaKit) ? (
         <ListGroup>
-          <ListRow
-            icon={Gift}
-            title={tInvite("title")}
-            // The iPhone app names only the verification: it promises no paid plan (App Store 3.1.3(f)).
-            subtitle={app ? tApp("inviteSubtitle", { count: REFERRAL_RULES.verificationAt }) : t("inviteSubtitle", { verify: REFERRAL_RULES.verificationAt, pro: REFERRAL_RULES.proForLifeAt })}
-            subtitleWrap
-            href={INVITE_HREF}
-          />
+          <KitDoor place="home" />
+          {ready ? (
+            <ListRow
+              icon={Gift}
+              title={tInvite("title")}
+              // The iPhone app names only the verification: it promises no paid plan (App Store 3.1.3(f)).
+              subtitle={app ? tApp("inviteSubtitle", { count: REFERRAL_RULES.verificationAt }) : t("inviteSubtitle", { verify: REFERRAL_RULES.verificationAt, pro: REFERRAL_RULES.proForLifeAt })}
+              subtitleWrap
+              href={INVITE_HREF}
+            />
+          ) : null}
         </ListGroup>
       ) : null}
         </div>

@@ -1,9 +1,11 @@
-import { mediaKitReachSchema, type MediaKitReach } from "@linkyo/blocks";
-import { defaultMetric, isKitEmail, type MEDIA_KIT_EXTRAS, type MediaKitMetric, type MediaKitPlatform } from "@linkyo/blocks/rules";
+import { mediaKitCollabSchema, mediaKitOfferSchema, mediaKitReachSchema, type MediaKitAudience, type MediaKitCollab, type MediaKitOffer, type MediaKitReach } from "@linkyo/blocks";
+import { hasAudience } from "@linkyo/blocks/media-kit";
+import { AGE_BANDS, defaultMetric, isKitEmail, type MEDIA_KIT_EXTRAS, type MediaKitMetric, type MediaKitPlatform } from "@linkyo/blocks/rules";
+import type { z } from "zod";
 
 import { zodFieldErrors, type FieldErrors } from "../validate";
 
-import { parseCount } from "./parse-count";
+import { parseAmount, parseCount, parseShare, parseYear } from "./parse-count";
 
 /*
  * What the media kit's editor checks before it saves (ADR 0095). The schema is the rule (`mediaKitReachSchema`, the
@@ -132,3 +134,214 @@ export function updatedCount(typed: string, account: Pick<MediaKitReach, "url">)
 
 /** The business e-mail as typed: fine when empty (the page's own is used) or well formed; else the error to show. */
 export const contactEmailError = (typed: string): string | null => (typed.trim() === "" || isKitEmail(typed.trim()) ? null : "invalidEmail");
+
+/** A schema's problems as the dashboard words them (`zodFieldErrors`), the path inside the entry. */
+function schemaProblems(issues: readonly z.core.$ZodIssue[], errors: FieldErrors): FieldErrors {
+  return zodFieldErrors(
+    issues.map((issue) => ({
+      path: issue.path,
+      code: issue.code,
+      origin: "origin" in issue ? String(issue.origin) : undefined,
+      format: "format" in issue ? String(issue.format) : undefined,
+    })),
+    errors,
+  );
+}
+
+const problemsOf = (errors: FieldErrors): FieldErrors | null => (Object.keys(errors).length > 0 ? errors : null);
+
+// ─── Past collaborations ──────────────────────────────────────────────────────────────────────
+
+/** A collaboration as its sheet holds it: every field as typed. */
+export interface CollabDraft {
+  id: string;
+  brand: string;
+  work: string;
+  year: string;
+  url: string;
+}
+
+export const emptyCollabDraft = (id: string): CollabDraft => ({ id, brand: "", work: "", year: "", url: "" });
+
+export const collabDraft = (collab: MediaKitCollab): CollabDraft => ({
+  id: collab.id,
+  brand: collab.brand,
+  work: collab.work ?? "",
+  year: collab.year === undefined ? "" : String(collab.year),
+  url: collab.url ?? "",
+});
+
+/**
+ * The collaboration a draft makes, and what stands in its way: a brand is needed; the year, when given, is four
+ * digits from 1950 to 2100 ("mediaKit.year"); the link to the work, when given, a web address.
+ */
+export function collabFromDraft(draft: CollabDraft): { collab: MediaKitCollab | null; errors: FieldErrors | null } {
+  const errors: FieldErrors = {};
+  const yearText = text(draft.year);
+  const year = yearText === undefined ? undefined : parseYear(yearText);
+  if (year === null) errors.year = "mediaKit.year";
+  const candidate = {
+    id: draft.id,
+    brand: draft.brand.trim(),
+    ...(text(draft.work) === undefined ? {} : { work: text(draft.work) }),
+    ...(year === undefined || year === null ? {} : { year }),
+    ...(text(draft.url) === undefined ? {} : { url: text(draft.url) }),
+  };
+  const parsed = mediaKitCollabSchema.safeParse(candidate);
+  if (!parsed.success) {
+    schemaProblems(parsed.error.issues, errors);
+    if (errors.url === "invalid") errors.url = "url";
+  }
+  const problems = problemsOf(errors);
+  return { collab: problems || !parsed.success ? null : parsed.data, errors: problems };
+}
+
+export const validateCollab = (draft: CollabDraft): FieldErrors | null => collabFromDraft(draft).errors;
+
+// ─── Services ─────────────────────────────────────────────────────────────────────────────────
+
+/** A service as its sheet holds it: "On request" or "From" an amount, typed. */
+export interface OfferDraft {
+  id: string;
+  title: string;
+  detail: string;
+  rate: "onRequest" | "from";
+  amount: string;
+}
+
+export const emptyOfferDraft = (id: string): OfferDraft => ({ id, title: "", detail: "", rate: "onRequest", amount: "" });
+
+export const offerDraft = (offer: MediaKitOffer): OfferDraft => ({
+  id: offer.id,
+  title: offer.title,
+  detail: offer.detail ?? "",
+  rate: offer.from === undefined ? "onRequest" : "from",
+  amount: offer.from === undefined ? "" : String(offer.from),
+});
+
+/**
+ * The service a draft makes: a title is needed; "From" needs a whole amount ("1200", "1.200", "€1,200"; at most
+ * 1,000,000: "mediaKit.amount"). A rate on request stores no amount at all (a rate not shown is never stored).
+ */
+export function offerFromDraft(draft: OfferDraft): { offer: MediaKitOffer | null; errors: FieldErrors | null } {
+  const errors: FieldErrors = {};
+  const amountText = text(draft.amount);
+  const from = draft.rate === "from" ? (amountText === undefined ? undefined : parseAmount(amountText)) : undefined;
+  if (draft.rate === "from") {
+    if (amountText === undefined) errors.from = "required";
+    else if (from === null) errors.from = "mediaKit.amount";
+  }
+  const candidate = {
+    id: draft.id,
+    title: draft.title.trim(),
+    ...(text(draft.detail) === undefined ? {} : { detail: text(draft.detail) }),
+    ...(from === undefined || from === null ? {} : { from }),
+  };
+  const parsed = mediaKitOfferSchema.safeParse(candidate);
+  if (!parsed.success) schemaProblems(parsed.error.issues, errors);
+  const problems = problemsOf(errors);
+  return { offer: problems || !parsed.success ? null : parsed.data, errors: problems };
+}
+
+export const validateOffer = (draft: OfferDraft): FieldErrors | null => offerFromDraft(draft).errors;
+
+// ─── Audience ─────────────────────────────────────────────────────────────────────────────────
+
+type AgeBand = (typeof AGE_BANDS)[number];
+
+/** The audience as its sheet holds it: every share as typed, a country as its code ("" while none is chosen). */
+export interface AudienceDraft {
+  /** "" for none named. */
+  platform: MediaKitPlatform | "";
+  asOf: string;
+  countries: { code: string; share: string }[];
+  ages: Record<AgeBand, string>;
+  women: string;
+  men: string;
+  engagement: string;
+}
+
+const typedShare = (share: number | undefined): string => (share === undefined ? "" : String(share));
+
+/**
+ * The audience as its sheet edits it. A new one names the platform of the kit's first account (the creator can
+ * change it) and today's date: the day the figures are copied.
+ */
+export function audienceDraft(audience: MediaKitAudience | undefined, { platform, today }: { platform: MediaKitPlatform | undefined; today: string }): AudienceDraft {
+  const ages = Object.fromEntries(AGE_BANDS.map((band) => [band, typedShare(audience?.ages?.find((age) => age.band === band)?.share)])) as Record<AgeBand, string>;
+  if (!audience) return { platform: platform ?? "", asOf: today, countries: [{ code: "", share: "" }], ages, women: "", men: "", engagement: "" };
+  return {
+    platform: audience.platform ?? "",
+    asOf: audience.asOf ?? today,
+    countries: (audience.countries ?? []).map((country) => ({ code: country.code, share: typedShare(country.share) })),
+    ages,
+    women: typedShare(audience.women),
+    men: typedShare(audience.men),
+    engagement: typedShare(audience.engagement),
+  };
+}
+
+/** The shares of one group may add up to 100 and a little more (rounded figures): the schema's own limit. */
+const SHARES_MAX = 100.5;
+
+/**
+ * The audience a draft makes (null when it holds no fact: the kit then has none), and what stands in its way, by
+ * field: each share from 0 to 100 ("mediaKit.share"), a country chosen for a share and listed once, the shares of
+ * the countries, of the age groups and of women and men each at most 100 % together ("mediaKit.sharesOver" on
+ * "countries", "ages" or "gender"), and the date the figures are from. A row left empty is no fact.
+ */
+export function audienceFromDraft(draft: AudienceDraft): { audience: MediaKitAudience | null; errors: FieldErrors | null } {
+  const errors: FieldErrors = {};
+  const share = (path: string, typed: string): number | undefined => {
+    const trimmed = typed.trim();
+    if (trimmed === "") return undefined;
+    const value = parseShare(trimmed);
+    if (value === null) errors[path] = "mediaKit.share";
+    return value ?? undefined;
+  };
+
+  const seen = new Set<string>();
+  const countries = draft.countries.flatMap((row, index) => {
+    const value = share(`countries.${String(index)}.share`, row.share);
+    if (row.code === "") {
+      if (row.share.trim() !== "") errors[`countries.${String(index)}.code`] = "required";
+      return [];
+    }
+    if (seen.has(row.code)) errors[`countries.${String(index)}.code`] = "mediaKit.countryTwice";
+    seen.add(row.code);
+    if (value === undefined) {
+      if (!errors[`countries.${String(index)}.share`]) errors[`countries.${String(index)}.share`] = "required";
+      return [];
+    }
+    return [{ code: row.code, share: value }];
+  });
+  const ages = AGE_BANDS.flatMap((band) => {
+    const value = share(`ages.${band}`, draft.ages[band]);
+    return value === undefined ? [] : [{ band, share: value }];
+  });
+  const women = share("women", draft.women);
+  const men = share("men", draft.men);
+  const engagement = share("engagement", draft.engagement);
+
+  const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+  if (sum(countries.map((country) => country.share)) > SHARES_MAX) errors.countries = "mediaKit.sharesOver";
+  if (sum(ages.map((age) => age.share)) > SHARES_MAX) errors.ages = "mediaKit.sharesOver";
+  if ((women ?? 0) + (men ?? 0) > SHARES_MAX) errors.gender = "mediaKit.sharesOver";
+
+  const audience: MediaKitAudience = {
+    ...(draft.platform === "" ? {} : { platform: draft.platform }),
+    ...(draft.asOf === "" ? {} : { asOf: draft.asOf }),
+    ...(countries.length > 0 ? { countries } : {}),
+    ...(ages.length > 0 ? { ages } : {}),
+    ...(women === undefined ? {} : { women }),
+    ...(men === undefined ? {} : { men }),
+    ...(engagement === undefined ? {} : { engagement }),
+  };
+  const facts = hasAudience(audience);
+  // Brands read the figures with their date: a fact without one is not saved.
+  if (facts && !/^\d{4}-\d{2}-\d{2}$/.test(draft.asOf)) errors.asOf = "required";
+  const problems = problemsOf(errors);
+  return { audience: problems || !facts ? null : audience, errors: problems };
+}
+
+export const validateAudience = (draft: AudienceDraft): FieldErrors | null => audienceFromDraft(draft).errors;
