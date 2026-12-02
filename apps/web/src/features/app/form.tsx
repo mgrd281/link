@@ -1,16 +1,18 @@
 "use client";
 
 import { hasImage, normalizeUrl } from "@linkyo/blocks";
+import { tokens } from "@linkyo/tokens";
 import { Button, cn, Icon, IconButton, Switch, TextField, type TextFieldProps } from "@linkyo/ui";
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useId, useState, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from "react";
 
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
 
 import { ImageError, pickFiles, prepareAndStore, storedImage, type ImageKind } from "./images";
 import { useMediaOwner } from "./media-owner";
+import { afterRemove, focusAfterRemove, mapOpen, openItems, shiftOpen, syncFold, toggleOpen, type FoldState } from "./repeater-fold";
 
 import { haptic } from "@/lib/haptics";
 
@@ -375,7 +377,63 @@ export function ImageInput({
   );
 }
 
-/** Repeating items (shows, platform links, partners): add, reorder, remove — each with a clear name. */
+/**
+ * A folded list's rows (ADR 0096, opt-in through `Repeater`'s `fold`): from `from` items each item is a row
+ * with its name and only a few show their fields, so 100 shows are not 40,000 px of sheet and 700 inputs.
+ */
+export interface RepeaterFold<T> {
+  /** From this many items, items show as rows and only some are open (6, `FOLD_FROM` in repeater-fold.ts). */
+  from: number;
+  /**
+   * A second line in a folded row ("Sat, 3 Jul 2027 · 20:00 · Leipzig"), or null. Mostly a string; a part the
+   * creator typed in another script (a ticket's address on an Arabic page) may come isolated in a `<bdi>`.
+   */
+  detail?: (item: T, index: number) => ReactNode;
+  /** A small picture at the row's start (the gallery). */
+  thumb?: (item: T) => ReactNode;
+  /** What is wrong with an item, in a few words ("Date and city missing"), or null. */
+  problem?: (index: number) => string | null;
+  /**
+   * The form's failed saves (`editor.failedSaves`, passed to BlockForm as `attempt`): when it grows, the first item
+   * with a problem opens and stays open.
+   */
+  attempt?: number;
+}
+
+/** Where focus goes once the list has its new items: the added item's first field, a row after a removal, the moved row's arrow, an opened row. */
+type FocusRequest =
+  | { kind: "add"; index: number }
+  | { kind: "remove"; index: number | null }
+  | { kind: "move"; index: number; arrow: "up" | "down" }
+  | { kind: "open"; index: number };
+
+const noProblem = () => null;
+
+/** The controls in a row's header, in their order: the toggle (folded lists only), up, down, remove. */
+function rowControls(row: Element | null | undefined) {
+  const buttons = Array.from(row?.firstElementChild?.querySelectorAll<HTMLButtonElement>(":scope > button") ?? []);
+  const [remove, down, up] = buttons.slice(-3).reverse();
+  return { toggle: buttons.length > 3 ? buttons[0] : undefined, up, down, remove };
+}
+
+const usable = (button: HTMLButtonElement | undefined): button is HTMLButtonElement => button !== undefined && !button.disabled;
+
+/** Brings a row or field into view without jumping when motion is reduced. */
+function reveal(element: Element) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  element.scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" });
+}
+
+/**
+ * Repeating items (shows, platform links, partners): add, reorder, remove — each with a clear name.
+ *
+ * `fold` (the gallery and the events editor): from `fold.from` items each item is one toggle row (name, a second
+ * line, a problem line while folded) with up, down and remove; only the item the creator opened, the one just
+ * added and the first one with a problem at the last failed save show their fields (the others are not mounted).
+ * Focus follows the work: after Add the new item's first field, after a removal the next row's toggle (the
+ * previous one for the last row), after a move the moved row's arrow. Below `fold.from` the markup is as without
+ * `fold`. `limitNote` is said in place of the Add button once the list is full.
+ */
 export function Repeater<T>({
   items,
   onItems,
@@ -385,6 +443,8 @@ export function Repeater<T>({
   addLabel,
   max,
   min = 0,
+  fold,
+  limitNote,
 }: {
   items: T[];
   onItems: (items: T[]) => void;
@@ -394,45 +454,226 @@ export function Repeater<T>({
   addLabel: string;
   max: number;
   min?: number;
+  fold?: RepeaterFold<T> | undefined;
+  /** Said instead of the Add button once `items.length >= max` (and max > 0). */
+  limitNote?: string | undefined;
 }) {
   const t = useTranslations("app.form");
+  const list = useRef<HTMLOListElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef<FocusRequest | null>(null);
+  const attempt = fold?.attempt ?? 0;
+  const [state, setState] = useState<FoldState<T>>(() => ({ items, opened: null, added: null, revealed: null, attempt }));
+  // The list may change from outside (Sort by date) and a failed save may reveal an item: both are taken in while
+  // rendering, so the revealed item's fields are on the page when the editor focuses the first field to fix.
+  const synced = fold ? syncFold(state, items, attempt, fold.problem ?? noProblem) : state;
+  if (synced !== state) setState(synced);
+  const folded = fold !== undefined && items.length >= fold.from;
+  const open = fold ? openItems({ count: items.length, from: fold.from, opened: synced.opened, added: synced.added, revealed: synced.revealed }) : null;
+
+  // Focus moves once the new list is on the page (lists with a fold only; the others keep today's behaviour).
+  useEffect(() => {
+    const request = focusNext.current;
+    if (!request) return;
+    focusNext.current = null;
+    const rows = list.current?.children;
+    if (request.kind === "add") {
+      const field = rows?.[request.index]?.querySelector<HTMLElement>("input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)");
+      if (!field) return;
+      field.focus({ preventScroll: true });
+      reveal(field);
+    } else if (request.kind === "remove") {
+      const controls = rowControls(request.index === null ? null : rows?.[request.index]);
+      const target = [controls.toggle, controls.remove, controls.up, controls.down].find(usable) ?? addButton.current;
+      target?.focus();
+    } else if (request.kind === "move") {
+      const controls = rowControls(rows?.[request.index]);
+      const pressed = request.arrow === "up" ? controls.up : controls.down;
+      const other = request.arrow === "up" ? controls.down : controls.up;
+      (usable(pressed) ? pressed : other)?.focus();
+    } else {
+      // Opening a row folds the one opened before, which can move this row up and out of view.
+      const header = rows?.[request.index]?.firstElementChild;
+      if (header) reveal(header);
+    }
+  });
+
+  /** A change the list makes itself: its open items move with it, and focus goes where `request` says. */
+  const change = (next: T[], moveOpen: ((open: number | null) => number | null) | null, request: FocusRequest | null, added: number | null = null) => {
+    if (fold) {
+      setState((current) => {
+        const moved = moveOpen ? mapOpen(current, moveOpen) : current;
+        return { ...moved, items: next, added: added ?? moved.added };
+      });
+      focusNext.current = request;
+    }
+    onItems(next);
+  };
   const move = (index: number, delta: number) => {
     const next = [...items];
     const [item] = next.splice(index, 1);
     if (item === undefined) return;
-    next.splice(index + delta, 0, item);
-    onItems(next);
+    const to = index + delta;
+    next.splice(to, 0, item);
+    change(next, (current) => shiftOpen(current, index, to), { kind: "move", index: to, arrow: delta < 0 ? "up" : "down" });
   };
+  const remove = (index: number) =>
+    change(
+      items.filter((_, i) => i !== index),
+      (current) => afterRemove(current, index),
+      { kind: "remove", index: focusAfterRemove(items.length, index) },
+    );
+  const add = () => change([...items, make()], null, { kind: "add", index: items.length }, items.length);
+  const toggle = (index: number, isOpen: boolean) => {
+    setState((current) => toggleOpen(current, index, isOpen));
+    if (!isOpen) focusNext.current = { kind: "open", index };
+  };
+
   return (
     <div className="grid grid-cols-1 gap-3">
-      <ol className="grid grid-cols-1 gap-3">
+      <ol ref={list} className="grid grid-cols-1 gap-3">
         {items.map((item, index) => {
           const name = itemLabel(item, index);
+          const update = (next: T) => onItems(items.map((candidate, i) => (i === index ? next : candidate)));
+          if (!folded) {
+            return (
+              <li key={index} className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4">
+                <div className="flex items-center gap-1">
+                  <p className="min-w-0 flex-1 truncate text-small font-semibold">{name}</p>
+                  <IconButton icon={ArrowUp} size="sm" label={t("moveUp", { name })} disabled={index === 0} onClick={() => move(index, -1)} />
+                  <IconButton icon={ArrowDown} size="sm" label={t("moveDown", { name })} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
+                  <IconButton
+                    icon={Trash2}
+                    size="sm"
+                    label={t("removeItem", { name })}
+                    disabled={items.length <= min}
+                    onClick={() => remove(index)}
+                    className="text-danger-strong"
+                  />
+                </div>
+                {render(item, update, index)}
+              </li>
+            );
+          }
+          const isOpen = open?.has(index) ?? false;
           return (
-            <li key={index} className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4">
-              <div className="flex items-center gap-1">
-                <p className="min-w-0 flex-1 truncate text-small font-semibold">{name}</p>
-                <IconButton icon={ArrowUp} size="sm" label={t("moveUp", { name })} disabled={index === 0} onClick={() => move(index, -1)} />
-                <IconButton icon={ArrowDown} size="sm" label={t("moveDown", { name })} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
-                <IconButton
-                  icon={Trash2}
-                  size="sm"
-                  label={t("removeItem", { name })}
-                  disabled={items.length <= min}
-                  onClick={() => onItems(items.filter((_, i) => i !== index))}
-                  className="text-danger-strong"
-                />
-              </div>
-              {render(item, (next) => onItems(items.map((candidate, i) => (i === index ? next : candidate))), index)}
-            </li>
+            <FoldedRow
+              key={index}
+              name={name}
+              detail={fold.detail?.(item, index)}
+              thumb={fold.thumb?.(item)}
+              problem={isOpen ? null : (fold.problem?.(index) ?? null)}
+              open={isOpen}
+              onToggle={() => toggle(index, isOpen)}
+              first={index === 0}
+              last={index === items.length - 1}
+              removable={items.length > min}
+              onMove={(delta) => move(index, delta)}
+              onRemove={() => remove(index)}
+            >
+              {isOpen ? render(item, update, index) : null}
+            </FoldedRow>
           );
         })}
       </ol>
       {items.length < max ? (
-        <Button icon={Plus} onClick={() => onItems([...items, make()])} className="justify-self-start">
+        <Button ref={addButton} icon={Plus} onClick={add} className="justify-self-start">
           {addLabel}
         </Button>
+      ) : limitNote && max > 0 ? (
+        <p className="text-small font-regular text-fg-secondary">{limitNote}</p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * One item of a folded list: its name and second line are one toggle button (44 px tall on touch) that opens or
+ * folds the item, then up, down and remove. The fields are mounted only while the item is open, and the toggle
+ * names them (`aria-controls`) only then.
+ */
+function FoldedRow({
+  name,
+  detail,
+  thumb,
+  problem,
+  open,
+  onToggle,
+  first,
+  last,
+  removable,
+  onMove,
+  onRemove,
+  children,
+}: {
+  name: string;
+  detail: ReactNode;
+  thumb: ReactNode;
+  problem: string | null;
+  open: boolean;
+  onToggle: () => void;
+  first: boolean;
+  last: boolean;
+  removable: boolean;
+  onMove: (delta: number) => void;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  const t = useTranslations("app.form");
+  const id = useId();
+  return (
+    <li className={cn("grid grid-cols-1 rounded-lg border border-line bg-surface px-4 py-2", open && "gap-4 pb-4")}>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          onClick={onToggle}
+          className={cn(
+            "relative -my-1 -ms-2 flex min-h-control-md min-w-0 flex-1 items-center gap-3 rounded-md py-1 ps-2 pe-1 text-start",
+            "before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden",
+            "transition-colors duration-micro ease-standard hover:bg-hover active:bg-pressed focus-visible:focus-ring",
+          )}
+        >
+          {thumb}
+          <span className="grid min-w-0 flex-1 gap-0.5">
+            <span className="truncate text-small font-semibold">{name}</span>
+            {detail ? <span className="truncate text-small font-regular text-fg-secondary">{detail}</span> : null}
+            {problem ? (
+              <span className="flex min-w-0 items-center gap-1 text-small font-regular text-danger-strong">
+                <Icon icon={CircleAlert} size="sm" className="shrink-0" />
+                <span className="truncate">{problem}</span>
+              </span>
+            ) : null}
+          </span>
+          <Icon
+            icon={ChevronDown}
+            size="sm"
+            className={cn("shrink-0 text-fg-tertiary transition-transform duration-standard ease-emphasized motion-reduce:transition-none", open && "rotate-180")}
+          />
+        </button>
+        <IconButton icon={ArrowUp} label={t("moveUp", { name })} disabled={first} onClick={() => onMove(-1)} />
+        <IconButton icon={ArrowDown} label={t("moveDown", { name })} disabled={last} onClick={() => onMove(1)} />
+        <IconButton icon={Trash2} label={t("removeItem", { name })} disabled={!removable} onClick={onRemove} className="text-danger-strong" />
+      </div>
+      {open ? (
+        <div id={id} className="grid grid-cols-1 gap-4">
+          {children}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * A picture at the start of a folded row (a gallery's photo): 40 px, cropped to a square. The row's name and
+ * second line say what it shows, so the picture itself is decoration.
+ */
+export function ItemThumb({ image }: { image: { src: string; alt: string } }) {
+  const resolved = hasImage(image) ? resolveMedia(image.src) : null;
+  return (
+    <span className="relative grid size-control-md shrink-0 place-items-center overflow-hidden rounded-sm border border-line bg-canvas-muted text-fg-tertiary">
+      {resolved ? <Image src={resolved} alt="" fill sizes={`${String(tokens.size.controlMd)}px`} className="object-cover" {...remoteImageProps(resolved)} /> : <Icon icon={ImagePlus} size="sm" />}
+    </span>
   );
 }

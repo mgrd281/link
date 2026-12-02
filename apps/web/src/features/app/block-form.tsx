@@ -24,9 +24,12 @@ import {
   type VideoPlayback,
 } from "@linkyo/blocks";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
-import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "@linkyo/ui";
+import { ArrowDownUp } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { isShowDate } from "@/features/directions/editor/state";
 import { platformName } from "@/features/directions/shared/creator-kit";
 import { STORE_NAMES } from "@/features/directions/shared/stores";
 
@@ -36,6 +39,8 @@ import { fetchLinkMetadata, installCommand } from "./metadata";
 import { ProjectForm } from "./project-form";
 import { ReachInput } from "./reach-input";
 import { isReachWay, reachFrom, shapeWay } from "./reach";
+import { FOLD_FROM } from "./repeater-fold";
+import { byDate, showMissing, ticketLabel } from "./show-order";
 import { useSite } from "./site-context";
 import { inPage, type FieldErrors } from "./validate";
 import { yearOf } from "./year";
@@ -143,7 +148,20 @@ const atHour = (days: number, hour: number) => {
  * The edit form for a block. One column, labels above fields, errors under the field that needs
  * attention. Every change is a draft that the live preview shows immediately.
  */
-export function BlockForm({ block, onChange: handOn, errors, creating = false }: { block: Block; onChange: (block: Block) => void; errors: FieldErrors; creating?: boolean }) {
+export function BlockForm({
+  block,
+  onChange: handOn,
+  errors,
+  creating = false,
+  attempt = 0,
+}: {
+  block: Block;
+  onChange: (block: Block) => void;
+  errors: FieldErrors;
+  creating?: boolean;
+  /** The editor's failed saves (`editor.failedSaves`): a long list opens its first item to fix after each one. */
+  attempt?: number;
+}) {
   const t = useTranslations("app.fields");
   const tErr = useTranslations("app.errors");
   const tPortfolio = useTranslations("app.portfolio");
@@ -382,41 +400,8 @@ export function BlockForm({ block, onChange: handOn, errors, creating = false }:
       );
       break;
     case "events":
-      fields = (
-        <>
-          <TextInput label={t("titleOptional")} hint={t("eventsTitleHint")} value={block.title ?? ""} onValue={(title) => set(block, { title: title || undefined })} maxLength={80} />
-          <Repeater<BlockOf<"events">["items"][number]>
-            items={block.items}
-            onItems={(items) => set(block, { items })}
-            // A further show starts without a date too: the form asks for it before it is shown.
-            make={() => ({ date: "", city: "", venue: "", url: "", status: "onsale" as const })}
-            min={1}
-            max={MAX_EVENT_DATES}
-            itemLabel={(item, index) => [item.name, item.city].find((text) => text?.trim()) ?? t("showN", { n: index + 1 })}
-            addLabel={t("addShow")}
-            render={(item, update, index) => (
-              <>
-                <div className="grid grid-cols-2 gap-4">
-                  <TextInput label={t("date")} type="date" value={item.date} onValue={(date) => update({ ...item, date })} error={err(`items.${index}.date`)} />
-                  <TextInput label={t("time")} type="time" value={item.time ?? ""} onValue={(time) => update({ ...item, time: time || undefined })} />
-                </div>
-                <TextInput label={t("showName")} hint={t("showNameHint")} value={item.name ?? ""} onValue={(name) => update({ ...item, name: name || undefined })} maxLength={120} />
-                <div className="grid grid-cols-2 gap-4">
-                  <TextInput label={t("city")} value={item.city} onValue={(city) => update({ ...item, city })} maxLength={80} error={err(`items.${index}.city`)} />
-                  <TextInput label={t("venue")} value={item.venue} onValue={(venue) => update({ ...item, venue })} maxLength={120} />
-                </div>
-                <UrlInput label={t("tickets")} value={item.url} onValue={(url) => update({ ...item, url })} error={err(`items.${index}.url`)} />
-                <SelectField
-                  label={t("status")}
-                  value={item.status}
-                  onValue={(status) => update({ ...item, status })}
-                  options={(["onsale", "few", "soldout"] as const).map((value) => ({ value, label: t(`statuses.${value}`) }))}
-                />
-              </>
-            )}
-          />
-        </>
-      );
+      // Keyed by the block: another events block (the Add sheet's next form) starts with every show folded.
+      fields = <EventsFields key={block.id} block={block} onChange={onChange} errors={errors} err={err} attempt={attempt} />;
       break;
     case "product":
       fields = (
@@ -739,6 +724,140 @@ function AboutFields({ block, onChange, err }: { block: BlockOf<"about">; onChan
               <TextInput label={t("about.factLabel")} value={fact.label} onValue={(label) => update({ ...fact, label })} maxLength={24} error={err(`facts.${String(index)}.label`)} />
               <TextInput label={t("about.factValue")} value={fact.value} onValue={(value) => update({ ...fact, value })} maxLength={40} error={err(`facts.${String(index)}.value`)} />
             </div>
+          )}
+        />
+      </FormSection>
+    </>
+  );
+}
+
+type Show = BlockOf<"events">["items"][number];
+
+/** A show's day in a folded row ("Sat, 3 Jul 2027"): the date as typed, on the creator's calendar, never shifted by a time zone. */
+const SHOW_DAY = { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } as const;
+
+/**
+ * The Events form (ADR 0096): the title, then the shows as a section with their count. From two shows "Sort by
+ * date" puts them in order (one draft change, which Cancel takes back). From six the list folds: each show is a
+ * row with its day, time, city and status (or, for a pasted ticket link with neither name nor city, the ticket's
+ * address), and a show that still needs something says what in its row. After a failed save the first such show
+ * opens, so its first field to fix takes focus. At 100 shows a note takes the place of "Add show".
+ */
+function EventsFields({
+  block,
+  onChange,
+  errors,
+  err,
+  attempt,
+}: {
+  block: BlockOf<"events">;
+  onChange: (block: Block) => void;
+  errors: FieldErrors;
+  err: Err;
+  attempt: number;
+}) {
+  const t = useTranslations("app.fields");
+  const format = useFormatter();
+  // "Sorted by date." is read out: its live region is on the page first and the words arrive a frame later (a
+  // region inserted already filled is not reliably announced). It goes quiet once the shows change again.
+  const [sorted, setSorted] = useState<{ items: readonly Show[]; times: number } | null>(null);
+  const [spoken, setSpoken] = useState(0);
+  useEffect(() => {
+    if (!sorted) return;
+    const frame = requestAnimationFrame(() => setSpoken(sorted.times));
+    return () => cancelAnimationFrame(frame);
+  }, [sorted]);
+  const items = block.items;
+
+  const sortByDate = () => {
+    const order = byDate(items);
+    const next = order.some((from, to) => from !== to) ? order.flatMap((from) => items[from] ?? []) : items;
+    if (next !== items) onChange({ ...block, items: next });
+    setSorted((current) => ({ items: next, times: (current?.times ?? 0) + 1 }));
+  };
+
+  const detail = (item: Show): ReactNode => {
+    const day = isShowDate(item.date) ? format.dateTime(new Date(`${item.date}T12:00:00Z`), SHOW_DAY) : t("showNoDate");
+    const city = item.city.trim();
+    const parts: ReactNode[] = [day];
+    if (item.time) parts.push(item.time);
+    // Words the creator typed keep their own direction inside the line (a Latin city on an Arabic page).
+    if (city) parts.push(<bdi>{city}</bdi>);
+    if (item.status !== "onsale") parts.push(t(`statuses.${item.status}`));
+    const line = parts.map((part, index) => (
+      <Fragment key={index}>
+        {index > 0 ? " · " : null}
+        {part}
+      </Fragment>
+    ));
+    // A pasted ticket link knows neither name nor city: its address tells twenty such shows apart. Its end does
+    // (".../event/x-12"), so a long address is cut at its start, in every language (a box that runs right to
+    // left holds the address, which reads left to right in its <bdi>).
+    const ticket = !item.name?.trim() && !city ? ticketLabel(item.url) : null;
+    if (!ticket) return line;
+    return (
+      <span className="flex min-w-0">
+        <span className="max-w-full shrink-0 truncate">
+          {line}
+          {" ·\u00a0"}
+        </span>
+        <span dir="rtl" className="min-w-0 truncate">
+          <bdi dir="ltr">{ticket}</bdi>
+        </span>
+      </span>
+    );
+  };
+  const problem = (index: number) => {
+    const missing = showMissing(errors, index);
+    return missing ? t("showProblem", { missing }) : null;
+  };
+  const sortedNow = sorted !== null && spoken === sorted.times && sorted.items === items;
+
+  return (
+    <>
+      <TextInput label={t("titleOptional")} hint={t("eventsTitleHint")} value={block.title ?? ""} onValue={(title) => onChange({ ...block, title: title || undefined })} maxLength={80} />
+      <FormSection title={t("shows")} description={err("items") ?? t("showCount", { count: items.length, max: MAX_EVENT_DATES })}>
+        {items.length >= 2 ? (
+          <Button variant="tinted" size="sm" icon={ArrowDownUp} className="justify-self-start" onClick={sortByDate}>
+            {t("sortByDate")}
+          </Button>
+        ) : null}
+        {sorted ? (
+          <p role="status" className="sr-only">
+            {/* A second sort says it again: the words change by a space no one sees. */}
+            {sortedNow ? `${t("showsSorted")}${sorted.times % 2 === 0 ? "\u00a0" : ""}` : null}
+          </p>
+        ) : null}
+        <Repeater<Show>
+          items={items}
+          onItems={(next) => onChange({ ...block, items: next })}
+          // A further show starts without a date too: the form asks for it before it is shown.
+          make={() => ({ date: "", city: "", venue: "", url: "", status: "onsale" as const })}
+          min={1}
+          max={MAX_EVENT_DATES}
+          limitNote={t("showsFull")}
+          fold={{ from: FOLD_FROM, detail, problem, attempt }}
+          itemLabel={(item, index) => [item.name, item.city].find((text) => text?.trim()) ?? t("showN", { n: index + 1 })}
+          addLabel={t("addShow")}
+          render={(item, update, index) => (
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <TextInput label={t("date")} type="date" value={item.date} onValue={(date) => update({ ...item, date })} error={err(`items.${index}.date`)} />
+                <TextInput label={t("time")} type="time" value={item.time ?? ""} onValue={(time) => update({ ...item, time: time || undefined })} />
+              </div>
+              <TextInput label={t("showName")} hint={t("showNameHint")} value={item.name ?? ""} onValue={(name) => update({ ...item, name: name || undefined })} maxLength={120} />
+              <div className="grid grid-cols-2 gap-4">
+                <TextInput label={t("city")} value={item.city} onValue={(city) => update({ ...item, city })} maxLength={80} error={err(`items.${index}.city`)} />
+                <TextInput label={t("venue")} value={item.venue} onValue={(venue) => update({ ...item, venue })} maxLength={120} />
+              </div>
+              <UrlInput label={t("tickets")} value={item.url} onValue={(url) => update({ ...item, url })} error={err(`items.${index}.url`)} />
+              <SelectField
+                label={t("status")}
+                value={item.status}
+                onValue={(status) => update({ ...item, status })}
+                options={(["onsale", "few", "soldout"] as const).map((value) => ({ value, label: t(`statuses.${value}`) }))}
+              />
+            </>
           )}
         />
       </FormSection>

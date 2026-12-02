@@ -1654,6 +1654,13 @@
       "eventsTitleHint": "Leer zeigt „Shows & Tickets“.",
       "showN": "Show {n}",
       "addShow": "Show hinzufügen",
+      "shows": "Shows",
+      "showCount": "{count} von {max} Shows",
+      "showsFull": "Mehr Shows passen nicht in diesen Block. Für weitere Termine leg einen zweiten Events-Block an.",
+      "showNoDate": "Noch ohne Datum",
+      "showProblem": "{missing, select, date {Datum fehlt} city {Stadt fehlt} both {Datum und Stadt fehlen} other {Bitte prüfen}}",
+      "sortByDate": "Nach Datum sortieren",
+      "showsSorted": "Nach Datum sortiert.",
       "date": "Datum",
       "time": "Uhrzeit",
       "showName": "Name der Show (optional)",
@@ -3813,7 +3820,7 @@
     },
     "limits": {
       "galleryTooMany": "Eine Galerie fasst höchstens {max} Fotos. Entferne einige oder verteil sie auf eine zweite Galerie.",
-      "eventsTooMany": "Ein Termine-Block fasst höchstens {max} Shows. Entferne vergangene oder leg einen zweiten Block an."
+      "eventsTooMany": "Ein Events-Block fasst höchstens {max} Shows. Entferne vergangene oder leg einen zweiten Block an."
     }
   },
   "preview": {

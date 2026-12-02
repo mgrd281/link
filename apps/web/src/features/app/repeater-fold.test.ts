@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { afterRemove, firstProblem, FOLD_FROM, focusAfterRemove, openItems, permuteOpen, shiftOpen } from "./repeater-fold";
+import { byDate } from "./show-order";
+import { afterRemove, firstProblem, FOLD_FROM, focusAfterRemove, mapOpen, openItems, orderOf, permuteOpen, shiftOpen, syncFold, toggleOpen, type FoldState } from "./repeater-fold";
 
 // A long list in the dashboard (a gallery of 50 photos, 100 shows) folds from six items, and only the
 // item the creator works on shows its fields (ADR 0096). These helpers decide which, and keep it open
@@ -117,5 +118,108 @@ describe("focusAfterRemove", () => {
   it("has nowhere to go when the list is now empty", () => {
     expect(focusAfterRemove(1, 0)).toBeNull();
     expect(focusAfterRemove(0, 0)).toBeNull();
+  });
+});
+
+describe("orderOf", () => {
+  const a = { n: "a" };
+  const b = { n: "b" };
+  const c = { n: "c" };
+
+  it("reads a reorder of the same items as order[newIndex] = oldIndex", () => {
+    expect(orderOf([a, b, c], [c, a, b])).toEqual([2, 0, 1]);
+    expect(orderOf([a, b, c], [a, b, c])).toEqual([0, 1, 2]);
+    expect(orderOf([], [])).toEqual([]);
+  });
+
+  it("is null when an item was edited (a new object), added or removed", () => {
+    expect(orderOf([a, b, c], [a, { n: "b" }, c])).toBeNull();
+    expect(orderOf([a, b], [a, b, c])).toBeNull();
+    expect(orderOf([a, b, c], [a, c])).toBeNull();
+  });
+
+  it("counts the same object as often as it is in the list", () => {
+    expect(orderOf([a, a, b], [b, a, a])).toEqual([2, 0, 1]);
+    expect(orderOf([a, b, b], [a, a, b])).toBeNull();
+  });
+
+  it("is the permutation Sort by date made (byDate), so the open show follows it", () => {
+    const shows = [{ date: "2027-03-01" }, { date: "" }, { date: "2027-01-05" }, { date: "2027-02-10" }];
+    const order = byDate(shows);
+    const sorted = order.map((from) => shows[from]!);
+    expect(orderOf(shows, sorted)).toEqual(order);
+    // The show at 3 (10 Feb) was open: after the sort it is the second row.
+    expect(permuteOpen(3, orderOf(shows, sorted)!)).toBe(1);
+  });
+});
+
+describe("the folded Repeater's state", () => {
+  interface Show {
+    date: string;
+  }
+  const shows: Show[] = Array.from({ length: 8 }, (_, index) => ({ date: `2027-01-${String(10 - index).padStart(2, "0")}` }));
+  const start = (attempt = 0): FoldState<Show> => ({ items: shows, opened: null, added: null, revealed: null, attempt });
+  const noProblem = () => null;
+
+  it("is the same object while nothing changed (no render is wasted)", () => {
+    const state = start();
+    expect(syncFold(state, shows, 0, noProblem)).toBe(state);
+  });
+
+  it("keeps the open items in place when a show is edited (its object is new)", () => {
+    const state = { ...start(), opened: 3, added: 7, revealed: 1 };
+    const edited = shows.map((show, index) => (index === 3 ? { ...show, date: "2027-05-05" } : show));
+    const next = syncFold(state, edited, 0, noProblem);
+    expect(next).toMatchObject({ items: edited, opened: 3, added: 7, revealed: 1 });
+  });
+
+  it("takes the open items along when the list is reordered from outside (Sort by date)", () => {
+    const state = { ...start(), opened: 0, added: 7 };
+    const order = byDate(shows);
+    const sorted = order.map((from) => shows[from]!);
+    const next = syncFold(state, sorted, 0, noProblem);
+    // The list was in falling order: sorting reverses it, and each open show keeps its show.
+    expect(order).toEqual([7, 6, 5, 4, 3, 2, 1, 0]);
+    expect(next).toMatchObject({ opened: 7, added: 0, revealed: null });
+    expect(next.items[next.opened!]).toBe(shows[0]);
+  });
+
+  it("opens the first show with a problem when the failed saves grow, and keeps it until the next one", () => {
+    const problems = new Set([3, 5]);
+    const problem = (index: number) => (problems.has(index) ? "Date missing" : null);
+    const failed = syncFold(start(), shows, 1, problem);
+    expect(failed).toMatchObject({ attempt: 1, revealed: 3 });
+    // Fixed meanwhile: it stays open, it does not jump shut.
+    problems.delete(3);
+    expect(syncFold(failed, shows, 1, problem)).toBe(failed);
+    // The next failed save opens the next one to fix.
+    expect(syncFold(failed, shows, 2, problem)).toMatchObject({ attempt: 2, revealed: 5 });
+    // A save that needs no list fix leaves nothing revealed.
+    expect(syncFold(failed, shows, 3, noProblem).revealed).toBeNull();
+  });
+
+  it("opens nothing when the failed saves go back (another block's form)", () => {
+    const state = { ...start(4), revealed: 2 };
+    expect(syncFold(state, shows, 0, () => "Date missing")).toMatchObject({ attempt: 0, revealed: 2 });
+  });
+
+  it("with twenty pasted ticket links, a failed save opens show 1 only", () => {
+    const pasted: Show[] = Array.from({ length: 20 }, () => ({ date: "" }));
+    const state = syncFold({ items: pasted, opened: null, added: null, revealed: null, attempt: 0 }, pasted, 1, () => "Date and city missing");
+    expect([...openItems({ count: 20, from: FOLD_FROM, ...state })]).toEqual([0]);
+  });
+
+  it("toggles: a closed row becomes the opened one, an open row closes whatever kept it open", () => {
+    const state = { ...start(), opened: 2, added: 6, revealed: 4 };
+    expect(toggleOpen(state, 5, false)).toMatchObject({ opened: 5, added: 6, revealed: 4 });
+    expect(toggleOpen(state, 6, true)).toMatchObject({ opened: 2, added: null, revealed: 4 });
+    expect(toggleOpen(state, 4, true)).toMatchObject({ opened: 2, added: 6, revealed: null });
+    expect(toggleOpen(state, 2, true)).toMatchObject({ opened: null, added: 6, revealed: 4 });
+  });
+
+  it("moves every reason to be open the same way (a move, a removal)", () => {
+    const state = { ...start(), opened: 2, added: 6, revealed: 4 };
+    expect(mapOpen(state, (open) => shiftOpen(open, 6, 5))).toMatchObject({ opened: 2, added: 5, revealed: 4 });
+    expect(mapOpen(state, (open) => afterRemove(open, 4))).toMatchObject({ opened: 2, added: 5, revealed: null });
   });
 });

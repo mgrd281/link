@@ -60,3 +60,69 @@ export function focusAfterRemove(countBefore: number, removed: number): number |
   if (countAfter <= 0) return null;
   return Math.min(Math.max(0, removed), countAfter - 1);
 }
+
+/**
+ * How a list was reordered from outside the list (Sort by date), as `order[newIndex] = oldIndex`, when `after`
+ * holds exactly the items of `before` (the same objects, each as often) in any order; null when an item was
+ * added, removed or replaced (an edit makes a new object), so the open items stay where they are.
+ */
+export function orderOf<T>(before: readonly T[], after: readonly T[]): number[] | null {
+  if (before.length !== after.length) return null;
+  const places = new Map<T, number[]>();
+  before.forEach((item, index) => {
+    const list = places.get(item);
+    if (list) list.push(index);
+    else places.set(item, [index]);
+  });
+  const order: number[] = [];
+  for (const item of after) {
+    const index = places.get(item)?.shift();
+    if (index === undefined) return null;
+    order.push(index);
+  }
+  return order;
+}
+
+/** Why items are open in a folded list: the one the creator opened, the one just added, the one a failed save revealed. */
+export interface FoldOpen {
+  readonly opened: number | null;
+  readonly added: number | null;
+  readonly revealed: number | null;
+}
+
+/** What a folded `Repeater` keeps between renders: the list its indexes belong to and the save attempts it has seen. */
+export interface FoldState<T> extends FoldOpen {
+  readonly items: readonly T[];
+  readonly attempt: number;
+}
+
+/** Each reason for an item to be open, moved the same way (an item moved, removed, or the list sorted). */
+export function mapOpen<S extends FoldOpen>(state: S, move: (open: number | null) => number | null): S {
+  return { ...state, opened: move(state.opened), added: move(state.added), revealed: move(state.revealed) };
+}
+
+/**
+ * The fold state for the list the form now passes. A reorder made outside the list (`orderOf`) takes the open
+ * items along (`permuteOpen`); any other change keeps them where they are. When the form's failed saves grew
+ * (`attempt`), the first item with a problem opens and stays open until the next failed save; when they went
+ * back (another block), nothing opens. Returns `state` itself when nothing changed.
+ */
+export function syncFold<T>(state: FoldState<T>, items: readonly T[], attempt: number, problem: (index: number) => string | null): FoldState<T> {
+  let next = state;
+  if (next.items !== items) {
+    const order = orderOf(next.items, items);
+    next = order ? { ...mapOpen(next, (open) => permuteOpen(open, order)), items } : { ...next, items };
+  }
+  if (next.attempt !== attempt) next = { ...next, attempt, revealed: attempt > next.attempt ? firstProblem(items.length, problem) : next.revealed };
+  return next;
+}
+
+/**
+ * A row's toggle pressed: an open item closes, whatever kept it open (so a revealed or just-added item can be
+ * folded away too); a closed item becomes the one the creator opened, which closes the one opened before.
+ */
+export function toggleOpen<S extends FoldOpen>(state: S, index: number, open: boolean): S {
+  if (!open) return { ...state, opened: index };
+  const close = (value: number | null) => (value === index ? null : value);
+  return mapOpen(state, close);
+}

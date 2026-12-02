@@ -110,7 +110,7 @@ export function BlockEditorFields({
         </p>
       ) : null}
       {creating ? null : <BlockTaps block={editor.draft} />}
-      <BlockForm block={editor.draft} onChange={editor.change} errors={editor.errors ?? {}} creating={creating} />
+      <BlockForm block={editor.draft} onChange={editor.change} errors={editor.errors ?? {}} creating={creating} attempt={editor.failedSaves} />
       {!creating && onRemove ? (
         <Button variant="destructive" size="lg" block icon={Trash2} className="lg:hidden" onClick={onRemove}>
           {t("delete")}
