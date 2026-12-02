@@ -155,6 +155,15 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
               blocks.map((item) => {
                 // The media kit is not a block: the console names it in its own words (ADR 0095).
                 const label = item.id === MEDIA_KIT_TARGET ? t("dialog.mediaKit") : item.label;
+                // A block only in the creator's working copy (manual publishing, ADR 0098): visitors do not see it yet,
+                // and the database lists it after what they see.
+                const named = item.hidden
+                  ? t("dialog.blockHidden", { label })
+                  : item.unpublished
+                    ? t("dialog.blockUnpublished", { label })
+                    : item.visible
+                      ? label
+                      : t("dialog.blockOff", { label });
                 return (
                   <Choice
                     key={item.id}
@@ -163,7 +172,7 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
                     checked={block === item.id}
                     onChange={() => setBlock(item.id)}
                     disabled={item.hidden}
-                    label={item.hidden ? t("dialog.blockHidden", { label }) : item.visible ? label : t("dialog.blockOff", { label })}
+                    label={named}
                   />
                 );
               })

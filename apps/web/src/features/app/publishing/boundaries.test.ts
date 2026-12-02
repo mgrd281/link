@@ -1,7 +1,7 @@
 /**
  * The publish sheet and the diff it lists load only when the sheet first opens (ADR 0098, §11): the dashboard's first
- * load carries the publishing context, the buttons and the panel, never the sheet. This reads the code, so it holds
- * for every build.
+ * load carries the publishing context, the buttons and the panel, never the sheet. The Settings switch and the strip
+ * of "View my page" belong to their own screens' chunks. This reads the code, so it holds for every build.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -26,7 +26,7 @@ function imports(): Import[] {
   for (const name of files) {
     const file = name.split(path.sep).join("/");
     const text = readFileSync(path.join(SRC, file), "utf8");
-    if (!text.includes("publish-sheet") && !text.includes("publishing/diff") && !text.includes("./diff")) continue;
+    if (!["publish-sheet", "publishing/diff", "./diff", "manual-switch", "preview-strip"].some((name) => text.includes(name))) continue;
     const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const resolve = (specifier: string) =>
       specifier.startsWith("@/") ? specifier.slice(2) : specifier.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)) : specifier;
@@ -58,6 +58,11 @@ describe("the publish sheet's lazy boundary (ADR 0098)", () => {
 
   it("loads the diff only with the sheet", () => {
     expect(of("features/publishing/diff").map(({ file }) => file)).toEqual(["features/app/publishing/publish-sheet.tsx"]);
+  });
+
+  it("loads the Settings switch only with Settings › Sichtbarkeit, and the strip only with View my page", () => {
+    expect(of("features/app/publishing/manual-switch").map(({ file }) => file)).toEqual(["features/app/settings/visibility-screen.tsx"]);
+    expect(of("features/app/publishing/preview-strip").map(({ file }) => file)).toEqual(["features/app/own-page-screen.tsx"]);
   });
 
   it("finds the imports it guards (the probe would pass on nothing)", () => {

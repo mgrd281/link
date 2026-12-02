@@ -2113,7 +2113,8 @@
         "howTo": "So kommt der Link in dein Profil",
         "howToBody": "Öffne dein Profil in der App und tippe auf „Profil bearbeiten“. Füg den Link bei „Links“ oder „Website“ ein. Fertig: Er steht jetzt unter deinem Namen.",
         "reserved": "Deine Adresse ist reserviert und geht mit dem Start online.",
-        "live": "Deine Seite ist öffentlich. Änderungen siehst du nach etwa einer Minute."
+        "live": "Deine Seite ist öffentlich. Änderungen siehst du nach etwa einer Minute.",
+        "liveManual": "Deine Seite ist öffentlich. Änderungen sehen Besucher, sobald du sie veröffentlichst."
       },
       "inviteSubtitle": "{verify, plural, one {# Person} other {# Personen}}: kostenlose Verifizierung · {pro, plural, one {# Person} other {# Personen}}: Pro für immer",
       "ai": {
@@ -3789,6 +3790,7 @@
       "searchPaused": "Solange deine Seite pausiert ist, bitten wir Suchmaschinen immer, sie nicht aufzunehmen.",
       "pausedNote": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto. Du siehst deine Seite weiter in der Vorschau.",
       "liveNote": "Besucher sehen Änderungen meist sofort, spätestens nach einer Minute. Suchmaschinen übernehmen sie bei ihrem nächsten Besuch.",
+      "liveNoteManual": "Pause und Suchmaschinen gelten sofort, auch wenn du manuell veröffentlichst.",
       "demoNote": "Demo: Es gibt noch keine öffentliche Seite. Diese Einstellungen bleiben in diesem Browser.",
       "titleLabel": "Titel",
       "titleHint": "Leer: dein Name.",
@@ -3800,6 +3802,7 @@
       "previewNoDescription": "Ohne Beschreibung",
       "previewCard": "So sieht dein Link in Nachrichten aus",
       "previewCardNote": "Vereinfacht. Die echte Karte zeigt dazu dein Design, und WhatsApp, iMessage und LinkedIn zeichnen sie etwas verschieden.",
+      "previewCardManual": "Name und Foto so, wie sie nach dem Veröffentlichen aussehen.",
       "state": {
         "paused": "Pausiert",
         "hidden": "Ohne Suchmaschinen"
@@ -5114,6 +5117,7 @@
         "blockNone": "Diese Seite hat keinen Inhalt, der sich ausblenden lässt.",
         "blockHidden": "{label} (schon ausgeblendet)",
         "blockOff": "{label} (vom Creator ausgeschaltet)",
+        "blockUnpublished": "{label} (noch nicht veröffentlicht)",
         "mediaKit": "Media-Kit",
         "loading": "Die Seite wird geladen …",
         "ground": "Grundlage",

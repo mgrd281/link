@@ -4,8 +4,9 @@ import { isBlockActive } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Button, cn, Icon } from "@linkyo/ui";
 import { ChevronRight, CirclePause, Pencil } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
@@ -14,6 +15,9 @@ import { externalProviders } from "@/features/directions/shared/providers";
 import { Link } from "@/i18n/navigation";
 import { pageUrl } from "@/lib/page-url";
 
+import { PreviewStrip } from "./publishing/preview-strip";
+import { previewSearch, previewViewFrom, type PreviewView } from "./publishing/preview-view";
+import { usePublishing } from "./publishing/publishing-context";
 import { isReturnPath, LAST_APP_PATH_KEY } from "./routes";
 import { useSite } from "./site-context";
 
@@ -36,14 +40,31 @@ export function readReturnPath(): string {
  * In the iPhone app the app's own toolbar (Done, Edit, Share) stands over the page instead: the bar is
  * hidden (`data-app-hide`) and the page keeps no room for it. The bar's `data-console` stays in the
  * page: it is what hides the page's "Made with Linkyo" credit inside the dashboard (globals.css).
+ *
+ * While manual publishing is on (ADR 0098) this is the private preview: a strip under the paused note switches
+ * between the saved changes and "Live", what visitors see (`usePublishing().live`). The choice lives in the
+ * address (`?show=live`), so the Published toast's "Ansehen" opens Live, also while this screen is already open.
+ * A switch replaces the address with `history.replaceState(null, …)`, as the Design tabs do (`jump.ts`):
+ * `router.replace` would fetch the route again each time.
  */
 export function OwnPageScreen() {
   const t = useTranslations("app.ownPage");
   const tVisibility = useTranslations("app.visibility");
   const app = useAppMode();
   const { previewPage, doc, account } = useSite();
-  const theme = useMemo(() => resolveCreatorTheme(doc.theme, { rtlScript: previewPage.profile.locale === "ar" }), [doc.theme, previewPage.profile.locale]);
-  const noticeOpen = usePrivacyNoticeOpen(externalProviders(previewPage.blocks.filter((block) => isBlockActive(block))).length > 0);
+  const publishing = usePublishing();
+  const params = useSearchParams();
+  const view = previewViewFrom(params.toString());
+  // Live shows the page and the look visitors see; without manual publishing there is only the one page.
+  const live = view === "live" ? (publishing?.live ?? null) : null;
+  const page = live?.page ?? previewPage;
+  const shownTheme = live?.theme ?? doc.theme;
+  const theme = useMemo(() => resolveCreatorTheme(shownTheme, { rtlScript: page.profile.locale === "ar" }), [shownTheme, page.profile.locale]);
+  const noticeOpen = usePrivacyNoticeOpen(externalProviders(page.blocks.filter((block) => isBlockActive(block))).length > 0);
+  // The bar waits at the top while the privacy notice is open: it is measured then, so the notes above the page
+  // and a control reached by Tab stay clear of it (WCAG 2.4.11).
+  const barTop = noticeOpen && !app;
+  const bar = useRef<HTMLElement>(null);
   // Read once: this screen only renders in the browser (behind AppGate's splash).
   const [backTo] = useState(readReturnPath);
   // The page has no addresses of its own here: a project opens in place, its "Back" returns.
@@ -51,6 +72,29 @@ export function OwnPageScreen() {
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [opened]);
+  const show = (next: PreviewView) => {
+    // A project open in one version may not exist in the other: both start from the page itself.
+    setOpened(null);
+    window.history.replaceState(null, "", `${window.location.pathname}${previewSearch(next)}`);
+  };
+
+  // The bar's height while it stands at the top, as `--owner-bar-h` on the document: the notes' wrapper keeps that
+  // much room above them, and the document scrolls a focused control below it.
+  useEffect(() => {
+    const element = bar.current;
+    if (!barTop || !element) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--owner-bar-h", `${element.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    root.style.setProperty("scroll-padding-top", "calc(var(--owner-bar-h) + var(--spacing-2))");
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--owner-bar-h");
+      root.style.removeProperty("scroll-padding-top");
+    };
+  }, [barTop]);
 
   // Match the browser's top bar and overscroll area to the page background.
   useEffect(() => {
@@ -64,29 +108,38 @@ export function OwnPageScreen() {
     };
   }, [theme.palette.bg]);
 
+  const paused = doc.profile.visibility?.paused === true;
   return (
     <>
-      {/* Paused (Settings › Sichtbarkeit): the owner still sees the page here, and is told visitors do not. */}
-      {doc.profile.visibility?.paused ? (
-        <div data-console="local" data-paused-note className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2 text-small text-fg">
-          <span className="inline-flex items-center gap-2">
-            <Icon icon={CirclePause} size="sm" className="shrink-0" />
-            {tVisibility("ownPagePaused")}
-          </span>
-          <Link href="/app/settings/visibility" className="relative inline-flex items-center gap-1 rounded-sm font-semibold text-link transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 hover:text-link-hover focus-visible:focus-ring pointer-fine:before:hidden">
-            {tVisibility("title")}
-            <Icon icon={ChevronRight} size="sm" className="shrink-0" />
-          </Link>
+      {paused || publishing?.manual ? (
+        // While the bar waits at the top, the band it stands on is part of this chrome (black and grey).
+        <div data-console="local" className={cn(barTop && "bg-surface pt-(--owner-bar-h)")}>
+          {/* Paused (Settings › Sichtbarkeit): the owner still sees the page here, and is told visitors do not. */}
+          {paused ? (
+            <div data-console="local" data-paused-note className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2 text-small text-fg">
+              <span className="inline-flex items-center gap-2">
+                <Icon icon={CirclePause} size="sm" className="shrink-0" />
+                {tVisibility("ownPagePaused")}
+              </span>
+              <Link href="/app/settings/visibility" className="relative inline-flex items-center gap-1 rounded-sm font-semibold text-link transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 hover:text-link-hover focus-visible:focus-ring pointer-fine:before:hidden">
+                {tVisibility("title")}
+                <Icon icon={ChevronRight} size="sm" className="shrink-0" />
+              </Link>
+            </div>
+          ) : null}
+          {/* Manual publishing: the saved changes or what visitors see (ADR 0098). */}
+          <PreviewStrip view={view} onViewChange={show} />
         </div>
       ) : null}
       <OwnerPreview bar={!app}>
         {/* The page's share button shares its public address, not this screen's (share-island.tsx). */}
         <div data-share-url={pageUrl(account.username)} className="contents">
-          <PosterRenderer page={previewPage} theme={theme} openProject={opened ? { id: opened, onBack: () => setOpened(null) } : undefined} onOpenProject={setOpened} />
+          <PosterRenderer page={page} theme={theme} openProject={opened ? { id: opened, onBack: () => setOpened(null) } : undefined} onOpenProject={setOpened} />
         </div>
       </OwnerPreview>
       {/* The bar is dashboard chrome (black and grey); the creator's page under it keeps its own colours (ADR 0062). */}
       <nav
+        ref={bar}
         data-console="local"
         data-app-hide
         aria-label={t("label")}

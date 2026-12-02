@@ -8,6 +8,7 @@ import { CREATOR_DOMAIN } from "@/lib/page-url";
 
 import { useSite } from "../site-context";
 import { Disclosure } from "../disclosure";
+import { usePublishing } from "../publishing/publishing-context";
 import { HelpLink } from "../help-link";
 import { NAV_ANCHORS } from "../routes";
 import { ShareImageButton } from "../share-image";
@@ -21,12 +22,14 @@ const rowSeparator =
  * Where the page lives and how to hand it out. While the page is still being built, sharing is the
  * quiet (tinted) action; once it is ready, the card says so, "Share" becomes the screen's one primary,
  * and a short how-to explains where the link goes. The reach line never promises a public page
- * before there is one: the demo says the page lives in this browser, a real account that it is public.
+ * before there is one: the demo says the page lives in this browser, a real account that it is public,
+ * and with manual publishing on (ADR 0098) that changes show once they are published.
  */
 export function LinkCard({ username, ready }: { username: string; ready: boolean }) {
   const t = useTranslations("app.home");
   const tVisibility = useTranslations("app.visibility");
   const { doc } = useSite();
+  const manual = usePublishing()?.manual === true;
   const titleId = useId();
   return (
     // While the page is being built the eyebrow names the card; once it is ready, the title does.
@@ -56,7 +59,7 @@ export function LinkCard({ username, ready }: { username: string; ready: boolean
         </div>
         {/* The demo keeps everything in this browser; a real account's page is public at this address. */}
         {/* A paused page is not public (Settings › Sichtbarkeit): the line never says it is. */}
-        <p className="text-small font-regular text-fg-secondary">{accountStore.demo ? t("linkDemo") : doc.profile.visibility?.paused ? tVisibility("homePaused") : t("link.live")}</p>
+        <p className="text-small font-regular text-fg-secondary">{accountStore.demo ? t("linkDemo") : doc.profile.visibility?.paused ? tVisibility("homePaused") : manual ? t("link.liveManual") : t("link.live")}</p>
       </div>
       <ShareLinkButton username={username} variant={ready ? "primary" : "tinted"} />
       {ready ? (

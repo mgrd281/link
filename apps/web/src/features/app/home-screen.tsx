@@ -23,6 +23,8 @@ import { ListGroup, ListRow } from "./list";
 import { KitDoor, kitStarted } from "./media-kit/kit-door";
 import { ProfileSheet } from "./profile-sheet-lazy";
 import { startedBlock } from "./project-start";
+import { PublishPanel } from "./publishing/publish-panel";
+import { PublishingIntro } from "./publishing/publishing-intro";
 import { INVITE_HREF, NAV_ANCHORS } from "./routes";
 import { sampleStats, totals } from "./sample-stats";
 import { Panel, Screen } from "./screen";
@@ -41,6 +43,10 @@ import { weekdayLong, weekdayName } from "./weekday";
  * (`layout.column-wide`), the cards stand in two columns. CSS columns keep the phone's order: reading
  * and focus run down the first column, then the second. While the page is being built the link starts
  * the second column; once it is ready the week's numbers do.
+ *
+ * Manual publishing (ADR 0098) comes first: changes still private (`PublishPanel`), or, for an account that had
+ * its page before the feature, the offer to switch it on (`PublishingIntro`). In Linkyo's iPhone app the screen
+ * frame shows the panel itself (`ShellScreen`), and the offer is not made there.
  */
 export function HomeScreen() {
   const t = useTranslations("app.home");
@@ -90,6 +96,8 @@ export function HomeScreen() {
 
   return (
     <Screen title={t("title", { name })} lead={lead} preview wide>
+      {app ? null : <PublishPanel />}
+      <PublishingIntro />
       {site.prepared && !site.prepared.seen ? (
         // The banner is teal: its focus rings are drawn in the color on teal, or they would not show.
         <section aria-labelledby="prepared-title" className="relative grid gap-3 overflow-hidden rounded-lg bg-primary p-5 text-primary-fg [--color-focus:var(--color-primary-fg)]">

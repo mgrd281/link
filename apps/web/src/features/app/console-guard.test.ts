@@ -268,10 +268,13 @@ describe("console guard (ADR 0062)", () => {
         "features/app/shell.tsx",
         "features/app/home/link-card.tsx",
         // Manual publishing's controls and sheet (ADR 0098).
+        "features/app/publishing/manual-switch.tsx",
+        "features/app/publishing/preview-strip.tsx",
         "features/app/publishing/publish-button.tsx",
         "features/app/publishing/publish-panel.tsx",
         "features/app/publishing/publish-sheet.tsx",
         "features/app/publishing/publishing-context.tsx",
+        "features/app/publishing/publishing-intro.tsx",
       ]),
     );
     expect(ai.map((source) => source.file)).toEqual(expect.arrayContaining(["features/ai/run-view.tsx", "features/ai/build-screen.tsx"]));

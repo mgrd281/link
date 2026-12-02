@@ -80,6 +80,19 @@ describe("the media kit as a moderation target (20261201100000_media_kit.sql, AD
     expect(withKit).toHaveLength(1);
     expect(withKit[0]?.blocks.at(-1)).toEqual({ id: MEDIA_KIT_TARGET, type: "mediaKit", label: MEDIA_KIT_LABEL, visible: true, hidden: false });
   });
+
+  it("lists a block only the working copy has as the database does (ADR 0098): after what visitors see, before the kit", () => {
+    const withUnpublished = SAMPLES.flatMap((sample) => (sample.target?.blocks.some((block) => block.unpublished === true) ? [sample.target] : []));
+    expect(withUnpublished).toHaveLength(1);
+    const blocks = withUnpublished[0]?.blocks ?? [];
+    const first = blocks.findIndex((block) => block.unpublished === true);
+    expect(first).toBeGreaterThan(0);
+    // Shown blocks first (without the key, as the database leaves it out), then the working copy's own, then the kit.
+    expect(blocks.slice(0, first).every((block) => !("unpublished" in block))).toBe(true);
+    expect(blocks.slice(first, -1).every((block) => block.unpublished === true)).toBe(true);
+    expect(blocks.at(-1)?.id).toBe(MEDIA_KIT_TARGET);
+    expect("unpublished" in (blocks.at(-1) ?? {})).toBe(false);
+  });
 });
 
 describe("the newest moderation functions (file name order)", () => {

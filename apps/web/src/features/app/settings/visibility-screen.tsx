@@ -18,6 +18,8 @@ import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 
 import { TextArea, TextInput } from "../form";
 import { FieldGroup, ListGroup, Tile } from "../list";
+import { ManualSwitch } from "../publishing/manual-switch";
+import { usePublishing } from "../publishing/publishing-context";
 import { SETTINGS_HREF } from "../routes";
 import { ColumnGroups, Screen } from "../screen";
 import { useSite } from "../site-context";
@@ -65,7 +67,8 @@ function useRefreshWhenSaved(): () => void {
 /**
  * A row of the grouped list with a switch: the tile, the label and what it does, then the switch. Shared with
  * the media kit's editor (ADR 0095), whose switches belong to the same kind of list. `id` names the switch, so
- * a message elsewhere can lead to it.
+ * a message elsewhere can lead to it. `busy`: what the switch started is still on its way (manual publishing,
+ * ADR 0098); it says so (`aria-disabled`, never `disabled`, so focus stays) and a press does nothing.
  */
 export function SwitchListRow({
   icon,
@@ -74,6 +77,7 @@ export function SwitchListRow({
   checked,
   onChecked,
   id: given,
+  busy = false,
 }: {
   icon: LucideIcon;
   label: string;
@@ -81,6 +85,7 @@ export function SwitchListRow({
   checked: boolean;
   onChecked: (checked: boolean) => void;
   id?: string | undefined;
+  busy?: boolean | undefined;
 }) {
   const auto = useId();
   const id = given ?? auto;
@@ -96,8 +101,11 @@ export function SwitchListRow({
       <Switch
         id={id}
         aria-describedby={`${id}-description`}
+        aria-disabled={busy ? true : undefined}
+        className={busy ? "opacity-disabled" : undefined}
         checked={checked}
         onCheckedChange={(value) => {
+          if (busy) return;
           haptic();
           onChecked(value);
         }}
@@ -106,8 +114,8 @@ export function SwitchListRow({
   );
 }
 
-/** One preview with its small heading; a picture of what others will show, not a control. */
-function PreviewFrame({ title, note, children }: { title: string; note?: string | undefined; children: ReactNode }) {
+/** One preview with its small heading; a picture of what others will show, not a control. Each note is a line under it. */
+function PreviewFrame({ title, notes = [], children }: { title: string; notes?: readonly (string | null)[]; children: ReactNode }) {
   const id = useId();
   return (
     <figure aria-labelledby={id} className="grid min-w-0 gap-2">
@@ -115,7 +123,13 @@ function PreviewFrame({ title, note, children }: { title: string; note?: string 
         {title}
       </figcaption>
       <div className="min-w-0 rounded-lg bg-group p-4 lg:border lg:border-line">{children}</div>
-      {note ? <p className="px-4 text-small text-fg-secondary">{note}</p> : null}
+      {notes.map((note) =>
+        note ? (
+          <p key={note} className="px-4 text-small text-fg-secondary">
+            {note}
+          </p>
+        ) : null,
+      )}
     </figure>
   );
 }
@@ -124,11 +138,17 @@ function PreviewFrame({ title, note, children }: { title: string; note?: string 
  * Settings › Sichtbarkeit (D-09): pause the page, keep it out of search engines, and the title and
  * description search results and link cards show, with a live preview of both. Every switch is one
  * undoable change of the page, saved like any other; the texts are written when their field is left.
+ *
+ * Manual publishing (ADR 0098) has its group after "Deine Seite" (`ManualSwitch`). While it is on, the pause and
+ * the search engines still apply at once, and the page's footer says so. The previews keep showing the saved page;
+ * with changes still private, the card says its name and photo are those visitors get once they are published.
  */
 export function VisibilityScreen() {
   const t = useTranslations("app.visibility");
   const tApp = useTranslations("app");
   const { doc, dispatch, account } = useSite();
+  const publishing = usePublishing();
+  const manual = publishing?.manual === true;
   const visibility = useMemo(() => doc.profile.visibility ?? {}, [doc.profile.visibility]);
   const refreshSoon = useRefreshWhenSaved();
   const set = (patch: Visibility) => {
@@ -177,7 +197,7 @@ export function VisibilityScreen() {
           titleId="visibility-page"
           footer={
             // Read out when the pause changes: the owner hears what visitors now see.
-            <span role="status">{paused ? t("pausedNote") : accountStore.demo ? t("demoNote") : t("liveNote")}</span>
+            <span role="status">{paused ? t("pausedNote") : accountStore.demo ? t("demoNote") : manual ? t("liveNoteManual") : t("liveNote")}</span>
           }
         >
           <SwitchListRow icon={CirclePause} label={t("pause")} description={t("pauseHint")} checked={paused} onChecked={(next) => set({ paused: next })} />
@@ -189,6 +209,8 @@ export function VisibilityScreen() {
             onChecked={(next) => set({ search: next })}
           />
         </ListGroup>
+
+        <ManualSwitch />
 
         <FieldGroup title={t("groups.texts")} titleId="visibility-texts" footer={t("textsFooter")}>
           <TextInput
@@ -217,7 +239,7 @@ export function VisibilityScreen() {
           />
         </FieldGroup>
 
-        <PreviewFrame title={t("previewSearch")} note={visibility.search === false || paused ? t("previewSearchOff") : undefined}>
+        <PreviewFrame title={t("previewSearch")} notes={[visibility.search === false || paused ? t("previewSearchOff") : null]}>
           {/* A search result as most engines draw it: where it lives, the title, the description. */}
           <div className="grid min-w-0 gap-1">
             <p className="flex min-w-0 items-center gap-2 text-small text-fg-secondary">
@@ -237,7 +259,7 @@ export function VisibilityScreen() {
           </div>
         </PreviewFrame>
 
-        <PreviewFrame title={t("previewCard")} note={t("previewCardNote")}>
+        <PreviewFrame title={t("previewCard")} notes={[t("previewCardNote"), manual && publishing.unpublished ? t("previewCardManual") : null]}>
           {/* The card a message app shows for the link: our picture (in the page's colours) and its texts. */}
           <div className="overflow-hidden rounded-md border border-line">
             <div lang={doc.profile.locale} dir={doc.profile.locale === "ar" ? "rtl" : "ltr"} style={themeStyle(theme)} className="flex aspect-og items-center gap-4 bg-creator-bg p-4 text-creator-fg">

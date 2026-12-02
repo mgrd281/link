@@ -281,11 +281,14 @@ describe("app mode: the chrome the app replaces", () => {
   });
 
   it("hides the own page's floating bar, keeping its data-console (which hides the credit)", () => {
-    // The floating bar is the nav; the paused page's note above the page (WP4.5) stays in the app.
+    // The floating bar is the nav; what stands above the page stays in the app: the paused page's note (WP4.5) and
+    // the band that holds it with the private preview's strip (ADR 0098).
     const consoles = elements("features/app/own-page-screen.tsx", has("data-console"));
-    const bar = consoles.find((attributes) => !attributes.includes("data-paused-note"));
-    expect(consoles).toHaveLength(2);
-    expect(bar).toEqual(expect.arrayContaining(["data-console", "data-app-hide"]));
+    const bars = consoles.filter((attributes) => attributes.includes("data-app-hide"));
+    expect(consoles).toHaveLength(3);
+    expect(bars).toHaveLength(1);
+    expect(bars[0]).toEqual(expect.arrayContaining(["data-console", "data-app-hide", "aria-label"]));
+    expect(consoles.filter((attributes) => attributes.includes("data-paused-note"))).toHaveLength(1);
   });
 
   it("marks the creator page's credit link, which the dashboard's previews hide in the app", () => {

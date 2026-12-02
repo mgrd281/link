@@ -11,6 +11,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { themeStyle } from "@/features/creator/theme";
 import { Link } from "@/i18n/navigation";
 
+import { usePublishing } from "./publishing/publishing-context";
 import { useSite } from "./site-context";
 import { DESK_QUERY, useMediaQuery } from "./use-media-query";
 
@@ -218,12 +219,21 @@ export function PreviewColumn({ label, openHref, children }: { label: string; op
   );
 }
 
+/**
+ * What the preview is called: "Live-Vorschau", or "Vorschau deiner Änderungen" while manual publishing is on
+ * (ADR 0098), where the page shown is the creator's, not yet the visitors'. The team area has no publishing.
+ */
+function usePreviewLabel(): string {
+  const t = useTranslations("app");
+  return usePublishing()?.manual ? t("publishing.previewLabel") : t("preview.label");
+}
+
 /** The page beside the screen (`Screen`'s `preview`): the live page in a phone frame. */
 export function PreviewAside() {
-  const t = useTranslations("app.preview");
+  const label = usePreviewLabel();
   const { previewHref } = useSite();
   return (
-    <PreviewColumn label={t("label")} openHref={previewHref}>
+    <PreviewColumn label={label} openHref={previewHref}>
       <PhonePreview hint className="min-h-0 flex-1 max-w-preview-compact xl:max-w-preview" />
     </PreviewColumn>
   );
@@ -236,15 +246,16 @@ export function PreviewAside() {
  */
 export function PlainPreviewAside() {
   const t = useTranslations("app.preview");
+  const label = usePreviewLabel();
   const { previewHref } = useSite();
   return (
     <aside
       data-plain-preview-aside
-      aria-label={t("label")}
+      aria-label={label}
       className="sticky top-0 hidden h-dvh w-[calc(var(--container-preview)+var(--spacing-8))] shrink-0 flex-col gap-3 border-s border-line bg-canvas-muted p-4 xl:flex"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-small font-medium">{t("label")}</p>
+        <p className="text-small font-medium">{label}</p>
         <Link href={previewHref} className="inline-flex h-control-sm items-center gap-2 rounded-sm px-2 text-small font-medium text-link hover:bg-hover focus-visible:focus-ring">
           {t("open")}
           <Icon icon={Eye} size="sm" />
@@ -261,6 +272,7 @@ export function PlainPreviewAside() {
  */
 export function PreviewButton({ className, label, title, children }: { className?: string | undefined; label?: "full" | "icon"; title?: string | undefined; children?: ReactNode }) {
   const t = useTranslations("app.preview");
+  const shownLabel = usePreviewLabel();
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   return (
@@ -288,7 +300,7 @@ export function PreviewButton({ className, label, title, children }: { className
           className="layer-modal fixed inset-0 flex flex-col gap-3 p-3 outline-none motion-safe:animate-pop-in sm:p-6"
         >
           <div className="mx-auto flex w-full max-w-preview items-center justify-between gap-2">
-            <Dialog.Title className="rounded-full border border-line bg-surface-elevated px-3 py-1 text-small font-medium text-fg">{title ?? t("label")}</Dialog.Title>
+            <Dialog.Title className="rounded-full border border-line bg-surface-elevated px-3 py-1 text-small font-medium text-fg">{title ?? shownLabel}</Dialog.Title>
             <Dialog.Close asChild>
               <IconButton icon={X} label={t("close")} variant="secondary" />
             </Dialog.Close>

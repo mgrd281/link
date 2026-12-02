@@ -12,6 +12,7 @@ import { accountStore } from "@/features/account/store";
 import { readTryDraft } from "@/features/account/try-draft";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { storePreparedImage } from "@/features/app/media-upload";
+import { usePublishing } from "@/features/app/publishing/publishing-context";
 import { useSite, withSettings, type SiteDoc } from "@/features/app/site-context";
 import { useScrolled } from "@/features/app/use-scrolled";
 import { formatEuro, PRICES } from "@/features/payments/prices";
@@ -90,6 +91,7 @@ export function BuildScreen() {
   const router = useRouter();
   const params = useSearchParams();
   const { account, site, doc, dispatch, latest } = useSite();
+  const manual = usePublishing()?.manual === true;
   const quotaView = useAiQuota({ account: account.id, fresh: true });
   const { quota } = quotaView;
   const { state, start, stop, reset } = useAiRun({ endpoint: "/api/ai/runs" });
@@ -266,6 +268,8 @@ export function BuildScreen() {
     }
     toast({
       title: t("applied"),
+      // With manual publishing on, the draft waits for "Veröffentlichen" like any change (ADR 0098).
+      ...(manual ? { description: tApp("publishing.appliedNote") } : {}),
       tone: "success",
       action: {
         label: tApp("undo"),

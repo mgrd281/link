@@ -4,7 +4,8 @@ import { MEDIA_KIT_LABEL, MEDIA_KIT_TARGET, type ModerationTarget, type Report }
  * Sample reports for the team console in demo mode: made-up pages, people and e-mail addresses on
  * example.com, so nothing here points to a real person or page. Times are relative to `now`, so the
  * queue shows one report past its target and others still inside it. One page has a media kit, listed
- * after its blocks as the database lists it (ADR 0095).
+ * after its blocks as the database lists it (ADR 0095). The same page publishes manually and has a block
+ * only in its working copy, listed after what visitors see and before the kit (ADR 0098).
  */
 
 const HOUR = 3_600_000;
@@ -84,6 +85,7 @@ export const SAMPLES: readonly Sample[] = [
     target: page("sample-wellen", "studio-wellen", [
       { id: "gallery", type: "gallery", label: "Arbeiten 2026", visible: true, hidden: false },
       { id: "contact", type: "contact", label: "Anfragen", visible: true, hidden: false },
+      { id: "ausstellung", type: "events", label: "Ausstellung im Mai", visible: true, hidden: false, unpublished: true },
       { id: MEDIA_KIT_TARGET, type: "mediaKit", label: MEDIA_KIT_LABEL, visible: true, hidden: false },
     ]),
   },

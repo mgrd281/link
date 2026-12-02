@@ -21,6 +21,7 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import { isStale, useSignedUrls } from "@/lib/supabase/signed";
 
 import { TextArea } from "../form";
+import { usePublishing } from "../publishing/publishing-context";
 import { Sheet } from "../sheet";
 import { useSite, withSettings, type SiteDoc } from "../site-context";
 import { useScrolled } from "../use-scrolled";
@@ -233,6 +234,7 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
   const router = useRouter();
   const scrolled = useScrolled();
   const { account, doc, dispatch, latest } = useSite();
+  const manual = usePublishing()?.manual === true;
   const [loaded, setLoaded] = useState<{ proposal: Proposal; order: OrderFacts } | null | undefined>(undefined);
   const [edited, setEdited] = useState<{ page: Page; theme: CreatorThemeConfig } | null>(null);
   const [applying, setApplying] = useState(false);
@@ -304,6 +306,8 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
       .then(() => undefined);
     toast({
       title: t("applied"),
+      // With manual publishing on, the proposal waits for "Veröffentlichen" like any change (ADR 0098).
+      ...(manual ? { description: tApp("publishing.appliedNote") } : {}),
       tone: "success",
       action: { label: tApp("undo"), onAction: () => dispatch(latest() === applied ? { type: "undo" } : { type: "replace", doc: before }) },
     });

@@ -45,6 +45,7 @@ import { legalStatus } from "./legal";
 import { ListGroup, ListRow, PickerRow, SegmentedRow } from "./list";
 import { KitDoor } from "./media-kit/kit-door";
 import { ProfileSheet } from "./profile-form";
+import { usePublishing } from "./publishing/publishing-context";
 import { helpLink, INVITE_HREF } from "./routes";
 import { Screen } from "./screen";
 import { PlanRow } from "./settings/plan-screen";
@@ -124,7 +125,9 @@ export function useExportData(): () => Promise<string> {
 /** Export and import: the page as a file, and a page back from such a file (undoable, the legal notice too). */
 function DataGroup() {
   const t = useTranslations("app.settings");
+  const tApp = useTranslations("app");
   const { account, site, doc, dispatch, latest } = useSite();
+  const manual = usePublishing()?.manual === true;
   const exportData = useExportData();
   const [legalDraft, setLegalDraft] = useLegalDraft(account.id);
   const [incoming, setIncoming] = useState<ImportedSite | null>(null);
@@ -158,6 +161,8 @@ function DataGroup() {
     setIncoming(null);
     toast({
       title: t("imported"),
+      // With manual publishing on, the imported page waits for "Veröffentlichen" like any change (ADR 0098).
+      ...(manual ? { description: tApp("publishing.appliedNote") } : {}),
       tone: "success",
       action: {
         label: t("undo"),

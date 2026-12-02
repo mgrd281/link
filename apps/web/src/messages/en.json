@@ -2113,7 +2113,8 @@
         "howTo": "How to add it to your profile",
         "howToBody": "Open your profile in the app and tap “Edit profile”. Paste the link under “Links” or “Website”. Done: it now sits under your name.",
         "reserved": "Your address is reserved and goes live at launch.",
-        "live": "Your page is public. Changes show up after about a minute."
+        "live": "Your page is public. Changes show up after about a minute.",
+        "liveManual": "Your page is public. Visitors see changes once you publish them."
       },
       "inviteSubtitle": "{verify, plural, one {# friend} other {# friends}}: free verification review · {pro, plural, one {# friend} other {# friends}}: Pro for life",
       "ai": {
@@ -3789,6 +3790,7 @@
       "searchPaused": "While your page is paused, search engines are always asked not to list it.",
       "pausedNote": "Paused: visitors now see only your name and photo. You still see your page in the preview.",
       "liveNote": "Visitors usually see changes right away, within a minute at most. Search engines pick them up on their next visit.",
+      "liveNoteManual": "Pause and search engines apply at once, even when you publish manually.",
       "demoNote": "Demo: there is no public page yet. These settings stay in this browser.",
       "titleLabel": "Title",
       "titleHint": "Empty: your name.",
@@ -3800,6 +3802,7 @@
       "previewNoDescription": "No description",
       "previewCard": "How your link looks in messages",
       "previewCardNote": "Simplified. The real card also shows your design, and WhatsApp, iMessage and LinkedIn draw it slightly differently.",
+      "previewCardManual": "Name and photo as they will look once published.",
       "state": {
         "paused": "Paused",
         "hidden": "Not in search engines"
@@ -5114,6 +5117,7 @@
         "blockNone": "This page has no content that can be hidden.",
         "blockHidden": "{label} (already hidden)",
         "blockOff": "{label} (switched off by the creator)",
+        "blockUnpublished": "{label} (not published yet)",
         "mediaKit": "Media kit",
         "loading": "Loading the page …",
         "ground": "Ground",

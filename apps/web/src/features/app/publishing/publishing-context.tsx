@@ -260,14 +260,14 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   }, [setManual]);
 
   const startByDefault = useCallback(() => {
-    if (!MANUAL_FOR_NEW_ACCOUNTS || !now.current.available || now.current.manual) return;
+    // Busy from the start: Home, which the flow opens next, must not offer the switch that is about to be on.
+    if (!MANUAL_FOR_NEW_ACCOUNTS || !now.current.available || now.current.manual || !begin()) return;
     void (async () => {
       // The details the welcome flow is still fetching first (at most ENRICH_WAIT_MS), then the editor's waiting
       // change, so visitors keep the page as it was finished. No toast; a failure leaves the account off, and the
       // Home card offers the switch later.
-      await whenEnriched();
-      if (!begin()) return;
       try {
+        await whenEnriched();
         flush();
         await accountStore.setManualPublishing(true).catch(failed);
       } finally {
