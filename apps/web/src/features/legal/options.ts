@@ -1,4 +1,4 @@
-import { analyticsEnabled } from "@/lib/flags";
+import { analyticsEnabled, manualPublishingEnabled } from "@/lib/flags";
 
 /**
  * What the legal texts describe, one field per switch of the running build: a section, an AGB item or
@@ -8,6 +8,11 @@ import { analyticsEnabled } from "@/lib/flags";
 export interface LegalOptions {
   /** The cookie-free counting of creator-page visits runs (`LINKYO_ANALYTICS`): the Datenschutz describes it (#statistik). */
   statistics?: boolean;
+  /**
+   * "Manuell veröffentlichen" ships (ADR 0098, NEXT_PUBLIC_MANUAL_PUBLISHING with real accounts): the Datenschutz names
+   * the published copy and how long it is kept, and the AGB's "Übernahme" says when visitors see an applied proposal.
+   */
+  publishing?: boolean;
 }
 
 /**
@@ -16,5 +21,5 @@ export interface LegalOptions {
  * (§ 312f BGB). Server only: some switches are server variables.
  */
 export function legalOptions(): Required<LegalOptions> {
-  return { statistics: analyticsEnabled() };
+  return { statistics: analyticsEnabled(), publishing: manualPublishingEnabled };
 }

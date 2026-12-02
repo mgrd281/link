@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { helpHref, isHelpSlug } from "@/features/help/articles";
+import { articleListed, HELP_ARTICLES, helpHref, isHelpSlug } from "@/features/help/articles";
+import { manualPublishingEnabled } from "@/lib/flags";
 
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
@@ -232,6 +233,16 @@ describe("help for a screen (W-04)", () => {
     expect(HELP_SWITCHES).not.toHaveProperty("statistics");
     // Articles without a switch are linked whatever the switches say.
     for (const path of ["/app", "/app/editor", "/app/analytics", "/app/settings/account"]) expect(helpFor(path, {}), path).toBe(helpFor(path));
+  });
+
+  it("links the manual publishing article only in a build with manual publishing (ADR 0098)", () => {
+    // A build flag (NEXT_PUBLIC_MANUAL_PUBLISHING with real accounts, always in the demo): the browser reads it.
+    expect(HELP_SWITCHES.publishing).toBe(manualPublishingEnabled);
+    const article = HELP_ARTICLES.find((entry) => entry.slug === "veroeffentlichen");
+    if (!article) throw new Error("no veroeffentlichen article");
+    expect(articleListed(article, HELP_SWITCHES)).toBe(manualPublishingEnabled);
+    expect(articleListed(article, { ...HELP_SWITCHES, publishing: true })).toBe(true);
+    expect(articleListed(article, { ...HELP_SWITCHES, publishing: false })).toBe(false);
   });
 
   it("links to the help page in the same language, with the article as its anchor", () => {

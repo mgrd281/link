@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { isBlocked } from "@/features/account/server/auth";
 import { newBlockId } from "@/features/app/blocks";
 import { projectSlugs, revalidateCreatorPages } from "@/features/creator/revalidate";
+import { readRelease } from "@/features/publishing/server";
 import { lookupLinkMetadata } from "@/lib/link-metadata";
 import { addressKey, MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
@@ -51,7 +52,7 @@ const tooLarge = (error: { code?: string; message?: string }) => error.code === 
  *
  *   POST { baseUpdatedAt, ops: [{ op: "add", url } | { op: "addImage", src, alt, w, h }
  *        | { op: "move", id, to } | { op: "show", id, visible } | { op: "remove", id }] }
- *   200  { ok: true, updatedAt, changed: [ids], added: [ids] }
+ *   200  { ok: true, updatedAt, changed: [ids], added: [ids], published? }
  *
  * - Bearer only (`requireUser`); the read and the write run as the account, under row-level security.
  *   401 only for a token Supabase Auth turned down (the app signs out on it); 503 when Auth could not
@@ -66,7 +67,11 @@ const tooLarge = (error: { code?: string; message?: string }) => error.code === 
  *   a page the blocks schema would refuse; 413 above 64 KB; 403 for a suspended account or a blocked
  *   address; 409 without real accounts or the server's key (a demo build); 429 with `Retry-After` past
  *   the limits above.
- * - A successful write drops the cached public page, so visitors see it at once.
+ * - A successful write drops the cached public page, so visitors see it at once. While manual publishing is on
+ *   (ADR 0098) the change is saved to the working copy and waits for "Veröffentlichen": `published` says which
+ *   (true: visitors see it; false: it waits). It is left out when the release could not be read. The cache is dropped
+ *   either way: a dropped copy of an unchanged release renders the same page, and a block hidden here is hidden for
+ *   visitors at once (hide wins).
  */
 export async function POST(request: Request) {
   const serviceKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -149,5 +154,8 @@ export async function POST(request: Request) {
   if (!saved) return conflict();
 
   revalidateCreatorPages([profile.username], [...projectSlugs(row.page), ...projectSlugs(result.page)]);
-  return answer({ ok: true, updatedAt: saved.updated_at, changed: result.changed, added: result.added });
+  // Read on its own after the write: a database without the published copies answers "none", never a failed write.
+  const release = await readRelease(db, user.id);
+  const published = release.state === "unknown" ? {} : { published: release.state === "none" };
+  return answer({ ok: true, updatedAt: saved.updated_at, changed: result.changed, added: result.added, ...published });
 }

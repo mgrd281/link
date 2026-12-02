@@ -1133,6 +1133,7 @@
           "templates": "Alle Vorlagen",
           "links": "Links und Abschnitte ohne Aufpreis",
           "media": "Musik, Shows, Videos, Shop-Links",
+          "publishing": "Änderungen in Ruhe vorbereiten und selbst veröffentlichen",
           "statistics": "Analytics ohne Cookies",
           "imprint": "Impressum für deine Seite"
         }
@@ -5832,6 +5833,7 @@
       "lead": "Eine Seite für deine Links, deine Arbeit und deine Termine. Das gibt es heute; was noch nicht läuft, ist markiert.",
       "nav": "Funktionen nach Gruppen",
       "planned": "Geplant",
+      "publishing": "Manuell veröffentlichen: Änderungen privat vorbereiten, in der Vorschau prüfen und mit einem Tipp live stellen",
       "groups": {
         "page": {
           "title": "Deine Seite",
@@ -6185,6 +6187,15 @@
           "Unter „Design“ › „Farbe“ wählst du eine Farbe aus der Auswahl oder eine eigene. Linkyo passt die Töne an, damit Text und Buttons lesbar bleiben, nach dem Kontrast-Standard WCAG AA.",
           "Der Hintergrund ist hell, dunkel oder ganz in deiner Farbe. Unter „Schrift“ und „Buttons“ stellst du die Schriften, den Stil der Buttons und ihre Ecken ein.",
           "„Auf Vorlage zurücksetzen“ holt den Look der Vorlage zurück."
+        ]
+      },
+      "veroeffentlichen": {
+        "title": "Manuell veröffentlichen",
+        "summary": "Änderungen erst zeigen, wenn sie fertig sind.",
+        "body": [
+          "Unter „Einstellungen“ › „Sichtbarkeit“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
+          "Unter „Meine Seite ansehen“ wechselst du zwischen „Mit Änderungen“ und „Live“. „Änderungen veröffentlichen“ zeigt Besuchern die neue Version sofort; „Änderungen verwerfen“ holt die veröffentlichte zurück.",
+          "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
         ]
       },
       "sprachen": {

@@ -19,11 +19,12 @@ export function reviewMarkers(docs: readonly LegalDoc[]): string[] {
 
 /**
  * All of Linkyo's legal documents, as the pages render them (the site address does not change any marker).
- * The privacy statement counts in its fullest form, with the statistics section, so a launch build still
- * fails while that section holds a review marker, whether or not the counting runs at that moment.
+ * The privacy statement and the AGB count in their fullest form, with every switch's passages (the
+ * statistics section, manual publishing), so a launch build still fails while such a passage holds a
+ * review marker, whether or not its switch is on at that moment.
  */
 export function legalDocs(): LegalDoc[] {
-  return [impressum(), datenschutz({ statistics: true }), agb(), widerrufsbelehrung("https://linkyo.app")];
+  return [impressum(), datenschutz({ statistics: true, publishing: true }), agb({ publishing: true }), widerrufsbelehrung("https://linkyo.app")];
 }
 
 /**

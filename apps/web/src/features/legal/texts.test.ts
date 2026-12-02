@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contractTexts } from "@/features/email/templates/order-confirmation";
 import { emailTranslator } from "@/features/email/templates/render";
+import { manualPublishingEnabled } from "@/lib/flags";
 import de from "@/messages/de.json";
 
 import { COMPANY } from "./company";
 import { legalOptions } from "./options";
-import { agb, ALLOWED_PLACEHOLDERS, datenschutz, impressum, LEGAL_TEXT_LOCALES, musterWiderrufsformular, widerrufsbelehrung, type LegalDoc } from "./texts";
+import { agb, ALLOWED_PLACEHOLDERS, datenschutz, impressum, LEGAL_TEXT_LOCALES, musterWiderrufsformular, REVIEW, widerrufsbelehrung, type LegalDoc } from "./texts";
 
 /** Anlage 2 zu Art. 246a § 1 Abs. 2 Satz 1 Nr. 1 EGBGB, as quoted in the legal report (r3 §4.5). */
 const MUSTER_VERBATIM = [
@@ -136,22 +137,49 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     vi.unstubAllEnvs();
   });
 
-  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on", () => {
+  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag", () => {
     vi.stubEnv("LINKYO_ANALYTICS", undefined);
-    expect(legalOptions()).toEqual({ statistics: false });
+    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled });
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(legalOptions()).toEqual({ statistics: true });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled });
   });
 
-  it("render the Datenschutz as before: no options is every switch off", () => {
-    expect(datenschutz({ statistics: false })).toEqual(datenschutz());
+  it("render the Datenschutz and the AGB as before: no options is every switch off", () => {
+    expect(datenschutz({ statistics: false, publishing: false })).toEqual(datenschutz());
+    expect(agb({ publishing: false })).toEqual(agb());
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true }));
+    expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled }));
+  });
+
+  it("name the published copy, its retention and when visitors see a proposal only while manual publishing ships (ADR 0098)", () => {
+    const passages = [
+      "Nutzen Sie „Manuell veröffentlichen“, speichern wir zusätzlich die zuletzt veröffentlichte Fassung Ihrer Seite; Besucher sehen nur diese.",
+      "Die veröffentlichte Fassung bei „Manuell veröffentlichen“: bis Sie die Funktion ausschalten oder Ihr Konto löschen.",
+      "Haben Sie „Manuell veröffentlichen“ eingeschaltet, sehen Besucher ihn erst, nachdem Sie veröffentlicht haben.",
+    ];
+    const on = `${textOf(datenschutz({ publishing: true }))}\n${textOf(agb({ publishing: true }))}`;
+    const off = `${textOf(datenschutz())}\n${textOf(agb())}`;
+    for (const passage of passages) {
+      expect(on, passage).toContain(passage);
+      expect(off, passage).not.toContain(passage);
+    }
+    expect(off).not.toContain("Manuell veröffentlichen");
+    // The Datenschutz names the copy right after what an account stores; the retention comes before "Alles Übrige".
+    expect(textOf(datenschutz({ publishing: true }))).toContain(`Ihre Bilder und Ihre Einstellungen. ${passages[0] ?? ""} ${REVIEW.check} Die Datenbank`);
+    const retention = datenschutz({ publishing: true }).find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
+    const items = retention?.kind === "list" ? retention.items : [];
+    expect(items.at(-2)).toBe(passages[1]);
+    // The AGB keep the sentence before it, and the new one is marked for the lawyer.
+    expect(textOf(agb({ publishing: true }))).toContain(`erst wenn Sie ihn übernehmen, wird er Ihre Seite. ${passages[2] ?? ""} ${REVIEW.check}`);
+    // Only review notes and company data in brackets; the rest of each document unchanged.
+    for (const bracket of on.match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
+    expect(datenschutz({ publishing: true }).length).toBe(datenschutz().length);
+    expect(agb({ publishing: true }).length).toBe(agb().length);
   });
 
   it("give the contract e-mails the AGB the site shows with the same options (§ 312f BGB)", () => {
     const t = emailTranslator("de", de);
-    for (const options of [{}, { statistics: true }, legalOptions()]) {
+    for (const options of [{}, { statistics: true }, { publishing: true }, legalOptions()]) {
       const blocks = contractTexts(t, "de", SITE, options);
       expect(blocks.filter((block) => block.kind === "legal").at(-1)).toEqual({ kind: "legal", doc: agb(options) });
     }

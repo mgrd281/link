@@ -19,7 +19,7 @@ import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./s
 const FILES = { de, en, ar } as const;
 type Locale = keyof typeof FILES;
 
-function articlesIn(locale: Locale, statistics = true): SearchableArticle[] {
+function articlesIn(locale: Locale, statistics = true, publishing = true): SearchableArticle[] {
   const t = createTranslator({
     locale,
     messages: FILES[locale],
@@ -28,8 +28,8 @@ function articlesIn(locale: Locale, statistics = true): SearchableArticle[] {
     },
   });
   const plain = (key: string) => t.markup(key as never, { ...SITE_NUMBERS, ...plainTags } as never);
-  // As the help page lists them: an article that follows another switch (`requires`) is off here.
-  return HELP_ARTICLES.filter((article) => articleListed(article, { statistics })).map((article) => {
+  // As the help page lists them: an article that follows a switch (`requires`) shows only while it is on.
+  return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing })).map((article) => {
     const base = `help.articles.${article.slug}`;
     const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, statistics);
     return { slug: article.slug, title: plain(`${base}.title`), summary: plain(summary), body: body.map(plain) };
@@ -40,7 +40,22 @@ describe("help articles", () => {
   it("have stable, unique slugs that other places may link to", () => {
     expect(new Set(HELP_SLUGS).size).toBe(HELP_SLUGS.length);
     // Renaming a slug breaks links from the dashboard (WP4.5): the list only grows.
-    expect(HELP_SLUGS).toEqual(["registrieren", "willkommen", "seitenadresse", "bloecke", "projekte", "vorlagen", "design", "sprachen", "teilen", "statistik", "datenschutz-seite", "impressum", "konto-loeschen"]);
+    expect(HELP_SLUGS).toEqual([
+      "registrieren",
+      "willkommen",
+      "seitenadresse",
+      "bloecke",
+      "projekte",
+      "vorlagen",
+      "design",
+      "veroeffentlichen",
+      "sprachen",
+      "teilen",
+      "statistik",
+      "datenschutz-seite",
+      "impressum",
+      "konto-loeschen",
+    ]);
     for (const slug of HELP_SLUGS) expect(slug).toMatch(/^[a-z][a-z-]*$/);
     expect(isHelpSlug("statistik")).toBe(true);
     expect(isHelpSlug("nope")).toBe(false);
@@ -82,6 +97,32 @@ describe("help articles", () => {
     expect(articleListed(article, { payments: true })).toBe(true);
     // An article without a switch is always listed.
     for (const entry of HELP_ARTICLES) expect(articleListed(entry, {}), entry.slug).toBe(!("requires" in entry));
+  });
+
+  it("lists the manual publishing article only where the build has manual publishing (ADR 0098)", () => {
+    const article = HELP_ARTICLES.find((entry) => entry.slug === "veroeffentlichen");
+    expect(article).toEqual({ slug: "veroeffentlichen", group: "page", requires: "publishing" });
+    for (const locale of ["de", "en", "ar"] as const) {
+      const slugs = (publishing: boolean) => articlesIn(locale, true, publishing).map((entry) => entry.slug);
+      expect(slugs(true), locale).toContain("veroeffentlichen");
+      expect(slugs(false), locale).not.toContain("veroeffentlichen");
+      expect(slugs(false), locale).toEqual(slugs(true).filter((slug) => slug !== "veroeffentlichen"));
+    }
+    // Found by its words only while it is listed.
+    expect(matchArticles(articlesIn("de", true, true), "verwerfen").map((entry) => entry.slug)).toEqual(["veroeffentlichen"]);
+    expect(matchArticles(articlesIn("de", true, false), "verwerfen")).toEqual([]);
+    expect(matchArticles(articlesIn("en", true, true), "discard").map((entry) => entry.slug)).toEqual(["veroeffentlichen"]);
+    expect(matchArticles(articlesIn("ar", true, true), "تجاهل التغييرات").map((entry) => entry.slug)).toEqual(["veroeffentlichen"]);
+  });
+
+  it("says in the manual publishing article what always applies at once, and that it is in every plan", () => {
+    const body = (locale: "de" | "en" | "ar") => articlesIn(locale).find((entry) => entry.slug === "veroeffentlichen")?.body.join(" ") ?? "";
+    expect(body("de")).toContain("„Manuell veröffentlichen“");
+    expect(body("de")).toContain("in jedem Plan");
+    expect(body("en")).toContain("every plan");
+    expect(body("ar")).toContain("كل الخطط");
+    // The interface's words: never "Entwurf"/"draft", which mean AI drafts.
+    for (const locale of ["de", "en", "ar"] as const) expect(body(locale), locale).not.toMatch(/Entwurf|Entwürfe|draft|مسودة/i);
   });
 
   it("puts the QR count right after the paragraph about the QR code, only while pages are counted", () => {

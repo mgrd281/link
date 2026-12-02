@@ -124,10 +124,12 @@ function statistik(): LegalBlock[] {
 /**
  * Datenschutzerklärung (Art. 13 DSGVO), including creator pages, the AI provider and the paid service.
  * `statistics`: the cookie-free counting of creator-page visits runs (the server switch), so the text
- * describes it; otherwise it says that no visits are counted.
+ * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
+ * the text names the published copy it keeps, and for how long.
  */
 export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
+  const publishing = options.publishing === true;
   return [
     h2("Verantwortlicher"),
     lines(COMPANY.name, COMPANY.address, `E-Mail: ${COMPANY.email}`),
@@ -143,6 +145,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
     h2("Konten und Datenbank"),
     p(
       "Wenn Sie ein Konto anlegen, speichern wir Ihre E-Mail-Adresse, Ihre Seitenadresse, die Inhalte Ihrer Seite, Ihre Bilder und Ihre Einstellungen. " +
+        (publishing ? `Nutzen Sie „Manuell veröffentlichen“, speichern wir zusätzlich die zuletzt veröffentlichte Fassung Ihrer Seite; Besucher sehen nur diese. ${REVIEW.check} ` : "") +
         "Die Datenbank und der Dateispeicher laufen bei der Supabase Inc. in der Region Frankfurt am Main. " +
         "Zur Sicherheit Ihres Kontos speichern wir Anmeldungen (Zeitpunkt, IP-Adresse, ungefährer Ort, Gerät) 30 Tage. " +
         "Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO), für die Anmeldeprotokolle unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).",
@@ -211,6 +214,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       ...(counting
         ? ["Zählung der Creator-Seiten: Prüfwerte und Tagesschlüssel bis zum Ende des jeweiligen Tages (Europe/Berlin); Tageszahlen je Seite, solange das Konto besteht."]
         : []),
+      ...(publishing ? ["Die veröffentlichte Fassung bei „Manuell veröffentlichen“: bis Sie die Funktion ausschalten oder Ihr Konto löschen."] : []),
       "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),
 
@@ -224,8 +228,12 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
   ];
 }
 
-/** Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. No switch changes them yet. */
-export function agb(_options: LegalOptions = {}): LegalDoc {
+/**
+ * Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. `publishing`: manual publishing ships,
+ * so the "Übernahme" says that visitors see an applied proposal only once it is published.
+ */
+export function agb(options: LegalOptions = {}): LegalDoc {
+  const publishing = options.publishing === true;
   return [
     h2("§ 1 Geltungsbereich"),
     p(
@@ -270,7 +278,10 @@ export function agb(_options: LegalOptions = {}): LegalDoc {
         "Wir liefern jede Runde innerhalb von 2 Arbeitstagen (Mo–Fr). Ein komplett neues Konzept ist keine Änderungsrunde.",
     ),
     h3("Übernahme"),
-    p("Wir ändern Ihre veröffentlichte Seite nie selbst. Unser Vorschlag erscheint in Ihrem Konto; erst wenn Sie ihn übernehmen, wird er Ihre Seite."),
+    p(
+      "Wir ändern Ihre veröffentlichte Seite nie selbst. Unser Vorschlag erscheint in Ihrem Konto; erst wenn Sie ihn übernehmen, wird er Ihre Seite." +
+        (publishing ? ` Haben Sie „Manuell veröffentlichen“ eingeschaltet, sehen Besucher ihn erst, nachdem Sie veröffentlicht haben. ${REVIEW.check}` : ""),
+    ),
     h3("Geld zurück"),
     p(
       `Gefällt Ihnen die Seite nicht, schreiben Sie uns innerhalb von 14 Tagen nach der Übergabe an ${COMPANY.email}, ohne Begründung. Wir erstatten den vollen Preis innerhalb von 14 Tagen auf Ihr ursprüngliches Zahlungsmittel. ` +

@@ -1,4 +1,5 @@
 import { articleListed, HELP_ARTICLES, helpHref, type HelpSlug, type HelpSwitches } from "@/features/help/articles";
+import { manualPublishingEnabled } from "@/lib/flags";
 
 /*
  * The dashboard's places, in one table: the name each screen shows in the bars, the tab it belongs
@@ -211,7 +212,10 @@ const HELP_FOR: Readonly<Record<string, HelpSlug>> = {
  * build flags, never a server variable. An article whose switch is missing here is never linked from
  * the dashboard; a feature whose article follows a switch adds that switch here.
  */
-export const HELP_SWITCHES: HelpSwitches = {};
+export const HELP_SWITCHES: HelpSwitches = {
+  // Manual publishing (ADR 0098): a build flag, so the browser knows it.
+  publishing: manualPublishingEnabled,
+};
 
 export function helpFor(pathname: string, switches: HelpSwitches = HELP_SWITCHES): HelpSlug | undefined {
   const slug = HELP_FOR[pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname];

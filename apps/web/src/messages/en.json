@@ -1133,6 +1133,7 @@
           "templates": "All templates",
           "links": "Links and sections at no extra cost",
           "media": "Music, shows, videos, shop links",
+          "publishing": "Prepare changes and publish them when you choose",
           "statistics": "Cookie-free analytics",
           "imprint": "An imprint for your page"
         }
@@ -5832,6 +5833,7 @@
       "lead": "One page for your links, your work and your dates. This is what there is today; whatever is not running yet is marked.",
       "nav": "Features by group",
       "planned": "Planned",
+      "publishing": "Publish manually: prepare changes privately, check them in a preview and make them live with one tap",
       "groups": {
         "page": {
           "title": "Your page",
@@ -6185,6 +6187,15 @@
           "Under “Design” › “Color” you pick a color from the selection or your own. Linkyo adjusts the shades so that text and buttons stay readable, to the WCAG AA contrast standard.",
           "The background is light, dark or all in your color. Under “Font” and “Buttons” you set the fonts, the button style and their corners.",
           "“Reset to template” brings back the template’s look."
+        ]
+      },
+      "veroeffentlichen": {
+        "title": "Publishing manually",
+        "summary": "Show changes only when they’re ready.",
+        "body": [
+          "Under “Settings” › “Visibility” you turn “Publish manually” on or off. While it is off, every saved change is public within a minute. While it is on, everything you change is saved but stays private.",
+          "In “View my page” you switch between “With changes” and “Live”. “Publish changes” shows visitors the new version at once; “Discard changes” brings back the published one.",
+          "Always applied at once: pause, search engines, search texts, legal notice, your media kit, “Live now” and blocks you hide. Publishing is part of every plan."
         ]
       },
       "sprachen": {
