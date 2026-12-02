@@ -247,8 +247,13 @@ test.describe("public creator pages (stub)", () => {
     const who = await account("susp");
     const team = await account("team");
     expect((await page.goto(`/${who.username}`))?.status()).toBe(200);
-    const status = (next: string) => page.request.post(`/api/admin/customers/${who.id}/status`, { headers: { Authorization: `Bearer ${team.token}` }, data: { next } });
-    expect((await status("suspended")).status()).toBe(200);
+    // A suspension carries its reason and ground (the statement of reasons, Art. 17 DSA); letting back in needs neither.
+    const status = (next: string, why: Record<string, string> = {}) =>
+      page.request.post(`/api/admin/customers/${who.id}/status`, { headers: { Authorization: `Bearer ${team.token}` }, data: { next, ...why } });
+    expect((await status("suspended")).status()).toBe(400);
+    const suspended = await status("suspended", { reason: "Repeated counterfeit listings on the page.", ground: "terms" });
+    expect(suspended.status()).toBe(200);
+    expect(await suspended.json()).toMatchObject({ ok: true, recorded: true });
     expect((await page.goto(`/${who.username}`))?.status()).toBe(404);
     expect((await status("active")).status()).toBe(200);
     expect((await page.goto(`/${who.username}`))?.status()).toBe(200);

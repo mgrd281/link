@@ -6,6 +6,7 @@
 // browser behaviour of public pages, the order screen and the checkouts can be driven end to end.
 //
 //   STUB_SUPABASE_PORT=55103 node e2e/stub/supabase-stub.mjs
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 
 const PORT = Number(process.env.STUB_SUPABASE_PORT ?? 55103);
@@ -114,6 +115,13 @@ const RPC = {
   admin_set_status: (args) => {
     if (state.profiles[args.customer]) state.profiles[args.customer].status = args.next;
     return null;
+  },
+  // A team decision (20261128100000_reports.sql), as far as these cases go: a suspension with its reason and ground
+  // takes the account offline and answers like the function (the decision's id, the account, its address then).
+  admin_moderate: (args) => {
+    const profile = state.profiles[args.customer];
+    if (args.decision === "suspend" && profile && args.why && args.legal_ground) profile.status = "suspended";
+    return { decision: randomUUID(), customer: args.customer, username: profile?.username ?? "", locale: "de", blockLabel: null, decidedAt: new Date().toISOString(), report: null };
   },
 };
 

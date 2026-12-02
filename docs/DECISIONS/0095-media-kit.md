@@ -1333,3 +1333,55 @@ skipped by the specs' own guards), then the two new steps (passed): at 320 px in
 number and a price stand under their words, and every metric segment lies inside its group; one Escape closes the
 kit's preview on a phone, focus starting on the dialog with no tooltip open. Reviewed by eye at 320, 390 and 1440 px in
 de, en and ar before and after.
+
+## Final quality gate (after the dashboard design pass)
+
+The whole kit, P1 to P7 and the passes after them, checked once more as one change (2 December 2026).
+
+**Root checks.** `pnpm lint` (7 of 7 packages, the token guard with them), `pnpm typecheck` (6 of 6) and `pnpm test`
+(web 2,902 passed and 3 skipped in 259 files; blocks 384, ui 48, tokens 87, config 84): nothing failed.
+
+**Budgets.** The demo build and `check-route-budgets.mjs`, every budget met: first load of `/[locale]/app` 330,678 B
+(design pass: 330,679 B; 350 KB); `/u/[username]` 32,345 B and `/[locale]/p/[slug]` 34,111 B; the two kit routes
+29,247 B and 30,684 B; `/de` 55,074 B of HTML; the largest card 233,116 B; no Supabase chunk in the demo's `/app`; no
+secret in `.next/static`.
+
+**End to end,** desktop and mobile. On the demo build: `media-kit-app`, `media-kit-editor-app`, `public-page-app`,
+`creator-privacy-app`, `dashboard-polish`, `nav-panel-app`, `palette-app`, `console-theme-app`, `elijah-content-app`,
+`own-clips-app`, `hero-first-view-app`, `focus-not-obscured-app`, `icons-rtl-app`, `creator-trust-app` and
+`portfolio-perf-app`: 345 passed, 73 skipped by the specs' own guards, 3 failed. The three were `creator-trust-app`'s
+footer test on desktop (de, en, ar): the build's prerendered pages linked to port 3100 (`siteUrl()` reads `PORT` while
+building) and the server answered on 3300, so the tap on "Privacy" reached a closed port. Rebuilt with `PORT=3300` and
+the bar's fix below, `creator-trust-app`, `hero-first-view-app`, `focus-not-obscured-app`, `public-page-app` and
+`reports-app` (the team hiding a kit): 86 passed, 46 skipped, none failed. On the stub build (Supabase stand-in):
+`stub-app`, 46 passed.
+
+**Fixed on the way, outside the kit** (older failures, all cheap):
+
+- `elijah-content-app` still expected Elijah Buchan's Shop as it was before BUCHAN's own clips (aa486a4, ADR 0094). Its
+  Shop now lists the three clips' products after the rain card's, and the shorts test counts the five shorts of the
+  Videos section, not the clips (short-sized too, and first on the page). His data did not change.
+- `stub-app`: suspending an account needs a reason and a ground since notice and action (849d1e2, ADR 0092). The test
+  sends them and checks that a suspension without them is refused (400); the Supabase stand-in answers `admin_moderate`
+  for a suspension as the function does, so the answer says the reason was recorded.
+- The poster bar's way back to the top (ADR 0094, the bar's item 7): on a page without a photo its initials were text,
+  so the button's visible words ("MB Mila Berg") were not part of its name ("Mila Berg, back to top"), which axe reports
+  as `label-content-name-mismatch` (WCAG 2.5.3; `stub-app`'s mobile "api" case; axe counts `aria-hidden` text as
+  visible, checked on a bare button). The initials are drawn as generated content now (`data-initials`), as the kit's
+  bar does. No pixel moved: the button on `/ar/p/taim-hassan` (the one page the code knows without a photo) is
+  byte-identical before and after, on a phone and at 1440 px. The markup golden changed for that page's three entries
+  (de, en, ar) and nothing else, and was refreshed for this one change.
+
+**Every screen** (CLAUDE.md), in a separate run kept outside the repository: the kit at `/de`, `/en` and
+`/ar/p/elijahbuchan/media-kit` on a phone (390 and 320 px wide) and at 1440 px, in light and dark; the editor at
+`/app/media-kit` with a filled kit (two accounts, a service, switched on) in the light and the dark console, with the
+account sheet open. Each time: `dir` and `lang` right, Arabic mirrored (the kit's way back and the dashboard's rail on
+the right), no sideways scroll at 390 or 320 px, no axe finding (WCAG 2.2 AA), with reduced motion no animation left
+running and no smooth scroll, and on phones every control of the editor reached at 44 × 44 px (`dashboard-polish`'s
+probe, here on a filled kit, so the accounts' and the service's ⋯ count too). 18 passed; the screenshots were looked
+at.
+
+**Not covered here.** A real-accounts build against the local database (the team's hidden note, Copy, Share and the QR
+code, "Add a button to my page", the refresh after the switch): render and unit tests and the stub build only. The
+manual print check and the lawyer list (both above) still wait for a person, as do a native speaker's reading of the
+German and Arabic dashboard words and a session with a real screen reader.

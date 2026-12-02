@@ -78,8 +78,13 @@ for (const locale of LOCALES) {
     expect(await headingNames(body.locator("h2"))).toEqual(COPY[locale].sections);
     const shop = body.locator("section").first();
     const links = await shop.locator("a:visible").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
+    // The rain card's jacket, then BUCHAN's three own clips, each leading to the product it shows (ADR 0094, the clips'
+    // own spec: own-clips-app), then the four products.
     const products = [
       PRODUCT("cheetah-rain-jacket-water-reactive"),
+      PRODUCT("water-reactive-cheetah-rain-jacket-pink"),
+      PRODUCT("water-reactive-cheetah-puffer-brown"),
+      PRODUCT("reversible-buchan-fleece-brown-black"),
       PRODUCT("water-reactive-cheetah-rain-jacket-burgundy"),
       PRODUCT("buchan-bracelet"),
       PRODUCT("buchan-bram-fleece"),
@@ -89,7 +94,7 @@ for (const locale of LOCALES) {
     // section's last link everywhere else.
     const all = "https://buchan.store/collections/all";
     expect(links).toEqual((page.viewportSize()?.width ?? 0) >= 1120 ? [all, ...products] : [...products, all]);
-    // Regular prices only: €139, €34, €129, €34.
+    // Regular prices only, on the four product tiles (the clips carry none): €139, €34, €129, €34.
     const prices = await shop.locator("ul > li[data-block] a").evaluateAll((anchors) => anchors.map((anchor) => (anchor.textContent.match(/\d+/g) ?? []).join(" ")));
     expect(prices.map((text) => text.split(" ").at(-1))).toEqual(["139", "34", "129", "34"]);
     // The line under the products, directly below them, in the page's muted text.
@@ -138,7 +143,8 @@ for (const locale of LOCALES) {
     test(`${locale} at ${String(width)} px: the shorts open with the proof, whole, and show no view counts`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(PATH(locale));
-      const cards = page.locator("[data-desk-body] li:has(.aspect-short)");
+      // The Videos section's shorts (its third section); Shop's own clips are short-sized too, and come first.
+      const cards = page.locator("[data-desk-body] section").nth(2).locator("li:has(.aspect-short)");
       await expect(cards).toHaveCount(5);
       const first = cards.first().locator(":scope > p");
       await expect(first).toHaveText(COPY[locale].firstShort);

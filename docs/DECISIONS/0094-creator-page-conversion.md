@@ -552,7 +552,9 @@ rain card 56 px.
 7. **Back to top:** the avatar and the name are one button (`BarTopIsland`), named "{name}, back to top" /
    "{name}, nach oben" / "{name}، إلى الأعلى" (`creator.backToTop`: it starts with the name it shows). It scrolls the
    window (or the preview's frame) to the top, gliding unless the visitor prefers less motion, and moves focus to the
-   page's name (`<h1>`, `tabindex="-1"`, without scrolling), so focus never stays in a bar that then hides.
+   page's name (`<h1>`, `tabindex="-1"`, without scrolling), so focus never stays in a bar that then hides. Without a
+   photo its initials are drawn as generated content (`data-initials`, as the media kit's bar), so the button's
+   visible words are the name alone and its name still starts with them (WCAG 2.5.3; ADR 0095, final gate).
 8. **Across the window:** the bar left the column. It is a child of the page's root (in one slot with the glow, so
    React's ids after it stay as they were), its hairline runs from edge to edge at every width, and its row keeps to
    the page's column (`max-w-creator`); on the wide and full canvas and the canvas desktop it is the canvas's 1,120 px

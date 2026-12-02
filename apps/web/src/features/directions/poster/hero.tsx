@@ -7,7 +7,7 @@ import { BadgeCheck, FileText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
-import { MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName } from "../shared/creator-kit";
+import { initials, MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName } from "../shared/creator-kit";
 import { LinkIconGlyph } from "../shared/link-icons";
 import { deskSizes } from "../shared/platforms";
 import { HeroMotion } from "../shared/motion";
@@ -899,7 +899,18 @@ export function PosterBar({
             className={cn("me-auto flex min-h-touch-target min-w-0 items-center gap-3 rounded-creator-button text-start", pressable)}
           >
             <span className="relative size-control-sm shrink-0 overflow-hidden rounded-full bg-creator-surface-2 text-small">
-              {hasImage(profile.avatar) ? <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={mediaSizes.thumb} /> : <Monogram name={profile.displayName} />}
+              {hasImage(profile.avatar) ? (
+                <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={mediaSizes.thumb} />
+              ) : (
+                // The initials are a picture of the owner, drawn as generated content (as the media kit's bar does): as
+                // text they would join the button's visible words ("MB Mila Berg") and leave its name ("Mila Berg, back to
+                // top") behind them (WCAG 2.5.3). The same pixels as Monogram.
+                <span
+                  aria-hidden
+                  data-initials={initials(profile.displayName)}
+                  className="absolute inset-0 grid place-items-center bg-creator-accent font-creator-display text-creator-accent-fg after:content-[attr(data-initials)]"
+                />
+              )}
             </span>
             <span dir="auto" className={cn(pageSide, "block min-w-0 truncate text-body font-semibold")} {...aiText(profile, "displayName")}>
               {profile.displayName}
