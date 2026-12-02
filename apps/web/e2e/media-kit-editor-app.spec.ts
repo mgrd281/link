@@ -669,6 +669,107 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
   });
 });
 
+test.describe("the media kit's editor, every part at once and at every width (ADR 0095)", () => {
+  /** A kit with every part filled: two accounts, an audience, collaborations, services and a business e-mail. */
+  const FILLED = {
+    ...TWO_ACCOUNTS,
+    email: "hello@mila-aurel.example",
+    intro: "Night drives and city light, filmed in Berlin.",
+    topics: ["music", "film"],
+    languages: ["de", "en"],
+    audience: { platform: "instagram", asOf: "2026-11-20", countries: [{ code: "DE", share: 62 }, { code: "AT", share: 18 }], ages: [{ band: "18-24", share: 31.5 }], women: 61, men: 38 },
+    collabs: [
+      { id: "c1", brand: "Dünenwerk", work: "Remix", year: 2025 },
+      { id: "c2", brand: "Kolibri Records", year: 2024 },
+    ],
+    offers: [
+      { id: "o1", title: "Sponsored video", from: 1200 },
+      { id: "o2", title: "Live set" },
+    ],
+  };
+  /** The ids in the whole document, and those that stand on more than one element. */
+  const ids = (page: Page) =>
+    page.evaluate(() => {
+      const all = [...document.querySelectorAll("[id]")].map((element) => element.id);
+      return { count: all.length, twice: [...new Set(all.filter((id, index) => all.indexOf(id) !== index))] };
+    });
+
+  test("no id is used twice: the editor, an account's sheet and the kit beside it, or in the phone's preview", async ({ page, isMobile }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: FILLED });
+    await page.goto("/en/app/media-kit");
+    await expect(accounts(page)).toHaveCount(2);
+    // The editor and its kit, every section drawn: the aside on laptops, the preview's dialog on phones.
+    let kit = await preview(page, isMobile);
+    await expect(kit.getByRole("heading", { name: en.mediaKit.sections.audience })).toBeVisible();
+    await expect(kit.getByRole("heading", { name: en.mediaKit.sections.collabs })).toBeVisible();
+    let found = await ids(page);
+    expect(found.count).toBeGreaterThan(20);
+    expect(found.twice).toEqual([]);
+    if (isMobile) {
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name: k.preview.label })).toBeHidden();
+    }
+
+    // An account's sheet over it, with the kit showing its draft: beside it on laptops (outside the modal sheet, so
+    // hidden from the accessibility tree and found by its markup), from the sheet's own preview button on phones (the
+    // sheet and the preview open at once).
+    await accounts(page).first().locator("button[id^=kit-row-]").click();
+    const sheet = page.getByRole("dialog", { name: k.reach.editTitle });
+    await expect(sheet).toBeVisible();
+    if (isMobile) {
+      await sheet.getByRole("button", { name: m.app.preview.show }).click();
+      kit = page.getByRole("dialog", { name: k.preview.label }).locator("[data-kit-preview]");
+    } else {
+      kit = page.locator("[data-preview-aside] [data-kit-preview]");
+    }
+    await expect(kit).toContainText(en.mediaKit.sections.audience);
+    found = await ids(page);
+    expect(found.twice).toEqual([]);
+  });
+
+  for (const locale of ["de", "ar"] as const) {
+    test(`${locale} at 1024 and 1920 px: every section label inside its panel, nothing sideways, the rail on the reading side`, async ({ page, isMobile }) => {
+      test.skip(isMobile, "the rail and its section panel are for laptops");
+      await signedIn(page, locale);
+      await seed(page, { pageLocale: locale, kit: FILLED });
+      for (const [width, height] of [
+        [1024, 768],
+        [1920, 1080],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`/${locale}/app/media-kit`);
+        await expect(heading(page)).toBeVisible();
+        const layout = await page.evaluate(() => {
+          const box = (element: Element | null) => {
+            const rect = element?.getBoundingClientRect();
+            return rect ? { left: rect.left, right: rect.right } : null;
+          };
+          const nav = document.querySelector("#nav-panel nav");
+          return {
+            panel: box(document.querySelector("#nav-panel")),
+            column: box(document.querySelector("#main [data-screen-column]")),
+            links: [...document.querySelectorAll("#nav-panel nav a")].map((link) => ({ text: link.textContent, ...box(link) })),
+            panelScrolls: nav ? nav.scrollWidth > nav.clientWidth : true,
+            pageScrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          };
+        });
+        const where = `${locale} at ${String(width)}`;
+        expect(layout.pageScrolls, `${where}: the page scrolls sideways`).toBe(false);
+        // "Bisherige Kooperationen" used to push its link 7 px past the panel, which then scrolled sideways.
+        expect(layout.panelScrolls, `${where}: the section panel scrolls sideways`).toBe(false);
+        expect(layout.links).toHaveLength(8);
+        const panel = layout.panel ?? { left: 0, right: 0 };
+        for (const link of layout.links) expect((link.left ?? 0) >= panel.left - 0.5 && (link.right ?? 0) <= panel.right + 0.5, `${where}: "${link.text}" inside the panel`).toBe(true);
+        // The rail and its panel stand where reading starts: on the left in German, on the right in Arabic.
+        if (locale === "ar") expect(panel.left).toBeGreaterThanOrEqual(layout.column?.right ?? Infinity);
+        else expect(panel.right).toBeLessThanOrEqual(layout.column?.left ?? 0);
+      }
+    });
+  }
+});
+
 test.describe("the media kit's editor, design pass (ADR 0095)", () => {
   test("on a 320 px phone in German nothing in a row is cut off: a number moves under its words, segments share the row", async ({ page, isMobile }) => {
     test.skip(!isMobile, "the narrowest phone");

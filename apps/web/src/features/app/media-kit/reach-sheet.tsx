@@ -22,7 +22,7 @@ import { SEGMENTS_FILL } from "./kit-sheet";
 import { pagePart } from "./kit-words";
 import { newReachId, useRemoveAccount, type ReachEditing } from "./reach-list";
 import { useKitChange } from "./status-panel";
-import { emptyReachDraft, handleMax, reachDraft, reachFromDraft, withAt, type ReachDraft } from "./validate-kit";
+import { draftHandle, emptyReachDraft, handleMax, reachDraft, reachFromDraft, type ReachDraft } from "./validate-kit";
 
 /** An error key as words: "mediaKit.*" under app.mediaKit.errors, the rest under app.errors. */
 export function useKitErrorText() {
@@ -49,10 +49,11 @@ const sameNumbers = (a: MediaKitReach | undefined, b: MediaKitReach): boolean =>
 
 /**
  * An account's sheet (ADR 0095), on the edit sheet's pattern: the platform (which sets what is counted), the
- * handle as the platform writes it, the profile where brands check the number, what is counted, and the number as
- * people type it ("83.1K", "83.117", "٨٣٬١١٧"), shown back the way the kit will write it. A second number, a group
- * (an account that is not the creator's own) and a note wait under "More options". The kit beside it shows the
- * draft live. Saving is one undo step; a changed number dates the reach today.
+ * handle as the platform writes it (a typed name gets its "@"; one taken from the page stays as it came, so a
+ * YouTube channel id never turns into an "@" handle nobody has), the profile where brands check the number, what
+ * is counted, and the number as people type it ("83.1K", "83.117", "٨٣٬١١٧"), shown back the way the kit will
+ * write it. A second number, a group (an account that is not the creator's own) and a note wait under "More
+ * options". The kit beside it shows the draft live. Saving is one undo step; a changed number dates the reach today.
  */
 export function ReachSheet({ editing, onDone }: { editing: ReachEditing; onDone: () => void }) {
   const t = useTranslations("app.mediaKit.reach");
@@ -161,16 +162,17 @@ export function ReachSheet({ editing, onDone }: { editing: ReachEditing; onDone:
             value={draft.platform}
             options={MEDIA_KIT_PLATFORMS.map((platform) => ({ value: platform, label: platformName(platform) }))}
             // A new platform counts what it counts ("Subscribers" on YouTube) unless something else was chosen.
-            onValue={(platform) => set({ platform, metric: draft.metric === defaultMetric(draft.platform) ? defaultMetric(platform) : draft.metric, handle: withAt(platform, draft.handle) })}
+            onValue={(platform) => set({ platform, metric: draft.metric === defaultMetric(draft.platform) ? defaultMetric(platform) : draft.metric, handle: draftHandle({ ...draft, platform }) })}
           />
           <TextInput
             label={t("handle")}
             hint={t("handleHint")}
             value={draft.handle}
             onValue={(handle) => set({ handle })}
-            onBlur={() => set({ handle: withAt(draft.platform, draft.handle) })}
+            // A typed name gets its "@"; the handle the account came with stays as it is (`draftHandle`).
+            onBlur={() => set({ handle: draftHandle(draft) })}
             // The stored form counts the "@" the sheet adds: a bare name stops one short of the limit.
-            maxLength={handleMax(draft.platform, draft.handle)}
+            maxLength={handleMax(draft)}
             ltr
             autoCapitalize="none"
             autoCorrect="off"

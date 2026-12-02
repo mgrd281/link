@@ -29,25 +29,43 @@ export interface ReachDraft {
   extra: string;
   group: string;
   note: string;
+  /**
+   * The handle the account came with (saved, or taken from the page's address) on its platform; null for a new
+   * account. It is stored as it came: only a name the creator types is given its "@".
+   */
+  origin: { platform: MediaKitPlatform; handle: string } | null;
 }
 
 /** The platforms whose handles start with "@" (the sheet adds it when it is left out). */
 const AT_PLATFORMS: ReadonlySet<MediaKitPlatform> = new Set(["instagram", "tiktok", "youtube", "x", "threads", "bluesky"]);
 
-/** A handle as the platform writes it: "@name" where it has one. */
-export function withAt(platform: MediaKitPlatform, handle: string): string {
+/**
+ * Names on these platforms that are ids, not handles: a YouTube channel id ("UC" and 22 more) and a Bluesky DID
+ * ("did:plc:…"). An "@" in front of one names an account that does not exist.
+ */
+const PLATFORM_IDS: Partial<Record<MediaKitPlatform, RegExp>> = { youtube: /^UC[0-9A-Za-z_-]{22}$/, bluesky: /^did:[a-z]+:/ };
+
+/**
+ * A handle as the platform writes it: "@name" where it has one. `kept`, the handle the account came with, stays as it
+ * is: a YouTube address in its old form (/c/MilaHart, /user/milahart) gives a name that is not the "@" handle, and
+ * Linkyo never guesses one. A platform's id is never given an "@" either.
+ */
+export function withAt(platform: MediaKitPlatform, handle: string, kept?: string): string {
   const trimmed = handle.trim();
-  if (trimmed === "" || !AT_PLATFORMS.has(platform) || trimmed.startsWith("@")) return trimmed;
+  if (trimmed === "" || !AT_PLATFORMS.has(platform) || trimmed.startsWith("@") || trimmed === kept || PLATFORM_IDS[platform]?.test(trimmed)) return trimmed;
   return `@${trimmed}`;
 }
+
+/** A draft's handle as it will be stored: the one it came with as it is, a typed name with its "@" (`withAt`). */
+export const draftHandle = (draft: Pick<ReachDraft, "platform" | "handle" | "origin">): string =>
+  withAt(draft.platform, draft.handle, draft.origin?.platform === draft.platform ? draft.origin.handle : undefined);
 
 /**
  * The longest handle its field takes: one less once it holds a bare name the sheet will add the "@" to (the stored
  * form counts it). Empty, the full limit, so a pasted "@name" of the full length is not cut short.
  */
-export function handleMax(platform: MediaKitPlatform, handle: string): number {
-  const trimmed = handle.trim();
-  return AT_PLATFORMS.has(platform) && trimmed !== "" && !trimmed.startsWith("@") ? MEDIA_KIT_LIMITS.handle - 1 : MEDIA_KIT_LIMITS.handle;
+export function handleMax(draft: Pick<ReachDraft, "platform" | "handle" | "origin">): number {
+  return draftHandle(draft) === draft.handle.trim() ? MEDIA_KIT_LIMITS.handle : MEDIA_KIT_LIMITS.handle - 1;
 }
 
 /** A count as the sheet shows it to be edited: plain digits, never a rounded "83.1K". */
@@ -55,7 +73,7 @@ const typedCount = (value: number | undefined): string => (value === undefined ?
 
 /** A new, empty account: the platform's own metric, nothing filled in for the creator. */
 export function emptyReachDraft(id: string, platform: MediaKitPlatform = "instagram"): ReachDraft {
-  return { id, platform, handle: "", url: "", metric: defaultMetric(platform), value: "", extraMetric: "likes", extra: "", group: "", note: "" };
+  return { id, platform, handle: "", url: "", metric: defaultMetric(platform), value: "", extraMetric: "likes", extra: "", group: "", note: "", origin: null };
 }
 
 /** A saved account as its sheet edits it. */
@@ -71,6 +89,7 @@ export function reachDraft(account: MediaKitReach): ReachDraft {
     extra: typedCount(account.extra?.value),
     group: account.group ?? "",
     note: account.note ?? "",
+    origin: { platform: account.platform, handle: account.handle },
   };
 }
 
@@ -97,7 +116,7 @@ export function reachFromDraft(draft: ReachDraft): { account: MediaKitReach | nu
   const candidate = {
     id: draft.id,
     platform: draft.platform,
-    handle: withAt(draft.platform, draft.handle),
+    handle: draftHandle(draft),
     ...(url === undefined ? {} : { url }),
     ...(text(draft.group) === undefined ? {} : { group: text(draft.group) }),
     metric: draft.metric,

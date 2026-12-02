@@ -144,8 +144,11 @@ language's two lines to `KitNotFound` (`features/creator/kit-not-found.tsx`, loa
 1. `MEDIA_KIT_PLATFORMS` in `packages/blocks/src/rules.ts` (it must be a `PLATFORMS` id with a glyph in
    `features/directions/shared/platforms.tsx`); `defaultMetric` if it counts something other than followers.
 2. `handleFromUrl` (`src/media-kit.ts`) when its profile addresses have their own shape; a test in
-   `packages/blocks/test/media-kit.test.ts`.
-3. `AT_PLATFORMS` in `features/app/media-kit/validate-kit.ts` when its handles start with "@".
+   `packages/blocks/test/media-kit.test.ts`. It gives "@name" exactly where the sheet would, and never an "@" before
+   an id or an old-style name (a YouTube channel id or /c/ name, a Bluesky DID): that handle may not exist.
+3. `AT_PLATFORMS` in `features/app/media-kit/validate-kit.ts` when its handles start with "@", and `PLATFORM_IDS`
+   when the platform also has ids that are not handles. The sheet adds the "@" only to a typed name; a handle an
+   account came with (`ReachDraft.origin`) stays as it is.
 4. `KIT_PLATFORM_NAMES` in `features/media-kit/card.ts` (`card.test.ts` holds it equal to `platformName`).
 5. Nothing in SQL: the whole kit is stripped or kept.
 

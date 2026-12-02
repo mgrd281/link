@@ -1,6 +1,5 @@
 "use client";
 
-import { isKitOn } from "@linkyo/blocks/media-kit";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Button, Icon } from "@linkyo/ui";
 import { Pencil } from "lucide-react";
@@ -17,8 +16,10 @@ import { readReturnPath } from "../own-page-screen";
 import { MEDIA_KIT_HREF } from "../routes";
 import { useSite } from "../site-context";
 
-import { KitMessagesContext, KitWords } from "./kit-preview";
+import { kitLive } from "./kit-live";
 import type { KitMessages } from "./kit-messages";
+import { KitMessagesContext, KitWords } from "./kit-preview";
+import { useKitModeration } from "./moderation";
 
 /**
  * The owner's full view of the media kit (`/app/preview/media-kit`, ADR 0095), modelled on "View my page": the kit
@@ -27,8 +28,9 @@ import type { KitMessages } from "./kit-messages";
  * with "Done", back where the owner came from, and what this is. No Share: this address is the dashboard's.
  *
  * The kit's way back leads to the page: the public page of a real account, the owner's own view of it in the demo.
- * Real accounts print the kit's public address while it answers (`isKitOn`); a kit that is off or on a paused page,
- * and the demo, print none: a PDF never carries an address that leads to "not found".
+ * Real accounts print the kit's public address while brands can open it (`kitLive`: switched on, the page not
+ * paused, not hidden by the team); any other kit, and the demo, print none: a PDF never carries an address that
+ * leads to "not found". Until the team's answer is in, the address waits too.
  */
 export function OwnerKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
   const t = useTranslations("app");
@@ -36,7 +38,8 @@ export function OwnerKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
   const { previewPage, doc, account, site } = useSite();
   const pageLocale = previewPage.profile.locale;
   const theme = useMemo(() => resolveCreatorTheme(doc.theme, { rtlScript: pageLocale === "ar" }), [doc.theme, pageLocale]);
-  const address = !accountStore.demo && isKitOn(doc.profile) ? kitAddress(account.username) : undefined;
+  const team = useKitModeration();
+  const address = !accountStore.demo && team.known && kitLive(doc.profile, team.hidden) ? kitAddress(account.username) : undefined;
   const paper = useMemo(() => paperStyle(doc.theme, pageLocale, address), [doc.theme, pageLocale, address]);
   const base = accountStore.demo ? `/${locale}/app/preview` : pageUrl(account.username);
   // Read once: this screen only renders in the browser (behind AppGate's splash).

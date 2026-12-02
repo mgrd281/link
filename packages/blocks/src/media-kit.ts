@@ -223,7 +223,11 @@ export function reachGroups(kit: Pick<MediaKit, "reach"> | undefined, displayNam
   return [...groups.values()].filter((group) => group.items.length > 0);
 }
 
-/** A display handle from a profile's address: "@name" where the platform writes one, the bare name elsewhere. */
+/**
+ * A display handle from a profile's address: "@name" where the platform writes one, the bare name elsewhere. Never an
+ * "@" in front of an id or an old-style name (a YouTube channel id, /c/ or /user/ name, a Bluesky DID): that would
+ * name an account that may not exist, and the dashboard keeps the handle as it came (ADR 0095).
+ */
 export function handleFromUrl(platform: MediaKitPlatform, url: string): string {
   let parsed: URL;
   try {
@@ -260,6 +264,12 @@ export function handleFromUrl(platform: MediaKitPlatform, url: string): string {
     case "kick":
       if (first) return first.replace(/^@+/, "");
       break;
+    case "bluesky": {
+      // bsky.app/profile/<handle>, with or without a post after it. A DID ("did:plc:…") is an id, not a handle.
+      const name = first === "profile" ? segments[1] : undefined;
+      if (name) return name.startsWith("did:") ? name : at(name);
+      break;
+    }
     default:
       break;
   }

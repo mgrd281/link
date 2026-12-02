@@ -19,20 +19,31 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 export const kitHiddenIn = (answer: unknown): boolean =>
   Array.isArray(answer) && answer.some((decision) => isRecord(decision) && decision.action === "hide_block" && decision.blockId === MEDIA_KIT_TARGET);
 
-/** Real accounts only (the demo has no team decisions); read once per visit of the editor, never retried. */
-export function useKitHidden(): boolean {
-  const [hidden, setHidden] = useState(false);
+/**
+ * The team's decision on the kit: `hidden`, and `known` once it is in (at once for the demo, which has no team
+ * decisions, and without real accounts). Read once per visit, never retried; a failed read counts as not hidden.
+ */
+export function useKitModeration(): { hidden: boolean; known: boolean } {
+  const [answer, setAnswer] = useState<boolean | null>(() => (!supabaseEnabled || accountStore.demo ? false : null));
   useEffect(() => {
     if (!supabaseEnabled || accountStore.demo) return;
     let live = true;
     void browserSupabase()
       .rpc("my_moderation")
-      .then(({ data, error }) => {
-        if (live && !error) setHidden(kitHiddenIn(data));
-      });
+      .then(
+        ({ data, error }) => {
+          if (live) setAnswer(!error && kitHiddenIn(data));
+        },
+        () => {
+          if (live) setAnswer(false);
+        },
+      );
     return () => {
       live = false;
     };
   }, []);
-  return hidden;
+  return { hidden: answer === true, known: answer !== null };
 }
+
+/** Whether the team hid the kit (`useKitModeration`): false until its answer is in. */
+export const useKitHidden = (): boolean => useKitModeration().hidden;

@@ -124,14 +124,16 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 
 - **Place:** a rail place (`FileUser`) with a section panel on laptops (its parts in the kit's own order); on phones a
   pushed screen (`tab: null`, `parent: "origin"`: back leads to the tab it came from), reached from Home (a row once
-  the page is ready or the kit was started), Settings › Your page (a row with On/Off) and ⌘K (`kit-door.tsx`; Home's
-  first load reads only `kitStale` from `@linkyo/blocks/rules` and `kitDate` from `features/media-kit/dates.ts`, not
-  the kit's other modules). `grow`, so `ColumnGroups` stands it in two columns from `column-wide` (status, the ways
+  the page is ready or the kit was started), Settings › Your page (a row that says Public, On or Off: Public while
+  `isKitOn`, On in the demo and on a paused page) and ⌘K (`kit-door.tsx`; Home's first load reads only `isKitOn` and
+  `kitStale` from `@linkyo/blocks/rules` and `kitDate` from `features/media-kit/dates.ts`, not the kit's other
+  modules; the doors cannot know the team's hide, which only the editor asks for). `grow`, so `ColumnGroups` stands it in two columns from `column-wide` (status, the ways
   in, the introduction and the reach; then the rest). The full how-to is the skill `linkyo-media-kit`.
 - **Parts** (`features/app/media-kit/`): `status-panel.tsx` (the switch, gated by `kitReadiness`: off stays off and a
   `role="alert"` names what is missing with a button to each field; the team's hide from `my_moderation()`; the
-  freshness note; "What brands look for"; the imprint row; the address with Copy, Share, QR and Open, only while the
-  kit is on; the footer link and "Add a button"), `intro-group.tsx` (intro, topics as chips, languages from a list,
+  freshness note; "What brands look for"; the imprint row; the address with Copy, Share, QR and Open, only while
+  brands can open the kit (`kitLive` in `kit-live.ts`: switched on, the page not paused, not hidden by the team); the
+  footer link and "Add a button"), `intro-group.tsx` (intro, topics as chips, languages from a list,
   the headline switch), `reach-list.tsx` (rows with a ⋯ menu, add, take from the page, Update numbers),
   `reach-sheet.tsx` and `update-numbers-sheet.tsx`, `audience-panel.tsx` + `audience-sheet.tsx` (folded until facts
   are added; shares checked per group), `collabs-list.tsx` + `collab-sheet.tsx` (take from the page), `work-list.tsx` +
@@ -157,7 +159,10 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   change of `on` or `footerLink`, an undo included; demo accounts send nothing.
 - **Owner's full view:** `/app/preview/media-kit` (`owner-kit-screen.tsx`, outside the shell like View my page): the
   kit as brands see it (`mode="public"`, `share={false}`), with a grey `data-console="local"` bar (Done, Edit) that
-  never prints.
+  never prints. It prints the kit's address only while `kitLive`, once `useKitModeration()` has the team's answer.
+- **Handles:** the reach sheet gives a typed name its "@" (`draftHandle`/`withAt` in `validate-kit.ts`), never a
+  platform's id (a YouTube channel id, a Bluesky DID), and keeps the handle an account came with (`ReachDraft.origin`):
+  "Take accounts from my page" names an old YouTube address by its bare name, and an "@" would invent a handle.
 - `SwitchListRow` is exported from `settings/visibility-screen.tsx`; `ListRow` takes `external` (a new tab, with the
   arrow) and `id`; `FieldGroup`'s titled heading is a jump target like `ListGroup`'s.
 - **Design pass:** the status's state is a `Badge` with a dot (success while it does what the switch says, warning

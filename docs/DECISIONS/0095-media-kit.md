@@ -27,11 +27,59 @@ real A4 PDF in de, en and ar.
   the page, so the kit stays current without a second editor.
 - **Contact is mailto plus copy:** an enquiry e-mail pre-written in the page's language, and the address as text
   with a copy button. A form that e-mails the creator is a later version with its own ADR.
-- **The PDF is the browser's own print,** so Arabic is shaped by the browser and the route stays static.
+- **The PDF is the browser's own print,** so Arabic is shaped by the browser and the route stays static. A PDF made
+  on the server was rejected: Linkyo's own PDF writer is WinAnsi-only and cannot set Arabic (ADR 0089), and a
+  headless browser on the server would add a running cost per file, the kit's fonts in `DOCUMENT_ROUTES` and a third
+  address segment for the file. Browser print costs nothing and keeps the route static.
 
 **Wording to avoid.** All of this is original work. A competitor (ONFYRE) markets its kit with these lines, so
 none of them may appear in Linkyo's interface, marketing or announcements: "always up to date", "always
 current", "same link", "branded media kit", "Insights", "Show brands who you are".
+
+## Not in v1
+
+### Deferred: numbers measured by Linkyo (v2)
+
+A line such as "measured by Linkyo" beside the creator's own numbers is **deferred to v2**; v1 has none. Why:
+
+1. **Nothing honest to show today.** Real accounts are not live, and the demo has only labelled sample numbers, which
+   must never reach a brand.
+2. **They are not reach.** Linkyo counts visits to the creator's Linkyo page, not their audience on a platform; a
+   brand would read any figure beside the follower counts as reach.
+3. **It needs its own groundwork:** a new SQL function the publishable key may call, with privacy floors; a change
+   to the privacy notice's statistics part (`statistik()` in `features/legal/texts.ts`, already marked "[vom Anwalt
+   zu prüfen]"); and a lawyer's review.
+
+**Laid in v1:** the kit's root carries `data-uncounted` (P4, P5 "Counting"), so brands reading the kit never count as
+page views and a later figure is not inflated by them.
+
+**The v2 shape, as decided now:**
+- an opt-in, `mediaKit.measured: true`, off by default and never set by a handover or an import;
+- `public_reach(handle)`, `SECURITY DEFINER`, granted to anon. It answers null unless the creator opted in and the
+  page is public (the kit's own rule: on, not paused, not hidden). It covers the last 30 complete days in Berlin time
+  and returns totals and shares only: views, the average of daily visitors, taps and the click rate;
+- countries only once the window has at least 100 views, and a country only with at least 10 of them;
+- the label "Measured by Linkyo, without cookies · {from}–{to}", never "verified" and never "reach".
+
+It gets its own ADR when it is built.
+
+### Out of scope (v1)
+
+- Numbers measured by Linkyo (above).
+- An enquiry form or inbox: contact is mailto plus copy (v2, its own ADR).
+- A PDF rendered on the server (rejected above).
+- Brand logos (no trademark artwork; collaborations are names).
+- Follower counts fetched from the platforms' APIs or through OAuth: every number is typed by the creator.
+- Counting kit views (`data-uncounted`).
+- Several kits per creator, or a kit per brand.
+- Kits behind a password or with an expiry date.
+- Subdomains and custom domains.
+- AI drafting of the kit (later, through a separate plan of its own, never with numbers).
+- A native iOS editor.
+- Example kits in the `/templates` gallery.
+- A kit in a language other than the page's on `/u`.
+- Cross-document view transitions from the page into the kit (v1.1: they touch every creator page and the goldens).
+- Fixing the project pages' hard `index: true` (noted in P1, "Addresses, reserved words and caching").
 
 ## Data, rules and addresses (P1)
 
@@ -134,7 +182,11 @@ whatever their case), `suggestReach` and `handleFromUrl` (the page's social prof
   slug)` in `lib/site-url.ts` (see the deviations below).
 - **Robots:** the kit is never indexed (P4, P5): little search value, it would compete with the main page for the
   creator's name, expose rates and audience figures to scrapers and keep stale self-reported numbers in snippets.
-  Not in the sitemap and not disallowed in robots.txt, so crawlers can read the noindex.
+  Not in the sitemap and not disallowed in robots.txt, so crawlers can read the noindex. **Known bug, not fixed
+  here:** project pages (`app/u/[username]/[project]/page.tsx`, `generateMetadata`) always say `index: true, follow:
+  true`, even when the creator turned search engines off for the page, while the page itself reads `index` from its
+  visibility setting (`app/u/[username]/page.tsx`). It is outside this feature (out of scope, above) and the kit does
+  not copy it.
 - **Caching:** `creatorPaths` (`features/creator/revalidate.ts`) always names `/u/<n>/media-kit` and its link
   preview after the page's own two, so every caller (account deletion, suspension, moderation, an address change,
   `api/account/revalidate`) drops the kit with the page. The dashboard's refresh after a saved switch is P6
@@ -610,7 +662,8 @@ The kit of a real creator, the way into it from the page, its link preview card,
 - **Metadata.** "{name} · Media kit" and the kit's description; `metadataBase`, the canonical `kitUrl(username)`,
   Open Graph (`profile`, the page's locale) with the kit's own card, `summary_large_image`, the favicon, no format
   detection. **Never indexed** (`noindex, nofollow`), not in the sitemap, not disallowed in robots.txt. The project
-  pages' hard `index: true` is not copied (the known bug noted in P1 stays as it is).
+  pages' hard `index: true` is not copied (the known bug noted in P1, "Addresses, reserved words and caching" under
+  Robots, stays as it is).
 - **Viewport.** Device width, `viewport-fit=cover`, the theme's background and colour scheme; `html` and `body` take
   the page's background, so the kit opens with a solid bar.
 - **Not found** (`not-found.tsx`): a kit switched off, never made, hidden, on a paused page, or a name nobody has.
@@ -667,7 +720,8 @@ The kit of a real creator, the way into it from the page, its link preview card,
 The beacon (`features/analytics/beacon-script.ts`) stops at `[data-paused],[data-uncounted]`: the kit's root carries
 `data-uncounted` (P4), so a kit counts no view and no tap, though the `/u` layout writes the counter into every page
 it serves. A brand that goes from the kit to the page is one visit: that view is a step inside the page (`s: "page"`,
-the referrer's first path segment is the page's). The script stays under 1 KB gzip (`beacon.test.ts`).
+the referrer's first path segment is the page's). The script stays under 1 KB gzip (`beacon.test.ts`). This is also
+the groundwork for v2's measured numbers ("Not in v1" above): brands reading the kit never inflate a later figure.
 
 ### Budgets (ADR 0008)
 
@@ -879,7 +933,8 @@ the usual autosave.
   (`suggestReach`: the page's profiles, never with a number; one step, with Undo) and "Update numbers" (every number
   in one form, one step, dated today). The account's sheet follows the edit sheet's pattern (discard dialog, the kit
   beside it, an error summary, the first field to fix focused, Enter saves): platform (which sets what is counted),
-  handle (an "@" added where the platform writes one), the profile address, what is counted, the number with "Shown
+  handle (an "@" added to a typed name where the platform writes one; never to a platform's id, and a handle the
+  account came with stays as it is: see the completeness pass), the profile address, what is counted, the number with "Shown
   as 83.1K" in the page's own way of writing it, and under "More options" a second number, a group and a note. A
   changed number dates the reach today (`berlinDay`). The handle's 40 characters count the "@" the sheet adds, so a
   bare name stops at 39 (`handleMax`). An error folded into "More options" opens the fold and takes focus
@@ -926,10 +981,13 @@ the usual autosave.
 
 Modelled on "View my page": the kit exactly as brands see it (`mode="public"`, no placeholders, the creator's own
 disclaimer, no Share: `share={false}`), its PDF working with the page's paper and, for real accounts whose kit
-brands can open (`isKitOn`), the kit's public address printed (a kit that is off or on a paused page prints none: a
-PDF never carries an address that answers "not found"; the specification printed it for every real account); its
-title is the preview's ("Media kit preview", apart from the editor's "Media kit"); above it a grey bar (`data-console="local"`, never on paper) with "Done" and "Edit". The kit's
-way back leads to the public page (real accounts) or to "View my page" (demo).
+brands can open (`kitLive`: switched on, the page not paused, not hidden by the team), the kit's public address
+printed in the cover and the running footer. Any other kit prints none, and neither does a real account's kit until
+the team's answer (`my_moderation()`, `useKitModeration`) is in: a PDF never carries an address that answers "not
+found" (the specification printed it for every real account; `owner-kit-screen.test.ts`). Its title is the
+preview's ("Media kit preview", apart from the editor's "Media kit"); above it a grey bar (`data-console="local"`,
+never on paper) with "Done" and "Edit". The kit's way back leads to the public page (real accounts) or to "View my
+page" (demo).
 
 ### The cache follows the switch
 
@@ -979,6 +1037,11 @@ provider (`PageWords`) costs nothing there.
   public project pages.
 - **`validateCollab`, `validateOffer` and `validateAudience`** come with their sheets in P7.
 - **The legal check** reads `legalStatus` (`features/app/legal.ts`): `hasCreatorLegal` lives in a server module.
+- **`dashboard-polish.spec.ts`:** the kit joins D3's 44 px list on phones, but not D5's "one start edge" list (Home,
+  Seite, Arbeiten, Design), as the specification asked: the kit opens with a section panel, so its column starts
+  after the panel, like Settings and Invite, which are not in that list either. D5 checks instead that the kit's
+  column starts at the same edge as Settings' at 1440 and 1920 (added in the completeness pass), and the kit is in
+  D5's two-column check with Plan and Konto.
 - **Small additions:** `ListRow` takes `external` and `id`, `FieldGroup`'s heading is a jump target like
   `ListGroup`'s, `useShareLink` takes the kit's address and title, `SwitchListRow` takes an `id`; keys added beyond
   the specification's table: `status.on`, `status.switchHintOn`, `status.switchHintDemo`, `status.hidden`,
@@ -1119,6 +1182,9 @@ A first build grew `/app`'s first load by 3.1 KB: the Home row imported `kitStal
   offers one next step; Settings and ⌘K always lead to the kit.
 - **Rows of collaborations lead with the brand's first letter;** services with a tag tile.
 - **`SelectField` takes an `error`** (a country still to choose), drawn as a text field's.
+- **A service's amount opens the decimal keypad** (`inputMode="decimal"`; the specification: `numeric`), so a phone
+  offers the separator people write prices with ("1.200", "1,200"); `parseAmount` reads it, and refuses "1.2" rather
+  than guess.
 - **Keys beyond the specification's table:** `languages.choose`; `collabs.nothingToTake`, `urlHint`, `remove`,
   `removed`; `work.project`, `remove`, `removed`; `offer.titleHint`, `fromPrice`, `amountHint`, `remove`, `removed`;
   `audience.title`, `edit`, `sourceNone`, `chooseCountry`, `agesHint`, `gender`, `inPercent`, `removed`, `sourceLine`,
@@ -1204,7 +1270,9 @@ departs from the specification and what was decided about the words.
   (`status.paused`). The demo's toast says "Your media kit is switched on" too (it said "public" before, against the
   P6 rule that the demo never claims a public page). `isKitOn` moved to `@linkyo/blocks/rules` (re-exported by `./media-kit`) so Home can ask it
   without loading the kit's derived data.
-- **The owner's full view prints the kit's address only while `isKitOn`** (specification: for every real account).
+- **The owner's full view prints the kit's address only while brands can open it** (`kitLive`, and once the team's
+  answer is in; specification: for every real account). Until the completeness pass it asked only `isKitOn`, so a kit
+  the team hid still printed its address.
 - **"Add a button to my page" is offered only while the kit is on and not hidden** (it switches a hidden button on
   again rather than adding a second); while the kit is off or hidden, a visible button to it gets a note and "Hide the
   button" (one undo step). Same reason: a link that answers "not found" is never handed out.
@@ -1307,6 +1375,7 @@ Looked at and left: Topics and Languages keep the chips of the page editor's pro
 ("No accounts yet.") above its add row; status, address and "On your page" stay three groups, as Settings › Visibility;
 a picker row's label may take two lines at 320 px ("Testimonials from my page", Arabic "VAT"), as in Settings; from the
 desk width a sheet with no description still keeps the empty line of the preview button it hides (24 px), as before.
+The widths 1024 and 1920 px in de and ar were looked at in the completeness pass (below).
 
 ### Departures from the specification (design pass)
 
@@ -1385,3 +1454,90 @@ at.
 code, "Add a button to my page", the refresh after the switch): render and unit tests and the stub build only. The
 manual print check and the lawyer list (both above) still wait for a person, as do a native speaker's reading of the
 German and Arabic dashboard words and a session with a real screen reader.
+
+## Completeness pass (after the final gate)
+
+A reader compared the specification with the code once more and found ten places where the code or this record fell
+short of it. Each was checked first; all ten were real. What changed:
+
+- **An "@" only before a name the creator types** (specification §8 against §12, a conflict inside the
+  specification). "Take accounts from my page" names an old-style YouTube address by its bare name (`/channel/UC…` the
+  channel id, `/c/MilaHart` and `/user/milahart` the old names): `handleFromUrl` is right not to guess the "@" handle,
+  which is a different name. But the sheet added "@" on blur and on Save for YouTube, so opening such a row and saving
+  it with its number stored "@UCnaoQIlhW3dd4JwL8ktNH_g", a handle that does not exist, and the kit and its card showed
+  it to brands. Now `withAt` never puts "@" before a platform's id (`PLATFORM_IDS`: a YouTube channel id, "UC" and 22
+  more; a Bluesky DID, "did:plc:…"), and the sheet keeps the handle an account came with, saved or taken from the page
+  (`ReachDraft.origin`, read by `draftHandle`), as it is while the platform is the same. A name the creator types still
+  gets its "@", on leaving the field and on Save with Enter alike; changing the platform reads the name again.
+  Bluesky read two ways: a row taken from the page said "mila.bsky.social", the same account typed in the sheet
+  "@mila.bsky.social". `handleFromUrl("bluesky", …)` now gives "@mila.bsky.social" (from `/profile/<handle>`, a post
+  after it too; a DID stays bare). `handleMax` counts the "@" only where `draftHandle` adds it. Tests:
+  `validate-kit.test.ts` (a channel id, `/c/` and `/user/` names taken from the page and saved with a number keep
+  their bare name; a typed name over them gets its "@"; a platform change; Bluesky from the page and typed agree; ids
+  never prefixed) and `packages/blocks/test/media-kit.test.ts` (Bluesky with its "@", after a post, a DID bare).
+- **The owner's full view prints the kit's address only while brands can open it** (this record's own rule, which
+  replaced the specification's): it asked `isKitOn` alone, so a kit the team hid still printed
+  "linkyo.app/<name>/media-kit" in its cover and running footer, an address that answers "not found". It asks
+  `kitLive` now, and prints nothing until the team's answer is in: `useKitModeration()` (`moderation.ts`) says whether
+  the answer is known (`useKitHidden` is its `hidden`, unchanged for the editor); a failed or refused read counts as
+  not hidden, as in the editor. `owner-kit-screen.test.ts` renders the view for a kit that brands can open, one the
+  team hid, one whose answer is not in, one switched off, one on a paused page and the demo (the two new cases fail
+  on the old code).
+- **No id twice in the document** (specification §11 and §14 P6): `kit-preview.test.ts` held the kit's own ids apart;
+  nothing checked the whole page. `media-kit-editor-app` now fills every part of a kit and asserts that no id stands on
+  two elements, with the kit beside the editor at 1440 px and an account's sheet open over it, and on a phone with the
+  preview's dialog open, then with the sheet and the preview it opens from there at once.
+- **1024 and 1920 px in German and Arabic** (specification §8: "check at 390, 1024, 1440 and 1920 in de and ar"). Only
+  390, 1440 and 320 had been looked at in both, 1920 in English only, and 1024 never. Looked at now with a filled kit
+  (three accounts, the audience, two collaborations, two pieces of work, two services, testimonials) at 1024 × 768 and
+  1920 × 1080, `/de` and `/ar`, with an account's and a service's sheet open at each size. **Found and fixed:** in
+  German, "Bisherige Kooperationen" pushed its link in the section panel 7 px past the panel (the list's grid track grew
+  to the label's width, so the label's `truncate` never applied), and the panel scrolled sideways, at every laptop
+  width. The panel's list is one column that never grows past the panel (`grid-cols-1`), and a long label wraps inside
+  its link instead of being cut off (`nav.tsx`, for every place with a section panel; in German "Bisherige
+  Kooperationen" and "Ausgewählte Arbeiten" take two lines, every other label in de, en and ar one).
+  `media-kit-editor-app` checks it in de and ar at 1024 and 1920: no sideways scroll on the page or in the panel, every
+  label inside the panel, the rail and its panel on the reading side. **Seen and right:** at 1024 the rail and the
+  section panel show and the kit sits behind the preview button (the aside starts at the desk width, 1200 px); one
+  column, nothing cut off, the sheets 640 px wide against the end edge; at 1920 the two `ColumnGroups` balance (German:
+  1,783 and 2,004 px; Arabic: 1,963 and 1,714 px, about one group apart), the sheets open beside the kit; in Arabic the
+  rail and panel stand on the right, the kit and the sheets on the left, the switches mirrored, handles, figures and
+  prices left to right. **Left as is:** below the desk width the kit's preview button stands alone on the first line
+  of a sheet without a description (the shared sheet's header action, as on phones since the design pass).
+- **The section panel's edge** (specification §12: add the kit to `dashboard-polish`'s two lists). D3's 44 px list has
+  had it since P6; D5's "one start edge" list does not take it (P6 deviations above), and D5 now checks that the kit's
+  column starts where Settings' does at 1440 and 1920.
+- **This record:** what v1 leaves out and the v2 shape of measured numbers ("Not in v1" at the top), the rejected
+  server PDF (the decision in short), the project pages' hard `index: true` written down in P1's Robots line (P5's
+  sentence pointed at a note that was not there), the service amount's decimal keypad (P7 deviations); the
+  `linkyo-creator-dashboard` skill's note now says "only while brands can open the kit" (`kitLive`), Settings' row
+  "Public, On or Off", Home reading `isKitOn` too, and how handles get their "@"; the `linkyo-media-kit` skill's
+  platform checklist names `PLATFORM_IDS`.
+
+### Departures from the specification (completeness pass)
+
+- **The reach sheet adds "@" only to a typed name** (specification §8: on blur, for Instagram, TikTok, YouTube, X,
+  Threads and Bluesky, whatever the field holds): never to a platform's id, and not to the handle an account came with
+  on its own platform.
+- **`handleFromUrl` gives Bluesky its "@"** (specification §12: "otherwise the last path segment"), from the segment
+  after `/profile/`, and keeps a DID bare.
+- **The section panel's labels wrap** instead of being cut off (`truncate`, which never applied): two lines for the two
+  longest German labels.
+
+### Budgets and verification (completeness pass)
+
+First load of `/[locale]/app`: 330,697 B (final gate: 330,678 B; +19 B, the panel's classes in the shell; 350 KB
+budget). The editor's own route: 482,761 B. Creator routes unchanged: `/u/[username]` 32,345 B, `/[locale]/p/[slug]`
+34,111 B, the two kit routes 29,247 B and 30,684 B.
+
+**Verified.** Root `pnpm lint` (7 of 7), `pnpm typecheck` (6 of 6) and `pnpm test` (web: 260 files, 2,909 passed and 3
+skipped; blocks 384, tokens 87, config 84, ui 48), the new cases of `validate-kit.test.ts`, `media-kit.test.ts`
+(blocks) and `owner-kit-screen.test.ts` among them (the last one's two new cases fail on the old code). The demo build
+(`PORT=3300`) and `check-route-budgets.mjs`, every budget met. Playwright on desktop and mobile against it:
+`media-kit-editor-app`, `media-kit-app`, `nav-panel-app` and `dashboard-polish` (167 tests: 148 passed, 17 skipped by
+the specs' own guards, 2 failed and then passed on their own run: the new id check's first locator, which looked for
+the laptop's kit by role while the modal sheet hides it from the accessibility tree, and `media-kit-app`'s in-app
+print fallback on a phone in English, a 1.5 s wait that ran out under the full run's load and passed in all six
+browsers and languages on its own). Before the panel fix, the probe measured "Bisherige Kooperationen"'s link at 72 to
+255 px in a panel that ends at 248 px, which the new check refuses. Screenshots of the four sizes, before and after,
+looked at; kept outside the repository.

@@ -300,7 +300,8 @@ const panelLink =
   "flex min-h-control-md items-center rounded-sm px-3 py-2 text-small font-medium text-fg-secondary transition-colors duration-micro hover:bg-hover hover:text-fg active:bg-pressed focus-visible:focus-ring data-[selected]:bg-selected data-[selected]:font-semibold data-[selected]:text-selected-fg pointer-coarse:min-h-touch-target forced-colors:[&[aria-current]]:outline";
 
 function PanelEntry({ item, pathname, pending, onNavigate }: NavProps & { item: PanelItem }) {
-  const text = <span className="truncate">{item.label}</span>;
+  // A long label wraps inside the panel, never cut off or pushing it sideways ("Bisherige Kooperationen", ADR 0095).
+  const text = <span className="min-w-0 break-words text-pretty">{item.label}</span>;
 
   if (item.kind === "route") {
     const current = pathname === item.href;
@@ -386,7 +387,7 @@ export function SectionPanel({ pathname, pending, onNavigate, status }: NavProps
       </div>
       <nav aria-labelledby="nav-panel-title" className="min-h-0 flex-1 overflow-y-auto px-2 py-1">
         {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
-        <ul role="list" className="grid gap-0.5">
+        <ul role="list" className="grid grid-cols-1 gap-0.5">
           {items.map((item) => (
             <PanelEntry key={item.key} item={item} pathname={pathname} pending={pending} onNavigate={onNavigate} />
           ))}

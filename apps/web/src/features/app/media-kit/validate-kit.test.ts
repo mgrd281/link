@@ -5,6 +5,7 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { mediaKitAudienceSchema } from "@linkyo/blocks";
+import { handleFromUrl } from "@linkyo/blocks/media-kit";
 
 import {
   audienceDraft,
@@ -12,6 +13,7 @@ import {
   collabDraft,
   collabFromDraft,
   contactEmailError,
+  draftHandle,
   emptyCollabDraft,
   emptyOfferDraft,
   emptyReachDraft,
@@ -88,11 +90,49 @@ describe("the reach sheet's checks (ADR 0095)", () => {
     expect(withAt("youtube", "  ")).toBe("");
   });
 
+  it("never puts an @ before a platform's id: that handle does not exist", () => {
+    expect(withAt("youtube", "UCnaoQIlhW3dd4JwL8ktNH_g")).toBe("UCnaoQIlhW3dd4JwL8ktNH_g");
+    expect(withAt("bluesky", "did:plc:z72i7hdynmk6r22z27h6tvur")).toBe("did:plc:z72i7hdynmk6r22z27h6tvur");
+    // Not an id: a name that happens to start with "UC" is a typed name.
+    expect(withAt("youtube", "UCmila")).toBe("@UCmila");
+    expect(withAt("bluesky", "mila.bsky.social")).toBe("@mila.bsky.social");
+  });
+
+  it("keeps the handle an account came with: only a name the creator types gets its @", () => {
+    const taken = (handle: string, url: string) => ({ id: "yt", platform: "youtube" as const, handle, url, metric: "subscribers" as const });
+    // "Take accounts from my page" gives an old-style YouTube address its bare name; saving it with a number keeps it.
+    for (const [handle, url] of [
+      ["UCnaoQIlhW3dd4JwL8ktNH_g", "https://www.youtube.com/channel/UCnaoQIlhW3dd4JwL8ktNH_g"],
+      ["MilaHart", "https://www.youtube.com/c/MilaHart"],
+      ["milahart", "https://www.youtube.com/user/milahart"],
+    ] as const) {
+      const { account, errors } = reachFromDraft({ ...reachDraft(taken(handle, url)), value: "12.4K" });
+      expect(errors).toBeNull();
+      expect(account).toMatchObject({ handle, value: 12_400 });
+    }
+    // Typed over, it is the creator's name: it gets its @, on Save as on leaving the field.
+    expect(reachFromDraft({ ...reachDraft(taken("MilaHart", "https://www.youtube.com/c/MilaHart")), handle: "milahart" }).account?.handle).toBe("@milahart");
+    // On another platform, the name is read again: Instagram writes it with an @.
+    expect(draftHandle({ ...reachDraft(taken("MilaHart", "https://www.youtube.com/c/MilaHart")), platform: "instagram" })).toBe("@MilaHart");
+    // A new account has nothing to keep.
+    expect(draftHandle({ ...emptyReachDraft("n", "youtube"), handle: "MilaHart" })).toBe("@MilaHart");
+  });
+
+  it("reads a Bluesky account taken from the page the same way as one typed in its sheet", () => {
+    const url = "https://bsky.app/profile/mila.bsky.social";
+    // "Take accounts from my page" names it with `handleFromUrl` (`suggestReach`).
+    expect(handleFromUrl("bluesky", url)).toBe("@mila.bsky.social");
+    expect(reachFromDraft(draft({ platform: "bluesky", handle: "mila.bsky.social", url })).account?.handle).toBe(handleFromUrl("bluesky", url));
+  });
+
   it("counts the @ the sheet adds against the handle's 40 characters: a bare name stops at 39", () => {
-    expect(handleMax("instagram", "")).toBe(40);
-    expect(handleMax("instagram", "a")).toBe(39);
-    expect(handleMax("bluesky", "@a")).toBe(40);
-    expect(handleMax("twitch", "a")).toBe(40);
+    const max = (platform: ReachDraft["platform"], handle: string) => handleMax({ platform, handle, origin: null });
+    expect(max("instagram", "")).toBe(40);
+    expect(max("instagram", "a")).toBe(39);
+    expect(max("bluesky", "@a")).toBe(40);
+    expect(max("twitch", "a")).toBe(40);
+    expect(max("youtube", "UCnaoQIlhW3dd4JwL8ktNH_g")).toBe(40);
+    expect(handleMax({ platform: "youtube", handle: "MilaHart", origin: { platform: "youtube", handle: "MilaHart" } })).toBe(40);
     expect(validateReach(draft({ platform: "instagram", handle: "a".repeat(39) }))).toBeNull();
     expect(reachFromDraft(draft({ handle: "a".repeat(39) })).account?.handle).toBe(`@${"a".repeat(39)}`);
   });

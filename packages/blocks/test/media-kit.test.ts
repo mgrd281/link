@@ -231,7 +231,10 @@ describe("suggestions from the page", () => {
     expect(handleFromUrl("youtube", "https://www.youtube.com/user/milahart")).toBe("milahart");
     expect(handleFromUrl("twitch", "https://www.twitch.tv/mila")).toBe("mila");
     expect(handleFromUrl("kick", "https://kick.com/mila")).toBe("mila");
-    expect(handleFromUrl("bluesky", "https://bsky.app/profile/mila.bsky.social")).toBe("mila.bsky.social");
+    // Bluesky writes its handles with an "@", as the dashboard's sheet does; a DID is an id and stays bare.
+    expect(handleFromUrl("bluesky", "https://bsky.app/profile/mila.bsky.social")).toBe("@mila.bsky.social");
+    expect(handleFromUrl("bluesky", "https://bsky.app/profile/mila.bsky.social/post/3kq2a")).toBe("@mila.bsky.social");
+    expect(handleFromUrl("bluesky", "https://bsky.app/profile/did:plc:z72i7hdynmk6r22z27h6tvur")).toBe("did:plc:z72i7hdynmk6r22z27h6tvur");
     expect(handleFromUrl("spotify", "https://open.spotify.com/artist/4Z8W4fKeB5YxbusRsdQVPb")).toBe("4Z8W4fKeB5YxbusRsdQVPb");
     expect(handleFromUrl("github", "https://github.com/")).toBe("github.com");
     expect(handleFromUrl("telegram", "not an address")).toBe("not an address");
