@@ -21,6 +21,7 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
   (`page_stats_purge`, cron `linkyo-purge-page-stats`). A visitor counts once a day.
 - **Same origin only.** The beacon posts to `/api/collect` on the page's own origin; the route refuses other
   origins (`Sec-Fetch-Site`, `Origin`). No third-party script, pixel or host, ever (CLAUDE.md privacy).
+- **A tap is a link or a button, never a tab.** `tap()` counts `a[href]`, `button:not([role=tab])` and `[role=button]` inside a block: a month tab only switches the dates an events block shows (ADR 0096), and a `<summary>` (a long list's fold) keeps its own role. A control that should or should not count changes this selector, `beacon.test.ts` (one case each) and ADR 0081 in the same commit.
 - **GPC and DNT** stop counting twice: the island sends nothing, and the route ignores `Sec-GPC: 1` / `DNT: 1`.
 - **At most 2 KB gzip** added to a page. The page carries the island twice (the script element and, escaped, the
   RSC payload of the server layout), so one copy must stay under 1 KB (the unit test); the e2e counts the copies

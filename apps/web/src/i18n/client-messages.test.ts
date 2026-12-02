@@ -110,6 +110,18 @@ describe("client messages per route group (E-03)", () => {
     expect(has(clientMessages(DE, "app"), "mediaKit.sections.reach")).toBe(true);
   });
 
+  it("keeps a long date list's fold words on the server: the summary is drawn there, in both paths (ADR 0096)", () => {
+    for (const group of ["creator", "site"] as const) {
+      const messages = clientMessages(DE, group);
+      expect(has(messages, "creator.events"), group).toBe(false);
+      // The month tabs' island still gets its own two words.
+      for (const path of ["creator.allDates", "creator.filterMonths"]) expect(has(messages, path), `${group}: ${path}`).toBe(true);
+    }
+    expect(has(DE, "creator.events.showAll")).toBe(true);
+    // Leaving them out costs the website's Arabic words nothing: still under the 9,000 B budget.
+    expect(gzipSync(JSON.stringify(clientMessages(CATALOGUES.ar, "site"))).length).toBeLessThan(9_000);
+  });
+
   it("gives creator pages their islands' words and not the portfolio's server-rendered ones", () => {
     const creator = clientMessages(DE, "creator");
     expect(has(creator, "creator.portfolio.viewer")).toBe(true);

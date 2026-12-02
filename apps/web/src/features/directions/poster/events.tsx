@@ -1,11 +1,13 @@
 import type { BlockOf } from "@linkyo/blocks";
 import { cn, Icon } from "@linkyo/ui";
-import { Ticket } from "lucide-react";
+import { ChevronDown, Ticket } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { useCreatorFormat } from "../shared/creator-kit";
-import { EventTabsIsland } from "./events-island";
+import { eventsFoldChevron, eventsFoldClasses } from "./events-classes";
+import { foldAt } from "./events-fold";
+import { EventTabsIsland, type EventRowNode } from "./events-island";
 import { displayStyle, pageSide, pressable } from "./styles";
 
 type EventItem = BlockOf<"events">["items"][number];
@@ -58,22 +60,50 @@ function EventRow({ event, surface }: { event: EventItem; surface: string }) {
 
 const monthKey = (iso: string): string => iso.slice(0, 7);
 
+/** Dates as an ordered list; `start` numbers a list that goes on from an earlier one. */
+function DateList({ rows, start, className = "grid gap-2" }: { rows: EventRowNode[]; start?: number | undefined; className?: string | undefined }) {
+  return (
+    <ol start={start} className={className}>
+      {rows.map((row) => (
+        <li key={row.key}>{row.node}</li>
+      ))}
+    </ol>
+  );
+}
+
 /**
  * Dates grouped by month behind tabs ("All" first, so nothing is hidden by default or without JS).
  * Each date is drawn here, on the server for a public page; with dates in two or more months the
  * tabs are a client island (`./events-island.tsx`) that chooses which rows show (ADR 0008).
+ *
+ * A long list folds (ADR 0096, `./events-fold.ts`): from 13 dates the first 10 show and the rest wait in
+ * a native `<details>`, so every date stays reachable without script. With one month the fold is drawn
+ * here; with several the island folds its All view, with the words, the chevron and the class lists made
+ * here. The dashboard's preview never folds (`fold={false}`): it is inert, so a fold there could never
+ * open, and the show being edited might sit behind it. Rows are keyed by position: a matinee and an
+ * evening show in one city share date and city.
  */
-export function EventTabs({ items, surface }: { items: EventItem[]; surface: string }) {
+export function EventTabs({ items, surface, fold = true }: { items: EventItem[]; surface: string; fold?: boolean }) {
+  const t = useTranslations("creator");
   const months = [...new Set(items.map((item) => monthKey(item.date)))].sort();
-  const rows = items.map((event) => ({ key: event.date + event.city, month: monthKey(event.date), node: <EventRow event={event} surface={surface} /> }));
-  if (months.length < 2) {
-    return (
-      <ol className="grid gap-2">
-        {rows.map((row) => (
-          <li key={row.key}>{row.node}</li>
-        ))}
-      </ol>
+  const rows = items.map((event, index) => ({ key: String(index), month: monthKey(event.date), node: <EventRow event={event} surface={surface} /> }));
+  const shown = fold ? foldAt(items.length) : null;
+  const summary =
+    shown === null ? null : (
+      <>
+        {t("events.showAll", { count: items.length })}
+        <Icon icon={ChevronDown} size="sm" className={eventsFoldChevron} />
+      </>
     );
-  }
-  return <EventTabsIsland months={months} rows={rows} />;
+  if (months.length >= 2) return <EventTabsIsland months={months} rows={rows} fold={shown === null ? null : { shown }} summary={summary} classes={eventsFoldClasses} />;
+  if (shown === null) return <DateList rows={rows} />;
+  return (
+    <div>
+      <DateList rows={rows.slice(0, shown)} />
+      <details className={eventsFoldClasses.details}>
+        <summary className={eventsFoldClasses.summary}>{summary}</summary>
+        <DateList rows={rows.slice(shown)} start={shown + 1} className={eventsFoldClasses.rest} />
+      </details>
+    </div>
+  );
 }

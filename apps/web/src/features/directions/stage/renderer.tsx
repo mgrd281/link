@@ -187,10 +187,10 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
         <section aria-label={block.title} className="grid min-w-0 grid-cols-1 gap-3">
           {block.title ? <Eyebrow>{block.title}</Eyebrow> : null}
           <ol className="grid gap-2">
-            {block.items.map((event) => {
+            {block.items.map((event, index) => {
               const soldOut = event.status === "soldout";
               return (
-                <li key={event.date + event.city}>
+                <li key={String(index)}>
                   <EventRow
                     href={soldOut ? null : event.url}
                     className={cn(
@@ -322,8 +322,8 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
     case "gallery":
       return (
         <ul className="-mx-creator-gutter flex snap-x gap-2 overflow-x-auto px-creator-gutter">
-          {block.images.map((image) => (
-            <li key={image.src} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-lg">
+          {block.images.map((image, index) => (
+            <li key={`${String(index)}:${image.src}`} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-lg">
               <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.half} />
             </li>
           ))}

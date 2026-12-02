@@ -835,20 +835,20 @@ function PosterItemView({ preview, ...props }: ItemProps & { preview: boolean })
   if (!preview) {
     return ai || only ? (
       <div className="contents" {...mark} {...aiMark(ai)}>
-        <PosterItemBody {...props} />
+        <PosterItemBody {...props} preview={false} />
       </div>
     ) : (
-      <PosterItemBody {...props} />
+      <PosterItemBody {...props} preview={false} />
     );
   }
   return (
     <div data-block-ids={[...blocks, ...(sold ? [sold] : [])].map((block) => block.id).join(" ")} className="min-w-0" {...mark} {...aiMark(ai)}>
-      <PosterItemBody {...props} />
+      <PosterItemBody {...props} preview />
     </div>
   );
 }
 
-function PosterItemBody({ item, linkStyle, surface, label, nested, gallery, featured, portfolio }: ItemProps) {
+function PosterItemBody({ item, linkStyle, surface, label, nested, gallery, featured, portfolio, preview }: ItemProps & { preview: boolean }) {
   const t = useTranslations("creator");
   switch (item.kind) {
     case "projects":
@@ -884,7 +884,9 @@ function PosterItemBody({ item, linkStyle, surface, label, nested, gallery, feat
     case "rows":
       return <RowGroup blocks={item.blocks} surface={surface} label={label} />;
     case "block":
-      return <PosterBlock block={item.block} linkStyle={linkStyle} surface={surface} heading={nested ? "h3" : "h2"} gallery={gallery} featured={featured} portfolio={portfolio} />;
+      return (
+        <PosterBlock block={item.block} linkStyle={linkStyle} surface={surface} heading={nested ? "h3" : "h2"} gallery={gallery} featured={featured} portfolio={portfolio} preview={preview} />
+      );
   }
 }
 
@@ -896,6 +898,7 @@ function PosterBlock({
   gallery,
   featured,
   portfolio,
+  preview,
 }: {
   block: Block;
   linkStyle: CreatorButtonStyle;
@@ -904,6 +907,8 @@ function PosterBlock({
   gallery: CreatorLayout["gallery"];
   featured?: string | undefined;
   portfolio: PortfolioContext;
+  /** The dashboard's preview: a long date list is drawn whole there (ADR 0096). */
+  preview: boolean;
 }) {
   const t = useTranslations("creator");
   // Signposted templates (Laufbahn) read about, skills, experience and text in their own calm way.
@@ -940,7 +945,7 @@ function PosterBlock({
     case "live":
       return <LiveRow block={block} surface={surface} />;
     case "events":
-      return <EventTabs items={block.items} surface={surface} />;
+      return <EventTabs items={block.items} surface={surface} fold={!preview} />;
     case "shorts":
       return <ShortsRail block={block} {...(portfolio.desk ? { desk: true } : {})} />;
     case "brands":
@@ -964,7 +969,7 @@ function PosterBlock({
       if (gallery === "justified") {
         return (
           <JustifiedRows
-            items={block.images.map((image) => ({ key: image.src, ratio: ratioOf(image), image }))}
+            items={block.images.map((image, index) => ({ key: `${String(index)}:${image.src}`, ratio: ratioOf(image), image }))}
             label={block.title ?? t("gallery")}
             canvas={portfolio.theme.layout.canvas === "full" ? "wall" : "work"}
             render={({ image }, _index, sizes) => (
@@ -982,7 +987,7 @@ function PosterBlock({
           <ul aria-label={block.title ?? t("gallery")} className={cn("columns-2 gap-2", portfolio.wide && "@work:columns-4 @work:gap-4")}>
             {block.images.map((image, index) => (
               <li
-                key={image.src}
+                key={`${String(index)}:${image.src}`}
                 className={cn("relative mb-2 break-inside-avoid overflow-hidden rounded-creator-card", portfolio.wide && "@work:mb-4", index % 3 === 0 ? "aspect-portrait" : "aspect-square")}
               >
                 <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={portfolio.wide ? mediaSizes.workQuarter : mediaSizes.half} />
@@ -1005,8 +1010,8 @@ function PosterBlock({
           {/* Four fifths of the row on a phone, so the next picture shows (audit item 12: one rule for every row, 12 px
               apart); in the column from @prose three fifths, as before. */}
           <ul className="flex gap-3 px-creator-gutter @prose:px-0">
-            {block.images.map((image) => (
-              <li key={image.src} className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5">
+            {block.images.map((image, index) => (
+              <li key={`${String(index)}:${image.src}`} className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5">
                 <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.gallery} />
               </li>
             ))}

@@ -610,6 +610,9 @@
     "newsletter": {
       "exampleTitle": "Just a preview",
       "exampleBody": "Newsletter sign-ups aren't available yet: nothing is sent here, and your email address was not stored."
+    },
+    "events": {
+      "showAll": "Show all {count} dates"
     }
   },
   "mediaKit": {
@@ -6157,8 +6160,8 @@
         "body": [
           "Tap “Add” and paste a link. Linkyo recognizes links from Spotify, YouTube, TikTok, Instagram and many more services and turns them into the right block. Several links at once work too.",
           "Or pick a block from the list: from link, text and image through video, music and events to product, project and contact & enquiry.",
-          "Upload photos as JPG, PNG or WebP up to 25 MB. One photo becomes an image; with several, Linkyo first asks whether they should become a gallery or a project.",
-          "A ticket link does not say when and where: enter the date and the city, and the show appears on your page.",
+          "Upload photos as JPG, PNG or WebP up to 25 MB. One photo becomes an image; with several, Linkyo first asks whether they should become a gallery or a project. A gallery holds up to {galleryPhotos} photos.",
+          "A ticket link does not say when and where: enter the date and the city, and the show appears on your page. An events block holds up to {eventDates} dates; your page shows the first {datesShown} and the rest on a tap.",
           "Under “Page” you reorder, edit and delete your blocks. “Undo” takes a change back."
         ]
       },

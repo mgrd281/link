@@ -9,6 +9,7 @@ import { defaultTheme, loadSamplePage } from "@/features/directions/load";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { portfolioSample, portfolioSampleLong } from "@/features/directions/poster/sample";
+import { longListsSample } from "@/features/directions/poster/sample-long-lists";
 import { isCreatorPreset } from "@/features/directions/preset";
 import { documentsView } from "@/features/documents/view";
 import { APPLICATION_SLUGS, applicationSample, withLongValues, withoutContact, withPortrait } from "@/features/previews/application-sample";
@@ -42,6 +43,8 @@ interface RouteProps {
  * hero leads with "Anschreiben lesen" (the layout a page without contact lines has);
  * `?page=application-long` the same page with a 40-character e-mail address and a long fact, for the
  * reflow checks (withLongValues); `?page=application-portrait` with a drawn still beside About's facts.
+ * `?page=long-lists` (Poster only) shows the sample with both blocks full: 100 dates over ten months and a
+ * gallery of 50 photos (ADR 0096, features/directions/poster/sample-long-lists.ts), no account needed.
  */
 async function resolveRoute({ params, searchParams }: RouteProps) {
   const { locale, direction } = await params;
@@ -50,6 +53,7 @@ async function resolveRoute({ params, searchParams }: RouteProps) {
   const portfolio = direction === "poster" && (sample === "portfolio" || sample === "portfolio-long");
   const application = direction === "poster" && ["application", "application-no-contact", "application-long", "application-portrait"].includes(sample ?? "");
   const language = locale === "ar" || locale === "en" ? locale : "de";
+  const longLists = direction === "poster" && sample === "long-lists";
   const page = application
     ? sample === "application-no-contact"
       ? withoutContact(applicationSample(language))
@@ -62,7 +66,9 @@ async function resolveRoute({ params, searchParams }: RouteProps) {
       ? sample === "portfolio-long"
         ? portfolioSampleLong(locale)
         : portfolioSample(locale)
-      : await loadSamplePage(locale, direction);
+      : longLists
+        ? longListsSample(await loadSamplePage(locale, "poster"), locale)
+        : await loadSamplePage(locale, direction);
   const look = isTemplate(template) ? { template } : isCreatorPreset(preset) ? { preset } : defaultTheme(direction, page);
   const config = portfolio && isProjectsStyle(projects) ? { ...look, projects } : look;
   const theme = resolveCreatorTheme(isThemeMode(mode) ? { ...config, mode } : config, { rtlScript: locale === "ar" });

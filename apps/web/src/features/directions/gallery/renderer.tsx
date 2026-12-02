@@ -184,8 +184,8 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
         <section aria-label={block.title} className="grid gap-2">
           {block.title ? <SectionTitle>{block.title}</SectionTitle> : null}
           <ol className={cn(card, "divide-y divide-creator-line")}>
-            {block.items.map((event) => (
-              <li key={event.date + event.city} className="flex items-center gap-4 px-4 py-3">
+            {block.items.map((event, index) => (
+              <li key={String(index)} className="flex items-center gap-4 px-4 py-3">
                 <div className="grid w-12 shrink-0 justify-items-center leading-none">
                   <span className="text-caption font-medium text-creator-fg-muted uppercase">{f.date(event.date, { month: "short" })}</span>
                   <span className="font-creator-display text-h2" style={{ fontWeight: "var(--creator-display-weight)" }}>
@@ -317,8 +317,8 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
     case "gallery":
       return (
         <ul className="grid grid-cols-2 gap-2">
-          {block.images.map((image) => (
-            <li key={image.src} className="relative aspect-square overflow-hidden rounded-md">
+          {block.images.map((image, index) => (
+            <li key={`${String(index)}:${image.src}`} className="relative aspect-square overflow-hidden rounded-md">
               <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.half} />
             </li>
           ))}

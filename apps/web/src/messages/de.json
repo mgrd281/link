@@ -610,6 +610,9 @@
     "newsletter": {
       "exampleTitle": "Nur eine Vorschau",
       "exampleBody": "Newsletter-Anmeldungen gibt es noch nicht: Hier wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
+    },
+    "events": {
+      "showAll": "Alle {count} Termine zeigen"
     }
   },
   "mediaKit": {
@@ -6157,8 +6160,8 @@
         "body": [
           "Tipp auf „Hinzufügen“ und füg einen Link ein. Linkyo erkennt Links von Spotify, YouTube, TikTok, Instagram und vielen weiteren Diensten und macht daraus den passenden Block. Mehrere Links auf einmal gehen auch.",
           "Oder wähl einen Block aus der Liste: von Link, Text und Bild über Video, Musik und Events bis zu Produkt, Projekt und Kontakt & Anfrage.",
-          "Fotos lädst du als JPG, PNG oder WebP bis 25 MB hoch. Ein Foto wird ein Bild; bei mehreren fragt Linkyo zuerst, ob sie eine Galerie oder ein Projekt werden sollen.",
-          "Ein Ticket-Link sagt nicht, wann und wo: Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite.",
+          "Fotos lädst du als JPG, PNG oder WebP bis 25 MB hoch. Ein Foto wird ein Bild; bei mehreren fragt Linkyo zuerst, ob sie eine Galerie oder ein Projekt werden sollen. Eine Galerie fasst bis zu {galleryPhotos} Fotos.",
+          "Ein Ticket-Link sagt nicht, wann und wo: Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite. Ein Events-Block fasst bis zu {eventDates} Termine; deine Seite zeigt die ersten {datesShown}, alle weiteren nach einem Tipp.",
           "Unter „Seite“ ordnest, bearbeitest und löschst du deine Blöcke. Eine Änderung nimmst du mit „Rückgängig“ zurück."
         ]
       },

@@ -787,8 +787,11 @@ export function DeskGallery({ block, label }: { block: BlockOf<"gallery">; label
       <div data-rail-group className="grid min-w-0 gap-3">
         <div role="region" aria-label={label} tabIndex={0} data-rail-track className={frame}>
           <ul className="flex gap-3 px-creator-gutter @prose:px-0">
-            {block.images.map((image) => (
-              <li key={image.src} className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5 @work:w-[calc((100%-3*var(--spacing-3))/4.25)]">
+            {block.images.map((image, index) => (
+              <li
+                key={`${String(index)}:${image.src}`}
+                className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5 @work:w-[calc((100%-3*var(--spacing-3))/4.25)]"
+              >
                 <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={deskRow(4, "3", mediaSizes.gallery)} />
               </li>
             ))}
@@ -805,7 +808,7 @@ export function DeskGallery({ block, label }: { block: BlockOf<"gallery">; label
           const lead = plan.lead && index === 0;
           return (
             <li
-              key={image.src}
+              key={`${String(index)}:${image.src}`}
               className={cn("relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5 @work:w-auto", lead && "@work:col-span-2 @work:row-span-2 @work:aspect-auto")}
             >
               <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={lead ? deskSizes.bentoLead : plan.lead ? deskSizes.bentoTile : deskRow(plan.columns, "2", mediaSizes.gallery)} />

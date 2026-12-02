@@ -250,8 +250,8 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
             {block.title ?? t("upcoming")}
           </span>
           <ol className="grid gap-2">
-            {next.map((event) => (
-              <li key={event.date + event.city}>
+            {next.map((event, index) => (
+              <li key={String(index)}>
                 <a
                   href={event.url}
                   className="flex items-center gap-3 rounded-lg bg-creator-surface-2 p-2 pe-3 transition-colors duration-micro hover:text-creator-accent-text focus-visible:focus-ring"
@@ -359,8 +359,8 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
     case "gallery":
       return (
         <Tile size={size} className="grid grid-cols-2 gap-1 p-1">
-          {block.images.slice(0, 4).map((image) => (
-            <span key={image.src} className="relative aspect-square overflow-hidden rounded-lg">
+          {block.images.slice(0, 4).map((image, index) => (
+            <span key={`${String(index)}:${image.src}`} className="relative aspect-square overflow-hidden rounded-lg">
               <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.third} />
             </span>
           ))}
