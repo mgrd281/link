@@ -36,7 +36,43 @@ export interface Site {
   /** Set when the Linkyo team prepared this page before sign-up; `seen` once the welcome is dismissed. */
   prepared?: { at: string; seen?: boolean } | undefined;
   updatedAt: string;
+  /**
+   * Present while manual publishing is on (ADR 0098). Only `publish()`, `setManualPublishing()` and a release
+   * refresh change it: `updateSite` keeps it whatever its callback returns (re-attached after the no-op check).
+   */
+  release?: Release | undefined;
 }
+
+/**
+ * What visitors see while manual publishing is on (ADR 0098), taken when it was switched on or last published. The
+ * code calls it a release, never a draft: the editor's working copy is `Site.page`/`Site.theme`.
+ */
+export interface Release {
+  /** The page as published, without the live settings (`profile.visibility`, `profile.mediaKit`). */
+  page: Page;
+  theme: CreatorThemeConfig;
+  /** ISO time of the last publish (or of switching on). */
+  publishedAt: string;
+}
+
+/** Why publishing, or switching manual publishing on or off, did not happen (ADR 0098). */
+export type PublishError =
+  /** The page changed elsewhere (another tab, the iPhone app): the newer version is loaded and nothing was published. */
+  | "stale"
+  /** Manual publishing is off (switched off elsewhere): there is nothing to publish. */
+  | "notManual"
+  /** The account has not finished the welcome flow yet. */
+  | "notReady"
+  /** The team suspended the account. */
+  | "suspended"
+  | "tooManyRequests"
+  /** This build or this database does not have manual publishing (yet): the controls hide for the session. */
+  | "unavailable"
+  /** The server could not be reached or answered with an error: trying again may help. */
+  | "serverError";
+
+/** `publishedAt` is the release's time after a start or a publish, and null after switching off. */
+export type PublishResult = { ok: true; publishedAt: string | null } | { ok: false; error: PublishError };
 
 export interface DeviceInfo {
   type: "mobile" | "tablet" | "desktop";
@@ -91,6 +127,11 @@ export type AccountSnapshot =
       revision?: number | undefined;
       /** Real accounts: how many saves were refused because the page had changed elsewhere (another tab, the iPhone app). */
       conflicts?: number | undefined;
+      /**
+       * Real accounts: "unavailable" when this database has no manual publishing yet (ADR 0098: the published copy
+       * could not be read, or the publish route answered so). Every publishing control hides for the session.
+       */
+      publishing?: "unavailable" | undefined;
     };
 
 export type AuthError =

@@ -6,6 +6,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 
 import { uploadDataUrl } from "@/features/app/media-upload";
 import type { ReferralOverview, VerificationResult } from "@/features/referrals/types";
+import { canonical } from "@/lib/canonical-json";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { fromJson, toJson } from "@/lib/supabase/json";
@@ -117,19 +118,6 @@ const localeOf = (site: Site | null) => site?.page.profile.locale ?? "de";
 const tooLarge = (error: { code?: string; message?: string }) => error.code === "23514" && (error.message ?? "").includes("site_size");
 
 type SiteContent = ReturnType<typeof toRow>;
-
-/** A JSON value in one fixed spelling: keys sorted (Postgres hands `jsonb` back in its own key order). */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (value !== null && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    const keys = Object.keys(record)
-      .filter((key) => record[key] !== undefined)
-      .sort();
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`).join(",")}}`;
-  }
-  return value === undefined ? "null" : JSON.stringify(value);
-}
 
 /**
  * What a version of the page holds, without what the server owns: `sites_guard` writes the badge and

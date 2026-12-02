@@ -3,9 +3,20 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { analyticsEnabled } from "./flags";
+import { analyticsEnabled, readManualPublishing } from "./flags";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
+
+describe("the manual publishing flag", () => {
+  it("is always on in the demo (no real accounts), whatever the variable says", () => {
+    for (const value of [undefined, "", "0", "1", "on"]) expect(readManualPublishing(value, false), JSON.stringify(value)).toBe(true);
+  });
+
+  it("is on with real accounts only for exactly \"1\" (the migration is on the database)", () => {
+    expect(readManualPublishing("1", true)).toBe(true);
+    for (const value of [undefined, "", "0", "true", "on", "yes", " 1", "1 "]) expect(readManualPublishing(value, true), JSON.stringify(value)).toBe(false);
+  });
+});
 
 describe("the analytics switch", () => {
   afterEach(() => vi.unstubAllEnvs());
