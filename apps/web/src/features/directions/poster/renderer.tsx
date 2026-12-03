@@ -892,7 +892,7 @@ function PosterItemBody({ item, linkStyle, surface, label, nested, gallery, feat
     case "apps":
       return <AppList apps={item.blocks} surface={surface} heading={nested ? "h3" : "h2"} />;
     case "rows":
-      return <RowGroup blocks={item.blocks} surface={surface} label={label} />;
+      return <RowGroup blocks={item.blocks} surface={surface} label={label} now={portfolio.now} />;
     case "block":
       return (
         <PosterBlock block={item.block} linkStyle={linkStyle} surface={surface} heading={nested ? "h3" : "h2"} gallery={gallery} featured={featured} portfolio={portfolio} preview={preview} />
@@ -945,7 +945,7 @@ function PosterBlock({
   }
   switch (block.type) {
     case "music":
-      return <FeaturedRelease block={block} surface={surface} heading={heading} />;
+      return <FeaturedRelease block={block} surface={surface} heading={heading} now={portfolio.now} />;
     case "card": {
       const product = portfolio.sales.get(block.id);
       return <FeaturedCard block={block} surface={surface} {...(portfolio.desk ? { desk: true } : {})} {...(product ? { product } : {})} />;
