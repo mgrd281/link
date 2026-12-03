@@ -613,6 +613,11 @@
     },
     "events": {
       "showAll": "Alle {count} Termine zeigen"
+    },
+    "desktopQr": {
+      "title": "Diese Seite auf dem Handy",
+      "hint": "Mit der Handykamera scannen",
+      "label": "QR-Code zu {address}"
     }
   },
   "mediaKit": {

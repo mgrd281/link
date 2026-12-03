@@ -23,6 +23,9 @@ const CREATOR_ISLANDS = [
   // A long date list's fold is drawn on the server, its words with it (ADR 0096): the month tabs' island
   // reads only `creator.allDates` and `creator.filterMonths`.
   "!creator.events",
+  // The QR code of the page on computers is drawn on the server, its words with it (ADR 0101): no island reads
+  // them, so creator pages ship none of them. The dashboard's previews get them from their routes.
+  "!creator.desktopQr",
 ] as const;
 
 /**

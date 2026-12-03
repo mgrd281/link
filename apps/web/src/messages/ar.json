@@ -613,6 +613,11 @@
     },
     "events": {
       "showAll": "عرض كل المواعيد ({count})"
+    },
+    "desktopQr": {
+      "title": "هذه الصفحة على هاتفك",
+      "hint": "امسح الرمز بكاميرا هاتفك",
+      "label": "رمز QR للعنوان {address}"
     }
   },
   "mediaKit": {

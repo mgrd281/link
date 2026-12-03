@@ -613,6 +613,11 @@
     },
     "events": {
       "showAll": "Show all {count} dates"
+    },
+    "desktopQr": {
+      "title": "This page on your phone",
+      "hint": "Scan with your phone's camera",
+      "label": "QR code for {address}"
     }
   },
   "mediaKit": {
