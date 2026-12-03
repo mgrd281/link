@@ -7,12 +7,12 @@ import { canvasDesktop } from "@/features/directions/poster/desk";
 
 /**
  * What the dashboard's QR codes of the owner's page hold (ADR 0101, spec §2.6). The creator domain is read once, when
- * page-url.ts loads (Next inlines it at build), so each mode loads the modules afresh.
+ * desktop-qr-url.ts and page-url.ts load (Next inlines it at build), so each mode loads the modules afresh.
  */
 const load = async (domain?: string) => {
   vi.resetModules();
   vi.stubEnv("NEXT_PUBLIC_CREATOR_DOMAIN", domain ?? "");
-  return { ...(await import("./desktop-qr-owner")), ...(await import("@/lib/page-url")) };
+  return { ...(await import("./desktop-qr-owner")), ...(await import("@/lib/desktop-qr-url")), ...(await import("@/lib/page-url")) };
 };
 
 afterEach(() => {

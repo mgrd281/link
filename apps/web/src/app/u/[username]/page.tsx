@@ -16,7 +16,8 @@ import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { documentsView } from "@/features/documents/view";
 import { kitFooterLink } from "@/features/media-kit/entry";
 import { creatorCardImage } from "@/features/share/og-meta";
-import { desktopQrUrl, pageAddress, pageUrl } from "@/lib/page-url";
+import { desktopQrUrl } from "@/lib/desktop-qr-url";
+import { pageAddress, pageUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
 
 interface Props {

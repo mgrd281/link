@@ -11,7 +11,8 @@ import { loadPublicPage } from "@/features/creator/public-page";
 import { findProject, isAiProject, ProjectPage } from "@/features/directions/poster/project-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { kitFooterLink } from "@/features/media-kit/entry";
-import { desktopQrUrl, projectUrl } from "@/lib/page-url";
+import { desktopQrUrl } from "@/lib/desktop-qr-url";
+import { projectUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
 
 interface Props {

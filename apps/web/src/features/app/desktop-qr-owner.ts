@@ -4,7 +4,7 @@ import type { DrawnLayout } from "@linkyo/tokens/creator";
 
 import { desktopQrFit, desktopQrShown, type DesktopQrFit } from "@/features/creator/desktop-qr";
 import type { Locale } from "@/i18n/routing";
-import { desktopQrBase } from "@/lib/page-url";
+import { desktopQrBase } from "@/lib/desktop-qr-url";
 
 import { blockHiddenIn, pageHiddenIn, type MyModeration } from "./moderation-state";
 
