@@ -3,8 +3,8 @@
 import { hasImage } from "@linkyo/blocks/rules";
 import { SEARCH_DESCRIPTION_MAX, SEARCH_TITLE_MAX, type Visibility } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Avatar, Icon, Switch } from "@linkyo/ui";
-import { CirclePause, Search, type LucideIcon } from "lucide-react";
+import { Avatar, Icon } from "@linkyo/ui";
+import { CirclePause, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -13,16 +13,17 @@ import { refreshPublicPage } from "@/features/creator/refresh";
 import { searchTexts } from "@/features/creator/visibility";
 import { themeStyle } from "@/features/creator/theme";
 import { plainImageSrc } from "@/features/directions/shared/media";
-import { haptic } from "@/lib/haptics";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 
 import { TextArea, TextInput } from "../form";
-import { FieldGroup, ListGroup, Tile } from "../list";
+import { FieldGroup, ListGroup } from "../list";
 import { ManualSwitch } from "../publishing/manual-switch";
 import { usePublishing } from "../publishing/publishing-context";
 import { SETTINGS_HREF } from "../routes";
 import { ColumnGroups, Screen } from "../screen";
 import { useSite } from "../site-context";
+
+import { SwitchListRow } from "./switch-list-row";
 
 /**
  * The settings as they are stored: only what differs from the default (a pause, search engines off,
@@ -62,56 +63,6 @@ function useRefreshWhenSaved(): () => void {
   return () => {
     waiting.current = true;
   };
-}
-
-/**
- * A row of the grouped list with a switch: the tile, the label and what it does, then the switch. Shared with
- * the media kit's editor (ADR 0095), whose switches belong to the same kind of list. `id` names the switch, so
- * a message elsewhere can lead to it. `busy`: what the switch started is still on its way (manual publishing,
- * ADR 0098); it says so (`aria-disabled`, never `disabled`, so focus stays) and a press does nothing.
- */
-export function SwitchListRow({
-  icon,
-  label,
-  description,
-  checked,
-  onChecked,
-  id: given,
-  busy = false,
-}: {
-  icon: LucideIcon;
-  label: string;
-  description: ReactNode;
-  checked: boolean;
-  onChecked: (checked: boolean) => void;
-  id?: string | undefined;
-  busy?: boolean | undefined;
-}) {
-  const auto = useId();
-  const id = given ?? auto;
-  return (
-    <li className="relative flex items-start gap-4 px-4 py-3 not-first:before:absolute not-first:before:start-16 not-first:before:end-0 not-first:before:top-0 not-first:before:border-t not-first:before:border-line">
-      <Tile icon={icon} />
-      <label htmlFor={id} className="grid min-w-0 flex-1 gap-0.5">
-        <span className="text-body leading-snug">{label}</span>
-        <span id={`${id}-description`} className="text-small text-pretty text-fg-secondary">
-          {description}
-        </span>
-      </label>
-      <Switch
-        id={id}
-        aria-describedby={`${id}-description`}
-        aria-disabled={busy ? true : undefined}
-        className={busy ? "opacity-disabled" : undefined}
-        checked={checked}
-        onCheckedChange={(value) => {
-          if (busy) return;
-          haptic();
-          onChecked(value);
-        }}
-      />
-    </li>
-  );
 }
 
 /** One preview with its small heading; a picture of what others will show, not a control. Each note is a line under it. */

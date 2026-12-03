@@ -17,7 +17,7 @@ import { newBlockId } from "../blocks";
 import { legalStatus } from "../legal";
 import { ListGroup, ListRow, Tile } from "../list";
 import { NAV_ANCHORS } from "../routes";
-import { SwitchListRow } from "../settings/visibility-screen";
+import { SwitchListRow } from "../settings/switch-list-row";
 import { CopyLinkButton, QrButton, ShareToolRow, useShareLink } from "../share-tools";
 import { useSite } from "../site-context";
 

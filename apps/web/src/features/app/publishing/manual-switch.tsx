@@ -10,7 +10,7 @@ import { articleListed, HELP_ARTICLES } from "@/features/help/articles";
 import { HelpLink } from "../help-link";
 import { ListGroup } from "../list";
 import { HELP_SWITCHES } from "../routes";
-import { SwitchListRow } from "../settings/visibility-screen";
+import { SwitchListRow } from "../settings/switch-list-row";
 import { useSite } from "../site-context";
 import { rememberIntroDone } from "./publishing-intro";
 import { usePublishedDate, usePublishing } from "./publishing-context";
