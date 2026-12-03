@@ -19,6 +19,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG = [
+  { date: "2026-12-03", key: "pastEvents", href: "/hilfe" },
   { date: "2026-11-25", key: "statistics", href: "/sicherheit", when: "statistics" },
   { date: "2026-11-25", key: "polish" },
   { date: "2026-11-24", key: "portfolioTemplates", href: "/portfolio" },

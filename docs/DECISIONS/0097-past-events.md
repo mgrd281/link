@@ -1,0 +1,179 @@
+# 0097 — Past event dates leave the page by themselves
+
+**Status.** Accepted (2026-12-03). Built in eight slices (`0f3fdd8` to the end-to-end and documentation commits of the
+last one). Builds on [0008](0008-public-page-rendering.md) (budgets), [0066](0066-selling-in-germany.md) (what a plan
+includes, unchanged), [0067](0067-going-live.md) (blocks filtered twice, ISR on `/u`), [0087](0087-app-mode.md)
+(`?edit=` opens a block's sheet) and [0096](0096-bigger-galleries-and-date-lists.md) (100 dates, folded rows, Sort by
+date).
+
+**Context.**
+
+- An events block kept every show on the page until its owner removed it. A creator who toured in spring still
+  showed spring's dates, with their ticket buttons, in autumn.
+- Creators coming from other link-in-bio products expect past dates to go by themselves (the feature's research; not
+  checked again here).
+- What makes it hard:
+  - Linkyo stores no venue time zone, and a show's optional time names no instant without one;
+  - creator pages are cached (ISR: 60 s on `/u`, 300 s on `/p`), so "now" is the moment of the last render;
+  - the examples, the `/directions` sample and the prototype dashboards carry fictional dates that would all run out;
+  - a section title over nothing but past shows would be left as a heading without content;
+  - the creator must not lose the shows: they reuse them for the next tour.
+
+## Decisions
+
+### 1. The rule
+
+- A show has **ended** once its date is over everywhere on Earth: 36 hours after the date's UTC midnight (the end of
+  that day in UTC−12). In numbers: `ended ⇔ now ≥ Date.UTC(date) + 36 h`, `EVENT_END_HOURS = 36`.
+- The optional `time` is ignored; no venue time zone is stored or guessed from the city.
+- A string that is not a real `YYYY-MM-DD` day has not ended.
+- The first open day is the UTC date of `now − 12 h`.
+- This is the one exception to "today is Europe/Berlin" (skill `linkyo-supabase`): a 20:00 show in New York on 5 Dec
+  starts at 02:00 Berlin on 6 Dec and must not vanish before doors.
+- The cost: a show in Berlin stays on the page, with its ticket button, until 13:00 the next day (14:00 in summer).
+  The dashboard says when it leaves ("Verschwindet heute um 13:00", `app.fields.dateLeavesAt`), and the help article
+  names the Central European times.
+- **Owner decision OD-1.** The options were everywhere on Earth (AoE), end of day Europe/Berlin and end of day in the
+  venue's zone. Recorded here as the build plan's recommended answer, AoE (`build/PLAN.md`, OD-1, 2026-12-02); the
+  owner's own confirmation and its date are to be added to this line. A per-show IANA time zone is the named
+  follow-up (with Ticketmaster, which sends one); a show with a zone would then end at the end of its local day.
+
+### 2. One implementation
+
+- `@linkyo/blocks/events`, Zod-free and published only under that path (never from the package index):
+  `eventDayEnd`, `eventEnded`, `firstOpenDay`, `upcomingShows`, `endedShowCount`, `withUpcomingShows` (the same
+  object when nothing ended) and `blocksShownNow`.
+- `blocksShownNow` drops inactive and scheduled-out blocks, events blocks without an upcoming show, and a header whose
+  section held only such blocks (decision 3).
+- Every renderer (Poster, Gallery, Stage, Mosaic) and `filterPublic` read blocks through `blocksShownNow`; no renderer
+  tests `item.date` itself and none uses `isBlockActive` alone.
+- A route computes one `now` and passes it to the sample loader and to the renderer, so the two always agree. Client
+  components that are server-rendered (the prototype dashboards) receive it as an ISO string prop, so hydration draws
+  the same rows.
+- The tests run every case under UTC, Pacific/Kiritimati and America/Adak; no local-time API is used in the rule.
+- SQL has the same instant in `event_day_end(day)`; `event-end-sql.test.ts` compares the newest migration that
+  defines it with `EVENT_END_HOURS`.
+
+### 3. Nothing left
+
+- An events block without an upcoming show is not rendered. If it had its own title, its whole section is gone.
+- A header whose section held nothing but such blocks goes with it (no heading without content).
+- A header with its own section action (`header.action`, [0094](0094-creator-page-conversion.md)) counts as content
+  and stays, with its button.
+- A header left empty by its owner stays (the creator just added it).
+- Newsletter blocks are dropped first on real accounts, so a header is judged on what visitors really get.
+- The dashboard says so on the header's row (`app.shows.headerShowsPast`, decision 5).
+- Accepted side effect: when a titled events block leaves, untitled blocks after it join the section before it,
+  exactly as they do when a titled block is switched off or scheduled out.
+- No "no upcoming shows" placeholder is drawn; an events block without any show cannot be saved (`min(1)`).
+
+### 4. Not in SQL
+
+- `public_page()` keeps returning stored shows: ended shows are not restricted content.
+- The "filtered twice" rule of [0067](0067-going-live.md) stays for access (hidden, scheduled, moderated);
+  presentation stays in TypeScript, where the header rule can see the section.
+- Revisit if a non-web consumer of `public_page` appears.
+
+### 5. Stored, never deleted by Linkyo
+
+- Past shows stay in `sites.page` until the creator removes them or deletes the account.
+- The Page list marks them: "1 show over" / "All shows over" on the events row (`app.shows.showsPast`,
+  `showsAllPast`), and "Not on your page: all shows over" on a header that left (`headerShowsPast`, outlined). The
+  row's summary names the cities of upcoming shows (all of them once none is upcoming).
+- The events sheet:
+  - a note (`pastShowsNote`, or `allShowsPastNote` when every show has ended);
+  - "Remove past shows" in one tap, shown while some but not all have ended (a block keeps one show); it is
+    announced in a status line and hands focus to "Add show";
+  - a "Past" badge on each ended show's row;
+  - "Copy as a new show" on an ended show: the copy is added at the end, opens at its date and starts without date and
+    ticket link (D11: a past event's ticket page never goes out with a new date; Save asks for both);
+  - date hints: "This date has passed" (`datePast`), and for a show whose day is over in the browser's time zone but
+    which is still on the page, when it leaves (`dateLeavesAt`).
+- After a save that dispatched a change (`creating || dirty`, read before saving) of an events block with no upcoming
+  show, a toast says the block is not on the page (`savedAllPast`). It never says "saved"; a Save with nothing changed
+  says nothing.
+- Nothing is deleted automatically (D9).
+
+### 6. Freshness
+
+- ISR as before: 60 s on `/u`, 300 s on `/p`. New: `export const revalidate = 300` on `/[locale]/directions` and
+  `/[locale]/directions/[direction]/dashboard`, so they are no longer frozen at the deploy's date.
+- The one gap: a cached copy rendered before a show ended is served once to the first visitor after it went stale.
+- A daily refresh closes it: `/api/maintenance/refresh-pages`, scheduled `1 12 * * *` (12:01 UTC, right after every
+  show of the previous day has ended) in `apps/web/vercel.json`.
+  - GET (Vercel Cron) and POST (by hand); a bearer token equal to `MAINTENANCE_SECRET` or `CRON_SECRET`, each only
+    when set, compared in constant time over SHA-256 digests (`lib/server/maintenance.ts`, `maintenanceAllowed`).
+    Anything else: 404, empty body, `no-store`.
+  - It drops the example pages and the `/directions` routes as pages, then pages through `pages_due_refresh(since,
+    until, after)` over the last 26 hours, 1000 names at a time after the last name, within a 45-second budget
+    (`capped: true`), and drops one `/u/<name>` per valid address.
+  - `pages_due_refresh` returns active, onboarded pages whose show ended or whose block schedule turned in the
+    window (at most 7 days); security definer, executable by the service role only.
+  - A database without the function answers 200 with `creators: "skipped"`; any other error 500. Demo mode skips the
+    database (`pages: 0`).
+  - Answer: `200 { ok: true, pages, capped }`, `no-store`. Usernames are not logged.
+- Inert until the secret is set: without `CRON_SECRET` on Vercel the cron call answers 404 daily (harmless), and pages
+  are still correct after their next re-render.
+- Migration `supabase/migrations/20261203100000_past_events.sql` (three functions, nothing else). Nothing is applied to
+  the hosted project; it joins the go-live order in `docs/SUPABASE_SETUP.md`.
+
+### 7. Fictional dates roll
+
+- `features/examples/rolling-dates.ts` moves each events block of a fictional page by the fewest whole units that
+  bring its earliest show to a day that has not ended, every show of the block by the same amount (order, time and
+  status kept; the same objects when nothing moves).
+- **D5, recorded:** whole **weeks** for the gallery examples, the journalist and the Laufbahn applicants
+  (`previewPage(slug, locale, now)`), so every weekday stays true; whole **months** for the `/directions` sample and
+  its long-lists prototype (`loadSamplePage(locale, direction?, now)`), so its month tabs stay as authored.
+- Real people's pages (Elijah, hand-made, prepared and concept pages) never roll.
+- Event titles and show names in samples carry no year, relative time, holiday or season; the month-rolled sample
+  also no weekday. `rolling-dates.test.ts` guards it in de, en and ar. Nine examples were retitled for it.
+
+### 8. Free for every plan
+
+No gate and no UI for one. It is a correctness rule of the events block, which is free; `pricing.ts` is unchanged. The
+claim lives in the story step and the help article.
+
+### 9. Budgets
+
+Planned: creator page code unchanged (the rule runs in server modules; `events-island.tsx` is untouched and receives
+rows already trimmed), `/app` first load within +1.8 KB gzip, Home `/de` HTML from 55,074 B by about one clause per
+language.
+
+| Route | Before | After | Budget |
+|---|---|---|---|
+| `/u/[username]` page code | to be filled by the gate | to be filled by the gate | 35 KB |
+| `/[locale]/p/[slug]` page code | to be filled by the gate | to be filled by the gate | 35 KB |
+| `/[locale]/app` first load | to be filled by the gate | to be filled by the gate | 350 KB |
+| `/de` HTML | to be filled by the gate | to be filled by the gate | 60 KB |
+
+### 10. Consequences
+
+- Goldens changed once, on purpose: `markup-golden.json` (the `<time>` date chip and the `data-events` wrapper, the 51
+  `music/<template>/<locale>` entries for the renamed open-air show, and the example and preview entries of the nine
+  retitled examples). The golden and `block-marks.test.ts` pass a fixed `now`.
+- Picture baselines: `portfolio-baseline.review.spec.ts` masks `[data-events] time` (show dates roll forward with the
+  calendar) and `[data-events] div:has(> [role=tablist])` (the month tabs follow the rolled dates; the tab list's
+  scroller row is full width and of a fixed height, so the mask's box does not move when the month words change
+  width).
+- Tests pass an explicit `now` (unit) or compute dates from the clock (e2e, `dayFromNow`). No literal show date stays
+  in `apps/web/e2e`: `grep -rnE '"20[0-9]{2}-[0-9]{2}-[0-9]{2}"|Date.UTC\(20' apps/web/e2e` lists only the media
+  kit's `asOf` dates. The long-lists spec mirrors the sample's month roll with a local helper.
+- `e2e/past-events-app.spec.ts` covers the dashboard (both projects, axe in en and ar, light and dark), the fictional
+  routes, and with `@real` a seeded page and the refresh route.
+- The same route is the place for the release countdown's refresh (its own daily entry `5 23 * * *`, added by that
+  feature), and `maintenanceAllowed` is shared with the later scheduled jobs.
+- Named follow-ups: a per-show time zone, an end date for multi-day shows (D7), sorting upcoming shows by date (D6), a
+  Home nudge when every show has ended (D10).
+
+### 11. Scheduled jobs and the Vercel plan
+
+- The plan is not recorded elsewhere in the repository; until the founder confirms Pro it is treated as **Hobby**
+  (`PLAN = "hobby"` in `vercel-crons.test.ts`).
+- On Hobby every `crons` entry must run at most once a day, or Vercel fails the **deployment** (every feature's
+  deploy), not only the job; Hobby may also run a daily job anywhere within its hour, which only delays the drop.
+- `vercel-crons.test.ts` keeps every entry at most daily while `PLAN = "hobby"`, on a GET route behind
+  `maintenanceAllowed`. Sub-daily schedules wait for Pro (then the constant flips, with a note here) or run through
+  pg_cron.
+- `CRON_SECRET` (server only; it may equal `MAINTENANCE_SECRET`) is in the static guard's secrets and `.env.example`;
+  CI's real-mode steps use the dummy `local-cron`. Nothing is set on Vercel by this change.

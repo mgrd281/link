@@ -60,6 +60,21 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   (counters, the full note, folded rows, focus, Sort by date, 44 px rows on a phone), the Add sheet's capped picks
   and pasted ticket links, pictures prepared three at a time, and `@measure` (only with `MEASURE=1`). Its one `@real`
   case lives in `e2e/public-page-app.spec.ts` (50 Storage pictures and 100 dates).
+- **Past events (ADR 0097):** `e2e/past-events-app.spec.ts`, desktop and mobile: shows added through the Add sheet
+  (the page draws only the upcoming one, the row says "1 show over"), the events sheet (badge, note, date hint,
+  Remove past shows with its status line and focus, Copy as a new show), a block whose shows have all ended (the toast
+  only after a change, the rows' marks, section titles with and without an action), no ended
+  `[data-events] time[datetime]` on the Poster sample, the `/directions` overview, the prototype dashboard (no
+  hydration error) and an example per language, axe on the open sheet in en and ar, light and dark. Its `@real` cases
+  seed a page (only the upcoming show, no orphan title) and call `/api/maintenance/refresh-pages`: 404 without a
+  secret, 200 with `MAINTENANCE_SECRET` (POST) and with `CRON_SECRET` (GET, skipped while unset). Real-mode runs set
+  both as local dummies (`local-maint`, `local-cron`), as CI does.
+- **Dates in tests never expire.** Shows leave the page 36 h after their date's UTC midnight, so a literal show date
+  is a time bomb. Unit tests pass an explicit `now` (renderers, `blockSummary`, `blocksShownNow`, the golden and
+  `block-marks.test.ts` do); e2e specs compute dates from the clock (`dayFromNow(30)` for an upcoming show,
+  `dayFromNow(-3)` for an ended one). `grep -rnE '"20[0-9]{2}-[0-9]{2}-[0-9]{2}"|Date.UTC\(20' apps/web/e2e` must list
+  only the media kit's `asOf` dates. Sample pages roll their dates (weeks for examples, months for `/directions`):
+  a spec that reads the sample's months mirrors the roll (`long-lists-app.spec.ts`, `sampleMonthsRolled`).
 - **Several lanes at once (the 2026-12 build program).** Lane N uses `PORT=3100+N`, `MOCK_ANTHROPIC_PORT=55100+N`,
   `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N` and `MOCK_INSTAGRAM_PORT=55400+N`; the defaults stay
   for CI. The local Supabase stack is one per machine: wrap every `pnpm db:*` command and every `@real`/`@global` run
@@ -93,6 +108,12 @@ PORT=$PORT BASELINE_SET=s2 V8_BASELINE_DIR="$SCRATCH/s2-copy" PW_CHROMIUM_PATH=/
   that intends it; anything else is a defect.
 - `V8_BASELINE=write` stores a set. Write only into a new folder, from an integrated tree, never over a
   stored baseline; then add a `README.md` (tree, commit, runs) and `SHA256SUMS` next to the pictures.
+- **Masks for dates that roll (ADR 0097).** `MASKS` in the spec paints over `[data-events] time` (show dates roll
+  forward with the calendar) and `[data-events] div:has(> [role=tablist])` (the month tabs follow the rolled dates; the
+  tab list's scroller row is full width and of a fixed height, so the mask's box does not move when the month words
+  change width). A set written after ADR 0097 is written with these masks, and its `README.md` names them with these
+  reasons; a set written before them differs from a masked capture wherever a page draws shows, so compare such a set
+  only with the masks named as the cause.
 - Without `V8_BASELINE_DIR` every capture is skipped, so `pnpm review` is unaffected.
 - The `s2` and `s3` sets hold IntersectionObserver callbacks once a page is at rest at the top: a full-page
   capture itself made Laufbahn's app bar appear in one of two captures. The `v8` set is captured as it
@@ -164,6 +185,10 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
 - **Languages:** de, en and ar for every user-facing text, in `src/messages/*.json`.
 - **Accessibility:** WCAG 2.2 AA. Moving content can be paused, and reduced motion is respected.
 - **Decisions:** big decisions get an ADR in `docs/DECISIONS/` plus a row in its `README.md`.
+- **Scheduled jobs:** every `crons` entry in `apps/web/vercel.json` runs at most once a day while the Vercel plan is
+  Hobby (`PLAN = "hobby"` in `lib/server/vercel-crons.test.ts`, ADR 0097): a more frequent one fails every deployment.
+  Each entry calls a GET route behind `maintenanceAllowed` (`CRON_SECRET` or `MAINTENANCE_SECRET`); sub-daily work
+  goes through pg_cron. Never set `CRON_SECRET` or any other variable on Vercel from a session.
 
 ## Commit and push
 

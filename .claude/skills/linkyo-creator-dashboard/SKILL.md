@@ -245,6 +245,28 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - `e2e/long-lists-app.spec.ts` covers both editors, the Add sheet, a project's pictures (with every decode held, so
   exactly three wait at once), a dismissed picker, and axe on the open sheets.
 
+## Events: past shows (ADR 0097)
+
+- The rule is `@linkyo/blocks/events` (`eventEnded`, `upcomingShows`, `blocksShownNow`): a show has ended 36 h after its
+  date's UTC midnight. The editor reads it through `features/app/shows.ts` (`showsState`, `withoutEndedShows`,
+  `reusedShow`, `headersOffPage`, `leavesSoon`); never test `item.date` against "today" in a screen.
+- Page list (`editor-screen.tsx`): an events row carries `app.shows.showsPast` ("1 show over") or `showsAllPast`
+  right after "Hidden"; a header that `blocksShownNow` leaves out carries `headerShowsPast` on a line of its own,
+  outlined (a header with a section action never does). `EditorScreen` reads `now` once per render and computes
+  `headersOffPage` once (newsletters dropped first on real accounts, as `filterPublic` does). The row's summary is
+  `blockSummary(block, label, now)`: the cities of upcoming shows, all of them once none is upcoming.
+- The events sheet (`EventsFields` in `block-form.tsx`): the note (`pastShowsNote`, `allShowsPastNote`); "Remove past
+  shows" (tinted md, beside Sort by date, only while some but not all have ended), said in an sr-only status line,
+  focus to "Add show" (`Repeater` `addRef`); a "Past" badge per show (`itemBadge`); "Copy as a new show" on an ended
+  show (aria-label `reuseShowFor {name}`), which appends the show without date and ticket link and opens it at its
+  date (`fold.show`); date hints `datePast` and `dateLeavesAt` ("Leaves your page today at 13:00").
+- The toast `savedAllPast` (`edit-sheet.tsx`) comes only after a save that dispatched a change (`creating || dirty`,
+  read before saving) of an events block with no upcoming show; it never says "saved", and a Save with nothing changed
+  says nothing.
+- Nothing deletes a past show by itself: it stays in the page document until the creator removes it.
+- `e2e/past-events-app.spec.ts` covers the row marks, the sheet, Copy, the toast, the section titles and axe in en and
+  ar, light and dark; seed shows with dates computed from the clock (`dayFromNow`), never a literal date.
+
 ## A new block type: the silent places
 
 `blockIcon` (`features/directions/editor/ui.tsx`), `blockTitle` (`features/directions/editor/use-editor.ts`),

@@ -1054,7 +1054,7 @@
         },
         {
           "title": "Shows that sort themselves",
-          "body": "Add dates once. Visitors filter by month, sold-out shows grey out, the rest link straight to tickets."
+          "body": "Add dates once. Visitors filter by month, sold-out shows grey out, past ones leave by themselves, the rest link straight to tickets."
         },
         {
           "title": "One tap to every service",
@@ -6000,6 +6000,13 @@
       "lead": "What is new on the website, on the pages and in the dashboard, with dates. Newest changes first.",
       "more": "Read more",
       "entries": {
+        "pastEvents": {
+          "title": "Past dates leave your page by themselves",
+          "items": [
+            "A date stays on your page until its day has ended everywhere in the world, then it leaves by itself.",
+            "Under “Page”, past shows are marked; remove them in one tap or copy one as a new show."
+          ]
+        },
         "statistics": {
           "title": "Cookie-free analytics",
           "items": [
@@ -6196,6 +6203,7 @@
           "Or pick a block from the list: from link, text and image through video, music and events to product, project and contact & enquiry.",
           "Upload photos as JPG, PNG or WebP up to 25 MB. One photo becomes an image; with several, Linkyo first asks whether they should become a gallery or a project. A gallery holds up to {galleryPhotos} photos.",
           "A ticket link does not say when and where: enter the date and the city, and the show appears on your page. An events block holds up to {eventDates} dates; your page shows the first {datesShown} and the rest on a tap.",
+          "Linkyo clears past dates for you: a date stays on your page until its day has ended everywhere in the world, which in Central Europe is 1 pm the next day (2 pm in summer). Under “Page” it stays saved and marked “Past”, so you can remove it or copy it as a new show.",
           "Under “Page” you reorder, edit and delete your blocks. “Undo” takes a change back."
         ]
       },

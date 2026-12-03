@@ -130,6 +130,19 @@ and motion as layout options).
 - Look at both lists full on the sample: `/<locale>/directions/poster?page=long-lists&chrome=0`
   (`poster/sample-long-lists.ts`); `e2e/long-lists-app.spec.ts` measures it.
 
+## Past shows (ADR 0097)
+
+- Every renderer (Poster, Gallery, Stage, Mosaic, and any new direction) reads its blocks through `blocksShownNow(page.blocks,
+  now)` from `@linkyo/blocks/events`, never `isBlockActive` alone and never a test of `item.date` of its own: a show
+  leaves 36 h after its date's UTC midnight, an events block with nothing upcoming is not drawn, and a section title
+  over nothing else goes with it unless it carries its own action.
+- The renderer takes an optional `now` (`PosterRenderer`, `DirectionRenderer`, `PreviewPane`). A route computes one
+  `now` and passes it to the sample loader (`loadSamplePage`, `previewPage`) and to the renderer, so rolled dates and
+  trimming agree; a server-rendered client component (the prototype dashboards) gets it as an ISO string prop.
+- Markup the tests read: the date chip is `<time dateTime="YYYY-MM-DD">`, and `EventTabs` wraps every branch (island,
+  plain list, the long-lists fold) in one `<div data-events="">`. `events-island.tsx` receives rows already trimmed;
+  keep the rule out of it (the `/p` budget).
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

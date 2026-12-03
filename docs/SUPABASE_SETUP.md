@@ -78,6 +78,20 @@ Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 migration that production has is never edited again: changes go into a new migration. Then
 `pnpm db:test` can run against a branch or staging copy.
 
+Added since 2026-11-22 and **not applied to the hosted project yet**. At go-live they are applied in
+this order, after the eight above (the same way, one file at a time), with the founder's go-ahead:
+
+9. `20261123100400_review_fixes.sql` (fixes from the v7 review);
+10. `20261123100500_team_fixes.sql` (fixes from the team console review);
+11. `20261124100000_reserved_portfolio.sql` (reserved names for the portfolio, help and trust pages);
+12. `20261124100100_admin_money.sql` (team money and permissions, ADR 0073);
+13. `20261125100000_page_stats.sql` (cookie-free page statistics);
+14. `20261128100000_reports.sql` (notice and action, ADR 0092);
+15. `20261201100000_media_kit.sql` (the media kit's privacy and moderation, ADR 0095);
+16. `20261203100000_past_events.sql` (what the daily refresh needs, ADR 0097: `event_day_end`,
+    `block_turns_between`, `pages_due_refresh`; three functions, no table, `public_page()`
+    unchanged). Rollback: drop the three functions.
+
 ### Scheduled jobs (6)
 
 The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
@@ -111,6 +125,35 @@ unless `MAINTENANCE_SECRET` is set (server only, a long random value) and the re
 `Authorization: Bearer <MAINTENANCE_SECRET>`. Phase 1 has no scheduler for it: at go-live, add a
 daily Vercel Cron that calls it with the secret. Deleting an account removes its three folders at
 once and queues only what failed.
+
+### Daily refresh of creator pages (Vercel Cron)
+
+Past shows leave a creator page by themselves once their day is over everywhere on Earth, 36 hours
+after the date's UTC midnight ([ADR 0097](DECISIONS/0097-past-events.md)). The page applies the rule
+whenever it is rendered; a cached copy rendered before a show ended is served once more to the first
+visitor after it went stale. A daily job closes that gap:
+
+- **Route:** `/api/maintenance/refresh-pages` (GET for Vercel Cron, POST by hand). It drops the
+  cached example pages and `/directions` routes, then asks `pages_due_refresh(since, until, after)`
+  for the pages whose show ended or whose block schedule turned in the last 26 hours (1000 names at
+  a time, within 45 seconds) and drops one `/u/<name>` per page. Answer `200 { ok, pages, capped }`;
+  a database without the function answers 200 with `creators: "skipped"`.
+- **Schedule:** `apps/web/vercel.json` → `"crons": [{ "path": "/api/maintenance/refresh-pages",
+  "schedule": "1 12 * * *" }]`, daily at 12:01 UTC, right after every show of the day before has
+  ended. Only production deployments run crons; previews never do.
+- **Secret:** `CRON_SECRET` in the Vercel project (Production; server only, a long random value, it
+  may equal `MAINTENANCE_SECRET`). Vercel Cron sends it as `Authorization: Bearer <CRON_SECRET>`; a
+  manual call may use either secret. Without it the route answers 404 to everyone, so the job is
+  inert until the founder sets it; pages stay correct after their next re-render (60 s on `/u`).
+  Nothing in this repository sets it on Vercel.
+- **The Hobby cron rule:** the Vercel plan is treated as **Hobby** until the founder confirms Pro
+  (`PLAN = "hobby"` in `apps/web/src/lib/server/vercel-crons.test.ts`). On Hobby every `crons`
+  entry must run at most once a day, or Vercel fails the whole **deployment**, not only the job;
+  Hobby may also run a daily job at any minute of its hour. The test keeps every entry daily at
+  most, on a GET route that accepts `CRON_SECRET`. Anything more frequent goes through pg_cron, or
+  waits for Pro.
+- **Needs:** migration 16 (`20261203100000_past_events.sql`) on the hosted project, else the
+  creator part is skipped and only examples and `/directions` refresh.
 
 ### Other settings
 
