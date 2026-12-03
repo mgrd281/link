@@ -10,6 +10,7 @@ import { diffCount, releaseDiff } from "@/features/publishing/diff";
 
 import { ListGroup, ListRow } from "../list";
 import { Sheet } from "../sheet";
+import { usePublishActions } from "./actions";
 import { publishReturnTarget, useDiscardQuestion, usePublishedDate, usePublishing } from "./publishing-context";
 
 /**
@@ -28,6 +29,7 @@ export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   const tEdit = useTranslations("app.edit");
   const publishing = usePublishing();
   const question = useDiscardQuestion();
+  const actions = usePublishActions();
   const { site } = useSignedIn();
   const release = site.release;
   const diff = useMemo(() => (release ? releaseDiff(release, site.page, site.theme) : null), [release, site.page, site.theme]);
@@ -39,7 +41,7 @@ export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChan
 
   const confirm = () => {
     if (busy || nothing) return;
-    void publishing?.publish();
+    void actions?.publish();
   };
   const discard = () => {
     if (!busy) publishing?.discard();
@@ -128,7 +130,7 @@ export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChan
         description={t("discard.body", { date })}
         confirmLabel={t("discard.confirm")}
         cancelLabel={tEdit("cancel")}
-        onConfirm={() => question?.confirm()}
+        onConfirm={() => actions?.confirmDiscard()}
         initialFocus="cancel"
       />
     </>

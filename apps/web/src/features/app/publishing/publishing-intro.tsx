@@ -8,6 +8,7 @@ import { useAppMode } from "@/features/app-mode/use-app-mode";
 
 import { Panel } from "../screen";
 import { useSite } from "../site-context";
+import { usePublishActions } from "./actions";
 import { handOffFocus, usePublishing } from "./publishing-context";
 
 /**
@@ -63,6 +64,7 @@ export function PublishingIntro() {
   const titleId = useId();
   const app = useAppMode();
   const publishing = usePublishing();
+  const actions = usePublishActions();
   const { account, site } = useSite();
   const stored = useSyncExternalStore(
     subscribe,
@@ -79,9 +81,10 @@ export function PublishingIntro() {
     if (manual) rememberIntroDone(account.id);
   }, [manual, account.id]);
 
-  if (!publishing?.available || manual || stored || dismissed || app || !site.onboarded) return null;
+  if (!publishing?.available || !actions || manual || stored || dismissed || app || !site.onboarded) return null;
   if (publishing.busy && !turning) return null;
-  const { busy, setManual } = publishing;
+  const { busy } = publishing;
+  const { setManual } = actions;
   const turnOn = async () => {
     if (busy) return;
     setTurning(true);

@@ -12,6 +12,7 @@ import { ListGroup } from "../list";
 import { HELP_SWITCHES } from "../routes";
 import { SwitchListRow } from "../settings/switch-list-row";
 import { useSite } from "../site-context";
+import { usePublishActions } from "./actions";
 import { rememberIntroDone } from "./publishing-intro";
 import { usePublishedDate, usePublishing } from "./publishing-context";
 
@@ -33,13 +34,15 @@ export function ManualSwitch() {
   const t = useTranslations("app.publishing");
   const tEdit = useTranslations("app.edit");
   const publishing = usePublishing();
+  const actions = usePublishActions();
   const { account, site } = useSite();
   const date = usePublishedDate(publishing?.publishedAt ?? null);
   // The position asked for, until the store has answered.
   const [wanted, setWanted] = useState<boolean | null>(null);
   const [asking, setAsking] = useState(false);
-  if (!publishing?.available || !site.onboarded) return null;
-  const { manual, unpublished, busy, setManual } = publishing;
+  if (!publishing?.available || !actions || !site.onboarded) return null;
+  const { manual, unpublished, busy } = publishing;
+  const { setManual } = actions;
 
   const apply = async (on: boolean) => {
     setWanted(on);

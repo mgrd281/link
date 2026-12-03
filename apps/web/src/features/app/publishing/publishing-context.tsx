@@ -2,21 +2,19 @@
 
 import type { Page } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { toast } from "@linkyo/ui";
-import { usePathname, useRouter } from "next/navigation";
-import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { usePathname } from "next/navigation";
+import { useFormatter } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { accountStore, useAccount, useSignedIn } from "@/features/account/store";
 import type { PublishResult } from "@/features/account/types";
 import { refreshPublicPage } from "@/features/creator/refresh";
-import { discardDoc, hasUnpublished, hiddenReleased, MANUAL_FOR_NEW_ACCOUNTS, shownPage } from "@/features/publishing/release";
+import { hasUnpublished, hiddenReleased, MANUAL_FOR_NEW_ACCOUNTS, shownPage } from "@/features/publishing/release";
 import { manualPublishingEnabled } from "@/lib/flags";
 
 import { kitRefresher } from "../media-kit/use-kit-refresh";
-import { storeRevision, useSite, withSettings } from "../site-context";
+import { useSite } from "../site-context";
 import { browserTimeZone, publishedDateOptions } from "./dates";
-import { publishToastKind, type PublishToastKind } from "./outcome";
 import { PublishSheetLazy } from "./publish-sheet-lazy";
 
 /*
@@ -26,8 +24,21 @@ import { PublishSheetLazy } from "./publish-sheet-lazy";
  * control can appear in /admin.
  *
  * Everything shown comes from the store's snapshot: `unpublished` turns true once autosave has handed a change to the
- * store, and false once a publish or a saved discard reached it.
+ * store, and false once a publish or a saved discard reached it. What a publish, a discard and a switch do, with
+ * their toasts, is in actions.ts, which only the lazy sheet, Home's lazy offer and Settings' switch import: the
+ * provider, part of the dashboard's first load, keeps only what they share (`ops`).
  */
+
+/** What actions.ts shares with the provider (ADR 0098). Stable for the provider's life. */
+export interface PublishingOps {
+  /** Starts the one publishing operation at a time: false while another is on its way. `end` finishes it. */
+  begin: () => boolean;
+  end: () => void;
+  /** What is true when it is asked (a toast's action may run much later, maybe on another screen). */
+  now: () => { available: boolean; manual: boolean };
+  /** Closes the publish sheet. */
+  closeSheet: () => void;
+}
 
 export interface Publishing {
   /** The feature works here: the build has it, and the database answered (no PGRST200 fallback). */
@@ -42,23 +53,21 @@ export interface Publishing {
   busy: boolean;
   /** Opens the publish sheet. */
   openSheet: () => void;
-  publish: () => Promise<void>;
-  /** Asks first (ConfirmDialog), then replaces the working copy with what visitors see (one undo step). */
+  /** Asks first (ConfirmDialog); the yes replaces the working copy with what visitors see (actions.ts, one undo step). */
   discard: () => void;
-  setManual: (on: boolean) => Promise<void>;
   /** New accounts at the end of the welcome flow (D1): waits for pending link details, then switches on silently. */
   startByDefault: () => void;
   /** The page and theme visitors see now (`shownPage`), for the Live view. Null while off. */
   live: { page: Page; theme: CreatorThemeConfig } | null;
+  /** For actions.ts (publish, discard, switch). */
+  ops: PublishingOps;
 }
 
-/** The discard question, which lives in the publish sheet's chunk (publish-sheet.tsx). */
+/** The discard question, which lives in the publish sheet's chunk (publish-sheet.tsx; its yes is actions.ts). */
 export interface DiscardQuestion {
   /** The question is open. */
   asking: boolean;
   setAsking: (open: boolean) => void;
-  /** The creator said yes: the working copy goes back to what visitors see. */
-  confirm: () => void;
 }
 
 const PublishingContext = createContext<Publishing | null>(null);
@@ -126,15 +135,12 @@ export function useHideRefresh(): void {
 const failed = (): PublishResult => ({ ok: false, error: "serverError" });
 
 export function PublishingProvider({ children }: { children: ReactNode }) {
-  const t = useTranslations("app");
-  // Next's own router and path, not the localized ones of @/i18n/navigation: this provider is part of every module
-  // that renders the editor (site-context), and those load in Node for their unit tests, where next-intl's
-  // navigation cannot. The path only has to change; the address carries the language itself (localePrefix "always").
-  const router = useRouter();
+  // Next's own path, not the localized one of @/i18n/navigation: this provider is part of every module that renders
+  // the editor (site-context), and those load in Node for their unit tests, where next-intl's navigation cannot. The
+  // path only has to change.
   const pathname = usePathname();
-  const locale = useLocale();
   const snapshot = useAccount();
-  const { dispatch, flush, latest, whenEnriched } = useSite();
+  const { flush, whenEnriched } = useSite();
   useHideRefresh();
 
   const site = snapshot.status === "signedIn" ? snapshot.site : null;
@@ -146,7 +152,7 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   const page = site?.page;
   const live = useMemo(() => (page && release ? { page: shownPage(page, release), theme: release.theme } : null), [page, release]);
 
-  // What the callbacks below read when they run (a toast's action runs later, maybe on another screen).
+  // What the callbacks read when they run (a toast's action runs later, maybe on another screen).
   const now = useRef({ available, manual });
   useEffect(() => {
     now.current = { available, manual };
@@ -175,89 +181,7 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
     setSheet(false);
     setAsking(false);
   }
-
-  /** The toast a publish, a discard or a switch ends with (spec §3.3). `retry` backs "Erneut versuchen". */
-  const show = useCallback(
-    (kind: PublishToastKind, retry?: () => void) => {
-      switch (kind) {
-        case "published":
-          toast({
-            title: t("publishing.toast.published.title"),
-            description: t("publishing.toast.published.body"),
-            tone: "success",
-            action: { label: t("publishing.toast.published.view"), onAction: () => router.push(`/${locale}/app/preview?show=live`) },
-          });
-          return;
-        case "stale":
-          toast({ title: t("publishing.toast.stale.title"), description: t("publishing.toast.stale.body"), tone: "danger" });
-          return;
-        case "notManual":
-          toast({ title: t("publishing.toast.notManual.title"), description: t("publishing.toast.notManual.body") });
-          return;
-        case "suspended":
-          toast({ title: t("publishing.toast.suspended"), tone: "danger" });
-          return;
-        case "unavailable":
-          toast({ title: t("publishing.toast.unavailable"), tone: "danger" });
-          return;
-        case "tooMany":
-          toast({ title: t("publishing.toast.failed.title"), description: t("publishing.toast.tooMany"), tone: "danger" });
-          return;
-        case "failed":
-          toast({
-            title: t("publishing.toast.failed.title"),
-            description: t("publishing.toast.failed.body"),
-            tone: "danger",
-            ...(retry ? { action: { label: t("publishing.toast.failed.retry"), onAction: retry } } : {}),
-          });
-          return;
-      }
-    },
-    [locale, router, t],
-  );
-
-  const publishRef = useRef<() => Promise<void>>(() => Promise.resolve());
-  const publish = useCallback(async () => {
-    if (!now.current.manual || !begin()) return;
-    try {
-      // The version the creator has seen: a newer one from elsewhere, met by the flush or loaded while the publish
-      // was on its way, means "stale" and never "Veröffentlicht" (ADR 0098).
-      const revision = storeRevision();
-      flush();
-      const result = await accountStore.publish().catch(failed);
-      const kind = publishToastKind(result, storeRevision() !== revision);
-      // A failure the creator can try again keeps the sheet open; anything else ends it.
-      if (kind !== "failed" && kind !== "tooMany") setSheet(false);
-      show(kind, () => void publishRef.current());
-    } finally {
-      end();
-    }
-  }, [begin, end, flush, show]);
-  useEffect(() => {
-    publishRef.current = publish;
-  }, [publish]);
-
-  const setManualRef = useRef<(on: boolean) => Promise<void>>(() => Promise.resolve());
-  const setManual = useCallback(
-    async (on: boolean) => {
-      if (!now.current.available || !begin()) return;
-      try {
-        flush();
-        const result = await accountStore.setManualPublishing(on).catch(failed);
-        if (result.ok) {
-          toast({ title: t(`publishing.toast.${on ? "on" : "off"}.title`), description: t(`publishing.toast.${on ? "on" : "off"}.body`), tone: "success" });
-        } else {
-          show(publishToastKind(result, false), () => void setManualRef.current(on));
-        }
-      } finally {
-        end();
-      }
-    },
-    [begin, end, flush, show, t],
-  );
-  useEffect(() => {
-    setManualRef.current = setManual;
-  }, [setManual]);
+  const ops = useMemo<PublishingOps>(() => ({ begin, end, now: () => now.current, closeSheet: () => setSheet(false) }), [begin, end]);
 
   const startByDefault = useCallback(() => {
     // Busy from the start: Home, which the flow opens next, must not offer the switch that is about to be on.
@@ -284,42 +208,11 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
     if (now.current.manual && !running.current) setAsking(true);
   }, []);
 
-  const confirmDiscard = useCallback(() => {
-    setAsking(false);
-    if (!begin()) return;
-    void (async () => {
-      try {
-        // Real accounts read the published copy again first: another tab or device may have published (then the
-        // newer version comes back) or switched off (then there is nothing to go back to). A failed read keeps the
-        // copy this tab has.
-        if (!accountStore.demo) await accountStore.refreshRelease({ force: true }).catch(() => undefined);
-        const current = accountStore.getSnapshot();
-        const released = current.status === "signedIn" ? current.site.release : undefined;
-        setSheet(false);
-        if (!released) {
-          show("notManual");
-          return;
-        }
-        const before = latest();
-        // With the page's own settings in place, the page takes this very object, so the Undo below finds it.
-        const doc = withSettings(discardDoc({ release: released }, before), before.profile);
-        dispatch({ type: "replace", doc });
-        toast({
-          title: t("publishing.toast.discarded"),
-          undoable: { before },
-          action: { label: t("undo"), onAction: () => dispatch(latest() === doc ? { type: "undo" } : { type: "replace", doc: before }) },
-        });
-      } finally {
-        end();
-      }
-    })();
-  }, [begin, dispatch, end, latest, show, t]);
-
   const value = useMemo<Publishing>(
-    () => ({ available, manual, unpublished, publishedAt, busy, openSheet, publish, discard, setManual, startByDefault, live }),
-    [available, manual, unpublished, publishedAt, busy, openSheet, publish, discard, setManual, startByDefault, live],
+    () => ({ available, manual, unpublished, publishedAt, busy, openSheet, discard, startByDefault, live, ops }),
+    [available, manual, unpublished, publishedAt, busy, openSheet, discard, startByDefault, live, ops],
   );
-  const question = useMemo<DiscardQuestion>(() => ({ asking: asking && manual, setAsking, confirm: confirmDiscard }), [asking, manual, confirmDiscard]);
+  const question = useMemo<DiscardQuestion>(() => ({ asking: asking && manual, setAsking }), [asking, manual]);
 
   return (
     <PublishingContext.Provider value={value}>

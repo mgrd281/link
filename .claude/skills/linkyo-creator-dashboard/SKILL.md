@@ -163,8 +163,8 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - **Handles:** the reach sheet gives a typed name its "@" (`draftHandle`/`withAt` in `validate-kit.ts`), never a
   platform's id (a YouTube channel id, a Bluesky DID), and keeps the handle an account came with (`ReachDraft.origin`):
   "Take accounts from my page" names an old YouTube address by its bare name, and an "@" would invent a handle.
-- `SwitchListRow` is exported from `settings/visibility-screen.tsx`; `ListRow` takes `external` (a new tab, with the
-  arrow) and `id`; `FieldGroup`'s titled heading is a jump target like `ListGroup`'s.
+- `SwitchListRow` has its own module, `settings/switch-list-row.tsx` (import it from there, never through a screen);
+  `ListRow` takes `external` (a new tab, with the arrow) and `id`; `FieldGroup`'s titled heading is a jump target like `ListGroup`'s.
 - **Design pass:** the status's state is a `Badge` with a dot (success while it does what the switch says, warning
   while on but closed to brands, outline while off); notes inside a group are inset on every side when they open it
   (`first:pt-4`); a switch inside a `FieldGroup` is a hairline-topped row, never a framed `SwitchRow` inside the group's
@@ -179,6 +179,11 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   `shownPage` in `features/publishing/release.ts`) from the store's snapshot, and owns `busy` and the sheet. Read it
   with `usePublishing()`; never compare the page with the release yourself. A live setting (pause, search, the media
   kit's switch) is never an unpublished change.
+- **Actions:** publish, discard and the switch, with their toasts, are `usePublishActions()` in `actions.ts`, built on
+  the provider's `ops` (one operation at a time, `now()`, `closeSheet`). Only the lazy sheet, Home's lazy offer
+  (`publishing-intro-lazy.tsx`) and Settings' switch import it, so the dashboard's first load carries none of it;
+  `publishing/boundaries.test.ts` guards each lazy edge. Keep new publishing code out of the provider unless the
+  shell needs it on its first render.
 - **Controls:** `PublishButton` (the phone bar's one slot, `BarSlot` in `shell.tsx`: a save error or an unsaved legal
   notice first, then the button while changes wait; the toolbar; the strip), `PublishPanel` (first on Home, and on
   Page, Arbeiten and Design in app mode), the save status "Gespeichert, nicht veröffentlicht" as a button. They are
