@@ -54,6 +54,17 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   release a person makes one PDF through the real Chrome print dialog with the default margins and "Headers and
   footers" on, in en and ar, and checks that the browser's own header and footer do not run over the kit's address and
   page count (ADR 0095, "Before real accounts go live").
+- **Long lists (ADR 0096):** `e2e/long-lists-app.spec.ts`, desktop and mobile: the sample page
+  `/<locale>/directions/poster?chrome=0&page=long-lists` (50 lazy photos, ten dates and "Show all 100 dates", the
+  same without JavaScript, the document's weight, axe light and dark), the gallery and events Edit sheets at the caps
+  (counters, the full note, folded rows, focus, Sort by date, 44 px rows on a phone), the Add sheet's capped picks
+  and pasted ticket links, pictures prepared three at a time, and `@measure` (only with `MEASURE=1`). Its one `@real`
+  case lives in `e2e/public-page-app.spec.ts` (50 Storage pictures and 100 dates).
+- **Several lanes at once (the 2026-12 build program).** Lane N uses `PORT=3100+N`, `MOCK_ANTHROPIC_PORT=55100+N`,
+  `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N` and `MOCK_INSTAGRAM_PORT=55400+N`; the defaults stay
+  for CI. The local Supabase stack is one per machine: wrap every `pnpm db:*` command and every `@real`/`@global` run
+  in `flock /tmp/linkyo-db.lock -c '<command>'`. A Playwright filter is a regular expression over file paths, so
+  `app.spec` also matches every `*-app.spec.ts`; name a single file as `e2e/app.spec.ts`.
 
 ## Picture baselines (existing pages never change)
 

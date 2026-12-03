@@ -118,16 +118,17 @@ zlib's default level):
   - a real creator page with both blocks full stays under 150 KB gzip (the `@real` case, "Tests" below).
 
 **Page code** (demo build, `node scripts/check-route-budgets.mjs --json`; "before" is the build at `9e9472a`, the
-numbers [0095](0095-media-kit.md) recorded):
+numbers [0095](0095-media-kit.md) recorded and the wave-1 baseline restated; "after" is the merge gate's build of the
+final tree; the website's client words are unchanged, Arabic `SITE` 8,976 B of 9,000 B):
 
 | | before | after | budget |
 |---|---|---|---|
 | page code `/<locale>/p/<slug>` | 34,111 B | 34,226 B (+115 B; the allowance was 160 B) | 35,000 B |
-| page code `/u/<name>` | 32,345 B | 32,456 B (+111 B) | 35,000 B |
+| page code `/u/<name>` | 32,345 B | 32,461 B (+116 B) | 35,000 B |
 | page code, project and media kit routes | 24,369 / 27,451 / 29,247 / 30,684 B | unchanged | 35,000 B |
-| first load `/<locale>/app` | 330,752 B | 330,779 B (+27 B) | 350,000 B |
+| first load `/<locale>/app` | 330,752 B | 330,780 B (+28 B) | 350,000 B |
 | `/app` routes with Supabase code (demo) | 0 | 0 | 0 |
-| HTML `/de` | 55,079 B | 55,081 B | 60,000 B |
+| HTML `/de` | 55,079 B | 55,077 B | 60,000 B |
 | largest link preview card | 233,116 B | 233,116 B | 300,000 B |
 
 ### 4. The dashboard
@@ -315,11 +316,49 @@ The `@real` case passed against a build with the local Supabase stack, the lane'
     and the dashboard is black and grey. Chromium's own placeholder in an empty date field ("mm/dd/yyyy") is clipped
     at 390; the date and time columns are as they were at `9e9472a`.
 
+## Merge gate (2026-12-03)
+
+The lane went into `claude/amazing-ptolemy-yo5wp5` as a fast-forward: the branch was still at `9e9472a`, so the sync
+merged nothing. The gate ran on the final tree, a demo build without any Supabase variable and with
+`ANTHROPIC_BASE_URL` unset, served on the lane's port 3101 with the lane's mock ports.
+
+- **Static checks.** `pnpm lint` (with the token guard), `pnpm typecheck` and `pnpm test` pass: 3,086 web tests
+  (3 skipped), 388 in `@linkyo/blocks`, 87 in `@linkyo/tokens`, 48 in `@linkyo/ui`. The markup golden, written again,
+  is unchanged.
+- **Database.** `db:reset`, `db:test` (11 files, 1,001 checks), `db:lint` and `db:types` pass under
+  `flock /tmp/linkyo-db.lock`; the generated types are unchanged.
+- **Budgets.** See "Page code" above and [0008](0008-public-page-rendering.md): `/<locale>/p/<slug>` 34,226 B
+  (+115 B), `/u/<username>` +116 B, `/app` +28 B, the HTML of `/de` 55,077 B. No Supabase chunk in the `/app` routes,
+  and no secret in `.next/static`.
+- **e2e**, desktop and mobile. The smoke filter `app.spec` matches every `*-app.spec.ts`, so the gate ran all of them
+  with `long-lists-app.spec.ts`: 1,533 passed, 464 skipped (`@real`, `@measure` and the stub cases), 20 failed. None of
+  the 20 comes from this change:
+  - `cards-rails-app.spec.ts:100`, 18 cases ("every row keeps 12 px between its cards"): the sample shows four rails
+    where the test expects three. It fails in the same way on a build of `9e9472a`.
+  - `plan-app.spec.ts:204` on the phone: axe reports the colour contrast of one element. It fails in the same way at
+    `9e9472a`, and passed on the lane's build when run again.
+  - `portfolio-page-app.spec.ts:388`, Werkbogen in Arabic: axe reports the colour contrast of one control. It passed
+    when run again, on the lane's build and at `9e9472a`.
+- **Found in the screenshots and fixed.** On a 390 px phone a folded show's problem line ended in "…" beside the
+  row's buttons ("Datum und Stadt f…", in Arabic cut inside a word), which the lane gate's "nothing is cut off" had
+  missed. The line now wraps beside its icon (`FoldRow`), and `long-lists-app.spec.ts` checks after the paste-20 save
+  that no problem line is clipped at 390 px.
+- **After the fix**, on a new demo build: lint, types and unit tests pass again, the budgets are as above, and the
+  specs that open the dashboard's sheets or the creator page (`long-lists-app`, `app`, `app-mode-app`,
+  `dashboard-fixes-app`, `dashboard-layout-app`, `dashboard-polish`, `ui-fixes-app`, `touch-targets`,
+  `portfolio-editor-app`, `console-theme-app`, `nav-panel-app`, `palette-app`, `design-system-v2-app`,
+  `public-page-app`, `creator-privacy-app`, `security-headers-app`) pass on desktop and phone: 423 passed, 107 skipped,
+  none failed. `stub-app.spec.ts`, on its own stub build (the stub on the lane's port 55401), passes: 46 of 46.
+- **Screenshots** at 320, 390, 1440 and 1920 in de and ar, light and dark: the sample's gallery and its closed and
+  open fold, the gallery's Edit sheet at 49 and 50 photos, the events Edit sheet at 100 shows and the paste-20 save.
+  Arabic is mirrored, there is no shadow and no underline, and the dashboard is black and grey. At 320 px a venue line
+  on the creator page ends in "…", as it did before this change.
+
 ## Consequences
 
 - **Budgets.**
   - `/<locale>/p/<slug>` uses 34,226 of its 35,000 B, leaving 774 B for the next island change.
-  - `/app` is unchanged within 27 B.
+  - `/app` is unchanged within 28 B.
   - The input delay with 100 shows is 320 ms at p50 on a 4× slower CPU, which needs a follow-up in the editor.
 - **Reuse.** The `past-events` and `ticketmaster` features reuse the fold, `byDate` and the constants.
 - **Storage.**

@@ -65,12 +65,22 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 | page code `/<locale>/p/<slug>/<project>` | 127.6 KB | 26.1 KB | 35 KB |
 | page code `/<locale>/p/<slug>/media-kit` ([0095](0095-media-kit.md), 2026-12-01) | – | 30.7 KB | 35 KB |
 | page code `/u/<name>/media-kit` ([0095](0095-media-kit.md), 2026-12-01) | – | 29.2 KB | 35 KB |
-| page code `/<locale>/p/<slug>`, long date lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 34.1 KB | 34.2 KB (+110 B) | 35 KB |
-| page code `/u/<name>`, long date lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 32.3 KB | 32.5 KB (+111 B) | 35 KB |
+| page code `/<locale>/p/<slug>`, long date lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 34.1 KB | 34.2 KB (+115 B) | 35 KB |
+| page code `/u/<name>`, long date lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 32.3 KB | 32.5 KB (+116 B) | 35 KB |
+| first load `/<locale>/app`, long lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 330.8 KB | 330.8 KB (+28 B) | 350 KB |
 | first load `/<locale>/app` | 605.3 KB | 319.6 KB | 350 KB |
 | `/app` routes with Supabase code (demo) | 16 | 0 | 0 |
 | HTML `/de` | 119.2 KB | 53.5 KB (after [0085](0085-home-page-speed.md); 72.2 KB with the site pages before it) | 60 KB |
 | largest link preview card | 994.8 KB | 233.1 KB | 300 KB |
+
+**Allowances of the 2026-12 build program.** Six features share the 889 B left on `/<locale>/p/<slug>` and the
+19.2 KB left on the `/app` first load (wave-0 scaffold `9e9472a`: 34,111 B and 330,752 B). Each feature adds its row
+here when it lands, measured on the tree it lands on with `node scripts/check-route-budgets.mjs --json` (gzip,
+1 KB = 1,000 B), so the next one knows what is left:
+
+| Feature (ADR, landed) | `/<locale>/p/<slug>` allowance | measured | after (left) | `/<locale>/app` allowance | measured | after (left) |
+|---|---|---|---|---|---|---|
+| long lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | ≤ 160 B | +115 B | 34,226 B (774 B) | ≤ 1.5 KB | +28 B | 330,780 B (19,220 B) |
 
 **Consequences.**
 
