@@ -83,6 +83,17 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   side (`features/creator/visibility.ts`, `paused-page.tsx`): a paused page keeps only name and photo, renders a
   calm offline page with `noindex` and no counter; search off is `noindex, nofollow`; the texts feed the metadata
   and the OG card. After a saved change the pane drops the cached page (`/api/account/revalidate`).
+- **The QR code on computers (ADR 0101):** `profile.visibility.desktopQr` (`false` = off, absent = on; only `false`
+  is stored by `storedVisibility`; a live setting under manual publishing). Its group "Auf Computern"
+  (`visibility-computers`) comes after the card preview: the switch `visibility-desktop-qr` through the pane's
+  `set()` (one undo step), a footer note picked demo → paused → the template's `desktopQrFit`, and a `PreviewFrame`
+  (only while on) with `DesktopQrPreview` (`desktop-qr-lazy.tsx`, `next/dynamic` with `ssr: false`, so the encoder
+  and the view join no first load). The preview and the owner's box in "View my page" (`OwnerDesktopQr` inside
+  `OwnerPreview`, before its spacer, decided by `ownerDesktopQr` with `useMyModeration`) speak the **page's**
+  language: their routes pass `qrMessages` (`loadDesktopQrMessages`, `DESKTOP_QR_MESSAGE_PATHS`, as `kitMessages`)
+  and `desktop-qr-inner.tsx` nests the provider; `desktop-qr-preview.test.ts` fails on any MISSING_MESSAGE. Their
+  codes carry no `?src=qr` (`previewQrValue`; the demo's leads to Linkyo's start page). The address helpers live in
+  `lib/desktop-qr-url.ts`, not `page-url.ts`, which is in the dashboard's first load.
 - **Help:** link to articles with `helpLink(locale, slug)` (`routes.ts`, from `helpHref`), same tab. `helpFor`
   maps a screen to its article (the rail's "?"); `HelpLink` / `HelpGroup` (`help-link.tsx`) on the screens.
 - **⌘K palette** (`command-palette.tsx`, lazy, kit `CommandPalette`): screens, the Add entries (`openAdd({ pick })`

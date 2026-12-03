@@ -75,6 +75,9 @@ templates: Leuchttisch, Grundriss, Logbuch).
    (`features/app/project-runs.ts` derives its type from it). Owner-settable values go into `PROJECTS_STYLES`.
 4. Table tests for any arithmetic (justified rows, year groups), the picker card (`template-picker.tsx`) and the
    gallery card face (`examples/gallery-card.tsx`, which receives `theme.layout.hero`).
+   A `canvas`, `headings` or `desktop` value also decides where the desktop QR box stands (ADR 0101): place it in
+   `desktopQrFit` (`features/creator/desktop-qr.ts`) and in the rows of `features/creator/desktop-qr.test.ts`, and keep
+   the top inline-end gutter free (linkyo-poster-template, "The compact bar").
 
 ## Add a section block (a new kind of portfolio section)
 
@@ -103,6 +106,9 @@ collector (`examples/catalog.test.ts`, `urls()`: it fails on an address it does 
 8. **Baseline:** every existing template stays byte-equal (`BASELINE_SET=s2` or newer, see linkyo-qa-release);
    name every intended difference.
 9. **An example person** per template (below), in the gallery's `portfolio` category.
+10. **Desktop QR:** a row in `TEMPLATE_FITS` (`features/creator/desktop-qr.test.ts`; the test fails without one): a
+    template on the wide canvas is `work`, one that fills the window (`canvas: "full"`, signposts) `full`; its project
+    pages are `work` anyway (ADR 0101). It keeps the top inline-end gutter free.
 
 ## Add an example person (portfolio)
 
