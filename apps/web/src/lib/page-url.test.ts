@@ -43,6 +43,45 @@ describe("page addresses", () => {
     expect((await load("localhost:3100")).kitUrl("mila")).toBe("http://localhost:3100/mila/media-kit");
   });
 
+  it("leads a desktop QR code to the address this deployment serves until the creator domain is set (ADR 0101)", async () => {
+    const { creatorDomainConfigured, desktopQrBase, desktopQrUrl } = await load();
+    expect(creatorDomainConfigured).toBe(false);
+    const origin = "https://link-web-one.vercel.app";
+    expect(desktopQrBase(origin, "mila")).toBe("https://link-web-one.vercel.app/mila");
+    expect(desktopQrBase(origin, "mila", "hafenlicht")).toBe("https://link-web-one.vercel.app/mila/hafenlicht");
+    expect(desktopQrUrl(origin, "mila")).toBe("https://link-web-one.vercel.app/mila?src=qr");
+    expect(desktopQrUrl(origin, "mila", "hafenlicht")).toBe("https://link-web-one.vercel.app/mila/hafenlicht?src=qr");
+    // A local run serves the page at its own port; a blank variable counts as not set.
+    expect(desktopQrUrl("http://localhost:3102", "mila")).toBe("http://localhost:3102/mila?src=qr");
+    expect((await load("   ")).creatorDomainConfigured).toBe(false);
+  });
+
+  it("leads a desktop QR code to the canonical address once the creator domain is set, whatever the origin", async () => {
+    const canonical = await load("linkyo.app");
+    expect(canonical.creatorDomainConfigured).toBe(true);
+    expect(canonical.desktopQrBase("https://link-web-one.vercel.app", "mila")).toBe("https://linkyo.app/mila");
+    expect(canonical.desktopQrBase("https://link-web-one.vercel.app", "mila", "hafenlicht")).toBe(canonical.projectUrl("mila", "hafenlicht"));
+    expect(canonical.desktopQrUrl("https://link-web-one.vercel.app", "mila")).toBe(canonical.qrPageUrl("mila"));
+    expect(canonical.desktopQrUrl("https://link-web-one.vercel.app", "mila", "hafenlicht")).toBe("https://linkyo.app/mila/hafenlicht?src=qr");
+    const local = await load("localhost:3100");
+    expect(local.desktopQrUrl("http://localhost:3102", "mila")).toBe("http://localhost:3100/mila?src=qr");
+  });
+
+  it("marks a desktop code exactly once and never marks the dashboard's previews", async () => {
+    for (const domain of [undefined, "linkyo.app"]) {
+      const { desktopQrBase, desktopQrUrl } = await load(domain);
+      for (const slug of [undefined, "hafenlicht"]) {
+        const base = desktopQrBase("https://link-web-one.vercel.app", "mila", slug);
+        const url = desktopQrUrl("https://link-web-one.vercel.app", "mila", slug);
+        expect(base).not.toContain("src=");
+        expect(base).not.toContain("?");
+        expect(url.match(/src=/g)).toHaveLength(1);
+        expect(new URL(url).searchParams.getAll("src")).toEqual(["qr"]);
+        expect(url).toBe(`${base}?src=qr`);
+      }
+    }
+  });
+
   it("prints a prepared page's media kit at an address of this site that works today", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://linkyo.app");
     const { previewKitAddress } = await import("./site-url");
