@@ -10,7 +10,6 @@ import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef
 
 import { plainImageSrc } from "@/features/directions/shared/media";
 import { haptic } from "@/lib/haptics";
-import { useAccount } from "@/features/account/store";
 import { useOnTeam } from "@/features/admin/live";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
@@ -25,6 +24,7 @@ import { isPaletteKey, isShortcutsKey, isTyping, openDialog } from "./keys";
 import { modified, NavRail, SectionPanel, sectionPanelShown, useJumpToHash } from "./nav";
 import { PublishButton } from "./publishing/publish-button";
 import { handOffFocus, usePublishing } from "./publishing/publishing-context";
+import { usePublishBlock } from "./publishing/save-block";
 import { LAST_APP_PATH_KEY, markedTab, ORIGIN_TAB_KEY, routeInfo, SETTINGS_HREF, TAB_HREF, TABS, type TabKey } from "./routes";
 import { BackLink, ShellBackContext, ShellChromeContext } from "./screen";
 import { useSite } from "./site-context";
@@ -114,12 +114,11 @@ type ShownSave = "saved" | "saving" | "error" | "tooLarge" | "unsavedLegal" | "u
  * publishing, ADR 0098); otherwise "Saved".
  */
 function useShownSave(): ShownSave {
-  const { save, account } = useSite();
-  const unsavedLegal = useHasUnsavedDraft(account.id);
+  const { save } = useSite();
+  // An unsaved legal notice, a failed save or a page too large to save: the same answer that blocks publishing.
+  const block = usePublishBlock();
   const publishing = usePublishing();
   const unpublished = publishing?.manual === true && publishing.unpublished;
-  const snapshot = useAccount();
-  const tooLarge = snapshot.status === "signedIn" && snapshot.syncError === "tooLarge";
   const state = save === "saved" ? "saved" : save === "saving" ? "saving" : "error";
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -130,8 +129,7 @@ function useShownSave(): ShownSave {
       setSlow(false);
     };
   }, [state]);
-  if (unsavedLegal) return "unsavedLegal";
-  if (state === "error") return tooLarge ? "tooLarge" : "error";
+  if (block) return block;
   if (state === "saving" && slow) return "saving";
   return unpublished ? "unpublished" : "saved";
 }
@@ -251,9 +249,8 @@ export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "pan
  * words for screen readers. Otherwise the save status.
  */
 function BarSlot() {
-  const shown = useShownSave();
+  const blocked = usePublishBlock() !== null;
   const publishing = usePublishing();
-  const blocked = shown === "error" || shown === "tooLarge" || shown === "unsavedLegal";
   if (blocked || !publishing?.manual || !publishing.unpublished) return <SaveStatus layout="compact" />;
   return (
     <>

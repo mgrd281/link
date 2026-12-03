@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 
 import { useSite } from "../site-context";
 import { handOffFocus, usePublishing } from "./publishing-context";
+import { usePublishBlock } from "./save-block";
 
 /** A save shows as running only once it has taken this long, as the save status does: quick saves never flash. */
 const SAVING_SETTLE = 1000;
@@ -36,29 +37,35 @@ function useSlowSave(): boolean {
  * - `strip`: "View my page"'s strip, beside its status line.
  *
  * While a publish, a discard or a switch is on its way the button shows `loading`, is `aria-disabled` (never
- * `disabled`: keyboard focus stays) and says so through `aria-describedby`; a press then does nothing.
+ * `disabled`: keyboard focus stays) and says so through `aria-describedby`; a press then does nothing. The same while
+ * nothing can be published (`usePublishBlock`: a failed save, a page too large, an unsaved legal notice): the reason
+ * is its description, shown beside it in the strip (the toolbar has the rail's save status for it). The phone bar
+ * shows the save status instead of the button then (`BarSlot`).
  */
 export function PublishButton({ placement }: { placement: "bar" | "toolbar" | "strip" }) {
   const t = useTranslations("app.publishing");
+  const tSave = useTranslations("app.save");
   const publishing = usePublishing();
+  const block = usePublishBlock();
   const saving = useSlowSave();
   const noteId = useId();
   if (!publishing?.manual || !publishing.unpublished) return null;
   const { busy, openSheet } = publishing;
+  const blocked = busy || block !== null;
   const open = () => {
-    if (!busy) openSheet();
+    if (!blocked) openSheet();
   };
   // The bar's icon says "Änderungen sind noch nicht öffentlich" beside its name; every placement says "Wird
-  // veröffentlicht …" while busy.
-  const note = busy ? t("busy") : placement === "bar" ? t("pending") : null;
+  // veröffentlicht …" while busy, and why nothing can be published while a save stands in the way.
+  const note = busy ? t("busy") : block ? tSave(block) : placement === "bar" ? t("pending") : null;
   const described = note ? (
-    <span id={noteId} className="sr-only">
+    <span id={noteId} className={block && !busy && placement === "strip" ? (block === "unsavedLegal" ? "text-small text-fg-secondary" : "text-small text-danger-strong") : "sr-only"}>
       {note}
     </span>
   ) : null;
   const common = {
     ref: handOffFocus,
-    "aria-disabled": busy ? true : undefined,
+    "aria-disabled": blocked ? true : undefined,
     "aria-describedby": note ? noteId : undefined,
     onClick: open,
   } as const;

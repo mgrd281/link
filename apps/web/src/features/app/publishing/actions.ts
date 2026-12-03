@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { accountStore } from "@/features/account/store";
 import type { PublishResult } from "@/features/account/types";
-import { discardDoc } from "@/features/publishing/release";
+import { discardDoc, sameContent } from "@/features/publishing/release";
 
 import { storeRevision, useSite, withSettings } from "../site-context";
 import { publishToastKind, type PublishToastKind } from "./outcome";
@@ -145,6 +145,8 @@ export function usePublishActions(): PublishActions | null {
         const before = latest();
         // With the page's own settings in place, the page takes this very object, so the Undo below finds it.
         const doc = withSettings(discardDoc({ release: released }, before), before.profile);
+        // Nothing left to discard (published meanwhile): no undo step, and no "Änderungen verworfen".
+        if (sameContent(doc, before)) return;
         dispatch({ type: "replace", doc });
         toast({
           title: t("publishing.toast.discarded"),

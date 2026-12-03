@@ -36,7 +36,10 @@ export function PreviewStrip({ view, onViewChange }: { view: PreviewView; onView
           { value: "live", label: t("preview.live") },
         ]}
       />
-      <p role="status">{view === "live" ? t("preview.liveNote", { date }) : t("preview.changesNote")}</p>
+      {/* Centred like the segments above it when it wraps on a phone (logical alignment needs nothing for Arabic). */}
+      <p role="status" className="text-center text-balance">
+        {view === "live" ? t("preview.liveNote", { date }) : t("preview.changesNote")}
+      </p>
       {view === "changes" ? <PublishButton placement="strip" /> : null}
     </div>
   );

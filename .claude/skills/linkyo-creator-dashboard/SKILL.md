@@ -187,11 +187,16 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - **Controls:** `PublishButton` (the phone bar's one slot, `BarSlot` in `shell.tsx`: a save error or an unsaved legal
   notice first, then the button while changes wait; the toolbar; the strip), `PublishPanel` (first on Home, and on
   Page, Arbeiten and Design in app mode), the save status "Gespeichert, nicht veröffentlicht" as a button. They are
-  `aria-disabled` while busy, never `disabled`. A publish control that disappears while focused hands focus to the
-  screen's title (`handOffFocus`).
-- **The sheet** (`publish-sheet.tsx`) loads with `next/dynamic` on first open only: what changed (`diff.ts`), the
-  note on what always applies at once, the preview link, discard and confirm. Enter on the sheet confirms; it stays
-  open only after `failed` or `tooMany`. On phones the confirm is in the navigation row and discard is a block
+  `aria-disabled` while busy, never `disabled`. Nothing can be published while a save failed, the page is too large or
+  the legal notice waits for its save: every control reads that one answer, `usePublishBlock()` (`save-block.ts`,
+  also the save status's first rule); the bar's slot then shows the save status, the toolbar's and the strip's
+  buttons and Home's panel stay, `aria-disabled`, and say why (`app.save.<reason>`). A publish control that
+  disappears while focused hands focus to the screen's title (`handOffFocus`).
+- **The sheet** (`publish-sheet.tsx`) loads with `next/dynamic` on first open only: what changed (`diff.ts`, which,
+  like `hasUnpublished`, leaves out blocks that are switched off on both sides), the note on what always applies at
+  once, the preview row, discard and confirm. The preview row is a link, except on "View my page" itself, where it
+  closes the sheet and shows "Mit Änderungen". With nothing left to publish, confirm and discard are both
+  `aria-disabled`. Enter on the sheet confirms; it stays open only after `failed` or `tooMany`. On phones the confirm is in the navigation row and discard is a block
   button in the body; from `lg` the footer holds discard (`me-auto`), Cancel and Veröffentlichen.
 - **Discard** asks first (`ConfirmDialog`), then replaces the working copy with `discardDoc` in one undo step; the
   toast offers Rückgängig. **Publish** flushes first; the toast follows `publishToastKind`, so "stale" never says
@@ -205,8 +210,10 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   switching off with private changes asks first. Home offers it once to existing accounts (`PublishingIntro`,
   remembered per account; hidden while busy). New accounts get it from the welcome flow's `finish()`
   (`startByDefault()`, `MANUAL_FOR_NEW_ACCOUNTS`). `startByDefault()` is busy from its start, so Home never offers
-  the switch while the flow waits for its details; `rememberIntroDone` (exported by `publishing-intro.tsx`, also
-  called by the switch) keeps the offer gone.
+  the switch while the flow waits for its details; `rememberIntroDone` (in `intro-done.ts`, also called by the
+  switch) keeps the offer gone. Home's wrapper (`publishing-intro-lazy.tsx`) decides from `useIntroDone()` and the
+  provider whether the card will show, and shows the same card (`intro-card.tsx`, buttons `aria-disabled`) while the
+  lazy chunk loads, so nothing on Home moves when it arrives.
 - **Keep in mind:** the provider and `actions.ts` use `next/navigation` (`usePathname`, `useRouter`), never
   `@/i18n/navigation`, so `site-context.tsx` stays loadable in Node unit tests (the address already carries the
   language). On `/app/preview` the screen measures the owner's bar into `--owner-bar-h` while the bar stands at the

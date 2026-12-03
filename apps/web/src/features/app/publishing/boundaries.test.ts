@@ -27,7 +27,7 @@ function imports(): Import[] {
   for (const name of files) {
     const file = name.split(path.sep).join("/");
     const text = readFileSync(path.join(SRC, file), "utf8");
-    if (!["publish-sheet", "publishing/diff", "./diff", "manual-switch", "preview-strip", "visibility-screen", "publishing-intro", "/actions", "/outcome"].some((name) => text.includes(name))) continue;
+    if (!["publish-sheet", "publishing/diff", "./diff", "manual-switch", "preview-strip", "visibility-screen", "publishing-intro", "intro-card", "intro-done", "/actions", "/outcome"].some((name) => text.includes(name))) continue;
     const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const resolve = (specifier: string) =>
       specifier.startsWith("@/") ? specifier.slice(2) : specifier.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)) : specifier;
@@ -71,14 +71,16 @@ describe("the publish sheet's lazy boundary (ADR 0098)", () => {
     expect(of("features/app/settings/visibility-screen").map(({ file }) => file).sort()).toEqual(["app/[locale]/app/(shell)/settings/visibility/page.tsx", "features/app/settings-screen.tsx"]);
   });
 
-  it("loads Home's offer in its own chunk, and Settings' switch only for its helper", () => {
-    const intro = of("features/app/publishing/publishing-intro")
-      .map(({ file, dynamic }) => ({ file, dynamic }))
-      .sort((a, b) => a.file.localeCompare(b.file));
-    expect(intro).toEqual([
-      { file: "features/app/publishing/manual-switch.tsx", dynamic: false },
-      { file: "features/app/publishing/publishing-intro-lazy.tsx", dynamic: true },
-    ]);
+  it("loads Home's offer in its own chunk; the wrapper and Settings' switch need only its small helpers", () => {
+    const intro = of("features/app/publishing/publishing-intro").map(({ file, dynamic }) => ({ file, dynamic }));
+    expect(intro).toEqual([{ file: "features/app/publishing/publishing-intro-lazy.tsx", dynamic: true }]);
+    // What the wrapper decides with, and the placeholder it shows while the chunk loads, carry no actions.
+    for (const helper of ["intro-done", "intro-card"]) {
+      expect(of(`features/app/publishing/${helper}`).every(({ dynamic }) => !dynamic), helper).toBe(true);
+    }
+    expect(all.filter(({ file }) => file === "features/app/publishing/intro-card.tsx" || file === "features/app/publishing/intro-done.ts").map(({ specifier }) => specifier)).not.toContain(
+      "features/app/publishing/actions",
+    );
   });
 
   it("keeps what publishing does (actions.ts, its toasts and the discard) out of the first load", () => {

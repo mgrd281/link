@@ -1816,6 +1816,7 @@
     },
     "preview": {
       "label": "Live preview",
+      "labelManual": "Preview of your changes",
       "open": "Open",
       "show": "Preview",
       "close": "Close preview",
@@ -3818,7 +3819,6 @@
       "buttonLong": "Publish changes",
       "pending": "Changes are not public yet",
       "busy": "Publishing…",
-      "previewLabel": "Preview of your changes",
       "panel": {
         "title": "Your changes are still private",
         "body": "Visitors see the version from {date}.",

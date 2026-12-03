@@ -225,7 +225,7 @@ export function PreviewColumn({ label, openHref, children }: { label: string; op
  */
 function usePreviewLabel(): string {
   const t = useTranslations("app");
-  return usePublishing()?.manual ? t("publishing.previewLabel") : t("preview.label");
+  return usePublishing()?.manual ? t("preview.labelManual") : t("preview.label");
 }
 
 /** The page beside the screen (`Screen`'s `preview`): the live page in a phone frame. */

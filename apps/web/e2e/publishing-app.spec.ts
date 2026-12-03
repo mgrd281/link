@@ -252,9 +252,9 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
     const manual = page.locator("#manual-publishing");
     await baseExpect(manual).toHaveAttribute("aria-checked", "true");
     await baseExpect(page.locator("#visibility-publishing")).toHaveText(p.setting.group);
+    // The demo has no public page: the footer says so, and nothing about what visitors see (spec §3.4).
     const footer = page.locator("section[aria-labelledby='visibility-publishing'] [role=status]");
-    await baseExpect(footer).toContainText(p.setting.on.split("{date}")[0] ?? "");
-    await baseExpect(footer).toContainText(String(new Date().getFullYear()));
+    await baseExpect(footer).toHaveText(p.setting.demo);
     const release = (await stored(page))?.release;
     baseExpect(release?.publishedAt).toBeTruthy();
 
@@ -322,6 +322,15 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
     await page.goto("/de/app/preview?show=live");
     await baseExpect(segment(page, p.preview.live)).toHaveAttribute("aria-checked", "true");
     await baseExpect(page.getByText("Neuer Link", { exact: true })).toHaveCount(0);
+
+    // The sheet's "Vorschau ansehen" on View my page itself: it closes the sheet and shows the changes.
+    await page.goto("/de/app/preview");
+    await strip(page).getByRole("button", { name: p.buttonLong, exact: true }).click();
+    await baseExpect(sheet(page)).toBeVisible();
+    await sheet(page).getByRole("button", { name: p.sheet.preview, exact: true }).click();
+    await baseExpect(sheet(page)).toBeHidden();
+    await baseExpect(page).toHaveURL(/\/de\/app\/preview$/);
+    await baseExpect(segment(page, p.preview.changes)).toHaveAttribute("aria-checked", "true");
 
     // Publish by keyboard from the editor: Enter opens the sheet, Enter publishes; focus lands on the title.
     await page.goto("/de/app/editor");

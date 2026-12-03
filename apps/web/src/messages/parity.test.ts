@@ -77,7 +77,7 @@ const v7Keys = [...flat.de.keys()].filter(under(V7));
 /** Namespaces added since, held to the same checks: the media kit's public words (ADR 0095). */
 const LATER = ["mediaKit"];
 /** Manual publishing's dashboard words (ADR 0098), held to the same checks. */
-const PUBLISHING = ["app.publishing", "app.save.unpublished"];
+const PUBLISHING = ["app.publishing", "app.save.unpublished", "app.preview.labelManual"];
 const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER, ...PUBLISHING]));
 
 type Value = string | number | Date | ((chunks: string) => string);
@@ -172,13 +172,12 @@ describe("messages", () => {
 describe("manual publishing's words (ADR 0098)", () => {
   const keys = [...flat.de.keys()].filter(under(PUBLISHING));
 
-  it("are all there, the preview's label included (in app.publishing, not in the website's words)", () => {
+  it("are all there, the preview's label included (app.preview.labelManual, as the spec names it, not in the website's words)", () => {
     for (const key of [
       "app.publishing.button",
       "app.publishing.buttonLong",
       "app.publishing.pending",
       "app.publishing.busy",
-      "app.publishing.previewLabel",
       "app.publishing.panel.title",
       "app.publishing.panel.body",
       "app.publishing.panel.preview",
@@ -197,10 +196,11 @@ describe("manual publishing's words (ADR 0098)", () => {
       "app.publishing.setting.offConfirm",
       "app.publishing.preview.liveNote",
       "app.save.unpublished",
+      "app.preview.labelManual",
     ]) {
       for (const locale of LOCALES) expect(typeof flat[locale].get(key), `${key} in ${locale}`).toBe("string");
     }
-    // 64 in app.publishing (spec §8.1 with previewLabel) and app.save.unpublished.
+    // 63 in app.publishing (spec §8.1), app.save.unpublished and app.preview.labelManual (§8.2).
     expect(keys.length).toBeGreaterThanOrEqual(65);
     // The words "Entwurf" and "draft" belong to the AI's drafts: publishing never says them.
     expect(keys.filter((key) => /entw(u|ü)rf|draft/i.test(`${String(flat.de.get(key))} ${String(flat.en.get(key))}`))).toEqual([]);

@@ -2,6 +2,7 @@
 
 import { Button, ConfirmDialog, icons } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef } from "react";
 
@@ -11,7 +12,11 @@ import { diffCount, releaseDiff } from "@/features/publishing/diff";
 import { ListGroup, ListRow } from "../list";
 import { Sheet } from "../sheet";
 import { usePublishActions } from "./actions";
+import { previewSearch } from "./preview-view";
 import { publishReturnTarget, useDiscardQuestion, usePublishedDate, usePublishing } from "./publishing-context";
+
+/** "View my page" itself (`/<locale>/app/preview`): Next's own path, as the provider reads it. */
+const onPreview = (pathname: string | null) => pathname !== null && /\/app\/preview\/?$/.test(pathname);
 
 /**
  * "Änderungen veröffentlichen" (ADR 0098): what a publish changes for visitors, a note on what always applies at
@@ -23,6 +28,10 @@ import { publishReturnTarget, useDiscardQuestion, usePublishedDate, usePublishin
  * takes the full height with the short confirm in the navigation row; from `lg` it stands beside the content. When
  * the button that opened it is gone (the changes were published or discarded), focus goes to the strip's checked
  * segment on "View my page", or to the screen's title.
+ *
+ * "Vorschau ansehen" closes the sheet: elsewhere by going to "View my page" (the provider closes the sheet when the
+ * path changes), on "View my page" itself by closing it and showing the changes ("Mit Änderungen"). With nothing left
+ * to publish (another tab or device published meanwhile) the confirm and the discard are `aria-disabled`.
  */
 export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("app.publishing");
@@ -38,15 +47,21 @@ export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   const busy = publishing?.busy ?? false;
   const date = usePublishedDate(publishing?.publishedAt ?? null);
   const busyId = useId();
+  const pathname = usePathname();
 
   const confirm = () => {
     if (busy || nothing) return;
     void actions?.publish();
   };
   const discard = () => {
-    if (!busy) publishing?.discard();
+    if (!busy && !nothing) publishing?.discard();
   };
   const close = () => onOpenChange(false);
+  // Already on "View my page": its strip shows the changes, and the sheet gets out of the way.
+  const showChanges = () => {
+    window.history.replaceState(null, "", `${window.location.pathname}${previewSearch("changes")}`);
+    close();
+  };
 
   // Enter confirms. The sheet has no field: it takes focus itself when it opens, so Enter on the sheet publishes; a
   // focused button or link keeps its own Enter.
@@ -94,7 +109,7 @@ export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChan
         cancel={{ label: tEdit("cancel"), onCancel: close }}
         footer={
           <>
-            <Button variant="destructive" className="me-auto" aria-disabled={busy ? true : undefined} onClick={discard}>
+            <Button variant="destructive" className="me-auto" aria-disabled={blocked ? true : undefined} onClick={discard}>
               {t("sheet.discard")}
             </Button>
             <Button variant="ghost" onClick={close}>
@@ -111,10 +126,14 @@ export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChan
             {nothing ? <ListRow title={t("sheet.none")} /> : rows.map((row) => <ListRow key={row.key} icon={row.icon} title={row.title} />)}
           </ListGroup>
           <ListGroup>
-            <ListRow icon={icons.preview} title={t("sheet.preview")} href="/app/preview" />
+            {onPreview(pathname) ? (
+              <ListRow icon={icons.preview} title={t("sheet.preview")} onClick={showChanges} />
+            ) : (
+              <ListRow icon={icons.preview} title={t("sheet.preview")} href="/app/preview" />
+            )}
           </ListGroup>
           {/* Phones: the footer is the navigation row, so the way back closes the form (the KitSheet pattern). */}
-          <Button variant="destructive" size="lg" block className="lg:hidden" aria-disabled={busy ? true : undefined} onClick={discard}>
+          <Button variant="destructive" size="lg" block className="lg:hidden" aria-disabled={blocked ? true : undefined} onClick={discard}>
             {t("sheet.discard")}
           </Button>
           <p id={busyId} role="status" className="sr-only">

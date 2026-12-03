@@ -13,7 +13,7 @@ import { HELP_SWITCHES } from "../routes";
 import { SwitchListRow } from "../settings/switch-list-row";
 import { useSite } from "../site-context";
 import { usePublishActions } from "./actions";
-import { rememberIntroDone } from "./publishing-intro";
+import { rememberIntroDone } from "./intro-done";
 import { usePublishedDate, usePublishing } from "./publishing-context";
 
 /** The help article's own switch (`requires: "publishing"`): linked only where the help page lists it. */
@@ -60,9 +60,8 @@ export function ManualSwitch() {
     else void apply(on);
   };
 
-  // In the demo there is no public page: the line says so (and, while on, still names the version kept).
-  const shown = manual ? (unpublished ? t("setting.onPending", { date }) : t("setting.on", { date })) : accountStore.demo ? null : t("setting.off");
-  const status = [shown, accountStore.demo ? t("setting.demo") : null].filter(Boolean).join(" ");
+  // In the demo there is no public page, so no sentence about what visitors see: the demo line alone (spec §3.4).
+  const status = accountStore.demo ? t("setting.demo") : manual ? (unpublished ? t("setting.onPending", { date }) : t("setting.on", { date })) : t("setting.off");
 
   return (
     <>

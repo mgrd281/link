@@ -1816,6 +1816,7 @@
     },
     "preview": {
       "label": "Live-Vorschau",
+      "labelManual": "Vorschau deiner Änderungen",
       "open": "Öffnen",
       "show": "Vorschau",
       "close": "Vorschau schließen",
@@ -3818,7 +3819,6 @@
       "buttonLong": "Änderungen veröffentlichen",
       "pending": "Änderungen sind noch nicht öffentlich",
       "busy": "Wird veröffentlicht …",
-      "previewLabel": "Vorschau deiner Änderungen",
       "panel": {
         "title": "Deine Änderungen sind noch privat",
         "body": "Besucher sehen die Version vom {date}.",
