@@ -32,7 +32,8 @@ const common = {
   min: 1,
   render: (item: Item, update: (item: Item) => void) => h(TextInput, { label: "Name", value: item.name, onValue: (name: string) => update({ ...item, name }) }),
 };
-const repeater = (items: Item[], max: number, extra: { fold?: RepeaterFold<Item>; limitNote?: string } = {}) => html(h(Repeater<Item>, { ...common, items, max, ...extra }));
+const repeater = (items: Item[], max: number, extra: { fold?: RepeaterFold<Item>; limitNote?: string; itemBadge?: (item: Item, index: number) => ReactNode } = {}) =>
+  html(h(Repeater<Item>, { ...common, items, max, ...extra }));
 const names = (count: number): Item[] => Array.from({ length: count }, (_, index) => ({ name: `Stadt ${String(index + 1)}` }));
 
 /** The Repeater as it was before ADR 0096 (8384284), drawn with the same kit, for the byte-for-byte check. */
@@ -231,5 +232,48 @@ describe("ItemThumb", () => {
 
   it("shows a calm tile without a picture", () => {
     expect(html(h(ItemThumb, { image: { src: "", alt: "" } }))).not.toContain("<img");
+  });
+});
+
+describe("a Repeater with item marks (ADR 0097: the events editor's Past)", () => {
+  /** Stadt 2 and Stadt 5 are marked, the others are not. */
+  const itemBadge = (item: Item) => (/ [25]$/.test(item.name) ? h("span", { className: "mark" }, "Vorbei") : null);
+  const mark = '<span class="flex shrink-0"><span class="mark">Vorbei</span></span>';
+
+  it("puts the mark right after the name in a plain row, kept whole while the name truncates", () => {
+    const markup = repeater(names(3), 12, { itemBadge });
+    expect(markup).toContain(`<div class="flex min-w-0 flex-1 items-center gap-2"><p class="min-w-0 truncate text-small font-semibold">Stadt 2</p>${mark}</div>`);
+    // A row without a mark has the same structure, and nothing after its name.
+    expect(markup).toContain('<div class="flex min-w-0 flex-1 items-center gap-2"><p class="min-w-0 truncate text-small font-semibold">Stadt 1</p></div>');
+    expect(markup.match(/Vorbei/g)).toHaveLength(1);
+    // Up, down and remove keep naming the item alone.
+    expect(markup).toContain('aria-label="Stadt 2 entfernen"');
+  });
+
+  it("puts it after the row's name below fold.from, which can still take focus, in the row's same two groups", () => {
+    const markup = repeater(names(5), 12, { fold: { from: FOLD_FROM }, itemBadge });
+    expect(markup).toMatch(new RegExp(`<p data-row-name="true" tabindex="-1" class="[^"]*focus-visible:focus-ring[^"]*">Stadt 2</p>${mark}</div>`));
+    expect(markup.match(/<p data-row-name="true"/g)).toHaveLength(5);
+    const row = markup.split(/<li\b(?!ne)/)[2] ?? "";
+    expect(row).toMatch(/^[^>]*><div class="flex flex-wrap items-center gap-1"><div class="flex min-w-0 grow basis-32 items-center gap-2">/);
+    expect(row).toContain('<div class="ms-auto flex shrink-0 items-center gap-1">');
+    expect(row).toMatch(/<div id="[^"]+" data-fields="true" class="grid grid-cols-1 gap-4">/);
+  });
+
+  it("puts it inside a folded row's toggle, after the name and before the second line, so the toggle says it", () => {
+    const markup = repeater(names(6), 100, { fold: { from: FOLD_FROM, detail: (item) => `Zeile ${item.name}` }, itemBadge });
+    const toggles = markup.split('<button type="button" aria-expanded="false"').slice(1);
+    expect(toggles).toHaveLength(6);
+    expect(toggles[1]).toMatch(new RegExp(`<span class="min-w-0 truncate text-small font-semibold">Stadt 2</span>${mark}</span><span class="truncate text-small font-regular text-fg-secondary">Zeile Stadt 2</span>`));
+    expect(toggles[4]).toContain(mark);
+    expect(toggles[0]).not.toContain("Vorbei");
+    expect(markup.match(/Vorbei/g)).toHaveLength(2);
+  });
+
+  it("changes nothing for a list without marks (the gallery, socials, every other list)", () => {
+    expect(repeater(names(2), 4)).toBe(legacy(names(2), 4));
+    const folded = repeater(names(6), 100, { fold: { from: FOLD_FROM } });
+    expect(folded).toContain('<span class="grid min-w-0 flex-1 gap-0.5"><span class="truncate text-small font-semibold">Stadt 1</span>');
+    expect(folded).not.toContain("flex shrink-0\"><span");
   });
 });

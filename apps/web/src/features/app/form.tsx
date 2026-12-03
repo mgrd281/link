@@ -6,7 +6,7 @@ import { Button, cn, Icon, IconButton, Switch, TextField, type TextFieldProps } 
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject, type TextareaHTMLAttributes } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject, type TextareaHTMLAttributes } from "react";
 
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
 
@@ -419,8 +419,8 @@ const noProblem = () => null;
 const FIRST_FIELD = "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)";
 
 /**
- * The controls in a row's header (lists with a fold): the toggle (folded) or the name (not folded), then up, down
- * and remove.
+ * The controls in a row's header (lists with a fold): the toggle (folded) or the name (not folded; beside its badge
+ * when the list has `itemBadge`), then up, down and remove.
  */
 function rowControls(row: Element | null | undefined) {
   const header = row?.firstElementChild;
@@ -428,7 +428,7 @@ function rowControls(row: Element | null | undefined) {
   const [remove, down, up] = buttons.slice(-3).reverse();
   return {
     toggle: header?.querySelector<HTMLButtonElement>(":scope > button[aria-expanded]") ?? undefined,
-    name: header?.querySelector<HTMLElement>(":scope > [data-row-name]") ?? undefined,
+    name: header?.querySelector<HTMLElement>(":scope > [data-row-name], :scope > * > [data-row-name]") ?? undefined,
     up,
     down,
     remove,
@@ -462,6 +462,12 @@ const sameSpot = (a: FocusSpot | null, b: FocusSpot | null) => a === b || (a !==
  */
 const successors = new WeakMap<object, object>();
 
+/** Hands an element to a ref of the caller's, whichever kind it is. */
+function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === "function") ref(value);
+  else if (ref) ref.current = value;
+}
+
 /** Brings a row or field into view without jumping when motion is reduced. */
 function reveal(element: Element) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -481,6 +487,10 @@ function reveal(element: Element) {
  * gallery's batch) keeps that item open and the field on the page. `limitNote` is said in place of the Add button
  * once the list is full.
  *
+ * `itemBadge` puts a short mark after an item's name (the events editor's "Past", ADR 0097), in every look of a row;
+ * the name truncates first, the mark never. `addRef` is the Add button, for a form that sends focus there (after
+ * "Remove past shows" the button pressed is gone).
+ *
  * Each change also reaches `onItems` as a function of a list (`edit`), which finds the items it touches by what
  * they were when the change was made: a form whose list grows meanwhile puts it on its latest draft (ADR 0096).
  */
@@ -496,6 +506,8 @@ export function Repeater<T extends object>({
   fold,
   limitNote,
   emptyFocus,
+  itemBadge,
+  addRef,
 }: {
   items: T[];
   /**
@@ -514,10 +526,21 @@ export function Repeater<T extends object>({
   limitNote?: string | undefined;
   /** Takes focus once the last item is removed from a list without its own Add button (the gallery's Add photos). */
   emptyFocus?: RefObject<HTMLElement | null> | undefined;
+  /** A short mark after an item's name ("Past"), or null; kept whole beside a name that truncates. */
+  itemBadge?: ((item: T, index: number) => ReactNode) | undefined;
+  /** The Add button, for the form (it is the Repeater's own too). */
+  addRef?: Ref<HTMLButtonElement> | undefined;
 }) {
   const t = useTranslations("app.form");
   const list = useRef<HTMLOListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const setAddButton = useCallback(
+    (button: HTMLButtonElement | null) => {
+      addButton.current = button;
+      assignRef(addRef, button);
+    },
+    [addRef],
+  );
   const focusNext = useRef<FocusRequest | null>(null);
   const successor = (item: T) => successors.get(item) as T | undefined;
   const attempt = fold?.attempt ?? 0;
@@ -668,7 +691,14 @@ export function Repeater<T extends object>({
             return (
               <li key={index} className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4">
                 <div className="flex items-center gap-1">
-                  <p className="min-w-0 flex-1 truncate text-small font-semibold">{name}</p>
+                  {itemBadge ? (
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <p className="min-w-0 truncate text-small font-semibold">{name}</p>
+                      <ItemBadge>{itemBadge(item, index)}</ItemBadge>
+                    </div>
+                  ) : (
+                    <p className="min-w-0 flex-1 truncate text-small font-semibold">{name}</p>
+                  )}
                   <IconButton icon={ArrowUp} size="sm" label={t("moveUp", { name })} disabled={index === 0} onClick={() => move(index, -1)} />
                   <IconButton icon={ArrowDown} size="sm" label={t("moveDown", { name })} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
                   <IconButton
@@ -690,6 +720,8 @@ export function Repeater<T extends object>({
               key={index}
               folded={folded}
               name={name}
+              badged={itemBadge !== undefined}
+              badge={itemBadge?.(item, index)}
               detail={folded ? fold.detail?.(item, index) : null}
               thumb={folded ? fold.thumb?.(item) : null}
               problem={folded && !isOpen ? (fold.problem?.(index) ?? null) : null}
@@ -707,7 +739,7 @@ export function Repeater<T extends object>({
         })}
       </ol>
       {items.length < max ? (
-        <Button ref={addButton} icon={Plus} onClick={add} className="justify-self-start">
+        <Button ref={setAddButton} icon={Plus} onClick={add} className="justify-self-start">
           {addLabel}
         </Button>
       ) : limitNote && max > 0 ? (
@@ -717,17 +749,26 @@ export function Repeater<T extends object>({
   );
 }
 
+/** An item's mark after its name: whole, never squeezed (the name truncates first). Nothing without a mark. */
+function ItemBadge({ children }: { children: ReactNode }) {
+  return children === null || children === undefined || children === false ? null : <span className="flex shrink-0">{children}</span>;
+}
+
 /**
  * One item of a list with a fold. Folded, its name and second line are one toggle button (44 px tall on touch) that
  * opens or folds the item; the fields are mounted only while it is open, and the toggle names them
  * (`aria-controls`) only then. Not folded (fewer items than `fold.from`), the row looks as without a fold, and its
  * name can take focus (after a removal). The fields sit in one group in both looks and up, down and remove in
  * another, so they stay mounted, focus included, when the list folds or unfolds around them. On a narrow row (a
- * 320 px phone) up, down and remove wrap below the name, which keeps room to be read.
+ * 320 px phone) up, down and remove wrap below the name, which keeps room to be read. In a list with marks
+ * (`badged`) the mark follows the name in both looks, and every row has the same structure, so a row whose mark
+ * comes or goes keeps its elements (and focus).
  */
 function FoldRow({
   folded,
   name,
+  badged,
+  badge,
   detail,
   thumb,
   problem,
@@ -742,6 +783,8 @@ function FoldRow({
 }: {
   folded: boolean;
   name: string;
+  badged: boolean;
+  badge: ReactNode;
   detail: ReactNode;
   thumb: ReactNode;
   problem: string | null;
@@ -774,7 +817,14 @@ function FoldRow({
           >
             {thumb}
             <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="truncate text-small font-semibold">{name}</span>
+              {badged ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="min-w-0 truncate text-small font-semibold">{name}</span>
+                  <ItemBadge>{badge}</ItemBadge>
+                </span>
+              ) : (
+                <span className="truncate text-small font-semibold">{name}</span>
+              )}
               {detail ? <span className="truncate text-small font-regular text-fg-secondary">{detail}</span> : null}
               {problem ? (
                 // What a row still needs wraps instead of ending in "…": beside the row's buttons on a 390 px phone,
@@ -791,6 +841,13 @@ function FoldRow({
               className={cn("shrink-0 text-fg-tertiary transition-transform duration-standard ease-emphasized motion-reduce:transition-none", open && "rotate-180")}
             />
           </button>
+        ) : badged ? (
+          <div className="flex min-w-0 grow basis-32 items-center gap-2">
+            <p data-row-name tabIndex={-1} className="min-w-0 truncate rounded-xs text-small font-semibold focus-visible:focus-ring">
+              {name}
+            </p>
+            <ItemBadge>{badge}</ItemBadge>
+          </div>
         ) : (
           <p data-row-name tabIndex={-1} className="min-w-0 grow basis-32 truncate rounded-xs text-small font-semibold focus-visible:focus-ring">
             {name}

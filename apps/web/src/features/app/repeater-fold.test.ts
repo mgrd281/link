@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { byDate } from "./show-order";
-import { afterRemove, firstProblem, FOLD_FROM, focusAfterRemove, mapOpen, openItems, orderOf, permuteOpen, shiftOpen, syncFold, toggleOpen, type FoldState } from "./repeater-fold";
+import { afterRemove, firstProblem, FOLD_FROM, focusAfterRemove, mapOpen, openItems, orderOf, permuteOpen, removalOf, shiftOpen, syncFold, toggleOpen, type FoldState } from "./repeater-fold";
 
 // A long list in the dashboard (a gallery of 50 photos, 100 shows) folds from six items, and only the
 // item the creator works on shows its fields (ADR 0096). These helpers decide which, and keep it open
@@ -153,6 +153,26 @@ describe("orderOf", () => {
   });
 });
 
+describe("removalOf", () => {
+  const a = { n: "a" };
+  const b = { n: "b" };
+  const c = { n: "c" };
+  const d = { n: "d" };
+
+  it("reads items taken out of a list as order[newIndex] = oldIndex for the items that stay", () => {
+    expect(removalOf([a, b, c, d], [b, d])).toEqual([1, 3]);
+    expect(removalOf([a, b, c], [a])).toEqual([0]);
+    expect(removalOf([a, b], [])).toEqual([]);
+  });
+
+  it("is null for a list that did not only lose items: the same, longer, reordered, or with an edited item", () => {
+    expect(removalOf([a, b, c], [a, b, c])).toBeNull();
+    expect(removalOf([a, b], [a, b, c])).toBeNull();
+    expect(removalOf([a, b, c], [c, a])).toBeNull();
+    expect(removalOf([a, b, c], [a, { n: "c" }])).toBeNull();
+  });
+});
+
 describe("the folded Repeater's state", () => {
   interface Show {
     date: string;
@@ -182,6 +202,15 @@ describe("the folded Repeater's state", () => {
     expect(order).toEqual([7, 6, 5, 4, 3, 2, 1, 0]);
     expect(next).toMatchObject({ opened: 7, added: 0, revealed: null });
     expect(next.items[next.opened!]).toBe(shows[0]);
+  });
+
+  it("takes the open items along when shows are removed from outside (Remove past shows), and closes a removed one", () => {
+    const state = { ...start(), opened: 6, added: 1, revealed: 3 };
+    // Shows 0 to 3 have ended and go; the open show 6 is now the third row, and the removed ones close.
+    const kept = shows.slice(4);
+    const next = syncFold(state, kept, 0, noProblem);
+    expect(next).toMatchObject({ items: kept, opened: 2, added: null, revealed: null });
+    expect(next.items[next.opened!]).toBe(shows[6]);
   });
 
   it("opens the first show with a problem when the failed saves grow, and keeps it until the next one", () => {

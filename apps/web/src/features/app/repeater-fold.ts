@@ -84,6 +84,24 @@ export function orderOf<T>(before: readonly T[], after: readonly T[]): number[] 
   return order;
 }
 
+/**
+ * How a list lost items from outside the list ("Remove past shows", ADR 0097), as `order[newIndex] = oldIndex`, when
+ * `after` is `before` with some items taken out and the others in their order (the same objects); null for anything
+ * else, a reorder (`orderOf`) included.
+ */
+export function removalOf<T>(before: readonly T[], after: readonly T[]): number[] | null {
+  if (after.length >= before.length) return null;
+  const order: number[] = [];
+  let from = 0;
+  for (const item of after) {
+    while (from < before.length && before[from] !== item) from += 1;
+    if (from === before.length) return null;
+    order.push(from);
+    from += 1;
+  }
+  return order;
+}
+
 /** Why items are open in a folded list: the one the creator opened, the one just added, the one a failed save revealed. */
 export interface FoldOpen {
   readonly opened: number | null;
@@ -103,8 +121,9 @@ export function mapOpen<S extends FoldOpen>(state: S, move: (open: number | null
 }
 
 /**
- * The fold state for the list the form now passes. A reorder made outside the list (`orderOf`) takes the open
- * items along (`permuteOpen`); any other change keeps them where they are. When the form's failed saves grew
+ * The fold state for the list the form now passes. A reorder made outside the list (`orderOf`) or items taken out
+ * of it there (`removalOf`) take the open items along (`permuteOpen`; a removed one closes); any other change keeps
+ * them where they are. When the form's failed saves grew
  * (`attempt`), the first item with a problem opens and stays open until the next failed save; when they went
  * back (another block), nothing opens. When the list grew from below `keep.from` to `keep.from` or more from outside
  * (a gallery's batch) while focus was in an item's fields (`keep.focused`), that item stays open, so the field the
@@ -120,7 +139,7 @@ export function syncFold<T>(
   let next = state;
   if (next.items !== items) {
     const folds = keep !== undefined && next.items.length < keep.from && items.length >= keep.from;
-    const order = orderOf(next.items, items);
+    const order = orderOf(next.items, items) ?? removalOf(next.items, items);
     next = order ? { ...mapOpen(next, (open) => permuteOpen(open, order)), items } : { ...next, items };
     const focused = keep?.focused ?? null;
     if (folds && focused !== null && focused >= 0 && focused < items.length) next = { ...next, opened: focused };

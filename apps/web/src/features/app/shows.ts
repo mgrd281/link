@@ -1,5 +1,6 @@
 import { blockActive, type Block, type BlockOf } from "@linkyo/blocks";
-import { blocksShownNow, endedShowCount, eventDayEnd, upcomingShows } from "@linkyo/blocks/events";
+import { blocksShownNow, endedShowCount, eventDayEnd, eventEnded, upcomingShows } from "@linkyo/blocks/events";
+import { MAX_EVENT_DATES } from "@linkyo/blocks/rules";
 
 /**
  * The dashboard's side of "past events leave the page by themselves" (ADR 0097): what the Page list and the events
@@ -32,11 +33,32 @@ export function withoutEndedShows<T extends { date: string }>(items: readonly T[
 }
 
 /**
+ * "Remove past shows" in the events sheet: the shows that stay (a show without a real date has not ended, so it stays
+ * too) and how many go. Null when none has ended, and when every one has: a block keeps at least one show, and the
+ * sheet's own Remove deletes the block.
+ */
+export function pastShowsRemoval<T extends { date: string }>(items: readonly T[], now: Date): { items: T[]; removed: number } | null {
+  const kept = withoutEndedShows(items, now);
+  const removed = items.length - kept.length;
+  return removed === 0 || kept.length === 0 ? null : { items: kept, removed };
+}
+
+/**
  * A past show copied as a new one: same name, city, venue, time and picture, but no date and no ticket link (the old
  * ticket page must not go out under a new date), and on sale again.
  */
 export function reusedShow(item: Show): Show {
   return { ...item, date: "", url: "", status: "onsale" };
+}
+
+/** "Copy as a new show" is offered while the block has room for one more show (ADR 0096's cap, like "Add show"). */
+export function canCopyShow(count: number): boolean {
+  return count < MAX_EVENT_DATES;
+}
+
+/** The shows with a copy of `item` (`reusedShow`) at the end; null once the block is full. */
+export function withShowCopy(items: readonly Show[], item: Show): Show[] | null {
+  return canCopyShow(items.length) ? [...items, reusedShow(item)] : null;
 }
 
 /**
@@ -71,4 +93,18 @@ export function leavesSoon(show: { date: string }, now: Date): { end: number; da
   // YYYY-MM-DD strings sort as days do.
   if (show.date >= today) return null;
   return { end, day: localDay(new Date(end)) === today ? "today" : "tomorrow" };
+}
+
+/**
+ * What the events sheet says under a show's date field, at most one thing: the field's error wins (the field shows it);
+ * then, for a show that has ended, that its date has passed (`datePast`); then, for a show whose day is over on the
+ * browser's calendar but not yet everywhere, when it leaves the page (`dateLeavesAt`, from `leavesSoon`).
+ */
+export type ShowDateHint = { key: "datePast" } | { key: "dateLeavesAt"; end: number; day: "today" | "tomorrow" } | null;
+
+export function showDateHint(show: { date: string }, now: Date, error: string | undefined): ShowDateHint {
+  if (error) return null;
+  if (eventEnded(show, now)) return { key: "datePast" };
+  const soon = leavesSoon(show, now);
+  return soon ? { key: "dateLeavesAt", ...soon } : null;
 }

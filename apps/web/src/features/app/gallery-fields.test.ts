@@ -439,7 +439,8 @@ function editorFor<S extends Block>(source: S, busy: boolean, wrap: (editor: Blo
     else seen.editor = editor;
     return null;
   }
-  renderToStaticMarkup(createElement(Probe));
+  // The show rules word their notice from app.fields, so the editor is drawn inside the app's words.
+  renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: "de", messages: de, timeZone: "Europe/Berlin", onError: fail, children: createElement(Probe) }));
   if (!seen.editor) throw new Error("the editor was not drawn");
   return seen.editor;
 }

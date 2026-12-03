@@ -4,7 +4,7 @@ import { TooltipProvider } from "@linkyo/ui";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
@@ -15,6 +15,7 @@ vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push
 vi.mock("./site-context", () => ({ useSite: () => ({ doc: { blocks: [] }, site: {} }) }));
 
 import { BlockForm } from "./block-form";
+import { canCopyShow, pastShowsRemoval, showDateHint, withShowCopy } from "./shows";
 import type { FieldErrors } from "./validate";
 
 const FILES = { de, en, ar } as const;
@@ -147,5 +148,193 @@ describe("the events form", () => {
     expect(html.match(/Bitte prüfen/g)).toHaveLength(1);
     expect(markup(events(pasted), errors, "en")).toContain("Date and city missing");
     expect(markup(events(pasted), errors, "ar")).toContain("التاريخ والمدينة غير محددين");
+  });
+});
+
+/** Runs `run` with the process (the "browser") in `zone`, as the dashboard's local calendar and clock. */
+function inZone<T>(zone: string, run: () => T): T {
+  const before = process.env.TZ;
+  process.env.TZ = zone;
+  try {
+    return run();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
+
+/**
+ * ADR 0097: past events leave the page by themselves, and stay in the events sheet, marked, to be removed or copied.
+ * 3 December 2026, 10:00 UTC (11:00 in Berlin): 28 November has ended (29 November, 12:00 UTC); 2 December is over in
+ * Berlin but not everywhere (until 3 December, 12:00 UTC: 13:00 in Berlin); July 2027 is ahead.
+ */
+describe("the events sheet and shows that have ended", () => {
+  const NOW = new Date("2026-12-03T10:00:00.000Z");
+  const ENDED = "2026-11-28";
+  const LEAVING = "2026-12-02";
+  const AHEAD = "2027-07-03";
+  // The form reads the clock at every render.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const berlin = (block: Block, errors: FieldErrors = {}, locale: keyof typeof FILES = "de") => inZone("Europe/Berlin", () => markup(block, errors, locale));
+
+  describe("its rules", () => {
+    it("removes the ended shows and keeps the ones ahead and the undated ones, in their order", () => {
+      const items = [show({ date: ENDED, city: "Berlin" }), show({ date: "", city: "Ohne Datum" }), show({ date: AHEAD }), show({ date: "2026-11-30", city: "Hamburg" }), show({ date: "2027-02-30" })];
+      const removal = pastShowsRemoval(items, NOW);
+      expect(removal?.removed).toBe(2);
+      expect(removal?.items).toHaveLength(3);
+      // The very shows that stay: nothing else in them changes.
+      expect(removal?.items[0]).toBe(items[1]);
+      expect(removal?.items[1]).toBe(items[2]);
+      expect(removal?.items[2]).toBe(items[4]);
+    });
+
+    it("offers the removal only while some shows have ended and some have not", () => {
+      expect(pastShowsRemoval([show({ date: AHEAD }), show({ date: "" })], NOW)).toBeNull();
+      // Every show ended: the block keeps one show, and the sheet's own Remove deletes the block.
+      expect(pastShowsRemoval([show({ date: ENDED }), show({ date: "2025-06-01" })], NOW)).toBeNull();
+      // A show ends at 12:00 UTC on the next day, not before.
+      expect(pastShowsRemoval([show({ date: LEAVING }), show({ date: AHEAD })], NOW)).toBeNull();
+      expect(pastShowsRemoval([show({ date: LEAVING }), show({ date: AHEAD })], new Date("2026-12-03T12:00:00.000Z"))?.removed).toBe(1);
+    });
+
+    it("copies a show as a new one at the end, without its date and ticket link, on sale, the rest kept", () => {
+      const past = show({ date: ENDED, name: "Release-Nacht", city: "Berlin", venue: "Columbia Halle", time: "19:30", status: "soldout", image: { src: "https://media.example.com/m/b.jpg", alt: "Bühne" } });
+      const items = [past, show({ date: AHEAD })];
+      const next = withShowCopy(items, past);
+      expect(next).toHaveLength(3);
+      expect(next?.[0]).toBe(past);
+      expect(next?.[1]).toBe(items[1]);
+      expect(next?.[2]).toEqual({ ...past, date: "", url: "", status: "onsale" });
+      expect(next?.[2]).not.toBe(past);
+      // The list the form drew is not changed.
+      expect(items).toHaveLength(2);
+      expect(past.date).toBe(ENDED);
+    });
+
+    it("does not offer the copy once the block holds 100 shows (ADR 0096's cap, like Add show)", () => {
+      expect(canCopyShow(MAX_EVENT_DATES - 1)).toBe(true);
+      expect(canCopyShow(MAX_EVENT_DATES)).toBe(false);
+      const full = Array.from({ length: MAX_EVENT_DATES }, () => show({ date: ENDED }));
+      expect(withShowCopy(full, full[0]!)).toBeNull();
+      expect(withShowCopy(full.slice(1), full[0]!)).toHaveLength(MAX_EVENT_DATES);
+    });
+
+    it("says one thing under a date: the error first, then that the date has passed, then when it leaves", () => {
+      inZone("Europe/Berlin", () => {
+        // An error wins over both hints.
+        expect(showDateHint({ date: ENDED }, NOW, "Bitte ausfüllen.")).toBeNull();
+        expect(showDateHint({ date: LEAVING }, NOW, "Bitte ausfüllen.")).toBeNull();
+        expect(showDateHint({ date: ENDED }, NOW, undefined)).toEqual({ key: "datePast" });
+        expect(showDateHint({ date: LEAVING }, NOW, undefined)).toEqual({ key: "dateLeavesAt", end: Date.UTC(2026, 11, 3, 12), day: "today" });
+        // From the instant its day is over everywhere the show is past, and never "leaves" again.
+        const end = new Date(Date.UTC(2026, 11, 3, 12));
+        expect(showDateHint({ date: LEAVING }, new Date(end.getTime() - 1), undefined)).toMatchObject({ key: "dateLeavesAt" });
+        expect(showDateHint({ date: LEAVING }, end, undefined)).toEqual({ key: "datePast" });
+        // Nothing to say for a show ahead, today's show, or no date yet.
+        expect(showDateHint({ date: AHEAD }, NOW, undefined)).toBeNull();
+        expect(showDateHint({ date: "2026-12-03" }, NOW, undefined)).toBeNull();
+        expect(showDateHint({ date: "" }, NOW, undefined)).toBeNull();
+      });
+    });
+  });
+
+  describe("its words and controls", () => {
+    const mixed = events([show({ date: ENDED, city: "Berlin" }), show({ date: AHEAD, city: "Leipzig" })]);
+
+    it("marks an ended show Past after its name, and explains in a note", () => {
+      const html = berlin(mixed);
+      expect(html).toContain("Eine Show ist vorbei, sobald ihr Tag überall auf der Welt zu Ende ist. Dann verschwindet sie von selbst von deiner Seite.");
+      expect(html).toContain("lucide-info");
+      expect(html.match(/>Vorbei<\/span>/g)).toHaveLength(1);
+      expect(html).toMatch(/>Berlin<\/p><span class="flex shrink-0"><span class="[^"]*">Vorbei<\/span><\/span>/);
+      expect(berlin(mixed, {}, "en")).toContain(">Past</span>");
+      expect(berlin(mixed, {}, "ar")).toContain(">انتهى</span>");
+    });
+
+    it("offers Remove past shows beside Sort by date, with the count, and has its status region ready, empty", () => {
+      const html = berlin(mixed);
+      expect(html).toMatch(/<div class="flex flex-wrap items-center gap-x-2 gap-y-3"><button[^>]*>.*?Nach Datum sortieren.*?<\/button><button[^>]*h-control-md[^>]*>.*?Vergangene Show entfernen/);
+      expect(html.match(/<p role="status" class="sr-only"><\/p>/g)).toHaveLength(2);
+      const three = events([show({ date: ENDED }), show({ date: "2026-11-30" }), show({ date: AHEAD })]);
+      expect(berlin(three)).toContain("2 vergangene Shows entfernen");
+      expect(berlin(three, {}, "en")).toContain("Remove 2 past shows");
+      expect(berlin(three, {}, "ar")).toContain("إزالة العرضين المنتهيين");
+    });
+
+    it("offers Copy as a new show first in an ended show, named after the show (WCAG 2.5.3)", () => {
+      const html = berlin(mixed);
+      expect(html.match(/aria-label="Als neue Show kopieren: Berlin"/g)).toHaveLength(1);
+      expect(html).not.toContain("kopieren: Leipzig");
+      expect(html).toMatch(/aria-label="Als neue Show kopieren: Berlin"[^>]*>.*?Als neue Show kopieren<\/span><\/button><div class="grid grid-cols-2 gap-4">/);
+      expect(berlin(mixed, {}, "en")).toContain('aria-label="Copy as a new show: Berlin"');
+      expect(berlin(mixed, {}, "ar")).toContain('aria-label="نسخ إلى عرض جديد: Berlin"');
+    });
+
+    it("says under an ended show's date that it has passed, the date then as wide as the row", () => {
+      const html = berlin(mixed);
+      expect(html.match(/Dieses Datum ist vorbei\. Die Show erscheint nicht auf deiner Seite\./g)).toHaveLength(1);
+      expect(html.match(/col-span-2/g)).toHaveLength(1);
+      expect(berlin(mixed, {}, "en")).toContain("This date has passed. The show won&#x27;t appear on your page.");
+    });
+
+    it("lets an error win over the hint", () => {
+      const html = berlin(mixed, { "items.0.date": "required" });
+      expect(html).not.toContain("Dieses Datum ist vorbei");
+      expect(html).toContain('aria-invalid="true"');
+    });
+
+    it("says at what time a show whose day is over here leaves the page, on the browser's clock", () => {
+      const leaving = events([show({ date: LEAVING, city: "Dresden" }), show({ date: AHEAD })]);
+      expect(berlin(leaving)).toContain("Verschwindet heute um 13:00 von deiner Seite, wenn ihr Tag überall auf der Welt vorbei ist.");
+      expect(berlin(leaving, {}, "en")).toContain("Leaves your page today at 1:00 PM, once its day is over everywhere in the world.");
+      expect(berlin(leaving, {}, "ar")).toContain("يختفي من صفحتك اليوم الساعة 1:00 م، حين ينقضي يومه في كل مكان في العالم.");
+      // East of UTC+12 the day of 3 December is over at 00:00 local; it leaves the next morning there.
+      const kiritimati = inZone("Pacific/Kiritimati", () => markup(events([show({ date: "2026-12-03" })]), {}));
+      expect(kiritimati).toContain("Verschwindet morgen um 2:00 von deiner Seite");
+      // Not ended yet, so no Past mark, no note and nothing to remove or copy.
+      const html = berlin(leaving);
+      expect(html).not.toContain("Vorbei<");
+      expect(html).not.toContain("lucide-info");
+      expect(html).not.toContain("kopieren");
+    });
+
+    it("once every show has ended: the other note, a copy for each show, nothing to remove", () => {
+      const html = berlin(events([show({ date: ENDED, city: "Berlin" }), show({ date: "2026-11-30", city: "Hamburg" })]));
+      expect(html).toContain("Alle Shows sind vorbei, deshalb steht dieser Block gerade nicht auf deiner Seite.");
+      expect(html).not.toContain("Eine Show ist vorbei, sobald");
+      expect(html).not.toContain("vergangene Show");
+      expect(html.match(/aria-label="Als neue Show kopieren: (Berlin|Hamburg)"/g)).toHaveLength(2);
+      expect(html.match(/>Vorbei<\/span>/g)).toHaveLength(2);
+      // Only Sort's status region: the removal's comes with its button.
+      expect(html.match(/role="status"/g)).toHaveLength(1);
+    });
+
+    it("adds nothing while no show has ended", () => {
+      const html = berlin(events([show({ date: AHEAD }), show({ date: "" })]));
+      for (const word of ["Vorbei", "lucide-info", "entfernen<", "kopieren", "col-span-2"]) expect(html).not.toContain(word);
+      expect(html.match(/role="status"/g)).toHaveLength(1);
+    });
+
+    it("marks the ended shows in a folded list, inside each row's toggle, after the name", () => {
+      const items = [show({ date: ENDED, city: "Berlin" }), ...shows(5), show({ date: "2026-11-30", city: "Hamburg" })];
+      const html = berlin(events(items));
+      expect(html.match(/aria-expanded="false"/g)).toHaveLength(7);
+      const toggles = html.split('<button type="button" aria-expanded="false"').slice(1).map((part) => part.slice(0, part.indexOf("</button>")));
+      const marked = toggles.filter((toggle) => toggle.includes(">Vorbei</span>"));
+      expect(marked).toHaveLength(2);
+      for (const toggle of marked) expect(toggle).toMatch(/>(Berlin|Hamburg)<\/span><span class="flex shrink-0"><span class="[^"]*">Vorbei<\/span><\/span><\/span><span class="truncate/);
+    });
+
+    it("uses only the console's semantic classes, no shadow and no underline", () => {
+      const html = berlin(events([show({ date: ENDED }), show({ date: LEAVING }), show({ date: AHEAD })]));
+      expect(html).not.toMatch(/\b(?:teal|gray|tint|white|ink)-/);
+      expect(html).not.toMatch(/shadow|underline/);
+    });
   });
 });

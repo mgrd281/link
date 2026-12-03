@@ -23,10 +23,11 @@ import {
   type Platform,
   type VideoPlayback,
 } from "@linkyo/blocks";
+import { eventEnded } from "@linkyo/blocks/events";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
-import { Button } from "@linkyo/ui";
+import { Badge, Button, Icon, icons } from "@linkyo/ui";
 import { ArrowDownUp } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { isShowDate } from "@/features/directions/editor/state";
@@ -42,6 +43,7 @@ import { ReachInput } from "./reach-input";
 import { isReachWay, reachFrom, shapeWay } from "./reach";
 import { FOLD_FROM } from "./repeater-fold";
 import { byDate, showMissing, ticketLabel } from "./show-order";
+import { canCopyShow, pastShowsRemoval, showDateHint, showsState, withShowCopy } from "./shows";
 import { useSite } from "./site-context";
 import { inPage, type FieldErrors } from "./validate";
 import { yearOf } from "./year";
@@ -729,11 +731,25 @@ type Show = BlockOf<"events">["items"][number];
 const SHOW_DAY = { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } as const;
 
 /**
+ * The time a show leaves the page, in the browser's own zone and the dashboard's language, with Western digits
+ * (ADR 0097: the dashboard renders only in the browser, so that zone is the creator's): "13:00", "1:00 PM", "1:00 م"
+ * (a two-digit hour would read "01:00 PM").
+ */
+const leaveClock = (locale: string) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", numberingSystem: "latn" });
+
+/**
  * The Events form (ADR 0096): the title, then the shows as a section with their count. From two shows "Sort by
  * date" puts them in order (one draft change, which Cancel takes back). From six the list folds: each show is a
  * row with its day, time, city and status (or, for a pasted ticket link with neither name nor city, the ticket's
  * address), and a show that still needs something says what in its row. After a failed save the first such show
  * opens, so its first field to fix takes focus. At 100 shows a note takes the place of "Add show".
+ *
+ * Shows that have ended (ADR 0097) stay here, marked "Past", while the page leaves them out. A note says why; "Remove
+ * past shows" takes them out of the draft (only while some have not ended: a block keeps one show), says how many
+ * went and hands focus to "Add show"; an ended show can be copied as a new one without its date and ticket link, which
+ * opens at its date. A date field says when its show has passed or, for a day already over here but not yet
+ * everywhere, at what time it leaves the page. `now` is read at every render: a show that ends while the sheet is
+ * open is marked at the next change.
  */
 function EventsFields({
   block,
@@ -750,6 +766,7 @@ function EventsFields({
 }) {
   const t = useTranslations("app.fields");
   const format = useFormatter();
+  const locale = useLocale();
   // "Sorted by date." is read out: its live region is on the page with the Sort button, empty, long before the words
   // arrive a frame after a sort (a region inserted together with its words, or just before them, is not reliably
   // announced). It goes quiet once the shows change again.
@@ -760,7 +777,24 @@ function EventsFields({
     const frame = requestAnimationFrame(() => setSpoken(sorted.times));
     return () => cancelAnimationFrame(frame);
   }, [sorted]);
+  // "2 past shows removed." the same way: its region is on the page while the button is, and stays once the button
+  // (and every past show) is gone. The button pressed is gone too, so focus goes on to "Add show".
+  const addShow = useRef<HTMLButtonElement>(null);
+  const [removed, setRemoved] = useState<{ items: readonly Show[]; count: number; times: number } | null>(null);
+  const [removedSpoken, setRemovedSpoken] = useState(0);
+  useEffect(() => {
+    if (!removed) return;
+    addShow.current?.focus();
+    const frame = requestAnimationFrame(() => setRemovedSpoken(removed.times));
+    return () => cancelAnimationFrame(frame);
+  }, [removed]);
+  // A copied show opens at its date (`fold.show`, which also folds the show it was copied from in a long list).
+  const [reveal, setReveal] = useState<{ index: number; seq: number } | undefined>(undefined);
   const items = block.items;
+  const now = new Date();
+  const past = showsState(block, now);
+  const removal = pastShowsRemoval(items, now);
+  const canCopy = canCopyShow(items.length);
 
   const sortByDate = () => {
     const order = byDate(items);
@@ -805,21 +839,60 @@ function EventsFields({
     return missing ? t("showProblem", { missing }) : null;
   };
   const sortedNow = sorted !== null && spoken === sorted.times && sorted.items === items;
+  const removedNow = removed !== null && removedSpoken === removed.times && removed.items === items;
+
+  const removePast = () => {
+    if (!removal) return;
+    onChange({ ...block, items: removal.items });
+    setRemoved((current) => ({ items: removal.items, count: removal.removed, times: (current?.times ?? 0) + 1 }));
+  };
+  const copyShow = (item: Show) => {
+    const next = withShowCopy(items, item);
+    if (!next) return;
+    onChange({ ...block, items: next });
+    setReveal((current) => ({ index: items.length, seq: (current?.seq ?? 0) + 1 }));
+  };
+  const showLabel = (item: Show, index: number) => [item.name, item.city].find((text) => text?.trim()) ?? t("showN", { n: index + 1 });
+  const dateHint = (item: Show, error: string | undefined): string | undefined => {
+    const hint = showDateHint(item, now, error);
+    if (hint?.key === "datePast") return t("datePast");
+    if (hint?.key === "dateLeavesAt") return t("dateLeavesAt", { day: hint.day, time: leaveClock(locale).format(hint.end) });
+    return undefined;
+  };
 
   return (
     <>
       <TextInput label={t("titleOptional")} hint={t("eventsTitleHint")} value={block.title ?? ""} onValue={(title) => onChange({ ...block, title: title || undefined })} maxLength={80} />
       <FormSection title={t("shows")} description={err("items") ?? t("showCount", { count: items.length, max: MAX_EVENT_DATES })}>
+        {past ? (
+          <p className="flex items-start gap-2 text-small font-regular text-fg-secondary">
+            <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
+            {past.all ? t("allShowsPastNote") : t("pastShowsNote")}
+          </p>
+        ) : null}
         {items.length >= 2 ? (
-          <>
-            <Button variant="tinted" size="sm" icon={ArrowDownUp} className="justify-self-start" onClick={sortByDate}>
+          // Two sizes side by side, so when they wrap (a 320 px phone) their 48 and 44 px touch areas keep apart.
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+            <Button variant="tinted" size="sm" icon={ArrowDownUp} onClick={sortByDate}>
               {t("sortByDate")}
             </Button>
-            <p role="status" className="sr-only">
-              {/* A second sort says it again: the words change by a space no one sees. */}
-              {sorted && sortedNow ? `${t("showsSorted")}${sorted.times % 2 === 0 ? "\u00a0" : ""}` : null}
-            </p>
-          </>
+            {removal ? (
+              <Button variant="tinted" size="md" icon={icons.delete} onClick={removePast}>
+                {t("removePastShows", { count: removal.removed })}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {items.length >= 2 ? (
+          <p role="status" className="sr-only">
+            {/* A second sort says it again: the words change by a space no one sees. */}
+            {sorted && sortedNow ? `${t("showsSorted")}${sorted.times % 2 === 0 ? "\u00a0" : ""}` : null}
+          </p>
+        ) : null}
+        {removal || removed ? (
+          <p role="status" className="sr-only">
+            {removed && removedNow ? `${t("pastShowsRemoved", { count: removed.count })}${removed.times % 2 === 0 ? "\u00a0" : ""}` : null}
+          </p>
         ) : null}
         <Repeater<Show>
           items={items}
@@ -829,29 +902,61 @@ function EventsFields({
           min={1}
           max={MAX_EVENT_DATES}
           limitNote={t("showsFull")}
-          fold={{ from: FOLD_FROM, detail, problem, attempt }}
-          itemLabel={(item, index) => [item.name, item.city].find((text) => text?.trim()) ?? t("showN", { n: index + 1 })}
+          fold={{ from: FOLD_FROM, detail, problem, attempt, show: reveal }}
+          itemLabel={showLabel}
+          itemBadge={(item) =>
+            eventEnded(item, now) ? (
+              <Badge size="sm">{t("showPast")}</Badge>
+            ) : null
+          }
           addLabel={t("addShow")}
-          render={(item, update, index) => (
-            <>
-              <div className="grid grid-cols-2 gap-4">
-                <TextInput label={t("date")} type="date" value={item.date} onValue={(date) => update({ ...item, date })} error={err(`items.${index}.date`)} />
-                <TextInput label={t("time")} type="time" value={item.time ?? ""} onValue={(time) => update({ ...item, time: time || undefined })} />
-              </div>
-              <TextInput label={t("showName")} hint={t("showNameHint")} value={item.name ?? ""} onValue={(name) => update({ ...item, name: name || undefined })} maxLength={120} />
-              <div className="grid grid-cols-2 gap-4">
-                <TextInput label={t("city")} value={item.city} onValue={(city) => update({ ...item, city })} maxLength={80} error={err(`items.${index}.city`)} />
-                <TextInput label={t("venue")} value={item.venue} onValue={(venue) => update({ ...item, venue })} maxLength={120} />
-              </div>
-              <UrlInput label={t("tickets")} value={item.url} onValue={(url) => update({ ...item, url })} error={err(`items.${index}.url`)} />
-              <SelectField
-                label={t("status")}
-                value={item.status}
-                onValue={(status) => update({ ...item, status })}
-                options={(["onsale", "few", "soldout"] as const).map((value) => ({ value, label: t(`statuses.${value}`) }))}
-              />
-            </>
-          )}
+          addRef={addShow}
+          render={(item, update, index) => {
+            const dateError = err(`items.${index}.date`);
+            const hint = dateHint(item, dateError);
+            return (
+              <>
+                {canCopy && eventEnded(item, now) ? (
+                  // Its name starts with the words on it (WCAG 2.5.3) and says which show it copies.
+                  <Button
+                    variant="tinted"
+                    size="sm"
+                    icon={icons.copy}
+                    className="justify-self-start"
+                    aria-label={t("reuseShowFor", { name: showLabel(item, index) })}
+                    onClick={() => copyShow(item)}
+                  >
+                    {t("reuseShow")}
+                  </Button>
+                ) : null}
+                <div className="grid grid-cols-2 gap-4">
+                  {/* A date that says something about itself takes the row's width; the time moves below it. */}
+                  <TextInput
+                    label={t("date")}
+                    type="date"
+                    value={item.date}
+                    onValue={(date) => update({ ...item, date })}
+                    error={dateError}
+                    hint={hint}
+                    className={hint ? "col-span-2" : undefined}
+                  />
+                  <TextInput label={t("time")} type="time" value={item.time ?? ""} onValue={(time) => update({ ...item, time: time || undefined })} />
+                </div>
+                <TextInput label={t("showName")} hint={t("showNameHint")} value={item.name ?? ""} onValue={(name) => update({ ...item, name: name || undefined })} maxLength={120} />
+                <div className="grid grid-cols-2 gap-4">
+                  <TextInput label={t("city")} value={item.city} onValue={(city) => update({ ...item, city })} maxLength={80} error={err(`items.${index}.city`)} />
+                  <TextInput label={t("venue")} value={item.venue} onValue={(venue) => update({ ...item, venue })} maxLength={120} />
+                </div>
+                <UrlInput label={t("tickets")} value={item.url} onValue={(url) => update({ ...item, url })} error={err(`items.${index}.url`)} />
+                <SelectField
+                  label={t("status")}
+                  value={item.status}
+                  onValue={(status) => update({ ...item, status })}
+                  options={(["onsale", "few", "soldout"] as const).map((value) => ({ value, label: t(`statuses.${value}`) }))}
+                />
+              </>
+            );
+          }}
         />
       </FormSection>
     </>

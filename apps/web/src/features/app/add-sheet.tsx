@@ -237,8 +237,8 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
   const [shown, setShown] = useState(current);
   if (addOpen && shown !== current) setShown(current);
   const step = addOpen ? current : shown;
-  // A show is added only with its date and city (see `useShowRules`).
-  const editor = useShowRules(useBlockEditor({ source: step?.block ?? null, creating: true, index: step?.index }));
+  // A show is added only with its date and city (see `useShowRules`); every save here adds a block.
+  const editor = useShowRules(useBlockEditor({ source: step?.block ?? null, creating: true, index: step?.index }), true);
   const [discard, setDiscard] = useState<"back" | "close" | null>(null);
   // The sheet can close without asking (Back to another screen closes it): its question goes with it.
   if (!addOpen && discard !== null) setDiscard(null);
