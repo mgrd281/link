@@ -34,6 +34,7 @@ import { rowAnchor } from "./jump";
 import { NAV_ANCHORS } from "./routes";
 import { Screen, UndoRedo, useShellChrome } from "./screen";
 import { ProfileAvatar } from "./shell";
+import { headersOffPage, showsState } from "./shows";
 import { useSite } from "./site-context";
 import { useFlip } from "./use-flip";
 import { validatePage } from "./validate";
@@ -121,6 +122,11 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
     [doc, site.legal],
   );
   const hasProjects = doc.blocks.some((block) => block.type === "project");
+  // Past events leave the page by themselves (ADR 0097). Read at every render, so a show that ends while the list is
+  // open is marked on the next change or reload. Section titles visitors do not get right now (everything under them
+  // has ended): a real account's page leaves newsletters out first, as the public page does, so the mark matches it.
+  const now = new Date();
+  const offPage = headersOffPage(doc.blocks, now, { dropNewsletters: !accountStore.demo });
   // "Suggest an order": the kind's order of sections, one step that one Undo takes back.
   const suggest = () => {
     const blocks = suggestBlockOrder(doc.blocks, site.kind as CreatorKind | undefined);
@@ -314,6 +320,8 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
                   arranging={arranging}
                   isNew={justAdded === block.id}
                   capped={place > FEATURED_PROJECTS}
+                  now={now}
+                  offPage={offPage.has(block.id)}
                   onMove={(delta) => moveBy(block.id, delta)}
                 />
               );
@@ -421,6 +429,19 @@ function Thumb({ block }: { block: Block }) {
   );
 }
 
+/**
+ * A mark about shows that have ended (ADR 0097): its words whole on one line, never broken. Only where even a line of
+ * its own is too narrow (German "Alle Shows vorbei" at 320 px, the team area's nested rows) is its end cut, rather than
+ * run under the switch; the row's description, which screen readers hear, keeps every word.
+ */
+function ShowsMark({ tone, children }: { tone?: "outline"; children: string }) {
+  return (
+    <Badge tone={tone} size="sm" className="min-w-0 max-w-full">
+      <span className="truncate">{children}</span>
+    </Badge>
+  );
+}
+
 /** Row radius in a grouped list: round only at the ends of a group (a section). */
 const groupRadius = (start: boolean, end: boolean) => (start && end ? "rounded-lg" : start ? "rounded-t-lg" : end ? "rounded-b-lg" : null);
 
@@ -438,6 +459,8 @@ function BlockRow({
   arranging,
   isNew,
   capped = false,
+  now,
+  offPage,
   onMove,
 }: {
   block: Block;
@@ -458,9 +481,14 @@ function BlockRow({
   isNew: boolean;
   /** A project past the first six of its run: the page lists it under "All projects". */
   capped?: boolean;
+  /** The instant the list was drawn at: which shows have ended (ADR 0097). */
+  now: Date;
+  /** A section title visitors do not get right now: every show under it has ended. */
+  offPage: boolean;
   onMove: (delta: number) => void;
 }) {
   const t = useTranslations("app.editor");
+  const tShows = useTranslations("app.shows");
   const tPortfolio = useTranslations("app.portfolio");
   const tTypes = useTranslations("dashboard.types");
   const { dispatch, edit, removeBlock, setAddOpen, announce, doc } = useSite();
@@ -468,7 +496,9 @@ function BlockRow({
   const { rowRef, rowStyle, isDragging, handleProps, dndKeyDown } = sortable;
   const metaId = useId();
   const isHeader = block.type === "header";
-  const summary = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]));
+  // Events name the cities of their upcoming shows, or every city once all have ended (the badge says so).
+  const summary = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]), now);
+  const shows = showsState(block, now);
   const scheduled = block.schedule?.from !== undefined || block.schedule?.until !== undefined;
   const onKey = reorderKey(onMove);
   const dim = !block.visible && "opacity-secondary";
@@ -533,7 +563,7 @@ function BlockRow({
       onClick={() => edit({ mode: "edit", id: block.id })}
       onKeyDown={onKey}
       aria-label={t("editItem", { title: label, type: typeName })}
-      aria-describedby={isHeader ? undefined : metaId}
+      aria-describedby={isHeader && !offPage ? undefined : metaId}
       className={cn(
         "min-w-0 select-none rounded-[inherit] text-start focus-visible:outline-none",
         "after:absolute after:inset-0 after:rounded-[inherit] after:transition-colors after:duration-micro",
@@ -607,6 +637,8 @@ function BlockRow({
           isDragging && "layer-raised scale-lift",
           // A section title, not a box: a group header in the dashboard.
           inShell ? "mt-6 rounded-sm ps-4 pe-2" : "mt-4 rounded-md py-1 pe-1",
+          // The mark below takes a line of its own, as wide as the row: at 320 px it would not fit beside the switch.
+          offPage && "flex-wrap gap-y-1",
         )}
       >
         {arranging ? null : grip}
@@ -617,6 +649,18 @@ function BlockRow({
         )}
         <div className="grid min-w-0 flex-1 rounded-[inherit]">{editButton}</div>
         {controls}
+        {/* Off the page while everything under it is shows that have ended (ADR 0097): said in words, not by colour.
+            It describes the title's button and lets taps through to the row. It starts where the row's content does:
+            the title in the dashboard, the section icon in the team area (past the mouse's grip). Outlined: the
+            neutral fill is the very ground a section title stands on. */}
+        {offPage ? (
+          <span
+            id={metaId}
+            className={cn("pointer-events-none flex min-w-0 basis-full", !inShell && !arranging && "pointer-fine:ps-[calc(var(--spacing-6)+var(--spacing-3))]")}
+          >
+            <ShowsMark tone="outline">{tShows("headerShowsPast")}</ShowsMark>
+          </span>
+        ) : null}
       </li>
     );
   }
@@ -658,8 +702,12 @@ function BlockRow({
       <div className="grid min-w-0 flex-1 gap-0.5 rounded-[inherit]">
         {editButton}
         {/* Not part of the button's name (it describes it): taps go through to the row. */}
-        <span id={metaId} className="pointer-events-none flex min-w-0 items-center gap-2 text-small text-fg-secondary">
+        {/* Wraps when the marks do not fit beside the type (a phone at 320 px), so nothing runs under the switch:
+            a mark is never broken, and the summary is cut before anything else. */}
+        <span id={metaId} className="pointer-events-none flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-small text-fg-secondary">
           {!block.visible ? <Badge size="sm">{t("hidden")}</Badge> : null}
+          {/* Shows whose day is over everywhere are not on the page (ADR 0097); they stay saved here. */}
+          {shows ? <ShowsMark>{shows.all ? tShows("showsAllPast") : tShows("showsPast", { count: shows.ended })}</ShowsMark> : null}
           {/* Real accounts have no e-mail list yet: public pages leave the block out (D-07). */}
           {block.type === "newsletter" && !accountStore.demo ? <Badge size="sm">{t("newsletterHidden")}</Badge> : null}
           {/* Written by the AI and not edited since (an edit makes it the owner's: "ai-edited"). */}
@@ -676,14 +724,19 @@ function BlockRow({
           ) : null}
           {scheduled ? <Icon icon={CalendarClock} size="sm" label={t("scheduled")} /> : null}
           {capped ? <Badge size="sm">{tPortfolio("capNote")}</Badge> : null}
-          {typeName !== label ? <span className="shrink-0">{typeName}</span> : null}
-          {summary ? (
-            <>
-              {typeName !== label ? <span aria-hidden>·</span> : null}
-              <span dir="auto" className="truncate">
-                {summary}
-              </span>
-            </>
+          {typeName !== label || summary ? (
+            // The type and the summary stay on one line together; only the summary is cut.
+            <span className="flex min-w-0 items-center gap-2">
+              {typeName !== label ? <span className="shrink-0">{typeName}</span> : null}
+              {summary ? (
+                <>
+                  {typeName !== label ? <span aria-hidden>·</span> : null}
+                  <span dir="auto" className="truncate">
+                    {summary}
+                  </span>
+                </>
+              ) : null}
+            </span>
           ) : null}
         </span>
       </div>

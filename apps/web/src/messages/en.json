@@ -3833,6 +3833,11 @@
     "limits": {
       "galleryTooMany": "A gallery holds at most {max} photos. Remove some or spread them over a second gallery.",
       "eventsTooMany": "An events block holds at most {max} shows. Remove past ones or add a second block."
+    },
+    "shows": {
+      "showsPast": "{count, plural, one {# show over} other {# shows over}}",
+      "showsAllPast": "All shows over",
+      "headerShowsPast": "Not on your page: all shows over"
     }
   },
   "preview": {

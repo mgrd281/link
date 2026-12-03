@@ -3833,6 +3833,11 @@
     "limits": {
       "galleryTooMany": "يتسع المعرض لـ {max, plural, zero {# صورة} one {صورة واحدة} two {صورتين} few {# صور} many {# صورة} other {# صورة}} على الأكثر. احذف بعضها أو وزّعها على معرض ثانٍ.",
       "eventsTooMany": "تتسع كتلة الفعاليات لـ {max, plural, zero {# عرض} one {عرض واحد} two {عرضين} few {# عروض} many {# عرضًا} other {# عرض}} على الأكثر. احذف العروض السابقة أو أضف كتلة ثانية."
+    },
+    "shows": {
+      "showsPast": "{count, plural, zero {لا عروض منتهية} one {عرض واحد منتهٍ} two {عرضان منتهيان} few {# عروض منتهية} many {# عرضًا منتهيًا} other {# عرض منتهٍ}}",
+      "showsAllPast": "انتهت كل العروض",
+      "headerShowsPast": "ليس في صفحتك: انتهت كل العروض"
     }
   },
   "preview": {

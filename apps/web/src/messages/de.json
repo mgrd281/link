@@ -3833,6 +3833,11 @@
     "limits": {
       "galleryTooMany": "Eine Galerie fasst höchstens {max} Fotos. Entferne einige oder verteil sie auf eine zweite Galerie.",
       "eventsTooMany": "Ein Events-Block fasst höchstens {max} Shows. Entferne vergangene oder leg einen zweiten Block an."
+    },
+    "shows": {
+      "showsPast": "{count, plural, one {# Show vorbei} other {# Shows vorbei}}",
+      "showsAllPast": "Alle Shows vorbei",
+      "headerShowsPast": "Nicht auf der Seite: alle Shows vorbei"
     }
   },
   "preview": {
