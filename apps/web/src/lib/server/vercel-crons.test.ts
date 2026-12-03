@@ -38,6 +38,16 @@ const readRoute: ReadRoute = (cronPath) => {
 const ROUTE_PATH = /^(?:\/[a-z0-9-]+)+$/;
 const INTEGER = /^\d+$/;
 
+/** A route's code without its comments, so a word in a comment counts for nothing (`https://` in a string stays). */
+const codeOf = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+/**
+ * Every way a route module can export GET: `export async function GET`, `export function GET`, `export const GET =`
+ * and an export list that names GET (`export { GET }`, `export { handler as GET }`, also re-exported `from`).
+ */
+const EXPORTS_GET = /^\s*export\s+(?:(?:async\s+)?function\s+GET\b|(?:const|let|var)\s+GET\b|\{(?:[^}]*,)?\s*(?:[\w$]+\s+as\s+)?GET\s*(?:,[^}]*)?\})/m;
+/** A call of the shared check, not only its import. */
+const CALLS_CHECK = /\bmaintenanceAllowed\s*\(/;
+
 /** What is wrong with the `crons` of a vercel.json under a plan; [] when nothing is. */
 function cronProblems(config: unknown, plan: Plan, read: ReadRoute = readRoute): string[] {
   const crons = typeof config === "object" && config !== null && "crons" in config ? config.crons : [];
@@ -63,8 +73,9 @@ function cronProblems(config: unknown, plan: Plan, read: ReadRoute = readRoute):
     const route = read(cronPath);
     if (route === null) problems.push(`${where} ${cronPath}: no src/app${cronPath}/route.ts`);
     else {
-      if (!route.includes("export async function GET")) problems.push(`${where} ${cronPath}: the route has no GET (Vercel Cron calls GET)`);
-      if (!route.includes("maintenanceAllowed")) problems.push(`${where} ${cronPath}: the route does not check CRON_SECRET through maintenanceAllowed`);
+      const code = codeOf(route);
+      if (!EXPORTS_GET.test(code)) problems.push(`${where} ${cronPath}: the route has no GET (Vercel Cron calls GET)`);
+      if (!CALLS_CHECK.test(code)) problems.push(`${where} ${cronPath}: the route does not check CRON_SECRET through maintenanceAllowed`);
     }
 
     const fields = schedule.trim().split(/\s+/);
@@ -81,11 +92,23 @@ function cronProblems(config: unknown, plan: Plan, read: ReadRoute = readRoute):
   return problems;
 }
 
-const GOOD_ROUTE = 'import { maintenanceAllowed } from "@/lib/server/maintenance";\nexport async function GET(request: Request) {}\n';
+const IMPORT = 'import { maintenanceAllowed } from "@/lib/server/maintenance";\n';
+const HANDLER = "async function handler(request: Request) {\n  if (!maintenanceAllowed(request)) return new Response(null, { status: 404 });\n  return Response.json({ ok: true });\n}\n";
+const GOOD_ROUTE = `${IMPORT}${HANDLER}export async function GET(request: Request) {\n  return handler(request);\n}\n`;
 const fixtureRoutes: Record<string, string> = {
   "/api/maintenance/refresh-pages": GOOD_ROUTE,
-  "/api/maintenance/post-only": 'import { maintenanceAllowed } from "@/lib/server/maintenance";\nexport async function POST(request: Request) {}\n',
+  "/api/maintenance/post-only": `${IMPORT}${HANDLER}export async function POST(request: Request) {\n  return handler(request);\n}\n`,
   "/api/maintenance/own-check": "export async function GET(request: Request) {}\n",
+  // GET exported in the other forms Next.js accepts.
+  "/api/maintenance/plain-function": `${IMPORT}export function GET(request: Request) {\n  return maintenanceAllowed(request) ? Response.json({}) : new Response(null, { status: 404 });\n}\n`,
+  "/api/maintenance/const-get": `${IMPORT}${HANDLER}export const GET = handler;\n`,
+  "/api/maintenance/renamed-get": `${IMPORT}${HANDLER}export { handler as POST, handler as GET };\n`,
+  "/api/maintenance/listed-get": `${IMPORT}const GET = handler;\n${HANDLER}export { GET };\n`,
+  // Only words: in comments, in a longer name, under another name, or the check imported and never called.
+  "/api/maintenance/comments-only": `${IMPORT}// export async function GET(request: Request) { maintenanceAllowed(request); }\n/* export const GET = handler; maintenanceAllowed(request) */\nexport async function POST() {}\n`,
+  "/api/maintenance/longer-name": `${IMPORT}${HANDLER}export const GETTER = handler;\nexport async function GETS(request: Request) {\n  return handler(request);\n}\n`,
+  "/api/maintenance/other-name": `${IMPORT}${HANDLER}const GET = handler;\nexport { GET as handler2 };\n`,
+  "/api/maintenance/import-only": `${IMPORT}export async function GET() {\n  return Response.json({ ok: true });\n}\n`,
 };
 const readFixture: ReadRoute = (cronPath) => fixtureRoutes[cronPath] ?? null;
 const fixture = (...crons: unknown[]) => ({ crons });
@@ -145,5 +168,18 @@ describe("Vercel Cron entries", () => {
     ]);
     expect(cronProblems({ crons: {} }, "pro", readFixture)).toEqual(["crons is not a list"]);
     expect(cronProblems({}, "hobby", readFixture)).toEqual([]);
+  });
+
+  it("find GET however the route exports it, and the check only where it is called", () => {
+    for (const route of ["plain-function", "const-get", "renamed-get", "listed-get"]) {
+      expect(cronProblems(fixture({ path: `/api/maintenance/${route}`, schedule: "1 12 * * *" }), "hobby", readFixture), route).toEqual([]);
+    }
+    const noGet = (route: string) => `crons[0] /api/maintenance/${route}: the route has no GET (Vercel Cron calls GET)`;
+    const noCheck = (route: string) => `crons[0] /api/maintenance/${route}: the route does not check CRON_SECRET through maintenanceAllowed`;
+    const problems = (route: string) => cronProblems(fixture({ path: `/api/maintenance/${route}`, schedule: "1 12 * * *" }), "hobby", readFixture);
+    expect(problems("comments-only")).toEqual([noGet("comments-only"), noCheck("comments-only")]);
+    expect(problems("longer-name")).toEqual([noGet("longer-name")]);
+    expect(problems("other-name")).toEqual([noGet("other-name")]);
+    expect(problems("import-only")).toEqual([noCheck("import-only")]);
   });
 });

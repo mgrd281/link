@@ -224,9 +224,10 @@ select is(
   (select array_agg(s ->> 'date' order by n)
    from jsonb_array_elements(public.public_page('anna') #> '{page,blocks,1,items}') with ordinality as e (s, n)),
   array['2025-11-01', '2026-12-05', '2027-03-10'], 'the show that ended long ago is still in the answer');
-select is(
-  (select array_agg(k order by k) from jsonb_object_keys(public.public_page('anna')) k),
-  array['legal', 'page', 'theme', 'updatedAt'], 'the answer keeps its four keys');
+-- Containment, not the exact key set: later features add keys to the answer (PLAN §4.2 rule 4).
+select ok(
+  (select array_agg(k) from jsonb_object_keys(public.public_page('anna')) k) @> array['legal', 'page', 'theme', 'updatedAt'],
+  'the answer still carries legal, page, theme and updatedAt');
 reset role;
 
 select * from finish();
