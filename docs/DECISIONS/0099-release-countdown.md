@@ -2,9 +2,10 @@
 
 **Status.** Accepted (2026-12-03) on lane A of the wave-1 build plan, where the feature "release-countdown" was built in
 seven slices after past events ([0097](0097-past-events.md)); this file is written by the seventh and completed by the
-review's fixes (budgets measured on the lane, screenshots, the preview inside a sheet). It takes effect when the lane
-merges into the integration branch, whose gate measures the budgets again on the merged tree.
-The migration keeps its reserved stamp `20261205100000` (build plan §4.1, after manual publishing's `20261204…`).
+review's fixes (budgets measured on the lane, screenshots, the preview inside a sheet). It took effect on 2026-12-03,
+when the lane merged into the integration branch; that gate measured the budgets again on the merged tree (see "Merge
+gate" below). The migration keeps its reserved stamp `20261205100000` (build plan §4.1): it sorts after every migration
+on the branch, manual publishing's `20261204…` being the newest there.
 Builds on [0008](0008-public-page-rendering.md) (budgets), [0062](0062-black-and-grey-dashboard.md) (the dashboard's
 palette), [0067](0067-going-live.md) (ISR on `/u`), [0097](0097-past-events.md) (the daily refresh, the row marks that
 are never cut) and [0098](0098-manual-publishing.md) (the published copy).
@@ -168,7 +169,8 @@ The build plan's allowances (§3.3) are 0 B on creator pages and on `/app`.
 
 Its row is in [0008](0008-public-page-rendering.md)'s table of the build program. `/app` is 29 B over the build plan's
 0 B allowance there: 4 B are the feature's, 25 B the preview fix every sheet needed; 15,632 B are left. The merge gate
-measures again on the merged tree and corrects both tables if its numbers differ.
+measured again on the merged tree and found the same numbers to the byte, but `/de`'s HTML at 55,194 B (−2 B, see
+"Merge gate"), so neither table changed.
 
 ### Screenshots (review)
 
@@ -183,6 +185,57 @@ sheet's own full-screen preview opened on a phone and closed with a tap on its X
 a defect. The card's words, the pre-save line, the badge's wrapped date at 320 px and the mirrored Arabic rows read as
 intended; in the card crops "View my page"'s own floating bar (Fertig, Bearbeiten) sits over the buttons, as it does on
 that screen.
+
+## Merge gate (2026-12-03)
+
+The lane went into `claude/amazing-ptolemy-yo5wp5` on top of `10ebcd1`. The sync merged three commits without a
+conflict: the specs that count Free's publishing line, the "Manuell veröffentlichen" article and the newest changelog
+entry, BUCHAN's clips row, and the real-mode build note in the qa-release skill. None of them touches this feature's
+code, so the merged tree builds the same app as the lane. The changelog spec's comment now names both entries of
+3 December; its assertion (the newest date) holds with this feature's entry on top.
+
+- **Migrations.** `20261205100000_release_countdown.sql` sorts after every migration on the branch (manual
+  publishing's `20261204100000` is the newest), so it keeps its stamp. Its `block_turns_between` differs from
+  `20261203100000_past_events.sql`'s only by `create or replace` and the `release_turns_between` call; no later
+  migration redefines it. `pages_due_refresh` and `public_page` stay drafts' newest bodies, which read the published
+  copy through `shown_page`.
+- **Static checks.** `pnpm lint` (with the token guard), `pnpm typecheck` and `pnpm test` pass: web 3,496 passed and 3
+  skipped (297 files), `@linkyo/blocks` 506, `@linkyo/tokens` 87, `@linkyo/ui` 51, `@linkyo/config` 84. The markup
+  golden, written again with `GOLDEN=write`, is unchanged.
+- **Database**, under `flock /tmp/linkyo-db.lock`: `db:reset`, `db:test` (14 files, 1,391 tests,
+  `release_countdown.test.sql` with its drafts case among them), `db:lint` (no schema error) and `db:types` (the
+  generated types unchanged).
+- **Budgets**, demo build with no Supabase variable: page code `/u/[username]` 32,459 B, `/[locale]/p/[slug]` 34,226 B
+  (774 B left), the four project and media-kit routes as in the table above; `/[locale]/app` first load 334,368 B
+  (page 198,115 B; 15,632 B left); no Supabase chunk in `/app`; HTML `/de` 55,194 B (2 B less than the lane's
+  55,196 B with no code change between them, the build's own variation); largest link card 233,116 B. Website words
+  (`SITE`, gzip): ar 8,976 B, de 7,946 B, en 7,199 B. Against the wave-0 scaffold (`9e9472a`, 330,752 B), `/app` has
+  used 3,616 B of its 19,248 B so far, this feature 29 B of them.
+- **Secrets.** No `sk-ant-`, `sk_test_`, `whsec_`, `CRON_SECRET`, `MAINTENANCE_SECRET` or `SUPABASE_SECRET_KEY` in the
+  demo build's `.next/static`; the one `sb_secret_` there is supabase-js's own prefix check (`startsWith`), not a key.
+  The real-mode build, made with the local secret key, has neither the patterns nor that key's value.
+- **e2e, demo build, desktop and mobile** (port 3101, the lane's mock ports): this feature's spec, every spec its §10
+  names (`dashboard-layout-app`, `nav-panel-app`, `nav-fixes-app`, `app.spec`, `visibility-app`, `palette-app`,
+  `app-mode-app`, `editor`, `dashboard-polish`, `console-theme-app`, `poster`, `public-page-app`,
+  `portfolio-perf-app`, `a11y`, `touch-targets`), round 1's `publishing-app`, `past-events-app` and `long-lists-app`,
+  the smoke set (`creator-privacy-app`, `security-headers-app`, `stub-app`) and the four specs the sync changed
+  (`site-pages-app`, `home`, `cards-rails-app`, `canvas-desktop`): 1,088 passed, 210 skipped (`@real` and stub cases),
+  none failed. The stub build's `stub-app`: 46 passed.
+- **Real mode** (local stack, the build with `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_PAYMENTS=test` and
+  `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, the dummies `local-maint` and `local-cron`, the mocks on 55101 to 55401): every
+  `@real` case, desktop and mobile, 221 passed and 1 skipped, this feature's six among them (the JavaScript-free page,
+  25 h on the clock, the refresh route and `pages_due_refresh` around Berlin's last midnight); `@global` 2 passed.
+- **Screenshots** (demo build, the browser's clock at 2 February 2027, 10:00 in Berlin; local files, not committed):
+  the Page screen with the badges at 320, 390, 1440 and 1920 px and the music sheet with its hint and switch at 390,
+  1440 and 1920 px, in de and ar, light and dark; "View my page" whole, the highlighted card in its five states and the
+  short list's row opened with pre-save at 390 px (de and ar, light, and dark for "soon"), at 320 px (soon, later) and
+  at 1440 px (soon, out). Arabic mirrored with Latin digits, no shadow, no underline, the dashboard black and grey, the
+  badges' words never cut. Two things seen at 320 px are older than this feature and left as they are (the markup of
+  out and undated releases must not change, decision 4): a one-word title too long for the display font
+  ("MITTERNACHTSBLAU") runs past a highlighted card's edge and widens its button row, the same with the old "Jetzt
+  erhältlich" caption, without a date or with the countdown (the card measures 285 px of content in 280 px all three
+  ways); and in Arabic a platform button whose name does not fit is cut at the start of its Latin name ("…ple Music"),
+  as `PlatformLinks`' visible name was before.
 
 ## Consequences
 
