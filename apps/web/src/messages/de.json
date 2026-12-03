@@ -1901,7 +1901,10 @@
       "asProject": "Als Projekt hinzufügen",
       "photosAsGallery": "Als Galerie",
       "photosAsProject": "Als Projekt",
+      "photosProgress": "{done} von {total, plural, one {# Foto} other {# Fotos}} bereit",
+      "photosCapped": "{kept} von {picked} Fotos {kept, plural, one {ist} other {sind}} in der Galerie. Eine Galerie fasst {max}.",
       "ticketNotice": "{count, plural, one {Ein Ticket-Link sagt nicht, wann und wo. Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite.} other {Ticket-Links sagen nicht, wann und wo. Trag für jeden Termin Datum und Stadt ein, dann erscheinen sie auf deiner Seite.}}",
+      "ticketsCapped": "Die ersten {max} Ticket-Links sind übernommen; für weitere leg einen zweiten Events-Block an.",
       "work": {
         "title": "Projekt aus einem Link",
         "lead": "Füg den Link zu deiner Arbeit ein. Was der Link verrät, tragen wir ein; den Rest ergänzt du.",

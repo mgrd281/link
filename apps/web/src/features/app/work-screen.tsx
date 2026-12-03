@@ -2,11 +2,11 @@
 
 import { coverImage, formatYears, hasImage, nextStep, type Block, type BlockOf, type CreatorKind, type ProjectStep } from "@linkyo/blocks";
 import { PROJECTS_STYLES, type ProjectsStyle } from "@linkyo/tokens/creator";
-import { Badge, cn, Icon, IconButton, initialsOf, Spinner, toast } from "@linkyo/ui";
+import { Badge, cn, Icon, IconButton, initialsOf, Spinner, toast, type ToastInput } from "@linkyo/ui";
 import { Check, ChevronLeft, ChevronRight, CircleDashed, CircleCheck, ImageOff, ImagePlus, Link2, PencilLine } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useContext, useId, useState, type CSSProperties } from "react";
+import { useContext, useId, useRef, useState, type CSSProperties } from "react";
 
 import { blockIcon } from "@/features/directions/editor/ui";
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
@@ -14,7 +14,7 @@ import { Link } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { blankBlock, insertAt, newBlockId } from "./blocks";
-import { ImageError, pickFiles, prepareAndStore, projectPictureLimit, workImageKind } from "./images";
+import { batchProblem, pickFiles, prepareAll, projectPictureLimit, workImageKind } from "./images";
 import { isPortfolioKind } from "./kinds";
 import { ListGroup, ListRow } from "./list";
 import { useMediaOwner } from "./media-owner";
@@ -172,6 +172,29 @@ export function WorkLayoutControl() {
 }
 
 /**
+ * Shows a toast over the sheet that is opening: an opening sheet first closes the toasts already showing
+ * (`useToastsClear` in sheet.tsx), and the edit sheet's code may still be loading. Once the sheet stands, the root
+ * carries `data-sheet-open` (set a frame after that clearing; set again by every sheet that opens). Without a sheet
+ * after `wait` ms the toast shows anyway.
+ */
+export function toastOverSheet(input: ToastInput, wait = 4000): void {
+  const root = document.documentElement;
+  const state: { observer: MutationObserver | null; timer: number } = { observer: null, timer: 0 };
+  const show = () => {
+    if (!state.observer) return;
+    state.observer.disconnect();
+    state.observer = null;
+    window.clearTimeout(state.timer);
+    toast(input);
+  };
+  state.observer = new MutationObserver(() => {
+    if (root.dataset.sheetOpen !== undefined) show();
+  });
+  state.observer.observe(root, { attributes: true, attributeFilter: ["data-sheet-open"] });
+  state.timer = window.setTimeout(show, wait);
+}
+
+/**
  * The three ways to add a piece of work: type it (the project form), from photos (picked right
  * here, the first one is the cover) or from a link (the Add sheet's link door, which makes a project
  * of it). A new project goes in front of the first one.
@@ -180,10 +203,13 @@ export function AddWorkWays() {
   const t = useTranslations("app.work.add");
   const tPortfolio = useTranslations("app.portfolio");
   const tAdd = useTranslations("app.add");
+  const tFields = useTranslations("app.fields");
   const { doc, site, edit } = useSite();
   const openAdd = useContext(OpenAddContext);
   const owner = useMediaOwner();
   const [uploading, setUploading] = useState(false);
+  // One batch at a time: a second tap while the photos are prepared does nothing (the row shows a spinner).
+  const preparing = useRef(false);
   const kind = site.kind as CreatorKind | undefined;
   const index = newProjectIndex(doc.blocks);
 
@@ -194,20 +220,30 @@ export function AddWorkWays() {
 
   // The picker opens from this tap (browsers open a file picker only from one).
   const photos = async () => {
+    if (preparing.current) return;
     const files = await pickFiles({ multiple: true });
     if (files.length === 0) return;
     const real = supabaseEnabled;
-    // A project keeps its cover and as many pictures as it holds: only those are prepared and stored.
+    // A project keeps its cover and as many pictures as it holds: only those are prepared and stored, three at a time
+    // (ADR 0096: all at once would end the tab on a phone). One that fails is counted; the others are kept.
     const cap = projectPictureLimit(real) + 1;
+    preparing.current = true;
     setUploading(true);
     try {
-      const images = await Promise.all(files.slice(0, cap).map((file) => prepareAndStore(file, workImageKind(real), owner)));
-      edit({ mode: "create", block: inPage(projectFromPictures(newBlockId("project"), images, real), doc.blocks), index });
-      // The demo says why some were left out; a real account sees "20 of 20" on the Pictures row.
-      if (files.length > cap && !real) toast({ title: tPortfolio("demoPictures") });
-    } catch (problem) {
-      toast({ title: tAdd(`imageErrors.${problem instanceof ImageError ? problem.reason : "decode"}`), tone: "danger" });
+      const result = await prepareAll(files.slice(0, cap), workImageKind(real), owner);
+      const problem = batchProblem(result);
+      // None could be prepared: why, and no project.
+      if (problem && "reason" in problem) {
+        toast({ title: tAdd(`imageErrors.${problem.reason}`), tone: "danger" });
+        return;
+      }
+      edit({ mode: "create", block: inPage(projectFromPictures(newBlockId("project"), result.images, real), doc.blocks), index });
+      // Said over the project's sheet once it stands. The demo says why some were left out; a real account sees
+      // "20 of 20" on the Pictures row.
+      if (files.length > cap && !real) toastOverSheet({ title: tPortfolio("demoPictures") });
+      if (problem) toastOverSheet({ title: tFields("photosFailed", { count: problem.failed }), tone: "danger" });
     } finally {
+      preparing.current = false;
       setUploading(false);
     }
   };

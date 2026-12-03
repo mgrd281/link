@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { galleryImageKind, ImageError, prepareAll, type PreparedImage } from "./images";
+import { batchProblem, galleryImageKind, ImageError, prepareAll, type PreparedImage } from "./images";
 import { inPool, type PoolSettled } from "./pool";
 
 // Many picked pictures are prepared a few at a time (ADR 0096): decoding fifty at once ends the tab on
@@ -261,5 +261,22 @@ describe("galleryImageKind", () => {
   it("keeps 1080 px photos for real accounts and 480 px in the demo", () => {
     expect(galleryImageKind(true)).toBe("photo");
     expect(galleryImageKind(false)).toBe("thumb");
+  });
+});
+
+describe("batchProblem", () => {
+  const image: PreparedImage = { src: "https://media.example/p0.jpg", tone: "dark", width: 1080, height: 720 };
+
+  it("says nothing when every picture made it", () => {
+    expect(batchProblem({ images: [image, image], failed: 0, reason: null })).toBeNull();
+  });
+
+  it("counts the failed pictures while others made it (they are kept)", () => {
+    expect(batchProblem({ images: [image], failed: 2, reason: "type" })).toEqual({ failed: 2 });
+  });
+
+  it("names why the first one failed when none made it, as for a single picture", () => {
+    expect(batchProblem({ images: [], failed: 3, reason: "size" })).toEqual({ reason: "size" });
+    expect(batchProblem({ images: [], failed: 1, reason: null })).toEqual({ reason: "decode" });
   });
 });

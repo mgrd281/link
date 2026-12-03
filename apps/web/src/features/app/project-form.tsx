@@ -28,7 +28,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { ChipsInput } from "./chips-input";
 import { FocalInput } from "./focal-input";
 import { ImageInput, Repeater, SelectField, SwitchRow, TextArea, TextInput, UrlInput, type ImageValue } from "./form";
-import { ImageError, pickFiles, prepareAndStore, projectPictureLimit, storedImage, workImageKind, type PreparedImage } from "./images";
+import { batchProblem, pickFiles, prepareAll, projectPictureLimit, storedImage, workImageKind, type ImageError, type PreparedImage } from "./images";
 import { useMediaOwner } from "./media-owner";
 import { fetchLinkMetadata, type LinkMetadata } from "./metadata";
 import { useSite } from "./site-context";
@@ -97,6 +97,15 @@ export function addPictures(project: Project, prepared: readonly PreparedImage[]
   const room = Math.max(0, projectPictureLimit(real) - (project.pictures?.length ?? 0));
   const added = prepared.slice(0, room).map((image): Picture => ({ image: storedImage(image) }));
   return added.length > 0 ? { ...project, pictures: [...(project.pictures ?? []), ...added] } : project;
+}
+
+/**
+ * One picture of an "Add pictures" batch, put on the project as it is now (ADR 0096): at the end, while the project
+ * has room for it; null when it is full by now.
+ */
+export function withPicture(project: Project, prepared: PreparedImage, real: boolean): Project | null {
+  const next = addPictures(project, [prepared], real);
+  return next === project ? null : next;
 }
 
 /** Pictures that wait for a description (the page leaves them out until then). */
@@ -211,6 +220,7 @@ export function ProjectForm({
   errors,
   err,
   schedule,
+  onBusy,
 }: {
   block: Project;
   onChange: (block: Project) => void;
@@ -218,6 +228,8 @@ export function ProjectForm({
   err: (path: string) => string | undefined;
   /** The schedule rows every block has, shown at the end of the overview. */
   schedule: ReactNode;
+  /** Told while pictures are being prepared (`editor.setBusy`), so Save waits for them (ADR 0096). */
+  onBusy?: ((busy: boolean) => void) | undefined;
 }) {
   const t = useTranslations("app.portfolio");
   const tFields = useTranslations("app.fields");
@@ -225,6 +237,8 @@ export function ProjectForm({
   const tTypes = useTranslations("dashboard.types");
   const { doc, site, account } = useSite();
   const real = supabaseEnabled;
+  // Kept by the whole form, so a batch goes on while the owner leaves the Pictures panel.
+  const pictureBatch = usePictureBatch({ block, onChange, real, onBusy });
   const word = slugWord(doc.profile.locale);
   const saved = doc.blocks.find((candidate): candidate is Project => candidate.type === "project" && candidate.id === block.id);
   // A save that fails on a field inside a group opens that group, so the field with the error shows.
@@ -287,7 +301,7 @@ export function ProjectForm({
       <PanelView title={title} back={`${tEdit("back")}: ${backTo}`} onBack={() => setPanel(panel === "describe" ? "pictures" : null)}>
         {panel === "result" ? <ResultFields block={block} set={set} err={err} /> : null}
         {panel === "story" ? <StoryFields block={block} set={set} /> : null}
-        {panel === "pictures" ? <PictureFields block={block} onChange={onChange} real={real} onDescribe={() => setPanel("describe")} /> : null}
+        {panel === "pictures" ? <PictureFields block={block} onChange={onChange} real={real} batch={pictureBatch} onDescribe={() => setPanel("describe")} /> : null}
         {panel === "describe" ? <DescribeAll block={block} onChange={onChange} onDone={() => setPanel("pictures")} /> : null}
         {panel === "focus" ? <FocusFields block={block} onChange={onChange} /> : null}
         {panel === "forRole" ? <ForRoleFields block={block} onChange={onChange} err={err} /> : null}
@@ -517,44 +531,114 @@ function Thumbnail({ image, className, natural = false }: { image: ImageValue; c
   );
 }
 
-function PictureFields({ block, onChange, real, onDescribe }: { block: Project; onChange: (block: Project) => void; real: boolean; onDescribe: () => void }) {
+/** An "Add pictures" batch of the project form (ADR 0096): how far it is, and how the last one ended. */
+interface PictureBatch {
+  add: () => Promise<void>;
+  progress: { done: number; total: number } | null;
+  /** What to say about the last batch's failed pictures (`batchProblem`); null when none failed. */
+  problem: { reason: ImageError["reason"] } | { failed: number } | null;
+}
+
+/**
+ * "Add pictures" for a project (ADR 0096), kept by the whole form so it goes on while the owner leaves the Pictures
+ * panel. Only the pictures the project still has room for are prepared, three at a time (`prepareAll`), and each one
+ * lands on the latest draft as soon as it and every picture picked before it are ready, so what the owner changes
+ * meanwhile stays. Save waits (`onBusy`). Failed pictures are counted; the stored ones are kept. The form going
+ * (Cancel, the sheet closed, another block) stops the batch: no further picture is prepared and none is applied.
+ */
+function usePictureBatch({ block, onChange, real, onBusy }: { block: Project; onChange: (block: Project) => void; real: boolean; onBusy?: ((busy: boolean) => void) | undefined }): PictureBatch {
+  const owner = useMediaOwner();
+  // The latest draft and callbacks, for the pictures that arrive after this render (the gallery form's pattern). A
+  // render can show a draft this form handed on before its latest one (a picture arrived between that render and its
+  // effect): such a draft never takes the place of the latest, or the next picture would drop the one before it.
+  const latest = useRef({ block, onChange, onBusy });
+  const handed = useRef<WeakSet<Project> | null>(null);
+  useEffect(() => {
+    const own = handed.current?.has(block) === true;
+    latest.current = { block: own ? latest.current.block : block, onChange, onBusy };
+  });
+  const batch = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState<PictureBatch["progress"]>(null);
+  const [problem, setProblem] = useState<PictureBatch["problem"]>(null);
+  useEffect(
+    () => () => {
+      const running = batch.current;
+      if (!running) return;
+      batch.current = null;
+      running.abort();
+      latest.current.onBusy?.(false);
+    },
+    [],
+  );
+
+  const add = async () => {
+    // Already adding: the button says so (loading) and does nothing.
+    if (batch.current) return;
+    const controller = new AbortController();
+    // The form went (Cancel, the sheet closed): asked again after every wait.
+    const gone = () => controller.signal.aborted;
+    batch.current = controller;
+    const files = await pickFiles({ multiple: true });
+    // Nothing picked, or the form went while the picker was open.
+    if (files.length === 0 || gone()) {
+      if (batch.current === controller) batch.current = null;
+      return;
+    }
+    const room = Math.max(0, projectPictureLimit(real) - (latest.current.block.pictures?.length ?? 0));
+    const taken = files.slice(0, room);
+    setProblem(null);
+    if (taken.length === 0) {
+      batch.current = null;
+      return;
+    }
+    setProgress({ done: 0, total: taken.length });
+    latest.current.onBusy?.(true);
+    const result = await prepareAll(taken, workImageKind(real), owner, {
+      signal: controller.signal,
+      onProgress: (done, total) => setProgress({ done, total }),
+      onImage: (image) => {
+        const next = withPicture(latest.current.block, image, real);
+        if (!next) return;
+        handed.current ??= new WeakSet();
+        handed.current.add(next);
+        latest.current = { ...latest.current, block: next };
+        latest.current.onChange(next);
+      },
+    });
+    if (gone()) return;
+    batch.current = null;
+    setProgress(null);
+    latest.current.onBusy?.(false);
+    setProblem(batchProblem(result));
+  };
+
+  return { add, progress, problem };
+}
+
+function PictureFields({ block, onChange, real, batch, onDescribe }: { block: Project; onChange: (block: Project) => void; real: boolean; batch: PictureBatch; onDescribe: () => void }) {
   const t = useTranslations("app.portfolio");
   const tFields = useTranslations("app.fields");
   const tForm = useTranslations("app.form");
-  const owner = useMediaOwner();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
   const pictures = block.pictures ?? [];
   const limit = projectPictureLimit(real);
   const waiting = waitingPictures(block);
-  const add = async () => {
-    const files = await pickFiles({ multiple: true });
-    if (files.length === 0) return;
-    setBusy(true);
-    try {
-      const room = Math.max(0, limit - pictures.length);
-      const prepared = await Promise.all(files.slice(0, room).map((file) => prepareAndStore(file, workImageKind(real), owner)));
-      setProblem(null);
-      onChange(addPictures(block, prepared, real));
-    } catch (reason) {
-      setProblem(tForm(`imageErrors.${reason instanceof ImageError ? reason.reason : "decode"}`));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const problem = batch.problem;
   return (
     <>
       <p className="text-small font-regular text-fg-secondary">{t("rights")}</p>
       {real ? null : <p className="text-small font-regular text-fg-secondary">{t("demoPictures")}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="tinted" icon={ImagePlus} loading={busy} disabled={pictures.length >= limit} onClick={() => void add()}>
+        <Button type="button" variant="tinted" icon={ImagePlus} loading={batch.progress !== null} disabled={pictures.length >= limit} onClick={() => void batch.add()}>
           {t("addPictures")}
         </Button>
         <span className="text-small text-fg-secondary tabular-nums">{t("pictureCount", { count: pictures.length, max: limit })}</span>
       </div>
+      {/* Says why Save waits; not read out after every picture. */}
+      {batch.progress ? <p className="text-small font-regular text-fg-secondary">{tFields("photosProgress", batch.progress)}</p> : null}
+      {/* Some failed: how many (the others are in). None could be prepared: why, as for a single picture. */}
       {problem ? (
         <p role="alert" className="text-small text-danger-strong">
-          {problem}
+          {"reason" in problem ? tForm(`imageErrors.${problem.reason}`) : tFields("photosFailed", { count: problem.failed })}
         </p>
       ) : null}
       {waiting > 0 ? (

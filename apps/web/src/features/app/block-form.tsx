@@ -619,8 +619,9 @@ export function BlockForm({
       );
       break;
     case "project":
-      // The project sheet has its own overview and panels; the schedule rows close its overview.
-      return <ProjectForm block={block} onChange={onChange} errors={errors} err={err} schedule={<ScheduleRows block={block} onChange={onChange} />} />;
+      // The project sheet has its own overview and panels; the schedule rows close its overview. Save waits while
+      // its pictures are prepared (ADR 0096); keyed by the block, so another project starts without this one's batch.
+      return <ProjectForm key={block.id} block={block} onChange={onChange} errors={errors} err={err} schedule={<ScheduleRows block={block} onChange={onChange} />} onBusy={onBusy} />;
     case "about":
       fields = <AboutFields block={block} onChange={onChange} err={err} />;
       break;

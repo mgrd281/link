@@ -1901,7 +1901,10 @@
       "asProject": "Add as a project",
       "photosAsGallery": "As a gallery",
       "photosAsProject": "As a project",
+      "photosProgress": "{done} of {total, plural, one {# photo} other {# photos}} ready",
+      "photosCapped": "{kept} of {picked} photos {kept, plural, one {is} other {are}} in the gallery. A gallery holds {max}.",
       "ticketNotice": "{count, plural, one {A ticket link doesn't say when or where. Add the date and city, and the show appears on your page.} other {Ticket links don't say when or where. Add a date and city for each show, and they appear on your page.}}",
+      "ticketsCapped": "The first {max} ticket links are in; for more, add a second events block.",
       "work": {
         "title": "Project from a link",
         "lead": "Paste the link to your work. We fill in what the link tells us; you add the rest.",

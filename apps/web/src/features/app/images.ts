@@ -182,3 +182,14 @@ export async function prepareAll(
     reason: failures.length === 0 ? null : first instanceof ImageError ? first.reason : "decode",
   };
 }
+
+/**
+ * What to say about a batch's failures (ADR 0096): nothing when none failed; when none of the pictures could be
+ * prepared, why the first one failed (its `imageErrors.*` words, as for a single picture); otherwise how many failed
+ * (`app.fields.photosFailed`), while the ones prepared are kept.
+ */
+export function batchProblem(result: Pick<PrepareAllResult, "images" | "failed" | "reason">): { reason: ImageError["reason"] } | { failed: number } | null {
+  if (result.failed === 0) return null;
+  if (result.images.length === 0) return { reason: result.reason ?? "decode" };
+  return { failed: result.failed };
+}

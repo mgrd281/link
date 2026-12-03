@@ -6,7 +6,7 @@ import { Eye, Smartphone, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { Link } from "@/i18n/navigation";
@@ -17,6 +17,14 @@ import { DESK_QUERY, useMediaQuery } from "./use-media-query";
 // The creator page's renderer (every block, every template) comes in its own chunk, loaded when a
 // preview first shows: the dashboard's first load does not carry it (ADR 0008).
 const PosterRenderer = dynamic(() => import("@/features/directions/poster/renderer").then((module) => module.PosterRenderer));
+
+/**
+ * The page in the preview, drawn again only when one of its props changes (ADR 0096). With a gallery of 50 photos and
+ * 100 shows, drawing the whole page on every keystroke made typing lag on phones; the page it gets is deferred, so a
+ * keystroke is answered first and the page follows. Its props must stay stable: a later prop is added to these props
+ * (memoized where it is an object or a function), never computed inline.
+ */
+const PreviewPage = memo(PosterRenderer);
 
 /** How far down an element sits inside a scroller's content (layout positions, so transforms don't count). */
 function offsetWithin(element: HTMLElement, scroller: HTMLElement): number {
@@ -83,10 +91,15 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
   const t = useTranslations("app.preview");
   const tCreator = useTranslations("creator.portfolio");
   const { previewPage, doc, editing } = useSite();
+  // The page as the preview draws it: behind the latest draft while typing goes on, so a keystroke is not held up by
+  // drawing the whole page (ADR 0096). What looks for a block in the drawn page waits for it too.
+  const page = useDeferredValue(previewPage);
   // A project opened in place (a tap on its card), and the way back (its "Back to …" button).
   const [opened, setOpened] = useState<string | null>(null);
+  const onBack = useCallback(() => setOpened(null), []);
+  const openProject = useMemo(() => (opened ? { id: opened, onBack } : undefined), [opened, onBack]);
   const content = useRef<HTMLDivElement>(null);
-  const theme = useMemo(() => resolveCreatorTheme(doc.theme, { rtlScript: previewPage.profile.locale === "ar" }), [doc.theme, previewPage.profile.locale]);
+  const theme = useMemo(() => resolveCreatorTheme(doc.theme, { rtlScript: page.profile.locale === "ar" }), [doc.theme, page.profile.locale]);
   const scroller = useRef<HTMLDivElement>(null);
   const hintId = useId();
   // The block open in the edit sheet (a new one shows up once its draft has something to show).
@@ -110,7 +123,7 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
     return () => {
       delete element.dataset.editing;
     };
-  }, [editingId, previewPage]);
+  }, [editingId, page]);
   // A part asked for by the screen (not an edit): moves once per ask, not each time the page changes.
   useEffect(() => {
     const box = scroller.current;
@@ -129,24 +142,24 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
    */
   useEffect(() => {
     const box = scroller.current;
-    const page = content.current;
-    const titles = previewPage.blocks.flatMap((block) => (block.type === "project" && block.title ? [block.title] : []));
-    if (!box || !page || titles.length === 0) return;
-    const back = tCreator("backTo", { name: previewPage.profile.displayName });
+    const inside = content.current;
+    const titles = page.blocks.flatMap((block) => (block.type === "project" && block.title ? [block.title] : []));
+    if (!box || !inside || titles.length === 0) return;
+    const back = tCreator("backTo", { name: page.profile.displayName });
     const tap = (event: MouseEvent) => {
-      page.inert = false;
+      inside.inert = false;
       try {
         const control = document.elementFromPoint(event.clientX, event.clientY)?.closest("button");
         const name = control?.getAttribute("aria-label") ?? control?.textContent ?? "";
-        const allowed = control && page.contains(control) && (name.trim() === back || titles.some((title) => name.includes(title)));
+        const allowed = control && inside.contains(control) && (name.trim() === back || titles.some((title) => name.includes(title)));
         if (allowed) control.click();
       } finally {
-        page.inert = true;
+        inside.inert = true;
       }
     };
     box.addEventListener("click", tap);
     return () => box.removeEventListener("click", tap);
-  }, [previewPage, tCreator]);
+  }, [page, tCreator]);
 
   return (
     <PhoneFrame className={className} {...(frame ? { frame } : {})}>
@@ -165,14 +178,9 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
       >
         {/* A grid that is at least the screen's height: the page in it stretches to fill it. */}
         <div ref={content} inert className="grid min-h-full">
-          {/* `preview` already keeps the visitor's privacy notice out (the renderer lists no providers). */}
-          <PosterRenderer
-            page={previewPage}
-            theme={theme}
-            preview
-            openProject={opened ? { id: opened, onBack: () => setOpened(null) } : undefined}
-            onOpenProject={setOpened}
-          />
+          {/* `preview` already keeps the visitor's privacy notice out (the renderer lists no providers). Every prop is
+              stable between drafts (the memo's rule above). */}
+          <PreviewPage page={page} theme={theme} preview openProject={openProject} onOpenProject={setOpened} />
         </div>
       </div>
       {hint ? (
