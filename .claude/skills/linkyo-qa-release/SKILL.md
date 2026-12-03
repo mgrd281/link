@@ -65,8 +65,11 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   Remove past shows with its status line and focus, Copy as a new show), a block whose shows have all ended (the toast
   only after a change, the rows' marks, section titles with and without an action), no ended
   `[data-events] time[datetime]` on the Poster sample, the `/directions` overview, the prototype dashboard (no
-  hydration error) and an example per language, axe on the open sheet in en and ar, light and dark. Its `@real` cases
-  seed a page (only the upcoming show, no orphan title) and call `/api/maintenance/refresh-pages`: 404 without a
+  hydration error) and an example per language, axe on the open sheet in en and ar, light and dark, and the wave-1
+  cross-feature case with limits (ADR 0096): 50 dates of which 8 ended, marked inside the folded rows' toggles, gone
+  in one tap with the open show kept open, the page drawing the 42 ahead. Its `@real` cases seed a page (only the
+  upcoming show, no orphan title; the same 50 dates folding as "Show all 42 dates") and call
+  `/api/maintenance/refresh-pages`: 404 without a
   secret, 200 with `MAINTENANCE_SECRET` (POST) and with `CRON_SECRET` (GET, skipped while unset). Real-mode runs set
   both as local dummies (`local-maint`, `local-cron`), as CI does.
 - **Dates in tests never expire.** Shows leave the page 36 h after their date's UTC midnight, so a literal show date

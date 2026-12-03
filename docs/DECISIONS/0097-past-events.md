@@ -1,7 +1,10 @@
 # 0097 — Past event dates leave the page by themselves
 
 **Status.** Accepted (2026-12-03). Built in eight slices (`0f3fdd8` to the end-to-end and documentation commits of the
-last one). Builds on [0008](0008-public-page-rendering.md) (budgets), [0066](0066-selling-in-germany.md) (what a plan
+last one), and merged into the integration branch on 2026-12-03, after long lists
+([0096](0096-bigger-galleries-and-date-lists.md)) and before manual publishing. The migration keeps its stamp
+`20261203100000`: it sorts after every migration on the branch (the newest there is `20261201100000_media_kit.sql`)
+and replaces no function. Builds on [0008](0008-public-page-rendering.md) (budgets), [0066](0066-selling-in-germany.md) (what a plan
 includes, unchanged), [0067](0067-going-live.md) (blocks filtered twice, ISR on `/u`), [0087](0087-app-mode.md)
 (`?edit=` opens a block's sheet) and [0096](0096-bigger-galleries-and-date-lists.md) (100 dates, folded rows, Sort by
 date).
@@ -144,9 +147,11 @@ Planned: creator page code unchanged (the rule runs in server modules; `events-i
 rows already trimmed), `/app` first load within +1.8 KB gzip, Home `/de` HTML from 55,074 B by about one clause per
 language.
 
-Measured at the lane gate (demo builds, `node scripts/check-route-budgets.mjs --json`, gzip, 1 KB = 1,000 B):
-"before" is the build of `c44c2d2` (the tree this feature starts from), "after" the build of the lane's final code
-(`10ef4d3`). Re-measure on the tree the feature lands on (PLAN §3.3).
+Measured at the merge gate on the tree the feature landed on (PLAN §3.3; demo builds without Supabase variables,
+`node scripts/check-route-budgets.mjs --json`, gzip, 1 KB = 1,000 B). "Before" is `c44c2d2`, the integration branch
+with long lists ([0096](0096-bigger-galleries-and-date-lists.md)) merged, as measured at that merge; "after" is the
+integrated tree of this merge (the lane's code on `c44c2d2`, which needed no conflict resolution). The lane gate had
+measured the same page code and first load.
 
 | Route | Before | After | Budget |
 |---|---|---|---|
@@ -155,11 +160,12 @@ Measured at the lane gate (demo builds, `node scripts/check-route-budgets.mjs --
 | project and media kit pages (`/u` and `/p`) | 24,369 / 27,451 / 29,247 / 30,684 B | unchanged | 35,000 B |
 | `/[locale]/app` first load | 330,780 B | 331,130 B (+350 B of the 1.8 KB allowed; 18,870 B left) | 350,000 B |
 | `/app` routes with Supabase code (demo) | 0 | 0 | 0 |
-| `/de` HTML | 55,080 B | 55,080 B (+0 B) | 60,000 B |
+| `/de` HTML | 55,078 B | 55,082 B (+4 B) | 60,000 B |
 | largest link preview card | 233,116 B | 233,116 B | 300,000 B |
 
-The story step's extra clause did not move the gzip size of `/de`. Every route is inside its budget; the row is in
-[0008](0008-public-page-rendering.md)'s table of the build program.
+The story step's extra clause added 4 B to the gzip size of `/de` (the lane gate's two builds had measured 55,080 B
+for both; the HTML moves by a few bytes between builds of the same code). Every route is inside its budget; the row is
+in [0008](0008-public-page-rendering.md)'s table of the build program.
 
 ### 10. Consequences
 
@@ -176,6 +182,12 @@ The story step's extra clause did not move the gzip size of `/de`. Every route i
 - `e2e/past-events-app.spec.ts` covers the dashboard (both projects, axe in en and ar, light and dark; at 320 px the
   German marks keep every word and an Arabic row keeps a Latin name's first letters), the fictional routes (one example
   per language), and with `@real` a seeded page and the refresh route.
+- Limits × past events (the wave-1 cross-feature scenario of the build plan, §9.3): 50 dates of which some have
+  ended fold as the dates still ahead. `poster/events.test.ts` renders 50 dates with 16 ended (34 drawn, the months
+  still ahead as tabs, ten and then the rest from 11 behind "Show all 34 dates") and with 40 ended (ten left, no
+  fold); `past-events-app.spec.ts` case 9 opens a folded sheet of 50 shows with 8 ended (the "Past" mark inside each
+  folded row's toggle; "Remove past shows" keeps the open show open where it moved to) and checks the 42 dates the
+  page draws, and its `@real` twin checks `/<username>` ("Show all 42 dates", ten visible, none ended).
 - The same route is the place for the release countdown's refresh (its own daily entry `5 23 * * *`, added by that
   feature), and `maintenanceAllowed` is shared with the later scheduled jobs.
 - Named follow-ups: a per-show time zone, an end date for multi-day shows (D7), sorting upcoming shows by date (D6), a
@@ -192,3 +204,29 @@ The story step's extra clause did not move the gzip size of `/de`. Every route i
   pg_cron.
 - `CRON_SECRET` (server only; it may equal `MAINTENANCE_SECRET`) is in the static guard's secrets and `.env.example`;
   CI's real-mode steps use the dummy `local-cron`. Nothing is set on Vercel by this change.
+
+## Merge gate (2026-12-03)
+
+The lane went into `claude/amazing-ptolemy-yo5wp5` as a fast-forward: the branch was still at `c44c2d2` (long lists
+merged), so the sync merged nothing and the migration kept its stamp. The gate ran on the final tree: a demo build with
+no Supabase variable, served on the lane's port 3101 with the lane's mock ports.
+
+- **Static checks.** `pnpm lint` (with the token guard), `pnpm typecheck` and `pnpm test` pass: 3,222 web tests
+  (3 skipped), 484 in `@linkyo/blocks`, 87 in `@linkyo/tokens`, 48 in `@linkyo/ui`, 84 in `@linkyo/config`. The markup
+  golden, written again, is unchanged.
+- **Database.** `db:reset`, `db:test` (12 files, 1,069 checks, `past_events.test.sql` among them), `db:lint` and
+  `db:types` pass under `flock /tmp/linkyo-db.lock`. The generated types are unchanged.
+- **Budgets.** See §9 and [0008](0008-public-page-rendering.md). There is no Supabase chunk in the `/app` routes and no
+  secret in `.next/static`.
+- **e2e, desktop and mobile, demo build.** The feature's spec, the specs that open the Page list, the sheets and the
+  creator page (`dashboard-fixes-app`, `dashboard-layout-app`, `dashboard-polish`, `long-lists-app`, `nav-fixes-app`,
+  `visibility-app`, `app-mode-app`, `touch-targets`, the poster specs) and the smoke set (`app.spec`,
+  `public-page-app`, `creator-privacy-app`, `security-headers-app`, `console-theme-app`, `nav-panel-app`,
+  `palette-app`): 377 passed, 126 skipped (`@real` and the stub cases). `stub-app`: 46 passed.
+- **Real mode.** On a build against the local stack with the lane's mocks and the dummies `local-maint` and
+  `local-cron`, the `@real` cases (not `@global`) of `past-events-app`, `public-page-app`, `long-lists-app`,
+  `creator-trust-app`, `not-found-app` and `analytics-real` pass: 57 passed, 1 skipped (the case for a route with no
+  secret set). `@global` (the AI switch) does not touch this feature and did not run.
+- **Screenshots**, de and ar, 320 to 1920 px, light and dark: the Page list's marks, the events sheet (its "Past" date
+  hint and Copy), the folded sheet of 50 shows, the toast after a save, and the sample and example creator pages
+  (only upcoming dates, Arabic mirrored). No shadow, no underline, nothing clipped, `/app` in black and grey.

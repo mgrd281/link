@@ -269,7 +269,9 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   says nothing.
 - Nothing deletes a past show by itself: it stays in the page document until the creator removes it.
 - `e2e/past-events-app.spec.ts` covers the row marks, the sheet, Copy, the toast, the section titles and axe in en and
-  ar, light and dark; seed shows with dates computed from the clock (`dayFromNow`), never a literal date.
+  ar, light and dark, and a folded list of 50 shows with 8 ended (limits × past events: the "Past" mark sits inside
+  each folded row's toggle, and "Remove past shows" keeps the open show open, `removalOf` in `repeater-fold.ts`); seed
+  shows with dates computed from the clock (`dayFromNow`), never a literal date.
 
 ## A new block type: the silent places
 
