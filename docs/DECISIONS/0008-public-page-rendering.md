@@ -85,7 +85,7 @@ here when it lands, measured on the tree it lands on with `node scripts/check-ro
 | drafts ([0098](0098-manual-publishing.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | ≤ 3.5 KB | +3,209 B | 334,339 B (15,661 B) |
 | release countdown ([0099](0099-release-countdown.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | 0 B | +29 B (+4 B the feature, +25 B the preview's `Suspense` fix for every sheet) | 334,368 B (15,632 B) |
 | desktop QR ([0101](0101-desktop-qr.md), 2026-12-03; measured on the integration branch after the release countdown) | 0 B | +0 B raw (−1 B gzip, chunk names) | 34,225 B (775 B) | 0 B | +0 B raw (−2 B gzip, chunk names) | 334,366 B (15,634 B) |
-| tour dates ([0104](0104-event-feeds.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | ≤ 0.6 KB, raised to ≤ 1 KB by the build lead (0104, "The lane gate") | +941 B | 335,309 B (14,691 B) |
+| tour dates ([0104](0104-event-feeds.md), 2026-12-03; measured on the integration branch after desktop QR) | 0 B | +0 B over `3635fd7` (+1 B over `a5000dd`, chunk names) | 34,226 B (774 B) | ≤ 0.6 KB, raised to ≤ 1 KB over `3635fd7` by the build lead (0104, "The lane gate"; replaces the open owner decision) | +943 B over `3635fd7` (+945 B over `a5000dd`) | 335,311 B (14,689 B) |
 
 **Consequences.**
 

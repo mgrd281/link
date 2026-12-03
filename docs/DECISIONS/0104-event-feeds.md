@@ -179,8 +179,9 @@ copy).
 Planned: creator page code +0 B (the merge runs in server modules) and `/app` first load within the program's 0.6 KB
 allowance for this feature (the panel, the merge, the engine and the clients load lazily). Measured: creator pages
 +0 B in substance; `/app` first load +2,941 B at slice 8, +942 B after the lane gate moved more behind lazy
-boundaries, and +941 B after the review fixes. **The allowance is +1 KB over `3635fd7`**, the build lead's decision
-recorded in "The lane gate" below and in [0008](0008-public-page-rendering.md)'s allowances.
+boundaries, +941 B after the review fixes, and +943 B on the integration branch after desktop QR (335,311 B). **The
+allowance is +1 KB over `3635fd7`**, the build lead's decision recorded in "The lane gate" below and in
+[0008](0008-public-page-rendering.md)'s allowances.
 
 ### 13. Consequences
 
@@ -283,6 +284,37 @@ The lane's review (spec and rules lenses) found these; each has a test.
   it through `blocksShownNow` (`withUpcomingShows` answers null), so no heading or empty list is drawn.
   `poster/events.test.tsx` pins it.
 
+## Merge gate (integration branch, 2026-12-03)
+
+The lane merged `claude/amazing-ptolemy-yo5wp5` at `a5000dd` (desktop QR, [0101](0101-desktop-qr.md); the release
+countdown was already in `3635fd7`). This migration replaces no function, so nothing was copied; it sorts after
+`20261205100000_release_countdown.sql`. Shared files kept both sides (PLAN §3): the messages merged key by key, tour
+dates on top of desktop QR in the changelog for 3 December, the help test on `teilen`'s five paragraphs with
+`articleKeys`' object parameter, the own-page screen merging feeds beside the owner's QR box.
+
+- **Static checks:** `pnpm lint` (token guard included), `pnpm typecheck`, `pnpm test` (web 3,884 passed and 5
+  skipped; `@linkyo/blocks` 590, `@linkyo/tokens` 87, `@linkyo/ui` 51, `@linkyo/config` 84). The markup golden,
+  written again with `GOLDEN=write`, is unchanged: no fingerprint moved.
+- **Database**, under `flock /tmp/linkyo-db.lock`: `db:reset`, `db:test` (15 files, 1,548 assertions), `db:lint` (no
+  schema error), `db:types` (the generated types unchanged). The cross-feature cases: a feed named only in the
+  published copy is claimed, counted by the cap and kept by the sweep (drafts × tour dates, `event_feeds.test.sql`);
+  ended shows leave by 0097's rule and a block shows at most `MAX_EVENT_DATES` (`event-feeds.test.ts`, `rows.test.ts`);
+  a merged page draws tour dates beside a release's countdown (`poster/events.test.tsx`). Schedules: pg_cron
+  `linkyo-event-feeds-sweep` `33 3 * * *` (in `ai.test.sql`'s list of jobs), Vercel Cron `/api/maintenance/event-feeds`
+  `17 4 * * *` (`vercel-crons.test.ts`).
+- **Demo build** with no Supabase variable: budgets green (above), no secret in `.next/static`. Playwright, desktop
+  and mobile with axe, on port 3101: `event-feeds-app` (case 10 new), `console-theme-app`, `creator-privacy-app`,
+  `dashboard-polish`, `icons-rtl-app`, `poster`, `public-page-app`, `security-headers-app`, `touch-targets`,
+  `publishing-app`, `past-events-app`, `long-lists-app`, `release-countdown-app`, `desktop-qr-app`, `app`,
+  `nav-panel-app`, `palette-app`: 388 passed, 127 skipped (real-only), 2 failed under three workers and passed alone
+  (`desktop-qr-app` A.4's project-page code, `nav-panel-app`'s Arabic dark axe pass); neither touches tour dates.
+- **Real build** (local keys, `SUPABASE_SECRET_KEY` at build time, `TICKETMASTER_API_KEY=tm-local-test`, the stand-in
+  on its own port): `@real` of `event-feeds-real`, `public-page-app`, `publishing-app`, `past-events-app`,
+  `release-countdown-app` and `app-sync-app`, 111 passed. The stub suite (`stub-app`, no key): 52 passed.
+- **Screenshots** of the events sheet (search, connected), the page list and "View my page" at 320, 390, 1440 and
+  1920 in de and ar (one dark set): Arabic mirrored, no shadow, no underline, the sheet black and grey, nothing cut
+  off.
+
 ## Budgets
 
 Measured with `node scripts/check-route-budgets.mjs --json` (gzip, 1 KB = 1,000 B) on slice 8's demo build (no
@@ -350,3 +382,17 @@ demo (`next build --experimental-build-mode=compile`, the same `/app` numbers as
   the panel's lazy chunk (the panel, the search, the rows, `one-at-a-time.ts`), the merge's lazy chunk (`asItem`),
   server code and the live store, none on the first screen. `/u/[username]` 32,460 B, `/[locale]/p/[slug]` 34,226 B,
   HTML `/de` 55,326 B, the largest card 233,116 B; no Supabase chunk in a demo `/app`.
+- **On the integration branch** (the lane merged with desktop QR, [0101](0101-desktop-qr.md); a full demo build with
+  no Supabase variables, `check-route-budgets.mjs --json`, all budgets green). Before: `3635fd7` and the integration
+  head `a5000dd`; after: the merged tree.
+
+  | Budget | `3635fd7` | `a5000dd` | After | Change over `3635fd7` |
+  |---|---|---|---|---|
+  | First load `/[locale]/app` (350,000 B) | 334,368 B | 334,366 B | 335,311 B (page 199,058 B) | **+943 B**, 57 B inside the +1 KB; 14,689 B left |
+  | Page code `/u/[username]` (35,000 B) | 32,460 B | 32,460 B | 32,459 B | −1 B (chunk names) |
+  | Page code `/[locale]/p/[slug]` (35,000 B) | 34,226 B | 34,225 B | 34,226 B | 0 B; 774 B left |
+  | HTML `/de` (60,000 B) | 55,194 B | 55,194 B | 55,326 B | +132 B: the pricing line for tour dates (as at slice 8, +129 B) |
+  | Largest link preview card (300,000 B) | 233,116 B | 233,116 B | 233,116 B | 0 B |
+  | Supabase chunks in a demo `/app` | 0 | 0 | 0 | |
+
+  No `sk-ant-`, `sk_test_`, `whsec_` or `TICKETMASTER` in `.next/static` of the demo or the real build.
