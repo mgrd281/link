@@ -46,6 +46,25 @@ function duplicateProject(source: BlockOf<"project">, id: string, blocks: readon
   return { ...rest, id, slug: slugFor(source.title, taken, word, source.source?.repo) };
 }
 
+/**
+ * A block with a patch applied. A key patched to `undefined` goes, so the page never holds `key: undefined` and an
+ * update can take a key away (`replacing`).
+ */
+function patched(block: Block, patch: Partial<Block>): Block {
+  const merged: Record<string, unknown> = { ...block, ...patch };
+  return Object.fromEntries(Object.entries(merged).filter(([key, value]) => value !== undefined || !(key in patch))) as Block;
+}
+
+/**
+ * The update that turns a saved block into its edited whole: the edited block, and `undefined` for every key it no
+ * longer has (an optional field left empty, an artist disconnected from an events block, ADR 0104), which a plain
+ * merge would keep.
+ */
+export function replacing(source: Block, block: Block): Partial<Block> {
+  const gone = Object.keys(source).filter((key) => !(key in block));
+  return { ...Object.fromEntries(gone.map((key) => [key, undefined])), ...block };
+}
+
 function apply<D extends EditorDoc>(doc: D, action: EditorAction): D {
   const index = "id" in action ? doc.blocks.findIndex((block) => block.id === action.id) : -1;
   switch (action.type) {
@@ -55,7 +74,7 @@ function apply<D extends EditorDoc>(doc: D, action: EditorAction): D {
       return { ...doc, blocks };
     }
     case "update":
-      return { ...doc, blocks: doc.blocks.map((block) => (block.id === action.id ? { ...block, ...action.patch } : block)) as Block[] };
+      return { ...doc, blocks: doc.blocks.map((block) => (block.id === action.id ? patched(block, action.patch) : block)) };
     case "toggle":
       return { ...doc, blocks: doc.blocks.map((block) => (block.id === action.id ? { ...block, visible: !block.visible } : block)) };
     case "remove":

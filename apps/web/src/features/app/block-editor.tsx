@@ -6,6 +6,8 @@ import { Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { replacing } from "@/features/directions/editor/state";
+
 import { BlockForm } from "./block-form";
 import { clickableBlocks, sampleStats } from "./sample-stats";
 import { useShellChrome } from "./screen";
@@ -89,7 +91,8 @@ export function useBlockEditor<S extends Block | null>({ source, creating, index
         return false;
       }
       if (creating) dispatch({ type: "add", block, ...(index !== undefined ? { index } : {}) });
-      else if (block !== source) dispatch({ type: "update", id: block.id, patch: block });
+      // The whole block: a key the draft no longer has (a cleared optional field, a disconnected artist) goes too.
+      else if (source && block !== source) dispatch({ type: "update", id: block.id, patch: replacing(source, block) });
       return true;
     },
   };

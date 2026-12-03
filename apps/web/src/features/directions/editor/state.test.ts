@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { blockSchema, detectLink, MAX_PROJECTS, pageSchema, type Block } from "@linkyo/blocks";
 import { MAX_EVENT_DATES } from "@linkyo/blocks/rules";
 
-import { blockFromDetection, editorReducer, initialEditorState, isShowDate, showsFromTickets, withDatedShows } from "./state";
+import { blockFromDetection, editorReducer, initialEditorState, isShowDate, replacing, showsFromTickets, withDatedShows } from "./state";
 
 const labels = { video: "Video", music: "New release", event: "Event" };
 
@@ -32,6 +32,23 @@ describe("editor reducer", () => {
     expect(editorReducer(removed, { type: "undo" }).present.blocks).toHaveLength(2);
     const hidden = editorReducer(start, { type: "toggle", id: "b" });
     expect(hidden.present.blocks[1]?.visible).toBe(false);
+  });
+
+  it("a saved edit takes away the keys the block no longer has, and undo brings them back", () => {
+    const linked = initialEditorState({
+      blocks: [{ id: "ev", type: "events", title: "Tour", visible: true, highlight: false, items: [], feed: { provider: "ticketmaster", id: "tm1", name: "Nachtfalter" } }] as Block[],
+      sizes: {},
+      theme: { preset: "paper" },
+    });
+    const source = linked.present.blocks[0] as Block & { feed?: unknown; title?: string };
+    // The form's whole block: the artist disconnected, the title cleared (both keys left out, never `undefined`).
+    const { feed: _feed, title: _title, ...edited } = source;
+    const saved = editorReducer(linked, { type: "update", id: "ev", patch: replacing(source, { ...edited, items: [] } as Block) });
+    expect(saved.present.blocks[0]).toEqual({ id: "ev", type: "events", visible: true, highlight: false, items: [] });
+    expect(Object.keys(saved.present.blocks[0] ?? {})).not.toContain("feed");
+    expect(editorReducer(saved, { type: "undo" }).present.blocks[0]).toEqual(source);
+    // A partial patch still only changes what it names.
+    expect(editorReducer(start, { type: "update", id: "a", patch: { visible: false } }).present.blocks[0]).toEqual({ id: "a", type: "header", title: "A", visible: false, highlight: false });
   });
 
   it("selection is not part of the history", () => {
