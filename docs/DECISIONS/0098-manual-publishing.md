@@ -197,6 +197,40 @@ the controls do (publish, the switch, the discard's yes and the toasts they end 
 provider keeps what they share as `ops` (one operation at a time, what is true now, closing the sheet). The first
 load is now 2.6 KB over the base (−1,858 B), within both. `publishing/boundaries.test.ts` holds both edges.
 
+### At the merge (2026-12-03, on top of past events)
+
+| Budget | Before (past events' merge) | Demo build | Build with real accounts and the flag |
+|---|---|---|---|
+| `/[locale]/app` first load, 350 KB | 331.1 KB (331,130 B) | 334.3 KB (334,339 B: +3,209 B of the 3.5 KB allowance) | 334.3 KB (334,322 B) |
+| `/u/[username]`, `/u/[username]/[project]`, `/u/[username]/media-kit` | 32.5, 24.4, 29.2 KB | unchanged to the byte | unchanged |
+| `/[locale]/p/[slug]`, `/[locale]/p/[slug]/[project]`, `/[locale]/p/[slug]/media-kit` | 34.2, 27.5, 30.7 KB | unchanged to the byte | unchanged (±1 B) |
+| HTML `/de`, 60 KB | 55.1 KB (55,082 B) | 55.2 KB (55,196 B) | 56.2 KB (56,177 B) |
+| Largest link card, 300 KB | 233.1 KB | 233.1 KB | 233.1 KB |
+| Website words in Arabic (`SITE`), 9,000 B | 8,976 B | 8,976 B | — |
+| Supabase code in a demo `/app` chunk | 0 | 0 | — |
+
+`/de` grew by Free's "Manuell veröffentlichen" line (+114 B, 14 B over the build plan's 0.1 KB per pricing line; 4.8 KB
+left). `app.preview.labelManual` would have put the Arabic `SITE` words at 8,990 B: only the dashboard reads it, under
+the dashboard's provider, so `SITE_EXCLUDES` (`i18n/client-messages.ts`, PLAN I-15) leaves it out.
+
+**Merge gate.** pgTAP: 13 files, 1,219 tests (case 17 is the daily refresh). Unit: web 3,431 passed (the 3 skips in
+`limits.test.ts` were there before), blocks 484, tokens 87, ui 51, config 84; the golden did not change. No secret in
+the static output of either build. Playwright on the demo build, desktop and mobile: this feature's specs, those its
+specification's §10 names and the smoke set, 409 passed; two failed and were fixed. `app.spec.ts` and
+`ui-fixes-app.spec.ts` named a new account's preview column "Live preview", which the account calls "Preview of your
+changes" since it has the mode on (D1); and the offer's 44 px case probed the placeholder card (its buttons
+`aria-disabled`) before the real one arrived. Those two, `ui-fixes-app` and the specs that open "View my page"
+(`app-mode`, `brands-actions`, `creator-polish`, `link-code`, `media-kit-editor`, `portfolio-editor`) then passed
+(207). The stub build's `stub-app` passed (46). On the build with real accounts and the flag, the `@real` cases of
+`publishing-app`, `app-sync-app`, `past-events-app`, `public-page-app`, `reports-app`, `ai-build-app`, `plan-app`,
+`creator-trust-app`, `not-found-app`, `analytics-real` and `long-lists-app` passed (135) but one `reports-app` case on
+both projects: `/melden` is prerendered at build time and offers the form only when the build has
+`SUPABASE_SECRET_KEY`, which the gate's build had not. Rebuilt with it, `reports-app` passed (6); nothing of this
+feature is involved. `@global` passed (2).
+
+**Seen on the screens.** The section panel's foot put "Demo" between "Gespeichert," and "nicht veröffentlicht" (German
+and Arabic, 1440 and 1920 px). It wraps now (`nav.tsx`): the status keeps its words together, "Demo" goes under it.
+
 ## Deviations from the specification
 
 - **E2E demo case 7 (hide wins), the second half.** Switching a published block on again makes the working copy equal

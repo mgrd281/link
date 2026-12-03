@@ -179,9 +179,11 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   start from `createRealAccount` (no release) or `seedRelease`. After a change to publishing, the dashboard shell,
   Settings › Sichtbarkeit, "View my page" or a reader of the public page, run on the demo build
   `publishing-app visibility-app console-theme-app icons-rtl-app compact-bar-app nav-panel-app dashboard-layout-app
-  nav-fixes-app` (desktop and mobile), and on the real build `publishing-app app-sync-app` with `--grep @real`, plus
-  the welcome-flow specs you touched (`ai-build-app`, `plan-app`, `reports-app`). Record `/[locale]/app`'s first
-  load from both builds in the ADR. A check that the team's decision reached the public page polls the visitor's
+  nav-fixes-app app ui-fixes-app` (desktop and mobile), and on the real build `publishing-app app-sync-app
+  past-events-app` with `--grep @real` (past-events' daily refresh reads the published copy), plus the welcome-flow
+  specs you touched (`ai-build-app`, `plan-app`, `reports-app`). A new demo account has the mode on, so its preview
+  column and full-screen preview are called `app.preview.labelManual` ("Preview of your changes"), not "Live
+  preview". Record `/[locale]/app`'s first load from both builds in the ADR. A check that the team's decision reached the public page polls the visitor's
   GET for a few seconds: the decision's route drops the cache as it ends.
 
 ## Product rules to keep
