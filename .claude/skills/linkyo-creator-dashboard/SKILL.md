@@ -204,7 +204,14 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - **Settings › Sichtbarkeit** has the "Veröffentlichen" group (`ManualSwitch`, only while available and onboarded):
   switching off with private changes asks first. Home offers it once to existing accounts (`PublishingIntro`,
   remembered per account; hidden while busy). New accounts get it from the welcome flow's `finish()`
-  (`startByDefault()`, `MANUAL_FOR_NEW_ACCOUNTS`).
+  (`startByDefault()`, `MANUAL_FOR_NEW_ACCOUNTS`). `startByDefault()` is busy from its start, so Home never offers
+  the switch while the flow waits for its details; `rememberIntroDone` (exported by `publishing-intro.tsx`, also
+  called by the switch) keeps the offer gone.
+- **Keep in mind:** the provider and `actions.ts` use `next/navigation` (`usePathname`, `useRouter`), never
+  `@/i18n/navigation`, so `site-context.tsx` stays loadable in Node unit tests (the address already carries the
+  language). On `/app/preview` the screen measures the owner's bar into `--owner-bar-h` while the bar stands at the
+  top; `scroll-padding-top: calc(var(--owner-bar-h) + var(--spacing-2))` keeps the notes and a focused control clear
+  of it, and the band under it (`data-console="local"`) takes `bg-surface` meanwhile.
 - **Words:** Veröffentlichen, Änderungen, Vorschau, Live (`app.publishing`). Never "Entwurf": AI drafts own it.
 - **Tests:** `e2e/publishing-app.spec.ts` (demo and `@real`). A spec that edits through the welcome flow and then
   checks the public page must publish first (or seed the account with `createRealAccount`, which has no release).

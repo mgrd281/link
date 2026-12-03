@@ -133,7 +133,7 @@ dated note on `published`) and extends ADR 0095's "settings, not content" to the
 | 5 | `9e8e167`, `3aa7d47` | `consoleSurface()` in the kit; `PublishingProvider`, the button, the panel, the status, the sheet |
 | 6 | `868777d` | Settings, the private preview, Home's panel and offer, on for new accounts |
 | 7 | `5659a2b`, `03a7ea6` | E2E with axe, the existing specs, this ADR and the documents |
-| Lane gate | `90548b6`, `8e5cf53`, this one | `SwitchListRow` in its own module; Home's offer and the actions in lazy chunks (Budgets) |
+| Lane gate | `90548b6`, `8e5cf53`, `faaf86d`, this one | `SwitchListRow` in its own module; Home's offer and the actions in lazy chunks (Budgets) |
 
 **The stores (slice 4).** The demo store keeps the release with the site in `linkyo.demo.v1`; switching on needs a
 finished welcome flow (`notReady`) and keeps an existing copy, switching off drops it, publishing replaces it, and none
@@ -204,6 +204,16 @@ load is now 2.6 KB over the base (−1,858 B), within both. `publishing/boundari
   `reports-app.spec.ts` waits for the card to go first and so never met it. The publish route has no such gap in
   these runs (case 1 reads the very next visit).
 - **`pages_due_refresh`** is not in this migration yet; it is slice 8's.
+- **Known gap, accepted by the specification: switching on is idempotent on the server.** If another tab switched on
+  first with older content, this tab keeps the content it just saved as its local release until the next refresh (on
+  focus or when the tab comes back, at most every 30 s) or a forced one. A forced `refreshRelease` after a successful
+  start would close it for one extra read.
+- **Open, for a later decision: a string `"false"`.** SQL hides a block when `->> 'visible' = 'false'`, which a JSON
+  string `"false"` also matches; `release.ts` hides only on a boolean `false`. `pageSchema` stores only booleans, so
+  the two never differ in practice, and neither side was changed.
+- **For the owner or the lawyer:** the Speicherdauer item on the published version has no "[vom Anwalt zu prüfen]"
+  marker, exactly as the specification's §6 gives it; the other two passages carry one (`REVIEW.check`). Add it if
+  all three should.
 
 ## Update 2026-12-03: bookings and payments under manual publishing (build plan I-20)
 
