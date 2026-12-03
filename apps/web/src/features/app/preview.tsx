@@ -6,7 +6,7 @@ import { Eye, Smartphone, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { Link } from "@/i18n/navigation";
@@ -305,7 +305,11 @@ export function PreviewButton({ className, label, title, children }: { className
               <IconButton icon={X} label={t("close")} variant="secondary" />
             </Dialog.Close>
           </div>
-          {children ?? <PhonePreview className="min-h-0 flex-1" />}
+          {/* The page's renderer (and the media kit's) is a lazy chunk. Its first load waits here, inside the dialog:
+              without this boundary it suspended up to one outside the sheet the button sits in. React then hid the
+              sheet and brought it back after the dialog had opened, which put the sheet above the dialog in Radix's
+              layer stack: on a phone the dialog took no taps (its X could not be pressed) and Escape closed the sheet. */}
+          <Suspense fallback={<div className="min-h-0 flex-1" />}>{children ?? <PhonePreview className="min-h-0 flex-1" />}</Suspense>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

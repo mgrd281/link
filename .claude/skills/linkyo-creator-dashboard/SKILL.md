@@ -349,9 +349,12 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   "Pre-Save") and a paragraph in the help article `bloecke`. Arabic plurals carry all six forms, with `zero`/`one` next
   to `=0`/`=1`.
 - Tests: `release-badge.test.ts`, the music cases in `block-form.test.ts`, and `e2e/release-countdown-app.spec.ts`
-  (the sheet, the preview's words and button names, the row at 320 and 390 px in de and ar, axe). The browser's clock
-  is installed before the first navigation. On a phone the spec reads the page through "View my page" after Save: the
-  full-screen preview opened from inside a sheet ignores taps there (a pre-existing defect).
+  (the sheet, the preview's words and button names, the row at 320 and 390 px in de and ar, axe, the sheet's own
+  full-screen preview with taps and Escape). The browser's clock is installed before the first navigation.
+- **Lazy content in a dialog inside a sheet gets its own `Suspense` boundary inside that dialog** (`PreviewButton`
+  does). Without one, its first load suspends up to a boundary outside the sheet: React hides the sheet and shows it
+  again after the dialog opened, which puts the sheet above the dialog in Radix's layer stack. The dialog then takes
+  no pointer (`pointer-events: none`, its X cannot be pressed on a phone) and Escape closes the sheet (ADR 0099).
 
 ## A new block type: the silent places
 

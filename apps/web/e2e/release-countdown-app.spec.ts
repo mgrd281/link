@@ -16,9 +16,10 @@ import { createRealAccount, expect, realEnabled, seedPage, service, test, unique
  *
  * 1. de at 1440 and 390: a pasted Spotify album, then its sheet. Without a date the date's hint says what a future
  *    date does and there is no pre-save switch; with 5 February the hint says what happens until then and the switch
- *    appears, off. The page (the live preview beside the sheet on a laptop, "View my page" after Save on a phone) reads
- *    "Erscheint am 5. Feb. · noch 3 Tage" and names its Spotify button for listening, then, with the switch on, for
- *    pre-saving. The row's badge reads "In 3 Tagen" and describes the row as "Erscheint in 3 Tagen". Then 3 February
+ *    appears, off. Before Save, the page (the live preview beside the sheet on a laptop, the sheet's own full-screen
+ *    preview on a phone, opened and closed with a tap) reads "Erscheint am 5. Feb. · noch 3 Tage" and names its Spotify
+ *    button for listening, then, with the switch on, for pre-saving, with "Wo möchtest du vorab speichern?" over the
+ *    buttons. The row's badge reads "In 3 Tagen" and describes the row as "Erscheint in 3 Tagen". Then 3 February
  *    (tomorrow), 2 February (today: the switch hides, the button is for listening again), 1 June (the date with its
  *    year) and no date ("Jetzt erhältlich", no badge).
  * 2. No ticking: 25 hours later (past the next midnight in Berlin) the preview still says what it said, and its status
@@ -29,6 +30,10 @@ import { createRealAccount, expect, realEnabled, seedPage, service, test, unique
  *    badge's words are never cut.
  * 5. axe on the open sheet (upcoming hint and switch), on the Page screen with the badge and on "View my page", in en
  *    and ar, light and dark.
+ * 6. The music sheet's own full-screen preview (a phone at 390 px with taps; a laptop window below the desk width with
+ *    the mouse and the keyboard), opened for the first time on a fresh load, while its renderer is still loading: it
+ *    lies over the sheet and takes the pointer, its X closes it back to the open sheet, and Escape closes the preview
+ *    only (then the tooltip its button shows on focus, then the sheet).
  *
  * `@real` (a build with Supabase, the local stack and CRON_SECRET as a local dummy): a page with three releases (three
  * days ahead, highlighted, with pre-save; tomorrow; three days ago), its dates computed from Berlin's calendar now.
@@ -38,7 +43,7 @@ import { createRealAccount, expect, realEnabled, seedPage, service, test, unique
  * pages_due_refresh lists the page for a window around Berlin's last midnight. The account has no published copy
  * (drafts × release is held by pgTAP, PLAN §9.3).
  *
- * Screenshots for review (spec §10.3 case 7) are the merge gate's, not this file's.
+ * Screenshots for review (spec §10.3 case 7) are taken on the demo build by hand and listed in ADR 0099.
  */
 
 const MESSAGES = { de, en, ar } as const;
@@ -155,6 +160,12 @@ async function visitorView(page: Page, isMobile: boolean, locale: Locale): Promi
   return view;
 }
 
+/**
+ * The full-screen preview a sheet opens below the desk width ("Vorschau"): the dialog that holds the preview's close
+ * button (its title is the preview's label, which manual publishing changes).
+ */
+const previewDialog = (page: Page, locale: Locale) => page.getByRole("dialog").filter({ has: page.getByRole("button", { name: MESSAGES[locale].app.preview.close, exact: true }) });
+
 /** The highlighted release in a view: the card with the caption above its title. */
 const featured = (view: Locator) => view.locator("article").filter({ hasText: TITLE });
 /** The Spotify button's name (its visible text is "Spotify"). */
@@ -187,22 +198,26 @@ test.describe("a release's countdown in the dashboard (demo)", () => {
     const presave = form.getByRole("switch", { name: f.presave });
 
     /**
-     * The page with the sheet's change: on a laptop the live preview beside the open sheet (before Save); on a phone
-     * "View my page" once saved, and back to the Page list. (Not the sheet's own full-screen preview on a phone: opened
-     * from a sheet, its content takes no pointer events, so its close button cannot be pressed. That predates ADR 0099.)
+     * The page with the sheet's change, before Save: on a laptop the live preview beside the open sheet; on a phone the
+     * sheet's own full-screen preview, opened with a tap and closed with a tap on its X, back to the open sheet.
      */
     async function saved(check: (card: Locator) => Promise<void>) {
-      if (!isMobile) {
+      if (isMobile) {
+        const preview = previewDialog(page, "de");
+        await form.getByRole("button", { name: m.app.preview.show, exact: true }).tap();
+        await expect(preview).toBeVisible();
+        await expect(preview.locator(".poster-scope").first()).toBeVisible();
+        await check(featured(preview));
+        await preview.getByRole("button", { name: m.app.preview.close, exact: true }).tap();
+        await expect(preview).toBeHidden();
+        await expect(form).toBeVisible();
+      } else {
         const aside = page.locator("[data-preview-aside] [role=region]");
         await expect(aside.locator(".poster-scope").first()).toBeVisible();
         await check(featured(aside));
       }
       await visibleButton(form, m.app.edit.save).click();
       await expect(form).toBeHidden();
-      if (isMobile) {
-        await check(featured(await visitorView(page, true, "de")));
-        await page.goto("/de/app/editor");
-      }
       await expect(row).toBeVisible();
     }
     async function reopen() {
@@ -234,19 +249,21 @@ test.describe("a release's countdown in the dashboard (demo)", () => {
       await expect(card.locator('time[data-release="soon"][datetime="2027-02-05"]')).toHaveText("Erscheint am 5. Feb. · noch 3 Tage");
       await expect(card.locator("p").first()).toHaveText("Single · Erscheint am 5. Feb. · noch 3 Tage");
       await expect(spotifyName(card)).toHaveAttribute("aria-label", "Auf Spotify anhören");
+      await expect(card.getByText(m.creator.release.choosePresave, { exact: true })).toHaveCount(0);
     });
     // The row: compact words beside the hourglass, the whole sentence in its description.
     await expect(badgeOf(row)).toHaveAttribute("data-release-badge", "soon");
     await expect(badgeWords(row)).toHaveText("In 3 Tagen");
     await expect(row.locator("[data-row-edit]")).toHaveAccessibleDescription(/Erscheint in 3 Tagen/);
 
-    // Pre-save on: the same button, named for pre-saving.
+    // Pre-save on: the same button, named for pre-saving, and a line over the buttons that says so for everyone.
     await reopen();
     await presave.click();
     await expect(presave).toBeChecked();
     await saved(async (card) => {
       await expect(card.locator('time[data-release="soon"]')).toHaveText("Erscheint am 5. Feb. · noch 3 Tage");
       await expect(spotifyName(card)).toHaveAttribute("aria-label", "Auf Spotify vorab speichern");
+      await expect(card.getByText(m.creator.release.choosePresave, { exact: true })).toBeVisible();
     });
     await expect.poll(async () => (await storedBlocks(page)).find((block) => block.id === id)).toMatchObject({ releaseDate: "2027-02-05", presave: true, highlight: true });
     await expect(badgeWords(row)).toHaveText("In 3 Tagen");
@@ -423,6 +440,58 @@ test.describe("a release's countdown in the dashboard (demo)", () => {
       }
     });
   }
+
+  test("6. the music sheet's own full-screen preview, opened first on a fresh load, takes the pointer; its X and Escape close it back to the sheet", async ({ page, isMobile }) => {
+    test.setTimeout(120_000);
+    // Below the desk width the sheet carries the button: a phone, or a laptop window narrower than 1200 px.
+    await page.setViewportSize(isMobile ? PHONE : { width: 1024, height: 768 });
+    const m = MESSAGES.de;
+    await signedIn(page, "de");
+    await seed(page, [music("m-soon", { highlight: true, releaseDate: "2027-02-05", presave: true })]);
+    const preview = previewDialog(page, "de");
+    const press = (target: Locator) => (isMobile ? target.tap() : target.click());
+
+    /** A fresh load, so the page's renderer is fetched at this first open: the moment the dialog used to lose its taps. */
+    async function open(): Promise<Locator> {
+      const form = await editSheet(page, "de", "m-soon");
+      await press(form.getByRole("button", { name: m.app.preview.show, exact: true }));
+      await expect(preview).toBeVisible();
+      const card = featured(preview);
+      await expect(card.locator('time[data-release="soon"]')).toHaveText("Erscheint am 5. Feb. · noch 3 Tage");
+      await expect(card.getByText(m.creator.release.choosePresave, { exact: true })).toBeVisible();
+      return form;
+    }
+
+    // Its X: on top (nothing above it takes the pointer) and it closes the preview only.
+    let form = await open();
+    const close = preview.getByRole("button", { name: m.app.preview.close, exact: true });
+    expect(await close.evaluate((button) => getComputedStyle(button).pointerEvents)).toBe("auto");
+    expect(
+      await close.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      }),
+    ).toBe(true);
+    await press(close);
+    await expect(preview).toBeHidden();
+    await expect(form).toBeVisible();
+
+    // Escape: the preview only. Focus is back on its button, whose name shows as a tooltip on focus; the next Escape
+    // closes that tooltip and nothing else (WCAG 1.4.13), and the one after it the sheet.
+    form = await open();
+    const show = form.getByRole("button", { name: m.app.preview.show, exact: true });
+    const tooltip = page.getByRole("tooltip");
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await expect(form).toBeVisible();
+    await expect(show).toBeFocused();
+    await expect(tooltip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toHaveCount(0);
+    await expect(form).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
+  });
 });
 
 /** Berlin's calendar day `offset` days from `now` (YYYY-MM-DD): the page's own rule for "today". */
