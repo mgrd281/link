@@ -153,6 +153,22 @@ describe("the box of \"View my page\" (ownerDesktopQr)", () => {
     for (const visibility of [{ desktopQr: true }, { search: false }, { paused: false }, {}]) expect(ownerDesktopQr(args({ profile: profileOf({ visibility }) })), JSON.stringify(visibility)).not.toBeNull();
   });
 
+  it("asks the team's answer only while the box can show (ownerDesktopQrPossible): the same rule, before the answer", async () => {
+    const { ownerDesktopQr, ownerDesktopQrPossible } = await load();
+    expect(ownerDesktopQrPossible({ demo: false, profile: profileOf() })).toBe(true);
+    expect(ownerDesktopQrPossible({ demo: true, profile: profileOf() })).toBe(false);
+    expect(ownerDesktopQrPossible({ demo: false, profile: profileOf({ visibility: { paused: true } }) })).toBe(false);
+    expect(ownerDesktopQrPossible({ demo: false, profile: profileOf({ visibility: { desktopQr: false } }) })).toBe(false);
+    // Whenever it says no, no answer of the team's would draw a box; whenever it says yes, a known "nothing hidden" does.
+    for (const demo of [false, true]) {
+      for (const visibility of [{}, { paused: true }, { desktopQr: false }, { paused: true, desktopQr: false }, { search: false }]) {
+        const profile = profileOf({ visibility });
+        const drawn = ownerDesktopQr(args({ demo, profile, moderation: { answer: [], known: true } })) !== null;
+        expect(drawn, `${String(demo)} ${JSON.stringify(visibility)}`).toBe(ownerDesktopQrPossible({ demo, profile }));
+      }
+    }
+  });
+
   it("draws none until the team's answer is in, and none while the team has the page unpublished or the account suspended", async () => {
     const { ownerDesktopQr } = await load();
     expect(ownerDesktopQr(args({ moderation: { answer: null, known: false } }))).toBeNull();

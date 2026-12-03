@@ -82,6 +82,7 @@ async function layout(page: Page) {
       main: rect(document.querySelector("main")),
       footer: footers.length > 0 ? Math.max(...footers.map((footer) => footer.getBoundingClientRect().bottom)) : null,
       dock: document.querySelector("[data-dock][data-shown]") ? rect(document.querySelector("[data-dock][data-shown] > div")) : null,
+      notice: rect(document.querySelector("[data-privacy-notice='bar']")),
       bar: bar && getComputedStyle(bar).visibility === "visible" ? rect(bar) : null,
       window: document.documentElement.clientWidth,
     };
@@ -242,6 +243,34 @@ test.describe("on computers (desktop)", () => {
       const drawn = await code(page);
       expect(drawn.name.endsWith(project), drawn.name).toBe(true);
       expect(drawn.d).toBe(qrModules(`${origin}${project}`).path);
+    }
+  });
+
+  test("A.4b at the end of a page with videos, the card stays clear of the privacy bar and of Linkyo's dock under it", async ({ page }) => {
+    // Arjun's Folio page (a `work` page) asks about its videos: the bar stands on the dock at the page's end, and the
+    // band grows by the bar. Elijah's page has no dock (noClaim): the bar alone sits at the window's foot.
+    for (const { path, dock } of [
+      { path: "/en/p/arjun-mehta", dock: true },
+      { path: "/en/p/elijahbuchan", dock: false },
+    ]) {
+      for (const width of [1024, 1440]) {
+        const label = `${path} ${String(width)}`;
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await toEnd(page);
+        await expect(page.locator("[data-privacy-notice='bar']"), label).toBeVisible();
+        await expect(box(page, "en")).toBeVisible();
+        const at = await layout(page);
+        expect(at.fit, label).toBe("work");
+        expect(at.position, label).toBe("static");
+        expect(at.notice, label).not.toBeNull();
+        expect(at.dock === null, label).toBe(!dock);
+        // The card ends above the bar, and above the dock where there is one.
+        expect(at.card && at.notice ? overlap(at.card, at.notice) : -1, label).toBe(0);
+        if (at.dock) expect(at.card ? overlap(at.card, at.dock) : -1, label).toBe(0);
+        expect(at.card?.bottom ?? Infinity, label).toBeLessThanOrEqual(at.notice?.top ?? 0);
+        await shot(page, `work-end-privacy-${path.split("/").at(-1) ?? ""}-${String(width)}`);
+      }
     }
   });
 
@@ -449,6 +478,22 @@ test.describe("Settings › Sichtbarkeit: the QR code on computers (demo)", () =
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await preview.scrollIntoViewIfNeeded();
       await shot(page, `pane-${locale}`);
+
+      // Paused, the page shows no code at all: the preview says so instead of drawing the box, as the search preview
+      // does; unpaused, the box is back.
+      const pause = page.getByRole("switch", { name: v.pause });
+      await pause.click();
+      await expect(pause).toBeChecked();
+      await expect(toggle).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByText(v.previewDesktopQrPaused)).toBeVisible();
+      // The group's footer keeps the demo's note (a demo account has no public page, so that note comes first).
+      await expect(page.getByText(v.desktopQrNote.demo)).toBeVisible();
+      await expect(preview).toHaveCount(0);
+      await pause.click();
+      await expect(pause).not.toBeChecked();
+      await expect.poll(() => stored(page)).toBeNull();
+      await expect(preview).toBeVisible();
+      await expect(page.getByText(v.previewDesktopQrPaused)).toHaveCount(0);
 
       // Off: stored as false (only false is ever stored), the preview says so; one undo step brings it back.
       await toggle.click();

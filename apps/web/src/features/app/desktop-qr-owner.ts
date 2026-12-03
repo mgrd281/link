@@ -34,6 +34,16 @@ export interface OwnerDesktopQr {
 const isProject = (block: Block): block is BlockOf<"project"> => block.type === "project";
 
 /**
+ * Whether "View my page" may draw the box at all, before the team's answer: never for a demo account (no public page),
+ * a paused page or a page whose owner switched the box off (`profile`, the working copy's live settings). The screen
+ * asks `my_moderation()` only while this holds (`useMyModeration({ enabled })`), so a database that does not have the
+ * function yet is not asked for a box that cannot show.
+ */
+export function ownerDesktopQrPossible({ demo, profile }: { demo: boolean; profile: Page["profile"] }): boolean {
+  return !demo && profile.visibility?.paused !== true && desktopQrShown(profile);
+}
+
+/**
  * The box of "View my page" (spec §3.3), which shows the page as visitors see it, the box included, or null when
  * visitors would not see it or its code would lead to "not found":
  * - none for a demo account (no public page), a paused page, a page whose owner switched the box off (`profile`, the
@@ -70,7 +80,7 @@ export function ownerDesktopQr({
   moderation: MyModeration;
   now: Date;
 }): OwnerDesktopQr | null {
-  if (demo || profile.visibility?.paused === true || !desktopQrShown(profile)) return null;
+  if (!ownerDesktopQrPossible({ demo, profile })) return null;
   if (!moderation.known || pageHiddenIn(moderation.answer)) return null;
   const pageLocale = shown.profile.locale;
   if (opened === null) {

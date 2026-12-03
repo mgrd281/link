@@ -211,6 +211,17 @@ describe("manual publishing's words (ADR 0098)", () => {
     for (const key of keys) for (const locale of ["en", "ar"] as const) expect(names(flat[locale].get(key)), `${key} in ${locale}`).toEqual(names(flat.de.get(key)));
   });
 
+  it("name the QR code on computers wherever they list what always applies at once: it is a live setting (ADR 0101)", () => {
+    const qr = { de: /QR-Code auf Computern/, en: /QR code on computers/, ar: /QR(<\/bdi>)? على الكمبيوتر/ } as const;
+    for (const locale of LOCALES) {
+      const help = flat[locale].get("help.articles.veroeffentlichen.body");
+      const lists = [flat[locale].get("app.publishing.sheet.always"), flat[locale].get("app.publishing.setting.always"), Array.isArray(help) ? help[2] : undefined];
+      for (const [index, list] of lists.entries()) expect(String(list), `${locale} ${String(index)}`).toMatch(qr[locale]);
+      // And the Visibility pane says it under the switch itself while manual publishing is on.
+      expect(typeof flat[locale].get("app.visibility.desktopQrNote.manual"), locale).toBe("string");
+    }
+  });
+
   it("give every Arabic plural all six forms", () => {
     const plurals = keys.filter((key) => /\{\s*\w+\s*,\s*plural\b/.test(String(flat.ar.get(key))));
     expect(plurals.length).toBeGreaterThanOrEqual(3);

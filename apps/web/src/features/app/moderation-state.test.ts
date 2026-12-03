@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +11,12 @@ import { DECISIONS, MEDIA_KIT_TARGET } from "@/features/moderation/types";
  * database as it is, so every shape the helpers cannot read counts as nothing decided.
  */
 
-const setup = vi.hoisted(() => ({ supabase: false, demo: false, rpc: vi.fn() }));
+const setup = vi.hoisted(() => ({ supabase: false, demo: false, rpc: vi.fn(), effects: false }));
+// `effects`: the hooks' effects run as the screen is shown (the server renderer used here runs none).
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof React>();
+  return { ...actual, useEffect: (effect: React.EffectCallback, deps?: React.DependencyList) => (setup.effects ? void effect() : actual.useEffect(effect, deps)) };
+});
 vi.mock("@/lib/supabase/config", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   get supabaseEnabled() {
@@ -33,6 +39,7 @@ const { useKitModeration } = await import("./media-kit/moderation");
 beforeEach(() => {
   setup.supabase = false;
   setup.demo = false;
+  setup.effects = false;
   setup.rpc.mockReset();
   setup.rpc.mockResolvedValue({ data: [], error: null });
 });
@@ -123,5 +130,26 @@ describe("useMyModeration: the team's answer, asked once per visit", () => {
     expect(first(useMyModeration)).toEqual({ answer: null, known: false });
     expect(first(useKitModeration)).toEqual({ hidden: false, known: false });
     expect(setup.rpc).not.toHaveBeenCalled();
+  });
+
+  it("asks once the screen is shown, and only while enabled: a screen the answer would not change asks nothing (ADR 0101)", () => {
+    setup.supabase = true;
+    setup.effects = true;
+    // "View my page" while its QR box cannot show: a database without my_moderation() yet is not asked in vain.
+    expect(first(() => useMyModeration({ enabled: false }))).toEqual({ answer: null, known: false });
+    expect(setup.rpc).not.toHaveBeenCalled();
+    first(() => useMyModeration({ enabled: true }));
+    expect(setup.rpc).toHaveBeenCalledTimes(1);
+    expect(setup.rpc).toHaveBeenCalledWith("my_moderation");
+    // Enabled unless said otherwise: the media kit's editor asks as before.
+    first(useKitModeration);
+    expect(setup.rpc).toHaveBeenCalledTimes(2);
+    // The demo and builds without real accounts never ask, enabled or not.
+    setup.demo = true;
+    first(() => useMyModeration({ enabled: true }));
+    setup.demo = false;
+    setup.supabase = false;
+    first(() => useMyModeration({ enabled: true }));
+    expect(setup.rpc).toHaveBeenCalledTimes(2);
   });
 });

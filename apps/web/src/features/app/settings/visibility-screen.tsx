@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { accountStore } from "@/features/account/store";
-import { desktopQrFit } from "@/features/creator/desktop-qr";
+import { desktopQrFit, type DesktopQrFit } from "@/features/creator/desktop-qr";
 import { refreshPublicPage } from "@/features/creator/refresh";
 import { searchTexts } from "@/features/creator/visibility";
 import { themeStyle } from "@/features/creator/theme";
@@ -72,6 +72,29 @@ function useRefreshWhenSaved(): () => void {
   };
 }
 
+/** A line of the "Auf Computern" group's footer (`app.visibility`). */
+export type DesktopQrNoteKey = `desktopQrNote.${DesktopQrFit | "demo" | "paused" | "manual"}`;
+
+/**
+ * The "Auf Computern" group's footer, its lines in order (ADR 0101), chosen as the page group's note is: a demo
+ * account has no public page, so its note stands alone; otherwise the paused note or where the box stands for the
+ * page's template, and, while manual publishing is on (ADR 0098), that this switch still applies at once, as the
+ * pause and the search engines do (it is a live setting, never an unpublished change).
+ */
+export function desktopQrNoteKeys({ demo, paused, manual, fit }: { demo: boolean; paused: boolean; manual: boolean; fit: DesktopQrFit }): DesktopQrNoteKey[] {
+  if (demo) return ["desktopQrNote.demo"];
+  return [paused ? "desktopQrNote.paused" : `desktopQrNote.${fit}`, ...(manual ? (["desktopQrNote.manual"] as const) : [])];
+}
+
+/**
+ * What the QR preview shows: the box while visitors on a computer get it (`drawn`), else why they do not: the switch
+ * is off (`off`), or the page is paused and shows no code at all (`paused`), as the search preview says so then.
+ */
+export function desktopQrPreviewState({ desktopQr, paused }: { desktopQr: boolean; paused: boolean }): "drawn" | "off" | "paused" {
+  if (!desktopQr) return "off";
+  return paused ? "paused" : "drawn";
+}
+
 /**
  * One preview with its small heading; a picture of what others will show, not a control. Each note is a line under it.
  * Without `children` only the heading and the notes stand (a preview of something switched off).
@@ -105,9 +128,11 @@ function PreviewFrame({ title, notes = [], children }: { title: string; notes?: 
  * with changes still private, the card says its name and photo are those visitors get once they are published.
  *
  * "Auf Computern" (ADR 0101) switches the page's QR code on computers (`visibility.desktopQr`, only `false` stored),
- * a live setting like the pause. Its note says where the box stands for the page's template; its preview draws the
- * box in the page's look and language (`qrMessages`, from the route in every language), loaded lazily with the
- * encoder (desktop-qr-lazy.tsx). The preview's code is never marked, so the owner's own scans are not counted.
+ * a live setting like the pause. Its note says where the box stands for the page's template, and under manual
+ * publishing that the switch applies at once (`desktopQrNoteKeys`). While the switch is on and the page is not paused,
+ * its preview draws the box in the page's look and language (`qrMessages`, from the route in every language), loaded
+ * lazily with the encoder (desktop-qr-lazy.tsx). The preview's code is never marked, so the owner's own scans are not
+ * counted.
  */
 export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages }) {
   const t = useTranslations("app.visibility");
@@ -154,7 +179,10 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
   // that order, never this switch (so it is no live region).
   const desktopQr = visibility.desktopQr !== false;
   const qrFit = desktopQrFit(theme.layout, { photo: hasImage(doc.profile.hero ?? avatar), project: false });
-  const qrNote = accountStore.demo ? t("desktopQrNote.demo") : paused ? t("desktopQrNote.paused") : t(`desktopQrNote.${qrFit}`);
+  const qrNote = desktopQrNoteKeys({ demo: accountStore.demo, paused, manual, fit: qrFit })
+    .map((key) => t(key))
+    .join(" ");
+  const qrPreview = desktopQrPreviewState({ desktopQr, paused });
   const qrValue = previewQrValue({ demo: accountStore.demo, origin: dashboardOrigin(), username: account.username, dashboardLocale });
   const count = (value: string, max: number) => (
     <span aria-hidden className="shrink-0 text-caption text-fg-tertiary tabular-nums">
@@ -278,8 +306,8 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
           />
         </ListGroup>
 
-        <PreviewFrame title={t("previewDesktopQr")} notes={[desktopQr ? null : t("previewDesktopQrOff")]}>
-          {desktopQr ? (
+        <PreviewFrame title={t("previewDesktopQr")} notes={[qrPreview === "off" ? t("previewDesktopQrOff") : qrPreview === "paused" ? t("previewDesktopQrPaused") : null]}>
+          {qrPreview === "drawn" ? (
             // The box on the page's own background, in its colours (every --creator-* class inside resolves, the
             // loading square's too) and its language: the card and the code as visitors on a computer see them.
             <div style={themeStyle(theme)} className="grid place-items-center rounded-md bg-creator-bg p-6">

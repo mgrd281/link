@@ -283,6 +283,14 @@ reset role;
 -- ── 5. Live settings and status come from the working page at once ──────────────────────────
 select pg_temp.set_profile('ana', '{"visibility": {"paused": true}}');
 select is(public.public_page('ana-pub') #> '{page,profile,visibility,paused}', 'true'::jsonb, 'pausing the page applies at once');
+-- The QR code on computers (ADR 0101) is a live setting too: the published copy has none (release_copy leaves the
+-- visibility out), and switching it off in the working copy reaches visitors without a publish.
+select pg_temp.set_profile('ana', '{"visibility": {"desktopQr": false}}');
+select ok(not coalesce((pg_temp.release('ana')).page #> '{profile,visibility}', '{}'::jsonb) ? 'desktopQr', 'the published copy holds no QR switch');
+select is(public.public_page('ana-pub') #> '{page,profile,visibility,desktopQr}', 'false'::jsonb, 'switching the QR code on computers off applies at once');
+select is(public.public_page('ana-pub') #>> '{page,profile,displayName}', 'Ana Published', 'while the page itself is still the published copy');
+select pg_temp.set_profile('ana', '{"visibility": {}}');
+select ok(not coalesce(public.public_page('ana-pub') #> '{page,profile,visibility}', '{}'::jsonb) ? 'desktopQr', 'and switched on again it is gone at once');
 select pg_temp.set_profile('ana', '{"visibility": {"paused": false}, "mediaKit": {"on": true, "email": "deals@ana.example"}}');
 select is(public.public_page('ana-pub') #>> '{page,profile,mediaKit,email}', 'deals@ana.example', 'so does switching the media kit on');
 select pg_temp.set_block('ana', 'stream', '{"isLive": true, "viewers": 321, "title": "A new title"}');

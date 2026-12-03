@@ -74,6 +74,13 @@ can switch it off in Settings › Sichtbarkeit. It is on by default for every pa
      `html:has([data-privacy-notice="settings"]) aside[data-desktop-qr] { visibility: hidden; }`. It covers "View my
      page" too. Picture viewers and Laufbahn's contents sheet are modal `<dialog>`s in the top layer, above the box
      anyway.
+   - **While the privacy bar is up, the band grows by the bar.** The bar (one control row and its hairline, 49 px)
+     stands on Linkyo's dock on `/p` (62 px), 111 px together, more than the band's `pb-24` (96 px), so the card's
+     foot lay under the bar at a page's end (review; Arjun's Folio page at 1024 × 900: the card ended at 804 px, the
+     bar began at 789 px; Elijah's page has no dock, so the bar alone stayed clear). A second rule beside the first
+     gives the band (`full`, and `work` below 2xl) an `::after` block of `control-lg` plus the hairline while
+     `[data-privacy-notice="bar"]` is in the page, as the renderer's own spacer grows the page. A pseudo-element adds
+     to the foot (`pb-16`, `pb-24`) instead of replacing it; the fixed box is not touched.
 4. **What.** One `<aside aria-labelledby="desktop_qr_title" data-desktop-qr="<fit>" lang dir style={themeStyle}>`
    holding one card (`data-nosnippet`, a hairline `border-creator-line`, `bg-creator-surface`, `rounded-creator-card`,
    `text-start`): the title ("Diese Seite auf dem Handy"), white paper of 128 × 128 px with
@@ -127,7 +134,10 @@ can switch it off in Settings › Sichtbarkeit. It is on by default for every pa
    drops alone through `.catch(undefined)` and never fails the profile). Only `false` is stored (`storedVisibility`).
    It is a setting, not content: the AI never writes it (not in `ai-plan.ts`), and drafts, proposals and imports keep
    the page's own (`withSettings`). Under manual publishing it is a live setting (`visibility` is in
-   `LIVE_PROFILE_KEYS`; `releaseCopy` leaves it out), so switching it is never an unpublished change.
+   `LIVE_PROFILE_KEYS`; `releaseCopy` leaves it out), so switching it is never an unpublished change. The owner is
+   told so: the lists of what always applies at once (`app.publishing.setting.always`, `app.publishing.sheet.always`,
+   `help.articles.veroeffentlichen.body[2]`, in de, en and ar) name "QR-Code auf Computern", and ADR 0098's decision
+   4 names `desktopQr` among the live settings.
    `public_page()` passes it through unchanged (pgTAP). Free on every plan (build plan OD-4), with no badge, lock or
    upsell.
 8. **The dashboard.**
@@ -135,9 +145,12 @@ can switch it off in Settings › Sichtbarkeit. It is on by default for every pa
      preview: one `SwitchListRow` (`id` `visibility-desktop-qr`, `icons.qrCode`, on by default) through the pane's
      `set()`, so it is one undo step, works in the demo store and drops the cached page once saved. Its footer says
      where the box stands, chosen in this order: the demo note, the paused note, then the fit of the page's template
-     (`desktopQrNote.{demo, paused, full, work, column}`). No new toast.
-   - **Its preview** (`PreviewFrame`, only while the switch is on; off, the frame says so and draws nothing) is the
-     real card, lazily loaded (`DesktopQrPreview`, `next/dynamic` with `ssr: false` and a `size-32`
+     (`desktopQrNote.{demo, paused, full, work, column}`); while manual publishing is on (and the account is not the
+     demo) `desktopQrNote.manual` follows: "Dieser Schalter gilt sofort, auch wenn du manuell veröffentlichst."
+     (`desktopQrNoteKeys`). No new toast.
+   - **Its preview** (`PreviewFrame`, only while the switch is on and the page is not paused; off, the frame says
+     `previewDesktopQrOff`, paused `previewDesktopQrPaused`, and draws nothing, as the search preview does for a paused
+     page; `desktopQrPreviewState`) is the real card, lazily loaded (`DesktopQrPreview`, `next/dynamic` with `ssr: false` and a `size-32`
      `bg-creator-surface-2` square meanwhile), on the page's own background, in the **page's** language: the route
      loads `creator.desktopQr` in all three languages (`loadDesktopQrMessages`, as the media kit's `kitMessages`) and
      the inner module nests a provider with the page's locale. It is a `<div data-desktop-qr-preview>` with no id and
@@ -153,7 +166,9 @@ can switch it off in Settings › Sichtbarkeit. It is on by default for every pa
    - **The team's answer** comes from `useMyModeration()` (`features/app/moderation-state.ts`: one `my_moderation()`
      call per visit; the demo and builds without Supabase answer at once with nothing hidden, and a failed read counts
      as nothing hidden) with `pageHiddenIn` and `blockHiddenIn`. The media kit's `useKitModeration` is rebuilt on it
-     with the same signature and behaviour.
+     with the same signature and behaviour. "View my page" asks only while the box can show
+     (`useMyModeration({ enabled: ownerDesktopQrPossible(…) })`: not for the demo, a paused page or a switched-off
+     box); asked once answered, never again.
    - Inside the iPhone app (ADR 0087) the web view has phone width, so the box is hidden. The team area needs nothing:
      prepared pages are seen on `/p`, which shows the box.
 9. **Privacy.**
@@ -310,8 +325,10 @@ pages and 0 B on the `/app` first load.
   hook. Root `pnpm test` at slice 7: web 300 files, 3,530 passed (3 skipped, as before), blocks 489, tokens 87, ui 51,
   config 84; `markup-golden.json` unchanged.
 - **pgTAP:** `supabase/tests/public_pages.test.sql` section 7: an owner whose page is
-  `{"visibility":{"desktopQr":false}}`, and `public_page()` returns the value unchanged. No other database test
-  changed (no migration; `database.types.ts` unchanged).
+  `{"visibility":{"desktopQr":false}}`, and `public_page()` returns the value unchanged. `manual_publishing.test.sql`
+  section 5 (review): with a published copy, which holds no QR switch, switching it off in the working copy reaches
+  `public_page()` at once while the page is still the published copy, and switching it on again removes it at once.
+  No migration; `database.types.ts` unchanged.
 - **E2E with axe** (WCAG 2.2 AA tags), on lane B's ports:
   - `e2e/desktop-qr-app.spec.ts` (demo build, desktop and mobile), cases A.1 to A.12: the column box fixed beside the
     column below the compact bar, its path equal to `qrModules` of the page's `/p` address (imported from
@@ -355,6 +372,11 @@ pages and 0 B on the `/app` first load.
   dense code on a work page stays in the flow until a new breakpoint token `breakpoint.qr-wide` = 1600 px. Short
   names on `linkyo.app` (37 to 41 modules) keep 128 px.
 - The release check of decision 10 against the live deployment.
+- **The live check after the merge** (build plan §1 opens the real-account dashboard with no console error): until
+  `20261128100000_reports` is on the hosted project, `my_moderation()` does not exist there, so "View my page" logs
+  one failed request (404, `PGRST202`) per visit while its box can show (a live page with the switch on). That is
+  expected, not a regression: the hook counts it as nothing hidden and draws the box, and the media kit's editor
+  (ADR 0095) logs the same. A paused page or a switched-off box asks nothing.
 - At the merge gate: Lighthouse mobile on `/de/p/ronja-feldkamp` and `/ar/p/elena-novak` (no regression in
   performance, accessibility or bytes), and the new picture baseline set after wave 1.
 - On merge day: the changelog entry (`features/marketing/pages/changelog.ts` and `sitePages.changelog.entries` in
@@ -388,9 +410,17 @@ pages and 0 B on the `/app` first load.
 - Small exports beyond the contract: `dashboardOrigin()` in `desktop-qr-lazy.tsx`, and the types `MyModeration` and
   `OwnerDesktopQr`.
 
-## Open for the merge
+## Review fixes
 
-- Manual publishing's lists of what always applies at once (`app.publishing.setting.always`,
-  `app.publishing.sheet.always`, `help.articles.veroeffentlichen.body[2]`, ADR 0098's text) do not name the QR code
-  on computers, although it is a live setting. Recommended: add it to all three in de, en and ar in the merge's
-  commit, with the tests that read them.
+The review of the feature branch (2026-12-03) found seven points; all were real and are fixed in one commit:
+
+- the band's foot under the privacy bar on `/p` (decision 3; e2e A.4b at 1024 and 1440: Arjun's page, the card
+  clear of the bar and the dock under it, and Elijah's, which has no dock, clear of the bar);
+- manual publishing's lists and the Visibility pane name the QR code as applying at once (decisions 7 and 8;
+  `parity.test.ts`, `visibility-screen.test.ts`), which closes what this section used to leave for the merge;
+- `my_moderation()` asked only while the owner's box can show (decision 8; `moderation-state.test.ts`,
+  `desktop-qr-owner.test.ts`) and the hosted-database note under "Before it goes live";
+- the pgTAP case under manual publishing (Tests);
+- the pane's preview of a paused page (decision 8; `visibility-screen.test.ts`, e2e A.11 pauses and unpauses);
+- the help article "teilen" introduces the code on computers (now `body[3]`, the story picture `body[4]`) before its
+  counting paragraph names it (`counting: { after: 3 }`; `help/search.test.ts`).

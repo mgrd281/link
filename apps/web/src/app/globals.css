@@ -135,6 +135,24 @@
     visibility: hidden;
   }
 
+  /* Its band at a page's end (`full`; `work` below 2xl, where it is not fixed) grows by the privacy bar while the bar
+     is up (one control row and its hairline), as the renderer's own spacer grows the page: the card then ends above
+     the bar, and on /p above Linkyo's dock under the bar too. A pseudo-element, so it adds to the band's foot (pb-16,
+     pb-24) instead of replacing it. */
+  html:has([data-privacy-notice="bar"]) aside[data-desktop-qr="full"]::after {
+    content: "";
+    display: block;
+    height: calc(var(--spacing-control-lg) + var(--border-width-hairline));
+  }
+
+  html:has([data-privacy-notice="bar"]) aside[data-desktop-qr="work"]::after {
+    @variant max-2xl {
+      content: "";
+      display: block;
+      height: calc(var(--spacing-control-lg) + var(--border-width-hairline));
+    }
+  }
+
   /* Linkyo's dock at the foot of example and concept pages, while it shows (its pill, the pill's padding and
      hairline, its own padding, as the privacy bar stands above it), and the privacy bar on top of it. */
   html:has([data-dock][data-shown]) {

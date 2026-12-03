@@ -52,8 +52,9 @@ export const HELP_ARTICLES = [
   // Manual publishing (ADR 0098): only where the build has it.
   { slug: "veroeffentlichen", group: "page", requires: "publishing" },
   { slug: "sprachen", group: "page" },
-  // QR scans count as their own source: said under the QR code, only while pages are counted.
-  { slug: "teilen", group: "share", counting: { after: 2 } },
+  // QR scans count as their own source: said after both QR paragraphs (the downloadable code, then the one a page
+  // shows on computers, ADR 0101), only while pages are counted.
+  { slug: "teilen", group: "share", counting: { after: 3 } },
   { slug: "statistik", group: "share", related: "/sicherheit#statistik", counting: "explains" },
   { slug: "datenschutz-seite", group: "account", related: "/sicherheit" },
   { slug: "impressum", group: "account" },

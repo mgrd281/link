@@ -41,13 +41,18 @@ const NOTHING_HIDDEN: MyModeration = { answer: [], known: true };
 
 /**
  * The team's decisions on this account, asked once per visit (each screen that uses it asks when it opens) and never
- * retried. The demo and builds without Supabase answer at once with nothing hidden. A failed read counts as nothing
- * hidden: the team's decision is applied by the database to what visitors see either way.
+ * retried once answered. The demo and builds without Supabase answer at once with nothing hidden. A failed read counts
+ * as nothing hidden: the team's decision is applied by the database to what visitors see either way.
+ *
+ * `enabled: false` asks nothing while the answer would change nothing on the screen ("View my page" while its QR box
+ * cannot show: a paused page, the box switched off), so a database without `my_moderation()` yet (production runs ahead
+ * of the hosted database, build plan §1) is not asked in vain; the answer stays unknown until it is enabled.
  */
-export function useMyModeration(): MyModeration {
+export function useMyModeration({ enabled = true }: { enabled?: boolean } = {}): MyModeration {
   const [state, setState] = useState<MyModeration>(() => (!supabaseEnabled || accountStore.demo ? NOTHING_HIDDEN : { answer: null, known: false }));
+  const { known } = state;
   useEffect(() => {
-    if (!supabaseEnabled || accountStore.demo) return;
+    if (!enabled || known || !supabaseEnabled || accountStore.demo) return;
     let live = true;
     void browserSupabase()
       .rpc("my_moderation")
@@ -62,6 +67,6 @@ export function useMyModeration(): MyModeration {
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled, known]);
   return state;
 }

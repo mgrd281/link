@@ -18,7 +18,7 @@ import { pageUrl } from "@/lib/page-url";
 
 import { dashboardOrigin, OwnerDesktopQr } from "./desktop-qr-lazy";
 import type { DesktopQrMessages } from "./desktop-qr-messages";
-import { ownerDesktopQr } from "./desktop-qr-owner";
+import { ownerDesktopQr, ownerDesktopQrPossible } from "./desktop-qr-owner";
 import { useMyModeration } from "./moderation-state";
 import { PreviewStrip } from "./publishing/preview-strip";
 import { previewSearch, previewViewFrom, type PreviewView } from "./publishing/preview-view";
@@ -119,7 +119,8 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
   }, [theme.palette.bg]);
 
   const paused = doc.profile.visibility?.paused === true;
-  const moderation = useMyModeration();
+  // The team's answer only matters while the box can show; until then nothing is asked (ADR 0101).
+  const moderation = useMyModeration({ enabled: ownerDesktopQrPossible({ demo: accountStore.demo, profile: doc.profile }) });
   // The page's QR code on computers: the working copy's live settings (paused, switched off) decide whether it shows,
   // the page shown here what it holds. With manual publishing, an opened project must also be on the page visitors see.
   const qr = ownerDesktopQr({
