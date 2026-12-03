@@ -129,23 +129,25 @@ describe("Vercel Cron entries", () => {
     expect(config.crons).toContainEqual(entry);
     expect(config.crons).toContainEqual({ path: "/api/maintenance/refresh-pages", schedule: "1 12 * * *" });
 
-    // Hobby may run a daily entry at any minute of its hour: 23:05 to 23:59 UTC. Each of those minutes is already the
-    // next day in Berlin, in winter (CET, midnight at 23:00 UTC) and in summer (CEST, midnight at 22:00 UTC), so the run
-    // always sees the day's turn of a release's countdown.
-    const [minute = "", hour = ""] = entry.schedule.split(" ");
+    // Hobby promises only the hour of a daily entry: it may run at any minute of it, 23:00 to 23:59 UTC, the configured
+    // minute included or not. Each of those minutes is already the next day in Berlin, in winter (CET, midnight at
+    // 23:00 UTC) and in summer (CEST, midnight at 22:00 UTC), so the run always sees the day's turn of a release's
+    // countdown.
+    const [, hour = ""] = entry.schedule.split(" ");
     const berlinDay = (at: Date) => {
       const parts = new Intl.DateTimeFormat("en", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
       const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
       return `${part("year")}-${part("month")}-${part("day")}`;
     };
     for (const [day, next] of [["2027-01-15", "2027-01-16"], ["2027-07-15", "2027-07-16"]] as const) {
-      for (let at = Number(minute); at <= 59; at += 1) {
+      for (let at = 0; at <= 59; at += 1) {
         const run = new Date(`${day}T${hour.padStart(2, "0")}:${String(at).padStart(2, "0")}:00Z`);
         expect(berlinDay(run), run.toISOString()).toBe(next);
       }
     }
-    // An hour earlier would not do: in winter 22:05 UTC is still the evening before in Berlin.
-    expect(berlinDay(new Date("2027-01-15T22:05:00Z"))).toBe("2027-01-15");
+    // An hour earlier would not do: in winter every minute of 22:xx UTC is still the evening before in Berlin.
+    expect(berlinDay(new Date("2027-01-15T22:00:00Z"))).toBe("2027-01-15");
+    expect(berlinDay(new Date("2027-01-15T22:59:00Z"))).toBe("2027-01-15");
   });
 
   it("refuse an hourly entry on Hobby, and allow it on Pro", () => {
