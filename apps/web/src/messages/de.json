@@ -3797,7 +3797,8 @@
       "noResults": "Kein Künstler gefunden. Prüf die Schreibweise oder füg deine Termine unten selbst hinzu.",
       "invalidLink": "Das ist kein <bdi>{provider}</bdi>-Link zu einem Künstler. Gib den Namen ein.",
       "sample": "Beispieldaten",
-      "sampleNote": "In der Demo gibt es nur Beispielkünstler: {names}."
+      "sampleNote": "In der Demo gibt es nur Beispielkünstler: {names}.",
+      "sampleDates": "Erfundene Beispieltermine, nicht von <bdi>{provider}</bdi>. Die Vorschau zeigt sie so, wie echte Termine auf deiner Seite stünden; hier blendest du einzelne aus."
     },
     "install": {
       "row": "Linkyo als App",

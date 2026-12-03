@@ -187,14 +187,18 @@ interface Row {
 const byTime = (a: Row, b: Row): number =>
   a.item.date < b.item.date ? -1 : a.item.date > b.item.date ? 1 : (a.item.time ?? "") < (b.item.time ?? "") ? -1 : (a.item.time ?? "") > (b.item.time ?? "") ? 1 : 0;
 
-/** A synced show as an item of the block: no id, time zone or country, and `source` saying where it came from. */
+/**
+ * A synced show as an item of the block: no id, time zone or country, and `source` saying where it came from. Always
+ * on sale, whatever the feed says: a provider does not report what is left reliably, so a synced row never says "few
+ * left" or "sold out" and always keeps its ticket link (ADR 0104, spec §14 D4). This is the one way into a page.
+ */
 function asItem(show: FeedShow, provider: EventFeedProvider): Show {
   return {
     date: show.date,
     city: show.city,
     venue: show.venue,
     url: show.url,
-    status: show.status,
+    status: "onsale",
     ...(show.name !== undefined ? { name: show.name } : {}),
     ...(show.time !== undefined ? { time: show.time } : {}),
     source: { provider, id: show.id },

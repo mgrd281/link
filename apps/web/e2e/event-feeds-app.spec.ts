@@ -32,6 +32,8 @@ import { expect, realEnabled, test } from "./real";
  *    duplicate, shown above, an artist the provider no longer knows), in en and ar, light and dark; at 390 px nothing
  *    scrolls sideways; every switch is named first by its row's visible day.
  * 9. Nothing leaves the app's origin, and the demo asks none of our feed routes (every test checks the origin).
+ * 10. de and ar at 320 px: the search row and the result cards stay inside the panel; "Update now" and "Disconnect"
+ *    keep their touch targets apart; the connected list says the demo's dates are made up.
  */
 
 const MESSAGES = { de, en, ar } as const;
@@ -500,6 +502,44 @@ test.describe("tour dates in the dashboard (demo)", () => {
       await search(form, "Nacht", locale);
       await expect(panelOf(form, locale).getByRole("listitem").filter({ hasText: "Nachtfalter" })).toBeVisible();
       await noSidewaysScroll(form, `${locale} results at 390`);
+    });
+  }
+
+  // Review fixes (ADR 0104): at 320 px the search row and the result cards stay inside the panel, also in Arabic
+  // (WCAG 1.4.10); the wrapped "Update now" and "Disconnect" keep their touch targets apart; the demo says its
+  // connected dates are made up.
+  for (const locale of ["de", "ar"] as const) {
+    test(`10. ${locale} at 320 px: the search and its results stay inside the panel; Update now and Disconnect never share a touch`, async ({ page }) => {
+      const m = MESSAGES[locale];
+      await signedIn(page, locale);
+      await seed(page, [eventsBlock("ev-feed", [own(5, "Hamburg")], NACHTFALTER), eventsBlock("ev-new", [own(30, "Leipzig")])], [NACHTFALTER]);
+      await page.setViewportSize({ width: 320, height: 720 });
+
+      let form = await editSheet(page, locale, "ev-new");
+      let panel = panelOf(form, locale);
+      await search(form, "Nacht", locale);
+      await expect(panel.getByRole("listitem").filter({ hasText: "Nachtfalter" })).toBeVisible();
+      const outside = await panel.evaluate((fieldset) => {
+        const frame = fieldset.getBoundingClientRect();
+        return [...fieldset.querySelectorAll("[role=search], [role=search] *, ul > li, ul > li button")]
+          .map((element) => ({ element, box: element.getBoundingClientRect() }))
+          .filter(({ box }) => box.width > 0 && (box.left < frame.left - 1 || box.right > frame.right + 1))
+          .map(({ element, box }) => `${element.tagName.toLowerCase()} "${element.textContent.trim().slice(0, 30)}": ${String(Math.round(box.left))}..${String(Math.round(box.right))} of ${String(Math.round(frame.left))}..${String(Math.round(frame.right))}`);
+      });
+      expect(outside, `${locale}: outside the panel at 320 px`).toEqual([]);
+      await noSidewaysScroll(form, `${locale} results at 320`);
+
+      form = await editSheet(page, locale, "ev-feed");
+      panel = panelOf(form, locale);
+      await expect(panel.getByText(feedText(locale, "sampleDates"), { exact: true })).toBeVisible();
+      const refresh = await visibleButton(panel, m.app.feeds.refresh).boundingBox();
+      const disconnect = await visibleButton(panel, feedLabel(locale, "disconnectName", { name: "Nachtfalter" })).boundingBox();
+      if (!refresh || !disconnect) throw new Error("both buttons are drawn");
+      // A small button's touch target reaches 8 px past its top and bottom edges: when the two wrap onto two rows, the
+      // gap between them leaves those targets apart.
+      const [upper, lower] = refresh.y <= disconnect.y ? [refresh, disconnect] : [disconnect, refresh];
+      if (lower.y >= upper.y + upper.height - 1) expect(lower.y - (upper.y + upper.height)).toBeGreaterThanOrEqual(16);
+      await noSidewaysScroll(form, `${locale} connected at 320`);
     });
   }
 

@@ -552,6 +552,15 @@ select is(public.event_feed_claim_one(pg_temp.uid('ana'), 'ticketmaster', 'K1', 
   'while the job holds it: busy, with the seconds left of the lease');
 reset role;
 update public.event_feeds set claim = null, claimed_until = null where profile_id = pg_temp.uid('ana') and external_id = 'K1';
+-- A suspended account: no claim, no try recorded, so no provider call and no quota.
+update public.profiles set status = 'suspended' where id = pg_temp.uid('ana');
+set local role service_role;
+select is(public.event_feed_claim_one(pg_temp.uid('ana'), 'ticketmaster', 'K1', 300, 300), '{"error": "inactive"}'::jsonb,
+  'a suspended account''s feed is not claimed: inactive');
+reset role;
+select ok((select f.claim is null and f.claimed_until is null and f.attempted_at = now() - interval '10 minutes' from pg_temp.feed('ana', 'K1') f),
+  'and the feed is left as it was: no claim, no try recorded');
+update public.profiles set status = 'active' where id = pg_temp.uid('ana');
 set local role service_role;
 select set_config('test.one', public.event_feed_claim_one(pg_temp.uid('ana'), 'ticketmaster', 'K1', 300, 300)::text, true);
 reset role;

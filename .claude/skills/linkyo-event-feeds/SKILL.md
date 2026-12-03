@@ -64,8 +64,14 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 - `event_feed_connect` refuses a sixth artist (`tooMany`): it counts the feeds the working **or** published copy names
   (`account_names_feed`, mirroring `namedFeeds()`) plus those connected in the last `FEED_RECENT_MINUTES`. Disconnect
   and Save frees a place at once.
-- `event_feeds_claim` / `event_feed_claim_one` lease rows; `event_feed_store` writes an answer only under its own
-  claim; `event_feed_failed` counts failures (`notFound` → `gone`).
+- `event_feeds_claim` / `event_feed_claim_one` lease rows (`event_feed_claim_one` answers `inactive` for a suspended
+  account, so it calls no provider: the route's 403); `event_feed_store` writes an answer only under its own claim;
+  `event_feed_failed` counts failures (`notFound` → `gone`).
+- **Gone is found by asking twice.** The Discovery API answers an unknown or removed artist's `events.json` with an
+  empty page (200), not a 404; only `attractions/<id>.json` answers 404. So the job and "update now" read through
+  `readShows` (`server/provider.ts`): when `shows` lists none at all (no items, total 0) it takes one more call from
+  the same share and asks `artist`; null makes the read `notFound`. A spent share or a failed lookup stores the empty
+  list, and the next read asks again.
 - `public_event_feeds(handle, stale_days)` answers `[{provider, id, items, total, syncedAt}]`: never for a paused page,
   never a `gone` feed, never one read more than `FEED_STALE_DAYS` ago. Granted to `anon`.
 - The sweep removes feeds no page has named for `FEED_SWEEP_DAYS` and shows that ended. It is pure SQL.
@@ -96,7 +102,8 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 Every artist has seven events from the stand-in's clock: +5, +12 twice (matinee and evening), +40 days, and three the
 app leaves out (cancelled, tickets only on another host, two days back). Controls, per artist:
 
-- `POST /__tm/:id/fail {status, count}`: the next `count` answers naming the artist are `status` (404: gone);
+- `POST /__tm/:id/fail {status, count}`: the next `count` answers naming the artist are `status`. 404 is the API's
+  gone: the events answer an empty page (200) meanwhile and only the next `count` lookups answer 404;
 - `POST /__tm/:id/shows [{days, city, venue?, time?, country?, status?, host?}]`: replaces its events;
 - `GET /__tm/:id/calls`: `{count}` of requests that named it.
 
@@ -162,6 +169,7 @@ flock /tmp/linkyo-db.lock -c "env $REAL $TM \
 - Lint, typecheck, the unit tests above, `pnpm db:test` after a SQL change.
 - The demo spec, the stub block and the `@real` spec, as above; `node scripts/check-route-budgets.mjs` (in
   `apps/web`, on a fresh build) after a change that reaches `/u`, `/p` or `/app` (creator page code +0 B; `/app` first
-  load within +1 KB: the panel, the merge and the clients stay lazy).
+  load within +1 KB of `3635fd7`, the build lead's decision in ADR 0104 "The lane gate": the panel, the merge and the
+  clients stay lazy).
 - de, en and ar (Arabic mirrored, Latin names in `<bdi>`), phone first, WCAG 2.2 AA, reduced motion, the
   black-and-grey sheet (`data-console`), no shadows and no underlines.

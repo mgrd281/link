@@ -9,8 +9,8 @@ import type { Db } from "@/lib/supabase/server";
 import { FEED_INTERVAL_HOURS, LEASE_SECONDS, SYNC_BATCH, SYNC_BUDGET_MS, SYNC_CHUNK, SYNC_CONCURRENCY, SYNC_DAILY_CALLS, SYNC_RATE_PER_SECOND } from "../limits";
 import type { FeedErrorCode, FeedProblem } from "../types";
 
-import type { FeedProvider } from "./provider";
-import { RpcFailed, takeCalls } from "./quota";
+import { readShows, type FeedProvider } from "./provider";
+import { RpcFailed, takeCalls, type QuotaAnswer } from "./quota";
 import { feedHash } from "./ticketmaster";
 import { FeedUnavailable } from "./unavailable";
 
@@ -22,7 +22,8 @@ import { FeedUnavailable } from "./unavailable";
  *    feeds it will not reach, and no new chunk is claimed once SYNC_BUDGET_MS have passed or SYNC_BATCH were taken.
  *  - A chunk goes through a pool of SYNC_CONCURRENCY workers behind one rate gate of SYNC_RATE_PER_SECOND starts a
  *    second for the whole run, so the provider never sees more than that, however fast or slow it answers.
- *  - Each feed draws one call from the `sync` share of the day's quota. A spent share stops the run: the feed and
+ *  - Each feed draws one call from the `sync` share of the day's quota, and a second one only when the provider lists
+ *    no shows at all, to ask whether it still knows the artist (`readShows`). A spent share stops the run: the feed and
  *    every feed of the chunk not started yet are recorded as `quota` (they are due again the next UTC day). Our key
  *    refused (`unauthorized`) stops it too; the feeds not started are left to their lease.
  *  - An answer is stored only under its own claim (event_feed_store), so overlapping or repeated runs never write over
@@ -105,9 +106,16 @@ export async function syncOne(deps: SyncDeps, claimed: Claimed, gate: () => Prom
     return "quota";
   }
   await gate();
+  // An empty answer asks the provider once more whether it still knows the artist: one more call of the sync share,
+  // behind the same rate gate; with the share spent, the empty list is stored and the next read asks again.
+  const more = async (): Promise<boolean> => {
+    if ((await takeCalls(deps.service, { wanted: 1, share: "sync", cap: SYNC_DAILY_CALLS }).catch((): QuotaAnswer => "quota")) !== "ok") return false;
+    await gate();
+    return true;
+  };
   let shows: Awaited<ReturnType<FeedProvider["shows"]>>;
   try {
-    shows = await provider.shows(claimed.external_id, { now: deps.now(), signal: NO_ABORT });
+    shows = await readShows(provider, claimed.external_id, { now: deps.now(), signal: NO_ABORT }, more);
   } catch (error) {
     const code: FeedProblem = error instanceof FeedUnavailable ? error.code : "upstream";
     await recordFailure(deps.service, claimed, code);

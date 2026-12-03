@@ -364,7 +364,8 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
   first load and only decides when feeds are wanted (the page names one, an events sheet opens, a preview asks); then
   it imports the engine (`feed-engine.ts`, which brings the blocks package's merge). The events sheet's panel is
   `FeedPanelLazy` (`next/dynamic`, a `PanelSkeleton` of its height until it is in) at the top of `EventsFields`, so no
-  other sheet and not the first load carry it. Keep `/app`'s first load within +1 KB of ADR 0104's base.
+  other sheet and not the first load carry it. Keep `/app`'s first load within +1 KB of ADR 0104's base (`3635fd7`;
+  the build lead's decision in ADR 0104 "The lane gate", recorded in ADR 0008's allowances).
 - **A lazy chunk imports no first-load module.** When it does, Turbopack cuts the first load's shared chunk into more,
   smaller chunks, and that costs more than the code (about 1.3 KB for one import, ADR 0104 "The lane gate"). So the
   panel gets the page's blocks, the feeds and the client loader as props from `FeedPanelLazy`, its placeholder is

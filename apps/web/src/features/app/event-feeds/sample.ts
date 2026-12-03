@@ -16,7 +16,6 @@ interface SampleStop {
   venue: string;
   country: "DE" | "AT" | "CH";
   time: string;
-  status?: FeedShow["status"] | undefined;
 }
 
 export interface SampleArtist extends FeedArtist {
@@ -39,16 +38,16 @@ function artist(id: string, name: string, genre: string, tour: readonly SampleSt
 export const SAMPLE_ARTISTS: readonly SampleArtist[] = [
   artist("sample-nachtfalter", "Nachtfalter", "Musik", [
     { gap: 5, city: "Hamburg", venue: "Halle am Fluss", country: "DE", time: "20:00" },
-    { gap: 9, city: "Leipzig", venue: "Speicher Nordlicht", country: "DE", time: "20:00", status: "few" },
+    { gap: 9, city: "Leipzig", venue: "Speicher Nordlicht", country: "DE", time: "20:00" },
     { gap: 11, city: "Wien", venue: "Saal Morgenrot", country: "AT", time: "19:30" },
     { gap: 13, city: "Zürich", venue: "Studio Weststrand", country: "CH", time: "20:00" },
-    { gap: 10, city: "Köln", venue: "Remise Funkenflug", country: "DE", time: "20:30", status: "soldout" },
+    { gap: 10, city: "Köln", venue: "Remise Funkenflug", country: "DE", time: "20:30" },
     { gap: 12, city: "Graz", venue: "Bühne Lichtung", country: "AT", time: "20:00" },
     { gap: 9, city: "Basel", venue: "Halle Silberdistel", country: "CH", time: "19:30" },
   ]),
   artist("sample-mira-sonnfeld", "Mira Sonnfeld", "Comedy", [
     { gap: 5, city: "Graz", venue: "Kino Mondsichel", country: "AT", time: "19:30" },
-    { gap: 12, city: "München", venue: "Saal Morgenrot", country: "DE", time: "20:00", status: "few" },
+    { gap: 12, city: "München", venue: "Saal Morgenrot", country: "DE", time: "20:00" },
     { gap: 10, city: "Bern", venue: "Studio Weststrand", country: "CH", time: "20:00" },
     { gap: 13, city: "Dresden", venue: "Bühne Lichtung", country: "DE", time: "19:30" },
     { gap: 9, city: "Linz", venue: "Halle am Fluss", country: "AT", time: "20:00" },
@@ -98,7 +97,8 @@ export function sampleShows(artistId: string, now: Date, revision = 0): FeedShow
       venue: stop.venue,
       country: stop.country,
       url: `https://example.com/tickets/${slug}/${String(index + 1)}`,
-      status: stop.status ?? "onsale",
+      // A provider's show is always on sale here: Linkyo never claims what is left (ADR 0104, spec §14 D4).
+      status: "onsale",
     };
   });
 }

@@ -69,6 +69,7 @@ export const FEED_KEYS = [
   "invalidLink",
   "sample",
   "sampleNote",
+  "sampleDates",
 ] as const;
 
 export type FeedKey = (typeof FEED_KEYS)[number];

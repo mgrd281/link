@@ -232,6 +232,25 @@ describe("withEventFeeds", () => {
     expect((merged.blocks[2] as Events).items.map((item) => item.source?.id)).toEqual(["G1", "G2"]);
   });
 
+  it("never lets a synced show say few left or sold out: every item with a source is on sale, own items keep theirs", () => {
+    // A feed whose rows claim inventory (a provider's or the demo's): the page still says nothing about what is left.
+    const claims = feedOf([synced("G1", "2027-03-15", "Wien", { status: "few" }), synced("G2", "2027-03-16", "Graz", { status: "soldout" }), synced("G3", "2027-03-17", "Linz")]);
+    const block = events([own("2027-03-20", "Leipzig", { status: "soldout" }), own("2027-03-21", "Halle", { status: "few" })]);
+    const merged = withEventFeeds({ profile, blocks: [block] }, [claims], NOW).blocks[0] as Events;
+    const fromFeed = merged.items.filter((item) => item.source !== undefined);
+    expect(fromFeed.map((item) => [item.source?.id, item.status])).toEqual([
+      ["G1", "onsale"],
+      ["G2", "onsale"],
+      ["G3", "onsale"],
+    ]);
+    expect(merged.items.filter((item) => item.source === undefined).map((item) => [item.city, item.status])).toEqual([
+      ["Leipzig", "soldout"],
+      ["Halle", "few"],
+    ]);
+    // Every synced row keeps its ticket link, as a show on sale does.
+    expect(fromFeed.every((item) => item.url.startsWith("https://www.ticketmaster.de/event/"))).toBe(true);
+  });
+
   it("matches feeds by provider and id, and leaves a block whose feed is missing with its own dates", () => {
     const other = events([own("2027-03-22", "Jena")], { provider: "ticketmaster", id: "OTHER1", name: "Andere" }, { id: "other" });
     const merged = withEventFeeds({ profile, blocks: [events([own("2027-03-20", "Leipzig")]), other] }, [feed], NOW);

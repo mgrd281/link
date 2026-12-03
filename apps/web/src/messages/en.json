@@ -3797,7 +3797,8 @@
       "noResults": "No artist found. Check the spelling, or add your dates yourself below.",
       "invalidLink": "That's not a <bdi>{provider}</bdi> link to an artist. Type the name instead.",
       "sample": "Sample data",
-      "sampleNote": "The demo only has sample artists: {names}."
+      "sampleNote": "The demo only has sample artists: {names}.",
+      "sampleDates": "Made-up sample dates, not from <bdi>{provider}</bdi>. The preview shows them the way real dates would appear on your page; here you can hide single ones."
     },
     "install": {
       "row": "Linkyo as an app",

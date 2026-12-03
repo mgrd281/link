@@ -99,6 +99,9 @@ copy).
 - `features/event-feeds/server/provider.ts` (server only) and `ticketmaster.ts`. The client sends only the search term
   or the artist id, normalises shows (no cancelled or postponed show, no ticket address on a foreign host unless the
   artist's own page can stand in, the venue's zone kept for ADR 0097's follow-up), and hashes them.
+- `readShows` (in `provider.ts`) is how the job and "update now" read: `shows`, and when that lists none at all, the
+  artist lookup, since the Discovery API answers a removed artist's events with an empty page and only the lookup with
+  404 (one more call from the same share; see "Review fixes").
 - `config.ts`: `eventFeedsEnabled()` needs Supabase, `TICKETMASTER_API_KEY` and an allowed base. A base other than
   Ticketmaster's own is accepted only on a loopback address and only off Vercel (the test stand-in).
 - A second provider is a new implementation, a row in `EVENT_FEED_PROVIDERS` and `FEED_PROVIDER_NAMES`, and the SQL
@@ -137,7 +140,9 @@ copy).
 
 ### 8. What is shown
 
-- Only upcoming shows that are not cancelled or postponed, each as a ticket link; no sold-out claim from the provider.
+- Only upcoming shows that are not cancelled or postponed, each as a ticket link; no sold-out claim from the provider:
+  `asItem`, the one way a feed's show reaches a page, sets every synced show "on sale", whatever the feed says (the
+  demo's sample shows too). Own dates keep their "few left" and "sold out".
   A text attribution under the list, "Termine von Ticketmaster" (`creator.events.feedSource`).
 - Synced shows stop showing 14 days after the last successful read; a feed the provider no longer knows shows nothing.
 
@@ -163,15 +168,19 @@ copy).
   `{ ok: true, skipped: "migration" }`, and pages show their own dates. **The key is set only after the migration** (a
   read-only check, `SUPABASE_SETUP.md`).
 - **Demo:** a fictional in-browser provider (three made-up artists, `example.com` ticket links, shows derived from
-  `now`), stored in the demo store's own `Db` (`linkyo.demo.v1`, `db.eventFeeds`), marked "Beispieldaten". No request
-  leaves the browser, and a connect that cannot be stored is refused, never shown as connected.
+  `now`), stored in the demo store's own `Db` (`linkyo.demo.v1`, `db.eventFeeds`), marked "Beispieldaten", and the
+  connected list says the dates are made up and not from the provider (`app.feeds.sampleDates`, in place of
+  `syncedNote`). The preview draws them as real dates would stand on the page, the attribution line included, since the
+  page's own code stays as it is. No request leaves the browser, and a connect that cannot be stored is refused, never
+  shown as connected.
 
 ### 12. Budgets
 
 Planned: creator page code +0 B (the merge runs in server modules) and `/app` first load within the program's 0.6 KB
 allowance for this feature (the panel, the merge, the engine and the clients load lazily). Measured: creator pages
-+0 B in substance; `/app` first load +2,941 B at slice 8, **+942 B after the lane gate moved more behind lazy
-boundaries, still 342 B over the allowance** (an owner decision, see "Budgets" below).
++0 B in substance; `/app` first load +2,941 B at slice 8, +942 B after the lane gate moved more behind lazy
+boundaries, and +941 B after the review fixes. **The allowance is +1 KB over `3635fd7`**, the build lead's decision
+recorded in "The lane gate" below and in [0008](0008-public-page-rendering.md)'s allowances.
 
 ### 13. Consequences
 
@@ -205,7 +214,7 @@ learns availability only from `GET /api/event-feeds`.
   fallback to the artist's page for a show whose ticket address is on another host is covered there, not by the
   stand-in), config, quota, the job (fake time), the four routes, limits mirrored in SQL, the panel's states, the demo
   client, the stores. `ticketmaster-mock.test.ts` runs the client against the stand-in on an ephemeral port.
-- **pgTAP:** `event_feeds.test.sql`, 150 assertions (cases 1–14 and the drafts cases; `public_page` byte-equal).
+- **pgTAP:** `event_feeds.test.sql`, 152 assertions (cases 1–14 and the drafts cases; `public_page` byte-equal).
 - **The stand-in** (`e2e/mocks/ticketmaster.handler.mjs`, started with the other mocks when `E2E_MOCKS=1`, port
   `MOCK_TICKETMASTER_PORT`, default 54397, key `tm-local-test`): isolated per test like the Messages API mock. A
   `@real` test's artists come from its own `tag` (`tm<tag>a` … `tm<tag>f`, "Nachtfalter <tag>" and five more), so the
@@ -240,6 +249,40 @@ learns availability only from `GET /api/event-feeds`.
   and the reducer drops keys the patch sets to `undefined` (`directions/editor/state.ts`; undo brings them back). The
   bug was older than this feature (any cleared `withOptional` field); the demo e2e's disconnect case found it.
 
+## Review fixes (wave 1)
+
+The lane's review (spec and rules lenses) found these; each has a test.
+
+- **The data export reads only the account's rows.** Row-level security lets a team role read other customers'
+  sign-ins (`security.view`), subscriptions and invoices (billing) and connected artists (`customers.view`), so
+  `exportData` and `signIns` now filter by `profile_id` in the query, not by RLS alone (the invoices and sign-ins
+  reads were older than this feature). `supabase-store.test.ts` hands the export two accounts' rows.
+- **Gone is found by asking about the artist.** The Discovery API answers an unknown or removed artist's
+  `events.json` with an empty page (200); only `attractions/<id>.json` answers 404, so `shows()` alone never reached
+  `notFound`. `readShows` (`server/provider.ts`) asks the artist lookup when a read lists no shows at all (no items,
+  total 0), with one more call from the same share (the job: `sync`; "update now": the tap's share and the account's
+  day). A spent share or a failed lookup stores the empty list, and the next read asks again. The stand-in's 404 now
+  answers as the API does: empty events, a 404 lookup.
+- **A suspended account calls no provider.** `event_feed_claim_one` answers `inactive` (the route's 403) before it
+  looks for the feed, as `event_feed_connect` refuses with `linkyo:inactive` and the job skips paused pages.
+- **No inventory claims under a provider's name**, in the merge (`asItem`) and the demo's sample (see "What is
+  shown"), and the demo's connected list says its dates are made up (see "Demo").
+- **The panel and the search, at 320 px and in Arabic.** Their grids are `grid-cols-1`, so a long artist name or
+  message wraps instead of widening the sheet (WCAG 1.4.10); wrapped button rows keep 16 px between them, so a small
+  button's touch target (8 px beyond it, above and below) never overlaps the next row's. `event-feeds-app.spec.ts`
+  case 10 checks both at 320 px in de and ar (every part of the search row and the result cards inside the panel's
+  box; at least 16 px between the wrapped "Jetzt aktualisieren" and "Trennen").
+- **One request at a time.** "Verbinden", "Bestätigen" and "Jetzt aktualisieren" ignore a second press (Enter on the
+  busy button, a fast second tap) while theirs runs (`one-at-a-time.ts`): each would spend a call of the account's day.
+- **Each switch is read once.** The last part of a row switch's name ("auf deiner Seite zeigen") is `hidden`, not
+  `sr-only`, so the list's text does not read it before the switch does.
+- **The Datenschutz names the show's name** among the stored parts of a show; `texts.test.ts` maps every stored field
+  of `feedShowSchema` to the words the notice uses.
+- **Rejected: an empty events section in the team editors' preview.** Before the feeds are merged (no
+  `EventFeedsProvider`, or while they load), a block that holds only a feed has no dated rows, and both renderers drop
+  it through `blocksShownNow` (`withUpcomingShows` answers null), so no heading or empty list is drawn.
+  `poster/events.test.tsx` pins it.
+
 ## Budgets
 
 Measured with `node scripts/check-route-budgets.mjs --json` (gzip, 1 KB = 1,000 B) on slice 8's demo build (no
@@ -252,7 +295,7 @@ this lane started from, [0099](0099-release-countdown.md)):
 | Page code `/[locale]/p/[slug]` (35,000 B) | 34,226 B | 34,233 B | +7 B | the same; 767 B left |
 | Page code `/u/[username]/[project]`, `/u/[username]/media-kit` | 24,369 B, 29,247 B | 24,369 B, 29,248 B | 0 B, +1 B | the same |
 | Page code `/[locale]/p/[slug]/[project]`, `/[locale]/p/[slug]/media-kit` | 27,451 B, 30,684 B | 27,457 B, 30,690 B | +6 B, +6 B | the same |
-| First load `/[locale]/app` (350,000 B) | 334,368 B (page 198,115 B) | 337,309 B (page 201,056 B) | **+2,941 B** | **over the program's 0.6 KB allowance (PLAN §3.3)**; the lane gate brought it to +942 B (below) |
+| First load `/[locale]/app` (350,000 B) | 334,368 B (page 198,115 B) | 337,309 B (page 201,056 B) | **+2,941 B** | over the program's 0.6 KB allowance (PLAN §3.3); the lane gate brought it to +942 B and the review fixes left +941 B, within the +1 KB the build lead decided (below) |
 | Supabase chunks in a demo `/app` | 0 | 0 | 0 | the live client uses `fetch` only |
 | HTML `/de` (60,000 B) | 55,194 B | 55,323 B | +129 B | the pricing line (estimated 60 B) plus the build's own variation |
 | Largest link preview card (300,000 B) | 233,116 B | 233,116 B | 0 | |
@@ -268,7 +311,7 @@ this lane started from, [0099](0099-release-countdown.md)):
 - **Editor route** (not budgeted): the panel, the search, the rows and the sample data load when an events sheet first
   shows the panel; the engine and the merge when the page names a feed, an events sheet opens or a preview asks.
 
-### The lane gate: +2,941 B to +942 B
+### The lane gate: +2,941 B to +942 B, and the +1 KB decision
 
 PLAN §3.3: a lane over its allowance moves code into a lazy chunk before it merges. Measured on compile builds of the
 demo (`next build --experimental-build-mode=compile`, the same `/app` numbers as a full build: 334,368 B at
@@ -295,9 +338,15 @@ demo (`next build --experimental-build-mode=compile`, the same `/app` numbers as
   the editor's update that can take a key away and `withDatedShows` 80 B; the demo store's feed methods with their
   export and delete entries 68 B; the row's summary 42 B; the provider's mount 14 B; and the bundler's own reshuffle
   (Radix's `use-size` moved into the shared chunk, about +40 B net, and four other chunks +75 B).
-- **Open: an owner decision.** The rest runs on the first screen (the page list's mark and summary, the editor's
-  update, the preview's merge, the demo's export). Moving the limits out of `rules.ts`, the artist id out of
-  `detectLink` and the provider's engine wiring into a lazy component would save an estimated 230 B, still about
-  110 B over, at the cost of `rules.ts` as the one home of limits and `detectLink`'s tested contract. Either the
-  feature's allowance becomes 1 KB (the dashboard and event-feeds skills already say "+1 KB") or a first-screen part
-  goes. The overall budget has 14,690 B left.
+- **Decided (2026-12-03, by the build lead, not the owner): the allowance is +1 KB over `3635fd7`.** The rest runs
+  on the first screen (the page list's mark and summary, the editor's update, the preview's merge, the demo's export).
+  Moving the limits out of `rules.ts`, the artist id out of `detectLink` and the provider's engine wiring into a lazy
+  component would have saved an estimated 230 B and still left about 110 B over the 0.6 KB, at the cost of `rules.ts`
+  as the one home of limits and of `detectLink`'s tested contract, which stays as it is. The extra 0.4 KB comes from
+  PLAN §3.3's slack (about 2.9 KB of the program's `/app` allowances unused), and the dashboard and event-feeds skills
+  already planned "+1 KB".
+- **After the review fixes** (a full demo build of the lane, `check-route-budgets.mjs --json`): `/[locale]/app`
+  **335,309 B (page 199,056 B), +941 B**, 59 B inside the allowance, 14,691 B left of 350,000 B. The fixes live in
+  the panel's lazy chunk (the panel, the search, the rows, `one-at-a-time.ts`), the merge's lazy chunk (`asItem`),
+  server code and the live store, none on the first screen. `/u/[username]` 32,460 B, `/[locale]/p/[slug]` 34,226 B,
+  HTML `/de` 55,326 B, the largest card 233,116 B; no Supabase chunk in a demo `/app`.

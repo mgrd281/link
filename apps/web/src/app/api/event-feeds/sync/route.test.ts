@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Provider from "@/features/event-feeds/server/provider";
 import type { FeedProvider, FeedShows } from "@/features/event-feeds/server/provider";
+import type { FeedArtist } from "@/features/event-feeds/types";
 
 /**
  * POST /api/event-feeds/sync (ADR 0104, spec §5.4): "update now" and the refresh on open. The claim and its refusals,
@@ -29,11 +30,13 @@ interface Answer {
 interface State {
   enabled: boolean;
   claim: Answer;
-  quota: Answer;
+  /** One answer for every take, or one per take in turn (the last one stays). */
+  quota: Answer | Answer[];
   store: Answer;
   failed: Answer;
   row: Answer;
   shows: FeedShows | null | Error;
+  artist: FeedArtist | null | Error;
   log: string[];
   rpc: { client: string; name: string; args: Record<string, unknown> }[];
   revalidated: string[];
@@ -49,6 +52,7 @@ const state = vi.hoisted(
     failed: { data: null, error: null },
     row: { data: null, error: null },
     shows: null,
+    artist: null,
     log: [],
     rpc: [],
     revalidated: [],
@@ -73,7 +77,8 @@ function client(kind: "user" | "service") {
       state.rpc.push({ client: kind, name, args });
       state.log.push(`${kind} rpc ${name}${name === "event_feed_failed" ? ` ${String(args.code)}` : ""}`);
       const key = ANSWERS[name];
-      return Promise.resolve(key ? state[key] : { data: null, error: { code: "PGRST202", message: `unexpected ${name}` } });
+      const given = key ? state[key] : { data: null, error: { code: "PGRST202", message: `unexpected ${name}` } };
+      return Promise.resolve(Array.isArray(given) ? (given.length > 1 ? given.shift() : given[0]) : given);
     },
     from: (table: string) => {
       const reads: string[] = [];
@@ -116,7 +121,10 @@ const route = await import("./route");
 const fakeProvider = (): FeedProvider => ({
   id: "ticketmaster",
   search: () => Promise.reject(new Error("sync never searches")),
-  artist: () => Promise.reject(new Error("sync never reads the artist")),
+  artist: (id) => {
+    state.log.push(`provider artist ${id}`);
+    return state.artist instanceof Error ? Promise.reject(state.artist) : Promise.resolve(state.artist);
+  },
   shows: (id) => {
     state.log.push(`provider shows ${id}`);
     return state.shows instanceof Error ? Promise.reject(state.shows) : Promise.resolve(state.shows);
@@ -156,6 +164,7 @@ beforeEach(() => {
     failed: { data: null, error: null },
     row: { data: ROW, error: null },
     shows: { items: [SHOW], total: 1 },
+    artist: new Error("read only when the provider lists no shows"),
     log: [],
     rpc: [],
     revalidated: [],
@@ -197,6 +206,12 @@ describe("POST /api/event-feeds/sync: before the provider", () => {
   it("answers 404 notFound when the account has no such feed", async () => {
     state.claim = { data: { error: "notFound" }, error: null };
     await expectRefusal(await sync(BUTTON), 404, { error: "notFound" });
+    expect(state.log).toEqual(["service rpc event_feed_claim_one"]);
+  });
+
+  it("answers 403 inactive for a suspended account, and takes no quota and calls no provider", async () => {
+    state.claim = { data: { error: "inactive" }, error: null };
+    await expectRefusal(await sync(BUTTON), 403, { error: "inactive" });
     expect(state.log).toEqual(["service rpc event_feed_claim_one"]);
   });
 
@@ -298,6 +313,55 @@ describe("POST /api/event-feeds/sync: the provider and the store", () => {
     expect(state.log).toContain("service rpc event_feed_failed notFound");
     expect(state.rpc.some((call) => call.name === "event_feed_store")).toBe(false);
     expect(state.revalidated).toContain("/u/mira");
+  });
+
+  it("asks whether the artist still exists when the provider lists no shows at all: unknown, it is recorded as gone", async () => {
+    // The Discovery API answers an unknown artist's events with an empty page (200); only the lookup answers 404.
+    state.shows = { items: [], total: 0 };
+    state.artist = null;
+    state.row = { data: { ...ROW, items: [], status: "gone", last_error: "notFound" }, error: null };
+    const response = await sync(BUTTON);
+    expect(await response.json()).toEqual({ ok: true, feed: { ...FEED_STATE, items: [], status: "gone", lastError: "notFound" }, changed: true });
+    expect(state.log.slice(0, 6)).toEqual([
+      "service rpc event_feed_claim_one",
+      "service rpc event_feed_quota_take",
+      `provider shows ${ID}`,
+      "service rpc event_feed_quota_take",
+      `provider artist ${ID}`,
+      "service rpc event_feed_failed notFound",
+    ]);
+    // Both calls from the same share and the account's day.
+    const takes = state.rpc.filter((call) => call.name === "event_feed_quota_take").map((call) => call.args);
+    expect(takes).toEqual([
+      { wanted: 1, share: "interactive", cap: 500, account: OWNER, account_cap: 100 },
+      { wanted: 1, share: "interactive", cap: 500, account: OWNER, account_cap: 100 },
+    ]);
+    expect(state.rpc.some((call) => call.name === "event_feed_store")).toBe(false);
+  });
+
+  it("stores the empty list when the artist is still known, when the second call has no quota, or when the lookup fails", async () => {
+    const empty = { items: [], total: 0 };
+    const known: FeedArtist = { provider: "ticketmaster", id: ID, name: "Nachtfalter", url: null, genre: null, upcoming: 0 };
+    for (const [artist, quota, looked] of [
+      [known, { data: "ok", error: null }, true],
+      [null, { data: "quota", error: null }, false],
+      [null, { data: "accountQuota", error: null }, false],
+      [new FeedUnavailable("timeout"), { data: "ok", error: null }, true],
+    ] as const) {
+      Object.assign(state, { shows: empty, artist, quota: [{ data: "ok", error: null }, quota], log: [], rpc: [], store: { data: true, error: null } });
+      const response = await sync(OPEN);
+      expect(response.status).toBe(200);
+      expect(state.rpc.find((call) => call.name === "event_feed_store")?.args).toMatchObject({ feed_items: [], feed_total: 0 });
+      expect(state.log.includes(`provider artist ${ID}`)).toBe(looked);
+      expect(state.log.some((entry) => entry.startsWith("service rpc event_feed_failed"))).toBe(false);
+    }
+  });
+
+  it("never asks about the artist when the provider lists shows, or counts some it did not send", async () => {
+    state.shows = { items: [], total: 3 };
+    expect((await sync(BUTTON)).status).toBe(200);
+    expect(state.log).not.toContain(`provider artist ${ID}`);
+    expect(state.rpc.filter((call) => call.name === "event_feed_quota_take")).toHaveLength(1);
   });
 
   it("answers 503 unavailable when the store is missing, and 502 when it fails otherwise", async () => {

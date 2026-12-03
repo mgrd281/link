@@ -16,7 +16,9 @@
 //                                                  one cancelled, one with its tickets on another host, one two days
 //                                                  back. An unknown artist has none (200, no `_embedded`), as the API.
 //   POST /__tm/:id/fail    { status, count }       the next `count` answers naming that artist (its lookup and its
-//                                                  events) are `status` (404: the API no longer knows the artist).
+//                                                  events) are `status`. 404 is the artist the API no longer knows,
+//                                                  answered as the API does: its events are an empty page (200, no
+//                                                  `_embedded`) and only its next `count` lookups are 404.
 //   POST /__tm/:id/shows   [{ days, city, … }]     replaces that artist's events (see `event` for the fields).
 //   GET  /__tm/:id/calls                           { count } of requests that named that artist.
 //
@@ -145,11 +147,18 @@ const readBody = (req) =>
     req.on("error", () => resolve(null));
   });
 
-/** Counts a request that names an artist, and answers its waiting failure, if any (true when it answered). */
-function named(res, id) {
+/**
+ * Counts a request that names an artist, and answers its waiting failure, if any (true when it answered). A waiting
+ * 404 answers the events as an unknown artist's, an empty page, and is used up only by a lookup (`events` false).
+ */
+function named(res, id, { events }) {
   calls.set(id, (calls.get(id) ?? 0) + 1);
   const failure = failures.get(id);
   if (!failure || failure.count <= 0) return false;
+  if (failure.status === 404 && events) {
+    json(res, 200, { page: page(0) });
+    return true;
+  }
   failure.count -= 1;
   if (failure.status === 404) json(res, 404, { errors: [{ code: "DIS1004", detail: "Resource not found", status: "404" }] });
   else json(res, failure.status, { fault: { faultstring: "mock: failure", detail: { errorcode: "mock.failure" } } });
@@ -203,7 +212,7 @@ export async function handle(req, res) {
   const one = /^\/discovery\/v2\/attractions\/([A-Za-z0-9_-]{1,64})\.json$/.exec(path);
   if (one) {
     const id = one[1];
-    if (named(res, id)) return;
+    if (named(res, id, { events: false })) return;
     const artist = artistOf(id);
     return artist ? json(res, 200, attraction(artist)) : json(res, 404, { errors: [{ code: "DIS1004", detail: "Resource not found", status: "404" }] });
   }
@@ -211,7 +220,7 @@ export async function handle(req, res) {
   if (path === `${BASE}/events.json`) {
     const id = url.searchParams.get("attractionId") ?? "";
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return json(res, 400, { errors: [{ code: "DIS1001", detail: "attractionId", status: "400" }] });
-    if (named(res, id)) return;
+    if (named(res, id, { events: true })) return;
     const artist = artistOf(id);
     const events = artist ? eventsOf(artist) : [];
     return json(res, 200, events.length > 0 ? { _embedded: { events }, page: page(events.length) } : { page: page(0) });

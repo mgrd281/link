@@ -36,6 +36,8 @@ describe("the demo's sample provider (ADR 0104, spec §12.3)", () => {
         expect(show.id).toMatch(EVENT_FEED_ID);
         // Every show is one a provider could hand over: it passes the stored shape.
         expect(feedShowSchema.safeParse(show).success).toBe(true);
+        // On sale, as every synced show is: the demo never shows "few left" or "sold out" under a provider's name.
+        expect(show.status).toBe("onsale");
       }
     }
   });

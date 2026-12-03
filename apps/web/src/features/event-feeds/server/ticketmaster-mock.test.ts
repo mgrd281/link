@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { handle, requests } from "../../../../e2e/mocks/ticketmaster.handler.mjs";
 
-import type { FeedProvider } from "./provider";
+import { readShows, type FeedProvider } from "./provider";
 import { createTicketmaster } from "./ticketmaster";
 import { FeedUnavailable } from "./unavailable";
 
@@ -107,9 +107,23 @@ describe("the Ticketmaster stand-in", () => {
     expect((await tm.shows(other, { now: new Date(), signal }))?.items).toHaveLength(4);
     expect((await tm.shows(id, { now: new Date(), signal }))?.items).toHaveLength(1);
 
-    // 404: the API no longer knows the artist.
+    // 404: the API no longer knows the artist. As the API, its events are an empty page and only the lookup is 404,
+    // so the job tells "gone" from "no shows now" only by asking about the artist (readShows).
     await control(`${id}/fail`, { status: 404, count: 1 });
-    expect(await tm.shows(id, { now: new Date(), signal })).toBeNull();
+    expect(await tm.shows(id, { now: new Date(), signal })).toEqual({ items: [], total: 0 });
+    expect(await tm.artist(id, { signal })).toBeNull();
+    expect((await tm.artist(id, { signal }))?.id).toBe(id);
+    await control(`${id}/fail`, { status: 404, count: 1 });
+    let asked = 0;
+    const more = () => {
+      asked += 1;
+      return Promise.resolve(true);
+    };
+    expect(await readShows(tm, id, { now: new Date(), signal }, more)).toBeNull();
+    expect(asked).toBe(1);
+    // Used up by that lookup: the artist's shows are back, and nobody asks about the artist.
+    expect((await readShows(tm, id, { now: new Date(), signal }, more))?.items).toHaveLength(1);
+    expect(asked).toBe(1);
     expect((await control(`${id}/fail`, { status: 200, count: 1 })).status).toBe(400);
   });
 });

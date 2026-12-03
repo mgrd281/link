@@ -6,6 +6,7 @@ import { missingInDatabase } from "@/lib/supabase/missing";
 import type { Db } from "@/lib/supabase/server";
 
 import { FEED_INTERVAL_HOURS, LEASE_SECONDS, SYNC_BATCH, SYNC_BUDGET_MS, SYNC_CHUNK, SYNC_CONCURRENCY, SYNC_DAILY_CALLS, SYNC_RATE_PER_SECOND } from "../limits";
+import type { FeedArtist } from "../types";
 
 import type { FeedProvider, FeedShows } from "./provider";
 import { RpcFailed } from "./quota";
@@ -100,6 +101,8 @@ interface WorldOptions {
   callMs?: number | ((id: string) => number);
   /** What the provider answers (after callMs). */
   shows?: (id: string) => FeedShows | null | Error;
+  /** What the artist lookup answers: asked only after a read that lists no shows at all. */
+  artist?: (id: string) => FeedArtist | null | Error;
   /** The provider for an id (null: not configured). */
   provider?: (id: EventFeedProvider) => FeedProvider | null;
 }
@@ -109,6 +112,7 @@ function world(time: Time, options: WorldOptions = {}) {
   const rpc: RpcCall[] = [];
   const revalidated: string[][] = [];
   const starts: number[] = [];
+  const lookups: number[] = [];
   let inFlight = 0;
   let maxInFlight = 0;
   let takes = 0;
@@ -146,7 +150,11 @@ function world(time: Time, options: WorldOptions = {}) {
   const fake: FeedProvider = {
     id: "ticketmaster",
     search: () => Promise.reject(new Error("the job never searches")),
-    artist: () => Promise.reject(new Error("the job never reads an artist")),
+    artist(id) {
+      lookups.push(time.clock());
+      const result = options.artist ? options.artist(id) : new Error("read only after a read that lists no shows");
+      return result instanceof Error ? Promise.reject(result) : Promise.resolve(result);
+    },
     fromLink: () => null,
     linkMatch: () => null,
     async shows(id) {
@@ -179,6 +187,7 @@ function world(time: Time, options: WorldOptions = {}) {
     rpc,
     revalidated,
     starts,
+    lookups,
     maxInFlight: () => maxInFlight,
     calls: (name: string) => rpc.filter((call) => call.name === name),
     failed: () => rpc.filter((call) => call.name === "event_feed_failed").map((call) => [call.args.feed, call.args.code]),
@@ -275,6 +284,44 @@ describe("syncOne", () => {
     expect(await time.drive(syncOne(deps, claimed(1)))).toBe("notFound");
     expect(failed()).toEqual([["feed-0001", "notFound"]]);
     expect(calls("event_feed_store")).toEqual([]);
+  });
+
+  it("asks once more when the provider lists no shows at all, and records notFound for an artist it no longer knows", async () => {
+    // The Discovery API answers an unknown artist's events with an empty page (200); only the lookup answers 404.
+    const time = virtualTime();
+    const { deps, failed, calls, lookups } = world(time, { shows: () => ({ items: [], total: 0 }), artist: () => null });
+    expect(await time.drive(syncOne(deps, claimed(1)))).toBe("notFound");
+    expect(calls("event_feed_quota_take").map((call) => call.args)).toEqual([
+      { wanted: 1, share: "sync", cap: SYNC_DAILY_CALLS },
+      { wanted: 1, share: "sync", cap: SYNC_DAILY_CALLS },
+    ]);
+    expect(lookups).toHaveLength(1);
+    expect(failed()).toEqual([["feed-0001", "notFound"]]);
+    expect(calls("event_feed_store")).toEqual([]);
+  });
+
+  it("stores the empty list for an artist still known, a lookup that fails, or a share with no room for it", async () => {
+    const time = virtualTime();
+    const known: FeedArtist = { provider: "ticketmaster", id: "K8vZ9T0001", name: "Nachtfalter", url: null, genre: null, upcoming: 0 };
+    for (const [artist, quota, looked] of [
+      [() => known, () => "ok", 1],
+      [() => new FeedUnavailable("timeout"), () => "ok", 1],
+      [() => null, (n: number) => (n === 2 ? "quota" : "ok"), 0],
+    ] as const) {
+      const { deps, calls, failed, lookups } = world(time, { shows: () => ({ items: [], total: 0 }), artist, quota });
+      expect(await time.drive(syncOne(deps, claimed(1)))).toBe("changed");
+      expect(calls("event_feed_store").map((call) => call.args)).toEqual([expect.objectContaining({ feed_items: [], feed_total: 0 })]);
+      expect(lookups).toHaveLength(looked);
+      expect(failed()).toEqual([]);
+    }
+  });
+
+  it("never asks about the artist when the provider lists shows, or counts some it did not send", async () => {
+    const time = virtualTime();
+    const { deps, calls, lookups } = world(time, { shows: () => ({ items: [], total: 4 }) });
+    expect(await time.drive(syncOne(deps, claimed(1)))).toBe("changed");
+    expect(calls("event_feed_quota_take")).toHaveLength(1);
+    expect(lookups).toEqual([]);
   });
 
   it("records the provider's failure code, and upstream for anything else it throws", async () => {

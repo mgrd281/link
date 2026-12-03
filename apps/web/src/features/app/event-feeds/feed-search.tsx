@@ -9,6 +9,7 @@ import { FEEDS_PER_ACCOUNT } from "@/features/event-feeds/limits";
 import type { FeedApiError, FeedArtist, FeedResult, LookupResult } from "@/features/event-feeds/types";
 
 import { feedLabel, feedText, refusalKey, retryHelps, sampleNames, waitMinutes, type FeedKey } from "./feed-messages";
+import { oneAtATime } from "./one-at-a-time";
 import { SAMPLE_ARTISTS } from "./sample";
 
 /**
@@ -68,6 +69,8 @@ export function FeedSearch({ provider, sample, lookup, connect, initial = "", se
   const [rowProblem, setRowProblem] = useState<{ id: string; refusal: Refusal } | null>(null);
   // Only the latest search's answer is shown.
   const asked = useRef(0);
+  // One connect at a time: Enter or Space on a busy "Verbinden" starts no second one.
+  const [single] = useState(oneAtATime);
   const field = useRef<HTMLInputElement>(null);
 
   /** Shows the answer to search number `seq`, unless a later one was asked. */
@@ -105,20 +108,24 @@ export function FeedSearch({ provider, sample, lookup, connect, initial = "", se
     start();
   }, []);
 
-  const tap = async (artist: FeedArtist) => {
-    setConnecting(artist.id);
-    setRowProblem(null);
-    const refusal = await connect(artist);
-    setConnecting(null);
-    if (refusal) setRowProblem({ id: artist.id, refusal });
-  };
+  const tap = (artist: FeedArtist) =>
+    single(async () => {
+      setConnecting(artist.id);
+      setRowProblem(null);
+      const refusal = await connect(artist);
+      setConnecting(null);
+      if (refusal) setRowProblem({ id: artist.id, refusal });
+    });
 
   const values = (refusal: Refusal) => ({ provider, minutes: refusal.minutes, max: refusal.max });
   // The artist a pasted link names comes first, then the provider's order.
   const artists = found ? [...found.artists].sort((a, b) => Number(b.id === found.match) - Number(a.id === found.match)).slice(0, RESULTS_MAX) : [];
 
+  // Every grid here has one shrinkable column (grid-cols-1, minmax(0, 1fr)): an implicit column would be as wide as the
+  // search row's widest content and push the field, the button and the results past the sheet's edge on a 320 px phone
+  // (WCAG 1.4.10), in Arabic past its start.
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       {intro}
       <div role="search" aria-label={feedLabel(t, "searchLabel", { provider })} className="flex items-end gap-2">
         <TextField
@@ -167,13 +174,13 @@ export function FeedSearch({ provider, sample, lookup, connect, initial = "", se
       {artists.length > 0 ? (
         // Safari (VoiceOver) drops the list semantics of a <ul> without bullets unless the role is set.
         // eslint-disable-next-line jsx-a11y/no-redundant-roles -- see above
-        <ul role="list" className="grid gap-2">
+        <ul role="list" className="grid grid-cols-1 gap-2">
           {artists.map((artist) => {
             const upcoming = artist.upcoming === null ? null : t("upcoming", { count: artist.upcoming });
             const busyHere = connecting === artist.id;
             const refused = rowProblem?.id === artist.id ? rowProblem.refusal : null;
             return (
-              <li key={`${artist.provider}:${artist.id}`} className="grid gap-2 rounded-lg border border-line p-4">
+              <li key={`${artist.provider}:${artist.id}`} className="grid grid-cols-1 gap-2 rounded-lg border border-line p-4">
                 <span className="flex flex-wrap items-center gap-2">
                   <bdi dir="auto" className="min-w-0 break-words text-body font-semibold">
                     {artist.name}

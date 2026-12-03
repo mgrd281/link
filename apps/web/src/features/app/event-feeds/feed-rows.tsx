@@ -9,7 +9,7 @@ import { Fragment, useId } from "react";
  * A connected artist's shows in the events form (ADR 0104, spec §3.2): every upcoming show the feed lists, in date
  * order, each with a switch that puts it on the page or leaves it off (`feed.hidden`). A show the creator also typed
  * in themselves is marked "Doppelt" and has no switch: the own one is shown. The switch is named by the row's own
- * visible date and place, then "auf deiner Seite zeigen" (WCAG 2.5.3, label in name).
+ * visible date and place, then "auf deiner Seite zeigen" (WCAG 2.5.3, label in name), a hidden part of its name only.
  */
 
 type Kind = "shown" | "hidden" | "duplicate";
@@ -68,7 +68,9 @@ function FeedRow({ show, kind, onToggle }: { show: FeedShow; kind: Kind; onToggl
       </span>
       {kind === "duplicate" ? null : (
         <>
-          <span id={`${id}-on`} className="sr-only">
+          {/* Only a part of the switch's name: `hidden` keeps it out of the list's text (a screen reader would read it
+              once as text and again as the switch), and aria-labelledby still reads it. */}
+          <span id={`${id}-on`} hidden>
             {t("showOnPage")}
           </span>
           <Switch checked={kind === "shown"} onCheckedChange={(on) => onToggle(show.id, !on)} aria-labelledby={`${id}-day ${id}-place ${id}-on`} />

@@ -84,6 +84,7 @@ here when it lands, measured on the tree it lands on with `node scripts/check-ro
 | past events ([0097](0097-past-events.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | ≤ 1.8 KB | +350 B | 331,130 B (18,870 B) |
 | drafts ([0098](0098-manual-publishing.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | ≤ 3.5 KB | +3,209 B | 334,339 B (15,661 B) |
 | release countdown ([0099](0099-release-countdown.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | 0 B | +29 B (+4 B the feature, +25 B the preview's `Suspense` fix for every sheet) | 334,368 B (15,632 B) |
+| tour dates ([0104](0104-event-feeds.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | ≤ 0.6 KB, raised to ≤ 1 KB by the build lead (0104, "The lane gate") | +941 B | 335,309 B (14,691 B) |
 
 **Consequences.**
 

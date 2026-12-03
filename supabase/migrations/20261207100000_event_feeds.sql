@@ -269,8 +269,10 @@ $$;
 
 /**
  * "Update now" (and the dashboard's refresh on open) for one feed of one account: {feed, claim, username}, or
- * {error: 'notFound'} / {error: 'tooSoon' | 'busy', retryAfter: seconds}. At most once per `min_gap_seconds`
- * (attempted_at is set here, so failures count too); 'busy' while the job or another tap holds the lease.
+ * {error: 'inactive'} / {error: 'notFound'} / {error: 'tooSoon' | 'busy', retryAfter: seconds}. A suspended account
+ * calls no provider and takes no quota, as it connects none (event_feed_connect) and the job skips its paused page.
+ * At most once per `min_gap_seconds` (attempted_at is set here, so failures count too); 'busy' while the job or
+ * another tap holds the lease.
  */
 create function public.event_feed_claim_one(
   account uuid, feed_provider text, feed_id text, min_gap_seconds integer, lease_seconds integer
@@ -280,6 +282,9 @@ declare
   target public.event_feeds;
   fresh uuid := gen_random_uuid();
 begin
+  if not public.is_active(account) then
+    return jsonb_build_object('error', 'inactive');
+  end if;
   select * into target from public.event_feeds f
     where f.profile_id = account and f.provider = feed_provider and f.external_id = feed_id
     for update;

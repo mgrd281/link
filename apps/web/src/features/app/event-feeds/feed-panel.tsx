@@ -15,9 +15,10 @@ import type { FeedArtist, FeedResult, FeedState, LookupResult } from "@/features
 import type { FeedClient } from "./client";
 import { feedLabel, feedText, type FeedKey, type FeedValues } from "./feed-messages";
 import type { FeedPanelProps } from "./feed-panel-lazy";
-import { PanelSkeleton } from "./panel-skeleton";
 import { FeedRows } from "./feed-rows";
 import { FeedSearch, refusalOf, type Refusal } from "./feed-search";
+import { oneAtATime } from "./one-at-a-time";
+import { PanelSkeleton } from "./panel-skeleton";
 
 /**
  * Tour dates in the events form (ADR 0104, spec §3.1, §3.2): the panel above the own dates. It searches the provider
@@ -178,6 +179,8 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
   const [touched, setTouched] = useState(false);
   const [focusSearch, setFocusSearch] = useState(false);
   const [busy, setBusy] = useState<"refresh" | "confirm" | null>(null);
+  // One request at a time: Enter or Space on a busy button (which only stops the pointer) starts no second one.
+  const [single] = useState(oneAtATime);
   const [problem, setProblem] = useState<Refusal | null>(null);
   // A pending artist the provider no longer knows: the search opens with its name.
   const [findAgain, setFindAgain] = useState(false);
@@ -221,30 +224,32 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
     return null;
   };
 
-  const confirm = async () => {
-    if (!source || !ref) return;
-    setBusy("confirm");
-    setProblem(null);
-    const result = await source.connect(ref.provider, ref.id);
-    setBusy(null);
-    if (result.ok) connected(result.value);
-    else if (result.error === "notFound") setFindAgain(true);
-    else setProblem(refusalOf(result));
-  };
+  const confirm = () =>
+    single(async () => {
+      if (!source || !ref) return;
+      setBusy("confirm");
+      setProblem(null);
+      const result = await source.connect(ref.provider, ref.id);
+      setBusy(null);
+      if (result.ok) connected(result.value);
+      else if (result.error === "notFound") setFindAgain(true);
+      else setProblem(refusalOf(result));
+    });
 
-  const refresh = async () => {
-    if (!source || !ref) return;
-    setBusy("refresh");
-    setProblem(null);
-    const result = await source.refresh(ref.provider, ref.id, "button");
-    setBusy(null);
-    if (!result.ok) {
-      setProblem(refusalOf(result));
-      return;
-    }
-    const count = syncedCount(feedView(latest.current.block, result.value.feed, new Date()));
-    announce(result.value.changed ? say("refreshed", { count }) : say("unchanged"));
-  };
+  const refresh = () =>
+    single(async () => {
+      if (!source || !ref) return;
+      setBusy("refresh");
+      setProblem(null);
+      const result = await source.refresh(ref.provider, ref.id, "button");
+      setBusy(null);
+      if (!result.ok) {
+        setProblem(refusalOf(result));
+        return;
+      }
+      const count = syncedCount(feedView(latest.current.block, result.value.feed, new Date()));
+      announce(result.value.changed ? say("refreshed", { count }) : say("unchanged"));
+    });
 
   const disconnect = () => {
     const { feed: _feed, ...rest } = latest.current.block;
@@ -356,7 +361,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
     const state = source.feedFor(ref);
     if (!state) {
       body = findAgain ? (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           {note("warning", words("notFound"), true)}
           {search(ref.name, true, null)}
           <div>{disconnectButton}</div>
@@ -364,7 +369,8 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
       ) : (
         <div className="grid gap-3">
           <p className="text-small font-regular text-fg">{words("pending", { name: ref.name })}</p>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+          {/* 16 px between wrapped rows: a small button's touch area reaches 8 px past its edge (ADR 0104). */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-4">
             <Button variant="primary" size="md" loading={busy === "confirm"} onClick={() => void confirm()}>
               {t("confirm")}
             </Button>
@@ -380,7 +386,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
       const shown = feedNote(state, view, now);
       const gone = shown?.key === "gone";
       body = (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <div className="grid gap-1">
             {artistLine(<bdi dir="auto">{state.name}</bdi>)}
             <p className="text-small font-regular text-fg-secondary">
@@ -388,8 +394,10 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
               {synced ? ` · ${t("updated", { when: format.relativeTime(synced, now) })}` : null}
             </p>
           </div>
-          {/* Two sizes side by side wrap apart on a 320 px phone, so their touch areas never overlap. */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+          {/* On a touch screen a small button's target reaches 8 px above and below it, so wrapped rows keep 16 px
+              between them and two targets never overlap: a tap just under "Jetzt aktualisieren" is never "Trennen".
+              (Trennen changes only the sheet's draft; closing the sheet without saving takes it back.) */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-4">
             {gone ? null : (
               <Button variant="tinted" size="sm" icon={icons.refresh} loading={busy === "refresh"} onClick={() => void refresh()}>
                 {t("refresh")}
@@ -416,7 +424,9 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
                 {words("syncedTitle")}
               </h3>
               <FeedRows view={view} onToggle={(id, hide) => toggle(state, id, hide)} />
-              <p className="text-small font-regular text-fg-secondary">{words("syncedNote")}</p>
+              {/* The demo's sample artists are made up: the panel says their dates come from no provider, though the
+                  preview names one under them as it would under real dates (ADR 0104, Demo). */}
+              <p className="text-small font-regular text-fg-secondary">{words(source.sample ? "sampleDates" : "syncedNote")}</p>
               {view.duplicates.length > 0 ? (
                 <Button variant="tinted" size="sm" icon={icons.delete} className="justify-self-start" onClick={() => removeDuplicates(view)}>
                   {t("removeDuplicates", { count: view.duplicates.length })}

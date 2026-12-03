@@ -5,7 +5,7 @@ import { revalidateCreatorPages } from "@/features/creator/revalidate";
 import { ACCOUNT_DAILY_CALLS, FEED_INTERVAL_HOURS, INTERACTIVE_DAILY_CALLS, SYNC_DAILY_CALLS, SYNC_NOW_GAP_SECONDS } from "@/features/event-feeds/limits";
 import { FEED_COLUMNS, toFeedState } from "@/features/event-feeds/rows";
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
-import { FeedUnavailable, type FeedShows, providerFor } from "@/features/event-feeds/server/provider";
+import { FeedUnavailable, type FeedShows, providerFor, readShows } from "@/features/event-feeds/server/provider";
 import { RpcFailed, takeCalls } from "@/features/event-feeds/server/quota";
 import { absent, answer, databaseRefusal, quotaRefusal, readJson, refuse } from "@/features/event-feeds/server/respond";
 import { feedHash } from "@/features/event-feeds/server/ticketmaster";
@@ -24,12 +24,15 @@ export const dynamic = "force-dynamic";
  *
  *   POST { provider, id, reason: "button" | "open" }      200 { ok, feed: FeedState, changed }
  *
- * - Bearer only (`requireUser`); 404 in a demo build. The feed is the account's own (event_feed_claim_one checks it),
- *   at most once per SYNC_NOW_GAP_SECONDS per feed (failures count too), and leased for a minute while it is read.
- * - One provider call from the account's day and from the `sync` share on open, else the `interactive` one. A client
- *   that sends "open" for every press gains nothing: the gap per feed and the account's day hold either way. A refused
- *   take releases nothing: the lease simply ends.
- * - Answers 400 `invalid`; 401; 404 `notFound` (no such feed of this account); 429 `tooSoon` / `busy` with Retry-After
+ * - Bearer only (`requireUser`); 404 in a demo build. The feed is the account's own and the account active
+ *   (event_feed_claim_one checks both: a suspended account calls no provider), at most once per SYNC_NOW_GAP_SECONDS
+ *   per feed (failures count too), and leased for a minute while it is read.
+ * - One provider call from the account's day and from the `sync` share on open, else the `interactive` one, and a
+ *   second from the same when the provider lists no shows at all, to ask whether it still knows the artist
+ *   (`readShows`). A client that sends "open" for every press gains nothing: the gap per feed and the account's day
+ *   hold either way. A refused take releases nothing: the lease simply ends.
+ * - Answers 400 `invalid`; 401; 403 `inactive` (the account is suspended or deactivated); 404 `notFound` (no such feed
+ *   of this account); 429 `tooSoon` / `busy` with Retry-After
  *   and `retryAfter`, or `accountQuota`; 503 `unavailable` or `quota`; 502 `failed` (the provider could not be read:
  *   recorded with event_feed_failed). An artist the provider no longer knows is recorded too and answered as the
  *   feed, now `gone`, with `changed` true (the page drops its shows).
@@ -45,6 +48,7 @@ const bodySchema = z.strictObject({ provider: z.enum(EVENT_FEED_PROVIDERS), id: 
 const claimSchema = z.union([
   z.object({ feed: z.guid(), claim: z.guid(), username: z.string().nullable() }),
   z.object({ error: z.literal("notFound") }),
+  z.object({ error: z.literal("inactive") }),
   z.object({ error: z.enum(["tooSoon", "busy"]), retryAfter: z.number().int() }),
 ]);
 
@@ -78,14 +82,17 @@ export async function POST(request: Request) {
   if (!claim.success) return refuse("failed", 502);
   if ("error" in claim.data) {
     const refusal = claim.data;
-    return refusal.error === "notFound" ? refuse("notFound", 404) : waitAnswer(refusal.error, refusal.retryAfter);
+    if (refusal.error === "notFound") return refuse("notFound", 404);
+    if (refusal.error === "inactive") return refuse("inactive", 403);
+    return waitAnswer(refusal.error, refusal.retryAfter);
   }
   const { feed, username } = claim.data;
   const feedClaim = claim.data.claim;
 
+  const share = reason === "open" ? "sync" : "interactive";
+  const take = () => takeCalls(service, { wanted: 1, share, cap: share === "sync" ? SYNC_DAILY_CALLS : INTERACTIVE_DAILY_CALLS, account, accountCap: ACCOUNT_DAILY_CALLS });
   try {
-    const share = reason === "open" ? "sync" : "interactive";
-    const taken = await takeCalls(service, { wanted: 1, share, cap: share === "sync" ? SYNC_DAILY_CALLS : INTERACTIVE_DAILY_CALLS, account, accountCap: ACCOUNT_DAILY_CALLS });
+    const taken = await take();
     if (taken !== "ok") return quotaRefusal(taken);
   } catch (error) {
     return databaseRefusal(error instanceof RpcFailed ? error : {});
@@ -95,7 +102,8 @@ export async function POST(request: Request) {
 
   let shows: FeedShows | null;
   try {
-    shows = await provider.shows(id, { now: new Date(), signal: request.signal });
+    // No shows at all: one more call, from the same share and the account's day, asks whether the artist still exists.
+    shows = await readShows(provider, id, { now: new Date(), signal: request.signal }, async () => (await take().catch(() => null)) === "ok");
   } catch (error) {
     if (!(error instanceof FeedUnavailable)) throw error;
     const failed = await record(error.code);

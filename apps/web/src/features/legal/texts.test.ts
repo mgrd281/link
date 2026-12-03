@@ -1,3 +1,4 @@
+import { feedShowSchema } from "@linkyo/blocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contractTexts } from "@/features/email/templates/order-confirmation";
@@ -186,6 +187,25 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     expect(agb({ publishing: true }).length).toBe(agb().length);
   });
 
+  it("name every part of a stored show in the tour dates' Datenschutz (ADR 0104)", () => {
+    // Each field a provider's show is stored with (public.event_feeds.items), as the notice names it. Not named: the
+    // provider's own key of the show, and its status, which is "on sale" for every stored show.
+    const words: Record<string, string> = {
+      name: "Name der Veranstaltung",
+      date: "Datum",
+      time: "Uhrzeit",
+      timezone: "Zeitzone",
+      city: "Ort",
+      venue: "Veranstaltungsort",
+      country: "Land",
+      url: "Ticket-Link",
+    };
+    const unnamed = ["id", "status"];
+    expect(Object.keys(feedShowSchema.shape).filter((field) => !unnamed.includes(field)).sort()).toEqual(Object.keys(words).sort());
+    const listed = /die kommenden Termine \(([^)]*)\)/.exec(textOf(datenschutz({ tourDates: true })))?.[1]?.split(", ") ?? [];
+    expect([...listed].sort()).toEqual(Object.values(words).sort());
+  });
+
   it("describe tour dates from Ticketmaster in the Datenschutz only while they run (ADR 0104)", () => {
     const section = "Tourdaten von Ticketmaster";
     const retention = "Tourdaten von Ticketmaster: kommende Termine bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage.";
@@ -204,6 +224,8 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
       `die öffentliche Schnittstelle von Ticketmaster ${REVIEW.provider} nach dem Künstlernamen`,
       "nur der Suchbegriff oder die Kennung des Künstlers und unser Zugangsschlüssel",
       "keine E-Mail-Adresse, keine IP-Adresse des Creators und nichts über Besucher",
+      "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers)",
+      "die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link)",
       "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin.",
       "Trennt der Creator die Verbindung, löschen wir sie nach 7 Tagen; mit dem Konto sofort.",
       "löschen die Zahl nach 30 Tagen",

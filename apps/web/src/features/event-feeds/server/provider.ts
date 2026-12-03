@@ -40,6 +40,24 @@ export interface FeedProvider {
   linkMatch(artists: readonly FeedArtist[], link: { query: string; artistId: string }): string | null;
 }
 
+/**
+ * An artist's shows as the job and "Jetzt aktualisieren" store them: `shows`, and, only when that lists none at all,
+ * whether the provider still knows the artist. The Discovery API answers the events of an artist it no longer knows
+ * with an empty page (200), not a 404; only the artist lookup answers 404 (ADR 0104, Sync). `more` is asked before
+ * that second call and takes it from the day's quota: false, or a lookup that fails, keeps the empty list (the next
+ * read asks again), so a call the quota has no room for is never made. null: the provider does not know the artist.
+ */
+export async function readShows(provider: FeedProvider, id: string, options: { now: Date; signal: AbortSignal }, more: () => Promise<boolean>): Promise<FeedShows | null> {
+  const shows = await provider.shows(id, options);
+  if (shows === null || shows.items.length > 0 || shows.total > 0) return shows;
+  if (!(await more())) return shows;
+  try {
+    return (await provider.artist(id, { signal: options.signal })) === null ? null : shows;
+  } catch {
+    return shows;
+  }
+}
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 /** How each provider is made from the environment: null while it is not configured. */

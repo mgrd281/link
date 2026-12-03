@@ -152,6 +152,67 @@ describe("the attribution line", () => {
   });
 });
 
+describe("an artist's block before its feed is merged (the team editors' preview, the dashboard's while feeds load)", () => {
+  const base = { visible: true, highlight: false } as const;
+  const ref = { provider: "ticketmaster", id: "K8vZ9171Mila", name: "Mila Aurel" } as const;
+  const poster = (blocks: Block[]): string => {
+    const page: Page = { profile: { username: "mila", displayName: "Mila Aurel", bio: "", avatar: { src: "sample:mila-hero", alt: "" }, verified: false, locale: "en" }, blocks };
+    return html(<PosterRenderer page={page} theme={resolveCreatorTheme({ template: "nocturne" })} now={NOW} preview />);
+  };
+
+  it("draws no events section for a block that holds only the feed: no heading, no tabs, no empty list", () => {
+    const markup = poster([{ ...base, id: "tour", type: "events", title: "Tourdaten Mila", items: [], feed: ref }]);
+    expect(markup).not.toContain("data-events");
+    expect(markup).not.toContain("Tourdaten Mila");
+    expect(attributions(markup)).toEqual([]);
+  });
+
+  it("draws a block's own dates alone, with no provider line, until the feed's shows are merged in", () => {
+    const markup = poster([{ ...base, id: "tour", type: "events", title: "Tourdaten Mila", items: [own("2026-12-20", "Graz")], feed: ref }]);
+    expect(markup.match(/data-events=""/g)).toHaveLength(1);
+    expect(markup).toContain("Tourdaten Mila");
+    expect(markup).toContain("Graz");
+    expect(attributions(markup)).toEqual([]);
+  });
+});
+
+describe("tour dates beside a release's countdown (release countdown × tour dates, wave 1)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("draws both on one merged page: the synced dates with their provider line, and the music block's countdown", () => {
+    const base = { visible: true, highlight: false } as const;
+    const show: FeedShow = { id: "e1", date: "2026-12-12", city: "Wien", venue: "Arena", url: "https://www.ticketmaster.de/event/e1", status: "onsale" };
+    const feed: EventFeed = { provider: "ticketmaster", id: "K8vZ9171Mila", items: [show], total: 1, syncedAt: "2026-12-06T06:00:00Z" };
+    const blocks: Block[] = [
+      { ...base, id: "tour", type: "events", title: "Tour", items: [own("2026-12-20", "Graz")], feed: { provider: "ticketmaster", id: "K8vZ9171Mila", name: "Mila Aurel" } },
+      {
+        ...base,
+        highlight: true,
+        id: "next",
+        type: "music",
+        title: "Mitternachtsblau",
+        artist: "Mila Aurel",
+        kind: "single",
+        cover: { src: "sample:short-1", alt: "" },
+        links: [{ platform: "spotify", url: "https://open.spotify.com/album/next" }],
+        releaseDate: "2026-12-10",
+      },
+    ];
+    const page: Page = { profile: { username: "mila", displayName: "Mila Aurel", bio: "", avatar: { src: "sample:mila-hero", alt: "" }, verified: false, locale: "de" }, blocks };
+    const markup = html(<PosterRenderer page={withEventFeeds(page, [feed], NOW)} theme={resolveCreatorTheme({ template: "nocturne" })} now={NOW} />, "de");
+    expect(attributions(markup)).toEqual(["Termine von <bdi>Ticketmaster</bdi>"]);
+    expect(markup).toContain("Wien");
+    expect(markup).toContain("Graz");
+    expect(markup).toMatch(/<time datetime="2026-12-10" data-release="soon">Erscheint am 10\. Dez\. · noch 3 Tage<\/time>/i);
+  });
+});
+
 describe("row keys", () => {
   // A matinee and an evening show in one city on one day, synced from one artist: two rows.
   const MATINEE = synced("G5vZ7a", "2026-12-12", "Wien", "15:00");
