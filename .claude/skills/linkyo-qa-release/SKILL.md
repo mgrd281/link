@@ -86,6 +86,14 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   the countdown, the pre-save names and no `<time>` for the released one, with no cookie and nothing from another
   origin. With JavaScript, 25 h on the clock change no word. The refresh route answers 200 to `CRON_SECRET`, and
   `pages_due_refresh` lists the page around Berlin's last midnight. Real-mode runs set `CRON_SECRET` as a local dummy.
+- **Tour dates (ADR 0104):** `e2e/event-feeds-app.spec.ts` (demo, desktop and mobile) with the extra cases in
+  `icons-rtl-app` and `console-theme-app`: every state of the events sheet's panel with axe in en and ar, light and
+  dark, nothing sideways at 390 px, and no request to any host but the app's. `e2e/event-feeds-real.spec.ts`
+  (`@real`) runs against the stand-in, whose artists follow the test's `tag`, and reads only the test's own
+  `event_feeds` row. The stub suite (`stub-app.spec.ts`, a build without the key) checks merged dates with the
+  attribution and the "Bald" panel; the stub's `missing` list can name one page with
+  `"public_event_feeds@<username>"`, so a missing function never leaks into another worker's pages (prefer that form
+  over a bare function name whenever the spec runs in parallel).
 - **Dates in tests never expire.** Shows leave the page 36 h after their date's UTC midnight, so a literal show date
   is a time bomb. Unit tests pass an explicit `now` (renderers, `blockSummary`, `blocksShownNow`, the golden and
   `block-marks.test.ts` do); e2e specs compute dates from the clock (`dayFromNow(30)` for an upcoming show,
@@ -165,6 +173,7 @@ pnpm db:start && pnpm db:reset && pnpm db:test && pnpm db:lint
 cd apps/web && fuser -k "$PORT/tcp"
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local> \
   SUPABASE_SECRET_KEY=<local> NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 \
+  TICKETMASTER_API_KEY=tm-local-test \
   npx next build                                     # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
 mkdir -p .mail
 
@@ -176,7 +185,9 @@ REAL="E2E_SUPABASE=1 E2E_MOCKS=1 SUPABASE_SECRET_KEY=<local> AI_ENABLED=1 ANTHRO
   ANTHROPIC_BASE_URL=http://127.0.0.1:$MOCK_ANTHROPIC_PORT AI_IP_SALT_SECRET=local-test AI_ENRICH_OFF=1 \
   STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local_test STRIPE_API_HOST=127.0.0.1 \
   STRIPE_API_PORT=$MOCK_STRIPE_PORT STRIPE_API_PROTOCOL=http EMAIL_TRANSPORT=capture EMAIL_CAPTURE_DIR=$PWD/.mail \
-  MAINTENANCE_SECRET=local-maint CRON_SECRET=local-cron LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code>"
+  MAINTENANCE_SECRET=local-maint CRON_SECRET=local-cron LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code> \
+  TICKETMASTER_API_KEY=tm-local-test MOCK_TICKETMASTER_PORT=$MOCK_TICKETMASTER_PORT \
+  TICKETMASTER_API_BASE=http://127.0.0.1:$MOCK_TICKETMASTER_PORT/discovery/v2"
 env $REAL npx playwright test --grep @real --grep-invert @global --project desktop --project mobile
 env $REAL npx playwright test --grep @global --workers=1 --project desktop   # global state: the AI switch
 ```
@@ -189,6 +200,13 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   until its first revalidation after 300 s, and `reports-app`'s `@real` footer case fails on both projects. Pass it to
   `next build` as above. CI's `real-e2e` build step does not set it today, and Turborepo's strict env mode would hide
   it from `pnpm build` unless `turbo.json` declared it.
+- **Tour dates (ADR 0104) need `TICKETMASTER_API_KEY=tm-local-test` in the build and the run.** The privacy policy,
+  pricing and help read `eventFeedsEnabled()` while building, and the routes and the job read it at run time; the
+  suite also needs `TICKETMASTER_API_BASE` on the stand-in's loopback port (`e2e/mocks/ticketmaster.handler.mjs`,
+  `MOCK_TICKETMASTER_PORT`, default 54397), which `config.ts` takes only off Vercel. CI sets the same values in the
+  `real-e2e` build step and the real-mode suite; the e-mail step, the `@global` step and the stub build get none.
+  This is a test key for the local stand-in: never set `TICKETMASTER_API_KEY` anywhere real while E7 is open (skill
+  `linkyo-event-feeds`). `e2e/event-feeds-real.spec.ts` runs on desktop only (the mobile project's `testMatch`).
 - `@real` specs import `test` from `e2e/real.ts` (a per-test `x-forwarded-for` and mock tag);
   `@global` tests change shared state and run alone with one worker. Use `--workers=2` if the machine
   swaps.
@@ -218,8 +236,8 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   - Stripe.js only on `/checkout/*`; no secret in `.next/static` (the grep above);
   - the AI provider gets no photos, and e-mail addresses and phone numbers are removed first.
 - **No real outbound call in tests:** no request to `api.anthropic.com`, `api.stripe.com`,
-  `js.stripe.com`, `api.scaleway.com` or a platform oEmbed host (e2e stubs `**/api/link-metadata**`,
-  `AI_ENRICH_OFF=1`).
+  `js.stripe.com`, `api.scaleway.com`, `app.ticketmaster.com` or a platform oEmbed host (e2e stubs
+  `**/api/link-metadata**`, `AI_ENRICH_OFF=1`; tour dates go to the local stand-in through `TICKETMASTER_API_BASE`).
 - **Languages:** de, en and ar for every user-facing text, in `src/messages/*.json`.
 - **Accessibility:** WCAG 2.2 AA. Moving content can be paused, and reduced motion is respected.
 - **Decisions:** big decisions get an ADR in `docs/DECISIONS/` plus a row in its `README.md`.

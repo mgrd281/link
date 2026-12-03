@@ -356,6 +356,36 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   again after the dialog opened, which puts the sheet above the dialog in Radix's layer stack. The dialog then takes
   no pointer (`pointer-events: none`, its X cannot be pressed on a phone) and Escape closes the sheet (ADR 0099).
 
+## Events: tour dates from a ticket provider (ADR 0104)
+
+The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
+
+- **Lazy, twice.** `EventFeedsProvider` (`features/app/event-feeds/feed-context.tsx`, inside `SiteProvider`) is on the
+  first load and only decides when feeds are wanted (the page names one, an events sheet opens, a preview asks); then
+  it imports the engine (`feed-engine.ts`) and the blocks package's merge. The events sheet's panel is
+  `FeedPanelLazy` (`next/dynamic`, a `PanelSkeleton` of its height until it is in) at the top of `EventsFields`, so no
+  other sheet and not the first load carry it. Keep `/app`'s first load within +1 KB of ADR 0104's base.
+- **Words** are `app.feeds.*` (de, en, ar). The provider's name is always `{provider}` inside `<bdi>`
+  (`feedLabel` in `feed-messages.ts`); never write "Ticketmaster" into a sentence. With a feed the shows list is titled
+  `ownTitle` with `ownHint`, and its minimum is 0 (a connected block may have no own show).
+- **States, each with axe in en and ar, light and dark** (`event-feeds-app.spec.ts`): search, results, connected,
+  `refreshed` in an `sr-only` status line (said only when something changed), problem notes as `role="alert"`
+  (`tooSoon`, `tooMany`, `gone`), `error` and `stale` as `role="status"`, and `unavailable` with the "Bald" badge while
+  the server has no key. The demo's sample provider is marked `sample` ("Beispieldaten").
+- **The page list:** `useEventFeeds()?.markFor(block, blocks, now)` gives an events row a neutral badge with the
+  provider's name and a refresh icon, or `feedProblem` ("<provider> prüfen", `tone="warning"`) when its feed is
+  missing, failing, gone or too old to show. The badge keeps `ShowsMark`'s never-cut rules.
+- **Add sheet:** a pasted artist link still becomes today's undated row (`ticketDoor` in `add-sheet.tsx`), and
+  `setFeedHint` tells the panel to offer that artist. Without the key the row stays and the panel says "Bald".
+- **Save:** a connected block leaves out rows with nothing in them (`edit-sheet.tsx`), and the sheet saves with
+  `patch: replacing(source, block)` (`directions/editor/state.ts`), so a removed key (a disconnected artist, a cleared
+  optional field) really leaves the block; the reducer drops keys a patch sets to `undefined`, and undo brings them
+  back. Never go back to a plain `{ ...block, ...patch }` merge for sheet saves.
+- **Preview:** `mergedPreview` merges the account's feeds exactly as the creator page does, so the preview never shows
+  a date visitors would not see (a hidden one, a gone feed, a feed older than 14 days).
+- **Black and grey:** the panel uses the semantic classes under `data-console` like every sheet; `console-theme-app`
+  and `icons-rtl-app` check its colours, its arrows and the rows' direction in Arabic.
+
 ## A new block type: the silent places
 
 `blockIcon` (`features/directions/editor/ui.tsx`), `blockTitle` (`features/directions/editor/use-editor.ts`),

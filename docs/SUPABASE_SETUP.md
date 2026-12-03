@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing` and `release_countdown` are local only: they wait for the founder's go-ahead, in the go-live order below. |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown` and `event_feeds` are local only: they wait for the founder's go-ahead, in the go-live order below. |
 | 4. Auth e-mails | **Blocked.** Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain**, which the founder has not chosen yet. |
 | 2. Keys into Vercel | **Not done, on purpose.** Connecting the project switches the live deployment from demo to real accounts; without working sign-in e-mails nobody could sign up. It waits for step 4. |
 | 5–6. First owner, deploy | Wait for step 2. |
@@ -88,7 +88,12 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `public_page()` and `pages_due_refresh()` unchanged) — local only. It refuses to run without migration 16 or on a
     server older than Postgres 16.
     Rollback: create `block_turns_between` again as `20261203100000_past_events.sql` has it (same revoke), then
-    `drop function public.release_turns_between(jsonb, timestamptz, timestamptz);`.
+    `drop function public.release_turns_between(jsonb, timestamptz, timestamptz);`;
+19. `20261207100000_event_feeds.sql` (tour dates from ticket providers, ADR 0104: `event_feeds`, `event_feed_calls`,
+    `event_feed_account_calls`, `public_event_feeds` for visitors and the service functions of the connect, the job and
+    the quota; pg_cron `linkyo-event-feeds-sweep`; `public_page()` unchanged) — local only. It refuses to run without
+    migration 17 (`shown_page`, `site_releases`). Rollback: the header of the file lists it (unschedule the job, drop the
+    ten functions and the three tables).
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -113,6 +118,9 @@ check fails stops the order.
 | 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
 | 6 | `20261205100000_release_countdown.sql` ([ADR 0099](DECISIONS/0099-release-countdown.md)); it refuses to run before step 3 or on a server older than Postgres 16 (its guard uses `pg_input_is_valid`), and it follows step 4 in name order | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regprocedure('public.release_turns_between(jsonb,timestamptz,timestamptz)') is not null;` and `select prosrc like '%release_turns_between(%' from pg_proc where oid = 'public.block_turns_between(jsonb,timestamptz,timestamptz)'::regprocedure;` |
 
+| 7 | `20261207100000_event_feeds.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md)); it refuses to run before step 4 | `select to_regclass('public.event_feeds') is not null;`, `select to_regprocedure('public.public_event_feeds(text,integer)') is not null;` and `select to_regprocedure('public.event_feeds_claim(integer,integer)') is not null;`; `select count(*) = 1 from cron.job where jobname = 'linkyo-event-feeds-sweep';` |
+| 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
+
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
 say "now" too early.
@@ -131,7 +139,7 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6)
+### Scheduled jobs (6, and 1 more with migration 19)
 
 The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
 Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
@@ -144,6 +152,7 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-purge-form-limits` | daily 03:37 | deletes the withdrawal and cancellation form counters older than 1 day |
 | `linkyo-service-maintenance` | daily 03:47 | completes delivered orders after 14 days, queues briefing photos for deletion and clears briefing text 30 days after an order ends, deletes withdrawal and cancellation records after 3 years |
 | `linkyo-ai-cleanup` | every 5 minutes | fails AI runs stuck for 10 minutes and releases their budget, drops drafts after 7 days and the run log after 30 days, budget days after 90 |
+| `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
 
 ### Storage buckets
 
@@ -210,6 +219,25 @@ visitor after it went stale. A daily job closes that gap:
   pages with a music block whose words change at a Berlin midnight in the window (99 days before its release date to
   the day after). Without it, such a page is still correct after its next re-render; a quiet one may show its previous
   count once, to its first visitor after midnight.
+
+### Tour dates from Ticketmaster (Vercel Cron)
+
+A connected artist's upcoming shows are read by our server only ([ADR 0104](DECISIONS/0104-event-feeds.md)):
+
+- **Route:** `/api/maintenance/event-feeds` (GET for Vercel Cron, POST by hand), bearer `CRON_SECRET` or
+  `MAINTENANCE_SECRET`. It claims due feeds 12 at a time, reads 3 at once behind 4 starts a second, stops claiming after
+  45 s, and drops the cache of the pages whose shows changed. Answer `200 { ok, claimed, synced, changed, failed,
+  skipped, quota }`; a database without migration 19 answers 200 with `skipped: "migration"`; without
+  `TICKETMASTER_API_KEY` (or a wrong secret) the route answers 404.
+- **Schedule:** `{ "path": "/api/maintenance/event-feeds", "schedule": "17 4 * * *" }` in `apps/web/vercel.json`,
+  **daily**, like every entry while the plan is treated as Hobby. Hourly later in one of two ways (OD-8): `17 * * * *`
+  once the founder confirms Vercel Pro, or pg_cron waking the same route through the shared `worker_call()` (I-4, wave 2)
+  with the Vercel entry left daily.
+- **Key:** `TICKETMASTER_API_KEY` (Vercel, Production, server only) is the switch. It is set only after go-live step 7's
+  checks and E7's answers (step 8). Removing it switches the feature off again: the sheet says "Bald", pages keep their
+  own dates, and synced shows leave them 14 days after the last successful read.
+- **Quota:** held in SQL per UTC day (sync 4,000, interactive 500, 100 per account). Check the day with
+  `select share, calls from public.event_feed_calls where day = (now() at time zone 'UTC')::date;`.
 
 ### Other settings
 
