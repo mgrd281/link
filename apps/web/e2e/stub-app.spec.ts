@@ -4,6 +4,7 @@ import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { createTranslator } from "next-intl";
 
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
@@ -591,6 +592,78 @@ test.describe("the checkouts with a payment form (stub)", () => {
     const late = randomUUID();
     await seed({ orders: { [late]: { id: late, profile_id: who.id, number: "LK-2026-000777", package: "start", amount_cents: 4900, promised_due_at: FAR, due_at: null, stripe_session_id: session } } });
     await expect(page.locator("[data-order-line]")).toContainText("LK-2026-000777", { timeout: 15_000 });
+  });
+});
+
+/**
+ * Tour dates (ADR 0104) in a build without a Ticketmaster key: the stand-in hands out its one sample artist
+ * (`stub-nachtfalter`: +5 Hamburg, +12 Wien twice, +40 Zürich) to a page that names it, as public_event_feeds() would.
+ */
+test.describe("tour dates (stub, no Ticketmaster key)", () => {
+  test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
+
+  const ARTIST = { provider: "ticketmaster", id: "stub-nachtfalter", name: "Nachtfalter" };
+  const ARTIST_LINK = "https://www.ticketmaster.de/artist/nachtfalter-tickets/123456";
+  const feeds = createTranslator({ locale: "de", messages: de, namespace: "app.feeds" });
+  const feedText = (key: "title" | "unavailable") => feeds.markup(key, { provider: "Ticketmaster", bdi: (chunks) => chunks });
+  const attribution = de.creator.events.feedSource.replace(/<\/?bdi>/g, "").replace("{name}", "Ticketmaster");
+  const dayFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const own = (days: number, city: string) => ({ date: dayFromNow(days), time: "20:00", city, venue: "Halle am Fluss", url: `https://tickets.example.com/${city.toLowerCase()}`, status: "onsale" });
+  const tour = (items: unknown[], feed?: typeof ARTIST) => ({ id: "ev-1", type: "events", visible: true, highlight: false, title: "Tour", items, ...(feed ? { feed } : {}) });
+  const drawnDays = (page: Page) => page.locator("[data-events] time[datetime]").evaluateAll((times) => times.map((time) => (time.getAttribute("datetime") ?? "").slice(0, 10)));
+
+  test("a page with a connected artist draws its dates among its own, with the attribution, and loads nothing from elsewhere", async ({ page, context, baseURL }) => {
+    const who = await account("feed", "de", { profile: profilePage("x", "de", "Mira Okafor"), blocks: [tour([own(8, "Bremen")], ARTIST)] });
+    const origins = new Set<string>();
+    page.on("request", (request) => {
+      if (/^https?:/.test(request.url())) origins.add(new URL(request.url()).origin);
+    });
+    const response = await page.goto(`/${who.username}`);
+    expect(response?.status()).toBe(200);
+    expect(await drawnDays(page)).toEqual([5, 8, 12, 12, 40].map(dayFromNow));
+    await expect(page.getByText(attribution, { exact: true })).toBeVisible();
+    for (const city of ["Bremen", "Hamburg", "Wien", "Zürich"]) await expect(page.locator("[data-events]")).toContainText(city);
+    await page.waitForLoadState("networkidle");
+    expect([...origins]).toEqual([new URL(baseURL ?? "").origin]);
+    expect(await context.cookies()).toEqual([]);
+    await expectAccessible(page);
+    await shot(page, "feed-page", true);
+  });
+
+  test("a database without the tour-dates function: the page still draws its own dates, and claims no source", async ({ page }) => {
+    const who = await account("feed-old", "de", { profile: profilePage("x", "de", "Mira Okafor"), blocks: [tour([own(8, "Bremen")], ARTIST)] });
+    // This page only: another worker's feed page meanwhile still gets its dates.
+    await seed({ missing: [`public_event_feeds@${who.username}`] });
+    const response = await page.goto(`/${who.username}`);
+    expect(response?.status()).toBe(200);
+    expect(await drawnDays(page)).toEqual([dayFromNow(8)]);
+    await expect(page.locator("[data-events]")).toContainText("Bremen");
+    await expect(page.locator("[data-events]")).not.toContainText("Hamburg");
+    await expect(page.getByText(attribution, { exact: true })).toHaveCount(0);
+  });
+
+  test("no key: a pasted artist link opens Events with one undated row holding it, and the panel says Bald", async ({ page, context, baseURL }) => {
+    const who = await account("feed-paste", "de");
+    await signIn(context, baseURL, who);
+    await page.goto("/de/app/editor");
+    await page.getByRole("button", { name: de.app.nav.add, exact: true }).locator("visible=true").first().click();
+    const sheet = page.getByRole("dialog", { name: de.app.add.title });
+    await sheet.getByLabel(de.app.add.pasteLabel).fill(ARTIST_LINK);
+    await sheet.getByRole("button", { name: de.app.add.addButton, exact: true }).click();
+    const form = page.getByRole("dialog", { name: de.app.edit.addTitle.replace("{type}", de.dashboard.types.events) });
+    await expect(form).toBeVisible();
+    // Today's behaviour: one row, no date yet, the link as its ticket link.
+    const rows = form.locator("ol > li");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.nth(0).getByLabel(de.app.fields.tickets)).toHaveValue(ARTIST_LINK);
+    await expect(rows.nth(0).getByLabel(de.app.fields.date, { exact: true })).toHaveValue("");
+    // The panel offers no search: the connection is coming.
+    const panel = form.locator("fieldset").filter({ has: page.locator("legend", { hasText: feedText("title") }) }).last();
+    await expect(panel.getByText(de.app.feeds.soon, { exact: true })).toBeVisible();
+    await expect(panel.getByText(feedText("unavailable"))).toBeVisible();
+    await expect(form.getByRole("searchbox")).toHaveCount(0);
+    await expectAccessible(page);
+    await shot(page, "feed-paste");
   });
 });
 

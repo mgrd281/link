@@ -612,7 +612,8 @@
       "exampleBody": "Newsletter-Anmeldungen gibt es noch nicht: Hier wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
     },
     "events": {
-      "showAll": "Alle {count} Termine zeigen"
+      "showAll": "Alle {count} Termine zeigen",
+      "feedSource": "Termine von <bdi>{name}</bdi>"
     },
     "release": {
       "soon": "Erscheint am {date} · noch {days, plural, one {{count} Tag} other {{count} Tage}}",
@@ -1149,6 +1150,7 @@
           "templates": "Alle Vorlagen",
           "links": "Links und Abschnitte ohne Aufpreis",
           "media": "Musik, Shows, Videos, Shop-Links",
+          "tourDates": "Tourdaten von <bdi>Ticketmaster</bdi>, automatisch aktuell",
           "publishing": "Änderungen in Ruhe vorbereiten und selbst veröffentlichen",
           "statistics": "Analytics ohne Cookies",
           "imprint": "Impressum für deine Seite"
@@ -1563,7 +1565,8 @@
       "inviteMismatch": "Diese Seite wurde für eine andere E-Mail vorbereitet. Nutze die E-Mail, die du dem Linkyo-Team gegeben hast.",
       "reservedForCreator": "Diese Adresse ist für einen Creator reserviert. Ist es deine? Registriere dich mit der E-Mail, die du uns gegeben hast.",
       "githubUrl": "Ein Link zu einem GitHub-Repository oder zum Ordner eines Skills.",
-      "codeChars": "Nur A–Z, 0–9, Binde- und Unterstriche, ohne Leerzeichen."
+      "codeChars": "Nur A–Z, 0–9, Binde- und Unterstriche, ohne Leerzeichen.",
+      "eventsEmpty": "Füg eine Show hinzu oder verbinde oben deine Tourdaten."
     },
     "added": {
       "one": "{type} hinzugefügt",
@@ -1959,7 +1962,7 @@
         "video": "Video YouTube Vimeo Film Clip",
         "shorts": "Shorts Reels TikTok Hochformat Clips",
         "music": "Musik Song Album Single Spotify Apple Music Release Countdown Pre-Save vorab",
-        "events": "Termine Konzerte Tour Tickets Events Shows",
+        "events": "Termine Konzerte Tour Tickets Events Shows Ticketmaster Tourdaten",
         "product": "Produkt Shop Verkauf Preis Merch",
         "newsletter": "Newsletter E-Mail Anmeldung Abonnenten",
         "brands": "Partner Marken Logos Sponsoren",
@@ -2007,7 +2010,9 @@
       "gripTip": "Ziehen zum Verschieben",
       "withAi": "Mit KI",
       "aiTag": "Von KI entworfen",
-      "newsletterHidden": "Noch nicht sichtbar"
+      "newsletterHidden": "Noch nicht sichtbar",
+      "feedBadge": "{provider}",
+      "feedProblem": "<bdi>{provider}</bdi> prüfen"
     },
     "profile": {
       "title": "Profil",
@@ -3741,6 +3746,65 @@
         "countryTwice": "Dieses Land steht schon in der Liste."
       }
     },
+    "feeds": {
+      "title": "Termine von <bdi>{provider}</bdi>",
+      "lead": "Such deinen Künstlernamen. Neue Termine kommen dann von selbst auf deine Seite, vergangene verschwinden.",
+      "fromLink": "Das ist eine Künstlerseite bei <bdi>{provider}</bdi>. Verbinde sie, dann kommen deine Termine von selbst.",
+      "searchLabel": "Künstlername oder <bdi>{provider}</bdi>-Link",
+      "search": "Suchen",
+      "resultsCount": "{count, plural, =0 {Kein Treffer} one {Ein Treffer} other {# Treffer}}",
+      "upcoming": "{count, plural, =0 {keine kommenden Termine} one {ein kommender Termin} other {# kommende Termine}}",
+      "matchesLink": "Passt zu deinem Link",
+      "openOnProvider": "Bei <bdi>{provider}</bdi> ansehen",
+      "connect": "Verbinden",
+      "connectName": "Verbinden: <bdi>{name}</bdi>",
+      "connecting": "Verbindet …",
+      "connected": "Verbunden mit <bdi>{name}</bdi>. {count, plural, =0 {Gerade keine kommenden Termine.} one {Ein Termin kommt von <bdi>{provider}</bdi>.} other {# Termine kommen von <bdi>{provider}</bdi>.}}",
+      "linksTakenOver": "{count, plural, one {Ein eingefügter Link kommt jetzt als Termin von <bdi>{provider}</bdi>.} other {# eingefügte Links kommen jetzt als Termine von <bdi>{provider}</bdi>.}}",
+      "count": "{count, plural, =0 {Keine kommenden Termine} one {Ein Termin} other {# Termine}}",
+      "updated": "aktualisiert {when}",
+      "refresh": "Jetzt aktualisieren",
+      "refreshed": "Aktualisiert. {count, plural, =0 {Keine kommenden Termine.} one {Ein Termin.} other {# Termine.}}",
+      "unchanged": "Bei <bdi>{provider}</bdi> hat sich nichts geändert.",
+      "tooSoon": "Gerade erst aktualisiert. Versuch es in {minutes, plural, one {einer Minute} other {# Minuten}} noch einmal.",
+      "disconnect": "Trennen",
+      "disconnectName": "Trennen: <bdi>{name}</bdi>",
+      "disconnected": "Getrennt. Die Termine von <bdi>{provider}</bdi> verschwinden von deiner Seite, sobald du speicherst.",
+      "syncedTitle": "Von <bdi>{provider}</bdi>",
+      "syncedNote": "Diese Termine pflegt <bdi>{provider}</bdi>. Ändern kannst du sie dort; hier blendest du einzelne aus.",
+      "showOnPage": "auf deiner Seite zeigen",
+      "hiddenRow": "Ausgeblendet",
+      "duplicate": "Doppelt",
+      "duplicateNote": "Steht schon bei deinen eigenen Terminen. Deine Fassung wird gezeigt.",
+      "removeDuplicates": "{count, plural, one {Eigene Doppelung entfernen} other {# eigene Doppelungen entfernen}}",
+      "duplicatesRemoved": "{count, plural, one {Eine eigene Doppelung entfernt. <bdi>{provider}</bdi> hält den Termin aktuell.} other {# eigene Doppelungen entfernt. <bdi>{provider}</bdi> hält die Termine aktuell.}}",
+      "capped": "<bdi>{provider}</bdi> hat {total, plural, one {einen kommenden Termin} other {# kommende Termine}}. Deine Seite zeigt {max, plural, one {den nächsten} other {die nächsten #}}.",
+      "emptyFeed": "<bdi>{provider}</bdi> hat gerade keine kommenden Termine für <bdi>{name}</bdi>. Sobald es welche gibt, erscheinen sie hier und auf deiner Seite.",
+      "ownTitle": "Eigene Termine",
+      "ownHint": "Termine, die nicht bei <bdi>{provider}</bdi> stehen. Sie erscheinen nach Datum zwischen den anderen.",
+      "shownAbove": "Die Termine von <bdi>{name}</bdi> stehen schon in einem anderen Events-Block weiter oben. Hier erscheinen sie nicht ein zweites Mal.",
+      "pending": "Für diesen Block ist <bdi>{name}</bdi> von <bdi>{provider}</bdi> vorgesehen.",
+      "confirm": "Verbindung bestätigen",
+      "prepare": "Die Termine kommen, sobald der Creator die Verbindung in seinem Konto bestätigt.",
+      "planned": "Vorgesehen: <bdi>{name}</bdi> (<bdi>{provider}</bdi>)",
+      "error": "Die letzte Aktualisierung hat nicht geklappt. Deine Seite zeigt die Termine vom {date}; wir versuchen es von selbst wieder.",
+      "gone": "<bdi>{provider}</bdi> kennt <bdi>{name}</bdi> nicht mehr. Such den Künstler neu oder trenne die Verbindung.",
+      "stale": "Seit {date} keine Aktualisierung. Bis es wieder klappt, zeigt deine Seite nur deine eigenen Termine.",
+      "unavailable": "Die Verbindung zu <bdi>{provider}</bdi> kommt bald. Bis dahin trägst du deine Termine unten selbst ein.",
+      "soon": "Bald",
+      "failed": "<bdi>{provider}</bdi> antwortet gerade nicht. Versuch es gleich noch einmal.",
+      "retry": "Noch einmal",
+      "rateLimited": "Zu viele Anfragen in kurzer Zeit. Versuch es in {minutes, plural, one {einer Minute} other {# Minuten}} noch einmal.",
+      "quota": "Für heute sind alle Anfragen an <bdi>{provider}</bdi> verbraucht. Morgen geht es weiter; deine Termine bleiben auf deiner Seite.",
+      "accountQuota": "Du hast heute schon sehr oft gesucht. Morgen geht es weiter; deine Termine bleiben auf deiner Seite.",
+      "tooMany": "{max, plural, one {Du hast schon einen Künstler verbunden oder gerade ausprobiert.} other {Du hast schon # Künstler verbunden oder gerade ausprobiert.}} Trenn einen und speichere, oder versuch es in einer Stunde noch einmal.",
+      "notFound": "Diesen Künstler gibt es bei <bdi>{provider}</bdi> nicht mehr. Such noch einmal.",
+      "noResults": "Kein Künstler gefunden. Prüf die Schreibweise oder füg deine Termine unten selbst hinzu.",
+      "invalidLink": "Das ist kein <bdi>{provider}</bdi>-Link zu einem Künstler. Gib den Namen ein.",
+      "sample": "Beispieldaten",
+      "sampleNote": "In der Demo gibt es nur Beispielkünstler: {names}.",
+      "sampleDates": "Erfundene Beispieltermine, nicht von <bdi>{provider}</bdi>. Die Vorschau zeigt sie so, wie echte Termine auf deiner Seite stünden; hier blendest du einzelne aus."
+    },
     "install": {
       "row": "Linkyo als App",
       "installedValue": "Installiert",
@@ -3854,6 +3918,15 @@
       "previewCard": "So sieht dein Link in Nachrichten aus",
       "previewCardNote": "Vereinfacht. Die echte Karte zeigt dazu dein Design, und WhatsApp, iMessage und LinkedIn zeichnen sie etwas verschieden.",
       "previewCardManual": "Name und Foto so, wie sie nach dem Veröffentlichen aussehen.",
+      "state": {
+        "paused": "Pausiert",
+        "hidden": "Ohne Suchmaschinen"
+      },
+      "offline": {
+        "title": "Diese Seite ist gerade pausiert."
+      },
+      "homePaused": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto.",
+      "ownPagePaused": "Pausiert: Besucher sehen nur deinen Namen und dein Foto.",
       "desktopQr": "QR-Code fürs Handy",
       "desktopQrHint": "Auf Computern zeigt deine Seite einen QR-Code: neben ihr, wo Platz ist, sonst an ihrem Ende. Besucher scannen ihn und lesen auf dem Handy weiter.",
       "desktopQrNote": {
@@ -3866,16 +3939,7 @@
       },
       "previewDesktopQr": "So zeigt deine Seite den Code auf Computern",
       "previewDesktopQrOff": "Aus: Deine Seite zeigt keinen Code.",
-      "previewDesktopQrPaused": "Pausiert: Deine Seite zeigt keinen Code.",
-      "state": {
-        "paused": "Pausiert",
-        "hidden": "Ohne Suchmaschinen"
-      },
-      "offline": {
-        "title": "Diese Seite ist gerade pausiert."
-      },
-      "homePaused": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto.",
-      "ownPagePaused": "Pausiert: Besucher sehen nur deinen Namen und dein Foto."
+      "previewDesktopQrPaused": "Pausiert: Deine Seite zeigt keinen Code."
     },
     "limits": {
       "galleryTooMany": "Eine Galerie fasst höchstens {max} Fotos. Entferne einige oder verteil sie auf eine zweite Galerie.",
@@ -6135,12 +6199,11 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
-        "desktopQr": {
-          "title": "Ein QR-Code deiner Seite auf Computern",
+        "tourDates": {
+          "title": "Tourdaten von <bdi>Ticketmaster</bdi>",
           "items": [
-            "Öffnet jemand deine Seite am Computer, steht neben ihr ein kleiner QR-Code mit ihrer Adresse, wo Platz ist, sonst an ihrem Ende. Ein Scan mit dem Handy, und es geht dort weiter.",
-            "Auf Handys, Tablets und beim Drucken erscheint der Code nicht. Er ist Teil der Seite selbst und kommt ohne JavaScript und ohne Cookies aus.",
-            "Ausschalten kannst du ihn unter „Einstellungen“ › „Sichtbarkeit“; eine Vorschau zeigt dort, wie er auf deiner Seite aussieht."
+            "Verbinde im Block „Events“ deinen Künstlernamen bei <bdi>Ticketmaster</bdi>; neue Termine kommen von selbst, vergangene verschwinden.",
+            "Eigene Termine stehen nach Datum dazwischen, einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus."
           ]
         },
         "releaseCountdown": {
@@ -6228,6 +6291,14 @@
             "Das Dashboard ist jetzt schwarz und grau; deine Seite in der Vorschau behält ihre eigenen Farben.",
             "Auf dem Laptop: eine schmale Leiste mit Symbolen und daneben die Teile des Bereichs, in dem du gerade bist.",
             "„Einladen“: Mit deinem persönlichen Link lädst du andere zu Linkyo ein."
+          ]
+        },
+        "desktopQr": {
+          "title": "Ein QR-Code deiner Seite auf Computern",
+          "items": [
+            "Öffnet jemand deine Seite am Computer, steht neben ihr ein kleiner QR-Code mit ihrer Adresse, wo Platz ist, sonst an ihrem Ende. Ein Scan mit dem Handy, und es geht dort weiter.",
+            "Auf Handys, Tablets und beim Drucken erscheint der Code nicht. Er ist Teil der Seite selbst und kommt ohne JavaScript und ohne Cookies aus.",
+            "Ausschalten kannst du ihn unter „Einstellungen“ › „Sichtbarkeit“; eine Vorschau zeigt dort, wie er auf deiner Seite aussieht."
           ]
         }
       }
@@ -6358,7 +6429,8 @@
           "Vergangene Termine räumt Linkyo für dich weg: Ein Termin bleibt auf deiner Seite, bis sein Tag überall auf der Welt zu Ende ist, in Mitteleuropa also bis 13 Uhr am Tag danach (im Sommer bis 14 Uhr). Unter „Seite“ bleibt er gespeichert und als „Vorbei“ markiert, damit du ihn entfernen oder als neue Show kopieren kannst.",
           "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, danach „Jetzt erhältlich“. Führen seine Links bis dahin zu Pre-Save-Seiten, schalte „Links führen zu Pre-Save-Seiten“ ein: Dann bietet deine Seite sie zum Vorab-Speichern an.",
           "Unter „Seite“ ordnest, bearbeitest und löschst du deine Blöcke. Eine Änderung nimmst du mit „Rückgängig“ zurück."
-        ]
+        ],
+        "tourDates": "Bist du bei <bdi>Ticketmaster</bdi> gelistet, verbindest du im Block „Events“ deinen Künstlernamen. Deine Termine kommen dann von selbst und bleiben aktuell; eigene Termine kannst du daneben weiter eintragen, und einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus."
       },
       "projekte": {
         "title": "Portfolio: Projekte mit eigener Seite",

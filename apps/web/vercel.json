@@ -6,6 +6,7 @@
   "regions": ["fra1"],
   "crons": [
     { "path": "/api/maintenance/refresh-pages", "schedule": "1 12 * * *" },
-    { "path": "/api/maintenance/refresh-pages", "schedule": "5 23 * * *" }
+    { "path": "/api/maintenance/refresh-pages", "schedule": "5 23 * * *" },
+    { "path": "/api/maintenance/event-feeds", "schedule": "17 4 * * *" }
   ]
 }

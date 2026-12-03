@@ -612,7 +612,8 @@
       "exampleBody": "Newsletter sign-ups aren't available yet: nothing is sent here, and your email address was not stored."
     },
     "events": {
-      "showAll": "Show all {count} dates"
+      "showAll": "Show all {count} dates",
+      "feedSource": "Dates from <bdi>{name}</bdi>"
     },
     "release": {
       "soon": "Out on {date} · {days, plural, one {{count} day} other {{count} days}} to go",
@@ -1149,6 +1150,7 @@
           "templates": "All templates",
           "links": "Links and sections at no extra cost",
           "media": "Music, shows, videos, shop links",
+          "tourDates": "Tour dates from <bdi>Ticketmaster</bdi>, kept current",
           "publishing": "Prepare changes and publish them when you choose",
           "statistics": "Cookie-free analytics",
           "imprint": "An imprint for your page"
@@ -1563,7 +1565,8 @@
       "inviteMismatch": "This page was prepared for a different email. Use the email you gave the Linkyo team.",
       "reservedForCreator": "This address is reserved for a creator. Is it yours? Sign up with the email you gave us.",
       "githubUrl": "A link to a GitHub repository or a skill’s folder.",
-      "codeChars": "Only A–Z, 0–9, dashes and underscores, without spaces."
+      "codeChars": "Only A–Z, 0–9, dashes and underscores, without spaces.",
+      "eventsEmpty": "Add a show, or connect your tour dates above."
     },
     "added": {
       "one": "{type} added",
@@ -1959,7 +1962,7 @@
         "video": "video youtube vimeo film clip",
         "shorts": "shorts reels tiktok vertical clips",
         "music": "music song album single spotify apple music release countdown pre-save presave upcoming",
-        "events": "dates concerts tour tickets events shows",
+        "events": "dates concerts tour tickets events shows Ticketmaster tour dates",
         "product": "product shop sell price merch",
         "newsletter": "newsletter email sign-up subscribers",
         "brands": "partners brands logos sponsors",
@@ -2007,7 +2010,9 @@
       "gripTip": "Drag to move",
       "withAi": "With AI",
       "aiTag": "Drafted by AI",
-      "newsletterHidden": "Not visible yet"
+      "newsletterHidden": "Not visible yet",
+      "feedBadge": "{provider}",
+      "feedProblem": "Check <bdi>{provider}</bdi>"
     },
     "profile": {
       "title": "Profile",
@@ -3741,6 +3746,65 @@
         "countryTwice": "This country is already listed."
       }
     },
+    "feeds": {
+      "title": "Dates from <bdi>{provider}</bdi>",
+      "lead": "Search for your artist name. New dates then reach your page by themselves, and past ones disappear.",
+      "fromLink": "That's an artist page on <bdi>{provider}</bdi>. Connect it and your dates arrive by themselves.",
+      "searchLabel": "Artist name or <bdi>{provider}</bdi> link",
+      "search": "Search",
+      "resultsCount": "{count, plural, =0 {No results} one {One result} other {# results}}",
+      "upcoming": "{count, plural, =0 {no upcoming dates} one {one upcoming date} other {# upcoming dates}}",
+      "matchesLink": "Matches your link",
+      "openOnProvider": "View on <bdi>{provider}</bdi>",
+      "connect": "Connect",
+      "connectName": "Connect: <bdi>{name}</bdi>",
+      "connecting": "Connecting…",
+      "connected": "Connected to <bdi>{name}</bdi>. {count, plural, =0 {No upcoming dates right now.} one {One date comes from <bdi>{provider}</bdi>.} other {# dates come from <bdi>{provider}</bdi>.}}",
+      "linksTakenOver": "{count, plural, one {One pasted link now comes as a date from <bdi>{provider}</bdi>.} other {# pasted links now come as dates from <bdi>{provider}</bdi>.}}",
+      "count": "{count, plural, =0 {No upcoming dates} one {One date} other {# dates}}",
+      "updated": "updated {when}",
+      "refresh": "Update now",
+      "refreshed": "Updated. {count, plural, =0 {No upcoming dates.} one {One date.} other {# dates.}}",
+      "unchanged": "Nothing has changed on <bdi>{provider}</bdi>.",
+      "tooSoon": "Just updated. Try again in {minutes, plural, one {a minute} other {# minutes}}.",
+      "disconnect": "Disconnect",
+      "disconnectName": "Disconnect: <bdi>{name}</bdi>",
+      "disconnected": "Disconnected. The <bdi>{provider}</bdi> dates leave your page once you save.",
+      "syncedTitle": "From <bdi>{provider}</bdi>",
+      "syncedNote": "<bdi>{provider}</bdi> keeps these dates. Change them there; here you can hide single ones.",
+      "showOnPage": "show on your page",
+      "hiddenRow": "Hidden",
+      "duplicate": "Duplicate",
+      "duplicateNote": "Already among your own dates. Your version is shown.",
+      "removeDuplicates": "{count, plural, one {Remove your duplicate} other {Remove # of your duplicates}}",
+      "duplicatesRemoved": "{count, plural, one {Removed one duplicate. <bdi>{provider}</bdi> keeps the date current.} other {Removed # duplicates. <bdi>{provider}</bdi> keeps the dates current.}}",
+      "capped": "<bdi>{provider}</bdi> lists {total, plural, one {one upcoming date} other {# upcoming dates}}. Your page shows {max, plural, one {the next one} other {the next #}}.",
+      "emptyFeed": "<bdi>{provider}</bdi> has no upcoming dates for <bdi>{name}</bdi> right now. Once there are some, they appear here and on your page.",
+      "ownTitle": "Your own dates",
+      "ownHint": "Dates that aren't on <bdi>{provider}</bdi>. They appear in date order among the others.",
+      "shownAbove": "The dates of <bdi>{name}</bdi> already show in another Events block further up. They don't appear here a second time.",
+      "pending": "This block is set up for <bdi>{name}</bdi> on <bdi>{provider}</bdi>.",
+      "confirm": "Confirm connection",
+      "prepare": "The dates arrive once the creator confirms the connection in their account.",
+      "planned": "Set up: <bdi>{name}</bdi> (<bdi>{provider}</bdi>)",
+      "error": "The last update didn't work. Your page shows the dates from {date}; we'll try again by ourselves.",
+      "gone": "<bdi>{provider}</bdi> no longer knows <bdi>{name}</bdi>. Search for the artist again or disconnect.",
+      "stale": "No update since {date}. Until it works again, your page shows only your own dates.",
+      "unavailable": "The <bdi>{provider}</bdi> connection is coming soon. Until then, add your dates yourself below.",
+      "soon": "Soon",
+      "failed": "<bdi>{provider}</bdi> isn't answering right now. Try again in a moment.",
+      "retry": "Try again",
+      "rateLimited": "Too many requests in a short time. Try again in {minutes, plural, one {a minute} other {# minutes}}.",
+      "quota": "All requests to <bdi>{provider}</bdi> are used up for today. It continues tomorrow; your dates stay on your page.",
+      "accountQuota": "You've searched a lot today. It continues tomorrow; your dates stay on your page.",
+      "tooMany": "{max, plural, one {You've already connected or just tried one artist.} other {You've already connected or just tried # artists.}} Disconnect one and save, or try again in an hour.",
+      "notFound": "This artist no longer exists on <bdi>{provider}</bdi>. Search again.",
+      "noResults": "No artist found. Check the spelling, or add your dates yourself below.",
+      "invalidLink": "That's not a <bdi>{provider}</bdi> link to an artist. Type the name instead.",
+      "sample": "Sample data",
+      "sampleNote": "The demo only has sample artists: {names}.",
+      "sampleDates": "Made-up sample dates, not from <bdi>{provider}</bdi>. The preview shows them the way real dates would appear on your page; here you can hide single ones."
+    },
     "install": {
       "row": "Linkyo as an app",
       "installedValue": "Installed",
@@ -3854,6 +3918,15 @@
       "previewCard": "How your link looks in messages",
       "previewCardNote": "Simplified. The real card also shows your design, and WhatsApp, iMessage and LinkedIn draw it slightly differently.",
       "previewCardManual": "Name and photo as they will look once published.",
+      "state": {
+        "paused": "Paused",
+        "hidden": "Not in search engines"
+      },
+      "offline": {
+        "title": "This page is paused right now."
+      },
+      "homePaused": "Paused: visitors now see only your name and photo.",
+      "ownPagePaused": "Paused: visitors see only your name and photo.",
       "desktopQr": "QR code for phones",
       "desktopQrHint": "On computers your page shows a QR code: beside it where there is room, else at its end. Visitors scan it and carry on on their phone.",
       "desktopQrNote": {
@@ -3866,16 +3939,7 @@
       },
       "previewDesktopQr": "How your page shows the code on computers",
       "previewDesktopQrOff": "Off: your page shows no code.",
-      "previewDesktopQrPaused": "Paused: your page shows no code.",
-      "state": {
-        "paused": "Paused",
-        "hidden": "Not in search engines"
-      },
-      "offline": {
-        "title": "This page is paused right now."
-      },
-      "homePaused": "Paused: visitors now see only your name and photo.",
-      "ownPagePaused": "Paused: visitors see only your name and photo."
+      "previewDesktopQrPaused": "Paused: your page shows no code."
     },
     "limits": {
       "galleryTooMany": "A gallery holds at most {max} photos. Remove some or spread them over a second gallery.",
@@ -6135,12 +6199,11 @@
       "lead": "What is new on the website, on the pages and in the dashboard, with dates. Newest changes first.",
       "more": "Read more",
       "entries": {
-        "desktopQr": {
-          "title": "A QR code of your page on computers",
+        "tourDates": {
+          "title": "Tour dates from <bdi>Ticketmaster</bdi>",
           "items": [
-            "When someone opens your page on a computer, a small QR code of its address stands beside it where there is room, else at its end. One scan with a phone and they carry on there.",
-            "Phones, tablets and printouts never show the code. It is part of the page itself and needs no JavaScript and no cookies.",
-            "You can switch it off under “Settings” › “Visibility”, where a preview shows how it looks on your page."
+            "Connect your <bdi>Ticketmaster</bdi> artist name in the Events block; new dates arrive by themselves and past ones disappear.",
+            "Your own dates sit among them by date, and you can hide single <bdi>Ticketmaster</bdi> dates."
           ]
         },
         "releaseCountdown": {
@@ -6228,6 +6291,14 @@
             "The dashboard is now black and grey; your page in the preview keeps its own colors.",
             "On laptops: a slim bar of icons, and beside it the parts of the area you are in.",
             "“Invite”: with your personal link you invite others to Linkyo."
+          ]
+        },
+        "desktopQr": {
+          "title": "A QR code of your page on computers",
+          "items": [
+            "When someone opens your page on a computer, a small QR code of its address stands beside it where there is room, else at its end. One scan with a phone and they carry on there.",
+            "Phones, tablets and printouts never show the code. It is part of the page itself and needs no JavaScript and no cookies.",
+            "You can switch it off under “Settings” › “Visibility”, where a preview shows how it looks on your page."
           ]
         }
       }
@@ -6358,7 +6429,8 @@
           "Linkyo clears past dates for you: a date stays on your page until its day has ended everywhere in the world, which in Central Europe is 1 pm the next day (2 pm in summer). Under “Page” it stays saved and marked “Past”, so you can remove it or copy it as a new show.",
           "When a release has a date in the future, your page shows the date and the days left until then, and “Out now” after it. If its links lead to pre-save pages until then, turn on “Links lead to pre-save pages”, and your page offers them for pre-saving.",
           "Under “Page” you reorder, edit and delete your blocks. “Undo” takes a change back."
-        ]
+        ],
+        "tourDates": "If you're listed on <bdi>Ticketmaster</bdi>, connect your artist name in the Events block. Your dates then arrive by themselves and stay current; you can still add your own dates alongside and hide single <bdi>Ticketmaster</bdi> dates."
       },
       "projekte": {
         "title": "Portfolio: projects with a page of their own",

@@ -14,6 +14,11 @@ export interface SiteState {
   statistics: boolean;
   /** "Manuell veröffentlichen" ships (ADR 0098): always in the demo, with real accounts once NEXT_PUBLIC_MANUAL_PUBLISHING=1. */
   publishing: boolean;
+  /**
+   * Tour dates from Ticketmaster run (ADR 0104): only with real accounts and TICKETMASTER_API_KEY, never in the demo
+   * (its sample artists are not the real thing).
+   */
+  tourDates: boolean;
 }
 
 /** One switch of `SiteState`: what a help article may follow (`HelpArticle.requires`). */
@@ -48,9 +53,10 @@ export interface Plan {
  * is there today. Pro (ADR 0066: AI drafts; its own domain, selling and the e-mail list are planned)
  * and the page service come with the start while payments are off. The cookie-free statistics are a
  * Free line that is there today wherever pages are counted; where they are not, the line says it is
- * planned instead of claiming it. Manual publishing is a Free line the same way (ADR 0098, no plan
- * gate): there today where the build has it, planned where not. Free's lines keep the program's order
- * (PLAN I-13): templates, links, media, publishing, statistics, imprint.
+ * planned instead of claiming it. Manual publishing and tour dates from Ticketmaster are Free lines the
+ * same way (ADR 0098, ADR 0104; no plan gate): there today where the build has them, planned where not.
+ * Free's lines keep the program's order (PLAN I-13): templates, links, media, tourDates, publishing,
+ * statistics, imprint.
  */
 export function pricingPlans(state: SiteState): Plan[] {
   const sold: "now" | "launch" = state.payments ? "now" : "launch";
@@ -62,6 +68,7 @@ export function pricingPlans(state: SiteState): Plan[] {
         { key: "pricing.free.lines.templates", when: "now" },
         { key: "pricing.free.lines.links", when: "now" },
         { key: "pricing.free.lines.media", when: "now" },
+        { key: "pricing.free.lines.tourDates", when: state.tourDates ? "now" : "planned" },
         { key: "pricing.free.lines.publishing", when: state.publishing ? "now" : "planned" },
         { key: "pricing.free.lines.statistics", when: state.statistics ? "now" : "planned" },
         { key: "pricing.free.lines.imprint", when: "now" },

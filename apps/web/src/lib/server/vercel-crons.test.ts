@@ -124,6 +124,12 @@ describe("Vercel Cron entries", () => {
     expect(config.crons).toContainEqual({ path: "/api/maintenance/refresh-pages", schedule: "1 12 * * *" });
   });
 
+  it("include the tour-date job once a day at 04:17 UTC, after the sweep at 03:33 (ADR 0104; hourly only on Pro)", () => {
+    expect(config.crons).toContainEqual({ path: "/api/maintenance/event-feeds", schedule: "17 4 * * *" });
+    expect(config.crons?.filter((entry) => entry.path === "/api/maintenance/event-feeds")).toHaveLength(1);
+    expect(cronProblems(config, "hobby")).toEqual([]);
+  });
+
   it("include the daily refresh at 23:05 UTC, which on Hobby runs only after midnight in Berlin, winter and summer (ADR 0099)", () => {
     const entry = { path: "/api/maintenance/refresh-pages", schedule: "5 23 * * *" };
     expect(config.crons).toContainEqual(entry);

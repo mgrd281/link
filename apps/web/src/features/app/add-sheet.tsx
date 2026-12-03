@@ -1,6 +1,7 @@
 "use client";
 
 import { detectLink, detectMany, normalizeUrl, slugWord, type Block, type BlockOf, type BlockType, type CreatorKind, type Detection, type Platform } from "@linkyo/blocks";
+import { ticketmasterArtist } from "@linkyo/blocks/event-feeds";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { Badge, Button, cn, ConfirmDialog, Icon, toast } from "@linkyo/ui";
 import { Building2, CircleAlert, ClipboardPaste, FolderKanban, ImagePlus, Images, Link2, Search } from "lucide-react";
@@ -18,6 +19,7 @@ import { BlockEditorFields, useBlockEditor } from "./block-editor";
 import { addMenu, entryKey, filterMenu, type AddEntry } from "./add-search";
 import { blankBlock, blockFromLink, insertAt, newBlockId, presetBlock, type AddPreset } from "./blocks";
 import { useShowRules } from "./edit-sheet";
+import { setFeedHint, type FeedHint } from "./event-feeds/feed-hint";
 import { readSharedOffer, subscribeSharedOffer, takeSharedOffer } from "./install/intents";
 import {
   batchProblem,
@@ -164,6 +166,22 @@ export function ticketLine(count: number, t: (key: "ticketNotice" | "ticketsCapp
 }
 
 /**
+ * The Events form a paste of ticket links opens (ADR 0104, spec §3.3): one row per link, exactly as before
+ * (`showsFromTickets`), and, when the paste held exactly one Ticketmaster artist link, a hint kept beside the block
+ * (`setFeedHint`): the form's tour-dates panel then offers to connect that artist. Two artist links name no one artist,
+ * so they give no hint. The block is the same with or without one.
+ */
+export function ticketDoor(tickets: readonly Detection[]): { block: BlockOf<"events">; hint: FeedHint | null } {
+  const block = showsFromTickets(tickets);
+  const artists = tickets.flatMap((ticket) => {
+    const artist = ticketmasterArtist(ticket.url);
+    return artist ? [{ ...artist, url: ticket.url }] : [];
+  });
+  const hint = artists.length === 1 ? (artists[0] ?? null) : null;
+  return { block: setFeedHint(block, hint), hint };
+}
+
+/**
  * The door the sheet was opened at. "all": everything (the rail, the tab bar, a row's "Add below").
  * "workLink": straight at a project from a link (Arbeiten's "From a link"): only the link field,
  * and what is pasted there becomes a project, never a plain block. `{ pick }`: straight at one entry's
@@ -301,7 +319,8 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
     setValue("");
     setError(false);
     // One block holds 100 dates: beyond that the line says only the first ones are in (showsFromTickets takes them).
-    create(showsFromTickets(tickets), ticketLine(tickets.length, (key, values) => t(key, values)));
+    // A pasted Ticketmaster artist link also offers to connect that artist (the hint goes with the block).
+    create(ticketDoor(tickets).block, ticketLine(tickets.length, (key, values) => t(key, values)));
   };
 
   // A single pasted link that has a second home waits in the field for the owner's choice: on a page

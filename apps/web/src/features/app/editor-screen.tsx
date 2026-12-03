@@ -1,6 +1,6 @@
 "use client";
 
-import { coverImage, FEATURED_PROJECTS, hasImage, MAX_PROJECTS, slugWord, suggestBlockOrder, type Block, type CreatorKind } from "@linkyo/blocks";
+import { coverImage, FEATURED_PROJECTS, FEED_PROVIDER_NAMES, hasImage, MAX_PROJECTS, slugWord, suggestBlockOrder, type Block, type CreatorKind } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Badge, Button, cn, Icon, IconButton, icons, initialsOf, Menu, Switch, toast, Tooltip } from "@linkyo/ui";
 import { ArrowDown, ArrowRight, ArrowUp, CalendarClock, ChevronRight, CopyPlus, GripVertical, Hourglass, ListOrdered, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
@@ -25,6 +25,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { blankBlock } from "./blocks";
 import { EDIT_PARAM, editLinkOutcome, editLinkReplaces, withoutEditParam } from "./edit-link";
+import { useEventFeeds } from "./event-feeds/feed-context";
 import { emptyPageAsk } from "./editor-empty";
 import { isPortfolioKind } from "./kinds";
 import { PreviewButton } from "./preview";
@@ -503,6 +504,9 @@ function BlockRow({
   // Events name the cities of their upcoming shows, or every city once all have ended (the badge says so).
   const summary = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]), now);
   const shows = showsState(block, now);
+  // A connected artist's dates (ADR 0104): the provider's mark, "check" when they are not on the page, none when an
+  // earlier block shows them.
+  const feedMark = useEventFeeds()?.markFor(block, doc.blocks, now) ?? null;
   // A release still to come: the page's own day count, in the dashboard's language (ADR 0099).
   const release = block.type === "music" ? releaseBadge(block.releaseDate, now, locale) : null;
   const scheduled = block.schedule?.from !== undefined || block.schedule?.until !== undefined;
@@ -716,6 +720,12 @@ function BlockRow({
           {shows ? <ShowsMark>{shows.all ? tShows("showsAllPast") : tShows("showsPast", { count: shows.ended })}</ShowsMark> : null}
           {/* Real accounts have no e-mail list yet: public pages leave the block out (D-07). */}
           {block.type === "newsletter" && !accountStore.demo ? <Badge size="sm">{t("newsletterHidden")}</Badge> : null}
+          {feedMark ? (
+            <Badge size="sm" tone={feedMark.problem ? "warning" : "neutral"}>
+              {feedMark.problem ? null : <Icon icon={icons.refresh} size="sm" />}
+              {t.rich(feedMark.problem ? "feedProblem" : "feedBadge", { provider: FEED_PROVIDER_NAMES[feedMark.provider], bdi: (chunks) => <bdi>{chunks}</bdi> })}
+            </Badge>
+          ) : null}
           {/* Written by the AI and not edited since (an edit makes it the owner's: "ai-edited"). */}
           {block.origin === "ai" ? (
             <Badge size="sm">

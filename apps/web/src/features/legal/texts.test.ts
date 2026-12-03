@@ -1,3 +1,4 @@
+import { feedShowSchema } from "@linkyo/blocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contractTexts } from "@/features/email/templates/order-confirmation";
@@ -8,6 +9,10 @@ import de from "@/messages/de.json";
 import { COMPANY } from "./company";
 import { legalOptions } from "./options";
 import { agb, ALLOWED_PLACEHOLDERS, datenschutz, impressum, LEGAL_TEXT_LOCALES, musterWiderrufsformular, REVIEW, widerrufsbelehrung, type LegalDoc } from "./texts";
+
+/** Tour dates' switch (ADR 0104), set per test: `eventFeedsEnabled()` reads the key and real accounts. */
+const feeds = vi.hoisted(() => ({ on: false }));
+vi.mock("@/features/event-feeds/server/config", () => ({ eventFeedsEnabled: () => feeds.on }));
 
 /** Anlage 2 zu Art. 246a § 1 Abs. 2 Satz 1 Nr. 1 EGBGB, as quoted in the legal report (r3 §4.5). */
 const MUSTER_VERBATIM = [
@@ -159,20 +164,25 @@ describe("legal texts (drafts)", () => {
 describe("legal options (one type for every switch, PLAN I-12)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    feeds.on = false;
   });
 
-  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag", () => {
+  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled()", () => {
     vi.stubEnv("LINKYO_ANALYTICS", undefined);
-    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled });
+    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false });
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false });
+    feeds.on = true;
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true });
   });
 
   it("render the Datenschutz and the AGB as before: no options is every switch off", () => {
-    expect(datenschutz({ statistics: false, publishing: false })).toEqual(datenschutz());
-    expect(agb({ publishing: false })).toEqual(agb());
+    expect(datenschutz({ statistics: false, publishing: false, tourDates: false })).toEqual(datenschutz());
+    expect(agb({ publishing: false, tourDates: false })).toEqual(agb());
     vi.stubEnv("LINKYO_ANALYTICS", "on");
     expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled }));
+    feeds.on = true;
+    expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled, tourDates: true }));
   });
 
   it("name the published copy, its retention and when visitors see a proposal only while manual publishing ships (ADR 0098)", () => {
@@ -201,9 +211,99 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     expect(agb({ publishing: true }).length).toBe(agb().length);
   });
 
+  it("name every part of a stored show in the tour dates' Datenschutz (ADR 0104)", () => {
+    // Each field a provider's show is stored with (public.event_feeds.items), as the notice names it. Not named: the
+    // provider's own key of the show, and its status, which is "on sale" for every stored show.
+    const words: Record<string, string> = {
+      name: "Name der Veranstaltung",
+      date: "Datum",
+      time: "Uhrzeit",
+      timezone: "Zeitzone",
+      city: "Ort",
+      venue: "Veranstaltungsort",
+      country: "Land",
+      url: "Ticket-Link",
+    };
+    const unnamed = ["id", "status"];
+    expect(Object.keys(feedShowSchema.shape).filter((field) => !unnamed.includes(field)).sort()).toEqual(Object.keys(words).sort());
+    const listed = /die kommenden Termine \(([^)]*)\)/.exec(textOf(datenschutz({ tourDates: true })))?.[1]?.split(", ") ?? [];
+    expect([...listed].sort()).toEqual(Object.values(words).sort());
+  });
+
+  it("describe tour dates from Ticketmaster in the Datenschutz only while they run (ADR 0104)", () => {
+    const section = "Tourdaten von Ticketmaster";
+    const retention = "Tourdaten von Ticketmaster: kommende Termine bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage.";
+    const anchor = (doc: LegalDoc) => doc.findIndex((block) => block.kind === "h2" && block.id === "ticketmaster");
+    for (const options of [{}, { statistics: true, publishing: true }, { tourDates: false }]) {
+      const off = datenschutz(options);
+      expect(anchor(off), JSON.stringify(options)).toBe(-1);
+      expect(textOf(off), JSON.stringify(options)).not.toContain("Ticketmaster");
+      expect(textOf(off)).not.toContain(REVIEW.provider);
+    }
+
+    const doc = datenschutz({ tourDates: true });
+    const on = textOf(doc);
+    expect(doc[anchor(doc)]).toEqual({ kind: "h2", text: section, id: "ticketmaster" });
+    for (const needle of [
+      `die öffentliche Schnittstelle von Ticketmaster ${REVIEW.provider} nach dem Künstlernamen`,
+      "nur der Suchbegriff oder die Kennung des Künstlers und unser Zugangsschlüssel",
+      "keine E-Mail-Adresse, keine IP-Adresse des Creators und nichts über Besucher",
+      "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers)",
+      "die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link)",
+      "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin.",
+      "Trennt der Creator die Verbindung, löschen wir sie nach 7 Tagen; mit dem Konto sofort.",
+      "löschen die Zahl nach 30 Tagen",
+      "Besucher einer Creator-Seite laden dabei nichts von Ticketmaster.",
+      `Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.transfer}`,
+    ]) {
+      expect(on, needle).toContain(needle);
+    }
+    // The section has four paragraphs and the retention list one line more; nothing else changes.
+    expect(doc.length).toBe(datenschutz().length + 5);
+    // It stands after the creator pages (and their counting, while pages are counted), before the AI.
+    const full = datenschutz({ statistics: true, publishing: true, tourDates: true });
+    const heading = (text: string) => full.findIndex((block) => block.kind === "h2" && (block.id === text || block.text === text));
+    expect(heading("creator-pages")).toBeLessThan(heading("statistik"));
+    expect(heading("statistik")).toBeLessThan(heading("ticketmaster"));
+    expect(heading("ticketmaster")).toBeLessThan(heading("KI-Funktionen"));
+    expect(full[heading("ticketmaster") + 5]).toEqual({ kind: "h2", text: "KI-Funktionen" });
+    // The retention line comes last before "Alles Übrige", after manual publishing's.
+    const list = full.find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
+    const items = list?.kind === "list" ? list.items : [];
+    expect(items.at(-2)).toBe(retention);
+    expect(items.at(-3)).toMatch(/^Die veröffentlichte Fassung/);
+    expect(textOf(datenschutz())).not.toContain(retention);
+    // Its only brackets are the lawyer's notes: where it comes from, and the transfer.
+    for (const bracket of textOf(full).match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
+    expect(on.match(/\[[^\]]*\]/g)).toEqual(expect.arrayContaining([REVIEW.provider, REVIEW.transfer]));
+    expect(Object.values(REVIEW)).toContain(REVIEW.provider);
+    expect(ALLOWED_PLACEHOLDERS).toContain(REVIEW.provider);
+  });
+
+  it("keep the AGB's § 3 paragraph on dates from connected services in every build, with or without tour dates (ADR 0104)", () => {
+    const paragraph =
+      "Übernimmt Linkyo Termine aus verbundenen Diensten (etwa Ticketmaster), zeigen wir sie so, wie der Dienst sie liefert. " +
+      `Für ihre Richtigkeit und Vollständigkeit und für die Verfügbarkeit der Verbindung stehen wir, soweit gesetzlich zulässig, nicht ein. ${REVIEW.check}`;
+    for (const options of [undefined, {}, { tourDates: false }, { tourDates: true }, { statistics: true, publishing: true, tourDates: true }]) {
+      const doc = agb(options);
+      const at = doc.findIndex((block) => block.kind === "p" && block.text === paragraph);
+      expect(at, JSON.stringify(options)).toBeGreaterThan(-1);
+      // Inside § 3 Linkyo Free, after its first sentence and before § 4.
+      expect(doc[at - 2]).toEqual({ kind: "h2", text: "§ 3 Linkyo Free" });
+      expect(doc[at + 1]).toEqual({ kind: "h2", text: "§ 4 Linkyo Pro" });
+      expect(textOf(doc)).toContain("soweit gesetzlich zulässig");
+    }
+    // The switch never changes the contract terms: what a customer receives is the same before and after the key is set.
+    expect(agb({ tourDates: true })).toEqual(agb());
+    expect(agb({ publishing: true, tourDates: true })).toEqual(agb({ publishing: true }));
+    feeds.on = true;
+    expect(agb(legalOptions())).toEqual(agb({ publishing: manualPublishingEnabled }));
+  });
+
   it("give the contract e-mails the AGB the site shows with the same options (§ 312f BGB)", () => {
     const t = emailTranslator("de", de);
-    for (const options of [{}, { statistics: true }, { publishing: true }, legalOptions()]) {
+    feeds.on = true;
+    for (const options of [{}, { statistics: true }, { publishing: true }, { tourDates: true }, legalOptions()]) {
       const blocks = contractTexts(t, "de", SITE, options);
       expect(blocks.filter((block) => block.kind === "legal").at(-1)).toEqual({ kind: "legal", doc: agb(options) });
     }

@@ -1269,9 +1269,12 @@ export class SupabaseAccountStore implements AccountStore {
   }
 
   async signIns(): Promise<LoginEvent[]> {
+    if (this.snapshot.status !== "signedIn") return [];
+    // Scoped to this account in the query: the security team's role also reads every account's sign-ins.
     const { data } = await this.client()
       .from("sign_ins")
       .select("id, at, result, ip, country, city, device, device_id, signature")
+      .eq("profile_id", this.snapshot.account.id)
       .order("at", { ascending: false })
       .limit(50);
     return (data ?? []).map(toLoginEvent);
@@ -1282,12 +1285,18 @@ export class SupabaseAccountStore implements AccountStore {
     if (this.snapshot.status !== "signedIn") return "{}";
     const { account, site } = this.snapshot;
     const supabase = this.client();
-    const [signIns, subscription, invoices, program, requests] = await Promise.all([
+    // Every table read here is scoped to this account in the query itself, never by row-level security alone: a team
+    // member's role also reads other customers' sign-ins, subscriptions, invoices and connected artists (the security,
+    // billing and customer read policies), and none of that is theirs to export (GDPR Art. 15 and 20 cover one's own data).
+    const [signIns, subscription, invoices, program, requests, feeds] = await Promise.all([
       this.signIns(),
-      supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").maybeSingle(),
-      supabase.from("invoices").select("id, at, amount_cents, status").order("at", { ascending: false }),
+      supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").eq("profile_id", account.id).maybeSingle(),
+      supabase.from("invoices").select("id, at, amount_cents, status").eq("profile_id", account.id).order("at", { ascending: false }),
       supabase.rpc("my_referrals"),
       supabase.rpc("my_verification_requests"),
+      // Connected artists (tour dates, ADR 0104): the connection, not the provider's public shows. A database without
+      // the table yet (the migration not applied) answers an error, and the export lists none.
+      supabase.from("event_feeds").select("provider, external_id, name, url, created_at, synced_at").eq("profile_id", account.id).order("created_at"),
     ]);
     // The invite program: the people this account invited appear without names (other people's data).
     const overview = fromJson<ReferralOverview | null>(program.data ?? null);
@@ -1301,9 +1310,25 @@ export class SupabaseAccountStore implements AccountStore {
           invited: overview.invited.map(({ status, at }) => ({ status, at })),
         }
       : null;
-    // Everything kept about the account (GDPR Art. 15 and 20).
+    // Everything kept about the account, its connected artists included (GDPR Art. 15 and 20).
     return JSON.stringify(
-      { exportedAt: new Date().toISOString(), account, site, signIns, subscription: subscription.data, invoices: invoices.data ?? [], referrals },
+      {
+        exportedAt: new Date().toISOString(),
+        account,
+        site,
+        signIns,
+        subscription: subscription.data,
+        invoices: invoices.data ?? [],
+        referrals,
+        eventFeeds: (feeds.error ? [] : feeds.data).map((feed) => ({
+          provider: feed.provider,
+          id: feed.external_id,
+          name: feed.name,
+          url: feed.url,
+          createdAt: feed.created_at,
+          syncedAt: feed.synced_at,
+        })),
+      },
       null,
       2,
     );

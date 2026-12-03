@@ -218,6 +218,54 @@ test.describe("black-and-grey dashboard (ADR 0062)", () => {
     expect(await cssVar(bar, "--color-primary")).toBe(consoleLight);
   });
 
+  test("the events sheet's tour-dates panel is black and grey: its field, buttons and switches (ADR 0104)", async ({ page }) => {
+    await signedIn(page);
+    // A block connected to the demo's sample artist, and one to connect from.
+    await page.evaluate(() => {
+      const db = JSON.parse(window.localStorage.getItem("linkyo.demo.v1") ?? "{}") as {
+        session: { accountId: string };
+        sites: Record<string, { page: { blocks: unknown[] } }>;
+        eventFeeds?: Record<string, unknown[]>;
+      };
+      const id = db.session.accountId;
+      const day = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+      const own = { date: day, time: "20:00", city: "Leipzig", venue: "Halle am Fluss", url: "https://tickets.example.com/leipzig", status: "onsale" };
+      const feed = { provider: "ticketmaster", id: "sample-nachtfalter", name: "Nachtfalter" };
+      db.sites[id]?.page.blocks.push(
+        { id: "ev-feed", type: "events", title: "Tour", visible: true, highlight: false, items: [], feed },
+        { id: "ev-new", type: "events", title: "More dates", visible: true, highlight: false, items: [own] },
+      );
+      db.eventFeeds = { ...db.eventFeeds, [id]: [{ ...feed, url: null, connectedAt: new Date().toISOString() }] };
+      window.localStorage.setItem("linkyo.demo.v1", JSON.stringify(db));
+    });
+    const panel = (sheet: Locator) => sheet.locator("fieldset").filter({ has: page.locator("legend", { hasText: "Dates from Ticketmaster" }) }).last();
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const grey = scheme === "light" ? consoleLight : consoleDark;
+
+      await page.goto("/en/app/editor?edit=ev-new");
+      let sheet = page.getByRole("dialog", { name: "Edit Events" });
+      await expect(panel(sheet)).toBeVisible();
+      expect(await cssVar(panel(sheet), "--color-primary"), `${scheme}: panel`).toBe(grey);
+      await sheet.getByRole("searchbox").fill("Nacht");
+      await sheet.getByRole("button", { name: "Search", exact: true }).click();
+      // The result's Connect is the console's filled button, never teal.
+      const connect = sheet.getByRole("button", { name: /^Connect: / });
+      await expect(connect).toBeVisible();
+      await expect(connect).toHaveCSS("background-color", rgb(s.primary.console[scheme]));
+
+      await page.goto("/en/app/editor?edit=ev-feed");
+      sheet = page.getByRole("dialog", { name: "Edit Events" });
+      const on = panel(sheet).getByRole("switch").first();
+      await expect(on).toHaveAttribute("aria-checked", "true");
+      expect(await cssVar(panel(sheet), "--color-primary"), `${scheme}: connected panel`).toBe(grey);
+      // A synced date that is on: grey, never Linkyo Teal.
+      const fill = await on.evaluate((element) => getComputedStyle(element).backgroundColor);
+      expect(fill, `${scheme}: switch on`).not.toBe(rgb(TEAL.toUpperCase()));
+      expect(fill, `${scheme}: switch on`).not.toBe(rgb(s.primary[scheme]));
+    }
+  });
+
   test("leaving the dashboard brings the teal back", async ({ page }) => {
     expect(TEAL).toBe("#00454c");
     await signedIn(page);

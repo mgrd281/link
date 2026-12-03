@@ -46,6 +46,25 @@ function duplicateProject(source: BlockOf<"project">, id: string, blocks: readon
   return { ...rest, id, slug: slugFor(source.title, taken, word, source.source?.repo) };
 }
 
+/**
+ * A block with a patch applied. A key patched to `undefined` goes, so the page never holds `key: undefined` and an
+ * update can take a key away (`replacing`).
+ */
+function patched(block: Block, patch: Partial<Block>): Block {
+  const merged: Record<string, unknown> = { ...block, ...patch };
+  return Object.fromEntries(Object.entries(merged).filter(([key, value]) => value !== undefined || !(key in patch))) as Block;
+}
+
+/**
+ * The update that turns a saved block into its edited whole: the edited block, and `undefined` for every key it no
+ * longer has (an optional field left empty, an artist disconnected from an events block, ADR 0104), which a plain
+ * merge would keep.
+ */
+export function replacing(source: Block, block: Block): Partial<Block> {
+  const gone = Object.keys(source).filter((key) => !(key in block));
+  return { ...Object.fromEntries(gone.map((key) => [key, undefined])), ...block };
+}
+
 function apply<D extends EditorDoc>(doc: D, action: EditorAction): D {
   const index = "id" in action ? doc.blocks.findIndex((block) => block.id === action.id) : -1;
   switch (action.type) {
@@ -55,7 +74,7 @@ function apply<D extends EditorDoc>(doc: D, action: EditorAction): D {
       return { ...doc, blocks };
     }
     case "update":
-      return { ...doc, blocks: doc.blocks.map((block) => (block.id === action.id ? { ...block, ...action.patch } : block)) as Block[] };
+      return { ...doc, blocks: doc.blocks.map((block) => (block.id === action.id ? patched(block, action.patch) : block)) };
     case "toggle":
       return { ...doc, blocks: doc.blocks.map((block) => (block.id === action.id ? { ...block, visible: !block.visible } : block)) };
     case "remove":
@@ -231,11 +250,12 @@ export function isShowDate(value: string): boolean {
 
 /**
  * A block as the page may show it: an Events block keeps only the shows that have a date (a form
- * still being filled in, or a pasted ticket link), and is left out while it has none.
+ * still being filled in, or a pasted ticket link), and is left out while it has none. A block that names
+ * a feed (ADR 0104) is never left out: its synced dates may still fill it, so it stays, with no own date if need be.
  */
 export function withDatedShows(block: Block): Block | null {
   if (block.type !== "events") return block;
   const items = block.items.filter((item) => isShowDate(item.date));
-  if (items.length === block.items.length) return block;
-  return items.length > 0 ? { ...block, items } : null;
+  if (items.length === 0 && block.feed === undefined) return null;
+  return items.length === block.items.length ? block : { ...block, items };
 }

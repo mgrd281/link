@@ -1,6 +1,7 @@
 "use client";
 
-import type { Block } from "@linkyo/blocks";
+import type { Block, BlockOf } from "@linkyo/blocks";
+import { isBlankShow, withoutBlankShows } from "@linkyo/blocks/event-feeds";
 import { upcomingShows } from "@linkyo/blocks/events";
 import { Button, ConfirmDialog, toast } from "@linkyo/ui";
 import { Trash2 } from "lucide-react";
@@ -17,18 +18,38 @@ import { Sheet } from "./sheet";
 import { useSite } from "./site-context";
 import { validateBlock, type FieldErrors } from "./validate";
 
+/** A row a connected block leaves out on save: one with nothing in it, while the block names a feed (ADR 0104). */
+const leftOut = (block: BlockOf<"events">, index: number): boolean => {
+  const item = block.items[index];
+  return block.feed !== undefined && item !== undefined && isBlankShow(item);
+};
+
 /**
  * What a show needs before it goes on the page: a date and a city. Nothing fills them in for the
  * owner (a pasted ticket link knows neither), so an Events form starts with both empty and asks.
+ * With a connected artist an empty row asks for nothing: the save leaves it out (`withoutBlankShows`).
  */
 export function showProblems(block: Block | null): FieldErrors | null {
   if (block?.type !== "events") return null;
   const errors: FieldErrors = {};
   block.items.forEach((item, index) => {
+    if (leftOut(block, index)) return;
     if (!isShowDate(item.date)) errors[`items.${String(index)}.date`] = item.date ? "invalid" : "required";
     if (!item.city.trim()) errors[`items.${String(index)}.city`] = "required";
   });
   return Object.keys(errors).length > 0 ? errors : null;
+}
+
+/** The draft's problems as the form shows them: none on a row the save leaves out. */
+function draftProblems(draft: BlockOf<"events">): FieldErrors {
+  const errors = { ...(validateBlock(draft) ?? {}), ...(showProblems(draft) ?? {}) };
+  if (draft.feed === undefined) return errors;
+  return Object.fromEntries(
+    Object.entries(errors).filter(([path]) => {
+      const row = /^items\.(\d+)\./.exec(path)?.[1];
+      return row === undefined || !leftOut(draft, Number(row));
+    }),
+  );
 }
 
 /**
@@ -53,9 +74,9 @@ export function useShowRules<S extends Block | null>(editor: BlockEditor<S>, cre
     if (tried > 0) document.querySelector<HTMLElement>("[role=dialog] [aria-invalid=true]")?.focus();
   }, [tried]);
   if (editor.draft?.type !== "events") return editor;
-  const draft: Block = editor.draft;
+  const draft: BlockOf<"events"> = editor.draft;
   // Once a save was tried, every problem shows and updates as it is fixed.
-  const errors = tried > 0 || editor.errors ? { ...(validateBlock(draft) ?? {}), ...(showProblems(draft) ?? {}) } : null;
+  const errors = tried > 0 || editor.errors ? draftProblems(draft) : null;
   return {
     ...editor,
     errors,
@@ -68,8 +89,11 @@ export function useShowRules<S extends Block | null>(editor: BlockEditor<S>, cre
       }
       // Read before saving: a save with nothing changed dispatches nothing, and says nothing.
       const changes = creating || editor.dirty;
-      if (!editor.save()) return false;
-      if (changes && upcomingShows(draft.items, new Date()).length === 0) toast({ title: t("savedAllPast") });
+      // With a connected artist, empty rows are left out (the same block when there are none, or no artist).
+      const saved = withoutBlankShows(draft);
+      if (!editor.save(saved)) return false;
+      // A connected artist's shows join the block on the page: only a block without one is left with no upcoming show.
+      if (changes && saved.feed === undefined && upcomingShows(saved.items, new Date()).length === 0) toast({ title: t("savedAllPast") });
       return true;
     },
   };

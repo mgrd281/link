@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { blockSchema, detectLink, MAX_PROJECTS, pageSchema, type Block } from "@linkyo/blocks";
 import { MAX_EVENT_DATES } from "@linkyo/blocks/rules";
 
-import { blockFromDetection, editorReducer, initialEditorState, isShowDate, showsFromTickets, withDatedShows } from "./state";
+import { blockFromDetection, editorReducer, initialEditorState, isShowDate, replacing, showsFromTickets, withDatedShows } from "./state";
 
 const labels = { video: "Video", music: "New release", event: "Event" };
 
@@ -32,6 +32,23 @@ describe("editor reducer", () => {
     expect(editorReducer(removed, { type: "undo" }).present.blocks).toHaveLength(2);
     const hidden = editorReducer(start, { type: "toggle", id: "b" });
     expect(hidden.present.blocks[1]?.visible).toBe(false);
+  });
+
+  it("a saved edit takes away the keys the block no longer has, and undo brings them back", () => {
+    const linked = initialEditorState({
+      blocks: [{ id: "ev", type: "events", title: "Tour", visible: true, highlight: false, items: [], feed: { provider: "ticketmaster", id: "tm1", name: "Nachtfalter" } }] as Block[],
+      sizes: {},
+      theme: { preset: "paper" },
+    });
+    const source = linked.present.blocks[0] as Block & { feed?: unknown; title?: string };
+    // The form's whole block: the artist disconnected, the title cleared (both keys left out, never `undefined`).
+    const { feed: _feed, title: _title, ...edited } = source;
+    const saved = editorReducer(linked, { type: "update", id: "ev", patch: replacing(source, { ...edited, items: [] } as Block) });
+    expect(saved.present.blocks[0]).toEqual({ id: "ev", type: "events", visible: true, highlight: false, items: [] });
+    expect(Object.keys(saved.present.blocks[0] ?? {})).not.toContain("feed");
+    expect(editorReducer(saved, { type: "undo" }).present.blocks[0]).toEqual(source);
+    // A partial patch still only changes what it names.
+    expect(editorReducer(start, { type: "update", id: "a", patch: { visible: false } }).present.blocks[0]).toEqual({ id: "a", type: "header", title: "A", visible: false, highlight: false });
   });
 
   it("selection is not part of the history", () => {
@@ -144,5 +161,41 @@ describe("ticket links", () => {
     const link = { id: "l", type: "link", title: "A", url: "https://example.com", visible: true, highlight: false } as Block;
     expect(withDatedShows(link)).toBe(link);
     expect([isShowDate("2027-05-01"), isShowDate(""), isShowDate("2027-02-30"), isShowDate("2027-5-1")]).toEqual([true, false, false, false]);
+  });
+});
+
+/** ADR 0104: a block that names a Ticketmaster artist takes its dates from the feed as well as from its own rows. */
+describe("events blocks with a feed", () => {
+  const feed = { provider: "ticketmaster", id: "K8vZ917Gku7", name: "Nachtfalter" } as const;
+  const blank = { date: "", city: "", venue: "", url: "", status: "onsale" } as const;
+  const block = { id: "tour", type: "events", visible: true, highlight: false, feed, items: [blank] } as Block;
+
+  it("stays in the preview with only blank rows, as a block with no own date", () => {
+    const shown = withDatedShows(block);
+    expect(shown).toMatchObject({ id: "tour", type: "events", feed, items: [] });
+    expect(blockSchema.safeParse(shown).success).toBe(true);
+    // Already without undated rows: the very same block.
+    const none = { ...block, items: [] } as Block;
+    expect(withDatedShows(none)).toBe(none);
+  });
+
+  it("keeps its own dated rows and drops the undated ones", () => {
+    const own = { ...blank, date: "2027-05-01", city: "Leipzig", url: "https://tickets.example.com/leipzig" };
+    expect(withDatedShows({ ...block, items: [own, blank] } as Block)).toMatchObject({ feed, items: [own] });
+  });
+
+  it("leaves a block without a feed out of the preview as before", () => {
+    const { feed: _feed, ...plain } = block as Extract<Block, { type: "events" }>;
+    expect(withDatedShows(plain)).toBeNull();
+    expect(withDatedShows({ ...plain, items: [] })).toBeNull();
+  });
+
+  it("keeps the feed on a duplicated block (the merge decides which block shows the dates)", () => {
+    const start = initialEditorState({ blocks: [block], sizes: {}, theme: { preset: "paper" } });
+    const next = editorReducer(start, { type: "duplicate", id: "tour" });
+    const [first, copy] = next.present.blocks;
+    expect(next.present.blocks).toHaveLength(2);
+    expect(copy?.id).not.toBe(first?.id);
+    expect(copy).toMatchObject({ type: "events", feed, items: [blank] });
   });
 });

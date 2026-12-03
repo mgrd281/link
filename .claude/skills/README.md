@@ -24,6 +24,7 @@ Claude Code loads these skills automatically in this repository. They come in tw
 | `linkyo-portfolio` | Portfolios: the project block, the wide and full canvas, portfolio templates and how to add the next one (engine values, tokens, picker, AI catalogue, baseline, examples, credits) |
 | `linkyo-analytics` | Cookie-free page statistics: the inline counter, /api/collect, page_stats, Stats/Home/editor chip, console views30, the switch and the privacy rules |
 | `linkyo-media-kit` | The media kit for brands: `profile.mediaKit`, the privacy line in SQL and TypeScript, its routes, the renderer's modes, print and paper, the card, the dashboard's editor, and checklists for a new platform, metric, section or language |
+| `linkyo-event-feeds` | Tour dates from ticket providers: the `event_feeds` cache (not an account connection), the merge at render, the provider interface and Ticketmaster client, quota and cap in SQL, the daily job, the events sheet's panel, the local Discovery API stand-in, E7, and adding a provider |
 
 ## Vendored skills (open source, with their licenses)
 

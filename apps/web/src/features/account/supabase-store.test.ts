@@ -2117,3 +2117,109 @@ describe("a build without manual publishing (NEXT_PUBLIC_MANUAL_PUBLISHING not s
     }
   });
 });
+
+describe("exportData: the account's connected artists (tour dates, ADR 0104)", () => {
+  interface Answer {
+    data: unknown;
+    error: { code: string; message: string } | null;
+  }
+  /**
+   * A read of a table the export lists, as PostgREST answers it: chained, then awaited. `eq` keeps the rows it matches and
+   * `select` only the columns it names, so rows of other accounts (which a team role reads) show what the query lets out.
+   */
+  interface ListQuery extends PromiseLike<Answer> {
+    select: (columns: string) => ListQuery;
+    eq: (column: string, value: unknown) => ListQuery;
+    order: () => ListQuery;
+    limit: () => ListQuery;
+    maybeSingle: () => Promise<Answer>;
+  }
+
+  /** The store over `db`, with every table but the page's answered from `tables` (none: an empty list). */
+  async function exporting(db: FakeDb, tables: Record<string, Answer>) {
+    const asked: Record<string, string> = {};
+    const scoped: Record<string, [string, unknown][]> = {};
+    const list = (table: string): ListQuery => {
+      const answer = tables[table] ?? { data: [], error: null };
+      const filters: [string, unknown][] = [];
+      scoped[table] = filters;
+      const read = (): Answer => {
+        if (!Array.isArray(answer.data)) return answer;
+        const columns = (asked[table] ?? "*").split(",").map((column) => column.trim());
+        const rows = (answer.data as Record<string, unknown>[]).filter((row) => filters.every(([column, value]) => row[column] === value));
+        return { ...answer, data: columns.includes("*") ? rows : rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]]))) };
+      };
+      const query: ListQuery = {
+        select: (columns) => {
+          asked[table] = columns;
+          return query;
+        },
+        eq: (column, value) => {
+          filters.push([column, value]);
+          return query;
+        },
+        order: () => query,
+        limit: () => query,
+        maybeSingle: () => {
+          const { data, error } = read();
+          const first: unknown = Array.isArray(data) ? data[0] : data;
+          return Promise.resolve({ data: first ?? null, error });
+        },
+        then: (fulfilled, rejected) => Promise.resolve(read()).then(fulfilled, rejected),
+      };
+      return query;
+    };
+    const client = () => {
+      const base = db.client();
+      return { ...base, from: (table: string) => (table === "sites" || table === "profiles" ? base.from(table) : list(table)) };
+    };
+    const store = new SupabaseAccountStore(() => client() as never, () => Promise.resolve({ device: { type: "desktop", os: "", browser: "" }, deviceId: "dev_000000000000" }));
+    store.subscribe(() => undefined);
+    db.authListener?.("SIGNED_IN", { user: { id: ID, email: "mira@example.com" }, access_token: "token" });
+    await vi.advanceTimersByTimeAsync(0);
+    const exported = store.exportData();
+    await vi.advanceTimersByTimeAsync(0);
+    interface Exported { eventFeeds: { id: string; name: string }[]; site: unknown; invoices: unknown; subscription: unknown; signIns: { id: string }[] }
+    return { exported: JSON.parse(await exported) as Exported, asked, scoped };
+  }
+
+  it("lists the connection (provider, artist, name, address, times) and never the provider's shows", async () => {
+    const db = new FakeDb();
+    const row = { profile_id: ID, provider: "ticketmaster", external_id: "K8vZ917abc", name: "Nachtfalter", url: "https://www.ticketmaster.de/artist/123456", created_at: "2026-12-01T09:00:00+00:00", synced_at: "2026-12-03T04:17:00+00:00" };
+    const { exported, asked } = await exporting(db, { event_feeds: { data: [row], error: null } });
+    expect(exported.eventFeeds).toEqual([
+      { provider: "ticketmaster", id: "K8vZ917abc", name: "Nachtfalter", url: "https://www.ticketmaster.de/artist/123456", createdAt: "2026-12-01T09:00:00+00:00", syncedAt: "2026-12-03T04:17:00+00:00" },
+    ]);
+    expect(asked.event_feeds).toBe("provider, external_id, name, url, created_at, synced_at");
+    expect(asked.event_feeds).not.toMatch(/items/);
+    expect(exported.site).toBeTruthy();
+  });
+
+  it("exports only this account's sign-ins, subscription, invoices and artists, though a team role reads every customer's", async () => {
+    // A team member's export: the security, billing and customer read policies let them read other accounts' rows too.
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const db = new FakeDb();
+    const signIn = (profile: string, id: string) => ({ profile_id: profile, id, at: "2026-12-02T08:00:00+00:00", result: "success", ip: "203.0.113.7", country: null, city: null, device: null, device_id: "dev_000000000000", signature: null });
+    const invoice = (profile: string, id: string, cents: number) => ({ profile_id: profile, id, at: "2026-11-01T00:00:00+00:00", amount_cents: cents, status: "paid" });
+    const feed = (profile: string, id: string, name: string) => ({ profile_id: profile, provider: "ticketmaster", external_id: id, name, url: `https://www.ticketmaster.de/artist/${id}`, created_at: "2026-12-01T09:00:00+00:00", synced_at: null });
+    const { exported, scoped } = await exporting(db, {
+      sign_ins: { data: [signIn(OTHER, "si_other"), signIn(ID, "si_own")], error: null },
+      subscriptions: { data: [{ profile_id: OTHER, plan: "business", status: "active", started_at: "2026-01-01T00:00:00+00:00", renews_at: null, trial_ends_at: null, canceled_at: null }, { profile_id: ID, plan: "pro", status: "active", started_at: "2026-10-01T00:00:00+00:00", renews_at: null, trial_ends_at: null, canceled_at: null }], error: null },
+      invoices: { data: [invoice(OTHER, "in_other", 4_900), invoice(ID, "in_own", 900)], error: null },
+      event_feeds: { data: [feed(OTHER, "K8vZ917xyz", "Fremde Band"), feed(ID, "K8vZ917abc", "Nachtfalter")], error: null },
+    });
+    for (const table of ["sign_ins", "subscriptions", "invoices", "event_feeds"]) expect(scoped[table], table).toEqual([["profile_id", ID]]);
+    expect(exported.signIns.map((event) => event.id)).toEqual(["si_own"]);
+    expect(exported.subscription).toEqual({ plan: "pro", status: "active", started_at: "2026-10-01T00:00:00+00:00", renews_at: null, trial_ends_at: null, canceled_at: null });
+    expect(exported.invoices).toEqual([{ id: "in_own", at: "2026-11-01T00:00:00+00:00", amount_cents: 900, status: "paid" }]);
+    expect(exported.eventFeeds.map((artist) => artist.name)).toEqual(["Nachtfalter"]);
+    expect(JSON.stringify(exported)).not.toMatch(/in_other|si_other|Fremde Band|business/);
+  });
+
+  it("lists none while the hosted database has no such table yet, and the export still goes through", async () => {
+    const db = new FakeDb();
+    const { exported } = await exporting(db, { event_feeds: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.event_feeds' in the schema cache" } } });
+    expect(exported.eventFeeds).toEqual([]);
+    expect(exported.site).toBeTruthy();
+  });
+});

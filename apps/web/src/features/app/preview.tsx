@@ -11,6 +11,7 @@ import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode }
 import { themeStyle } from "@/features/creator/theme";
 import { Link } from "@/i18n/navigation";
 
+import { useFeedMerge } from "./event-feeds/feed-context";
 import { usePublishing } from "./publishing/publishing-context";
 import { useSite } from "./site-context";
 import { DESK_QUERY, useMediaQuery } from "./use-media-query";
@@ -83,7 +84,9 @@ function showInPreview(box: HTMLElement, element: HTMLElement | null) {
 export function PhonePreview({ className, hint = false, frame, focus }: { className?: string; hint?: boolean; frame?: "bezel" | "hairline"; focus?: PreviewFocus | undefined }) {
   const t = useTranslations("app.preview");
   const tCreator = useTranslations("creator.portfolio");
-  const { previewPage, doc, editing } = useSite();
+  const { previewPage: edited, doc, editing } = useSite();
+  // The connected artists' shows merged in, as visitors see them (ADR 0104).
+  const previewPage = useFeedMerge(edited);
   // A project opened in place (a tap on its card), and the way back (its "Back to …" button).
   const [opened, setOpened] = useState<string | null>(null);
   const content = useRef<HTMLDivElement>(null);

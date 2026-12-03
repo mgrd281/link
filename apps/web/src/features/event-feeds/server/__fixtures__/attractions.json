@@ -1,0 +1,69 @@
+{
+  "_links": {
+    "self": { "href": "/discovery/v2/attractions.json?keyword=nachtfalter&size=10&locale=*&sort=relevance,desc&page=0" }
+  },
+  "_embedded": {
+    "attractions": [
+      {
+        "name": "Nachtfalter",
+        "type": "attraction",
+        "id": "K8vZ9Tf0001",
+        "test": false,
+        "url": "https://www.ticketmaster.com/nachtfalter-tickets/artist/1000001",
+        "locale": "en-us",
+        "classifications": [
+          {
+            "primary": true,
+            "segment": { "id": "KZFzniwnSyZfZ7v7nJ", "name": "Music" },
+            "genre": { "id": "KnvZfZ7vAeA", "name": "Rock" },
+            "subGenre": { "id": "KZazBEonSMnZfZ7v6F1", "name": "Pop" }
+          }
+        ],
+        "upcomingEvents": { "_total": 12, "ticketmaster": 12, "_filtered": 0 },
+        "_links": { "self": { "href": "/discovery/v2/attractions/K8vZ9Tf0001?locale=en-us" } }
+      },
+      {
+        "name": "Nachtfalter Tribute Band",
+        "type": "attraction",
+        "id": "K8vZ9Tf0002",
+        "url": "https://www.ticketmaster.de/artist/nachtfalter-tribute-band-tickets/1000002",
+        "locale": "de-de",
+        "classifications": [{ "primary": true, "segment": { "name": "Music" }, "genre": { "name": "Undefined" } }],
+        "upcomingEvents": { "_total": 3 }
+      },
+      {
+        "name": "  Nachtfalter\u0000Kinder\tchor ‮ ",
+        "type": "attraction",
+        "id": "K8vZ9Tf0003",
+        "url": "http://www.ticketmaster.com/nachtfalter-kinderchor-tickets/artist/1000003",
+        "locale": "en-us",
+        "classifications": [{ "primary": true, "segment": { "name": "Undefined" }, "genre": { "name": "Undefined" } }],
+        "upcomingEvents": { "ticketmaster": 0 }
+      },
+      {
+        "name": "Nachtfalter liest",
+        "type": "attraction",
+        "id": "has space",
+        "url": "https://www.ticketmaster.com/nachtfalter-liest-tickets/artist/1000004",
+        "classifications": [{ "primary": true, "segment": { "name": "Arts & Theatre" } }],
+        "upcomingEvents": { "_total": 1 }
+      },
+      {
+        "name": "Mondfalter",
+        "type": "attraction",
+        "id": "K8vZ9Tf0005",
+        "url": "https://tickets.example.com/artist/mondfalter",
+        "locale": "en-us",
+        "classifications": [{ "primary": true, "segment": { "name": "Arts & Theatre" }, "genre": { "name": "Comedy" } }],
+        "upcomingEvents": { "_total": 2 }
+      },
+      {
+        "name": "",
+        "type": "attraction",
+        "id": "K8vZ9Tf0006",
+        "url": "https://www.ticketmaster.com/artist/1000006"
+      }
+    ]
+  },
+  "page": { "size": 10, "totalElements": 6, "totalPages": 1, "number": 0 }
+}

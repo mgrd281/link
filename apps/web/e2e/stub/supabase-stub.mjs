@@ -1,9 +1,18 @@
 // A stand-in for the Supabase HTTP API, for the stub specs (e2e/stub-app.spec.ts, E2E_STUB=1). It
 // answers the few requests the app makes on the screens those specs open (the session's user, the
-// account's profile and page, orders, the public page, the functions that delete, suspend and
-// rename), from data a test seeds over POST /__stub/seed. It is not a database: no row-level
+// account's profile and page, orders, the public page and its tour dates, the functions that delete,
+// suspend and rename), from data a test seeds over POST /__stub/seed. It is not a database: no row-level
 // security, no SQL. What it gives is a real-mode build that runs without the local stack, so the
 // browser behaviour of public pages, the order screen and the checkouts can be driven end to end.
+//
+// Tour dates (ADR 0104): there is no event_feeds table here. `public_event_feeds` answers [] for every
+// page except one whose events block names the stub's one sample artist (STUB_FEED below, fictional, with
+// shows dated from now so they never end): that page gets the sample feed, as SQL would hand it out. A
+// paused page gets [] (as in SQL). A run that seeds `{ "missing": ["public_event_feeds"] }` gets the answer
+// of a database without that function (404, PGRST202), as the hosted database answers before the
+// migration; `"public_event_feeds@<username>"` answers so for that page only, so one test's missing function
+// never reaches a page another worker opens meanwhile. Reads of the event_feeds table always answer that the
+// table does not exist (404, PGRST205).
 //
 //   STUB_SUPABASE_PORT=55103 node e2e/stub/supabase-stub.mjs
 import { randomUUID } from "node:crypto";
@@ -15,8 +24,8 @@ const PORT = Number(process.env.STUB_SUPABASE_PORT ?? 55103);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const WEBP = Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64");
 
-/** @type {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, calls: string[] }} */
-let state = { users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, calls: [] };
+/** @type {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, missing: string[], calls: string[] }} */
+let state = { users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, missing: [], calls: [] };
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -81,6 +90,41 @@ function publicPage(handle) {
   return { page: site.page, theme: site.theme ?? {}, legal: site.legal ?? {}, updatedAt: site.updated_at };
 }
 
+/**
+ * The stub's one connected artist (fictional): a page names it with an events block's
+ * `feed: { provider: "ticketmaster", id: "stub-nachtfalter", name: "Nachtfalter" }`.
+ */
+const STUB_FEED = { provider: "ticketmaster", id: "stub-nachtfalter" };
+const DAY = 86_400_000;
+
+/** The sample artist's shows, from now on: +5, +12 (a matinee and an evening show in one city), +40 days. */
+function stubShows() {
+  const day = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+  const show = (n, days, city, venue, extra = {}) => ({ id: `stub-nf-${String(n)}`, date: day(days), city, venue, url: `https://example.com/tickets/nachtfalter/${String(n)}`, status: "onsale", ...extra });
+  return [
+    show(1, 5, "Hamburg", "Halle am Fluss", { time: "20:00", country: "DE" }),
+    show(2, 12, "Wien", "Saal Morgenrot", { time: "15:00", country: "AT" }),
+    show(3, 12, "Wien", "Saal Morgenrot", { time: "20:00", country: "AT" }),
+    show(4, 40, "Zürich", "Studio Weststrand", { country: "CH" }),
+  ];
+}
+
+/** Whether a page's events blocks name this feed (public.page_names_feed). */
+const namesFeed = (page, feed) => Array.isArray(page?.blocks) && page.blocks.some((block) => block?.type === "events" && block.feed?.provider === feed.provider && block.feed?.id === feed.id);
+
+/** What `public_event_feeds()` answers: the sample feed for a shown, unpaused page that names it, else []. */
+function publicEventFeeds(handle) {
+  const page = publicPage(handle)?.page;
+  if (!page || page.profile?.visibility?.paused === true || !namesFeed(page, STUB_FEED)) return [];
+  const syncedAt = new Date(Date.now() - 3_600_000).toISOString();
+  const items = stubShows();
+  return [{ ...STUB_FEED, items, total: items.length, syncedAt }];
+}
+
+/** PostgREST's answers for a function or a table the database does not have. */
+const missingFunction = (name) => ({ code: "PGRST202", message: `Could not find the function public.${name} in the schema cache`, details: null, hint: null });
+const missingTable = (name) => ({ code: "PGRST205", message: `Could not find the table 'public.${name}' in the schema cache`, details: null, hint: null });
+
 /** An account's profile and page are gone (the account was deleted). */
 function forget(id) {
   const without = (table) => Object.fromEntries(Object.entries(table).filter(([key]) => key !== id));
@@ -90,6 +134,7 @@ function forget(id) {
 
 const RPC = {
   public_page: (args) => publicPage(args.handle),
+  public_event_feeds: (args) => publicEventFeeds(args.handle),
   username_status: () => "ok",
   my_orders: (_args, user) => Object.values(state.orders).filter((order) => order.profile_id === user?.id),
   my_order: (args, user) => {
@@ -135,10 +180,13 @@ const server = http.createServer(async (req, res) => {
   if (path === "/__stub/seed" && req.method === "POST") {
     const seed = await readBody(req);
     for (const key of ["users", "profiles", "sites", "orders", "entitlements"]) Object.assign(state[key], seed[key] ?? {});
+    // Functions to answer as missing from the database (PGRST202) from now on, until a reset: "<name>" for every
+    // call, "<name>@<handle>" only for calls about that page.
+    if (Array.isArray(seed.missing)) state.missing = [...new Set([...state.missing, ...seed.missing.map(String)])];
     return send(res, 200, { ok: true });
   }
   if (path === "/__stub/reset" && req.method === "POST") {
-    state = { users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, calls: [] };
+    state = { users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, missing: [], calls: [] };
     return send(res, 200, { ok: true });
   }
   if (path === "/__stub/calls") return send(res, 200, state.calls);
@@ -153,12 +201,16 @@ const server = http.createServer(async (req, res) => {
     const name = path.slice("/rest/v1/rpc/".length);
     const args = req.method === "POST" ? await readBody(req) : Object.fromEntries(url.searchParams);
     state.calls.push(name);
+    const handle = typeof args?.handle === "string" ? args.handle.trim().toLowerCase() : null;
+    if (state.missing.includes(name) || (handle !== null && state.missing.includes(`${name}@${handle}`))) return send(res, 404, missingFunction(name));
     const answer = RPC[name] ? RPC[name](args, user) : null;
     return send(res, 200, answer);
   }
 
   if (path.startsWith("/rest/v1/")) {
     const table = path.slice("/rest/v1/".length);
+    // Tour dates live in a table the stub does not have (ADR 0104).
+    if (table === "event_feeds") return send(res, 404, missingTable(table));
     if (table === "profiles" && req.method === "GET") return rows(req, res, matching(Object.values(state.profiles), url));
     if (table === "sites") {
       const found = matching(Object.values(state.sites), url);

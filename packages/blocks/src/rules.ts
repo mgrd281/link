@@ -125,6 +125,29 @@ export const BAR_LABEL_MAX = 16;
  */
 export const SECTION_ACTION_LABEL_MAX = 40;
 
+// ─── Tour dates from ticket providers (ADR 0104) ──────────────────────────────────────────────
+
+/** Ticket providers an events block can take its dates from (ADR 0104). Eventim and Bandsintown are later rows. */
+export const EVENT_FEED_PROVIDERS = ["ticketmaster"] as const;
+export type EventFeedProvider = (typeof EVENT_FEED_PROVIDERS)[number];
+export const isEventFeedProvider = (value: string): value is EventFeedProvider => (EVENT_FEED_PROVIDERS as readonly string[]).includes(value);
+/** Brand names as the providers write them (never translated). */
+export const FEED_PROVIDER_NAMES: Readonly<Record<EventFeedProvider, string>> = { ticketmaster: "Ticketmaster" };
+/** A provider's id of an artist or a show. Mirrored by the SQL check external_id_format. */
+export const EVENT_FEED_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** The artist's name as an events block stores it (`feed.name`, trimmed). */
+export const EVENT_FEED_NAME_MAX = 120;
+/** Synced shows one block can hide (prunedHidden keeps the list within the feed's own items, so this is a backstop). */
+export const EVENT_FEED_HIDDEN_MAX = 100;
+/** A feed's key: "ticketmaster:<artist id>". Tiny and Zod-free, so the dashboard's first load may import it. */
+export const feedKey = (feed: { provider: string; id: string }): string => `${feed.provider}:${feed.id}`;
+/**
+ * Whether any events block names a feed (decides whether the dashboard loads feeds before an events sheet opens).
+ * It takes a structural type, so this file keeps importing nothing from the schemas.
+ */
+export const hasFeedBlock = (blocks: readonly { type: string; feed?: unknown }[]): boolean =>
+  blocks.some((block) => block.type === "events" && block.feed !== undefined);
+
 /**
  * The PDFs of an application page (Laufbahn): /<username>/cv, /<username>/letter and
  * /<username>/application (the letter and the CV in one file), static siblings of the project segment

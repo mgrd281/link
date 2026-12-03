@@ -51,7 +51,8 @@ describe("the caps of the list blocks", () => {
   it("let an events block hold 100 dates and not 101", () => {
     expect(issues(events(MAX_EVENT_DATES))).toEqual([]);
     expect(issues(events(MAX_EVENT_DATES + 1))).toEqual([{ code: "too_big", path: "items" }]);
-    expect(issues(events(0))).toEqual([{ code: "too_small", path: "items" }]);
+    // At least one date without a feed (ADR 0104: a block with a feed may have none of its own).
+    expect(issues(events(0))).toEqual([{ code: "custom", path: "items" }]);
   });
 
   it("let a page hold a full gallery and a full date list", () => {

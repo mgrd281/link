@@ -28,20 +28,20 @@ const RELATED: Record<HelpRelated, { label: string; inApp: boolean }> = {
  * /hilfe: every help article (features/help/articles.ts) in the visitor's language, grouped and
  * searchable. The articles are rendered here, on the server, and handed to the island with plain copies
  * of their words for the search; the island adds only its own words (`help.search.*`). Articles about
- * the statistics follow the counting switch (`siteState()`), and an article about a part that is off
- * in this build (`requires`) is neither listed nor found. Under the list, where to turn when no
+ * the statistics follow the counting switch (`siteState()`), a paragraph about tour dates from
+ * Ticketmaster shows only while they run (ADR 0104), and an article about a part that is off in this
+ * build (`requires`) is neither listed nor found. Under the list, where to turn when no
  * article answers: the contact page and the homepage's questions.
  */
 export async function HelpPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale });
   const state = siteState();
-  const { statistics } = state;
   // The numbers the articles name come from the code that sets them (./numbers.ts).
   const rich = (key: string) => t.rich(key, { ...SITE_NUMBERS, bdi });
   const plain = (key: string) => t.markup(key, { ...SITE_NUMBERS, ...plainTags });
   const articles: HelpCenterArticle[] = HELP_ARTICLES.filter((article) => articleListed(article, state)).map((article) => {
     const base = `help.articles.${article.slug}`;
-    const { summary, body } = articleKeys(article, (t.raw(`${base}.body`) as string[]).length, statistics);
+    const { summary, body } = articleKeys(article, (t.raw(`${base}.body`) as string[]).length, state);
     return {
       slug: article.slug,
       group: article.group,

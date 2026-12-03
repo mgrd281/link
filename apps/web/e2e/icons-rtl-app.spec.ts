@@ -304,6 +304,55 @@ test.describe("directional icons mirror exactly once in Arabic", () => {
     expect(glyphs.some((glyph) => glyph.where.includes(ar.app.publishing.sheet.preview))).toBe(true);
   });
 
+  test("the events sheet with its tour-dates panel: the search's arrows, the synced rows read right to left (ADR 0104)", async ({ page }, info) => {
+    test.setTimeout(150_000);
+    await signUp(page);
+    await page.getByRole("button", { name: ar.app.welcome.skip }).click();
+    await page.waitForURL("**/ar/app");
+    // A block connected to the demo's sample artist, and one to connect from.
+    await page.evaluate(() => {
+      const db = JSON.parse(window.localStorage.getItem("linkyo.demo.v1") ?? "{}") as {
+        session: { accountId: string };
+        sites: Record<string, { page: { blocks: unknown[] } }>;
+        eventFeeds?: Record<string, unknown[]>;
+      };
+      const id = db.session.accountId;
+      const day = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+      const own = { date: day, time: "20:00", city: "Leipzig", venue: "Halle am Fluss", url: "https://tickets.example.com/leipzig", status: "onsale" };
+      const feed = { provider: "ticketmaster", id: "sample-nachtfalter", name: "Nachtfalter" };
+      db.sites[id]?.page.blocks.push(
+        { id: "ev-feed", type: "events", title: "الجولة", visible: true, highlight: false, items: [], feed },
+        { id: "ev-new", type: "events", title: "مواعيد أخرى", visible: true, highlight: false, items: [own] },
+      );
+      db.eventFeeds = { ...db.eventFeeds, [id]: [{ ...feed, url: null, connectedAt: new Date().toISOString() }] };
+      window.localStorage.setItem("linkyo.demo.v1", JSON.stringify(db));
+    });
+    const sheetName = ar.app.edit.editTitle.replace("{type}", ar.dashboard.types.events);
+    const provider = (text: string) => text.replace(/<\/?bdi>/g, "").replace("{provider}", "Ticketmaster");
+
+    // The search: each result's "View on Ticketmaster" carries an outward arrow, mirrored once.
+    await page.goto("/ar/app/editor?edit=ev-new");
+    let sheet = page.getByRole("dialog", { name: sheetName });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("searchbox").fill("Nacht");
+    await sheet.getByRole("button", { name: ar.app.feeds.search, exact: true }).click();
+    await expect(sheet.getByRole("link", { name: new RegExp(provider(ar.app.feeds.openOnProvider)) })).toBeVisible();
+    const glyphs = await expectMirroredOnce(page, "events sheet search", info.project.name);
+    expect(glyphs.some((glyph) => glyph.where.includes(provider(ar.app.feeds.openOnProvider)))).toBe(true);
+
+    // Connected: the synced rows run right to left, the day at the row's start (right), its switch at the end.
+    await page.goto("/ar/app/editor?edit=ev-feed");
+    sheet = page.getByRole("dialog", { name: sheetName });
+    const toggle = sheet.getByRole("switch").first();
+    await expect(toggle).toBeVisible();
+    const row = toggle.locator("xpath=ancestor::li[1]");
+    expect(await row.evaluate((element) => getComputedStyle(element).direction)).toBe("rtl");
+    const day = await row.locator("span").first().boundingBox();
+    const control = await toggle.boundingBox();
+    expect(day && control ? day.x > control.x : false).toBe(true);
+    await expectMirroredOnce(page, "events sheet connected", info.project.name);
+  });
+
   test("the team console's overview (demo)", async ({ page }, info) => {
     test.setTimeout(120_000);
     await signUp(page);

@@ -106,6 +106,18 @@ describe("launch gate (LAUNCH=1)", () => {
     expect(launchMarkers()).toEqual(expect.arrayContaining(reviewMarkers([datenschutz({ publishing: true }), agb({ publishing: true })])));
   });
 
+  it("checks the tour dates section too, whether or not the Ticketmaster key is set (ADR 0104)", () => {
+    const [, privacy, terms] = legalDocs();
+    expect(privacy).toEqual(datenschutz({ statistics: true, publishing: true, tourDates: true }));
+    expect(privacy?.some((block) => block.kind === "h2" && block.id === "ticketmaster")).toBe(true);
+    expect(JSON.stringify(privacy)).toContain("spätestens zwei Tage nach dem Termin");
+    expect(JSON.stringify(terms)).toContain("soweit gesetzlich zulässig");
+    // The section's own note for the lawyer (where Ticketmaster sits and on which basis) keeps a launch build back.
+    expect(reviewMarkers(legalDocs())).toContain(REVIEW.provider);
+    expect(launchMarkers()).toContain(REVIEW.provider);
+    expect(() => assertLiveReady({ payments: undefined, legalReady: true, reviewed: "1", emailTransport: undefined, launch: "1", markers: [REVIEW.provider] })).toThrow(launchMessage);
+  });
+
   it("finds every bracketed text in headings, paragraphs, lists and lines, once each", () => {
     const doc: LegalDoc = [
       { kind: "h2", text: "Titel [a]" },

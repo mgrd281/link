@@ -20,6 +20,7 @@ export const REVIEW = {
   check: "[vom Anwalt zu prüfen]",
   transfer: "[Übermittlungsgrundlage: EU-US Data Privacy Framework / Standardvertragsklauseln – vom Anwalt zu prüfen]",
   dpa: "[vom Anwalt mit dem DPA abzugleichen]",
+  provider: "[Anbieter, Sitz und Übermittlungsgrundlage laut Ticketmaster-Nutzungsbedingungen – vom Anwalt zu prüfen]",
 } as const;
 
 export type LegalBlock =
@@ -123,14 +124,41 @@ function statistik(): LegalBlock[] {
 }
 
 /**
+ * Tour dates from Ticketmaster (ADR 0104), as the code does it: what our server sends Ticketmaster, what it keeps and
+ * for how long. Part of the privacy statement only while the feature runs (TICKETMASTER_API_KEY with real accounts).
+ * Facts to keep in step with features/event-feeds (server/ticketmaster.ts asks with the search term or the artist id
+ * and the key only; limits.ts FEED_SWEEP_DAYS) and 20261207100000_event_feeds.sql (event_feeds_sweep keeps shows dated
+ * yesterday, UTC, so a show leaves at the latest two days after its date; a connection no page names goes after 7 days,
+ * with the account at once; the call counters after 30 days). Ticketmaster is a data source, not a processor.
+ */
+function tourdaten(): LegalBlock[] {
+  return [
+    h2("Tourdaten von Ticketmaster", "ticketmaster"),
+    p(
+      `Creator können ihre Konzert- und Tourtermine von Ticketmaster übernehmen. Dafür fragt unser Server die öffentliche Schnittstelle von Ticketmaster ${REVIEW.provider} nach dem Künstlernamen, den der Creator eingibt, und ruft danach regelmäßig die kommenden Termine dieses Künstlers ab. ` +
+        "An Ticketmaster gehen dabei nur der Suchbegriff oder die Kennung des Künstlers und unser Zugangsschlüssel, keine E-Mail-Adresse, keine IP-Adresse des Creators und nichts über Besucher.",
+    ),
+    p(
+      "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers) und die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link). " +
+        "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin. Trennt der Creator die Verbindung, löschen wir sie nach 7 Tagen; mit dem Konto sofort. " +
+        "Wie oft ein Konto am Tag Ticketmaster abfragt, zählen wir ohne weitere Angaben und löschen die Zahl nach 30 Tagen.",
+    ),
+    p("Besucher einer Creator-Seite laden dabei nichts von Ticketmaster. Erst ein Tipp auf einen Ticket-Link führt zu Ticketmaster; dort gilt deren Datenschutzerklärung."),
+    p(`Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.transfer}`),
+  ];
+}
+
+/**
  * Datenschutzerklärung (Art. 13 DSGVO), including creator pages, the AI provider and the paid service.
  * `statistics`: the cookie-free counting of creator-page visits runs (the server switch), so the text
  * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
- * the text names the published copy it keeps, and for how long.
+ * the text names the published copy it keeps, and for how long. `tourDates`: tour dates from Ticketmaster
+ * run, so the text describes them (#ticketmaster, after the creator pages) and how long they are kept.
  */
 export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
   const publishing = options.publishing === true;
+  const tourDates = options.tourDates === true;
   return [
     h2("Verantwortlicher"),
     lines(COMPANY.name, COMPANY.address, `E-Mail: ${COMPANY.email}`),
@@ -177,6 +205,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
     ),
     p("Rechtswidrige Inhalte auf einer Creator-Seite können Sie uns über den im Impressum beschriebenen Weg melden."),
     ...(counting ? statistik() : []),
+    ...(tourDates ? tourdaten() : []),
 
     h2("KI-Funktionen"),
     p(
@@ -217,6 +246,9 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         ? ["Zählung der Creator-Seiten: Prüfwerte und Tagesschlüssel bis zum Ende des jeweiligen Tages (Europe/Berlin); Tageszahlen je Seite, solange das Konto besteht."]
         : []),
       ...(publishing ? ["Die veröffentlichte Fassung bei „Manuell veröffentlichen“: bis Sie die Funktion ausschalten oder Ihr Konto löschen."] : []),
+      ...(tourDates
+        ? ["Tourdaten von Ticketmaster: kommende Termine bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage."]
+        : []),
       "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),
 
@@ -232,7 +264,9 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
 
 /**
  * Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. `publishing`: manual publishing ships,
- * so the "Übernahme" says that visitors see an applied proposal only once it is published.
+ * so the "Übernahme" says that visitors see an applied proposal only once it is published. § 3's paragraph on dates
+ * from connected services (ADR 0104) stands in every build, whatever `tourDates` says: contract terms are mailed with
+ * every order and must not change for existing customers the day the Ticketmaster key is set.
  */
 export function agb(options: LegalOptions = {}): LegalDoc {
   const publishing = options.publishing === true;
@@ -252,6 +286,10 @@ export function agb(options: LegalOptions = {}): LegalDoc {
 
     h2("§ 3 Linkyo Free"),
     p("Die Grundfunktionen von Linkyo sind kostenlos. Ein KI-Entwurf ist im kostenlosen Konto einmal enthalten."),
+    p(
+      "Übernimmt Linkyo Termine aus verbundenen Diensten (etwa Ticketmaster), zeigen wir sie so, wie der Dienst sie liefert. " +
+        `Für ihre Richtigkeit und Vollständigkeit und für die Verfügbarkeit der Verbindung stehen wir, soweit gesetzlich zulässig, nicht ein. ${REVIEW.check}`,
+    ),
 
     h2("§ 4 Linkyo Pro"),
     list(

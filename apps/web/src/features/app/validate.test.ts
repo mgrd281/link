@@ -180,6 +180,15 @@ describe("validateBlock: the caps of the list blocks (ADR 0096)", () => {
     expect(validateBlock(events(101))).toEqual({ items: "limits.eventsTooMany" });
   });
 
+  it("asks an events block without a connected artist for a show, and not one with an artist (ADR 0104)", () => {
+    expect(validateBlock(events(0))).toEqual({ items: "eventsEmpty" });
+    const connected: BlockOf<"events"> = { ...events(0), feed: { provider: "ticketmaster", id: "K8vZ917abc", name: "Nachtfalter" } };
+    expect(validateBlock(connected)).toBeNull();
+    expect(validateBlock({ ...connected, items: events(1).items })).toBeNull();
+    // A full list with an artist: still the cap's own words.
+    expect(validateBlock({ ...connected, items: events(101).items })).toEqual({ items: "limits.eventsTooMany" });
+  });
+
   it("still asks for at least one photo and a picture in every slot", () => {
     expect(validateBlock(gallery(0))?.images).toBe("atLeastOne");
     const blank = gallery(51);

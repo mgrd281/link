@@ -17,7 +17,9 @@ import { describe, expect, it } from "vitest";
  *     (prose in `src/features/legal/texts.ts` may name it, and the checkout policy in `src/lib/csp.ts`);
  *  5. a NEXT_PUBLIC_ variable is named like a secret (SECRET, or KEY other than a publishable key and
  *     the existing NEXT_PUBLIC_SUPABASE_ANON_KEY fallback);
- *  6. a "use client" file reads a server secret.
+ *  6. a "use client" file reads a server secret;
+ *  7. any file names a public (NEXT_PUBLIC_) Ticketmaster variable: the key and its base address are server-only
+ *     (ADR 0104), so no build may ever inline them into a browser bundle.
  * With `verbatimModuleSyntax`, only `import type` / `export type … from` is erased; an import whose
  * names are all marked `type` inside the braces still loads the module, so it counts as a value import.
  */
@@ -38,7 +40,9 @@ const WEB = path.resolve(import.meta.dirname, "../..");
 const SELF = "src/lib/static-guard.test.ts";
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const SKIP = new Set(["node_modules", ".next", "dist", "test-results", "playwright-report", ".turbo"]);
-const SECRETS = ["ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "SUPABASE_SECRET_KEY", "SCW_SECRET_KEY", "MAINTENANCE_SECRET", "CRON_SECRET"];
+const SECRETS = ["ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "SUPABASE_SECRET_KEY", "SCW_SECRET_KEY", "MAINTENANCE_SECRET", "CRON_SECRET", "TICKETMASTER_API_KEY"];
+/** Rule 7: a public variable for the ticket provider (the name is split so this file does not match itself). */
+const PUBLIC_TICKETMASTER = ["NEXT_PUBLIC", "TICKETMASTER"].join("_");
 
 function walk(root: string, dir: string, out: SourceFile[]): void {
   let entries;
@@ -121,6 +125,7 @@ function check(files: SourceFile[]): Violation[] {
       }
     }
     if (client) for (const secret of SECRETS) if (new RegExp(`\\b${secret}\\b`).test(text)) add(6, file, secret);
+    if (text.includes(PUBLIC_TICKETMASTER)) add(7, file, "public Ticketmaster variable");
   }
   return violations;
 }
@@ -132,6 +137,26 @@ describe("static guard", () => {
     expect(files.some((file) => file.path === "src/lib/supabase/config.ts")).toBe(true);
     expect(files.some((file) => file.path.startsWith("../../packages/blocks/src/"))).toBe(true);
     expect(check(files)).toEqual([]);
+  });
+
+  it("names no public Ticketmaster variable in the build, CI and deployment files either", () => {
+    const repo = path.resolve(WEB, "../..");
+    const workflows = path.join(repo, ".github/workflows");
+    let ci: string[] = [];
+    try {
+      ci = readdirSync(workflows).map((name) => path.join(".github/workflows", name));
+    } catch {
+      // No workflows in this checkout.
+    }
+    for (const file of [".env.example", "turbo.json", "apps/web/vercel.json", "apps/web/next.config.ts", ...ci]) {
+      let text = "";
+      try {
+        text = readFileSync(path.join(repo, file), "utf8");
+      } catch {
+        continue;
+      }
+      expect(text.includes(PUBLIC_TICKETMASTER), file).toBe(false);
+    }
   });
 
   it("fires on every rule (seeded counter-examples in a temp dir)", async () => {
@@ -179,6 +204,8 @@ describe("static guard", () => {
       // 6 · secrets in client files
       await seed("src/features/app/leak.tsx", `"use client";\n${SECRETS.map((name, i) => `export const s${i} = process.env.${name};`).join("\n")}\n`);
       await seed("src/app/api/z/route.ts", "export const key = process.env.STRIPE_SECRET_KEY;\n");
+      // 7 · a public Ticketmaster variable, anywhere
+      await seed("src/lib/tickets.ts", `export const base = process.env.${["NEXT_PUBLIC", "TICKETMASTER", "API_BASE"].join("_")};\n`);
 
       const found = check(collect(root, false))
         .map((violation) => `${violation.rule} ${violation.file} ${violation.detail}`)
@@ -198,6 +225,7 @@ describe("static guard", () => {
           "5 src/lib/config.ts NEXT_PUBLIC_STRIPE_SECRET_KEY",
           "5 src/lib/config.ts NEXT_PUBLIC_WEBHOOK_SECRET",
           ...SECRETS.map((name) => `6 src/features/app/leak.tsx ${name}`),
+          "7 src/lib/tickets.ts public Ticketmaster variable",
         ].sort(),
       );
     } finally {

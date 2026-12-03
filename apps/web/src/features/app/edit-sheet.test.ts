@@ -14,7 +14,7 @@ vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push
 vi.mock("./site-context", () => ({ useSite: () => ({ doc: { blocks: [] }, site: {} }) }));
 
 import type { BlockEditor } from "./block-editor";
-import { useShowRules } from "./edit-sheet";
+import { showProblems, useShowRules } from "./edit-sheet";
 
 // Past events leave the page by themselves (ADR 0097). A save that changes the page and leaves an events block without
 // an upcoming show says so in a neutral toast, which never says "saved": a real account's sync confirms that later,
@@ -116,5 +116,61 @@ describe("useShowRules after a save of an events block", () => {
     const words = [de, en, ar].map((messages) => messages.app.fields.savedAllPast);
     expect(words[2]).toBe("انتهت كل العروض، لذلك لا تظهر الكتلة في صفحتك الآن.");
     for (const text of words) expect(text).not.toMatch(/gespeichert|saved|حُفظ|حفظ|محفوظ/i);
+  });
+});
+
+describe("useShowRules with a connected artist (ADR 0104)", () => {
+  const feed = { provider: "ticketmaster", id: "K8vZ917abc", name: "Nachtfalter" } as const;
+  const blank: Show = { date: "", city: "", venue: "", url: "", status: "onsale" };
+  const connected = (items: Show[]): BlockOf<"events"> => ({ ...events([]), feed, items });
+  const saved = (editor: BlockEditor<Block>): unknown => vi.mocked(editor.save).mock.calls[0]?.[0];
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    toast.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("saves a block whose only own row is blank without that row", () => {
+    const editor = editorFor(connected([blank]), { dirty: true });
+    expect(withRules(editor, true).save()).toBe(true);
+    expect(saved(editor)).toEqual(connected([]));
+    // The artist's shows fill the block: no "all shows are over".
+    expect(toast).not.toHaveBeenCalled();
+    expect(showProblems(connected([blank]))).toBeNull();
+  });
+
+  it("leaves out the blank rows and keeps the others", () => {
+    const editor = editorFor(connected([blank, show("2027-07-03"), blank]), { dirty: true });
+    expect(withRules(editor).save()).toBe(true);
+    expect(saved(editor)).toEqual(connected([show("2027-07-03")]));
+  });
+
+  it("still asks a half-filled row for its date (a city typed, no date)", () => {
+    const half = connected([{ ...blank, city: "Leipzig" }, blank]);
+    const editor = editorFor(half, { dirty: true });
+    expect(withRules(editor).save()).toBe(false);
+    expect(editor.save).not.toHaveBeenCalled();
+    expect(showProblems(half)).toEqual({ "items.0.date": "required" });
+    // After a save was tried, the form shows the half-filled row's problems and none of the blank row's.
+    const shown = withRules({ ...editorFor(half, { dirty: true }), errors: {} }).errors ?? {};
+    expect(shown["items.0.date"]).toBe("required");
+    expect(Object.keys(shown).filter((path) => path.startsWith("items.1."))).toEqual([]);
+  });
+
+  it("keeps today's rules without an artist: a blank row asks for its date and city, and the draft itself is saved", () => {
+    const lone = { ...events([]), items: [blank] };
+    const editor = editorFor(lone, { dirty: true });
+    expect(withRules(editor).save()).toBe(false);
+    expect(editor.save).not.toHaveBeenCalled();
+    expect(showProblems(lone)).toEqual({ "items.0.date": "required", "items.0.city": "required" });
+    const shown = withRules({ ...editorFor(lone, { dirty: true }), errors: {} }).errors ?? {};
+    expect(shown).toMatchObject({ "items.0.date": "required", "items.0.city": "required", "items.0.url": "url" });
+    const draft = events(["2027-07-03"]);
+    const plain = editorFor(draft, { dirty: true });
+    expect(withRules(plain).save()).toBe(true);
+    expect(saved(plain)).toBe(draft);
   });
 });

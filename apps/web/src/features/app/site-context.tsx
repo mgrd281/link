@@ -13,6 +13,7 @@ import { isRtl } from "@/i18n/routing";
 
 import { insertAt } from "./blocks";
 import { enrichTracker } from "./enrich-tracker";
+import { EventFeedsProvider } from "./event-feeds/feed-context";
 import { fetchLinkMetadata, metadataPatch, metadataUrl } from "./metadata";
 import { PublishingProvider } from "./publishing/publishing-context";
 
@@ -205,11 +206,14 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   // is never written over it: the editor starts over from the newer one instead.
   const write = useCallback((doc: SiteDoc): Result => (storeRevision() === revision ? writeDoc(doc) : { ok: true }), [revision]);
   // Publishing (ADR 0098) lives here, inside the creator's own editor: the shell, Settings, the welcome flow and
-  // "View my page" all have it, and the team area's bare EditorProvider for prepared pages does not.
+  // "View my page" all have it, and the team area's bare EditorProvider for prepared pages does not. So do the
+  // connected artists' tour dates (ADR 0104): a prepared page has no account to connect them to.
   return (
     <EditorProvider account={account} site={site} write={write} revision={revision} conflicts={conflicts}>
       <PendingEdits />
-      <PublishingProvider>{children}</PublishingProvider>
+      <PublishingProvider>
+        <EventFeedsProvider>{children}</EventFeedsProvider>
+      </PublishingProvider>
     </EditorProvider>
   );
 }

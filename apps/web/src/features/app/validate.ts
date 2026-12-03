@@ -151,6 +151,8 @@ export function validateBlock(block: Block): FieldErrors | null {
       if (!hasImage(image)) errors[`images.${index}.src`] = "imageRequired";
     });
   }
+  // No show of its own and no connected artist (the schema's check, ADR 0104): what to do about it, in words.
+  if (block.type === "events" && block.feed === undefined && errors.items === "invalid") errors.items = "eventsEmpty";
   if (block.type === "events" && block.items.length > MAX_EVENT_DATES) errors.items = "limits.eventsTooMany";
   portfolioErrors(block, errors, pages.get(block));
   return Object.keys(errors).length > 0 ? errors : null;
