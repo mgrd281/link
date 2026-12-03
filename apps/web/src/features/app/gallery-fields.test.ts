@@ -22,8 +22,9 @@ vi.mock("./site-context", () => ({ useSite: () => ({ doc: { blocks: [] }, site: 
 import { useBlockEditor, type BlockEditor } from "./block-editor";
 import { BlockForm } from "./block-form";
 import { useShowRules } from "./edit-sheet";
-import { appendGalleryPhoto, galleryRoom, runGalleryBatch } from "./gallery-fields";
-import type { PreparedImage } from "./images";
+import { appendGalleryPhoto, GalleryOutcome, galleryRoom, runGalleryBatch, type GalleryBatch } from "./gallery-fields";
+import { ImageError, type PreparedImage } from "./images";
+import { replaceItem } from "./latest-draft";
 import type { FieldErrors } from "./validate";
 
 // ADR 0096: a gallery takes up to 50 photos, many at once. Only the photos that fit are prepared, three at a time;
@@ -85,8 +86,8 @@ function harness(start: Gallery) {
     gates.get(name)?.resolve(prepared(name));
     await flush();
   };
-  const fails = async (name: string) => {
-    gates.get(name)?.reject(new Error("upload"));
+  const fails = async (name: string, error: unknown = new Error("upload")) => {
+    gates.get(name)?.reject(error);
     await flush();
   };
   return { store, prepare, apply, started, applied, ready, fails };
@@ -135,7 +136,7 @@ describe("runGalleryBatch", () => {
     await run.ready("new-3");
     await run.ready("new-0");
     const result = await batch;
-    expect(result).toEqual({ added: 5, skipped: 3, failed: 0, aborted: false, reason: null });
+    expect(result).toEqual({ added: 5, skipped: 3, failed: 0, aborted: false, problem: null });
     // The three that did not fit were never decoded.
     expect(run.started.sort()).toEqual(["new-0", "new-1", "new-2", "new-3", "new-4"]);
     expect(run.store.block.images).toHaveLength(50);
@@ -145,7 +146,7 @@ describe("runGalleryBatch", () => {
   it("prepares nothing for a full gallery and counts the photo as skipped", async () => {
     const run = harness(gallery(50));
     const result = await runGalleryBatch({ files: files(1), room: galleryRoom(run.store.block), prepare: run.prepare, apply: run.apply });
-    expect(result).toEqual({ added: 0, skipped: 1, failed: 0, aborted: false, reason: null });
+    expect(result).toEqual({ added: 0, skipped: 1, failed: 0, aborted: false, problem: null });
     expect(run.started).toEqual([]);
     expect(run.store.block.images).toHaveLength(50);
   });
@@ -173,7 +174,7 @@ describe("runGalleryBatch", () => {
     // Meanwhile four photos came in another way (a second batch in another tab of the form, an undo).
     run.store.block = { ...run.store.block, images: [...run.store.block.images, ...Array.from({ length: 4 }, (_, index) => photo(`other-${String(index)}`))] };
     for (const name of ["new-1", "new-2", "new-3", "new-4"]) await run.ready(name);
-    expect(await batch).toEqual({ added: 1, skipped: 4, failed: 0, aborted: false, reason: null });
+    expect(await batch).toEqual({ added: 1, skipped: 4, failed: 0, aborted: false, problem: null });
     expect(run.store.block.images).toHaveLength(50);
   });
 
@@ -186,7 +187,7 @@ describe("runGalleryBatch", () => {
     await run.ready("new-0");
     await run.ready("new-2");
     await run.ready("new-3");
-    expect(await batch).toEqual({ added: 3, skipped: 0, failed: 1, aborted: false, reason: "decode" });
+    expect(await batch).toEqual({ added: 3, skipped: 0, failed: 1, aborted: false, problem: { failed: 1 } });
     expect(names(run.store.block)).toEqual(["new-0", "new-2", "new-3"]);
     // The progress line counts every photo that is through, failed ones too.
     expect(progress).toEqual([
@@ -195,6 +196,38 @@ describe("runGalleryBatch", () => {
       [3, 4],
       [4, 4],
     ]);
+  });
+
+  it("says why when none of the photos could be added (a PDF picked by mistake)", async () => {
+    const run = harness(gallery(2));
+    const batch = runGalleryBatch({ files: files(1, "brochure"), room: 48, prepare: run.prepare, apply: run.apply });
+    await flush();
+    await run.fails("brochure-0", new ImageError("type"));
+    expect(await batch).toEqual({ added: 0, skipped: 0, failed: 1, aborted: false, problem: { reason: "type" } });
+    // Two that could not be read: the words for one that could not be read.
+    const two = harness(gallery(0));
+    const both = runGalleryBatch({ files: files(2), room: 50, prepare: two.prepare, apply: two.apply });
+    await flush();
+    await two.fails("new-0", new ImageError("decode"));
+    await two.fails("new-1", new ImageError("decode"));
+    expect((await both).problem).toEqual({ reason: "decode" });
+  });
+
+  it("keeps every photo of the batch when a photo is replaced while they land (its upload took seconds)", async () => {
+    const run = harness(gallery(4));
+    // The row of photo 3 was drawn before the batch; its new picture uploads while the batch runs.
+    const shown = run.store.block;
+    const third = shown.images[2];
+    if (!third) throw new Error("no third photo");
+    const batch = runGalleryBatch({ files: files(3), room: galleryRoom(shown), prepare: run.prepare, apply: run.apply });
+    await flush();
+    await run.ready("new-0");
+    // Photo 3's replacement is in: the gallery form puts it on the latest draft (Repeater's `edit`).
+    run.store.block = { ...run.store.block, images: replaceItem(run.store.block.images, third, 2, photo("replaced")) };
+    await run.ready("new-1");
+    await run.ready("new-2");
+    expect((await batch).added).toBe(3);
+    expect(names(run.store.block)).toEqual(["old-0", "old-1", "replaced", "old-3", "new-0", "new-1", "new-2"]);
   });
 
   it("stops once the form is gone: no further photo is prepared and none is applied", async () => {
@@ -357,6 +390,39 @@ describe("the gallery's words", () => {
   it("have the same new keys in every language", () => {
     const keys = ["addPhotos", "photoCount", "photosProgress", "photosAdded", "photosSkipped", "photosFailed", "photosFull", "photosNoAlt", "describePhotos", "photoNoAlt"];
     for (const messages of [de, en, ar]) for (const key of keys) expect(typeof fields(messages)[key], key).toBe("string");
+  });
+});
+
+describe("how an Add photos ended", () => {
+  const outcome = (patch: Partial<GalleryBatch>, locale: keyof typeof FILES = "de") =>
+    renderToStaticMarkup(
+      createElement(NextIntlClientProvider, {
+        locale,
+        messages: FILES[locale],
+        timeZone: "Europe/Berlin",
+        onError: fail,
+        children: createElement(GalleryOutcome, { outcome: { added: 0, skipped: 0, failed: 0, aborted: false, problem: null, ...patch } }),
+      }),
+    );
+  const alerts = (html: string) => [...html.matchAll(/<p role="alert"[^>]*>([^<]*)<\/p>/g)].map((match) => match[1]);
+
+  it("says why when not one photo came through, in the words one picture gets", () => {
+    expect(alerts(outcome({ failed: 1, problem: { reason: "type" } }))).toEqual(["Das ist kein Bild. Wähle ein JPG, PNG oder WebP."]);
+    expect(alerts(outcome({ failed: 2, problem: { reason: "size" } }, "en"))).toEqual([en.app.form.imageErrors.size]);
+    expect(alerts(outcome({ failed: 1, problem: { reason: "type" } }, "ar"))).toEqual([ar.app.form.imageErrors.type]);
+    // Not "try again", which cannot help a PDF.
+    expect(outcome({ failed: 1, problem: { reason: "type" } })).not.toContain("Versuch es noch einmal");
+  });
+
+  it("counts the failed ones when others came through, and says what did not fit", () => {
+    const html = outcome({ added: 3, failed: 1, skipped: 2, problem: { failed: 1 } });
+    expect(html).toContain('<p role="status" class="text-small empty:sr-only">3 Fotos hinzugefügt</p>');
+    expect(alerts(html)).toEqual(["2 Fotos passten nicht mehr in die Galerie (höchstens 50).", "Ein Foto ließ sich nicht hinzufügen. Versuch es noch einmal."]);
+  });
+
+  it("keeps the status on the page, empty, before anything was added (so the words that arrive are read out)", () => {
+    const empty = renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: "de", messages: de, timeZone: "Europe/Berlin", onError: fail, children: createElement(GalleryOutcome, { outcome: null }) }));
+    expect(empty).toBe('<p role="status" class="text-small empty:sr-only"></p>');
   });
 });
 

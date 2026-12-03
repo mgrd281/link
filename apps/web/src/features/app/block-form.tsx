@@ -750,8 +750,9 @@ function EventsFields({
 }) {
   const t = useTranslations("app.fields");
   const format = useFormatter();
-  // "Sorted by date." is read out: its live region is on the page first and the words arrive a frame later (a
-  // region inserted already filled is not reliably announced). It goes quiet once the shows change again.
+  // "Sorted by date." is read out: its live region is on the page with the Sort button, empty, long before the words
+  // arrive a frame after a sort (a region inserted together with its words, or just before them, is not reliably
+  // announced). It goes quiet once the shows change again.
   const [sorted, setSorted] = useState<{ items: readonly Show[]; times: number } | null>(null);
   const [spoken, setSpoken] = useState(0);
   useEffect(() => {
@@ -810,15 +811,15 @@ function EventsFields({
       <TextInput label={t("titleOptional")} hint={t("eventsTitleHint")} value={block.title ?? ""} onValue={(title) => onChange({ ...block, title: title || undefined })} maxLength={80} />
       <FormSection title={t("shows")} description={err("items") ?? t("showCount", { count: items.length, max: MAX_EVENT_DATES })}>
         {items.length >= 2 ? (
-          <Button variant="tinted" size="sm" icon={ArrowDownUp} className="justify-self-start" onClick={sortByDate}>
-            {t("sortByDate")}
-          </Button>
-        ) : null}
-        {sorted ? (
-          <p role="status" className="sr-only">
-            {/* A second sort says it again: the words change by a space no one sees. */}
-            {sortedNow ? `${t("showsSorted")}${sorted.times % 2 === 0 ? "\u00a0" : ""}` : null}
-          </p>
+          <>
+            <Button variant="tinted" size="sm" icon={ArrowDownUp} className="justify-self-start" onClick={sortByDate}>
+              {t("sortByDate")}
+            </Button>
+            <p role="status" className="sr-only">
+              {/* A second sort says it again: the words change by a space no one sees. */}
+              {sorted && sortedNow ? `${t("showsSorted")}${sorted.times % 2 === 0 ? "\u00a0" : ""}` : null}
+            </p>
+          </>
         ) : null}
         <Repeater<Show>
           items={items}

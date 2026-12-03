@@ -122,10 +122,10 @@ numbers [0095](0095-media-kit.md) recorded):
 
 | | before | after | budget |
 |---|---|---|---|
-| page code `/<locale>/p/<slug>` | 34,111 B | 34,221 B (+110 B; the allowance was 160 B) | 35,000 B |
+| page code `/<locale>/p/<slug>` | 34,111 B | 34,226 B (+115 B; the allowance was 160 B) | 35,000 B |
 | page code `/u/<name>` | 32,345 B | 32,456 B (+111 B) | 35,000 B |
 | page code, project and media kit routes | 24,369 / 27,451 / 29,247 / 30,684 B | unchanged | 35,000 B |
-| first load `/<locale>/app` | 330,752 B | 330,776 B (+24 B) | 350,000 B |
+| first load `/<locale>/app` | 330,752 B | 330,779 B (+27 B) | 350,000 B |
 | `/app` routes with Supabase code (demo) | 0 | 0 | 0 |
 | HTML `/de` | 55,079 B | 55,081 B | 60,000 B |
 | largest link preview card | 233,116 B | 233,116 B | 300,000 B |
@@ -136,8 +136,9 @@ numbers [0095](0095-media-kit.md) recorded):
 
 - The gallery and events editors count, "{count} von {max} Fotos" and "{count} von {max} Shows".
 - At the cap, events show the note in place of **Show hinzufügen** (`limitNote`).
-- At the cap, the gallery's **Fotos hinzufügen** stays focusable with `aria-disabled="true"` and `aria-describedby`
-  pointing to the full note, so focus never falls to the body. A show just added takes focus at its date.
+- At the cap, the gallery's **Fotos hinzufügen** and the project form's **Bilder hinzufügen** stay focusable with
+  `aria-disabled="true"` and `aria-describedby` pointing to the full note (the gallery) or the count "6 von 6 Bildern"
+  (the project), so focus never falls to the body. A show just added takes focus at its date.
 
 **Many photos at once.**
 
@@ -147,8 +148,16 @@ numbers [0095](0095-media-kit.md) recorded):
 - Each picture is applied to the latest draft as soon as it and every picture picked before it are ready. A ref that
   ignores renders of drafts the form handed on itself (a `WeakSet`) keeps a late photo from replacing the one before
   it. Without it, 40 picked gave 37 rows in the browser.
+- What the creator changes while a batch runs is put on the latest draft as well, not on the draft the change was
+  drawn from (`latest-draft.ts`). In a list, the `Repeater` hands `onItems` a function besides the new list: it finds
+  the item by identity in the list as it is now (or by what the item became since, for a picture that uploaded for
+  seconds) and changes only that one. The gallery's title and the project form's other fields take the changed fields
+  onto the latest draft (`onLatest`), and the pictures that arrived meanwhile follow. Before, a picture replaced or a
+  title typed while photos landed dropped the photos that had landed since its render.
 - Photos beyond the room left are never prepared. The status says how many were added, alerts say how many did not fit
-  and how many failed, and the ones stored are kept.
+  and how many failed, and the ones stored are kept. When none of the picked photos could be added, the alert says why
+  in the words a single picture gets (`batchProblem`, `app.form.imageErrors.*`): "Das ist kein Bild. …" for a PDF,
+  not "Versuch es noch einmal", which cannot help. The gallery and the project form say it alike.
 - Save waits while a batch runs (`BlockEditor.busy`, `Sheet` `confirm.busy`).
 - A batch starts only once the picker hands back files. Safari before 16.4 fires no `cancel` event when its picker is
   dismissed, so a pick there never answers; "Fotos hinzufügen" and "Bilder hinzufügen" still work after one (the lane
@@ -169,14 +178,23 @@ with **Beschreibungen ergänzen**, which opens the first such photo at its descr
 
 - each item is one toggle row with `aria-expanded`; `aria-controls` is set only while it is open, and its fields are
   mounted only then;
+- below 6 items the rows look as before, but are built like the folded ones: the name, a group with up, down and
+  remove, and the fields in their own group. When a batch takes the list to 6 or more, React keeps the open row's
+  fields, the row whose field has focus stays open (`syncFold`'s `keep`), and a focused name hands focus to the
+  row's toggle;
+- the row's buttons wrap under its toggle where the row is narrow (320 px with the sheet's padding), so the name and
+  the second line keep their width;
 - its second line says what the item is, and a folded item says what it still needs ("Datum und Stadt fehlen");
 - open are the item the creator chose, the one just added, and the first one with a problem at the last failed save,
   whose field takes focus;
-- focus after a removal goes to the next toggle;
+- focus after a removal goes to the next item's toggle (below the fold, its name), then its up or down button, and to
+  the Add button (or, in the gallery, **Fotos hinzufügen**) once the list is empty; never to a Remove, where a second
+  Enter would remove the next item too;
 - without `fold`, the `Repeater`'s markup is byte for byte as before.
 
 **Sort by date.** Events sort by date in the editor (`byDate`): one draft change, "Nach Datum sortiert." in a status
-region, and the open row follows its show.
+region that is on the page with the button (empty until a sort, so the first one is read out), and the open row
+follows its show.
 
 **The Add sheet.**
 
@@ -261,13 +279,18 @@ The `@real` case passed against a build with the local Supabase stack, the lane'
   follow-up for `ImageInput`.
 - **Keyboard on a phone.** The e2e presses Enter on the focused **Fotos hinzufügen** with `locator.press`. Once,
   `keyboard.press` right after `focus()` opened no file chooser in the mobile project; it did not happen again.
-- **Island data.** The island always receives `classes`, which the contract made required. That adds about 300 B of
-  raw flight data to pages whose dates span two months or more, even without a fold.
+- **Island data.** The island receives `fold`, `summary` and `classes` only when its list folds (13 dates or more); a
+  list over two months or more that does not fold sends the months and the rows alone, as before. The contract had
+  made `classes` required, which added about 300 B of flight data to every such page.
 - **Message exclusion.** The whole `!creator.events` namespace is kept out of the client's messages, not only
   `.showAll`.
 - **Long ticket addresses.** A folded row's detail line cuts a long ticket address at its start, so pasted shows can be
   told apart on a phone. `RepeaterFold.detail` returns a ReactNode so that it can wrap the address in a `<bdi>`.
-- **The sort status.** "Nach Datum sortiert." is mounted from the first sort, not before.
+- **The sort status.** Its region is mounted with the **Nach Datum sortieren** button, from two shows, and stays empty
+  until a sort: a region that appears with its words is often not read out.
+- **Rows below the fold.** Below 6 items a list with `fold` keeps today's look (every item open, the same small
+  buttons), but not today's markup: the fields are in their own group and the name can take focus (`tabindex="-1"`),
+  so the fields stay mounted when a batch folds the list. Lists without `fold` keep today's markup.
 - **Closing the Add sheet during "Als Projekt".** §3.4 says a batch goes on after the sheet closes. For a project it
   stops: the project's form was that sheet, and before this change a late `create()` opened a form step that nothing
   belonged to any more. The at most three pictures in flight finish uploading and stay in Storage unreferenced (the
@@ -295,8 +318,8 @@ The `@real` case passed against a build with the local Supabase stack, the lane'
 ## Consequences
 
 - **Budgets.**
-  - `/<locale>/p/<slug>` uses 34,221 of its 35,000 B, leaving 779 B for the next island change.
-  - `/app` is unchanged within 24 B.
+  - `/<locale>/p/<slug>` uses 34,226 of its 35,000 B, leaving 774 B for the next island change.
+  - `/app` is unchanged within 27 B.
   - The input delay with 100 shows is 320 ms at p50 on a 4× slower CPU, which needs a follow-up in the editor.
 - **Reuse.** The `past-events` and `ticketmaster` features reuse the fold, `byDate` and the constants.
 - **Storage.**
@@ -309,7 +332,6 @@ The `@real` case passed against a build with the local Supabase stack, the lane'
   block. The follow-up is removing a single photo.
 - **The demo.** Its gallery pictures are smaller than a real account's (480 px against 1080 px).
 - **Known edges.**
-  - If a batch takes a gallery from 5 to 6 photos or more while the creator is typing a description in an open row,
-    the list folds and the field unmounts.
-  - A batch failure is said only as a count (`photosFailed`), not its reason.
   - The project form shows a batch failure only in its Pictures panel.
+  - A description typed into a gallery photo while its replacement uploads is replaced by the description the photo
+    had when **Foto ersetzen** was pressed (`ImageInput` hands back the picture it was drawn with).

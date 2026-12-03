@@ -72,11 +72,70 @@ describe("a Repeater without fold", () => {
     expect(repeater(names(3), 3)).toBe(legacy(names(3), 3));
     expect(repeater(names(8), 12)).toBe(legacy(names(8), 12));
   });
+});
 
-  it("draws the same markup with a fold while it has fewer items than fold.from", () => {
-    const fold = { from: FOLD_FROM, detail: () => "Sa., 3. Juli 2027", problem: () => "Datum fehlt", attempt: 2 };
-    expect(repeater(names(5), 12, { fold })).toBe(legacy(names(5), 12));
-    expect(repeater(names(1), 12, { fold, limitNote: "Voll." })).toBe(legacy(names(1), 12));
+describe("a Repeater with a fold, below fold.from items", () => {
+  const fold = { from: FOLD_FROM, detail: () => "Sa., 3. Juli 2027", problem: () => "Datum fehlt", attempt: 2 };
+  const markup = repeater(names(5), 12, { fold });
+  const rows = markup.split(/<li\b(?!ne)/).slice(1);
+
+  it("looks as without a fold: every item open in today's row, no toggle, no second line, no problem line", () => {
+    expect(rows).toHaveLength(5);
+    for (const row of rows) expect(row.startsWith(' class="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4"')).toBe(true);
+    expect(markup).not.toContain("aria-expanded");
+    expect(markup).not.toContain("Sa., 3. Juli 2027");
+    expect(markup).not.toContain("Datum fehlt");
+    expect(markup.match(/<input/g)).toHaveLength(5);
+    // The same small up, down and remove, with the same names.
+    expect(markup.match(/aria-label="Stadt 3 nach oben"/g)).toHaveLength(1);
+    expect(markup).toContain('aria-label="Stadt 3 entfernen"');
+    expect(markup).not.toContain("size-icon-button");
+    expect(repeater(names(1), 12, { fold, limitNote: "Voll." })).not.toContain("Voll.");
+  });
+
+  it("keeps each item's fields in one group and its buttons in another, so they stay mounted when the list folds", () => {
+    // The folded rows have the same two groups in the same places: React keeps the fields (and the focus in them).
+    const folded = repeater(names(6), 12, { fold: { from: FOLD_FROM, show: { index: 0, seq: 1 } } });
+    const firstRow = (html: string) => html.split(/<li\b(?!ne)/)[1] ?? "";
+    for (const row of [firstRow(markup), firstRow(folded)]) {
+      expect(row).toMatch(/^[^>]*><div class="flex flex-wrap items-center gap-1">/);
+      expect(row).toContain('<div class="ms-auto flex shrink-0 items-center gap-1">');
+      expect(row).toMatch(/<div id="[^"]+" data-fields="true" class="grid grid-cols-1 gap-4"><div/);
+    }
+  });
+
+  it("lets the row's name take focus (after a removal), with the focus ring", () => {
+    expect(markup.match(/<p data-row-name="true" tabindex="-1" class="[^"]*focus-visible:focus-ring[^"]*">Stadt \d<\/p>/g)).toHaveLength(5);
+  });
+});
+
+describe("a change made in a row", () => {
+  it("reaches the form as a function too, which puts it on the form's latest list (a batch added photos since)", () => {
+    const shown = names(3);
+    const updates: ((item: Item) => void)[] = [];
+    const received: { next: Item[]; edit: (current: readonly Item[]) => Item[] }[] = [];
+    html(
+      h(Repeater<Item>, {
+        ...common,
+        items: shown,
+        max: 0,
+        fold: { from: FOLD_FROM },
+        onItems: (next, edit) => received.push({ next, edit }),
+        render: (item, update) => {
+          updates.push(update);
+          return h("span", null, item.name);
+        },
+      }),
+    );
+    // Item 2 replaced long after this render (its picture uploaded for seconds), while two items arrived.
+    updates[1]?.({ name: "Neu" });
+    const latest = [...shown, { name: "Stadt 4" }, { name: "Stadt 5" }];
+    expect(received[0]?.next.map((item) => item.name)).toEqual(["Stadt 1", "Neu", "Stadt 3"]);
+    expect(received[0]?.edit(latest).map((item) => item.name)).toEqual(["Stadt 1", "Neu", "Stadt 3", "Stadt 4", "Stadt 5"]);
+    // A second change from the same old render finds the item by what it became.
+    updates[1]?.({ name: "Neuer" });
+    const now = received[0]?.edit(latest) ?? [];
+    expect(received[1]?.edit(now).map((item) => item.name)).toEqual(["Stadt 1", "Neuer", "Stadt 3", "Stadt 4", "Stadt 5"]);
   });
 });
 

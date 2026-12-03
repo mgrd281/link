@@ -6,11 +6,12 @@ import { Button, cn, Icon, IconButton, Switch, TextField, type TextFieldProps } 
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject, type TextareaHTMLAttributes } from "react";
 
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
 
 import { ImageError, pickFiles, prepareAndStore, storedImage, type ImageKind } from "./images";
+import { lastOf, moveItem, removeItem, replaceItem } from "./latest-draft";
 import { useMediaOwner } from "./media-owner";
 import { afterRemove, focusAfterRemove, mapOpen, openItems, shiftOpen, syncFold, toggleOpen, type FoldState } from "./repeater-fold";
 
@@ -417,14 +418,49 @@ const noProblem = () => null;
 /** An item's first field: where focus goes when an item opens for the creator to fill in. */
 const FIRST_FIELD = "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)";
 
-/** The controls in a row's header, in their order: the toggle (folded lists only), up, down, remove. */
+/**
+ * The controls in a row's header (lists with a fold): the toggle (folded) or the name (not folded), then up, down
+ * and remove.
+ */
 function rowControls(row: Element | null | undefined) {
-  const buttons = Array.from(row?.firstElementChild?.querySelectorAll<HTMLButtonElement>(":scope > button") ?? []);
+  const header = row?.firstElementChild;
+  const buttons = Array.from(header?.querySelectorAll<HTMLButtonElement>("button") ?? []);
   const [remove, down, up] = buttons.slice(-3).reverse();
-  return { toggle: buttons.length > 3 ? buttons[0] : undefined, up, down, remove };
+  return {
+    toggle: header?.querySelector<HTMLButtonElement>(":scope > button[aria-expanded]") ?? undefined,
+    name: header?.querySelector<HTMLElement>(":scope > [data-row-name]") ?? undefined,
+    up,
+    down,
+    remove,
+  };
 }
 
-const usable = (button: HTMLButtonElement | undefined): button is HTMLButtonElement => button !== undefined && !button.disabled;
+const usable = (element: HTMLElement | undefined): element is HTMLElement => element !== undefined && !element.matches(":disabled");
+
+/** The row that holds focus, and where in it: its fields (`data-fields`), its name, or a control of its header. */
+interface FocusSpot {
+  index: number;
+  on: "fields" | "name" | "header";
+}
+
+/** Where `target`, which just took focus, is among the rows of `list`; null when it is in none. */
+function focusSpot(list: Element, target: Element): FocusSpot | null {
+  const rows = Array.from(list.children);
+  const index = rows.findIndex((row) => row.contains(target));
+  const row = rows[index];
+  if (!row) return null;
+  if (row.querySelector(":scope > [data-fields]")?.contains(target)) return { index, on: "fields" };
+  return { index, on: target.matches("[data-row-name]") ? "name" : "header" };
+}
+
+const sameSpot = (a: FocusSpot | null, b: FocusSpot | null) => a === b || (a !== null && b !== null && a.index === b.index && a.on === b.on);
+
+/**
+ * What an item became when it was changed in its row (each change makes a new object), for every Repeater: a change
+ * made from an older render (a picture that took seconds to upload) still finds its item in the form's latest list.
+ * Keyed by the objects themselves, so nothing outlives them.
+ */
+const successors = new WeakMap<object, object>();
 
 /** Brings a row or field into view without jumping when motion is reduced. */
 function reveal(element: Element) {
@@ -438,12 +474,17 @@ function reveal(element: Element) {
  * `fold` (the gallery and the events editor): from `fold.from` items each item is one toggle row (name, a second
  * line, a problem line while folded) with up, down and remove; only the item the creator opened, the one just
  * added and the first one with a problem at the last failed save show their fields (the others are not mounted).
- * Focus follows the work: after Add the new item's first field, after a removal the next row's toggle (the
- * previous one for the last row), after a move the moved row's arrow, and `fold.show` opens one item at its first
- * field. Below `fold.from` the markup is as without `fold`. `limitNote` is said in place of the Add button once the
- * list is full.
+ * Focus follows the work: after Add the new item's first field, after a removal the next row's toggle (its name
+ * while the list is not folded; the previous row for the last one, `emptyFocus` or Add for none, never a Remove),
+ * after a move the moved row's arrow, and `fold.show` opens one item at its first field. Below `fold.from` the rows
+ * look as without `fold`; their fields sit in one group, so a list that folds around a field being typed in (a
+ * gallery's batch) keeps that item open and the field on the page. `limitNote` is said in place of the Add button
+ * once the list is full.
+ *
+ * Each change also reaches `onItems` as a function of a list (`edit`), which finds the items it touches by what
+ * they were when the change was made: a form whose list grows meanwhile puts it on its latest draft (ADR 0096).
  */
-export function Repeater<T>({
+export function Repeater<T extends object>({
   items,
   onItems,
   render,
@@ -454,9 +495,14 @@ export function Repeater<T>({
   min = 0,
   fold,
   limitNote,
+  emptyFocus,
 }: {
   items: T[];
-  onItems: (items: T[]) => void;
+  /**
+   * The new list, and the same change as a function of a list (`edit`): put on the form's latest draft, it keeps the
+   * items that arrived after this render (a gallery's batch), and finds an item that changed since by what it became.
+   */
+  onItems: (items: T[], edit: (current: readonly T[]) => T[]) => void;
   render: (item: T, update: (item: T) => void, index: number) => ReactNode;
   make: () => T;
   itemLabel: (item: T, index: number) => string;
@@ -466,16 +512,23 @@ export function Repeater<T>({
   fold?: RepeaterFold<T> | undefined;
   /** Said instead of the Add button once `items.length >= max` (and max > 0). */
   limitNote?: string | undefined;
+  /** Takes focus once the last item is removed from a list without its own Add button (the gallery's Add photos). */
+  emptyFocus?: RefObject<HTMLElement | null> | undefined;
 }) {
   const t = useTranslations("app.form");
   const list = useRef<HTMLOListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const focusNext = useRef<FocusRequest | null>(null);
+  const successor = (item: T) => successors.get(item) as T | undefined;
   const attempt = fold?.attempt ?? 0;
   const [state, setState] = useState<FoldState<T>>(() => ({ items, opened: null, added: null, revealed: null, attempt }));
+  // Where focus is in the rows while the list is not folded: when it grows past the fold from outside (a gallery's
+  // batch), the row whose fields hold focus stays open, and its fields stay mounted (the same group in both looks).
+  const [spot, setSpot] = useState<FocusSpot | null>(null);
+  const wasFolded = useRef(false);
   // The list may change from outside (Sort by date) and a failed save may reveal an item: both are taken in while
   // rendering, so the revealed item's fields are on the page when the editor focuses the first field to fix.
-  const synced = fold ? syncFold(state, items, attempt, fold.problem ?? noProblem) : state;
+  const synced = fold ? syncFold(state, items, attempt, fold.problem ?? noProblem, { from: fold.from, focused: spot?.on === "fields" ? spot.index : null }) : state;
   if (synced !== state) setState(synced);
   // The form asks for one item to open at its first field ("Add descriptions"): taken in while rendering too, and
   // focused once its fields are on the page.
@@ -488,6 +541,35 @@ export function Repeater<T>({
   const focusedShow = useRef<number | null>(null);
   const folded = fold !== undefined && items.length >= fold.from;
   const open = fold ? openItems({ count: items.length, from: fold.from, opened: synced.opened, added: synced.added, revealed: synced.revealed }) : null;
+
+  // Lists with a fold follow focus in their rows while they are not folded (nothing to follow once folded).
+  const watching = fold !== undefined;
+  useEffect(() => {
+    const element = list.current;
+    if (!watching || !element) return;
+    const onFocusIn = (event: FocusEvent) => {
+      const next = folded || !(event.target instanceof Element) ? null : focusSpot(element, event.target);
+      setSpot((current) => (sameSpot(current, next) ? current : next));
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      // Focus went elsewhere on the page. (A focused element taken off the page gives no new place: kept.)
+      if (event.relatedTarget instanceof Node && !element.contains(event.relatedTarget)) setSpot(null);
+    };
+    element.addEventListener("focusin", onFocusIn);
+    element.addEventListener("focusout", onFocusOut);
+    return () => {
+      element.removeEventListener("focusin", onFocusIn);
+      element.removeEventListener("focusout", onFocusOut);
+    };
+  }, [watching, folded]);
+
+  // The list folded while focus was on a row's name, which a folded row has not: its toggle takes focus.
+  useEffect(() => {
+    const crossed = folded && !wasFolded.current;
+    wasFolded.current = folded;
+    if (!crossed || spot?.on !== "name" || list.current?.contains(document.activeElement)) return;
+    rowControls(list.current?.children[spot.index]).toggle?.focus();
+  });
 
   // Focus moves once the new list is on the page (lists with a fold only; the others keep today's behaviour).
   useEffect(() => {
@@ -502,7 +584,8 @@ export function Repeater<T>({
       reveal(field);
     } else if (request.kind === "remove") {
       const controls = rowControls(request.index === null ? null : rows?.[request.index]);
-      const target = [controls.toggle, controls.remove, controls.up, controls.down].find(usable) ?? addButton.current;
+      // Never the next row's Remove: a second Enter (or a held one) would remove that item too.
+      const target = [controls.toggle, controls.name, controls.up, controls.down].find(usable) ?? emptyFocus?.current ?? addButton.current;
       target?.focus();
     } else if (request.kind === "move") {
       const controls = rowControls(rows?.[request.index]);
@@ -525,7 +608,13 @@ export function Repeater<T>({
   }, [shown]);
 
   /** A change the list makes itself: its open items move with it, and focus goes where `request` says. */
-  const change = (next: T[], moveOpen: ((open: number | null) => number | null) | null, request: FocusRequest | null, added: number | null = null) => {
+  const change = (
+    next: T[],
+    edit: (current: readonly T[]) => T[],
+    moveOpen: ((open: number | null) => number | null) | null,
+    request: FocusRequest | null,
+    added: number | null = null,
+  ) => {
     if (fold) {
       setState((current) => {
         const moved = moveOpen ? mapOpen(current, moveOpen) : current;
@@ -533,23 +622,33 @@ export function Repeater<T>({
       });
       focusNext.current = request;
     }
-    onItems(next);
+    onItems(next, edit);
   };
   const move = (index: number, delta: number) => {
-    const next = [...items];
-    const [item] = next.splice(index, 1);
+    const item = items[index];
     if (item === undefined) return;
     const to = index + delta;
-    next.splice(to, 0, item);
-    change(next, (current) => shiftOpen(current, index, to), { kind: "move", index: to, arrow: delta < 0 ? "up" : "down" });
-  };
-  const remove = (index: number) =>
     change(
-      items.filter((_, i) => i !== index),
+      moveItem(items, item, index, delta),
+      (current) => moveItem(current, item, index, delta, successor),
+      (current) => shiftOpen(current, index, to),
+      { kind: "move", index: to, arrow: delta < 0 ? "up" : "down" },
+    );
+  };
+  const remove = (index: number) => {
+    const item = items[index];
+    if (item === undefined) return;
+    change(
+      removeItem(items, item, index),
+      (current) => removeItem(current, item, index, successor),
       (current) => afterRemove(current, index),
       { kind: "remove", index: focusAfterRemove(items.length, index) },
     );
-  const add = () => change([...items, make()], null, { kind: "add", index: items.length }, items.length);
+  };
+  const add = () => {
+    const made = make();
+    change([...items, made], (current) => [...current, made], null, { kind: "add", index: items.length }, items.length);
+  };
   const toggle = (index: number, isOpen: boolean) => {
     setState((current) => toggleOpen(current, index, isOpen));
     if (!isOpen) focusNext.current = { kind: "open", index };
@@ -560,8 +659,12 @@ export function Repeater<T>({
       <ol ref={list} className="grid grid-cols-1 gap-3">
         {items.map((item, index) => {
           const name = itemLabel(item, index);
-          const update = (next: T) => onItems(items.map((candidate, i) => (i === index ? next : candidate)));
-          if (!folded) {
+          const update = (next: T) => {
+            const last = lastOf(item, successor);
+            if (next !== last) successors.set(last, next);
+            onItems(replaceItem(items, item, index, next), (current) => replaceItem(current, item, index, next, successor));
+          };
+          if (!fold) {
             return (
               <li key={index} className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4">
                 <div className="flex items-center gap-1">
@@ -583,12 +686,13 @@ export function Repeater<T>({
           }
           const isOpen = open?.has(index) ?? false;
           return (
-            <FoldedRow
+            <FoldRow
               key={index}
+              folded={folded}
               name={name}
-              detail={fold.detail?.(item, index)}
-              thumb={fold.thumb?.(item)}
-              problem={isOpen ? null : (fold.problem?.(index) ?? null)}
+              detail={folded ? fold.detail?.(item, index) : null}
+              thumb={folded ? fold.thumb?.(item) : null}
+              problem={folded && !isOpen ? (fold.problem?.(index) ?? null) : null}
               open={isOpen}
               onToggle={() => toggle(index, isOpen)}
               first={index === 0}
@@ -598,7 +702,7 @@ export function Repeater<T>({
               onRemove={() => remove(index)}
             >
               {isOpen ? render(item, update, index) : null}
-            </FoldedRow>
+            </FoldRow>
           );
         })}
       </ol>
@@ -614,11 +718,15 @@ export function Repeater<T>({
 }
 
 /**
- * One item of a folded list: its name and second line are one toggle button (44 px tall on touch) that opens or
- * folds the item, then up, down and remove. The fields are mounted only while the item is open, and the toggle
- * names them (`aria-controls`) only then.
+ * One item of a list with a fold. Folded, its name and second line are one toggle button (44 px tall on touch) that
+ * opens or folds the item; the fields are mounted only while it is open, and the toggle names them
+ * (`aria-controls`) only then. Not folded (fewer items than `fold.from`), the row looks as without a fold, and its
+ * name can take focus (after a removal). The fields sit in one group in both looks and up, down and remove in
+ * another, so they stay mounted, focus included, when the list folds or unfolds around them. On a narrow row (a
+ * 320 px phone) up, down and remove wrap below the name, which keeps room to be read.
  */
-function FoldedRow({
+function FoldRow({
+  folded,
   name,
   detail,
   thumb,
@@ -632,6 +740,7 @@ function FoldedRow({
   onRemove,
   children,
 }: {
+  folded: boolean;
   name: string;
   detail: ReactNode;
   thumb: ReactNode;
@@ -647,43 +756,52 @@ function FoldedRow({
 }) {
   const t = useTranslations("app.form");
   const id = useId();
+  const size = folded ? undefined : "sm";
   return (
-    <li className={cn("grid grid-cols-1 rounded-lg border border-line bg-surface px-4 py-2", open && "gap-4 pb-4")}>
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={open ? id : undefined}
-          onClick={onToggle}
-          className={cn(
-            "relative -my-1 -ms-2 flex min-h-control-md min-w-0 flex-1 items-center gap-3 rounded-md py-1 ps-2 pe-1 text-start",
-            "before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden",
-            "transition-colors duration-micro ease-standard hover:bg-hover active:bg-pressed focus-visible:focus-ring",
-          )}
-        >
-          {thumb}
-          <span className="grid min-w-0 flex-1 gap-0.5">
-            <span className="truncate text-small font-semibold">{name}</span>
-            {detail ? <span className="truncate text-small font-regular text-fg-secondary">{detail}</span> : null}
-            {problem ? (
-              <span className="flex min-w-0 items-center gap-1 text-small font-regular text-danger-strong">
-                <Icon icon={CircleAlert} size="sm" className="shrink-0" />
-                <span className="truncate">{problem}</span>
-              </span>
-            ) : null}
-          </span>
-          <Icon
-            icon={ChevronDown}
-            size="sm"
-            className={cn("shrink-0 text-fg-tertiary transition-transform duration-standard ease-emphasized motion-reduce:transition-none", open && "rotate-180")}
-          />
-        </button>
-        <IconButton icon={ArrowUp} label={t("moveUp", { name })} disabled={first} onClick={() => onMove(-1)} />
-        <IconButton icon={ArrowDown} label={t("moveDown", { name })} disabled={last} onClick={() => onMove(1)} />
-        <IconButton icon={Trash2} label={t("removeItem", { name })} disabled={!removable} onClick={onRemove} className="text-danger-strong" />
+    <li className={folded ? cn("grid grid-cols-1 rounded-lg border border-line bg-surface px-4 py-2", open && "gap-4 pb-4") : "grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4"}>
+      <div className="flex flex-wrap items-center gap-1">
+        {folded ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? id : undefined}
+            onClick={onToggle}
+            className={cn(
+              "relative -my-1 -ms-2 flex min-h-control-md min-w-0 grow basis-32 items-center gap-3 rounded-md py-1 ps-2 pe-1 text-start",
+              "before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden",
+              "transition-colors duration-micro ease-standard hover:bg-hover active:bg-pressed focus-visible:focus-ring",
+            )}
+          >
+            {thumb}
+            <span className="grid min-w-0 flex-1 gap-0.5">
+              <span className="truncate text-small font-semibold">{name}</span>
+              {detail ? <span className="truncate text-small font-regular text-fg-secondary">{detail}</span> : null}
+              {problem ? (
+                <span className="flex min-w-0 items-center gap-1 text-small font-regular text-danger-strong">
+                  <Icon icon={CircleAlert} size="sm" className="shrink-0" />
+                  <span className="truncate">{problem}</span>
+                </span>
+              ) : null}
+            </span>
+            <Icon
+              icon={ChevronDown}
+              size="sm"
+              className={cn("shrink-0 text-fg-tertiary transition-transform duration-standard ease-emphasized motion-reduce:transition-none", open && "rotate-180")}
+            />
+          </button>
+        ) : (
+          <p data-row-name tabIndex={-1} className="min-w-0 grow basis-32 truncate rounded-xs text-small font-semibold focus-visible:focus-ring">
+            {name}
+          </p>
+        )}
+        <div className="ms-auto flex shrink-0 items-center gap-1">
+          <IconButton icon={ArrowUp} size={size} label={t("moveUp", { name })} disabled={first} onClick={() => onMove(-1)} />
+          <IconButton icon={ArrowDown} size={size} label={t("moveDown", { name })} disabled={last} onClick={() => onMove(1)} />
+          <IconButton icon={Trash2} size={size} label={t("removeItem", { name })} disabled={!removable} onClick={onRemove} className="text-danger-strong" />
+        </div>
       </div>
       {open ? (
-        <div id={id} className="grid grid-cols-1 gap-4">
+        <div id={id} data-fields className="grid grid-cols-1 gap-4">
           {children}
         </div>
       ) : null}

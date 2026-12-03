@@ -30,6 +30,8 @@ import { enterDemoCode } from "./auth";
  *    closing the Add sheet stopping "Als Projekt".
  * 5. axe on the open Edit sheets, folded and unfolded, in en and ar, light and dark.
  * 6. `@measure` (only with MEASURE=1): the live preview's input delay while typing into show 87 (§3.6 of the spec).
+ * 7. Edits while a batch runs (a description typed as the list folds), why a picked file failed, focus after a removal
+ *    (never onto the next Remove), and folded rows at 320 px.
  *
  * Numbers the ADR records are printed as `[long-lists] …` lines.
  */
@@ -516,6 +518,98 @@ test.describe("the events Edit sheet with long lists", () => {
     // The open show followed: Termin 3 (position 11) is now last, and still the only open row.
     expect(await expanded(form)).toEqual([11]);
     await expect(togglesOf(form).nth(11)).toContainText("Termin 3");
+  });
+});
+
+// ─── Edits while a batch runs, and focus after a removal (the lane review) ───────────────────────
+
+test.describe("the rows while photos land, and after a removal", () => {
+  test("typing a description while a batch folds the list keeps the field, its text and its focus", async ({ page }) => {
+    test.setTimeout(120_000);
+    const f = fields("de");
+    const alt = MESSAGES.de.app.form.alt;
+    await countDecodes(page);
+    await signedIn(page, "de");
+    const files = await jpegs(page, 5, { width: 8, height: 8 });
+    await seed(page, [galleryBlock(3)]);
+    const form = await editSheet(page, "de", "g-1", "gallery");
+    await expect(togglesOf(form)).toHaveCount(0);
+    await holdDecodes(page);
+    const chooser = page.waitForEvent("filechooser", { timeout: 15_000 });
+    await form.getByRole("button", { name: f("addPhotos"), exact: true }).click();
+    await (await chooser).setFiles(files);
+    const field = rowsOf(form).nth(1).getByRole("textbox", { name: alt });
+    await field.fill("");
+    await field.pressSequentially("Bühne");
+    await releaseDecodes(page);
+    await expect(form.getByText(f("photoCount", { count: 8, max: 50 }))).toBeVisible();
+    // Folded now: Foto 2 stays open with its field, and the creator types on.
+    await expect(togglesOf(form)).toHaveCount(8);
+    expect(await expanded(form)).toEqual([1]);
+    await expect(field).toBeFocused();
+    await page.keyboard.type(" links");
+    await expect(field).toHaveValue("Bühne links");
+    await visibleButton(form, MESSAGES.de.app.edit.save).click();
+    await expect(form).toBeHidden();
+    await expect.poll(async () => (await storedBlocks(page)).find((block) => block.id === "g-1")?.images?.map((image) => image.alt)).toEqual([
+      "Foto 1",
+      "Bühne links",
+      "Foto 3",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ]);
+  });
+
+  test("a file that is no picture: the alert says why, not to try again", async ({ page }) => {
+    const f = fields("de");
+    await signedIn(page, "de");
+    await seed(page, [galleryBlock(3)]);
+    const form = await editSheet(page, "de", "g-1", "gallery");
+    const chooser = page.waitForEvent("filechooser", { timeout: 15_000 });
+    await form.getByRole("button", { name: f("addPhotos"), exact: true }).click();
+    await (await chooser).setFiles([{ name: "flyer.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") }]);
+    await expect(form.getByRole("alert")).toHaveText(MESSAGES.de.app.form.imageErrors.type);
+    await expect(form.getByText(f("photoCount", { count: 3, max: 50 }))).toBeVisible();
+  });
+
+  test("the last photo removed: focus goes to Fotos hinzufügen", async ({ page }) => {
+    const f = fields("de");
+    await signedIn(page, "de");
+    await seed(page, [galleryBlock(1)]);
+    const form = await editSheet(page, "de", "g-1", "gallery");
+    await rowsOf(form).nth(0).getByRole("button", { name: formWords("de")("removeItem", { name: f("photoN", { n: 1 }) }), exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(rowsOf(form)).toHaveCount(0);
+    await expect(form.getByRole("button", { name: f("addPhotos"), exact: true })).toBeFocused();
+  });
+
+  test("three shows: after a removal focus is on the next show's name, and a second Enter removes nothing", async ({ page }) => {
+    await signedIn(page, "de");
+    await seed(page, [eventsBlock(3)]);
+    const form = await editSheet(page, "de", "ev-1", "events");
+    await rowsOf(form).nth(0).getByRole("button", { name: formWords("de")("removeItem", { name: "Termin 1" }), exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(rowsOf(form)).toHaveCount(2);
+    const name = rowsOf(form).nth(0).locator("[data-row-name]");
+    await expect(name).toBeFocused();
+    await expect(name).toContainText("Termin 2");
+    await page.keyboard.press("Enter");
+    await expect(rowsOf(form)).toHaveCount(2);
+  });
+
+  test("at 320 px a folded row keeps its name readable: the buttons go under it", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await signedIn(page, "de");
+    await seed(page, [eventsBlock(8)]);
+    const form = await editSheet(page, "de", "ev-1", "events");
+    await expect(togglesOf(form)).toHaveCount(8);
+    const widths = await togglesOf(form).evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
+    for (const width of widths) expect(width).toBeGreaterThanOrEqual(200);
+    // Nothing on the page scrolls sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });
 

@@ -127,8 +127,9 @@ test.describe("a pasted ticket link", () => {
 
     const form = eventsForm(page, m);
     await expect(form).toBeVisible();
-    // One show per ticket link, each with its address and nothing else.
-    await expect(form.getByRole("status")).toHaveText(plural("en", "ticketNotice", 2));
+    // One show per ticket link, each with its address and nothing else. (From two shows the form also holds Sort by
+    // date's status region, empty until a sort.)
+    await expect(form.getByRole("status").filter({ hasText: /\S/ })).toHaveText(plural("en", "ticketNotice", 2));
     await expect(form.getByLabel(m.app.fields.tickets)).toHaveCount(2);
     await expect(form.getByLabel(m.app.fields.tickets).nth(1)).toHaveValue("https://www.ticketmaster.de/event/release-night/555");
 

@@ -86,8 +86,9 @@ describe("the events form", () => {
     expect(markup(events(shows(1)), {})).not.toContain("Nach Datum sortieren");
     expect(markup(events(shows(2)), {})).toContain("Nach Datum sortieren");
     expect(markup(events(shows(2)), {}, "ar")).toContain("ترتيب حسب التاريخ");
-    // No status region before anything was sorted: the form's own notice stays the only one.
-    expect(markup(events(shows(2)), {})).not.toContain('role="status"');
+    // Its status region is on the page with the button, empty until a sort, so the first "Sorted" is read out.
+    expect(markup(events(shows(2)), {})).toContain('<p role="status" class="sr-only"></p>');
+    expect(markup(events(shows(1)), {})).not.toContain('role="status"');
   });
 
   it("says the block is full in place of Add show at 100 shows", () => {

@@ -29,6 +29,7 @@ import { ChipsInput } from "./chips-input";
 import { FocalInput } from "./focal-input";
 import { ImageInput, Repeater, SelectField, SwitchRow, TextArea, TextInput, UrlInput, type ImageValue } from "./form";
 import { batchProblem, pickFiles, prepareAll, projectPictureLimit, storedImage, workImageKind, type ImageError, type PreparedImage } from "./images";
+import { onLatest } from "./latest-draft";
 import { useMediaOwner } from "./media-owner";
 import { fetchLinkMetadata, type LinkMetadata } from "./metadata";
 import { useSite } from "./site-context";
@@ -237,8 +238,10 @@ export function ProjectForm({
   const tTypes = useTranslations("dashboard.types");
   const { doc, site, account } = useSite();
   const real = supabaseEnabled;
-  // Kept by the whole form, so a batch goes on while the owner leaves the Pictures panel.
+  // Kept by the whole form, so a batch goes on while the owner leaves the Pictures panel. Every edit of the form goes
+  // through it (`change`): put on the latest draft, it keeps the pictures the batch added after this render.
   const pictureBatch = usePictureBatch({ block, onChange, real, onBusy });
+  const change = pictureBatch.change;
   const word = slugWord(doc.profile.locale);
   const saved = doc.blocks.find((candidate): candidate is Project => candidate.type === "project" && candidate.id === block.id);
   // A save that fails on a field inside a group opens that group, so the field with the error shows.
@@ -250,7 +253,7 @@ export function ProjectForm({
     setShownErrors(errors);
     if (Object.keys(shownErrors).length === 0 && errorGroup) setPanel(errorGroup);
   }
-  const set = (patch: Partial<Project>) => onChange({ ...block, ...patch });
+  const set = (patch: Partial<Project>) => change({ ...block, ...patch });
   const step = nextStep(block);
   const codeShown = CODE_KINDS.has(site.kind as CreatorKind) || block.source !== undefined || block.code !== undefined;
   // A new project whose title gives no address (no Latin letters) asks for one right below the title.
@@ -301,13 +304,13 @@ export function ProjectForm({
       <PanelView title={title} back={`${tEdit("back")}: ${backTo}`} onBack={() => setPanel(panel === "describe" ? "pictures" : null)}>
         {panel === "result" ? <ResultFields block={block} set={set} err={err} /> : null}
         {panel === "story" ? <StoryFields block={block} set={set} /> : null}
-        {panel === "pictures" ? <PictureFields block={block} onChange={onChange} real={real} batch={pictureBatch} onDescribe={() => setPanel("describe")} /> : null}
-        {panel === "describe" ? <DescribeAll block={block} onChange={onChange} onDone={() => setPanel("pictures")} /> : null}
-        {panel === "focus" ? <FocusFields block={block} onChange={onChange} /> : null}
-        {panel === "forRole" ? <ForRoleFields block={block} onChange={onChange} err={err} /> : null}
+        {panel === "pictures" ? <PictureFields block={block} onChange={change} real={real} batch={pictureBatch} onDescribe={() => setPanel("describe")} /> : null}
+        {panel === "describe" ? <DescribeAll block={block} onChange={change} onDone={() => setPanel("pictures")} /> : null}
+        {panel === "focus" ? <FocusFields block={block} onChange={change} /> : null}
+        {panel === "forRole" ? <ForRoleFields block={block} onChange={change} err={err} /> : null}
         {panel === "links" ? <LinkFields block={block} set={set} err={err} /> : null}
-        {panel === "code" ? <CodeFields block={block} onChange={onChange} err={err} /> : null}
-        {panel === "address" ? <AddressFields block={block} onChange={onChange} saved={saved} username={account.username} err={err} /> : null}
+        {panel === "code" ? <CodeFields block={block} onChange={change} err={err} /> : null}
+        {panel === "address" ? <AddressFields block={block} onChange={change} saved={saved} username={account.username} err={err} /> : null}
       </PanelView>
     );
   }
@@ -340,8 +343,8 @@ export function ProjectForm({
           {err("page")}
         </p>
       ) : null}
-      <TextInput data-project-title label={tFields("title")} value={block.title} onValue={(title) => onChange(withTitle(block, title, doc.blocks, word))} maxLength={60} error={err("title")} />
-      {showInlineAddress ? <AddressFields block={block} onChange={onChange} saved={saved} username={account.username} err={err} inline /> : null}
+      <TextInput data-project-title label={tFields("title")} value={block.title} onValue={(title) => change(withTitle(block, title, doc.blocks, word))} maxLength={60} error={err("title")} />
+      {showInlineAddress ? <AddressFields block={block} onChange={change} saved={saved} username={account.username} err={err} inline /> : null}
       <TextArea label={t("sentence")} hint={t("sentenceHint")} value={block.summary} onValue={(summary) => set({ summary: summary.replace(/\n/g, " ") })} max={140} rows={2} count error={err("summary")} />
       <div className="grid grid-cols-1 gap-3">
         <ImageInput
@@ -354,8 +357,9 @@ export function ProjectForm({
           altLabel={t("alt")}
           altHint={t("altHint")}
           onImage={(image) => {
+            // A cover uploads for seconds: it lands on the latest draft, with the pictures a batch added meanwhile.
             const { cover: _cover, ...rest } = block;
-            onChange(image ? { ...rest, cover: image } : rest);
+            change(image ? { ...rest, cover: image } : rest);
           }}
         />
         {/* The picture the cards show: the cover, else the first picture. */}
@@ -534,6 +538,11 @@ function Thumbnail({ image, className, natural = false }: { image: ImageValue; c
 /** An "Add pictures" batch of the project form (ADR 0096): how far it is, and how the last one ended. */
 interface PictureBatch {
   add: () => Promise<void>;
+  /**
+   * An edit of the form, made on the project this render shows, put on the latest draft (`onLatest`): the pictures
+   * the batch added since stay, and so does every field the edit did not touch.
+   */
+  change: (next: Project) => void;
   progress: { done: number; total: number } | null;
   /** What to say about the last batch's failed pictures (`batchProblem`); null when none failed. */
   problem: { reason: ImageError["reason"] } | { failed: number } | null;
@@ -543,20 +552,32 @@ interface PictureBatch {
  * "Add pictures" for a project (ADR 0096), kept by the whole form so it goes on while the owner leaves the Pictures
  * panel. Only the pictures the project still has room for are prepared, three at a time (`prepareAll`), and each one
  * lands on the latest draft as soon as it and every picture picked before it are ready, so what the owner changes
- * meanwhile stays. Save waits (`onBusy`). Failed pictures are counted; the stored ones are kept. The form going
- * (Cancel, the sheet closed, another block) stops the batch: no further picture is prepared and none is applied.
+ * meanwhile stays. The form's own edits go through `change`, which puts them on the latest draft in turn, so an edit
+ * made on an older render (the title typed as a picture arrives, a cover that uploads for seconds) drops no picture.
+ * Save waits (`onBusy`). Failed pictures are counted; the stored ones are kept. The form going (Cancel, the sheet
+ * closed, another block) stops the batch: no further picture is prepared and none is applied.
  */
 function usePictureBatch({ block, onChange, real, onBusy }: { block: Project; onChange: (block: Project) => void; real: boolean; onBusy?: ((busy: boolean) => void) | undefined }): PictureBatch {
   const owner = useMediaOwner();
   // The latest draft and callbacks, for the pictures that arrive after this render (the gallery form's pattern). A
   // render can show a draft this form handed on before its latest one (a picture arrived between that render and its
   // effect): such a draft never takes the place of the latest, or the next picture would drop the one before it.
+  // Taken in before the browser hands over the next event (a layout effect), so an edit never lands on a draft the
+  // form was already past.
   const latest = useRef({ block, onChange, onBusy });
   const handed = useRef<WeakSet<Project> | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const own = handed.current?.has(block) === true;
     latest.current = { block: own ? latest.current.block : block, onChange, onBusy };
   });
+  /** A draft this form hands on: the next picture, and the next edit, build on it, even before the form shows it. */
+  const hand = (next: Project) => {
+    handed.current ??= new WeakSet();
+    handed.current.add(next);
+    latest.current = { ...latest.current, block: next };
+    latest.current.onChange(next);
+  };
+  const change = (next: Project) => hand(onLatest(block, next, latest.current.block, "pictures"));
   const batch = useRef<AbortController | null>(null);
   // A pick whose picker is open: not a batch yet (see `add`).
   const picking = useRef<AbortController | null>(null);
@@ -575,8 +596,8 @@ function usePictureBatch({ block, onChange, real, onBusy }: { block: Project; on
   );
 
   const add = async () => {
-    // Already adding: the button says so (loading) and does nothing.
-    if (batch.current) return;
+    // Full or already adding: the button says so (aria-disabled, loading) and does nothing.
+    if (batch.current || (latest.current.block.pictures?.length ?? 0) >= projectPictureLimit(real)) return;
     const controller = new AbortController();
     // The form went (Cancel, the sheet closed): asked again after every wait.
     const gone = () => controller.signal.aborted;
@@ -599,11 +620,7 @@ function usePictureBatch({ block, onChange, real, onBusy }: { block: Project; on
       onProgress: (done, total) => setProgress({ done, total }),
       onImage: (image) => {
         const next = withPicture(latest.current.block, image, real);
-        if (!next) return;
-        handed.current ??= new WeakSet();
-        handed.current.add(next);
-        latest.current = { ...latest.current, block: next };
-        latest.current.onChange(next);
+        if (next) hand(next);
       },
     });
     if (gone()) return;
@@ -613,7 +630,7 @@ function usePictureBatch({ block, onChange, real, onBusy }: { block: Project; on
     setProblem(batchProblem(result));
   };
 
-  return { add, progress, problem };
+  return { add, change, progress, problem };
 }
 
 function PictureFields({ block, onChange, real, batch, onDescribe }: { block: Project; onChange: (block: Project) => void; real: boolean; batch: PictureBatch; onDescribe: () => void }) {
@@ -624,15 +641,29 @@ function PictureFields({ block, onChange, real, batch, onDescribe }: { block: Pr
   const limit = projectPictureLimit(real);
   const waiting = waitingPictures(block);
   const problem = batch.problem;
+  const full = pictures.length >= limit;
+  const countId = useId();
   return (
     <>
       <p className="text-small font-regular text-fg-secondary">{t("rights")}</p>
       {real ? null : <p className="text-small font-regular text-fg-secondary">{t("demoPictures")}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="tinted" icon={ImagePlus} loading={batch.progress !== null} disabled={pictures.length >= limit} onClick={() => void batch.add()}>
+        {/* Full: the button stays where focus may be (the batch that filled the project started from it), and the
+            count ("6 von 6 Bildern") says why it does nothing. */}
+        <Button
+          type="button"
+          variant="tinted"
+          icon={ImagePlus}
+          loading={batch.progress !== null}
+          aria-disabled={full || undefined}
+          aria-describedby={full ? countId : undefined}
+          onClick={() => void batch.add()}
+        >
           {t("addPictures")}
         </Button>
-        <span className="text-small text-fg-secondary tabular-nums">{t("pictureCount", { count: pictures.length, max: limit })}</span>
+        <span id={countId} className="text-small text-fg-secondary tabular-nums">
+          {t("pictureCount", { count: pictures.length, max: limit })}
+        </span>
       </div>
       {/* Says why Save waits; not read out after every picture. */}
       {batch.progress ? <p className="text-small font-regular text-fg-secondary">{tFields("photosProgress", batch.progress)}</p> : null}

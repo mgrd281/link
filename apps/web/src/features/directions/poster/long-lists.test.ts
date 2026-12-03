@@ -35,6 +35,8 @@ vi.mock("@/i18n/navigation", () => ({
  * children (an array, `{items.map(…)}`) whose keys repeat is recorded, as the browser's React would warn about it.
  */
 const repeatedKeys: string[] = [];
+/** The props each month-tabs island is drawn with: what the page sends to the browser for it. */
+const islandProps: Record<string, unknown>[] = [];
 vi.mock("react/jsx-dev-runtime", async (importOriginal) => {
   const runtime = await importOriginal<typeof JsxDevRuntime>();
   const keyed = (list: readonly unknown[]) => {
@@ -48,6 +50,7 @@ vi.mock("react/jsx-dev-runtime", async (importOriginal) => {
     }
   };
   const jsxDEV: typeof runtime.jsxDEV = (type, props, key, isStatic, ...rest) => {
+    if (typeof type === "function" && type.name === "EventTabsIsland") islandProps.push({ ...(props as Record<string, unknown>) });
     const children = (props as { children?: unknown } | null)?.children;
     // Children written one by one are positions; a list among them, or a list given alone, is keyed.
     if (Array.isArray(children)) for (const list of isStatic ? children.filter(Array.isArray) : [children]) keyed(list as unknown[]);
@@ -107,6 +110,7 @@ const summaries = (markup: string) => [...markup.matchAll(/<summary([^>]*)>(.*?)
 let errors: MockInstance<typeof console.error>;
 beforeEach(() => {
   repeatedKeys.length = 0;
+  islandProps.length = 0;
   errors = vi.spyOn(console, "error");
 });
 afterEach(() => {
@@ -231,6 +235,23 @@ describe("a long date list folds from 13 dates (ADR 0096)", () => {
     expect(island).toMatch(/^import type \{ EventsFoldClasses \} from "\.\/events-classes";$/m);
     expect(island).not.toMatch(/^import (?!type )[^;]*from "\.\/events-(?:classes|fold)";$/m);
     expect([...island.matchAll(/\bt\("([^"]+)"/g)].map((match) => match[1]).sort()).toEqual(["allDates", "filterMonths"]);
+  });
+
+  it("sends the island the fold's classes and summary only when its list folds (ADR 0094's island diet)", () => {
+    // Twelve dates over two months: tabs, no fold, so nothing of the fold goes to the browser.
+    tabs(dates(12, "2027-03-25"));
+    expect(islandProps).toHaveLength(1);
+    expect(Object.keys(islandProps[0] ?? {}).sort()).toEqual(["months", "rows"]);
+    // A hundred: the fold, its summary and its classes.
+    islandProps.length = 0;
+    tabs(dates(MAX_EVENT_DATES, "2027-01-03", 3));
+    expect(islandProps).toHaveLength(1);
+    expect(islandProps[0]).toMatchObject({ fold: { shown: DATES_SHOWN } });
+    expect(Object.keys(islandProps[0] ?? {}).sort()).toEqual(["classes", "fold", "months", "rows", "summary"]);
+    // The dashboard's preview draws every date: no fold there either.
+    islandProps.length = 0;
+    tabs(dates(MAX_EVENT_DATES, "2027-01-03", 3), "de", false);
+    expect(Object.keys(islandProps[0] ?? {}).sort()).toEqual(["months", "rows"]);
   });
 
   it("keys dates by their place: a matinee and an evening show in one city on one day are two rows", () => {

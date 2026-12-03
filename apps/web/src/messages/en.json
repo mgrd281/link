@@ -1810,7 +1810,7 @@
         "divider": "A quiet line between parts of your page.",
         "socials": "Your profiles as icons under your name.",
         "image": "One photo, optionally linked.",
-        "gallery": "Several photos in a swipeable row.",
+        "gallery": "Several photos, as a row or a grid.",
         "video": "A video that plays right on your page.",
         "shorts": "Vertical clips in a row.",
         "music": "A release with all streaming platforms.",

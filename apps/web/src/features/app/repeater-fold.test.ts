@@ -198,6 +198,23 @@ describe("the folded Repeater's state", () => {
     expect(syncFold(failed, shows, 3, noProblem).revealed).toBeNull();
   });
 
+  it("keeps the item whose field has focus open when a batch makes the list fold (3 photos, then 8)", () => {
+    const three = shows.slice(0, 3);
+    const below: FoldState<Show> = { items: three, opened: null, added: null, revealed: null, attempt: 0 };
+    // Focus was in photo 1's description: photo 1 stays open, the others fold.
+    const folded = syncFold(below, shows, 0, noProblem, { from: FOLD_FROM, focused: 0 });
+    expect(folded).toMatchObject({ items: shows, opened: 0 });
+    expect([...openItems({ count: shows.length, from: FOLD_FROM, ...folded })]).toEqual([0]);
+    // Focus elsewhere (or on a row's own buttons, which stay mounted): every row folds, as before.
+    expect(syncFold(below, shows, 0, noProblem, { from: FOLD_FROM, focused: null }).opened).toBeNull();
+    // A list that was folded already, or that stays below the fold, keeps what it had open.
+    const six = { ...start(), items: shows.slice(0, 6), opened: 4 };
+    expect(syncFold(six, shows, 0, noProblem, { from: FOLD_FROM, focused: 1 }).opened).toBe(4);
+    expect(syncFold(below, shows.slice(0, 5), 0, noProblem, { from: FOLD_FROM, focused: 1 }).opened).toBeNull();
+    // An index that is not in the list is never kept open.
+    expect(syncFold(below, shows, 0, noProblem, { from: FOLD_FROM, focused: 12 }).opened).toBeNull();
+  });
+
   it("opens nothing when the failed saves go back (another block's form)", () => {
     const state = { ...start(4), revealed: 2 };
     expect(syncFold(state, shows, 0, () => "Date missing")).toMatchObject({ attempt: 0, revealed: 2 });

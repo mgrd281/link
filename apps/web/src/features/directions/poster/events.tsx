@@ -95,7 +95,11 @@ export function EventTabs({ items, surface, fold = true }: { items: EventItem[];
         <Icon icon={ChevronDown} size="sm" className={eventsFoldChevron} />
       </>
     );
-  if (months.length >= 2) return <EventTabsIsland months={months} rows={rows} fold={shown === null ? null : { shown }} summary={summary} classes={eventsFoldClasses} />;
+  // The fold's words and class lists travel to the island only when it folds: a page whose dates span two months
+  // and fold nowhere carries none of them in its flight data.
+  if (months.length >= 2) {
+    return shown === null ? <EventTabsIsland months={months} rows={rows} /> : <EventTabsIsland months={months} rows={rows} fold={{ shown }} summary={summary} classes={eventsFoldClasses} />;
+  }
   if (shown === null) return <DateList rows={rows} />;
   return (
     <div>

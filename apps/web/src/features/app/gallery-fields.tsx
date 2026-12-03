@@ -5,20 +5,23 @@ import { hasImage, MAX_GALLERY_IMAGES, NO_IMAGE } from "@linkyo/blocks/rules";
 import { Button } from "@linkyo/ui";
 import { ImagePlus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { FormSection, ImageInput, ItemThumb, Repeater, TextInput } from "./form";
-import { galleryImageKind, pickFiles, prepareAll, prepareAndStore, storedImage, type ImageError, type PreparedImage } from "./images";
+import { batchProblem, galleryImageKind, pickFiles, prepareAll, prepareAndStore, storedImage, type PreparedImage } from "./images";
 import { useMediaOwner } from "./media-owner";
 import { FOLD_FROM } from "./repeater-fold";
 
 type Gallery = BlockOf<"gallery">;
 type Photo = Gallery["images"][number];
 
-/** A photo's place after its picture was removed in its row: the form asks for one before the gallery is saved. */
-const noImage: Photo = { src: NO_IMAGE, alt: "" };
+/**
+ * A photo's place after its picture was removed in its row: the form asks for one before the gallery is saved. A new
+ * object each time, so each such place is told apart from the others (an edit finds its item by what it is).
+ */
+const noImage = (): Photo => ({ src: NO_IMAGE, alt: "" });
 
 /** A photo that is there but has no description yet (screen readers skip it; the page shows it as decoration). */
 const waitsForAlt = (image: Photo) => hasImage(image) && image.alt.trim() === "";
@@ -47,8 +50,11 @@ export interface GalleryBatch {
   failed: number;
   /** The form closed before the batch was through: nothing more was applied. */
   aborted: boolean;
-  /** Why the first failed photo failed, in `imageErrors.*` words; null when none failed. */
-  reason: ImageError["reason"] | null;
+  /**
+   * What to say about the failed photos (`batchProblem`): why, when none of the photos could be prepared (one PDF,
+   * a file over 25 MB: trying again cannot help), else how many; null when none failed.
+   */
+  problem: ReturnType<typeof batchProblem>;
 }
 
 /**
@@ -70,7 +76,7 @@ export async function runGalleryBatch(input: {
   const take = files.slice(0, Math.max(0, Math.floor(room)));
   let skipped = files.length - take.length;
   let added = 0;
-  if (take.length === 0) return { added, skipped, failed: 0, aborted: signal?.aborted === true, reason: null };
+  if (take.length === 0) return { added, skipped, failed: 0, aborted: signal?.aborted === true, problem: null };
   // The kind and the owner are `prepare`'s own (the form binds them); the pool only needs the files.
   const result = await prepareAll(take, "photo", null, {
     prepare: (file) => prepare(file),
@@ -82,16 +88,48 @@ export async function runGalleryBatch(input: {
       else skipped += 1;
     },
   });
-  return { added, skipped, failed: result.failed, aborted: result.aborted, reason: result.reason };
+  return { added, skipped, failed: result.failed, aborted: result.aborted, problem: batchProblem(result) };
+}
+
+/**
+ * How the last "Add photos" ended (ADR 0096): a polite status with how many were added (on the page, and in the
+ * accessibility tree, from the start, so the words that arrive at the end are read out; it takes no room while
+ * empty), and alerts for the photos that did not fit and for those that failed. When none of the photos could be
+ * added, the alert says why, in the words one picture gets (`app.form.imageErrors.*`, as the project form and the Add
+ * sheet say it): trying again cannot help a PDF or a file over 25 MB.
+ */
+export function GalleryOutcome({ outcome }: { outcome: GalleryBatch | null }) {
+  const t = useTranslations("app.fields");
+  const tForm = useTranslations("app.form");
+  const problem = outcome?.problem ?? null;
+  return (
+    <>
+      <p role="status" className="text-small empty:sr-only">
+        {outcome && outcome.added > 0 ? t("photosAdded", { count: outcome.added }) : null}
+      </p>
+      {outcome && outcome.skipped > 0 ? (
+        <p role="alert" className="text-small text-danger-strong">
+          {t("photosSkipped", { skipped: outcome.skipped, max: MAX_GALLERY_IMAGES })}
+        </p>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="text-small text-danger-strong">
+          {"reason" in problem ? tForm(`imageErrors.${problem.reason}`) : t("photosFailed", { count: problem.failed })}
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 /**
  * The gallery's form (ADR 0096), alike to a project's pictures (`PictureFields`): the title, then the photos with
  * the rights line, "Add photos" (many at once) and the count. While a batch runs a line says how many are ready
- * and Save waits (`onBusy`); each photo lands on the latest draft as soon as it is ready, so what the creator
- * changes meanwhile stays. At the end a status says how many were added, and alerts say how many did not fit or
- * failed. At 50 photos "Add photos" stays where it is and says why it does nothing. Photos without a description
- * are counted, with a way to the first one. From six photos the list folds into rows with a thumbnail.
+ * and Save waits (`onBusy`); each photo lands on the latest draft as soon as it is ready, and every edit the creator
+ * makes meanwhile is put on the latest draft too (the title, a description, a replaced, moved or removed photo), so
+ * neither drops the other. At the end a status says how many were added, and alerts say how many did not fit or
+ * failed, and why when none came through. At 50 photos "Add photos" stays where it is and says why it does nothing;
+ * it takes focus when the last photo is removed. Photos without a description are counted, with a way to the first
+ * one. From six photos the list folds into rows with a thumbnail.
  */
 export function GalleryFields({
   block,
@@ -114,12 +152,14 @@ export function GalleryFields({
   const fullId = useId();
   const kind = galleryImageKind(supabaseEnabled);
   // The latest draft and callbacks, for the photos that arrive after this render: each lands on what the creator
-  // has now, with the descriptions, moves and removals made during the batch (the `useLinkTitle` pattern). A
-  // render can show a draft this form handed on before its latest one (a photo arrived between that render and
-  // its effect): such a draft never takes the place of the latest, or the photo after it would drop that photo.
+  // has now, with the descriptions, moves and removals made during the batch (the `useLinkTitle` pattern), and each
+  // of the creator's edits is put on it in turn. A render can show a draft this form handed on before its latest one
+  // (a photo arrived between that render and its effect): such a draft never takes the place of the latest, or the
+  // photo after it would drop that photo. Taken in before the browser hands over the next event (a layout effect),
+  // so an edit never lands on a draft the form was already past.
   const latest = useRef({ block, onChange, onBusy });
   const handed = useRef<WeakSet<Gallery> | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const own = handed.current?.has(block) === true;
     latest.current = { block: own ? latest.current.block : block, onChange, onBusy };
   });
@@ -130,6 +170,8 @@ export function GalleryFields({
   const [outcome, setOutcome] = useState<GalleryBatch | null>(null);
   // "Add descriptions": the photo to open at its description, once per press.
   const [describe, setDescribe] = useState<{ index: number; seq: number } | null>(null);
+  // Where focus goes once the last photo is removed (the list has no Add button of its own).
+  const addButton = useRef<HTMLButtonElement>(null);
 
   // The form goes (Cancel, the sheet closed, another block): the batch stops. No further photo is prepared and
   // none is applied; the at most three in flight finish their upload and are dropped.
@@ -205,12 +247,13 @@ export function GalleryFields({
 
   return (
     <>
-      <TextInput label={t("titleOptional")} value={block.title ?? ""} onValue={(title) => emit({ ...block, title: title || undefined })} maxLength={80} />
+      <TextInput label={t("titleOptional")} value={block.title ?? ""} onValue={(title) => emit({ ...latest.current.block, title: title || undefined })} maxLength={80} />
       <FormSection title={t("photos")} description={err("images") ?? t("photosHint", { max: MAX_GALLERY_IMAGES })}>
         <p className="text-small font-regular text-fg-secondary">{tPortfolio("rights")}</p>
         <div className="flex flex-wrap items-center gap-3">
           {/* At 50 the button stays where focus may be, and its description says why it does nothing. */}
           <Button
+            ref={addButton}
             variant="tinted"
             icon={ImagePlus}
             loading={running}
@@ -224,21 +267,7 @@ export function GalleryFields({
         </div>
         {/* Not read out after every photo (that would be noise): the status below says how it ended. */}
         {progress ? <p className="text-small font-regular text-fg-secondary">{t("photosProgress", progress)}</p> : null}
-        {/* On the page (and in the accessibility tree) from the start, so the words that arrive at the end are read
-            out; it takes no room while empty. */}
-        <p role="status" className="text-small empty:sr-only">
-          {outcome && outcome.added > 0 ? t("photosAdded", { count: outcome.added }) : null}
-        </p>
-        {outcome && outcome.skipped > 0 ? (
-          <p role="alert" className="text-small text-danger-strong">
-            {t("photosSkipped", { skipped: outcome.skipped, max: MAX_GALLERY_IMAGES })}
-          </p>
-        ) : null}
-        {outcome && outcome.failed > 0 ? (
-          <p role="alert" className="text-small text-danger-strong">
-            {t("photosFailed", { count: outcome.failed })}
-          </p>
-        ) : null}
+        <GalleryOutcome outcome={outcome} />
         {full ? (
           <p id={fullId} className="text-small font-regular text-fg-secondary">
             {t("photosFull")}
@@ -255,12 +284,14 @@ export function GalleryFields({
           </div>
         ) : null}
         {/* Photos are added only with the button above (max 0: the list has no Add button of its own). A batch
-            opens no row: its photos stay folded. */}
+            opens no row: its photos stay folded. A change in the list is put on the latest draft (`edit`), so the
+            photos a batch added after this render stay. */}
         <Repeater<Photo>
           items={images}
-          onItems={(next) => emit({ ...block, images: next })}
-          make={() => noImage}
+          onItems={(_, edit) => emit({ ...latest.current.block, images: edit(latest.current.block.images) })}
+          make={noImage}
           max={0}
+          emptyFocus={addButton}
           itemLabel={(_, index) => t("photoN", { n: index + 1 })}
           addLabel={t("addPhotos")}
           fold={{
@@ -273,7 +304,7 @@ export function GalleryFields({
             show: describe ?? undefined,
           }}
           render={(image, update, index) => (
-            <ImageInput label={t("photoN", { n: index + 1 })} kind={kind} image={image} onImage={(next) => update(next ?? noImage)} error={err(`images.${String(index)}.src`)} />
+            <ImageInput label={t("photoN", { n: index + 1 })} kind={kind} image={image} onImage={(next) => update(next ?? noImage())} error={err(`images.${String(index)}.src`)} />
           )}
         />
       </FormSection>

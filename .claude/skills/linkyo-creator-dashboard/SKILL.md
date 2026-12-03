@@ -211,18 +211,26 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   only while open, a second line from `detail` (a ReactNode: put an address or a Latin city in a `<bdi>`), a `problem`
   line while folded, `thumb` (`ItemThumb`). Open are the item the creator chose, the one just added and, after a failed
   save, the first one with a problem (`attempt` = `editor.failedSaves`; its field takes focus); `show` opens one item at
-  its first field once per `seq` ("Add descriptions"). Focus after Add, remove and move is the Repeater's in fold lists.
-  Without `fold` the markup is byte for byte the old one.
+  its first field once per `seq` ("Add descriptions"). Focus after Add, remove and move is the Repeater's in fold lists;
+  after a removal it goes to the next item's toggle (or name), then up or down, then `emptyFocus` (the gallery's Add
+  photos) or Add, never to a Remove. Below `FOLD_FROM` a fold list keeps the old look but the folded rows' structure
+  (fields in a `data-fields` group, a focusable `data-row-name`), so a batch that folds the list keeps the focused row
+  open and its field mounted (`syncFold`'s `keep`). Without `fold` the markup is byte for byte the old one.
+- `onItems(next, edit)`: `next` is the list as this render drew it, `edit(current)` makes the same change on the list
+  as it is now (`latest-draft.ts`: the item found by identity, or by what it became since). A form whose list can grow
+  while it is open (a batch) applies `edit` to its latest draft; whole-draft edits go through `onLatest`.
 - At a cap nothing vanishes without a word: `limitNote` stands where Add was (events), or the button stays focusable
-  with `aria-disabled` and `aria-describedby` to the note (the gallery). Counters read "n of max".
+  with `aria-disabled` and `aria-describedby` to the note (the gallery) or the count (the project's pictures). Counters
+  read "n of max".
 - Any pick of several pictures goes through `prepareAll` (`images.ts`): three at a time, results in picked order, never
   rejects; `galleryImageKind` gives 480 px pictures in the demo (so 50 fit its storage), `workImageKind` for projects.
   Its callers: `GalleryFields` (`gallery-fields.tsx`), and the three that moved off `Promise.all`, the Add sheet's
   `store` (`add-sheet.tsx`), the project form's `usePictureBatch` (`project-form.tsx`) and Arbeiten's "from photos"
-  (`work-screen.tsx`). The two forms apply each picture to the latest draft through a ref that ignores renders of
-  drafts the form handed on itself (a `WeakSet`; without it a late picture replaced the one before it); the Add sheet
+  (`work-screen.tsx`). The two forms apply each picture to the latest draft through a ref (synced in a layout effect)
+  that ignores renders of drafts the form handed on itself (a `WeakSet`; without it a late picture replaced the one
+  before it), and put the creator's own changes on that draft too (`edit`, `onLatest`); the Add sheet
   and Arbeiten make one block of what came through. All of them say failures with `batchProblem` (`photosFailed`;
-  `{ reason }` when none came through, for the `imageErrors.*` words). A toast that must outlive a sheet that is
+  `{ reason }` when none came through, for the `imageErrors.*` words; the gallery through `GalleryOutcome`). A toast that must outlive a sheet that is
   opening (an opening sheet clears the toasts already showing) goes through `toastOverSheet` in `work-screen.tsx`.
 - While a batch runs Save waits: the form calls `onBusy` → `BlockEditor.setBusy`; `save()` is false while `busy`, and
   the footer button and the phone's nav-row button show `loading` with `aria-disabled` (`Sheet` `confirm.busy`).
@@ -230,7 +238,7 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   project"); pictures already uploading finish and stay in Storage unreferenced. The Add sheet's gallery or image goes
   on after the sheet closes and is added when ready, its toasts after the close.
 - Events sort by date in the editor (`byDate`, `show-order.ts`): one draft change, "Sorted by date." in a status
-  region, the open row follows its show (`permuteOpen`).
+  region mounted with the button (empty until a sort), the open row follows its show (`permuteOpen`).
 - A form's batch starts only once `pickFiles` hands back files: a picker dismissed without a `cancel` event (Safari
   before 16.4) never answers, and must not leave the button doing nothing. Keep the pick's own controller apart from
   the batch's (`picking` in `gallery-fields.tsx` and `usePictureBatch`), so the form going still stops both.
