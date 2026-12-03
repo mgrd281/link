@@ -64,10 +64,12 @@ page taken when it was last published; the editor keeps saving the working copy 
    - Bearer token; 60 calls a minute per address before Auth is asked, 10 per account after it; 403 from a blocked
      address; a zod body of at most 1 KB, `expected` (1 to 64 characters) required to publish or stop;
    - it runs the RPC as the user and maps the database's refusals to 409 `stale` (with the current `updatedAt` as a
-     hint), `notManual`, `notReady`, `notFound` and `suspended`; 409 `unavailable` without accounts, the flag or the
-     secret key, and for a missing function (`PGRST202`, `42883`); an Auth outage is 503;
-   - a publish or a stop drops the cache of the page, its media kit and every project page of **both** copies; a start
-     drops nothing. Ordinary editor saves still keep the one-minute window.
+     hint), 409 `notManual`, 409 `notReady`, 404 `notFound` and 403 `suspended`; 409 `unavailable` without
+     accounts, the flag or the secret key, and for a missing function (`PGRST202`, `42883`); an Auth outage is 503;
+     an `expected` the database cannot read as a time (`22007`, `22008`) is 422 `invalidBody` (path `expected`);
+   - a publish or a stop drops the cache of the page, its media kit and every project page of **both** copies, once
+     the RPC has succeeded and before its answer's shape is checked (the database may have changed what visitors see
+     even when the answer is odd); a start drops nothing. Ordinary editor saves still keep the one-minute window.
    - Server readers of the release use `readRelease(db, id)` (`features/publishing/server.ts`), the only one. It reads
      the row on its own (never as an embed), answers `none` while the flag is off or when the database has no such
      table (`PGRST200`, `PGRST205`, `42P01`), `unknown` on any other error, and never throws. `projectSlugsOf`
@@ -130,7 +132,8 @@ dated note on `published`) and extends ADR 0095's "settings, not content" to the
 | 4 | `6ef4ed1` | The stores (below) |
 | 5 | `9e8e167`, `3aa7d47` | `consoleSurface()` in the kit; `PublishingProvider`, the button, the panel, the status, the sheet |
 | 6 | `868777d` | Settings, the private preview, Home's panel and offer, on for new accounts |
-| 7 | this one | E2E with axe, the existing specs, this ADR and the documents |
+| 7 | `5659a2b`, `03a7ea6` | E2E with axe, the existing specs, this ADR and the documents |
+| Lane gate | `90548b6`, `8e5cf53`, this one | `SwitchListRow` in its own module; Home's offer and the actions in lazy chunks (Budgets) |
 
 **The stores (slice 4).** The demo store keeps the release with the site in `linkyo.demo.v1`; switching on needs a
 finished welcome flow (`notReady`) and keeps an existing copy, switching off drops it, publishing replaces it, and none
@@ -142,32 +145,47 @@ without the embed and marks publishing unavailable for the session, as does the 
 token, and `readRow` keeps its guarded line. `refreshRelease` runs on focus and when the tab comes back, at most every
 30 s unless forced, and never puts back a copy older than this tab's own publish.
 
-**The dashboard (slices 5 and 6).** The toast's "Ansehen" moves with the `next/navigation` router. A publish control
-that disappears while focused hands focus to the screen's title (`handOffFocus`; `publishReturnTarget` is the checked
-segment on `/app/preview`, else `main h1`). The phone bar has one 44 px slot (`BarSlot`): a save error or an unsaved
-legal notice comes first (nothing can be published then); otherwise, while changes wait, the Publish button, with the
-save status reduced to its words for screen readers. The sheet loads through `next/dynamic` only, stays open only after `failed` or `tooMany`, and Enter on it
-confirms. The welcome flow's `finish()` ends with `startByDefault()`, busy from its start, so Home never offers the
-switch meanwhile; the offer hides while busy and `rememberIntroDone` keeps it gone. `?show=live` is written with
-`replaceState`. `HelpLink` takes a `label`; `SwitchListRow` takes `busy`. While the privacy notice puts the owner's bar
-at the top, a `calc()` scroll padding keeps the notes and a focused control clear of it. The design-tokens rule "never
-`data-console` outside the shell" has one exception, `consoleSurface()`; the team-area guard checks that the team
-console, the design system and the prototypes never pass `console`.
+**The dashboard (slices 5 and 6).** The provider and its actions use `next/navigation`'s path and router, not
+`@/i18n/navigation`, so `site-context.tsx` stays loadable in Node unit tests; the toast's "Ansehen" pushes
+`/${locale}/app/preview?show=live`. A publish control that disappears while focused hands focus to the screen's title
+(`handOffFocus`; `publishReturnTarget` is the checked segment on `/app/preview`, else `main h1`). The phone bar has
+one 44 px slot (`BarSlot`): a save error or an unsaved legal notice comes first (nothing can be published then);
+otherwise, while changes wait, the Publish button, with the save status reduced to its words for screen readers. The
+sheet loads through `next/dynamic` only, stays open only after `failed` or `tooMany`, and Enter on it confirms. The
+welcome flow's `finish()` ends with `startByDefault()`, busy from its start, so Home never offers the switch
+meanwhile; the offer hides while any publishing operation runs, and `rememberIntroDone` (an extra export of
+`publishing-intro.tsx`, also called by Settings' switch) keeps it gone. `?show=live` is written with
+`history.replaceState(null, …)` and read with `useSearchParams`, not `router.replace`, which would fetch the route
+again. `HelpLink` takes a `label` (the Settings link reads `setting.label`); `SwitchListRow` takes `busy` and moved
+into its own module (`settings/switch-list-row.tsx`), so the switch and the media kit's editor no longer import
+Settings › Sichtbarkeit (`boundaries.test.ts`). In the demo, Settings' status line combines the mode's state (only
+while on: there is no public page) with the demo note. On `/app/preview` the paused note and the strip stand in one
+wrapper with `data-console="local"`, which also takes `bg-surface` while the owner's bar waits at the top, so the band
+under the bar is dashboard chrome. While the privacy notice puts the bar at the top, the screen measures it into
+`--owner-bar-h`, and `scroll-padding-top: calc(var(--owner-bar-h) + var(--spacing-2))` keeps the notes and a focused
+control clear of it. The design-tokens rule "never `data-console` outside the shell" has one exception,
+`consoleSurface()`; the team-area guard checks that the team console, the design system and the prototypes never pass
+`console`.
 
-## Budgets (measured 2026-12-03, `apps/web/scripts/check-route-budgets.mjs`)
+## Budgets (measured 2026-12-03 at the lane gate, `apps/web/scripts/check-route-budgets.mjs`)
 
 | Budget | Before (ADR 0095's final gate) | Demo build | Build with real accounts and the flag |
 |---|---|---|---|
-| `/[locale]/app` first load, 350 KB | 330.7 KB (330,697 B) | 335.1 KB | 335.1 KB |
+| `/[locale]/app` first load, 350 KB | 330.7 KB (330,697 B) | 333.3 KB (333,264 B) | 333.3 KB (333,253 B) |
 | `/u/[username]`, `/u/[username]/[project]`, `/u/[username]/media-kit` | 32.3, 24.4, 29.2 KB | unchanged | unchanged |
 | `/[locale]/p/[slug]`, `/[locale]/p/[slug]/[project]`, `/[locale]/p/[slug]/media-kit` | 34.1, 27.5, 30.7 KB | unchanged | unchanged |
-| HTML `/de`, 60 KB | — | 56.2 KB | 56.2 KB |
+| HTML `/de`, 60 KB | — | 55.2 KB | 56.2 KB |
 | Largest link card, 300 KB | — | 233.1 KB | 233.1 KB |
 | Supabase code in a demo `/app` chunk | 0 | 0 | — |
 
-Every budget is met. The dashboard grew by 4.4 KB, 0.6 KB more than the specification's estimate (target ≤ 334.5 KB).
-The specification's remedy, moving the Home offer (`PublishingIntro`) into a lazy chunk, is a source change and is
-left to slice 8.
+Every budget is met. Slice 7's builds put the dashboard at 335.1 KB (335,122 B), 4.4 KB over the base: above the
+specification's target (≤ 334.5 KB) and the build plan's allowance for this feature (3.5 KB, so 334.2 KB). The lane
+gate made two moves before the merge. Home's offer (`PublishingIntro`) loads through `publishing-intro-lazy.tsx`
+(`next/dynamic`, `ssr: false`), and only for an account it could be offered to: the specification's own remedy. What
+the controls do (publish, the switch, the discard's yes and the toasts they end with) left the provider for
+`actions.ts` (`usePublishActions()`), which only the lazy sheet, the lazy offer and Settings' switch import; the
+provider keeps what they share as `ops` (one operation at a time, what is true now, closing the sheet). The first
+load is now 2.6 KB over the base (−1,858 B), within both. `publishing/boundaries.test.ts` holds both edges.
 
 ## Deviations from the specification
 

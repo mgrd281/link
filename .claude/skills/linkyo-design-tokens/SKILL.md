@@ -219,7 +219,9 @@ button), `DataList` (card rows on phones, aligned columns from md), `KpiTile` (i
 change as arrow + signed text + words, optional sparkline), `ChartTable` (the numbers behind a
 chart; replaces `<details>`), `CommandPalette` (⌘K; `useCommandPaletteShortcut`). They take all
 their words as props; the shared wording is in the `ui.*` messages. None of them may carry
-`data-console` (the team area stays teal: `features/design-system/team-area-guard.test.ts`).
+`data-console` (the team area stays teal: `features/design-system/team-area-guard.test.ts`). The one
+opt-in is `consoleSurface()` (ADR 0098): `ConfirmDialog`, the `Toaster` and the dashboard's `Sheet` take
+a `console` prop for surfaces outside the shell's frame, and the team area never passes it.
 
 ## Checks
 
