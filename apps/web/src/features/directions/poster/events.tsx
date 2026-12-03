@@ -31,12 +31,12 @@ function EventRow({ event, surface }: { event: EventItem; surface: string }) {
   const place = event.name ? `${event.city} · ${event.venue}` : event.venue;
   return (
     <EventLink href={soldOut ? null : event.url} className={cn("flex items-center gap-4 rounded-creator-card p-3", surface, !soldOut && pressable)}>
-      <span className="grid size-16 shrink-0 content-center justify-items-center gap-1 rounded-md bg-creator-bg leading-none">
+      <time dateTime={event.date} className="grid size-16 shrink-0 content-center justify-items-center gap-1 rounded-md bg-creator-bg leading-none">
         <span className="font-creator-display text-h2 leading-none" style={displayStyle}>
           {f.date(event.date, { day: "2-digit" })}
         </span>
         <span className="text-caption font-semibold text-creator-fg-muted uppercase">{f.date(event.date, { month: "short" })}</span>
-      </span>
+      </time>
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold", soldOut && "text-creator-fg-muted line-through")}>{event.name ?? event.city}</span>
         <span dir="auto" className={cn(pageSide, "truncate text-small text-creator-fg-muted")}>
@@ -82,6 +82,10 @@ function DateList({ rows, start, className = "grid gap-2" }: { rows: EventRowNod
  * here. The dashboard's preview never folds (`fold={false}`): it is inert, so a fold there could never
  * open, and the show being edited might sit behind it. Rows are keyed by position: a matinee and an
  * evening show in one city share date and city.
+ *
+ * The rows come already trimmed to the shows that have not ended (ADR 0097, `blocksShownNow` in the renderer), so
+ * the tabs are the months of upcoming shows only, and the fold counts those. Each date is a `<time dateTime>`, and
+ * the list, in whichever form, sits in one `<div data-events="">` (no class, a single block child: nothing moves).
  */
 export function EventTabs({ items, surface, fold = true }: { items: EventItem[]; surface: string; fold?: boolean }) {
   const t = useTranslations("creator");
@@ -97,17 +101,24 @@ export function EventTabs({ items, surface, fold = true }: { items: EventItem[];
     );
   // The fold's words and class lists travel to the island only when it folds: a page whose dates span two months
   // and fold nowhere carries none of them in its flight data.
-  if (months.length >= 2) {
-    return shown === null ? <EventTabsIsland months={months} rows={rows} /> : <EventTabsIsland months={months} rows={rows} fold={{ shown }} summary={summary} classes={eventsFoldClasses} />;
-  }
-  if (shown === null) return <DateList rows={rows} />;
-  return (
-    <div>
-      <DateList rows={rows.slice(0, shown)} />
-      <details className={eventsFoldClasses.details}>
-        <summary className={eventsFoldClasses.summary}>{summary}</summary>
-        <DateList rows={rows.slice(shown)} start={shown + 1} className={eventsFoldClasses.rest} />
-      </details>
-    </div>
-  );
+  const list =
+    months.length >= 2 ? (
+      shown === null ? (
+        <EventTabsIsland months={months} rows={rows} />
+      ) : (
+        <EventTabsIsland months={months} rows={rows} fold={{ shown }} summary={summary} classes={eventsFoldClasses} />
+      )
+    ) : shown === null ? (
+      <DateList rows={rows} />
+    ) : (
+      <div>
+        <DateList rows={rows.slice(0, shown)} />
+        <details className={eventsFoldClasses.details}>
+          <summary className={eventsFoldClasses.summary}>{summary}</summary>
+          <DateList rows={rows.slice(shown)} start={shown + 1} className={eventsFoldClasses.rest} />
+        </details>
+      </div>
+    );
+  // One mark around whatever is drawn (ADR 0097): tests and the picture baseline find a page's date list by it.
+  return <div data-events="">{list}</div>;
 }

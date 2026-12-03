@@ -110,6 +110,54 @@ describe("what visitors see", () => {
   });
 });
 
+// Past events leave the page by themselves (ADR 0097). filterPublic's steps, one case each (PLAN §3.2): newsletters
+// first, then blocksShownNow, then the confidential client (above). At NOW (2026-11-22T12:00Z) the show of 2026-11-20
+// has ended (at 2026-11-21T12:00Z); today's, 2026-11-22, has not (until 2026-11-23T12:00Z).
+describe("shows that have ended", () => {
+  type Show = Extract<Block, { type: "events" }>["items"][number];
+  const show = (date: string, city: string): Show => ({ date, city, venue: "Halle", url: `https://tickets.example.com/${city}`, status: "onsale" });
+  const events = (id: string, items: Show[], title?: string): Block => ({ id, type: "events", ...(title ? { title } : {}), items, visible: true, highlight: false });
+  const header = (id: string, action?: { label: string; url: string }): Block => ({ id, type: "header", title: id, ...(action ? { action } : {}), visible: true, highlight: false });
+  const newsletter: Block = { id: "news", type: "newsletter", title: "Newsletter", visible: true, highlight: false };
+  const ids = (blocks: Block[]) => blocks.map((block) => block.id);
+  const ENDED = show("2026-11-20", "Leipzig");
+  const TODAY = show("2026-11-22", "Wien");
+
+  it("leave an events block, and an events block with none upcoming is gone", () => {
+    const { blocks } = filterPublic(page([events("tour", [ENDED, TODAY, show("2026-12-01", "Graz")], "Shows"), events("past", [ENDED], "Earlier"), link("site")]), NOW);
+    expect(ids(blocks)).toEqual(["tour", "site"]);
+    const [tour] = blocks;
+    expect(tour?.type === "events" && tour.items.map((item) => item.city)).toEqual(["Wien", "Graz"]);
+  });
+
+  it("take the section title with them when the section held nothing else, and nothing more", () => {
+    const blocks = [header("tour"), events("dates", [ENDED]), header("more"), events("next", [ENDED]), link("site")];
+    expect(ids(filterPublic(page(blocks), NOW).blocks)).toEqual(["more", "site"]);
+  });
+
+  it("leave a section title with an action of its own: its title and its button stay", () => {
+    const action = { label: "All dates", url: "https://tickets.example.com/mila" };
+    expect(ids(filterPublic(page([header("tour", action), events("dates", [ENDED])]), NOW).blocks)).toEqual(["tour"]);
+    // An action without words is no action: nothing would be drawn under the title.
+    expect(ids(filterPublic(page([header("tour", { label: " ", url: action.url }), events("dates", [ENDED])]), NOW).blocks)).toEqual([]);
+  });
+
+  it("are judged after the newsletter sign-ups went: a title over only those and ended shows goes too", () => {
+    expect(ids(filterPublic(page([header("tour"), newsletter, events("dates", [ENDED])]), NOW).blocks)).toEqual([]);
+    // Anything else visitors still get keeps the title.
+    expect(ids(filterPublic(page([header("tour"), newsletter, events("dates", [ENDED]), link("site")]), NOW).blocks)).toEqual(["tour", "site"]);
+  });
+
+  it("are trimmed when the answer of public_page() is read, which SQL never does", () => {
+    const answer = { page: { ...page([]), blocks: [header("tour"), events("dates", [ENDED]), events("next", [ENDED, TODAY], "Shows"), link("site")] } };
+    const found = toPublicPage(answer, NOW);
+    expect(found?.page.blocks.map((block) => block.id)).toEqual(["next", "site"]);
+    expect(JSON.stringify(found)).not.toContain("Leipzig");
+    // Once today's show has ended too, the block goes; the link stays.
+    expect(toPublicPage(answer, new Date("2026-11-23T12:00:00Z"))?.page.blocks.map((block) => block.id)).toEqual(["site"]);
+  });
+});
+
 describe("nothing from another origin (GDPR)", () => {
   const HOSTED = "https://abcd1234.supabase.co";
   const OWN = `${HOSTED}/storage/v1/object/public/media/uid/2026/a.webp`;

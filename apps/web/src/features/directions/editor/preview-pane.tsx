@@ -24,6 +24,7 @@ export function PreviewPane({
   open,
   onClose,
   tone = "light",
+  now,
 }: {
   direction: DirectionId;
   page: Page;
@@ -33,6 +34,11 @@ export function PreviewPane({
   open: boolean;
   onClose: () => void;
   tone?: "light" | "dark";
+  /**
+   * The instant the preview draws the page for (ADR 0097). The prototype dashboards pass the one their route rendered
+   * with, so the server's HTML and the browser's hydration leave out the same ended shows. Default: the current time.
+   */
+  now?: Date | undefined;
 }) {
   const t = useTranslations("dashboard");
   const resolved = useMemo(() => resolveCreatorTheme(theme, { rtlScript: page.profile.locale === "ar" }), [theme, page.profile.locale]);
@@ -74,7 +80,7 @@ export function PreviewPane({
         style={{ transform: "translateZ(0)" }}
       >
         <div className="absolute inset-0 overflow-y-auto overscroll-contain">
-          <DirectionRenderer direction={direction} page={page} theme={resolved} sizes={sizes} preview />
+          <DirectionRenderer direction={direction} page={page} theme={resolved} sizes={sizes} preview now={now} />
         </div>
       </div>
     </aside>

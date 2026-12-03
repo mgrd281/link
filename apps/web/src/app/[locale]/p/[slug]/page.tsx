@@ -95,7 +95,8 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
  */
 export default async function PreviewRoute({ params, searchParams }: Props) {
   const { locale, slug } = await params;
-  // One instant per render: an example's show dates roll to it (ADR 0097), and its documents are dated by it.
+  // One instant per render: an example's show dates roll to it (ADR 0097), the renderer leaves out the shows that ended
+  // by it, and its documents are dated by it.
   const now = new Date();
   const found = previewPage(slug, locale, now);
   if (!found) {
@@ -128,6 +129,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
       <PosterRenderer
         page={page}
         theme={theme}
+        now={now}
         overlay={chrome.overlay}
         dock={chrome.dock}
         projectBase={`/${locale}/p/${slug}`}

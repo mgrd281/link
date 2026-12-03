@@ -58,7 +58,7 @@ async function resolveRoute({ params, searchParams }: RouteProps) {
   const language = locale === "ar" || locale === "en" ? locale : "de";
   const longLists = direction === "poster" && sample === "long-lists";
   // One instant per render: the fictional dates roll to it by whole months (ADR 0097), the long-lists ones too (they
-  // start on 2027-01-03 and would otherwise drain from 2027-01-04).
+  // start on 2027-01-03 and would otherwise drain from 2027-01-04), and the renderer leaves out what ended by it.
   const now = new Date();
   const page = application
     ? sample === "application-no-contact"
@@ -110,16 +110,17 @@ export default async function CreatorPageRoute(props: RouteProps) {
       {/* Safari 26 tints its toolbars from the page background, so the root must match the top of the creator page. */}
       <style>{direction === "poster" ? rootBackground(page.profile, theme) : `html,body{background-color:${theme.palette.bg}}`}</style>
       {portfolio ? (
-        <PosterRenderer page={page} theme={theme} dock={dock} projectBase={portfolio.base} projectSuffix={portfolio.suffix} />
+        <PosterRenderer page={page} theme={theme} dock={dock} projectBase={portfolio.base} projectSuffix={portfolio.suffix} now={now} />
       ) : documents ? (
         <PosterRenderer
           page={page}
           theme={theme}
           dock={dock}
+          now={now}
           documents={await documentsView(page, { base: documents.base, signposted: theme.layout.headings === "signpost", now, asOf: null, publicAddress: null })}
         />
       ) : (
-        <DirectionRenderer direction={direction} page={page} theme={theme} dock={dock} />
+        <DirectionRenderer direction={direction} page={page} theme={theme} dock={dock} now={now} />
       )}
       <Suspense>
         <DirectionToolbar direction={direction} view="page" activeTemplate={theme.template} />

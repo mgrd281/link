@@ -1,4 +1,5 @@
-import { hasImage, isBlockActive, type Block, type BlockOf, type Page, type Profile } from "@linkyo/blocks";
+import { hasImage, type Block, type BlockOf, type Page, type Profile } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import { barLink, coverImage, coverMode, primaryAction } from "@linkyo/blocks/project";
 import { FEATURED_PROJECTS } from "@linkyo/blocks/rules";
 import type { CreatorButtonStyle } from "@linkyo/tokens";
@@ -113,6 +114,7 @@ export function PosterRenderer({
   onOpenProject,
   documents = null,
   verifiedExample = false,
+  now: nowProp,
 }: {
   page: Page;
   theme: ResolvedCreatorTheme;
@@ -138,10 +140,18 @@ export function PosterRenderer({
    * named "Verified mark (example)", not "Verified creator", until the team verifies the creator.
    */
   verifiedExample?: boolean | undefined;
+  /**
+   * The instant the page is drawn for (ADR 0097): a route passes the one it gave its loader, so the sample's rolled
+   * dates and the trimming agree. Default: the current time.
+   */
+  now?: Date | undefined;
 }) {
   const { profile } = page;
-  const now = new Date();
-  const blocks = page.blocks.filter((block) => isBlockActive(block, now));
+  const now = nowProp ?? new Date();
+  // What a visitor sees now: switched-on blocks inside their schedule, shows that have not ended, and no section
+  // title left over a section whose shows all ended (@linkyo/blocks/events). Idempotent, so a page already trimmed
+  // on its way here (filterPublic) comes out the same.
+  const blocks = blocksShownNow(page.blocks, now);
   // A project opened in place: its page stands where the portfolio stood, with the way back as a button.
   const opened = openProject ? blocks.find((block): block is BlockOf<"project"> => block.type === "project" && block.id === openProject.id) : undefined;
   if (openProject && opened) {

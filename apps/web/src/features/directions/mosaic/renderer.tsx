@@ -1,4 +1,5 @@
-import { isBlockActive, type Block, type Page } from "@linkyo/blocks";
+import type { Block, Page } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, CalendarDays, Radio } from "lucide-react";
@@ -51,15 +52,20 @@ export function MosaicRenderer({
   theme,
   sizes = {},
   preview = false,
+  now,
 }: {
   page: Page;
   theme: ResolvedCreatorTheme;
   sizes?: Record<string, TileSize> | undefined;
   preview?: boolean;
+  /** The instant the page is drawn for (ADR 0097); default: the current time. */
+  now?: Date | undefined;
 }) {
   const t = useTranslations("creator");
   const { profile } = page;
-  const blocks = page.blocks.filter((block) => isBlockActive(block));
+  // Switched-on blocks inside their schedule, shows that have not ended (@linkyo/blocks/events): the events tile
+  // lists the first three upcoming shows that are not sold out.
+  const blocks = blocksShownNow(page.blocks, now ?? new Date());
   const isRtl = profile.locale === "ar";
   const socials = blocks.find((block): block is Extract<Block, { type: "socials" }> => block.type === "socials");
 

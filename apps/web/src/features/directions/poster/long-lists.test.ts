@@ -73,8 +73,9 @@ const page = (blocks: Block[], locale: Locale = "de"): Page => ({
   profile: { username: "mila", displayName: "Mila Aurel", bio: "Musik aus Hamburg.", avatar: { src: "sample:mila-hero", alt: "" }, verified: false, locale },
   blocks,
 });
+// Drawn at NOW (ADR 0097): the renderer leaves out shows that have ended, so a fixed clock keeps these dates upcoming.
 const render = (blocks: Block[], config: CreatorThemeConfig, { locale = "de", preview = false }: { locale?: Locale; preview?: boolean } = {}): string =>
-  html(createElement(PosterRenderer, { page: page(blocks, locale), theme: resolveCreatorTheme(config, { rtlScript: locale === "ar" }), preview }), locale);
+  html(createElement(PosterRenderer, { page: page(blocks, locale), theme: resolveCreatorTheme(config, { rtlScript: locale === "ar" }), preview, now: NOW }), locale);
 
 /** `count` dates `step` days apart from `first`, each in its own city. */
 function dates(count: number, first = "2027-03-01", step = 1): EventItem[] {
@@ -165,7 +166,10 @@ describe("a long date list folds from 13 dates (ADR 0096)", () => {
 
   it("draws 12 dates of one month whole, in one list, as before", () => {
     const markup = tabs(dates(12));
-    expect(lists(markup)).toEqual([{ start: null, className: "grid gap-2", rows: 12, at: 0 }]);
+    // The list alone in the events wrapper (ADR 0097: one [data-events] around whatever EventTabs draws).
+    const wrapper = '<div data-events="">';
+    expect(markup.startsWith(wrapper) && markup.endsWith("</div>")).toBe(true);
+    expect(lists(markup)).toEqual([{ start: null, className: "grid gap-2", rows: 12, at: wrapper.length }]);
     expect(markup).not.toContain("<details");
   });
 
@@ -299,7 +303,7 @@ describe("the long-lists sample (?page=long-lists)", () => {
   }
 
   it("draws without a repeated key, with the fold and 50 photos", () => {
-    const markup = html(createElement(PosterRenderer, { page: longListsSample(poster("de"), "de"), theme: resolveCreatorTheme({ template: "nocturne" }) }), "de");
+    const markup = html(createElement(PosterRenderer, { page: longListsSample(poster("de"), "de"), theme: resolveCreatorTheme({ template: "nocturne" }), now: NOW }), "de");
     expect(summaries(markup).map(({ text }) => text)).toEqual(["Alle 100 Termine zeigen"]);
     expect(markup.match(/alt="Foto \d+"/g)).toHaveLength(MAX_GALLERY_IMAGES);
     expect(repeatedKeys).toEqual([]);

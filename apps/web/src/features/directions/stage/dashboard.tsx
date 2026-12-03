@@ -5,6 +5,7 @@ import { creatorTokens } from "@linkyo/tokens";
 import { Badge, Button, cn, Icon, IconButton, icons, Kbd, LogoGlyph, Menu, Switch, toast } from "@linkyo/ui";
 import { ArrowDown, ArrowUp, Command as CommandIcon, Copy, Eye, GripVertical, Plus, Share2, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useMemo } from "react";
 
 import { copyText } from "@/lib/clipboard";
 
@@ -24,8 +25,13 @@ function spark(id: string): number[] {
 /**
  * Direction B — "Stage" dashboard: dark, dense, keyboard-first (Linear-like).
  * Stats at a glance, command bar for adding, compact rows with sparklines.
+ *
+ * `now`: the instant the route rendered with, as an ISO string (ADR 0097). The preview and the row summaries leave out
+ * the shows that ended by then, so the server's HTML and the browser's hydration agree; an open dashboard keeps it until
+ * reloaded (a prototype).
  */
-export function StageDashboard({ initial, profile, pageHref }: { initial: EditorDoc; profile: Page["profile"]; pageHref: string }) {
+export function StageDashboard({ initial, profile, pageHref, now }: { initial: EditorDoc; profile: Page["profile"]; pageHref: string; now: string }) {
+  const at = useMemo(() => new Date(now), [now]);
   const t = useTranslations("dashboard");
   const tTypes = useTranslations("dashboard.types");
   const { editor, doc, dispatch, add, addRef, focusAdd, dragging, previewOpen, setPreviewOpen, label, page, url } = useDashboard(initial, profile);
@@ -160,6 +166,7 @@ export function StageDashboard({ initial, profile, pageHref }: { initial: Editor
                   onDuplicate={() => dispatch({ type: "duplicate", id: block.id })}
                   onRemove={() => editor.remove(block)}
                   onMove={(delta) => editor.moveBy(block.id, delta)}
+                  now={at}
                 />
               )}
             </SortableBlocks>
@@ -175,6 +182,7 @@ export function StageDashboard({ initial, profile, pageHref }: { initial: Editor
         pageHref={pageHref}
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
+        now={at}
       />
       <DropOverlay visible={dragging} />
       <CommandPalette
@@ -201,6 +209,7 @@ function StageRow({
   onDuplicate,
   onRemove,
   onMove,
+  now,
 }: {
   block: Block;
   label: string;
@@ -211,6 +220,7 @@ function StageRow({
   onDuplicate: () => void;
   onRemove: () => void;
   onMove: (delta: number) => void;
+  now: Date;
 }) {
   const t = useTranslations("dashboard");
   const { rowRef, rowStyle, isDragging, handleProps, dndKeyDown } = useSortableRow(block.id);
@@ -248,7 +258,7 @@ function StageRow({
       <div className="grid min-w-0 flex-1">
         <span className={cn("truncate text-small font-medium", !block.visible && "text-fg-secondary line-through")}>{label}</span>
         <span className="truncate text-caption text-fg-tertiary">
-          {[typeLabel, !block.visible ? t("hidden") : blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]))]
+          {[typeLabel, !block.visible ? t("hidden") : blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]), now)]
             .filter(Boolean)
             .join(" · ")}
         </span>

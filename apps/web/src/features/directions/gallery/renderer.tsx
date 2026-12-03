@@ -1,4 +1,5 @@
-import { isBlockActive, type Block, type BlockOf, type Page } from "@linkyo/blocks";
+import type { Block, BlockOf, Page } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, MapPin, Radio } from "lucide-react";
@@ -15,9 +16,21 @@ import { ClickToLoad, NewsletterForm } from "../shared/islands";
  * Direction A — "Gallery": quiet, editorial, typographic.
  * A magazine page for one person: big display name, calm cards, generous whitespace.
  */
-export function GalleryRenderer({ page, theme, preview = false }: { page: Page; theme: ResolvedCreatorTheme; preview?: boolean }) {
+export function GalleryRenderer({
+  page,
+  theme,
+  preview = false,
+  now,
+}: {
+  page: Page;
+  theme: ResolvedCreatorTheme;
+  preview?: boolean;
+  /** The instant the page is drawn for (ADR 0097); default: the current time. */
+  now?: Date | undefined;
+}) {
   const { profile } = page;
-  const blocks = page.blocks.filter((block) => isBlockActive(block));
+  // Switched-on blocks inside their schedule, shows that have not ended (@linkyo/blocks/events).
+  const blocks = blocksShownNow(page.blocks, now ?? new Date());
   const socials = blocks.find((block): block is BlockOf<"socials"> => block.type === "socials");
   const isRtl = profile.locale === "ar";
 

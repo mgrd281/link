@@ -1,4 +1,5 @@
-import { isBlockActive, type Block, type BlockOf, type Page } from "@linkyo/blocks";
+import type { Block, BlockOf, Page } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, Ticket } from "lucide-react";
@@ -23,10 +24,22 @@ const displayStyle = {
  * The creator's photo fills the screen, the name is set like a poster, the newest release and the
  * live status come first. On desktop the photo becomes an ambient, blurred backdrop.
  */
-export function StageRenderer({ page, theme, preview = false }: { page: Page; theme: ResolvedCreatorTheme; preview?: boolean }) {
+export function StageRenderer({
+  page,
+  theme,
+  preview = false,
+  now,
+}: {
+  page: Page;
+  theme: ResolvedCreatorTheme;
+  preview?: boolean;
+  /** The instant the page is drawn for (ADR 0097); default: the current time. */
+  now?: Date | undefined;
+}) {
   const t = useTranslations("creator");
   const { profile } = page;
-  const blocks = page.blocks.filter((block) => isBlockActive(block));
+  // Switched-on blocks inside their schedule, shows that have not ended (@linkyo/blocks/events).
+  const blocks = blocksShownNow(page.blocks, now ?? new Date());
   const socials = blocks.find((block): block is BlockOf<"socials"> => block.type === "socials");
   const isRtl = profile.locale === "ar";
   const hero = profile.hero ?? profile.avatar;

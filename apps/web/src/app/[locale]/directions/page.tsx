@@ -11,6 +11,10 @@ import { DirectionRenderer } from "@/features/directions/direction-renderer";
 import { loadSamplePage } from "@/features/directions/load";
 import { directionTheme, DIRECTIONS, type DirectionId } from "@/features/directions/registry";
 
+// Rendered again at most every five minutes (as the example pages), so the sample's show dates roll and ended shows
+// leave without a deploy (ADR 0097).
+export const revalidate = 300;
+
 export async function generateMetadata({
   params,
 }: {
@@ -30,7 +34,7 @@ async function Snapshot({
 }: {
   direction: DirectionId;
   locale: string;
-  /** The page's one instant: the sample's dates roll to it (ADR 0097). */
+  /** The page's one instant: the sample's dates roll to it and the renderer trims to it (ADR 0097). */
   now: Date;
   template?: CreatorTemplateId;
 }) {
@@ -44,7 +48,7 @@ async function Snapshot({
       inert
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <DirectionRenderer direction={direction} page={page} theme={theme} preview />
+        <DirectionRenderer direction={direction} page={page} theme={theme} preview now={now} />
       </div>
       <div className="from-canvas absolute inset-x-0 bottom-0 h-24 bg-linear-to-t to-transparent" />
     </div>
