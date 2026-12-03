@@ -111,7 +111,8 @@ test.describe("help", () => {
       await page.goto(`/${locale}/hilfe`);
       const search = page.getByRole("searchbox", { name: MESSAGES[locale].help.search.label });
       const articles = page.locator("[data-help-article]");
-      await expect(articles).toHaveCount(13);
+      // Fourteen: "Manuell veröffentlichen" (ADR 0098) is listed wherever the build has manual publishing, as the demo does.
+      await expect(articles).toHaveCount(14);
       await search.fill(BODY_WORDS[locale]);
       await expect(articles).toHaveCount(1);
       await expect(articles.first()).toHaveAttribute("data-help-article", "statistik");
@@ -126,7 +127,7 @@ test.describe("help", () => {
       await expect(empty).toBeVisible();
       await expect(empty.getByRole("link", { name: MESSAGES[locale].help.search.contact })).toHaveAttribute("href", `/${locale}/kontakt`);
       await empty.getByRole("button", { name: MESSAGES[locale].help.search.clear }).click();
-      await expect(articles).toHaveCount(13);
+      await expect(articles).toHaveCount(14);
       await expect(search).toHaveValue("");
     });
   }
@@ -176,7 +177,8 @@ test("/changelog: dated entries, newest first", async ({ page }) => {
   const dates = await page.locator("[data-changelog] time").evaluateAll((times) => times.map((time) => time.getAttribute("datetime") ?? ""));
   expect(dates.length).toBeGreaterThan(4);
   expect([...dates].sort().reverse()).toEqual(dates);
-  await expect(page.locator("[data-changelog] time").first()).toHaveText("25. November 2026");
+  // The newest entry: past show dates leave the page by themselves (ADR 0097, 3 Dec 2026).
+  await expect(page.locator("[data-changelog] time").first()).toHaveText("3. Dezember 2026");
 });
 
 test("search engines find the site pages in every language", async ({ request }) => {

@@ -411,9 +411,11 @@ test.describe("marketing home", () => {
   test("pricing, questions, the last word and the footer", async ({ page }) => {
     const pricing = page.locator("#pricing");
     await expect(pricing.locator("[data-plan]").getByRole("heading", { level: 3 })).toHaveText(["Free", "Pro", "Page service"]);
-    // The Free plan lists what exists today: the app that is still being built is no included feature.
+    // The Free plan lists what exists today: the app that is still being built is no included feature. Manual
+    // publishing is a Free line since ADR 0098, there today in the demo (templates, links, media, publishing,
+    // statistics, imprint).
     const free = pricing.locator('[data-plan="free"]');
-    await expect(free.getByRole("listitem")).toHaveCount(5);
+    await expect(free.getByRole("listitem")).toHaveCount(6);
     await expect(free).not.toContainText(/iOS|coming|soon|in the works/i);
     await expect(pricing.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
     // Pro and the page service are not for sale yet: no button.

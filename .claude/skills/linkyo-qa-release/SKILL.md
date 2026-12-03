@@ -164,7 +164,8 @@ local stack):
 pnpm db:start && pnpm db:reset && pnpm db:test && pnpm db:lint
 cd apps/web && fuser -k "$PORT/tcp"
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local> \
-  NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 npx next build   # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
+  SUPABASE_SECRET_KEY=<local> NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 \
+  npx next build                                     # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
 mkdir -p .mail
 
 # 1. sign-up and sign-in by e-mail code, AI off (Mailpit)
@@ -175,7 +176,7 @@ REAL="E2E_SUPABASE=1 E2E_MOCKS=1 SUPABASE_SECRET_KEY=<local> AI_ENABLED=1 ANTHRO
   ANTHROPIC_BASE_URL=http://127.0.0.1:$MOCK_ANTHROPIC_PORT AI_IP_SALT_SECRET=local-test AI_ENRICH_OFF=1 \
   STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local_test STRIPE_API_HOST=127.0.0.1 \
   STRIPE_API_PORT=$MOCK_STRIPE_PORT STRIPE_API_PROTOCOL=http EMAIL_TRANSPORT=capture EMAIL_CAPTURE_DIR=$PWD/.mail \
-  MAINTENANCE_SECRET=local-maint LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code>"
+  MAINTENANCE_SECRET=local-maint CRON_SECRET=local-cron LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code>"
 env $REAL npx playwright test --grep @real --grep-invert @global --project desktop --project mobile
 env $REAL npx playwright test --grep @global --workers=1 --project desktop   # global state: the AI switch
 ```
@@ -183,6 +184,11 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
 - `<local>` keys come from `db:start` (or `npx supabase status -o env`); they are the CLI's fixed
   development keys. The team-code hash is of a local-only code (CI uses `linkyo-team-local-e2e`),
   never the demo code's: with real accounts the demo code must fail.
+- **The build needs `SUPABASE_SECRET_KEY` too.** `/[locale]/melden` is prerendered while building (`revalidate = 300`)
+  and offers the report form only when `reportsAccepting()` sees the secret key; a build without it serves "not yet"
+  until its first revalidation after 300 s, and `reports-app`'s `@real` footer case fails on both projects. Pass it to
+  `next build` as above. CI's `real-e2e` build step does not set it today, and Turborepo's strict env mode would hide
+  it from `pnpm build` unless `turbo.json` declared it.
 - `@real` specs import `test` from `e2e/real.ts` (a per-test `x-forwarded-for` and mock tag);
   `@global` tests change shared state and run alone with one worker. Use `--workers=2` if the machine
   swaps.
