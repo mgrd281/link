@@ -487,7 +487,8 @@ test.describe("long galleries and date lists on a public page @real", () => {
     // 50 uploads, each with its own path: 50 distinct Storage addresses (ten at a time on the local stack).
     const pictures: { url: string }[] = [];
     for (let batch = 0; batch < 5; batch += 1) pictures.push(...(await Promise.all(Array.from({ length: 10 }, () => seedMedia(id)))));
-    const day = (index: number) => new Date(Date.UTC(2027, 0, 3) + 3 * index * 86_400_000).toISOString().slice(0, 10);
+    // Three days apart from 30 days ahead of the test's own clock: none ends under the test (ADR 0097), so all 100 stay.
+    const day = (index: number) => new Date(Date.now() + (30 + 3 * index) * 86_400_000).toISOString().slice(0, 10);
     const blocks = [
       { id: "g-long", type: "gallery", title: "On the road", visible: true, highlight: false, images: pictures.map(({ url }, index) => ({ src: url, alt: `Photo ${String(index + 1)}` })) },
       {

@@ -64,11 +64,36 @@ async function expectAccessible(page: Page, label: string) {
 const SAMPLE = (locale: Locale, query = "") => `/${locale}/directions/poster?chrome=0&page=long-lists${query}`;
 const GALLERY_TITLE: Record<Locale, string> = { de: "Fotos von der Tour", en: "Photos from the tour", ar: "صور من الجولة" };
 
-/** The month ("2027-03") of each of the sample's 100 dates: every third day from 3 January 2027, and twice a second show on the day before it (features/directions/poster/sample-long-lists.ts). */
-const SAMPLE_MONTHS = Array.from({ length: 100 }, (_, index) => {
-  const day = [21, 61].includes(index) ? index - 1 : index;
-  return new Date(Date.UTC(2027, 0, 3) + 3 * day * 86_400_000).toISOString().slice(0, 7);
-});
+/** The sample's first date as authored (`FIRST_DAY` in features/directions/poster/sample-long-lists.ts): 3 January 2027. */
+const SAMPLE_FIRST = { year: 2027, month: 0, day: 3 } as const;
+
+/**
+ * The whole months the route rolls the sample by at `now` (ADR 0097): the fewest that bring its first date to a day
+ * that has not ended, as `rollShows(…, "month")` does (features/examples/rolling-dates.ts). A day ends 36 h after its UTC
+ * midnight (`EVENT_END_HOURS`), so the first open day is the UTC date of now − 12 h. Day 3 never needs clamping.
+ */
+function sampleMonthsRolled(now = Date.now()): number {
+  const open = new Date(now - 12 * 3_600_000).toISOString().slice(0, 10);
+  const first = (months: number) => new Date(Date.UTC(SAMPLE_FIRST.year, SAMPLE_FIRST.month + months, SAMPLE_FIRST.day)).toISOString().slice(0, 10);
+  let months = 0;
+  while (first(months) < open) months += 1;
+  return months;
+}
+
+/**
+ * The month ("YYYY-MM") of each of the sample's 100 dates as the page shows them: every third day from its first date,
+ * twice a second show on the day before it (sample-long-lists.ts), every date moved by the same whole months.
+ */
+const SAMPLE_MONTHS = (() => {
+  const rolled = sampleMonthsRolled();
+  return Array.from({ length: 100 }, (_, index) => {
+    const step = [21, 61].includes(index) ? index - 1 : index;
+    const authored = new Date(Date.UTC(SAMPLE_FIRST.year, SAMPLE_FIRST.month, SAMPLE_FIRST.day) + 3 * step * 86_400_000);
+    return new Date(Date.UTC(authored.getUTCFullYear(), authored.getUTCMonth() + rolled, 1)).toISOString().slice(0, 7);
+  });
+})();
+/** The sample's distinct months in order: one tab each after "All". */
+const SAMPLE_TAB_MONTHS = [...new Set(SAMPLE_MONTHS)];
 
 const galleryRegion = (page: Page, locale: Locale) => page.getByRole("region", { name: creatorWords(locale)("scroller", { title: GALLERY_TITLE[locale] }), exact: true });
 const showsRegion = (page: Page, locale: Locale) => page.getByRole("region", { name: MESSAGES[locale].sampleContent.sectionShows, exact: true });
@@ -133,11 +158,11 @@ test.describe("the sample page with a full gallery and a full date list", () => 
       await summary.focus();
       await page.keyboard.press("Enter");
       await expect(panel.getByRole("listitem")).toHaveCount(100);
-      // A month shows every date of that month and no fold: three steps along the tabs is March 2027.
+      // A month shows every date of that month and no fold: three steps along the tabs is the sample's third month.
       await tabs.first().focus();
       for (let step = 0; step < 3; step += 1) await page.keyboard.press(locale === "ar" ? "ArrowLeft" : "ArrowRight");
       await expect(tabs.nth(3)).toHaveAttribute("aria-selected", "true");
-      await expect(panel.getByRole("listitem")).toHaveCount(SAMPLE_MONTHS.filter((month) => month === "2027-03").length);
+      await expect(panel.getByRole("listitem")).toHaveCount(SAMPLE_MONTHS.filter((month) => month === SAMPLE_TAB_MONTHS[2]).length);
       await expect(panel.locator("summary")).toHaveCount(0);
       // Home: All again, folded again.
       await page.keyboard.press("Home");
@@ -291,14 +316,17 @@ const galleryBlock = (count: number, pictures: readonly string[] = TINY) => ({
   images: Array.from({ length: count }, (_, index) => ({ src: pictures[index % pictures.length] ?? TINY[0], alt: `Foto ${String(index + 1)}` })),
 });
 
-/** `count` dated shows, three days apart from 3 January 2027, each named "Termin n". */
+/** A day `days` from the test's own clock (YYYY-MM-DD, UTC): 30 days ahead never ends while the test runs (ADR 0097). */
+const dayFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/** `count` dated shows, three days apart from 30 days ahead (so none ever ends under the test), each named "Termin n". */
 const eventsBlock = (count: number, order: (index: number) => number = (index) => index) => ({
   id: "ev-1",
   type: "events",
   visible: true,
   highlight: false,
   items: Array.from({ length: count }, (_, index) => ({
-    date: new Date(Date.UTC(2027, 0, 3) + 3 * order(index) * 86_400_000).toISOString().slice(0, 10),
+    date: dayFromNow(30 + 3 * order(index)),
     time: "20:00",
     name: `Termin ${String(index + 1)}`,
     city: "Leipzig",

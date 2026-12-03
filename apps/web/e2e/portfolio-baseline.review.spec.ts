@@ -72,10 +72,19 @@ const EXPECTED_CAPTURES = SET === "s3" ? 102 : SET === "s2" ? 78 : 50;
 
 /**
  * Elements hidden behind a flat box before a capture, each with its reason (also listed in the
- * baseline's README.md). Empty: every capture was byte-equal over repeated runs and a server restart
- * without one.
+ * baseline's README.md). Until wave 1 none was needed: every capture was byte-equal over repeated runs
+ * and a server restart. Since ADR 0097 fictional show dates roll forward (by months on the Poster
+ * sample, by weeks on the examples), so the date chips and the month tabs change with the calendar,
+ * not with the code; everything else on those pages is still compared.
  */
-const MASKS: readonly { selector: string; reason: string }[] = [];
+const MASKS: readonly { selector: string; reason: string }[] = [
+  { selector: "[data-events] time", reason: "show dates roll forward with the calendar (ADR 0097)" },
+  {
+    selector: "[data-events] div:has(> [role=tablist])",
+    reason:
+      "the month tabs follow the rolled dates; the tab list's scroller row is full width and of a fixed height, so the mask's box does not move when the month words change width (ADR 0097)",
+  },
+];
 
 interface Capture {
   name: string;

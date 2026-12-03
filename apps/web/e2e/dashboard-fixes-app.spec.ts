@@ -24,6 +24,11 @@ const TICKET = "https://www.eventbrite.de/e/release-night-tickets-123456789";
 
 let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
+/**
+ * A day `days` from the test's own clock (YYYY-MM-DD, UTC). A show dated 30 days ahead never ends while the test runs
+ * (past events leave the page 36 h after their day's UTC midnight, ADR 0097), so no literal date turns into a time bomb.
+ */
+const dayFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
 const plural = (locale: Locale, key: "ticketNotice", count: number) => createTranslator({ locale, messages: MESSAGES[locale], namespace: "app.add" })(key, { count });
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -107,7 +112,7 @@ test.describe("a pasted ticket link", () => {
       await expect(preview).toBeVisible();
       await expect(preview).not.toContainText("Leipzig");
     }
-    await date.fill("2027-05-01");
+    await date.fill(dayFromNow(30));
     if (!isMobile) await expect(preview).toContainText("Leipzig");
     await expect(city).not.toHaveAttribute("aria-invalid", "true");
 
