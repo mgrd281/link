@@ -613,6 +613,14 @@
     },
     "events": {
       "showAll": "عرض كل المواعيد ({count})"
+    },
+    "release": {
+      "soon": "الإصدار في {date} · بعد {days, plural, zero {{count} يوم} one {يوم واحد} two {يومين} few {{count} أيام} many {{count} يومًا} other {{count} يوم}}",
+      "later": "الإصدار في {date}",
+      "tomorrow": "الإصدار غدًا",
+      "today": "متاح اليوم",
+      "presaveOn": "احفظه مسبقًا على {platform}",
+      "choosePresave": "أين تريد حفظه مسبقًا؟"
     }
   },
   "mediaKit": {

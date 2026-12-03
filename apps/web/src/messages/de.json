@@ -613,6 +613,14 @@
     },
     "events": {
       "showAll": "Alle {count} Termine zeigen"
+    },
+    "release": {
+      "soon": "Erscheint am {date} · noch {days, plural, one {{count} Tag} other {{count} Tage}}",
+      "later": "Erscheint am {date}",
+      "tomorrow": "Erscheint morgen",
+      "today": "Ab heute erhältlich",
+      "presaveOn": "Auf {platform} vorab speichern",
+      "choosePresave": "Wo möchtest du vorab speichern?"
     }
   },
   "mediaKit": {

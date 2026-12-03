@@ -5,7 +5,8 @@ import { TRY_AI_ANY } from "@/features/marketing/try-ai";
 /**
  * What a creator page's islands read: the picture viewer, the rail buttons, the code sample's copy
  * button, the way back from a missing project, the privacy notice and the players. Of a portfolio's
- * words only those travel; the rest is rendered on the server, as are a date list's (`creator.events`).
+ * words only those travel; the rest is rendered on the server, as are a date list's (`creator.events`)
+ * and a release's countdown (`creator.release`).
  */
 const CREATOR_ISLANDS = [
   "creator",
@@ -23,6 +24,9 @@ const CREATOR_ISLANDS = [
   // A long date list's fold is drawn on the server, its words with it (ADR 0096): the month tabs' island
   // reads only `creator.allDates` and `creator.filterMonths`.
   "!creator.events",
+  // Release words are drawn on the server (cards.tsx); the site's client renderers never meet an
+  // upcoming release (ADR 0099).
+  "!creator.release",
 ] as const;
 
 /**
