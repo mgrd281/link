@@ -137,6 +137,31 @@ describe.each([
       expect(preview).not.toContain("<details");
       expect(dates(preview)).toHaveLength(17);
     });
+
+    // limits × past-events (PLAN §9.3, wave 1): the fold with 50 dates, some of them ended.
+    it("folds 50 dates of which 16 have ended as 34: the months still ahead, ten, then the rest from 11", () => {
+      // 2026-11-20 to 2027-01-08; at 2026-12-07T00:00Z the 11 November days and 1 to 5 December have ended.
+      const markup = draw([events(days(50, "2026-11-20"), "Shows")]);
+      expect(dates(markup)).toHaveLength(34);
+      expect(dates(markup)[0]).toBe("2026-12-06");
+      expect(dates(markup).at(-1)).toBe("2027-01-08");
+      // November is gone from the tabs with its last show; the island folds its All view.
+      expect(tabs(markup)).toEqual(["all", "2026-12", "2027-01"]);
+      expect(summaries(markup)).toEqual(["Show all 34 dates"]);
+      expect(markup).toContain('<ol start="11"');
+      expect(wrappers(markup)).toBe(1);
+      expect(markup).not.toContain("Stadt 16<");
+      expect(markup).toContain("Stadt 17<");
+    });
+
+    it("draws 50 dates of which 40 have ended whole: ten left fold nowhere", () => {
+      // 2026-10-27 to 2026-12-15: every day up to 5 December has ended, the last ten are ahead.
+      const markup = draw([events(days(50, "2026-10-27"), "Shows")]);
+      expect(dates(markup)).toHaveLength(10);
+      expect(dates(markup)[0]).toBe("2026-12-06");
+      expect(markup).not.toContain("<details");
+      expect(markup).not.toContain('role="tablist"');
+    });
   });
 });
 

@@ -27,10 +27,12 @@ import { createRealAccount, expect, realEnabled, seedPage, test, uniqueName } fr
  * 6. axe on the open sheet, in en and ar, light and dark.
  * 7. At 320 px in German every mark in the Page list keeps all its words ("Alle Shows vorbei" wraps inside its mark).
  * 8. At 320 px in Arabic a Latin show name beside "Past" keeps its first letters and its place at the row's start.
+ * 9. limits × past-events (PLAN §9.3): 50 dates, 8 of them ended. The folded sheet marks the 8 inside their toggles;
+ *    "Remove past shows" keeps the open show open where it moved to; the page draws the 42 ahead.
  *
  * `@real` (a build with Supabase, the local stack, MAINTENANCE_SECRET and CRON_SECRET as local dummies): a seeded
- * page draws only its upcoming show and no orphan section title; the daily refresh answers 404 without a secret and
- * 200 with either one.
+ * page draws only its upcoming show and no orphan section title; the same 50 dates fold as the 42 ahead ("Show all
+ * 42 dates"); the daily refresh answers 404 without a secret and 200 with either one.
  *
  * Every show date is computed from the test's own clock (`dayFromNow`): three days back has always ended under the
  * 36-hour rule, thirty days ahead never has while a test runs. No literal show date, so no test turns into a time bomb.
@@ -131,6 +133,19 @@ const MIXED = eventsBlock("ev-1", [
   { days: -3, city: "Rostock", name: "Release night" },
   { days: 30, city: "Leipzig" },
 ]);
+
+/**
+ * limits × past-events (PLAN §9.3): 50 shows ("Show 1" to "Show 50", a day apart), the first eight ended (ten to three
+ * days back), the other 42 from three days ahead.
+ */
+const FIFTY = eventsBlock(
+  "ev-50",
+  Array.from({ length: 50 }, (_, index) => ({ days: index < 8 ? index - 10 : index - 5, city: `City ${String(index + 1)}`, name: `Show ${String(index + 1)}` })),
+  "Tour",
+);
+/** A folded list's row toggles (ADR 0096), and which of them are open. */
+const toggles = (form: Locator) => form.locator("ol > li > div > button[aria-expanded]");
+const expanded = (form: Locator) => toggles(form).evaluateAll((buttons) => buttons.flatMap((button, index) => (button.getAttribute("aria-expanded") === "true" ? [index] : [])));
 
 /** The Edit sheet of a seeded block, opened by its address (`?edit=`, ADR 0087). */
 async function editSheet(page: Page, locale: Locale, id: string) {
@@ -391,6 +406,49 @@ test.describe("past shows in the dashboard (demo)", () => {
     expect(clipped).toEqual([]);
   });
 
+  test("9. limits × past-events: 50 dates, 8 of them ended, in the folded sheet, after Remove past shows and on the page", async ({ page, isMobile }) => {
+    test.setTimeout(120_000);
+    const m = MESSAGES.en;
+    const f = fields("en");
+    await signedIn(page);
+    await seed(page, [FIFTY]);
+    const form = await editSheet(page, "en", "ev-50");
+
+    // Folded (ADR 0096): one toggle per show and none open; the eight ended ones say Past inside their toggles.
+    await expect(toggles(form)).toHaveCount(50);
+    expect(await expanded(form)).toEqual([]);
+    const marked = await toggles(form).evaluateAll((buttons, past) => buttons.flatMap((button, index) => (button.textContent.includes(past) ? [index] : [])), f("showPast"));
+    expect(marked).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    await expect(form.getByText(f("pastShowsNote"))).toBeVisible();
+
+    // Show 21 open; the past ones go in one tap, and the open show stays open where it moved to.
+    await toggles(form).nth(20).click();
+    await expect(toggles(form).nth(20)).toContainText("Show 21");
+    await form.getByRole("button", { name: f("removePastShows", { count: 8 }), exact: true }).click();
+    await expect(toggles(form)).toHaveCount(42);
+    await expect(form.getByRole("status").filter({ hasText: f("pastShowsRemoved", { count: 8 }) })).toHaveCount(1);
+    await expect(form.getByRole("button", { name: f("addShow"), exact: true })).toBeFocused();
+    expect(await expanded(form)).toEqual([12]);
+    await expect(toggles(form).nth(12)).toContainText("Show 21");
+    await expect(toggles(form).filter({ hasText: f("showPast") })).toHaveCount(0);
+
+    await visibleButton(form, m.app.edit.save).click();
+    await expect(form).toBeHidden();
+    await expect.poll(async () => (await storedBlocks(page)).find((block) => block.id === "ev-50")?.items?.length).toBe(42);
+    await expect(rowOf(page, "ev-50")).toBeVisible();
+    await expect(rowOf(page, "ev-50").getByText(shows("en")("showsPast", { count: 8 }), { exact: true })).toHaveCount(0);
+
+    // The page draws the 42 upcoming dates. "View my page" folds them as visitors get them; the inert preview does not.
+    const view = await visitorView(page, isMobile);
+    const { days, ended } = await drawnDays(view);
+    expect(days).toHaveLength(42);
+    expect(days[0]).toBe(dayFromNow(3));
+    expect(ended).toEqual([]);
+    const summary = view.locator("[data-events] summary");
+    if (isMobile) await expect(summary).toHaveText(fill(MESSAGES.en.creator.events.showAll, { count: 42 }));
+    else await expect(summary).toHaveCount(0);
+  });
+
   test("8. ar at 320 px: a Latin show name beside its Past mark keeps its first letters and sits at the row's start", async ({ page }) => {
     const f = fields("ar");
     await signedIn(page, "ar");
@@ -489,6 +547,23 @@ test.describe("past shows on a real page @real", () => {
     await expect(body).toContainText("Leipzig");
     await expect(body).not.toContainText("Rostock");
     await expect(body).not.toContainText("Kiel");
+  });
+
+  test("limits × past-events: 50 dates, 8 of them ended, fold as the 42 ahead @real", async ({ page }) => {
+    const { username, email } = uniqueName("past-fold");
+    await createRealAccount({ email, username, locale: "en", onboarded: true, page: seedPage(username, "en", { displayName: "Mira Okafor" }, [FIFTY] as unknown as Block[]) });
+    const response = await page.goto(`/${username}`);
+    expect(response?.status()).toBe(200);
+    const events = page.locator("[data-events]");
+    const drawn = await drawnDays(page.locator("body"));
+    expect(drawn.days).toHaveLength(42);
+    expect(drawn.days[0]).toBe(dayFromNow(3));
+    expect(drawn.ended).toEqual([]);
+    // Ten dates, then the rest behind the summary, which counts the upcoming ones only.
+    await expect(events.locator("summary")).toHaveText(fill(MESSAGES.en.creator.events.showAll, { count: 42 }));
+    await expect(events.locator("time[datetime]").locator("visible=true")).toHaveCount(10);
+    await expect(page.locator("body")).not.toContainText("Show 8");
+    await expect(page.locator("body")).toContainText("Show 9");
   });
 
   test("the daily refresh: 404 without a secret, 200 with MAINTENANCE_SECRET @real", async ({ request }) => {
