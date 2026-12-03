@@ -217,16 +217,25 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   with `aria-disabled` and `aria-describedby` to the note (the gallery). Counters read "n of max".
 - Any pick of several pictures goes through `prepareAll` (`images.ts`): three at a time, results in picked order, never
   rejects; `galleryImageKind` gives 480 px pictures in the demo (so 50 fit its storage), `workImageKind` for projects.
-  Its callers (`GalleryFields`, the Add sheet's `store`, the project form's pictures, Arbeiten's "from photos") apply
-  each picture to the latest draft through a ref that ignores renders of drafts the form handed on itself (a
-  `WeakSet`; without it a late picture replaced the one before it), say failures with `batchProblem`
-  (`photosFailed`), and over a sheet that is about to stand toast with `toastOverSheet`.
+  Its callers: `GalleryFields` (`gallery-fields.tsx`), and the three that moved off `Promise.all`, the Add sheet's
+  `store` (`add-sheet.tsx`), the project form's `usePictureBatch` (`project-form.tsx`) and Arbeiten's "from photos"
+  (`work-screen.tsx`). The two forms apply each picture to the latest draft through a ref that ignores renders of
+  drafts the form handed on itself (a `WeakSet`; without it a late picture replaced the one before it); the Add sheet
+  and Arbeiten make one block of what came through. All of them say failures with `batchProblem` (`photosFailed`;
+  `{ reason }` when none came through, for the `imageErrors.*` words). A toast that must outlive a sheet that is
+  opening (an opening sheet clears the toasts already showing) goes through `toastOverSheet` in `work-screen.tsx`.
 - While a batch runs Save waits: the form calls `onBusy` → `BlockEditor.setBusy`; `save()` is false while `busy`, and
   the footer button and the phone's nav-row button show `loading` with `aria-disabled` (`Sheet` `confirm.busy`).
-  Cancel, or closing the sheet, aborts the batch; pictures already uploading finish and stay in Storage unreferenced.
+  Cancel, or closing the sheet, aborts a form's batch (the gallery's, the project's pictures, the Add sheet's "As
+  project"); pictures already uploading finish and stay in Storage unreferenced. The Add sheet's gallery or image goes
+  on after the sheet closes and is added when ready, its toasts after the close.
 - Events sort by date in the editor (`byDate`, `show-order.ts`): one draft change, "Sorted by date." in a status
   region, the open row follows its show (`permuteOpen`).
-- `e2e/long-lists-app.spec.ts` covers both editors, the Add sheet and axe on the open sheets.
+- A form's batch starts only once `pickFiles` hands back files: a picker dismissed without a `cancel` event (Safari
+  before 16.4) never answers, and must not leave the button doing nothing. Keep the pick's own controller apart from
+  the batch's (`picking` in `gallery-fields.tsx` and `usePictureBatch`), so the form going still stops both.
+- `e2e/long-lists-app.spec.ts` covers both editors, the Add sheet, a project's pictures (with every decode held, so
+  exactly three wait at once), a dismissed picker, and axe on the open sheets.
 
 ## A new block type: the silent places
 

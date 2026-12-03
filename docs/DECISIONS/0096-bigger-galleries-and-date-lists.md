@@ -150,10 +150,16 @@ numbers [0095](0095-media-kit.md) recorded):
 - Photos beyond the room left are never prepared. The status says how many were added, alerts say how many did not fit
   and how many failed, and the ones stored are kept.
 - Save waits while a batch runs (`BlockEditor.busy`, `Sheet` `confirm.busy`).
-- Cancel, or closing the sheet, stops the batch. Pictures already uploading finish and stay in Storage unreferenced.
+- A batch starts only once the picker hands back files. Safari before 16.4 fires no `cancel` event when its picker is
+  dismissed, so a pick there never answers; "Fotos hinzufügen" and "Bilder hinzufügen" still work after one (the lane
+  gate found them doing nothing until the sheet was opened again).
+- Cancel, or closing the sheet, stops a batch of the gallery's form or the project form's pictures. Pictures already
+  uploading finish and stay in Storage unreferenced.
 - In the demo, gallery photos are 480 px (`galleryImageKind`).
-- The other callers do the same: the Add sheet's "Als Galerie" and "Als Projekt", the project form's pictures and
-  Arbeiten's "from photos".
+- The other callers prepare the same way, three at a time and in the picked order: the Add sheet's "Als Galerie" and
+  "Als Projekt", the project form's pictures (`usePictureBatch`) and Arbeiten's "from photos". In the Add sheet a
+  gallery (or a single image) goes on after the sheet closes and is added when it is ready, as the specification says;
+  its capped and failed toasts then come after the close. "Als Projekt" stops with the sheet (see "Deviations").
 
 **The gallery editor** shows the rights line (`app.portfolio.rights`) and how many photos still need a description,
 with **Beschreibungen ergänzen**, which opens the first such photo at its description.
@@ -221,7 +227,10 @@ deferred draft, kept only if it lowered the input delay's 75th percentile by at 
   - `limits-guard.test.ts`.
 - **pgTAP:** `supabase/tests/limits.test.sql` (14 checks).
 - **e2e, `apps/web/e2e/long-lists-app.spec.ts`** (demo build, desktop and mobile): all of the specification's §10.3
-  points 1–5, and `@measure` (point 6, only with `MEASURE=1`).
+  points 1–5, and `@measure` (point 6, only with `MEASURE=1`). Added at the lane gate: a project's pictures (the Add
+  sheet's "Als Projekt", the project form's "Bilder hinzufügen", Arbeiten's "Aus Fotos"), with every decode held so
+  that exactly three wait at once, Save waiting, the failure said in the Pictures panel or as a toast over the
+  opening sheet, and closing the Add sheet stopping "Als Projekt"; and a picker dismissed without a `cancel` event.
 - **e2e, `apps/web/e2e/public-page-app.spec.ts`**, one `@real` case: 50 Storage pictures from `seedMedia` and 100
   dates. It checks:
   - every picture goes through `/_next/image`, with no request to the Storage host;
@@ -259,14 +268,29 @@ The `@real` case passed against a build with the local Supabase stack, the lane'
 - **Long ticket addresses.** A folded row's detail line cuts a long ticket address at its start, so pasted shows can be
   told apart on a phone. `RepeaterFold.detail` returns a ReactNode so that it can wrap the address in a `<bdi>`.
 - **The sort status.** "Nach Datum sortiert." is mounted from the first sort, not before.
-- **Arabic wording.** The Arabic problem lines read "التاريخ غير محدد" / "المدينة غير محددة" /
-  "التاريخ والمدينة غير محددين".
-- **Not run in this slice:**
-  - the picture baseline (§10.4 step 6);
-  - Lighthouse on the sample;
-  - the screenshot set of §10.3.
-
-  They are left to the gate.
+- **Closing the Add sheet during "Als Projekt".** §3.4 says a batch goes on after the sheet closes. For a project it
+  stops: the project's form was that sheet, and before this change a late `create()` opened a form step that nothing
+  belonged to any more. The at most three pictures in flight finish uploading and stay in Storage unreferenced (the
+  sweep under "Storage" below). A gallery or an image goes on after the close, as §3.4 says, and its capped and failed
+  toasts appear after the close.
+- **Arabic wording.**
+  - The problem lines read "التاريخ غير محدد" / "المدينة غير محددة" / "التاريخ والمدينة غير محددين".
+  - Both progress lines (`app.fields.photosProgress`, `app.add.photosProgress`) read "جُهّزت {done} من أصل …", not the
+    draft's "تم تجهيز".
+  - `app.add.photosCapped` and `app.add.ticketsCapped` put their nouns in full ICU plurals on `{picked}` and `{max}`.
+- **Run at the lane gate** (demo build of the final tree, `ANTHROPIC_BASE_URL` unset):
+  - **The picture baseline** (§10.4 step 6). `/root/linkyo-s4m-baseline` is not on the machine, so the newest set,
+    `/root/linkyo-w0-baseline` (`BASELINE_SET=s3`, written before wave 1), was compared through a copy: 103 passed,
+    all 102 captures byte-equal, no `.actual.png`.
+  - **Lighthouse** 13.6.0, mobile, on `/de/directions/poster?page=long-lists`, three runs: performance 0.74, 0.78
+    and 0.87; accessibility 1.0; LCP 3.8–4.8 s, on the hero picture, which this change does not touch. That is under
+    the specification's 0.9, and the usual sample does not reach it either: `/de/directions/poster` scored 0.83 and
+    0.89 on the same build and 0.79 and 0.81 at `9e9472a`. The German page requests no Arabic face.
+  - **The screenshot set of §10.3**, at 390 × 844, 1440 and 1920 in de and ar: the sample (the gallery, the closed and
+    the open fold), the gallery's Edit sheet at 49 and 50 photos and during a batch, and the events Edit sheet with one
+    show open and after the paste-20 save. Arabic is mirrored, nothing is cut off, there is no shadow and no underline,
+    and the dashboard is black and grey. Chromium's own placeholder in an empty date field ("mm/dd/yyyy") is clipped
+    at 390; the date and time columns are as they were at `9e9472a`.
 
 ## Consequences
 
