@@ -784,6 +784,18 @@ test.describe("the Add sheet with many photos and ticket links", () => {
       await expect(toggle).toContainText(f("showProblem", { missing: "both" }));
       await expect(toggle).toContainText(`eventim.de/event/x-${String(index + 1)}`);
     }
+    // On a 390 px phone the problem line wraps beside the row's buttons; it never ends in "…" (merge gate).
+    await page.setViewportSize({ width: 390, height: 844 });
+    const problem = f("showProblem", { missing: "both" });
+    await expect(togglesOf(form).nth(1)).toContainText(problem);
+    const clipped = await togglesOf(form).evaluateAll(
+      (buttons, text) =>
+        buttons.flatMap((button, index) =>
+          [...button.querySelectorAll("span")].some((span) => span.childElementCount === 0 && span.textContent === text && span.scrollWidth > span.clientWidth + 1) ? [index] : [],
+        ),
+      problem,
+    );
+    expect(clipped).toEqual([]);
   });
 });
 

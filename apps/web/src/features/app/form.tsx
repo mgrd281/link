@@ -777,9 +777,11 @@ function FoldRow({
               <span className="truncate text-small font-semibold">{name}</span>
               {detail ? <span className="truncate text-small font-regular text-fg-secondary">{detail}</span> : null}
               {problem ? (
-                <span className="flex min-w-0 items-center gap-1 text-small font-regular text-danger-strong">
-                  <Icon icon={CircleAlert} size="sm" className="shrink-0" />
-                  <span className="truncate">{problem}</span>
+                // What a row still needs wraps instead of ending in "…": beside the row's buttons on a 390 px phone,
+                // "Datum und Stadt fehlen" does not fit on one line.
+                <span className="flex min-w-0 items-start gap-1 text-small font-regular text-danger-strong">
+                  <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 break-words">{problem}</span>
                 </span>
               ) : null}
             </span>
