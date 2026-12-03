@@ -1903,6 +1903,41 @@ describe("setManualPublishing()", () => {
     expect(hasUnpublished(site(store))).toBe(false);
   });
 
+  it("on while a release exists already (another tab switched on first, or a retried start): this tab takes the server's copy", async () => {
+    const db = new FakeDb();
+    const requests = publishRoute(db);
+    const store = await signedIn(db);
+    // Another tab or device switched on a moment ago, with the page as it was then; this tab has not read it yet.
+    db.published = db.copy();
+    addLink(store, "c");
+    const outcome = await store.setManualPublishing(true);
+    // The start is idempotent: the server kept the first release and answered its time.
+    expect(requests).toEqual([{ action: "start" }]);
+    expect(outcome).toEqual({ ok: true, publishedAt: db.published.published_at });
+    expect(db.selects.at(-1)).toBe(RELEASE_ONLY);
+    expect(releaseIds(store)).toEqual(["a", "b"]);
+    // So "c" is a change visitors do not see yet: the Publish button shows.
+    expect(hasUnpublished(site(store))).toBe(true);
+  });
+
+  it("on, and the read back fails: the saved page stays the copy until the next refresh, which corrects it", async () => {
+    const db = new FakeDb();
+    publishRoute(db);
+    const store = await signedIn(db);
+    db.published = db.copy();
+    addLink(store, "c");
+    db.failReads = () => db.selects.at(-1) === RELEASE_ONLY;
+    const switching = store.setManualPublishing(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await switching).toEqual({ ok: true, publishedAt: db.published.published_at });
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+    db.failReads = false;
+    // Same time, other content: the refresh replaces it (the time alone does not name the copy).
+    await store.refreshRelease({ force: true });
+    expect(releaseIds(store)).toEqual(["a", "b"]);
+    expect(hasUnpublished(site(store))).toBe(true);
+  });
+
   it("on before the welcome flow is finished: notReady, no release", async () => {
     const db = new FakeDb();
     db.row.onboarded = false;
@@ -2022,6 +2057,40 @@ describe("refreshRelease(): a publish or switch in another tab or on another dev
     await refreshing;
     expect(db.selects.at(-1)).toBe(RELEASE_ONLY);
     expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("a read of the row never puts an older published copy back", () => {
+  it("a reload that started before this tab's own publish keeps the release this tab published (replace)", async () => {
+    const { db, store } = await manual();
+    publishRoute(db);
+    const older = db.published;
+    db.readDelay = 1_000;
+    const reloading = store.reload();
+    await vi.advanceTimersByTimeAsync(100);
+    db.readDelay = 0;
+    addLink(store, "c");
+    await store.publish();
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+    // The iPhone app changed the page meanwhile, and that read saw the release from before the publish.
+    db.elsewhere([link("a"), link("b"), link("c"), link("app")]);
+    db.published = older;
+    await vi.advanceTimersByTimeAsync(1_000);
+    await reloading;
+    expect(ids(store)).toEqual(["a", "b", "c", "app"]);
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+  });
+
+  it("a read that started after it takes the release it carries, also an older-looking one (switched elsewhere)", async () => {
+    const { db, store } = await manual();
+    publishRoute(db);
+    addLink(store, "c");
+    await store.publish();
+    db.elsewhere([link("a"), link("app")]);
+    db.published = null;
+    await store.reload();
+    expect(ids(store)).toEqual(["a", "app"]);
+    expect(site(store).release).toBeUndefined();
   });
 });
 

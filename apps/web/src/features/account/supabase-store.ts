@@ -126,11 +126,21 @@ function withRelease(site: Site, release: Release | undefined): Site {
   return release ? { ...rest, release } : rest;
 }
 
+/** A published copy's content, whatever the key order (Postgres hands `jsonb` back in its own). */
+const releaseContent = (release: Release) => canonical({ page: release.page, theme: release.theme });
+
 /**
- * Two reads of the published copy name the same publish: every start and publish stamps a new time (to the
- * microsecond, as Postgres writes it both in the embed and in the route's answer).
+ * Two copies of the published copy are the same: the same publish (every start and publish stamps a new time, to the
+ * microsecond, as Postgres writes it both in the embed and in the route's answer) with the same content. The time
+ * alone is not enough: a start is idempotent on the server and answers the time of a release that already existed
+ * (another tab or device switched on first, or a retried start), while this tab took its own saved page as the
+ * content (`setManualPublishing`); a read that answers the server's copy must replace it.
  */
-const sameRelease = (a: Release | undefined, b: Release | undefined) => a === b || (a !== undefined && a.publishedAt === b?.publishedAt);
+function sameRelease(a: Release | undefined, b: Release | undefined): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  return a.publishedAt === b.publishedAt && releaseContent(a) === releaseContent(b);
+}
 
 const fail = (error: PublishError): PublishResult => ({ ok: false, error });
 
@@ -422,7 +432,9 @@ export class SupabaseAccountStore implements AccountStore {
     // Late answers to the last account's writes may have run while this one loaded.
     if (switching) this.resetSaves();
     const account: Account = { id, email: session.user.email ?? "", username: profile.username, createdAt: profile.created_at };
-    const site = fromRow(row);
+    // A read that no longer carries the release (this tab published meanwhile, `readSite`) keeps the one shown.
+    const shown = this.snapshot.status === "signedIn" && this.snapshot.account.id === id ? this.snapshot.site.release : undefined;
+    const site = fromRow(row, shown);
     this.base = row.updated_at;
     this.baseContent = toRow(site);
     this.releaseReadAt = Date.now();
@@ -443,12 +455,25 @@ export class SupabaseAccountStore implements AccountStore {
    * PostgREST's PGRST200 (no such relationship): the row is read again without the embed, and publishing is
    * unavailable for the session. `read` builds the whole query, so a retry asks exactly as the first attempt did.
    */
-  private async readSite<T extends { error: { code?: string } | null }>(read: (columns: SiteColumns) => PromiseLike<T>): Promise<T> {
+  private async readSite<T extends { data: SiteRead | null; error: { code?: string } | null }>(read: (columns: SiteColumns) => PromiseLike<T>): Promise<T> {
+    const sets = this.releaseSets;
     const columns: SiteColumns = this.releaseUnavailable ? "*" : SITE_SELECT;
     const answer = await read(columns);
-    if (columns === "*" || answer.error?.code !== "PGRST200") return answer;
+    if (columns === "*" || answer.error?.code !== "PGRST200") return this.withoutOlderRelease(answer, sets);
     this.publishingUnavailable();
     return await read("*");
+  }
+
+  /**
+   * A read of the row that started before this tab published or switched (`releaseSets` moved while it was on its
+   * way) may carry the published copy from before that: the row is then taken as one read without the embed, which
+   * knows nothing about the release, so `fromRow` keeps the one held here (as `refreshRelease` drops such a read).
+   */
+  private withoutOlderRelease<T extends { data: SiteRead | null }>(answer: T, sets: number): T {
+    const row = answer.data;
+    if (this.releaseSets === sets || row === null || !("release" in row)) return answer;
+    const { release: _older, ...rest } = row;
+    return { ...answer, data: rest };
   }
 
   /** This database has no manual publishing (`releaseUnavailable`): the snapshot says so, and every control hides. */
@@ -1358,6 +1383,10 @@ export class SupabaseAccountStore implements AccountStore {
       if (!answer.ok) return answer;
       const publishedAt = answer.publishedAt ?? new Date().toISOString();
       this.setReleaseFrom(id, sent, publishedAt);
+      // A start is idempotent: when a release existed already (another tab or device switched on first, or this is a
+      // retry of a start whose answer was lost), the server kept that one, with its own content and time. One read
+      // takes the copy the server holds; a failed read leaves the saved page, until the next refresh.
+      await this.refreshRelease({ force: true });
       return { ok: true, publishedAt };
     }
     // The save loaded a version from elsewhere: switching off now would put up a page the creator has not seen.
