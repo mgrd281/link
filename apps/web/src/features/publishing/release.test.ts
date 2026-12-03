@@ -342,6 +342,46 @@ describe("discardDoc", () => {
   });
 });
 
+// ADR 0101: the switch for the QR code on computers lives in profile.visibility, a live setting (LIVE_PROFILE_KEYS):
+// it applies at once and is never part of what a publish takes.
+describe("the desktop QR switch, a live setting", () => {
+  const blocks = [link("a"), text("b", "Hallo")];
+  const off = page(blocks, { visibility: { search: false, desktopQr: false } });
+  const on = page(blocks, { visibility: { search: false } });
+
+  it("is part of the live settings and never of a release (releaseCopy drops the whole visibility)", () => {
+    expect(LIVE_PROFILE_KEYS).toContain("visibility");
+    const copy = releaseCopy(off);
+    expect("visibility" in copy.profile).toBe(false);
+    expect(JSON.stringify(copy)).not.toContain("desktopQr");
+    expect(off.profile.visibility).toEqual({ search: false, desktopQr: false });
+  });
+
+  it("reaches visitors at once: shownPage takes the working copy's switch, whatever the release was taken with", () => {
+    expect(shownPage(off, release(on)).profile.visibility).toEqual({ search: false, desktopQr: false });
+    // Switched on again (storedVisibility then drops the key): the code shows at once, even over an old release that had it off.
+    expect(shownPage(on, { page: off }).profile.visibility).toEqual({ search: false });
+    const { visibility: _visibility, ...bare } = profile;
+    expect("visibility" in shownPage({ profile: bare, blocks }, { page: off }).profile).toBe(false);
+  });
+
+  it("never shows as an unpublished change, off or on again, while content next to it still does", () => {
+    expect(hasUnpublished(site(on, release(on)))).toBe(false);
+    expect(hasUnpublished(site(off, release(on)))).toBe(false);
+    expect(hasUnpublished(site(on, release(off)))).toBe(false);
+    expect(releaseKey(off, theme)).toBe(releaseKey(on, theme));
+    const edited = page([link("a"), text("b", "Hallo, Welt")], { visibility: { search: false, desktopQr: false } });
+    expect(hasUnpublished(site(edited, release(on)))).toBe(true);
+  });
+
+  it("stays as the working copy has it when unpublished changes are discarded", () => {
+    const current: SiteDoc = { profile: { ...off.profile, bio: "Neu." }, blocks: [link("new")], sizes: {}, theme };
+    const doc = discardDoc({ release: release(on) }, current);
+    expect(doc.profile).toMatchObject({ bio: profile.bio, visibility: { search: false, desktopQr: false } });
+    expect(doc.blocks.map((block) => block.id)).toEqual(["a", "b"]);
+  });
+});
+
 describe("Arabic pages", () => {
   const arabic = (blocks: Block[], patch: Partial<Profile> = {}) => page(blocks, { locale: "ar", displayName: "ليو فانس", bio: "منسّق موسيقى ومنتج من برلين.", ...patch });
   const blocks = [link("a", { title: "احجز موعدًا" }), text("b", "أهلًا بكم في صفحتي"), live("l", { title: "بث مباشر يوم الجمعة" })];

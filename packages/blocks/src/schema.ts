@@ -521,6 +521,11 @@ export const visibilitySchema = z.object({
   title: z.string().max(SEARCH_TITLE_MAX).optional().catch(undefined),
   /** The description in search results and on link cards; empty means the tagline, else the bio. */
   description: z.string().max(SEARCH_DESCRIPTION_MAX).optional().catch(undefined),
+  /**
+   * false: computers show no QR code of the page (ADR 0101). Absent means shown. A setting, not content:
+   * the AI never writes it and applying a draft, a proposal or an imported page keeps the page's own (`withSettings`).
+   */
+  desktopQr: z.boolean().optional().catch(undefined),
 });
 export type Visibility = z.infer<typeof visibilitySchema>;
 
@@ -712,7 +717,7 @@ export const profileSchema = z.object({
   verified: z.boolean().default(false),
   locale: z.enum(["de", "en", "ar"]),
   aiFields: z.array(z.enum(AI_PROFILE_FIELDS)).max(3).optional(),
-  /** Pause, search engines, search title and description (`visibilitySchema`). */
+  /** Pause, search engines, search title and description, the QR code on computers (`visibilitySchema`). */
   visibility: visibilitySchema.optional().catch(undefined),
   /**
    * The link the page's compact bar offers once the hero has scrolled away (ADR 0094, audit item 21): the id of a

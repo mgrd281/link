@@ -35,3 +35,32 @@ describe("the page's visibility settings", () => {
     expect(odd.data?.displayName).toBe("Mila");
   });
 });
+
+/** ADR 0101: the QR code of the page on computers shows unless the creator switched it off. */
+describe("the desktop QR switch", () => {
+  it("keeps desktopQr: false, alone and next to the other settings", () => {
+    expect(profileSchema.parse({ ...profile, visibility: { desktopQr: false } }).visibility).toEqual({ desktopQr: false });
+    const all = { paused: true, search: false, title: "Mila", description: "Fotografie.", desktopQr: false };
+    expect(profileSchema.parse({ ...profile, visibility: all }).visibility).toEqual(all);
+  });
+
+  it("stays absent when it was never set (the code shows), and an explicit true is kept as true", () => {
+    const parsed = visibilitySchema.parse({ search: false });
+    expect(parsed).toEqual({ search: false });
+    expect("desktopQr" in parsed).toBe(false);
+    expect(visibilitySchema.parse({ desktopQr: true })).toEqual({ desktopQr: true });
+  });
+
+  it.each([
+    ["the word no", "no"],
+    ["a zero", 0],
+    ["null", null],
+  ])("drops %s on its own, and the profile still parses", (_name, value) => {
+    const parsed = profileSchema.safeParse({ ...profile, visibility: { paused: true, desktopQr: value } });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.visibility).toEqual({ paused: true });
+    expect(parsed.data?.visibility?.desktopQr).toBeUndefined();
+    expect(JSON.stringify(parsed.data?.visibility)).toBe('{"paused":true}');
+    expect(parsed.data?.displayName).toBe("Mila");
+  });
+});

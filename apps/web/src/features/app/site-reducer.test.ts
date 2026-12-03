@@ -100,6 +100,32 @@ describe("siteReducer and the page's visibility", () => {
     const state = initialEditorState(withVisibility(paused));
     expect(siteReducer(state, { type: "reset", doc: withVisibility() }).present.profile.visibility).toBeUndefined();
   });
+
+  // ADR 0101: the QR code on computers is switched off in Settings › Sichtbarkeit, never by the AI or a file.
+  it("keeps the desktop QR code switched off when a draft, a proposal or an imported page replaces the page", () => {
+    const off = { desktopQr: false };
+    const state = initialEditorState(withVisibility(off));
+    // An AI draft or a proposal carries no visibility (the AI never writes it): the page keeps its own.
+    const draft: SiteDoc = { ...doc([link("ai-1", "ai")]), profile: { ...profile, displayName: "Neu" } };
+    expect(siteReducer(state, { type: "replace", doc: draft }).present.profile.visibility).toEqual(off);
+    // Prepared for its Undo (withSettings), the draft takes the page's very settings and is applied as it is.
+    const applied = withSettings(draft, state.present.profile);
+    expect(applied.profile.visibility).toBe(state.present.profile.visibility);
+    expect(siteReducer(state, { type: "replace", doc: applied }).present).toBe(applied);
+    // An imported file never switches it back on: not with the code shown, not without settings, not with its kit.
+    expect(siteReducer(state, { type: "replace", doc: withVisibility({ desktopQr: true }) }).present.profile.visibility).toEqual(off);
+    expect(siteReducer(state, { type: "replace", doc: withVisibility(), kit: "incoming" }).present.profile.visibility).toEqual(off);
+    // Nor does a file switch it off on a page that shows the code.
+    const shown = initialEditorState(withVisibility({ search: false }));
+    expect(siteReducer(shown, { type: "replace", doc: withVisibility(off) }).present.profile.visibility).toEqual({ search: false });
+  });
+
+  it("switches the desktop QR code off like any other setting, as one undoable step", () => {
+    const state = initialEditorState(withVisibility(paused));
+    const off = siteReducer(state, { type: "profile", patch: { visibility: { ...paused, desktopQr: false } } });
+    expect(off.present.profile.visibility).toEqual({ ...paused, desktopQr: false });
+    expect(siteReducer(off, { type: "undo" }).present.profile.visibility).toEqual(paused);
+  });
 });
 
 // ADR 0095: the media kit holds the creator's own figures and its switch; only an imported file brings one.
