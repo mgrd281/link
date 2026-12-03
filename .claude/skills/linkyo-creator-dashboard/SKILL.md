@@ -362,9 +362,16 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
 
 - **Lazy, twice.** `EventFeedsProvider` (`features/app/event-feeds/feed-context.tsx`, inside `SiteProvider`) is on the
   first load and only decides when feeds are wanted (the page names one, an events sheet opens, a preview asks); then
-  it imports the engine (`feed-engine.ts`) and the blocks package's merge. The events sheet's panel is
+  it imports the engine (`feed-engine.ts`, which brings the blocks package's merge). The events sheet's panel is
   `FeedPanelLazy` (`next/dynamic`, a `PanelSkeleton` of its height until it is in) at the top of `EventsFields`, so no
   other sheet and not the first load carry it. Keep `/app`'s first load within +1 KB of ADR 0104's base.
+- **A lazy chunk imports no first-load module.** When it does, Turbopack cuts the first load's shared chunk into more,
+  smaller chunks, and that costs more than the code (about 1.3 KB for one import, ADR 0104 "The lane gate"). So the
+  panel gets the page's blocks, the feeds and the client loader as props from `FeedPanelLazy`, its placeholder is
+  `panel-skeleton.tsx`, the engine gets the account store and the session's token as arguments (`startFeedEngine`,
+  `loadFeedClient`), and the panel takes its disconnect icon straight from `lucide-react` (a new meaning in
+  `@linkyo/ui`'s icon registry would ride on every first load). Measure with `check-route-budgets.mjs`, not by
+  estimate.
 - **Words** are `app.feeds.*` (de, en, ar). The provider's name is always `{provider}` inside `<bdi>`
   (`feedLabel` in `feed-messages.ts`); never write "Ticketmaster" into a sentence. With a feed the shows list is titled
   `ownTitle` with `ownHint`, and its minimum is 0 (a connected block may have no own show).

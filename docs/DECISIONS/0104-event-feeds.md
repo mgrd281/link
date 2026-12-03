@@ -170,7 +170,8 @@ copy).
 
 Planned: creator page code +0 B (the merge runs in server modules) and `/app` first load within the program's 0.6 KB
 allowance for this feature (the panel, the merge, the engine and the clients load lazily). Measured: creator pages
-+0 B in substance, **`/app` first load +2,941 B, over the allowance**; see "Budgets" below.
++0 B in substance; `/app` first load +2,941 B at slice 8, **+942 B after the lane gate moved more behind lazy
+boundaries, still 342 B over the allowance** (an owner decision, see "Budgets" below).
 
 ### 13. Consequences
 
@@ -251,26 +252,52 @@ this lane started from, [0099](0099-release-countdown.md)):
 | Page code `/[locale]/p/[slug]` (35,000 B) | 34,226 B | 34,233 B | +7 B | the same; 767 B left |
 | Page code `/u/[username]/[project]`, `/u/[username]/media-kit` | 24,369 B, 29,247 B | 24,369 B, 29,248 B | 0 B, +1 B | the same |
 | Page code `/[locale]/p/[slug]/[project]`, `/[locale]/p/[slug]/media-kit` | 27,451 B, 30,684 B | 27,457 B, 30,690 B | +6 B, +6 B | the same |
-| First load `/[locale]/app` (350,000 B) | 334,368 B (page 198,115 B) | 337,309 B (page 201,056 B) | **+2,941 B** | **over the program's 0.6 KB allowance (PLAN §3.3)**; 12,691 B left of the budget |
+| First load `/[locale]/app` (350,000 B) | 334,368 B (page 198,115 B) | 337,309 B (page 201,056 B) | **+2,941 B** | **over the program's 0.6 KB allowance (PLAN §3.3)**; the lane gate brought it to +942 B (below) |
 | Supabase chunks in a demo `/app` | 0 | 0 | 0 | the live client uses `fetch` only |
 | HTML `/de` (60,000 B) | 55,194 B | 55,323 B | +129 B | the pricing line (estimated 60 B) plus the build's own variation |
 | Largest link preview card (300,000 B) | 233,116 B | 233,116 B | 0 | |
 
-- **Where the `/app` bytes are** (string search of the first-load chunks, so a list, not a split by bytes): the
-  shared rules (`EVENT_FEED_PROVIDERS`, `FEED_PROVIDER_NAMES`, `EVENT_FEED_ID`) and the events block's new fields in
-  the schema the dashboard validates with, the Ticketmaster artist link in `detect.ts` (with the host pattern of every
-  Ticketmaster country site) and `feedHint` beside it, the demo store's `eventFeeds` (read, write, export, delete),
-  and `EventFeedsProvider` with its idle value and `markFor`. Not in the first load: the editor row's badge, the
-  sheet's Save rules, `FeedPanelLazy`, the engine, the merge, the clients, the sample data and the panel. Slices 5 and
-  6 estimated about 0.5 KB without a production build; slice 8 is the first measurement.
-- **What this means.** PLAN §3.3: a lane over its allowance moves code into a lazy chunk before it merges. Slice 8 is
-  tests and documentation and changes no product code for it, so this is open for the merge gate: measure per module
-  on the merge tree, then move what the first screen does not need (the feed parts of the Add sheet's link detection,
-  the demo store's feed methods, the provider's idle value) behind a lazy boundary. The overall budget still has
-  12,691 B left.
+- **Where the `/app` bytes were at slice 8** (string search of the first-load chunks, so a list, not a split by
+  bytes): the shared rules, the Ticketmaster artist link in `detect.ts`, the demo store's `eventFeeds`, and
+  `EventFeedsProvider` with its idle value, the feed clients' loaders and the panel's placeholder. Slices 5 and 6
+  estimated about 0.5 KB without a production build; slice 8 was the first measurement.
 - **The real-mode configuration** (the stub suite's build: Supabase variables, no key) measured `/u` 32,461 B,
   `/[locale]/p/[slug]` 34,231 B, `/[locale]/app` 337,260 B (page 201,007 B), HTML `/de` 56,330 B and the same largest
   card. CI's "Route budgets (real accounts)" step runs on the build with the test key, where only the privacy policy,
   pricing and help words differ.
 - **Editor route** (not budgeted): the panel, the search, the rows and the sample data load when an events sheet first
   shows the panel; the engine and the merge when the page names a feed, an events sheet opens or a preview asks.
+
+### The lane gate: +2,941 B to +942 B
+
+PLAN §3.3: a lane over its allowance moves code into a lazy chunk before it merges. Measured on compile builds of the
+demo (`next build --experimental-build-mode=compile`, the same `/app` numbers as a full build: 334,368 B at
+`3635fd7`) and then with `check-route-budgets.mjs` on a full build: **`/[locale]/app` 335,310 B (page 199,057 B),
++942 B**.
+
+- **The cause was mostly not the code itself.** A chunk loaded later that imports a module of the first load makes
+  Turbopack cut the first load's shared chunk into more, smaller chunks, which compress worse: the panel's chunk
+  imported its placeholder from `feed-panel-lazy.tsx`, and through it `site-context` and `feed-context`. Padding a
+  first-load module with 3.4 KB of code did not do this; one such import did, at about 1.3 KB.
+- **What moved.** The panel imports nothing of the first load: `FeedPanelLazy` hands it the page's blocks, the create
+  index, the feeds and the client loader as props, and its placeholder is `panel-skeleton.tsx` (−1,260 B). The engine
+  imports nothing of it either: the provider hands in the account store and the session's token, and
+  `startFeedEngine` / `loadFeedClient` in `feed-engine.ts` pick the demo or the live client in that chunk. The
+  panel's disconnect icon comes straight from `lucide-react` instead of a new meaning in `@linkyo/ui`'s icon registry,
+  which every first load carries, and `ticketmasterArtist` moved from `detect.ts` to `event-feeds.ts` (together
+  −540 B). The provider's idle value (`READING`) went to `feed-panel-lazy.tsx`, its only reader: `useEventFeeds()` is
+  undefined until the engine is in (−125 B).
+- **What is left** (each module's share of its chunk: the chunk's gzip with and without it, against `3635fd7`):
+  `EventFeedsProvider`, `useEventFeeds` and `useFeedMerge` 435 B (when feeds are wanted, the context); `detect.ts`
+  119 B (every Ticketmaster country host, the artist id); `rules.ts` 93 B (`hasFeedBlock`, `feedKey` and
+  `FEED_PROVIDER_NAMES` for the provider, the poster's events section and the row's badge, and the limits the schema,
+  panel and clients read: Turbopack keeps a module's used exports together, even when only a later chunk reads them);
+  the editor's update that can take a key away and `withDatedShows` 80 B; the demo store's feed methods with their
+  export and delete entries 68 B; the row's summary 42 B; the provider's mount 14 B; and the bundler's own reshuffle
+  (Radix's `use-size` moved into the shared chunk, about +40 B net, and four other chunks +75 B).
+- **Open: an owner decision.** The rest runs on the first screen (the page list's mark and summary, the editor's
+  update, the preview's merge, the demo's export). Moving the limits out of `rules.ts`, the artist id out of
+  `detectLink` and the provider's engine wiring into a lazy component would save an estimated 230 B, still about
+  110 B over, at the cost of `rules.ts` as the one home of limits and `detectLink`'s tested contract. Either the
+  feature's allowance becomes 1 KB (the dashboard and event-feeds skills already say "+1 KB") or a first-screen part
+  goes. The overall budget has 14,690 B left.
