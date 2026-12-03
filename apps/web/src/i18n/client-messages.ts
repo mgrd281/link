@@ -38,7 +38,12 @@ const TRY_AI = TRY_AI_ANY ? (["ai.run", "app.ai.platform", "app.ai.review.topics
  * feature order; `site-excludes.test.ts` renders every example and prepared page under /p and fails
  * when one of them reads an excluded word.
  */
-export const SITE_EXCLUDES: readonly `!${string}`[] = [];
+export const SITE_EXCLUDES: readonly `!${string}`[] = [
+  // drafts (ADR 0098): the dashboard's preview label while manual publishing is on. Its only reader,
+  // `usePreviewLabel` in features/app/preview.tsx, reads it only under the dashboard's PublishingProvider
+  // (SiteProvider), which the website never mounts; the website takes only PhoneFrame from that module.
+  "!app.preview.labelManual",
+];
 
 /**
  * What the website's client components read: the root layout of `/<locale>` passes it to the home page
