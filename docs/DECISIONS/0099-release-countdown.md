@@ -1,8 +1,9 @@
 # 0099 — A release countdown on the music block
 
 **Status.** Accepted (2026-12-03) on lane A of the wave-1 build plan, where the feature "release-countdown" was built in
-seven slices after past events ([0097](0097-past-events.md)); this file is written by the seventh. It takes effect when
-the lane merges into the integration branch; that merge's gate adds its measured budgets and its run under "Budgets".
+seven slices after past events ([0097](0097-past-events.md)); this file is written by the seventh and completed by the
+review's fixes (budgets measured on the lane, screenshots, the preview inside a sheet). It takes effect when the lane
+merges into the integration branch, whose gate measures the budgets again on the merged tree.
 The migration keeps its reserved stamp `20261205100000` (build plan §4.1, after manual publishing's `20261204…`).
 Builds on [0008](0008-public-page-rendering.md) (budgets), [0062](0062-black-and-grey-dashboard.md) (the dashboard's
 palette), [0067](0067-going-live.md) (ISR on `/u`), [0097](0097-past-events.md) (the daily refresh, the row marks that
@@ -87,7 +88,11 @@ are never cut) and [0098](0098-manual-publishing.md) (the published copy).
      trigger or grant.
    - **Precondition block.** The migration's first statement refuses to run unless
      `public.block_turns_between(jsonb, timestamptz, timestamptz)` and
-     `public.pages_due_refresh(timestamptz, timestamptz, text)` exist (build plan §4.2 rule 6).
+     `public.pages_due_refresh(timestamptz, timestamptz, text)` exist (build plan §4.2 rule 6), and unless
+     `pg_catalog.pg_input_is_valid(text, text)` exists: the guard needs **Postgres 16 or later**. A plpgsql body is
+     resolved only when it first runs, so an older server would take the migration and then fail every daily refresh
+     (past shows and schedules included). `release-turn-sql.test.ts` checks that this refusal comes before the
+     function; `SUPABASE_SETUP.md` step 6 checks the hosted server's version before go-live.
    - **Mirror test.** `features/creator/release-turn-sql.test.ts` finds the newest migration that defines each function
      by file-name order (build plan §4.2 rule 2) and checks that nothing later redefines it. It compares
      `between -1 and 99` with `RELEASE_COUNT_MAX_DAYS`, cross-checks in TypeScript that the page's words change on
@@ -129,36 +134,55 @@ are never cut) and [0098](0098-manual-publishing.md) (the published copy).
 
 - The Vercel plan counts as **Hobby** until the founder confirms Pro (`PLAN = "hobby"` in `vercel-crons.test.ts`,
   [0097](0097-past-events.md) §11). The spec assumed Pro. Both entries run once a day, so Hobby accepts them.
-- Hobby may run a daily entry at any minute of its hour. `5 23 * * *` therefore runs between **23:05 and 23:59 UTC**.
-- That is still after Berlin's midnight in both seasons: midnight is 23:00 UTC in winter (CET) and 22:00 UTC in summer
-  (CEST), so the run falls between 00:05 and 00:59 in winter and between 01:05 and 01:59 in summer. No change is
-  needed.
-- A 22:xx UTC entry would run before midnight in winter, so 23:05 is the one time that is always after it.
-- `vercel-crons.test.ts` holds this: every minute from 23:05 to 23:59 UTC on a winter day and a summer day is already
-  the next day in Berlin, and 22:05 UTC in winter is still the same day.
+- Hobby promises only the hour of a daily entry: it may run at any minute of it, the configured one included or not.
+  `5 23 * * *` therefore runs **anywhere from 23:00 to 23:59 UTC**.
+- That is never before Berlin's midnight: 23:00 UTC is already Berlin midnight in winter (CET), and midnight is 22:00
+  UTC in summer (CEST). So the run falls between 00:00 and 00:59 in winter and between 01:00 and 01:59 in summer. No
+  change is needed.
+- A 22:xx UTC entry would run before midnight in winter, so the 23 o'clock hour is the one that is always after it.
+- `vercel-crons.test.ts` holds this: every minute of the entry's hour, 23:00 to 23:59 UTC, on a winter day and a summer
+  day is already the next day in Berlin, and every minute of 22:xx UTC in winter is still the same day.
 - Each run looks back 26 hours, so a late run still covers its day turn, and the 12:01 entry (also anywhere up to 12:59)
   covers it again. Overlaps only drop a page twice.
 - How many entries the plan allows is the founder's confirmation (build plan OD-8, §4.3).
 
 ## Budgets
 
-Expected, from the build plan's allowances (§3.3: release 0 B on creator pages and on `/app`). The base numbers are
-those of manual publishing's merge ([0098](0098-manual-publishing.md)), the tree this lane started from.
+Measured with `node scripts/check-route-budgets.mjs --json` on demo builds (gzip, 1 KB = 1,000 B); the website's words
+with `gzipSync(JSON.stringify(clientMessages(catalogue, "site")))`. **Base** is `03967a4`, manual publishing's merge
+([0098](0098-manual-publishing.md)), the tree this lane started from. **After** is the lane with the review's fixes.
+The build plan's allowances (§3.3) are 0 B on creator pages and on `/app`.
 
-| Budget | Base | Expected change | Why |
-|---|---|---|---|
-| Page code `/u/[username]` (35,000 B) | 32,461 B | **0 B** | `cards.tsx`, `poster/release.ts` and `@linkyo/blocks/release` are imported only by server components on these routes; `release-imports.test.ts` keeps them out of every client module the renderer reaches |
-| Page code `/[locale]/p/[slug]` (35,000 B) | 34,226 B (774 B left) | **0 B** | the same; this feature uses none of the headroom |
-| HTML of creator pages and `/de` (60,000 B) | 55,196 B on `/de` | **0 B** | `creator.release` is excluded from the creator and site groups, and `app.release` and `app.fields` are not in `SITE`; `client-messages.test.ts` checks that both groups ship byte-identical JSON to a catalogue without the release words, in de, en and ar |
-| Website words in Arabic (`SITE`, 9,000 B) | 8,976 B | **0 B** | as above |
-| First load `/[locale]/app` (350,000 B) | 334,339 B | **≈ 0 B** | the helpers come only from the `@linkyo/blocks/release` subpath, imported by the Page screen (its own route, through `release-badge.ts`), the lazy edit sheet and the lazy preview; Home imports none of them |
-| Dashboard words (the `app` group takes every namespace) | — | **≈ +0.5 KB** gzip | `app.release`, the four `app.fields` keys, the keywords and the help paragraph; no budget |
-| Lazy client chunks that hold the renderer (dashboard preview, team previews, AI draft phone, playground phone, sign-up thumbnail) | — | < +1 KB gzip each | the two helper modules; in no first load |
-| Largest link preview card (300,000 B) | 233.1 KB | 0 | unchanged |
+| Budget | Base | After | Change | Why |
+|---|---|---|---|---|
+| Page code `/u/[username]` (35,000 B) | 32,461 B | 32,459 B | −2 B | `cards.tsx`, `poster/release.ts` and `@linkyo/blocks/release` are imported only by server components on these routes; `release-imports.test.ts` keeps them out of every client module the renderer reaches |
+| Page code `/u/[username]/[project]`, `/u/[username]/media-kit` | 24,369 B, 29,247 B | 24,369 B, 29,247 B | 0 B | the same |
+| Page code `/[locale]/p/[slug]` (35,000 B) | 34,226 B (774 B left) | 34,226 B (774 B left) | **0 B** | the same; this feature uses none of the headroom |
+| Page code `/[locale]/p/[slug]/[project]`, `/[locale]/p/[slug]/media-kit` | 27,451 B, 30,684 B | 27,451 B, 30,684 B | 0 B | the same |
+| HTML `/de` (60,000 B) | 55,196 B | 55,196 B | 0 B | `creator.release` is excluded from the creator and site groups, and `app.release` and `app.fields` are not in `SITE`; `client-messages.test.ts` checks that both groups ship byte-identical JSON to a catalogue without the release words, in de, en and ar |
+| Website words `SITE` (9,000 B): ar, de, en | 8,976 B, 7,946 B, 7,199 B | 8,976 B, 7,946 B, 7,199 B | **0 B** | as above; Arabic keeps its 24 B |
+| First load `/[locale]/app` (350,000 B) | 334,339 B (page 198,086 B) | 334,368 B (page 198,115 B) | +29 B | +4 B from the feature (the lane before review, `70205fa`: 334,343 B): the helpers come only from the `@linkyo/blocks/release` subpath, imported by the Page screen (through `release-badge.ts`), the lazy edit sheet and the lazy preview; Home imports none of them. +25 B is the review's `Suspense` boundary in `PreviewButton`, a fix for every sheet's preview (see Deviations) |
+| Largest link preview card (300,000 B) | 233,116 B | 233,116 B | 0 B | unchanged (`/en/portfolio/opengraph-image`) |
+| Dashboard words (the `app` group takes every namespace) | — | — | ≈ +0.5 KB gzip | `app.release`, the four `app.fields` keys, the keywords and the help paragraph; no budget |
+| Lazy client chunks that hold the renderer (dashboard preview, team previews, AI draft phone, playground phone, sign-up thumbnail) | — | — | < +1 KB gzip each | the two helper modules; in no first load |
 
-**Measured:** added by the merge gate. It runs `node scripts/check-route-budgets.mjs --json` on demo builds before and
-after the merge: both creator routes byte-equal in page code, `/app`'s first load within +1 KB. Its numbers go here and
-into [0008](0008-public-page-rendering.md)'s table of the build program.
+Its row is in [0008](0008-public-page-rendering.md)'s table of the build program. `/app` is 29 B over the build plan's
+0 B allowance there: 4 B are the feature's, 25 B the preview fix every sheet needed; 15,632 B are left. The merge gate
+measures again on the merged tree and corrects both tables if its numbers differ.
+
+### Screenshots (review)
+
+Taken on the lane's demo build with the browser's clock at 2 February 2027, 10:00 in Berlin, and looked at one by one
+(local review files, not committed): the highlighted card in all five states (soon "noch 3 Tage", tomorrow, today, later
+with the year, out) in de at 390 px light and ar at 390 px dark, en at 390 px light (soon, tomorrow, later), ar at 390
+px light (soon, today), de at 1440 px dark (soon, out) and ar at 1440 px light (soon, later); "View my page" whole and
+the short list's release row opened with pre-save ("Wo möchtest du vorab speichern?") in each of those sets but ar at
+390 px light; the Page screen with the badges at 390 and 320 px (de light, ar dark, en light), 1440 and 1920 px (de
+dark, ar light); the music sheet with the upcoming hint and the switch at 390 px (de, ar, en), 1440 and 1920 px; and the
+sheet's own full-screen preview opened on a phone and closed with a tap on its X (de, ar, en). 49 pictures; none showed
+a defect. The card's words, the pre-save line, the badge's wrapped date at 320 px and the mirrored Arabic rows read as
+intended; in the card crops "View my page"'s own floating bar (Fertig, Bearbeiten) sits over the buttons, as it does on
+that screen.
 
 ## Consequences
 
@@ -182,6 +206,11 @@ into [0008](0008-public-page-rendering.md)'s table of the build program.
   after their date. That is pre-existing, and the examples are not touched (D7).
 - **Gallery prototype.** Its glyph-only platform buttons keep their "Listen on …" label; only its caption reads the
   status. Switching them to `platformLabel` would be a one-line change.
+- **Pre-save, seen.** A button's name is not seen, so while pre-save is on the highlighted card writes "Wo möchtest du
+  vorab speichern?" (`creator.release.choosePresave`) over its buttons, as the short list did already; without
+  pre-save the card's markup is unchanged. **Rail cards** stay as they are: they name no platform and no action
+  ("Listen" or "Pre-save"), only the title and the countdown line, which is the same for every visitor, so their link's
+  name is its visible text and nothing on them says what the link does once there. `release-render.test.ts` holds both.
 - **Not built.** Release time zones, a calendar file and native pre-save are later decisions; so is a "release day"
   trigger for mail or DMs, which can reuse `releaseDaysLeft`/`releasePhase` and the daily refresh as its clock.
 - **Arabic wording** follows MSA grammar and the six plural forms; a native speaker reviews it before it is final.
@@ -213,6 +242,7 @@ into [0008](0008-public-page-rendering.md)'s table of the build program.
 | 5 | `cf2e24b` | The music sheet's hint and switch, the row's badge (`release-badge.ts`), `app.release`, `app.fields`, the keywords and the help paragraph; `release-badge.test.ts` and rendered `block-form.test.ts` cases |
 | 6 | `8af81b8` | `e2e/release-countdown-app.spec.ts`: demo cases on desktop and mobile (the sheet, no ticking, ar and en, the row at 320 and 390 px, axe in en and ar, light and dark) and `@real` (a JavaScript-free page, 25 h on the clock, the refresh route) |
 | 7 | this one | This ADR and its row, `ARCHITECTURE.md`, `SUPABASE_SETUP.md`, four skills and the changelog entry |
+| Review | the commits after it | The Postgres 16 precondition, the cron test over the whole hour, the preview's `Suspense` boundary with e2e case 6, "Wo möchtest du vorab speichern?" on the highlighted card, the measured budgets and the screenshots |
 
 ## Deviations from the specification
 
@@ -234,7 +264,12 @@ into [0008](0008-public-page-rendering.md)'s table of the build program.
   unchanged.
 - **Arabic wording.** The pre-save hint writes Spotify in Latin like Apple Music, and the help paragraph says "إذا كان
   لإصدارك…".
-- **The e2e on phones** checks the page through "View my page" after Save. On a phone the full-screen preview opened
-  from inside a sheet ignores taps (its content has `pointer-events: none`, and Escape closes the sheet as well). That
-  defect predates this feature and is named for a fix with its own test.
+- **The full-screen preview inside a sheet** (found in review, older than this feature). Below the desk width the
+  sheet's "Vorschau" opened a dialog that took no taps on a phone (its X could not be pressed) and whose Escape closed
+  the sheet too. The page's renderer is a lazy chunk; its first load suspended up to a boundary outside the sheet, so
+  React hid the sheet and showed it again after the dialog had opened, which moved the sheet above the dialog in
+  Radix's layer stack. `PreviewButton` now holds that first load in its own `Suspense` boundary inside the dialog. The
+  e2e reads the page on a phone through the sheet's own preview again (case 1), and case 6 opens it first on a fresh
+  load at 390 px with taps and at 1024 px with the mouse: the X is on top and takes the tap, and Escape closes the
+  preview only (the next one closes the tooltip its button shows on focus, the one after it the sheet).
 - **`ARCHITECTURE.md`** names 12:01 UTC, the entry's real minute, where the spec wrote 12:00.
