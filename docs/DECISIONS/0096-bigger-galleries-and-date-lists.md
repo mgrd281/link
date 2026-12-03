@@ -1,0 +1,291 @@
+# 0096 — Bigger galleries and longer date lists: 50 photos, 100 dates
+
+**Status.** Accepted (2026-12-03). Built in eight slices (`e2706c0` to the end-to-end and documentation commits of
+the last one). Builds on [0008](0008-public-page-rendering.md) (budgets), [0066](0066-selling-in-germany.md) (what a
+plan includes, unchanged), [0081](0081-cookie-free-analytics.md) (page statistics) and
+[0087](0087-app-mode.md) (`?edit=` opens a block's sheet).
+
+**Context.**
+
+- A gallery held 24 photos and an events block 50 dates, each cap written as a literal in five places (the schema,
+  the editors, the Add sheet, the ticket paste, the concept pages).
+- Creators who tour or shoot a lot outgrow both. Creators coming from other link-in-bio products expect 50 photos and
+  100 dates (the feature's research; not checked again here).
+- What breaks at the new sizes:
+  - memory, when many photos are decoded at once on a phone;
+  - batches that run for minutes while the creator keeps editing;
+  - photos and links dropped without a word;
+  - duplicate React keys when a page repeats a picture, or a date and a city;
+  - 100-row lists on a creator page;
+  - editor sheets thousands of pixels tall.
+
+## Decisions
+
+### 1. Caps
+
+- `MAX_GALLERY_IMAGES = 50` and `MAX_EVENT_DATES = 100` live in `packages/blocks/src/rules.ts`.
+  - The schema, the editors, the Add sheet, the ticket paste (`showsFromTickets`), the concept pages and the help
+    article read them. App code imports them from `@linkyo/blocks/rules`.
+  - `apps/web/src/features/app/limits-guard.test.ts` fails on any literal cap, on a numeric `max` on a gallery or
+    events `Repeater`, on `slice(0, <n>)` over photos or shows, and on `Promise.all` over `prepareAndStore`.
+- The caps are the same on every plan; [0066](0066-selling-in-germany.md) is unchanged.
+- There is no cap in SQL; `site_size` stays the only page limit.
+- The AI plan is unchanged: it writes no gallery or events items (plan-v6).
+- Above a cap, validation says so in words (`app.limits.galleryTooMany`, `app.limits.eventsTooMany`), not the schema's
+  generic "too long".
+
+**The page limit, measured.** `supabase/tests/limits.test.sql` builds a worst-case page:
+
+- a 50-photo gallery, every alt at 300 characters;
+- 100 dates, each with a picture and an Arabic name, city and venue at their maximum length;
+- no text repeated anywhere, so nothing compresses away.
+
+The page is stored as a site, as a team proposal, and read back through `public_page`, unchanged:
+
+| What | Bytes |
+|---|---|
+| The whole page, JSON text | 206,692 |
+| The gallery block | 42,120 |
+| The events block | 163,339 |
+| The fresh value (`pg_column_size`) | 214,026 |
+| Stored after compression | 81,563 |
+| Five full date lists on one page | 843,774 (under the limit) |
+| Eight full date lists on one page | 1,349,262 (refused by `site_size`) |
+
+`site_size` and `proposal_size` check the page **before** compression on every insert and update, so the real limit is
+about 1 MB of uncompressed page data. The specification (§4.2) said "after compression". Compressed, the eight-list
+page would be about 0.5 MB and would pass; it is refused.
+
+### 2. Forward-only
+
+A cap is never lowered without a migration that trims saved pages and a new ADR. Saved pages are parsed block by
+block, so a block above a lowered cap would drop out of the public page.
+
+### 3. The creator page
+
+**The date fold.**
+
+- An events list of 13 or more dates (`DATES_FOLD_FROM`) shows its first 10 (`DATES_SHOWN`,
+  `poster/events-fold.ts`). The rest sit in a native `<details>` whose `<summary>` reads "Alle {count} Termine zeigen"
+  / "Show all {count} dates" / "عرض كل المواعيد ({count})" (`creator.events.showAll`).
+- The words, the class strings (`poster/events-classes.ts`) and the chevron are made on the server and handed to the
+  events island. `"!creator.events"` stays out of the client's messages.
+- With month tabs, only All folds; a month shows all its dates, and switching tabs redraws the panel folded.
+- Without JavaScript the summary still opens (the e2e checks it).
+- The dashboard's preview never folds (`fold={!preview}`).
+- A summary or a month tab is not a tap in the page statistics. The beacon's selector is now
+  `a[href],button:not([role=tab]),[role=button]`, and a `<summary>` has no role attribute
+  ([0081](0081-cookie-free-analytics.md) has a note).
+
+**Galleries** never fold. Their pictures stay `loading="lazy"` without `fetchpriority="high"`. Keys in lists of
+pictures and dates are positional (`` `${index}:${src}` ``, `String(index)`): a page may repeat a picture, or a date
+and a city (a matinee and an evening show). `poster/long-lists.test.ts` records the keys React sees and fails on a
+repeat.
+
+**The sample.** `/<locale>/directions/poster?page=long-lists` shows the Poster sample with both blocks full, without
+an account (`poster/sample-long-lists.ts`):
+
+- 100 dates from 2027-01-03, three days apart, over ten months;
+- a 50-photo gallery cycling through about 14 sample pictures.
+
+**Lazy pictures, measured** on the pictures, not the network, since the sample repeats files:
+
+| | Pictures with a source after the gallery scrolls into view | After the rail scrolls to its inline end |
+|---|---|---|
+| Desktop (1440 × 900) | 15 of 50 (de, en, ar) | 50 of 50, all `complete` |
+| Phone (Pixel 7) | 8 of 50 (de, en, ar) | 50 of 50, all `complete` |
+
+**Weight.** The sample's document, as served, with the bytes inside its `self.__next_f.push(…)` scripts (gzip at
+zlib's default level):
+
+| Sample | HTML raw | HTML gzip | Flight raw | Flight gzip |
+|---|---|---|---|---|
+| de, both lists full | 1,351,399 | 150,136 | 828,218 | 117,433 |
+| de, the usual sample | 651,614 | 124,181 | 465,081 | 104,646 |
+| en, both lists full | 1,333,048 | 143,363 | 810,197 | 110,859 |
+| en, the usual sample | 633,342 | 117,391 | 447,097 | 98,090 |
+| ar, both lists full | 1,436,998 | 160,051 | 909,438 | 126,245 |
+| ar, the usual sample | 731,333 | 133,739 | 543,375 | 113,340 |
+
+- The two full lists add 25,955 B (de), 25,972 B (en) and 26,312 B (ar) gzip.
+- Raw, they add about 700 KB. 155 KB of that is the gallery's HTML: the sample's built-in pictures each carry a
+  blurred placeholder, about 1.7 KB in the HTML.
+- The specification estimated the whole sample at 250–320 KB raw and 30–45 KB gzip, and set its budget at 150 KB gzip.
+  That estimate left out the Poster sample itself, which already weighs 117–134 KB gzip, so the whole document cannot
+  hold 150 KB in de and ar.
+- What the e2e holds instead:
+  - the lists add at most 45 KB gzip to the sample (the specification's upper estimate);
+  - a real creator page with both blocks full stays under 150 KB gzip (the `@real` case, "Tests" below).
+
+**Page code** (demo build, `node scripts/check-route-budgets.mjs --json`; "before" is the build at `9e9472a`, the
+numbers [0095](0095-media-kit.md) recorded):
+
+| | before | after | budget |
+|---|---|---|---|
+| page code `/<locale>/p/<slug>` | 34,111 B | 34,221 B (+110 B; the allowance was 160 B) | 35,000 B |
+| page code `/u/<name>` | 32,345 B | 32,456 B (+111 B) | 35,000 B |
+| page code, project and media kit routes | 24,369 / 27,451 / 29,247 / 30,684 B | unchanged | 35,000 B |
+| first load `/<locale>/app` | 330,752 B | 330,776 B (+24 B) | 350,000 B |
+| `/app` routes with Supabase code (demo) | 0 | 0 | 0 |
+| HTML `/de` | 55,079 B | 55,081 B | 60,000 B |
+| largest link preview card | 233,116 B | 233,116 B | 300,000 B |
+
+### 4. The dashboard
+
+**Counters and the cap.**
+
+- The gallery and events editors count, "{count} von {max} Fotos" and "{count} von {max} Shows".
+- At the cap, events show the note in place of **Show hinzufügen** (`limitNote`).
+- At the cap, the gallery's **Fotos hinzufügen** stays focusable with `aria-disabled="true"` and `aria-describedby`
+  pointing to the full note, so focus never falls to the body. A show just added takes focus at its date.
+
+**Many photos at once.**
+
+- **Fotos hinzufügen** picks many files. Pictures are prepared and stored at most three at a time (`prepareAll`,
+  `images.ts`), never all at once: decoding them together holds about 48 MB per 12 MP photo and ends the tab on a
+  phone.
+- Each picture is applied to the latest draft as soon as it and every picture picked before it are ready. A ref that
+  ignores renders of drafts the form handed on itself (a `WeakSet`) keeps a late photo from replacing the one before
+  it. Without it, 40 picked gave 37 rows in the browser.
+- Photos beyond the room left are never prepared. The status says how many were added, alerts say how many did not fit
+  and how many failed, and the ones stored are kept.
+- Save waits while a batch runs (`BlockEditor.busy`, `Sheet` `confirm.busy`).
+- Cancel, or closing the sheet, stops the batch. Pictures already uploading finish and stay in Storage unreferenced.
+- In the demo, gallery photos are 480 px (`galleryImageKind`).
+- The other callers do the same: the Add sheet's "Als Galerie" and "Als Projekt", the project form's pictures and
+  Arbeiten's "from photos".
+
+**The gallery editor** shows the rights line (`app.portfolio.rights`) and how many photos still need a description,
+with **Beschreibungen ergänzen**, which opens the first such photo at its description.
+
+**Folded lists.** From 6 items (`FOLD_FROM`) the gallery and events editors fold their items (`Repeater` with
+`fold`):
+
+- each item is one toggle row with `aria-expanded`; `aria-controls` is set only while it is open, and its fields are
+  mounted only then;
+- its second line says what the item is, and a folded item says what it still needs ("Datum und Stadt fehlen");
+- open are the item the creator chose, the one just added, and the first one with a problem at the last failed save,
+  whose field takes focus;
+- focus after a removal goes to the next toggle;
+- without `fold`, the `Repeater`'s markup is byte for byte as before.
+
+**Sort by date.** Events sort by date in the editor (`byDate`): one draft change, "Nach Datum sortiert." in a status
+region, and the open row follows its show.
+
+**The Add sheet.**
+
+- One picked photo becomes an image. "Als Galerie" stays a gallery for one survivor or more.
+- 51 photos make a gallery of 50, with a toast "50 von 51 Fotos sind in der Galerie. Eine Galerie fasst 50."
+- More than 100 pasted ticket links fill 100 shows, and the form says so (`app.add.ticketsCapped`).
+
+**Demo storage, measured.** 50 photo-like JPEGs (1080 × 1350, quality 0.9, 331,752–333,472 B each, 16.6 MB in all)
+became a gallery of 50 with no `storageFull`, still 50 after a reload. `linkyo.demo.v1` held 669,354 characters.
+
+**The live preview: no memo.** The specification asked for the preview to draw a memoized copy of the page from a
+deferred draft, kept only if it lowered the input delay's 75th percentile by at least 30 %.
+
+- Slice 7 built it (`memo(PosterRenderer)`, `useDeferredValue`, stable props). The `@measure` case then timed it:
+  - 20 keystrokes into show 87's name;
+  - 100 shows and a 50-photo gallery on the page;
+  - the CPU throttled 4×, Event Timing grouped by interaction;
+  - five runs per build, one build after the other, on a 4-core machine that was running other test suites at the
+    same time (so the single runs scatter: p75 248–352 ms with the memo, 384–448 ms without).
+
+| ms (median of five runs) | p50 | p75 | max |
+|---|---|---|---|
+| with the memo | 232 | 312 | 424 |
+| without it | 320 | 408 | 568 |
+
+- p75 is 23.5 % lower with the memo (28.6 % on the mean of the five runs). That is under the bar, so `preview.tsx` is
+  back to its slice-6 form, and the guard for it in `limits-guard.test.ts` is gone. The memo cost 44 B of `/app`'s
+  first load.
+- The delay is mostly the editor's own render of 100 rows, not the preview's: it stays above 200 ms with the memo.
+  This is a follow-up.
+
+### 5. Words
+
+- The numbers are stated in the help article "Inhalte hinzufügen" (`help.articles.bloecke`), taken from code through
+  `SITE_NUMBERS` (`galleryPhotos`, `eventDates`, `datesShown`).
+- There is no change to the `/de` FAQ.
+- The block is called "Events-Block" everywhere in German: the dashboard, the help article and the errors.
+- The Arabic strings use ICU plurals with all six forms, and Latin text sits in `<bdi>`.
+
+## Tests
+
+- **Unit:**
+  - `packages/blocks/test/schema-limits.test.ts`;
+  - `validate.test.ts`, `block-form.test.ts`, `form.test.ts`, `gallery-fields.test.ts`, `add-sheet.test.ts`,
+    `project-form.test.ts` and `work-screen.test.ts`;
+  - the pure helpers: `pool.test.ts`, `repeater-fold.test.ts`, `show-order.test.ts`;
+  - `poster/long-lists.test.ts`, `beacon.test.ts`, `client-messages.test.ts`, `search.test.ts`;
+  - `limits-guard.test.ts`.
+- **pgTAP:** `supabase/tests/limits.test.sql` (14 checks).
+- **e2e, `apps/web/e2e/long-lists-app.spec.ts`** (demo build, desktop and mobile): all of the specification's §10.3
+  points 1–5, and `@measure` (point 6, only with `MEASURE=1`).
+- **e2e, `apps/web/e2e/public-page-app.spec.ts`**, one `@real` case: 50 Storage pictures from `seedMedia` and 100
+  dates. It checks:
+  - every picture goes through `/_next/image`, with no request to the Storage host;
+  - fewer than 50 distinct pictures are fetched once the gallery scrolls into view;
+  - the fold;
+  - axe;
+  - the document stays at most 150 KB gzip.
+
+The `@real` case passed against a build with the local Supabase stack, the lane's mock ports and
+`flock /tmp/linkyo-db.lock`, once on desktop and once on the phone. Its numbers:
+
+| | Desktop | Phone |
+|---|---|---|
+| Distinct `/_next/image` pictures fetched after the gallery scrolls into view | 3 of 50 | 2 of 50 |
+| Requests to the Storage host from the page | 0 | 0 |
+| The document (a page with only these two blocks) | 713,828 B raw, 30,144 B gzip | the same |
+
+## Deviations from the specification
+
+- **Weight.** See "Weight" above: the e2e holds the lists' share of the sample (at most 45 KB gzip) and a real page
+  (at most 150 KB gzip), not the whole sample.
+- **Reduced motion.** The chevron's computed `transition-duration` is not `0s`. `globals.css` sets every
+  `[class*="transition"]` to `--duration-micro !important` under reduced motion. Its `transition-property` is `none`
+  (`motion-reduce:transition-none`), so nothing turns; the e2e checks the property.
+- **44 px.** The phone hit test covers what the specification names: every toggle and icon button of both sheets. All
+  of them measure at least 44 × 44 px at 390 px. In an open gallery row, the picture field's own "Foto 2 ersetzen"
+  button (`ImageInput`, `size="sm"`) is reached at 106 × 40 px. The e2e records it without failing; it is a
+  follow-up for `ImageInput`.
+- **Keyboard on a phone.** The e2e presses Enter on the focused **Fotos hinzufügen** with `locator.press`. Once,
+  `keyboard.press` right after `focus()` opened no file chooser in the mobile project; it did not happen again.
+- **Island data.** The island always receives `classes`, which the contract made required. That adds about 300 B of
+  raw flight data to pages whose dates span two months or more, even without a fold.
+- **Message exclusion.** The whole `!creator.events` namespace is kept out of the client's messages, not only
+  `.showAll`.
+- **Long ticket addresses.** A folded row's detail line cuts a long ticket address at its start, so pasted shows can be
+  told apart on a phone. `RepeaterFold.detail` returns a ReactNode so that it can wrap the address in a `<bdi>`.
+- **The sort status.** "Nach Datum sortiert." is mounted from the first sort, not before.
+- **Arabic wording.** The Arabic problem lines read "التاريخ غير محدد" / "المدينة غير محددة" /
+  "التاريخ والمدينة غير محددين".
+- **Not run in this slice:**
+  - the picture baseline (§10.4 step 6);
+  - Lighthouse on the sample;
+  - the screenshot set of §10.3.
+
+  They are left to the gate.
+
+## Consequences
+
+- **Budgets.**
+  - `/<locale>/p/<slug>` uses 34,221 of its 35,000 B, leaving 779 B for the next island change.
+  - `/app` is unchanged within 24 B.
+  - The input delay with 100 shows is 320 ms at p50 on a 4× slower CPU, which needs a follow-up in the editor.
+- **Reuse.** The `past-events` and `ticketmaster` features reuse the fold, `byDate` and the constants.
+- **Storage.**
+  - A full gallery takes about 12.5 MB in Storage, by the specification's estimate (not measured here).
+  - Pictures of a stopped batch, and of removed photos, stay until the account is deleted. The follow-up is a sweep
+    through `storage_purge` that counts files referenced by any page version, proposal or draft as live.
+- **History.** `site_versions` keeps up to 30 snapshots per account, so larger blocks grow the history accordingly: by
+  the specification's estimate about 1.3 MB typical and about 6.6 MB worst case of raw JSON per account.
+- **Moderation.** Moderation hides whole blocks, so one notice can hide 50 photos; the statement of reasons names the
+  block. The follow-up is removing a single photo.
+- **The demo.** Its gallery pictures are smaller than a real account's (480 px against 1080 px).
+- **Known edges.**
+  - If a batch takes a gallery from 5 to 6 photos or more while the creator is typing a description in an open row,
+    the list folds and the field unmounts.
+  - A batch failure is said only as a count (`photosFailed`), not its reason.
+  - The project form shows a batch failure only in its Pictures panel.

@@ -114,6 +114,22 @@ and motion as layout options).
   both shown. A page without an action must render byte for byte as before: no wrapper around the title, no sibling
   beside the section's children (it would shift React ids); run `markup-golden.test.ts`.
 
+## Long lists (ADR 0096)
+
+- A gallery holds up to 50 photos and an events block up to 100 dates (`MAX_GALLERY_IMAGES`, `MAX_EVENT_DATES` in
+  `@linkyo/blocks/rules`). A date list of 13 or more (`DATES_FOLD_FROM` in `poster/events-fold.ts`) shows its first 10
+  (`DATES_SHOWN`) and puts the rest in a native `<details>`: the `<summary>` has no role attribute (the page statistics
+  never count it), reads `creator.events.showAll` and carries the chevron with `motion-reduce:transition-none`. Its
+  words, classes (`poster/events-classes.ts`) and chevron are made on the server and handed to the events island, so
+  `/p` stays within its 35 KB. With month tabs only All folds, and a month shows whole; the dashboard's preview never
+  folds (`fold={!preview}`). A gallery never folds, and its pictures stay `loading="lazy"` without
+  `fetchpriority="high"`.
+- Keys in lists of pictures and dates are positional (`` `${index}:${src}` ``, `String(index)`): a page may repeat a
+  picture, or a date and a city (a matinee and an evening show). A new direction or template keeps that;
+  `poster/long-lists.test.ts` fails on a repeated key.
+- Look at both lists full on the sample: `/<locale>/directions/poster?page=long-lists&chrome=0`
+  (`poster/sample-long-lists.ts`); `e2e/long-lists-app.spec.ts` measures it.
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

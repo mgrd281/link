@@ -65,6 +65,8 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 | page code `/<locale>/p/<slug>/<project>` | 127.6 KB | 26.1 KB | 35 KB |
 | page code `/<locale>/p/<slug>/media-kit` ([0095](0095-media-kit.md), 2026-12-01) | – | 30.7 KB | 35 KB |
 | page code `/u/<name>/media-kit` ([0095](0095-media-kit.md), 2026-12-01) | – | 29.2 KB | 35 KB |
+| page code `/<locale>/p/<slug>`, long date lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 34.1 KB | 34.2 KB (+110 B) | 35 KB |
+| page code `/u/<name>`, long date lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 32.3 KB | 32.5 KB (+111 B) | 35 KB |
 | first load `/<locale>/app` | 605.3 KB | 319.6 KB | 350 KB |
 | `/app` routes with Supabase code (demo) | 16 | 0 | 0 |
 | HTML `/de` | 119.2 KB | 53.5 KB (after [0085](0085-home-page-speed.md); 72.2 KB with the site pages before it) | 60 KB |

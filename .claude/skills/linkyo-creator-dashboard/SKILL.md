@@ -202,6 +202,32 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - Pill (`size="cta"`) only for flow footers (welcome, AI builder) and the website's lone CTA. In a
   card or an empty state buttons are rounded (`size="lg"` / `md`). Quiet partners are `tinted`.
 
+## Long lists and many pictures (ADR 0096)
+
+- The caps come from `@linkyo/blocks/rules` (`MAX_GALLERY_IMAGES` 50, `MAX_EVENT_DATES` 100), never a literal
+  (`limits-guard.test.ts` fails on one, and on a `Promise.all` batch of pictures).
+- A list that can grow long passes `fold` (`RepeaterFold`) to the shared `Repeater` (`form.tsx`). From `FOLD_FROM` (6,
+  `repeater-fold.ts`) each item is one toggle row: `aria-expanded`, `aria-controls` only while open, the fields mounted
+  only while open, a second line from `detail` (a ReactNode: put an address or a Latin city in a `<bdi>`), a `problem`
+  line while folded, `thumb` (`ItemThumb`). Open are the item the creator chose, the one just added and, after a failed
+  save, the first one with a problem (`attempt` = `editor.failedSaves`; its field takes focus); `show` opens one item at
+  its first field once per `seq` ("Add descriptions"). Focus after Add, remove and move is the Repeater's in fold lists.
+  Without `fold` the markup is byte for byte the old one.
+- At a cap nothing vanishes without a word: `limitNote` stands where Add was (events), or the button stays focusable
+  with `aria-disabled` and `aria-describedby` to the note (the gallery). Counters read "n of max".
+- Any pick of several pictures goes through `prepareAll` (`images.ts`): three at a time, results in picked order, never
+  rejects; `galleryImageKind` gives 480 px pictures in the demo (so 50 fit its storage), `workImageKind` for projects.
+  Its callers (`GalleryFields`, the Add sheet's `store`, the project form's pictures, Arbeiten's "from photos") apply
+  each picture to the latest draft through a ref that ignores renders of drafts the form handed on itself (a
+  `WeakSet`; without it a late picture replaced the one before it), say failures with `batchProblem`
+  (`photosFailed`), and over a sheet that is about to stand toast with `toastOverSheet`.
+- While a batch runs Save waits: the form calls `onBusy` → `BlockEditor.setBusy`; `save()` is false while `busy`, and
+  the footer button and the phone's nav-row button show `loading` with `aria-disabled` (`Sheet` `confirm.busy`).
+  Cancel, or closing the sheet, aborts the batch; pictures already uploading finish and stay in Storage unreferenced.
+- Events sort by date in the editor (`byDate`, `show-order.ts`): one draft change, "Sorted by date." in a status
+  region, the open row follows its show (`permuteOpen`).
+- `e2e/long-lists-app.spec.ts` covers both editors, the Add sheet and axe on the open sheets.
+
 ## A new block type: the silent places
 
 `blockIcon` (`features/directions/editor/ui.tsx`), `blockTitle` (`features/directions/editor/use-editor.ts`),
