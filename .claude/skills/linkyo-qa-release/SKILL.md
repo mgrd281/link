@@ -112,7 +112,7 @@ local stack):
 pnpm db:start && pnpm db:reset && pnpm db:test && pnpm db:lint
 cd apps/web && fuser -k "$PORT/tcp"
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local> \
-  NEXT_PUBLIC_PAYMENTS=test npx next build              # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
+  NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 npx next build   # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
 mkdir -p .mail
 
 # 1. sign-up and sign-in by e-mail code, AI off (Mailpit)
@@ -138,6 +138,16 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   the machine (`EMAIL_TRANSPORT=capture` writes JSON files to `.mail`).
 - Then stop your server, rebuild **without** the Supabase variables and run the regular suite: the
   demo must keep working too. CI runs the same three invocations in the `real-e2e` job.
+- **Manual publishing (ADR 0098).** The real-account build needs `NEXT_PUBLIC_MANUAL_PUBLISHING=1` (CI's
+  `real-e2e` build sets it; the demo always has the feature). With it, accounts that finish the welcome flow publish
+  by hand: a `@real` spec that edits after the welcome flow and then reads the public page must publish first, or
+  start from `createRealAccount` (no release) or `seedRelease`. After a change to publishing, the dashboard shell,
+  Settings › Sichtbarkeit, "View my page" or a reader of the public page, run on the demo build
+  `publishing-app visibility-app console-theme-app icons-rtl-app compact-bar-app nav-panel-app dashboard-layout-app
+  nav-fixes-app` (desktop and mobile), and on the real build `publishing-app app-sync-app` with `--grep @real`, plus
+  the welcome-flow specs you touched (`ai-build-app`, `plan-app`, `reports-app`). Record `/[locale]/app`'s first
+  load from both builds in the ADR. A check that the team's decision reached the public page polls the visitor's
+  GET for a few seconds: the decision's route drops the cache as it ends.
 
 ## Product rules to keep
 

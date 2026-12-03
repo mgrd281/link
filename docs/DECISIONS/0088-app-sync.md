@@ -424,3 +424,10 @@ since it last read or saved; the other tab learns of it only on its next save (t
   row, its keepalive within 1 s of hiding; a sign-out while saves fail, another account signed in with a password in
   the same tab, its app's write through the route, the tab closed: the write stays; and every request to the row
   2 s late: the toast, the newest page and `flush()`).
+
+**Update 2026-12-03 (manual publishing, [ADR 0098](0098-manual-publishing.md)).** A 200 from `POST /api/app/page`
+also carries `published`: `true` when the account has no published copy (the change is public at once, as above),
+`false` while manual publishing is on (the change waits for "Veröffentlichen" in the dashboard; visitors keep the
+published copy), and no key when the published copy could not be read. The write, its version check and its answers
+are unchanged, and a database without `site_releases` never turns a write into a 502. The app shows "Gespeichert,
+nicht veröffentlicht" for `false` once it has its own Publish; until then it may ignore the key.

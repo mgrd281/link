@@ -3,12 +3,12 @@
 What has to happen once, in order. Steps that need payment or accounts are the founder's; the rest
 can be done by Claude with an access token given through the secure form, never in a chat.
 
-## Where we are (2026-11-22)
+## Where we are (2026-12-03)
 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Done.** All eight migrations (below) were applied with the Management API on 2026-11-22. |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit` and `manual_publishing` are local only: they wait for the founder's go-ahead, in the go-live order below. |
 | 4. Auth e-mails | **Blocked.** Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain**, which the founder has not chosen yet. |
 | 2. Keys into Vercel | **Not done, on purpose.** Connecting the project switches the live deployment from demo to real accounts; without working sign-in e-mails nobody could sign up. It waits for step 4. |
 | 5–6. First owner, deploy | Wait for step 2. |
@@ -59,9 +59,9 @@ declared under `tasks.build.env` in `turbo.json`: Turborepo's strict env mode ha
 variables declared there (and `NEXT_PUBLIC_*`). A new variable read at build time goes there too
 (`features/legal/build-env.test.ts` checks it).
 
-## 3. Schema — done
+## 3. Schema — partly done
 
-The migrations in `supabase/migrations/`, in order:
+The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 13; check before applying, below):
 
 1. `20261119100000_core.sql` (profiles, sites, history, `public_page`);
 2. `20261119100100_security.sql` (sign-ins, blocked IPs, retention, `pg_cron`);
@@ -70,13 +70,41 @@ The migrations in `supabase/migrations/`, in order:
 5. `20261123100000_public_pages.sql` (block filter for public pages, reserved names);
 6. `20261123100100_media.sql` (Storage buckets and policies, `storage_purge`);
 7. `20261123100200_billing.sql` (entitlements, orders, proposals, withdrawals, cancellations);
-8. `20261123100300_ai.sql` (AI settings, runs, budget, usage).
+8. `20261123100300_ai.sql` (AI settings, runs, budget, usage);
+9. `20261123100400_review_fixes.sql` (the legal notice only when complete, `has_pro`, `record_refund`);
+10. `20261123100500_team_fixes.sql` (team refunds, withdrawals, team uploads for an order);
+11. `20261124100000_reserved_portfolio.sql` (reserved names for the portfolio and the website's pages);
+12. `20261124100100_admin_money.sql` (team money only through Stripe, ADR 0073);
+13. `20261125100000_page_stats.sql` (cookie-free page statistics, ADR 0081);
+14. `20261128100000_reports.sql` (notice and action, ADR 0092) — local only;
+15. `20261201100000_media_kit.sql` (the media kit's privacy and moderation, ADR 0095) — local only;
+16. `20261204100000_manual_publishing.sql` (the published copy, `site_releases`, ADR 0098) — local only.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
 (`POST /v1/projects/<ref>/database/query`, one file at a time; this is how they were applied). A
 migration that production has is never edited again: changes go into a new migration. Then
 `pnpm db:test` can run against a branch or staging copy.
+
+### Go-live order
+
+The hosted project gets the local-only migrations in name order, each only with the founder's go-ahead, through the
+Management API as before. The Management API does not record versions in `supabase_migrations.schema_migrations`, so
+each step starts and ends with a read-only check (`to_regclass`, `to_regprocedure`, `pg_proc.prosrc`). A step whose
+check fails stops the order.
+
+| Step | What | Read-only check (each must be `true`) |
+|---|---|---|
+| 0 | Confirm what the project has | one marker per applied migration, e.g. `select to_regclass('public.page_stats') is not null;` for `page_stats` |
+| 1 | `20261128100000_reports.sql` | `select to_regclass('public.moderation_decisions') is not null;` |
+| 2 | `20261201100000_media_kit.sql` | `select prosrc like '%{profile,mediaKit}%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
+| 3 | Any other wave-1 migration named before the next one, in name order | the marker its ADR names |
+| 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1 and 2 | `select to_regclass('public.site_releases') is not null;` and `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
+| 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
+
+The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
+fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
+say "now" too early.
 
 ### Scheduled jobs (6)
 

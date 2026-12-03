@@ -162,7 +162,9 @@ to the console palette. Its greys come from the cool `graphite` scale, never the
     gives the palette to the whole window through `:root:has(…)`, so sheets, dialogs, menus, tooltips
     and toasts, which render in `<body>`, follow it. Use it only on a root that fills the window.
   - `data-console="local"` gives it to one subtree only (the owner's bar over "View my page", where
-    the creator's page under it keeps its colours).
+    the creator's page under it keeps its colours). Portalled surfaces opened from there (`Sheet`,
+    `ConfirmDialog`, the toasts) get it only through `consoleSurface()` in `packages/ui`, when their
+    caller passes `console` (ADR 0098): the one exception to "the kit never sets the marker".
 - **Console values come in pairs.** A role gets the console palette through `console` *and*
   `consoleDark` in its `$extensions["app.linkyo"]`. The token build throws when one is missing (the
   console's light rule outranks the plain dark rule, so dark mode would turn light) and when a role

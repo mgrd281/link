@@ -172,6 +172,38 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   preview (`PreviewButton`) focuses the dialog itself on open, so the close button's tooltip does not open over it
   and one Escape closes it.
 
+## Manual publishing (ADR 0098)
+
+- **State:** `PublishingProvider` (`features/app/publishing/publishing-context.tsx`, inside `SiteProvider`'s
+  `EditorProvider`) derives `available`, `manual`, `unpublished`, `publishedAt` and `live` (what visitors see, from
+  `shownPage` in `features/publishing/release.ts`) from the store's snapshot, and owns `busy` and the sheet. Read it
+  with `usePublishing()`; never compare the page with the release yourself. A live setting (pause, search, the media
+  kit's switch) is never an unpublished change.
+- **Controls:** `PublishButton` (the phone bar's one slot, `BarSlot` in `shell.tsx`: a save error or an unsaved legal
+  notice first, then the button while changes wait; the toolbar; the strip), `PublishPanel` (first on Home, and on
+  Page, Arbeiten and Design in app mode), the save status "Gespeichert, nicht veröffentlicht" as a button. They are
+  `aria-disabled` while busy, never `disabled`. A publish control that disappears while focused hands focus to the
+  screen's title (`handOffFocus`).
+- **The sheet** (`publish-sheet.tsx`) loads with `next/dynamic` on first open only: what changed (`diff.ts`), the
+  note on what always applies at once, the preview link, discard and confirm. Enter on the sheet confirms; it stays
+  open only after `failed` or `tooMany`. On phones the confirm is in the navigation row and discard is a block
+  button in the body; from `lg` the footer holds discard (`me-auto`), Cancel and Veröffentlichen.
+- **Discard** asks first (`ConfirmDialog`), then replaces the working copy with `discardDoc` in one undo step; the
+  toast offers Rückgängig. **Publish** flushes first; the toast follows `publishToastKind`, so "stale" never says
+  "Veröffentlicht".
+- **"View my page"** (`own-page-screen.tsx`) is the private preview: `PreviewStrip` with "Mit Änderungen | Live"
+  (`?show=live`, written with `history.replaceState`, as the Design tabs are) and the Publish button.
+- **Outside the frame** ("View my page" has no `data-console="frame"`): pass `console` to `Sheet`, `ConfirmDialog`
+  and the `Toaster`, which put `data-console="local"` on themselves through `consoleSurface()` in `packages/ui`. That
+  helper is the only place the marker may come from outside the shell; never pass `console` in the team console.
+- **Settings › Sichtbarkeit** has the "Veröffentlichen" group (`ManualSwitch`, only while available and onboarded):
+  switching off with private changes asks first. Home offers it once to existing accounts (`PublishingIntro`,
+  remembered per account; hidden while busy). New accounts get it from the welcome flow's `finish()`
+  (`startByDefault()`, `MANUAL_FOR_NEW_ACCOUNTS`).
+- **Words:** Veröffentlichen, Änderungen, Vorschau, Live (`app.publishing`). Never "Entwurf": AI drafts own it.
+- **Tests:** `e2e/publishing-app.spec.ts` (demo and `@real`). A spec that edits through the welcome flow and then
+  checks the public page must publish first (or seed the account with `createRealAccount`, which has no release).
+
 ## Demo vs real
 
 - `accountStore.demo` is the browser demo; real accounts run on Supabase. Stats: the demo shows

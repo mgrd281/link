@@ -15,11 +15,12 @@ them the demo store runs. Both must keep working (ADR 0030).
 | Schema, RLS, functions | `supabase/migrations/*.sql`: core (profiles, sites, history, public_page), security (sign_ins, blocked_ips, retention), team (roles, audit, billing, notes, `admin_*` functions), referrals (the invite program, ADR 0064: codes, `referrals`, `rewards`, `verification_requests`, `settle_referral`, hourly cron); v7: `public_pages` (`block_is_public`, the filtered `public_page`, reserved names), `media` (Storage buckets `media`/`briefing`/`deliverables`, their policies, `storage_purge`), `billing` (entitlements, orders, proposals, checkout intents, Stripe events, withdrawals, cancellations, `has_pro`, two daily jobs; ADR 0066), `ai` (settings, runs, budget, usage, `ai_reserve_run`/`ai_settle_run`, 5-minute cleanup; ADR 0065); after the v7 review: `review_fixes` (`legal_is_complete`, the stricter `public_page`, `has_pro`, `record_refund`) and `team_fixes` (`admin_refund_order`, `settle_withdrawal`, the withdrawal and cancellation decisions, `team_may_upload_for`, `story_handed_to_me` and their Storage policies) |
 | Notice and action | `20261128100000_reports.sql`: `reports`, `moderation_decisions`, `submit_report` (service role only), `admin_reports`, `admin_moderation_target`, `admin_moderate`, `admin_lift_moderation`, `admin_moderation_counts`, `my_moderation`, `moderation_digest`, the nightly `moderation_purge` (reporters' details after 180 days); `public_page()` without restricted content; tests `reports.test.sql` |
 | Media kit (ADR 0095) | `20261201100000_media_kit.sql`: `public_page()` strips `profile.mediaKit` unless the kit is on (`on` is the boolean true), the page is not paused and no `hide_block` decision for `profile.mediaKit` is in force; the team's pseudo-target `profile.mediaKit` (type `mediaKit`, label `Media-Kit`, after the blocks) in `admin_moderation_target` and `admin_moderate`; tests `media_kit.test.sql`. The app names it in the reader's language (`MEDIA_KIT_TARGET` in `features/moderation/types.ts`); the kit is never a column or a table. **Go-live blocker:** this migration must reach the hosted project before real accounts go live |
+| Manual publishing (ADR 0098) | `20261204100000_manual_publishing.sql`: `site_releases` (the published copy, one row per account while the mode is on; owners read it, nobody writes it but `start_manual_publishing()`, `publish_my_page(expected)` and `stop_manual_publishing(expected)`), the internal `release_copy()` and `shown_page(working, release)`, and `public_page()`, `admin_moderation_target()`, `admin_moderate()`, `referral_inviter()` and `my_referrals()` reading what visitors see; tests `manual_publishing.test.sql` (cases 1–16, byte-equality without a release). App side: `features/publishing/` (`release.ts` mirrors the SQL, `server.ts` `readRelease` is the only server reader), `POST /api/account/publish`, the store's `SITE_SELECT`. **Go-live:** after `reports` and `media_kit`, then `NEXT_PUBLIC_MANUAL_PUBLISHING=1` (`docs/SUPABASE_SETUP.md`, "Go-live order") |
 | DB tests (pgTAP) | `supabase/tests/access.test.sql`, run as customer, visitor, server, owner and viewer; `supabase/tests/referrals.test.sql` (codes, sign-up attribution, the abuse checks, counting, rewards, verification, team writes, privacy); one file per v7 migration: `public_pages.test.sql`, `media.test.sql`, `billing.test.sql`, `ai.test.sql` |
 | Storage (v7, ADR 0067) | `features/app/media-upload.ts` (`uploadToBucket`, `storePreparedImage`), `features/account/media-migrate.ts` (data URLs → Storage on save), `lib/server/storage-purge.ts` (`removePrefix`, `drainStoragePurge`), `app/api/maintenance/storage-purge`, `app/api/account/delete`, `app/api/admin/customers/[id]/delete` |
 | Server helpers (v7) | `lib/server/user.ts` (`requireUser`: RPCs as the user, so SQL enforces team permissions), `lib/server/ip-hash.ts` (daily-salted HMAC) |
 | Public pages (v7) | `features/creator/public-page.ts`, `app/u/[username]/*`, `lib/creator-path.ts`, `proxy.ts` |
-| Real-mode e2e helpers | `apps/web/e2e/real.ts` (per-test IP and mock tag, `createRealAccount`, `signIn` without e-mail, `grantPro`, `addTeamMember`, `readCapturedMail`, `setAiEnabled`) |
+| Real-mode e2e helpers | `apps/web/e2e/real.ts` (per-test IP and mock tag, `createRealAccount`, `signIn` without e-mail, `grantPro`, `addTeamMember`, `readCapturedMail`, `setAiEnabled`, `seedRelease` (a published copy of the page as it is, without its live settings)) |
 | Email templates | `supabase/templates/{confirmation,magic_link,email_change}.html` (de/en/ar by `.Data.locale`; the first two carry the 6-digit `{{ .Token }}` and the one-click link), wired in `supabase/config.toml` |
 | Clients | `apps/web/src/lib/supabase/{config,browser,server,json}.ts`, `database.types.ts` (generated) |
 | Server routes | `app/api/auth/code` (sends the code; checks sign-ups), `app/api/auth/verify` (code → session, security log, first page), `app/api/auth/confirm` (the emailed link) + `features/account/server/{auth,first-site}.ts` |
@@ -119,7 +120,8 @@ them the demo store runs. Both must keep working (ADR 0030).
 - **Mirrored numbers:** `ai_settings` ↔ `features/ai/limits.ts`, `RESERVED_USERNAMES` ↔ the
   `reserved_usernames` inserts, `referral_rule()` ↔ `features/referrals/rules.ts`,
   `legal_is_complete()` ↔ `missingLegalFields()` in `features/app/legal.ts`, the kit's moderation id
-  and label ↔ `MEDIA_KIT_TARGET` and `MEDIA_KIT_LABEL` in `features/moderation/types.ts`. Each pair
+  and label ↔ `MEDIA_KIT_TARGET` and `MEDIA_KIT_LABEL` in `features/moderation/types.ts`, `release_copy()` and
+  `shown_page()` ↔ `features/publishing/release.ts`. Each pair
   has a test that reads the migrations; change both sides together.
 - **Replacing a function** (`create or replace`): copy its whole current body from the newest
   migration that defines it, change only what the new migration is about, keep the signature,
@@ -129,6 +131,17 @@ them the demo store runs. Both must keep working (ADR 0030).
   the public key may call for it: the legal notice (`sites.legal`) until it is complete, blocks that
   are off, scheduled or hidden by the team, and the media kit unless it is public. The app strips
   the same again (`toPublicPage`), never instead.
+- **Visitors see the published copy (ADR 0098).** Anything visitor-facing reads `public_page()` or `shown_page()`,
+  never `sites.page`: with manual publishing on, `sites` is the private working copy. `public_page()` is one chain
+  that each feature replaces in turn (build plan I-2): copy the newest body, keep `shown_page(` and the lateral `v`,
+  and add your marker to `features/creator/public-page-anatomy.test.ts`, which reads the newest definition. What
+  `shown_page` takes from the working copy (the live settings `profile.visibility` and `profile.mediaKit`, the
+  server keys `username` and `verified`, live blocks' `isLive` and `viewers`, and "hide wins") is mirrored in
+  `features/publishing/release.ts`; `mirror.test.ts` reads the migration, so change both sides together. Server
+  code reads a release only with `readRelease` (it answers `none` on a database without the table). The browser
+  store embeds the release in its row reads (`SITE_SELECT`); a `PGRST200` answer reads again without it and hides
+  publishing for the session, and `fromRow(row, previous)` keeps the known release when a read has none. A sweeper
+  that deletes files must count `site_releases` too.
 - **"Today" and "this month" are Europe/Berlin** (`(now() at time zone 'Europe/Berlin')::date`).
 
 ## Workflow
