@@ -24,6 +24,7 @@ import {
   type VideoPlayback,
 } from "@linkyo/blocks";
 import { eventEnded } from "@linkyo/blocks/events";
+import { releaseDaysLeft } from "@linkyo/blocks/release";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { Badge, Button, Icon, icons } from "@linkyo/ui";
 import { ArrowDownUp } from "lucide-react";
@@ -356,21 +357,33 @@ export function BlockForm({
         </>
       );
       break;
-    case "music":
+    case "music": {
+      // From tomorrow on, the page shows the date and counts down to it (ADR 0099), by the page's own day rule (Berlin
+      // calendar days); read on each render, no timer. Once the date is today or past, a stored pre-save switch does
+      // nothing, so it hides instead of being cleared: a mistyped date does not lose it.
+      const upcoming = (releaseDaysLeft(block.releaseDate) ?? -1) >= 1;
       fields = (
         <>
           <ImageInput label={t("cover")} image={block.cover} onImage={(cover) => set(block, { cover: cover ?? noImage })} />
           <TextInput label={t("releaseTitle")} value={block.title} onValue={(title) => set(block, { title })} maxLength={120} error={err("title")} />
           <TextInput label={t("artist")} value={block.artist} onValue={(artist) => set(block, { artist })} maxLength={120} error={err("artist")} />
-          <div className="grid grid-cols-2 gap-4">
-            <SelectField
-              label={t("kind")}
-              value={block.kind}
-              onValue={(kind) => set(block, { kind })}
-              options={(["single", "ep", "album", "playlist"] as const).map((value) => ({ value, label: t(`kinds.${value}`) }))}
-            />
-            <TextInput label={t("releaseDate")} type="date" value={block.releaseDate ?? ""} onValue={(releaseDate) => set(block, { releaseDate: releaseDate || undefined })} />
-          </div>
+          {/* One under the other at every width, so the date's hint has the sheet's full width. */}
+          <SelectField
+            label={t("kind")}
+            value={block.kind}
+            onValue={(kind) => set(block, { kind })}
+            options={(["single", "ep", "album", "playlist"] as const).map((value) => ({ value, label: t(`kinds.${value}`) }))}
+          />
+          <TextInput
+            label={t("releaseDate")}
+            type="date"
+            hint={upcoming ? t("releaseDateUpcomingHint") : t("releaseDateHint")}
+            value={block.releaseDate ?? ""}
+            onValue={(releaseDate) => set(block, { releaseDate: releaseDate || undefined })}
+          />
+          {upcoming ? (
+            <SwitchRow label={t("presave")} description={t("presaveHint")} checked={block.presave ?? false} onChecked={(on) => set(block, { presave: on || undefined })} />
+          ) : null}
           <FormSection title={t("listenOn")} description={err("links") ?? t("listenOnHint")}>
             <Repeater<BlockOf<"music">["links"][number]>
               items={block.links}
@@ -392,6 +405,7 @@ export function BlockForm({
         </>
       );
       break;
+    }
     case "events":
       // Keyed by the block: another events block (the Add sheet's next form) starts with every show folded.
       fields = <EventsFields key={block.id} block={block} onChange={onChange} errors={errors} err={err} attempt={attempt} />;

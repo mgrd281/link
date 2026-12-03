@@ -136,8 +136,18 @@ describe("client messages per route group (E-03)", () => {
     }
     // Areas that draw the renderer in the browser (the dashboard's preview, the team console, the prototypes) carry them.
     for (const group of ["app", "admin", "directions"] as const) expect(has(clientMessages(DE, group), "creator.release.presaveOn"), group).toBe(true);
-    // The dashboard's row badge words live in their own namespace, which the website never ships.
-    expect(has(clientMessages(DE, "site"), "app.release")).toBe(false);
+    // The dashboard's row badge words live in their own namespace, which the website never ships; the dashboard and
+    // the team console (which draws the same Page list) do, as they do the music sheet's hint and pre-save switch.
+    for (const locale of ["de", "en", "ar"] as const) {
+      expect(has(CATALOGUES[locale], "app.release.badgeShort"), locale).toBe(true);
+      expect(has(clientMessages(CATALOGUES[locale], "site"), "app.release"), `site in ${locale}`).toBe(false);
+      expect(has(clientMessages(CATALOGUES[locale], "site"), "app.fields"), `site in ${locale}`).toBe(false);
+      for (const group of ["app", "admin"] as const) {
+        for (const path of ["app.release.badgeShort", "app.release.badge", "app.release.badgeLater", "app.fields.presave", "app.fields.releaseDateUpcomingHint"]) {
+          expect(has(clientMessages(CATALOGUES[locale], group), path), `${group} in ${locale}: ${path}`).toBe(true);
+        }
+      }
+    }
     // Excluded, they cost the website's words nothing: in every language the site ships exactly what it would without them.
     for (const locale of ["de", "en", "ar"] as const) {
       const catalogue = CATALOGUES[locale] as unknown as { creator: Messages };
