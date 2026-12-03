@@ -1,3 +1,5 @@
+import { gzipSync } from "node:zlib";
+
 import AxeBuilder from "@axe-core/playwright";
 import type { Block, Page as BlocksPage } from "@linkyo/blocks";
 import type { Page } from "@playwright/test";
@@ -473,5 +475,81 @@ test.describe("public creator page in a demo build", () => {
     // As before: next-intl adds the language (the browser's), and an unknown first segment is the 404 page.
     expect(bare?.status()).toBe(404);
     expect(page.url()).toMatch(/\/(de|en|ar)\/mila$/);
+  });
+});
+
+test.describe("long galleries and date lists on a public page @real", () => {
+  test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
+
+  test("50 Storage photos come through the optimizer as the rail comes near, and 100 dates fold @real", async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    const { id, username } = await publicAccount("pub-long", "en");
+    // 50 uploads, each with its own path: 50 distinct Storage addresses (ten at a time on the local stack).
+    const pictures: { url: string }[] = [];
+    for (let batch = 0; batch < 5; batch += 1) pictures.push(...(await Promise.all(Array.from({ length: 10 }, () => seedMedia(id)))));
+    const day = (index: number) => new Date(Date.UTC(2027, 0, 3) + 3 * index * 86_400_000).toISOString().slice(0, 10);
+    const blocks = [
+      { id: "g-long", type: "gallery", title: "On the road", visible: true, highlight: false, images: pictures.map(({ url }, index) => ({ src: url, alt: `Photo ${String(index + 1)}` })) },
+      {
+        id: "e-long",
+        type: "events",
+        title: "Tour dates",
+        visible: true,
+        highlight: false,
+        items: Array.from({ length: 100 }, (_, index) => ({ date: day(index), time: "20:00", city: "Leipzig", venue: "Halle am Fluss", url: `https://tickets.example.com/${String(index + 1)}`, status: "onsale" })),
+      },
+    ] as Block[];
+    const { error } = await service()
+      .from("sites")
+      .update({ page: toJson(seedPage(username, "en", { displayName: "Mira Okafor" }, blocks)) })
+      .eq("profile_id", id);
+    expect(error).toBeNull();
+
+    const storageHost = new URL(SUPABASE_URL).host;
+    const fromStorage: string[] = [];
+    page.on("request", (request) => {
+      if (/^https?:/.test(request.url()) && new URL(request.url()).host === storageHost) fromStorage.push(request.url());
+    });
+    const response = await page.goto(`/${username}`);
+    expect(response?.status()).toBe(200);
+    // A creator page with both blocks full stays under 150 KB gzip (ADR 0096, "Weight").
+    const html = (await response?.text()) ?? "";
+    const weight = { raw: Buffer.byteLength(html), gzip: gzipSync(html).length };
+    testInfo.annotations.push({ type: "long-lists", description: `document with 50 photos and 100 dates: ${JSON.stringify(weight)}` });
+    console.warn(`[long-lists] @real (${testInfo.project.name}): document with 50 photos and 100 dates: ${JSON.stringify(weight)}`);
+    expect(weight.gzip).toBeLessThanOrEqual(150_000);
+    const rail = page.getByRole("region", { name: "On the road, scrollable row", exact: true });
+    await expect(rail.getByRole("listitem")).toHaveCount(50);
+    // Every picture through our own optimizer, never straight from Storage.
+    const sources = await rail.locator("img").evaluateAll((images) => images.map((image) => image.getAttribute("src") ?? ""));
+    expect(sources).toHaveLength(50);
+    expect(sources.filter((source) => !source.startsWith("/_next/image?url="))).toEqual([]);
+
+    await rail.scrollIntoViewIfNeeded();
+    await page.waitForLoadState("networkidle");
+    const fetched = await page.evaluate(
+      (urls) =>
+        new Set(
+          performance
+            .getEntriesByType("resource")
+            .map((entry) => new URL(entry.name))
+            .filter((address) => address.pathname === "/_next/image")
+            .map((address) => address.searchParams.get("url") ?? "")
+            .filter((url) => urls.includes(url)),
+        ).size,
+      pictures.map(({ url }) => url),
+    );
+    testInfo.annotations.push({ type: "long-lists", description: `distinct /_next/image entries after the rail scrolled into view: ${String(fetched)} of 50` });
+    console.warn(`[long-lists] @real (${testInfo.project.name}): distinct /_next/image entries after the rail scrolled into view: ${String(fetched)} of 50`);
+    expect(fetched).toBeGreaterThan(0);
+    expect(fetched).toBeLessThan(50);
+    expect(fromStorage).toEqual([]);
+
+    // 100 dates: ten shown, the rest behind the fold.
+    const summary = page.locator("summary", { hasText: "Show all 100 dates" });
+    await expect(summary).toBeVisible();
+    await expect(page.locator("details").filter({ has: summary })).not.toHaveAttribute("open");
+    const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
   });
 });

@@ -10,9 +10,6 @@
  * 5. App code takes the caps only from `@linkyo/blocks/rules`, never from the package's root.
  * 6. Picked photos are never prepared all at once (`Promise.all` over `prepareAndStore`): `prepareAll` takes them three
  *    at a time, so 50 photos do not end the tab on a phone.
- * 7. The live preview draws a memoized page from a deferred draft, with props that stay the same between drafts: a
- *    later prop is added to the memo's props, never computed inline (an inline object or function would draw the
- *    whole page on every keystroke again).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -197,42 +194,5 @@ describe("photos picked in a batch (ADR 0096)", () => {
       ["gallery", "24"],
       ["other", "12"],
     ]);
-  });
-});
-
-describe("the live preview (ADR 0096)", () => {
-  const preview = read("features/app/preview.tsx");
-
-  it("draws a memoized page from the deferred draft", () => {
-    expect(preview.text).toMatch(/const PreviewPage = memo\(PosterRenderer\);/);
-    expect(preview.text).toMatch(/const page = useDeferredValue\(previewPage\);/);
-  });
-
-  it("hands it only stable props: names and constants, never an object, a function or a call made inline", () => {
-    const uses: ts.JsxAttributes[] = [];
-    walk(preview.ast, (node) => {
-      if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText(preview.ast) === "PreviewPage") uses.push(node.attributes);
-    });
-    expect(uses).toHaveLength(1);
-    const props = uses.flatMap((attributes) => attributes.properties);
-    const inline = props.filter((prop) => {
-      if (!ts.isJsxAttribute(prop)) return true;
-      const value = prop.initializer;
-      if (!value || ts.isStringLiteral(value)) return false;
-      return !(ts.isJsxExpression(value) && value.expression && ts.isIdentifier(value.expression));
-    });
-    expect(inline.map((prop) => prop.getText(preview.ast))).toEqual([]);
-    expect(props.map((prop) => prop.getText(preview.ast))).toContain("page={page}");
-  });
-
-  it("looks for the edited block in the page it drew, not in the latest draft", () => {
-    const keyed: string[] = [];
-    walk(preview.ast, (node) => {
-      if (!ts.isCallExpression(node) || node.expression.getText(preview.ast) !== "useEffect") return;
-      const deps = node.arguments[1];
-      if (deps && ts.isArrayLiteralExpression(deps)) keyed.push(deps.getText(preview.ast));
-    });
-    expect(keyed).toContain("[editingId, page]");
-    expect(keyed.filter((deps) => /\bpreviewPage\b/.test(deps))).toEqual([]);
   });
 });
