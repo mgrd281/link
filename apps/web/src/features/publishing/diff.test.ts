@@ -84,6 +84,22 @@ describe("releaseDiff", () => {
     expect(diffCount(releaseDiff(published, working, theme))).toBe(0);
   });
 
+  it("counts only blocks visitors see: one switched off is not added, removed, changed or moved", () => {
+    const withHidden = release(page([link("a"), link("h", { visible: false }), link("b")]));
+    // A new block, switched off: visitors will not see it.
+    expect(releaseDiff(withHidden, page([link("a"), link("h", { visible: false }), link("b"), link("x", { visible: false })]), theme)).toEqual(NOTHING);
+    // The hidden block removed, edited or moved.
+    expect(releaseDiff(withHidden, page([link("a"), link("b")]), theme)).toEqual(NOTHING);
+    expect(releaseDiff(withHidden, page([link("a"), link("h", { visible: false, title: "Neu" }), link("b")]), theme)).toEqual(NOTHING);
+    expect(releaseDiff(withHidden, page([link("h", { visible: false }), link("a"), link("b")]), theme)).toEqual(NOTHING);
+    // A published block switched off in the working copy (hidden already) and edited there.
+    expect(releaseDiff(published, page([link("a", { visible: false, title: "Neu" }), link("b"), live("l"), link("c")]), theme)).toEqual(NOTHING);
+    // The same new block switched on is one visitors will see.
+    expect(releaseDiff(withHidden, page([link("a"), link("h", { visible: false }), link("b"), link("x")]), theme)).toEqual({ ...NOTHING, added: 1 });
+    // And a visible block removed still counts.
+    expect(releaseDiff(withHidden, page([link("h", { visible: false }), link("b")]), theme)).toEqual({ ...NOTHING, removed: 1 });
+  });
+
   it("counts an unhide as a change (showing a block the release hides waits for a publish)", () => {
     const hidden = release(page([link("a", { visible: false }), link("b")]));
     expect(releaseDiff(hidden, page([link("a"), link("b")]), theme)).toEqual({ ...NOTHING, changed: 1 });
@@ -116,6 +132,14 @@ describe("diffCount", () => {
       [page([link("a")]), theme],
       [page(blocks, { displayName: "Lio V." }), theme],
       [page(blocks), { template: "daylight" }],
+      // Changes only in blocks that are switched off: nothing to publish.
+      [page([...blocks, link("c", { visible: false })]), theme],
+      [page([link("a"), link("b", { visible: false, title: "Neu" }), live("l")]), theme],
+      [page([link("b", { visible: false }), link("a"), live("l")]), theme],
+      [page([link("a", { visible: false, title: "Neu" }), link("b", { visible: false }), live("l")]), theme],
+      [page([link("a"), live("l")]), theme],
+      // A hidden block switched on, also together with a move.
+      [page([link("b"), link("a"), live("l")]), theme],
     ];
     for (const [working, look] of cases) {
       expect(diffCount(releaseDiff(published, working, look)) > 0, JSON.stringify(working.blocks)).toBe(hasUnpublished({ page: working, theme: look, release: published }));

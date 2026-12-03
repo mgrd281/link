@@ -13,13 +13,13 @@ import { LIVE_BLOCK_FIELDS, LIVE_PROFILE_KEYS, releaseCopy, SERVER_PROFILE_KEYS,
 
 /** What a publish changes for visitors, in the parts the sheet lists. */
 export interface ReleaseDiff {
-  /** Blocks visitors will see for the first time. */
+  /** Blocks visitors will see for the first time (a new block that is switched off is not one). */
   added: number;
-  /** Blocks visitors will no longer see. */
+  /** Blocks visitors will no longer see (one they do not see now, switched off, is not one). */
   removed: number;
-  /** Blocks on both sides whose content differs (an unhide counts). */
+  /** Blocks on both sides whose content differs, where visitors see at least one side (an unhide counts). */
   changed: number;
-  /** The blocks on both sides are in another order. */
+  /** The blocks visitors see on both sides are in another order. */
   moved: boolean;
   /** Name, photo, bio and the rest of the profile (the live settings and server keys aside). */
   profile: boolean;
@@ -43,10 +43,18 @@ const byId = (page: Page): Map<string, Block> => {
   return blocks;
 };
 
+/** Switched off: only an explicit false (stored JSON may lack `visible`, whose default is true), as release.ts reads it. */
+const isOff = (block: { visible?: unknown }): boolean => block.visible === false;
+/** Visitors see the block (public_page drops one that is switched off). */
+const shows = (block: Block | undefined): block is Block => block !== undefined && !isOff(block);
+
 /**
  * What a publish changes for visitors: shownPage(page, release) (now) against releaseCopy(page) (after), both without
- * live fields, by block id. A block counts as changed when its canonical JSON differs; moved when the common ids are
- * in another order. A working copy that differs only by a hide (already applied) diffs to zero.
+ * live fields, by block id. Blocks switched off count only where visitors see the other side: a new block that is off
+ * is not "added", a removed one that was hidden is not "removed", and an edit of a block hidden on both sides is
+ * nothing (hasUnpublished agrees). A block counts as changed when its canonical JSON differs; moved when the blocks
+ * visitors see on both sides are in another order. A working copy that differs only by a hide (already applied)
+ * diffs to zero.
  */
 export function releaseDiff(release: Release, page: Page, theme: CreatorThemeConfig): ReleaseDiff {
   const now = shownPage(page, release);
@@ -57,11 +65,12 @@ export function releaseDiff(release: Release, page: Page, theme: CreatorThemeCon
   let changed = 0;
   for (const [id, block] of next) {
     const old = before.get(id);
-    if (!old) added += 1;
-    else if (blockKey(old) !== blockKey(block)) changed += 1;
+    if (!old) added += Number(shows(block));
+    else if ((shows(old) || shows(block)) && blockKey(old) !== blockKey(block)) changed += 1;
   }
-  const removed = [...before.keys()].filter((id) => !next.has(id)).length;
-  const order = (blocks: Map<string, Block>, other: Map<string, Block>) => JSON.stringify([...blocks.keys()].filter((id) => other.has(id)));
+  const removed = [...before].filter(([id, block]) => !next.has(id) && shows(block)).length;
+  const order = (blocks: Map<string, Block>, other: Map<string, Block>) =>
+    JSON.stringify([...blocks].filter(([id, block]) => shows(block) && shows(other.get(id))).map(([id]) => id));
   return {
     added,
     removed,

@@ -14,6 +14,7 @@ import {
   MANUAL_FOR_NEW_ACCOUNTS,
   releaseCopy,
   releaseKey,
+  sameContent,
   SERVER_PROFILE_KEYS,
   shownPage,
 } from "./release";
@@ -242,6 +243,19 @@ describe("hasUnpublished", () => {
     expect(hasUnpublished(site(page([link("a", { visible: false }), text("b", "Hallo"), live("l")]), published))).toBe(false);
   });
 
+  it("is false for changes only in blocks switched off: a new one, an edit, a move, a removal (visitors see none of them)", () => {
+    const withHidden = release(page([link("a"), text("h", "Alt", { visible: false }), live("l")]));
+    expect(hasUnpublished(site(page([link("a"), text("h", "Alt", { visible: false }), live("l"), link("x", { visible: false })]), withHidden))).toBe(false);
+    expect(hasUnpublished(site(page([link("a"), text("h", "Neu", { visible: false }), live("l")]), withHidden))).toBe(false);
+    expect(hasUnpublished(site(page([text("h", "Alt", { visible: false }), link("a"), live("l")]), withHidden))).toBe(false);
+    expect(hasUnpublished(site(page([link("a"), live("l")]), withHidden))).toBe(false);
+    // A published block switched off and then edited: hidden at once, and the edit waits until it is on again.
+    expect(hasUnpublished(site(page([link("a", { visible: false, title: "Neu" }), text("b", "Hallo"), live("l")]), published))).toBe(false);
+    // The new block switched on, or the hidden one: something visitors will see.
+    expect(hasUnpublished(site(page([link("a"), text("h", "Alt", { visible: false }), live("l"), link("x")]), withHidden))).toBe(true);
+    expect(hasUnpublished(site(page([link("a"), text("h", "Alt"), live("l")]), withHidden))).toBe(true);
+  });
+
   it("is true for a block added, removed or moved", () => {
     expect(hasUnpublished(site(page([...blocks, link("c")]), published))).toBe(true);
     expect(hasUnpublished(site(page([link("a"), live("l")]), published))).toBe(true);
@@ -316,6 +330,15 @@ describe("discardDoc", () => {
   it("is the current document itself without a release", () => {
     const current: SiteDoc = { profile, blocks: [link("a")], sizes: {}, theme };
     expect(discardDoc({ release: undefined }, current)).toBe(current);
+  });
+
+  it("changes nothing once everything is published (sameContent): the sheet's discard then has nothing to do", () => {
+    const current: SiteDoc = { profile: published.page.profile, blocks: published.page.blocks, sizes: { a: "w" }, theme: published.theme };
+    expect(sameContent(discardDoc({ release: published }, current), current)).toBe(true);
+    expect(sameContent(reversed(current), current)).toBe(true);
+    const edited: SiteDoc = { ...current, blocks: [...current.blocks, link("new")] };
+    expect(sameContent(discardDoc({ release: published }, edited), edited)).toBe(false);
+    expect(sameContent({ ...current, theme }, current)).toBe(false);
   });
 });
 

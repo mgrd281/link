@@ -105,6 +105,13 @@ const switchedOff = (page: Page, release: Release["page"]): string[] => {
     .map((block) => block.id);
 };
 
+/**
+ * The page as visitors could see it: without the blocks switched off (public_page's block_is_public drops them). A
+ * block switched off is nothing to publish while it stays off: adding one, changing one or moving one changes nothing
+ * visitors see, and switching it on is a change of its own. The publish sheet's diff counts the same way (diff.ts).
+ */
+const visibleOnly = (page: Page): Page => (page.blocks.some(isOff) ? { ...page, blocks: page.blocks.filter((block) => !isOff(block)) } : page);
+
 // hasUnpublished runs on every snapshot (each save): the working side is kept per page and theme object, the
 // release side per release object and the set of blocks the working copy hides (the only thing it takes from it).
 const workingKeys = new WeakMap<Page, WeakMap<CreatorThemeConfig, string>>();
@@ -114,7 +121,7 @@ function workingKey(page: Page, theme: CreatorThemeConfig): string {
   let byTheme = workingKeys.get(page);
   if (!byTheme) workingKeys.set(page, (byTheme = new WeakMap()));
   let key = byTheme.get(theme);
-  if (key === undefined) byTheme.set(theme, (key = releaseKey(page, theme)));
+  if (key === undefined) byTheme.set(theme, (key = releaseKey(visibleOnly(page), theme)));
   return key;
 }
 
@@ -122,15 +129,16 @@ function shownKey(page: Page, release: Release): string {
   const hidden = JSON.stringify(switchedOff(page, release.page));
   const known = releaseKeys.get(release);
   if (known?.hidden === hidden) return known.key;
-  const key = releaseKey(shownPage(page, release), release.theme);
+  const key = releaseKey(visibleOnly(shownPage(page, release)), release.theme);
   releaseKeys.set(release, { hidden, key });
   return key;
 }
 
 /**
- * True while manual publishing is on and publishing would change what visitors see:
- * releaseKey(site.page, site.theme) !== releaseKey(shownPage(site.page, release), release.theme).
- * A working copy that differs only by a hide (already applied) is not "unpublished".
+ * True while manual publishing is on and publishing would change what visitors see: the working copy against
+ * shownPage(site.page, release), both as releaseKey reads them and without the blocks switched off (`visibleOnly`).
+ * A working copy that differs only by a hide (already applied), or only in blocks that are switched off (a new one, an
+ * edit of one, its place), is not "unpublished". Switching a block on that the release hides is.
  */
 export function hasUnpublished(site: Pick<Site, "page" | "theme" | "release">): boolean {
   const release = site.release;
@@ -159,4 +167,9 @@ export function discardDoc(site: Pick<Site, "release">, current: SiteDoc): SiteD
   if (!release) return current;
   const shown = shownPage({ profile: current.profile, blocks: current.blocks }, release);
   return { profile: shown.profile, blocks: shown.blocks, sizes: {}, theme: release.theme };
+}
+
+/** The two documents hold the same page and theme, whatever the key order (`sizes` aside): a discard to it changes nothing. */
+export function sameContent(a: SiteDoc, b: SiteDoc): boolean {
+  return canonical({ profile: a.profile, blocks: a.blocks, theme: a.theme }) === canonical({ profile: b.profile, blocks: b.blocks, theme: b.theme });
 }
