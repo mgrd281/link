@@ -4,9 +4,12 @@ import type { Block, Page } from "@linkyo/blocks";
 import { hasFeedBlock, type EventFeedProvider } from "@linkyo/blocks/rules";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { accountStore } from "@/features/account/store";
 import type { FeedResult, FeedState, LookupResult } from "@/features/event-feeds/types";
+import { accessToken } from "@/lib/supabase/access-token";
 
 import { useSite, type Editing } from "../site-context";
+import type { FeedClient } from "./client";
 import type { FeedEngine, FeedSnapshot } from "./feed-engine";
 
 /**
@@ -14,6 +17,10 @@ import type { FeedEngine, FeedSnapshot } from "./feed-engine";
  * for the preview. Mounted inside SiteProvider, around its children. It is on the dashboard's first load, so it only
  * decides when the feeds are wanted (the page names one, an events sheet opens, a preview asks) and then loads the
  * rest: the engine (`feed-engine.ts`: reading, connecting, refreshing) and the merge, by dynamic import.
+ *
+ * What those chunks need of the first load (the account store, the session's token) goes in from here as arguments:
+ * a later chunk that imports a first-load module makes the bundler split the first load into more, smaller chunks,
+ * which costs more than the code itself (ADR 0104, Budgets).
  */
 
 export interface EventFeedsValue {
@@ -43,7 +50,8 @@ export interface FeedMark {
 }
 
 interface Context {
-  value: EventFeedsValue;
+  /** Undefined until the engine is in and has a snapshot. */
+  value: EventFeedsValue | undefined;
   merge: FeedSnapshot["merge"];
   /** A preview shows a page that names a feed: read them. */
   want: () => void;
@@ -51,9 +59,13 @@ interface Context {
 
 const FeedsContext = createContext<Context | null>(null);
 
-/** The account's connected artists, or null outside the dashboard's own editor (the team area has none). */
-export function useEventFeeds(): EventFeedsValue | null {
-  return useContext(FeedsContext)?.value ?? null;
+/**
+ * The account's connected artists: null outside the dashboard's own editor (the team area has none), undefined while
+ * the engine is not in yet (the panel shows them as being read: `READING` in feed-panel-lazy.tsx).
+ */
+export function useEventFeeds(): EventFeedsValue | null | undefined {
+  const context = useContext(FeedsContext);
+  return context ? context.value : null;
 }
 
 /** The events block whose sheet is open (a new one too), or null. */
@@ -62,26 +74,17 @@ export function openEventsSheet(editing: Editing, blocks: readonly Block[]): str
   return block?.type === "events" ? block.id : null;
 }
 
-/** Until the engine is in: nothing read, nothing to connect (the panel waits). */
-const unavailable = (): Promise<FeedResult<never>> => Promise.resolve({ ok: false, error: "unavailable" });
 const none = () => null;
-const READING: EventFeedsValue = {
-  available: false,
-  loaded: false,
-  failed: false,
-  sample: false,
-  feeds: [],
-  feedFor: () => undefined,
-  lookup: unavailable,
-  connect: unavailable,
-  refresh: unavailable,
-  reload: () => undefined,
-  markFor: none,
-};
 const idle = () => () => undefined;
 
-const loadEngine = () =>
-  Promise.all([import("./feed-engine"), import("@linkyo/blocks/event-feeds")]).then(([engine, merge]) => engine.createFeedEngine(merge));
+/**
+ * The feed client (the demo's or our routes'), which the engine picks in its own chunk: from here it gets only the
+ * account store and the session's token. The team area's editors (no EventFeedsProvider) get it through the events
+ * form's panel, to search and to learn whether connecting works.
+ */
+export const loadFeedClient = (): Promise<FeedClient> => import("./feed-engine").then((engine) => engine.loadFeedClient(accountStore, accessToken));
+
+const loadEngine = () => import("./feed-engine").then((engine) => engine.startFeedEngine(accountStore, accessToken));
 
 export function EventFeedsProvider({ children }: { children: ReactNode }) {
   const { account, doc, editing } = useSite();
@@ -97,7 +100,7 @@ export function EventFeedsProvider({ children }: { children: ReactNode }) {
   }, [account.id, doc.blocks, engine, sheet, wanted]);
   const snapshot = useSyncExternalStore(engine?.subscribe ?? idle, engine?.snapshot ?? none, none);
   const want = useCallback(() => setAsked(true), []);
-  const context = useMemo<Context>(() => ({ value: snapshot?.value ?? READING, merge: snapshot?.merge ?? null, want }), [snapshot, want]);
+  const context = useMemo<Context>(() => ({ value: snapshot?.value, merge: snapshot?.merge ?? null, want }), [snapshot, want]);
   return <FeedsContext.Provider value={context}>{children}</FeedsContext.Provider>;
 }
 

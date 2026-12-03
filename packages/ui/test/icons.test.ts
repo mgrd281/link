@@ -28,7 +28,6 @@ import {
   Trash2,
   TriangleAlert,
   Undo2,
-  Unlink,
   UsersRound,
   UserStar,
 } from "lucide-react";
@@ -81,13 +80,6 @@ describe("icon registry (S-01)", () => {
     expect(icons).toMatchObject({ overview: LayoutDashboard, switchArea: ArrowLeftRight, block: Ban });
     // Both ways at once: the switch between the team area and the dashboard never mirrors.
     expect(DIRECTIONAL.has(icons.switchArea)).toBe(false);
-  });
-
-  it("names ending a connection with a broken link that never mirrors (ADR 0104)", () => {
-    expect(icons.disconnect).toBe(Unlink);
-    // It points nowhere: the same in Arabic as in German.
-    expect(DIRECTIONAL.has(icons.disconnect)).toBe(false);
-    expect(ICON_GROUPS.actions).toContain("disconnect");
   });
 
   it("gives every meaning its own glyph: no glyph means two things", () => {

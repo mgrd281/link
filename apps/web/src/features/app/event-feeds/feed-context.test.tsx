@@ -175,7 +175,7 @@ describe("the feed engine: when the feeds are read, and what the provider shows"
 
   it("reads nothing until wanted, then once; the preview merges only after the read", async () => {
     const client = fake(() => Promise.resolve({ ok: true, value: { available: true, feeds: [feed()] } }));
-    const engine = createFeedEngine(merge, () => Promise.resolve(client), () => NOW);
+    const engine = createFeedEngine(merge, { load: () => Promise.resolve(client), sample: false }, () => NOW);
     const seen = vi.fn();
     engine.subscribe(seen);
     expect(engine.snapshot().value).toMatchObject({ loaded: false, available: false, feeds: [] });
@@ -199,7 +199,7 @@ describe("the feed engine: when the feeds are read, and what the provider shows"
   it("tries a failed read again when an events sheet opens, not when one closes", async () => {
     let answer: FeedResult<{ available: boolean; feeds: FeedState[] }> = { ok: false, error: "failed" };
     const client = fake(() => Promise.resolve(answer));
-    const engine = createFeedEngine(merge, () => Promise.resolve(client), () => NOW);
+    const engine = createFeedEngine(merge, { load: () => Promise.resolve(client), sample: false }, () => NOW);
     engine.see(page([events("e1", [], nachtfalter)]));
     await settle();
     expect(engine.snapshot().value.loaded).toBe(false);
@@ -216,7 +216,7 @@ describe("the feed engine: when the feeds are read, and what the provider shows"
   it("says a read failed, and reads again on the panel's retry (once at a time)", async () => {
     let answer: FeedResult<{ available: boolean; feeds: FeedState[] }> = { ok: false, error: "failed" };
     const client = fake(() => Promise.resolve(answer));
-    const engine = createFeedEngine(merge, () => Promise.resolve(client), () => NOW);
+    const engine = createFeedEngine(merge, { load: () => Promise.resolve(client), sample: false }, () => NOW);
     expect(engine.snapshot().value.failed).toBe(false);
     engine.see(page([events("e1", [], nachtfalter)]));
     await settle();
@@ -237,7 +237,7 @@ describe("the feed engine: when the feeds are read, and what the provider shows"
 
   it("takes a connect and an update into the list; a refusal changes nothing", async () => {
     const client = fake(() => Promise.resolve({ ok: true, value: { available: true, feeds: [] } }));
-    const engine = createFeedEngine(merge, () => Promise.resolve(client), () => NOW);
+    const engine = createFeedEngine(merge, { load: () => Promise.resolve(client), sample: false }, () => NOW);
     engine.see(page([]));
     await settle();
     const connected = await engine.snapshot().value.connect("ticketmaster", "sample-nachtfalter");
@@ -252,7 +252,7 @@ describe("the feed engine: when the feeds are read, and what the provider shows"
   it("reads an old named feed again once, on open, and forgets everything of another account", async () => {
     const old = feed({ id: "sample-mira-sonnfeld", syncedAt: at(-9 * HOUR) });
     const client = fake(() => Promise.resolve({ ok: true, value: { available: true, feeds: [old] } }));
-    const engine = createFeedEngine(merge, () => Promise.resolve(client), () => NOW);
+    const engine = createFeedEngine(merge, { load: () => Promise.resolve(client), sample: false }, () => NOW);
     const blocks = [events("e1", [], { provider: "ticketmaster", id: "sample-mira-sonnfeld", name: "Mira" })];
     engine.see(page(blocks));
     await settle();

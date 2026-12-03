@@ -5,18 +5,17 @@ import { afterConnect, feedHolder, feedView, prunedHidden, sameShow, type FeedVi
 import { eventEnded } from "@linkyo/blocks/events";
 import { EVENT_FEED_PROVIDERS, MAX_EVENT_DATES, type EventFeedProvider } from "@linkyo/blocks/rules";
 import { Badge, Button, Icon, icons } from "@linkyo/ui";
+import { Unlink } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
 import type { FeedArtist, FeedResult, FeedState, LookupResult } from "@/features/event-feeds/types";
 
-import { useSite } from "../site-context";
 import type { FeedClient } from "./client";
-import { useEventFeeds } from "./feed-context";
-import { loadFeedClient } from "./feed-engine";
 import { feedLabel, feedText, type FeedKey, type FeedValues } from "./feed-messages";
-import { PanelSkeleton, type FeedPanelProps } from "./feed-panel-lazy";
+import type { FeedPanelProps } from "./feed-panel-lazy";
+import { PanelSkeleton } from "./panel-skeleton";
 import { FeedRows } from "./feed-rows";
 import { FeedSearch, refusalOf, type Refusal } from "./feed-search";
 
@@ -29,12 +28,22 @@ import { FeedSearch, refusalOf, type Refusal } from "./feed-search";
  *
  * Every change goes to the latest draft (answers arrive after renders), the status line says what happened, and focus
  * moves to the artist's name after a connect and to the search field after a disconnect.
+ *
+ * What it needs of the dashboard (the page's blocks, the account's feeds, the client's loader) comes in as props from
+ * `FeedPanelLazy`: this chunk imports nothing of the first load's own modules (ADR 0104, Budgets).
  */
 
 type Events = BlockOf<"events">;
 type Show = Events["items"][number];
 
 const DAY_MS = 86_400_000;
+
+/**
+ * Disconnect's icon: a broken chain link, straight from lucide, because the registry in @linkyo/ui is on every first
+ * load and this panel is not (ADR 0104, Budgets). It points nowhere, so it never mirrors.
+ */
+export const DISCONNECT_ICON = Unlink;
+
 const PROVIDER: EventFeedProvider = EVENT_FEED_PROVIDERS[0];
 const DATE = { day: "numeric", month: "long", year: "numeric" } as const;
 
@@ -95,7 +104,7 @@ interface Source {
 const refused = (): Promise<FeedResult<never>> => Promise.resolve({ ok: false, error: "unavailable" });
 
 /** The team area's editors (no EventFeedsProvider): the feed client itself, asked once whether connecting works. */
-function usePrepareSource(wanted: boolean): Source | null {
+function usePrepareSource(wanted: boolean, loadFeedClient: () => Promise<FeedClient>): Source | null {
   const [state, setState] = useState<{ client: FeedClient; available: boolean } | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -113,7 +122,7 @@ function usePrepareSource(wanted: boolean): Source | null {
     return () => {
       live = false;
     };
-  }, [wanted, attempt]);
+  }, [wanted, attempt, loadFeedClient]);
   if (!wanted) return null;
   const ready = state !== null && state !== "failed" ? state : null;
   return {
@@ -133,12 +142,10 @@ function usePrepareSource(wanted: boolean): Source | null {
   };
 }
 
-export default function FeedPanel({ block, onChange, hint }: FeedPanelProps) {
+export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, loadFeedClient }: FeedPanelProps) {
   const t = useTranslations("app.feeds");
   const format = useFormatter();
-  const { doc, editing } = useSite();
-  const feeds = useEventFeeds();
-  const prepared = usePrepareSource(feeds === null);
+  const prepared = usePrepareSource(feeds === null, loadFeedClient);
   const source: Source | null = feeds ? { ...feeds, prepare: false } : prepared;
 
   // The latest draft and callback, for answers that arrive after this render.
@@ -277,7 +284,7 @@ export default function FeedPanel({ block, onChange, hint }: FeedPanelProps) {
   );
   const problemNote = problem ? note("warning", words(problem.key, { minutes: problem.minutes, max: problem.max }), true) : null;
   const disconnectButton = ref ? (
-    <Button variant="destructive" size="sm" icon={icons.disconnect} aria-label={say("disconnectName", { name: ref.name })} onClick={disconnect}>
+    <Button variant="destructive" size="sm" icon={DISCONNECT_ICON} aria-label={say("disconnectName", { name: ref.name })} onClick={disconnect}>
       {t("disconnect")}
     </Button>
   ) : null;
@@ -319,7 +326,7 @@ export default function FeedPanel({ block, onChange, hint }: FeedPanelProps) {
     ) : (
       <PanelSkeleton title={false} />
     );
-  } else if (ref && shownAbove(doc.blocks, block, editing?.mode === "create" ? editing.index : undefined, now)) {
+  } else if (ref && shownAbove(blocks, block, at, now)) {
     body = (
       <div className="grid gap-3">
         {note("info", words("shownAbove", { name: ref.name }))}

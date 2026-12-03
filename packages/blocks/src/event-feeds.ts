@@ -1,3 +1,4 @@
+import { detectLink } from "./detect";
 import { eventEnded, upcomingShows } from "./events";
 import { blockActive } from "./project";
 import { EVENT_FEED_HIDDEN_MAX, EVENT_FEED_ID, EVENT_FEED_NAME_MAX, MAX_EVENT_DATES, type EventFeedProvider } from "./rules";
@@ -267,4 +268,24 @@ export function withEventFeeds(page: Page, feeds: readonly EventFeed[], now: Dat
     return withFeed(block, feed, now);
   });
   return blocks.some((block, index) => block !== page.blocks[index]) ? { ...page, blocks } : page;
+}
+
+/**
+ * The artist a Ticketmaster artist link names (ADR 0104): its numeric id, and a search term from the `<slug>-tickets`
+ * segment ("nachtfalter-tickets" → "nachtfalter"; empty when the link has no such segment). Null for anything that is
+ * not a Ticketmaster artist link, event links included. The Add sheet's hint, the demo's search and the lookup route
+ * read it; it lives here, not in detect.ts, because detectLink is on the dashboard's first load and this is not
+ * (ADR 0104, Budgets).
+ */
+export function ticketmasterArtist(url: string): { query: string; artistId: string } | null {
+  const detection = detectLink(url);
+  if (detection?.platform !== "ticketmaster" || !detection.id?.startsWith("artist:")) return null;
+  const slug = new URL(detection.url).pathname.split("/").find((segment) => segment.endsWith("-tickets")) ?? "";
+  let words = slug.slice(0, -"-tickets".length);
+  try {
+    words = decodeURIComponent(words);
+  } catch {
+    // A broken escape stays as it was typed.
+  }
+  return { query: words.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim(), artistId: detection.id.slice("artist:".length) };
 }

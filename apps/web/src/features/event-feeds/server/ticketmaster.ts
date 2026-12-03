@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { feedShowSchema } from "@linkyo/blocks";
-import { ticketmasterArtist } from "@linkyo/blocks/detect";
+import { ticketmasterArtist } from "@linkyo/blocks/event-feeds";
 import type { FeedShow } from "@linkyo/blocks/event-feeds";
 import { eventEnded } from "@linkyo/blocks/events";
 import { EVENT_FEED_ID, EVENT_FEED_NAME_MAX, MAX_EVENT_DATES } from "@linkyo/blocks/rules";

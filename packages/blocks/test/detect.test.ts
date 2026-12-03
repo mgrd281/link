@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { detectLink, detectMany, normalizeUrl, TICKETMASTER_HOST, ticketmasterArtist } from "../src/detect";
+import { detectLink, detectMany, normalizeUrl, TICKETMASTER_HOST } from "../src/detect";
+import { ticketmasterArtist } from "../src/event-feeds";
 import { blockSchema, isBlockActive, profileSchema } from "../src/schema";
 
 describe("detectLink", () => {

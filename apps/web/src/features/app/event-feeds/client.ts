@@ -4,7 +4,6 @@ import type { FeedShow } from "@linkyo/blocks/event-feeds";
 import { isEventFeedProvider, type EventFeedProvider } from "@linkyo/blocks/rules";
 
 import type { FeedApiError, FeedArtist, FeedErrorCode, FeedResult, FeedState, LookupResult } from "@/features/event-feeds/types";
-import { accessToken } from "@/lib/supabase/access-token";
 
 /**
  * Tour dates (ADR 0104): how the dashboard talks to the feeds. One interface, two clients: the live one asks our own
@@ -108,8 +107,11 @@ function refusal(status: number, body: unknown, headers: Headers): FeedResult<ne
   return { ok: false, error, ...(retryAfter !== null ? { retryAfter } : {}), ...(max !== null ? { max } : {}) };
 }
 
+/** The signed-in session's access token, or null (`accessToken` in lib/supabase, which the provider hands in). */
+export type AccessToken = () => Promise<string | null>;
+
 /** One request to our own route with the session's bearer; `read` turns a 2xx answer into the value (null: not one). */
-async function call<T>(path: string, init: RequestInit, read: (body: Json) => T | null): Promise<FeedResult<T>> {
+async function call<T>(accessToken: AccessToken, path: string, init: RequestInit, read: (body: Json) => T | null): Promise<FeedResult<T>> {
   try {
     const token = await accessToken();
     if (!token) return { ok: false, error: "unauthorized" };
@@ -128,20 +130,24 @@ async function call<T>(path: string, init: RequestInit, read: (body: Json) => T 
 
 const post = (body: object): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
-/** The client of real accounts: our own routes, with the signed-in session's bearer. */
-export function createLiveFeedClient(): FeedClient {
+/**
+ * The client of real accounts: our own routes, with the signed-in session's bearer. The token comes in as an argument
+ * (`loadFeedClient` in feed-engine.ts, from the provider), so this chunk imports nothing of the dashboard's first load
+ * (ADR 0104, Budgets).
+ */
+export function createLiveFeedClient(accessToken: AccessToken): FeedClient {
   return {
     list: () =>
-      call("/api/event-feeds", { method: "GET" }, (body) =>
+      call(accessToken, "/api/event-feeds", { method: "GET" }, (body) =>
         Array.isArray(body.feeds) ? { available: body.available === true, feeds: body.feeds.flatMap((feed) => asFeedState(feed) ?? []) } : null,
       ),
     lookup: (query, provider = "ticketmaster") =>
-      call(`/api/event-feeds/lookup?${new URLSearchParams({ provider, q: query }).toString()}`, { method: "GET" }, (body) =>
+      call(accessToken, `/api/event-feeds/lookup?${new URLSearchParams({ provider, q: query }).toString()}`, { method: "GET" }, (body) =>
         Array.isArray(body.artists) ? { artists: body.artists.flatMap((artist) => asArtist(artist) ?? []), match: text(body.match) } : null,
       ),
-    connect: (provider, id) => call("/api/event-feeds", post({ provider, id }), (body) => asFeedState(body.feed)),
+    connect: (provider, id) => call(accessToken, "/api/event-feeds", post({ provider, id }), (body) => asFeedState(body.feed)),
     sync: (provider, id, reason) =>
-      call("/api/event-feeds/sync", post({ provider, id, reason }), (body) => {
+      call(accessToken, "/api/event-feeds/sync", post({ provider, id, reason }), (body) => {
         const feed = asFeedState(body.feed);
         return feed ? { feed, changed: body.changed === true } : null;
       }),

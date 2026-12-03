@@ -1,11 +1,13 @@
 import type { Block, BlockOf } from "@linkyo/blocks";
 import { feedView } from "@linkyo/blocks/event-feeds";
 import { MAX_EVENT_DATES } from "@linkyo/blocks/rules";
+import { DIRECTIONAL } from "@linkyo/ui";
+import { Unlink } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import type { FeedState } from "@/features/event-feeds/types";
 
-import { feedNote, shownAbove, syncedCount } from "./feed-panel";
+import { DISCONNECT_ICON, feedNote, shownAbove, syncedCount } from "./feed-panel";
 import { sampleFeed } from "./sample";
 
 /**
@@ -92,5 +94,13 @@ describe("shownAbove: an earlier events block already shows these dates", () => 
     // The saved block switched off in the draft: the draft is what counts.
     expect(shownAbove([saved, events("e2", nachtfalter)], events("e2", nachtfalter), undefined, NOW)).toBe(true);
     expect(shownAbove([saved, events("e2", nachtfalter)], { ...saved, visible: false }, undefined, NOW)).toBe(false);
+  });
+});
+
+describe("Disconnect's icon", () => {
+  it("is a broken chain link that never mirrors", () => {
+    expect(DISCONNECT_ICON).toBe(Unlink);
+    // It points nowhere: the same in Arabic as in German.
+    expect(DIRECTIONAL.has(DISCONNECT_ICON)).toBe(false);
   });
 });

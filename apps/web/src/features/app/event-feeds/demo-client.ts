@@ -1,4 +1,4 @@
-import { ticketmasterArtist } from "@linkyo/blocks/detect";
+import { ticketmasterArtist } from "@linkyo/blocks/event-feeds";
 import { EVENT_FEED_ID, isEventFeedProvider, type EventFeedProvider } from "@linkyo/blocks/rules";
 
 import type { DemoFeed, LocalAccountStore } from "@/features/account/local-store";

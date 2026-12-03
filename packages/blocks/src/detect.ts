@@ -155,24 +155,6 @@ export function detectLink(input: string): Detection | null {
   return { type: "card", platform: "website", url: href, label: h };
 }
 
-/**
- * The artist a Ticketmaster artist link names (ADR 0104): its numeric id, and a search term from the `<slug>-tickets`
- * segment ("nachtfalter-tickets" → "nachtfalter"; empty when the link has no such segment). Null for anything that is
- * not a Ticketmaster artist link, event links included. Only the Add sheet's hint and the lookup route read it.
- */
-export function ticketmasterArtist(url: string): { query: string; artistId: string } | null {
-  const detection = detectLink(url);
-  if (detection?.platform !== "ticketmaster" || !detection.id?.startsWith("artist:")) return null;
-  const slug = new URL(detection.url).pathname.split("/").find((segment) => segment.endsWith("-tickets")) ?? "";
-  let words = slug.slice(0, -"-tickets".length);
-  try {
-    words = decodeURIComponent(words);
-  } catch {
-    // A broken escape stays as it was typed.
-  }
-  return { query: words.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim(), artistId: detection.id.slice("artist:".length) };
-}
-
 /** Bulk add: one detection per URL found in pasted text. */
 export function detectMany(text: string): Detection[] {
   const candidates = text.split(/[\s,]+/).filter(Boolean);

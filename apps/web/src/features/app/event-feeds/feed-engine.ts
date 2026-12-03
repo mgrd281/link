@@ -1,12 +1,12 @@
 import type { Block, Page } from "@linkyo/blocks";
+import { feedHolder, withEventFeeds, withoutStoredSources } from "@linkyo/blocks/event-feeds";
 import type * as Feeds from "@linkyo/blocks/event-feeds";
 import { feedKey, type EventFeedProvider } from "@linkyo/blocks/rules";
 
-import { accountStore } from "@/features/account/store";
 import { FEED_STALE_DAYS, STALE_REFRESH_HOURS } from "@/features/event-feeds/limits";
 import type { FeedResult, FeedState } from "@/features/event-feeds/types";
 
-import type { FeedClient } from "./client";
+import type { AccessToken, FeedClient } from "./client";
 import type { DemoFeedStore } from "./demo-client";
 import type { EventFeedsValue, FeedMark } from "./feed-context";
 
@@ -14,8 +14,13 @@ import type { EventFeedsValue, FeedMark } from "./feed-context";
  * Tour dates in the dashboard (ADR 0104): what `EventFeedsProvider` loads once the feeds are wanted (the page names
  * one, an events sheet opens, a preview asks), so the dashboard's first load carries only the provider. It reads the
  * account's connected artists through the feed client (live: our routes; demo: the sample provider in the browser),
- * keeps them, reads old ones again once, and merges them into the preview with the blocks package's merge, which the
- * provider loads beside it and hands in. It never throws and never claims a change a client refused.
+ * keeps them, reads old ones again once, and merges them into the preview with the blocks package's merge (in this
+ * chunk too; `createFeedEngine` takes it as an argument for the tests). It never throws and never claims a change a
+ * client refused.
+ *
+ * It imports nothing of the dashboard's first load (no account store, no session): the provider hands both in. A chunk
+ * loaded later that reaches back into the first load's modules makes the bundler cut those into more, smaller chunks,
+ * and the first load grows (ADR 0104, Budgets).
  */
 
 /** The parts of the blocks package's merge the preview and the page list need. */
@@ -71,12 +76,19 @@ const upsert = (feeds: readonly FeedState[], feed: FeedState): FeedState[] =>
 const isDemoStore = (store: object): store is DemoFeedStore => "eventFeeds" in store && "setEventFeeds" in store;
 
 /**
- * The demo's client in a demo build, our routes' with real accounts; each in a chunk of its own. The team area's editors
- * (no EventFeedsProvider) load it straight from the events form's panel, to search and to learn whether connecting works.
+ * The demo's feed client in a demo build, our routes' with real accounts; each in a chunk of its own. The account store
+ * and the session's token come from the provider (`loadFeedClient` in feed-context.tsx), which the team area's editors
+ * (no EventFeedsProvider) also use through the events form's panel, to search and to learn whether connecting works.
  */
-export async function loadFeedClient(): Promise<FeedClient> {
-  if (accountStore.demo && isDemoStore(accountStore)) return (await import("./demo-client")).createDemoFeedClient(accountStore);
-  return (await import("./client")).createLiveFeedClient();
+export async function loadFeedClient(store: { demo: boolean }, token: AccessToken): Promise<FeedClient> {
+  if (store.demo && isDemoStore(store)) return (await import("./demo-client")).createDemoFeedClient(store);
+  return (await import("./client")).createLiveFeedClient(token);
+}
+
+/** The feed client as the engine gets it: how to load it (`loadFeedClient`), and whether it is the demo's sample. */
+export interface FeedSource {
+  load: () => Promise<FeedClient>;
+  sample: boolean;
 }
 
 /** What the provider tells the engine whenever it changes. */
@@ -101,13 +113,18 @@ export interface FeedEngine {
   see: (view: FeedView) => void;
 }
 
+/** The provider's engine: the account store and the session's token are all it takes from the first load. */
+export function startFeedEngine(store: { demo: boolean }, token: AccessToken): FeedEngine {
+  return createFeedEngine({ feedHolder, withEventFeeds, withoutStoredSources }, { load: () => loadFeedClient(store, token), sample: store.demo });
+}
+
 /** Feeds refreshed on open in this tab, so each is read again at most once a session (account and feed). */
 const refreshedOnOpen = new Set<string>();
 
-export function createFeedEngine(merge: Merge, load: () => Promise<FeedClient> = loadFeedClient, clock: () => Date = () => new Date()): FeedEngine {
+export function createFeedEngine(merge: Merge, source: FeedSource, clock: () => Date = () => new Date()): FeedEngine {
   const listeners = new Set<() => void>();
   let client: Promise<FeedClient> | null = null;
-  const feeds = () => (client ??= load());
+  const feeds = () => (client ??= source.load());
   let view: FeedView | null = null;
   let account: string | null = null;
   let held: { available: boolean; feeds: FeedState[] } | null = null;
@@ -141,7 +158,7 @@ export function createFeedEngine(merge: Merge, load: () => Promise<FeedClient> =
         available: list?.available ?? false,
         loaded: list !== null,
         failed: list === null && failed !== null && !loading,
-        sample: accountStore.demo,
+        sample: source.sample,
         feeds: list?.feeds ?? [],
         feedFor: (ref) => list?.feeds.find((feed) => feed.provider === ref.provider && feed.id === ref.id),
         lookup: async (query, provider) => (await feeds()).lookup(query, provider),
