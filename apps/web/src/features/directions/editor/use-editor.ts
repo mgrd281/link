@@ -213,7 +213,8 @@ const list = (items: string[], max = 3): string =>
 
 /**
  * One-line summary for editor rows (language-neutral: URLs, names, places). Events name the cities of their upcoming
- * shows at `now` (ADR 0097; default: the current time), or every city when none is upcoming, so a row never goes blank.
+ * shows at `now` (ADR 0097; default: the current time), or every city when none is upcoming, so a row never goes blank;
+ * a connected artist's name comes before them (ADR 0104).
  */
 export function blockSummary(block: Block, platformLabel: (platform: string) => string, now: Date = new Date()): string {
   switch (block.type) {
@@ -223,7 +224,11 @@ export function blockSummary(block: Block, platformLabel: (platform: string) => 
       return `${block.artist} · ${list(block.links.map((link) => platformLabel(link.platform)), 2)}`;
     case "events": {
       const upcoming = upcomingShows(block.items, now);
-      return list((upcoming.length > 0 ? upcoming : block.items).map((item) => item.city));
+      const cities = (upcoming.length > 0 ? upcoming : block.items).map((item) => item.city);
+      if (!block.feed) return list(cities);
+      // A connected artist comes first (ADR 0104): the provider brings its dates, the cities are the block's own.
+      const own = cities.filter((city) => city.trim() !== "");
+      return own.length > 0 ? `${block.feed.name} · ${list(own)}` : block.feed.name;
     }
     case "shorts":
       return list(block.items.map((item) => item.title), 1);

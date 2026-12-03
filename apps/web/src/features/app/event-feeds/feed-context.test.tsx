@@ -7,7 +7,7 @@ import type { FeedResult, FeedState } from "@/features/event-feeds/types";
 
 import type { FeedClient } from "./client";
 import { openEventsSheet, useEventFeeds, useFeedMerge } from "./feed-context";
-import { createFeedEngine, mergedPreview, shownFeed, staleFeeds, type FeedView } from "./feed-engine";
+import { createFeedEngine, feedMark, mergedPreview, shownFeed, staleFeeds, type FeedView } from "./feed-engine";
 import { sampleFeed } from "./sample";
 
 /**
@@ -127,6 +127,38 @@ describe("openEventsSheet: when the feeds are read", () => {
   });
 });
 
+describe("feedMark: the page list's mark of an events block (spec §3.3)", () => {
+  const first = events("e1", [], nachtfalter);
+  const copy = events("e2", [ownShow], nachtfalter);
+  const blocks = [link, first, copy];
+  const list = (feeds: FeedState[], available = true) => ({ available, feeds });
+
+  it("marks a connected artist with the provider, and nothing else", () => {
+    expect(feedMark(first, blocks, list([feed()]), merge, NOW)).toEqual({ provider: "ticketmaster", problem: false });
+    expect(feedMark(link, blocks, list([feed()]), merge, NOW)).toBeNull();
+    expect(feedMark(events("e3", [ownShow]), blocks, list([feed()]), merge, NOW)).toBeNull();
+  });
+
+  it("gives a block whose artist an earlier block shows no mark at all", () => {
+    expect(feedMark(copy, blocks, list([feed({ status: "gone" })]), merge, NOW)).toBeNull();
+    // The earlier block switched off: this one shows the dates, and is marked.
+    expect(feedMark(copy, [link, { ...first, visible: false }, copy], list([feed()]), merge, NOW)).toEqual({ provider: "ticketmaster", problem: false });
+  });
+
+  it("asks for a look when the artist is not connected here, gone, failing or read too long ago", () => {
+    expect(feedMark(first, blocks, list([]), merge, NOW)?.problem).toBe(true);
+    expect(feedMark(first, blocks, list([feed({ status: "gone" })]), merge, NOW)?.problem).toBe(true);
+    expect(feedMark(first, blocks, list([feed({ status: "error" })]), merge, NOW)?.problem).toBe(true);
+    expect(feedMark(first, blocks, list([feed({ syncedAt: at(-15 * DAY) })]), merge, NOW)?.problem).toBe(true);
+    expect(feedMark(first, blocks, list([feed({ syncedAt: null })]), merge, NOW)?.problem).toBe(true);
+  });
+
+  it("knows of nothing wrong before the feeds are read or while connecting is off", () => {
+    expect(feedMark(first, blocks, null, merge, NOW)).toEqual({ provider: "ticketmaster", problem: false });
+    expect(feedMark(first, blocks, list([], false), merge, NOW)).toEqual({ provider: "ticketmaster", problem: false });
+  });
+});
+
 describe("the feed engine: when the feeds are read, and what the provider shows", () => {
   const page = (blocks: Block[]): FeedView => ({ account: "acc-1", blocks, sheet: null, wanted: true });
   /** A client whose answers the test sets, counting what it was asked. */
@@ -179,6 +211,28 @@ describe("the feed engine: when the feeds are read, and what the provider shows"
     await settle();
     expect(client.list).toHaveBeenCalledTimes(2);
     expect(engine.snapshot().value.loaded).toBe(true);
+  });
+
+  it("says a read failed, and reads again on the panel's retry (once at a time)", async () => {
+    let answer: FeedResult<{ available: boolean; feeds: FeedState[] }> = { ok: false, error: "failed" };
+    const client = fake(() => Promise.resolve(answer));
+    const engine = createFeedEngine(merge, () => Promise.resolve(client), () => NOW);
+    expect(engine.snapshot().value.failed).toBe(false);
+    engine.see(page([events("e1", [], nachtfalter)]));
+    await settle();
+    expect(engine.snapshot().value).toMatchObject({ loaded: false, failed: true });
+    answer = { ok: true, value: { available: true, feeds: [] } };
+    engine.snapshot().value.reload();
+    // While it reads, the panel waits again.
+    expect(engine.snapshot().value.failed).toBe(false);
+    engine.snapshot().value.reload();
+    await settle();
+    expect(client.list).toHaveBeenCalledTimes(2);
+    expect(engine.snapshot().value).toMatchObject({ loaded: true, failed: false });
+    // Once the feeds are in, a retry reads nothing.
+    engine.snapshot().value.reload();
+    await settle();
+    expect(client.list).toHaveBeenCalledTimes(2);
   });
 
   it("takes a connect and an update into the list; a refusal changes nothing", async () => {

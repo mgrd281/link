@@ -31,6 +31,14 @@ describe("blockSummary of an events block", () => {
     expect(blockSummary({ ...many, items: [show("2026-12-01", "Leipzig"), ...many.items] }, label, NOW)).toBe("Wien, Graz, Linz +2");
   });
 
+  it("names a connected artist first, then the block's own cities (ADR 0104)", () => {
+    const feed = { provider: "ticketmaster", id: "sample-nachtfalter", name: "Nachtfalter" } as const;
+    expect(blockSummary({ ...tour, feed }, label, NOW)).toBe("Nachtfalter · Wien, Graz");
+    // No own show, or only a blank row: the artist alone.
+    expect(blockSummary({ ...tour, feed, items: [] }, label, NOW)).toBe("Nachtfalter");
+    expect(blockSummary({ ...tour, feed, items: [show("", "")] }, label, NOW)).toBe("Nachtfalter");
+  });
+
   it("reads the clock when no instant is given", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);

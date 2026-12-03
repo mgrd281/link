@@ -8,7 +8,7 @@ import type { FeedResult, FeedState } from "@/features/event-feeds/types";
 
 import type { FeedClient } from "./client";
 import type { DemoFeedStore } from "./demo-client";
-import type { EventFeedsValue } from "./feed-context";
+import type { EventFeedsValue, FeedMark } from "./feed-context";
 
 /**
  * Tour dates in the dashboard (ADR 0104): what `EventFeedsProvider` loads once the feeds are wanted (the page names
@@ -18,8 +18,8 @@ import type { EventFeedsValue } from "./feed-context";
  * provider loads beside it and hands in. It never throws and never claims a change a client refused.
  */
 
-/** The parts of the blocks package's merge the preview needs. */
-export type Merge = Pick<typeof Feeds, "withEventFeeds" | "withoutStoredSources">;
+/** The parts of the blocks package's merge the preview and the page list need. */
+export type Merge = Pick<typeof Feeds, "withEventFeeds" | "withoutStoredSources" | "feedHolder">;
 
 const HOUR = 3_600_000;
 const age = (feed: FeedState, now: Date): number => (feed.syncedAt === null ? Infinity : now.getTime() - Date.parse(feed.syncedAt));
@@ -42,13 +42,39 @@ export function staleFeeds(feeds: readonly FeedState[], blocks: readonly Block[]
   return feeds.filter((feed) => named.has(feedKey(feed)) && feed.status !== "gone" && age(feed, now) > STALE_REFRESH_HOURS * HOUR);
 }
 
+/**
+ * An events block's mark in the page list (spec §3.3): none for a block that names no artist, or whose artist's dates
+ * an earlier block shows (`feedHolder`); "check" (`problem`) when this account has not connected the artist (pending),
+ * or its dates are not on the page (gone, failing, read too long ago); else the provider's plain mark. Until the feeds
+ * are read, and while connecting is off, the plain mark: nothing is known to be wrong.
+ */
+export function feedMark(
+  block: Block,
+  blocks: readonly Block[],
+  list: { available: boolean; feeds: readonly FeedState[] } | null,
+  merge: Pick<Merge, "feedHolder">,
+  now: Date,
+): FeedMark | null {
+  if (block.type !== "events" || block.feed === undefined) return null;
+  const ref = block.feed;
+  const holder = merge.feedHolder(blocks, ref, now);
+  const at = (id: string | null) => blocks.findIndex((candidate) => candidate.id === id);
+  if (holder !== null && holder !== block.id && at(holder) < at(block.id)) return null;
+  if (!list?.available) return { provider: ref.provider, problem: false };
+  const feed = list.feeds.find((held) => feedKey(held) === feedKey(ref));
+  return { provider: ref.provider, problem: feed?.status !== "ok" || !shownFeed(feed, now) };
+}
+
 const upsert = (feeds: readonly FeedState[], feed: FeedState): FeedState[] =>
   feeds.some((held) => feedKey(held) === feedKey(feed)) ? feeds.map((held) => (feedKey(held) === feedKey(feed) ? feed : held)) : [...feeds, feed];
 
 const isDemoStore = (store: object): store is DemoFeedStore => "eventFeeds" in store && "setEventFeeds" in store;
 
-/** The demo's client in a demo build, our routes' with real accounts; each in a chunk of its own. */
-async function loadClient(): Promise<FeedClient> {
+/**
+ * The demo's client in a demo build, our routes' with real accounts; each in a chunk of its own. The team area's editors
+ * (no EventFeedsProvider) load it straight from the events form's panel, to search and to learn whether connecting works.
+ */
+export async function loadFeedClient(): Promise<FeedClient> {
   if (accountStore.demo && isDemoStore(accountStore)) return (await import("./demo-client")).createDemoFeedClient(accountStore);
   return (await import("./client")).createLiveFeedClient();
 }
@@ -78,7 +104,7 @@ export interface FeedEngine {
 /** Feeds refreshed on open in this tab, so each is read again at most once a session (account and feed). */
 const refreshedOnOpen = new Set<string>();
 
-export function createFeedEngine(merge: Merge, load: () => Promise<FeedClient> = loadClient, clock: () => Date = () => new Date()): FeedEngine {
+export function createFeedEngine(merge: Merge, load: () => Promise<FeedClient> = loadFeedClient, clock: () => Date = () => new Date()): FeedEngine {
   const listeners = new Set<() => void>();
   let client: Promise<FeedClient> | null = null;
   const feeds = () => (client ??= load());
@@ -103,12 +129,18 @@ export function createFeedEngine(merge: Merge, load: () => Promise<FeedClient> =
     return result;
   };
 
+  /** The panel's "try again" after a failed read (nothing while a read runs or the feeds are in). */
+  const reload = () => {
+    if (view?.wanted && !held && !loading) read(view.sheet);
+  };
+
   function build(): FeedSnapshot {
     const list = held;
     return {
       value: {
         available: list?.available ?? false,
         loaded: list !== null,
+        failed: list === null && failed !== null && !loading,
         sample: accountStore.demo,
         feeds: list?.feeds ?? [],
         feedFor: (ref) => list?.feeds.find((feed) => feed.provider === ref.provider && feed.id === ref.id),
@@ -120,6 +152,8 @@ export function createFeedEngine(merge: Merge, load: () => Promise<FeedClient> =
           return result;
         },
         refresh,
+        reload,
+        markFor: (block, blocks, now) => feedMark(block, blocks, list, merge, now),
       },
       merge: list ? (page) => mergedPreview(page, list.feeds, merge, clock()) : null,
     };
@@ -144,6 +178,8 @@ export function createFeedEngine(merge: Merge, load: () => Promise<FeedClient> =
 
   function read(sheet: string | null) {
     loading = true;
+    // A panel that showed the failure shows the wait again.
+    if (failed !== null) publish();
     const owner = account;
     void feeds()
       .then((feedClient) => feedClient.list())
@@ -153,6 +189,7 @@ export function createFeedEngine(merge: Merge, load: () => Promise<FeedClient> =
         loading = false;
         if (!result.ok) {
           failed = { sheet };
+          publish();
           return;
         }
         held = { available: result.value.available, feeds: result.value.feeds };

@@ -36,6 +36,8 @@ import { platformName } from "@/features/directions/shared/creator-kit";
 import { STORE_NAMES } from "@/features/directions/shared/stores";
 
 import { ChipsInput } from "./chips-input";
+import { feedLabel } from "./event-feeds/feed-messages";
+import { FeedPanelLazy } from "./event-feeds/feed-panel-lazy";
 import { FormSection, ImageInput, Repeater, SelectField, SwitchRow, TextArea, TextInput, UrlInput } from "./form";
 import { GalleryFields } from "./gallery-fields";
 import { fetchLinkMetadata, installCommand } from "./metadata";
@@ -779,6 +781,7 @@ function EventsFields({
   attempt: number;
 }) {
   const t = useTranslations("app.fields");
+  const tFeeds = useTranslations("app.feeds");
   const format = useFormatter();
   const locale = useLocale();
   // "Sorted by date." is read out: its live region is on the page with the Sort button, empty, long before the words
@@ -877,7 +880,13 @@ function EventsFields({
   return (
     <>
       <TextInput label={t("titleOptional")} hint={t("eventsTitleHint")} value={block.title ?? ""} onValue={(title) => onChange({ ...block, title: title || undefined })} maxLength={80} />
-      <FormSection title={t("shows")} description={err("items") ?? t("showCount", { count: items.length, max: MAX_EVENT_DATES })}>
+      {/* Tour dates from a ticket provider (ADR 0104): the artist's panel, loaded when this form first shows. */}
+      <FeedPanelLazy block={block} onChange={onChange} />
+      {/* With an artist connected these are the creator's own dates beside the provider's, and none is needed. */}
+      <FormSection
+        title={block.feed ? tFeeds("ownTitle") : t("shows")}
+        description={err("items") ?? (block.feed ? feedLabel(tFeeds, "ownHint", { provider: block.feed.provider }) : t("showCount", { count: items.length, max: MAX_EVENT_DATES }))}
+      >
         {past ? (
           <p className="flex items-start gap-2 text-small font-regular text-fg-secondary">
             <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
@@ -913,7 +922,7 @@ function EventsFields({
           onItems={(next) => onChange({ ...block, items: next })}
           // A further show starts without a date too: the form asks for it before it is shown.
           make={() => ({ date: "", city: "", venue: "", url: "", status: "onsale" as const })}
-          min={1}
+          min={block.feed ? 0 : 1}
           max={MAX_EVENT_DATES}
           limitNote={t("showsFull")}
           fold={{ from: FOLD_FROM, detail, problem, attempt, show: reveal }}

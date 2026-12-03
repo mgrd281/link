@@ -127,6 +127,7 @@ import {
   TriangleAlert,
   Undo,
   Undo2,
+  Unlink,
   Upload,
   UserRound,
   UsersRound,
@@ -172,6 +173,8 @@ export const icons = {
   block: Ban,
   // Linkyo as an app on a computer or a phone (Settings › "Linkyo als App", Home's hint).
   install: MonitorSmartphone,
+  // Ending a connection (an events block's tour dates from a ticket provider, ADR 0104): a broken chain link.
+  disconnect: Unlink,
   // Ways through the product
   back: ArrowLeft,
   forward: ArrowRight,
@@ -261,7 +264,7 @@ export const ICON_MEANINGS = Object.keys(icons) as IconMeaning[];
 
 /** The registry's groups, for the /design page. */
 export const ICON_GROUPS = {
-  actions: ["add", "edit", "delete", "copy", "share", "close", "search", "filter", "sort", "more", "undo", "redo", "upload", "download", "refresh", "reorder", "send", "preview", "hide", "settings", "confirm", "block", "install"],
+  actions: ["add", "edit", "delete", "copy", "share", "close", "search", "filter", "sort", "more", "undo", "redo", "upload", "download", "refresh", "reorder", "send", "preview", "hide", "settings", "confirm", "block", "install", "disconnect"],
   navigation: ["back", "forward", "next", "previous", "external", "expand", "home", "menu", "signIn", "signOut", "sidebarOpen", "sidebarClose", "switchArea"],
   states: ["success", "warning", "error", "info", "help", "verified", "locked", "notifications", "live", "increase", "decrease", "unchanged"],
   areas: ["page", "analytics", "design", "templates", "features", "portfolio", "work", "invite", "team", "creators", "customers", "overview", "account", "billing", "plan", "orders", "security", "activity", "ai", "shop", "link", "qrCode", "inbox", "reports"],

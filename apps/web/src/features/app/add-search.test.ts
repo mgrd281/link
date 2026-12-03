@@ -69,6 +69,17 @@ describe("searching the Add sheet", () => {
     expect(found("ar", "نشره بريديه")).toEqual(["newsletter"]);
   });
 
+  it("finds the events block by Ticketmaster in every language (ADR 0104: tour dates come from there)", () => {
+    for (const locale of ["de", "en", "ar"] as const) {
+      expect(found(locale, "Ticketmaster"), locale).toContain("events");
+      expect(found(locale, "ticketmaster"), locale).toContain("events");
+    }
+    expect(found("de", "Tourdaten")).toContain("events");
+    expect(found("en", "tour dates")).toContain("events");
+    // As Arabic speakers write the name in their own letters.
+    expect(found("ar", "تيكت ماستر")).toContain("events");
+  });
+
   it("needs every word of the query, and finds nothing for nonsense (the empty state)", () => {
     expect(found("de", "video tickets")).toEqual([]);
     expect(found("de", "xylophonbaustelle")).toEqual([]);

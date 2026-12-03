@@ -1,0 +1,454 @@
+"use client";
+
+import type { Block, BlockOf } from "@linkyo/blocks";
+import { afterConnect, feedHolder, feedView, prunedHidden, sameShow, type FeedView } from "@linkyo/blocks/event-feeds";
+import { eventEnded } from "@linkyo/blocks/events";
+import { EVENT_FEED_PROVIDERS, MAX_EVENT_DATES, type EventFeedProvider } from "@linkyo/blocks/rules";
+import { Badge, Button, Icon, icons } from "@linkyo/ui";
+import { useFormatter, useTranslations } from "next-intl";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+
+import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
+import type { FeedArtist, FeedResult, FeedState, LookupResult } from "@/features/event-feeds/types";
+
+import { useSite } from "../site-context";
+import type { FeedClient } from "./client";
+import { useEventFeeds } from "./feed-context";
+import { loadFeedClient } from "./feed-engine";
+import { feedLabel, feedText, type FeedKey, type FeedValues } from "./feed-messages";
+import { PanelSkeleton, type FeedPanelProps } from "./feed-panel-lazy";
+import { FeedRows } from "./feed-rows";
+import { FeedSearch, refusalOf, type Refusal } from "./feed-search";
+
+/**
+ * Tour dates in the events form (ADR 0104, spec §3.1, §3.2): the panel above the own dates. It searches the provider
+ * for the artist, connects one (a draft change, saved with the sheet), lists the artist's synced shows with a switch
+ * each, updates them and disconnects. One state at a time: unavailable ("Bald"), search, connected, shown above (an
+ * earlier events block shows these dates), pending (the block names an artist this account has not connected) and, in
+ * the team area's editors, which have no connected artists of their own, prepare (a connect only names the artist).
+ *
+ * Every change goes to the latest draft (answers arrive after renders), the status line says what happened, and focus
+ * moves to the artist's name after a connect and to the search field after a disconnect.
+ */
+
+type Events = BlockOf<"events">;
+type Show = Events["items"][number];
+
+const DAY_MS = 86_400_000;
+const PROVIDER: EventFeedProvider = EVENT_FEED_PROVIDERS[0];
+const DATE = { day: "numeric", month: "long", year: "numeric" } as const;
+
+/** How many upcoming shows the feed has for this block: shown, hidden, duplicates and those past the page's cap. */
+export const syncedCount = (view: FeedView): number => view.shown.length + view.hidden.length + view.duplicates.length + view.capped;
+
+/** The one note a connected artist shows, the most important first (spec §3.2), or null. */
+export type FeedNote = { key: "gone" | "failed" | "emptyFeed" } | { key: "stale" | "error"; date: Date } | { key: "capped"; total: number; max: number } | null;
+
+export function feedNote(state: FeedState, view: FeedView, now: Date): FeedNote {
+  if (state.status === "gone") return { key: "gone" };
+  // Never read: the provider did not answer the first time.
+  if (state.syncedAt === null) return { key: "failed" };
+  const synced = new Date(state.syncedAt);
+  if (now.getTime() - synced.getTime() > FEED_STALE_DAYS * DAY_MS) return { key: "stale", date: synced };
+  if (state.status === "error") return { key: "error", date: synced };
+  // More upcoming shows than the page takes (MAX_EVENT_DATES with the own ones), or than Linkyo keeps of the provider's
+  // list (also MAX_EVENT_DATES: a full list whose provider counts more).
+  const count = syncedCount(view);
+  const total = Math.max(state.total ?? 0, count);
+  if (view.capped > 0 || (state.items.length >= MAX_EVENT_DATES && total > count)) return { key: "capped", total, max: count - view.capped };
+  if (count === 0) return { key: "emptyFeed" };
+  return null;
+}
+
+/**
+ * Whether an earlier events block on the page shows this feed's dates (a duplicated block, a pasted copy): only the
+ * first shown block that names a feed shows its dates (`feedHolder`). A new block is placed where it will go (`at`).
+ */
+export function shownAbove(blocks: readonly Block[], block: Events, at: number | undefined, now: Date): boolean {
+  if (!block.feed) return false;
+  const index = blocks.findIndex((candidate) => candidate.id === block.id);
+  const place = at ?? blocks.length;
+  const page = index >= 0 ? blocks.map((candidate, i) => (i === index ? block : candidate)) : [...blocks.slice(0, place), block, ...blocks.slice(place)];
+  const holder = feedHolder(page, block.feed, now);
+  if (holder === null || holder === block.id) return false;
+  return page.findIndex((candidate) => candidate.id === holder) < page.findIndex((candidate) => candidate.id === block.id);
+}
+
+/** The own show a new events block starts with: what the form asks for first. */
+const blankShow = (): Show => ({ date: "", city: "", venue: "", url: "", status: "onsale" });
+
+/** What the panel reads and asks: the account's feeds in the dashboard, or a bare client in the team area. */
+interface Source {
+  available: boolean;
+  loaded: boolean;
+  failed: boolean;
+  sample: boolean;
+  /** The team area: a connect names the artist in the block only; the creator confirms it in their own account. */
+  prepare: boolean;
+  reload(): void;
+  feedFor(ref: { provider: string; id: string }): FeedState | undefined;
+  lookup(query: string, provider?: EventFeedProvider): Promise<FeedResult<LookupResult>>;
+  connect(provider: EventFeedProvider, id: string): Promise<FeedResult<FeedState>>;
+  refresh(provider: EventFeedProvider, id: string, reason: "button"): Promise<FeedResult<{ feed: FeedState; changed: boolean }>>;
+}
+
+const refused = (): Promise<FeedResult<never>> => Promise.resolve({ ok: false, error: "unavailable" });
+
+/** The team area's editors (no EventFeedsProvider): the feed client itself, asked once whether connecting works. */
+function usePrepareSource(wanted: boolean): Source | null {
+  const [state, setState] = useState<{ client: FeedClient; available: boolean } | "failed" | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    void loadFeedClient()
+      .then(async (client) => {
+        const listed = await client.list();
+        return listed.ok ? { client, available: listed.value.available } : ("failed" as const);
+      })
+      .catch(() => "failed" as const)
+      .then((next) => {
+        if (live) setState(next);
+      });
+    return () => {
+      live = false;
+    };
+  }, [wanted, attempt]);
+  if (!wanted) return null;
+  const ready = state !== null && state !== "failed" ? state : null;
+  return {
+    available: ready?.available ?? false,
+    loaded: ready !== null,
+    failed: state === "failed",
+    sample: false,
+    prepare: true,
+    reload: () => {
+      setState(null);
+      setAttempt((current) => current + 1);
+    },
+    feedFor: () => undefined,
+    lookup: (query, provider) => (ready ? ready.client.lookup(query, provider) : refused()),
+    connect: refused,
+    refresh: refused,
+  };
+}
+
+export default function FeedPanel({ block, onChange, hint }: FeedPanelProps) {
+  const t = useTranslations("app.feeds");
+  const format = useFormatter();
+  const { doc, editing } = useSite();
+  const feeds = useEventFeeds();
+  const prepared = usePrepareSource(feeds === null);
+  const source: Source | null = feeds ? { ...feeds, prepare: false } : prepared;
+
+  // The latest draft and callback, for answers that arrive after this render.
+  const latest = useRef({ block, onChange });
+  useLayoutEffect(() => {
+    latest.current = { block, onChange };
+  });
+  /** A change made here: the next answer builds on it, even before the form shows it. */
+  const emit = (next: Events) => {
+    latest.current = { ...latest.current, block: next };
+    latest.current.onChange(next);
+  };
+
+  // The status line: what a connect, an update, a disconnect or a removal did. A second time the same words differ by a
+  // space no one sees, so they are read again.
+  const [status, setStatus] = useState<{ text: string; times: number } | null>(null);
+  const announce = (text: string) => setStatus((current) => ({ text, times: (current?.times ?? 0) + 1 }));
+
+  // Focus after a connect (the artist's name) and after "remove duplicates" (the synced list's heading).
+  const focusNext = useRef<"name" | "synced" | null>(null);
+  const nameRef = useRef<HTMLParagraphElement>(null);
+  const syncedRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const target = focusNext.current === "name" ? nameRef.current : focusNext.current === "synced" ? syncedRef.current : null;
+    if (!target) return;
+    focusNext.current = null;
+    target.focus();
+  });
+  // After a disconnect the search field takes focus; a pasted link's hint counts only until the first connect or disconnect.
+  const [touched, setTouched] = useState(false);
+  const [focusSearch, setFocusSearch] = useState(false);
+  const [busy, setBusy] = useState<"refresh" | "confirm" | null>(null);
+  const [problem, setProblem] = useState<Refusal | null>(null);
+  // A pending artist the provider no longer knows: the search opens with its name.
+  const [findAgain, setFindAgain] = useState(false);
+
+  const ref = block.feed;
+  const provider = ref?.provider ?? PROVIDER;
+  const words = (key: FeedKey, values: Omit<FeedValues, "provider"> = {}) => feedText(t, key, { provider, ...values });
+  const say = (key: FeedKey, values: Omit<FeedValues, "provider"> = {}) => feedLabel(t, key, { provider, ...values });
+  const now = new Date();
+
+  /** Connected (or, in the team area, named): the draft change, the status line, and focus on the name. */
+  const connected = (feed: FeedState) => {
+    const { block: next, takenOver } = afterConnect(latest.current.block, feed, touched ? undefined : hint);
+    emit(next);
+    const count = syncedCount(feedView(next, feed, new Date()));
+    const parts = [say("connected", { name: feed.name, count })];
+    if (takenOver > 0) parts.push(say("linksTakenOver", { count: takenOver }));
+    announce(parts.join(" "));
+    focusNext.current = "name";
+    setTouched(true);
+    setFocusSearch(false);
+    setFindAgain(false);
+    setProblem(null);
+  };
+
+  const connect = async (artist: FeedArtist): Promise<Refusal | null> => {
+    if (!source) return { key: "failed" };
+    if (source.prepare) {
+      // Only the artist is named: its shows arrive once the creator confirms the connection in their own account.
+      const { block: next } = afterConnect(latest.current.block, { ...artist, items: [], total: null, syncedAt: null }, touched ? undefined : hint);
+      emit(next);
+      announce(`${say("planned", { name: artist.name })} ${say("prepare")}`);
+      focusNext.current = "name";
+      setTouched(true);
+      setFocusSearch(false);
+      return null;
+    }
+    const result = await source.connect(artist.provider, artist.id);
+    if (!result.ok) return refusalOf(result);
+    connected(result.value);
+    return null;
+  };
+
+  const confirm = async () => {
+    if (!source || !ref) return;
+    setBusy("confirm");
+    setProblem(null);
+    const result = await source.connect(ref.provider, ref.id);
+    setBusy(null);
+    if (result.ok) connected(result.value);
+    else if (result.error === "notFound") setFindAgain(true);
+    else setProblem(refusalOf(result));
+  };
+
+  const refresh = async () => {
+    if (!source || !ref) return;
+    setBusy("refresh");
+    setProblem(null);
+    const result = await source.refresh(ref.provider, ref.id, "button");
+    setBusy(null);
+    if (!result.ok) {
+      setProblem(refusalOf(result));
+      return;
+    }
+    const count = syncedCount(feedView(latest.current.block, result.value.feed, new Date()));
+    announce(result.value.changed ? say("refreshed", { count }) : say("unchanged"));
+  };
+
+  const disconnect = () => {
+    const { feed: _feed, ...rest } = latest.current.block;
+    // A block without an artist needs a show of its own: it starts with an empty one again, as a new block does.
+    emit({ ...rest, items: rest.items.length > 0 ? rest.items : [blankShow()] });
+    announce(say("disconnected"));
+    setTouched(true);
+    setFocusSearch(true);
+    setFindAgain(false);
+    setProblem(null);
+  };
+
+  const toggle = (feed: FeedState, id: string, hide: boolean) => {
+    const current = latest.current.block;
+    if (!current.feed) return;
+    const hidden = prunedHidden(current.feed.hidden, feed, { id, hide });
+    const { hidden: _old, ...named } = current.feed;
+    emit({ ...current, feed: hidden ? { ...named, hidden } : named });
+  };
+
+  const removeDuplicates = (view: FeedView) => {
+    const current = latest.current.block;
+    const at = new Date();
+    const items = current.items.filter((item) => eventEnded(item, at) || !view.duplicates.some((show) => sameShow(item, show)));
+    const removed = current.items.length - items.length;
+    if (removed === 0) return;
+    emit({ ...current, items });
+    announce(say("duplicatesRemoved", { count: removed }));
+    focusNext.current = "synced";
+  };
+
+  const note = (icon: "info" | "warning", text: ReactNode, alert = false) => (
+    <p role={alert ? "alert" : "status"} className="flex items-start gap-2 text-small font-regular text-fg">
+      <Icon icon={icon === "info" ? icons.info : icons.warning} size="sm" className="mt-0.5 shrink-0 text-fg-secondary" />
+      <span>{text}</span>
+    </p>
+  );
+  const problemNote = problem ? note("warning", words(problem.key, { minutes: problem.minutes, max: problem.max }), true) : null;
+  const disconnectButton = ref ? (
+    <Button variant="destructive" size="sm" icon={icons.disconnect} aria-label={say("disconnectName", { name: ref.name })} onClick={disconnect}>
+      {t("disconnect")}
+    </Button>
+  ) : null;
+  /** The artist's line, where focus lands after a connect. */
+  const artistLine = (content: ReactNode, className = "text-body font-semibold") => (
+    <p ref={nameRef} tabIndex={-1} className={`${className} outline-none`}>
+      {content}
+    </p>
+  );
+  const soon = (
+    <Badge size="sm" tone="outline">
+      {t("soon")}
+    </Badge>
+  );
+  const search = (initial: string | undefined, searchNow: boolean, intro: ReactNode) =>
+    source ? (
+      <FeedSearch
+        provider={provider}
+        sample={source.sample}
+        lookup={(query) => source.lookup(query, provider)}
+        connect={connect}
+        initial={initial}
+        searchNow={searchNow}
+        intro={intro}
+        focusNow={focusSearch}
+      />
+    ) : null;
+  const lead = <p className="text-small font-regular text-fg-secondary">{words("lead")}</p>;
+
+  let body: ReactNode;
+  if (!source?.loaded) {
+    body = source?.failed ? (
+      <div className="grid gap-2">
+        {note("warning", words("failed"), true)}
+        <Button variant="tinted" size="sm" icon={icons.refresh} className="justify-self-start" onClick={() => source.reload()}>
+          {t("retry")}
+        </Button>
+      </div>
+    ) : (
+      <PanelSkeleton title={false} />
+    );
+  } else if (ref && shownAbove(doc.blocks, block, editing?.mode === "create" ? editing.index : undefined, now)) {
+    body = (
+      <div className="grid gap-3">
+        {note("info", words("shownAbove", { name: ref.name }))}
+        <div>{disconnectButton}</div>
+      </div>
+    );
+  } else if (ref && !source.available) {
+    // A prepared page while connecting is off: the artist stays named, untouched.
+    body = (
+      <div className="grid gap-2">
+        <p className="text-small font-semibold">{words("planned", { name: ref.name })}</p>
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="min-w-0 flex-1">{note("info", words("unavailable"))}</div>
+          {soon}
+        </div>
+      </div>
+    );
+  } else if (ref && source.prepare) {
+    body = (
+      <div className="grid gap-3">
+        {artistLine(words("planned", { name: ref.name }), "text-small font-semibold")}
+        {note("info", words("prepare"))}
+        <div>{disconnectButton}</div>
+      </div>
+    );
+  } else if (ref) {
+    const state = source.feedFor(ref);
+    if (!state) {
+      body = findAgain ? (
+        <div className="grid gap-3">
+          {note("warning", words("notFound"), true)}
+          {search(ref.name, true, null)}
+          <div>{disconnectButton}</div>
+        </div>
+      ) : (
+        <div className="grid gap-3">
+          <p className="text-small font-regular text-fg">{words("pending", { name: ref.name })}</p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+            <Button variant="primary" size="md" loading={busy === "confirm"} onClick={() => void confirm()}>
+              {t("confirm")}
+            </Button>
+            {disconnectButton}
+          </div>
+          {problemNote}
+        </div>
+      );
+    } else {
+      const view = feedView(block, state, now);
+      const count = syncedCount(view);
+      const synced = state.syncedAt === null ? null : new Date(state.syncedAt);
+      const shown = feedNote(state, view, now);
+      const gone = shown?.key === "gone";
+      body = (
+        <div className="grid gap-4">
+          <div className="grid gap-1">
+            {artistLine(<bdi dir="auto">{state.name}</bdi>)}
+            <p className="text-small font-regular text-fg-secondary">
+              {t("count", { count })}
+              {synced ? ` · ${t("updated", { when: format.relativeTime(synced, now) })}` : null}
+            </p>
+          </div>
+          {/* Two sizes side by side wrap apart on a 320 px phone, so their touch areas never overlap. */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+            {gone ? null : (
+              <Button variant="tinted" size="sm" icon={icons.refresh} loading={busy === "refresh"} onClick={() => void refresh()}>
+                {t("refresh")}
+              </Button>
+            )}
+            {disconnectButton}
+          </div>
+          {problemNote}
+          {shown === null
+            ? null
+            : shown.key === "gone"
+              ? note("warning", words("gone", { name: state.name }), true)
+              : shown.key === "failed"
+                ? note("warning", words("failed"))
+                : shown.key === "stale" || shown.key === "error"
+                  ? note("warning", words(shown.key, { date: format.dateTime(shown.date, DATE) }))
+                  : shown.key === "capped"
+                    ? note("info", words("capped", { total: shown.total, max: shown.max }))
+                    : note("info", words("emptyFeed", { name: state.name }))}
+          {gone ? search(state.name, false, null) : null}
+          {!gone && count > 0 ? (
+            <div className="grid gap-2">
+              <h3 ref={syncedRef} tabIndex={-1} className="text-small font-semibold text-fg-secondary outline-none">
+                {words("syncedTitle")}
+              </h3>
+              <FeedRows view={view} onToggle={(id, hide) => toggle(state, id, hide)} />
+              <p className="text-small font-regular text-fg-secondary">{words("syncedNote")}</p>
+              {view.duplicates.length > 0 ? (
+                <Button variant="tinted" size="sm" icon={icons.delete} className="justify-self-start" onClick={() => removeDuplicates(view)}>
+                  {t("removeDuplicates", { count: view.duplicates.length })}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+  } else if (!source.available) {
+    body = (
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1">{note("info", words("unavailable"))}</div>
+        {soon}
+      </div>
+    );
+  } else {
+    const fromLink = hint && !touched ? hint : undefined;
+    body = search(
+      fromLink?.url,
+      fromLink !== undefined,
+      <>
+        {lead}
+        {fromLink ? note("info", words("fromLink")) : null}
+      </>,
+    );
+  }
+
+  return (
+    <fieldset className="grid min-w-0 grid-cols-1 gap-4">
+      <legend className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="text-body font-semibold">{words("title")}</span>
+        {source?.sample ? <Badge size="sm">{t("sample")}</Badge> : null}
+      </legend>
+      {body}
+      <p role="status" className="sr-only">
+        {status ? `${status.text}${status.times % 2 === 0 ? " " : ""}` : null}
+      </p>
+    </fieldset>
+  );
+}

@@ -21,6 +21,8 @@ export interface EventFeedsValue {
   available: boolean;
   /** The feeds were read for this account (until then `available` is false and `feeds` empty). */
   loaded: boolean;
+  /** Reading them failed (no connection, a refusal); `reload` tries again. */
+  failed: boolean;
   /** The demo: the feeds come from the fictional sample provider, never from Ticketmaster. */
   sample: boolean;
   feeds: readonly FeedState[];
@@ -28,6 +30,16 @@ export interface EventFeedsValue {
   lookup(query: string, provider?: EventFeedProvider): Promise<FeedResult<LookupResult>>;
   connect(provider: EventFeedProvider, id: string): Promise<FeedResult<FeedState>>;
   refresh(provider: EventFeedProvider, id: string, reason: "button" | "open"): Promise<FeedResult<{ feed: FeedState; changed: boolean }>>;
+  /** Reads the feeds again after a failed read. */
+  reload(): void;
+  /** The page list's mark of a block (spec §3.3), or null: see `feedMark` in feed-engine.ts. */
+  markFor(block: Block, blocks: readonly Block[], now: Date): FeedMark | null;
+}
+
+/** An events block's mark in the page list: the provider's name, and whether its dates need a look ("prüfen"). */
+export interface FeedMark {
+  provider: EventFeedProvider;
+  problem: boolean;
 }
 
 interface Context {
@@ -52,9 +64,21 @@ export function openEventsSheet(editing: Editing, blocks: readonly Block[]): str
 
 /** Until the engine is in: nothing read, nothing to connect (the panel waits). */
 const unavailable = (): Promise<FeedResult<never>> => Promise.resolve({ ok: false, error: "unavailable" });
-const READING: EventFeedsValue = { available: false, loaded: false, sample: false, feeds: [], feedFor: () => undefined, lookup: unavailable, connect: unavailable, refresh: unavailable };
-const idle = () => () => undefined;
 const none = () => null;
+const READING: EventFeedsValue = {
+  available: false,
+  loaded: false,
+  failed: false,
+  sample: false,
+  feeds: [],
+  feedFor: () => undefined,
+  lookup: unavailable,
+  connect: unavailable,
+  refresh: unavailable,
+  reload: () => undefined,
+  markFor: none,
+};
+const idle = () => () => undefined;
 
 const loadEngine = () =>
   Promise.all([import("./feed-engine"), import("@linkyo/blocks/event-feeds")]).then(([engine, merge]) => engine.createFeedEngine(merge));
