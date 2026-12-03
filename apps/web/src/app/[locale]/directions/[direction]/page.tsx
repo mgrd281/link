@@ -12,6 +12,7 @@ import { portfolioSample, portfolioSampleLong } from "@/features/directions/post
 import { longListsSample } from "@/features/directions/poster/sample-long-lists";
 import { isCreatorPreset } from "@/features/directions/preset";
 import { documentsView } from "@/features/documents/view";
+import { rollShows } from "@/features/examples/rolling-dates";
 import { APPLICATION_SLUGS, applicationSample, withLongValues, withoutContact, withPortrait } from "@/features/previews/application-sample";
 import { DIRECTIONS, isDirection, isThemeMode } from "@/features/directions/registry";
 import { LinkyoDock } from "@/features/directions/shared/dock";
@@ -44,7 +45,9 @@ interface RouteProps {
  * `?page=application-long` the same page with a 40-character e-mail address and a long fact, for the
  * reflow checks (withLongValues); `?page=application-portrait` with a drawn still beside About's facts.
  * `?page=long-lists` (Poster only) shows the sample with both blocks full: 100 dates over ten months and a
- * gallery of 50 photos (ADR 0096, features/directions/poster/sample-long-lists.ts), no account needed.
+ * gallery of 50 photos (ADR 0096, features/directions/poster/sample-long-lists.ts), no account needed. The music
+ * sample's show dates, the long lists' too, roll forward by whole months (ADR 0097); the portfolio and application
+ * samples hold no shows.
  */
 async function resolveRoute({ params, searchParams }: RouteProps) {
   const { locale, direction } = await params;
@@ -54,6 +57,9 @@ async function resolveRoute({ params, searchParams }: RouteProps) {
   const application = direction === "poster" && ["application", "application-no-contact", "application-long", "application-portrait"].includes(sample ?? "");
   const language = locale === "ar" || locale === "en" ? locale : "de";
   const longLists = direction === "poster" && sample === "long-lists";
+  // One instant per render: the fictional dates roll to it by whole months (ADR 0097), the long-lists ones too (they
+  // start on 2027-01-03 and would otherwise drain from 2027-01-04).
+  const now = new Date();
   const page = application
     ? sample === "application-no-contact"
       ? withoutContact(applicationSample(language))
@@ -67,8 +73,8 @@ async function resolveRoute({ params, searchParams }: RouteProps) {
         ? portfolioSampleLong(locale)
         : portfolioSample(locale)
       : longLists
-        ? longListsSample(await loadSamplePage(locale, "poster"), locale)
-        : await loadSamplePage(locale, direction);
+        ? rollShows(longListsSample(await loadSamplePage(locale, "poster", now), locale), now, "month")
+        : await loadSamplePage(locale, direction, now);
   const look = isTemplate(template) ? { template } : isCreatorPreset(preset) ? { preset } : defaultTheme(direction, page);
   const config = portfolio && isProjectsStyle(projects) ? { ...look, projects } : look;
   const theme = resolveCreatorTheme(isThemeMode(mode) ? { ...config, mode } : config, { rtlScript: locale === "ar" });
@@ -79,7 +85,7 @@ async function resolveRoute({ params, searchParams }: RouteProps) {
   const suffix = query.size > 0 ? `?${query.toString()}` : "";
   // The applicant's PDFs live at his example page's address (/<locale>/p/jonas-brandt/cv …).
   const documents = application ? { base: `/${language}/p/${APPLICATION_SLUGS[language]}` } : null;
-  return { locale, direction, page, theme, portfolio: portfolio ? { base: `/${locale}/directions/poster/work`, suffix } : null, documents };
+  return { locale, direction, page, theme, portfolio: portfolio ? { base: `/${locale}/directions/poster/work`, suffix } : null, documents, now };
 }
 
 /**
@@ -92,7 +98,7 @@ export async function generateViewport(props: RouteProps): Promise<Viewport> {
 }
 
 export default async function CreatorPageRoute(props: RouteProps) {
-  const { locale, direction, page, theme, portfolio, documents } = await resolveRoute(props);
+  const { locale, direction, page, theme, portfolio, documents, now } = await resolveRoute(props);
   setRequestLocale(locale);
   // Without the review toolbar (?chrome=0) the sample shows exactly what visitors get, Linkyo bar included.
   const bare = (await props.searchParams).chrome === "0";
@@ -110,7 +116,7 @@ export default async function CreatorPageRoute(props: RouteProps) {
           page={page}
           theme={theme}
           dock={dock}
-          documents={await documentsView(page, { base: documents.base, signposted: theme.layout.headings === "signpost", now: new Date(), asOf: null, publicAddress: null })}
+          documents={await documentsView(page, { base: documents.base, signposted: theme.layout.headings === "signpost", now, asOf: null, publicAddress: null })}
         />
       ) : (
         <DirectionRenderer direction={direction} page={page} theme={theme} dock={dock} />

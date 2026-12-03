@@ -26,7 +26,9 @@ export default async function DashboardRoute({ params }: { params: Promise<{ loc
   const { locale, direction } = await params;
   if (!isDirection(direction)) notFound();
   setRequestLocale(locale);
-  const page = await loadSamplePage(locale, direction);
+  // One instant per render: the sample's dates roll to it (ADR 0097).
+  const now = new Date();
+  const page = await loadSamplePage(locale, direction, now);
   const initial = { blocks: page.blocks, sizes: {}, theme: defaultTheme(direction, page) };
   const pageHref = `/${locale}/directions/${direction}?chrome=0`;
   const dashboards = { poster: PosterDashboard, gallery: GalleryDashboard, stage: StageDashboard, mosaic: MosaicDashboard } as const;

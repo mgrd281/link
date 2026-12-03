@@ -325,7 +325,7 @@ export const CATALOG_C: Record<string, Page> = {
       h.music("Leise Stadt", "KOVA & Nela Voss", "single", ["spotify", "applemusic", "youtubemusic", "tidal"], "2026-06-19", { cover: "ex5-cover-leise-stadt" }),
       h.header("Playlist"),
       h.card("Alle Songs von Nela", "Playlist · 32 Songs, immer aktuell", "playlist", "ex5-cover-playlist"),
-      h.events("Live 2027", [
+      h.events("Live", [
         { date: "2027-02-26", time: "20:00", name: "Mitternachtsblau Live", city: "Hamburg", venue: "Halle Nord", status: "soldout" },
         { date: "2027-03-05", time: "20:00", name: "Mitternachtsblau Live", city: "Berlin", venue: "Saal Ost", status: "few" },
         { date: "2027-03-12", time: "20:00", name: "Mitternachtsblau Live", city: "Köln", venue: "Studio 9" },
