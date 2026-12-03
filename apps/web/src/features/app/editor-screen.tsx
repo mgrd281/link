@@ -430,14 +430,15 @@ function Thumb({ block }: { block: Block }) {
 }
 
 /**
- * A mark about shows that have ended (ADR 0097): its words whole on one line, never broken. Only where even a line of
- * its own is too narrow (German "Alle Shows vorbei" at 320 px, the team area's nested rows) is its end cut, rather than
- * run under the switch; the row's description, which screen readers hear, keeps every word.
+ * A mark about shows that have ended (ADR 0097): its words whole on one line where it fits, else on a line of its own
+ * in the meta line. Only where even that line is too narrow (German "Alle Shows vorbei" beside the switch at 320 px,
+ * the team area's nested rows) do its words wrap inside the mark, never cut: a status is never lost (WCAG 1.4.10). Its
+ * corners make a pill on one line and stay clear of the words on two.
  */
 function ShowsMark({ tone, children }: { tone?: "outline"; children: string }) {
   return (
-    <Badge tone={tone} size="sm" className="min-w-0 max-w-full">
-      <span className="truncate">{children}</span>
+    <Badge tone={tone} size="sm" className="h-auto min-h-5 min-w-0 max-w-full whitespace-normal rounded-sm py-0.5 text-start">
+      <span className="min-w-0 break-words">{children}</span>
     </Badge>
   );
 }

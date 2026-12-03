@@ -25,6 +25,8 @@ import { createRealAccount, expect, realEnabled, seedPage, test, uniqueName } fr
  * 5. The fictional pages never draw an ended day: the Poster sample, the /directions overview, the prototype
  *    dashboard (without a hydration error) and one example per language.
  * 6. axe on the open sheet, in en and ar, light and dark.
+ * 7. At 320 px in German every mark in the Page list keeps all its words ("Alle Shows vorbei" wraps inside its mark).
+ * 8. At 320 px in Arabic a Latin show name beside "Past" keeps its first letters and its place at the row's start.
  *
  * `@real` (a build with Supabase, the local stack, MAINTENANCE_SECRET and CRON_SECRET as local dummies): a seeded
  * page draws only its upcoming show and no orphan section title; the daily refresh answers 404 without a secret and
@@ -360,6 +362,51 @@ test.describe("past shows in the dashboard (demo)", () => {
       }
     });
   }
+
+  test("7. de at 320 px: every mark keeps all its words, wrapped inside the mark where even its own line is too narrow", async ({ page }) => {
+    const s = shows("de");
+    await signedIn(page, "de");
+    await seed(page, [
+      header("h-tour", "Tour"),
+      eventsBlock("ev-past", [
+        { days: -3, city: "Rostock" },
+        { days: -5, city: "Kiel" },
+      ]),
+      eventsBlock("ev-old", [{ days: -4, city: "Bremen" }], "Alte Termine"),
+      MIXED,
+    ]);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/de/app/editor");
+    await expect(rowOf(page, "h-tour").getByText(s("headerShowsPast"), { exact: true })).toBeVisible();
+    await expect(rowOf(page, "ev-past").getByText(s("showsAllPast"), { exact: true })).toBeVisible();
+    await expect(rowOf(page, "ev-old").getByText(s("showsAllPast"), { exact: true })).toBeVisible();
+    await expect(rowOf(page, "ev-1").getByText(s("showsPast", { count: 1 }), { exact: true })).toBeVisible();
+    // Nothing is cut: no badge, nothing inside one and no line of marks is wider than its own box (1 px for rounding).
+    const clipped = await page.locator("li[data-row] span.inline-flex").evaluateAll((badges) =>
+      badges
+        .flatMap((badge) => [badge, ...Array.from(badge.querySelectorAll("*")), ...(badge.parentElement ? [badge.parentElement] : [])])
+        .filter((element) => element.scrollWidth > element.clientWidth + 1)
+        .map((element) => `${element.textContent}: ${String(element.scrollWidth)} > ${String(element.clientWidth)}`),
+    );
+    expect(clipped).toEqual([]);
+  });
+
+  test("8. ar at 320 px: a Latin show name beside its Past mark keeps its first letters and sits at the row's start", async ({ page }) => {
+    const f = fields("ar");
+    await signedIn(page, "ar");
+    await seed(page, [MIXED]);
+    await page.setViewportSize({ width: 320, height: 800 });
+    const form = await editSheet(page, "ar", "ev-1");
+    const row = showRows(form).nth(0);
+    const name = row.locator("[data-row-name]");
+    await expect(name).toHaveText("Release night");
+    await expect(row.getByText(f("showPast"), { exact: true })).toBeVisible();
+    // Its own direction: cut, if at all, at the end of its Latin words ("Release n…"), never at their start.
+    expect(await name.evaluate((element) => getComputedStyle(element).direction)).toBe("ltr");
+    // At the row's start, which is its right edge in Arabic (the row's padding and border apart).
+    const [nameBox, rowBox] = await Promise.all([name.boundingBox(), row.boundingBox()]);
+    expect(nameBox && rowBox ? rowBox.x + rowBox.width - (nameBox.x + nameBox.width) : Number.NaN).toBeLessThanOrEqual(24);
+  });
 });
 
 test.describe("fictional pages never draw an ended day (demo)", () => {
@@ -392,7 +439,8 @@ test.describe("fictional pages never draw an ended day (demo)", () => {
     expect(errors.filter((text) => HYDRATION.test(text))).toEqual([]);
   });
 
-  for (const path of ["/de/p/fc-kiezkicker", "/ar/p/karim-almansour"] as const) {
+  // One example per language: German, English and Arabic.
+  for (const path of ["/de/p/fc-kiezkicker", "/en/p/rafael-duarte", "/ar/p/karim-almansour"] as const) {
     test(`5. ${path}: its shows roll on, none ended`, async ({ page }) => {
       const response = await page.goto(path);
       expect(response?.status()).toBe(200);

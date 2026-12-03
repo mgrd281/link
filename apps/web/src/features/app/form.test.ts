@@ -106,7 +106,7 @@ describe("a Repeater with a fold, below fold.from items", () => {
   });
 
   it("lets the row's name take focus (after a removal), with the focus ring", () => {
-    expect(markup.match(/<p data-row-name="true" tabindex="-1" class="[^"]*focus-visible:focus-ring[^"]*">Stadt \d<\/p>/g)).toHaveLength(5);
+    expect(markup.match(/<p dir="auto" data-row-name="true" tabindex="-1" class="[^"]*focus-visible:focus-ring[^"]*">Stadt \d<\/p>/g)).toHaveLength(5);
   });
 });
 
@@ -242,9 +242,9 @@ describe("a Repeater with item marks (ADR 0097: the events editor's Past)", () =
 
   it("puts the mark right after the name in a plain row, kept whole while the name truncates", () => {
     const markup = repeater(names(3), 12, { itemBadge });
-    expect(markup).toContain(`<div class="flex min-w-0 flex-1 items-center gap-2"><p class="min-w-0 truncate text-small font-semibold">Stadt 2</p>${mark}</div>`);
+    expect(markup).toContain(`<div class="flex min-w-0 flex-1 items-center gap-2"><p dir="auto" class="min-w-0 truncate text-small font-semibold">Stadt 2</p>${mark}</div>`);
     // A row without a mark has the same structure, and nothing after its name.
-    expect(markup).toContain('<div class="flex min-w-0 flex-1 items-center gap-2"><p class="min-w-0 truncate text-small font-semibold">Stadt 1</p></div>');
+    expect(markup).toContain('<div class="flex min-w-0 flex-1 items-center gap-2"><p dir="auto" class="min-w-0 truncate text-small font-semibold">Stadt 1</p></div>');
     expect(markup.match(/Vorbei/g)).toHaveLength(1);
     // Up, down and remove keep naming the item alone.
     expect(markup).toContain('aria-label="Stadt 2 entfernen"');
@@ -252,8 +252,8 @@ describe("a Repeater with item marks (ADR 0097: the events editor's Past)", () =
 
   it("puts it after the row's name below fold.from, which can still take focus, in the row's same two groups", () => {
     const markup = repeater(names(5), 12, { fold: { from: FOLD_FROM }, itemBadge });
-    expect(markup).toMatch(new RegExp(`<p data-row-name="true" tabindex="-1" class="[^"]*focus-visible:focus-ring[^"]*">Stadt 2</p>${mark}</div>`));
-    expect(markup.match(/<p data-row-name="true"/g)).toHaveLength(5);
+    expect(markup).toMatch(new RegExp(`<p dir="auto" data-row-name="true" tabindex="-1" class="[^"]*focus-visible:focus-ring[^"]*">Stadt 2</p>${mark}</div>`));
+    expect(markup.match(/<p dir="auto" data-row-name="true"/g)).toHaveLength(5);
     const row = markup.split(/<li\b(?!ne)/)[2] ?? "";
     expect(row).toMatch(/^[^>]*><div class="flex flex-wrap items-center gap-1"><div class="flex min-w-0 grow basis-32 items-center gap-2">/);
     expect(row).toContain('<div class="ms-auto flex shrink-0 items-center gap-1">');
@@ -264,16 +264,37 @@ describe("a Repeater with item marks (ADR 0097: the events editor's Past)", () =
     const markup = repeater(names(6), 100, { fold: { from: FOLD_FROM, detail: (item) => `Zeile ${item.name}` }, itemBadge });
     const toggles = markup.split('<button type="button" aria-expanded="false"').slice(1);
     expect(toggles).toHaveLength(6);
-    expect(toggles[1]).toMatch(new RegExp(`<span class="min-w-0 truncate text-small font-semibold">Stadt 2</span>${mark}</span><span class="truncate text-small font-regular text-fg-secondary">Zeile Stadt 2</span>`));
+    expect(toggles[1]).toMatch(new RegExp(`<span dir="auto" class="min-w-0 truncate text-small font-semibold">Stadt 2</span>${mark}</span><span class="truncate text-small font-regular text-fg-secondary">Zeile Stadt 2</span>`));
     expect(toggles[4]).toContain(mark);
     expect(toggles[0]).not.toContain("Vorbei");
     expect(markup.match(/Vorbei/g)).toHaveLength(2);
   });
 
-  it("changes nothing for a list without marks (the gallery, socials, every other list)", () => {
+  it("changes nothing for a list without marks and without a fold (socials, music links, brands); a folded list without marks draws no mark", () => {
     expect(repeater(names(2), 4)).toBe(legacy(names(2), 4));
     const folded = repeater(names(6), 100, { fold: { from: FOLD_FROM } });
-    expect(folded).toContain('<span class="grid min-w-0 flex-1 gap-0.5"><span class="truncate text-small font-semibold">Stadt 1</span>');
+    expect(folded).toContain('<span class="grid min-w-0 flex-1 gap-0.5"><span class="flex min-w-0 items-center gap-2"><span dir="auto" class="min-w-0 truncate text-small font-semibold">Stadt 1</span></span>');
     expect(folded).not.toContain("flex shrink-0\"><span");
+  });
+});
+
+describe("an item's name in a list with a fold or with marks", () => {
+  // A Latin show name in an Arabic row ("Release night" beside "انتهى" at 320 px) keeps its own direction: it sits at
+  // the row's start and is cut at its own end ("Release n…"), not at its first letters ("…lease night").
+  const looks = {
+    "a plain row with marks": repeater(names(3), 12, { itemBadge: () => null }),
+    "a row below fold.from": repeater(names(5), 12, { fold: { from: FOLD_FROM } }),
+    "a folded row": repeater(names(6), 100, { fold: { from: FOLD_FROM } }),
+    "a folded row with marks": repeater(names(6), 100, { fold: { from: FOLD_FROM }, itemBadge: () => null }),
+  };
+
+  it.each(Object.entries(looks))("keeps its own direction and only the width its words need: %s", (_, markup) => {
+    const tags = [...markup.matchAll(/<(p|span) dir="auto"[^>]*>Stadt \d<\/\1>/g)].map((match) => match[0]);
+    expect(tags).toHaveLength((markup.match(/<li\b(?!ne)/g) ?? []).length);
+    // The group around it grows; the name itself does not, so a short name sits at the row's start in either direction.
+    for (const tag of tags) {
+      expect(tag).toContain("truncate");
+      expect(tag).not.toMatch(/\b(?:grow|flex-1|basis-32)\b/);
+    }
   });
 });

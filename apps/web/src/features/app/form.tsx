@@ -419,8 +419,8 @@ const noProblem = () => null;
 const FIRST_FIELD = "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)";
 
 /**
- * The controls in a row's header (lists with a fold): the toggle (folded) or the name (not folded; beside its badge
- * when the list has `itemBadge`), then up, down and remove.
+ * The controls in a row's header (lists with a fold): the toggle (folded) or the name (not folded; in a group with its
+ * mark, if any), then up, down and remove.
  */
 function rowControls(row: Element | null | undefined) {
   const header = row?.firstElementChild;
@@ -428,7 +428,7 @@ function rowControls(row: Element | null | undefined) {
   const [remove, down, up] = buttons.slice(-3).reverse();
   return {
     toggle: header?.querySelector<HTMLButtonElement>(":scope > button[aria-expanded]") ?? undefined,
-    name: header?.querySelector<HTMLElement>(":scope > [data-row-name], :scope > * > [data-row-name]") ?? undefined,
+    name: header?.querySelector<HTMLElement>(":scope > * > [data-row-name]") ?? undefined,
     up,
     down,
     remove,
@@ -693,7 +693,9 @@ export function Repeater<T extends object>({
                 <div className="flex items-center gap-1">
                   {itemBadge ? (
                     <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <p className="min-w-0 truncate text-small font-semibold">{name}</p>
+                      <p dir="auto" className="min-w-0 truncate text-small font-semibold">
+                        {name}
+                      </p>
                       <ItemBadge>{itemBadge(item, index)}</ItemBadge>
                     </div>
                   ) : (
@@ -720,7 +722,6 @@ export function Repeater<T extends object>({
               key={index}
               folded={folded}
               name={name}
-              badged={itemBadge !== undefined}
               badge={itemBadge?.(item, index)}
               detail={folded ? fold.detail?.(item, index) : null}
               thumb={folded ? fold.thumb?.(item) : null}
@@ -760,14 +761,14 @@ function ItemBadge({ children }: { children: ReactNode }) {
  * (`aria-controls`) only then. Not folded (fewer items than `fold.from`), the row looks as without a fold, and its
  * name can take focus (after a removal). The fields sit in one group in both looks and up, down and remove in
  * another, so they stay mounted, focus included, when the list folds or unfolds around them. On a narrow row (a
- * 320 px phone) up, down and remove wrap below the name, which keeps room to be read. In a list with marks
- * (`badged`) the mark follows the name in both looks, and every row has the same structure, so a row whose mark
- * comes or goes keeps its elements (and focus).
+ * 320 px phone) up, down and remove wrap below the name, which keeps room to be read. A mark (`badge`) follows the
+ * name in both looks, and every row has the same structure, so a row whose mark comes or goes keeps its elements (and
+ * focus). The name keeps its own direction (`dir="auto"`) and only as much width as it needs, so a Latin name in an
+ * Arabic row sits at the row's start and is cut at its own end ("Release n…"), never at its first letters.
  */
 function FoldRow({
   folded,
   name,
-  badged,
   badge,
   detail,
   thumb,
@@ -783,7 +784,6 @@ function FoldRow({
 }: {
   folded: boolean;
   name: string;
-  badged: boolean;
   badge: ReactNode;
   detail: ReactNode;
   thumb: ReactNode;
@@ -817,14 +817,12 @@ function FoldRow({
           >
             {thumb}
             <span className="grid min-w-0 flex-1 gap-0.5">
-              {badged ? (
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 truncate text-small font-semibold">{name}</span>
-                  <ItemBadge>{badge}</ItemBadge>
+              <span className="flex min-w-0 items-center gap-2">
+                <span dir="auto" className="min-w-0 truncate text-small font-semibold">
+                  {name}
                 </span>
-              ) : (
-                <span className="truncate text-small font-semibold">{name}</span>
-              )}
+                <ItemBadge>{badge}</ItemBadge>
+              </span>
               {detail ? <span className="truncate text-small font-regular text-fg-secondary">{detail}</span> : null}
               {problem ? (
                 // What a row still needs wraps instead of ending in "…": beside the row's buttons on a 390 px phone,
@@ -841,17 +839,13 @@ function FoldRow({
               className={cn("shrink-0 text-fg-tertiary transition-transform duration-standard ease-emphasized motion-reduce:transition-none", open && "rotate-180")}
             />
           </button>
-        ) : badged ? (
+        ) : (
           <div className="flex min-w-0 grow basis-32 items-center gap-2">
-            <p data-row-name tabIndex={-1} className="min-w-0 truncate rounded-xs text-small font-semibold focus-visible:focus-ring">
+            <p dir="auto" data-row-name tabIndex={-1} className="min-w-0 truncate rounded-xs text-small font-semibold focus-visible:focus-ring">
               {name}
             </p>
             <ItemBadge>{badge}</ItemBadge>
           </div>
-        ) : (
-          <p data-row-name tabIndex={-1} className="min-w-0 grow basis-32 truncate rounded-xs text-small font-semibold focus-visible:focus-ring">
-            {name}
-          </p>
         )}
         <div className="ms-auto flex shrink-0 items-center gap-1">
           <IconButton icon={ArrowUp} size={size} label={t("moveUp", { name })} disabled={first} onClick={() => onMove(-1)} />

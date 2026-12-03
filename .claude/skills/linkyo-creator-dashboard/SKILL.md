@@ -254,12 +254,16 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   right after "Hidden"; a header that `blocksShownNow` leaves out carries `headerShowsPast` on a line of its own,
   outlined (a header with a section action never does). `EditorScreen` reads `now` once per render and computes
   `headersOffPage` once (newsletters dropped first on real accounts, as `filterPublic` does). The row's summary is
-  `blockSummary(block, label, now)`: the cities of upcoming shows, all of them once none is upcoming.
+  `blockSummary(block, label, now)`: the cities of upcoming shows, all of them once none is upcoming. A mark
+  (`ShowsMark`) is never cut: where even a line of its own is too narrow (German "Alle Shows vorbei" at 320 px) its
+  words wrap inside it; only the summary truncates (`past-events-app.spec.ts` case 7).
 - The events sheet (`EventsFields` in `block-form.tsx`): the note (`pastShowsNote`, `allShowsPastNote`); "Remove past
   shows" (tinted md, beside Sort by date, only while some but not all have ended), said in an sr-only status line,
   focus to "Add show" (`Repeater` `addRef`); a "Past" badge per show (`itemBadge`); "Copy as a new show" on an ended
   show (aria-label `reuseShowFor {name}`), which appends the show without date and ticket link and opens it at its
-  date (`fold.show`); date hints `datePast` and `dateLeavesAt` ("Leaves your page today at 13:00").
+  date (`fold.show`); date hints `datePast` and `dateLeavesAt` ("Leaves your page today at 13:00"). A row's name
+  in a list with a fold or with marks has `dir="auto"` and only the width its words need (its group grows), so a Latin
+  name in Arabic sits at the row's start and is cut at its own end ("Release n…"), never at its first letters.
 - The toast `savedAllPast` (`edit-sheet.tsx`) comes only after a save that dispatched a change (`creating || dirty`,
   read before saving) of an events block with no upcoming show; it never says "saved", and a Save with nothing changed
   says nothing.

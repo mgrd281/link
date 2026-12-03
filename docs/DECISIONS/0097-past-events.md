@@ -80,11 +80,15 @@ date).
 - The Page list marks them: "1 show over" / "All shows over" on the events row (`app.shows.showsPast`,
   `showsAllPast`), and "Not on your page: all shows over" on a header that left (`headerShowsPast`, outlined). The
   row's summary names the cities of upcoming shows (all of them once none is upcoming).
+- A mark is never cut. It takes a line of its own when it does not fit beside the type, and where even that line is
+  too narrow (German "Alle Shows vorbei" beside the switch at 320 px, the team area's nested rows) its words wrap
+  inside the mark; only the summary truncates (WCAG 1.4.10).
 - The events sheet:
   - a note (`pastShowsNote`, or `allShowsPastNote` when every show has ended);
   - "Remove past shows" in one tap, shown while some but not all have ended (a block keeps one show); it is
     announced in a status line and hands focus to "Add show";
-  - a "Past" badge on each ended show's row;
+  - a "Past" badge on each ended show's row; the show's name beside it keeps its own direction (`dir="auto"`), so a
+    Latin name in an Arabic row is cut at its own end ("Release n…"), not at its first letters;
   - "Copy as a new show" on an ended show: the copy is added at the end, opens at its date and starts without date and
     ticket link (D11: a past event's ticket page never goes out with a new date; Save asks for both);
   - date hints: "This date has passed" (`datePast`), and for a show whose day is over in the browser's time zone but
@@ -159,8 +163,9 @@ language.
 - Tests pass an explicit `now` (unit) or compute dates from the clock (e2e, `dayFromNow`). No literal show date stays
   in `apps/web/e2e`: `grep -rnE '"20[0-9]{2}-[0-9]{2}-[0-9]{2}"|Date.UTC\(20' apps/web/e2e` lists only the media
   kit's `asOf` dates. The long-lists spec mirrors the sample's month roll with a local helper.
-- `e2e/past-events-app.spec.ts` covers the dashboard (both projects, axe in en and ar, light and dark), the fictional
-  routes, and with `@real` a seeded page and the refresh route.
+- `e2e/past-events-app.spec.ts` covers the dashboard (both projects, axe in en and ar, light and dark; at 320 px the
+  German marks keep every word and an Arabic row keeps a Latin name's first letters), the fictional routes (one example
+  per language), and with `@real` a seeded page and the refresh route.
 - The same route is the place for the release countdown's refresh (its own daily entry `5 23 * * *`, added by that
   feature), and `maintenanceAllowed` is shared with the later scheduled jobs.
 - Named follow-ups: a per-show time zone, an end date for multi-day shows (D7), sorting upcoming shows by date (D6), a
