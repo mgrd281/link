@@ -10,7 +10,9 @@
 // shows dated from now so they never end): that page gets the sample feed, as SQL would hand it out. A
 // paused page gets [] (as in SQL). A run that seeds `{ "missing": ["public_event_feeds"] }` gets the answer
 // of a database without that function (404, PGRST202), as the hosted database answers before the
-// migration; reads of the event_feeds table always answer that the table does not exist (404, PGRST205).
+// migration; `"public_event_feeds@<username>"` answers so for that page only, so one test's missing function
+// never reaches a page another worker opens meanwhile. Reads of the event_feeds table always answer that the
+// table does not exist (404, PGRST205).
 //
 //   STUB_SUPABASE_PORT=55103 node e2e/stub/supabase-stub.mjs
 import { randomUUID } from "node:crypto";
@@ -178,7 +180,8 @@ const server = http.createServer(async (req, res) => {
   if (path === "/__stub/seed" && req.method === "POST") {
     const seed = await readBody(req);
     for (const key of ["users", "profiles", "sites", "orders", "entitlements"]) Object.assign(state[key], seed[key] ?? {});
-    // Functions to answer as missing from the database (PGRST202) from now on, until a reset.
+    // Functions to answer as missing from the database (PGRST202) from now on, until a reset: "<name>" for every
+    // call, "<name>@<handle>" only for calls about that page.
     if (Array.isArray(seed.missing)) state.missing = [...new Set([...state.missing, ...seed.missing.map(String)])];
     return send(res, 200, { ok: true });
   }
@@ -198,7 +201,8 @@ const server = http.createServer(async (req, res) => {
     const name = path.slice("/rest/v1/rpc/".length);
     const args = req.method === "POST" ? await readBody(req) : Object.fromEntries(url.searchParams);
     state.calls.push(name);
-    if (state.missing.includes(name)) return send(res, 404, missingFunction(name));
+    const handle = typeof args?.handle === "string" ? args.handle.trim().toLowerCase() : null;
+    if (state.missing.includes(name) || (handle !== null && state.missing.includes(`${name}@${handle}`))) return send(res, 404, missingFunction(name));
     const answer = RPC[name] ? RPC[name](args, user) : null;
     return send(res, 200, answer);
   }
