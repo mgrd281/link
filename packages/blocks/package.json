@@ -12,6 +12,7 @@
     "./kinds": "./src/kinds.ts",
     "./media-kit": "./src/media-kit.ts",
     "./project": "./src/project.ts",
+    "./release": "./src/release.ts",
     "./rules": "./src/rules.ts"
   },
   "scripts": {

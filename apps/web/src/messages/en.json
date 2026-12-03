@@ -614,6 +614,14 @@
     "events": {
       "showAll": "Show all {count} dates"
     },
+    "release": {
+      "soon": "Out on {date} · {days, plural, one {{count} day} other {{count} days}} to go",
+      "later": "Out on {date}",
+      "tomorrow": "Out tomorrow",
+      "today": "Out today",
+      "presaveOn": "Pre-save on {platform}",
+      "choosePresave": "Where do you want to pre-save?"
+    },
     "desktopQr": {
       "title": "This page on your phone",
       "hint": "Scan with your phone's camera",
@@ -1664,6 +1672,10 @@
         "playlist": "Playlist"
       },
       "releaseDate": "Release date",
+      "releaseDateHint": "Optional. If it is in the future, your page shows the date and counts down the days until then.",
+      "releaseDateUpcomingHint": "Until release day your page shows the date and the days left, then “Out now”.",
+      "presave": "Links lead to pre-save pages",
+      "presaveHint": "Until release day your page offers the links for pre-saving. Only turn it on when they really lead to pre-save pages, e.g. on Spotify, Apple Music or your distributor's.",
       "listenOn": "Listen on",
       "listenOnHint": "Add each platform's link. Fans pick their favourite.",
       "addPlatform": "Add platform",
@@ -1946,7 +1958,7 @@
         "gallery": "gallery photos pictures album",
         "video": "video youtube vimeo film clip",
         "shorts": "shorts reels tiktok vertical clips",
-        "music": "music song album single spotify apple music release",
+        "music": "music song album single spotify apple music release countdown pre-save presave upcoming",
         "events": "dates concerts tour tickets events shows",
         "product": "product shop sell price merch",
         "newsletter": "newsletter email sign-up subscribers",
@@ -3964,6 +3976,11 @@
         "changesNote": "Only you can see this preview.",
         "liveNote": "This is what visitors see, published on {date}."
       }
+    },
+    "release": {
+      "badgeShort": "{days, plural, =0 {Today} =1 {Tomorrow} other {In {count} days}}",
+      "badge": "{days, plural, =0 {Out today} =1 {Out tomorrow} other {Out in {count} days}}",
+      "badgeLater": "Out on {date}"
     }
   },
   "preview": {
@@ -6118,6 +6135,15 @@
       "lead": "What is new on the website, on the pages and in the dashboard, with dates. Newest changes first.",
       "more": "Read more",
       "entries": {
+        "releaseCountdown": {
+          "title": "Releases count down to their day",
+          "items": [
+            "When a release has a date in the future, your page shows the date and the days left until then, “Out today” on the day and “Out now” after it.",
+            "If a release's links lead to pre-save pages, turn that on in the release: until release day your page offers them for pre-saving.",
+            "Under “Page”, an upcoming release's row says in how many days it comes out.",
+            "The countdown is plain text on your page: it needs no JavaScript, and nothing in it moves."
+          ]
+        },
         "pastEvents": {
           "title": "Past dates leave your page by themselves",
           "items": [
@@ -6322,6 +6348,7 @@
           "Upload photos as JPG, PNG or WebP up to 25 MB. One photo becomes an image; with several, Linkyo first asks whether they should become a gallery or a project. A gallery holds up to {galleryPhotos} photos.",
           "A ticket link does not say when and where: enter the date and the city, and the show appears on your page. An events block holds up to {eventDates} dates; your page shows the first {datesShown} and the rest on a tap.",
           "Linkyo clears past dates for you: a date stays on your page until its day has ended everywhere in the world, which in Central Europe is 1 pm the next day (2 pm in summer). Under “Page” it stays saved and marked “Past”, so you can remove it or copy it as a new show.",
+          "When a release has a date in the future, your page shows the date and the days left until then, and “Out now” after it. If its links lead to pre-save pages until then, turn on “Links lead to pre-save pages”, and your page offers them for pre-saving.",
           "Under “Page” you reorder, edit and delete your blocks. “Undo” takes a change back."
         ]
       },

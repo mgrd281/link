@@ -72,6 +72,20 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   `/api/maintenance/refresh-pages`: 404 without a
   secret, 200 with `MAINTENANCE_SECRET` (POST) and with `CRON_SECRET` (GET, skipped while unset). Real-mode runs set
   both as local dummies (`local-maint`, `local-cron`), as CI does.
+- **Release countdown (ADR 0099):** `e2e/release-countdown-app.spec.ts`. Demo, desktop and mobile, with the browser's
+  clock installed at 2 February 2027, 10:00 in Berlin, before the first navigation:
+  - the music sheet's hint and pre-save switch, the preview's `time[data-release][datetime]` words and the Spotify
+    button's name, and the row's badge with its description, from three days out to tomorrow, today, a date with its
+    year and none (on a phone through "View my page" after Save);
+  - no ticking after 25 h with and without reduced motion, and the words in ar (no Arabic-Indic digits) and en;
+  - the row at 320 and 390 px in de and ar (every mark inside the meta line, which ends before the switch; the badge's
+    words never cut);
+  - axe on the open sheet, the Page screen and "View my page" in en and ar, light and dark.
+
+  Its `@real` cases seed three releases with dates from Berlin's calendar now. Without JavaScript `/<username>` shows
+  the countdown, the pre-save names and no `<time>` for the released one, with no cookie and nothing from another
+  origin. With JavaScript, 25 h on the clock change no word. The refresh route answers 200 to `CRON_SECRET`, and
+  `pages_due_refresh` lists the page around Berlin's last midnight. Real-mode runs set `CRON_SECRET` as a local dummy.
 - **Desktop QR (ADR 0101):** `e2e/desktop-qr-app.spec.ts` (demo build, desktop and mobile, A.1 to A.12: where the box
   stands for each fit and width, Arabic, a touch screen, short windows, print, reduced motion, the privacy settings,
   the Visibility pane, ⌘K), the stub section of `e2e/visibility-app.spec.ts` (`E2E_STUB=1`: `/u` codes with
@@ -83,7 +97,10 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   is a time bomb. Unit tests pass an explicit `now` (renderers, `blockSummary`, `blocksShownNow`, the golden and
   `block-marks.test.ts` do); e2e specs compute dates from the clock (`dayFromNow(30)` for an upcoming show,
   `dayFromNow(-3)` for an ended one). `grep -rnE '"20[0-9]{2}-[0-9]{2}-[0-9]{2}"|Date.UTC\(20' apps/web/e2e` must list
-  only the media kit's `asOf` dates. Sample pages roll their dates (weeks for examples, months for `/directions`):
+  only the media kit's `asOf` dates. A spec that pins the browser's clock before its first navigation
+  (`page.clock.install`) may use literal dates relative to that pinned day: `release-countdown-app.spec.ts`'s demo
+  cases are the only ones the grep lists besides the media kit's; its `@real` cases compute theirs from the clock.
+  Sample pages roll their dates (weeks for examples, months for `/directions`):
   a spec that reads the sample's months mirrors the roll (`long-lists-app.spec.ts`, `sampleMonthsRolled`).
 - **Several lanes at once (the 2026-12 build program).** Lane N uses `PORT=3100+N`, `MOCK_ANTHROPIC_PORT=55100+N`,
   `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N` and `MOCK_INSTAGRAM_PORT=55400+N`; the defaults stay

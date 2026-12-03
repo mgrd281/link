@@ -166,7 +166,9 @@ describe("the caps of a gallery and an events block (ADR 0096)", () => {
     expect(state ? valueImports(state, "@linkyo/blocks") : ["missing"]).toEqual([]);
   });
 
-  it("are imported only from @linkyo/blocks/rules anywhere in the app", () => {
+  // It parses every app file (about 1 s alone); with the whole web suite in parallel on a 4-CPU machine it has taken
+  // 5.3 s, past vitest's 5 s default, so it gets its own limit. What it checks is unchanged.
+  it("are imported only from @linkyo/blocks/rules anywhere in the app", { timeout: 20_000 }, () => {
     const wrong = appFiles()
       .map(read)
       .filter((source) => valueImports(source, "@linkyo/blocks").some((name) => (CAPS as readonly string[]).includes(name)))

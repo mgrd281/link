@@ -266,6 +266,11 @@ export const blockSchema = z.discriminatedUnion("type", [
     kind: z.enum(["single", "ep", "album", "playlist"]),
     cover: image,
     releaseDate: z.iso.date().optional(),
+    /**
+     * The creator says the links lead to pre-save pages: until the release date the page offers them for pre-saving
+     * ("Pre-save on Spotify", "Where do you want to pre-save?"). No effect without an upcoming date. Off by default.
+     */
+    presave: z.boolean().optional(),
     links: z.array(z.object({ platform: platformSchema, url })).min(1).max(10),
   }),
   base.extend({

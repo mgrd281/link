@@ -122,6 +122,43 @@ describe("client messages per route group (E-03)", () => {
     expect(gzipSync(JSON.stringify(clientMessages(CATALOGUES.ar, "site"))).length).toBeLessThan(9_000);
   });
 
+  it("keeps the release words server-only on creator pages and the website (ADR 0099)", () => {
+    // cards.tsx draws a release's countdown on the server; the site's client renderers (the playground's phone, the
+    // sign-up draft) build blocks from pasted links, which never carry a date.
+    for (const locale of ["de", "en", "ar"] as const) {
+      expect(has(CATALOGUES[locale], "creator.release.soon"), locale).toBe(true);
+      for (const group of ["site", "creator"] as const) expect(has(clientMessages(CATALOGUES[locale], group), "creator.release"), `${group} in ${locale}`).toBe(false);
+    }
+    // The other creator words still travel; the release's neighbours are untouched.
+    for (const group of ["site", "creator"] as const) {
+      const messages = clientMessages(DE, group);
+      for (const path of ["creator.outNow", "creator.listenOn", "creator.chooseService"]) expect(has(messages, path), `${group}: ${path}`).toBe(true);
+    }
+    // Areas that draw the renderer in the browser (the dashboard's preview, the team console, the prototypes) carry them.
+    for (const group of ["app", "admin", "directions"] as const) expect(has(clientMessages(DE, group), "creator.release.presaveOn"), group).toBe(true);
+    // The dashboard's row badge words live in their own namespace, which the website never ships; the dashboard and
+    // the team console (which draws the same Page list) do, as they do the music sheet's hint and pre-save switch.
+    for (const locale of ["de", "en", "ar"] as const) {
+      expect(has(CATALOGUES[locale], "app.release.badgeShort"), locale).toBe(true);
+      expect(has(clientMessages(CATALOGUES[locale], "site"), "app.release"), `site in ${locale}`).toBe(false);
+      expect(has(clientMessages(CATALOGUES[locale], "site"), "app.fields"), `site in ${locale}`).toBe(false);
+      for (const group of ["app", "admin"] as const) {
+        for (const path of ["app.release.badgeShort", "app.release.badge", "app.release.badgeLater", "app.fields.presave", "app.fields.releaseDateUpcomingHint"]) {
+          expect(has(clientMessages(CATALOGUES[locale], group), path), `${group} in ${locale}: ${path}`).toBe(true);
+        }
+      }
+    }
+    // Excluded, they cost the website's words nothing: in every language the site ships exactly what it would without them.
+    for (const locale of ["de", "en", "ar"] as const) {
+      const catalogue = CATALOGUES[locale] as unknown as { creator: Messages };
+      const creator = Object.fromEntries(Object.entries(catalogue.creator).filter(([key]) => key !== "release"));
+      const without = { ...catalogue, creator } as unknown as AbstractIntlMessages;
+      for (const group of ["site", "creator"] as const) {
+        expect(JSON.stringify(clientMessages(CATALOGUES[locale], group)), `${group} in ${locale}`).toBe(JSON.stringify(clientMessages(without, group)));
+      }
+    }
+  });
+
   it("keeps the desktop QR code's words on the server: creator pages and the website ship none of them (ADR 0101)", () => {
     for (const group of ["creator", "site"] as const) {
       const messages = clientMessages(DE, group);

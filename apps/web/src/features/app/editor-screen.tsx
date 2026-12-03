@@ -3,10 +3,10 @@
 import { coverImage, FEATURED_PROJECTS, hasImage, MAX_PROJECTS, slugWord, suggestBlockOrder, type Block, type CreatorKind } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Badge, Button, cn, Icon, IconButton, icons, initialsOf, Menu, Switch, toast, Tooltip } from "@linkyo/ui";
-import { ArrowDown, ArrowRight, ArrowUp, CalendarClock, ChevronRight, CopyPlus, GripVertical, ListOrdered, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, CalendarClock, ChevronRight, CopyPlus, GripVertical, Hourglass, ListOrdered, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Fragment, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { accountStore } from "@/features/account/store";
@@ -31,6 +31,7 @@ import { PreviewButton } from "./preview";
 import { projectRuns } from "./project-runs";
 import { ProfileSheet } from "./profile-form";
 import { rowAnchor } from "./jump";
+import { releaseBadge } from "./release-badge";
 import { NAV_ANCHORS } from "./routes";
 import { Screen, UndoRedo, useShellChrome } from "./screen";
 import { ProfileAvatar } from "./shell";
@@ -490,8 +491,10 @@ function BlockRow({
 }) {
   const t = useTranslations("app.editor");
   const tShows = useTranslations("app.shows");
+  const tRelease = useTranslations("app.release");
   const tPortfolio = useTranslations("app.portfolio");
   const tTypes = useTranslations("dashboard.types");
+  const locale = useLocale();
   const { dispatch, edit, removeBlock, setAddOpen, announce, doc } = useSite();
   const sortable = useSortableRow(block.id);
   const { rowRef, rowStyle, isDragging, handleProps, dndKeyDown } = sortable;
@@ -500,6 +503,8 @@ function BlockRow({
   // Events name the cities of their upcoming shows, or every city once all have ended (the badge says so).
   const summary = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]), now);
   const shows = showsState(block, now);
+  // A release still to come: the page's own day count, in the dashboard's language (ADR 0099).
+  const release = block.type === "music" ? releaseBadge(block.releaseDate, now, locale) : null;
   const scheduled = block.schedule?.from !== undefined || block.schedule?.until !== undefined;
   const onKey = reorderKey(onMove);
   const dim = !block.visible && "opacity-secondary";
@@ -721,6 +726,19 @@ function BlockRow({
           {block.highlight ? (
             <Badge tone="primary" size="sm">
               {t("featured")}
+            </Badge>
+          ) : null}
+          {/* A release that is not out yet (ADR 0099): compact words beside an hourglass ("In 3 Tagen", from 100 days
+              out the date), the full sentence for screen readers. Never cut: its words wrap inside it, as ShowsMark's. */}
+          {release ? (
+            <Badge size="sm" data-release-badge={release.phase} className="h-auto min-h-5 min-w-0 max-w-full whitespace-normal rounded-sm py-0.5 text-start">
+              <Icon icon={Hourglass} size="sm" className="shrink-0" />
+              <span aria-hidden className="min-w-0 break-words">
+                {release.phase === "later" ? release.date : tRelease("badgeShort", { days: release.days, count: release.count })}
+              </span>
+              <span className="sr-only">
+                {release.phase === "later" ? tRelease("badgeLater", { date: release.date }) : tRelease("badge", { days: release.days, count: release.count })}
+              </span>
             </Badge>
           ) : null}
           {scheduled ? <Icon icon={CalendarClock} size="sm" label={t("scheduled")} /> : null}

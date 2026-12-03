@@ -11,6 +11,7 @@ import { themeStyle } from "@/features/creator/theme";
 import { CreatorFooter } from "../shared/creator-footer";
 import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { releaseStatus, type Say } from "../poster/release";
 
 /**
  * Direction A — "Gallery": quiet, editorial, typographic.
@@ -20,7 +21,7 @@ export function GalleryRenderer({
   page,
   theme,
   preview = false,
-  now,
+  now: nowProp,
 }: {
   page: Page;
   theme: ResolvedCreatorTheme;
@@ -29,8 +30,10 @@ export function GalleryRenderer({
   now?: Date | undefined;
 }) {
   const { profile } = page;
+  // Taken once: the shows left out and the releases' words (ADR 0099) are read at the same instant.
+  const now = nowProp ?? new Date();
   // Switched-on blocks inside their schedule, shows that have not ended (@linkyo/blocks/events).
-  const blocks = blocksShownNow(page.blocks, now ?? new Date());
+  const blocks = blocksShownNow(page.blocks, now);
   const socials = blocks.find((block): block is BlockOf<"socials"> => block.type === "socials");
   const isRtl = profile.locale === "ar";
 
@@ -79,7 +82,7 @@ export function GalleryRenderer({
           {blocks
             .filter((block) => block.type !== "socials")
             .map((block) => (
-              <GalleryBlock key={block.id} block={block} theme={theme} />
+              <GalleryBlock key={block.id} block={block} theme={theme} now={now} />
             ))}
         </main>
         <CreatorFooter />
@@ -121,13 +124,16 @@ function SectionTitle({ children }: { children: string }) {
   return <h2 className="px-1 pt-8 pb-1 text-small font-semibold tracking-wide text-creator-fg-muted uppercase">{children}</h2>;
 }
 
-function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTheme }) {
+function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCreatorTheme; now: Date }) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
+  const say: Say = (key, values) => t(key as never, values as never);
 
   switch (block.type) {
-    case "music":
+    case "music": {
+      // Until release day the caption says when (ADR 0099), never "Out now".
+      const status = releaseStatus(block, now, locale, say);
       return (
         <article className={cn(card, "grid gap-5 p-4")}>
           <div className="flex items-center gap-4">
@@ -136,7 +142,7 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
             </div>
             <div className="grid min-w-0 gap-1">
               <p className="text-caption font-medium tracking-wide text-creator-accent-text uppercase">
-                {t(`kind.${block.kind}`)} · {t("outNow")}
+                {t(`kind.${block.kind}`)} · {status ? status.text : t("outNow")}
               </p>
               <h2 className="font-creator-display text-h2 leading-tight" style={{ fontWeight: "var(--creator-display-weight)" }}>
                 {block.title}
@@ -159,6 +165,7 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
           </ul>
         </article>
       );
+    }
 
     case "live":
       return block.isLive ? (

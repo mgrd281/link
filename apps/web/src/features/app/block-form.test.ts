@@ -338,3 +338,79 @@ describe("the events sheet and shows that have ended", () => {
     });
   });
 });
+
+/**
+ * ADR 0099: a release date in the future makes the page count down to it. The music sheet says so under the date and,
+ * only while the date is to come, offers the pre-save switch. 2 February 2027, 10:00 in Berlin.
+ */
+describe("the music sheet and its release date", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2027-02-02T09:00:00.000Z"), toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const music = (patch: Partial<BlockOf<"music">> = {}): BlockOf<"music"> => ({
+    ...base,
+    id: "release",
+    type: "music",
+    title: "Mitternachtsblau",
+    artist: "Nela Voss",
+    kind: "single",
+    cover: { src: "https://media.example.com/m/cover.jpg", alt: "" },
+    links: [{ platform: "spotify", url: "https://open.spotify.com/album/1" }],
+    ...patch,
+  });
+  const PRESAVE = "Links führen zu Pre-Save-Seiten";
+
+  it("explains the date while there is none or it has come, and offers no pre-save switch", () => {
+    for (const releaseDate of [undefined, "2027-02-02", "2026-11-20"]) {
+      const html = markup(music(releaseDate === undefined ? {} : { releaseDate }), {});
+      expect(html, String(releaseDate)).toContain("Optional. Liegt es in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen.");
+      expect(html, String(releaseDate)).not.toContain("Bis zum Erscheinen zeigt");
+      expect(html, String(releaseDate)).not.toContain(PRESAVE);
+      // The only switch is Hervorheben's.
+      expect(html.match(/role="switch"/g), String(releaseDate)).toHaveLength(1);
+    }
+    // A stored switch stays inert after the release (the page ignores it), and stays stored: hidden, not cleared.
+    expect(markup(music({ releaseDate: "2026-11-20", presave: true }), {})).not.toContain(PRESAVE);
+  });
+
+  it("from tomorrow on: what the page shows until then, and the pre-save switch, off by default", () => {
+    for (const releaseDate of ["2027-02-03", "2027-02-05", "2028-02-05"]) {
+      const html = markup(music({ releaseDate }), {});
+      expect(html, releaseDate).toContain("Bis zum Erscheinen zeigt deine Seite das Datum und die verbleibenden Tage, danach „Jetzt erhältlich“.");
+      expect(html, releaseDate).toContain(PRESAVE);
+      expect(html, releaseDate).toContain("Schalte es nur ein, wenn sie wirklich zu Pre-Save-Seiten führen");
+    }
+    const off = markup(music({ releaseDate: "2027-02-05" }), {});
+    const on = markup(music({ releaseDate: "2027-02-05", presave: true }), {});
+    const switchOf = (html: string) => /role="switch"[^>]*aria-checked="(true|false)"/.exec(html.slice(html.indexOf(PRESAVE)))?.[1];
+    expect(switchOf(off)).toBe("false");
+    expect(switchOf(on)).toBe("true");
+    expect(markup(music({ releaseDate: "2027-02-05" }), {}, "en")).toContain("Links lead to pre-save pages");
+    expect(markup(music({ releaseDate: "2027-02-05" }), {}, "ar")).toContain("الروابط تؤدي إلى صفحات الحفظ المسبق");
+    expect(markup(music(), {}, "en")).toContain("Optional. If it is in the future, your page shows the date and counts down the days until then.");
+  });
+
+  it("turns with the page's day: midnight in Berlin, whatever the browser's zone", () => {
+    vi.setSystemTime(new Date("2027-02-04T22:59:59.000Z"));
+    for (const zone of ["Europe/Berlin", "America/Los_Angeles", "Pacific/Kiritimati"]) expect(inZone(zone, () => markup(music({ releaseDate: "2027-02-05" }), {})), zone).toContain(PRESAVE);
+    vi.setSystemTime(new Date("2027-02-04T23:00:00.000Z"));
+    for (const zone of ["Europe/Berlin", "America/Los_Angeles", "Pacific/Kiritimati"]) expect(inZone(zone, () => markup(music({ releaseDate: "2027-02-05" }), {})), zone).not.toContain(PRESAVE);
+  });
+
+  it("stacks kind and date, the date's hint linked to its field, in the console's classes", () => {
+    const html = markup(music({ releaseDate: "2027-02-05" }), {});
+    // Up to "Hören auf": Art and Erscheinungsdatum each take the sheet's full width.
+    expect(html.slice(0, html.indexOf("<fieldset"))).toMatch(/>Art<\/label>[\s\S]*>Erscheinungsdatum<\/label>/);
+    expect(html.slice(0, html.indexOf("<fieldset"))).not.toContain("grid-cols-2");
+    expect(html.match(/role="switch"/g)).toHaveLength(2);
+    const date = /<input[^>]*type="date"[^>]*>/.exec(html)?.[0] ?? "";
+    const described = /aria-describedby="([^"]+)"/.exec(date)?.[1] ?? "";
+    expect(described).not.toBe("");
+    expect(html).toMatch(new RegExp(`id="${described.split(" ")[0] ?? ""}"[^>]*>[^<]*(?:<[^>]+>)*Bis zum Erscheinen zeigt`));
+    expect(html).not.toMatch(/\b(?:teal|gray|tint|white|ink)-/);
+    expect(html).not.toMatch(/shadow|underline/);
+  });
+});

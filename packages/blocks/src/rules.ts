@@ -214,8 +214,8 @@ export const defaultMetric = (platform: PlatformId): MediaKitMetric =>
 export const MEDIA_KIT_STALE_DAYS = 90;
 
 let berlinDays: Intl.DateTimeFormat | undefined;
-/** Today in Berlin as YYYY-MM-DD: the day `reachAsOf` is written in. */
-const berlinDay = (now: Date): string => (berlinDays ??= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" })).format(now);
+/** Today in Berlin as YYYY-MM-DD: the day `reachAsOf` is written in. Shared with ./release (a release's day count). */
+export const berlinDay = (now: Date): string => (berlinDays ??= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" })).format(now);
 
 /**
  * The kit is shown: its owner switched it on and the page is not paused (the public routes' own rule). Here, with the

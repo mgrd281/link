@@ -614,6 +614,14 @@
     "events": {
       "showAll": "Alle {count} Termine zeigen"
     },
+    "release": {
+      "soon": "Erscheint am {date} · noch {days, plural, one {{count} Tag} other {{count} Tage}}",
+      "later": "Erscheint am {date}",
+      "tomorrow": "Erscheint morgen",
+      "today": "Ab heute erhältlich",
+      "presaveOn": "Auf {platform} vorab speichern",
+      "choosePresave": "Wo möchtest du vorab speichern?"
+    },
     "desktopQr": {
       "title": "Diese Seite auf dem Handy",
       "hint": "Mit der Handykamera scannen",
@@ -1664,6 +1672,10 @@
         "playlist": "Playlist"
       },
       "releaseDate": "Erscheinungsdatum",
+      "releaseDateHint": "Optional. Liegt es in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen.",
+      "releaseDateUpcomingHint": "Bis zum Erscheinen zeigt deine Seite das Datum und die verbleibenden Tage, danach „Jetzt erhältlich“.",
+      "presave": "Links führen zu Pre-Save-Seiten",
+      "presaveHint": "Bis zum Erscheinen bietet deine Seite die Links zum Vorab-Speichern an. Schalte es nur ein, wenn sie wirklich zu Pre-Save-Seiten führen, etwa bei Spotify, Apple Music oder deinem Vertrieb.",
       "listenOn": "Hören auf",
       "listenOnHint": "Füge den Link jeder Plattform hinzu. Fans wählen ihre liebste.",
       "addPlatform": "Plattform hinzufügen",
@@ -1946,7 +1958,7 @@
         "gallery": "Galerie Fotos Bilder Album",
         "video": "Video YouTube Vimeo Film Clip",
         "shorts": "Shorts Reels TikTok Hochformat Clips",
-        "music": "Musik Song Album Single Spotify Apple Music Release",
+        "music": "Musik Song Album Single Spotify Apple Music Release Countdown Pre-Save vorab",
         "events": "Termine Konzerte Tour Tickets Events Shows",
         "product": "Produkt Shop Verkauf Preis Merch",
         "newsletter": "Newsletter E-Mail Anmeldung Abonnenten",
@@ -3964,6 +3976,11 @@
         "changesNote": "Nur du siehst diese Vorschau.",
         "liveNote": "So sehen Besucher deine Seite, veröffentlicht am {date}."
       }
+    },
+    "release": {
+      "badgeShort": "{days, plural, =0 {Heute} =1 {Morgen} other {In {count} Tagen}}",
+      "badge": "{days, plural, =0 {Erscheint heute} =1 {Erscheint morgen} other {Erscheint in {count} Tagen}}",
+      "badgeLater": "Erscheint am {date}"
     }
   },
   "preview": {
@@ -6118,6 +6135,15 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
+        "releaseCountdown": {
+          "title": "Releases zählen die Tage bis zum Erscheinen",
+          "items": [
+            "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, am Tag selbst „Ab heute erhältlich“ und danach „Jetzt erhältlich“.",
+            "Führen die Links eines Releases zu Pre-Save-Seiten, schalte das im Release ein: Bis zum Erscheinen bietet deine Seite sie zum Vorab-Speichern an.",
+            "Unter „Seite“ zeigt die Zeile eines kommenden Releases, in wie vielen Tagen es erscheint.",
+            "Der Countdown ist einfacher Text auf deiner Seite: Er braucht kein JavaScript, und nichts daran bewegt sich."
+          ]
+        },
         "pastEvents": {
           "title": "Vergangene Termine verschwinden von selbst",
           "items": [
@@ -6322,6 +6348,7 @@
           "Fotos lädst du als JPG, PNG oder WebP bis 25 MB hoch. Ein Foto wird ein Bild; bei mehreren fragt Linkyo zuerst, ob sie eine Galerie oder ein Projekt werden sollen. Eine Galerie fasst bis zu {galleryPhotos} Fotos.",
           "Ein Ticket-Link sagt nicht, wann und wo: Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite. Ein Events-Block fasst bis zu {eventDates} Termine; deine Seite zeigt die ersten {datesShown}, alle weiteren nach einem Tipp.",
           "Vergangene Termine räumt Linkyo für dich weg: Ein Termin bleibt auf deiner Seite, bis sein Tag überall auf der Welt zu Ende ist, in Mitteleuropa also bis 13 Uhr am Tag danach (im Sommer bis 14 Uhr). Unter „Seite“ bleibt er gespeichert und als „Vorbei“ markiert, damit du ihn entfernen oder als neue Show kopieren kannst.",
+          "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, danach „Jetzt erhältlich“. Führen seine Links bis dahin zu Pre-Save-Seiten, schalte „Links führen zu Pre-Save-Seiten“ ein: Dann bietet deine Seite sie zum Vorab-Speichern an.",
           "Unter „Seite“ ordnest, bearbeitest und löschst du deine Blöcke. Eine Änderung nimmst du mit „Rückgängig“ zurück."
         ]
       },

@@ -150,6 +150,26 @@ and motion as layout options).
   plain list, the long-lists fold) in one `<div data-events="">`. `events-island.tsx` receives rows already trimmed;
   keep the rule out of it (the `/p` budget).
 
+## Words that depend on the day (ADR 0099)
+
+- Words that depend on the day (a release's countdown: "Erscheint am 5. Feb. · noch 3 Tage", "Ab heute erhältlich")
+  are drawn on the server from `portfolio.now` through pure helpers: `@linkyo/blocks/release` (`releaseDaysLeft`,
+  `releasePhase`, Berlin calendar days) and `poster/release.ts` (`releaseStatus`, `platformLabel`; no `"use client"`,
+  no React). There is no island and no timer, so nothing ticks and reduced motion has nothing to stop. Their messages
+  are excluded from the client groups (`"!creator.release"` in `CREATOR_ISLANDS`); a client module never imports them,
+  which `poster/release-imports.test.ts` checks over every `"use client"` module the renderer reaches.
+- `cards.tsx` stays a server component on public pages. A component that needs a release's words takes `now` as a prop
+  (`FeaturedRelease`, `RowGroup`, `RowCard`, `ReleaseRow`; gallery and stage compute it once), builds `say` from its own
+  `useTranslations("creator")` and never reads the clock itself.
+- Markup the tests read: every shown status is `<time datetime="YYYY-MM-DD" data-release="today|tomorrow|soon|later">`.
+  It goes in the highlighted caption (`{kind} · {status}`, three children, so a released or undated caption stays
+  byte-identical), as a third line inside the short list's `<summary>`, and in `MediaRow`'s `status` slot in a rail,
+  outside the `line-clamp-2` subtitle. A platform button's name comes from `platformLabel` ("Pre-save on {platform}"
+  only while the creator's pre-save switch acts), so it always contains the visible platform name.
+- A block whose words change at a day turn without a save must be known to `block_turns_between` (SQL): the daily
+  refresh asks it which cached pages to drop, at 12:01 and 23:05 UTC. Add a clause there in a new migration (copy the
+  newest body) with a mirror test, or the first visitor after midnight gets yesterday's words.
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

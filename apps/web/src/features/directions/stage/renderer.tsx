@@ -12,6 +12,7 @@ import { themeStyle } from "@/features/creator/theme";
 import { CreatorFooter } from "../shared/creator-footer";
 import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { releaseStatus, type Say } from "../poster/release";
 
 const displayStyle = {
   fontWeight: "var(--creator-display-weight)",
@@ -28,7 +29,7 @@ export function StageRenderer({
   page,
   theme,
   preview = false,
-  now,
+  now: nowProp,
 }: {
   page: Page;
   theme: ResolvedCreatorTheme;
@@ -38,8 +39,10 @@ export function StageRenderer({
 }) {
   const t = useTranslations("creator");
   const { profile } = page;
+  // Taken once: the shows left out and the releases' words (ADR 0099) are read at the same instant.
+  const now = nowProp ?? new Date();
   // Switched-on blocks inside their schedule, shows that have not ended (@linkyo/blocks/events).
-  const blocks = blocksShownNow(page.blocks, now ?? new Date());
+  const blocks = blocksShownNow(page.blocks, now);
   const socials = blocks.find((block): block is BlockOf<"socials"> => block.type === "socials");
   const isRtl = profile.locale === "ar";
   const hero = profile.hero ?? profile.avatar;
@@ -92,7 +95,7 @@ export function StageRenderer({
           {blocks
             .filter((block) => block.type !== "socials")
             .map((block) => (
-              <StageBlock key={block.id} block={block} theme={theme} />
+              <StageBlock key={block.id} block={block} theme={theme} now={now} />
             ))}
         </main>
         <CreatorFooter />
@@ -116,10 +119,11 @@ function Eyebrow({ children }: { children: string }) {
   return <h2 className="pt-6 text-caption font-semibold tracking-wide text-creator-fg-muted uppercase">{children}</h2>;
 }
 
-function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTheme }) {
+function StageBlock({ block, theme, now }: { block: Block; theme: ResolvedCreatorTheme; now: Date }) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
+  const say: Say = (key, values) => t(key as never, values as never);
 
   switch (block.type) {
     case "live":
@@ -139,7 +143,9 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
         </a>
       ) : null;
 
-    case "music":
+    case "music": {
+      // Until release day the caption says when (ADR 0099), never "Out now".
+      const status = releaseStatus(block, now, locale, say);
       return (
         <article className="grid grid-cols-1 gap-4 pt-4">
           <div className="relative aspect-square overflow-hidden rounded-xl">
@@ -147,7 +153,7 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
           </div>
           <div className="grid gap-1">
             <p className="text-caption font-semibold tracking-wide text-creator-accent-text uppercase">
-              {t(`kind.${block.kind}`)} · {t("outNow")}
+              {t(`kind.${block.kind}`)} · {status ? status.text : t("outNow")}
             </p>
             <h2 className="font-creator-display text-h1 leading-none" style={displayStyle}>
               {block.title}
@@ -168,6 +174,7 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
           </ul>
         </article>
       );
+    }
 
     case "shorts":
       return (
