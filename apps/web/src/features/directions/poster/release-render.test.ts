@@ -160,6 +160,28 @@ describe("a release's countdown on its creator page (ADR 0099)", () => {
       const markup = block(html(page("de", [featured({ releaseDate: "2027-02-02", presave: true })]), "de"), "next");
       expect(markup).toMatch(/<time datetime="2027-02-02" data-release="today">Ab heute erhältlich<\/time>/i);
       expect(platformLinks(markup).map((link) => link.label)).toEqual(["Auf Spotify anhören", "Auf Apple Music anhören", "Auf Website anhören"]);
+      expect(text(markup)).not.toContain("vorab speichern");
+    });
+
+    for (const locale of LOCALES) {
+      it(`${locale}: says over its buttons, for everyone to read, that they are for pre-saving while that is active`, () => {
+        const said = MESSAGES[locale].creator.release.choosePresave;
+        // The card's paragraphs: caption, artist and, while pre-save is active, the line over the buttons.
+        const lines = (music: BlockOf<"music">) => elements(block(html(page(locale, [music]), locale), "next"), "p").map(text);
+        expect(lines(featured({ presave: true }))).toHaveLength(3);
+        expect(lines(featured({ presave: true })).at(-1)).toBe(said);
+        // Switched off, released or undated: no such line, the buttons stand alone as before this feature.
+        const undated = release("next", { highlight: true, presave: true });
+        for (const music of [featured({}), featured({ presave: false }), featured({ releaseDate: PAST, presave: true }), undated]) {
+          expect(lines(music), JSON.stringify(music)).toHaveLength(2);
+          expect(lines(music), JSON.stringify(music)).not.toContain(said);
+        }
+      });
+    }
+
+    it("puts the pre-save line right before its buttons, in the muted text of the short list's line", () => {
+      const markup = block(html(page("de", [featured({ presave: true })]), "de"), "next");
+      expect(markup).toMatch(/<p class="text-small text-creator-fg-muted">Wo möchtest du vorab speichern\?<\/p><ul class="[^"]*">/);
     });
   });
 

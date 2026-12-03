@@ -122,7 +122,9 @@ function PlatformLinks({ block, presave }: { block: BlockOf<"music">; presave: b
 
 /**
  * The highlighted release: big artwork, the title set like the name, every platform one tap away. Its caption says
- * when it comes out ("Single · Erscheint am 5. Feb. · noch 3 Tage") until release day, then "Out now" as always.
+ * when it comes out ("Single · Erscheint am 5. Feb. · noch 3 Tage") until release day, then "Out now" as always. While
+ * pre-save is active, "Wo möchtest du vorab speichern?" stands over the buttons, as in the short list, so everyone reads
+ * what their names announce; otherwise the buttons stand alone, markup unchanged.
  */
 export function FeaturedRelease({ block, surface, heading: Heading, now }: { block: BlockOf<"music">; surface: string; heading: HeadingTag; now: Date }) {
   const t = useTranslations("creator");
@@ -143,7 +145,14 @@ export function FeaturedRelease({ block, surface, heading: Heading, now }: { blo
           </Heading>
           <p dir="auto" className={cn(pageSide, "text-body text-creator-fg-muted")}>{block.artist}</p>
         </div>
-        <PlatformLinks block={block} presave={status?.presave ?? false} />
+        {status?.presave ? (
+          <div className="grid gap-3">
+            <p className="text-small text-creator-fg-muted">{t("release.choosePresave")}</p>
+            <PlatformLinks block={block} presave />
+          </div>
+        ) : (
+          <PlatformLinks block={block} presave={false} />
+        )}
       </div>
     </article>
   );
