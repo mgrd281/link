@@ -19,9 +19,9 @@ const migrations = readdirSync(MIGRATIONS)
   .sort()
   .map((file) => ({ file, sql: readFileSync(path.join(MIGRATIONS, file), "utf8") }));
 
-/** The newest definition of public.public_page(: from its `create … function` to the end of its body. */
-function newestPublicPage(): { file: string; body: string } {
-  const start = /create\s+(?:or\s+replace\s+)?function\s+public\.public_page\(/gi;
+/** The newest definition of public.<name>(: from its `create … function` to the end of its body; null when none. */
+function newestDefinition(name: string): { file: string; body: string } | null {
+  const start = new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+public\\.${name}\\(`, "gi");
   for (const { file, sql } of [...migrations].reverse()) {
     const last = [...sql.matchAll(start)].at(-1);
     if (last?.index === undefined) continue;
@@ -29,7 +29,14 @@ function newestPublicPage(): { file: string; body: string } {
     const close = sql.indexOf("$$", open + 2);
     return { file, body: sql.slice(last.index, close + 2) };
   }
-  throw new Error("no migration defines public.public_page(");
+  return null;
+}
+
+/** The newest definition of public.public_page(. */
+function newestPublicPage(): { file: string; body: string } {
+  const newest = newestDefinition("public_page");
+  if (!newest) throw new Error("no migration defines public.public_page(");
+  return newest;
 }
 
 /** One line per landed feature: the migration that brought it and the text its part leaves in the body. */
@@ -57,5 +64,25 @@ describe("the newest public_page() keeps every landed feature (PLAN I-2)", () =>
 
   it("keeps its signature, security definer and search path (the generated types do not move)", () => {
     expect(newest.body).toMatch(/^create or replace function public\.public_page\(handle text\) returns jsonb\nlanguage sql stable security definer set search_path = '' as \$\$/);
+  });
+});
+
+/*
+ * Drafts × past-events (ADR 0098, PLAN §9.2): pages_due_refresh() schedules the refresh of pages with past events, so
+ * it must read what visitors see, the published copy while manual publishing is on, never the working copy alone.
+ * past-events brings the function; whichever of the two features lands second writes it that way (spec §4.4 box).
+ * Until a migration defines it, there is nothing to check; from then on its newest definition must read shown_page.
+ */
+describe("the newest pages_due_refresh() reads the published copy (drafts × past-events)", () => {
+  const newest = newestDefinition("pages_due_refresh");
+
+  it("reads public.shown_page(s.page, r.page) through a left join on site_releases, once a migration defines it", () => {
+    const reads = newest === null || (newest.body.includes("public.shown_page(s.page, r.page)") && /left\s+join\s+public\.site_releases\s+r\s+on\s+r\.profile_id\s*=\s*s\.profile_id/i.test(newest.body));
+    expect(reads, newest ? `${newest.file}: pages_due_refresh() reads the working copy, not shown_page with site_releases` : "").toBe(true);
+  });
+
+  it("finds a definition when one exists (the probe would pass on nothing)", () => {
+    const named = migrations.filter(({ sql }) => /function\s+public\.pages_due_refresh\(/i.test(sql)).map(({ file }) => file);
+    expect(newest?.file ?? null).toBe(named.at(-1) ?? null);
   });
 });

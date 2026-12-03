@@ -109,6 +109,14 @@ page taken when it was last published; the editor keeps saving the working copy 
     `readRelease` answers `none`, the route answers `unavailable`). The demo always has the feature, in
     `localStorage` (`linkyo.demo.v1`, the release beside the site).
 
+    **Rolling back** is not "unset the flag". The flag steers only the dashboard and the route; `public_page()` serves
+    a release whenever a row exists. Unset alone, every account with a release keeps its frozen page for visitors,
+    while its owner loses the switch, the Publish button and the route (409 `unavailable`): no way to publish or to
+    switch off. So a rollback is: unset `NEXT_PUBLIC_MANUAL_PUBLISHING` and redeploy (no new releases from then on),
+    then at once, with the founder's go-ahead, `delete from public.site_releases;` on the hosted project, and check
+    `select count(*) = 0 from public.site_releases;`. Visitors then see each working copy, including changes that were
+    still private, within the one-minute cache window. `docs/SUPABASE_SETUP.md` lists the same steps.
+
 ## Consequences
 
 - Visitors never see half-finished pages of creators with the mode on.
@@ -141,9 +149,10 @@ of them moves the page's version; a full storage answers `serverError`. The Supa
 release embedded (`SITE_SELECT`, only while the flag is on; the insert keeps `"*"`). A `PGRST200` answer is read again
 without the embed and marks publishing unavailable for the session, as does the route's `unavailable`.
 `fromRow(row, previous)` keeps the known release when a read has no release key. It compares releases by their exact
-`publishedAt`, keeps `baseContent` for the late-save check, counts `releaseSets`, answers `serverError` without a
-token, and `readRow` keeps its guarded line. `refreshRelease` runs on focus and when the tab comes back, at most every
-30 s unless forced, and never puts back a copy older than this tab's own publish.
+`publishedAt` and their content, keeps `baseContent` for the late-save check, counts `releaseSets`, answers
+`serverError` without a token, and `readRow` keeps its guarded line. `refreshRelease` runs on focus and when the tab
+comes back, at most every 30 s unless forced, after every switch-on (forced), and never puts back a copy older than
+this tab's own publish; nor does a read of the whole row (`readSite`, review fix 2026-12-03).
 
 **The dashboard (slices 5 and 6).** The provider and its actions use `next/navigation`'s path and router, not
 `@/i18n/navigation`, so `site-context.tsx` stays loadable in Node unit tests; the toast's "Ansehen" pushes
@@ -203,17 +212,49 @@ load is now 2.6 KB over the base (−1,858 B), within both. `publishing/boundari
   toast still got the cached page on both projects of the first run: the decision's route drops the cache as it ends.
   `reports-app.spec.ts` waits for the card to go first and so never met it. The publish route has no such gap in
   these runs (case 1 reads the very next visit).
-- **`pages_due_refresh`** is not in this migration yet; it is slice 8's.
-- **Known gap, accepted by the specification: switching on is idempotent on the server.** If another tab switched on
-  first with older content, this tab keeps the content it just saved as its local release until the next refresh (on
-  focus or when the tab comes back, at most every 30 s) or a forced one. A forced `refreshRelease` after a successful
-  start would close it for one extra read.
+- **`pages_due_refresh`** is not replaced by this migration: past-events, which brings it, is on no branch yet (not on
+  the integration branch at `9e9472a`, not on lane A), so there is no body to copy. The spec's rule stands (§4.4 box):
+  whichever of the two lands second makes it read `public.shown_page(s.page, r.page)` through `left join
+  public.site_releases r on r.profile_id = s.profile_id`, and names its source migration in the header (PLAN §4.2).
+  `public-page-anatomy.test.ts` holds that line: it fails as soon as a migration defines `pages_due_refresh(` and its
+  newest definition does not read `shown_page` with `site_releases`.
+- **Switching on is idempotent on the server, so the store reads the copy back.** `start_manual_publishing()` keeps a
+  release that exists already (another tab or device switched on first, or a start whose answer was lost and is tried
+  again) and answers that release's time. The store takes its saved page as the copy at once, then reads the
+  server's copy with a forced `refreshRelease`, one read per switch-on. Two copies count as the same only with the same
+  time **and** the same content (`sameRelease`), so that read, or any later refresh when it fails, replaces a wrong
+  local copy. A read of the row that started before this tab published or switched (`releaseSets` moved meanwhile)
+  no longer puts the older release it carries back (`readSite` drops it; `fromRow` keeps the one held).
+- **"Nothing to publish" leaves out blocks that are switched off.** The spec's `hasUnpublished` compares the whole
+  page; visitors never see a block whose `visible` is false. So `hasUnpublished` and `releaseDiff` both leave such
+  blocks out where visitors see neither side: a new block that is off, an edit or a move of one, or removing one
+  that was hidden, is nothing to publish, and the sheet never lists "1 neuer Block" for a block nobody will see.
+  Switching a hidden block on is a change ("changed", as an unhide always was). `diff.test.ts` checks that the two
+  agree.
 - **Open, for a later decision: a string `"false"`.** SQL hides a block when `->> 'visible' = 'false'`, which a JSON
   string `"false"` also matches; `release.ts` hides only on a boolean `false`. `pageSchema` stores only booleans, so
   the two never differ in practice, and neither side was changed.
 - **For the owner or the lawyer:** the Speicherdauer item on the published version has no "[vom Anwalt zu prüfen]"
   marker, exactly as the specification's §6 gives it; the other two passages carry one (`REVIEW.check`). Add it if
   all three should.
+
+## Review fixes 2026-12-03 (the dashboard)
+
+- **Nothing is published past a save that stands in the way.** `usePublishBlock()` (`save-block.ts`) answers why
+  publishing cannot run: an unsaved legal notice, a failed save, or a page too large to save (the save status's order).
+  The phone bar's slot already showed the save status then; now the toolbar's button, the strip's button and Home's
+  panel read the same answer, stay `aria-disabled` and give the reason (`app.save.<reason>`, as text in the strip and
+  the panel, as the description in the toolbar, where the rail's save status shows it).
+- **The preview label is `app.preview.labelManual`**, as the spec names it (§8.2), not `app.publishing.previewLabel`.
+- **"Vorschau ansehen" on "View my page" itself** closes the sheet and shows "Mit Änderungen" (a link to the page
+  already open changed nothing). Elsewhere it stays a link.
+- **Nothing left to publish:** the sheet's discard is `aria-disabled` like its confirm, and a discard that would change
+  nothing (`sameContent`) adds no undo step and no toast.
+- **Settings in the demo** says only `setting.demo` (spec §3.4); "Besucher sehen die Version vom …" contradicted it.
+- **Home's offer reserves its place.** The wrapper decides from the first load (`useIntroDone`, the provider) whether
+  the card will show, and shows the same card (`intro-card.tsx`, buttons `aria-disabled`) while the lazy chunk loads,
+  so nothing below it moves.
+- **The strip's status line** is centred and balanced when it wraps on a phone, as the segments above it.
 
 ## Update 2026-12-03: bookings and payments under manual publishing (build plan I-20)
 

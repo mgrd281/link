@@ -106,6 +106,20 @@ The flag never comes before step 4. If it does, nothing breaks: the dashboard hi
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
 say "now" too early.
 
+**Rolling manual publishing back.** Never by unsetting the flag alone: `public_page()` serves a published copy whenever
+`public.site_releases` has a row for the account, flag or not. With the flag gone, those creators keep a frozen page
+for visitors and lose every control to publish or switch off (the route answers 409 `unavailable`). The order, each
+step with the founder's go-ahead:
+
+| Step | What | Read-only check |
+|---|---|---|
+| R1 | Vercel (Production): remove `NEXT_PUBLIC_MANUAL_PUBLISHING`, then redeploy. No account can switch on from then on | the switch is gone from Settings › Sichtbarkeit; `POST /api/account/publish` answers 409 `unavailable` |
+| R2 | At once after R1, through the Management API: `delete from public.site_releases;` Visitors see each working copy, changes that were still private included, within the one-minute cache window | `select count(*) = 0 from public.site_releases;` |
+
+The migration itself stays (its functions serve the working copy without a release). Turning the feature on again later
+is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
+used it on that device.
+
 ### Scheduled jobs (6)
 
 The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
