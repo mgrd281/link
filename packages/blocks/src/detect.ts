@@ -46,6 +46,12 @@ export function normalizeUrl(input: string): URL | null {
 
 const host = (url: URL): string => url.hostname.replace(/^(www|m|music|open|on|vm)\./, "");
 
+/**
+ * Ticketmaster's own sites, one per country (ADR 0104). The dot boundary keeps look-alikes out: "faketicketmaster.de"
+ * and "ticketmaster.de.example.com" are not Ticketmaster.
+ */
+export const TICKETMASTER_HOST = /(^|\.)ticketmaster\.(com|de|at|ch|nl|be|co\.uk|ie|fr|es|it|pl|dk|se|no|fi|cz|ca|com\.au|co\.nz|com\.mx|ae|co\.za)$/;
+
 /** First path segments on github.com that are GitHub's own pages, not a user's repository. */
 const GITHUB_PAGES = new Set(["orgs", "sponsors", "settings", "marketplace", "topics", "collections", "features", "about", "login", "join", "explore", "trending", "pricing", "apps", "search", "notifications", "pulls", "issues", "codespaces", "enterprise"]);
 
@@ -113,7 +119,12 @@ export function detectLink(input: string): Detection | null {
   // so a detection never carries a date, a city or a venue (the app asks for them).
   if (h.endsWith("eventbrite.com") || h.endsWith("eventbrite.de")) return { type: "events", platform: "eventbrite", url: href, label: "Eventbrite" };
   if (h.endsWith("eventim.de") || h.endsWith("eventim.com")) return { type: "events", platform: "eventim", url: href, label: "Eventim" };
-  if (h.endsWith("ticketmaster.de") || h.endsWith("ticketmaster.com")) return { type: "events", platform: "ticketmaster", url: href, label: "Ticketmaster" };
+  if (TICKETMASTER_HOST.test(h)) {
+    // An artist page (`/artist/<slug>-tickets/<digits>` or `/<slug>-tickets/artist/<digits>`) names the artist whose
+    // dates the events block can take from Ticketmaster (ADR 0104); still no date, city or venue.
+    const artist = segments.includes("artist") ? segments.find((segment) => /^\d{3,12}$/.test(segment)) : undefined;
+    return { type: "events", platform: "ticketmaster", url: href, label: "Ticketmaster", ...(artist ? { id: `artist:${artist}` } : {}) };
+  }
 
   if (h === "wa.me" || h === "api.whatsapp.com") return { type: "link", platform: "whatsapp", url: href, label: "WhatsApp" };
   if (h === "t.me") return { type: "link", platform: "telegram", url: href, label: "Telegram" };
@@ -142,6 +153,24 @@ export function detectLink(input: string): Detection | null {
   if (segments[0] === "products" && segments[1]) return { type: "product", platform: "shopify", url: href, label: h };
 
   return { type: "card", platform: "website", url: href, label: h };
+}
+
+/**
+ * The artist a Ticketmaster artist link names (ADR 0104): its numeric id, and a search term from the `<slug>-tickets`
+ * segment ("nachtfalter-tickets" → "nachtfalter"; empty when the link has no such segment). Null for anything that is
+ * not a Ticketmaster artist link, event links included. Only the Add sheet's hint and the lookup route read it.
+ */
+export function ticketmasterArtist(url: string): { query: string; artistId: string } | null {
+  const detection = detectLink(url);
+  if (detection?.platform !== "ticketmaster" || !detection.id?.startsWith("artist:")) return null;
+  const slug = new URL(detection.url).pathname.split("/").find((segment) => segment.endsWith("-tickets")) ?? "";
+  let words = slug.slice(0, -"-tickets".length);
+  try {
+    words = decodeURIComponent(words);
+  } catch {
+    // A broken escape stays as it was typed.
+  }
+  return { query: words.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim(), artistId: detection.id.slice("artist:".length) };
 }
 
 /** Bulk add: one detection per URL found in pasted text. */

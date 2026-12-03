@@ -146,3 +146,39 @@ describe("ticket links", () => {
     expect([isShowDate("2027-05-01"), isShowDate(""), isShowDate("2027-02-30"), isShowDate("2027-5-1")]).toEqual([true, false, false, false]);
   });
 });
+
+/** ADR 0104: a block that names a Ticketmaster artist takes its dates from the feed as well as from its own rows. */
+describe("events blocks with a feed", () => {
+  const feed = { provider: "ticketmaster", id: "K8vZ917Gku7", name: "Nachtfalter" } as const;
+  const blank = { date: "", city: "", venue: "", url: "", status: "onsale" } as const;
+  const block = { id: "tour", type: "events", visible: true, highlight: false, feed, items: [blank] } as Block;
+
+  it("stays in the preview with only blank rows, as a block with no own date", () => {
+    const shown = withDatedShows(block);
+    expect(shown).toMatchObject({ id: "tour", type: "events", feed, items: [] });
+    expect(blockSchema.safeParse(shown).success).toBe(true);
+    // Already without undated rows: the very same block.
+    const none = { ...block, items: [] } as Block;
+    expect(withDatedShows(none)).toBe(none);
+  });
+
+  it("keeps its own dated rows and drops the undated ones", () => {
+    const own = { ...blank, date: "2027-05-01", city: "Leipzig", url: "https://tickets.example.com/leipzig" };
+    expect(withDatedShows({ ...block, items: [own, blank] } as Block)).toMatchObject({ feed, items: [own] });
+  });
+
+  it("leaves a block without a feed out of the preview as before", () => {
+    const { feed: _feed, ...plain } = block as Extract<Block, { type: "events" }>;
+    expect(withDatedShows(plain)).toBeNull();
+    expect(withDatedShows({ ...plain, items: [] })).toBeNull();
+  });
+
+  it("keeps the feed on a duplicated block (the merge decides which block shows the dates)", () => {
+    const start = initialEditorState({ blocks: [block], sizes: {}, theme: { preset: "paper" } });
+    const next = editorReducer(start, { type: "duplicate", id: "tour" });
+    const [first, copy] = next.present.blocks;
+    expect(next.present.blocks).toHaveLength(2);
+    expect(copy?.id).not.toBe(first?.id);
+    expect(copy).toMatchObject({ type: "events", feed, items: [blank] });
+  });
+});

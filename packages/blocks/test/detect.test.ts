@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectLink, detectMany, normalizeUrl } from "../src/detect";
+import { detectLink, detectMany, normalizeUrl, TICKETMASTER_HOST, ticketmasterArtist } from "../src/detect";
 import { blockSchema, isBlockActive, profileSchema } from "../src/schema";
 
 describe("detectLink", () => {
@@ -73,6 +73,70 @@ describe("detectLink", () => {
   it("bulk-detects pasted lists without duplicates", () => {
     const text = "https://youtu.be/a1\nhttps://open.spotify.com/track/b2, https://youtu.be/a1 milaaurel.com";
     expect(detectMany(text).map((d) => d.type)).toEqual(["video", "music", "card"]);
+  });
+});
+
+/** ADR 0104: Ticketmaster's country sites, and the artist a link names (the events block's feed starts there). */
+describe("Ticketmaster links", () => {
+  /** Every country site the host rule names, read from the rule itself, so a new one cannot go untested. */
+  const domains = (/ticketmaster\\\.\((.+)\)\$$/.exec(TICKETMASTER_HOST.source)?.[1] ?? "").split("|").map((tld) => `ticketmaster.${tld.replaceAll("\\.", ".")}`);
+
+  it("knows the country sites, DACH first among them", () => {
+    expect(domains).toEqual(expect.arrayContaining(["ticketmaster.de", "ticketmaster.at", "ticketmaster.ch", "ticketmaster.com", "ticketmaster.co.uk", "ticketmaster.nl"]));
+    expect(domains).toHaveLength(23);
+  });
+
+  it.each(domains)("%s: an artist link names the artist, an event link only its address", (domain) => {
+    const artist = detectLink(`https://www.${domain}/artist/nachtfalter-tickets/123456`);
+    expect(artist).toEqual({ type: "events", platform: "ticketmaster", id: "artist:123456", url: `https://www.${domain}/artist/nachtfalter-tickets/123456`, label: "Ticketmaster" });
+    const event = detectLink(`https://www.${domain}/nachtfalter-leipzig-12-03-2027/event/1D005F4C9A2B1234`);
+    expect(event).toEqual({ type: "events", platform: "ticketmaster", url: `https://www.${domain}/nachtfalter-leipzig-12-03-2027/event/1D005F4C9A2B1234`, label: "Ticketmaster" });
+    // Without "www." too.
+    expect(detectLink(`${domain}/artist/nachtfalter-tickets/123456`)?.id).toBe("artist:123456");
+    expect(ticketmasterArtist(`https://www.${domain}/artist/nachtfalter-tickets/123456`)).toEqual({ query: "nachtfalter", artistId: "123456" });
+    expect(ticketmasterArtist(`https://www.${domain}/nachtfalter-leipzig-12-03-2027/event/1D005F4C9A2B1234`)).toBeNull();
+  });
+
+  it("reads both artist link formats", () => {
+    expect(detectLink("https://www.ticketmaster.de/artist/nachtfalter-tickets/123456")?.id).toBe("artist:123456");
+    expect(detectLink("https://www.ticketmaster.com/nachtfalter-tickets/artist/123456")?.id).toBe("artist:123456");
+    expect(ticketmasterArtist("https://www.ticketmaster.de/artist/nachtfalter-tickets/123456")).toEqual({ query: "nachtfalter", artistId: "123456" });
+    expect(ticketmasterArtist("https://www.ticketmaster.com/nachtfalter-tickets/artist/123456?utm_source=ig")).toEqual({ query: "nachtfalter", artistId: "123456" });
+  });
+
+  it("makes a search term of the artist's name in the link", () => {
+    expect(ticketmasterArtist("https://www.ticketmaster.de/artist/die-blauen-falter-tickets/987654")).toEqual({ query: "die blauen falter", artistId: "987654" });
+    expect(ticketmasterArtist("https://www.ticketmaster.de/artist/m%C3%BCnchner-nachtfalter-tickets/987654")).toEqual({ query: "münchner nachtfalter", artistId: "987654" });
+    // No name in the link: the id alone.
+    expect(ticketmasterArtist("https://www.ticketmaster.de/artist/987654")).toEqual({ query: "", artistId: "987654" });
+  });
+
+  it("takes an artist id of 3–12 digits only", () => {
+    expect(detectLink("https://www.ticketmaster.de/artist/nachtfalter-tickets/12")?.id).toBeUndefined();
+    expect(detectLink("https://www.ticketmaster.de/artist/nachtfalter-tickets/1234567890123")?.id).toBeUndefined();
+    expect(detectLink("https://www.ticketmaster.de/artist/nachtfalter-tickets/123")?.id).toBe("artist:123");
+    expect(ticketmasterArtist("https://www.ticketmaster.de/artist/nachtfalter-tickets/12")).toBeNull();
+  });
+
+  it("refuses look-alike hosts", () => {
+    for (const url of [
+      "https://faketicketmaster.de/artist/nachtfalter-tickets/123456",
+      "https://www.ticketmaster.de.example.com/artist/nachtfalter-tickets/123456",
+      "https://ticketmaster.example.com/artist/nachtfalter-tickets/123456",
+      "https://ticketmaster.xyz/artist/nachtfalter-tickets/123456",
+    ]) {
+      expect(detectLink(url)?.platform).not.toBe("ticketmaster");
+      expect(ticketmasterArtist(url)).toBeNull();
+    }
+    expect(TICKETMASTER_HOST.test("faketicketmaster.de")).toBe(false);
+    expect(TICKETMASTER_HOST.test("ticketmaster.de.example.com")).toBe(false);
+    expect(TICKETMASTER_HOST.test("ticketmaster.de")).toBe(true);
+  });
+
+  it("is null for links that name no Ticketmaster artist", () => {
+    expect(ticketmasterArtist("https://www.eventim.de/artist/nachtfalter/123456")).toBeNull();
+    expect(ticketmasterArtist("not a link")).toBeNull();
+    expect(ticketmasterArtist("")).toBeNull();
   });
 });
 

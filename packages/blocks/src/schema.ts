@@ -5,6 +5,10 @@ import {
   BAR_ACTION_MAX,
   BAR_LABEL_MAX,
   CURRENCIES,
+  EVENT_FEED_HIDDEN_MAX,
+  EVENT_FEED_ID,
+  EVENT_FEED_NAME_MAX,
+  EVENT_FEED_PROVIDERS,
   KIT_EMAIL,
   KIT_EMAIL_MAX,
   LINK_CODE,
@@ -174,6 +178,31 @@ const base = z.object({
   origin: z.enum(BLOCK_ORIGINS).optional(),
 });
 
+/** One show of an events block. `source` is set only when Linkyo merges a provider's show in (never stored). */
+export const eventItemSchema = z.object({
+  date: z.iso.date(),
+  city: z.string().max(80),
+  venue: z.string().max(120),
+  url,
+  status: z.enum(["onsale", "few", "soldout"]),
+  image: image.optional(),
+  /** Show title ("Open Mic", "Release night"); the city is used when absent. */
+  name: z.string().max(120).optional(),
+  /** Doors/start, local time "HH:MM". */
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  /** Where a merged-in show came from (provider and its show id, ADR 0104). Public pages strip it from stored items. */
+  source: z.object({ provider: z.enum(EVENT_FEED_PROVIDERS), id: z.string().regex(EVENT_FEED_ID) }).optional(),
+});
+
+/** A show as a provider lists it (ADR 0104): stored in public.event_feeds.items, never in the page document. */
+export const feedShowSchema = eventItemSchema.omit({ image: true, source: true }).extend({
+  id: z.string().regex(EVENT_FEED_ID),
+  /** IANA zone of the venue (kept for a later end-of-show rule; not used in wave 1). */
+  timezone: z.string().regex(/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/).max(64).optional(),
+  /** ISO 3166-1 alpha-2. */
+  country: z.string().regex(/^[A-Z]{2}$/).optional(),
+});
+
 export const blockSchema = z.discriminatedUnion("type", [
   base.extend({
     type: z.literal("link"),
@@ -273,27 +302,33 @@ export const blockSchema = z.discriminatedUnion("type", [
     presave: z.boolean().optional(),
     links: z.array(z.object({ platform: platformSchema, url })).min(1).max(10),
   }),
-  base.extend({
-    type: z.literal("events"),
-    title: z.string().max(80).optional(),
-    items: z
-      .array(
-        z.object({
-          date: z.iso.date(),
-          city: z.string().max(80),
-          venue: z.string().max(120),
-          url,
-          status: z.enum(["onsale", "few", "soldout"]),
-          image: image.optional(),
-          /** Show title ("Open Mic", "Release night"); the city is used when absent. */
-          name: z.string().max(120).optional(),
-          /** Doors/start, local time "HH:MM". */
-          time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
-        }),
-      )
-      .min(1)
-      .max(MAX_EVENT_DATES),
-  }),
+  base
+    .extend({
+      type: z.literal("events"),
+      title: z.string().max(80).optional(),
+      /**
+       * Dates taken from a ticket provider (ADR 0104): which artist. The shows themselves live in public.event_feeds
+       * and are merged in at render (`@linkyo/blocks/event-feeds`); no job ever writes them into the page. One feed per
+       * block; a later `feeds` array reads a stored `feed` as `[feed]` (ADR 0104), so stored pages never change.
+       */
+      feed: z
+        .object({
+          provider: z.enum(EVENT_FEED_PROVIDERS),
+          id: z.string().regex(EVENT_FEED_ID),
+          /** The artist's name as the provider writes it, shown in the editor before the shows are loaded. */
+          name: z.string().trim().min(1).max(EVENT_FEED_NAME_MAX),
+          /** Show ids the owner took off the page. */
+          hidden: z.array(z.string().regex(EVENT_FEED_ID)).max(EVENT_FEED_HIDDEN_MAX).optional(),
+        })
+        .optional(),
+      /** The owner's own shows: at least one without a feed, none needed with one. */
+      items: z.array(eventItemSchema).max(MAX_EVENT_DATES),
+    })
+    .superRefine((value, context) => {
+      if (value.items.length === 0 && value.feed === undefined) {
+        context.addIssue({ code: "custom", path: ["items"], message: "an events block without a feed needs a show" });
+      }
+    }),
   base.extend({
     type: z.literal("product"),
     title: z.string().min(1).max(120),
@@ -496,6 +531,8 @@ export const blockSchema = z.discriminatedUnion("type", [
 export type Block = z.infer<typeof blockSchema>;
 export type BlockType = Block["type"];
 export type BlockOf<T extends BlockType> = Extract<Block, { type: T }>;
+/** An events block's reference to a provider's artist (ADR 0104): provider, id, name and the hidden show ids. */
+export type EventFeedRef = NonNullable<BlockOf<"events">["feed"]>;
 
 /**
  * Profile texts an applied AI draft or proposal wrote. A field stays listed after the owner edits it

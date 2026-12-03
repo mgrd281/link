@@ -1,0 +1,270 @@
+import { eventEnded, upcomingShows } from "./events";
+import { blockActive } from "./project";
+import { EVENT_FEED_HIDDEN_MAX, EVENT_FEED_ID, EVENT_FEED_NAME_MAX, MAX_EVENT_DATES, type EventFeedProvider } from "./rules";
+import type { Block, BlockOf, EventFeedRef, Page } from "./schema";
+
+/**
+ * Tour dates from ticket providers (ADR 0104): how a connected artist's shows join an events block's own shows. One
+ * merge for every place that shows a page (creator pages on the server, the dashboard's preview and its events sheet).
+ * The shows live in public.event_feeds and never in the page document; the block only names the feed
+ * (`feed: { provider, id, name, hidden? }`).
+ *
+ * Nothing here imports Zod (the schema types are type-only). It is published as the subpath
+ * `@linkyo/blocks/event-feeds` only, never from the package's index, so no other import of `@linkyo/blocks` carries it.
+ */
+
+type Events = BlockOf<"events">;
+type Show = Events["items"][number];
+
+/** A show as a provider lists it (the type of feedShowSchema, written out so this file needs no Zod). */
+export interface FeedShow {
+  id: string;
+  date: string;
+  time?: string | undefined;
+  timezone?: string | undefined;
+  name?: string | undefined;
+  city: string;
+  venue: string;
+  country?: string | undefined;
+  url: string;
+  status: Show["status"];
+}
+
+/** One connected artist's upcoming shows, as public_event_feeds() and GET /api/event-feeds answer them. */
+export interface EventFeed {
+  provider: EventFeedProvider;
+  id: string;
+  items: readonly FeedShow[];
+  total: number | null;
+  syncedAt: string | null;
+}
+
+/**
+ * What the editor shows of a feed: the synced shows the page shows, those the owner hid, those that duplicate an own
+ * show (the own one is shown), and how many of the rest fell past the page's cap (MAX_EVENT_DATES).
+ */
+export interface FeedView {
+  shown: FeedShow[];
+  hidden: FeedShow[];
+  duplicates: FeedShow[];
+  capped: number;
+}
+
+export { feedKey, hasFeedBlock } from "./rules";
+
+interface FeedId {
+  provider: string;
+  id: string;
+}
+
+const names = (ref: FeedId | undefined, feed: FeedId): boolean => ref?.provider === feed.provider && ref.id === feed.id;
+
+/** The feeds a page's events blocks name, each once, in page order. Mirrored by public.page_names_feed. */
+export function namedFeeds(blocks: readonly Block[]): { provider: EventFeedProvider; id: string }[] {
+  const seen = new Set<string>();
+  const feeds: { provider: EventFeedProvider; id: string }[] = [];
+  for (const block of blocks) {
+    if (block.type !== "events" || block.feed === undefined) continue;
+    const key = `${block.feed.provider}:${block.feed.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    feeds.push({ provider: block.feed.provider, id: block.feed.id });
+  }
+  return feeds;
+}
+
+/**
+ * The id of the first events block that names this feed and is shown (switched on and inside its schedule at `now`),
+ * in page order, or null. Only that block shows the feed's dates, so a visitor never sees a synced date twice (a
+ * duplicated block, a pasted copy). A block that is not shown never holds the feed: the next one that is does, as on
+ * the public page, whose hidden blocks never reach the merge.
+ */
+export function feedHolder(blocks: readonly Block[], feed: FeedId, now: Date = new Date()): string | null {
+  return blocks.find((block) => block.type === "events" && names(block.feed, feed) && blockActive(block, now))?.id ?? null;
+}
+
+/** Case, accents and spacing folded: "München" and " munchen" are one city. */
+const fold = (value: string): string =>
+  value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/ß/g, "ss").replace(/\s+/g, " ").trim();
+
+/** A ticket address as two links to one show share it: host without "www.", path without a trailing slash, no query or hash. */
+function address(value: string): string | null {
+  const raw = value.trim();
+  if (!/^https?:\/\//i.test(raw)) return null;
+  try {
+    const url = new URL(raw);
+    return `${url.hostname.replace(/^www\./, "")}${url.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
+/** A real day and a city: the other way two rows name one show. Null when either is missing. */
+const dayAndCity = (show: Pick<Show, "date" | "city">): string | null => {
+  const city = fold(show.city);
+  return /^\d{4}-\d{2}-\d{2}$/.test(show.date) && city !== "" ? `${show.date}|${city}` : null;
+};
+
+/**
+ * An own show and a synced one are the same show: the same ticket address (host without "www.", path without a
+ * trailing slash, no query or hash), or the same day and the same city (case and accents folded).
+ */
+export function sameShow(own: Pick<Show, "date" | "city" | "url">, synced: Pick<FeedShow, "date" | "city" | "url">): boolean {
+  const link = address(own.url);
+  if (link !== null && link === address(synced.url)) return true;
+  const day = dayAndCity(own);
+  return day !== null && day === dayAndCity(synced);
+}
+
+const empty = (value: string | undefined): boolean => value === undefined || value.trim() === "";
+
+/** A row with nothing in it: no date, city, venue or url (name and time empty or absent, no picture). */
+export function isBlankShow(item: Show): boolean {
+  return empty(item.date) && empty(item.city) && empty(item.venue) && empty(item.url) && empty(item.name) && empty(item.time) && item.image === undefined;
+}
+
+/** A row that holds only a pasted ticket address: nothing typed beside it. */
+const onlyLink = (item: Show): boolean => !empty(item.url) && isBlankShow({ ...item, url: "" });
+
+/** The block without blank rows, only while it has a feed (a block without a feed is returned as it is). */
+export function withoutBlankShows(block: Events): Events {
+  if (block.feed === undefined) return block;
+  const items = block.items.filter((item) => !isBlankShow(item));
+  return items.length === block.items.length ? block : { ...block, items };
+}
+
+/** A provider's artist name as the block stores it: trimmed and within EVENT_FEED_NAME_MAX (else the artist id). */
+function storedName(name: string, id: string): string {
+  // Never a lone half of a surrogate pair at the cut.
+  const cut = name.trim().slice(0, EVENT_FEED_NAME_MAX).replace(/[\uD800-\uDBFF]$/, "").trim();
+  return cut === "" ? id : cut;
+}
+
+/**
+ * The draft change of a successful connect: sets `feed`, and drops own rows that are not shows: blank rows, the undated
+ * row holding the pasted artist link (`hint.url`), and undated rows whose ticket address the feed lists (sameShow by
+ * address). Rows with anything typed beside the address stay. Answers the block and how many pasted links were taken
+ * over (for the status line). Connecting the feed the block already names keeps its hidden shows that the feed still
+ * lists.
+ */
+export function afterConnect(block: Events, feed: EventFeed & { name: string }, hint?: { url: string }): { block: Events; takenOver: number } {
+  const hinted = hint === undefined ? null : address(hint.url);
+  const listed = new Set(feed.items.flatMap((show) => address(show.url) ?? []));
+  let takenOver = 0;
+  const items = block.items.filter((item) => {
+    if (isBlankShow(item)) return false;
+    if (!onlyLink(item)) return true;
+    const link = address(item.url);
+    if (link === null || (link !== hinted && !listed.has(link))) return true;
+    takenOver += 1;
+    return false;
+  });
+  // An empty id is no show id: nothing is added or removed, the list is only pruned.
+  const hidden = names(block.feed, feed) ? prunedHidden(block.feed?.hidden, feed, { id: "", hide: false }) : undefined;
+  const ref: EventFeedRef = { provider: feed.provider, id: feed.id, name: storedName(feed.name, feed.id), ...(hidden ? { hidden } : {}) };
+  return { block: { ...block, feed: ref, items }, takenOver };
+}
+
+/**
+ * `hidden` reduced to ids the feed still lists, with `id` added (`hide`) or removed; undefined when nothing is left.
+ * Every write of `hidden` goes through here, so the list never outgrows the feed's own items (and EVENT_FEED_HIDDEN_MAX).
+ */
+export function prunedHidden(hidden: readonly string[] | undefined, feed: EventFeed, change: { id: string; hide: boolean }): string[] | undefined {
+  const listed = new Set(feed.items.map((show) => show.id));
+  const next = new Set((hidden ?? []).filter((id) => listed.has(id) && id !== change.id));
+  if (change.hide && listed.has(change.id) && EVENT_FEED_ID.test(change.id)) next.add(change.id);
+  // The newest change wins should the backstop ever cut.
+  const ids = [...next].slice(-EVENT_FEED_HIDDEN_MAX);
+  return ids.length > 0 ? ids : undefined;
+}
+
+/** A stored or merged row in visitors' order: date, then time (none first), and own before synced on a tie. */
+interface Row {
+  item: Show;
+  synced: FeedShow | null;
+}
+const byTime = (a: Row, b: Row): number =>
+  a.item.date < b.item.date ? -1 : a.item.date > b.item.date ? 1 : (a.item.time ?? "") < (b.item.time ?? "") ? -1 : (a.item.time ?? "") > (b.item.time ?? "") ? 1 : 0;
+
+/** A synced show as an item of the block: no id, time zone or country, and `source` saying where it came from. */
+function asItem(show: FeedShow, provider: EventFeedProvider): Show {
+  return {
+    date: show.date,
+    city: show.city,
+    venue: show.venue,
+    url: show.url,
+    status: show.status,
+    ...(show.name !== undefined ? { name: show.name } : {}),
+    ...(show.time !== undefined ? { time: show.time } : {}),
+    source: { provider, id: show.id },
+  };
+}
+
+/** The block's own shows: every item no merge put there. */
+const ownShows = (items: readonly Show[]): Show[] => items.filter((item) => item.source === undefined);
+
+/** The merge itself, shared by `withFeed` (the items) and `feedView` (the editor's view of the same). */
+function merge(block: Events, feed: EventFeed, now: Date): { items: Show[]; view: FeedView } {
+  const own = upcomingShows(ownShows(block.items), now);
+  const links = new Set(own.flatMap((item) => address(item.url) ?? []));
+  const days = new Set(own.flatMap((item) => dayAndCity(item) ?? []));
+  const hidden = new Set(block.feed?.hidden ?? []);
+  const view: FeedView = { shown: [], hidden: [], duplicates: [], capped: 0 };
+  const seen = new Set<string>();
+  const candidates: FeedShow[] = [];
+  for (const show of feed.items) {
+    if (seen.has(show.id) || eventEnded(show, now)) continue;
+    seen.add(show.id);
+    const link = address(show.url);
+    const day = dayAndCity(show);
+    if ((link !== null && links.has(link)) || (day !== null && days.has(day))) view.duplicates.push(show);
+    else if (hidden.has(show.id)) view.hidden.push(show);
+    else candidates.push(show);
+  }
+  // A stable sort over own rows first keeps the owner's order among equals and puts an own show before a synced one.
+  const rows: Row[] = [...own.map((item) => ({ item, synced: null })), ...candidates.map((show) => ({ item: asItem(show, feed.provider), synced: show }))].sort(byTime);
+  const kept = rows.slice(0, MAX_EVENT_DATES);
+  view.shown = kept.flatMap((row) => (row.synced ? [row.synced] : []));
+  view.capped = candidates.length - view.shown.length;
+  return { items: kept.map((row) => row.item), view };
+}
+
+/** What the editor shows of a feed (FeedView). Nothing when the feed is not given or is not the one the block names. */
+export function feedView(block: Events, feed: EventFeed | undefined, now: Date = new Date()): FeedView {
+  if (feed === undefined || !names(block.feed, feed)) return { shown: [], hidden: [], duplicates: [], capped: 0 };
+  return merge(block, feed, now).view;
+}
+
+/** A stored events block's items without `source` (only a merge may set it). Other blocks are returned as they are. */
+export function withoutStoredSources(block: Block): Block {
+  if (block.type !== "events" || block.items.every((item) => item.source === undefined)) return block;
+  return { ...block, items: block.items.map(({ source: _source, ...item }) => item) };
+}
+
+/**
+ * The block as visitors see it. Without a feed: the block, own items unchanged and in their order. With a feed: own
+ * upcoming shows plus the feed's upcoming shows that are neither hidden nor duplicates, each synced one carrying
+ * `source`, in date order (date, then time, own first on a tie), at most MAX_EVENT_DATES. A feed that is not given
+ * (not loaded, unavailable, or shown by an earlier block) or is not the one the block names leaves only the own shows.
+ * Pure; idempotent on its own output (items with `source` are a merge's and are merged anew). The result may have no
+ * items; callers drop such blocks (visitors through past-events' blocksShownNow, the preview through useFeedMerge).
+ */
+export function withFeed(block: Events, feed: EventFeed | undefined, now: Date = new Date()): Events {
+  if (block.feed === undefined) return block;
+  if (feed === undefined || !names(block.feed, feed)) {
+    const own = ownShows(block.items);
+    return own.length === block.items.length ? block : { ...block, items: own };
+  }
+  return { ...block, items: merge(block, feed, now).items };
+}
+
+/** Every events block of a page through withFeed, matching feeds by provider and id; a feed goes to its feedHolder only. */
+export function withEventFeeds(page: Page, feeds: readonly EventFeed[], now: Date = new Date()): Page {
+  const blocks = page.blocks.map((block) => {
+    if (block.type !== "events" || block.feed === undefined) return block;
+    const ref = block.feed;
+    const feed = feedHolder(page.blocks, ref, now) === block.id ? feeds.find((candidate) => names(ref, candidate)) : undefined;
+    return withFeed(block, feed, now);
+  });
+  return blocks.some((block, index) => block !== page.blocks[index]) ? { ...page, blocks } : page;
+}

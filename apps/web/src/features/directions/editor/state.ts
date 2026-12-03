@@ -231,11 +231,12 @@ export function isShowDate(value: string): boolean {
 
 /**
  * A block as the page may show it: an Events block keeps only the shows that have a date (a form
- * still being filled in, or a pasted ticket link), and is left out while it has none.
+ * still being filled in, or a pasted ticket link), and is left out while it has none. A block that names
+ * a feed (ADR 0104) is never left out: its synced dates may still fill it, so it stays, with no own date if need be.
  */
 export function withDatedShows(block: Block): Block | null {
   if (block.type !== "events") return block;
   const items = block.items.filter((item) => isShowDate(item.date));
-  if (items.length === block.items.length) return block;
-  return items.length > 0 ? { ...block, items } : null;
+  if (items.length === 0 && block.feed === undefined) return null;
+  return items.length === block.items.length ? block : { ...block, items };
 }
