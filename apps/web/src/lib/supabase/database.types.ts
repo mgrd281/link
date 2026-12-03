@@ -516,6 +516,133 @@ export type Database = {
           },
         ];
       };
+      event_feed_account_calls: {
+        Row: {
+          calls: number;
+          day: string;
+          profile_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          calls?: number;
+          day: string;
+          profile_id: string;
+        };
+        Update: {
+          calls?: number;
+          day?: string;
+          profile_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "event_feed_account_calls_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      event_feed_calls: {
+        Row: {
+          bucket: string;
+          calls: number;
+          day: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bucket: string;
+          calls?: number;
+          day: string;
+        };
+        Update: {
+          bucket?: string;
+          calls?: number;
+          day?: string;
+        };
+        Relationships: [];
+      };
+      event_feeds: {
+        Row: {
+          attempted_at: string | null;
+          claim: string | null;
+          claimed_until: string | null;
+          connected_at: string;
+          created_at: string;
+          external_id: string;
+          fail_count: number;
+          id: string;
+          items: NonNullable<Json>;
+          items_hash: string | null;
+          last_error: string | null;
+          name: string;
+          next_sync_at: string;
+          profile_id: string;
+          provider: string;
+          status: string;
+          synced_at: string | null;
+          unreferenced_since: string | null;
+          updated_at: string;
+          upstream_total: number | null;
+          url: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempted_at?: string | null;
+          claim?: string | null;
+          claimed_until?: string | null;
+          connected_at?: string;
+          created_at?: string;
+          external_id: string;
+          fail_count?: number;
+          id?: string;
+          items?: NonNullable<Json>;
+          items_hash?: string | null;
+          last_error?: string | null;
+          name: string;
+          next_sync_at?: string;
+          profile_id: string;
+          provider: string;
+          status?: string;
+          synced_at?: string | null;
+          unreferenced_since?: string | null;
+          updated_at?: string;
+          upstream_total?: number | null;
+          url?: string | null;
+        };
+        Update: {
+          attempted_at?: string | null;
+          claim?: string | null;
+          claimed_until?: string | null;
+          connected_at?: string;
+          created_at?: string;
+          external_id?: string;
+          fail_count?: number;
+          id?: string;
+          items?: NonNullable<Json>;
+          items_hash?: string | null;
+          last_error?: string | null;
+          name?: string;
+          next_sync_at?: string;
+          profile_id?: string;
+          provider?: string;
+          status?: string;
+          synced_at?: string | null;
+          unreferenced_since?: string | null;
+          updated_at?: string;
+          upstream_total?: number | null;
+          url?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "event_feeds_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       form_limits: {
         Row: {
           at: string;
@@ -1603,6 +1730,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      account_names_feed: {
+        Args: { account: string; feed_id: string; feed_provider: string };
+        Returns: boolean;
+      };
       admin_activity: { Args: { max_rows?: number }; Returns: Json };
       admin_add_member: {
         Args: { member_email: string; member_role: Database["public"]["Enums"]["team_role"] };
@@ -1760,6 +1891,60 @@ export type Database = {
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       email_identity: { Args: { address: string }; Returns: string };
       event_day_end: { Args: { day: string }; Returns: string };
+      event_feed_claim_one: {
+        Args: {
+          account: string;
+          feed_id: string;
+          feed_provider: string;
+          lease_seconds: number;
+          min_gap_seconds: number;
+        };
+        Returns: Json;
+      };
+      event_feed_connect: {
+        Args: {
+          account: string;
+          feed_hash: string;
+          feed_id: string;
+          feed_items: Json;
+          feed_name: string;
+          feed_provider: string;
+          feed_total: number;
+          feed_url?: string;
+          interval_hours: number;
+          max_feeds: number;
+          recent_minutes: number;
+        };
+        Returns: Json;
+      };
+      event_feed_failed: { Args: { code: string; feed: string; feed_claim: string }; Returns: undefined };
+      event_feed_quota_take: {
+        Args: { account?: string; account_cap?: number; cap: number; share: string; wanted: number };
+        Returns: string;
+      };
+      event_feed_store: {
+        Args: {
+          feed: string;
+          feed_claim: string;
+          feed_hash: string;
+          feed_items: Json;
+          feed_total: number;
+          interval_hours: number;
+        };
+        Returns: boolean;
+      };
+      event_feeds_claim: {
+        Args: { lease_seconds: number; max_feeds: number };
+        Returns: {
+          claim: string;
+          external_id: string;
+          fail_count: number;
+          feed: string;
+          provider: string;
+          username: string;
+        }[];
+      };
+      event_feeds_sweep: { Args: Record<PropertyKey, never>; Returns: number };
       form_suspect: { Args: { form: string; ip_hash: string; recipient: string }; Returns: boolean };
       grant_referral_rewards: { Args: { inviter: string }; Returns: undefined };
       has_permission: { Args: { wanted: string }; Returns: boolean };
@@ -1794,6 +1979,7 @@ export type Database = {
       new_referral_code: { Args: Record<PropertyKey, never>; Returns: string };
       order_event: { Args: { details?: Json; kind: string; target: string }; Returns: undefined };
       page_has_ai: { Args: { page: Json }; Returns: boolean };
+      page_names_feed: { Args: { feed_id: string; feed_provider: string; page: Json }; Returns: boolean };
       page_stats_bump: {
         Args: {
           add_clicks: number;
@@ -1827,6 +2013,7 @@ export type Database = {
         }[];
       };
       proposal_kit_complete: { Args: { extras: Json; story_paths: string[] }; Returns: boolean };
+      public_event_feeds: { Args: { handle: string; stale_days?: number }; Returns: Json };
       public_page: { Args: { handle: string }; Returns: Json };
       publish_my_page: { Args: { expected: string }; Returns: Json };
       purge_form_limits: { Args: Record<PropertyKey, never>; Returns: number };
