@@ -1,9 +1,10 @@
 # 0101 — A QR code of the page on computers
 
 **Status.** Accepted (2026-12-03). Feature "desktop-qr" of the wave-1 build plan, built in eight slices on lane B
-after manual publishing (`d42acf3` to this file's commit, on `10ebcd1`); the integration branch takes it at its merge,
-which measures the budgets again on the tree it lands on. **Before it goes live** the manual scan check of "Before it
-goes live" below must pass; it has not been done yet, and a failure blocks the release. Builds on
+after manual publishing (`d42acf3` to this file's commit, on `10ebcd1`), and merged into the integration branch on
+2026-12-03 after the release countdown, where the budgets were measured again (Merge gate). **Before it goes live**
+the manual scan check of "Before it goes live" below must pass; it has not been done yet, and a failure blocks the
+release. Builds on
 [0008](0008-public-page-rendering.md) (budgets), [0081](0081-cookie-free-analytics.md) (cookie-free counting and the
 `?src=qr` marker), [0091](0091-visibility-and-palette.md) (visibility in the page document),
 [0093](0093-desktop-canvas.md) (the canvas desktop), [0094](0094-creator-page-conversion.md) (the compact bar, the
@@ -377,10 +378,10 @@ pages and 0 B on the `/app` first load.
   one failed request (404, `PGRST202`) per visit while its box can show (a live page with the switch on). That is
   expected, not a regression: the hook counts it as nothing hidden and draws the box, and the media kit's editor
   (ADR 0095) logs the same. A paused page or a switched-off box asks nothing.
-- At the merge gate: Lighthouse mobile on `/de/p/ronja-feldkamp` and `/ar/p/elena-novak` (no regression in
-  performance, accessibility or bytes), and the new picture baseline set after wave 1.
-- On merge day: the changelog entry (`features/marketing/pages/changelog.ts` and `sitePages.changelog.entries` in
-  three languages), and optionally the features page's sharing point.
+- At the wave gate (build plan §9.3, not run by the merge gate): Lighthouse mobile on `/de/p/ronja-feldkamp` and
+  `/ar/p/elena-novak` (no regression in performance, accessibility or bytes), and the new picture baseline set after
+  wave 1, in which all three `/p` captures at 1440 change because of this feature.
+- Optional: the features page's sharing point. (The changelog entry landed with the merge.)
 - Not a blocker: the creator domain's DNS (E5). Until it is set the codes hold the served origin.
 
 ## Deviations from the specification
@@ -424,3 +425,59 @@ The review of the feature branch (2026-12-03) found seven points; all were real 
 - the pane's preview of a paused page (decision 8; `visibility-screen.test.ts`, e2e A.11 pauses and unpauses);
 - the help article "teilen" introduces the code on computers (now `body[3]`, the story picture `body[4]`) before its
   counting paragraph names it (`counting: { after: 3 }`; `help/search.test.ts`).
+
+## Merge gate (2026-12-03)
+
+The lane went into `claude/amazing-ptolemy-yo5wp5` after the release countdown (ADR 0099). The sync had nine
+conflicts, all of the same kind: both features added a line, a key or a paragraph at the same place (the three message
+files, `client-messages.ts` and its test, ARCHITECTURE's creator-page row, the decisions README, the qa-release skill's
+paragraphs and ADR 0008's table). Each kept both sides, the release countdown's first; the JSON files were merged key by
+key and checked to hold every key of both sides. No migration: this feature has none, and the countdown's
+`20261205100000` stays the newest.
+
+- **Changelog.** The entry `desktopQr` of 3 December (`changelog.ts`, `sitePages.changelog.entries` in de, en and ar,
+  `href` `/hilfe`) stands on top, above the release countdown's; `site-pages-app.spec.ts`'s comment names all three
+  entries of that day.
+- **Static checks.** `pnpm lint` (with the token guard), `pnpm typecheck` and `pnpm test` pass: web 3,603 passed and 3
+  skipped (305 files), `@linkyo/blocks` 511, `@linkyo/tokens` 87, `@linkyo/ui` 51, `@linkyo/config` 84. The markup and
+  media-kit goldens, written again with `GOLDEN=write`, are unchanged.
+- **Database**, under `flock /tmp/linkyo-db.lock`: `db:reset`, `db:test` (14 files, 1,396 tests, the manual-publishing
+  case of this feature among them), `db:lint` (no schema error) and `db:types` (the generated types unchanged).
+- **Budgets**, demo build with no Supabase variable, against the integration branch after the release countdown: page
+  code `/u/[username]` 32,460 B, `/[locale]/p/[slug]` 34,225 B (775 B left; raw 104,307 B on both trees), the project
+  and media-kit routes as in the table above; `/[locale]/app` first load 334,366 B (raw 1,298,593 B on both trees, so
+  +0 B; the 2 B gzip less is chunk names; 15,634 B left); no Supabase chunk in `/app`; HTML `/de` 55,194 B (the same);
+  largest link card 233,116 B. Website words (`SITE`, gzip) unchanged: ar 8,976 B, de 7,946 B, en 7,199 B; the box's
+  words stay on the server (`!creator.desktopQr`, as `!creator.release`).
+- **Secrets.** No `sk-ant-`, `api.anthropic.com`, `sk_test_`, `whsec_`, `CRON_SECRET`, `MAINTENANCE_SECRET` or
+  `SUPABASE_SECRET_KEY` in the demo build's `.next/static`; the one `sb_secret_` there is supabase-js's own prefix check
+  (`startsWith`), not a key. The real-mode build, made with the local secret key, has neither the patterns nor that
+  key's value.
+- **e2e, demo build, desktop and mobile** (port 3102, the lane's mock ports): this feature's spec, the specs its §10
+  names (`a11y`, `creator-privacy-app`, `creator-trust-app`, `focus-not-obscured-app`, `touch-targets`,
+  `portfolio-perf-app`, `canvas-desktop`, `compact-bar-app`, `palette-app`, `console-theme-app`, `dashboard-polish`,
+  `icons-rtl-app`, `media-kit-app`, `media-kit-editor-app`, `visibility-app`, `public-page-app`), round 1's
+  `publishing-app`, `past-events-app` and `long-lists-app`, the smoke set (`app.spec`, `security-headers-app`,
+  `nav-panel-app`) and the two specs the sync touched (`release-countdown-app`, `site-pages-app`): 1,156 passed, 171
+  skipped (`@real` and stub cases), none failed.
+
+- **Stub build** (`supabase-stub.mjs` on 55402): `visibility-app` (with its stub section: the `/u` box, the project
+  code, the Werkbogen band and "View my page") and `stub-app`, desktop and mobile: 61 passed, 19 skipped, none failed.
+- **Real mode** (local stack under `flock /tmp/linkyo-db.lock`, the build with `SUPABASE_SECRET_KEY`,
+  `NEXT_PUBLIC_PAYMENTS=test` and `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, the mocks on 55102 to 55402): the `@real` cases
+  of `analytics-real` (the `?src=qr` visit counted as "QR code"), `public-page-app` and `publishing-app`, desktop and
+  mobile, 62 passed and 2 skipped; `analytics-real` again with `LINKYO_ANALYTICS=off` (a scan stores nothing and the
+  page still draws its box), 2 passed. Budgets of that build: `/[locale]/p/[slug]` 34,227 B, `/u/[username]`
+  32,460 B, `/[locale]/app` 334,346 B, HTML `/de` 56,178 B, all within their limits.
+- **Screenshots** (local files, not committed; 79 pictures, each looked at): the Visibility pane in de and ar at 390,
+  1440 and 1920 px, light and dark, whole and its "Auf Computern" group, and switched off (de, 1440); column pages
+  (Lou Ferreira de, Salma Rahhal ar) and work pages (Ronja Feldkamp de, Elena Novak ar) at 320, 390, 1440 and
+  1920 px, at the top and at the end; Arjun Mehta's page with its videos (en, the privacy bar on the dock) and Sevag
+  Ghazarian's Laufbahn page (de, `full`) at 390 and 1440 px; on the stub build "View my page" in de and ar at 390, 1440
+  and 1920 px, light and dark, and a public `/u` page at 1440 px (no cookie). The box stands beside the column at the
+  inline end (left in Arabic, its code not mirrored), in the flow at the end of work pages below 2xl and fixed beside
+  the canvas at 1920; no box on phones; no shadow, no underline, the dashboard black and grey. The first captures at a
+  page's end jumped there in one step, before Linkyo's dock had shown, and caught the card under the privacy bar; taken
+  again stepping down the page, as e2e A.4b does, the card ends above the bar and the dock. No defect.
+- **Left to the wave gate:** Lighthouse mobile and the picture baselines (Before it goes live). Still before going
+  live: the manual scan check.
