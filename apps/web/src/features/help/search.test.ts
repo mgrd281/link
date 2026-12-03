@@ -13,13 +13,14 @@ import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./s
 /**
  * The help articles as data (stable slugs, every article in three languages) and their search, read
  * as the help page reads them: the words of each article with the `<bdi>` markup taken out, the numbers
- * from code (SITE_NUMBERS), as a build that counts pages (`statistics`) or not. A message that does
- * not format (a missing number, a broken tag) fails here instead of showing its key.
+ * from code (SITE_NUMBERS), as a build that counts pages (`statistics`) or not, and runs tour dates from
+ * Ticketmaster (`tourDates`) or not. A message that does not format (a missing number, a broken tag) fails
+ * here instead of showing its key.
  */
 const FILES = { de, en, ar } as const;
 type Locale = keyof typeof FILES;
 
-function articlesIn(locale: Locale, statistics = true, publishing = true): SearchableArticle[] {
+function articlesIn(locale: Locale, statistics = true, publishing = true, tourDates = true): SearchableArticle[] {
   const t = createTranslator({
     locale,
     messages: FILES[locale],
@@ -31,7 +32,7 @@ function articlesIn(locale: Locale, statistics = true, publishing = true): Searc
   // As the help page lists them: an article that follows a switch (`requires`) shows only while it is on.
   return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing })).map((article) => {
     const base = `help.articles.${article.slug}`;
-    const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, statistics);
+    const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, { statistics, tourDates });
     return { slug: article.slug, title: plain(`${base}.title`), summary: plain(summary), body: body.map(plain) };
   });
 }
@@ -129,8 +130,64 @@ describe("help articles", () => {
     const teilen = HELP_ARTICLES.find((article) => article.slug === "teilen");
     if (!teilen) throw new Error("no teilen article");
     const body = (index: number) => `help.articles.teilen.body.${String(index)}`;
-    expect(articleKeys(teilen, 4, true).body).toEqual([body(0), body(1), body(2), "help.articles.teilen.counting", body(3)]);
-    expect(articleKeys(teilen, 4, false).body).toEqual([body(0), body(1), body(2), body(3)]);
+    for (const tourDates of [true, false]) {
+      expect(articleKeys(teilen, 4, { statistics: true, tourDates }).body).toEqual([body(0), body(1), body(2), "help.articles.teilen.counting", body(3)]);
+      expect(articleKeys(teilen, 4, { statistics: false, tourDates }).body).toEqual([body(0), body(1), body(2), body(3)]);
+    }
+  });
+
+  it("puts the Ticketmaster paragraph right after the one on past dates, only while tour dates run (ADR 0104, PLAN I-19)", () => {
+    const bloecke = HELP_ARTICLES.find((article) => article.slug === "bloecke");
+    if (!bloecke) throw new Error("no bloecke article");
+    expect(bloecke).toEqual({ slug: "bloecke", group: "page", related: "/funktionen", tourDates: { after: 4 } });
+    const count = de.help.articles.bloecke.body.length;
+    const own = Array.from({ length: count }, (_, index) => `help.articles.bloecke.body.${String(index)}`);
+    for (const statistics of [true, false]) {
+      const off = articleKeys(bloecke, count, { statistics, tourDates: false });
+      expect(off.body).toEqual(own);
+      expect(off.body.some((key) => key.endsWith(".tourDates"))).toBe(false);
+      const on = articleKeys(bloecke, count, { statistics, tourDates: true });
+      expect(on.body).toEqual([...own.slice(0, 5), "help.articles.bloecke.tourDates", ...own.slice(5)]);
+      expect(on.body.indexOf("help.articles.bloecke.tourDates")).toBe(on.body.indexOf("help.articles.bloecke.body.4") + 1);
+      expect(on.summary).toBe(off.summary);
+    }
+    // No other article follows the switch.
+    for (const article of HELP_ARTICLES.filter((entry) => entry.slug !== "bloecke")) {
+      expect(articleKeys(article, 3, { statistics: true, tourDates: true }), article.slug).toEqual(articleKeys(article, 3, { statistics: true, tourDates: false }));
+    }
+    // Both switched paragraphs of one article at the same place: the counting one first, then tour dates.
+    const both: HelpArticle = { slug: "beispiel", group: "page", counting: { after: 1 }, tourDates: { after: 1 } };
+    expect(articleKeys(both, 3, { statistics: true, tourDates: true }).body).toEqual([
+      "help.articles.beispiel.body.0",
+      "help.articles.beispiel.body.1",
+      "help.articles.beispiel.counting",
+      "help.articles.beispiel.tourDates",
+      "help.articles.beispiel.body.2",
+    ]);
+    const apart: HelpArticle = { slug: "beispiel", group: "page", counting: { after: 1 }, tourDates: { after: 0 } };
+    expect(articleKeys(apart, 3, { statistics: true, tourDates: true }).body).toEqual([
+      "help.articles.beispiel.body.0",
+      "help.articles.beispiel.tourDates",
+      "help.articles.beispiel.body.1",
+      "help.articles.beispiel.counting",
+      "help.articles.beispiel.body.2",
+    ]);
+  });
+
+  it("tells creators to connect Ticketmaster only while tour dates run, in every language, with the name in <bdi>", () => {
+    for (const locale of ["de", "en", "ar"] as const) {
+      const bloecke = (tourDates: boolean) => articlesIn(locale, true, true, tourDates).find((entry) => entry.slug === "bloecke");
+      const [on, off] = [bloecke(true), bloecke(false)];
+      expect(on?.body.length, locale).toBe((off?.body.length ?? 0) + 1);
+      expect(on?.body[5], locale).toContain("Ticketmaster");
+      expect(off?.body.join(" "), locale).not.toContain("Ticketmaster");
+      // Found by the name only while the paragraph shows.
+      expect(matchArticles(articlesIn(locale, true, true, true), "Ticketmaster").map((entry) => entry.slug), locale).toEqual(["bloecke"]);
+      expect(matchArticles(articlesIn(locale, true, true, false), "Ticketmaster"), locale).toEqual([]);
+      const raw = FILES[locale].help.articles.bloecke.tourDates;
+      expect(raw, locale).toContain("<bdi>Ticketmaster</bdi>");
+      expect(raw.replace(/<bdi>Ticketmaster<\/bdi>/g, ""), locale).not.toContain("Ticketmaster");
+    }
   });
 
   it("names the numbers the code sets: address length, welcome steps, pictures per project, statistics ranges, block caps", () => {

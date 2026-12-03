@@ -43,10 +43,14 @@ const plain = (locale: Locale) => {
 
 /** Every combination of the build's switches. */
 const STATES: SiteState[] = [false, true].flatMap((payments) =>
-  [true, false].flatMap((statistics) => [true, false].map((publishing) => ({ payments, statistics, publishing }))),
+  [true, false].flatMap((statistics) =>
+    [true, false].flatMap((publishing) => [true, false].map((tourDates) => ({ payments, statistics, publishing, tourDates }))),
+  ),
 );
-/** A build with everything Free names: pages counted, manual publishing on. */
-const FULL = { statistics: true, publishing: true } as const;
+/** A build with everything Free names: pages counted, manual publishing on, tour dates from Ticketmaster on. */
+const FULL = { statistics: true, publishing: true, tourDates: true } as const;
+/** Free's lines in the program's order (PLAN I-13). */
+const FREE_ORDER = ["templates", "links", "media", "tourDates", "publishing", "statistics", "imprint"];
 
 /** Every sentence the home page's pricing, FAQ and trust card show in a state. */
 function sentences(locale: Locale, state: SiteState): string[] {
@@ -78,21 +82,34 @@ describe("the pricing comparison", () => {
   });
 
   it("lists the cookie-free statistics as there today where pages are counted, and as planned where not", () => {
-    const line = (statistics: boolean) => pricingPlans({ payments: false, statistics, publishing: true })[0]?.lines.find((entry) => entry.key.endsWith(".statistics"))?.when;
+    const line = (statistics: boolean) => pricingPlans({ payments: false, ...FULL, statistics })[0]?.lines.find((entry) => entry.key.endsWith(".statistics"))?.when;
     expect(line(true)).toBe("now");
     expect(line(false)).toBe("planned");
   });
 
   it("lists manual publishing on Free as there today where the build has it, and as planned where not (ADR 0098)", () => {
-    const free = (publishing: boolean) => pricingPlans({ payments: false, statistics: true, publishing })[0]?.lines ?? [];
+    const free = (publishing: boolean) => pricingPlans({ payments: false, ...FULL, publishing })[0]?.lines ?? [];
     expect(free(true).find((entry) => entry.key === "pricing.free.lines.publishing")?.when).toBe("now");
     expect(free(false).find((entry) => entry.key === "pricing.free.lines.publishing")?.when).toBe("planned");
-    // Free's lines in the program's order (PLAN I-13): publishing right after media, before the statistics.
+    // Free's lines in the program's order (PLAN I-13): publishing after media and tour dates, before the statistics.
     for (const publishing of [true, false]) {
-      expect(free(publishing).map((entry) => entry.key.split(".").at(-1))).toEqual(["templates", "links", "media", "publishing", "statistics", "imprint"]);
+      expect(free(publishing).map((entry) => entry.key.split(".").at(-1))).toEqual(FREE_ORDER);
     }
     // It is Free in every state: never a Pro line, never sold.
     for (const state of STATES) expect(pricingPlans(state).slice(1).flatMap((plan) => plan.lines.map((entry) => entry.key))).not.toContain("pricing.free.lines.publishing");
+  });
+
+  it("lists tour dates from Ticketmaster on Free right after media, there today only where the build has them (ADR 0104)", () => {
+    const line = (state: SiteState) => pricingPlans(state)[0]?.lines.find((entry) => entry.key === "pricing.free.lines.tourDates")?.when;
+    // Every state names the line in the same place; only the switch decides between "now" and "planned".
+    for (const state of STATES) {
+      expect(pricingPlans(state)[0]?.lines.map((entry) => entry.key.split(".").at(-1)), JSON.stringify(state)).toEqual(FREE_ORDER);
+      expect(line(state), JSON.stringify(state)).toBe(state.tourDates ? "now" : "planned");
+      // Free for every plan: never a Pro line, never sold.
+      expect(pricingPlans(state).slice(1).flatMap((plan) => plan.lines.map((entry) => entry.key))).not.toContain("pricing.free.lines.tourDates");
+    }
+    // The live demo has no key (and its artists are samples): it says "planned", never "now" (spec §14 D12).
+    expect(line({ payments: false, statistics: true, publishing: true, tourDates: false })).toBe("planned");
   });
 
   it("asks different questions before and after the start, and never promises Pro's checkout before it", () => {
@@ -140,6 +157,13 @@ describe("pricing messages", () => {
       for (const line of Object.values(FILES[locale].marketing.pricing.free.lines)) {
         expect(line).not.toMatch(/iOS|in Arbeit|قيد التطوير|\(coming\)/i);
       }
+    });
+
+    it(`${locale}: the tour dates line names Ticketmaster inside <bdi>, and formats as plain text`, () => {
+      const raw = FILES[locale].marketing.pricing.free.lines.tourDates;
+      expect(raw).toContain("<bdi>Ticketmaster</bdi>");
+      expect(raw.replace(/<bdi>Ticketmaster<\/bdi>/g, "")).not.toMatch(/Ticketmaster|<|>/);
+      expect(plain(locale)({ key: "pricing.free.lines.tourDates", values: pricingValues(locale) })).toContain("Ticketmaster");
     });
   }
 

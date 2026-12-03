@@ -1145,6 +1145,7 @@
           "templates": "Alle Vorlagen",
           "links": "Links und Abschnitte ohne Aufpreis",
           "media": "Musik, Shows, Videos, Shop-Links",
+          "tourDates": "Tourdaten von <bdi>Ticketmaster</bdi>, automatisch aktuell",
           "publishing": "Änderungen in Ruhe vorbereiten und selbst veröffentlichen",
           "statistics": "Analytics ohne Cookies",
           "imprint": "Impressum für deine Seite"
@@ -6178,6 +6179,13 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
+        "tourDates": {
+          "title": "Tourdaten von <bdi>Ticketmaster</bdi>",
+          "items": [
+            "Verbinde im Block „Events“ deinen Künstlernamen bei <bdi>Ticketmaster</bdi>; neue Termine kommen von selbst, vergangene verschwinden.",
+            "Eigene Termine stehen nach Datum dazwischen, einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus."
+          ]
+        },
         "releaseCountdown": {
           "title": "Releases zählen die Tage bis zum Erscheinen",
           "items": [
@@ -6393,7 +6401,8 @@
           "Vergangene Termine räumt Linkyo für dich weg: Ein Termin bleibt auf deiner Seite, bis sein Tag überall auf der Welt zu Ende ist, in Mitteleuropa also bis 13 Uhr am Tag danach (im Sommer bis 14 Uhr). Unter „Seite“ bleibt er gespeichert und als „Vorbei“ markiert, damit du ihn entfernen oder als neue Show kopieren kannst.",
           "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, danach „Jetzt erhältlich“. Führen seine Links bis dahin zu Pre-Save-Seiten, schalte „Links führen zu Pre-Save-Seiten“ ein: Dann bietet deine Seite sie zum Vorab-Speichern an.",
           "Unter „Seite“ ordnest, bearbeitest und löschst du deine Blöcke. Eine Änderung nimmst du mit „Rückgängig“ zurück."
-        ]
+        ],
+        "tourDates": "Bist du bei <bdi>Ticketmaster</bdi> gelistet, verbindest du im Block „Events“ deinen Künstlernamen. Deine Termine kommen dann von selbst und bleiben aktuell; eigene Termine kannst du daneben weiter eintragen, und einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus."
       },
       "projekte": {
         "title": "Portfolio: Projekte mit eigener Seite",

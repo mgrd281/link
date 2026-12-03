@@ -59,10 +59,37 @@ describe("changelog", () => {
   });
 
   it("shows the cookie-free statistics only in a build that counts pages", () => {
-    const keys = (statistics: boolean) => changelogEntries({ statistics }).map((entry) => entry.key);
+    const keys = (statistics: boolean) => changelogEntries({ statistics, tourDates: true }).map((entry) => entry.key);
     expect(keys(true)).toContain("statistics");
     expect(keys(false)).not.toContain("statistics");
     expect(keys(false)).toHaveLength(CHANGELOG.length - 1);
+  });
+
+  it("shows tour dates from Ticketmaster only in a build where they run, on top (ADR 0104)", () => {
+    const keys = (tourDates: boolean) => changelogEntries({ statistics: true, tourDates }).map((entry) => entry.key);
+    expect(keys(true)[0]).toBe("tourDates");
+    expect(keys(false)).not.toContain("tourDates");
+    expect(keys(false)).toEqual(keys(true).slice(1));
+    expect(changelogEntries({ statistics: false, tourDates: false })).toHaveLength(CHANGELOG.length - 2);
+    expect(CHANGELOG[0]).toEqual({ date: "2026-12-03", key: "tourDates", href: "/hilfe", when: "tourDates" });
+    // Every switched entry follows exactly one switch, and nothing else is ever left out.
+    for (const entry of CHANGELOG) {
+      const shown = (statistics: boolean, tourDates: boolean) => changelogEntries({ statistics, tourDates }).includes(entry);
+      const when = "when" in entry ? entry.when : undefined;
+      expect(shown(true, true), entry.key).toBe(true);
+      expect(shown(false, true), entry.key).toBe(when !== "statistics");
+      expect(shown(true, false), entry.key).toBe(when !== "tourDates");
+    }
+  });
+
+  it("names Ticketmaster inside <bdi> in every language, in the title and in a line", () => {
+    for (const locale of ["de", "en", "ar"] as const) {
+      const entry = entries(locale).tourDates;
+      expect(entry?.title, locale).toContain("<bdi>Ticketmaster</bdi>");
+      expect(entry?.items.some((item) => item.includes("<bdi>Ticketmaster</bdi>")), locale).toBe(true);
+      // Never a bare brand name outside its isolate.
+      for (const line of [entry?.title ?? "", ...(entry?.items ?? [])]) expect(line.replace(/<bdi>Ticketmaster<\/bdi>/g, ""), `${locale}: ${line}`).not.toContain("Ticketmaster");
+    }
   });
 
   it("writes days in each language with Western digits", () => {

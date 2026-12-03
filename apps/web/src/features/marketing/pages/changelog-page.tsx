@@ -11,7 +11,8 @@ import { bdi, term } from "./text";
 /**
  * /changelog: what reached the live site, newest first, each entry under its day (changelog.ts holds
  * the dates from the git history; an entry of a switched-off part leaves out). On laptops the day
- * stands beside the entry, like a timeline.
+ * stands beside the entry, like a timeline. Titles and lines may hold `<bdi>` (a brand name inside an
+ * Arabic sentence) and `<term>`, so both are rendered rich.
  */
 export async function ChangelogPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "sitePages.changelog" });
@@ -27,7 +28,7 @@ export async function ChangelogPage({ locale }: { locale: string }) {
               </p>
               <article aria-labelledby={`changelog-${entry.key}`} className="grid content-start justify-items-start gap-3">
                 <h2 id={`changelog-${entry.key}`} className="text-h3 text-balance">
-                  {t(`entries.${entry.key}.title`)}
+                  {t.rich(`entries.${entry.key}.title`, { bdi, term })}
                 </h2>
                 <ul className="grid gap-2">
                   {items.map((key) => (

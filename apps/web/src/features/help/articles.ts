@@ -28,6 +28,12 @@ export interface HelpArticle {
    */
   counting?: "explains" | { after: number };
   /**
+   * The paragraph after which the article's `tourDates` paragraph stands, shown only while tour dates from
+   * Ticketmaster run (`siteState().tourDates`, ADR 0104), so help never tells creators to connect an artist
+   * while the dashboard says the connection is coming.
+   */
+  tourDates?: { after: number };
+  /**
    * The switch the whole article follows (`siteState()[requires]`): the help page, its search and the
    * dashboard's help links list it only while that switch is on. Paragraphs keep `counting`.
    */
@@ -45,7 +51,8 @@ export const HELP_ARTICLES = [
   { slug: "registrieren", group: "start" },
   { slug: "willkommen", group: "start" },
   { slug: "seitenadresse", group: "start" },
-  { slug: "bloecke", group: "page", related: "/funktionen" },
+  // Connecting Ticketmaster: after the paragraph on past dates (ADR 0097), only where tour dates run (ADR 0104).
+  { slug: "bloecke", group: "page", related: "/funktionen", tourDates: { after: 4 } },
   { slug: "projekte", group: "page", related: "/portfolio" },
   { slug: "vorlagen", group: "page", related: "/templates" },
   { slug: "design", group: "page" },
@@ -60,16 +67,30 @@ export const HELP_ARTICLES = [
   { slug: "konto-loeschen", group: "account" },
 ] as const satisfies readonly HelpArticle[];
 
+/** The build's switches an article's paragraphs follow (PLAN I-19: one object, so a later switch adds a field). */
+export interface ParagraphSwitches {
+  /** Pages are counted (`siteState().statistics`): `counting` paragraphs show. */
+  statistics: boolean;
+  /** Tour dates from Ticketmaster run (`siteState().tourDates`): `tourDates` paragraphs show. */
+  tourDates: boolean;
+}
+
 /**
- * The message keys an article shows, as this build counts pages (`statistics`): its summary and its
- * paragraphs in order (`bodyCount`: the length of its `body`).
+ * The message keys an article shows, as this build's switches are (`switches`): its summary and its
+ * paragraphs in order (`bodyCount`: the length of its `body`). A switched paragraph stands after the body
+ * paragraph its article names; the counting one first where both would stand at the same place.
  */
-export function articleKeys(article: HelpArticle, bodyCount: number, statistics: boolean): { summary: string; body: string[] } {
+export function articleKeys(article: HelpArticle, bodyCount: number, switches: ParagraphSwitches): { summary: string; body: string[] } {
   const base = `help.articles.${article.slug}`;
   const body = Array.from({ length: bodyCount }, (_, index) => `${base}.body.${String(index)}`);
-  const { counting } = article;
-  if (counting === "explains") return statistics ? { summary: `${base}.summary`, body } : { summary: `${base}.summaryOff`, body: [`${base}.off`, ...body] };
-  if (counting && statistics) body.splice(counting.after + 1, 0, `${base}.counting`);
+  const { counting, tourDates } = article;
+  if (counting === "explains") return switches.statistics ? { summary: `${base}.summary`, body } : { summary: `${base}.summaryOff`, body: [`${base}.off`, ...body] };
+  const switched: { after: number; key: string }[] = [];
+  if (counting && switches.statistics) switched.push({ after: counting.after, key: `${base}.counting` });
+  if (tourDates && switches.tourDates) switched.push({ after: tourDates.after, key: `${base}.tourDates` });
+  // The later place first, so an insert never moves the place of one still to come; on the same place the
+  // later-listed goes in first and so ends up second.
+  for (const { after, key } of switched.reverse().sort((a, b) => b.after - a.after)) body.splice(after + 1, 0, key);
   return { summary: `${base}.summary`, body };
 }
 

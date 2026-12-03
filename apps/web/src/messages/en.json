@@ -1145,6 +1145,7 @@
           "templates": "All templates",
           "links": "Links and sections at no extra cost",
           "media": "Music, shows, videos, shop links",
+          "tourDates": "Tour dates from <bdi>Ticketmaster</bdi>, kept current",
           "publishing": "Prepare changes and publish them when you choose",
           "statistics": "Cookie-free analytics",
           "imprint": "An imprint for your page"
@@ -6178,6 +6179,13 @@
       "lead": "What is new on the website, on the pages and in the dashboard, with dates. Newest changes first.",
       "more": "Read more",
       "entries": {
+        "tourDates": {
+          "title": "Tour dates from <bdi>Ticketmaster</bdi>",
+          "items": [
+            "Connect your <bdi>Ticketmaster</bdi> artist name in the Events block; new dates arrive by themselves and past ones disappear.",
+            "Your own dates sit among them by date, and you can hide single <bdi>Ticketmaster</bdi> dates."
+          ]
+        },
         "releaseCountdown": {
           "title": "Releases count down to their day",
           "items": [
@@ -6393,7 +6401,8 @@
           "Linkyo clears past dates for you: a date stays on your page until its day has ended everywhere in the world, which in Central Europe is 1 pm the next day (2 pm in summer). Under “Page” it stays saved and marked “Past”, so you can remove it or copy it as a new show.",
           "When a release has a date in the future, your page shows the date and the days left until then, and “Out now” after it. If its links lead to pre-save pages until then, turn on “Links lead to pre-save pages”, and your page offers them for pre-saving.",
           "Under “Page” you reorder, edit and delete your blocks. “Undo” takes a change back."
-        ]
+        ],
+        "tourDates": "If you're listed on <bdi>Ticketmaster</bdi>, connect your artist name in the Events block. Your dates then arrive by themselves and stay current; you can still add your own dates alongside and hide single <bdi>Ticketmaster</bdi> dates."
       },
       "projekte": {
         "title": "Portfolio: projects with a page of their own",
