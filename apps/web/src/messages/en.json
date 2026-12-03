@@ -6135,6 +6135,14 @@
       "lead": "What is new on the website, on the pages and in the dashboard, with dates. Newest changes first.",
       "more": "Read more",
       "entries": {
+        "desktopQr": {
+          "title": "A QR code of your page on computers",
+          "items": [
+            "When someone opens your page on a computer, a small QR code of its address stands beside it where there is room, else at its end. One scan with a phone and they carry on there.",
+            "Phones, tablets and printouts never show the code. It is part of the page itself and needs no JavaScript and no cookies.",
+            "You can switch it off under “Settings” › “Visibility”, where a preview shows how it looks on your page."
+          ]
+        },
         "releaseCountdown": {
           "title": "Releases count down to their day",
           "items": [

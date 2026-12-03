@@ -6135,6 +6135,14 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
+        "desktopQr": {
+          "title": "Ein QR-Code deiner Seite auf Computern",
+          "items": [
+            "Öffnet jemand deine Seite am Computer, steht neben ihr ein kleiner QR-Code mit ihrer Adresse, wo Platz ist, sonst an ihrem Ende. Ein Scan mit dem Handy, und es geht dort weiter.",
+            "Auf Handys, Tablets und beim Drucken erscheint der Code nicht. Er ist Teil der Seite selbst und kommt ohne JavaScript und ohne Cookies aus.",
+            "Ausschalten kannst du ihn unter „Einstellungen“ › „Sichtbarkeit“; eine Vorschau zeigt dort, wie er auf deiner Seite aussieht."
+          ]
+        },
         "releaseCountdown": {
           "title": "Releases zählen die Tage bis zum Erscheinen",
           "items": [
