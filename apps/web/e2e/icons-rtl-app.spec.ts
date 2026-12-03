@@ -287,6 +287,21 @@ test.describe("directional icons mirror exactly once in Arabic", () => {
       await page.waitForLoadState("networkidle");
       await expectMirroredOnce(page, label, info.project.name);
     }
+
+    // The publish sheet (ADR 0098): a new account publishes by hand, so a change in the working copy only opens
+    // it; its "View preview" row carries a chevron.
+    await page.evaluate(() => {
+      const db = JSON.parse(window.localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session: { accountId: string }; sites: Record<string, { page: { blocks: unknown[] } }> };
+      db.sites[db.session.accountId]?.page.blocks.push({ id: "l-rtl", type: "link", title: "رابط جديد", url: "https://example.com/rtl", visible: true, highlight: false });
+      window.localStorage.setItem("linkyo.demo.v1", JSON.stringify(db));
+    });
+    await page.goto("/ar/app/editor");
+    await expect(page.locator("#main h1").first()).toBeVisible();
+    await page.getByRole("button", { name: ar.app.publishing.buttonLong, exact: true }).locator("visible=true").first().click();
+    const sheet = page.getByRole("dialog").filter({ has: page.locator("[data-publish-sheet]") });
+    await expect(sheet.getByRole("link", { name: ar.app.publishing.sheet.preview })).toBeVisible();
+    const glyphs = await expectMirroredOnce(page, "publish sheet", info.project.name);
+    expect(glyphs.some((glyph) => glyph.where.includes(ar.app.publishing.sheet.preview))).toBe(true);
   });
 
   test("the team console's overview (demo)", async ({ page }, info) => {

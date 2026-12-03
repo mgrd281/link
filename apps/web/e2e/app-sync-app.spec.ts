@@ -247,9 +247,10 @@ test.describe("the iPhone app's web side @real", () => {
       data: { baseUpdatedAt: base, ops: [{ op: "add", url: "https://example.org/app-sync?utm_source=app" }, { op: "move", id: "third", to: 0 }, { op: "remove", id: "first" }] },
     });
     expect(response.status()).toBe(200);
-    const answer = (await response.json()) as { ok: boolean; updatedAt: string; changed: string[]; added: string[] };
+    const answer = (await response.json()) as { ok: boolean; updatedAt: string; changed: string[]; added: string[]; published?: boolean };
     const now = await stored(account.id);
-    expect(answer).toMatchObject({ ok: true, updatedAt: now.updatedAt });
+    // No published copy (manual publishing off, ADR 0098): the change is public at once.
+    expect(answer).toMatchObject({ ok: true, updatedAt: now.updatedAt, published: true });
     expect(answer.changed).toEqual([answer.added[0], "third", "first"]);
     expect(now.blocks.map((block) => block.id)).toEqual(["third", answer.added[0], "second"]);
     expect(now.blocks[1]).toMatchObject({ type: "card", url: "https://example.org/app-sync" });

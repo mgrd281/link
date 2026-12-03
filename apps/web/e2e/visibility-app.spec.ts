@@ -101,6 +101,11 @@ test.describe("Settings › Visibility (D-09)", () => {
     await expect(search).toBeChecked();
     expect(await stored(page)).toBeNull();
 
+    // One more group since manual publishing (ADR 0098): the page, publishing (on for a new account), the texts.
+    expect(await page.locator("#visibility-page, #visibility-publishing, #visibility-texts").evaluateAll((titles) => titles.map((title) => title.id))).toEqual(["visibility-page", "visibility-publishing", "visibility-texts"]);
+    await expect(page.locator("#visibility-publishing")).toHaveText(m.app.publishing.setting.group);
+    await expect(page.locator("#manual-publishing")).toHaveAttribute("aria-checked", "true");
+
     // The previews show today's defaults: the name and the bio.
     const titlePreview = page.locator("[data-preview-title]");
     // The demo names a new page after its address ("vs-…" becomes "Vs …").

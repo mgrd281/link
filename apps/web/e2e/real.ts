@@ -195,3 +195,18 @@ export async function setAiEnabled(on: boolean): Promise<void> {
   const { error } = await service().from("ai_settings").update({ enabled: on }).eq("id", true);
   if (error) throw new Error(`setAiEnabled: ${error.message}`);
 }
+
+/**
+ * Manual publishing on for a seeded account (ADR 0098): its saved page and theme become the published copy
+ * (`site_releases`), as start_manual_publishing() stores it, without the settings that always apply at once
+ * (`visibility`, `mediaKit`; release_copy() in the migration).
+ */
+export async function seedRelease(profileId: string): Promise<void> {
+  const db = service();
+  const { data, error } = await db.from("sites").select("page, theme").eq("profile_id", profileId).single();
+  if (error) throw new Error(`seedRelease ${profileId}: ${error.message}`);
+  const page = data.page as { profile?: Record<string, unknown> } & Record<string, unknown>;
+  const { visibility: _visibility, mediaKit: _mediaKit, ...profile } = page.profile ?? {};
+  const { error: releaseError } = await db.from("site_releases").upsert({ profile_id: profileId, page: toJson({ ...page, profile }), theme: data.theme });
+  if (releaseError) throw new Error(`seedRelease ${profileId}: ${releaseError.message}`);
+}
