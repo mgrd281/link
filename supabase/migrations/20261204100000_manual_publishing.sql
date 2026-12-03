@@ -13,15 +13,17 @@
 -- Replaced, bodies copied whole from the newest migration that defines them, signatures, security definer,
 -- search_path and grants unchanged:
 -- - public_page(), admin_moderation_target(), admin_moderate(): from 20261201100000_media_kit.sql;
--- - referral_inviter(), my_referrals(): from 20261121120000_referrals.sql.
+-- - referral_inviter(), my_referrals(): from 20261121120000_referrals.sql;
+-- - pages_due_refresh(): from 20261203100000_past_events.sql (it now reads the blocks visitors see, shown_page).
 -- sites, sites_guard, sites_history and every writer of sites are unchanged (ADR 0098 says why sites_guard needs
 -- nothing: releases are copied by the functions below from the guarded row, and read back with the keys overlaid).
--- Needs on the hosted project, first and in order: every earlier migration (20261128100000_reports.sql and
--- 20261201100000_media_kit.sql are local only as of 2026-12-02), since the bodies copied here use them; the first
--- statement refuses to run without them.
--- Tests: supabase/tests/manual_publishing.test.sql (public_pages, media_kit, reports, referrals, access unchanged).
+-- Needs on the hosted project, first and in order: every earlier migration (20261128100000_reports.sql,
+-- 20261201100000_media_kit.sql and 20261203100000_past_events.sql are local only as of 2026-12-03), since the bodies
+-- copied here use them; the first statement refuses to run without them.
+-- Tests: supabase/tests/manual_publishing.test.sql (public_pages, media_kit, reports, referrals, past_events, access
+-- unchanged).
 --
--- Rollback: drop the three functions, shown_page, release_copy and the table; create the five replaced functions again
+-- Rollback: drop the three functions, shown_page, release_copy and the table; create the six replaced functions again
 -- as their source migrations have them, with the same grants. Visitors then see the working copies.
 
 -- ── What this migration builds on ───────────────────────────────────────────────────────────
@@ -34,6 +36,10 @@ begin
     select f.prosrc from pg_catalog.pg_proc f where f.oid = to_regprocedure('public.public_page(text)')
   ), '')) = 0 then
     raise exception 'manual_publishing needs 20261201100000_media_kit.sql first (public_page() does not strip the media kit)';
+  end if;
+  if to_regprocedure('public.pages_due_refresh(timestamptz, timestamptz, text)') is null
+    or to_regprocedure('public.block_turns_between(jsonb, timestamptz, timestamptz)') is null then
+    raise exception 'manual_publishing needs 20261203100000_past_events.sql first (public.pages_due_refresh is missing)';
   end if;
 end;
 $$;
@@ -608,3 +614,31 @@ language sql stable security definer set search_path = '' as $$
   where p.referral_code = lower(trim(referral_inviter.code)) and p.status = 'active';
 $$;
 grant execute on function public.referral_inviter(text) to anon, authenticated;
+
+-- ── The daily refresh's pages ───────────────────────────────────────────────────────────────
+-- As in 20261203100000_past_events.sql, and the blocks are the ones visitors see (shown_page, ADR 0098): with a
+-- published copy, a show that ends or a schedule that turns in the release changes the public page, while one that
+-- only the working copy holds does not (it is private until the next publish, and the publish drops the cache
+-- itself). Without a release shown_page answers the working page, so the list is the same as before. Signature,
+-- security definer, search_path and grants unchanged.
+create or replace function public.pages_due_refresh(since timestamptz, until timestamptz, after text default '')
+returns table (username text)
+language sql stable security definer set search_path = '' as $$
+  select p.username::text
+  from public.profiles p
+  join public.sites s on s.profile_id = p.id
+  left join public.site_releases r on r.profile_id = s.profile_id
+  cross join lateral (select public.shown_page(s.page, r.page) as page) v
+  where until > since and until - since <= interval '7 days'
+    and p.username::text > coalesce(after, '')
+    and p.status = 'active' and s.onboarded
+    and jsonb_typeof(v.page -> 'blocks') = 'array'
+    and exists (
+      select 1 from jsonb_array_elements(v.page -> 'blocks') as e (block)
+      where public.block_turns_between(e.block, since, until)
+    )
+  order by p.username::text
+  limit 1000;
+$$;
+revoke execute on function public.pages_due_refresh(timestamptz, timestamptz, text) from public, anon, authenticated;
+grant execute on function public.pages_due_refresh(timestamptz, timestamptz, text) to service_role;

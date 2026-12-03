@@ -522,6 +522,66 @@ select is(public.shown_page(null, '{"profile": {"displayName": "R"}, "blocks": [
 select is(public.release_copy('{"profile": "x"}'), '{"profile": "x"}'::jsonb, 'release_copy leaves a profile that is not an object');
 select is(public.release_copy('{"blocks": []}'), '{"blocks": []}'::jsonb, 'and a page without one');
 
+-- ── 17. The daily refresh reads the published copy (drafts × past-events) ──────────────────
+-- A run at 2026-12-07 00:00 UTC looks at the 26 hours before it, in which a show of 5 December ends (2026-12-06 12:00
+-- UTC). Pia published her tour with that show and then deleted the tour from her working page: visitors still see it
+-- until she publishes, so her cached page is due. Rex added the same show to his working page and has not published
+-- it: visitors never saw it, so his page is not due. Sol has manual publishing off: her working page is public, as
+-- before this migration. pages_due_refresh() is past-events' (20261203100000_past_events.sql), replaced here.
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at, email_confirmed_at) values
+  ('a6000000-0000-4000-8000-000000000006', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'pia@example.com', '{"username":"pia-pub","locale":"de"}', '{}', now(), now(), now()),
+  ('a6000000-0000-4000-8000-000000000007', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'rex@example.com', '{"username":"rex-pub","locale":"en"}', '{}', now(), now(), now()),
+  ('a6000000-0000-4000-8000-000000000008', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'sol@example.com', '{"username":"sol-pub","locale":"ar"}', '{}', now(), now(), now());
+insert into public.sites (profile_id, onboarded, theme, page) values
+  ('a6000000-0000-4000-8000-000000000006', true, '{}', '{"profile":{"displayName":"Pia"},"blocks":[
+    {"id":"tour","type":"events","items":[{"date":"2026-12-05","city":"Berlin"},{"date":"2027-03-10","city":"Wien"}]},
+    {"id":"shop","type":"link","title":"Shop","url":"https://example.com/shop"}]}'),
+  ('a6000000-0000-4000-8000-000000000007', true, '{}', '{"profile":{"displayName":"Rex"},"blocks":[
+    {"id":"shop","type":"link","title":"Shop","url":"https://example.com/shop"}]}'),
+  ('a6000000-0000-4000-8000-000000000008', true, '{}', '{"profile":{"displayName":"سول"},"blocks":[
+    {"id":"tour","type":"events","items":[{"date":"2026-12-05","city":"Dubai"}]}]}');
+
+select set_config('request.jwt.claims', '{"sub":"a6000000-0000-4000-8000-000000000006","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$ select public.start_manual_publishing() $$, 'Pia switches manual publishing on with her tour published');
+reset role;
+update public.sites set page = jsonb_set(page, '{blocks}', '[{"id":"shop","type":"link","title":"Shop","url":"https://example.com/shop"}]')
+  where profile_id = 'a6000000-0000-4000-8000-000000000006';
+select set_config('request.jwt.claims', '{"sub":"a6000000-0000-4000-8000-000000000007","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$ select public.start_manual_publishing() $$, 'Rex switches it on without a tour');
+reset role;
+update public.sites set page = jsonb_set(page, '{blocks}', (page -> 'blocks')
+    || '[{"id":"tour","type":"events","items":[{"date":"2026-12-05","city":"London"}]}]'::jsonb)
+  where profile_id = 'a6000000-0000-4000-8000-000000000007';
+
+select is(array(select username from public.pages_due_refresh('2026-12-05 22:00+00', '2026-12-07 00:00+00') where username in ('pia-pub', 'rex-pub', 'sol-pub')),
+  array['pia-pub', 'sol-pub'],
+  'the daily refresh lists the pages whose published show ended, and the working page of an account without a release');
+select ok('tour' = any (pg_temp.shown('pia-pub')), 'Pia''s visitors still get the tour her working page no longer has');
+select ok(not 'tour' = any (pg_temp.shown('rex-pub')), 'Rex''s visitors never got his unpublished tour');
+select set_config('request.jwt.claims', '{"sub":"a6000000-0000-4000-8000-000000000006","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$ select public.publish_my_page((select updated_at from public.sites)) $$, 'Pia publishes her page without the tour');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"a6000000-0000-4000-8000-000000000007","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$ select public.publish_my_page((select updated_at from public.sites)) $$, 'Rex publishes his tour');
+reset role;
+select is(array(select username from public.pages_due_refresh('2026-12-05 22:00+00', '2026-12-07 00:00+00') where username in ('pia-pub', 'rex-pub', 'sol-pub')),
+  array['rex-pub', 'sol-pub'], 'after both publish, the list follows the published copies');
+select set_config('request.jwt.claims', '{"sub":"a6000000-0000-4000-8000-000000000007","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$ select public.stop_manual_publishing((select updated_at from public.sites)) $$, 'Rex switches manual publishing off');
+reset role;
+select is(array(select username from public.pages_due_refresh('2026-12-05 22:00+00', '2026-12-07 00:00+00') where username in ('pia-pub', 'rex-pub', 'sol-pub')),
+  array['rex-pub', 'sol-pub'], 'and without a release his working page counts, as before');
+select is((select prosecdef from pg_proc where oid = 'public.pages_due_refresh(timestamptz, timestamptz, text)'::regprocedure), true,
+  'pages_due_refresh still runs as its owner (it reads site_releases, which no client may read for others)');
+select ok(not has_function_privilege('authenticated', 'public.pages_due_refresh(timestamptz, timestamptz, text)', 'execute')
+    and has_function_privilege('service_role', 'public.pages_due_refresh(timestamptz, timestamptz, text)', 'execute'),
+  'and only our server may call it');
+
 -- ── 13. Deleting the account deletes its published copy (last: Ana is gone afterwards) ──────
 delete from auth.users where id = pg_temp.uid('ana');
 select is((select count(*)::int from public.site_releases where profile_id = pg_temp.uid('ana')), 0, 'the published copy goes with the account');

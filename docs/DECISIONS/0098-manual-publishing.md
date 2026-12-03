@@ -53,8 +53,9 @@ page taken when it was last published; the editor keeps saving the working copy 
    `features/publishing/release.ts` mirrors the key lists and the hide rule, and `mirror.test.ts` reads the migration.
 5. **Everything visitor-facing reads `public_page()` or `shown_page()`**, never `sites.page`: project pages, the media
    kit, documents, cards, the stats click check, the inviter's name and the team's moderation list (shown blocks
-   first; blocks only in the working copy are marked `unpublished`). Future readers do the same:
-   `pages_due_refresh`, `public_header`, checkout, forms and booking blocks (for bookings, see the I-20 note below).
+   first; blocks only in the working copy are marked `unpublished`), and past-events' daily refresh
+   (`pages_due_refresh`, replaced at the merge, see "Deviations"). Future readers do the same: `public_header`,
+   checkout, forms and booking blocks (for bookings, see the I-20 note below).
    **`public_page()` is one chain** (build plan I-2): media kit → drafts (`shown_page`, a lateral `v`) → hero
    (`public_header(v.page, …)`) → e-mail list → payments → bookings. Each writer copies the newest body.
    `features/creator/public-page-anatomy.test.ts` reads the newest definition (by file name order) and asserts one
@@ -212,12 +213,19 @@ load is now 2.6 KB over the base (−1,858 B), within both. `publishing/boundari
   toast still got the cached page on both projects of the first run: the decision's route drops the cache as it ends.
   `reports-app.spec.ts` waits for the card to go first and so never met it. The publish route has no such gap in
   these runs (case 1 reads the very next visit).
-- **`pages_due_refresh`** is not replaced by this migration: past-events, which brings it, is on no branch yet (not on
-  the integration branch at `9e9472a`, not on lane A), so there is no body to copy. The spec's rule stands (§4.4 box):
-  whichever of the two lands second makes it read `public.shown_page(s.page, r.page)` through `left join
-  public.site_releases r on r.profile_id = s.profile_id`, and names its source migration in the header (PLAN §4.2).
-  `public-page-anatomy.test.ts` holds that line: it fails as soon as a migration defines `pages_due_refresh(` and its
-  newest definition does not read `shown_page` with `site_releases`.
+- **`pages_due_refresh`** (merge into the integration branch, 2026-12-03). At the lane gate past-events, which brings
+  the function, was on no branch, so there was no body to copy. Past-events merged first, and at this merge the
+  migration replaces it with the newest body, from `20261203100000_past_events.sql`, changed in one place: the blocks
+  it checks are the ones visitors see, `public.shown_page(s.page, r.page)` through `left join public.site_releases r
+  on r.profile_id = s.profile_id` (spec §4.4 box). A show that ends in the published copy makes the page due; one that
+  only the working copy holds does not (it is private, and a publish drops the cache itself). Without a release the
+  list is the same as before (`past_events.test.sql` runs unchanged). The first statement now also refuses to run
+  without `pages_due_refresh` and `block_turns_between`. pgTAP case 17 (`manual_publishing.test.sql`) covers the
+  cross-feature scenario of build plan §9.3 ("drafts × past-events: `pages_due_refresh` reads the published copy"):
+  a published show still listed after the working copy dropped it, an unpublished one not listed, both following
+  a publish, and an account without a release as before. `public-page-anatomy.test.ts` now requires the newest
+  definition to be this migration's or a later one's, with `shown_page`, the join and past-events' markers. The stamp
+  `20261204100000` already sorts after every migration on the branch, so it was not restamped.
 - **Switching on is idempotent on the server, so the store reads the copy back.** `start_manual_publishing()` keeps a
   release that exists already (another tab or device switched on first, or a start whose answer was lost and is tried
   again) and answers that release's time. The store takes its saved page as the copy at once, then reads the

@@ -70,19 +70,33 @@ describe("the newest public_page() keeps every landed feature (PLAN I-2)", () =>
 /*
  * Drafts × past-events (ADR 0098, PLAN §9.2): pages_due_refresh() schedules the refresh of pages with past events, so
  * it must read what visitors see, the published copy while manual publishing is on, never the working copy alone.
- * past-events brings the function; whichever of the two features lands second writes it that way (spec §4.4 box).
- * Until a migration defines it, there is nothing to check; from then on its newest definition must read shown_page.
+ * past-events (20261203100000_past_events.sql) brings the function and drafts (20261204100000_manual_publishing.sql)
+ * replaces it that way. Every later replacement copies the newest body and keeps both parts.
  */
 describe("the newest pages_due_refresh() reads the published copy (drafts × past-events)", () => {
   const newest = newestDefinition("pages_due_refresh");
 
-  it("reads public.shown_page(s.page, r.page) through a left join on site_releases, once a migration defines it", () => {
-    const reads = newest === null || (newest.body.includes("public.shown_page(s.page, r.page)") && /left\s+join\s+public\.site_releases\s+r\s+on\s+r\.profile_id\s*=\s*s\.profile_id/i.test(newest.body));
-    expect(reads, newest ? `${newest.file}: pages_due_refresh() reads the working copy, not shown_page with site_releases` : "").toBe(true);
+  it("is defined by drafts' migration or a later one", () => {
+    expect(newest?.file ?? "", "no migration replaces pages_due_refresh( after past-events").not.toBe("");
+    expect((newest?.file ?? "") >= "20261204100000_manual_publishing.sql", newest?.file).toBe(true);
   });
 
-  it("finds a definition when one exists (the probe would pass on nothing)", () => {
+  it("reads public.shown_page(s.page, r.page) through a left join on site_releases", () => {
+    const body = newest?.body ?? "";
+    expect(body, `${newest?.file}: pages_due_refresh() reads the working copy, not shown_page`).toContain("public.shown_page(s.page, r.page)");
+    expect(body).toMatch(/left\s+join\s+public\.site_releases\s+r\s+on\s+r\.profile_id\s*=\s*s\.profile_id/i);
+    expect(body, "the blocks it checks are the shown ones, never s.page's").not.toMatch(/s\.page\s*->\s*'blocks'/);
+  });
+
+  it("keeps past-events' part: the window, the cursor and the block rule", () => {
+    for (const marker of ["public.block_turns_between(e.block, since, until)", "until - since <= interval '7 days'", "p.username::text > coalesce(after, '')", "limit 1000"]) {
+      expect(newest?.body, `${newest?.file} lacks ${marker}`).toContain(marker);
+    }
+  });
+
+  it("finds the newest definition (the probe would pass on nothing)", () => {
     const named = migrations.filter(({ sql }) => /function\s+public\.pages_due_refresh\(/i.test(sql)).map(({ file }) => file);
+    expect(named[0]).toBe("20261203100000_past_events.sql");
     expect(newest?.file ?? null).toBe(named.at(-1) ?? null);
   });
 });

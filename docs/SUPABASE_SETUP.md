@@ -103,7 +103,7 @@ check fails stops the order.
 | 1 | `20261128100000_reports.sql` | `select to_regclass('public.moderation_decisions') is not null;` |
 | 2 | `20261201100000_media_kit.sql` | `select prosrc like '%{profile,mediaKit}%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
 | 3 | `20261203100000_past_events.sql` ([ADR 0097](DECISIONS/0097-past-events.md)) | `select to_regprocedure('public.pages_due_refresh(timestamptz,timestamptz,text)') is not null;` |
-| 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1, 2 and 3 | `select to_regclass('public.site_releases') is not null;` and `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
+| 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1, 2 and 3 | `select to_regclass('public.site_releases') is not null;`, `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` and the same for `'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure` |
 | 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
@@ -187,6 +187,10 @@ visitor after it went stale. A daily job closes that gap:
   waits for Pro.
 - **Needs:** migration 16 (`20261203100000_past_events.sql`) on the hosted project, else the
   creator part is skipped and only examples and `/directions` refresh.
+- **Manual publishing:** migration 17 (`20261204100000_manual_publishing.sql`) replaces
+  `pages_due_refresh` so it reads what visitors see: the published copy while an account has one
+  ([ADR 0098](DECISIONS/0098-manual-publishing.md)). A show that only the private working copy holds
+  never makes a page due; publishing drops the page's cache by itself.
 
 ### Other settings
 
