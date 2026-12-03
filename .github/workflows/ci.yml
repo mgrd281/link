@@ -122,6 +122,9 @@ jobs:
           NEXT_PUBLIC_PAYMENTS: test
           # Manual publishing (ADR 0098): the local stack has its migration; e2e/publishing-app.spec.ts needs it on.
           NEXT_PUBLIC_MANUAL_PUBLISHING: "1"
+          # Tour dates (ADR 0104): a dummy that only the local Discovery API stand-in accepts; the privacy policy,
+          # pricing and help read the switch when they are built. Never a real key: E7 is still open.
+          TICKETMASTER_API_KEY: tm-local-test
       # The same budgets on the build with real accounts (the production configuration, ADR 0008).
       - name: Route budgets (real accounts)
         run: node apps/web/scripts/check-route-budgets.mjs
@@ -157,8 +160,14 @@ jobs:
           EMAIL_TRANSPORT: capture
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
           MAINTENANCE_SECRET: local-maint
-          # Vercel Cron's bearer for /api/maintenance/refresh-pages (ADR 0097); a dummy, like the one above.
+          # Vercel Cron's bearer for /api/maintenance/refresh-pages (ADR 0097) and /api/maintenance/event-feeds
+          # (ADR 0104); a dummy, like the one above.
           CRON_SECRET: local-cron
+          # Tour dates (ADR 0104) against the local Discovery API stand-in (e2e/mocks/ticketmaster.handler.mjs):
+          # the same dummy key as the build, a loopback base (allowed off Vercel only) and the stand-in's port.
+          TICKETMASTER_API_KEY: tm-local-test
+          TICKETMASTER_API_BASE: http://127.0.0.1:54397/discovery/v2
+          MOCK_TICKETMASTER_PORT: 54397
           # SHA-256 of the local-only code "linkyo-team-local-e2e", never the demo code's: with Supabase on
           # the demo code must fail (public-page-app.spec.ts), and an unset hash fails closed.
           LINKYO_ADMIN_CODE_SHA256: 58ebb52192bc8c2c46eefe1977a34d0d0e79065d90214bd2328316fbf1a3a5d6
