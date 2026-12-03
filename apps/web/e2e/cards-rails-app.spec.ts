@@ -101,8 +101,9 @@ for (const locale of LOCALES) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(PATH(locale));
       const found = await rows(page);
-      // The lookbook, the shorts and the long videos.
-      expect(found).toHaveLength(3);
+      // BUCHAN's own clips under the rain card (ADR 0094, the founder's choice on 1 Dec 2026), the lookbook, the
+      // shorts and the long videos.
+      expect(found).toHaveLength(4);
       for (const row of found) {
         expect(row.gap).toBe(12);
         // The next card shows, a short about half of it (it was 0 % from 390 px), never whole.

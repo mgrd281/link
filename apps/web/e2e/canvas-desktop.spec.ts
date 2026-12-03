@@ -114,12 +114,17 @@ test("sections run across the canvas: four products, the lookbook's bento, the v
     const widths = (selector: string) => [...document.querySelectorAll(selector)].map((element) => Math.round(element.getBoundingClientRect().width));
     return {
       products: tops("[data-desk-body] ul > li[data-block] > a[href*='/products/']"),
-      shorts: tops("[data-desk-body] [data-scroll-track] > li:has(.aspect-short)"),
+      // BUCHAN's own clips in Shop (ADR 0094, 1 Dec 2026) are shorts too; they have a row of their own, on the
+      // products' columns (own-clips-app.spec.ts).
+      clips: tops("[data-desk-body] [data-scroll-track] > li:has([data-own-clip])"),
+      shorts: tops("[data-desk-body] [data-scroll-track] > li:has(.aspect-short):not(:has([data-own-clip]))"),
       videos: widths("[data-desk-body] [data-scroll-track] > li:has(.aspect-video) > :first-child"),
     };
   });
   expect(rows.products).toHaveLength(4);
   expect(new Set(rows.products).size).toBe(1);
+  expect(rows.clips).toHaveLength(3);
+  expect(new Set(rows.clips).size).toBe(1);
   expect(rows.shorts).toHaveLength(5);
   expect(new Set(rows.shorts).size).toBe(1);
   // The highlighted video in eight columns, the three others a third each.
