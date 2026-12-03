@@ -14,7 +14,8 @@
  * - the dashboard draws the box lazily: its inner module (desktop-qr-inner.tsx, which carries the encoder and the view)
  *   is reached only through `next/dynamic(…, { ssr: false })` in desktop-qr-lazy.tsx, so no dashboard first load and
  *   no server render of a screen carries `uqr` (spec §11); the view is drawn only by the box and that inner module, and
- *   lib/qr.ts is loaded only by them and the owner's share sheet (itself loaded lazily, share-tools.tsx).
+ *   lib/qr.ts is loaded only by them and the owner's share sheet (itself loaded lazily, share-tools.tsx);
+ * - "View my page" draws its box inside OwnerPreview right after the page, before the owner bar's spacer (spec §3.3).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -294,6 +295,25 @@ describe("the desktop QR code's boundaries (ADR 0101)", () => {
       if (dynamic || typeOnly) continue;
       expect(["uqr", "lib/qr", "features/creator/desktop-qr-view"], specifier).not.toContain(specifier);
     }
+  });
+
+  it("draws \"View my page\"'s box inside OwnerPreview, right after the page's wrapper, so the owner bar's spacer stays last", () => {
+    const file = "features/app/own-page-screen.tsx";
+    const screen = source(file);
+    expect(screen.imports.filter(({ names }) => names.includes("OwnerDesktopQr")).map(({ specifier, dynamic }) => ({ specifier, dynamic }))).toEqual([
+      { specifier: "features/app/desktop-qr-lazy", dynamic: false },
+    ]);
+    const previews = elements(screen.ast).filter((node): node is ts.JsxElement => ts.isJsxElement(node) && tagOf(node) === "OwnerPreview");
+    expect(previews).toHaveLength(1);
+    const [preview] = previews;
+    if (!preview) return;
+    // `<div className="contents">` holds the page; `{qr ? <OwnerDesktopQr … /> : null}` follows it, and nothing else.
+    const children = rendered(preview.children);
+    expect(children.map(drawn)).toEqual(["div", "OwnerDesktopQr"]);
+    const [wrapper] = children;
+    expect(wrapper && elements(wrapper).some((node) => tagOf(node) === "PosterRenderer")).toBe(true);
+    expect(wrapper && ts.isJsxElement(wrapper) ? wrapper.openingElement.attributes.getText() : "").toContain('className="contents"');
+    expect(elements(screen.ast).filter((node) => tagOf(node) === "OwnerDesktopQr")).toHaveLength(1);
   });
 
   it("draws the view only from the box and the dashboard's inner module, and loads the encoder only with them and the share sheet", () => {

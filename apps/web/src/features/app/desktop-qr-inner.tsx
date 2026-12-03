@@ -5,7 +5,7 @@ import type { CreatorThemeConfig, ResolvedCreatorTheme } from "@linkyo/tokens/cr
 import { NextIntlClientProvider, useTimeZone, useTranslations } from "next-intl";
 import { useMemo, type ReactNode } from "react";
 
-import { desktopQrAddress } from "@/features/creator/desktop-qr";
+import { desktopQrAddress, type DesktopQrFit } from "@/features/creator/desktop-qr";
 import { DesktopQrView } from "@/features/creator/desktop-qr-view";
 import { qrInk, qrModules, type QrModules } from "@/lib/qr";
 
@@ -14,8 +14,9 @@ import type { DesktopQrMessages } from "./desktop-qr-messages";
 /*
  * The dashboard's drawings of the page's QR code on computers (ADR 0101). This module carries the encoder (`uqr`
  * through lib/qr.ts) and the box's view, so it is reached only through `next/dynamic` (`ssr: false`) from
- * desktop-qr-lazy.tsx: the dashboard loads it when a preview first renders, never in a first load. Its words speak
- * the page's language, not the dashboard's (`qrMessages` from the route, in every language).
+ * desktop-qr-lazy.tsx: the dashboard loads it when Settings › Sichtbarkeit's preview or "View my page"'s box first
+ * renders, never in a first load. Its words speak the page's language, not the dashboard's (`qrMessages` from the
+ * route, in every language).
  */
 
 /**
@@ -40,16 +41,34 @@ function encoded(value: string): { modules: QrModules; address: string } | null 
   }
 }
 
-/** The card as the page draws it, under the page's words (`creator.desktopQr`). */
-function PreviewCard({ value, config, theme, locale }: { value: string; config: CreatorThemeConfig; theme: ResolvedCreatorTheme; locale: Profile["locale"] }) {
+/**
+ * The box as the page draws it, under the page's words (`creator.desktopQr`): the card alone (`preview`) or the whole
+ * box in its place (`page`, with the fit and the page's usual end).
+ */
+function Box({
+  placement,
+  fit,
+  value,
+  config,
+  theme,
+  locale,
+}: {
+  placement: "page" | "preview";
+  fit: DesktopQrFit;
+  value: string;
+  config: CreatorThemeConfig;
+  theme: ResolvedCreatorTheme;
+  locale: Profile["locale"];
+}) {
   const t = useTranslations("creator.desktopQr");
   const code = useMemo(() => encoded(value), [value]);
   const ink = useMemo(() => qrInk(config), [config]);
   if (!code) return null;
   return (
     <DesktopQrView
-      placement="preview"
-      fit="column"
+      placement={placement}
+      fit={fit}
+      foot="plain"
       locale={locale}
       theme={theme}
       ink={ink}
@@ -79,7 +98,35 @@ export function DesktopQrPreviewInner({
 }) {
   return (
     <PageWords locale={pageLocale} messages={qrMessages}>
-      <PreviewCard value={value} config={config} theme={theme} locale={pageLocale} />
+      <Box placement="preview" fit="column" value={value} config={config} theme={theme} locale={pageLocale} />
+    </PageWords>
+  );
+}
+
+/**
+ * The box of "View my page" (spec §3.3), placed as on the public page (`placement="page"`: the landmark, its title id,
+ * the fit's classes and the side of the page's language) with the page's usual end (`foot` "plain": the owner bar's
+ * spacer after it gives the room). `value` and `fit` come from `ownerDesktopQr`; `config` gives the ink, `theme` the
+ * colours, `pageLocale` the words, `lang` and `dir`.
+ */
+export function OwnerDesktopQrInner({
+  value,
+  fit,
+  config,
+  theme,
+  pageLocale,
+  qrMessages,
+}: {
+  value: string;
+  fit: DesktopQrFit;
+  config: CreatorThemeConfig;
+  theme: ResolvedCreatorTheme;
+  pageLocale: Profile["locale"];
+  qrMessages: DesktopQrMessages;
+}) {
+  return (
+    <PageWords locale={pageLocale} messages={qrMessages}>
+      <Box placement="page" fit={fit} value={value} config={config} theme={theme} locale={pageLocale} />
     </PageWords>
   );
 }

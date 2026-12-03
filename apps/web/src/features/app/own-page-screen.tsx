@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { accountStore } from "@/features/account/store";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { OwnerPreview, usePrivacyNoticeOpen } from "@/features/directions/shared/privacy";
@@ -15,6 +16,10 @@ import { externalProviders } from "@/features/directions/shared/providers";
 import { Link } from "@/i18n/navigation";
 import { pageUrl } from "@/lib/page-url";
 
+import { dashboardOrigin, OwnerDesktopQr } from "./desktop-qr-lazy";
+import type { DesktopQrMessages } from "./desktop-qr-messages";
+import { ownerDesktopQr } from "./desktop-qr-owner";
+import { useMyModeration } from "./moderation-state";
 import { PreviewStrip } from "./publishing/preview-strip";
 import { previewSearch, previewViewFrom, type PreviewView } from "./publishing/preview-view";
 import { usePublishing } from "./publishing/publishing-context";
@@ -46,8 +51,13 @@ export function readReturnPath(): string {
  * address (`?show=live`), so the Published toast's "Ansehen" opens Live, also while this screen is already open.
  * A switch replaces the address with `history.replaceState(null, …)`, as the Design tabs do (`jump.ts`):
  * `router.replace` would fetch the route again each time.
+ *
+ * On a computer the page's QR code stands where visitors see it (ADR 0101, spec §3.3): beside the page or at its end,
+ * in the page's language (`qrMessages`, from the route in every language). It holds the page's or the opened project's
+ * public address, unmarked, and is drawn only while that address answers visitors (`ownerDesktopQr`: not for the demo,
+ * a paused page or one the team took down, and not before the team's answer is in, `useMyModeration`).
  */
-export function OwnPageScreen() {
+export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages }) {
   const t = useTranslations("app.ownPage");
   const tVisibility = useTranslations("app.visibility");
   const app = useAppMode();
@@ -109,6 +119,21 @@ export function OwnPageScreen() {
   }, [theme.palette.bg]);
 
   const paused = doc.profile.visibility?.paused === true;
+  const moderation = useMyModeration();
+  // The page's QR code on computers: the working copy's live settings (paused, switched off) decide whether it shows,
+  // the page shown here what it holds. With manual publishing, an opened project must also be on the page visitors see.
+  const qr = ownerDesktopQr({
+    demo: accountStore.demo,
+    origin: dashboardOrigin(),
+    username: account.username,
+    profile: doc.profile,
+    shown: page,
+    published: publishing?.live?.page ?? null,
+    layout: theme.layout,
+    opened,
+    moderation,
+    now: new Date(),
+  });
   return (
     <>
       {paused || publishing?.manual ? (
@@ -136,6 +161,9 @@ export function OwnPageScreen() {
         <div data-share-url={pageUrl(account.username)} className="contents">
           <PosterRenderer page={page} theme={theme} openProject={opened ? { id: opened, onBack: () => setOpened(null) } : undefined} onOpenProject={setOpened} />
         </div>
+        {/* After the page, as on the public page, and before the owner bar's spacer (OwnerPreview's last child), so the
+            band at a page's end is never under the bar. Its own landmark (an aside), in the page's colours. */}
+        {qr ? <OwnerDesktopQr value={qr.value} fit={qr.fit} config={shownTheme} theme={theme} pageLocale={qr.pageLocale} qrMessages={qrMessages} /> : null}
       </OwnerPreview>
       {/* The bar is dashboard chrome (black and grey); the creator's page under it keeps its own colours (ADR 0062). */}
       <nav
