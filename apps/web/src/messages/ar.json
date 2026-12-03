@@ -612,7 +612,8 @@
       "exampleBody": "الاشتراك في النشرة البريدية غير متاح بعد: لا يُرسَل شيء من هنا، ولم يُحفَظ بريدك الإلكتروني."
     },
     "events": {
-      "showAll": "عرض كل المواعيد ({count})"
+      "showAll": "عرض كل المواعيد ({count})",
+      "feedSource": "المواعيد من <bdi>{name}</bdi>"
     },
     "release": {
       "soon": "الإصدار في {date} · بعد {days, plural, zero {{count} يوم} one {يوم واحد} two {يومين} few {{count} أيام} many {{count} يومًا} other {{count} يوم}}",

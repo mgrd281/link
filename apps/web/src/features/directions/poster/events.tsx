@@ -1,4 +1,5 @@
 import type { BlockOf } from "@linkyo/blocks";
+import { FEED_PROVIDER_NAMES, feedKey } from "@linkyo/blocks/rules";
 import { cn, Icon } from "@linkyo/ui";
 import { ChevronDown, Ticket } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -60,6 +61,18 @@ function EventRow({ event, surface }: { event: EventItem; surface: string }) {
 
 const monthKey = (iso: string): string => iso.slice(0, 7);
 
+/**
+ * A row's key: `<provider>:<show id>` for a synced show, `own:<index>` for an own one. A merge never lists one show
+ * twice; should a list ever do so anyway, the repeat is keyed by its position (`seen` holds the keys given so far),
+ * so keys stay unique.
+ */
+function rowKey(item: EventItem, index: number, seen: Set<string>): string {
+  const synced = item.source === undefined ? null : feedKey(item.source);
+  if (synced === null || seen.has(synced)) return `own:${String(index)}`;
+  seen.add(synced);
+  return synced;
+}
+
 /** Dates as an ordered list; `start` numbers a list that goes on from an earlier one. */
 function DateList({ rows, start, className = "grid gap-2" }: { rows: EventRowNode[]; start?: number | undefined; className?: string | undefined }) {
   return (
@@ -80,17 +93,27 @@ function DateList({ rows, start, className = "grid gap-2" }: { rows: EventRowNod
  * a native `<details>`, so every date stays reachable without script. With one month the fold is drawn
  * here; with several the island folds its All view, with the words, the chevron and the class lists made
  * here. The dashboard's preview never folds (`fold={false}`): it is inert, so a fold there could never
- * open, and the show being edited might sit behind it. Rows are keyed by position: a matinee and an
- * evening show in one city share date and city.
+ * open, and the show being edited might sit behind it.
+ *
+ * Rows are keyed by where they come from, never by date and city (a matinee and an evening show in one city share
+ * both): a synced show by its provider's show id (`ticketmaster:<id>`, ADR 0104), an own show by its position
+ * (`own:<index>`). The same keys reach the island.
  *
  * The rows come already trimmed to the shows that have not ended (ADR 0097, `blocksShownNow` in the renderer), so
  * the tabs are the months of upcoming shows only, and the fold counts those. Each date is a `<time dateTime>`, and
- * the list, in whichever form, sits in one `<div data-events="">` (no class, a single block child: nothing moves).
+ * the list, in whichever form, sits in one `<div data-events="">` (no class: nothing moves).
+ *
+ * Tour dates (ADR 0104): when a row came from a connected artist (an item with `source`, set only by the merge on the
+ * server or in the dashboard's preview), one line under the list, or under the island, names the provider: text in
+ * the creator's colours, no logo and no link. It is drawn here, outside the island, so it adds no script, and a list
+ * of own dates only has none.
  */
 export function EventTabs({ items, surface, fold = true }: { items: EventItem[]; surface: string; fold?: boolean }) {
   const t = useTranslations("creator");
   const months = [...new Set(items.map((item) => monthKey(item.date)))].sort();
-  const rows = items.map((event, index) => ({ key: String(index), month: monthKey(event.date), node: <EventRow event={event} surface={surface} /> }));
+  const seen = new Set<string>();
+  const rows = items.map((event, index) => ({ key: rowKey(event, index, seen), month: monthKey(event.date), node: <EventRow event={event} surface={surface} /> }));
+  const provider = items.find((item) => item.source !== undefined)?.source?.provider;
   const shown = fold ? foldAt(items.length) : null;
   const summary =
     shown === null ? null : (
@@ -119,6 +142,14 @@ export function EventTabs({ items, surface, fold = true }: { items: EventItem[];
         </details>
       </div>
     );
-  // One mark around whatever is drawn (ADR 0097): tests and the picture baseline find a page's date list by it.
-  return <div data-events="">{list}</div>;
+  // One mark around whatever is drawn (ADR 0097): tests and the picture baseline find a page's date list by it. Without
+  // a synced row the list is its only child, as before: a second child, even an empty one, would move the island's
+  // ids (useId follows the tree) and change every page's markup.
+  if (provider === undefined) return <div data-events="">{list}</div>;
+  return (
+    <div data-events="">
+      {list}
+      <p className="mt-2 text-start text-caption text-creator-fg-muted">{t.rich("events.feedSource", { name: FEED_PROVIDER_NAMES[provider], bdi: (chunks) => <bdi>{chunks}</bdi> })}</p>
+    </div>
+  );
 }

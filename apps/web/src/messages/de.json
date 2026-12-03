@@ -612,7 +612,8 @@
       "exampleBody": "Newsletter-Anmeldungen gibt es noch nicht: Hier wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
     },
     "events": {
-      "showAll": "Alle {count} Termine zeigen"
+      "showAll": "Alle {count} Termine zeigen",
+      "feedSource": "Termine von <bdi>{name}</bdi>"
     },
     "release": {
       "soon": "Erscheint am {date} · noch {days, plural, one {{count} Tag} other {{count} Tage}}",

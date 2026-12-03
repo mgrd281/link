@@ -1,5 +1,9 @@
 import type { Block, Page } from "@linkyo/blocks";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
+import { parseFeeds } from "@/features/event-feeds/rows";
+import type * as SupabaseConfig from "@/lib/supabase/config";
 
 import { cardPage, filterPublic, indexable, isOwnPicture, loadPublicPage, parseBlocks, parseLegal, parseTheme, searchTexts, toPublicPage, withoutThirdParties } from "./public-page";
 
@@ -343,5 +347,125 @@ describe("search engines and link cards", () => {
     const paused = { page: { profile: profile({ paused: true, title: "Mila – Live", description: "Tickets" }), blocks: [] }, paused: true };
     expect(cardPage(paused).profile).toMatchObject({ displayName: "Mila – Live" });
     expect(cardPage(paused).profile.tagline).toBeUndefined();
+  });
+});
+
+/**
+ * Tour dates from ticket providers (ADR 0104): `public_event_feeds()` is read beside `public_page()`, and the connected
+ * artists' upcoming shows join their events blocks on the server, in date order among the creator's own. At NOW
+ * (2026-11-22T12:00Z) the show of 2026-11-20 has ended; the others are ahead.
+ */
+describe("tour dates from a connected artist", () => {
+  type Show = Extract<Block, { type: "events" }>["items"][number];
+  type Shown = Extract<Block, { type: "events" }>;
+  const FEED = { provider: "ticketmaster", id: "K8vZ9171Mila", name: "Mila" } as const;
+  const own = (date: string, city: string, extra: Partial<Show> = {}): Show => ({ date, city, venue: "Halle", url: `https://tickets.example.com/own/${city}`, status: "onsale", ...extra });
+  const synced = (id: string, date: string, city: string) => ({ id, date, city, venue: "Arena", url: `https://www.ticketmaster.de/event/${id}`, status: "onsale" as const });
+  /** An events block naming the artist, or (`feed` null) one without a connection. */
+  const tour = (id: string, items: Show[], feed: Record<string, unknown> | null = FEED) => ({ id, type: "events", title: "Shows", items, ...(feed ? { feed } : {}), visible: true, highlight: false });
+  /** The answer of public_event_feeds(), as SQL builds it (snake case nowhere: provider, id, items, total, syncedAt). */
+  const feedsAnswer = (id: string = FEED.id) => [
+    { provider: "ticketmaster", id, items: [synced("e0", "2026-11-20", "Leipzig"), synced("e1", "2026-11-30", "Wien"), synced("e2", "2026-12-05", "Linz")], total: 3, syncedAt: "2026-11-22T06:00:00+00:00" },
+  ];
+  const answer = (blocks: unknown[], visibility?: Record<string, unknown>) => ({
+    page: { profile: { username: "mila", displayName: "Mila", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de", ...(visibility ? { visibility } : {}) }, blocks },
+    updatedAt: "2026-11-22T10:00:00Z",
+  });
+  const eventsOf = (found: ReturnType<typeof toPublicPage>, id = "tour"): Shown | undefined => found?.page.blocks.find((block): block is Shown => block.id === id && block.type === "events");
+  const cities = (block: Shown | undefined) => block?.items.map((item) => item.city);
+
+  it("merges the feed's upcoming shows with the own ones, in date order, each synced one marked by its source", () => {
+    const found = toPublicPage(answer([tour("tour", [own("2026-12-01", "Graz")])]), NOW, parseFeeds(feedsAnswer()));
+    const block = eventsOf(found);
+    expect(cities(block)).toEqual(["Wien", "Graz", "Linz"]);
+    expect(block?.items.map((item) => item.source)).toEqual([{ provider: "ticketmaster", id: "e1" }, undefined, { provider: "ticketmaster", id: "e2" }]);
+    // The ended show never reaches a visitor.
+    expect(JSON.stringify(found)).not.toContain("Leipzig");
+    // A second block naming the same artist (a duplicated block) shows only its own dates.
+    const twice = toPublicPage(answer([tour("tour", []), tour("copy", [own("2026-12-02", "Bern")])]), NOW, parseFeeds(feedsAnswer()));
+    expect(cities(eventsOf(twice))).toEqual(["Wien", "Linz"]);
+    expect(cities(eventsOf(twice, "copy"))).toEqual(["Bern"]);
+  });
+
+  it("drops a stored `source`: only the merge marks a show as synced", () => {
+    const forged = own("2026-12-03", "Salzburg", { source: { provider: "ticketmaster", id: "forged" } });
+    // On a block without a feed, and on one whose feed is read: the stored show stays, as an own date.
+    for (const block of [tour("tour", [forged], null), tour("tour", [forged])]) {
+      const found = toPublicPage(answer([block]), NOW, parseFeeds(feedsAnswer()));
+      const shown = eventsOf(found);
+      expect(shown?.items.find((item) => item.city === "Salzburg")).toEqual(own("2026-12-03", "Salzburg"));
+      expect(JSON.stringify(found)).not.toContain("forged");
+    }
+    // Without any feed, nothing on the page carries a source.
+    expect(JSON.stringify(toPublicPage(answer([tour("tour", [forged])]), NOW))).not.toContain('"source"');
+  });
+
+  it("shows the own dates of a block whose feed is not in the list, and leaves out a block that had only the feed", () => {
+    const other = parseFeeds(feedsAnswer("K8vZ9171Other"));
+    const found = toPublicPage(answer([tour("tour", [own("2026-12-01", "Graz")]), tour("only", [])]), NOW, other);
+    expect(cities(eventsOf(found))).toEqual(["Graz"]);
+    expect(eventsOf(found, "only")).toBeUndefined();
+    expect(JSON.stringify(found)).not.toMatch(/Wien|Linz|"source"/);
+    // The same with no feed at all (the default).
+    expect(cities(eventsOf(toPublicPage(answer([tour("tour", [own("2026-12-01", "Graz")])]), NOW)))).toEqual(["Graz"]);
+  });
+
+  it("never merges a paused page: name and photo only, no synced show", () => {
+    const found = toPublicPage(answer([tour("tour", [own("2026-12-01", "Graz")])], { paused: true }), NOW, parseFeeds(feedsAnswer()));
+    expect(found?.paused).toBe(true);
+    expect(found?.page.blocks).toEqual([]);
+    expect(JSON.stringify(found)).not.toMatch(/Wien|Linz|Graz|ticketmaster/);
+  });
+
+  describe("read beside public_page()", () => {
+    /** The two RPCs as the anon client answers them; `feeds` is what public_event_feeds() gives, or a rejection. */
+    async function load(feeds: { data: unknown; error: unknown } | Error, page: { data: unknown; error: unknown } = { data: answer([tour("tour", [own("2026-12-01", "Graz")])]), error: null }) {
+      const rpc = vi.fn((name: string) => {
+        if (name === "public_page") return Promise.resolve(page);
+        return feeds instanceof Error ? Promise.reject(feeds) : Promise.resolve(feeds);
+      });
+      vi.resetModules();
+      vi.doMock("@/lib/supabase/config", async (importOriginal) => ({ ...(await importOriginal<typeof SupabaseConfig>()), supabaseEnabled: true }));
+      vi.doMock("@/lib/supabase/server", () => ({ anonServerSupabase: () => ({ rpc }) }));
+      const { loadPublicPage: loadFresh } = await import("./public-page");
+      return { found: loadFresh("mila"), rpc };
+    }
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.doUnmock("@/lib/supabase/config");
+      vi.doUnmock("@/lib/supabase/server");
+      vi.resetModules();
+    });
+
+    it("asks for the feeds with the stale window (FEED_STALE_DAYS) and merges them", async () => {
+      const { found, rpc } = await load({ data: feedsAnswer(), error: null });
+      expect(cities(eventsOf(await found))).toEqual(["Wien", "Graz", "Linz"]);
+      expect(rpc).toHaveBeenCalledTimes(2);
+      expect(rpc).toHaveBeenCalledWith("public_page", { handle: "mila" });
+      expect(rpc).toHaveBeenCalledWith("public_event_feeds", { handle: "mila", stale_days: FEED_STALE_DAYS });
+      expect(FEED_STALE_DAYS).toBe(14);
+    });
+
+    it.each([
+      ["the hosted database without the migration (PGRST202)", { data: null, error: { code: "PGRST202", message: "Could not find the function public.public_event_feeds(handle, stale_days) in the schema cache" } }],
+      ["any other error", { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }],
+      ["an answer that is no list", { data: { nope: true }, error: null }],
+      ["a rejected request", new Error("fetch failed")],
+    ] as const)("still shows the page, with its own dates, on %s", async (_case, feeds) => {
+      const { found } = await load(feeds);
+      const page = await found;
+      expect(page?.page.profile.username).toBe("mila");
+      expect(cities(eventsOf(page))).toEqual(["Graz"]);
+      expect(JSON.stringify(page)).not.toContain('"source"');
+    });
+
+    it("fails as before when public_page() itself fails, whatever the feeds say", async () => {
+      const { found } = await load({ data: feedsAnswer(), error: null }, { data: null, error: { code: "57014", message: "timeout" } });
+      await expect(found).rejects.toThrow("public_page failed: timeout");
+    });
   });
 });

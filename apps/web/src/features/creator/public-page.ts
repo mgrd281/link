@@ -1,12 +1,15 @@
 import { blockSchema, NO_IMAGE, profileSchema, type Block, type Page } from "@linkyo/blocks";
+import { withEventFeeds, withoutStoredSources, type EventFeed } from "@linkyo/blocks/event-feeds";
 import { blocksShownNow } from "@linkyo/blocks/events";
 import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { cache } from "react";
 
 import type { Legal } from "@/features/account/types";
 import { isProxiedImage } from "@/features/directions/shared/remote-images";
+import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
+import { parseFeeds } from "@/features/event-feeds/rows";
 import { supabaseEnabled } from "@/lib/supabase/config";
-import { anonServerSupabase } from "@/lib/supabase/server";
+import { anonServerSupabase, type Db } from "@/lib/supabase/server";
 
 import { pausedPage } from "./visibility";
 
@@ -16,9 +19,11 @@ export { cardPage, indexable, pausedPage, searchTexts } from "./visibility";
 /**
  * A creator's public page, read the way a visitor may see it: `public_page()` (active, confirmed and
  * onboarded accounts only; hidden and out-of-schedule blocks already left out in SQL), parsed block by
- * block, then filtered again here (also leaving out the shows that have ended, ADR 0097, which SQL never
- * looks at), and with nothing left that a visitor's browser would fetch from another host. Server only:
- * it never runs in a visitor's browser and sets no cookie.
+ * block, with the tour dates of the artists its events blocks connected merged in (`public_event_feeds()`,
+ * ADR 0104; a failing or missing feed read leaves the creator's own dates), then filtered again here (also
+ * leaving out the shows that have ended, ADR 0097, which SQL never looks at), and with nothing left that a
+ * visitor's browser would fetch from another host. Server only: it never runs in a visitor's browser and
+ * sets no cookie; the merge runs here, so a creator page carries no code of it.
  */
 
 export interface PublicPage {
@@ -165,23 +170,53 @@ function withoutOffKit(page: Page): Page {
   return { ...page, profile };
 }
 
-/** The answer of `public_page()` as a page visitors may see, or null. A paused page keeps only its name and photo (`pausedPage`). */
-export function toPublicPage(raw: unknown, now: Date = new Date()): PublicPage | null {
+/**
+ * Tour dates (ADR 0104): the page's events blocks with their connected feeds merged in. A stored `source` is dropped
+ * first (only this merge may mark a show as synced, so a saved page cannot fake the attribution line or a row key);
+ * each feed then joins the first shown events block that names it (`withEventFeeds`). A feed the list does not hold
+ * (unavailable, gone, stale, or the read failed) leaves that block its own dates.
+ */
+function withFeeds(page: Page, feeds: readonly EventFeed[], now: Date): Page {
+  return withEventFeeds({ ...page, blocks: page.blocks.map(withoutStoredSources) }, feeds, now);
+}
+
+/**
+ * The answer of `public_page()` as a page visitors may see, or null, with `feeds` (the answer of
+ * `public_event_feeds()`, parsed) merged into its events blocks before the rest of the filtering. A paused page
+ * keeps only its name and photo (`pausedPage`) and is never merged: SQL hands it no feeds either.
+ */
+export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readonly EventFeed[] = []): PublicPage | null {
   if (!isRecord(raw)) return null;
   const page = parsePage(raw.page);
   if (!page) return null;
   const paused = page.profile.visibility?.paused === true;
-  const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(page, now));
+  const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(withFeeds(page, feeds, now), now));
   return { page: withoutThirdParties(shown), theme: parseTheme(raw.theme), legal: parseLegal(raw.legal), updatedAt: text(raw.updatedAt), paused };
 }
 
 /**
- * One read per request (the layout, the page, its metadata and viewport share it). A demo build has no
- * database: every name is unknown, so `/u/<anything>` is the 404 page rather than an error.
+ * The feeds the page's events blocks name, as `public_event_feeds()` hands them out (at most FEED_STALE_DAYS old).
+ * Feeds never break a page: an error of any kind (the hosted database without the migration answers PGRST202, a
+ * failing call, a rejected request) gives none, and the page shows its own dates.
+ */
+async function readFeeds(client: Db, username: string): Promise<EventFeed[]> {
+  try {
+    const { data, error } = await client.rpc("public_event_feeds", { handle: username, stale_days: FEED_STALE_DAYS });
+    return error ? [] : parseFeeds(data);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * One read per request (the layout, the page, its metadata and viewport share it): the page and its feeds side by
+ * side, so the page waits only for the slower of the two. A demo build has no database: every name is unknown, so
+ * `/u/<anything>` is the 404 page rather than an error.
  */
 export const loadPublicPage = cache(async (username: string): Promise<PublicPage | null> => {
   if (!supabaseEnabled) return null;
-  const { data, error } = await anonServerSupabase().rpc("public_page", { handle: username });
+  const client = anonServerSupabase();
+  const [{ data, error }, feeds] = await Promise.all([client.rpc("public_page", { handle: username }), readFeeds(client, username)]);
   if (error) throw new Error(`public_page failed: ${error.message}`);
-  return toPublicPage(data);
+  return toPublicPage(data, new Date(), feeds);
 });

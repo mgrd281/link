@@ -4,6 +4,7 @@
     "paths": { "@/*": ["./src/*"] },
     "types": ["node"]
   },
+  "files": ["src/features/directions/poster/events.test.tsx"],
   "include": ["next-env.d.ts", "src", "e2e", "*.ts", ".next/types/**/*.ts"],
   "exclude": ["node_modules"]
 }

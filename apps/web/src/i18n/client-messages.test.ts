@@ -122,6 +122,23 @@ describe("client messages per route group (E-03)", () => {
     expect(gzipSync(JSON.stringify(clientMessages(CATALOGUES.ar, "site"))).length).toBeLessThan(9_000);
   });
 
+  it("keeps the tour dates' attribution line on the server: creator pages and the website carry no byte of it (ADR 0104)", () => {
+    for (const locale of ["de", "en", "ar"] as const) {
+      const catalogue = CATALOGUES[locale];
+      const events = (catalogue as { creator: { events: Messages } }).creator.events;
+      expect(events.feedSource, locale).toContain("<bdi>{name}</bdi>");
+      // The same words as a catalogue without the key: the line is drawn in server HTML only.
+      const { feedSource: _line, ...rest } = events;
+      const without = { ...catalogue, creator: { ...(catalogue as { creator: Messages }).creator, events: rest } } as AbstractIntlMessages;
+      for (const group of ["creator", "site"] as const) {
+        expect(has(clientMessages(catalogue, group), "creator.events.feedSource"), `${group} in ${locale}`).toBe(false);
+        expect(JSON.stringify(clientMessages(catalogue, group)), `${group} in ${locale}`).toBe(JSON.stringify(clientMessages(without, group)));
+      }
+      // The dashboard's preview draws the Poster in the browser, merged feeds included.
+      expect(has(clientMessages(catalogue, "app"), "creator.events.feedSource"), locale).toBe(true);
+    }
+  });
+
   it("keeps the release words server-only on creator pages and the website (ADR 0099)", () => {
     // cards.tsx draws a release's countdown on the server; the site's client renderers (the playground's phone, the
     // sign-up draft) build blocks from pasted links, which never carry a date.

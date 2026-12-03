@@ -612,7 +612,8 @@
       "exampleBody": "Newsletter sign-ups aren't available yet: nothing is sent here, and your email address was not stored."
     },
     "events": {
-      "showAll": "Show all {count} dates"
+      "showAll": "Show all {count} dates",
+      "feedSource": "Dates from <bdi>{name}</bdi>"
     },
     "release": {
       "soon": "Out on {date} · {days, plural, one {{count} day} other {{count} days}} to go",
