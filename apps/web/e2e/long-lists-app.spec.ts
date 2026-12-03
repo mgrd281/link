@@ -20,11 +20,14 @@ import { enterDemoCode } from "./auth";
  *    without JavaScript it opens too); the document's weight; axe in light and dark; the Arabic summary on the right;
  *    the chevron still with reduced motion.
  * 2. The gallery's Edit sheet at 49 photos: two picked, one fits, what is said, the button keeps focus and says why it
- *    does nothing, every row folded, "Beschreibungen ergänzen", `aria-controls` only on an open row, Save.
+ *    does nothing, every row folded, "Beschreibungen ergänzen", `aria-controls` only on an open row, Save; a picker
+ *    dismissed without a word leaves "Fotos hinzufügen" working.
  * 3. The events Edit sheet at 100 shows: the counter and the full note, the show to fix opens after a failed save,
  *    focus after a removal and after Add, Sort by date, and 44 px targets on a phone.
  * 4. The Add sheet: 51 photos, a pick with one file that is no picture, 50 photo-like pictures that still fit the
- *    demo's storage, 101 and 20 pasted ticket links.
+ *    demo's storage, 101 and 20 pasted ticket links. A project's pictures (the Add sheet's "Als Projekt", the project
+ *    form's "Bilder hinzufügen", Arbeiten's "Aus Fotos"): decoded three at a time, Save waiting, failures said, and
+ *    closing the Add sheet stopping "Als Projekt".
  * 5. axe on the open Edit sheets, folded and unfolded, in en and ar, light and dark.
  * 6. `@measure` (only with MEASURE=1): the live preview's input delay while typing into show 87 (§3.6 of the spec).
  *
@@ -423,7 +426,31 @@ test.describe("the gallery's Edit sheet at 49 photos", () => {
     await expect(form).toBeHidden();
     await expect.poll(async () => (await storedBlocks(page)).find((block) => block.id === "g-1")?.images?.length).toBe(50);
   });
+
+  test("a picker dismissed without a word leaves Fotos hinzufügen working", async ({ page }) => {
+    const f = fields("de");
+    await signedIn(page, "de");
+    const files = await jpegs(page, 1, { width: 8, height: 8 });
+    await seed(page, [galleryBlock(3)]);
+    const form = await editSheet(page, "de", "g-1", "gallery");
+    const add = form.getByRole("button", { name: f("addPhotos"), exact: true });
+    await ignoredPick(page, add);
+    const chooser = page.waitForEvent("filechooser", { timeout: 15_000 });
+    await add.click();
+    await (await chooser).setFiles(files);
+    await expect(form.getByText(f("photoCount", { count: 4, max: 50 }))).toBeVisible();
+  });
 });
+
+/**
+ * A pick that never answers: the file chooser opens and gets neither files nor a `cancel` event, as when a browser
+ * without that event (Safari before 16.4) has its picker dismissed. Playwright takes the chooser, so nothing fires.
+ */
+async function ignoredPick(page: Page, button: Locator) {
+  const chooser = page.waitForEvent("filechooser", { timeout: 15_000 });
+  await button.click();
+  await chooser;
+}
 
 // ─── 3. The events Edit sheet ──────────────────────────────────────────────────────────────────
 
@@ -663,6 +690,153 @@ test.describe("the Add sheet with many photos and ticket links", () => {
       await expect(toggle).toContainText(f("showProblem", { missing: "both" }));
       await expect(toggle).toContainText(`eventim.de/event/x-${String(index + 1)}`);
     }
+  });
+});
+
+// ─── 4b. A project's pictures, three at a time ─────────────────────────────────────────────────
+
+interface Decodes {
+  started: number;
+  running: number;
+  peak: number;
+  held: boolean;
+  waiting: (() => void)[];
+}
+type DecodeWindow = Window & { __decodes: Decodes };
+
+/**
+ * Counts the pictures decoded (`createImageBitmap`, the first step of preparing one), how many at once, and can hold
+ * them: while held, each decode waits until `releaseDecodes`. Set before the first navigation.
+ */
+async function countDecodes(page: Page) {
+  await page.addInitScript(() => {
+    const original = window.createImageBitmap.bind(window) as (...args: unknown[]) => Promise<ImageBitmap>;
+    const state: Decodes = { started: 0, running: 0, peak: 0, held: false, waiting: [] };
+    (window as unknown as DecodeWindow).__decodes = state;
+    window.createImageBitmap = async (...args: unknown[]) => {
+      state.started += 1;
+      state.running += 1;
+      state.peak = Math.max(state.peak, state.running);
+      try {
+        if (state.held) await new Promise<void>((resolve) => state.waiting.push(resolve));
+        return await original(...args);
+      } finally {
+        state.running -= 1;
+      }
+    };
+  });
+}
+const decodes = (page: Page) =>
+  page.evaluate(() => {
+    const { started, running, peak } = (window as unknown as DecodeWindow).__decodes;
+    return { started, running, peak };
+  });
+const holdDecodes = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as DecodeWindow).__decodes.held = true;
+  });
+const releaseDecodes = (page: Page) =>
+  page.evaluate(() => {
+    const state = (window as unknown as DecodeWindow).__decodes;
+    state.held = false;
+    for (const resolve of state.waiting.splice(0)) resolve();
+  });
+
+/** A file that says it is a JPEG and is none: it fails at its decode. */
+const NOT_A_PICTURE: Upload = { name: "notiz.jpg", mimeType: "image/jpeg", buffer: Buffer.from("this is not a picture") };
+const projectForm = (page: Page) => page.getByRole("dialog", { name: editWords("de")("addTitle", { type: MESSAGES.de.dashboard.types.project }) });
+const pictureCount = (count: number) => createTranslator({ locale: "de", messages: MESSAGES.de, namespace: "app.portfolio" })("pictureCount", { count, max: 6 });
+
+test.describe("a project's pictures, three at a time", () => {
+  test("Als Projekt prepares three at a time, and closing the Add sheet stops the batch", async ({ page }) => {
+    test.setTimeout(120_000);
+    const add = addWords("de");
+    await countDecodes(page);
+    await signedIn(page, "de");
+    const files = await jpegs(page, 9, { width: 8, height: 8 });
+    const sheet = await openAdd(page, "de");
+    await upload(page, sheet, files);
+    await holdDecodes(page);
+    const start = (await decodes(page)).started;
+    await sheet.getByRole("button", { name: add("photosAsProject"), exact: true }).click();
+    // The demo's project takes its cover and six pictures: 7 of the 9 are prepared, three at a time.
+    await expect(sheet.getByText(add("photosProgress", { done: 0, total: 7 }))).toBeVisible();
+    await expect.poll(async () => (await decodes(page)).running).toBe(3);
+    expect((await decodes(page)).started - start).toBe(3);
+    await expect(sheet.getByRole("button", { name: add("photosAsGallery"), exact: true })).toHaveAttribute("aria-disabled", "true");
+
+    // The project's form was this sheet: closing it stops the pictures. The three in flight finish, none follows, and
+    // no project form opens (ADR 0096, deviations).
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await releaseDecodes(page);
+    await expect.poll(async () => (await decodes(page)).running).toBe(0);
+    await page.waitForTimeout(1_000);
+    expect((await decodes(page)).started - start).toBe(3);
+    await expect(projectForm(page)).toHaveCount(0);
+  });
+
+  test("the project form adds pictures three at a time while Save waits, and says in Bilder what failed", async ({ page }) => {
+    test.setTimeout(120_000);
+    const add = addWords("de");
+    const f = fields("de");
+    await countDecodes(page);
+    await signedIn(page, "de");
+    const files = await jpegs(page, 6, { width: 8, height: 8 });
+    const sheet = await openAdd(page, "de");
+    await upload(page, sheet, files.slice(0, 3));
+    await sheet.getByRole("button", { name: add("photosAsProject"), exact: true }).click();
+    // The cover and two pictures.
+    const form = projectForm(page);
+    await expect(form).toBeVisible({ timeout: 30_000 });
+    await form.locator('[data-group="pictures"]').first().click();
+    await expect(form.getByText(pictureCount(2), { exact: true })).toBeVisible();
+
+    // A picker dismissed without a word leaves "Bilder hinzufügen" working.
+    const addPictures = form.getByRole("button", { name: MESSAGES.de.app.portfolio.addPictures, exact: true });
+    await ignoredPick(page, addPictures);
+    await holdDecodes(page);
+    const start = (await decodes(page)).started;
+    const chooser = page.waitForEvent("filechooser", { timeout: 15_000 });
+    await addPictures.click();
+    await (await chooser).setFiles([files[3]!, NOT_A_PICTURE, files[4]!, files[5]!]);
+    await expect(form.getByText(f("photosProgress", { done: 0, total: 4 }))).toBeVisible();
+    await expect.poll(async () => (await decodes(page)).running).toBe(3);
+    expect((await decodes(page)).started - start).toBe(3);
+    const save = visibleButton(form, MESSAGES.de.app.edit.add);
+    await expect(save).toHaveAttribute("aria-disabled", "true");
+
+    await releaseDecodes(page);
+    await expect(form.getByRole("alert")).toHaveText(f("photosFailed", { count: 1 }));
+    await expect(form.getByText(pictureCount(5), { exact: true })).toBeVisible();
+    await expect(save).not.toHaveAttribute("aria-disabled");
+    expect((await decodes(page)).started - start).toBe(4);
+    expect((await decodes(page)).peak).toBeLessThanOrEqual(3);
+  });
+
+  test("Arbeiten's Aus Fotos prepares three at a time and says over the project's sheet what failed", async ({ page }) => {
+    test.setTimeout(120_000);
+    await countDecodes(page);
+    await signedIn(page, "de");
+    const files = await jpegs(page, 8, { width: 8, height: 8 });
+    await page.goto("/de/app/work");
+    const fromPhotos = page.getByRole("button", { name: new RegExp(`^${MESSAGES.de.app.work.add.photos}`) }).locator("visible=true").first();
+    await expect(fromPhotos).toBeVisible();
+    await holdDecodes(page);
+    const start = (await decodes(page)).started;
+    const chooser = page.waitForEvent("filechooser", { timeout: 15_000 });
+    await fromPhotos.click();
+    // Nine picked, the second no picture: the demo's project takes its cover and six pictures, so seven are prepared.
+    await (await chooser).setFiles([files[0]!, NOT_A_PICTURE, ...files.slice(1, 8)]);
+    await expect.poll(async () => (await decodes(page)).running).toBe(3);
+    expect((await decodes(page)).started - start).toBe(3);
+
+    await releaseDecodes(page);
+    await expect(projectForm(page)).toBeVisible({ timeout: 30_000 });
+    await expect(toasts(page).filter({ hasText: fields("de")("photosFailed", { count: 1 }) })).toHaveCount(1);
+    await expect(toasts(page).filter({ hasText: MESSAGES.de.app.portfolio.demoPictures })).toHaveCount(1);
+    expect((await decodes(page)).started - start).toBe(7);
+    expect((await decodes(page)).peak).toBeLessThanOrEqual(3);
   });
 });
 

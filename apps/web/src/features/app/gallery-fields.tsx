@@ -124,6 +124,8 @@ export function GalleryFields({
     latest.current = { block: own ? latest.current.block : block, onChange, onBusy };
   });
   const batch = useRef<AbortController | null>(null);
+  // A pick whose picker is open: not a batch yet (see `add`).
+  const picking = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [outcome, setOutcome] = useState<GalleryBatch | null>(null);
   // "Add descriptions": the photo to open at its description, once per press.
@@ -133,6 +135,7 @@ export function GalleryFields({
   // none is applied; the at most three in flight finish their upload and are dropped.
   useEffect(
     () => () => {
+      picking.current?.abort();
       const running = batch.current;
       if (!running) return;
       batch.current = null;
@@ -164,13 +167,14 @@ export function GalleryFields({
     const controller = new AbortController();
     // The form went (Cancel, the sheet closed): asked again after every wait.
     const gone = () => controller.signal.aborted;
-    batch.current = controller;
+    // The batch starts only once files come back. A picker dismissed without a word (no `cancel` event, as in
+    // Safari before 16.4) leaves a pick that never answers, and "Add photos" must still work after it.
+    picking.current = controller;
     const files = await pickFiles({ multiple: true });
+    if (picking.current === controller) picking.current = null;
     // Nothing picked, or the form went while the picker was open.
-    if (files.length === 0 || gone()) {
-      if (batch.current === controller) batch.current = null;
-      return;
-    }
+    if (files.length === 0 || gone()) return;
+    batch.current = controller;
     const room = galleryRoom(latest.current.block);
     setOutcome(null);
     const total = Math.min(files.length, room);

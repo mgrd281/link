@@ -558,10 +558,13 @@ function usePictureBatch({ block, onChange, real, onBusy }: { block: Project; on
     latest.current = { block: own ? latest.current.block : block, onChange, onBusy };
   });
   const batch = useRef<AbortController | null>(null);
+  // A pick whose picker is open: not a batch yet (see `add`).
+  const picking = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<PictureBatch["progress"]>(null);
   const [problem, setProblem] = useState<PictureBatch["problem"]>(null);
   useEffect(
     () => () => {
+      picking.current?.abort();
       const running = batch.current;
       if (!running) return;
       batch.current = null;
@@ -577,20 +580,18 @@ function usePictureBatch({ block, onChange, real, onBusy }: { block: Project; on
     const controller = new AbortController();
     // The form went (Cancel, the sheet closed): asked again after every wait.
     const gone = () => controller.signal.aborted;
-    batch.current = controller;
+    // The batch starts only once files come back. A picker dismissed without a word (no `cancel` event, as in
+    // Safari before 16.4) leaves a pick that never answers, and "Add pictures" must still work after it.
+    picking.current = controller;
     const files = await pickFiles({ multiple: true });
+    if (picking.current === controller) picking.current = null;
     // Nothing picked, or the form went while the picker was open.
-    if (files.length === 0 || gone()) {
-      if (batch.current === controller) batch.current = null;
-      return;
-    }
+    if (files.length === 0 || gone()) return;
     const room = Math.max(0, projectPictureLimit(real) - (latest.current.block.pictures?.length ?? 0));
     const taken = files.slice(0, room);
     setProblem(null);
-    if (taken.length === 0) {
-      batch.current = null;
-      return;
-    }
+    if (taken.length === 0) return;
+    batch.current = controller;
     setProgress({ done: 0, total: taken.length });
     latest.current.onBusy?.(true);
     const result = await prepareAll(taken, workImageKind(real), owner, {
