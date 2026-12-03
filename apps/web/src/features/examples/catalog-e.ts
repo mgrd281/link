@@ -170,9 +170,9 @@ export const CATALOG_E: Record<string, Page> = {
       h.video("Pizza dough that never fails", "youtube", "video-pizza", "ex2-pizza", 624),
       h.video("Grilled kofta with burnt lemon", "tiktok", "video-kofta", "ex2-kibbeh", 58),
       h.events("Spark Supper Club", [
-        { date: "2027-01-29", time: "19:30", name: "Supper club: Winter fire", city: "London", venue: "The Arches", status: "soldout", image: "ex2-wine" },
+        { date: "2027-01-29", time: "19:30", name: "Supper club: Fire & smoke", city: "London", venue: "The Arches", status: "soldout", image: "ex2-wine" },
         { date: "2027-02-26", time: "19:30", name: "Supper club: Chilli & citrus", city: "London", venue: "The Arches", status: "few", image: "ex2-wine" },
-        { date: "2027-03-26", time: "19:30", name: "Supper club: Spring greens", city: "London", venue: "The Arches", image: "ex2-wine" },
+        { date: "2027-03-26", time: "19:30", name: "Supper club: Green kitchen", city: "London", venue: "The Arches", image: "ex2-wine" },
       ]),
       h.header("Shop"),
       h.product("Spark, signed hardback", 26, "store/spark", "ex7-book-spark", { currency: "GBP" }),

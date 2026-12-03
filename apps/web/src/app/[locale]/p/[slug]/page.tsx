@@ -95,7 +95,10 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
  */
 export default async function PreviewRoute({ params, searchParams }: Props) {
   const { locale, slug } = await params;
-  const found = previewPage(slug, locale);
+  // One instant per render: an example's show dates roll to it (ADR 0097), the renderer leaves out the shows that ended
+  // by it, and its documents are dated by it.
+  const now = new Date();
+  const found = previewPage(slug, locale, now);
   if (!found) {
     const home = exampleHome(slug, locale);
     if (home) permanentRedirect(home);
@@ -114,7 +117,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   const page = turn ? withRotationClip(found.page, turn.clip) : found.page;
   // An application page (Laufbahn) offers its Lebenslauf and Anschreiben as PDFs under its own address
   // (features/documents): never indexed, never cached in a shared cache, no public address on paper.
-  const documents = await documentsView(page, { base: `/${locale}/p/${slug}`, signposted: theme.layout.headings === "signpost", now: new Date(), asOf: null, publicAddress: null });
+  const documents = await documentsView(page, { base: `/${locale}/p/${slug}`, signposted: theme.layout.headings === "signpost", now, asOf: null, publicAddress: null });
   // "Media kit for brands" in the footer while the page's kit is on (ADR 0095); a concept (a real public figure)
   // never has a kit, so it never leads to one.
   const kit = found.preview.concept ? undefined : await kitFooterLink({ page, base: `/${locale}/p/${slug}`, locale });
@@ -126,6 +129,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
       <PosterRenderer
         page={page}
         theme={theme}
+        now={now}
         overlay={chrome.overlay}
         dock={chrome.dock}
         projectBase={`/${locale}/p/${slug}`}

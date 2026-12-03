@@ -1,11 +1,13 @@
 import { blockSchema, hasImage, isProjectSlug, MAX_PROJECTS, PROJECT_SLUG, PROJECT_SLUG_MAX, PROJECT_SLUG_MIN, RESERVED_PROJECT_SLUGS, type Block, type Page } from "@linkyo/blocks";
+import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 
 import { isReachWay, reachesBy } from "./reach";
 
 /**
  * Field errors by path ("title", "items.0.url"), as message keys under app.errors; keys that start
  * with "portfolio." are under app.portfolio ("portfolio.slugTaken"), keys that start with "mediaKit."
- * under app.mediaKit.errors ("mediaKit.count", ADR 0095). The path "page" holds a problem of the page
+ * under app.mediaKit.errors ("mediaKit.count", ADR 0095), keys that start with "limits." under
+ * app.limits ("limits.galleryTooMany", ADR 0096). The path "page" holds a problem of the page
  * as a whole (a 25th project, a second contact block).
  */
 export type FieldErrors = Record<string, string>;
@@ -142,10 +144,14 @@ export function validateBlock(block: Block): FieldErrors | null {
   }
   if (block.type === "gallery") {
     if (block.images.length === 0) errors.images = "atLeastOne";
+    // More photos than a gallery holds (an imported file, a hand-made page; the editors stop at the cap): the
+    // cap in words, not the schema's "too long" (ADR 0096).
+    if (block.images.length > MAX_GALLERY_IMAGES) errors.images = "limits.galleryTooMany";
     block.images.forEach((image, index) => {
       if (!hasImage(image)) errors[`images.${index}.src`] = "imageRequired";
     });
   }
+  if (block.type === "events" && block.items.length > MAX_EVENT_DATES) errors.items = "limits.eventsTooMany";
   portfolioErrors(block, errors, pages.get(block));
   return Object.keys(errors).length > 0 ? errors : null;
 }

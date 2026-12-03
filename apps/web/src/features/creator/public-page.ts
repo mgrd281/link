@@ -1,4 +1,5 @@
-import { blockSchema, isBlockActive, NO_IMAGE, profileSchema, type Block, type Page } from "@linkyo/blocks";
+import { blockSchema, NO_IMAGE, profileSchema, type Block, type Page } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { cache } from "react";
 
@@ -15,8 +16,9 @@ export { cardPage, indexable, pausedPage, searchTexts } from "./visibility";
 /**
  * A creator's public page, read the way a visitor may see it: `public_page()` (active, confirmed and
  * onboarded accounts only; hidden and out-of-schedule blocks already left out in SQL), parsed block by
- * block, then filtered again here, and with nothing left that a visitor's browser would fetch from
- * another host. Server only: it never runs in a visitor's browser and sets no cookie.
+ * block, then filtered again here (also leaving out the shows that have ended, ADR 0097, which SQL never
+ * looks at), and with nothing left that a visitor's browser would fetch from another host. Server only:
+ * it never runs in a visitor's browser and sets no cookie.
  */
 
 export interface PublicPage {
@@ -43,14 +45,24 @@ function withoutConfidentialClient(block: Block): Block {
   return rest;
 }
 
+/** Real accounts have no newsletter backend yet, so a sign-up form would promise something it cannot keep. */
+function withoutNewsletters(blocks: readonly Block[]): Block[] {
+  return blocks.filter((block) => block.type !== "newsletter");
+}
+
 /**
- * What visitors see right now: switched-on blocks inside their schedule, without newsletter sign-ups
- * (real accounts have no newsletter backend yet, so the form would promise something it cannot keep).
- * A confidential project loses its `client`: the schema already refuses such a block and the editor
- * clears the field, so this only matters for a page that reached this function unparsed.
+ * What visitors see right now, step by step (one named step each, PLAN §3.2; public-page.test.ts holds one case per
+ * step):
+ * 1. no newsletter sign-ups (`withoutNewsletters`), first, so a section title is judged on what visitors really get;
+ * 2. `blocksShownNow` (ADR 0097): switched-on blocks inside their schedule, events trimmed to the shows that have not
+ *    ended at `now` (a block with none left is gone), and a section title gone whose section held nothing but such
+ *    events, unless it carries a section action of its own;
+ * 3. a confidential project loses its `client` (`withoutConfidentialClient`): the schema already refuses such a block
+ *    and the editor clears the field, so this only matters for a page that reached this function unparsed.
  */
 export function filterPublic(page: Page, now: Date = new Date()): Page {
-  return { ...page, blocks: page.blocks.filter((block) => block.type !== "newsletter" && isBlockActive(block, now)).map(withoutConfidentialClient) };
+  const blocks = blocksShownNow(withoutNewsletters(page.blocks), now);
+  return { ...page, blocks: blocks.map(withoutConfidentialClient) };
 }
 
 /**

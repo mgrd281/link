@@ -253,6 +253,77 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - Pill (`size="cta"`) only for flow footers (welcome, AI builder) and the website's lone CTA. In a
   card or an empty state buttons are rounded (`size="lg"` / `md`). Quiet partners are `tinted`.
 
+## Long lists and many pictures (ADR 0096)
+
+- The caps come from `@linkyo/blocks/rules` (`MAX_GALLERY_IMAGES` 50, `MAX_EVENT_DATES` 100), never a literal
+  (`limits-guard.test.ts` fails on one, and on a `Promise.all` batch of pictures).
+- A list that can grow long passes `fold` (`RepeaterFold`) to the shared `Repeater` (`form.tsx`). From `FOLD_FROM` (6,
+  `repeater-fold.ts`) each item is one toggle row: `aria-expanded`, `aria-controls` only while open, the fields mounted
+  only while open, a second line from `detail` (a ReactNode: put an address or a Latin city in a `<bdi>`), a `problem`
+  line while folded, `thumb` (`ItemThumb`). Open are the item the creator chose, the one just added and, after a failed
+  save, the first one with a problem (`attempt` = `editor.failedSaves`; its field takes focus); `show` opens one item at
+  its first field once per `seq` ("Add descriptions"). Focus after Add, remove and move is the Repeater's in fold lists;
+  after a removal it goes to the next item's toggle (or name), then up or down, then `emptyFocus` (the gallery's Add
+  photos) or Add, never to a Remove. Below `FOLD_FROM` a fold list keeps the old look but the folded rows' structure
+  (fields in a `data-fields` group, a focusable `data-row-name`), so a batch that folds the list keeps the focused row
+  open and its field mounted (`syncFold`'s `keep`). Without `fold` the markup is byte for byte the old one.
+- `onItems(next, edit)`: `next` is the list as this render drew it, `edit(current)` makes the same change on the list
+  as it is now (`latest-draft.ts`: the item found by identity, or by what it became since). A form whose list can grow
+  while it is open (a batch) applies `edit` to its latest draft; whole-draft edits go through `onLatest`.
+- At a cap nothing vanishes without a word: `limitNote` stands where Add was (events), or the button stays focusable
+  with `aria-disabled` and `aria-describedby` to the note (the gallery) or the count (the project's pictures). Counters
+  read "n of max".
+- Any pick of several pictures goes through `prepareAll` (`images.ts`): three at a time, results in picked order, never
+  rejects; `galleryImageKind` gives 480 px pictures in the demo (so 50 fit its storage), `workImageKind` for projects.
+  Its callers: `GalleryFields` (`gallery-fields.tsx`), and the three that moved off `Promise.all`, the Add sheet's
+  `store` (`add-sheet.tsx`), the project form's `usePictureBatch` (`project-form.tsx`) and Arbeiten's "from photos"
+  (`work-screen.tsx`). The two forms apply each picture to the latest draft through a ref (synced in a layout effect)
+  that ignores renders of drafts the form handed on itself (a `WeakSet`; without it a late picture replaced the one
+  before it), and put the creator's own changes on that draft too (`edit`, `onLatest`); the Add sheet
+  and Arbeiten make one block of what came through. All of them say failures with `batchProblem` (`photosFailed`;
+  `{ reason }` when none came through, for the `imageErrors.*` words; the gallery through `GalleryOutcome`). A toast that must outlive a sheet that is
+  opening (an opening sheet clears the toasts already showing) goes through `toastOverSheet` in `work-screen.tsx`.
+- While a batch runs Save waits: the form calls `onBusy` → `BlockEditor.setBusy`; `save()` is false while `busy`, and
+  the footer button and the phone's nav-row button show `loading` with `aria-disabled` (`Sheet` `confirm.busy`).
+  Cancel, or closing the sheet, aborts a form's batch (the gallery's, the project's pictures, the Add sheet's "As
+  project"); pictures already uploading finish and stay in Storage unreferenced. The Add sheet's gallery or image goes
+  on after the sheet closes and is added when ready, its toasts after the close.
+- Events sort by date in the editor (`byDate`, `show-order.ts`): one draft change, "Sorted by date." in a status
+  region mounted with the button (empty until a sort), the open row follows its show (`permuteOpen`).
+- A form's batch starts only once `pickFiles` hands back files: a picker dismissed without a `cancel` event (Safari
+  before 16.4) never answers, and must not leave the button doing nothing. Keep the pick's own controller apart from
+  the batch's (`picking` in `gallery-fields.tsx` and `usePictureBatch`), so the form going still stops both.
+- `e2e/long-lists-app.spec.ts` covers both editors, the Add sheet, a project's pictures (with every decode held, so
+  exactly three wait at once), a dismissed picker, and axe on the open sheets.
+
+## Events: past shows (ADR 0097)
+
+- The rule is `@linkyo/blocks/events` (`eventEnded`, `upcomingShows`, `blocksShownNow`): a show has ended 36 h after its
+  date's UTC midnight. The editor reads it through `features/app/shows.ts` (`showsState`, `withoutEndedShows`,
+  `reusedShow`, `headersOffPage`, `leavesSoon`); never test `item.date` against "today" in a screen.
+- Page list (`editor-screen.tsx`): an events row carries `app.shows.showsPast` ("1 show over") or `showsAllPast`
+  right after "Hidden"; a header that `blocksShownNow` leaves out carries `headerShowsPast` on a line of its own,
+  outlined (a header with a section action never does). `EditorScreen` reads `now` once per render and computes
+  `headersOffPage` once (newsletters dropped first on real accounts, as `filterPublic` does). The row's summary is
+  `blockSummary(block, label, now)`: the cities of upcoming shows, all of them once none is upcoming. A mark
+  (`ShowsMark`) is never cut: where even a line of its own is too narrow (German "Alle Shows vorbei" at 320 px) its
+  words wrap inside it; only the summary truncates (`past-events-app.spec.ts` case 7).
+- The events sheet (`EventsFields` in `block-form.tsx`): the note (`pastShowsNote`, `allShowsPastNote`); "Remove past
+  shows" (tinted md, beside Sort by date, only while some but not all have ended), said in an sr-only status line,
+  focus to "Add show" (`Repeater` `addRef`); a "Past" badge per show (`itemBadge`); "Copy as a new show" on an ended
+  show (aria-label `reuseShowFor {name}`), which appends the show without date and ticket link and opens it at its
+  date (`fold.show`); date hints `datePast` and `dateLeavesAt` ("Leaves your page today at 13:00"). A row's name
+  in a list with a fold or with marks has `dir="auto"` and only the width its words need (its group grows), so a Latin
+  name in Arabic sits at the row's start and is cut at its own end ("Release n…"), never at its first letters.
+- The toast `savedAllPast` (`edit-sheet.tsx`) comes only after a save that dispatched a change (`creating || dirty`,
+  read before saving) of an events block with no upcoming show; it never says "saved", and a Save with nothing changed
+  says nothing.
+- Nothing deletes a past show by itself: it stays in the page document until the creator removes it.
+- `e2e/past-events-app.spec.ts` covers the row marks, the sheet, Copy, the toast, the section titles and axe in en and
+  ar, light and dark, and a folded list of 50 shows with 8 ended (limits × past events: the "Past" mark sits inside
+  each folded row's toggle, and "Remove past shows" keeps the open show open, `removalOf` in `repeater-fold.ts`); seed
+  shows with dates computed from the clock (`dayFromNow`), never a literal date.
+
 ## A new block type: the silent places
 
 `blockIcon` (`features/directions/editor/ui.tsx`), `blockTitle` (`features/directions/editor/use-editor.ts`),

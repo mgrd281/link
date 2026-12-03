@@ -1,4 +1,5 @@
-import { isBlockActive, type Block, type BlockOf, type Page } from "@linkyo/blocks";
+import type { Block, BlockOf, Page } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, MapPin, Radio } from "lucide-react";
@@ -15,9 +16,21 @@ import { ClickToLoad, NewsletterForm } from "../shared/islands";
  * Direction A — "Gallery": quiet, editorial, typographic.
  * A magazine page for one person: big display name, calm cards, generous whitespace.
  */
-export function GalleryRenderer({ page, theme, preview = false }: { page: Page; theme: ResolvedCreatorTheme; preview?: boolean }) {
+export function GalleryRenderer({
+  page,
+  theme,
+  preview = false,
+  now,
+}: {
+  page: Page;
+  theme: ResolvedCreatorTheme;
+  preview?: boolean;
+  /** The instant the page is drawn for (ADR 0097); default: the current time. */
+  now?: Date | undefined;
+}) {
   const { profile } = page;
-  const blocks = page.blocks.filter((block) => isBlockActive(block));
+  // Switched-on blocks inside their schedule, shows that have not ended (@linkyo/blocks/events).
+  const blocks = blocksShownNow(page.blocks, now ?? new Date());
   const socials = blocks.find((block): block is BlockOf<"socials"> => block.type === "socials");
   const isRtl = profile.locale === "ar";
 
@@ -184,8 +197,8 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
         <section aria-label={block.title} className="grid gap-2">
           {block.title ? <SectionTitle>{block.title}</SectionTitle> : null}
           <ol className={cn(card, "divide-y divide-creator-line")}>
-            {block.items.map((event) => (
-              <li key={event.date + event.city} className="flex items-center gap-4 px-4 py-3">
+            {block.items.map((event, index) => (
+              <li key={String(index)} className="flex items-center gap-4 px-4 py-3">
                 <div className="grid w-12 shrink-0 justify-items-center leading-none">
                   <span className="text-caption font-medium text-creator-fg-muted uppercase">{f.date(event.date, { month: "short" })}</span>
                   <span className="font-creator-display text-h2" style={{ fontWeight: "var(--creator-display-weight)" }}>
@@ -317,8 +330,8 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
     case "gallery":
       return (
         <ul className="grid grid-cols-2 gap-2">
-          {block.images.map((image) => (
-            <li key={image.src} className="relative aspect-square overflow-hidden rounded-md">
+          {block.images.map((image, index) => (
+            <li key={`${String(index)}:${image.src}`} className="relative aspect-square overflow-hidden rounded-md">
               <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.half} />
             </li>
           ))}

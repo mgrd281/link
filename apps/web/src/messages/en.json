@@ -327,7 +327,7 @@
     "coverAlt": "Cover art: concentric orange rings on deep navy",
     "liveTitle": "Late-night set from the studio",
     "booking": "Book me for your club",
-    "tour": "Tour 2026/27",
+    "tour": "Tour",
     "vienna": "Vienna",
     "videoTitle": "Nachtstrom — live from the studio",
     "shorts": "Latest shorts",
@@ -363,7 +363,7 @@
     "showRelease": "Release night",
     "showClub": "Club night",
     "showFestival": "Lumen festival",
-    "showOpenAir": "Winter open air",
+    "showOpenAir": "Open air by the river",
     "showFinale": "Tour finale",
     "sectionMixes": "Mixes",
     "mixTitle": "Late Night Selects",
@@ -610,6 +610,9 @@
     "newsletter": {
       "exampleTitle": "Just a preview",
       "exampleBody": "Newsletter sign-ups aren't available yet: nothing is sent here, and your email address was not stored."
+    },
+    "events": {
+      "showAll": "Show all {count} dates"
     }
   },
   "mediaKit": {
@@ -1051,7 +1054,7 @@
         },
         {
           "title": "Shows that sort themselves",
-          "body": "Add dates once. Visitors filter by month, sold-out shows grey out, the rest link straight to tickets."
+          "body": "Add dates once. Visitors filter by month, sold-out shows grey out, past ones leave by themselves, the rest link straight to tickets."
         },
         {
           "title": "One tap to every service",
@@ -1628,9 +1631,18 @@
       "platform": "Platform",
       "addProfile": "Add profile",
       "photos": "Photos",
-      "photosHint": "Up to 24 photos, shown as a swipeable row.",
+      "photosHint": "Up to {max} photos. Your template shows them as a row or a grid.",
       "photoN": "Photo {n}",
-      "addPhoto": "Add photo",
+      "addPhotos": "Add photos",
+      "photoCount": "{count} of {max} photos",
+      "photosProgress": "{done} of {total, plural, one {# photo} other {# photos}} ready. Save works once all are ready.",
+      "photosAdded": "{count, plural, one {# photo added} other {# photos added}}",
+      "photosSkipped": "{skipped, plural, one {# photo didn't fit into the gallery} other {# photos didn't fit into the gallery}} (at most {max}).",
+      "photosFailed": "{count, plural, one {A photo couldn't be added} other {# photos couldn't be added}}. Please try again.",
+      "photosFull": "This gallery is full. For more photos, add a second gallery.",
+      "photosNoAlt": "{count, plural, one {One photo has no description yet: screen readers skip it.} other {# photos have no description yet: screen readers skip them.}}",
+      "describePhotos": "Add descriptions",
+      "photoNoAlt": "No description",
       "videoUrl": "Video link",
       "videoUrlHint": "YouTube, Vimeo, TikTok or Instagram. Plays only after a tap (no tracking before).",
       "poster": "Cover image",
@@ -1653,6 +1665,23 @@
       "eventsTitleHint": "Empty shows “Shows & tickets”.",
       "showN": "Show {n}",
       "addShow": "Add show",
+      "shows": "Shows",
+      "showCount": "{count} of {max} shows",
+      "showsFull": "This block is full. For more dates, add a second events block.",
+      "showNoDate": "No date yet",
+      "showProblem": "{missing, select, date {Date missing} city {City missing} both {Date and city missing} other {Please check}}",
+      "sortByDate": "Sort by date",
+      "showsSorted": "Sorted by date.",
+      "showPast": "Past",
+      "pastShowsNote": "A show is over once its day has ended everywhere in the world. It then leaves your page by itself. It stays saved here so you can reuse it.",
+      "allShowsPastNote": "All shows are over, so this block isn't on your page right now. Add a new show, or copy a past one and give it a new date and ticket link, and it's back.",
+      "removePastShows": "{count, plural, one {Remove past show} other {Remove # past shows}}",
+      "pastShowsRemoved": "{count, plural, one {Removed one past show.} other {Removed # past shows.}}",
+      "reuseShow": "Copy as a new show",
+      "reuseShowFor": "Copy as a new show: {name}",
+      "datePast": "This date has passed. The show won't appear on your page.",
+      "dateLeavesAt": "{day, select, tomorrow {Leaves your page tomorrow at {time}, once its day is over everywhere in the world.} other {Leaves your page today at {time}, once its day is over everywhere in the world.}}",
+      "savedAllPast": "All shows are over, so the block isn't on your page right now.",
       "date": "Date",
       "time": "Time",
       "showName": "Show name (optional)",
@@ -1793,7 +1822,7 @@
         "divider": "A quiet line between parts of your page.",
         "socials": "Your profiles as icons under your name.",
         "image": "One photo, optionally linked.",
-        "gallery": "Several photos in a swipeable row.",
+        "gallery": "Several photos, as a row or a grid.",
         "video": "A video that plays right on your page.",
         "shorts": "Vertical clips in a row.",
         "music": "A release with all streaming platforms.",
@@ -1885,7 +1914,10 @@
       "asProject": "Add as a project",
       "photosAsGallery": "As a gallery",
       "photosAsProject": "As a project",
+      "photosProgress": "{done} of {total, plural, one {# photo} other {# photos}} ready",
+      "photosCapped": "{kept} of {picked} photos {kept, plural, one {is} other {are}} in the gallery. A gallery holds {max}.",
       "ticketNotice": "{count, plural, one {A ticket link doesn't say when or where. Add the date and city, and the show appears on your page.} other {Ticket links don't say when or where. Add a date and city for each show, and they appear on your page.}}",
+      "ticketsCapped": "The first {max} ticket links are in; for more, add a second events block.",
       "work": {
         "title": "Project from a link",
         "lead": "Paste the link to your work. We fill in what the link tells us; you add the rest.",
@@ -3813,6 +3845,15 @@
       },
       "homePaused": "Paused: visitors now see only your name and photo.",
       "ownPagePaused": "Paused: visitors see only your name and photo."
+    },
+    "limits": {
+      "galleryTooMany": "A gallery holds at most {max} photos. Remove some or spread them over a second gallery.",
+      "eventsTooMany": "An events block holds at most {max} shows. Remove past ones or add a second block."
+    },
+    "shows": {
+      "showsPast": "{count, plural, one {# show over} other {# shows over}}",
+      "showsAllPast": "All shows over",
+      "headerShowsPast": "Not on your page: all shows over"
     },
     "publishing": {
       "button": "Publish",
@@ -6058,6 +6099,13 @@
       "lead": "What is new on the website, on the pages and in the dashboard, with dates. Newest changes first.",
       "more": "Read more",
       "entries": {
+        "pastEvents": {
+          "title": "Past dates leave your page by themselves",
+          "items": [
+            "A date stays on your page until its day has ended everywhere in the world, then it leaves by itself.",
+            "Under “Page”, past shows are marked; remove them in one tap or copy one as a new show."
+          ]
+        },
         "statistics": {
           "title": "Cookie-free analytics",
           "items": [
@@ -6252,8 +6300,9 @@
         "body": [
           "Tap “Add” and paste a link. Linkyo recognizes links from Spotify, YouTube, TikTok, Instagram and many more services and turns them into the right block. Several links at once work too.",
           "Or pick a block from the list: from link, text and image through video, music and events to product, project and contact & enquiry.",
-          "Upload photos as JPG, PNG or WebP up to 25 MB. One photo becomes an image; with several, Linkyo first asks whether they should become a gallery or a project.",
-          "A ticket link does not say when and where: enter the date and the city, and the show appears on your page.",
+          "Upload photos as JPG, PNG or WebP up to 25 MB. One photo becomes an image; with several, Linkyo first asks whether they should become a gallery or a project. A gallery holds up to {galleryPhotos} photos.",
+          "A ticket link does not say when and where: enter the date and the city, and the show appears on your page. An events block holds up to {eventDates} dates; your page shows the first {datesShown} and the rest on a tap.",
+          "Linkyo clears past dates for you: a date stays on your page until its day has ended everywhere in the world, which in Central Europe is 1 pm the next day (2 pm in summer). Under “Page” it stays saved and marked “Past”, so you can remove it or copy it as a new show.",
           "Under “Page” you reorder, edit and delete your blocks. “Undo” takes a change back."
         ]
       },

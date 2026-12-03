@@ -327,7 +327,7 @@
     "coverAlt": "Cover: konzentrische orange Ringe auf tiefem Nachtblau",
     "liveTitle": "Late-Night-Set aus dem Studio",
     "booking": "Buch mich für deinen Club",
-    "tour": "Tour 2026/27",
+    "tour": "Tour",
     "vienna": "Wien",
     "videoTitle": "Nachtstrom — live aus dem Studio",
     "shorts": "Neueste Shorts",
@@ -363,7 +363,7 @@
     "showRelease": "Release-Nacht",
     "showClub": "Clubnacht",
     "showFestival": "Lumen Festival",
-    "showOpenAir": "Winter-Open-Air",
+    "showOpenAir": "Open-Air am Fluss",
     "showFinale": "Tourfinale",
     "sectionMixes": "Mixe",
     "mixTitle": "Late Night Selects",
@@ -610,6 +610,9 @@
     "newsletter": {
       "exampleTitle": "Nur eine Vorschau",
       "exampleBody": "Newsletter-Anmeldungen gibt es noch nicht: Hier wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
+    },
+    "events": {
+      "showAll": "Alle {count} Termine zeigen"
     }
   },
   "mediaKit": {
@@ -1051,7 +1054,7 @@
         },
         {
           "title": "Termine, die sich selbst sortieren",
-          "body": "Einmal eintragen. Besucher filtern nach Monat, ausverkaufte Shows werden grau, alles andere führt direkt zu den Tickets."
+          "body": "Einmal eintragen. Besucher filtern nach Monat, ausverkaufte Shows werden grau, vergangene verschwinden von selbst, alles andere führt direkt zu den Tickets."
         },
         {
           "title": "Ein Tipp zu jedem Dienst",
@@ -1628,9 +1631,18 @@
       "platform": "Plattform",
       "addProfile": "Profil hinzufügen",
       "photos": "Fotos",
-      "photosHint": "Bis zu 24 Fotos, als wischbare Reihe.",
+      "photosHint": "Bis zu {max} Fotos. Deine Vorlage zeigt sie als Reihe oder Raster.",
       "photoN": "Foto {n}",
-      "addPhoto": "Foto hinzufügen",
+      "addPhotos": "Fotos hinzufügen",
+      "photoCount": "{count} von {max} Fotos",
+      "photosProgress": "{done} von {total, plural, one {# Foto} other {# Fotos}} bereit. Speichern geht, sobald alle fertig sind.",
+      "photosAdded": "{count, plural, one {# Foto hinzugefügt} other {# Fotos hinzugefügt}}",
+      "photosSkipped": "{skipped, plural, one {# Foto passte nicht mehr in die Galerie} other {# Fotos passten nicht mehr in die Galerie}} (höchstens {max}).",
+      "photosFailed": "{count, plural, one {Ein Foto ließ sich nicht hinzufügen} other {# Fotos ließen sich nicht hinzufügen}}. Versuch es noch einmal.",
+      "photosFull": "Die Galerie ist voll. Für mehr Fotos leg eine zweite Galerie an.",
+      "photosNoAlt": "{count, plural, one {Einem Foto fehlt noch die Beschreibung: Screenreader überspringen es.} other {# Fotos fehlt noch die Beschreibung: Screenreader überspringen sie.}}",
+      "describePhotos": "Beschreibungen ergänzen",
+      "photoNoAlt": "Ohne Beschreibung",
       "videoUrl": "Video-Link",
       "videoUrlHint": "YouTube, Vimeo, TikTok oder Instagram. Lädt erst nach einem Tipp (vorher kein Tracking).",
       "poster": "Titelbild",
@@ -1653,6 +1665,23 @@
       "eventsTitleHint": "Leer zeigt „Shows & Tickets“.",
       "showN": "Show {n}",
       "addShow": "Show hinzufügen",
+      "shows": "Shows",
+      "showCount": "{count} von {max} Shows",
+      "showsFull": "Mehr Shows passen nicht in diesen Block. Für weitere Termine leg einen zweiten Events-Block an.",
+      "showNoDate": "Noch ohne Datum",
+      "showProblem": "{missing, select, date {Datum fehlt} city {Stadt fehlt} both {Datum und Stadt fehlen} other {Bitte prüfen}}",
+      "sortByDate": "Nach Datum sortieren",
+      "showsSorted": "Nach Datum sortiert.",
+      "showPast": "Vorbei",
+      "pastShowsNote": "Eine Show ist vorbei, sobald ihr Tag überall auf der Welt zu Ende ist. Dann verschwindet sie von selbst von deiner Seite. Hier bleibt sie gespeichert, damit du sie wiederverwenden kannst.",
+      "allShowsPastNote": "Alle Shows sind vorbei, deshalb steht dieser Block gerade nicht auf deiner Seite. Füg eine neue Show hinzu oder kopier eine vergangene und gib ihr ein neues Datum und einen Ticketlink, dann ist er wieder da.",
+      "removePastShows": "{count, plural, one {Vergangene Show entfernen} other {# vergangene Shows entfernen}}",
+      "pastShowsRemoved": "{count, plural, one {Eine vergangene Show entfernt.} other {# vergangene Shows entfernt.}}",
+      "reuseShow": "Als neue Show kopieren",
+      "reuseShowFor": "Als neue Show kopieren: {name}",
+      "datePast": "Dieses Datum ist vorbei. Die Show erscheint nicht auf deiner Seite.",
+      "dateLeavesAt": "{day, select, tomorrow {Verschwindet morgen um {time} von deiner Seite, wenn ihr Tag überall auf der Welt vorbei ist.} other {Verschwindet heute um {time} von deiner Seite, wenn ihr Tag überall auf der Welt vorbei ist.}}",
+      "savedAllPast": "Alle Shows sind vorbei, deshalb steht der Block gerade nicht auf deiner Seite.",
       "date": "Datum",
       "time": "Uhrzeit",
       "showName": "Name der Show (optional)",
@@ -1793,7 +1822,7 @@
         "divider": "Eine ruhige Linie zwischen Teilen deiner Seite.",
         "socials": "Deine Profile als Icons unter deinem Namen.",
         "image": "Ein Foto, auf Wunsch verlinkt.",
-        "gallery": "Mehrere Fotos in einer wischbaren Reihe.",
+        "gallery": "Mehrere Fotos, als Reihe oder Raster.",
         "video": "Ein Video, das direkt auf deiner Seite läuft.",
         "shorts": "Hochformat-Clips in einer Reihe.",
         "music": "Ein Release mit allen Streaming-Plattformen.",
@@ -1885,7 +1914,10 @@
       "asProject": "Als Projekt hinzufügen",
       "photosAsGallery": "Als Galerie",
       "photosAsProject": "Als Projekt",
+      "photosProgress": "{done} von {total, plural, one {# Foto} other {# Fotos}} bereit",
+      "photosCapped": "{kept} von {picked} Fotos {kept, plural, one {ist} other {sind}} in der Galerie. Eine Galerie fasst {max}.",
       "ticketNotice": "{count, plural, one {Ein Ticket-Link sagt nicht, wann und wo. Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite.} other {Ticket-Links sagen nicht, wann und wo. Trag für jeden Termin Datum und Stadt ein, dann erscheinen sie auf deiner Seite.}}",
+      "ticketsCapped": "Die ersten {max} Ticket-Links sind übernommen; für weitere leg einen zweiten Events-Block an.",
       "work": {
         "title": "Projekt aus einem Link",
         "lead": "Füg den Link zu deiner Arbeit ein. Was der Link verrät, tragen wir ein; den Rest ergänzt du.",
@@ -3813,6 +3845,15 @@
       },
       "homePaused": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto.",
       "ownPagePaused": "Pausiert: Besucher sehen nur deinen Namen und dein Foto."
+    },
+    "limits": {
+      "galleryTooMany": "Eine Galerie fasst höchstens {max} Fotos. Entferne einige oder verteil sie auf eine zweite Galerie.",
+      "eventsTooMany": "Ein Events-Block fasst höchstens {max} Shows. Entferne vergangene oder leg einen zweiten Block an."
+    },
+    "shows": {
+      "showsPast": "{count, plural, one {# Show vorbei} other {# Shows vorbei}}",
+      "showsAllPast": "Alle Shows vorbei",
+      "headerShowsPast": "Nicht auf der Seite: alle Shows vorbei"
     },
     "publishing": {
       "button": "Veröffentlichen",
@@ -6058,6 +6099,13 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
+        "pastEvents": {
+          "title": "Vergangene Termine verschwinden von selbst",
+          "items": [
+            "Ein Termin bleibt auf deiner Seite, bis sein Tag überall auf der Welt zu Ende ist, und verschwindet dann von selbst.",
+            "Unter „Seite“ sind vergangene Shows markiert; du entfernst sie mit einem Tipp oder kopierst eine als neue Show."
+          ]
+        },
         "statistics": {
           "title": "Analytics ohne Cookies",
           "items": [
@@ -6252,8 +6300,9 @@
         "body": [
           "Tipp auf „Hinzufügen“ und füg einen Link ein. Linkyo erkennt Links von Spotify, YouTube, TikTok, Instagram und vielen weiteren Diensten und macht daraus den passenden Block. Mehrere Links auf einmal gehen auch.",
           "Oder wähl einen Block aus der Liste: von Link, Text und Bild über Video, Musik und Events bis zu Produkt, Projekt und Kontakt & Anfrage.",
-          "Fotos lädst du als JPG, PNG oder WebP bis 25 MB hoch. Ein Foto wird ein Bild; bei mehreren fragt Linkyo zuerst, ob sie eine Galerie oder ein Projekt werden sollen.",
-          "Ein Ticket-Link sagt nicht, wann und wo: Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite.",
+          "Fotos lädst du als JPG, PNG oder WebP bis 25 MB hoch. Ein Foto wird ein Bild; bei mehreren fragt Linkyo zuerst, ob sie eine Galerie oder ein Projekt werden sollen. Eine Galerie fasst bis zu {galleryPhotos} Fotos.",
+          "Ein Ticket-Link sagt nicht, wann und wo: Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite. Ein Events-Block fasst bis zu {eventDates} Termine; deine Seite zeigt die ersten {datesShown}, alle weiteren nach einem Tipp.",
+          "Vergangene Termine räumt Linkyo für dich weg: Ein Termin bleibt auf deiner Seite, bis sein Tag überall auf der Welt zu Ende ist, in Mitteleuropa also bis 13 Uhr am Tag danach (im Sommer bis 14 Uhr). Unter „Seite“ bleibt er gespeichert und als „Vorbei“ markiert, damit du ihn entfernen oder als neue Show kopieren kannst.",
           "Unter „Seite“ ordnest, bearbeitest und löschst du deine Blöcke. Eine Änderung nimmst du mit „Rückgängig“ zurück."
         ]
       },

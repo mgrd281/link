@@ -2,6 +2,7 @@
 
 import type { Block, BlockType } from "@linkyo/blocks";
 import { detectLink, detectMany } from "@linkyo/blocks/detect";
+import { upcomingShows } from "@linkyo/blocks/events";
 import { formatYears } from "@linkyo/blocks/project";
 import { toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
@@ -210,15 +211,20 @@ export function useFileDrop(onFiles: (files: File[]) => void) {
 const list = (items: string[], max = 3): string =>
   items.length > max ? `${items.slice(0, max).join(", ")} +${items.length - max}` : items.join(", ");
 
-/** One-line summary for editor rows (language-neutral: URLs, names, places). */
-export function blockSummary(block: Block, platformLabel: (platform: string) => string): string {
+/**
+ * One-line summary for editor rows (language-neutral: URLs, names, places). Events name the cities of their upcoming
+ * shows at `now` (ADR 0097; default: the current time), or every city when none is upcoming, so a row never goes blank.
+ */
+export function blockSummary(block: Block, platformLabel: (platform: string) => string, now: Date = new Date()): string {
   switch (block.type) {
     case "socials":
       return list(block.items.map((item) => platformLabel(item.platform)));
     case "music":
       return `${block.artist} · ${list(block.links.map((link) => platformLabel(link.platform)), 2)}`;
-    case "events":
-      return list(block.items.map((item) => item.city));
+    case "events": {
+      const upcoming = upcomingShows(block.items, now);
+      return list((upcoming.length > 0 ? upcoming : block.items).map((item) => item.city));
+    }
     case "shorts":
       return list(block.items.map((item) => item.title), 1);
     case "gallery":

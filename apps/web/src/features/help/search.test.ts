@@ -133,13 +133,21 @@ describe("help articles", () => {
     expect(articleKeys(teilen, 4, false).body).toEqual([body(0), body(1), body(2), body(3)]);
   });
 
-  it("names the numbers the code sets: address length, welcome steps, pictures per project, statistics ranges", () => {
+  it("names the numbers the code sets: address length, welcome steps, pictures per project, statistics ranges, block caps", () => {
     const find = (slug: string) => articlesIn("de").find((article) => article.slug === slug);
     expect(find("seitenadresse")?.body[0]).toContain(`${String(SITE_NUMBERS.min)} bis ${String(SITE_NUMBERS.max)} Zeichen`);
     expect(find("willkommen")?.summary).toContain(`${String(SITE_NUMBERS.steps)} kurze Schritte`);
     expect(find("willkommen")?.summary).toContain(`bei Portfolios ${String(SITE_NUMBERS.portfolioSteps)}`);
     expect(find("projekte")?.body[0]).toContain(`bis zu ${String(SITE_NUMBERS.pictures)} Bilder`);
     expect(find("statistik")?.body[0]).toContain(`${String(SITE_NUMBERS.week)}, ${String(SITE_NUMBERS.month)} oder ${String(SITE_NUMBERS.quarter)} Tage`);
+    // A gallery's and an events block's caps, and the dates a page shows before its fold (ADR 0096).
+    expect(find("bloecke")?.body[2]).toContain(`bis zu ${String(SITE_NUMBERS.galleryPhotos)} Fotos`);
+    expect(find("bloecke")?.body[3]).toContain(`bis zu ${String(SITE_NUMBERS.eventDates)} Termine`);
+    expect(find("bloecke")?.body[3]).toContain(`die ersten ${String(SITE_NUMBERS.datesShown)}`);
+    const ar = articlesIn("ar").find((article) => article.slug === "bloecke");
+    expect(ar?.body[2]).toContain(`${String(SITE_NUMBERS.galleryPhotos)} صورة`);
+    expect(ar?.body[3]).toContain(`${String(SITE_NUMBERS.eventDates)} موعد`);
+    expect(ar?.body[3]).toContain(`أول ${String(SITE_NUMBERS.datesShown)} مواعيد`);
   });
 });
 

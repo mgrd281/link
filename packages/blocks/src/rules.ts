@@ -77,6 +77,15 @@ export const PROJECT_SLUG_MAX = 48;
 export const MAX_PROJECTS = 24;
 /** A run of projects shows this many; the rest sits under "Show all projects". */
 export const FEATURED_PROJECTS = 6;
+
+// limits (ADR 0096): the caps of the two list blocks. The schema and every app place read them from here, never
+// from a literal of their own. Forward-only: lowering one would drop saved blocks from public pages, so it would
+// need a migration that trims them, and an ADR.
+/** Photos one gallery block holds (a cap of the block, the same for every plan; ADR 0096). */
+export const MAX_GALLERY_IMAGES = 50;
+/** Dates one events block holds (a cap of the block, the same for every plan; ADR 0096). */
+export const MAX_EVENT_DATES = 100;
+
 /**
  * Words a project address never takes: routes that exist or may come under a creator's name, and
  * words visitors could be misled by. `opengraph-image` must stay: it is a static sibling of the

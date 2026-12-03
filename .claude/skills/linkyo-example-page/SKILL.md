@@ -54,6 +54,14 @@ labelled "Example · {category}" and is `noindex`. See ADR 0019, 0021, 0022 and 
   alone; repository and package names on GitHub and npm too. Record queries, results and the decision
   in `features/examples/name-check.md`. A real public person with that name and profession means
   another name.
+- **Show dates roll** (ADR 0097): past shows leave every page, so fictional dates move forward at render
+  (`features/examples/rolling-dates.ts`): an example's events block by whole **weeks** (`previewPage(slug, locale,
+  now)` for `sample` previews, so weekdays stay true), the `/directions` sample by whole **months**
+  (`loadSamplePage(locale, direction?, now)`, so its month tabs stay). Real people's pages never roll. Author any
+  dates you like; never compute "today" in catalog data.
+- **No year, relative time, holiday or season** in an events title or a show name ("Tour 2027", "Next week",
+  "Christmas show", "Summer tour"): they stop being true as dates roll. `rolling-dates.test.ts` fails on them in de,
+  en and ar (the month-rolled sample also on a weekday).
 
 ## Portfolio examples (people who show work)
 

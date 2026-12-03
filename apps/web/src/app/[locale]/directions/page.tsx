@@ -11,6 +11,10 @@ import { DirectionRenderer } from "@/features/directions/direction-renderer";
 import { loadSamplePage } from "@/features/directions/load";
 import { directionTheme, DIRECTIONS, type DirectionId } from "@/features/directions/registry";
 
+// Rendered again at most every five minutes (as the example pages), so the sample's show dates roll and ended shows
+// leave without a deploy (ADR 0097).
+export const revalidate = 300;
+
 export async function generateMetadata({
   params,
 }: {
@@ -25,13 +29,16 @@ export async function generateMetadata({
 async function Snapshot({
   direction,
   locale,
+  now,
   template,
 }: {
   direction: DirectionId;
   locale: string;
+  /** The page's one instant: the sample's dates roll to it and the renderer trims to it (ADR 0097). */
+  now: Date;
   template?: CreatorTemplateId;
 }) {
-  const page = await loadSamplePage(locale, direction);
+  const page = await loadSamplePage(locale, direction, now);
   const config = template ? { template } : directionTheme[direction];
   const theme = resolveCreatorTheme(config, { rtlScript: locale === "ar" });
   return (
@@ -41,7 +48,7 @@ async function Snapshot({
       inert
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <DirectionRenderer direction={direction} page={page} theme={theme} preview />
+        <DirectionRenderer direction={direction} page={page} theme={theme} preview now={now} />
       </div>
       <div className="from-canvas absolute inset-x-0 bottom-0 h-24 bg-linear-to-t to-transparent" />
     </div>
@@ -67,6 +74,8 @@ export default async function DirectionsPage({ params }: { params: Promise<{ loc
   const t = await getTranslations("directions");
   const tTemplates = await getTranslations("templates");
   const earlier = DIRECTIONS.filter((direction) => direction !== "poster");
+  // One instant for every snapshot, so the sample's dates roll alike in all of them.
+  const now = new Date();
 
   return (
     <>
@@ -90,7 +99,7 @@ export default async function DirectionsPage({ params }: { params: Promise<{ loc
             <ul className="grid auto-cols-[44%] grid-flow-col gap-4 sm:auto-cols-[30%] lg:auto-cols-auto lg:grid-flow-row lg:grid-cols-5">
               {TEMPLATE_IDS.map((id) => (
                 <li key={id} className="grid content-start gap-2">
-                  <Snapshot direction="poster" locale={locale} template={id} />
+                  <Snapshot direction="poster" locale={locale} now={now} template={id} />
                   <p className="text-small font-semibold">{creatorTokens.templates[id].label}</p>
                   <p className="text-caption text-fg-secondary">{tTemplates(`${id}.description`)}</p>
                 </li>
@@ -122,7 +131,7 @@ export default async function DirectionsPage({ params }: { params: Promise<{ loc
           <ol className="grid gap-8 lg:grid-cols-3">
             {earlier.map((direction, index) => (
               <li key={direction} className="grid content-start gap-6">
-                <Snapshot direction={direction} locale={locale} />
+                <Snapshot direction={direction} locale={locale} now={now} />
                 <div className="grid gap-3">
                   <p className="text-caption text-fg-tertiary font-mono">0{index + 1}</p>
                   <h3 className="text-h2">{t(`${direction}.name`)}</h3>

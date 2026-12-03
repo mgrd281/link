@@ -6,7 +6,7 @@ import { Badge, Button, cn, Icon, IconButton, icons, Kbd, Logo, Menu, Switch, to
 import { ArrowDown, ArrowUp, Copy, Eye, GripVertical, Plus, Share2, Sparkles, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import type { KeyboardEvent } from "react";
+import { useMemo, type KeyboardEvent } from "react";
 
 import { copyText } from "@/lib/clipboard";
 
@@ -18,8 +18,15 @@ import { thumbSizes, useDashboard } from "../editor/use-dashboard";
 import { blockSummary } from "../editor/use-editor";
 import { platformName } from "../shared/creator-kit";
 
-/** Direction A — "Gallery" dashboard: airy three-pane editor, large cards, inline editing. */
-export function GalleryDashboard({ initial, profile, pageHref }: { initial: EditorDoc; profile: Page["profile"]; pageHref: string }) {
+/**
+ * Direction A — "Gallery" dashboard: airy three-pane editor, large cards, inline editing.
+ *
+ * `now`: the instant the route rendered with, as an ISO string (ADR 0097). The preview and the row summaries leave out
+ * the shows that ended by then, so the server's HTML and the browser's hydration agree; an open dashboard keeps it until
+ * reloaded (a prototype).
+ */
+export function GalleryDashboard({ initial, profile, pageHref, now }: { initial: EditorDoc; profile: Page["profile"]; pageHref: string; now: string }) {
+  const at = useMemo(() => new Date(now), [now]);
   const t = useTranslations("dashboard");
   const tTypes = useTranslations("dashboard.types");
   const { editor, doc, dispatch, add, addRef, focusAdd, dragging, previewOpen, setPreviewOpen, label, page, url } = useDashboard(initial, profile);
@@ -113,6 +120,7 @@ export function GalleryDashboard({ initial, profile, pageHref }: { initial: Edit
                   onDuplicate={() => dispatch({ type: "duplicate", id: block.id })}
                   onRemove={() => editor.remove(block)}
                   onMove={(delta) => editor.moveBy(block.id, delta)}
+                  now={at}
                 />
               )}
             </SortableBlocks>
@@ -127,6 +135,7 @@ export function GalleryDashboard({ initial, profile, pageHref }: { initial: Edit
         pageHref={pageHref}
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
+        now={at}
       />
       <DropOverlay visible={dragging} />
       <CommandPalette
@@ -172,6 +181,7 @@ function GalleryRow({
   onDuplicate,
   onRemove,
   onMove,
+  now,
 }: {
   block: Block;
   label: string;
@@ -183,6 +193,7 @@ function GalleryRow({
   onDuplicate: () => void;
   onRemove: () => void;
   onMove: (delta: number) => void;
+  now: Date;
 }) {
   const t = useTranslations("dashboard");
   const { rowRef, rowStyle, isDragging, handleProps, dndKeyDown } = useSortableRow(block.id);
@@ -194,7 +205,7 @@ function GalleryRow({
     }
   };
   const editable = "title" in block && typeof block.title === "string" && block.type !== "events" && block.type !== "shorts" && block.type !== "gallery" && block.type !== "live";
-  const subtitle = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]));
+  const subtitle = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]), now);
   return (
     <li
       ref={rowRef}

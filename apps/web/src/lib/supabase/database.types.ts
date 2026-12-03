@@ -1749,6 +1749,7 @@ export type Database = {
       berlin_today: { Args: Record<PropertyKey, never>; Returns: string };
       block_is_public: { Args: { at: string; block: Json }; Returns: boolean };
       block_label: { Args: { block: Json }; Returns: string };
+      block_turns_between: { Args: { block: Json; since: string; until: string }; Returns: boolean };
       cancellation_step_allowed: { Args: { current: string; next: string }; Returns: boolean };
       change_username: { Args: { candidate: string }; Returns: string };
       confirm_cancellation: {
@@ -1758,6 +1759,7 @@ export type Database = {
       customer_label: { Args: { customer: string }; Returns: string };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       email_identity: { Args: { address: string }; Returns: string };
+      event_day_end: { Args: { day: string }; Returns: string };
       form_suspect: { Args: { form: string; ip_hash: string; recipient: string }; Returns: boolean };
       grant_referral_rewards: { Args: { inviter: string }; Returns: undefined };
       has_permission: { Args: { wanted: string }; Returns: boolean };
@@ -1818,6 +1820,12 @@ export type Database = {
         Returns: string;
       };
       page_stats_salt: { Args: Record<PropertyKey, never>; Returns: Json };
+      pages_due_refresh: {
+        Args: { after?: string; since: string; until: string };
+        Returns: {
+          username: string;
+        }[];
+      };
       proposal_kit_complete: { Args: { extras: Json; story_paths: string[] }; Returns: boolean };
       public_page: { Args: { handle: string }; Returns: Json };
       publish_my_page: { Args: { expected: string }; Returns: Json };

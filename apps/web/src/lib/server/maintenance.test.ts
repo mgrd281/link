@@ -1,0 +1,79 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { maintenanceAllowed } from "./maintenance";
+
+/**
+ * maintenanceAllowed: a maintenance route runs only for a bearer token equal to MAINTENANCE_SECRET or
+ * CRON_SECRET, each counted only when it is set and not empty, read at call time.
+ */
+
+const call = (authorization?: string) =>
+  maintenanceAllowed(new Request("http://localhost/api/maintenance/refresh-pages", authorization === undefined ? {} : { headers: { authorization } }));
+
+const secrets = (maintenance: string | undefined, cron: string | undefined) => {
+  vi.stubEnv("MAINTENANCE_SECRET", maintenance);
+  vi.stubEnv("CRON_SECRET", cron);
+};
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("maintenanceAllowed", () => {
+  it("refuses a request without an Authorization header", () => {
+    secrets("maint-secret", "cron-secret");
+    expect(call()).toBe(false);
+  });
+
+  it("refuses a wrong token, another scheme and a token of another length", () => {
+    secrets("maint-secret", "cron-secret");
+    expect(call("Bearer wrong")).toBe(false);
+    expect(call("Bearer maint-secret-and-more")).toBe(false);
+    expect(call("Bearer cron-secre")).toBe(false);
+    expect(call("Basic maint-secret")).toBe(false);
+    expect(call("maint-secret")).toBe(false);
+    expect(call("Bearer maint-secret extra")).toBe(false);
+  });
+
+  it("refuses everything when no secret is configured, or the configured ones are empty", () => {
+    secrets(undefined, undefined);
+    expect(call("Bearer anything")).toBe(false);
+    secrets("", "");
+    expect(call("Bearer anything")).toBe(false);
+    expect(call("Bearer ")).toBe(false);
+    expect(call("Bearer")).toBe(false);
+  });
+
+  it("accepts either secret", () => {
+    secrets("maint-secret", "cron-secret");
+    expect(call("Bearer maint-secret")).toBe(true);
+    expect(call("Bearer cron-secret")).toBe(true);
+    // The scheme is case-insensitive (lib/server/user.ts `bearer`), as Vercel and curl send it.
+    expect(call("bearer cron-secret")).toBe(true);
+  });
+
+  it("lets a token pass only for a secret that is set", () => {
+    secrets("maint-secret", "");
+    expect(call("Bearer maint-secret")).toBe(true);
+    expect(call("Bearer cron-secret")).toBe(false);
+
+    secrets(undefined, "cron-secret");
+    expect(call("Bearer cron-secret")).toBe(true);
+    expect(call("Bearer maint-secret")).toBe(false);
+  });
+
+  it("accepts a CRON_SECRET equal to MAINTENANCE_SECRET", () => {
+    secrets("same-secret", "same-secret");
+    expect(call("Bearer same-secret")).toBe(true);
+    expect(call("Bearer other")).toBe(false);
+  });
+
+  it("reads the environment at call time", () => {
+    secrets(undefined, undefined);
+    expect(call("Bearer late-secret")).toBe(false);
+    secrets(undefined, "late-secret");
+    expect(call("Bearer late-secret")).toBe(true);
+    secrets(undefined, undefined);
+    expect(call("Bearer late-secret")).toBe(false);
+  });
+});

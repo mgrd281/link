@@ -126,7 +126,7 @@ export const CATALOG_B: Record<string, Page> = {
     },
     (h) => [
       h.socials("tiktok", "instagram", "youtube"),
-      h.events("„Ich mein ja nur“ – Tour 2027", [
+      h.events("„Ich mein ja nur“ – Tour", [
         { date: "2027-04-03", time: "20:00", name: "Ich mein ja nur", city: "Hamburg", venue: "Stadthalle", status: "soldout" },
         { date: "2027-04-10", time: "20:00", name: "Ich mein ja nur", city: "Köln", venue: "Stadthalle", status: "few" },
         { date: "2027-04-17", time: "20:00", name: "Ich mein ja nur", city: "Berlin", venue: "Stadthalle" },

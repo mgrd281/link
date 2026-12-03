@@ -1,4 +1,5 @@
-import { isBlockActive, type Block, type BlockOf, type Page } from "@linkyo/blocks";
+import type { Block, BlockOf, Page } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, Ticket } from "lucide-react";
@@ -23,10 +24,22 @@ const displayStyle = {
  * The creator's photo fills the screen, the name is set like a poster, the newest release and the
  * live status come first. On desktop the photo becomes an ambient, blurred backdrop.
  */
-export function StageRenderer({ page, theme, preview = false }: { page: Page; theme: ResolvedCreatorTheme; preview?: boolean }) {
+export function StageRenderer({
+  page,
+  theme,
+  preview = false,
+  now,
+}: {
+  page: Page;
+  theme: ResolvedCreatorTheme;
+  preview?: boolean;
+  /** The instant the page is drawn for (ADR 0097); default: the current time. */
+  now?: Date | undefined;
+}) {
   const t = useTranslations("creator");
   const { profile } = page;
-  const blocks = page.blocks.filter((block) => isBlockActive(block));
+  // Switched-on blocks inside their schedule, shows that have not ended (@linkyo/blocks/events).
+  const blocks = blocksShownNow(page.blocks, now ?? new Date());
   const socials = blocks.find((block): block is BlockOf<"socials"> => block.type === "socials");
   const isRtl = profile.locale === "ar";
   const hero = profile.hero ?? profile.avatar;
@@ -187,10 +200,10 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
         <section aria-label={block.title} className="grid min-w-0 grid-cols-1 gap-3">
           {block.title ? <Eyebrow>{block.title}</Eyebrow> : null}
           <ol className="grid gap-2">
-            {block.items.map((event) => {
+            {block.items.map((event, index) => {
               const soldOut = event.status === "soldout";
               return (
-                <li key={event.date + event.city}>
+                <li key={String(index)}>
                   <EventRow
                     href={soldOut ? null : event.url}
                     className={cn(
@@ -322,8 +335,8 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
     case "gallery":
       return (
         <ul className="-mx-creator-gutter flex snap-x gap-2 overflow-x-auto px-creator-gutter">
-          {block.images.map((image) => (
-            <li key={image.src} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-lg">
+          {block.images.map((image, index) => (
+            <li key={`${String(index)}:${image.src}`} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-lg">
               <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.half} />
             </li>
           ))}

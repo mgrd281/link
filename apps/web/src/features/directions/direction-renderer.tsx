@@ -16,6 +16,7 @@ export function DirectionRenderer({
   sizes,
   preview = false,
   dock,
+  now,
 }: {
   direction: DirectionId;
   page: Page;
@@ -24,15 +25,17 @@ export function DirectionRenderer({
   preview?: boolean;
   /** Poster only: the Linkyo bar that slides in on scroll. */
   dock?: ReactNode;
+  /** The instant the page is drawn for: shows that ended by then are left out (ADR 0097). Default: the current time. */
+  now?: Date | undefined;
 }) {
   switch (direction) {
     case "poster":
-      return <PosterRenderer page={page} theme={theme} preview={preview} dock={dock} />;
+      return <PosterRenderer page={page} theme={theme} preview={preview} dock={dock} now={now} />;
     case "gallery":
-      return <GalleryRenderer page={page} theme={theme} preview={preview} />;
+      return <GalleryRenderer page={page} theme={theme} preview={preview} now={now} />;
     case "stage":
-      return <StageRenderer page={page} theme={theme} preview={preview} />;
+      return <StageRenderer page={page} theme={theme} preview={preview} now={now} />;
     case "mosaic":
-      return <MosaicRenderer page={page} theme={theme} sizes={sizes} preview={preview} />;
+      return <MosaicRenderer page={page} theme={theme} sizes={sizes} preview={preview} now={now} />;
   }
 }

@@ -61,7 +61,8 @@ const musicSample = (locale: Locale): Page => {
 
 function fingerprint(page: Page, config: CreatorThemeConfig, locale: Locale, base: string): string {
   const theme = resolveCreatorTheme(config, { rtlScript: locale === "ar" });
-  return hash(html(createElement(PosterRenderer, { page, theme, projectBase: base }), locale));
+  // The golden's own instant (ADR 0097): the renderer leaves out the shows that ended by then, whatever day it runs.
+  return hash(html(createElement(PosterRenderer, { page, theme, projectBase: base, now: NOW }), locale));
 }
 
 function fingerprints(): Record<string, string> {

@@ -157,6 +157,8 @@ jobs:
           EMAIL_TRANSPORT: capture
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
           MAINTENANCE_SECRET: local-maint
+          # Vercel Cron's bearer for /api/maintenance/refresh-pages (ADR 0097); a dummy, like the one above.
+          CRON_SECRET: local-cron
           # SHA-256 of the local-only code "linkyo-team-local-e2e", never the demo code's: with Supabase on
           # the demo code must fail (public-page-app.spec.ts), and an unset hash fails closed.
           LINKYO_ADMIN_CODE_SHA256: 58ebb52192bc8c2c46eefe1977a34d0d0e79065d90214bd2328316fbf1a3a5d6
@@ -181,6 +183,8 @@ jobs:
           EMAIL_TRANSPORT: capture
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
           MAINTENANCE_SECRET: local-maint
+          # Vercel Cron's bearer for /api/maintenance/refresh-pages (ADR 0097); a dummy, like the one above.
+          CRON_SECRET: local-cron
           # SHA-256 of the local-only code "linkyo-team-local-e2e", never the demo code's: with Supabase on
           # the demo code must fail (public-page-app.spec.ts), and an unset hash fails closed.
           LINKYO_ADMIN_CODE_SHA256: 58ebb52192bc8c2c46eefe1977a34d0d0e79065d90214bd2328316fbf1a3a5d6

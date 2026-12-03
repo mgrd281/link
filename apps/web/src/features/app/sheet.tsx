@@ -221,8 +221,8 @@ export function Sheet({
   /**
    * The confirming action of the phone's navigation row ("Save", "Add"). A short `label` fits the row;
    * `ariaLabel` then keeps the full name ("Add to page"), so the visible word is part of it. `busy`: the action
-   * is on its way (a spinner); `disabled`: there is nothing to confirm. Either way the button stays focusable
-   * (`aria-disabled`, never `disabled`) and a tap does nothing.
+   * is on its way or waits (a publish, photos still being prepared; a spinner); `disabled`: there is nothing to
+   * confirm. Either way the button stays focusable (`aria-disabled`, never `disabled`) and a tap does nothing.
    */
   confirm?:
     | { label: string; ariaLabel?: string | undefined; onConfirm: () => void; busy?: boolean | undefined; disabled?: boolean | undefined }

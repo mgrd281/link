@@ -114,6 +114,35 @@ and motion as layout options).
   both shown. A page without an action must render byte for byte as before: no wrapper around the title, no sibling
   beside the section's children (it would shift React ids); run `markup-golden.test.ts`.
 
+## Long lists (ADR 0096)
+
+- A gallery holds up to 50 photos and an events block up to 100 dates (`MAX_GALLERY_IMAGES`, `MAX_EVENT_DATES` in
+  `@linkyo/blocks/rules`). A date list of 13 or more (`DATES_FOLD_FROM` in `poster/events-fold.ts`) shows its first 10
+  (`DATES_SHOWN`) and puts the rest in a native `<details>`: the `<summary>` has no role attribute (the page statistics
+  never count it), reads `creator.events.showAll` and carries the chevron with `motion-reduce:transition-none`. Its
+  words, classes (`poster/events-classes.ts`) and chevron are made on the server and handed to the events island, so
+  `/p` stays within its 35 KB. With month tabs only All folds, and a month shows whole; the dashboard's preview never
+  folds (`fold={!preview}`). A gallery never folds, and its pictures stay `loading="lazy"` without
+  `fetchpriority="high"`.
+- Keys in lists of pictures and dates are positional (`` `${index}:${src}` ``, `String(index)`): a page may repeat a
+  picture, or a date and a city (a matinee and an evening show). A new direction or template keeps that;
+  `poster/long-lists.test.ts` fails on a repeated key.
+- Look at both lists full on the sample: `/<locale>/directions/poster?page=long-lists&chrome=0`
+  (`poster/sample-long-lists.ts`); `e2e/long-lists-app.spec.ts` measures it.
+
+## Past shows (ADR 0097)
+
+- Every renderer (Poster, Gallery, Stage, Mosaic, and any new direction) reads its blocks through `blocksShownNow(page.blocks,
+  now)` from `@linkyo/blocks/events`, never `isBlockActive` alone and never a test of `item.date` of its own: a show
+  leaves 36 h after its date's UTC midnight, an events block with nothing upcoming is not drawn, and a section title
+  over nothing else goes with it unless it carries its own action.
+- The renderer takes an optional `now` (`PosterRenderer`, `DirectionRenderer`, `PreviewPane`). A route computes one
+  `now` and passes it to the sample loader (`loadSamplePage`, `previewPage`) and to the renderer, so rolled dates and
+  trimming agree; a server-rendered client component (the prototype dashboards) gets it as an ISO string prop.
+- Markup the tests read: the date chip is `<time dateTime="YYYY-MM-DD">`, and `EventTabs` wraps every branch (island,
+  plain list, the long-lists fold) in one `<div data-events="">`. `events-island.tsx` receives rows already trimmed;
+  keep the rule out of it (the `/p` budget).
+
 ## Steps
 
 1. Add the tokens. Run `pnpm --filter @linkyo/tokens build && pnpm --filter @linkyo/tokens test`.

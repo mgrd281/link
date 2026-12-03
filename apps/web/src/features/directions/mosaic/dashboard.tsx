@@ -26,8 +26,13 @@ const tileSpan: Record<TileSize, string> = { s: "col-span-1", w: "col-span-2", l
 /**
  * Direction C — "Mosaic" dashboard: direct manipulation. The center is the page's own grid as
  * editable tiles (drag to rearrange, pick to resize); the inspector edits the selected tile.
+ *
+ * `now`: the instant the route rendered with, as an ISO string (ADR 0097). The preview leaves out the shows that ended
+ * by then, so the server's HTML and the browser's hydration agree; an open dashboard keeps it until reloaded (a
+ * prototype).
  */
-export function MosaicDashboard({ initial, profile, pageHref }: { initial: EditorDoc; profile: Page["profile"]; pageHref: string }) {
+export function MosaicDashboard({ initial, profile, pageHref, now }: { initial: EditorDoc; profile: Page["profile"]; pageHref: string; now: string }) {
+  const at = useMemo(() => new Date(now), [now]);
   const t = useTranslations("dashboard");
   const tTypes = useTranslations("dashboard.types");
   const { editor, doc, dispatch, add, addRef, focusAdd, dragging, previewOpen, setPreviewOpen, label, page, url } = useDashboard(initial, profile);
@@ -185,6 +190,7 @@ export function MosaicDashboard({ initial, profile, pageHref }: { initial: Edito
         pageHref={pageHref}
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
+        now={at}
       />
       <DropOverlay visible={dragging} />
       <CommandPalette

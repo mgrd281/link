@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit` and `manual_publishing` are local only: they wait for the founder's go-ahead, in the go-live order below. |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events` and `manual_publishing` are local only: they wait for the founder's go-ahead, in the go-live order below. |
 | 4. Auth e-mails | **Blocked.** Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain**, which the founder has not chosen yet. |
 | 2. Keys into Vercel | **Not done, on purpose.** Connecting the project switches the live deployment from demo to real accounts; without working sign-in e-mails nobody could sign up. It waits for step 4. |
 | 5–6. First owner, deploy | Wait for step 2. |
@@ -78,7 +78,11 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
 13. `20261125100000_page_stats.sql` (cookie-free page statistics, ADR 0081);
 14. `20261128100000_reports.sql` (notice and action, ADR 0092) — local only;
 15. `20261201100000_media_kit.sql` (the media kit's privacy and moderation, ADR 0095) — local only;
-16. `20261204100000_manual_publishing.sql` (the published copy, `site_releases`, ADR 0098) — local only.
+16. `20261203100000_past_events.sql` (what the daily refresh needs, ADR 0097: `event_day_end`,
+    `block_turns_between`, `pages_due_refresh`; three functions, no table, `public_page()` unchanged) — local only.
+    Rollback: drop the three functions;
+17. `20261204100000_manual_publishing.sql` (the published copy, `site_releases`, ADR 0098; it replaces
+    `pages_due_refresh` so the daily refresh reads the published copy) — local only.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -98,8 +102,8 @@ check fails stops the order.
 | 0 | Confirm what the project has | one marker per applied migration, e.g. `select to_regclass('public.page_stats') is not null;` for `page_stats` |
 | 1 | `20261128100000_reports.sql` | `select to_regclass('public.moderation_decisions') is not null;` |
 | 2 | `20261201100000_media_kit.sql` | `select prosrc like '%{profile,mediaKit}%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
-| 3 | Any other wave-1 migration named before the next one, in name order | the marker its ADR names |
-| 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1 and 2 | `select to_regclass('public.site_releases') is not null;` and `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
+| 3 | `20261203100000_past_events.sql` ([ADR 0097](DECISIONS/0097-past-events.md)) | `select to_regprocedure('public.pages_due_refresh(timestamptz,timestamptz,text)') is not null;` |
+| 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1, 2 and 3 | `select to_regclass('public.site_releases') is not null;` and `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
 | 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
@@ -153,6 +157,36 @@ unless `MAINTENANCE_SECRET` is set (server only, a long random value) and the re
 `Authorization: Bearer <MAINTENANCE_SECRET>`. Phase 1 has no scheduler for it: at go-live, add a
 daily Vercel Cron that calls it with the secret. Deleting an account removes its three folders at
 once and queues only what failed.
+
+### Daily refresh of creator pages (Vercel Cron)
+
+Past shows leave a creator page by themselves once their day is over everywhere on Earth, 36 hours
+after the date's UTC midnight ([ADR 0097](DECISIONS/0097-past-events.md)). The page applies the rule
+whenever it is rendered; a cached copy rendered before a show ended is served once more to the first
+visitor after it went stale. A daily job closes that gap:
+
+- **Route:** `/api/maintenance/refresh-pages` (GET for Vercel Cron, POST by hand). It drops the
+  cached example pages and `/directions` routes, then asks `pages_due_refresh(since, until, after)`
+  for the pages whose show ended or whose block schedule turned in the last 26 hours (1000 names at
+  a time, within 45 seconds) and drops one `/u/<name>` per page. Answer `200 { ok, pages, capped }`;
+  a database without the function answers 200 with `creators: "skipped"`.
+- **Schedule:** `apps/web/vercel.json` → `"crons": [{ "path": "/api/maintenance/refresh-pages",
+  "schedule": "1 12 * * *" }]`, daily at 12:01 UTC, right after every show of the day before has
+  ended. Only production deployments run crons; previews never do.
+- **Secret:** `CRON_SECRET` in the Vercel project (Production; server only, a long random value, it
+  may equal `MAINTENANCE_SECRET`). Vercel Cron sends it as `Authorization: Bearer <CRON_SECRET>`; a
+  manual call may use either secret. Without `CRON_SECRET` the scheduled Vercel call answers 404
+  and the daily refresh does not run; a manual call with `MAINTENANCE_SECRET` still works. Pages
+  stay correct after their next re-render (60 s on `/u`) either way. Nothing in this repository
+  sets it on Vercel.
+- **The Hobby cron rule:** the Vercel plan is treated as **Hobby** until the founder confirms Pro
+  (`PLAN = "hobby"` in `apps/web/src/lib/server/vercel-crons.test.ts`). On Hobby every `crons`
+  entry must run at most once a day, or Vercel fails the whole **deployment**, not only the job;
+  Hobby may also run a daily job at any minute of its hour. The test keeps every entry daily at
+  most, on a GET route that accepts `CRON_SECRET`. Anything more frequent goes through pg_cron, or
+  waits for Pro.
+- **Needs:** migration 16 (`20261203100000_past_events.sql`) on the hosted project, else the
+  creator part is skipped and only examples and `/directions` refresh.
 
 ### Other settings
 

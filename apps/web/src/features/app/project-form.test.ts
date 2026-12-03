@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push: () => undefined }), usePathname: () => "/" }));
 
-import { projectPictureLimit, workImageKind, type PreparedImage } from "./images";
+import { batchProblem, ImageError, prepareAll, projectPictureLimit, workImageKind, type PreparedImage } from "./images";
 import {
   addPictures,
   changeSlug,
@@ -19,6 +19,7 @@ import {
   takenAddresses,
   waitingPictures,
   withFocal,
+  withPicture,
   withTitle,
 } from "./project-form";
 
@@ -173,6 +174,59 @@ describe("pictures", () => {
     expect(made.visible).toBe(true);
     const described = { ...made, pictures: (made.pictures ?? []).map((picture, i) => (i === 0 ? { ...picture, image: { ...picture.image, alt: "Kran im Nebel" } } : { ...picture, decorative: true })) };
     expect(waitingPictures(described)).toBe(0);
+  });
+});
+
+describe("adding many pictures (ADR 0096)", () => {
+  /** A promise the test settles by hand, so pictures can be ready in any order. */
+  const later = () => {
+    let resolve!: (image: PreparedImage) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<PreparedImage>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    return { promise, resolve, reject };
+  };
+  const flush = () => new Promise<void>((done) => setTimeout(done, 0));
+  const file = (name: string) => new File(["jpeg"], name, { type: "image/jpeg" });
+
+  it("puts one picture on the project as it is now, while it has room", () => {
+    const [one] = prepared(1);
+    if (!one) throw new Error("no picture");
+    const next = withPicture(project({ pictures: [] }), one, false);
+    expect(next?.pictures).toEqual([{ image: { src: one.src, alt: "", tone: "dark", w: 1080, h: 720 } }]);
+    expect(withPicture(addPictures(project(), prepared(6), false), one, false)).toBeNull();
+  });
+
+  it("lands each picture on the latest draft in the picked order, keeps what changed meanwhile and the stored ones when one fails", async () => {
+    // The form's latest draft: the batch reads it for each picture, and the owner changes it in between.
+    let latest = project({ title: "Hafen", pictures: prepared(2).map((image) => ({ image: { src: image.src, alt: "", w: 1, h: 1 } })) });
+    const pending = Array.from({ length: 4 }, later);
+    const picked = ["a", "b", "c", "d"].map((name) => file(`${name}.jpg`));
+    const running = prepareAll(picked, workImageKind(false), null, {
+      prepare: (picture) => pending[picked.indexOf(picture)]?.promise ?? Promise.reject(new Error("unknown")),
+      onImage: (image) => {
+        latest = withPicture(latest, image, false) ?? latest;
+      },
+    });
+    await flush();
+    // Ready out of order: the second waits for the first.
+    pending[1]?.resolve({ src: "b", tone: "light", width: 800, height: 600 });
+    await flush();
+    expect(latest.pictures).toHaveLength(2);
+    pending[0]?.resolve({ src: "a", tone: "light", width: 800, height: 600 });
+    await flush();
+    // The owner describes the first new picture while the rest are on their way: it stays described.
+    latest = { ...latest, pictures: (latest.pictures ?? []).map((picture) => (picture.image.src === "a" ? { ...picture, image: { ...picture.image, alt: "Kran" } } : picture)) };
+    pending[2]?.reject(new ImageError("type"));
+    pending[3]?.resolve({ src: "d", tone: "light", width: 800, height: 600 });
+    const result = await running;
+    expect((latest.pictures ?? []).map((picture) => picture.image.src).slice(2)).toEqual(["a", "b", "d"]);
+    expect(latest.pictures?.find((picture) => picture.image.src === "a")?.image.alt).toBe("Kran");
+    expect(latest.title).toBe("Hafen");
+    // The form says that one failed; the three stored are in.
+    expect(batchProblem(result)).toEqual({ failed: 1 });
   });
 });
 

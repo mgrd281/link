@@ -94,13 +94,17 @@ export default async function CreatorRoute({ params }: Props) {
       </>
     );
   }
+  // One instant per render (ADR 0097): the documents are dated by it and the renderer leaves out the shows that ended
+  // by then. The cached read (loadPublicPage) trimmed with its own instant; trimming again is idempotent, so a copy
+  // read a moment earlier never shows a show that has ended since.
+  const now = new Date();
   // An application page (Laufbahn) offers its Lebenslauf and Anschreiben as PDFs at /<username>/cv and
   // /<username>/letter (features/documents): their addresses, page counts and miniatures.
   const { username: name } = page.profile;
   const documents = await documentsView(page, {
     base: `/${name}`,
     signposted: theme.layout.headings === "signpost",
-    now: new Date(),
+    now,
     asOf: found.updatedAt,
     publicAddress: pageAddress(name),
   });
@@ -112,6 +116,7 @@ export default async function CreatorRoute({ params }: Props) {
       <PosterRenderer
         page={page}
         theme={theme}
+        now={now}
         // Cards of projects with a page of their own lead to /<username>/<slug>.
         projectBase={`/${page.profile.username}`}
         documents={documents}

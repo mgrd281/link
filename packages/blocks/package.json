@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./ai-plan": "./src/ai-plan.ts",
     "./detect": "./src/detect.ts",
+    "./events": "./src/events.ts",
     "./kinds": "./src/kinds.ts",
     "./media-kit": "./src/media-kit.ts",
     "./project": "./src/project.ts",
