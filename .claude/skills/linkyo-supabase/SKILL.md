@@ -158,6 +158,9 @@ them the demo store runs. Both must keep working (ADR 0030).
   Berlin day and `g.day at time zone 'Europe/Berlin'` the instant it starts (23:00 or 22:00 UTC the evening before).
   Guard a cast with a regex and `pg_input_is_valid`, not an exception block (a subtransaction per call), and run the
   pgTAP cases under two session zones (`set_config('timezone', …, true)`, UTC and America/Los_Angeles).
+  `pg_input_is_valid` is new in **Postgres 16**: a migration that uses it refuses older servers in its precondition
+  block (`to_regprocedure('pg_catalog.pg_input_is_valid(text, text)') is null` → raise), since a plpgsql body is
+  resolved only when it first runs and would otherwise fail every call later (ADR 0099).
 
 ## Workflow
 

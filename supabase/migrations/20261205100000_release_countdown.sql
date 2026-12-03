@@ -20,8 +20,8 @@
 -- see, and the words are drawn by the renderer. No table, no column, no RLS policy, no trigger, no grant to a client
 -- role. Nothing calls these functions on a page view.
 -- Go-live: needed only for the refresh job; pages stay correct without it (a quiet page may show its previous count
--- once, to its first visitor after midnight). It needs 20261203100000_past_events.sql first (the first statement
--- refuses to run without block_turns_between and pages_due_refresh) and comes after
+-- once, to its first visitor after midnight). It needs 20261203100000_past_events.sql first and Postgres 16 or later
+-- (the first statement refuses to run without block_turns_between, pages_due_refresh or pg_input_is_valid) and comes after
 -- 20261204100000_manual_publishing.sql in file order. Never apply it to the hosted project without the founder's
 -- go-ahead.
 -- Tests: supabase/tests/release_countdown.test.sql (past_events.test.sql and manual_publishing.test.sql unchanged);
@@ -33,11 +33,17 @@
 -- Nothing else depends on this file.
 
 -- ── What this migration builds on ───────────────────────────────────────────────────────────
+-- Also Postgres 16 or later: release_turns_between guards its cast with pg_input_is_valid (new in 16). A plpgsql body
+-- is resolved only when it first runs, so without this check an older server would take the migration and then fail
+-- every daily refresh (block_turns_between asks it for every block), past shows and schedules included.
 do $$
 begin
   if to_regprocedure('public.block_turns_between(jsonb, timestamptz, timestamptz)') is null
     or to_regprocedure('public.pages_due_refresh(timestamptz, timestamptz, text)') is null then
     raise exception 'release_countdown needs 20261203100000_past_events.sql first (public.block_turns_between or public.pages_due_refresh is missing)';
+  end if;
+  if to_regprocedure('pg_catalog.pg_input_is_valid(text, text)') is null then
+    raise exception 'release_countdown needs Postgres 16 or later (pg_catalog.pg_input_is_valid is missing; this server is %)', current_setting('server_version');
   end if;
 end;
 $$;

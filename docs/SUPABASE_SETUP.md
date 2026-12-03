@@ -85,7 +85,8 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `pages_due_refresh` so the daily refresh reads the published copy) — local only;
 18. `20261205100000_release_countdown.sql` (a release's day turns for the daily refresh, ADR 0099: the new
     `release_turns_between`, and `block_turns_between` replaced by past events' body plus one call of it; no table,
-    `public_page()` and `pages_due_refresh()` unchanged) — local only. It refuses to run without migration 16.
+    `public_page()` and `pages_due_refresh()` unchanged) — local only. It refuses to run without migration 16 or on a
+    server older than Postgres 16.
     Rollback: create `block_turns_between` again as `20261203100000_past_events.sql` has it (same revoke), then
     `drop function public.release_turns_between(jsonb, timestamptz, timestamptz);`.
 
@@ -110,7 +111,7 @@ check fails stops the order.
 | 3 | `20261203100000_past_events.sql` ([ADR 0097](DECISIONS/0097-past-events.md)) | `select to_regprocedure('public.pages_due_refresh(timestamptz,timestamptz,text)') is not null;` |
 | 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1, 2 and 3 | `select to_regclass('public.site_releases') is not null;`, `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` and the same for `'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure` |
 | 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
-| 6 | `20261205100000_release_countdown.sql` ([ADR 0099](DECISIONS/0099-release-countdown.md)); it refuses to run before step 3, and it follows step 4 in name order | `select to_regprocedure('public.release_turns_between(jsonb,timestamptz,timestamptz)') is not null;` and `select prosrc like '%release_turns_between(%' from pg_proc where oid = 'public.block_turns_between(jsonb,timestamptz,timestamptz)'::regprocedure;` |
+| 6 | `20261205100000_release_countdown.sql` ([ADR 0099](DECISIONS/0099-release-countdown.md)); it refuses to run before step 3 or on a server older than Postgres 16 (its guard uses `pg_input_is_valid`), and it follows step 4 in name order | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regprocedure('public.release_turns_between(jsonb,timestamptz,timestamptz)') is not null;` and `select prosrc like '%release_turns_between(%' from pg_proc where oid = 'public.block_turns_between(jsonb,timestamptz,timestamptz)'::regprocedure;` |
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
@@ -181,9 +182,9 @@ visitor after it went stale. A daily job closes that gap:
   "schedule": "5 23 * * *" }]`:
   - `1 12 * * *`, daily at 12:01 UTC, right after every show of the day before has ended (ADR 0097);
   - `5 23 * * *`, daily at 23:05 UTC, the first run after midnight in Berlin in both seasons (00:05 in winter, 01:05
-    in summer), when a release's count turns ([ADR 0099](DECISIONS/0099-release-countdown.md)). Hobby may run it at
-    any minute up to 23:59 UTC, which is still after midnight in Berlin (23:00 UTC in winter, 22:00 UTC in summer); a
-    22:xx UTC time would run before it in winter.
+    in summer), when a release's count turns ([ADR 0099](DECISIONS/0099-release-countdown.md)). Hobby promises only
+    the hour, so it may run anywhere from 23:00 to 23:59 UTC; that is never before midnight in Berlin (23:00 UTC is
+    already midnight in winter, 22:00 UTC in summer). A 22:xx UTC time would run before it in winter.
 
   The path takes no query (`vercel-crons.test.ts` refuses one); entries are told apart by path and schedule. Only
   production deployments run crons; previews never do.

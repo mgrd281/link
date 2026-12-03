@@ -95,6 +95,18 @@ describe("a release's day turns in SQL mirror RELEASE_COUNT_MAX_DAYS (ADR 0099)"
     for (const day of ["2027-02-30", "Feb 5 2027", "2027-2-5", "", undefined]) expect(releaseDaysLeft(day), String(day)).toBeNull();
   });
 
+  it("refuses to install the guard on a Postgres without pg_input_is_valid (before 16), instead of failing every refresh later", () => {
+    // A plpgsql body is resolved only when it first runs: without this check an older server would take the migration,
+    // and then every block_turns_between call (the whole daily scan) would raise.
+    const { file } = newestDefinition("release_turns_between");
+    const sql = migrations.find((migration) => migration.file === file)?.sql ?? "";
+    const check = sql.search(/to_regprocedure\('pg_catalog\.pg_input_is_valid\(text, text\)'\) is null then\s+raise exception '[^']*Postgres 16/);
+    expect(check, `${file}: a precondition names pg_input_is_valid(text, text) and Postgres 16`).toBeGreaterThan(-1);
+    // In the precondition block, before anything is created.
+    expect(check, file).toBeGreaterThan(sql.search(/^do \$\$$/m));
+    expect(check, file).toBeLessThan(sql.search(defines("release_turns_between")));
+  });
+
   it("is asked by every block_turns_between, so a later replacement cannot drop releases", () => {
     const { file, body } = newestDefinition("block_turns_between");
     expect(body, file).toContain("public.release_turns_between(block, since, until)");
