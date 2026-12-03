@@ -573,6 +573,10 @@ base.describe("manual publishing on a phone (ADR 0098)", () => {
     await page.goto("/de/app");
     const intro = page.locator("section").filter({ has: page.getByRole("heading", { name: p.intro.title }) });
     await baseExpect(intro).toBeVisible();
+    // The placeholder card stands in while the offer's chunk loads, its buttons aria-disabled (and so not targets):
+    // probe the real one.
+    await baseExpect(intro.getByRole("button", { name: p.intro.on, exact: true })).not.toHaveAttribute("aria-disabled", "true");
+    await baseExpect(intro.getByRole("button", { name: p.intro.dismiss, exact: true })).not.toHaveAttribute("aria-disabled", "true");
     await intro.evaluate((element) => element.setAttribute("data-probe", ""));
     await expectBigTargets(page, "the offer", "[data-probe]", 2);
   });

@@ -394,7 +394,9 @@ export function SectionPanel({ pathname, pending, onNavigate, status }: NavProps
         </ul>
       </nav>
       <div className="px-2 pt-2 pb-3">
-        <div className="flex items-start gap-2 px-3 text-caption text-fg-tertiary">
+        {/* Wraps: a status that needs two lines ("Gespeichert, nicht veröffentlicht", ADR 0098) keeps its words
+            together and "Demo" goes under it, instead of between them. */}
+        <div className="flex flex-wrap items-start gap-x-2 gap-y-1 px-3 text-caption text-fg-tertiary">
           {status}
           {accountStore.demo ? <span className="shrink-0">· {t("demo")}</span> : null}
         </div>
