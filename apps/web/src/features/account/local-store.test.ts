@@ -548,6 +548,60 @@ describe("LocalAccountStore: the invite program (demo)", () => {
   });
 });
 
+describe("LocalAccountStore: connected artists (tour dates, ADR 0104)", () => {
+  const feed = { provider: "ticketmaster" as const, id: "sample-nachtfalter", name: "Nachtfalter", url: "https://example.com/artists/nachtfalter", connectedAt: "2026-12-03T10:00:00.000Z" };
+
+  it("keeps them with the account under the one storage key, lists them in the export and deletes them with it", async () => {
+    const storage = memory();
+    const store = new LocalAccountStore(() => storage);
+    expect(store.eventFeeds()).toEqual([]);
+    await withCode(store, signUp);
+    expect(store.eventFeeds()).toEqual([]);
+    store.setEventFeeds([feed]);
+    expect(store.eventFeeds()).toEqual([feed]);
+    // No second key: the store's own storage handling covers them.
+    expect([...storage.data.keys()]).toEqual([STORAGE_KEY]);
+    expect((JSON.parse(await store.exportData()) as { eventFeeds: unknown }).eventFeeds).toEqual([feed]);
+    await store.deleteAccount();
+    expect((JSON.parse(storage.data.get(STORAGE_KEY) ?? "{}") as { eventFeeds: unknown }).eventFeeds).toEqual({});
+    expect(store.eventFeeds()).toEqual([]);
+  });
+
+  it("keeps each account's own: another account in the same browser sees none of them", async () => {
+    const storage = memory();
+    const store = new LocalAccountStore(() => storage);
+    await withCode(store, signUp);
+    store.setEventFeeds([feed]);
+    store.logOut();
+    expect(store.eventFeeds()).toEqual([]);
+    store.setEventFeeds([feed]);
+    await withCode(store, { email: "ana@example.com", locale: "de", signUp: { username: "ana-lund" } });
+    expect(store.eventFeeds()).toEqual([]);
+    expect((JSON.parse(await store.exportData()) as { eventFeeds: unknown }).eventFeeds).toEqual([]);
+  });
+
+  it("leaves a storage that throws to the store's own handling: nothing thrown, nothing claimed", async () => {
+    const storage = memory();
+    const store = new LocalAccountStore(() => storage);
+    await withCode(store, signUp);
+    storage.full = true;
+    expect(() => store.setEventFeeds([feed])).not.toThrow();
+    expect(store.eventFeeds()).toEqual([]);
+    const broken = new LocalAccountStore(() => ({
+      getItem: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+      setItem: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+      removeItem: () => undefined,
+    }));
+    expect(broken.eventFeeds()).toEqual([]);
+    expect(() => broken.setEventFeeds([feed])).not.toThrow();
+    expect(new LocalAccountStore(() => null).eventFeeds()).toEqual([]);
+  });
+});
+
 describe("sixDigits", () => {
   it("is always six digits", () => {
     for (let i = 0; i < 200; i += 1) expect(sixDigits()).toMatch(/^\d{6}$/);

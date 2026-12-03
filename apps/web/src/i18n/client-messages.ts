@@ -47,6 +47,9 @@ export const SITE_EXCLUDES: readonly `!${string}`[] = [
   // `usePreviewLabel` in features/app/preview.tsx, reads it only under the dashboard's PublishingProvider
   // (SiteProvider), which the website never mounts; the website takes only PhoneFrame from that module.
   "!app.preview.labelManual",
+  // ticketmaster (ADR 0104): an events block with no show and no connected artist. Only the dashboard's events form
+  // says it (block-form's `err("items")`, after a save was tried); the playground's page of links never has one.
+  "!app.errors.eventsEmpty",
 ];
 
 /**

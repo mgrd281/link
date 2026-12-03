@@ -1559,7 +1559,8 @@
       "inviteMismatch": "This page was prepared for a different email. Use the email you gave the Linkyo team.",
       "reservedForCreator": "This address is reserved for a creator. Is it yours? Sign up with the email you gave us.",
       "githubUrl": "A link to a GitHub repository or a skill’s folder.",
-      "codeChars": "Only A–Z, 0–9, dashes and underscores, without spaces."
+      "codeChars": "Only A–Z, 0–9, dashes and underscores, without spaces.",
+      "eventsEmpty": "Add a show, or connect your tour dates above."
     },
     "added": {
       "one": "{type} added",

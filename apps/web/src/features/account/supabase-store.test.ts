@@ -2117,3 +2117,60 @@ describe("a build without manual publishing (NEXT_PUBLIC_MANUAL_PUBLISHING not s
     }
   });
 });
+
+describe("exportData: the account's connected artists (tour dates, ADR 0104)", () => {
+  interface Answer {
+    data: unknown;
+    error: { code: string; message: string } | null;
+  }
+  /** A read of a table the export lists, as PostgREST answers it: chained, then awaited. */
+  type ListQuery = Promise<Answer> & { select: (columns: string) => ListQuery; order: () => ListQuery; limit: () => ListQuery; maybeSingle: () => Promise<Answer> };
+
+  /** The store over `db`, with every table but the page's answered from `tables` (none: an empty list). */
+  async function exporting(db: FakeDb, tables: Record<string, Answer>) {
+    const asked: Record<string, string> = {};
+    const list = (table: string): ListQuery => {
+      const answer = tables[table] ?? { data: [], error: null };
+      const query: ListQuery = Object.assign(Promise.resolve(answer), {
+        select: (columns: string) => {
+          asked[table] = columns;
+          return query;
+        },
+        order: () => query,
+        limit: () => query,
+        maybeSingle: () => Promise.resolve({ data: null, error: null }),
+      });
+      return query;
+    };
+    const client = () => {
+      const base = db.client();
+      return { ...base, from: (table: string) => (table === "sites" || table === "profiles" ? base.from(table) : list(table)) };
+    };
+    const store = new SupabaseAccountStore(() => client() as never, () => Promise.resolve({ device: { type: "desktop", os: "", browser: "" }, deviceId: "dev_000000000000" }));
+    store.subscribe(() => undefined);
+    db.authListener?.("SIGNED_IN", { user: { id: ID, email: "mira@example.com" }, access_token: "token" });
+    await vi.advanceTimersByTimeAsync(0);
+    const exported = store.exportData();
+    await vi.advanceTimersByTimeAsync(0);
+    return { exported: JSON.parse(await exported) as { eventFeeds: unknown; site: unknown }, asked };
+  }
+
+  it("lists the connection (provider, artist, name, address, times) and never the provider's shows", async () => {
+    const db = new FakeDb();
+    const row = { provider: "ticketmaster", external_id: "K8vZ917abc", name: "Nachtfalter", url: "https://www.ticketmaster.de/artist/123456", created_at: "2026-12-01T09:00:00+00:00", synced_at: "2026-12-03T04:17:00+00:00" };
+    const { exported, asked } = await exporting(db, { event_feeds: { data: [row], error: null } });
+    expect(exported.eventFeeds).toEqual([
+      { provider: "ticketmaster", id: "K8vZ917abc", name: "Nachtfalter", url: "https://www.ticketmaster.de/artist/123456", createdAt: "2026-12-01T09:00:00+00:00", syncedAt: "2026-12-03T04:17:00+00:00" },
+    ]);
+    expect(asked.event_feeds).toBe("provider, external_id, name, url, created_at, synced_at");
+    expect(asked.event_feeds).not.toMatch(/items/);
+    expect(exported.site).toBeTruthy();
+  });
+
+  it("lists none while the hosted database has no such table yet, and the export still goes through", async () => {
+    const db = new FakeDb();
+    const { exported } = await exporting(db, { event_feeds: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.event_feeds' in the schema cache" } } });
+    expect(exported.eventFeeds).toEqual([]);
+    expect(exported.site).toBeTruthy();
+  });
+});

@@ -1,3 +1,5 @@
+import type { EventFeedProvider } from "@linkyo/blocks/rules";
+
 import { releaseCopy } from "@/features/publishing/release";
 import { emailIdentity, isReferralCode, newReferralCode, REFERRAL_RULES } from "@/features/referrals/rules";
 import type {
@@ -100,6 +102,18 @@ interface DemoVerification {
   declineReason?: DeclineReason | undefined;
 }
 
+/**
+ * An artist connected in the demo (ADR 0104): the connection only. Its shows come from the fictional sample provider
+ * (`features/app/event-feeds/sample.ts`), derived from the clock, so nothing else needs keeping.
+ */
+export interface DemoFeed {
+  provider: EventFeedProvider;
+  id: string;
+  name: string;
+  url: string | null;
+  connectedAt: string;
+}
+
 interface Db {
   version: 1;
   accounts: StoredAccount[];
@@ -113,6 +127,8 @@ interface Db {
   referrals?: DemoReferral[];
   rewards?: Record<string, Partial<Record<RewardKind, DemoReward>>>;
   verifications?: Record<string, DemoVerification[]>;
+  /** Each account's connected artists (tour dates, ADR 0104): the demo feed client reads and writes them here. */
+  eventFeeds?: Record<string, DemoFeed[]>;
 }
 
 const DAY = 86_400_000;
@@ -491,6 +507,26 @@ export class LocalAccountStore implements AccountStore {
     return written.ok ? { ok: true, publishedAt } : failed("serverError");
   }
 
+  // ── Tour dates (ADR 0104): the demo's connected artists, kept with the account under the same key ─────────
+
+  /** The signed-in account's connected artists (none when nobody is signed in or nothing can be read). */
+  eventFeeds(): DemoFeed[] {
+    const db = this.db();
+    const id = this.currentId(db);
+    return id ? [...(db.eventFeeds?.[id] ?? [])] : [];
+  }
+
+  /**
+   * Replaces the signed-in account's connected artists. Nothing is said back: like every write here it may not land
+   * (no storage, a full one), so the demo feed client reads the list again before it answers.
+   */
+  setEventFeeds(next: DemoFeed[]): void {
+    const db = this.db();
+    const id = this.currentId(db);
+    if (!id) return;
+    this.write({ ...db, eventFeeds: { ...db.eventFeeds, [id]: next } });
+  }
+
   exportData(): Promise<string> {
     return Promise.resolve(this.exportNow());
   }
@@ -499,8 +535,9 @@ export class LocalAccountStore implements AccountStore {
     const db = this.db();
     const account = db.accounts.find((candidate) => candidate.id === this.currentId(db));
     if (!account) return "{}";
-    // Everything kept about the account, its sign-in log, invite program and published copy (`site.release`)
-    // included (GDPR Art. 15 and 20). The people it invited appear without names: those are other people's data.
+    // Everything kept about the account, its sign-in log, invite program, published copy (`site.release`) and
+    // connected artists (ADR 0104) included (GDPR Art. 15 and 20). The people it invited appear without names:
+    // those are other people's data.
     const program = this.overviewOf(db, account.id);
     const referrals = program
       ? {
@@ -520,7 +557,14 @@ export class LocalAccountStore implements AccountStore {
         }
       : null;
     return JSON.stringify(
-      { exportedAt: now(), account: publicAccount(account), site: db.sites[account.id], signIns: db.logins?.[account.id] ?? [], referrals },
+      {
+        exportedAt: now(),
+        account: publicAccount(account),
+        site: db.sites[account.id],
+        signIns: db.logins?.[account.id] ?? [],
+        referrals,
+        eventFeeds: db.eventFeeds?.[account.id] ?? [],
+      },
       null,
       2,
     );
@@ -545,6 +589,7 @@ export class LocalAccountStore implements AccountStore {
         referrals,
         rewards: without(db.rewards),
         verifications: without(db.verifications),
+        eventFeeds: without(db.eventFeeds),
         session: null,
       }),
     );

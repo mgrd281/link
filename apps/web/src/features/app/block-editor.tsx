@@ -19,8 +19,11 @@ export interface BlockEditor<S extends Block | null> {
   /** Problems found by the last save, kept up to date while they are fixed; null before a first save. */
   errors: FieldErrors | null;
   change: (next: Block) => void;
-  /** Adds or updates the block; false (and the errors show) when it cannot be saved yet. */
-  save: () => boolean;
+  /**
+   * Adds or updates the block; false (and the errors show) when it cannot be saved yet. `next` is what is saved in
+   * place of the draft when the sheet's rules made something of it (an events block's blank rows left out, ADR 0104).
+   */
+  save: (next?: Block) => boolean;
   /** Something was changed: leaving would lose it. */
   dirty: boolean;
   failedSaves: number;
@@ -76,16 +79,17 @@ export function useBlockEditor<S extends Block | null>({ source, creating, index
       }));
       setDraft(next);
     },
-    save: () => {
+    save: (next) => {
       // Photos still on their way: Save waits for them (the button says so), and so does Enter in a field.
       if (!draft || busy) return false;
-      const problems = validateBlock(draft);
+      const block = next ?? draft;
+      const problems = validateBlock(block);
       if (problems) {
         setState((current) => ({ ...current, errors: problems, failedSaves: current.failedSaves + 1 }));
         return false;
       }
-      if (creating) dispatch({ type: "add", block: draft, ...(index !== undefined ? { index } : {}) });
-      else if (draft !== source) dispatch({ type: "update", id: draft.id, patch: draft });
+      if (creating) dispatch({ type: "add", block, ...(index !== undefined ? { index } : {}) });
+      else if (block !== source) dispatch({ type: "update", id: block.id, patch: block });
       return true;
     },
   };

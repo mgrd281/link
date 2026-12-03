@@ -1559,7 +1559,8 @@
       "inviteMismatch": "Diese Seite wurde für eine andere E-Mail vorbereitet. Nutze die E-Mail, die du dem Linkyo-Team gegeben hast.",
       "reservedForCreator": "Diese Adresse ist für einen Creator reserviert. Ist es deine? Registriere dich mit der E-Mail, die du uns gegeben hast.",
       "githubUrl": "Ein Link zu einem GitHub-Repository oder zum Ordner eines Skills.",
-      "codeChars": "Nur A–Z, 0–9, Binde- und Unterstriche, ohne Leerzeichen."
+      "codeChars": "Nur A–Z, 0–9, Binde- und Unterstriche, ohne Leerzeichen.",
+      "eventsEmpty": "Füg eine Show hinzu oder verbinde oben deine Tourdaten."
     },
     "added": {
       "one": "{type} hinzugefügt",

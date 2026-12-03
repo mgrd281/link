@@ -15,7 +15,8 @@ vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push
 
 import { showsFromTickets } from "@/features/directions/editor/state";
 
-import { photosBlock, photosKind, photosOutcome, photosTaken, sameProfile, socialProfile, ticketLine } from "./add-sheet";
+import { photosBlock, photosKind, photosOutcome, photosTaken, sameProfile, socialProfile, ticketDoor, ticketLine } from "./add-sheet";
+import { feedHint } from "./event-feeds/feed-hint";
 import { ImageError, prepareAll, type PreparedImage } from "./images";
 
 /** D-16: a pasted profile address can go to the Social icons row instead of becoming a plain link. */
@@ -183,6 +184,52 @@ describe("pasted ticket links", () => {
   it("say it in English and Arabic too, with the Arabic count noun", () => {
     expect(ticketLine(101, t(en))).toContain("The first 100 ticket links are in; for more, add a second events block.");
     expect(ticketLine(101, t(ar))).toContain("تمت إضافة أول 100 رابط تذاكر؛ وللمزيد أضف كتلة فعاليات ثانية.");
+  });
+});
+
+describe("ticketDoor: a pasted Ticketmaster artist link (ADR 0104)", () => {
+  const artist = "https://www.ticketmaster.de/artist/nachtfalter-tickets/123456";
+  const other = "https://www.ticketmaster.de/artist/mira-sonnfeld-tickets/654321";
+  const event1 = "https://www.ticketmaster.de/event/nachtfalter-kassel-tickets/1A2B3C";
+  const event2 = "https://www.eventim.de/event/nachtfalter-leipzig/987/";
+  const door = (...urls: string[]) => {
+    const tickets = detectMany(urls.join("\n")).filter((detection) => detection.type === "events");
+    return { tickets, ...ticketDoor(tickets) };
+  };
+  /** The rows, exactly as the paste made them before (one undated row per link). */
+  const rows = (urls: readonly string[]) => showsFromTickets(detectMany(urls.join("\n"))).items;
+
+  it("gives one artist link its row and a hint naming the artist", () => {
+    const { block, hint } = door(artist);
+    expect(block.items).toEqual(rows([artist]));
+    expect(hint).toEqual({ query: "nachtfalter", artistId: "123456", url: artist });
+    // The hint goes with this very block, never inside it.
+    expect(feedHint(block)).toEqual(hint);
+    expect(Object.keys(block).sort()).toEqual(["highlight", "id", "items", "type", "visible"]);
+  });
+
+  it("gives an artist link and two event links three rows and the artist's hint", () => {
+    const { block, hint } = door(event1, artist, event2);
+    expect(block.items).toEqual(rows([event1, artist, event2]));
+    expect(block.items).toHaveLength(3);
+    expect(hint).toMatchObject({ artistId: "123456", url: artist });
+    expect(feedHint(block)).toEqual(hint);
+  });
+
+  it("gives no hint for two artist links (no one artist) or none at all", () => {
+    for (const urls of [[artist, other], [event1, event2], [event1]]) {
+      const { block, hint } = door(...urls);
+      expect(hint).toBeNull();
+      expect(feedHint(block)).toBeUndefined();
+      expect(block.items).toEqual(rows(urls));
+    }
+  });
+
+  it("leaves the block exactly as showsFromTickets makes it", () => {
+    for (const urls of [[artist], [event1, artist, event2], [artist, other], [event2]]) {
+      const { tickets, block } = door(...urls);
+      expect({ ...block, id: "x" }).toEqual({ ...showsFromTickets(tickets), id: "x" });
+    }
   });
 });
 

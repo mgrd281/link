@@ -1,0 +1,188 @@
+import type { Block, Page } from "@linkyo/blocks";
+import type * as Feeds from "@linkyo/blocks/event-feeds";
+import { feedKey, type EventFeedProvider } from "@linkyo/blocks/rules";
+
+import { accountStore } from "@/features/account/store";
+import { FEED_STALE_DAYS, STALE_REFRESH_HOURS } from "@/features/event-feeds/limits";
+import type { FeedResult, FeedState } from "@/features/event-feeds/types";
+
+import type { FeedClient } from "./client";
+import type { DemoFeedStore } from "./demo-client";
+import type { EventFeedsValue } from "./feed-context";
+
+/**
+ * Tour dates in the dashboard (ADR 0104): what `EventFeedsProvider` loads once the feeds are wanted (the page names
+ * one, an events sheet opens, a preview asks), so the dashboard's first load carries only the provider. It reads the
+ * account's connected artists through the feed client (live: our routes; demo: the sample provider in the browser),
+ * keeps them, reads old ones again once, and merges them into the preview with the blocks package's merge, which the
+ * provider loads beside it and hands in. It never throws and never claims a change a client refused.
+ */
+
+/** The parts of the blocks package's merge the preview needs. */
+export type Merge = Pick<typeof Feeds, "withEventFeeds" | "withoutStoredSources">;
+
+const HOUR = 3_600_000;
+const age = (feed: FeedState, now: Date): number => (feed.syncedAt === null ? Infinity : now.getTime() - Date.parse(feed.syncedAt));
+
+/** A feed creator pages show: not gone, read within FEED_STALE_DAYS (as public_event_feeds hands them out). */
+export const shownFeed = (feed: FeedState, now: Date): boolean => feed.status !== "gone" && age(feed, now) <= FEED_STALE_DAYS * 24 * HOUR;
+
+/**
+ * The page as visitors see it, with the feeds merged in: stored sources dropped and each feed joined to its block,
+ * like the creator page (`toPublicPage`), and a block that names a feed but is left with no show taken out.
+ */
+export function mergedPreview(page: Page, feeds: readonly FeedState[], merge: Merge, now: Date): Page {
+  const merged = merge.withEventFeeds({ ...page, blocks: page.blocks.map(merge.withoutStoredSources) }, feeds.filter((feed) => shownFeed(feed, now)), now);
+  return { ...merged, blocks: merged.blocks.filter((block) => block.type !== "events" || block.feed === undefined || block.items.length > 0) };
+}
+
+/** The named feeds the dashboard reads again when it opens: older than STALE_REFRESH_HOURS (or never read), not gone. */
+export function staleFeeds(feeds: readonly FeedState[], blocks: readonly Block[], now: Date): FeedState[] {
+  const named = new Set(blocks.flatMap((block) => (block.type === "events" && block.feed ? [feedKey(block.feed)] : [])));
+  return feeds.filter((feed) => named.has(feedKey(feed)) && feed.status !== "gone" && age(feed, now) > STALE_REFRESH_HOURS * HOUR);
+}
+
+const upsert = (feeds: readonly FeedState[], feed: FeedState): FeedState[] =>
+  feeds.some((held) => feedKey(held) === feedKey(feed)) ? feeds.map((held) => (feedKey(held) === feedKey(feed) ? feed : held)) : [...feeds, feed];
+
+const isDemoStore = (store: object): store is DemoFeedStore => "eventFeeds" in store && "setEventFeeds" in store;
+
+/** The demo's client in a demo build, our routes' with real accounts; each in a chunk of its own. */
+async function loadClient(): Promise<FeedClient> {
+  if (accountStore.demo && isDemoStore(accountStore)) return (await import("./demo-client")).createDemoFeedClient(accountStore);
+  return (await import("./client")).createLiveFeedClient();
+}
+
+/** What the provider tells the engine whenever it changes. */
+export interface FeedView {
+  account: string;
+  blocks: readonly Block[];
+  /** The events block whose sheet is open, or null. */
+  sheet: string | null;
+  /** The feeds are wanted (`EventFeedsProvider`): only then are they read. */
+  wanted: boolean;
+}
+
+export interface FeedSnapshot {
+  value: EventFeedsValue;
+  /** The preview's merge, once the feeds are read. */
+  merge: ((page: Page) => Page) | null;
+}
+
+export interface FeedEngine {
+  subscribe: (listener: () => void) => () => void;
+  snapshot: () => FeedSnapshot;
+  see: (view: FeedView) => void;
+}
+
+/** Feeds refreshed on open in this tab, so each is read again at most once a session (account and feed). */
+const refreshedOnOpen = new Set<string>();
+
+export function createFeedEngine(merge: Merge, load: () => Promise<FeedClient> = loadClient, clock: () => Date = () => new Date()): FeedEngine {
+  const listeners = new Set<() => void>();
+  let client: Promise<FeedClient> | null = null;
+  const feeds = () => (client ??= load());
+  let view: FeedView | null = null;
+  let account: string | null = null;
+  let held: { available: boolean; feeds: FeedState[] } | null = null;
+  let loading = false;
+  // A failed read is tried again when an events sheet opens (not when one closes).
+  let failed: { sheet: string | null } | null = null;
+
+  /** Takes a feed a client answered with into the list, if it still belongs to the account shown. */
+  const keep = (owner: string | null, feed: FeedState) => {
+    if (owner !== account || !held) return;
+    held = { ...held, feeds: upsert(held.feeds, feed) };
+    publish();
+  };
+
+  const refresh: EventFeedsValue["refresh"] = async (provider: EventFeedProvider, id: string, reason) => {
+    const owner = account;
+    const result = await (await feeds()).sync(provider, id, reason);
+    if (result.ok) keep(owner, result.value.feed);
+    return result;
+  };
+
+  function build(): FeedSnapshot {
+    const list = held;
+    return {
+      value: {
+        available: list?.available ?? false,
+        loaded: list !== null,
+        sample: accountStore.demo,
+        feeds: list?.feeds ?? [],
+        feedFor: (ref) => list?.feeds.find((feed) => feed.provider === ref.provider && feed.id === ref.id),
+        lookup: async (query, provider) => (await feeds()).lookup(query, provider),
+        connect: async (provider, id) => {
+          const owner = account;
+          const result = await (await feeds()).connect(provider, id);
+          if (result.ok) keep(owner, result.value);
+          return result;
+        },
+        refresh,
+      },
+      merge: list ? (page) => mergedPreview(page, list.feeds, merge, clock()) : null,
+    };
+  }
+
+  let snapshot = build();
+  function publish() {
+    snapshot = build();
+    for (const listener of listeners) listener();
+  }
+
+  /** Feeds the page names and that were read long ago are read again once, quietly (a refusal changes nothing). */
+  function refreshStale() {
+    if (!held?.available || !view) return;
+    for (const feed of staleFeeds(held.feeds, view.blocks, clock())) {
+      const key = `${String(account)}:${feedKey(feed)}`;
+      if (refreshedOnOpen.has(key)) continue;
+      refreshedOnOpen.add(key);
+      void refresh(feed.provider, feed.id, "open");
+    }
+  }
+
+  function read(sheet: string | null) {
+    loading = true;
+    const owner = account;
+    void feeds()
+      .then((feedClient) => feedClient.list())
+      .catch((): FeedResult<never> => ({ ok: false, error: "failed" }))
+      .then((result) => {
+        if (owner !== account) return;
+        loading = false;
+        if (!result.ok) {
+          failed = { sheet };
+          return;
+        }
+        held = { available: result.value.available, feeds: result.value.feeds };
+        failed = null;
+        publish();
+        refreshStale();
+      });
+  }
+
+  return {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    snapshot: () => snapshot,
+    see: (next) => {
+      view = next;
+      // Another account (signed out and in): nothing of the last one is kept.
+      if (next.account !== account) {
+        account = next.account;
+        held = null;
+        loading = false;
+        failed = null;
+        publish();
+      }
+      const retry = failed === null || (next.sheet !== null && failed.sheet !== next.sheet);
+      if (next.wanted && !held && !loading && retry) read(next.sheet);
+      refreshStale();
+    },
+  };
+}
