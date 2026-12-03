@@ -324,6 +324,35 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   each folded row's toggle, and "Remove past shows" keeps the open show open, `removalOf` in `repeater-fold.ts`); seed
   shows with dates computed from the clock (`dayFromNow`), never a literal date.
 
+## Music: a release's countdown (ADR 0099)
+
+- The rule is `@linkyo/blocks/release` (`releaseDaysLeft`, `releasePhase`, `isUpcoming`; Berlin calendar days),
+  imported from that subpath only, never from the `@linkyo/blocks` index. Never test `releaseDate` against "today" in a
+  screen. Nothing runs a timer: the words are recomputed on each render.
+- The music sheet (`block-form.tsx`): "Art" and "Erscheinungsdatum" stand one under the other at every width. The
+  date's own `hint` is `app.fields.releaseDateUpcomingHint` while `(releaseDaysLeft(block.releaseDate) ?? -1) >= 1`,
+  else `releaseDateHint`. Only while upcoming, a `SwitchRow` ("Links führen zu Pre-Save-Seiten", `presave` and
+  `presaveHint`) sits under the date, off by default, writing `presave: on || undefined`. When the date passes or is
+  cleared the switch hides and a stored `true` stays, inert.
+- The Page row: `BlockRow` computes `releaseBadge(block.releaseDate, now, locale)` (`features/app/release-badge.ts`, the
+  existing `now` and `useLocale()`; dates and counts in the dashboard's language, Arabic with Latin digits). It draws a
+  neutral `Badge size="sm"` with `data-release-badge={phase}`, after "Hervorgehoben" and before the schedule icon:
+  - a decorative `Hourglass`;
+  - the compact words, `aria-hidden` ("In 3 Tagen", or from 100 days out the date with its year);
+  - the full words in `sr-only` (`app.release.badge` or `badgeLater`), which the meta line, the row's description,
+    reads out.
+- **The badge is never cut.** It takes `ShowsMark`'s shape (`h-auto min-h-5 min-w-0 max-w-full whitespace-normal
+  rounded-sm py-0.5 text-start`, the words in a `min-w-0 break-words` span): where the line is narrower than the badge
+  (a `later` date at 320 px) its words wrap inside it. The meta line already wraps (ADR 0097); do not rewrite its
+  classes. A new badge in that line follows the same pattern: compact, never `truncate`, the full words in `sr-only`.
+- Words: `app.release` (a namespace outside `SITE`), the four `app.fields` keys, `app.add.keywords.music` ("Countdown",
+  "Pre-Save") and a paragraph in the help article `bloecke`. Arabic plurals carry all six forms, with `zero`/`one` next
+  to `=0`/`=1`.
+- Tests: `release-badge.test.ts`, the music cases in `block-form.test.ts`, and `e2e/release-countdown-app.spec.ts`
+  (the sheet, the preview's words and button names, the row at 320 and 390 px in de and ar, axe). The browser's clock
+  is installed before the first navigation. On a phone the spec reads the page through "View my page" after Save: the
+  full-screen preview opened from inside a sheet ignores taps there (a pre-existing defect).
+
 ## A new block type: the silent places
 
 `blockIcon` (`features/directions/editor/ui.tsx`), `blockTitle` (`features/directions/editor/use-editor.ts`),
