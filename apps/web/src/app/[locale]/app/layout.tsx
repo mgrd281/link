@@ -20,10 +20,11 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function AppLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  // The dashboard's own words, tooltips and toasts (the root layout carries the website's only).
+  // The dashboard's own words, tooltips and toasts (the root layout carries the website's only). The toasts are
+  // black and grey on every /app route, "View my page" included, which has no dashboard frame (ADR 0098).
   return (
     <ClientMessages group="app">
-      <Providers>
+      <Providers console>
         <GatedRouteCheck area="app" />
         {/* The dashboard's offline page (features/pwa); nothing else on the site registers a worker. */}
         <ServiceWorkerIsland />

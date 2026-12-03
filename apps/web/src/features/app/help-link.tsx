@@ -16,9 +16,10 @@ export type ScreenHelp = Extract<HelpSlug, "statistik" | "seitenadresse" | "impr
 /**
  * A screen's way to its help article on /hilfe, in the same tab: a link as the dashboard draws one
  * (body coloured, bold, with an icon, `hover:text-link-hover`), never inside running text. On touch
- * screens its target grows to 44 px with a `::before`.
+ * screens its target grows to 44 px with a `::before`. Any other article is linked with the words it is
+ * named by where the link stands (`label`): Settings' "Manuell veröffentlichen" leads to its article (ADR 0098).
  */
-export function HelpLink({ slug, className }: { slug: ScreenHelp; className?: string }) {
+export function HelpLink({ slug, label, className }: ({ slug: ScreenHelp; label?: undefined } | { slug: HelpSlug; label: string }) & { className?: string | undefined }) {
   const t = useTranslations("app.settings");
   const locale = useLocale();
   return (
@@ -34,7 +35,7 @@ export function HelpLink({ slug, className }: { slug: ScreenHelp; className?: st
       <Icon icon={CircleHelp} size="sm" className="shrink-0" />
       {/* The name says it is help ("Hilfe: Wie Linkyo zählt"); the eye has the glyph. */}
       <span className="sr-only">{t("groups.help")}: </span>
-      {t(`helpLinks.${slug}`)}
+      {label ?? t(`helpLinks.${slug}`)}
     </Link>
   );
 }

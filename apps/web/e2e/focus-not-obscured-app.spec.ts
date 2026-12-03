@@ -6,7 +6,8 @@ import { expect, test, type Page } from "@playwright/test";
  * is 0 % covered by the compact bar at the top (once it shows) or the privacy bar at the foot (once it comes near the
  * videos). The page keeps room for both at every width (scroll padding: control-xl + spacing-2 at the top, the
  * privacy bar's row at the foot), and the privacy bar, when it comes, moves the focused element clear of itself (only
- * when it covers it: an element further down stays where it is).
+ * when it covers it: an element further down stays where it is). His media kit keeps focus clear of its own sticky
+ * bar the same way (`html{scroll-padding-top}` the bar's height, ADR 0095).
  */
 
 const PATH = (locale: string) => `/${locale}/p/elijahbuchan`;
@@ -77,6 +78,47 @@ for (const locale of ["en", "de", "ar"] as const) {
     // The walk met the page's controls both ways, and the privacy bar near the videos.
     expect(reached).toBeGreaterThan(60);
     expect(noticed).toBe(true);
+  });
+}
+
+/** The focused element on the media kit, and how much of it the kit's sticky bar covers (its own controls aside). */
+async function kitStep(page: Page): Promise<{ name: string; covered: number } | null> {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || active === document.body) return null;
+    const bar = document.querySelector("header[data-kit-bar]");
+    const box = active.getBoundingClientRect();
+    const name = (active.getAttribute("aria-label") ?? active.textContent).trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!bar || bar.contains(active) || box.height === 0) return { name, covered: 0 };
+    const edge = bar.getBoundingClientRect();
+    return { name: `${active.tagName.toLowerCase()} "${name}"`, covered: Math.max(0, Math.min(box.bottom, edge.bottom) - Math.max(box.top, edge.top)) / box.height };
+  });
+}
+
+for (const locale of ["en", "ar"] as const) {
+  test(`${locale}: Tab through the media kit at 390 px, forward and back: nothing focused is under its bar (ADR 0095)`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${PATH(locale)}/media-kit`);
+    await page.evaluate(() => document.fonts.ready);
+    const hidden: string[] = [];
+    let reached = 0;
+    for (const key of ["Tab", "Shift+Tab"]) {
+      let inside = false;
+      for (let presses = 0; presses < 80; presses += 1) {
+        await page.keyboard.press(key);
+        const now = await kitStep(page);
+        if (!now) {
+          if (inside) break;
+          continue;
+        }
+        inside = true;
+        reached += 1;
+        if (now.covered > 0.005) hidden.push(`${key} ${String(presses)}: ${now.name}, ${String(Math.round(now.covered * 100))} % under the bar`);
+      }
+    }
+    expect(hidden).toEqual([]);
+    expect(reached).toBeGreaterThan(20);
   });
 }
 

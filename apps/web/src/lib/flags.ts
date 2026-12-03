@@ -22,6 +22,17 @@ export const stripePublishableKey: string = process.env.NEXT_PUBLIC_STRIPE_PUBLI
 export const aiTryPublic: boolean = process.env.NEXT_PUBLIC_AI_TRY === "1";
 
 /**
+ * Manual publishing (ADR 0098): always in the demo; with real accounts only once NEXT_PUBLIC_MANUAL_PUBLISHING is
+ * exactly "1", which is set only after a read-only check that its migration is on the database.
+ */
+export function readManualPublishing(value: string | undefined, accounts: boolean): boolean {
+  return !accounts || value === "1";
+}
+
+/** "Manuell veröffentlichen": the switch, the Publish controls, the published copy's reads and the publish route. */
+export const manualPublishingEnabled: boolean = readManualPublishing(process.env.NEXT_PUBLIC_MANUAL_PUBLISHING, supabaseEnabled);
+
+/**
  * Cookie-free page analytics (Stage 3): a server switch, read on each request. Only the exact value
  * "on" turns it on; production has had it on since 2026-11-25 (ADR 0081, "Update"). Unset means
  * creator pages render no beacon island, /api/collect answers 204 and stores nothing, and real-mode

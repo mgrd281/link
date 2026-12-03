@@ -4,6 +4,10 @@ import { gzipSync } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
 import type { Block } from "@linkyo/blocks";
 import type { Page, Request as PlaywrightRequest } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+import { qrModules } from "../src/lib/qr";
+import type { Database } from "../src/lib/supabase/database.types";
 
 import { createRealAccount, expect, realEnabled, seedPage, service, signIn, test, uniqueName } from "./real";
 
@@ -20,6 +24,9 @@ import { createRealAccount, expect, realEnabled, seedPage, service, signIn, test
 
 const ON = (process.env.LINKYO_ANALYTICS ?? "on") === "on";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
+// The local stack's publishable key (public by design) unless the run names another.
+const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
 
 const link = (id: string, title: string): Block => ({ id, type: "link", title, url: `https://example.com/${id}`, visible: true, highlight: false });
 
@@ -57,6 +64,22 @@ const pageRow = async (profileId: string) => (await rows(profileId)).find((row) 
 /** Waits for the page's next beacon of this kind ("v" view, "c" tap). */
 const beacon = (page: Page, kind: "v" | "c") =>
   page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/collect" && (request.postData() ?? "").includes(`"t":"${kind}"`));
+
+/** An access token for API calls as this account (a magic-link token verified directly). */
+async function tokenFor(email: string): Promise<string> {
+  const { data, error } = await service().auth.admin.generateLink({ type: "magiclink", email });
+  if (error) throw new Error(error.message);
+  const anon = createClient<Database>(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const verified = await anon.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" });
+  if (verified.error || !verified.data.session) throw new Error(verified.error?.message ?? "no session");
+  return verified.data.session.access_token;
+}
+
+/** The desktop QR box of a creator page (ADR 0101): what its code holds, drawn as a path of runs. */
+async function desktopCode(page: Page) {
+  const box = page.locator("aside[data-desktop-qr]");
+  return { box, d: (await box.locator("svg[role=img] path").getAttribute("d")) ?? "" };
+}
 
 /** Links to example.com stay on this machine. */
 async function keepLinksLocal(page: Page) {
@@ -236,6 +259,46 @@ test.describe("cookie-free analytics @real", () => {
     expect(copies).toBeLessThanOrEqual(2);
     test.info().annotations.push({ type: "island-gzip-bytes", description: `${String(gzip)} × ${String(copies)}` });
     expect(gzip * copies).toBeLessThanOrEqual(2048);
+  });
+
+  test("a scan of the page's desktop QR code (?src=qr) counts as a visit from “QR code” (ADR 0101) @real", async ({ page, baseURL }) => {
+    test.skip(!ON, "the switch is off in this run");
+    const origin = new URL(baseURL ?? "").origin;
+    const { id, email, username } = await creator("stats-qr", "de");
+    // What a phone opens after scanning the box on a computer: the page's address with the marker.
+    const counted = beacon(page, "v");
+    await page.goto(`/${username}?src=qr`);
+    const view = await counted;
+    expect(JSON.parse(view.postData() ?? "{}")).toEqual({ p: username, t: "v", r: "", s: "qr" });
+    // The box on this computer holds that very address (the served origin: no creator domain in this build).
+    const { box, d } = await desktopCode(page);
+    await expect(box).toBeVisible();
+    expect(d).toBe(qrModules(`${origin}/${username}?src=qr`).path);
+
+    await expect.poll(async () => (await rows(id)).find((row) => row.dimension === "referrer"), { timeout: 15_000 }).toMatchObject({ key: "qr", views: 1 });
+    // The owner's numbers name the source.
+    const token = await tokenFor(email);
+    const answer = (await (await page.request.get("/api/collect?days=7", { headers: { Authorization: `Bearer ${token}` } })).json()) as { counting: boolean; referrers: { key: string; count: number }[] };
+    expect(answer.counting).toBe(true);
+    expect(Object.fromEntries(answer.referrers.map((row) => [row.key, row.count]))).toEqual({ qr: 1 });
+  });
+
+  test("with the switch off a QR scan stores nothing, and the page still draws its QR box (ADR 0101) @real", async ({ page, baseURL }) => {
+    test.skip(ON, "run with LINKYO_ANALYTICS=off");
+    const origin = new URL(baseURL ?? "").origin;
+    const { id, username } = await creator("stats-qr-off", "de");
+    const sent: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/collect") sent.push(request.url());
+    });
+    await page.goto(`/${username}?src=qr`);
+    await page.waitForLoadState("networkidle");
+    expect(sent).toEqual([]);
+    expect(await rows(id)).toEqual([]);
+    // The box does not depend on counting: the same code with the same marker.
+    const { box, d } = await desktopCode(page);
+    await expect(box).toBeVisible();
+    expect(d).toBe(qrModules(`${origin}/${username}?src=qr`).path);
   });
 
   test("with the switch off a creator page ships no counting code and /api/collect stores nothing @real", async ({ page }) => {

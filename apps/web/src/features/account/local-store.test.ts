@@ -205,6 +205,128 @@ describe("LocalAccountStore: flush and reload, as real accounts have them", () =
   });
 });
 
+describe("LocalAccountStore: manual publishing (ADR 0098), kept with the site in this browser", () => {
+  /** A demo account past the welcome flow, with a paused page (a live setting) and one link. */
+  async function onboarded() {
+    const storage = memory();
+    const store = new LocalAccountStore(() => storage);
+    await withCode(store, signUp);
+    store.updateSite((site) => ({
+      ...site,
+      onboarded: true,
+      page: {
+        ...site.page,
+        profile: { ...site.page.profile, visibility: { paused: true } },
+        blocks: [{ id: "first", type: "link", title: "Erster Link", url: "https://example.com/1", visible: true, highlight: false }],
+      },
+    }));
+    return { storage, store };
+  }
+  const siteOf = (store: LocalAccountStore) => {
+    const snapshot = store.getSnapshot();
+    if (snapshot.status !== "signedIn") throw new Error("not signed in");
+    return snapshot.site;
+  };
+  const addLink = (store: LocalAccountStore, id: string) =>
+    store.updateSite((site) => ({ ...site, page: { ...site.page, blocks: [...site.page.blocks, { id, type: "link", title: id, url: `https://example.com/${id}`, visible: true, highlight: false }] } }));
+  const releaseIds = (store: LocalAccountStore) => siteOf(store).release?.page.blocks.map((block) => block.id);
+
+  it("is not ready before the welcome flow is finished", async () => {
+    const store = fresh();
+    // Signed out: nothing to switch.
+    expect(await store.setManualPublishing(true)).toEqual({ ok: false, error: "serverError" });
+    await withCode(store, signUp);
+    expect(await store.setManualPublishing(true)).toEqual({ ok: false, error: "notReady" });
+    expect(siteOf(store).release).toBeUndefined();
+  });
+
+  it("on: visitors keep the page as it is, without its live settings; on again keeps that copy; the page's version stays", async () => {
+    const { storage, store } = await onboarded();
+    const version = siteOf(store).updatedAt;
+    const on = await store.setManualPublishing(true);
+    expect(on.ok).toBe(true);
+    const release = siteOf(store).release;
+    expect(release?.page.blocks.map((block) => block.id)).toEqual(["first"]);
+    expect(release?.page.profile.visibility).toBeUndefined();
+    expect(release?.theme).toEqual(siteOf(store).theme);
+    expect(on).toEqual({ ok: true, publishedAt: release?.publishedAt });
+    expect(siteOf(store).updatedAt).toBe(version);
+    // Stored with the site, under the demo's one key.
+    const stored = JSON.parse(storage.data.get(STORAGE_KEY) ?? "{}") as { sites: Record<string, { release?: unknown }> };
+    expect(Object.values(stored.sites).map((site) => site.release)).toEqual([release]);
+    addLink(store, "second");
+    expect(await store.setManualPublishing(true)).toEqual({ ok: true, publishedAt: release?.publishedAt });
+    expect(releaseIds(store)).toEqual(["first"]);
+  });
+
+  it("publish: notManual while off; on, the copy becomes the page as it is now", async () => {
+    const { store } = await onboarded();
+    expect(await store.publish()).toEqual({ ok: false, error: "notManual" });
+    await store.setManualPublishing(true);
+    addLink(store, "second");
+    expect(releaseIds(store)).toEqual(["first"]);
+    const published = await store.publish();
+    expect(published.ok).toBe(true);
+    expect(releaseIds(store)).toEqual(["first", "second"]);
+    expect(published).toEqual({ ok: true, publishedAt: siteOf(store).release?.publishedAt });
+    expect(siteOf(store).release?.page.profile.visibility).toBeUndefined();
+  });
+
+  it("off: the copy goes and the saved page is public again; off while off is fine", async () => {
+    const { store } = await onboarded();
+    expect(await store.setManualPublishing(false)).toEqual({ ok: true, publishedAt: null });
+    await store.setManualPublishing(true);
+    expect(await store.setManualPublishing(false)).toEqual({ ok: true, publishedAt: null });
+    expect(siteOf(store).release).toBeUndefined();
+    expect("release" in siteOf(store)).toBe(false);
+  });
+
+  it("updateSite keeps the copy whatever the callback does, and a callback that changes nothing writes nothing", async () => {
+    const { storage, store } = await onboarded();
+    await store.setManualPublishing(true);
+    const release = siteOf(store).release;
+    const before = storage.data.get(STORAGE_KEY);
+    const snapshot = store.getSnapshot();
+    expect(store.updateSite((site) => site)).toEqual({ ok: true });
+    expect(storage.data.get(STORAGE_KEY)).toBe(before);
+    expect(store.getSnapshot()).toBe(snapshot);
+    store.updateSite(({ release: _dropped, ...site }) => ({ ...site, page: { ...site.page, blocks: [] } }));
+    expect(siteOf(store).release).toEqual(release);
+    store.updateSite((site) => ({ ...site, release: { page: site.page, theme: site.theme, publishedAt: "2030-01-01T00:00:00.000Z" } }));
+    expect(siteOf(store).release).toEqual(release);
+    expect(siteOf(store).page.blocks).toEqual([]);
+  });
+
+  it("the export contains the published copy", async () => {
+    const { store } = await onboarded();
+    await store.setManualPublishing(true);
+    const exported = JSON.parse(await store.exportData()) as { site: { release?: { page: { blocks: { id: string }[] }; publishedAt: string } } };
+    expect(exported.site.release?.page.blocks.map((block) => block.id)).toEqual(["first"]);
+    expect(exported.site.release?.publishedAt).toBe(siteOf(store).release?.publishedAt);
+  });
+
+  it("a full storage answers serverError (the toast can offer to try again) and keeps what was there", async () => {
+    const { storage, store } = await onboarded();
+    storage.full = true;
+    expect(await store.setManualPublishing(true)).toEqual({ ok: false, error: "serverError" });
+    expect(siteOf(store).release).toBeUndefined();
+    storage.full = false;
+    await store.setManualPublishing(true);
+    store.updateSite((site) => ({ ...site, page: { ...site.page, blocks: [] } }));
+    storage.full = true;
+    expect(await store.publish()).toEqual({ ok: false, error: "serverError" });
+    expect(await store.setManualPublishing(false)).toEqual({ ok: false, error: "serverError" });
+    expect(releaseIds(store)).toEqual(["first"]);
+  });
+
+  it("refreshRelease has nothing to read: the copy is already in every snapshot", async () => {
+    const { store } = await onboarded();
+    const snapshot = store.getSnapshot();
+    await store.refreshRelease({ force: true });
+    expect(store.getSnapshot()).toBe(snapshot);
+  });
+});
+
 describe("LocalAccountStore: the invite program (demo)", () => {
   interface Stored {
     referralCodes?: Record<string, string>;

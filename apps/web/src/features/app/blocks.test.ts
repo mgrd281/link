@@ -181,6 +181,35 @@ describe("import", () => {
     expect(resolveCreatorTheme({ template: "tiefdruck" }).layout.projects).toBe("list");
   });
 
+  // ADR 0095: the media kit travels with the page, and an import never switches it on.
+  it("keeps the page's media kit, every figure in it", async () => {
+    const { parseImport } = await import("./import");
+    const mediaKit = {
+      on: true,
+      reachAsOf: "2026-11-29",
+      reach: [{ id: "tt", platform: "tiktok", handle: "@nizar", url: "https://www.tiktok.com/@nizar", metric: "followers", value: 83_117, extra: { metric: "likes", value: 2_500_000 } }],
+      collabs: [{ id: "kbc", brand: "KBC", work: "Sponsored post", year: 2026 }],
+      offers: [{ id: "video", title: "Video", from: 1200 }],
+      currency: "CHF",
+    };
+    const parsed = parseImport(JSON.stringify({ site: { page: { ...page, profile: { ...page.profile, mediaKit } }, theme: {} } }));
+    expect(parsed?.page.profile.mediaKit).toEqual(mediaKit);
+    // A kit that does not parse is dropped on its own: the page still imports.
+    expect(parseImport(JSON.stringify({ page: { ...page, profile: { ...page.profile, mediaKit: "kit" } } }))?.page.profile.mediaKit).toBeUndefined();
+  });
+
+  it("brings the file's kit with the page's own switch, or keeps the page's kit when the file has none", async () => {
+    const { importedKit } = await import("./import");
+    const reach = [{ id: "ig", platform: "instagram" as const, handle: "@nizar", metric: "followers" as const, value: 1000 }];
+    const current = { on: true, reach: [], intro: "Old" };
+    expect(importedKit({ on: true, reach }, { reach: [] })).toEqual({ reach });
+    expect(importedKit({ reach }, current)).toEqual({ reach, on: true });
+    expect(importedKit({ on: false, reach }, current)).toEqual({ reach, on: true });
+    expect(importedKit(undefined, current)).toBe(current);
+    expect(importedKit(undefined, undefined)).toBeUndefined();
+    expect(importedKit({ on: true }, undefined)).toBeUndefined();
+  });
+
   it("refuses anything that isn't a valid page", async () => {
     const { parseImport } = await import("./import");
     expect(parseImport("not json")).toBeNull();

@@ -39,11 +39,13 @@ import { browserSupabase } from "@/lib/supabase/browser";
 
 import { useLegalDraft } from "./drafts";
 import { pickFiles } from "./images";
-import { parseImport, type ImportedSite } from "./import";
+import { importedKit, parseImport, type ImportedSite } from "./import";
 import { InstallRow } from "./install/install-row";
 import { legalStatus } from "./legal";
 import { ListGroup, ListRow, PickerRow, SegmentedRow } from "./list";
+import { KitDoor } from "./media-kit/kit-door";
 import { ProfileSheet } from "./profile-form";
+import { usePublishing } from "./publishing/publishing-context";
 import { helpLink, INVITE_HREF } from "./routes";
 import { Screen } from "./screen";
 import { PlanRow } from "./settings/plan-screen";
@@ -123,7 +125,9 @@ export function useExportData(): () => Promise<string> {
 /** Export and import: the page as a file, and a page back from such a file (undoable, the legal notice too). */
 function DataGroup() {
   const t = useTranslations("app.settings");
+  const tApp = useTranslations("app");
   const { account, site, doc, dispatch, latest } = useSite();
+  const manual = usePublishing()?.manual === true;
   const exportData = useExportData();
   const [legalDraft, setLegalDraft] = useLegalDraft(account.id);
   const [incoming, setIncoming] = useState<ImportedSite | null>(null);
@@ -140,11 +144,12 @@ function DataGroup() {
     const imported: SiteDoc = {
       ...doc,
       // The page's own visibility settings stay (the reducer keeps them anyway; the same object lets Undo find it).
-      profile: { ...incoming.page.profile, username: account.username, visibility: doc.profile.visibility },
+      // The file's media kit comes with the page's current switch: an import never publishes one (ADR 0095).
+      profile: { ...incoming.page.profile, username: account.username, visibility: doc.profile.visibility, mediaKit: importedKit(incoming.page.profile.mediaKit, doc.profile.mediaKit) },
       blocks: incoming.page.blocks,
       theme: incoming.theme,
     };
-    dispatch({ type: "replace", doc: imported });
+    dispatch({ type: "replace", doc: imported, kit: "incoming" });
     const { legal } = incoming;
     const legalBefore = site.legal;
     const draftBefore = legalDraft;
@@ -156,6 +161,8 @@ function DataGroup() {
     setIncoming(null);
     toast({
       title: t("imported"),
+      // With manual publishing on, the imported page waits for "Veröffentlichen" like any change (ADR 0098).
+      ...(manual ? { description: tApp("publishing.appliedNote") } : {}),
       tone: "success",
       action: {
         label: t("undo"),
@@ -323,6 +330,8 @@ export function SettingsScreen() {
             href="/app/settings/legal"
           />
           <ListRow icon={View} title={t("rows.visibility")} value={<VisibilityValue />} href="/app/settings/visibility" />
+          {/* The media kit belongs to the page; on phones this row and Home's are its doors (ADR 0095). */}
+          <KitDoor place="settings" />
           <PickerRow
             icon={Languages}
             label={t("rows.pageLanguage")}

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn, Icon, icons, LogoSymbol, Skeleton, Spinner } from "@linkyo/ui";
-import { ChartNoAxesColumn, Eye, Gift, House, Palette, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { ChartNoAxesColumn, Eye, FileUser, Gift, House, Palette, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 
@@ -33,6 +33,7 @@ const SPLASH_NAV = [
   { key: "page", icon: icons.page },
   { key: "design", icon: Palette },
   { key: "analytics", icon: ChartNoAxesColumn },
+  { key: "mediaKit", icon: FileUser },
   { key: "invite", icon: Gift },
 ] as const;
 

@@ -3,5 +3,9 @@
   "framework": "nextjs",
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
   "buildCommand": "cd ../.. && pnpm turbo run build --filter=@linkyo/web",
-  "regions": ["fra1"]
+  "regions": ["fra1"],
+  "crons": [
+    { "path": "/api/maintenance/refresh-pages", "schedule": "1 12 * * *" },
+    { "path": "/api/maintenance/refresh-pages", "schedule": "5 23 * * *" }
+  ]
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { blockSchema, detectLink, MAX_PROJECTS, pageSchema, type Block } from "@linkyo/blocks";
+import { MAX_EVENT_DATES } from "@linkyo/blocks/rules";
 
 import { blockFromDetection, editorReducer, initialEditorState, isShowDate, showsFromTickets, withDatedShows } from "./state";
 
@@ -119,6 +120,18 @@ describe("ticket links", () => {
     }
     // Not a block the page can take until each show has a date.
     expect(blockSchema.safeParse(shows).success).toBe(false);
+    const dated = { ...shows, items: shows.items.map((item) => ({ ...item, date: "2027-05-01", city: "Leipzig" })) };
+    expect(blockSchema.safeParse(dated).success).toBe(true);
+  });
+
+  it("takes as many ticket links as one Events block holds, and no more (ADR 0096)", () => {
+    const detections = Array.from({ length: MAX_EVENT_DATES + 1 }, (_, index) => detectLink(`https://www.eventim.de/event/mila-aurel-${String(index + 1)}`) ?? []).flat();
+    expect(new Set(detections.map((detection) => detection.url)).size).toBe(101);
+    expect(detections.every((detection) => detection.type === "events")).toBe(true);
+    const shows = showsFromTickets(detections);
+    expect(shows.items).toHaveLength(100);
+    // The first hundred, in the order they were pasted.
+    expect(shows.items.map((item) => item.url)).toEqual(detections.slice(0, 100).map((detection) => detection.url));
     const dated = { ...shows, items: shows.items.map((item) => ({ ...item, date: "2027-05-01", city: "Leipzig" })) };
     expect(blockSchema.safeParse(dated).success).toBe(true);
   });

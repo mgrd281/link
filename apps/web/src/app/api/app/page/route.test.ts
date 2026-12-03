@@ -1,6 +1,8 @@
 import type { Block } from "@linkyo/blocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as Flags from "@/lib/flags";
+
 /**
  * POST /api/app/page: Bearer only, the version check on the read and on the write, the limits, and
  * the platform details through the server's own lookup (Spotify's oEmbed, stubbed).
@@ -28,6 +30,14 @@ const state = vi.hoisted(() => ({
   revalidated: [] as string[],
   /** The request's address is on the blocked list. */
   blocked: false,
+  /** The build's manual publishing flag (ADR 0098). */
+  publishing: true,
+  /** The published copy the release read answers (null: no release, manual publishing is off). */
+  release: null as Record<string, unknown> | null,
+  /** The error the release read answers instead. */
+  releaseError: null as { code: string; message: string } | null,
+  /** Every table asked, in order (the reads and the write). */
+  tables: [] as string[],
 }));
 
 const link = (id: string): Block => ({ id, type: "link", title: id, url: `https://example.com/${id}`, visible: true, highlight: false });
@@ -42,6 +52,12 @@ vi.mock("@/lib/supabase/config", () => ({
 vi.mock("next-intl/server", () => ({
   getTranslations: () => Promise.resolve((key: string) => ({ video: "Video", music: "Musik", events: "Tickets" })[key] ?? key),
 }));
+vi.mock("@/lib/flags", async (importOriginal) => ({
+  ...(await importOriginal<typeof Flags>()),
+  get manualPublishingEnabled() {
+    return state.publishing;
+  },
+}));
 vi.mock("next/cache", () => ({ revalidatePath: (path: string) => state.revalidated.push(path) }));
 vi.mock("@/lib/supabase/server", () => ({
   serviceSupabase: () => ({ rpc: (name: string) => Promise.resolve({ data: name === "is_ip_blocked" ? state.blocked : null, error: null }) }),
@@ -53,6 +69,8 @@ function db() {
       const filters: Record<string, unknown> = {};
       let values: Record<string, unknown> | null = null;
       const run = () => {
+        state.tables.push(table);
+        if (table === "site_releases") return state.releaseError ? { data: null, error: state.releaseError } : { data: state.release === null ? null : { page: state.release }, error: null };
         if (table === "profiles") return state.profileError ? { data: null, error: { message: "TypeError: fetch failed" } } : { data: { status: state.status, username: "mira", locale: "de" }, error: null };
         if (!values && !("updated_at" in filters) && state.versionError) return { data: null, error: { message: "TypeError: fetch failed" } };
         const row = state.row;
@@ -123,6 +141,10 @@ beforeEach(() => {
   state.versionError = false;
   state.writes = [];
   state.revalidated = [];
+  state.publishing = true;
+  state.release = null;
+  state.releaseError = null;
+  state.tables = [];
   state.row = {
     page: { profile: { username: "mira", displayName: "Mira Okafor", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" }, blocks: [link("a"), link("b")] },
     updated_at: stamp(),
@@ -269,6 +291,55 @@ describe("POST /api/app/page", () => {
     // The address limit counts before Auth is asked: also calls Auth turns down.
     for (let i = 0; i < 120; i++) await call(op(), { token: "someone-else", from: "10.7.2.1" });
     expect((await call(op(), { token: "someone-else", from: "10.7.2.1" })).status).toBe(429);
+  });
+
+  describe("with manual publishing (ADR 0098)", () => {
+    const write = async () => {
+      const response = await call({ baseUpdatedAt: base(), ops: [{ op: "show", id: "a", visible: false }] });
+      expect(response.status).toBe(200);
+      return (await response.json()) as Record<string, unknown>;
+    };
+
+    it("says the change is public (published: true) while the account has no release", async () => {
+      expect(await write()).toMatchObject({ ok: true, published: true });
+      expect(state.tables).toEqual(["profiles", "sites", "sites", "site_releases"]);
+    });
+
+    it("says the change waits for Veröffentlichen (published: false) while there is a release, and still drops the cache", async () => {
+      state.release = { profile: { username: "mira" }, blocks: [link("a")] };
+      expect(await write()).toMatchObject({ ok: true, published: false });
+      expect(state.writes).toHaveLength(1);
+      expect(state.revalidated).toContain("/u/mira");
+    });
+
+    it("leaves published out when the release cannot be read: the write stands and the cache is dropped", async () => {
+      state.releaseError = { code: "", message: "TypeError: fetch failed" };
+      const answer = await write();
+      expect(answer).toMatchObject({ ok: true, updatedAt: state.row?.updated_at });
+      expect(answer).not.toHaveProperty("published");
+      expect(state.revalidated).toContain("/u/mira");
+    });
+
+    it("never turns a write into a 502 on a database without the published copies (PGRST200, PGRST205, 42P01): published: true", async () => {
+      for (const code of ["PGRST200", "PGRST205", "42P01"]) {
+        state.releaseError = { code, message: "Could not find a relationship between 'sites' and 'site_releases' in the schema cache" };
+        expect(await write(), code).toMatchObject({ ok: true, published: true });
+      }
+      expect(state.writes).toHaveLength(3);
+    });
+
+    it("says published: true without reading a release in a build without manual publishing", async () => {
+      state.publishing = false;
+      state.release = { profile: { username: "mira" }, blocks: [link("a")] };
+      expect(await write()).toMatchObject({ ok: true, published: true });
+      expect(state.tables).not.toContain("site_releases");
+    });
+
+    it("reads no release when the write did not happen", async () => {
+      state.raceOnWrite = true;
+      expect((await call({ baseUpdatedAt: base(), ops: [{ op: "remove", id: "a" }] })).status).toBe(409);
+      expect(state.tables).not.toContain("site_releases");
+    });
   });
 
   it("answers the methods it does not take with 405 and no-store (never Next's cacheable 405)", async () => {

@@ -1,7 +1,8 @@
 "use client";
 
 import type { Block } from "@linkyo/blocks";
-import { Button, ConfirmDialog } from "@linkyo/ui";
+import { upcomingShows } from "@linkyo/blocks/events";
+import { Button, ConfirmDialog, toast } from "@linkyo/ui";
 import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -34,8 +35,14 @@ export function showProblems(block: Block | null): FieldErrors | null {
  * A block's editor with the rules for shows on top. The schema asks for a date but leaves the city
  * open (older pages have shows without one), so the form asks for both here, in the same words as
  * any other field, and saves only once each show has them. Other blocks pass through unchanged.
+ *
+ * Past events leave the page by themselves (ADR 0097): a save that changed the page (`creating`, the Add sheet and
+ * a new block, or a draft that differs from the stored block) and leaves the block without an upcoming show says so in
+ * a neutral toast. It never says "saved" (a real account's sync confirms that later), and a save with nothing changed
+ * says nothing.
  */
-export function useShowRules<S extends Block | null>(editor: BlockEditor<S>): BlockEditor<S> {
+export function useShowRules<S extends Block | null>(editor: BlockEditor<S>, creating = false): BlockEditor<S> {
+  const t = useTranslations("app.fields");
   // Save attempts per block: another block in the same sheet (the Add sheet's next form) starts afresh.
   const key = editor.draft?.id ?? null;
   const [tries, setTries] = useState({ key, count: 0 });
@@ -54,11 +61,16 @@ export function useShowRules<S extends Block | null>(editor: BlockEditor<S>): Bl
     errors,
     failedSaves: editor.failedSaves + tried,
     save: () => {
+      if (editor.busy) return false;
       if (showProblems(draft)) {
         setTries((current) => ({ key: draft.id, count: (current.key === draft.id ? current.count : 0) + 1 }));
         return false;
       }
-      return editor.save();
+      // Read before saving: a save with nothing changed dispatches nothing, and says nothing.
+      const changes = creating || editor.dirty;
+      if (!editor.save()) return false;
+      if (changes && upcomingShows(draft.items, new Date()).length === 0) toast({ title: t("savedAllPast") });
+      return true;
     },
   };
 }
@@ -93,7 +105,7 @@ function EditForm({ source, creating, index, onDone }: { source: Block; creating
   const tTypes = useTranslations("dashboard.types");
   const { removeBlock } = useSite();
   const inShell = useShellChrome();
-  const editor = useShowRules(useBlockEditor({ source, creating, index }));
+  const editor = useShowRules(useBlockEditor({ source, creating, index }), creating);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const type = tTypes(source.type);
 
@@ -124,8 +136,9 @@ function EditForm({ source, creating, index, onDone }: { source: Block; creating
         besidePreview
         // Hidden where the page shows beside the sheet: from desk in the dashboard, from xl in the team area.
         headerAction={<PreviewButton className={inShell ? "desk:hidden" : "xl:hidden"} />}
-        // The navigation row has room for one short word; the button's name stays "Add to page".
-        confirm={creating ? { label: t("addShort"), ariaLabel: t("add"), onConfirm: save } : { label: t("save"), onConfirm: save }}
+        // The navigation row has room for one short word; the button's name stays "Add to page". While photos are
+        // still being prepared, Save says it waits and does nothing (ADR 0096).
+        confirm={creating ? { label: t("addShort"), ariaLabel: t("add"), onConfirm: save, busy: editor.busy } : { label: t("save"), onConfirm: save, busy: editor.busy }}
         cancel={{ label: t("cancel"), onCancel: close }}
         footer={
           <>
@@ -137,7 +150,7 @@ function EditForm({ source, creating, index, onDone }: { source: Block; creating
             <Button variant="ghost" onClick={close}>
               {t("cancel")}
             </Button>
-            <Button variant="primary" onClick={save}>
+            <Button variant="primary" loading={editor.busy} aria-disabled={editor.busy || undefined} onClick={save}>
               {creating ? t("add") : t("save")}
             </Button>
           </>

@@ -17,11 +17,38 @@ interface Element {
   getAttribute: (name: string) => string | null;
 }
 
-/** An element inside a block (or not), as `closest` sees it. */
-function element({ control, block }: { control: boolean; block?: string }): Element {
-  const holder: Element | null = block ? { closest: () => null, getAttribute: (name) => (name === "data-block" ? block : null) } : null;
-  const button: Element = { closest: (selector) => (selector === "[data-block]" ? holder : null), getAttribute: () => null };
-  return { closest: (selector) => (selector.startsWith("a[href]") ? (control ? button : null) : holder), getAttribute: () => null };
+/**
+ * An element of a fake page: its tag, its attributes and its parent. `closest` walks up as a browser's
+ * does, for the selectors the counter writes: tag names, attribute tests (`[href]`, `[role=button]`) and
+ * `:not(…)` of attribute tests, in a list.
+ */
+function node(tag: string, attributes: Record<string, string> = {}, parent: Element | null = null): Element {
+  const matches = (selector: string) =>
+    selector.split(",").some((part) => {
+      const parsed = /^([a-z]*)((?:\[[^\]]+\])*)((?::not\(\[[^\]]+\]\))*)$/.exec(part.trim());
+      if (!parsed) throw new Error(`the fake page cannot match "${part}"`);
+      const [, name = "", tests = "", nots = ""] = parsed;
+      const has = (test: string) => {
+        const [attribute = "", value] = test.slice(1, -1).split("=");
+        return value === undefined ? Object.hasOwn(attributes, attribute) : attributes[attribute] === value;
+      };
+      const each = (list: string) => [...list.matchAll(/\[[^\]]+\]/g)].map(([test]) => test);
+      return (name === "" || name === tag) && each(tests).every(has) && !each(nots).some(has);
+    });
+  const element: Element = {
+    closest: (selector) => (matches(selector) ? element : (parent?.closest(selector) ?? null)),
+    getAttribute: (name) => attributes[name] ?? null,
+  };
+  return element;
+}
+
+/**
+ * Where a click lands: the glyph inside a control (a button unless `tag` and `attributes` say otherwise)
+ * or a line of text, inside a block (`data-block`) or not.
+ */
+function element({ control, block, tag = "button", attributes = { type: "button" } }: { control: boolean; block?: string; tag?: string; attributes?: Record<string, string> }): Element {
+  const holder = node("div", block ? { "data-block": block } : {});
+  return control ? node("svg", {}, node(tag, attributes, holder)) : node("span", {}, holder);
 }
 
 interface Browser {
@@ -32,7 +59,7 @@ interface Browser {
 }
 
 /** Runs the script for page "mila" in a fake browser and answers what it sent. */
-function run({ gpc = false, dnt = null as string | null, visibility = "visible", prerendering = false, referrer = "", search = "", host = "linkyo.app", paused = false } = {}): Browser {
+function run({ gpc = false, dnt = null as string | null, visibility = "visible", prerendering = false, referrer = "", search = "", host = "linkyo.app", paused = false, uncounted = false } = {}): Browser {
   const listeners = new Map<string, ((event: object) => void)[]>();
   const sent: Record<string, string>[] = [];
   const browser: Browser = {
@@ -53,8 +80,12 @@ function run({ gpc = false, dnt = null as string | null, visibility = "visible",
   };
   const document = Object.assign(browser.document, {
     referrer,
-    // A paused page's offline page carries data-paused; nothing else in a page is asked for.
-    querySelector: (selector: string) => (paused && selector === "[data-paused]" ? {} : null),
+    // A paused page's offline page carries data-paused, the media kit data-uncounted; a selector list
+    // matches when one of its parts does. Nothing else in a page is asked for.
+    querySelector: (selector: string) => {
+      const parts = selector.split(",").map((part) => part.trim());
+      return (paused && parts.includes("[data-paused]")) || (uncounted && parts.includes("[data-uncounted]")) ? {} : null;
+    },
     addEventListener: (type: string, listener: (event: object) => void) => listeners.set(type, [...(listeners.get(type) ?? []), listener]),
   });
   const fetch = (url: string, init: { body: string; keepalive: boolean; credentials: string }) => {
@@ -84,6 +115,8 @@ describe("the counter in the page", () => {
     // From the page itself or one of its project pages: same host, the page's own first path segment.
     expect(run({ referrer: "https://linkyo.app/mila" }).sent).toEqual([{ t: "v", r: "linkyo.app", s: "page", p: "mila" }]);
     expect(run({ referrer: "https://linkyo.app/mila/hafenlicht?x=1" }).sent).toEqual([{ t: "v", r: "linkyo.app", s: "page", p: "mila" }]);
+    // From the page's media kit (ADR 0095): a brand that reads the kit, then the page, is one visit.
+    expect(run({ referrer: "https://linkyo.app/mila/media-kit" }).sent).toEqual([{ t: "v", r: "linkyo.app", s: "page", p: "mila" }]);
     // Another creator's page, the dashboard, a page whose name starts the same: a source of its own.
     for (const referrer of ["https://linkyo.app/other-creator", "https://linkyo.app/app/home", "https://linkyo.app/milan", "https://example.com/mila"])
       expect(run({ referrer }).sent[0]?.s, referrer).toBeUndefined();
@@ -122,6 +155,15 @@ describe("the counter in the page", () => {
     expect(browser.fetched).toBe(0);
   });
 
+  it("counts nothing on a page that is not counted: the media kit (ADR 0095)", () => {
+    const browser = run({ uncounted: true, referrer: "https://l.instagram.com/" });
+    browser.fire("visibilitychange");
+    browser.fire("prerenderingchange");
+    browser.fire("click", { target: element({ control: true, block: "shop" }) });
+    expect(browser.sent).toEqual([]);
+    expect(browser.fetched).toBe(0);
+  });
+
   it("counts a tap on a link or button inside a block, once per double tap", () => {
     const browser = run();
     browser.fire("click", { target: element({ control: true, block: "shop" }) });
@@ -132,6 +174,22 @@ describe("the counter in the page", () => {
     expect(browser.sent.slice(1)).toEqual([
       { t: "c", b: "shop", p: "mila" },
       { t: "c", b: "tour", p: "mila" },
+      { t: "c", b: "press", p: "mila" },
+    ]);
+  });
+
+  it("counts no switch between a date list's month tabs (ADR 0096), and every link and button beside them as before", () => {
+    const browser = run();
+    // A month tab only changes which dates show; neither does the summary that opens a long list.
+    browser.fire("click", { target: element({ control: true, block: "tour", attributes: { type: "button", role: "tab", "aria-selected": "false" } }) });
+    browser.fire("click", { target: element({ control: true, block: "tour", tag: "summary", attributes: {} }) });
+    expect(browser.sent.slice(1)).toEqual([]);
+    browser.fire("click", { target: element({ control: true, block: "tour", tag: "a", attributes: { href: "https://tickets.example.com/berlin" } }) });
+    browser.fire("click", { target: element({ control: true, block: "shop" }) });
+    browser.fire("click", { target: element({ control: true, block: "press", tag: "div", attributes: { role: "button" } }) });
+    expect(browser.sent.slice(1)).toEqual([
+      { t: "c", b: "tour", p: "mila" },
+      { t: "c", b: "shop", p: "mila" },
       { t: "c", b: "press", p: "mila" },
     ]);
   });

@@ -1,13 +1,46 @@
 import { blockSchema, hasImage, isProjectSlug, MAX_PROJECTS, PROJECT_SLUG, PROJECT_SLUG_MAX, PROJECT_SLUG_MIN, RESERVED_PROJECT_SLUGS, type Block, type Page } from "@linkyo/blocks";
+import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 
 import { isReachWay, reachesBy } from "./reach";
 
 /**
  * Field errors by path ("title", "items.0.url"), as message keys under app.errors; keys that start
- * with "portfolio." are under app.portfolio ("portfolio.slugTaken"). The path "page" holds a problem
- * of the page as a whole (a 25th project, a second contact block).
+ * with "portfolio." are under app.portfolio ("portfolio.slugTaken"), keys that start with "mediaKit."
+ * under app.mediaKit.errors ("mediaKit.count", ADR 0095), keys that start with "limits." under
+ * app.limits ("limits.galleryTooMany", ADR 0096). The path "page" holds a problem of the page
+ * as a whole (a 25th project, a second contact block).
  */
 export type FieldErrors = Record<string, string>;
+
+/** A schema's problem as Zod reports it: where, and what kind (the parts `zodFieldErrors` reads). */
+export interface SchemaIssue {
+  path: readonly PropertyKey[];
+  code: string;
+  origin?: string | undefined;
+  format?: string | undefined;
+}
+
+/**
+ * A schema's problems as field errors: the first per path, in the dashboard's words (required, too long, a
+ * web address, "at least one", else "check this field"). Paths already in `errors` keep their message.
+ */
+export function zodFieldErrors(issues: readonly SchemaIssue[], errors: FieldErrors = {}): FieldErrors {
+  for (const issue of issues) {
+    const path = issue.path.map(String).join(".");
+    if (errors[path]) continue;
+    errors[path] =
+      issue.code === "too_small"
+        ? issue.origin === "array"
+          ? "atLeastOne"
+          : "required"
+        : issue.code === "too_big"
+          ? "tooLong"
+          : issue.code === "invalid_format" && issue.format === "url"
+            ? "url"
+            : "invalid";
+  }
+  return errors;
+}
 
 /** At most this many lines in a project's code sample (the schema caps the characters). */
 export const MAX_CODE_LINES = 30;
@@ -39,21 +72,15 @@ const codeLines = (text: string): number => text.replace(/\n+$/, "").split("\n")
 function schemaErrors(block: Block, errors: FieldErrors) {
   const result = blockSchema.safeParse(block);
   if (result.success) return;
-  for (const issue of result.error.issues) {
-    const path = issue.path.join(".");
-    if (errors[path]) continue;
-    const origin = "origin" in issue ? issue.origin : undefined;
-    errors[path] =
-      issue.code === "too_small"
-        ? origin === "array"
-          ? "atLeastOne"
-          : "required"
-        : issue.code === "too_big"
-          ? "tooLong"
-          : issue.code === "invalid_format" && "format" in issue && issue.format === "url"
-            ? "url"
-            : "invalid";
-  }
+  zodFieldErrors(
+    result.error.issues.map((issue) => ({
+      path: issue.path,
+      code: issue.code,
+      origin: "origin" in issue ? String(issue.origin) : undefined,
+      format: "format" in issue ? String(issue.format) : undefined,
+    })),
+    errors,
+  );
 }
 
 /** What the portfolio blocks need beyond the schema, and the schema's problems in their own words. */
@@ -117,10 +144,14 @@ export function validateBlock(block: Block): FieldErrors | null {
   }
   if (block.type === "gallery") {
     if (block.images.length === 0) errors.images = "atLeastOne";
+    // More photos than a gallery holds (an imported file, a hand-made page; the editors stop at the cap): the
+    // cap in words, not the schema's "too long" (ADR 0096).
+    if (block.images.length > MAX_GALLERY_IMAGES) errors.images = "limits.galleryTooMany";
     block.images.forEach((image, index) => {
       if (!hasImage(image)) errors[`images.${index}.src`] = "imageRequired";
     });
   }
+  if (block.type === "events" && block.items.length > MAX_EVENT_DATES) errors.items = "limits.eventsTooMany";
   portfolioErrors(block, errors, pages.get(block));
   return Object.keys(errors).length > 0 ? errors : null;
 }

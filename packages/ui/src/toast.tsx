@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react"
 
 import { Icon } from "./icon";
 import { cn } from "./lib/cn";
+import { consoleSurface } from "./lib/console-surface";
 import { pickToastSide, type Box, type ToastSide } from "./toast-placement";
 
 export interface ToastInput {
@@ -158,8 +159,11 @@ const union = (boxes: Box[]): Box | null =>
  * lets a toast stand there too: it starts at the bottom, above the tab bar, and takes the top when
  * the bottom would cover the control that was just pressed or more controls than the top, and never
  * the parts marked `data-toast-avoid` (a preview that shows what the press did). See `pickToastSide`.
+ *
+ * `console`: the creator dashboard's black and grey (ADR 0062) on every toast, also on a dashboard route outside
+ * its frame ("View my page", ADR 0098). The team area never passes it.
  */
-export function Toaster({ closeLabel, regionLabel }: { closeLabel: string; regionLabel?: string }) {
+export function Toaster({ closeLabel, regionLabel, console: consoleOn = false }: { closeLabel: string; regionLabel?: string; console?: boolean | undefined }) {
   const list = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const side = useSyncExternalStore(subscribeSide, () => placed, () => "bottom" as const);
   const viewport = useRef<HTMLOListElement>(null);
@@ -251,6 +255,7 @@ export function Toaster({ closeLabel, regionLabel }: { closeLabel: string; regio
       ))}
       <T.Viewport
         ref={viewport}
+        {...consoleSurface(consoleOn)}
         data-side={side}
         {...(regionLabel ? { label: regionLabel } : {})}
         className={cn(

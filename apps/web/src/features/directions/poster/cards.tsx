@@ -21,6 +21,7 @@ import { ltrIslands } from "../shared/ltr-islands";
 import { brandColumns, DESK_COLUMNS, galleryDesk, productColumns, SHORTS_ROW, videoDesk } from "./desk";
 import { LinkCode } from "./link-code";
 import { LiveNextRow } from "./live";
+import { platformLabel, releaseStatus, type ReleaseStatus, type Say } from "./release";
 import { linkDestination, RAIL_THRESHOLD, type RowBlock } from "./sections";
 import { cardHover, deskZoom, displayStyle, pageSide, pressable, railFrame, railTrack, type HeadingTag } from "./styles";
 
@@ -40,6 +41,7 @@ export function MediaRow({
   image,
   title,
   subtitle,
+  status,
   trailing,
   surface,
   ad = false,
@@ -49,6 +51,8 @@ export function MediaRow({
   image: { src: string; alt: string; focal?: readonly [number, number] | undefined };
   title: string;
   subtitle?: ReactNode;
+  /** A line of its own under the subtitle, never clamped (a release's countdown, ADR 0099). Nothing is drawn without it. */
+  status?: ReactNode;
   trailing?: ReactNode;
   surface: string;
   ad?: boolean | undefined;
@@ -67,21 +71,44 @@ export function MediaRow({
             {ad ? <AdLabel /> : null}
           </span>
         ) : null}
+        {status ?? null}
       </span>
       {trailing ? <span className="shrink-0 pe-4">{trailing}</span> : null}
     </a>
   );
 }
 
-function PlatformLinks({ block }: { block: BlockOf<"music"> }) {
+/** The translator the release helpers take (poster/release.ts), over this file's `creator` words. */
+function useSay(): Say {
   const t = useTranslations("creator");
+  return (key, values) => t(key as never, values as never);
+}
+
+/**
+ * A release's status as a line of its own (the short list's third line, the rail card's line under its subtitle):
+ * "ERSCHEINT AM 5. FEB. · NOCH 3 TAGE". Plain text drawn on the server from the render's `now`: nothing ticks.
+ */
+function ReleaseTime({ status }: { status: ReleaseStatus }) {
+  return (
+    <time dateTime={status.dateTime} data-release={status.phase} className={cn(pageSide, "text-caption font-semibold tracking-wide text-creator-accent-text uppercase")}>
+      {status.text}
+    </time>
+  );
+}
+
+/**
+ * Every service of a release, each named by its platform. Announced "Auf Spotify anhören", or "Auf Spotify vorab
+ * speichern" while pre-save is active (ADR 0099); either name contains the visible one (WCAG 2.5.3).
+ */
+function PlatformLinks({ block, presave }: { block: BlockOf<"music">; presave: boolean }) {
+  const say = useSay();
   return (
     <ul className="grid grid-cols-2 gap-2 @prose:grid-cols-3">
       {block.links.map((link) => (
         <li key={link.platform} className="min-w-0">
           <a
             href={link.url}
-            aria-label={t("listenOn", { platform: platformName(link.platform) })}
+            aria-label={platformLabel(link.platform, presave, say)}
             className={cn("flex h-control-lg min-w-0 items-center gap-2 rounded-creator-button border border-creator-line bg-creator-surface px-2 text-small font-medium @preview:px-3", pressable)}
           >
             <PlatformGlyph platform={link.platform} size="sm" />
@@ -93,9 +120,15 @@ function PlatformLinks({ block }: { block: BlockOf<"music"> }) {
   );
 }
 
-/** The highlighted release: big artwork, the title set like the name, every platform one tap away. */
-export function FeaturedRelease({ block, surface, heading: Heading }: { block: BlockOf<"music">; surface: string; heading: HeadingTag }) {
+/**
+ * The highlighted release: big artwork, the title set like the name, every platform one tap away. Its caption says
+ * when it comes out ("Single · Erscheint am 5. Feb. · noch 3 Tage") until release day, then "Out now" as always. While
+ * pre-save is active, "Wo möchtest du vorab speichern?" stands over the buttons, as in the short list, so everyone reads
+ * what their names announce; otherwise the buttons stand alone, markup unchanged.
+ */
+export function FeaturedRelease({ block, surface, heading: Heading, now }: { block: BlockOf<"music">; surface: string; heading: HeadingTag; now: Date }) {
   const t = useTranslations("creator");
+  const status = releaseStatus(block, now, useLocale(), useSay());
   return (
     <article className={cn("overflow-hidden rounded-creator-card", surface)}>
       <div className="relative aspect-square">
@@ -104,25 +137,35 @@ export function FeaturedRelease({ block, surface, heading: Heading }: { block: B
       <div className="grid gap-4 p-4 @prose:p-5">
         <div className="grid gap-1">
           <p className="text-caption font-semibold tracking-wide text-creator-accent-text uppercase">
-            {t(`kind.${block.kind}`)} · {t("outNow")}
+            {/* Three children, as before this feature: released and undated captions keep their markup byte for byte. */}
+            {t(`kind.${block.kind}`)} · {status ? <time dateTime={status.dateTime} data-release={status.phase}>{status.text}</time> : t("outNow")}
           </p>
           <Heading dir="auto" className={cn(pageSide, "font-creator-display text-h1 leading-none")} style={displayStyle}>
             {block.title}
           </Heading>
           <p dir="auto" className={cn(pageSide, "text-body text-creator-fg-muted")}>{block.artist}</p>
         </div>
-        <PlatformLinks block={block} />
+        {status?.presave ? (
+          <div className="grid gap-3">
+            <p className="text-small text-creator-fg-muted">{t("release.choosePresave")}</p>
+            <PlatformLinks block={block} presave />
+          </div>
+        ) : (
+          <PlatformLinks block={block} presave={false} />
+        )}
       </div>
     </article>
   );
 }
 
 /**
- * A release in a short list: opens in place to show where to listen.
- * Native <details>: works without JavaScript, keyboard and screen readers included.
+ * A release in a short list: opens in place to show where to listen (or to pre-save, while that is active).
+ * Native <details>: works without JavaScript, keyboard and screen readers included. Until release day its status is a
+ * third line in the summary, visible while closed.
  */
-function ReleaseRow({ block, surface }: { block: BlockOf<"music">; surface: string }) {
+function ReleaseRow({ block, surface, now }: { block: BlockOf<"music">; surface: string; now: Date }) {
   const t = useTranslations("creator");
+  const status = releaseStatus(block, now, useLocale(), useSay());
   return (
     <details className={cn("group/release overflow-hidden rounded-creator-card has-[summary:focus-visible]:focus-ring", surface)}>
       <summary className="flex cursor-pointer list-none items-center outline-none [&::-webkit-details-marker]:hidden">
@@ -134,27 +177,44 @@ function ReleaseRow({ block, surface }: { block: BlockOf<"music">; surface: stri
           <span dir="auto" className={cn(pageSide, "truncate text-body text-creator-fg-muted")}>
             {block.artist} · {t(`kind.${block.kind}`)}
           </span>
+          {status ? <ReleaseTime status={status} /> : null}
         </span>
         <span className="grid size-touch-target shrink-0 place-items-center pe-2">
           <Icon icon={ChevronDown} size="md" className="transition-transform duration-standard ease-standard group-open/release:rotate-180 motion-reduce:transition-none" />
         </span>
       </summary>
       <div className="grid gap-3 p-3 pt-0 @prose:p-4 @prose:pt-0">
-        <p className="pt-3 text-small text-creator-fg-muted">{t("chooseService")}</p>
-        <PlatformLinks block={block} />
+        <p className="pt-3 text-small text-creator-fg-muted">{status?.presave ? t("release.choosePresave") : t("chooseService")}</p>
+        <PlatformLinks block={block} presave={status?.presave ?? false} />
       </div>
     </details>
   );
 }
 
-/** One media row for any row block. In a rail, releases link straight to their first service. */
-function RowCard({ block, surface, inRail }: { block: RowBlock; surface: string; inRail: boolean }) {
+/**
+ * One media row for any row block. In a rail, releases link straight to their first service; until release day their
+ * status is a line of its own under the subtitle, so a long artist name can never clip it.
+ */
+function RowCard({ block, surface, inRail, now }: { block: RowBlock; surface: string; inRail: boolean; now: Date }) {
   const t = useTranslations("creator");
+  const locale = useLocale();
+  const say = useSay();
   const className = inRail ? "h-full" : undefined;
   if (block.type === "music") {
     const first = block.links[0];
-    if (!inRail || !first) return <ReleaseRow block={block} surface={surface} />;
-    return <MediaRow href={first.url} image={block.cover} title={block.title} subtitle={`${block.artist} · ${t(`kind.${block.kind}`)}`} surface={surface} className={className} />;
+    if (!inRail || !first) return <ReleaseRow block={block} surface={surface} now={now} />;
+    const status = releaseStatus(block, now, locale, say);
+    return (
+      <MediaRow
+        href={first.url}
+        image={block.cover}
+        title={block.title}
+        subtitle={`${block.artist} · ${t(`kind.${block.kind}`)}`}
+        status={status ? <ReleaseTime status={status} /> : undefined}
+        surface={surface}
+        className={className}
+      />
+    );
   }
   if (block.type === "card") {
     return <MediaRow href={block.url} image={block.image} title={block.title} subtitle={block.description} surface={surface} ad={block.affiliate} className={className} />;
@@ -167,7 +227,7 @@ function RowCard({ block, surface, inRail }: { block: RowBlock; surface: string;
  * A run of media rows. A few stack; from RAIL_THRESHOLD on they become a two-row rail that swipes
  * sideways (the next column peeks in), so long lists of episodes or mixes don't push everything down.
  */
-export function RowGroup({ blocks, surface, label }: { blocks: RowBlock[]; surface: string; label: string }) {
+export function RowGroup({ blocks, surface, label, now }: { blocks: RowBlock[]; surface: string; label: string; now: Date }) {
   const t = useTranslations("creator");
   if (blocks.length < RAIL_THRESHOLD) {
     return (
@@ -175,7 +235,7 @@ export function RowGroup({ blocks, surface, label }: { blocks: RowBlock[]; surfa
         {blocks.map((block) => (
           // Each row names its block (renderer.tsx, block marks) in a box that takes no room.
           <div key={block.id} data-block={block.id} className="contents">
-            <RowCard block={block} surface={surface} inRail={false} />
+            <RowCard block={block} surface={surface} inRail={false} now={now} />
           </div>
         ))}
       </div>
@@ -186,7 +246,7 @@ export function RowGroup({ blocks, surface, label }: { blocks: RowBlock[]; surfa
       <ul className={cn("grid auto-cols-[86%] grid-flow-col grid-rows-2 gap-3 @prose:auto-cols-[72%]", railTrack)}>
         {blocks.map((block) => (
           <li key={block.id} data-block={block.id} className="min-w-0 snap-start">
-            <RowCard block={block} surface={surface} inRail />
+            <RowCard block={block} surface={surface} inRail now={now} />
           </li>
         ))}
       </ul>
@@ -787,8 +847,11 @@ export function DeskGallery({ block, label }: { block: BlockOf<"gallery">; label
       <div data-rail-group className="grid min-w-0 gap-3">
         <div role="region" aria-label={label} tabIndex={0} data-rail-track className={frame}>
           <ul className="flex gap-3 px-creator-gutter @prose:px-0">
-            {block.images.map((image) => (
-              <li key={image.src} className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5 @work:w-[calc((100%-3*var(--spacing-3))/4.25)]">
+            {block.images.map((image, index) => (
+              <li
+                key={`${String(index)}:${image.src}`}
+                className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5 @work:w-[calc((100%-3*var(--spacing-3))/4.25)]"
+              >
                 <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={deskRow(4, "3", mediaSizes.gallery)} />
               </li>
             ))}
@@ -805,7 +868,7 @@ export function DeskGallery({ block, label }: { block: BlockOf<"gallery">; label
           const lead = plan.lead && index === 0;
           return (
             <li
-              key={image.src}
+              key={`${String(index)}:${image.src}`}
               className={cn("relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5 @work:w-auto", lead && "@work:col-span-2 @work:row-span-2 @work:aspect-auto")}
             >
               <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={lead ? deskSizes.bentoLead : plan.lead ? deskSizes.bentoTile : deskRow(plan.columns, "2", mediaSizes.gallery)} />

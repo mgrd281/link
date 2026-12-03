@@ -21,8 +21,9 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import { isStale, useSignedUrls } from "@/lib/supabase/signed";
 
 import { TextArea } from "../form";
+import { usePublishing } from "../publishing/publishing-context";
 import { Sheet } from "../sheet";
-import { useSite, type SiteDoc } from "../site-context";
+import { useSite, withSettings, type SiteDoc } from "../site-context";
 import { useScrolled } from "../use-scrolled";
 
 import { isFinalRefusal, proposalView } from "./proposal-state";
@@ -233,6 +234,7 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
   const router = useRouter();
   const scrolled = useScrolled();
   const { account, doc, dispatch, latest } = useSite();
+  const manual = usePublishing()?.manual === true;
   const [loaded, setLoaded] = useState<{ proposal: Proposal; order: OrderFacts } | null | undefined>(undefined);
   const [edited, setEdited] = useState<{ page: Page; theme: CreatorThemeConfig } | null>(null);
   const [applying, setApplying] = useState(false);
@@ -290,8 +292,9 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
     setApplying(true);
     const use = edited ?? { page: draft.page, theme: draft.theme };
     const before = latest();
-    // The proposal's profile replaces the page's, including which texts came from an AI draft.
-    const applied: SiteDoc = { profile: { ...use.page.profile, username: account.username }, blocks: use.page.blocks, sizes: {}, theme: use.theme };
+    // The proposal's profile replaces the page's, including which texts came from an AI draft; the page's own
+    // settings (visibility, media kit) stay, already in place so the page takes this very object for the Undo below.
+    const applied: SiteDoc = withSettings({ profile: { ...use.page.profile, username: account.username }, blocks: use.page.blocks, sizes: {}, theme: use.theme }, before.profile);
     dispatch({ type: "replace", doc: applied });
     if (proposal.kind && isKind(proposal.kind)) {
       const kind = proposal.kind;
@@ -303,6 +306,8 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
       .then(() => undefined);
     toast({
       title: t("applied"),
+      // With manual publishing on, the proposal waits for "Veröffentlichen" like any change (ADR 0098).
+      ...(manual ? { description: tApp("publishing.appliedNote") } : {}),
       tone: "success",
       action: { label: tApp("undo"), onAction: () => dispatch(latest() === applied ? { type: "undo" } : { type: "replace", doc: before }) },
     });

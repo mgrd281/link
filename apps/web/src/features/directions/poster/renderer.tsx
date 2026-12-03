@@ -1,4 +1,5 @@
-import { hasImage, isBlockActive, type Block, type BlockOf, type Page, type Profile } from "@linkyo/blocks";
+import { hasImage, type Block, type BlockOf, type Page, type Profile } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import { barLink, coverImage, coverMode, primaryAction } from "@linkyo/blocks/project";
 import { FEATURED_PROJECTS } from "@linkyo/blocks/rules";
 import type { CreatorButtonStyle } from "@linkyo/tokens";
@@ -10,7 +11,8 @@ import { useId, type CSSProperties, type ReactNode } from "react";
 import { themeStyle } from "@/features/creator/theme";
 import { targetFacts, type DocumentsView } from "@/features/documents/offer";
 
-import { CreatorFooter, MediaImage, mediaSizes, type CreatorFooterLinks } from "../shared/creator-kit";
+import { CreatorFooter, type CreatorFooterLinks } from "../shared/creator-footer";
+import { MediaImage, mediaSizes } from "../shared/creator-kit";
 import { PrivacyNotice } from "../shared/privacy-notice";
 import { Unblur } from "../shared/unblur";
 import { externalProviders } from "../shared/providers";
@@ -112,6 +114,7 @@ export function PosterRenderer({
   onOpenProject,
   documents = null,
   verifiedExample = false,
+  now: nowProp,
 }: {
   page: Page;
   theme: ResolvedCreatorTheme;
@@ -137,10 +140,18 @@ export function PosterRenderer({
    * named "Verified mark (example)", not "Verified creator", until the team verifies the creator.
    */
   verifiedExample?: boolean | undefined;
+  /**
+   * The instant the page is drawn for (ADR 0097): a route passes the one it gave its loader, so the sample's rolled
+   * dates and the trimming agree. Default: the current time.
+   */
+  now?: Date | undefined;
 }) {
   const { profile } = page;
-  const now = new Date();
-  const blocks = page.blocks.filter((block) => isBlockActive(block, now));
+  const now = nowProp ?? new Date();
+  // What a visitor sees now: switched-on blocks inside their schedule, shows that have not ended, and no section
+  // title left over a section whose shows all ended (@linkyo/blocks/events). Idempotent, so a page already trimmed
+  // on its way here (filterPublic) comes out the same.
+  const blocks = blocksShownNow(page.blocks, now);
   // A project opened in place: its page stands where the portfolio stood, with the way back as a button.
   const opened = openProject ? blocks.find((block): block is BlockOf<"project"> => block.type === "project" && block.id === openProject.id) : undefined;
   if (openProject && opened) {
@@ -834,20 +845,20 @@ function PosterItemView({ preview, ...props }: ItemProps & { preview: boolean })
   if (!preview) {
     return ai || only ? (
       <div className="contents" {...mark} {...aiMark(ai)}>
-        <PosterItemBody {...props} />
+        <PosterItemBody {...props} preview={false} />
       </div>
     ) : (
-      <PosterItemBody {...props} />
+      <PosterItemBody {...props} preview={false} />
     );
   }
   return (
     <div data-block-ids={[...blocks, ...(sold ? [sold] : [])].map((block) => block.id).join(" ")} className="min-w-0" {...mark} {...aiMark(ai)}>
-      <PosterItemBody {...props} />
+      <PosterItemBody {...props} preview />
     </div>
   );
 }
 
-function PosterItemBody({ item, linkStyle, surface, label, nested, gallery, featured, portfolio }: ItemProps) {
+function PosterItemBody({ item, linkStyle, surface, label, nested, gallery, featured, portfolio, preview }: ItemProps & { preview: boolean }) {
   const t = useTranslations("creator");
   switch (item.kind) {
     case "projects":
@@ -881,9 +892,11 @@ function PosterItemBody({ item, linkStyle, surface, label, nested, gallery, feat
     case "apps":
       return <AppList apps={item.blocks} surface={surface} heading={nested ? "h3" : "h2"} />;
     case "rows":
-      return <RowGroup blocks={item.blocks} surface={surface} label={label} />;
+      return <RowGroup blocks={item.blocks} surface={surface} label={label} now={portfolio.now} />;
     case "block":
-      return <PosterBlock block={item.block} linkStyle={linkStyle} surface={surface} heading={nested ? "h3" : "h2"} gallery={gallery} featured={featured} portfolio={portfolio} />;
+      return (
+        <PosterBlock block={item.block} linkStyle={linkStyle} surface={surface} heading={nested ? "h3" : "h2"} gallery={gallery} featured={featured} portfolio={portfolio} preview={preview} />
+      );
   }
 }
 
@@ -895,6 +908,7 @@ function PosterBlock({
   gallery,
   featured,
   portfolio,
+  preview,
 }: {
   block: Block;
   linkStyle: CreatorButtonStyle;
@@ -903,6 +917,8 @@ function PosterBlock({
   gallery: CreatorLayout["gallery"];
   featured?: string | undefined;
   portfolio: PortfolioContext;
+  /** The dashboard's preview: a long date list is drawn whole there (ADR 0096). */
+  preview: boolean;
 }) {
   const t = useTranslations("creator");
   // Signposted templates (Laufbahn) read about, skills, experience and text in their own calm way.
@@ -929,7 +945,7 @@ function PosterBlock({
   }
   switch (block.type) {
     case "music":
-      return <FeaturedRelease block={block} surface={surface} heading={heading} />;
+      return <FeaturedRelease block={block} surface={surface} heading={heading} now={portfolio.now} />;
     case "card": {
       const product = portfolio.sales.get(block.id);
       return <FeaturedCard block={block} surface={surface} {...(portfolio.desk ? { desk: true } : {})} {...(product ? { product } : {})} />;
@@ -939,7 +955,7 @@ function PosterBlock({
     case "live":
       return <LiveRow block={block} surface={surface} />;
     case "events":
-      return <EventTabs items={block.items} surface={surface} />;
+      return <EventTabs items={block.items} surface={surface} fold={!preview} />;
     case "shorts":
       return <ShortsRail block={block} {...(portfolio.desk ? { desk: true } : {})} />;
     case "brands":
@@ -963,7 +979,7 @@ function PosterBlock({
       if (gallery === "justified") {
         return (
           <JustifiedRows
-            items={block.images.map((image) => ({ key: image.src, ratio: ratioOf(image), image }))}
+            items={block.images.map((image, index) => ({ key: `${String(index)}:${image.src}`, ratio: ratioOf(image), image }))}
             label={block.title ?? t("gallery")}
             canvas={portfolio.theme.layout.canvas === "full" ? "wall" : "work"}
             render={({ image }, _index, sizes) => (
@@ -981,7 +997,7 @@ function PosterBlock({
           <ul aria-label={block.title ?? t("gallery")} className={cn("columns-2 gap-2", portfolio.wide && "@work:columns-4 @work:gap-4")}>
             {block.images.map((image, index) => (
               <li
-                key={image.src}
+                key={`${String(index)}:${image.src}`}
                 className={cn("relative mb-2 break-inside-avoid overflow-hidden rounded-creator-card", portfolio.wide && "@work:mb-4", index % 3 === 0 ? "aspect-portrait" : "aspect-square")}
               >
                 <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={portfolio.wide ? mediaSizes.workQuarter : mediaSizes.half} />
@@ -1004,8 +1020,8 @@ function PosterBlock({
           {/* Four fifths of the row on a phone, so the next picture shows (audit item 12: one rule for every row, 12 px
               apart); in the column from @prose three fifths, as before. */}
           <ul className="flex gap-3 px-creator-gutter @prose:px-0">
-            {block.images.map((image) => (
-              <li key={image.src} className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5">
+            {block.images.map((image, index) => (
+              <li key={`${String(index)}:${image.src}`} className="relative aspect-portrait w-4/5 shrink-0 snap-start overflow-hidden rounded-creator-card @prose:w-3/5">
                 <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.gallery} />
               </li>
             ))}

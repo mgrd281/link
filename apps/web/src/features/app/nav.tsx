@@ -2,7 +2,7 @@
 
 import { tokens } from "@linkyo/tokens";
 import { cn, Icon, icons, LogoSymbol, Tooltip } from "@linkyo/ui";
-import { ChartNoAxesColumn, CircleHelp, Eye, Gift, House, Palette, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, CircleHelp, Eye, FileUser, Gift, House, Palette, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 
@@ -34,12 +34,16 @@ export const sectionPanelShown = (section: SectionKey): boolean => hasSectionPan
 /** A click that opens a new tab or window, which leaves this page as it is. */
 export const modified = (event: MouseEvent) => event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
-/** The places in the rail, in order; Team area and Settings sit at its bottom. */
+/**
+ * The places in the rail, in order; Team area and Settings sit at its bottom. The media kit (ADR 0095)
+ * has `FileUser`: `Handshake` and `FileText` already mean other things in the dashboard.
+ */
 const PLACES: readonly { key: SectionKey; icon: LucideIcon }[] = [
   { key: "home", icon: House },
   { key: "page", icon: icons.page },
   { key: "design", icon: Palette },
   { key: "analytics", icon: ChartNoAxesColumn },
+  { key: "mediaKit", icon: FileUser },
   { key: "invite", icon: Gift },
 ];
 
@@ -266,6 +270,19 @@ function usePanelItems(section: SectionKey): PanelItem[] {
         ...(peopleShown ? [anchor(NAV_ANCHORS.invitePeople, t("invite.people.title"))] : []),
         anchor(NAV_ANCHORS.inviteRules, t("invite.rules.title")),
       ];
+    case "mediaKit":
+      // The editor's parts, in its order (the kit's own), under its own words (ADR 0095). Testimonials stand only
+      // while the page has a quotes section, a single row: the panel leaves them out.
+      return [
+        anchor(NAV_ANCHORS.kitStatus, t("mediaKit.sections.status")),
+        anchor(NAV_ANCHORS.kitIntro, t("mediaKit.sections.intro")),
+        anchor(NAV_ANCHORS.kitReach, t("mediaKit.sections.reach")),
+        anchor(NAV_ANCHORS.kitAudience, t("mediaKit.sections.audience")),
+        anchor(NAV_ANCHORS.kitCollabs, t("mediaKit.sections.collabs")),
+        anchor(NAV_ANCHORS.kitWork, t("mediaKit.sections.work")),
+        anchor(NAV_ANCHORS.kitOffer, t("mediaKit.sections.offer")),
+        anchor(NAV_ANCHORS.kitContact, t("mediaKit.sections.contact")),
+      ];
     case "settings":
       return SETTINGS_PANES.map((pane) => ({ kind: "route", key: pane, label: t(`settings.panes.${pane}`), href: `${SETTINGS_HREF}/${pane}` }));
     case "home":
@@ -283,7 +300,8 @@ const panelLink =
   "flex min-h-control-md items-center rounded-sm px-3 py-2 text-small font-medium text-fg-secondary transition-colors duration-micro hover:bg-hover hover:text-fg active:bg-pressed focus-visible:focus-ring data-[selected]:bg-selected data-[selected]:font-semibold data-[selected]:text-selected-fg pointer-coarse:min-h-touch-target forced-colors:[&[aria-current]]:outline";
 
 function PanelEntry({ item, pathname, pending, onNavigate }: NavProps & { item: PanelItem }) {
-  const text = <span className="truncate">{item.label}</span>;
+  // A long label wraps inside the panel, never cut off or pushing it sideways ("Bisherige Kooperationen", ADR 0095).
+  const text = <span className="min-w-0 break-words text-pretty">{item.label}</span>;
 
   if (item.kind === "route") {
     const current = pathname === item.href;
@@ -369,14 +387,16 @@ export function SectionPanel({ pathname, pending, onNavigate, status }: NavProps
       </div>
       <nav aria-labelledby="nav-panel-title" className="min-h-0 flex-1 overflow-y-auto px-2 py-1">
         {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
-        <ul role="list" className="grid gap-0.5">
+        <ul role="list" className="grid grid-cols-1 gap-0.5">
           {items.map((item) => (
             <PanelEntry key={item.key} item={item} pathname={pathname} pending={pending} onNavigate={onNavigate} />
           ))}
         </ul>
       </nav>
       <div className="px-2 pt-2 pb-3">
-        <div className="flex items-start gap-2 px-3 text-caption text-fg-tertiary">
+        {/* Wraps: a status that needs two lines ("Gespeichert, nicht veröffentlicht", ADR 0098) keeps its words
+            together and "Demo" goes under it, instead of between them. */}
+        <div className="flex flex-wrap items-start gap-x-2 gap-y-1 px-3 text-caption text-fg-tertiary">
           {status}
           {accountStore.demo ? <span className="shrink-0">· {t("demo")}</span> : null}
         </div>

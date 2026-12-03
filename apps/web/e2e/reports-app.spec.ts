@@ -149,6 +149,27 @@ base.describe("reports in a demo build", () => {
     await baseExpect(log.getByText(/dismissed a report about gibt-es-nicht/)).toBeVisible();
   });
 
+  base("a page's media kit is one more thing the team can hide, named in the console's words (ADR 0095)", async ({ page }) => {
+    await owner(page);
+    const t = en.admin.reports;
+    await page.goto("/en/admin/reports");
+    await page.locator("[data-report]").filter({ hasText: "linkyo.app/studio-wellen" }).getByRole("button", { name: t.decide }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("radio", { name: new RegExp(t.decisions.hide_block) }).check();
+    // After the page's blocks, as the database lists it.
+    await baseExpect(sheet.getByRole("radio").last()).toHaveAccessibleName(t.dialog.mediaKit);
+    await sheet.getByRole("radio", { name: t.dialog.mediaKit, exact: true }).check();
+    await sheet.getByLabel(t.dialog.reason).fill("The kit claims follower numbers the linked accounts do not have.");
+    baseExpect(await axe(page)).toEqual([]);
+    await sheet.getByRole("button", { name: t.dialog.confirm }).click();
+    await baseExpect(page.getByText(t.toast.done, { exact: true }).first()).toBeVisible();
+    await page.getByRole("radio", { name: t.tabs.decided }).click();
+    const decided = page.locator("[data-report]").filter({ hasText: "linkyo.app/studio-wellen" });
+    // The decision keeps the label the database stored, as it does for every block.
+    await baseExpect(decided).toContainText(t.outcome.hide_block.replace("{block}", "Media-Kit"));
+    await baseExpect(decided).toContainText(t.grounds.illegal);
+  });
+
   base("the console in Arabic: the queue and its decision sheet mirror and pass axe", async ({ page }) => {
     await owner(page, "ar");
     await page.goto("/ar/admin/reports");

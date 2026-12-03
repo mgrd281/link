@@ -14,11 +14,15 @@ them the demo store runs. Both must keep working (ADR 0030).
 |---|---|
 | Schema, RLS, functions | `supabase/migrations/*.sql`: core (profiles, sites, history, public_page), security (sign_ins, blocked_ips, retention), team (roles, audit, billing, notes, `admin_*` functions), referrals (the invite program, ADR 0064: codes, `referrals`, `rewards`, `verification_requests`, `settle_referral`, hourly cron); v7: `public_pages` (`block_is_public`, the filtered `public_page`, reserved names), `media` (Storage buckets `media`/`briefing`/`deliverables`, their policies, `storage_purge`), `billing` (entitlements, orders, proposals, checkout intents, Stripe events, withdrawals, cancellations, `has_pro`, two daily jobs; ADR 0066), `ai` (settings, runs, budget, usage, `ai_reserve_run`/`ai_settle_run`, 5-minute cleanup; ADR 0065); after the v7 review: `review_fixes` (`legal_is_complete`, the stricter `public_page`, `has_pro`, `record_refund`) and `team_fixes` (`admin_refund_order`, `settle_withdrawal`, the withdrawal and cancellation decisions, `team_may_upload_for`, `story_handed_to_me` and their Storage policies) |
 | Notice and action | `20261128100000_reports.sql`: `reports`, `moderation_decisions`, `submit_report` (service role only), `admin_reports`, `admin_moderation_target`, `admin_moderate`, `admin_lift_moderation`, `admin_moderation_counts`, `my_moderation`, `moderation_digest`, the nightly `moderation_purge` (reporters' details after 180 days); `public_page()` without restricted content; tests `reports.test.sql` |
-| DB tests (pgTAP) | `supabase/tests/access.test.sql`, run as customer, visitor, server, owner and viewer; `supabase/tests/referrals.test.sql` (codes, sign-up attribution, the abuse checks, counting, rewards, verification, team writes, privacy); one file per v7 migration: `public_pages.test.sql`, `media.test.sql`, `billing.test.sql`, `ai.test.sql` |
+| Media kit (ADR 0095) | `20261201100000_media_kit.sql`: `public_page()` strips `profile.mediaKit` unless the kit is on (`on` is the boolean true), the page is not paused and no `hide_block` decision for `profile.mediaKit` is in force; the team's pseudo-target `profile.mediaKit` (type `mediaKit`, label `Media-Kit`, after the blocks) in `admin_moderation_target` and `admin_moderate`; tests `media_kit.test.sql`. The app names it in the reader's language (`MEDIA_KIT_TARGET` in `features/moderation/types.ts`); the kit is never a column or a table. **Go-live blocker:** this migration must reach the hosted project before real accounts go live |
+| Past events (ADR 0097) | `20261203100000_past_events.sql`: `event_day_end(day)` (the date's UTC midnight + 36 h; null for anything that is not a real `YYYY-MM-DD`, never an error), `block_turns_between(block, since, until)` (a show ends or a schedule starts or ends in the window), `pages_due_refresh(since, until, after)` (active, onboarded pages that changed for visitors in a window of at most 7 days, 1000 names after the cursor, in name order; security definer, service role only; the two helpers revoked from every client role); tests `past_events.test.sql`; `event-end-sql.test.ts` compares the newest migration that defines `event_day_end` with `EVENT_END_HOURS` in `@linkyo/blocks/events`. `public_page()` is unchanged: ended shows are trimmed by the app, not in SQL. Read by `/api/maintenance/refresh-pages` (daily, `CRON_SECRET` or `MAINTENANCE_SECRET`); a database without it makes the route answer `creators: "skipped"`. Not applied to the hosted project (go-live order in `docs/SUPABASE_SETUP.md`) |
+| Manual publishing (ADR 0098) | `20261204100000_manual_publishing.sql`: `site_releases` (the published copy, one row per account while the mode is on; owners read it, nobody writes it but `start_manual_publishing()`, `publish_my_page(expected)` and `stop_manual_publishing(expected)`), the internal `release_copy()` and `shown_page(working, release)`, and `public_page()`, `admin_moderation_target()`, `admin_moderate()`, `referral_inviter()`, `my_referrals()` and past-events' `pages_due_refresh()` reading what visitors see; tests `manual_publishing.test.sql` (cases 1–16, byte-equality without a release). App side: `features/publishing/` (`release.ts` mirrors the SQL, `server.ts` `readRelease` is the only server reader), `POST /api/account/publish`, the store's `SITE_SELECT`. **Go-live:** after `reports` and `media_kit`, then `NEXT_PUBLIC_MANUAL_PUBLISHING=1` (`docs/SUPABASE_SETUP.md`, "Go-live order") |
+| Release countdown (ADR 0099) | `20261205100000_release_countdown.sql`: a precondition block (past events' `block_turns_between` and `pages_due_refresh` must exist), `release_turns_between(block, since, until)` (a music block's words change at a Berlin midnight in `[since, until)`: from 99 days before its `releaseDate` to the day after; false, never null or an error, for anything else; `stable`, `search_path = ''`, no exception block, revoked from every client role) and `block_turns_between` replaced (past events' whole body plus one call of it); tests `release_countdown.test.sql` (every case under UTC and America/Los_Angeles; a release only in the working copy does not make a page due until it is published); `release-turn-sql.test.ts` reads the newest definitions. `public_page()` and drafts' `pages_due_refresh()` are unchanged; no table, column, policy or grant. Read by the refresh's second daily run at 23:05 UTC. Not applied to the hosted project (go-live step 6 in `docs/SUPABASE_SETUP.md`) |
+| DB tests (pgTAP) | `supabase/tests/access.test.sql`, run as customer, visitor, server, owner and viewer; `supabase/tests/referrals.test.sql` (codes, sign-up attribution, the abuse checks, counting, rewards, verification, team writes, privacy); one file per v7 migration: `public_pages.test.sql`, `media.test.sql`, `billing.test.sql`, `ai.test.sql`; `limits.test.sql` (ADR 0096, no migration: a hard-to-compress full gallery and full date list fit `site_size` and `proposal_size`, and `public_page()` passes them whole) |
 | Storage (v7, ADR 0067) | `features/app/media-upload.ts` (`uploadToBucket`, `storePreparedImage`), `features/account/media-migrate.ts` (data URLs → Storage on save), `lib/server/storage-purge.ts` (`removePrefix`, `drainStoragePurge`), `app/api/maintenance/storage-purge`, `app/api/account/delete`, `app/api/admin/customers/[id]/delete` |
 | Server helpers (v7) | `lib/server/user.ts` (`requireUser`: RPCs as the user, so SQL enforces team permissions), `lib/server/ip-hash.ts` (daily-salted HMAC) |
 | Public pages (v7) | `features/creator/public-page.ts`, `app/u/[username]/*`, `lib/creator-path.ts`, `proxy.ts` |
-| Real-mode e2e helpers | `apps/web/e2e/real.ts` (per-test IP and mock tag, `createRealAccount`, `signIn` without e-mail, `grantPro`, `addTeamMember`, `readCapturedMail`, `setAiEnabled`) |
+| Real-mode e2e helpers | `apps/web/e2e/real.ts` (per-test IP and mock tag, `createRealAccount`, `signIn` without e-mail, `grantPro`, `addTeamMember`, `readCapturedMail`, `setAiEnabled`, `seedRelease` (a published copy of the page as it is, without its live settings)) |
 | Email templates | `supabase/templates/{confirmation,magic_link,email_change}.html` (de/en/ar by `.Data.locale`; the first two carry the 6-digit `{{ .Token }}` and the one-click link), wired in `supabase/config.toml` |
 | Clients | `apps/web/src/lib/supabase/{config,browser,server,json}.ts`, `database.types.ts` (generated) |
 | Server routes | `app/api/auth/code` (sends the code; checks sign-ups), `app/api/auth/verify` (code → session, security log, first page), `app/api/auth/confirm` (the emailed link) + `features/account/server/{auth,first-site}.ts` |
@@ -117,9 +121,46 @@ them the demo store runs. Both must keep working (ADR 0030).
   delete from everyone but the service role: writes go through functions.
 - **Mirrored numbers:** `ai_settings` ↔ `features/ai/limits.ts`, `RESERVED_USERNAMES` ↔ the
   `reserved_usernames` inserts, `referral_rule()` ↔ `features/referrals/rules.ts`,
-  `legal_is_complete()` ↔ `missingLegalFields()` in `features/app/legal.ts`. Each pair has a
-  test that reads the migrations; change both sides together.
+  `legal_is_complete()` ↔ `missingLegalFields()` in `features/app/legal.ts`, the kit's moderation id
+  and label ↔ `MEDIA_KIT_TARGET` and `MEDIA_KIT_LABEL` in `features/moderation/types.ts`, `release_copy()` and
+  `shown_page()` ↔ `features/publishing/release.ts`, `RELEASE_COUNT_MAX_DAYS` in `@linkyo/blocks/release` ↔
+  `release_turns_between`'s `between -1 and 99` (`release-turn-sql.test.ts`, which also checks that the newest
+  `block_turns_between` still calls it). Each pair
+  has a test that reads the migrations; change both sides together. A new mirror test finds the newest migration
+  that defines its function by file-name order, never by a fixed file name.
+- **Replacing a function** (`create or replace`): copy its whole current body from the newest
+  migration that defines it, change only what the new migration is about, keep the signature,
+  `security definer`, `search_path` and grants (so `db:types` does not change), and say in the
+  header which migration it was copied from. Diff the bodies before committing.
+- **Anything of a site that visitors must not see** is stripped in `public_page()`, the one function
+  the public key may call for it: the legal notice (`sites.legal`) until it is complete, blocks that
+  are off, scheduled or hidden by the team, and the media kit unless it is public. The app strips
+  the same again (`toPublicPage`), never instead.
+- **Visitors see the published copy (ADR 0098).** Anything visitor-facing reads `public_page()` or `shown_page()`,
+  never `sites.page`: with manual publishing on, `sites` is the private working copy. `public_page()` is one chain
+  that each feature replaces in turn (build plan I-2): copy the newest body, keep `shown_page(` and the lateral `v`,
+  and add your marker to `features/creator/public-page-anatomy.test.ts`, which reads the newest definition. What
+  `shown_page` takes from the working copy (the live settings `profile.visibility` and `profile.mediaKit`, the
+  server keys `username` and `verified`, live blocks' `isLive` and `viewers`, and "hide wins") is mirrored in
+  `features/publishing/release.ts`; `mirror.test.ts` reads the migration, so change both sides together. Server
+  code reads a release only with `readRelease` (it answers `none` on a database without the table). The browser
+  store embeds the release in its row reads (`SITE_SELECT`); a `PGRST200` answer reads again without it and hides
+  publishing for the session, and `fromRow(row, previous)` keeps the known release when a read has none. A sweeper
+  that deletes files must count `site_releases` too.
 - **"Today" and "this month" are Europe/Berlin** (`(now() at time zone 'Europe/Berlin')::date`).
+  **One exception: a show's end** (ADR 0097) is an absolute instant, the date's UTC midnight + 36 h (its day over
+  everywhere on Earth), the same in SQL (`event_day_end`) and TypeScript (`eventDayEnd`): a show abroad must not
+  vanish before it starts. Helpers that only read a date and the clock are `stable`, never `immutable` (they read
+  `now()` or depend on the session's settings), and never raise on a bad date.
+- **Berlin days in SQL: with `date` bounds, cast to `timestamp` before `generate_series`** (ADR 0099). It has no
+  `date` overload; two `date` bounds take the `timestamptz` one, whose values are UTC midnights in a UTC session. Write
+  `generate_series((x at time zone 'Europe/Berlin')::date::timestamp, …, interval '1 day')`: then `g.day::date` is the
+  Berlin day and `g.day at time zone 'Europe/Berlin'` the instant it starts (23:00 or 22:00 UTC the evening before).
+  Guard a cast with a regex and `pg_input_is_valid`, not an exception block (a subtransaction per call), and run the
+  pgTAP cases under two session zones (`set_config('timezone', …, true)`, UTC and America/Los_Angeles).
+  `pg_input_is_valid` is new in **Postgres 16**: a migration that uses it refuses older servers in its precondition
+  block (`to_regprocedure('pg_catalog.pg_input_is_valid(text, text)') is null` → raise), since a plpgsql body is
+  resolved only when it first runs and would otherwise fail every call later (ADR 0099).
 
 ## Workflow
 

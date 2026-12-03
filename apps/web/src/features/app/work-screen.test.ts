@@ -2,8 +2,10 @@ import { nextStep, type Block, type BlockOf } from "@linkyo/blocks";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push: () => undefined }), usePathname: () => "/" }));
+const shown = vi.hoisted(() => ({ toasts: [] as unknown[] }));
+vi.mock("@linkyo/ui", async (original) => ({ ...(await original<Record<string, unknown>>()), toast: (input: unknown) => shown.toasts.push(input) }));
 
-import { missingAlt, newProjectIndex, projectsOf, showsWork, swapProject } from "./work-screen";
+import { missingAlt, newProjectIndex, projectsOf, showsWork, swapProject, toastOverSheet } from "./work-screen";
 
 type Project = BlockOf<"project">;
 
@@ -83,5 +85,71 @@ describe("where a new project goes", () => {
     expect(newProjectIndex([socials, link("l")])).toBe(1);
     expect(newProjectIndex([link("l")])).toBe(0);
     expect(newProjectIndex([])).toBe(0);
+  });
+});
+
+describe("a toast over the project's sheet (from photos)", () => {
+  // The edit sheet closes the toasts already showing when it opens, and may first load: the toast waits until the
+  // root says a sheet stands (`data-sheet-open`, set a frame after that clearing).
+  const setup = () => {
+    shown.toasts.length = 0;
+    const root = { dataset: {} as Record<string, string> };
+    const observers: { notify: () => void; disconnected: boolean }[] = [];
+    class FakeObserver {
+      private readonly entry: { notify: () => void; disconnected: boolean };
+      constructor(callback: () => void) {
+        this.entry = { notify: callback, disconnected: false };
+        observers.push(this.entry);
+      }
+      observe() {
+        return undefined;
+      }
+      disconnect() {
+        this.entry.disconnected = true;
+      }
+    }
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    vi.stubGlobal("document", { documentElement: root });
+    vi.stubGlobal("MutationObserver", FakeObserver);
+    return { root, observers };
+  };
+  const done = () => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  };
+
+  it("waits for the sheet to stand, then shows once", () => {
+    const { root, observers } = setup();
+    try {
+      toastOverSheet({ title: "2 Fotos ließen sich nicht hinzufügen. Versuch es noch einmal.", tone: "danger" });
+      expect(shown.toasts).toEqual([]);
+      // A change of the attribute that is no opening (a sheet closing) is not it.
+      observers[0]?.notify();
+      expect(shown.toasts).toEqual([]);
+      root.dataset.sheetOpen = "";
+      observers[0]?.notify();
+      expect(shown.toasts).toEqual([{ title: "2 Fotos ließen sich nicht hinzufügen. Versuch es noch einmal.", tone: "danger" }]);
+      expect(observers[0]?.disconnected).toBe(true);
+      vi.advanceTimersByTime(10_000);
+      observers[0]?.notify();
+      expect(shown.toasts).toHaveLength(1);
+    } finally {
+      done();
+    }
+  });
+
+  it("shows anyway when no sheet stands after a while", () => {
+    const { observers } = setup();
+    try {
+      toastOverSheet({ title: "In der Demo sind sechs Bilder pro Projekt möglich." }, 4000);
+      vi.advanceTimersByTime(3999);
+      expect(shown.toasts).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(shown.toasts).toEqual([{ title: "In der Demo sind sechs Bilder pro Projekt möglich." }]);
+      expect(observers[0]?.disconnected).toBe(true);
+    } finally {
+      done();
+    }
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { generatePalette, resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
+import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { Button } from "@linkyo/ui";
 import { Download, Share } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -10,6 +10,7 @@ import { encode } from "uqr";
 import { bridgeAvailable } from "@/features/app-mode/bridge";
 import { appDownload, appShare } from "@/features/app-mode/bridge-files";
 import { haptic } from "@/lib/haptics";
+import { QR_BORDER, qrInk, qrModules } from "@/lib/qr";
 
 import { Sheet } from "./sheet";
 
@@ -18,23 +19,9 @@ const pngOf = (canvas: HTMLCanvasElement) => new Promise<Blob | null>((resolve) 
 
 /*
  * The QR code and its sheet. Loaded the first time a QR sheet opens (`QrButton` in `./share-tools.tsx`),
- * so the encoder and the drawing never come with the dashboard's first load (ADR 0008).
+ * so the encoder and the drawing never come with the dashboard's first load (ADR 0008). The modules and
+ * the ink come from `@/lib/qr`, which the desktop box of creator pages shares (ADR 0101).
  */
-
-/** ISO/IEC 18004 asks for four modules of quiet zone, so a code printed on a colored flyer still scans. */
-const QR_BORDER = 4;
-
-/** The modules of a QR code as one SVG path of unit squares, and the code's size in modules. */
-export function qrModules(value: string): { size: number; path: string } {
-  const { size, data } = encode(value, { ecc: "M", border: QR_BORDER });
-  let path = "";
-  data.forEach((row, y) =>
-    row.forEach((on, x) => {
-      if (on) path += `M${x} ${y}h1v1h-1z`;
-    }),
-  );
-  return { size, path };
-}
 
 /** Text for an XML attribute or element (the title names the address; nothing else is free text). */
 const xml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${String(char.charCodeAt(0))};`);
@@ -55,16 +42,6 @@ export function qrSvg({ value, title, color, background }: { value: string; titl
     `<path d="${path}" fill="${xml(color)}"/>`,
     "</svg>",
   ].join("");
-}
-
-/**
- * The colour a creator page's QR code is printed in: the page's accent, at the lightness the theme
- * engine gives accent text on a light page, so it keeps at least 4.5:1 against the white paper
- * around it (a scanner needs the contrast; a pale accent would not scan). Hue and chroma stay.
- */
-export function qrInk(theme: CreatorThemeConfig): string {
-  const { accent } = resolveCreatorTheme(theme).palette;
-  return generatePalette({ accent, mode: "light" }).accentText;
 }
 
 /**

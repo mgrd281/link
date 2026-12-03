@@ -26,7 +26,8 @@ import { themeStyle } from "@/features/creator/theme";
 import { jsonLd } from "@/lib/json-ld";
 
 import { CopyButton } from "../shared/copy-button";
-import { CreatorFooter, MediaImage, mediaSizes, useCreatorFormat, type CreatorFooterLinks } from "../shared/creator-kit";
+import { CreatorFooter, type CreatorFooterLinks } from "../shared/creator-footer";
+import { MediaImage, mediaSizes, useCreatorFormat } from "../shared/creator-kit";
 import { LinkIconGlyph } from "../shared/link-icons";
 import { ltrIslands } from "../shared/ltr-islands";
 import { resolveMedia } from "../shared/media";

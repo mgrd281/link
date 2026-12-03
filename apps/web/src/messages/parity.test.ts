@@ -1,5 +1,7 @@
-import { createTranslator } from "next-intl";
+import { createFormatter, createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+
+import { publishedDateOptions } from "@/features/app/publishing/dates";
 
 import ar from "./ar.json";
 import de from "./de.json";
@@ -70,8 +72,13 @@ const V7 = [
   "creator.notFound",
   "creator.legalTitle",
 ];
-const inV7 = (key: string) => V7.some((prefix) => key === prefix || key.startsWith(`${prefix}.`));
-const v7Keys = [...flat.de.keys()].filter(inV7);
+const under = (prefixes: readonly string[]) => (key: string) => prefixes.some((prefix) => key === prefix || key.startsWith(`${prefix}.`));
+const v7Keys = [...flat.de.keys()].filter(under(V7));
+/** Namespaces added since, held to the same checks: the media kit's public words (ADR 0095). */
+const LATER = ["mediaKit"];
+/** Manual publishing's dashboard words (ADR 0098), held to the same checks. */
+const PUBLISHING = ["app.publishing", "app.save.unpublished", "app.preview.labelManual"];
+const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER, ...PUBLISHING]));
 
 type Value = string | number | Date | ((chunks: string) => string);
 
@@ -105,11 +112,11 @@ describe("messages", () => {
   });
 
   for (const locale of LOCALES) {
-    it(`format every v7 string without an ICU error (${locale})`, () => {
+    it(`format every v7 and later string without an ICU error (${locale})`, () => {
       const errors: string[] = [];
       // Keys are dynamic here, so the translator is used without its key types.
       const t = createTranslator({ locale, messages: FILES[locale], onError: (error) => errors.push(`${error.code}: ${error.message}`) }) as unknown as LooseTranslator;
-      for (const key of v7Keys) {
+      for (const key of checkedKeys) {
         const message = flat[locale].get(key);
         if (Array.isArray(message)) {
           expect(message.length, key).toBe((flat.de.get(key) as unknown[]).length);
@@ -139,7 +146,106 @@ describe("messages", () => {
   });
 
   it("write Arabic numbers with Western digits", () => {
-    const offenders = v7Keys.filter((key) => /[٠-٩۰-۹]/.test(JSON.stringify(flat.ar.get(key))));
+    const offenders = checkedKeys.filter((key) => /[٠-٩۰-۹]/.test(JSON.stringify(flat.ar.get(key))));
     expect(offenders).toEqual([]);
+  });
+
+  it("hold the media kit's words to their placeholders in every language", () => {
+    // The kit fills these from the page: a translation that drops or renames one would print a raw brace or lose a figure.
+    // A language may add a plural of its own that only picks a form (Arabic's count nouns, by `count`, which the kit
+    // passes in every language); what it prints must stay the same.
+    const names = (message: unknown) => [...new Set([...String(message).matchAll(/\{\s*(\w+)/g)].map(([, name]) => name))].sort();
+    const plurals = (message: unknown) => [...String(message).matchAll(/\{\s*(\w+)\s*,\s*plural\b/g)].map(([, name]) => name);
+    const kit = [...flat.en.keys()].filter(under(LATER));
+    expect(kit.length).toBeGreaterThan(60);
+    for (const key of kit) {
+      const english = names(flat.en.get(key));
+      for (const locale of ["de", "ar"] as const) {
+        const message = flat[locale].get(key);
+        const own = plurals(message).filter((name) => !english.includes(name));
+        expect(names(message).filter((name) => !own.includes(name)), `${key} in ${locale}`).toEqual(english);
+      }
+    }
+  });
+});
+
+describe("manual publishing's words (ADR 0098)", () => {
+  const keys = [...flat.de.keys()].filter(under(PUBLISHING));
+
+  it("are all there, the preview's label included (app.preview.labelManual, as the spec names it, not in the website's words)", () => {
+    for (const key of [
+      "app.publishing.button",
+      "app.publishing.buttonLong",
+      "app.publishing.pending",
+      "app.publishing.busy",
+      "app.publishing.panel.title",
+      "app.publishing.panel.body",
+      "app.publishing.panel.preview",
+      "app.publishing.intro.title",
+      "app.publishing.intro.dismiss",
+      "app.publishing.sheet.added",
+      "app.publishing.sheet.always",
+      "app.publishing.sheet.discard",
+      "app.publishing.sheet.confirm",
+      "app.publishing.discard.body",
+      "app.publishing.toast.published.view",
+      "app.publishing.toast.failed.retry",
+      "app.publishing.toast.tooMany",
+      "app.publishing.toast.off.body",
+      "app.publishing.appliedNote",
+      "app.publishing.setting.offConfirm",
+      "app.publishing.preview.liveNote",
+      "app.save.unpublished",
+      "app.preview.labelManual",
+    ]) {
+      for (const locale of LOCALES) expect(typeof flat[locale].get(key), `${key} in ${locale}`).toBe("string");
+    }
+    // 63 in app.publishing (spec §8.1), app.save.unpublished and app.preview.labelManual (§8.2).
+    expect(keys.length).toBeGreaterThanOrEqual(65);
+    // The words "Entwurf" and "draft" belong to the AI's drafts: publishing never says them.
+    expect(keys.filter((key) => /entw(u|ü)rf|draft/i.test(`${String(flat.de.get(key))} ${String(flat.en.get(key))}`))).toEqual([]);
+  });
+
+  it("keep their placeholders in every language", () => {
+    const names = (message: unknown) => [...new Set([...String(message).matchAll(/\{\s*(\w+)/g)].map(([, name]) => name))].sort();
+    for (const key of keys) for (const locale of ["en", "ar"] as const) expect(names(flat[locale].get(key)), `${key} in ${locale}`).toEqual(names(flat.de.get(key)));
+  });
+
+  it("name the QR code on computers wherever they list what always applies at once: it is a live setting (ADR 0101)", () => {
+    const qr = { de: /QR-Code auf Computern/, en: /QR code on computers/, ar: /QR(<\/bdi>)? على الكمبيوتر/ } as const;
+    for (const locale of LOCALES) {
+      const help = flat[locale].get("help.articles.veroeffentlichen.body");
+      const lists = [flat[locale].get("app.publishing.sheet.always"), flat[locale].get("app.publishing.setting.always"), Array.isArray(help) ? help[2] : undefined];
+      for (const [index, list] of lists.entries()) expect(String(list), `${locale} ${String(index)}`).toMatch(qr[locale]);
+      // And the Visibility pane says it under the switch itself while manual publishing is on.
+      expect(typeof flat[locale].get("app.visibility.desktopQrNote.manual"), locale).toBe("string");
+    }
+  });
+
+  it("give every Arabic plural all six forms", () => {
+    const plurals = keys.filter((key) => /\{\s*\w+\s*,\s*plural\b/.test(String(flat.ar.get(key))));
+    expect(plurals.length).toBeGreaterThanOrEqual(3);
+    for (const key of plurals) {
+      const message = String(flat.ar.get(key));
+      for (const form of ["zero", "one", "two", "few", "many", "other"]) expect(message, `${key}: ${form}`).toMatch(new RegExp(`[\\s,]${form}\\s*\\{`));
+    }
+    // And they read as Arabic counts: one, two, a few, many.
+    const t = createTranslator({ locale: "ar", messages: ar, namespace: "app.publishing.sheet" });
+    expect(t("added", { count: 1 })).toBe("عنصر جديد واحد");
+    expect(t("added", { count: 2 })).toBe("عنصران جديدان");
+    expect(t("changed", { count: 3 })).toBe("تغيّرت 3 عناصر");
+    expect(t("removed", { count: 11 })).toBe("حُذف 11 عنصرًا");
+  });
+
+  it("date a published version in the creator's time zone, with Latin digits in Arabic", () => {
+    const at = new Date("2026-12-02T09:05:00Z");
+    for (const locale of LOCALES) {
+      const text = createFormatter({ locale }).dateTime(at, publishedDateOptions("Asia/Dubai"));
+      expect(text, locale).toMatch(/2026/);
+      // 09:05 UTC is 13:05 in Dubai (or 1:05 PM).
+      expect(text, locale).toMatch(/\b(13|1):05\b/);
+      expect(text, locale).not.toMatch(/[٠-٩۰-۹]/);
+    }
+    expect(publishedDateOptions(undefined)).not.toHaveProperty("timeZone");
   });
 });

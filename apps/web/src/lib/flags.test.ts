@@ -3,9 +3,27 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { analyticsEnabled } from "./flags";
+import { analyticsEnabled, readManualPublishing } from "./flags";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
+
+describe("the manual publishing flag", () => {
+  it("is always on in the demo (no real accounts), whatever the variable says", () => {
+    for (const value of [undefined, "", "0", "1", "on"]) expect(readManualPublishing(value, false), JSON.stringify(value)).toBe(true);
+  });
+
+  it("is on with real accounts only for exactly \"1\" (the migration is on the database)", () => {
+    expect(readManualPublishing("1", true)).toBe(true);
+    for (const value of [undefined, "", "0", "true", "on", "yes", " 1", "1 "]) expect(readManualPublishing(value, true), JSON.stringify(value)).toBe(false);
+  });
+
+  it("is listed in .env.example and turned on for CI's build with real accounts, which runs publishing-app's @real tests", () => {
+    expect(readFileSync(path.join(ROOT, ".env.example"), "utf8")).toMatch(/^NEXT_PUBLIC_MANUAL_PUBLISHING=\s/m);
+    const ci = readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    const realBuild = ci.slice(ci.indexOf("name: Build with real accounts"), ci.indexOf("name: Route budgets (real accounts)"));
+    expect(realBuild).toMatch(/NEXT_PUBLIC_MANUAL_PUBLISHING: "1"/);
+  });
+});
 
 describe("the analytics switch", () => {
   afterEach(() => vi.unstubAllEnvs());

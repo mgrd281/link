@@ -77,6 +77,9 @@ const shopPhoto = (file: string) => `${CDN}/${file}${file.includes("?") ? "&" : 
 const TIKTOK = "https://www.tiktok.com/@elijah_buchan";
 const INSTAGRAM = "https://www.instagram.com/elijah_buchan/";
 const YOUTUBE = "https://www.youtube.com/@elijahbuchan";
+/** BUCHAN's own accounts, in Contact & more and in his media kit's reach. */
+const BRAND_INSTAGRAM = "https://www.instagram.com/buchan/";
+const BRAND_TIKTOK = "https://www.tiktok.com/@buchan";
 
 /** His channel avatar: a golden-hour selfie in a wet navy rain jacket (the original is 3,062 px). */
 const PORTRAIT = "https://yt3.googleusercontent.com/HJXVKtkJym-DWiy3sO4h1iZC1KxSVDTa7wt7FR5Cs60iSsJ8pc9Z8mrkkSdOfwM4OU2jwnpJi5I";
@@ -110,6 +113,8 @@ interface Copy {
   shortTitles: [string, string, string, string, string];
   about: { title: string; text: string; portraitAlt: string; facts: [string, string][] };
   collaborations: { title: string; roles: [string, string, string, string] };
+  /** The media kit's own words (ADR 0095): what the America Today collaboration was, its year in a column of its own. */
+  kit: { capsule: string };
   vinted: { title: string; subtitle: string; url: string };
   /** His own YouTube channel, in Contact & more (the Videos section ends without an action). */
   youtube: { title: string; subtitle: string };
@@ -173,6 +178,7 @@ const COPY: Record<Locale, Copy> = {
       ],
     },
     collaborations: { title: "Collaborations", roles: ["Custom shoes", "Capsule collection · 13 stores · 2025", "Custom shoes", "Sponsored post"] },
+    kit: { capsule: "Capsule collection · 13 stores" },
     vinted: { title: "My Vinted", subtitle: "Second-hand & samples · 4.8/5", url: "https://www.vinted.com/member/25416729" },
     youtube: { title: "My YouTube", subtitle: "Vlogs · @elijahbuchan" },
     brandInstagram: { title: "BUCHAN on Instagram", subtitle: "678K followers · @buchan" },
@@ -233,6 +239,7 @@ const COPY: Record<Locale, Copy> = {
       ],
     },
     collaborations: { title: "Kooperationen", roles: ["Custom-Schuhe", "Capsule-Kollektion · 13 Läden · 2025", "Custom-Schuhe", "Gesponserter Beitrag"] },
+    kit: { capsule: "Capsule-Kollektion · 13 Läden" },
     vinted: { title: "Mein Vinted", subtitle: "Secondhand & Samples · 4,8/5", url: "https://www.vinted.de/member/25416729-elbuchan" },
     youtube: { title: "Mein YouTube", subtitle: "Vlogs · @elijahbuchan" },
     brandInstagram: { title: "BUCHAN auf Instagram", subtitle: "678 Tsd. Follower · @buchan" },
@@ -293,6 +300,7 @@ const COPY: Record<Locale, Copy> = {
       ],
     },
     collaborations: { title: "تعاونات", roles: ["أحذية مخصّصة", "تشكيلة كبسولة · 13 متجرًا · 2025", "أحذية مخصّصة", "منشور مموَّل"] },
+    kit: { capsule: "تشكيلة كبسولة · 13 متجرًا" },
     vinted: { title: "متجري على Vinted", subtitle: "مستعمل وعينات · 4.8/5", url: "https://www.vinted.com/member/25416729" },
     youtube: { title: "قناتي على YouTube", subtitle: "فلوغات · @elijahbuchan" },
     brandInstagram: { title: "حساب BUCHAN على Instagram", subtitle: "678 ألف متابع · @buchan" },
@@ -524,8 +532,8 @@ function elijahPage(locale: Locale): Page {
     },
     // 05 Contact & more: BUCHAN's own accounts first, then his YouTube channel, the business contact and his Vinted.
     { id: "more", type: "header", visible: true, highlight: false, title: copy.sections.more },
-    { id: "brand-instagram", type: "link", visible: true, highlight: false, title: copy.brandInstagram.title, subtitle: copy.brandInstagram.subtitle, url: "https://www.instagram.com/buchan/" },
-    { id: "brand-tiktok", type: "link", visible: true, highlight: false, title: copy.brandTiktok.title, subtitle: copy.brandTiktok.subtitle, url: "https://www.tiktok.com/@buchan" },
+    { id: "brand-instagram", type: "link", visible: true, highlight: false, title: copy.brandInstagram.title, subtitle: copy.brandInstagram.subtitle, url: BRAND_INSTAGRAM },
+    { id: "brand-tiktok", type: "link", visible: true, highlight: false, title: copy.brandTiktok.title, subtitle: copy.brandTiktok.subtitle, url: BRAND_TIKTOK },
     { id: "youtube", type: "link", visible: true, highlight: false, title: copy.youtube.title, subtitle: copy.youtube.subtitle, url: YOUTUBE },
     { id: "contact", type: "link", visible: true, highlight: false, title: copy.contact, subtitle: "info@buchan-official.com", url: "mailto:info@buchan-official.com", icon: "mail" },
     { id: "vinted", type: "link", visible: true, highlight: false, title: copy.vinted.title, subtitle: copy.vinted.subtitle, url: copy.vinted.url },
@@ -537,17 +545,47 @@ function elijahPage(locale: Locale): Page {
       bio: copy.bio,
       location: copy.location,
       avatar: { src: `${PORTRAIT}=s900-c-k-c0x00ffffff-no-rj`, alt: "Elijah Buchan", tone: "dark", focal: [0.42, 0.4], w: 900, h: 900 },
-      hero: { src: `${PORTRAIT}=s2048-c-k-c0x00ffffff-no-rj`, alt: copy.heroAlt, tone: "dark", focal: [0.45, 0.4], w: 2048, h: 2048 },
+      // `top`: the rock along the photo's top edge (measured on 1 Dec 2026), so a phone's top bar runs on from the photo.
+      // eslint-disable-next-line linkyo/no-raw-design-values -- data: the colour measured in this photo, not a style
+      hero: { src: `${PORTRAIT}=s2048-c-k-c0x00ffffff-no-rj`, alt: copy.heroAlt, tone: "dark", focal: [0.45, 0.4], w: 2048, h: 2048, top: "#21231F" },
       tagline: copy.tagline,
+      // Each number's source: the likes on his TikTok, the brand's followers on its Instagram (data only: neither the
+      // page nor the media kit draws these links, since a total has no single place to check it).
       stats: [
         { value: copy.stats[0], label: copy.statLabels[0], url: TIKTOK },
-        { value: copy.stats[1], label: copy.statLabels[1], url: INSTAGRAM },
-        { value: copy.stats[2], label: copy.statLabels[2], url: TIKTOK },
+        { value: copy.stats[1], label: copy.statLabels[1], url: TIKTOK },
+        { value: copy.stats[2], label: copy.statLabels[2], url: BRAND_INSTAGRAM },
       ],
       verified: true,
       locale,
       // The bar offers Shop from the first scroll past the hero to the page's end (audit item 21).
       barAction: "shop",
+      // His media kit for brands (ADR 0095), from the facts above only. On for the preview; the handover drops `on`
+      // (forClaim), so it is public on his own page only once he has checked it and switches it on.
+      mediaKit: {
+        on: true,
+        reachAsOf: "2026-11-29",
+        reach: [
+          { id: "tiktok", platform: "tiktok", handle: "@elijah_buchan", url: TIKTOK, metric: "followers", value: 83_117, extra: { metric: "likes", value: 2_500_000 } },
+          { id: "instagram", platform: "instagram", handle: "@elijah_buchan", url: INSTAGRAM, metric: "followers", value: 68_000 },
+          // His channel exists (@elijahbuchan); its subscriber count was not recorded: his to fill, never derived by subtraction.
+          { id: "youtube", platform: "youtube", handle: "@elijahbuchan", url: YOUTUBE, metric: "subscribers" },
+          { id: "brand-instagram", platform: "instagram", handle: "@buchan", url: BRAND_INSTAGRAM, group: "BUCHAN", metric: "followers", value: 678_000 },
+          { id: "brand-tiktok", platform: "tiktok", handle: "@buchan", url: BRAND_TIKTOK, group: "BUCHAN", metric: "followers", value: 102_700 },
+        ],
+        collabs: [
+          { id: "america-today", brand: "America Today", work: copy.kit.capsule, year: 2025 },
+          { id: "kbc", brand: "KBC", work: copy.collaborations.roles[3], year: 2026 },
+          // The years of the shoes are not on record: left empty.
+          { id: "joost-klein", brand: "Joost Klein", work: copy.collaborations.roles[0], url: shortUrl(SHORTS.joost) },
+          { id: "acid", brand: "ACID", work: copy.collaborations.roles[2], url: shortUrl(SHORTS.acid) },
+        ],
+        // His work, not the two collaboration shorts (they are the proof links of their rows already).
+        work: [{ block: "shorts", item: shortUrl(SHORTS.waterproof) }, { block: "shorts", item: shortUrl(SHORTS.print) }, { block: "shorts", item: shortUrl(SHORTS.nextJacket) }, { block: "rain-test" }],
+        // Left empty on purpose (his to fill): intro (the bio is shown), topics, languages, audience, services and
+        // rates, the e-mail (his link block "contact" gives info@buchan-official.com), representedBy, reply time,
+        // availability, testimonials. `headline` stays absent: the cover repeats his page's own three numbers.
+      },
     },
     blocks,
   };

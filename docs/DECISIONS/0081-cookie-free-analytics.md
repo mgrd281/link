@@ -71,6 +71,7 @@ only after the lawyer's review (F2).
 
 - Owners who look at their own page are counted like anyone else (excluding them would need a cookie or storage).
 - Taps are counted on links and buttons inside blocks; a player's own controls inside an embedded frame are not.
+- Month-tab switches are not taps (ADR 0096, 2026-12-02): `tap()` skips `button[role=tab]`, which only changes the dates an events block shows, so browsing up to eleven tabs does not inflate the block's taps; the Datenschutz paragraph ("welchen Link oder welche Schaltfläche … Sie antippen") still holds as written.
 - The section panel of Stats stays hidden for real accounts (`nav.tsx` still decides by `statsSource()`); the
   integrator may switch it to the live state once counting is on.
 - Lawyer track (F2): the paragraph below goes to the lawyer. Nothing on a page changes before that, and the

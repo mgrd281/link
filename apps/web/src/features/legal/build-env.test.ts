@@ -25,4 +25,15 @@ describe("variables read while building", () => {
     expect(read).toEqual(expect.arrayContaining(["EMAIL_TRANSPORT", "LAUNCH", "LEGAL_REVIEWED"]));
     expect(read.filter((name) => !declared.has(name))).toEqual([]);
   });
+
+  it("are checked by the build guards, all called from one list in next.config.ts (PLAN I-16)", () => {
+    const config = source("next.config.ts");
+    const start = config.indexOf("const BUILD_GUARDS");
+    expect(start).toBeGreaterThan(-1);
+    const list = config.slice(start, config.indexOf("\n];", start));
+    const calls = (text: string) => [...text.matchAll(/\bassert[A-Z]\w*\(/g)].length;
+    expect(calls(list)).toBeGreaterThan(0);
+    expect(calls(config)).toBe(calls(list));
+    expect(config).toContain("for (const guard of BUILD_GUARDS) guard();");
+  });
 });

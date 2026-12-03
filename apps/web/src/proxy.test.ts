@@ -60,3 +60,33 @@ describe("the PDFs of a prepared page (ADR 0089)", () => {
     expect(isPreparedDocument("/u/jonas-brandt/cv")).toBe(false);
   });
 });
+
+describe("the media kit's address (ADR 0095)", () => {
+  // Creator addresses are only answered with real accounts on: the proxy is loaded again with them.
+  const withAccounts = async () => {
+    vi.resetModules();
+    vi.doMock("./lib/supabase/config", () => ({ supabaseEnabled: true, SUPABASE_URL: "https://x.supabase.co", SUPABASE_PUBLISHABLE_KEY: "key" }));
+    const { default: live } = await import("./proxy");
+    vi.doUnmock("./lib/supabase/config");
+    return (path: string) => live(new NextRequest(`http://localhost${path}`));
+  };
+
+  it("serves /<name>/media-kit from its route under the creator", async () => {
+    const live = await withAccounts();
+    expect(live("/mila/media-kit").headers.get("x-middleware-rewrite")).toBe("http://localhost/u/mila/media-kit");
+  });
+
+  it("leads the words people type, and capital letters, to the one address with a permanent redirect", async () => {
+    const live = await withAccounts();
+    for (const path of ["/mila/kit", "/mila/presse", "/mila/MediaKit", "/Mila/pressemappe", "/Mila/Media-Kit"]) {
+      const response = live(path);
+      expect(response.status, path).toBe(308);
+      expect(response.headers.get("location"), path).toBe("http://localhost/mila/media-kit");
+    }
+  });
+
+  it("answers nothing of the kind in a demo build", () => {
+    expect(answer("/mila/kit").status).not.toBe(308);
+    expect(answer("/mila/media-kit").headers.get("x-middleware-rewrite")).toBeNull();
+  });
+});

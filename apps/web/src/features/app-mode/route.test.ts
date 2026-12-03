@@ -21,8 +21,13 @@ describe("the route message's name and back", () => {
     expect(routeParts("/app/invite", "home")).toEqual({ title: "invite.title", back: "/app/settings" });
   });
 
+  it("leads the media kit back to the tab it was opened from (ADR 0095)", () => {
+    expect(routeParts("/app/media-kit", "home")).toEqual({ title: "nav.mediaKit", back: "/app" });
+    expect(routeParts("/app/media-kit/", "analytics")).toEqual({ title: "nav.mediaKit", back: "/app/analytics" });
+  });
+
   it("names no screen outside the dashboard's table: the app names those itself", () => {
-    for (const path of ["/app/preview", "/app/welcome", "/app/build", "/app/orders/o1", "/app/proposals/p1", "/hilfe"]) {
+    for (const path of ["/app/preview", "/app/preview/media-kit", "/app/welcome", "/app/build", "/app/orders/o1", "/app/proposals/p1", "/hilfe"]) {
       expect(routeParts(path, "home"), path).toEqual({ title: null, back: null });
     }
   });

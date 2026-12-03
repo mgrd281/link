@@ -69,6 +69,12 @@ reports unknown classes.
 - **Opacity:** `opacity-hover`, `opacity-pressed`, `opacity-secondary` (overlays use `bg-current`
   with these).
 - **Radii:** `rounded-creator-button`, `rounded-creator-card`, `rounded-xl`. Depth: borders and fills only (see the first rule).
+- **Print (the media kit, ADR 0095):** layout on paper only through `print:` variants, never container queries. The
+  `@page` sheet, its margins (`tokens.print.margin`) and the running footer in the bottom margin boxes (address and
+  page count at `tokens.print.type.footer`) are written in TypeScript from the tokens (`features/media-kit/paper.ts`),
+  so no raw millimetre or point value enters CSS. `print-exact` (`@utility` in `globals.css`, `print-color-adjust:
+  exact`) keeps a fill on paper whatever the dialog says; use it only where the fill is the content (the kit's audience
+  bars and availability chip). Dark and vivid templates print in the light palette of their own hue.
 - **Button shapes (one rule, D-14):** every button is `rounded-md` (the default): in cards, lists,
   sheets, dialogs, toolbars and empty states. A pill (`rounded-full`) only for the footer of a
   step-by-step flow (welcome, checkout: Weiter / Zurück) and for the lone call to action of a
@@ -156,7 +162,9 @@ to the console palette. Its greys come from the cool `graphite` scale, never the
     gives the palette to the whole window through `:root:has(…)`, so sheets, dialogs, menus, tooltips
     and toasts, which render in `<body>`, follow it. Use it only on a root that fills the window.
   - `data-console="local"` gives it to one subtree only (the owner's bar over "View my page", where
-    the creator's page under it keeps its colours).
+    the creator's page under it keeps its colours). Portalled surfaces opened from there (`Sheet`,
+    `ConfirmDialog`, the toasts) get it only through `consoleSurface()` in `packages/ui`, when their
+    caller passes `console` (ADR 0098): the one exception to "the kit never sets the marker".
 - **Console values come in pairs.** A role gets the console palette through `console` *and*
   `consoleDark` in its `$extensions["app.linkyo"]`. The token build throws when one is missing (the
   console's light rule outranks the plain dark rule, so dark mode would turn light) and when a role
@@ -211,7 +219,9 @@ button), `DataList` (card rows on phones, aligned columns from md), `KpiTile` (i
 change as arrow + signed text + words, optional sparkline), `ChartTable` (the numbers behind a
 chart; replaces `<details>`), `CommandPalette` (⌘K; `useCommandPaletteShortcut`). They take all
 their words as props; the shared wording is in the `ui.*` messages. None of them may carry
-`data-console` (the team area stays teal: `features/design-system/team-area-guard.test.ts`).
+`data-console` (the team area stays teal: `features/design-system/team-area-guard.test.ts`). The one
+opt-in is `consoleSurface()` (ADR 0098): `ConfirmDialog`, the `Toaster` and the dashboard's `Sheet` take
+a `console` prop for surfaces outside the shell's frame, and the team area never passes it.
 
 ## Checks
 

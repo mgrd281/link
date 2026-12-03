@@ -6,6 +6,8 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
+import { MEDIA_KIT_LABEL, MEDIA_KIT_TARGET } from "../types";
+
 import { decide, parseDecision, refusal, type DecideDeps, type DecideInput } from "./decide";
 
 vi.mock("server-only", () => ({}));
@@ -59,6 +61,8 @@ describe("reading a decision request", () => {
     expect(parseDecision({ decision: "hide_block", customer: CUSTOMER, reason: hide.reason, ground: "illegal", block: "about", report: REPORT })).toEqual(hide);
     expect(parseDecision({ decision: "unpublish", customer: CUSTOMER, reason: hide.reason, ground: "terms", block: "about" })).toEqual({ ...hide, decision: "unpublish", ground: "terms", block: null, report: null });
     expect(parseDecision({ decision: "dismiss", reason: "Nothing on the page is illegal.", report: REPORT, ground: "terms" })).toEqual({ decision: "dismiss", customer: null, reason: "Nothing on the page is illegal.", ground: null, block: null, report: REPORT });
+    // The media kit is hidden like a block, under its own id (ADR 0095).
+    expect(parseDecision({ ...hide, block: MEDIA_KIT_TARGET })).toEqual({ ...hide, block: MEDIA_KIT_TARGET });
   });
 
   it("refuses a decision without its reason, ground, block, account or report", () => {
@@ -120,6 +124,27 @@ describe("a decision on the server", () => {
     expect((await decide(input, deps)).body).toEqual({ ok: true, creatorMailed: true, reporterMailed: false });
     expect(sent).toHaveLength(1);
     expect(sent[0]?.text).toContain("It followed our team's own review.");
+  });
+
+  it("names a hidden media kit in the creator's language, never by the database's label (ADR 0095)", async () => {
+    const kit: DecideInput = { ...hide, block: MEDIA_KIT_TARGET, report: null };
+    const named = { en: "“Media kit”", de: "„Media-Kit“", ar: "«الملف الإعلامي»" } as const;
+    for (const locale of ["en", "de", "ar"] as const) {
+      const { deps, log, sent } = world({ data: done({ locale, blockLabel: MEDIA_KIT_LABEL, report: null }), error: null });
+      expect((await decide(kit, deps)).body).toEqual({ ok: true, creatorMailed: true, reporterMailed: false });
+      // The cache is dropped as for any decision (creatorPaths names the kit's address with the page's).
+      expect(log).toEqual(["address", "moderate hide_block", "revalidate mila,mila hafenlicht"]);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.text).toContain(named[locale]);
+      expect(named[locale]).toContain(MESSAGES[locale].email.statement.mediaKit);
+      if (locale !== "de") expect(sent[0]?.text).not.toContain(MEDIA_KIT_LABEL);
+    }
+  });
+
+  it("keeps a block's own name, even one that reads like the kit's", async () => {
+    const { deps, sent } = world({ data: done({ blockLabel: MEDIA_KIT_LABEL, report: null }), error: null });
+    await decide({ ...hide, block: "press", report: null }, deps);
+    expect(sent[0]?.text).toContain(`“${MEDIA_KIT_LABEL}”`);
   });
 
   it("drops nothing and sends nothing when the database refuses", async () => {

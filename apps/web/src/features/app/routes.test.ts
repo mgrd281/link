@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { helpHref, isHelpSlug } from "@/features/help/articles";
+import { articleListed, HELP_ARTICLES, helpHref, isHelpSlug } from "@/features/help/articles";
+import { manualPublishingEnabled } from "@/lib/flags";
 
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
@@ -10,6 +11,7 @@ import {
   DESIGN_TABS,
   designTabFrom,
   hasSectionPanel,
+  HELP_SWITCHES,
   helpFor,
   helpLink,
   INVITE_HREF,
@@ -17,6 +19,7 @@ import {
   isReturnPath,
   isSettingsPath,
   markedTab,
+  MEDIA_KIT_HREF,
   NAV_ANCHORS,
   routeInfo,
   SECTION_HREF,
@@ -48,6 +51,9 @@ describe("dashboard routes", () => {
       // A place of its own, not the fallback an unknown path gets (Start).
       expect(routeInfo(path).title, path).not.toBe("nav.home");
     }
+    // The media kit's editor grows too (ADR 0095): its groups and the kit's preview beside them.
+    expect(isGrownPath(MEDIA_KIT_HREF)).toBe(true);
+    expect(isGrownPath(`${MEDIA_KIT_HREF}/`)).toBe(true);
     // Home, Invite and Stats are `wide` already.
     for (const path of ["/app", "/app/invite", "/app/analytics"]) expect(isGrownPath(path), path).toBe(false);
   });
@@ -84,6 +90,22 @@ describe("dashboard routes", () => {
     expect(routeInfo("/app/invite/")).toEqual(routeInfo("/app/invite"));
   });
 
+  it("pushes the media kit over the tab it was opened from, in its own rail place (ADR 0095)", () => {
+    expect(MEDIA_KIT_HREF).toBe("/app/media-kit");
+    expect(routeInfo("/app/media-kit")).toEqual({ title: "nav.mediaKit", tab: null, parent: "origin", section: "mediaKit" });
+    expect(routeInfo("/app/media-kit/")).toEqual(routeInfo("/app/media-kit"));
+    // A pushed screen: no tab is marked, wherever it was opened from; back leads to that tab.
+    expect(markedTab("/app/media-kit")).toBeNull();
+    expect(markedTab("/app/media-kit", "home")).toBe("home");
+    // "Done" on the owner's full view may return here; the full view itself is never a return path.
+    expect(isReturnPath("/app/media-kit")).toBe(true);
+    expect(isReturnPath("/app/preview/media-kit")).toBe(false);
+    for (const locale of [de, en, ar]) {
+      expect(locale.app.nav.mediaKit.length).toBeGreaterThan(0);
+      expect(locale.app.meta.mediaKit).toBe(locale.app.nav.mediaKit);
+    }
+  });
+
   it("counts every Settings path, known or not, as the settings section", () => {
     for (const path of ["/app/settings", "/app/settings/", "/app/settings/account", "/app/settings/address", "/app/settings/legal", "/app/settings/unknown"]) {
       expect(isSettingsPath(path.replace(/\/$/, ""))).toBe(true);
@@ -99,10 +121,11 @@ describe("dashboard routes", () => {
   });
 
   it("links every section to its place", () => {
-    expect(SECTION_HREF).toEqual({ ...TAB_HREF, invite: "/app/invite", settings: "/app/settings" });
+    expect(SECTION_HREF).toEqual({ ...TAB_HREF, mediaKit: "/app/media-kit", invite: "/app/invite", settings: "/app/settings" });
     for (const tab of TABS) {
       expect(routeInfo(SECTION_HREF[tab])).toMatchObject({ tab, section: tab, parent: null });
     }
+    expect(routeInfo(SECTION_HREF.mediaKit).section).toBe("mediaKit");
     expect(routeInfo(SECTION_HREF.invite).section).toBe("invite");
     expect(routeInfo(SECTION_HREF.settings).section).toBe("settings");
   });
@@ -120,7 +143,7 @@ describe("the tab bar's marked tab", () => {
   });
 
   it("marks no tab on a pushed screen, wherever it was opened from", () => {
-    for (const path of [SETTINGS_HREF, "/app/settings/account", "/app/settings/address", "/app/settings/legal", "/app/settings/unknown", INVITE_HREF]) {
+    for (const path of [SETTINGS_HREF, "/app/settings/account", "/app/settings/address", "/app/settings/legal", "/app/settings/unknown", INVITE_HREF, MEDIA_KIT_HREF]) {
       expect(markedTab(path)).toBeNull();
       expect(markedTab(`${path}/`)).toBeNull();
     }
@@ -140,6 +163,8 @@ describe("the section panel", () => {
       expect(hasSectionPanel("page", counted)).toBe(false);
       expect(hasSectionPanel("design", counted)).toBe(false);
       expect(hasSectionPanel("invite", counted)).toBe(true);
+      // The media kit's editor has more parts than any other place (status, reach, contact and P7's groups).
+      expect(hasSectionPanel("mediaKit", counted)).toBe(true);
       expect(hasSectionPanel("settings", counted)).toBe(true);
     }
     // Stats has five parts with numbers; real accounts see one empty state (nothing to point at).
@@ -171,6 +196,12 @@ describe("panel anchors", () => {
     for (const id of ids) expect(id).toMatch(/^[a-z][a-z-]*[a-z]$/);
   });
 
+  it("name the media kit editor's parts with `kit-*`, never the kit renderer's `mk-*` / `mkp-*` ids", () => {
+    const kit = [NAV_ANCHORS.kitStatus, NAV_ANCHORS.kitIntro, NAV_ANCHORS.kitReach, NAV_ANCHORS.kitAudience, NAV_ANCHORS.kitCollabs, NAV_ANCHORS.kitWork, NAV_ANCHORS.kitOffer, NAV_ANCHORS.kitContact];
+    expect(kit).toEqual(["kit-status", "kit-intro", "kit-reach", "kit-audience", "kit-collabs", "kit-work", "kit-offer", "kit-contact"]);
+    for (const id of Object.values(NAV_ANCHORS)) expect(id, id).not.toMatch(/^mkp?-/);
+  });
+
   it("include the four Invite sections", () => {
     expect([NAV_ANCHORS.inviteLink, NAV_ANCHORS.inviteRewards, NAV_ANCHORS.invitePeople, NAV_ANCHORS.inviteRules]).toEqual([
       "invite-link",
@@ -190,11 +221,28 @@ describe("help for a screen (W-04)", () => {
     expect(helpFor("/app")).toBe("teilen");
     expect(helpFor("/app/analytics/")).toBe("statistik");
     // No article of its own: the help page's start.
-    for (const path of ["/app/settings", "/app/settings/plan", "/app/settings/visibility", "/app/invite", "/app/nowhere"]) expect(helpFor(path), path).toBeUndefined();
+    for (const path of ["/app/settings", "/app/settings/plan", "/app/settings/visibility", "/app/invite", "/app/media-kit", "/app/nowhere"]) expect(helpFor(path), path).toBeUndefined();
     for (const path of ["/app", "/app/editor", "/app/work", "/app/design", "/app/analytics", "/app/settings/address", "/app/settings/legal", "/app/settings/account"]) {
       const slug = helpFor(path);
       expect(slug && isHelpSlug(slug), path).toBe(true);
     }
+  });
+
+  it("links an article that follows a switch only while the browser knows that switch is on (PLAN I-19)", () => {
+    // Build flags only: the counting switch is a server variable the dashboard cannot read.
+    expect(HELP_SWITCHES).not.toHaveProperty("statistics");
+    // Articles without a switch are linked whatever the switches say.
+    for (const path of ["/app", "/app/editor", "/app/analytics", "/app/settings/account"]) expect(helpFor(path, {}), path).toBe(helpFor(path));
+  });
+
+  it("links the manual publishing article only in a build with manual publishing (ADR 0098)", () => {
+    // A build flag (NEXT_PUBLIC_MANUAL_PUBLISHING with real accounts, always in the demo): the browser reads it.
+    expect(HELP_SWITCHES.publishing).toBe(manualPublishingEnabled);
+    const article = HELP_ARTICLES.find((entry) => entry.slug === "veroeffentlichen");
+    if (!article) throw new Error("no veroeffentlichen article");
+    expect(articleListed(article, HELP_SWITCHES)).toBe(manualPublishingEnabled);
+    expect(articleListed(article, { ...HELP_SWITCHES, publishing: true })).toBe(true);
+    expect(articleListed(article, { ...HELP_SWITCHES, publishing: false })).toBe(false);
   });
 
   it("links to the help page in the same language, with the article as its anchor", () => {

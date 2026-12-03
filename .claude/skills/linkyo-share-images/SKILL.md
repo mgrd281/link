@@ -12,6 +12,22 @@ See ADR 0027. Two renderers, two rule sets.
 | Page preview card 1200 × 630 | `src/app/[locale]/p/[slug]/opengraph-image.tsx` → `features/share/og-card.tsx` | Satori (`next/og`), at build time |
 | Site preview card | `src/app/[locale]/opengraph-image.tsx` → `features/share/brand-card.tsx` | Satori, at build time |
 | Story 9:16 and post 4:5 | `features/app/share-image.tsx` → `features/share/story-card.ts` | `<canvas>` in the browser |
+| Media kit card (ADR 0095) | `app/u/[username]/media-kit/opengraph-image.tsx` and `app/[locale]/p/[slug]/media-kit/opengraph-image.tsx` → `features/media-kit/card.ts` (`kitCard`, words and figures) → `ogMediaKitCard` in `features/share/og-card.tsx` | Satori; `/u` refreshed every minute, `/p` at build time |
+
+**The media kit's card** reads as the document it leads to: the page's colours and display face, the kicker "Media
+kit · As of November 2026" (the kit's own date), the name, the role line, then up to three figures in the order the
+kit shows them (`kitCardFigures`: the creator's own accounts first, never a total, never an account without its
+number), each written as the kit writes it ("83.1K", "83,1 Tsd.", "83.1 ألف", unit at half size) with its platform,
+and its group when the account is not the creator's own ("Instagram · BUCHAN"). No photo. `CardFoot` carries the kit's
+address. Arabic goes through `RtlText`/`ArabicWord` like every card. `card.test.ts` draws Elijah's cards and the sample
+kit under all 17 templates, each under 300 KB.
+
+**A card file imports server code only.** Whatever a picture route imports that is a client component (or reaches
+one through its module: a dock, a privacy notice, the icon components' context) joins the *page's* script through
+the route's client manifest (`opengraph-image--metadata`), and the page's budget pays for it (the first kit card cost
+its route 4.7 KB). Write a card's words and names from data (`KIT_PLATFORM_NAMES` from the icon data, the badge as the
+page's own card writes it), never by importing a component module, and run `check-route-budgets.mjs` after a card
+change.
 
 ## Format and size
 

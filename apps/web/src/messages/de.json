@@ -327,7 +327,7 @@
     "coverAlt": "Cover: konzentrische orange Ringe auf tiefem Nachtblau",
     "liveTitle": "Late-Night-Set aus dem Studio",
     "booking": "Buch mich für deinen Club",
-    "tour": "Tour 2026/27",
+    "tour": "Tour",
     "vienna": "Wien",
     "videoTitle": "Nachtstrom — live aus dem Studio",
     "shorts": "Neueste Shorts",
@@ -363,7 +363,7 @@
     "showRelease": "Release-Nacht",
     "showClub": "Clubnacht",
     "showFestival": "Lumen Festival",
-    "showOpenAir": "Winter-Open-Air",
+    "showOpenAir": "Open-Air am Fluss",
     "showFinale": "Tourfinale",
     "sectionMixes": "Mixe",
     "mixTitle": "Late Night Selects",
@@ -610,6 +610,128 @@
     "newsletter": {
       "exampleTitle": "Nur eine Vorschau",
       "exampleBody": "Newsletter-Anmeldungen gibt es noch nicht: Hier wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
+    },
+    "events": {
+      "showAll": "Alle {count} Termine zeigen"
+    },
+    "release": {
+      "soon": "Erscheint am {date} · noch {days, plural, one {{count} Tag} other {{count} Tage}}",
+      "later": "Erscheint am {date}",
+      "tomorrow": "Erscheint morgen",
+      "today": "Ab heute erhältlich",
+      "presaveOn": "Auf {platform} vorab speichern",
+      "choosePresave": "Wo möchtest du vorab speichern?"
+    },
+    "desktopQr": {
+      "title": "Diese Seite auf dem Handy",
+      "hint": "Mit der Handykamera scannen",
+      "label": "QR-Code zu {address}"
+    }
+  },
+  "mediaKit": {
+    "label": "Media-Kit",
+    "kicker": "Media-Kit · Stand {date}",
+    "meta": {
+      "title": "{name} · Media-Kit",
+      "description": "Das Media-Kit von {name}: Reichweite, bisherige Kooperationen und Kontakt für eine Zusammenarbeit.",
+      "imageAlt": "Media-Kit von {name}"
+    },
+    "bar": {
+      "toPage": "{name} · Seite"
+    },
+    "sections": {
+      "reach": "Reichweite",
+      "audience": "Publikum",
+      "collabs": "Bisherige Kooperationen",
+      "work": "Ausgewählte Arbeiten",
+      "quotes": "Stimmen",
+      "offer": "Leistungen"
+    },
+    "metric": {
+      "followers": "Follower",
+      "subscribers": "Abonnenten",
+      "listeners": "monatliche Hörer"
+    },
+    "metricName": {
+      "followers": "Follower",
+      "subscribers": "Abonnenten",
+      "listeners": "Monatliche Hörer"
+    },
+    "extra": {
+      "likes": "{value} Likes",
+      "views": "{value} Aufrufe"
+    },
+    "units": {
+      "thousands": "Tsd."
+    },
+    "reach": {
+      "note": "Zahlen aus den öffentlichen Profilen, Stand {date}. Jede Zahl verlinkt auf ihr Profil, wo sie sich prüfen lässt."
+    },
+    "audience": {
+      "countries": "Top-Länder",
+      "ages": "Altersgruppen",
+      "gender": "Geschlecht",
+      "women": "Frauen",
+      "men": "Männer",
+      "other": "Divers oder keine Angabe",
+      "engagement": "Engagement-Rate",
+      "source": "Laut {platform}-Statistik, Stand {date}.",
+      "sourceDate": "Stand {date}."
+    },
+    "offer": {
+      "from": "ab {price}",
+      "onRequest": "Preis auf Anfrage",
+      "allOnRequest": "Preise auf Anfrage",
+      "vat": {
+        "plus": "Preise zzgl. USt.",
+        "incl": "Preise inkl. USt.",
+        "none": "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
+      },
+      "guide": "Richtpreise. Ein verbindliches Angebot folgt nach dem Briefing."
+    },
+    "contact": {
+      "title": "Zusammenarbeit mit {name}",
+      "via": "Buchung über {agency}",
+      "write": "Anfrage schreiben",
+      "email": "Geschäftliche E-Mail",
+      "copy": "E-Mail-Adresse kopieren",
+      "copied": "E-Mail-Adresse kopiert"
+    },
+    "pdf": {
+      "save": "Als PDF speichern",
+      "preparing": "PDF wird vorbereitet…",
+      "hint": "Öffnet den Druckdialog deines Browsers. Wähle dort PDF als Ziel.",
+      "unsupported": "Diese App kann keine PDFs speichern. Öffne die Seite in deinem Browser.",
+      "copyLink": "Link kopieren",
+      "copied": "Link kopiert"
+    },
+    "enquiry": {
+      "subject": "Kooperationsanfrage an {name}",
+      "body": "Hallo {name},\n\nwir haben dein Media-Kit gesehen und würden gern mit dir zusammenarbeiten.\n\nMarke:\nKampagne oder Produkt:\nLeistungen:\nNutzungsrechte:\nZeitraum:\nBudget:\n\nViele Grüße\n"
+    },
+    "disclaimer": "Alle Angaben stammen von {name}; Linkyo prüft sie nicht. Jede Zahl unter „Reichweite“ verlinkt auf ihr Profil, wo sie sich prüfen lässt.",
+    "disclaimerPrepared": "Von Linkyo aus öffentlichen Quellen zusammengestellt, Stand {date}. {name} hat es noch nicht geprüft. Jede Zahl unter „Reichweite“ verlinkt auf ihr Profil, wo sie sich prüfen lässt.",
+    "disclaimerPreparedUndated": "Von Linkyo aus öffentlichen Quellen zusammengestellt. {name} hat es noch nicht geprüft. Jede Zahl unter „Reichweite“ verlinkt auf ihr Profil, wo sie sich prüfen lässt.",
+    "footerLink": "Media-Kit für Marken",
+    "facts": {
+      "location": "Standort",
+      "topics": "Themen",
+      "languages": "Sprachen",
+      "availability": "Verfügbarkeit"
+    },
+    "fill": {
+      "owner": "Ergänze das im Media-Kit-Editor.",
+      "number": "Zahl folgt",
+      "offer": "Leistungen und Preise",
+      "audience": "Daten zum Publikum",
+      "invite": {
+        "title": "Noch zu ergänzen, sobald du die Seite übernimmst",
+        "number": "{metric} auf {platform}"
+      }
+    },
+    "notFound": {
+      "title": "Dieses Media-Kit ist nicht verfügbar.",
+      "back": "Zur Seite"
     }
   },
   "directions": {
@@ -945,7 +1067,7 @@
         },
         {
           "title": "Termine, die sich selbst sortieren",
-          "body": "Einmal eintragen. Besucher filtern nach Monat, ausverkaufte Shows werden grau, alles andere führt direkt zu den Tickets."
+          "body": "Einmal eintragen. Besucher filtern nach Monat, ausverkaufte Shows werden grau, vergangene verschwinden von selbst, alles andere führt direkt zu den Tickets."
         },
         {
           "title": "Ein Tipp zu jedem Dienst",
@@ -1027,6 +1149,7 @@
           "templates": "Alle Vorlagen",
           "links": "Links und Abschnitte ohne Aufpreis",
           "media": "Musik, Shows, Videos, Shop-Links",
+          "publishing": "Änderungen in Ruhe vorbereiten und selbst veröffentlichen",
           "statistics": "Analytics ohne Cookies",
           "imprint": "Impressum für deine Seite"
         }
@@ -1409,6 +1532,7 @@
       "design": "Design",
       "analytics": "Statistik",
       "invite": "Freund:innen einladen",
+      "mediaKit": "Media-Kit",
       "settings": "Einstellungen",
       "welcome": "Willkommen",
       "preview": "Vorschau",
@@ -1459,7 +1583,8 @@
       "settings": "Einstellungen",
       "add": "Hinzufügen",
       "panel": "Seitenleiste",
-      "work": "Arbeiten"
+      "work": "Arbeiten",
+      "mediaKit": "Media-Kit"
     },
     "navPanel": {
       "sources": "Herkunft"
@@ -1471,7 +1596,8 @@
       "saving": "Speichert …",
       "error": "Nicht gespeichert",
       "unsavedLegal": "Impressum nicht gespeichert",
-      "tooLarge": "Nicht gespeichert: Deine Seite ist zu groß. Entferne ein paar große Bilder."
+      "tooLarge": "Nicht gespeichert: Deine Seite ist zu groß. Entferne ein paar große Bilder.",
+      "unpublished": "Gespeichert, nicht veröffentlicht"
     },
     "form": {
       "upload": "Hochladen",
@@ -1518,9 +1644,18 @@
       "platform": "Plattform",
       "addProfile": "Profil hinzufügen",
       "photos": "Fotos",
-      "photosHint": "Bis zu 24 Fotos, als wischbare Reihe.",
+      "photosHint": "Bis zu {max} Fotos. Deine Vorlage zeigt sie als Reihe oder Raster.",
       "photoN": "Foto {n}",
-      "addPhoto": "Foto hinzufügen",
+      "addPhotos": "Fotos hinzufügen",
+      "photoCount": "{count} von {max} Fotos",
+      "photosProgress": "{done} von {total, plural, one {# Foto} other {# Fotos}} bereit. Speichern geht, sobald alle fertig sind.",
+      "photosAdded": "{count, plural, one {# Foto hinzugefügt} other {# Fotos hinzugefügt}}",
+      "photosSkipped": "{skipped, plural, one {# Foto passte nicht mehr in die Galerie} other {# Fotos passten nicht mehr in die Galerie}} (höchstens {max}).",
+      "photosFailed": "{count, plural, one {Ein Foto ließ sich nicht hinzufügen} other {# Fotos ließen sich nicht hinzufügen}}. Versuch es noch einmal.",
+      "photosFull": "Die Galerie ist voll. Für mehr Fotos leg eine zweite Galerie an.",
+      "photosNoAlt": "{count, plural, one {Einem Foto fehlt noch die Beschreibung: Screenreader überspringen es.} other {# Fotos fehlt noch die Beschreibung: Screenreader überspringen sie.}}",
+      "describePhotos": "Beschreibungen ergänzen",
+      "photoNoAlt": "Ohne Beschreibung",
       "videoUrl": "Video-Link",
       "videoUrlHint": "YouTube, Vimeo, TikTok oder Instagram. Lädt erst nach einem Tipp (vorher kein Tracking).",
       "poster": "Titelbild",
@@ -1537,12 +1672,33 @@
         "playlist": "Playlist"
       },
       "releaseDate": "Erscheinungsdatum",
+      "releaseDateHint": "Optional. Liegt es in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen.",
+      "releaseDateUpcomingHint": "Bis zum Erscheinen zeigt deine Seite das Datum und die verbleibenden Tage, danach „Jetzt erhältlich“.",
+      "presave": "Links führen zu Pre-Save-Seiten",
+      "presaveHint": "Bis zum Erscheinen bietet deine Seite die Links zum Vorab-Speichern an. Schalte es nur ein, wenn sie wirklich zu Pre-Save-Seiten führen, etwa bei Spotify, Apple Music oder deinem Vertrieb.",
       "listenOn": "Hören auf",
       "listenOnHint": "Füge den Link jeder Plattform hinzu. Fans wählen ihre liebste.",
       "addPlatform": "Plattform hinzufügen",
       "eventsTitleHint": "Leer zeigt „Shows & Tickets“.",
       "showN": "Show {n}",
       "addShow": "Show hinzufügen",
+      "shows": "Shows",
+      "showCount": "{count} von {max} Shows",
+      "showsFull": "Mehr Shows passen nicht in diesen Block. Für weitere Termine leg einen zweiten Events-Block an.",
+      "showNoDate": "Noch ohne Datum",
+      "showProblem": "{missing, select, date {Datum fehlt} city {Stadt fehlt} both {Datum und Stadt fehlen} other {Bitte prüfen}}",
+      "sortByDate": "Nach Datum sortieren",
+      "showsSorted": "Nach Datum sortiert.",
+      "showPast": "Vorbei",
+      "pastShowsNote": "Eine Show ist vorbei, sobald ihr Tag überall auf der Welt zu Ende ist. Dann verschwindet sie von selbst von deiner Seite. Hier bleibt sie gespeichert, damit du sie wiederverwenden kannst.",
+      "allShowsPastNote": "Alle Shows sind vorbei, deshalb steht dieser Block gerade nicht auf deiner Seite. Füg eine neue Show hinzu oder kopier eine vergangene und gib ihr ein neues Datum und einen Ticketlink, dann ist er wieder da.",
+      "removePastShows": "{count, plural, one {Vergangene Show entfernen} other {# vergangene Shows entfernen}}",
+      "pastShowsRemoved": "{count, plural, one {Eine vergangene Show entfernt.} other {# vergangene Shows entfernt.}}",
+      "reuseShow": "Als neue Show kopieren",
+      "reuseShowFor": "Als neue Show kopieren: {name}",
+      "datePast": "Dieses Datum ist vorbei. Die Show erscheint nicht auf deiner Seite.",
+      "dateLeavesAt": "{day, select, tomorrow {Verschwindet morgen um {time} von deiner Seite, wenn ihr Tag überall auf der Welt vorbei ist.} other {Verschwindet heute um {time} von deiner Seite, wenn ihr Tag überall auf der Welt vorbei ist.}}",
+      "savedAllPast": "Alle Shows sind vorbei, deshalb steht der Block gerade nicht auf deiner Seite.",
       "date": "Datum",
       "time": "Uhrzeit",
       "showName": "Name der Show (optional)",
@@ -1683,7 +1839,7 @@
         "divider": "Eine ruhige Linie zwischen Teilen deiner Seite.",
         "socials": "Deine Profile als Icons unter deinem Namen.",
         "image": "Ein Foto, auf Wunsch verlinkt.",
-        "gallery": "Mehrere Fotos in einer wischbaren Reihe.",
+        "gallery": "Mehrere Fotos, als Reihe oder Raster.",
         "video": "Ein Video, das direkt auf deiner Seite läuft.",
         "shorts": "Hochformat-Clips in einer Reihe.",
         "music": "Ein Release mit allen Streaming-Plattformen.",
@@ -1706,6 +1862,7 @@
     },
     "preview": {
       "label": "Live-Vorschau",
+      "labelManual": "Vorschau deiner Änderungen",
       "open": "Öffnen",
       "show": "Vorschau",
       "close": "Vorschau schließen",
@@ -1774,7 +1931,10 @@
       "asProject": "Als Projekt hinzufügen",
       "photosAsGallery": "Als Galerie",
       "photosAsProject": "Als Projekt",
+      "photosProgress": "{done} von {total, plural, one {# Foto} other {# Fotos}} bereit",
+      "photosCapped": "{kept} von {picked} Fotos {kept, plural, one {ist} other {sind}} in der Galerie. Eine Galerie fasst {max}.",
       "ticketNotice": "{count, plural, one {Ein Ticket-Link sagt nicht, wann und wo. Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite.} other {Ticket-Links sagen nicht, wann und wo. Trag für jeden Termin Datum und Stadt ein, dann erscheinen sie auf deiner Seite.}}",
+      "ticketsCapped": "Die ersten {max} Ticket-Links sind übernommen; für weitere leg einen zweiten Events-Block an.",
       "work": {
         "title": "Projekt aus einem Link",
         "lead": "Füg den Link zu deiner Arbeit ein. Was der Link verrät, tragen wir ein; den Rest ergänzt du.",
@@ -1798,7 +1958,7 @@
         "gallery": "Galerie Fotos Bilder Album",
         "video": "Video YouTube Vimeo Film Clip",
         "shorts": "Shorts Reels TikTok Hochformat Clips",
-        "music": "Musik Song Album Single Spotify Apple Music Release",
+        "music": "Musik Song Album Single Spotify Apple Music Release Countdown Pre-Save vorab",
         "events": "Termine Konzerte Tour Tickets Events Shows",
         "product": "Produkt Shop Verkauf Preis Merch",
         "newsletter": "Newsletter E-Mail Anmeldung Abonnenten",
@@ -2003,7 +2163,8 @@
         "howTo": "So kommt der Link in dein Profil",
         "howToBody": "Öffne dein Profil in der App und tippe auf „Profil bearbeiten“. Füg den Link bei „Links“ oder „Website“ ein. Fertig: Er steht jetzt unter deinem Namen.",
         "reserved": "Deine Adresse ist reserviert und geht mit dem Start online.",
-        "live": "Deine Seite ist öffentlich. Änderungen siehst du nach etwa einer Minute."
+        "live": "Deine Seite ist öffentlich. Änderungen siehst du nach etwa einer Minute.",
+        "liveManual": "Deine Seite ist öffentlich. Änderungen sehen Besucher, sobald du sie veröffentlichst."
       },
       "inviteSubtitle": "{verify, plural, one {# Person} other {# Personen}}: kostenlose Verifizierung · {pro, plural, one {# Person} other {# Personen}}: Pro für immer",
       "ai": {
@@ -2910,6 +3071,7 @@
     "settingsButton": "Einstellungen und Konto",
     "settingsButtonInitials": "Einstellungen und Konto, {initials}",
     "back": "Zurück",
+    "newTab": "(öffnet in einem neuen Tab)",
     "crash": {
       "title": "Diese Ansicht ließ sich nicht laden",
       "body": "Lade sie neu. Was schon gespeichert ist, bleibt erhalten.",
@@ -3350,11 +3512,240 @@
         "body": "Zeig, woran du gearbeitet hast: ein Titel, ein Satz und, wenn du magst, Bilder."
       }
     },
+    "mediaKit": {
+      "lead": "Eine Seite für Marken: deine Reichweite, bisherige Kooperationen, deine Leistungen und wie man dich erreicht. Marken können sie als PDF speichern.",
+      "sections": {
+        "status": "Status",
+        "intro": "Vorstellung",
+        "reach": "Reichweite",
+        "audience": "Publikum",
+        "collabs": "Bisherige Kooperationen",
+        "work": "Ausgewählte Arbeiten",
+        "offer": "Leistungen",
+        "quotes": "Stimmen",
+        "contact": "Geschäftskontakt"
+      },
+      "status": {
+        "public": "Öffentlich",
+        "off": "Aus",
+        "on": "An",
+        "switch": "Media-Kit zeigen",
+        "switchHint": "Aus: Niemand kann es öffnen. Deine Angaben bleiben gespeichert.",
+        "switchHintNeeds": "Aus. Zum Einschalten fehlt noch {missing, select, email {eine geschäftliche E-Mail} reach {ein Konto mit Zahl} other {eine geschäftliche E-Mail und ein Konto mit Zahl}}.",
+        "switchHintOn": "An: Jeder mit der Adresse kann es öffnen. Suchmaschinen zeigen es nie an.",
+        "switchHintDemo": "Demo: Es gibt noch keine öffentliche Seite. Dein Media-Kit bleibt in diesem Browser.",
+        "switchHintBlocked": "An, aber Marken können es gerade nicht öffnen. Der Hinweis oben sagt, warum.",
+        "ready": "Dein Media-Kit ist bereit. Schalte es ein, wenn Marken es sehen sollen.",
+        "brokenEmail": "Dein Media-Kit ist eingeschaltet, hat aber keine geschäftliche E-Mail: Marken können dir nicht schreiben.",
+        "brokenReach": "Dein Media-Kit ist eingeschaltet, zeigt aber kein Konto mit Zahl.",
+        "hidden": "Das Linkyo-Team hat dein Media-Kit ausgeblendet. Marken können es nicht öffnen, auch wenn es eingeschaltet ist. Die Gründe stehen in unserer E-Mail an dich.",
+        "hiddenShort": "Das Linkyo-Team hat es ausgeblendet, deshalb können Marken es nicht öffnen.",
+        "paused": "Deine Seite ist pausiert, deshalb können Marken auch dein Media-Kit nicht öffnen.",
+        "address": "Adresse",
+        "copy": "Link kopieren",
+        "share": "Teilen",
+        "open": "Media-Kit öffnen",
+        "onPage": "Auf deiner Seite",
+        "footerLink": "Am Ende meiner Seite verlinken",
+        "footerLinkHint": "Ein kleiner Link „<page>{label}</page>“ am Ende deiner Seite.",
+        "addButton": "Button auf meiner Seite hinzufügen",
+        "addButtonHint": "Ein Button „<page>{label}</page>“ am Ende deiner Seite. Du kannst ihn verschieben wie jeden anderen.",
+        "buttonAdded": "Button zu deiner Seite hinzugefügt",
+        "buttonDead": "Deine Seite zeigt noch einen Button zu deinem Media-Kit. Solange es ausgeschaltet ist, führt er ins Leere.",
+        "hideButton": "Button ausblenden",
+        "buttonHidden": "Button ausgeblendet",
+        "published": "Dein Media-Kit ist öffentlich",
+        "switchedOn": "Dein Media-Kit ist eingeschaltet",
+        "turnedOff": "Dein Media-Kit ist ausgeschaltet",
+        "stale": "Deine Zahlen sind vom {date}. Zeit, sie zu aktualisieren.",
+        "demoNote": "In der Demo gibt es keine öffentliche Adresse. Öffne das Media-Kit, um es so zu sehen wie Marken.",
+        "legalHint": "Marken erwarten ein Impressum.",
+        "legalLink": "Impressum vervollständigen"
+      },
+      "needs": {
+        "email": "Geschäftliche E-Mail hinzufügen",
+        "reach": "Konto mit Zahl hinzufügen"
+      },
+      "checklist": {
+        "title": "Worauf Marken achten",
+        "done": "erledigt",
+        "todo": "noch offen"
+      },
+      "intro": {
+        "label": "Vorstellung für Marken",
+        "hint": "Leer: Deine Bio wird gezeigt.",
+        "headline": "Kennzahlen meiner Seite zeigen",
+        "headlineHint": "Die Zahlen unter deinem Namen, genau wie auf deiner Seite."
+      },
+      "topics": {
+        "label": "Themen",
+        "hint": "Bis zu 5, z. B. Mode oder Reisen."
+      },
+      "languages": {
+        "label": "Sprachen",
+        "add": "Sprache hinzufügen",
+        "choose": "Sprache wählen",
+        "hint": "Die Sprachen, in denen du Inhalte machst, bis zu 4."
+      },
+      "reach": {
+        "add": "Konto hinzufügen",
+        "addTitle": "Neues Konto",
+        "editTitle": "Konto bearbeiten",
+        "suggest": "Konten von meiner Seite übernehmen",
+        "taken": "{count, plural, one {# Konto übernommen} other {# Konten übernommen}}",
+        "nothingToTake": "Deine Seite hat keine Konten zum Übernehmen.",
+        "update": "Zahlen aktualisieren",
+        "updateHint": "Beim Speichern wird das Datum auf heute gesetzt.",
+        "updated": "Zahlen aktualisiert",
+        "footer": "Stand {date}. Änderst du eine Zahl, wird das Datum auf heute gesetzt. Jede Zahl führt zu ihrem Profil, so können Marken sie prüfen.",
+        "footerUndated": "Jede Zahl führt zu ihrem Profil, so können Marken sie prüfen.",
+        "empty": "Noch keine Konten.",
+        "noValue": "Noch keine Zahl",
+        "platform": "Plattform",
+        "handle": "Kontoname",
+        "handleHint": "Wie auf der Plattform, z. B. @name",
+        "url": "Profil-Adresse",
+        "urlHint": "Dort können Marken die Zahl prüfen.",
+        "metric": "Was gezählt wird",
+        "metrics": {
+          "followers": "Follower",
+          "subscribers": "Abonnenten",
+          "listeners": "Monatliche Hörer"
+        },
+        "value": "Zahl",
+        "valueHint": "Wird als <page>{preview}</page> gezeigt",
+        "extra": "Zweite Zahl (optional)",
+        "extras": {
+          "likes": "Likes",
+          "views": "Aufrufe"
+        },
+        "extraValue": "Zweite Zahl",
+        "group": "Gruppe (optional)",
+        "groupHint": "Nur für Konten, die nicht deine eigenen sind: der Name, unter dem sie stehen, z. B. der deiner Marke.",
+        "note": "Hinweis",
+        "noteHint": "Eine kurze Zeile unter der Zahl",
+        "remove": "Konto entfernen",
+        "removed": "{name} entfernt"
+      },
+      "audience": {
+        "add": "Daten zum Publikum hinzufügen",
+        "title": "Daten zum Publikum",
+        "edit": "Daten zum Publikum bearbeiten",
+        "hint": "Übernimm sie aus der Statistik deiner Plattform. Marken sehen sie als deine Angaben, mit Datum.",
+        "source": "Von welcher Plattform",
+        "sourceNone": "Ohne Angabe",
+        "asOf": "Stand",
+        "countries": "Top-Länder",
+        "addCountry": "Land hinzufügen",
+        "country": "Land",
+        "chooseCountry": "Land wählen",
+        "share": "Anteil in %",
+        "ages": "Altersgruppen",
+        "agesHint": "Anteil in % je Gruppe. Lass eine Gruppe leer, wenn du sie nicht kennst.",
+        "gender": "Geschlecht",
+        "women": "Frauen",
+        "men": "Männer",
+        "engagement": "Engagement-Rate",
+        "inPercent": "{label} in %",
+        "remove": "Daten zum Publikum entfernen",
+        "removeTitle": "Daten zum Publikum entfernen?",
+        "removeBody": "Länder, Altersgruppen, Geschlecht und Engagement-Rate werden aus deinem Media-Kit entfernt.",
+        "removeConfirm": "Entfernen",
+        "removed": "Daten zum Publikum entfernt",
+        "sourceLine": "Laut {platform}, Stand {date}",
+        "dateLine": "Stand {date}"
+      },
+      "collabs": {
+        "add": "Kooperation hinzufügen",
+        "addTitle": "Neue Kooperation",
+        "editTitle": "Kooperation bearbeiten",
+        "empty": "Noch keine Kooperationen.",
+        "take": "Von meiner Seite übernehmen",
+        "taken": "{count, plural, one {# Kooperation übernommen} other {# Kooperationen übernommen}}",
+        "nothingToTake": "Deine Seite hat keine Partner zum Übernehmen.",
+        "brand": "Marke oder Partner",
+        "work": "Was es war (optional)",
+        "workHint": "z. B. „Capsule-Kollektion“ oder „Gesponsertes Video“",
+        "year": "Jahr (optional)",
+        "url": "Link zur Arbeit (optional)",
+        "urlHint": "Ein Post, Video oder Artikel, der sie zeigt. Marken öffnen ihn über die Zeile.",
+        "footer": "Nenne nur Partner, die du nennen darfst.",
+        "remove": "Kooperation entfernen",
+        "removed": "{name} entfernt"
+      },
+      "work": {
+        "choose": "Von meiner Seite auswählen",
+        "hint": "Bis zu 8 Videos, Projekte oder Karten mit Bild.",
+        "chosen": "{count} von 8 ausgewählt",
+        "placeInKit": "Platz {position} im Media-Kit",
+        "empty": "Noch keine Arbeiten ausgewählt.",
+        "none": "Deine Seite hat noch keine Videos, Projekte oder Karten mit Bild.",
+        "project": "Projektseite",
+        "remove": "Aus dem Media-Kit entfernen",
+        "removed": "{name} aus dem Media-Kit entfernt"
+      },
+      "offer": {
+        "add": "Leistung hinzufügen",
+        "addTitle": "Neue Leistung",
+        "editTitle": "Leistung bearbeiten",
+        "empty": "Noch keine Leistungen.",
+        "title": "Leistung",
+        "titleHint": "z. B. „Gesponsertes Video“ oder „Produktdesign“",
+        "detail": "Details (optional)",
+        "rate": "Preis",
+        "onRequest": "Auf Anfrage",
+        "from": "Ab",
+        "fromPrice": "ab {price}",
+        "amount": "Betrag",
+        "amountHint": "Wird als <page>{price}</page> gezeigt",
+        "currency": "Währung",
+        "vat": "Umsatzsteuer",
+        "vatPlus": "Zzgl. USt.",
+        "vatIncl": "Inkl. USt.",
+        "vatNone": "Keine USt. (§ 19 UStG)",
+        "footer": "Preise erscheinen als Richtpreise („ab“). Lass einen Preis auf Anfrage, um ihn je Briefing zu vereinbaren.",
+        "remove": "Leistung entfernen",
+        "removed": "{name} entfernt"
+      },
+      "quotes": {
+        "label": "Stimmen von meiner Seite",
+        "none": "Keine",
+        "hint": "Ein Stimmen-Abschnitt deiner Seite, im Media-Kit so gezeigt, wie er ist."
+      },
+      "contact": {
+        "email": "Geschäftliche E-Mail",
+        "emailHint": "An diese Adresse schreiben Marken. Sie steht in deinem Media-Kit.",
+        "fromPage": "Von deiner Seite: {email}",
+        "represented": "Buchung über (optional)",
+        "representedHint": "Deine Agentur oder dein Management, falls vorhanden",
+        "reply": "Antwortzeit (optional)",
+        "replyHint": "z. B. „Antwort innerhalb von 2 Werktagen“",
+        "status": "Verfügbarkeit (optional)",
+        "statusHint": "z. B. „Buchbar ab März 2027“",
+        "until": "Zeigen bis",
+        "subject": "Betreff von Anfragen: <page>{subject}</page>"
+      },
+      "preview": {
+        "label": "Vorschau des Media-Kits",
+        "owner": "So sehen Marken dein Media-Kit"
+      },
+      "errors": {
+        "needsEmail": "Füge zuerst eine geschäftliche E-Mail-Adresse hinzu.",
+        "needsReach": "Füge zuerst mindestens ein Konto mit Zahl hinzu.",
+        "count": "Gib eine ganze Zahl ein, z. B. 83117 oder 83,1K.",
+        "share": "Gib einen Prozentwert von 0 bis 100 ein.",
+        "sharesOver": "Zusammen sind das mehr als 100 %.",
+        "urlForNumber": "Füge die Profil-Adresse hinzu, damit Marken die Zahl prüfen können.",
+        "year": "Gib ein Jahr zwischen 1950 und 2100 ein.",
+        "amount": "Gib einen ganzen Betrag ein, z. B. 1200.",
+        "countryTwice": "Dieses Land steht schon in der Liste."
+      }
+    },
     "install": {
       "row": "Linkyo als App",
       "installedValue": "Installiert",
       "title": "Linkyo als App",
-      "lead": "Öffne dein Dashboard über ein eigenes Symbol, in einem eigenen Fenster. Es ist dasselbe Dashboard wie hier und immer auf dem neuesten Stand.",
+      "lead": "Öffne dein Dashboard über ein eigenes Symbol, in einem eigenen Fenster. Es ist dasselbe Dashboard wie hier: Was du änderst, siehst du in beiden.",
       "close": "Schließen",
       "prompt": {
         "body": "Dein Browser kann Linkyo direkt installieren.",
@@ -3412,11 +3803,12 @@
         "page": "Inhalte Blöcke Editor",
         "design": "Farben Schriften Buttons Vorlage Look",
         "analytics": "Aufrufe Klicks Zahlen",
+        "mediaKit": "Marken Media-Kit Pressemappe Preise Kooperationen PDF",
         "plan": "Abo Pro Preis Rechnung",
         "account": "E-Mail Anmeldung löschen",
         "address": "URL Link Name",
         "legal": "Impressum Anschrift",
-        "visibility": "pausieren Suchmaschinen SEO offline verstecken",
+        "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy",
         "help": "Anleitung Fragen FAQ"
       }
     },
@@ -3439,7 +3831,8 @@
       "lead": "Ob Besucher und Suchmaschinen deine Seite sehen, und wie sie in Suchergebnissen und als Link-Karte heißt.",
       "groups": {
         "page": "Deine Seite",
-        "texts": "Suchergebnis und Link-Karte"
+        "texts": "Suchergebnis und Link-Karte",
+        "computers": "Auf Computern"
       },
       "pause": "Seite pausieren",
       "pauseHint": "Besucher sehen nur deinen Namen, dein Foto und „Diese Seite ist gerade pausiert.“",
@@ -3448,6 +3841,7 @@
       "searchPaused": "Solange deine Seite pausiert ist, bitten wir Suchmaschinen immer, sie nicht aufzunehmen.",
       "pausedNote": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto. Du siehst deine Seite weiter in der Vorschau.",
       "liveNote": "Besucher sehen Änderungen meist sofort, spätestens nach einer Minute. Suchmaschinen übernehmen sie bei ihrem nächsten Besuch.",
+      "liveNoteManual": "Pause und Suchmaschinen gelten sofort, auch wenn du manuell veröffentlichst.",
       "demoNote": "Demo: Es gibt noch keine öffentliche Seite. Diese Einstellungen bleiben in diesem Browser.",
       "titleLabel": "Titel",
       "titleHint": "Leer: dein Name.",
@@ -3459,6 +3853,20 @@
       "previewNoDescription": "Ohne Beschreibung",
       "previewCard": "So sieht dein Link in Nachrichten aus",
       "previewCardNote": "Vereinfacht. Die echte Karte zeigt dazu dein Design, und WhatsApp, iMessage und LinkedIn zeichnen sie etwas verschieden.",
+      "previewCardManual": "Name und Foto so, wie sie nach dem Veröffentlichen aussehen.",
+      "desktopQr": "QR-Code fürs Handy",
+      "desktopQrHint": "Auf Computern zeigt deine Seite einen QR-Code: neben ihr, wo Platz ist, sonst an ihrem Ende. Besucher scannen ihn und lesen auf dem Handy weiter.",
+      "desktopQrNote": {
+        "column": "Der Code erscheint auf Laptops und großen Bildschirmen neben deiner Seite, wenn Besucher eine Maus oder ein Trackpad nutzen. Handys und Tablets zeigen ihn nie.",
+        "work": "Deine Vorlage nutzt die breite Fläche. Auf großen Bildschirmen (ab 1536 Pixel Fensterbreite) steht der Code neben ihr, auf kleineren Laptops am Ende deiner Seite. Handys und Tablets zeigen ihn nie.",
+        "full": "Deine Vorlage füllt die ganze Breite. Darum steht der Code auf Computern am Ende deiner Seite, nicht daneben. Handys und Tablets zeigen ihn nie.",
+        "paused": "Solange deine Seite pausiert ist, zeigt sie keinen Code.",
+        "demo": "Demo: Es gibt noch keine öffentliche Seite. Die Vorschau zeigt, wie der Code aussehen wird; er führt zur Startseite von Linkyo.",
+        "manual": "Dieser Schalter gilt sofort, auch wenn du manuell veröffentlichst."
+      },
+      "previewDesktopQr": "So zeigt deine Seite den Code auf Computern",
+      "previewDesktopQrOff": "Aus: Deine Seite zeigt keinen Code.",
+      "previewDesktopQrPaused": "Pausiert: Deine Seite zeigt keinen Code.",
       "state": {
         "paused": "Pausiert",
         "hidden": "Ohne Suchmaschinen"
@@ -3468,6 +3876,111 @@
       },
       "homePaused": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto.",
       "ownPagePaused": "Pausiert: Besucher sehen nur deinen Namen und dein Foto."
+    },
+    "limits": {
+      "galleryTooMany": "Eine Galerie fasst höchstens {max} Fotos. Entferne einige oder verteil sie auf eine zweite Galerie.",
+      "eventsTooMany": "Ein Events-Block fasst höchstens {max} Shows. Entferne vergangene oder leg einen zweiten Block an."
+    },
+    "shows": {
+      "showsPast": "{count, plural, one {# Show vorbei} other {# Shows vorbei}}",
+      "showsAllPast": "Alle Shows vorbei",
+      "headerShowsPast": "Nicht auf der Seite: alle Shows vorbei"
+    },
+    "publishing": {
+      "button": "Veröffentlichen",
+      "buttonLong": "Änderungen veröffentlichen",
+      "pending": "Änderungen sind noch nicht öffentlich",
+      "busy": "Wird veröffentlicht …",
+      "panel": {
+        "title": "Deine Änderungen sind noch privat",
+        "body": "Besucher sehen die Version vom {date}.",
+        "preview": "Vorschau"
+      },
+      "intro": {
+        "title": "Änderungen erst zeigen, wenn sie fertig sind",
+        "body": "Mit „Manuell veröffentlichen“ bleibt alles, was du änderst, privat, bis du es veröffentlichst.",
+        "on": "Einschalten",
+        "dismiss": "Ausblenden"
+      },
+      "sheet": {
+        "title": "Änderungen veröffentlichen",
+        "description": "Danach sehen Besucher diese Version deiner Seite.",
+        "what": "Was sich ändert",
+        "added": "{count, plural, one {# neuer Block} other {# neue Blöcke}}",
+        "changed": "{count, plural, one {# Block geändert} other {# Blöcke geändert}}",
+        "removed": "{count, plural, one {# Block entfernt} other {# Blöcke entfernt}}",
+        "moved": "Reihenfolge geändert",
+        "profile": "Name, Foto oder Text oben geändert",
+        "theme": "Design geändert",
+        "none": "Alles ist veröffentlicht.",
+        "always": "Pause, Suchmaschinen, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke gelten immer sofort.",
+        "preview": "Vorschau ansehen",
+        "discard": "Änderungen verwerfen",
+        "confirm": "Veröffentlichen"
+      },
+      "discard": {
+        "title": "Änderungen verwerfen?",
+        "body": "Deine Seite geht zurück zu der Version, die Besucher seit dem {date} sehen. Pause, Suchmaschinen, Impressum und Media-Kit bleiben, wie sie sind.",
+        "confirm": "Verwerfen"
+      },
+      "toast": {
+        "published": {
+          "title": "Veröffentlicht",
+          "body": "Besucher sehen jetzt die neue Version.",
+          "view": "Ansehen"
+        },
+        "discarded": "Änderungen verworfen",
+        "stale": {
+          "title": "Deine Seite wurde woanders geändert",
+          "body": "Wir haben die neueste Fassung geladen. Sieh sie dir an und veröffentliche dann."
+        },
+        "notManual": {
+          "title": "Manuell veröffentlichen ist aus",
+          "body": "Es wurde auf einem anderen Gerät ausgeschaltet. Deine gespeicherten Änderungen sind öffentlich."
+        },
+        "suspended": "Dein Konto ist vorübergehend gesperrt. Bitte wende dich an den Linkyo-Support.",
+        "unavailable": "Veröffentlichen ist gerade nicht verfügbar.",
+        "failed": {
+          "title": "Nicht veröffentlicht",
+          "body": "Der Server war nicht erreichbar. Versuch es gleich noch einmal.",
+          "retry": "Erneut versuchen"
+        },
+        "tooMany": "Zu viele Versuche. Warte eine Minute.",
+        "on": {
+          "title": "Manuell veröffentlichen ist an",
+          "body": "Besucher sehen deine Seite so wie jetzt, bis du veröffentlichst."
+        },
+        "off": {
+          "title": "Manuell veröffentlichen ist aus",
+          "body": "Gespeicherte Änderungen sind wieder nach spätestens einer Minute öffentlich."
+        }
+      },
+      "appliedNote": "Noch nicht öffentlich: Veröffentliche, wenn alles passt.",
+      "setting": {
+        "group": "Veröffentlichen",
+        "label": "Manuell veröffentlichen",
+        "hint": "Änderungen bleiben privat, bis du sie veröffentlichst.",
+        "on": "Besucher sehen die Version vom {date}.",
+        "onPending": "Besucher sehen die Version vom {date}. Deine neueren Änderungen sind noch privat.",
+        "off": "Gespeicherte Änderungen sind nach spätestens einer Minute öffentlich.",
+        "demo": "Demo: Es gibt keine öffentliche Seite. „Live“ in der Ansicht deiner Seite zeigt, was Besucher sehen würden.",
+        "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
+        "offTitle": "Manuell veröffentlichen ausschalten?",
+        "offBody": "Deine Änderungen, die noch privat sind, werden dabei veröffentlicht. Möchtest du sie nicht, verwirf sie vorher.",
+        "offConfirm": "Veröffentlichen und ausschalten"
+      },
+      "preview": {
+        "choose": "Welche Version",
+        "changes": "Mit Änderungen",
+        "live": "Live",
+        "changesNote": "Nur du siehst diese Vorschau.",
+        "liveNote": "So sehen Besucher deine Seite, veröffentlicht am {date}."
+      }
+    },
+    "release": {
+      "badgeShort": "{days, plural, =0 {Heute} =1 {Morgen} other {In {count} Tagen}}",
+      "badge": "{days, plural, =0 {Erscheint heute} =1 {Erscheint morgen} other {Erscheint in {count} Tagen}}",
+      "badgeLater": "Erscheint am {date}"
     }
   },
   "preview": {
@@ -4681,6 +5194,8 @@
         "blockNone": "Diese Seite hat keinen Inhalt, der sich ausblenden lässt.",
         "blockHidden": "{label} (schon ausgeblendet)",
         "blockOff": "{label} (vom Creator ausgeschaltet)",
+        "blockUnpublished": "{label} (noch nicht veröffentlicht)",
+        "mediaKit": "Media-Kit",
         "loading": "Die Seite wird geladen …",
         "ground": "Grundlage",
         "reason": "Begründung für den Creator",
@@ -5252,6 +5767,7 @@
         "unpublish": "Wir haben deine Seite {page} am {date} für Besucher offline genommen, überall und bis wir die Entscheidung aufheben. Dein Konto bleibt bestehen, und du kannst dich weiter anmelden.",
         "suspend": "Wir haben dein Konto am {date} gesperrt. Deine Seite {page} ist offline, und du kannst dich nicht anmelden, bis wir die Sperre aufheben."
       },
+      "mediaKit": "Media-Kit",
       "whyTitle": "Warum",
       "fromReport": "Anlass war eine Meldung, die am {date} bei uns einging. Wer gemeldet hat, nennen wir nicht. Das haben wir festgestellt:",
       "ownFinding": "Anlass war eine eigene Prüfung unseres Teams. Das haben wir festgestellt:",
@@ -5491,6 +6007,7 @@
       "lead": "Eine Seite für deine Links, deine Arbeit und deine Termine. Das gibt es heute; was noch nicht läuft, ist markiert.",
       "nav": "Funktionen nach Gruppen",
       "planned": "Geplant",
+      "publishing": "Manuell veröffentlichen: Änderungen privat vorbereiten, in der Vorschau prüfen und mit einem Tipp live stellen",
       "groups": {
         "page": {
           "title": "Deine Seite",
@@ -5618,6 +6135,30 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
+        "desktopQr": {
+          "title": "Ein QR-Code deiner Seite auf Computern",
+          "items": [
+            "Öffnet jemand deine Seite am Computer, steht neben ihr ein kleiner QR-Code mit ihrer Adresse, wo Platz ist, sonst an ihrem Ende. Ein Scan mit dem Handy, und es geht dort weiter.",
+            "Auf Handys, Tablets und beim Drucken erscheint der Code nicht. Er ist Teil der Seite selbst und kommt ohne JavaScript und ohne Cookies aus.",
+            "Ausschalten kannst du ihn unter „Einstellungen“ › „Sichtbarkeit“; eine Vorschau zeigt dort, wie er auf deiner Seite aussieht."
+          ]
+        },
+        "releaseCountdown": {
+          "title": "Releases zählen die Tage bis zum Erscheinen",
+          "items": [
+            "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, am Tag selbst „Ab heute erhältlich“ und danach „Jetzt erhältlich“.",
+            "Führen die Links eines Releases zu Pre-Save-Seiten, schalte das im Release ein: Bis zum Erscheinen bietet deine Seite sie zum Vorab-Speichern an.",
+            "Unter „Seite“ zeigt die Zeile eines kommenden Releases, in wie vielen Tagen es erscheint.",
+            "Der Countdown ist einfacher Text auf deiner Seite: Er braucht kein JavaScript, und nichts daran bewegt sich."
+          ]
+        },
+        "pastEvents": {
+          "title": "Vergangene Termine verschwinden von selbst",
+          "items": [
+            "Ein Termin bleibt auf deiner Seite, bis sein Tag überall auf der Welt zu Ende ist, und verschwindet dann von selbst.",
+            "Unter „Seite“ sind vergangene Shows markiert; du entfernst sie mit einem Tipp oder kopierst eine als neue Show."
+          ]
+        },
         "statistics": {
           "title": "Analytics ohne Cookies",
           "items": [
@@ -5812,8 +6353,10 @@
         "body": [
           "Tipp auf „Hinzufügen“ und füg einen Link ein. Linkyo erkennt Links von Spotify, YouTube, TikTok, Instagram und vielen weiteren Diensten und macht daraus den passenden Block. Mehrere Links auf einmal gehen auch.",
           "Oder wähl einen Block aus der Liste: von Link, Text und Bild über Video, Musik und Events bis zu Produkt, Projekt und Kontakt & Anfrage.",
-          "Fotos lädst du als JPG, PNG oder WebP bis 25 MB hoch. Ein Foto wird ein Bild; bei mehreren fragt Linkyo zuerst, ob sie eine Galerie oder ein Projekt werden sollen.",
-          "Ein Ticket-Link sagt nicht, wann und wo: Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite.",
+          "Fotos lädst du als JPG, PNG oder WebP bis 25 MB hoch. Ein Foto wird ein Bild; bei mehreren fragt Linkyo zuerst, ob sie eine Galerie oder ein Projekt werden sollen. Eine Galerie fasst bis zu {galleryPhotos} Fotos.",
+          "Ein Ticket-Link sagt nicht, wann und wo: Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite. Ein Events-Block fasst bis zu {eventDates} Termine; deine Seite zeigt die ersten {datesShown}, alle weiteren nach einem Tipp.",
+          "Vergangene Termine räumt Linkyo für dich weg: Ein Termin bleibt auf deiner Seite, bis sein Tag überall auf der Welt zu Ende ist, in Mitteleuropa also bis 13 Uhr am Tag danach (im Sommer bis 14 Uhr). Unter „Seite“ bleibt er gespeichert und als „Vorbei“ markiert, damit du ihn entfernen oder als neue Show kopieren kannst.",
+          "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, danach „Jetzt erhältlich“. Führen seine Links bis dahin zu Pre-Save-Seiten, schalte „Links führen zu Pre-Save-Seiten“ ein: Dann bietet deine Seite sie zum Vorab-Speichern an.",
           "Unter „Seite“ ordnest, bearbeitest und löschst du deine Blöcke. Eine Änderung nimmst du mit „Rückgängig“ zurück."
         ]
       },
@@ -5846,6 +6389,15 @@
           "„Auf Vorlage zurücksetzen“ holt den Look der Vorlage zurück."
         ]
       },
+      "veroeffentlichen": {
+        "title": "Manuell veröffentlichen",
+        "summary": "Änderungen erst zeigen, wenn sie fertig sind.",
+        "body": [
+          "Unter „Einstellungen“ › „Sichtbarkeit“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
+          "Unter „Meine Seite ansehen“ wechselst du zwischen „Mit Änderungen“ und „Live“. „Änderungen veröffentlichen“ zeigt Besuchern die neue Version sofort; „Änderungen verwerfen“ holt die veröffentlichte zurück.",
+          "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
+        ]
+      },
       "sprachen": {
         "title": "Sprachen: Deutsch, Englisch, Arabisch",
         "summary": "Das Dashboard und deine Seite gibt es auf Deutsch, Englisch und Arabisch.",
@@ -5862,9 +6414,10 @@
           "Unter „Start“ findest du deinen Link mit „Link kopieren“, „Teilen“, dem QR-Code und „Bild für Story & Post“.",
           "Schickst du den Link in WhatsApp, iMessage oder LinkedIn, zeigt die Vorschau dein Foto oder deine Initialen, deinen Namen und deine Zeile.",
           "Den QR-Code gibt es als PNG und als SVG in der Farbe deiner Seite; als SVG bleibt er in jeder Größe scharf.",
+          "Auf Computern zeigt deine Seite einen QR-Code, oben neben ihr, wo Platz ist, sonst an ihrem Ende. So lesen Besucher auf dem Handy weiter. Ausschalten kannst du ihn unter „Einstellungen“ › „Sichtbarkeit“.",
           "Das Bild für Story und Beitrag zeigt Foto, Name und Adresse in deinem Look, im Format 9:16 oder 4:5."
         ],
-        "counting": "Scans zählt die Statistik als eigene Herkunft „QR-Code“."
+        "counting": "Scans zählt die Statistik als eigene Herkunft „QR-Code“, auch die des Codes, den deine Seite auf Computern zeigt. Wer erst am Computer und dann auf dem Handy liest, zählt an dem Tag zweimal."
       },
       "statistik": {
         "title": "Statistik: wie Linkyo zählt",

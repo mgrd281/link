@@ -48,6 +48,65 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   names, a focusable scroller) and never weaken the test.
 - **Look at it:** take Playwright screenshots at 390 × 844 for the changed pages, in each language
   that changed. Check RTL on Arabic pages.
+- **Media kit (ADR 0095, skill `linkyo-media-kit`):** `e2e/media-kit-app.spec.ts` (the public kit: first screen, axe,
+  no outside request, the in-app PDF fallback, print emulation and `page.pdf` with at most two A4 pages for Elijah in
+  de, en and ar, counted as `/Type /Page`) and `e2e/media-kit-editor-app.spec.ts` (the dashboard's editor). Before a
+  release a person makes one PDF through the real Chrome print dialog with the default margins and "Headers and
+  footers" on, in en and ar, and checks that the browser's own header and footer do not run over the kit's address and
+  page count (ADR 0095, "Before real accounts go live").
+- **Long lists (ADR 0096):** `e2e/long-lists-app.spec.ts`, desktop and mobile: the sample page
+  `/<locale>/directions/poster?chrome=0&page=long-lists` (50 lazy photos, ten dates and "Show all 100 dates", the
+  same without JavaScript, the document's weight, axe light and dark), the gallery and events Edit sheets at the caps
+  (counters, the full note, folded rows, focus, Sort by date, 44 px rows on a phone), the Add sheet's capped picks
+  and pasted ticket links, pictures prepared three at a time, and `@measure` (only with `MEASURE=1`). Its one `@real`
+  case lives in `e2e/public-page-app.spec.ts` (50 Storage pictures and 100 dates).
+- **Past events (ADR 0097):** `e2e/past-events-app.spec.ts`, desktop and mobile: shows added through the Add sheet
+  (the page draws only the upcoming one, the row says "1 show over"), the events sheet (badge, note, date hint,
+  Remove past shows with its status line and focus, Copy as a new show), a block whose shows have all ended (the toast
+  only after a change, the rows' marks, section titles with and without an action), no ended
+  `[data-events] time[datetime]` on the Poster sample, the `/directions` overview, the prototype dashboard (no
+  hydration error) and an example per language, axe on the open sheet in en and ar, light and dark, and the wave-1
+  cross-feature case with limits (ADR 0096): 50 dates of which 8 ended, marked inside the folded rows' toggles, gone
+  in one tap with the open show kept open, the page drawing the 42 ahead. Its `@real` cases seed a page (only the
+  upcoming show, no orphan title; the same 50 dates folding as "Show all 42 dates") and call
+  `/api/maintenance/refresh-pages`: 404 without a
+  secret, 200 with `MAINTENANCE_SECRET` (POST) and with `CRON_SECRET` (GET, skipped while unset). Real-mode runs set
+  both as local dummies (`local-maint`, `local-cron`), as CI does.
+- **Release countdown (ADR 0099):** `e2e/release-countdown-app.spec.ts`. Demo, desktop and mobile, with the browser's
+  clock installed at 2 February 2027, 10:00 in Berlin, before the first navigation:
+  - the music sheet's hint and pre-save switch, the preview's `time[data-release][datetime]` words and the Spotify
+    button's name, and the row's badge with its description, from three days out to tomorrow, today, a date with its
+    year and none (on a phone through "View my page" after Save);
+  - no ticking after 25 h with and without reduced motion, and the words in ar (no Arabic-Indic digits) and en;
+  - the row at 320 and 390 px in de and ar (every mark inside the meta line, which ends before the switch; the badge's
+    words never cut);
+  - axe on the open sheet, the Page screen and "View my page" in en and ar, light and dark.
+
+  Its `@real` cases seed three releases with dates from Berlin's calendar now. Without JavaScript `/<username>` shows
+  the countdown, the pre-save names and no `<time>` for the released one, with no cookie and nothing from another
+  origin. With JavaScript, 25 h on the clock change no word. The refresh route answers 200 to `CRON_SECRET`, and
+  `pages_due_refresh` lists the page around Berlin's last midnight. Real-mode runs set `CRON_SECRET` as a local dummy.
+- **Desktop QR (ADR 0101):** `e2e/desktop-qr-app.spec.ts` (demo build, desktop and mobile, A.1 to A.12: where the box
+  stands for each fit and width, Arabic, a touch screen, short windows, print, reduced motion, the privacy settings,
+  the Visibility pane, ⌘K), the stub section of `e2e/visibility-app.spec.ts` (`E2E_STUB=1`: `/u` codes with
+  `?src=qr`, switched off, paused, a project, Werkbogen, "View my page") and the QR cases of
+  `e2e/analytics-real.spec.ts` (`@real`, also with `LINKYO_ANALYTICS=off`). A spec that measures a creator page's
+  end at desktop widths meets the box's band on `work` and `full` pages, and the 1440 baseline captures of the three
+  `/p` pages include the box.
+- **Dates in tests never expire.** Shows leave the page 36 h after their date's UTC midnight, so a literal show date
+  is a time bomb. Unit tests pass an explicit `now` (renderers, `blockSummary`, `blocksShownNow`, the golden and
+  `block-marks.test.ts` do); e2e specs compute dates from the clock (`dayFromNow(30)` for an upcoming show,
+  `dayFromNow(-3)` for an ended one). `grep -rnE '"20[0-9]{2}-[0-9]{2}-[0-9]{2}"|Date.UTC\(20' apps/web/e2e` must list
+  only the media kit's `asOf` dates. A spec that pins the browser's clock before its first navigation
+  (`page.clock.install`) may use literal dates relative to that pinned day: `release-countdown-app.spec.ts`'s demo
+  cases are the only ones the grep lists besides the media kit's; its `@real` cases compute theirs from the clock.
+  Sample pages roll their dates (weeks for examples, months for `/directions`):
+  a spec that reads the sample's months mirrors the roll (`long-lists-app.spec.ts`, `sampleMonthsRolled`).
+- **Several lanes at once (the 2026-12 build program).** Lane N uses `PORT=3100+N`, `MOCK_ANTHROPIC_PORT=55100+N`,
+  `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N` and `MOCK_INSTAGRAM_PORT=55400+N`; the defaults stay
+  for CI. The local Supabase stack is one per machine: wrap every `pnpm db:*` command and every `@real`/`@global` run
+  in `flock /tmp/linkyo-db.lock -c '<command>'`. A Playwright filter is a regular expression over file paths, so
+  `app.spec` also matches every `*-app.spec.ts`; name a single file as `e2e/app.spec.ts`.
 
 ## Picture baselines (existing pages never change)
 
@@ -76,6 +135,12 @@ PORT=$PORT BASELINE_SET=s2 V8_BASELINE_DIR="$SCRATCH/s2-copy" PW_CHROMIUM_PATH=/
   that intends it; anything else is a defect.
 - `V8_BASELINE=write` stores a set. Write only into a new folder, from an integrated tree, never over a
   stored baseline; then add a `README.md` (tree, commit, runs) and `SHA256SUMS` next to the pictures.
+- **Masks for dates that roll (ADR 0097).** `MASKS` in the spec paints over `[data-events] time` (show dates roll
+  forward with the calendar) and `[data-events] div:has(> [role=tablist])` (the month tabs follow the rolled dates; the
+  tab list's scroller row is full width and of a fixed height, so the mask's box does not move when the month words
+  change width). A set written after ADR 0097 is written with these masks, and its `README.md` names them with these
+  reasons; a set written before them differs from a masked capture wherever a page draws shows, so compare such a set
+  only with the masks named as the cause.
 - Without `V8_BASELINE_DIR` every capture is skipped, so `pnpm review` is unaffected.
 - The `s2` and `s3` sets hold IntersectionObserver callbacks once a page is at rest at the top: a full-page
   capture itself made Laufbahn's app bar appear in one of two captures. The `v8` set is captured as it
@@ -106,7 +171,8 @@ local stack):
 pnpm db:start && pnpm db:reset && pnpm db:test && pnpm db:lint
 cd apps/web && fuser -k "$PORT/tcp"
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local> \
-  NEXT_PUBLIC_PAYMENTS=test npx next build              # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
+  SUPABASE_SECRET_KEY=<local> NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 \
+  npx next build                                     # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
 mkdir -p .mail
 
 # 1. sign-up and sign-in by e-mail code, AI off (Mailpit)
@@ -117,7 +183,7 @@ REAL="E2E_SUPABASE=1 E2E_MOCKS=1 SUPABASE_SECRET_KEY=<local> AI_ENABLED=1 ANTHRO
   ANTHROPIC_BASE_URL=http://127.0.0.1:$MOCK_ANTHROPIC_PORT AI_IP_SALT_SECRET=local-test AI_ENRICH_OFF=1 \
   STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local_test STRIPE_API_HOST=127.0.0.1 \
   STRIPE_API_PORT=$MOCK_STRIPE_PORT STRIPE_API_PROTOCOL=http EMAIL_TRANSPORT=capture EMAIL_CAPTURE_DIR=$PWD/.mail \
-  MAINTENANCE_SECRET=local-maint LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code>"
+  MAINTENANCE_SECRET=local-maint CRON_SECRET=local-cron LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code>"
 env $REAL npx playwright test --grep @real --grep-invert @global --project desktop --project mobile
 env $REAL npx playwright test --grep @global --workers=1 --project desktop   # global state: the AI switch
 ```
@@ -125,6 +191,11 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
 - `<local>` keys come from `db:start` (or `npx supabase status -o env`); they are the CLI's fixed
   development keys. The team-code hash is of a local-only code (CI uses `linkyo-team-local-e2e`),
   never the demo code's: with real accounts the demo code must fail.
+- **The build needs `SUPABASE_SECRET_KEY` too.** `/[locale]/melden` is prerendered while building (`revalidate = 300`)
+  and offers the report form only when `reportsAccepting()` sees the secret key; a build without it serves "not yet"
+  until its first revalidation after 300 s, and `reports-app`'s `@real` footer case fails on both projects. Pass it to
+  `next build` as above. CI's `real-e2e` build step does not set it today, and Turborepo's strict env mode would hide
+  it from `pnpm build` unless `turbo.json` declared it.
 - `@real` specs import `test` from `e2e/real.ts` (a per-test `x-forwarded-for` and mock tag);
   `@global` tests change shared state and run alone with one worker. Use `--workers=2` if the machine
   swaps.
@@ -132,6 +203,18 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   the machine (`EMAIL_TRANSPORT=capture` writes JSON files to `.mail`).
 - Then stop your server, rebuild **without** the Supabase variables and run the regular suite: the
   demo must keep working too. CI runs the same three invocations in the `real-e2e` job.
+- **Manual publishing (ADR 0098).** The real-account build needs `NEXT_PUBLIC_MANUAL_PUBLISHING=1` (CI's
+  `real-e2e` build sets it; the demo always has the feature). With it, accounts that finish the welcome flow publish
+  by hand: a `@real` spec that edits after the welcome flow and then reads the public page must publish first, or
+  start from `createRealAccount` (no release) or `seedRelease`. After a change to publishing, the dashboard shell,
+  Settings › Sichtbarkeit, "View my page" or a reader of the public page, run on the demo build
+  `publishing-app visibility-app console-theme-app icons-rtl-app compact-bar-app nav-panel-app dashboard-layout-app
+  nav-fixes-app app ui-fixes-app` (desktop and mobile), and on the real build `publishing-app app-sync-app
+  past-events-app` with `--grep @real` (past-events' daily refresh reads the published copy), plus the welcome-flow
+  specs you touched (`ai-build-app`, `plan-app`, `reports-app`). A new demo account has the mode on, so its preview
+  column and full-screen preview are called `app.preview.labelManual` ("Preview of your changes"), not "Live
+  preview". Record `/[locale]/app`'s first load from both builds in the ADR. A check that the team's decision reached the public page polls the visitor's
+  GET for a few seconds: the decision's route drops the cache as it ends.
 
 ## Product rules to keep
 
@@ -147,6 +230,10 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
 - **Languages:** de, en and ar for every user-facing text, in `src/messages/*.json`.
 - **Accessibility:** WCAG 2.2 AA. Moving content can be paused, and reduced motion is respected.
 - **Decisions:** big decisions get an ADR in `docs/DECISIONS/` plus a row in its `README.md`.
+- **Scheduled jobs:** every `crons` entry in `apps/web/vercel.json` runs at most once a day while the Vercel plan is
+  Hobby (`PLAN = "hobby"` in `lib/server/vercel-crons.test.ts`, ADR 0097): a more frequent one fails every deployment.
+  Each entry calls a GET route behind `maintenanceAllowed` (`CRON_SECRET` or `MAINTENANCE_SECRET`); sub-daily work
+  goes through pg_cron. Never set `CRON_SECRET` or any other variable on Vercel from a session.
 
 ## Commit and push
 
@@ -172,7 +259,14 @@ curl until the new content appears, then check the changed URLs return 200.
   PAGE=https://link-web-one.vercel.app/en/p/elijahbuchan
   BADGE=$(curl -s "$PAGE" | grep -oE 'data-credit[^>]*href="[^"]+"' | sed -E 's/.*href="([^"]+)"/\1/; s/&amp;/\&/g')
   check "$BADGE"; check "https://${NEXT_PUBLIC_CREATOR_DOMAIN:-linkyo.app}/elijahbuchan"
+  QR=$(curl -s "$PAGE" | grep -oE 'aria-label="QR code for [^"]+"' | head -1 | sed -E 's/.*for ([^"]+)"/\1/')
+  check "https://$QR"
   ```
+
+  The second pair reads the address of the desktop QR box (ADR 0101), which must answer too: on `/p` the page's own
+  address, on `/u` the served origin until `NEXT_PUBLIC_CREATOR_DOMAIN` is set, then the creator domain. When a team
+  account's `/u` page is public, check its box the same way (`PAGE` set to that page; the label is in the page's
+  language: "QR-Code zu", "QR code for", "رمز QR للعنوان"). An empty `QR` fails the check.
 
   Never fix a failure by pointing the badge back at the creator domain or by changing Vercel or DNS settings from
   a session: the DNS is the founder's step.

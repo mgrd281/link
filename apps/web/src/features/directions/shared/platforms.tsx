@@ -163,6 +163,8 @@ export const deskSizes = {
   /** The lookbook's bento: the lead (two of four, and the gap between) and a tile. */
   bentoLead: atWork(2 * share(4, "2") + gap("2"), mediaSizes.gallery),
   bentoTile: atWork(share(4, "2"), mediaSizes.gallery),
+  /** The media kit's cover portrait (ADR 0095): four of the twelve columns, beside the words; not drawn below layout.work. */
+  kitPortrait: atWork(columns(4), mediaSizes.column),
 } as const;
 
 /** One of `count` in a row across the canvas of a canvas page, `between` apart (gap 6 for cards, 3 for a row's, 2 for pictures). */

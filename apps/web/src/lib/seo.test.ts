@@ -87,6 +87,19 @@ describe("meta descriptions", () => {
     }
   }
 
+  it("names manual publishing in no description: none follows its switch, so none may claim it (ADR 0098)", () => {
+    const PUBLISHING = { de: /veröffentlich/i, en: /publish/i, ar: /النشر اليدوي|نشر التغييرات/ } as const;
+    for (const locale of routing.locales) {
+      const t = createTranslator({ locale, messages: FILES[locale] });
+      for (const statistics of [true, false]) {
+        for (const path of paths) {
+          const key = pageDescription(path, { statistics });
+          expect(t.raw(key as never) as string, `${locale}${path}`).not.toMatch(PUBLISHING[locale]);
+        }
+      }
+    }
+  });
+
   it("names a description for every public path, the paid one included", () => {
     expect(Object.keys(PAGE_DESCRIPTIONS).sort()).toEqual([...paths].sort());
   });

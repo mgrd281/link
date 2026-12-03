@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { cx } from "../shared/cx";
+import type { EventsFoldClasses } from "./events-classes";
 
 /** One date of the list, drawn where the page is rendered (`./events.tsx`), with its month ("2026-12"). */
 export interface EventRowNode {
@@ -16,8 +17,26 @@ export interface EventRowNode {
  * Dates grouped by month behind tabs ("All" first, so nothing is hidden by default or without JS).
  * ARIA tabs: arrow keys move (mirrored in RTL), Home/End jump, focus follows selection. The rows come
  * drawn; the island only chooses which of them show.
+ *
+ * A long list (`fold`, ADR 0096) folds its All view: the first `fold.shown` rows, then a native
+ * `<details>` with the rest. Its words and chevron (`summary`) and its class lists (`classes`) come made
+ * from the page (./events.tsx), so the island carries neither; a list that does not fold gets none of the
+ * three, so its page carries none of them in its flight data. A month shows every row of that month. The
+ * panel is drawn anew for each tab, so the All view comes back with its fold closed.
  */
-export function EventTabsIsland({ months, rows }: { months: string[]; rows: EventRowNode[] }) {
+export function EventTabsIsland({
+  months,
+  rows,
+  fold,
+  summary,
+  classes,
+}: {
+  months: string[];
+  rows: EventRowNode[];
+  fold?: { shown: number } | null | undefined;
+  summary?: ReactNode;
+  classes?: EventsFoldClasses | undefined;
+}) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const isRtl = locale === "ar";
@@ -27,6 +46,15 @@ export function EventTabsIsland({ months, rows }: { months: string[]; rows: Even
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const monthLabel = new Intl.DateTimeFormat(locale, { month: "short", year: "2-digit", timeZone: "UTC" });
   const visible = selected === "all" ? rows : rows.filter((row) => row.month === selected);
+  // Folds only with its class lists at hand: without them every row of the view shows.
+  const shown = fold && classes && selected === "all" ? fold.shown : visible.length;
+  const list = (part: EventRowNode[], className: string, start?: number) => (
+    <ol start={start} className={className}>
+      {part.map((row) => (
+        <li key={row.key}>{row.node}</li>
+      ))}
+    </ol>
+  );
 
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const next = isRtl ? "ArrowLeft" : "ArrowRight";
@@ -73,12 +101,14 @@ export function EventTabsIsland({ months, rows }: { months: string[]; rows: Even
           })}
         </div>
       </div>
-      <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${selected}`} tabIndex={0} className="rounded-creator-card focus-visible:focus-ring">
-        <ol className="grid gap-2">
-          {visible.map((row) => (
-            <li key={row.key}>{row.node}</li>
-          ))}
-        </ol>
+      <div key={selected} role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${selected}`} tabIndex={0} className="rounded-creator-card focus-visible:focus-ring">
+        {list(visible.slice(0, shown), "grid gap-2")}
+        {classes && shown < visible.length ? (
+          <details className={classes.details}>
+            <summary className={classes.summary}>{summary}</summary>
+            {list(visible.slice(shown), classes.rest, shown + 1)}
+          </details>
+        ) : null}
       </div>
     </div>
   );

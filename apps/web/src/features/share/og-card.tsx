@@ -9,6 +9,7 @@ import { PAIRING_IDS, type ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { ImageResponse } from "next/og";
 
 import { isProxiedImage, isStorageImage, PROXIED_IMAGE_HOSTS } from "@/features/directions/shared/remote-images";
+import type { FigureRun } from "@/features/media-kit/format";
 
 import { jpegCard } from "./jpeg";
 import { OG_SIZE } from "./og-meta";
@@ -365,6 +366,154 @@ export async function ogProjectCard({
       { ...OG_SIZE, fonts: await Promise.resolve(fonts) },
     ),
   );
+}
+
+/** One reach figure on a media kit's card: the figure as the kit writes it, where it is counted and what. */
+export interface KitCardFigure {
+  /** The figure in runs ("83.1" and "K"), as `figureRuns(compactParts(…))` writes it on the kit. */
+  runs: readonly FigureRun[];
+  /** The platform's name ("TikTok"). */
+  platform: string;
+  /** The account's group when it is not the creator's own ("BUCHAN"), else null. */
+  group: string | null;
+  /** What is counted, in the page's language ("followers"). */
+  metric: string;
+}
+
+/** The kit card's figure row: three equal cells across the type area. */
+const KIT_CELLS = 3;
+/** How far a figure's unit is lifted off the foot of its row, in em of the figure, so it stands on the number's baseline. */
+const UNIT_LIFT = 0.1;
+
+/**
+ * One figure as the kit draws it: the number in the display face, its unit ("K", "Tsd.", "ألف") half its size in
+ * the body face, on one baseline, the number first in the page's direction. Never broken.
+ */
+function KitFigure({ runs, size, display, rtl, color }: { runs: readonly FigureRun[]; size: number; display: (typeof DISPLAY)[string]; rtl: boolean; color: string }) {
+  return (
+    // Satori's baseline alignment drops a smaller run below the line, so the runs stand on the box's foot and the
+    // unit is lifted by the difference of the two faces' descents (measured on the rendered cards).
+    <div style={{ display: "flex", flexDirection: rtl ? "row-reverse" : "row", alignItems: "flex-end", whiteSpace: "nowrap", color, lineHeight: 1 }}>
+      {runs.map((run, index) =>
+        run.kind === "number" ? (
+          <span key={`${String(index)}-${run.text}`} style={{ fontFamily: display.family, fontWeight: display.weight, fontSize: size }}>
+            {run.text}
+          </span>
+        ) : run.kind === "unit" ? (
+          ARABIC.test(run.text) ? (
+            <div key={`${String(index)}-${run.text}`} style={{ display: "flex", fontFamily: "Plex Arabic", fontWeight: 700, fontSize: Math.round(size * 0.46), marginBottom: Math.round(size * UNIT_LIFT) }}>
+              <ArabicWord word={run.text} />
+            </div>
+          ) : (
+            <span key={`${String(index)}-${run.text}`} style={{ fontFamily: "Geist", fontWeight: 600, fontSize: Math.round(size * 0.5), marginBottom: Math.round(size * UNIT_LIFT) }}>
+              {run.text}
+            </span>
+          )
+        ) : (
+          // The space Intl writes before a unit, kept narrow beside the smaller unit.
+          <span key={`${String(index)}-literal`} style={{ width: Math.round(size * 0.14) }} />
+        ),
+      )}
+    </div>
+  );
+}
+
+/** How wide a figure is drawn, in em of its size: the number in the display face, the unit at half size. */
+function figureEms(runs: readonly FigureRun[], display: (typeof DISPLAY)[string]): number {
+  return runs.reduce((ems, run) => {
+    const chars = Array.from(run.text).length;
+    if (run.kind === "number") return ems + chars * display.width;
+    if (run.kind === "unit") return ems + chars * (ARABIC.test(run.text) ? 0.62 * 0.46 : 0.56 * 0.5);
+    return ems + 0.14;
+  }, 0);
+}
+
+/**
+ * The link preview of a creator's media kit (ADR 0095), in the page's own colours and display face: the kicker
+ * ("Media kit · As of November 2026"), the name, the role line, and up to three of the kit's figures in the order the
+ * kit shows them, each with its platform (and its group when the account is not the creator's own: "Instagram ·
+ * BUCHAN") and what it counts. No photo: the kit is a document, and its card reads as one. Every figure is the
+ * creator's own, written exactly as the kit writes it. Right-to-left pages are set word by word (`RtlText`). The
+ * address is the kit's own (`kitAddress`); examples carry their badge.
+ */
+export async function ogMediaKitCard({
+  page,
+  theme,
+  address,
+  kicker,
+  figures,
+  badge,
+}: {
+  page: Page;
+  theme: ResolvedCreatorTheme;
+  address: string;
+  kicker: string;
+  figures: readonly KitCardFigure[];
+  badge?: string | undefined;
+}) {
+  const { profile } = page;
+  const rtl = profile.locale === "ar";
+  const { palette } = theme;
+  const { display, upper } = displayOf(theme);
+  const [fonts, logo] = await Promise.all([FONTS, LOGO]);
+  const column = OG_SIZE.width - 2 * 72;
+  const shown = figures.slice(0, KIT_CELLS);
+  const cell = column / KIT_CELLS;
+  // The name on one line, as large as the column allows.
+  const chars = Math.max(Array.from(profile.displayName).length, 4);
+  const nameSize = Math.round(Math.min(96, Math.max(48, (column * (rtl ? 0.8 : 0.95)) / (chars * display.width))));
+  // One size for every figure, the largest the widest of them allows in its cell: they read as one row.
+  const widest = shown.reduce((max, figure) => Math.max(max, figureEms(figure.runs, display)), 1);
+  const figureSize = Math.round(Math.min(88, Math.max(44, (cell - 56) / widest)));
+  const line = profile.tagline ?? profile.bio;
+  const start = rtl ? "flex-end" : "flex-start";
+  const nameStyle = {
+    fontFamily: display.family,
+    fontWeight: display.weight,
+    lineHeight: rtl ? 1.25 : 1.04,
+    letterSpacing: display.family === "Geist" ? "-0.03em" : "0",
+    textTransform: upper ? "uppercase" : "none",
+  } as const;
+
+  const card = new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "60px 72px 56px", background: palette.bg, color: palette.fg, fontFamily: "Geist", textAlign: rtl ? "right" : "left" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: start, gap: 18 }}>
+          {/* The kicker, and an example's badge at the other end of the same line: the figures keep their room. */}
+          <div style={{ display: "flex", flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between", gap: 24, width: column }}>
+            <Words
+              text={rtl ? kicker : kicker.toUpperCase()}
+              rtl={rtl}
+              size={24}
+              width={badge ? column * 0.6 : column}
+              style={{ color: palette.accentText, fontWeight: 600, letterSpacing: rtl ? "0" : "0.08em" }}
+            />
+            {badge ? <Words text={badge} rtl={rtl} size={24} width={column * 0.36} style={{ padding: "8px 20px", borderRadius: 999, background: palette.surface2, color: palette.fgMuted, fontWeight: 600 }} /> : null}
+          </div>
+          <Words text={profile.displayName} rtl={rtl} size={nameSize} width={column} style={nameStyle} />
+          {line ? <Words text={clip(line, 72)} rtl={rtl} size={30} width={column} style={{ lineHeight: 1.3, color: palette.fgMuted }} /> : null}
+        </div>
+        {shown.length > 0 ? (
+          <div style={{ display: "flex", flexDirection: rtl ? "row-reverse" : "row", borderTop: `2px solid ${palette.line}`, paddingTop: 24 }}>
+            {shown.map((figure, index) => {
+              const label = figure.group ? `${figure.platform} · ${figure.group}` : figure.platform;
+              const divider = index > 0 ? { [rtl ? "borderRight" : "borderLeft"]: `2px solid ${palette.line}`, [rtl ? "paddingRight" : "paddingLeft"]: 28 } : {};
+              return (
+                <div key={`${String(index)}-${label}`} style={{ display: "flex", flexDirection: "column", alignItems: start, gap: 10, width: cell, ...divider }}>
+                  <KitFigure runs={figure.runs} size={figureSize} display={display} rtl={rtl} color={palette.fg} />
+                  <Words text={label} rtl={rtl} size={24} width={cell - 40} style={{ marginTop: 4, fontWeight: 600, color: palette.fg }} />
+                  <Words text={figure.metric} rtl={rtl} size={24} width={cell - 40} style={{ color: palette.fgMuted }} />
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+        <CardFoot address={address} rtl={rtl} palette={palette} logo={logo} />
+      </div>
+    ),
+    { ...OG_SIZE, fonts: await Promise.resolve(fonts) },
+  );
+  return jpegCard(card);
 }
 
 export async function ogCard({ page, theme, address, badge }: { page: Page; theme: ResolvedCreatorTheme; address: string; badge?: string | undefined }) {

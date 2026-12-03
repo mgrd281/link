@@ -1,4 +1,5 @@
 import { COMPANY } from "./company";
+import type { LegalOptions } from "./options";
 
 /**
  * Linkyo's own legal texts, as German DRAFTS for the lawyer (plan v7 §1.8.4). They render in every
@@ -94,13 +95,14 @@ function statistik(): LegalBlock[] {
     p(
       "Damit Creator sehen, wie ihre Seite genutzt wird, zählen wir Besuche und Tipps auf Links. " +
         "Das geschieht ohne Cookies und ohne etwas auf Ihrem Gerät zu speichern. " +
-        "Ein kurzes Skript der Seite liest dafür nur, von welcher Internetseite Sie kamen (den Domainnamen) und ob Ihr Browser „Do Not Track“ oder „Global Privacy Control“ meldet.",
+        "Ein kurzes Skript der Seite liest dafür nur, von welcher Internetseite Sie kamen (den Domainnamen, und ob Sie von einer anderen Stelle derselben Creator-Seite kamen), " +
+        "ob die Adresse der Seite den Zusatz „?src=qr“ trägt (dann wurde sie über einen QR-Code geöffnet) und ob Ihr Browser „Do Not Track“ oder „Global Privacy Control“ meldet.",
     ),
     p("Wir zählen:"),
     list(
       "dass eine Seite geöffnet wurde und wie viele verschiedene Besucher es an einem Tag waren;",
       "welchen Link oder welche Schaltfläche in welchem Abschnitt Sie antippen;",
-      "eine grobe Herkunft: Der Domainname der Seite, von der Sie kamen, wird einer Gruppe zugeordnet (zum Beispiel Instagram, Suche oder direkt); die vollständige Adresse speichern wir nie;",
+      "eine grobe Herkunft: Der Domainname der Seite, von der Sie kamen, wird einer Gruppe zugeordnet (zum Beispiel Instagram, Suche, QR-Code oder direkt); die vollständige Adresse speichern wir nie;",
       "das Land als Länderkürzel, das uns die Hosting-Plattform nennt;",
       "die Geräteart (Smartphone, Tablet oder Computer) aus der Browserangabe.",
     ),
@@ -123,10 +125,12 @@ function statistik(): LegalBlock[] {
 /**
  * Datenschutzerklärung (Art. 13 DSGVO), including creator pages, the AI provider and the paid service.
  * `statistics`: the cookie-free counting of creator-page visits runs (the server switch), so the text
- * describes it; otherwise it says that no visits are counted.
+ * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
+ * the text names the published copy it keeps, and for how long.
  */
-export function datenschutz(options: { statistics?: boolean } = {}): LegalDoc {
+export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
+  const publishing = options.publishing === true;
   return [
     h2("Verantwortlicher"),
     lines(COMPANY.name, COMPANY.address, `E-Mail: ${COMPANY.email}`),
@@ -142,6 +146,7 @@ export function datenschutz(options: { statistics?: boolean } = {}): LegalDoc {
     h2("Konten und Datenbank"),
     p(
       "Wenn Sie ein Konto anlegen, speichern wir Ihre E-Mail-Adresse, Ihre Seitenadresse, die Inhalte Ihrer Seite, Ihre Bilder und Ihre Einstellungen. " +
+        (publishing ? `Nutzen Sie „Manuell veröffentlichen“, speichern wir zusätzlich die zuletzt veröffentlichte Fassung Ihrer Seite; Besucher sehen nur diese. ${REVIEW.check} ` : "") +
         "Die Datenbank und der Dateispeicher laufen bei der Supabase Inc. in der Region Frankfurt am Main. " +
         "Zur Sicherheit Ihres Kontos speichern wir Anmeldungen (Zeitpunkt, IP-Adresse, ungefährer Ort, Gerät) 30 Tage. " +
         "Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO), für die Anmeldeprotokolle unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).",
@@ -167,6 +172,7 @@ export function datenschutz(options: { statistics?: boolean } = {}): LegalDoc {
       "Creator-Seiten auf Linkyo gehören den Creatorn, die sie gestalten; für ihre Inhalte sind sie selbst verantwortlich. " +
         "Beim Besuch einer Creator-Seite setzen wir keine Cookies und laden nichts von Dritten: Bilder liefern wir über unseren eigenen Server aus. " +
         "Eingebettete Videos oder Musik von Plattformen wie YouTube oder Spotify laden erst, wenn Sie es auf der Seite erlauben; Ihre Auswahl bleibt nur auf Ihrem Gerät gespeichert. " +
+        `Auf Computern kann eine Creator-Seite einen QR-Code mit ihrer eigenen Adresse zeigen; unser Server zeichnet ihn mit der Seite, er lädt nichts nach und speichert nichts auf Ihrem Gerät. ${REVIEW.check} ` +
         (counting ? "Wie wir Besuche ohne Cookies zählen, steht im nächsten Abschnitt." : "Wir zählen derzeit keine Besuche."),
     ),
     p("Rechtswidrige Inhalte auf einer Creator-Seite können Sie uns über den im Impressum beschriebenen Weg melden."),
@@ -210,6 +216,7 @@ export function datenschutz(options: { statistics?: boolean } = {}): LegalDoc {
       ...(counting
         ? ["Zählung der Creator-Seiten: Prüfwerte und Tagesschlüssel bis zum Ende des jeweiligen Tages (Europe/Berlin); Tageszahlen je Seite, solange das Konto besteht."]
         : []),
+      ...(publishing ? ["Die veröffentlichte Fassung bei „Manuell veröffentlichen“: bis Sie die Funktion ausschalten oder Ihr Konto löschen."] : []),
       "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),
 
@@ -223,8 +230,12 @@ export function datenschutz(options: { statistics?: boolean } = {}): LegalDoc {
   ];
 }
 
-/** Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. */
-export function agb(): LegalDoc {
+/**
+ * Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. `publishing`: manual publishing ships,
+ * so the "Übernahme" says that visitors see an applied proposal only once it is published.
+ */
+export function agb(options: LegalOptions = {}): LegalDoc {
+  const publishing = options.publishing === true;
   return [
     h2("§ 1 Geltungsbereich"),
     p(
@@ -269,7 +280,10 @@ export function agb(): LegalDoc {
         "Wir liefern jede Runde innerhalb von 2 Arbeitstagen (Mo–Fr). Ein komplett neues Konzept ist keine Änderungsrunde.",
     ),
     h3("Übernahme"),
-    p("Wir ändern Ihre veröffentlichte Seite nie selbst. Unser Vorschlag erscheint in Ihrem Konto; erst wenn Sie ihn übernehmen, wird er Ihre Seite."),
+    p(
+      "Wir ändern Ihre veröffentlichte Seite nie selbst. Unser Vorschlag erscheint in Ihrem Konto; erst wenn Sie ihn übernehmen, wird er Ihre Seite." +
+        (publishing ? ` Haben Sie „Manuell veröffentlichen“ eingeschaltet, sehen Besucher ihn erst, nachdem Sie veröffentlicht haben. ${REVIEW.check}` : ""),
+    ),
     h3("Geld zurück"),
     p(
       `Gefällt Ihnen die Seite nicht, schreiben Sie uns innerhalb von 14 Tagen nach der Übergabe an ${COMPANY.email}, ohne Begründung. Wir erstatten den vollen Preis innerhalb von 14 Tagen auf Ihr ursprüngliches Zahlungsmittel. ` +

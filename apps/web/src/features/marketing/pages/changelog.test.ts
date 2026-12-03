@@ -21,8 +21,9 @@ describe("changelog", () => {
     for (const date of dates) {
       expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(Number.isNaN(Date.parse(`${date}T00:00:00Z`))).toBe(false);
-      // The repository starts on 2026-11-17; the newest entry is the polish pass of 2026-11-25.
-      expect(date >= "2026-11-17" && date <= "2026-11-25", date).toBe(true);
+      // The repository starts on 2026-11-17, and no entry is dated after today (UTC): an entry is written on the day
+      // its work lands.
+      expect(date >= "2026-11-17" && date <= new Date().toISOString().slice(0, 10), date).toBe(true);
     }
     expect(new Set(CHANGELOG.map((entry) => entry.key)).size).toBe(CHANGELOG.length);
   });
@@ -39,6 +40,16 @@ describe("changelog", () => {
       expect(Object.keys(entries(locale)).sort()).toEqual(CHANGELOG.map((entry) => entry.key).sort());
     });
   }
+
+  it("ar: wraps every Latin name in <bdi>", () => {
+    for (const [key, entry] of Object.entries(entries("ar"))) {
+      for (const line of [entry.title, ...entry.items]) {
+        // What is left once the <bdi> runs and the markup tags are taken out holds no Latin letter.
+        const bare = line.replace(/<bdi>.*?<\/bdi>/g, "").replace(/<\/?\w+>/g, "");
+        expect(bare, `${key}: ${line}`).not.toMatch(/[A-Za-z]/);
+      }
+    }
+  });
 
   it("names no switched-off part as live (payments, the AI builder)", () => {
     for (const locale of ["de", "en", "ar"] as const) {

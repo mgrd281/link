@@ -1,4 +1,5 @@
-import { isBlockActive, type Page } from "@linkyo/blocks";
+import type { Page } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import { resolveCreatorTheme, TEMPLATE_IDS, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { createElement, type ReactNode } from "react";
@@ -40,8 +41,11 @@ const html = (element: ReactNode, locale: Locale): string =>
 /** The ids named by block marks in a page's markup. */
 const marked = (markup: string): Set<string> => new Set([...markup.matchAll(/ data-block="([^"]+)"/g)].map((match) => match[1] ?? ""));
 
-/** The blocks a visitor sees today, without section titles (header blocks are not marked). */
-const expected = (page: Page): string[] => page.blocks.filter((block) => isBlockActive(block, NOW) && block.type !== "header").map((block) => block.id);
+/**
+ * The blocks a visitor sees at NOW, without section titles (header blocks are not marked): the renderer's own rule
+ * (ADR 0097), so an events block whose sample shows have all ended is neither drawn nor expected.
+ */
+const expected = (page: Page): string[] => blocksShownNow(page.blocks, NOW).filter((block) => block.type !== "header").map((block) => block.id);
 
 const musicSample = (locale: Locale): Page => {
   const t = createTranslator({ locale, messages: MESSAGES[locale], namespace: "sampleContent" });
@@ -52,7 +56,7 @@ const musicSample = (locale: Locale): Page => {
 function check(page: Page, config: CreatorThemeConfig, locale: Locale, label: string) {
   const theme = resolveCreatorTheme(config, { rtlScript: locale === "ar" });
   for (const preview of [false, true]) {
-    const markup = html(createElement(PosterRenderer, { page, theme, preview, projectBase: `/${locale}/p/sample` }), locale);
+    const markup = html(createElement(PosterRenderer, { page, theme, preview, projectBase: `/${locale}/p/sample`, now: NOW }), locale);
     const ids = marked(markup);
     const missing = expected(page).filter((id) => !ids.has(id));
     expect(missing, `${label} ${preview ? "preview" : "page"}: blocks without a mark`).toEqual([]);

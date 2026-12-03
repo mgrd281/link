@@ -99,6 +99,86 @@ describe("client messages per route group (E-03)", () => {
     expect((clientMessages(DE, "site") as { creator: unknown }).creator).toEqual((clientMessages(DE, "creator") as { creator: unknown }).creator);
   });
 
+  it("keeps the media kit's words out of creator pages and the website: the kit is rendered on the server (ADR 0095)", () => {
+    for (const group of ["creator", "site"] as const) {
+      const messages = clientMessages(DE, group);
+      expect(has(messages, "mediaKit"), group).toBe(false);
+      // Not under another namespace either: no key of any depth is called mediaKit.
+      expect(JSON.stringify(messages), group).not.toContain('"mediaKit"');
+    }
+    // The dashboard's aside draws the kit in the browser, so its group carries them.
+    expect(has(clientMessages(DE, "app"), "mediaKit.sections.reach")).toBe(true);
+  });
+
+  it("keeps a long date list's fold words on the server: the summary is drawn there, in both paths (ADR 0096)", () => {
+    for (const group of ["creator", "site"] as const) {
+      const messages = clientMessages(DE, group);
+      expect(has(messages, "creator.events"), group).toBe(false);
+      // The month tabs' island still gets its own two words.
+      for (const path of ["creator.allDates", "creator.filterMonths"]) expect(has(messages, path), `${group}: ${path}`).toBe(true);
+    }
+    expect(has(DE, "creator.events.showAll")).toBe(true);
+    // Leaving them out costs the website's Arabic words nothing: still under the 9,000 B budget.
+    expect(gzipSync(JSON.stringify(clientMessages(CATALOGUES.ar, "site"))).length).toBeLessThan(9_000);
+  });
+
+  it("keeps the release words server-only on creator pages and the website (ADR 0099)", () => {
+    // cards.tsx draws a release's countdown on the server; the site's client renderers (the playground's phone, the
+    // sign-up draft) build blocks from pasted links, which never carry a date.
+    for (const locale of ["de", "en", "ar"] as const) {
+      expect(has(CATALOGUES[locale], "creator.release.soon"), locale).toBe(true);
+      for (const group of ["site", "creator"] as const) expect(has(clientMessages(CATALOGUES[locale], group), "creator.release"), `${group} in ${locale}`).toBe(false);
+    }
+    // The other creator words still travel; the release's neighbours are untouched.
+    for (const group of ["site", "creator"] as const) {
+      const messages = clientMessages(DE, group);
+      for (const path of ["creator.outNow", "creator.listenOn", "creator.chooseService"]) expect(has(messages, path), `${group}: ${path}`).toBe(true);
+    }
+    // Areas that draw the renderer in the browser (the dashboard's preview, the team console, the prototypes) carry them.
+    for (const group of ["app", "admin", "directions"] as const) expect(has(clientMessages(DE, group), "creator.release.presaveOn"), group).toBe(true);
+    // The dashboard's row badge words live in their own namespace, which the website never ships; the dashboard and
+    // the team console (which draws the same Page list) do, as they do the music sheet's hint and pre-save switch.
+    for (const locale of ["de", "en", "ar"] as const) {
+      expect(has(CATALOGUES[locale], "app.release.badgeShort"), locale).toBe(true);
+      expect(has(clientMessages(CATALOGUES[locale], "site"), "app.release"), `site in ${locale}`).toBe(false);
+      expect(has(clientMessages(CATALOGUES[locale], "site"), "app.fields"), `site in ${locale}`).toBe(false);
+      for (const group of ["app", "admin"] as const) {
+        for (const path of ["app.release.badgeShort", "app.release.badge", "app.release.badgeLater", "app.fields.presave", "app.fields.releaseDateUpcomingHint"]) {
+          expect(has(clientMessages(CATALOGUES[locale], group), path), `${group} in ${locale}: ${path}`).toBe(true);
+        }
+      }
+    }
+    // Excluded, they cost the website's words nothing: in every language the site ships exactly what it would without them.
+    for (const locale of ["de", "en", "ar"] as const) {
+      const catalogue = CATALOGUES[locale] as unknown as { creator: Messages };
+      const creator = Object.fromEntries(Object.entries(catalogue.creator).filter(([key]) => key !== "release"));
+      const without = { ...catalogue, creator } as unknown as AbstractIntlMessages;
+      for (const group of ["site", "creator"] as const) {
+        expect(JSON.stringify(clientMessages(CATALOGUES[locale], group)), `${group} in ${locale}`).toBe(JSON.stringify(clientMessages(without, group)));
+      }
+    }
+  });
+
+  it("keeps the desktop QR code's words on the server: creator pages and the website ship none of them (ADR 0101)", () => {
+    for (const group of ["creator", "site"] as const) {
+      const messages = clientMessages(DE, group);
+      expect(has(messages, "creator.desktopQr"), group).toBe(false);
+      // Not under another namespace either: no key of any depth is called desktopQr.
+      expect(JSON.stringify(messages), group).not.toContain('"desktopQr"');
+      // The rest of the creator words still travel.
+      expect(has(messages, "creator.privacyAllow"), group).toBe(true);
+    }
+    // The catalogue holds them in all three languages, and the dashboard's previews (the app group) read them.
+    for (const locale of ["de", "en", "ar"] as const) {
+      for (const key of ["title", "hint", "label"]) expect(has(CATALOGUES[locale], `creator.desktopQr.${key}`), `${locale}: ${key}`).toBe(true);
+    }
+    for (const key of ["title", "hint", "label"]) expect(has(clientMessages(DE, "app"), `creator.desktopQr.${key}`), key).toBe(true);
+    // The creator words that travel are the same with or without them in the catalogue: 0 B more per creator page.
+    const without = structuredClone(DE) as { creator: Record<string, unknown> };
+    Reflect.deleteProperty(without.creator, "desktopQr");
+    for (const group of ["creator", "site"] as const) expect(clientMessages(without as AbstractIntlMessages, group), group).toEqual(clientMessages(DE, group));
+  });
+
   it("gives creator pages their islands' words and not the portfolio's server-rendered ones", () => {
     const creator = clientMessages(DE, "creator");
     expect(has(creator, "creator.portfolio.viewer")).toBe(true);

@@ -1,3 +1,4 @@
+import { legalOptions } from "@/features/legal/options";
 import { formatEuro, PRO_DRAFTS, type VatMode } from "@/features/payments/prices";
 
 import type { EmailMessage } from "../types";
@@ -41,7 +42,7 @@ export function proConfirmation(data: ProConfirmationData, t: EmailT): EmailMess
     { kind: "text", text: t("email.pro.term") },
     { kind: "button", label: t("email.pro.cancel"), href: `${data.site}/${locale}/kuendigen` },
     { kind: "text", text: t("email.order.warranty") },
-    ...contractTexts(t, locale, data.site),
+    ...contractTexts(t, locale, data.site, legalOptions()),
     { kind: "text", text: t("email.order.invoice") },
   ];
   return renderEmail({ to: data.to, subject: t("email.pro.subject"), locale, tag: "pro-confirmation", blocks, t, testMode: data.testMode ?? false });

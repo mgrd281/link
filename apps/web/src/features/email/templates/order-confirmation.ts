@@ -1,4 +1,5 @@
 import { COMPANY } from "@/features/legal/company";
+import { legalOptions, type LegalOptions } from "@/features/legal/options";
 import { agb, widerrufsbelehrung } from "@/features/legal/texts";
 import { briefingByFor } from "@/features/payments/delivery";
 import { formatEuro, vatCents, type VatMode } from "@/features/payments/prices";
@@ -43,15 +44,18 @@ export function whoWeAre(t: EmailT): EmailBlock[] {
   ];
 }
 
-/** The statutory withdrawal texts in full, the online withdrawal button, then the AGB in full. */
-export function contractTexts(t: EmailT, locale: EmailLocale, site: string): EmailBlock[] {
+/**
+ * The statutory withdrawal texts in full, the online withdrawal button, then the AGB in full, as the
+ * site shows them with the same options (`legalOptions()`, § 312f BGB).
+ */
+export function contractTexts(t: EmailT, locale: EmailLocale, site: string, options: LegalOptions): EmailBlock[] {
   return [
     { kind: "heading", text: t("email.order.withdrawal") },
     // The Widerrufsbelehrung ends with the Muster-Widerrufsformular (its own section, features/legal/texts.ts).
     { kind: "legal", doc: widerrufsbelehrung(site) },
     { kind: "button", label: t("email.order.withdrawButton"), href: `${site}/${locale}/widerruf` },
     { kind: "heading", text: t("email.order.terms") },
-    { kind: "legal", doc: agb() },
+    { kind: "legal", doc: agb(options) },
   ];
 }
 
@@ -95,7 +99,7 @@ export function orderConfirmation(data: OrderConfirmationData, t: EmailT): Email
     { kind: "text", text: t("service.conditions.refund", { email: COMPANY.email }) },
     { kind: "text", text: t("service.conditions.who") },
     { kind: "text", text: t("email.order.warranty") },
-    ...contractTexts(t, locale, data.site),
+    ...contractTexts(t, locale, data.site, legalOptions()),
     { kind: "text", text: t("email.order.invoice") },
     { kind: "heading", text: t("email.order.next") },
     { kind: "button", label: t("email.order.briefingButton"), href: `${data.site}/${locale}/app/orders/${data.orderId}` },

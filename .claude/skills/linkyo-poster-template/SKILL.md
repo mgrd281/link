@@ -30,6 +30,7 @@ and motion as layout options).
 | AI catalogue | a line per template in `features/ai/server/prompts.ts` and the template in `TEMPLATE_IDS` (`packages/blocks/src/ai-plan.ts`), with the next plan and prompt versions (see linkyo-ai-builder) |
 | Portfolio templates | the batch checklist, layout values, example people and acceptance captures are in **linkyo-portfolio** |
 | Example page | a `LOOKS` entry with `template: "<id>"` plus a page in `catalog-*.ts` (see `linkyo-example-page`) |
+| Desktop QR fit | a row in `TEMPLATE_FITS` (`apps/web/src/features/creator/desktop-qr.test.ts`, which fails for a template without one): `column` (the box beside the column from lg), `work` (wide canvas: at the page's end below 2xl, beside it from 2xl) or `full` (at the end at every width); a new rule goes into `desktopQrFit` (`features/creator/desktop-qr.ts`, ADR 0101) |
 | Decision | `docs/DECISIONS/00NN-*.md` + a row in its README, and a row in ADR 0012's table |
 
 ## Canvas desktop (ADR 0093)
@@ -92,6 +93,12 @@ and motion as layout options).
 - A page in the window marks the bar `data-poster-bar`, which keeps `scroll-padding-block-start` for it; the privacy bar
   and Linkyo's dock keep the foot (globals.css). Anything new that sticks to the top or the foot of a creator page needs
   its band there too, and `e2e/focus-not-obscured-app.spec.ts` walks the page with Tab to prove nothing focused hides.
+- The top inline-end gutter belongs to the desktop QR box (ADR 0101): fixed from y = 96 px to about 336 px, 178 px
+  from the window's edge (`top-24`, `right-6`, `left-6` in Arabic), beside the column from lg and beside the wide canvas
+  from 2xl. A new template or layout value keeps that room free (nothing drawn outside the column or canvas there) or
+  changes `desktopQrFit` and its row in `desktop-qr.test.ts` in the same change; anything floating goes to the foot,
+  with the bars. On `work` and `full` pages the page's end after the footer holds the QR band, so a route-level sibling
+  after the renderer goes after it.
 
 ## Cards and rows to swipe (ADR 0094)
 
@@ -113,6 +120,55 @@ and motion as layout options).
   title, the head at the end of the title's row from layout.work, the foot hidden there. One element per width, never
   both shown. A page without an action must render byte for byte as before: no wrapper around the title, no sibling
   beside the section's children (it would shift React ids); run `markup-golden.test.ts`.
+
+## Long lists (ADR 0096)
+
+- A gallery holds up to 50 photos and an events block up to 100 dates (`MAX_GALLERY_IMAGES`, `MAX_EVENT_DATES` in
+  `@linkyo/blocks/rules`). A date list of 13 or more (`DATES_FOLD_FROM` in `poster/events-fold.ts`) shows its first 10
+  (`DATES_SHOWN`) and puts the rest in a native `<details>`: the `<summary>` has no role attribute (the page statistics
+  never count it), reads `creator.events.showAll` and carries the chevron with `motion-reduce:transition-none`. Its
+  words, classes (`poster/events-classes.ts`) and chevron are made on the server and handed to the events island, so
+  `/p` stays within its 35 KB. With month tabs only All folds, and a month shows whole; the dashboard's preview never
+  folds (`fold={!preview}`). A gallery never folds, and its pictures stay `loading="lazy"` without
+  `fetchpriority="high"`.
+- Keys in lists of pictures and dates are positional (`` `${index}:${src}` ``, `String(index)`): a page may repeat a
+  picture, or a date and a city (a matinee and an evening show). A new direction or template keeps that;
+  `poster/long-lists.test.ts` fails on a repeated key.
+- Look at both lists full on the sample: `/<locale>/directions/poster?page=long-lists&chrome=0`
+  (`poster/sample-long-lists.ts`); `e2e/long-lists-app.spec.ts` measures it.
+
+## Past shows (ADR 0097)
+
+- Every renderer (Poster, Gallery, Stage, Mosaic, and any new direction) reads its blocks through `blocksShownNow(page.blocks,
+  now)` from `@linkyo/blocks/events`, never `isBlockActive` alone and never a test of `item.date` of its own: a show
+  leaves 36 h after its date's UTC midnight, an events block with nothing upcoming is not drawn, and a section title
+  over nothing else goes with it unless it carries its own action.
+- The renderer takes an optional `now` (`PosterRenderer`, `DirectionRenderer`, `PreviewPane`). A route computes one
+  `now` and passes it to the sample loader (`loadSamplePage`, `previewPage`) and to the renderer, so rolled dates and
+  trimming agree; a server-rendered client component (the prototype dashboards) gets it as an ISO string prop.
+- Markup the tests read: the date chip is `<time dateTime="YYYY-MM-DD">`, and `EventTabs` wraps every branch (island,
+  plain list, the long-lists fold) in one `<div data-events="">`. `events-island.tsx` receives rows already trimmed;
+  keep the rule out of it (the `/p` budget).
+
+## Words that depend on the day (ADR 0099)
+
+- Words that depend on the day (a release's countdown: "Erscheint am 5. Feb. · noch 3 Tage", "Ab heute erhältlich")
+  are drawn on the server from `portfolio.now` through pure helpers: `@linkyo/blocks/release` (`releaseDaysLeft`,
+  `releasePhase`, Berlin calendar days) and `poster/release.ts` (`releaseStatus`, `platformLabel`; no `"use client"`,
+  no React). There is no island and no timer, so nothing ticks and reduced motion has nothing to stop. Their messages
+  are excluded from the client groups (`"!creator.release"` in `CREATOR_ISLANDS`); a client module never imports them,
+  which `poster/release-imports.test.ts` checks over every `"use client"` module the renderer reaches.
+- `cards.tsx` stays a server component on public pages. A component that needs a release's words takes `now` as a prop
+  (`FeaturedRelease`, `RowGroup`, `RowCard`, `ReleaseRow`; gallery and stage compute it once), builds `say` from its own
+  `useTranslations("creator")` and never reads the clock itself.
+- Markup the tests read: every shown status is `<time datetime="YYYY-MM-DD" data-release="today|tomorrow|soon|later">`.
+  It goes in the highlighted caption (`{kind} · {status}`, three children, so a released or undated caption stays
+  byte-identical), as a third line inside the short list's `<summary>`, and in `MediaRow`'s `status` slot in a rail,
+  outside the `line-clamp-2` subtitle. A platform button's name comes from `platformLabel` ("Pre-save on {platform}"
+  only while the creator's pre-save switch acts), so it always contains the visible platform name.
+- A block whose words change at a day turn without a save must be known to `block_turns_between` (SQL): the daily
+  refresh asks it which cached pages to drop, at 12:01 and 23:05 UTC. Add a clause there in a new migration (copy the
+  newest body) with a mirror test, or the first visitor after midnight gets yesterday's words.
 
 ## Steps
 

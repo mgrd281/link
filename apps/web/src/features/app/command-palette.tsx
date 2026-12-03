@@ -1,7 +1,7 @@
 "use client";
 
 import { CommandPalette, icons, Kbd, type PaletteCommand } from "@linkyo/ui";
-import { ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FolderKanban, Gift, House, Keyboard, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
+import { ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FileUser, FolderKanban, Gift, House, Keyboard, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
@@ -12,7 +12,7 @@ import { useRouter } from "@/i18n/navigation";
 import { addMenu, entryKey, searchText, type AddEntry } from "./add-search";
 import { shortcutKeys, SHORTCUTS, useApplePlatform, type ShortcutId } from "./keys";
 import { isPortfolioKind, type CreatorKind } from "./kinds";
-import { helpLink, INVITE_HREF, SETTINGS_HREF, SETTINGS_PANES, TAB_HREF, WORK_HREF, type SettingsPane } from "./routes";
+import { helpLink, INVITE_HREF, MEDIA_KIT_HREF, SETTINGS_HREF, SETTINGS_PANES, TAB_HREF, WORK_HREF, type SettingsPane } from "./routes";
 import { Sheet } from "./sheet";
 import { useSite } from "./site-context";
 
@@ -96,6 +96,7 @@ export function DashboardPalette({
       ...(work ? [place("go-work", tApp("nav.work"), WORK_HREF, FolderKanban)] : []),
       place("go-design", tApp("nav.design"), TAB_HREF.design, Palette, [t("words.design")]),
       place("go-analytics", tApp("nav.analytics"), TAB_HREF.analytics, ChartNoAxesColumn, [t("words.analytics")]),
+      place("go-media-kit", tApp("nav.mediaKit"), MEDIA_KIT_HREF, FileUser, [t("words.mediaKit")]),
       place("go-invite", tApp("nav.invite"), INVITE_HREF, Gift),
       place("go-settings", tApp("nav.settings"), SETTINGS_HREF, Settings),
       ...SETTINGS_PANES.map((pane) => place(`go-${pane}`, tApp(`settings.panes.${pane}`), `${SETTINGS_HREF}/${pane}`, PANE_ICONS[pane], [tApp("nav.settings"), t(`words.${pane}`)])),

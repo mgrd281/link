@@ -45,10 +45,12 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   Invite) mark no tab (`markedTab`). The chosen tab: tint, `icon.stroke-strong` (2.25) and a semibold
   label, never colour alone. A second view of a tab (Arbeiten under Page) keeps the tab chosen with
   `aria-current="true"`; tapping the tab there opens the tab's own screen.
-- **Rail** (`nav.tsx`, `lg` up): symbol, Add, the places, Team area and Settings, View my page, the
-  save status and the fold toggle.
+- **Rail** (`nav.tsx`, `lg` up): symbol, Add, the places (Home, Page, Design, Stats, Media kit, Invite), Team area
+  and Settings, View my page, the save status and the fold toggle. A new place goes into `PLACES` (nav.tsx),
+  `SPLASH_NAV` (gate.tsx, so the loading frame does not jump), `SectionKey`/`SECTION_HREF` and `ROUTES` (routes.ts),
+  the palette (`command-palette.tsx`, with `app.palette.words.*` in three languages) and `app.nav.*`/`app.meta.*`.
 - **Section panel**: only for places with four or more parts or panes of their own
-  (`hasSectionPanel`: Stats while it counts, Invite, Settings). Home, Page and Design have none; there
+  (`hasSectionPanel`: Stats while it counts, Media kit, Invite, Settings). Home, Page and Design have none; there
   the rail shows the save status and no fold toggle. Panel items are anchors (`NAV_ANCHORS`, focusable
   targets) or routes (Settings panes). A `#hash` jump works on every screen (`useJumpToHash`).
 
@@ -81,6 +83,19 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   side (`features/creator/visibility.ts`, `paused-page.tsx`): a paused page keeps only name and photo, renders a
   calm offline page with `noindex` and no counter; search off is `noindex, nofollow`; the texts feed the metadata
   and the OG card. After a saved change the pane drops the cached page (`/api/account/revalidate`).
+- **The QR code on computers (ADR 0101):** `profile.visibility.desktopQr` (`false` = off, absent = on; only `false`
+  is stored by `storedVisibility`; a live setting under manual publishing). Its group "Auf Computern"
+  (`visibility-computers`) comes after the card preview: the switch `visibility-desktop-qr` through the pane's
+  `set()` (one undo step), a footer note picked demo → paused → the template's `desktopQrFit`, plus "applies at once"
+  under manual publishing (`desktopQrNoteKeys`), and a `PreviewFrame` (only while on and not paused,
+  `desktopQrPreviewState`) with `DesktopQrPreview` (`desktop-qr-lazy.tsx`, `next/dynamic` with `ssr: false`, so the encoder
+  and the view join no first load). The preview and the owner's box in "View my page" (`OwnerDesktopQr` inside
+  `OwnerPreview`, before its spacer, decided by `ownerDesktopQr` with `useMyModeration`, which asks `my_moderation()`
+  only while `ownerDesktopQrPossible`) speak the **page's**
+  language: their routes pass `qrMessages` (`loadDesktopQrMessages`, `DESKTOP_QR_MESSAGE_PATHS`, as `kitMessages`)
+  and `desktop-qr-inner.tsx` nests the provider; `desktop-qr-preview.test.ts` fails on any MISSING_MESSAGE. Their
+  codes carry no `?src=qr` (`previewQrValue`; the demo's leads to Linkyo's start page). The address helpers live in
+  `lib/desktop-qr-url.ts`, not `page-url.ts`, which is in the dashboard's first load.
 - **Help:** link to articles with `helpLink(locale, slug)` (`routes.ts`, from `helpHref`), same tab. `helpFor`
   maps a screen to its article (the rail's "?"); `HelpLink` / `HelpGroup` (`help-link.tsx`) on the screens.
 - **⌘K palette** (`command-palette.tsx`, lazy, kit `CommandPalette`): screens, the Add entries (`openAdd({ pick })`
@@ -118,6 +133,111 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   (`AddWorkWays`): type it (edit sheet), from photos (picked in the tap), from a link (the Add sheet's
   `workLink` door, `OpenAddContext`). `WorkLayoutControl` writes `theme.projects` (also on Design).
 
+## The media kit's editor (`/app/media-kit`, ADR 0095)
+
+- **Place:** a rail place (`FileUser`) with a section panel on laptops (its parts in the kit's own order); on phones a
+  pushed screen (`tab: null`, `parent: "origin"`: back leads to the tab it came from), reached from Home (a row once
+  the page is ready or the kit was started), Settings › Your page (a row that says Public, On or Off: Public while
+  `isKitOn`, On in the demo and on a paused page) and ⌘K (`kit-door.tsx`; Home's first load reads only `isKitOn` and
+  `kitStale` from `@linkyo/blocks/rules` and `kitDate` from `features/media-kit/dates.ts`, not the kit's other
+  modules; the doors cannot know the team's hide, which only the editor asks for). `grow`, so `ColumnGroups` stands it in two columns from `column-wide` (status, the ways
+  in, the introduction and the reach; then the rest). The full how-to is the skill `linkyo-media-kit`.
+- **Parts** (`features/app/media-kit/`): `status-panel.tsx` (the switch, gated by `kitReadiness`: off stays off and a
+  `role="alert"` names what is missing with a button to each field; the team's hide from `my_moderation()`; the
+  freshness note; "What brands look for"; the imprint row; the address with Copy, Share, QR and Open, only while
+  brands can open the kit (`kitLive` in `kit-live.ts`: switched on, the page not paused, not hidden by the team); the
+  footer link and "Add a button"), `intro-group.tsx` (intro, topics as chips, languages from a list,
+  the headline switch), `reach-list.tsx` (rows with a ⋯ menu, add, take from the page, Update numbers),
+  `reach-sheet.tsx` and `update-numbers-sheet.tsx`, `audience-panel.tsx` + `audience-sheet.tsx` (folded until facts
+  are added; shares checked per group), `collabs-list.tsx` + `collab-sheet.tsx` (take from the page), `work-list.tsx` +
+  `work-sheet.tsx` (a checklist of what `kitWork` can show, eight at most, numbered in the order chosen),
+  `offer-list.tsx` + `offer-sheet.tsx` (currency and VAT rows once a price is shown), `quotes-row.tsx` (only while the
+  page has a quotes section), `contact-group.tsx` (fields written on blur, Enter and when the screen is left). New
+  sheets use `KitSheet` (`kit-sheet.tsx`: the `EditForm` pattern: discard dialog, `besidePreview`, error summary, first
+  invalid field focused, Enter saves, Remove in the footer from `lg` and at the form's end on phones) and `useKitDraft`
+  for the live preview; lists use `KitItemRow` and `useKitEntries` (`kit-list.tsx`).
+- Every change is one `{type: "profile", patch: {mediaKit: storedKit(…)}}`: one undo step. Typed values are read by
+  `parse-count.ts` (never guessed: "83.1" is refused, "83.1K" is 83,100; also amounts, shares in tenths and years) and
+  checked by `validate-kit.ts` (`zodFieldErrors` from `validate.ts`; keys `mediaKit.*` resolve under
+  `app.mediaKit.errors`). `SelectField` takes an `error` like a text field; `yearOf` lives in `year.ts`.
+- **Preview:** `Screen`'s `previewAside` takes a `PreviewColumn` (`preview.tsx`; `PreviewAside` is the same column
+  with the page, markup unchanged); `PreviewButton` takes `title` and `children` for phones. The kit's renderer loads
+  through `next/dynamic` (never in the first load) and speaks the **page's** language: the route passes the kit's
+  words in all three (`kitMessages`, `KIT_MESSAGE_PATHS`) and `KitWords` (`kit-words.tsx`) nests a provider. A word
+  the kit starts reading must join `KIT_MESSAGE_PATHS`; `kit-preview.test.ts` fails on any MISSING_MESSAGE. Lines
+  of the editor that quote the kit (the enquiry's subject, the footer link's words) use `PageWords` (a render prop
+  under the kit's provider; only strings leave it). `createTranslator` is not used: it grew the next-intl chunk that
+  every creator page shares.
+- **Cache:** `useKitRefresh()` (mounted once in `shell.tsx`) drops the cached `/u` kit and its card after any saved
+  change of `on` or `footerLink`, an undo included; demo accounts send nothing.
+- **Owner's full view:** `/app/preview/media-kit` (`owner-kit-screen.tsx`, outside the shell like View my page): the
+  kit as brands see it (`mode="public"`, `share={false}`), with a grey `data-console="local"` bar (Done, Edit) that
+  never prints. It prints the kit's address only while `kitLive`, once `useKitModeration()` has the team's answer.
+- **Handles:** the reach sheet gives a typed name its "@" (`draftHandle`/`withAt` in `validate-kit.ts`), never a
+  platform's id (a YouTube channel id, a Bluesky DID), and keeps the handle an account came with (`ReachDraft.origin`):
+  "Take accounts from my page" names an old YouTube address by its bare name, and an "@" would invent a handle.
+- `SwitchListRow` has its own module, `settings/switch-list-row.tsx` (import it from there, never through a screen);
+  `ListRow` takes `external` (a new tab, with the arrow) and `id`; `FieldGroup`'s titled heading is a jump target like `ListGroup`'s.
+- **Design pass:** the status's state is a `Badge` with a dot (success while it does what the switch says, warning
+  while on but closed to brands, outline while off); notes inside a group are inset on every side when they open it
+  (`first:pt-4`); a switch inside a `FieldGroup` is a hairline-topped row, never a framed `SwitchRow` inside the group's
+  frame. A sheet's header action with no description keeps to the end of its line (`sheet.tsx`); the full-screen
+  preview (`PreviewButton`) focuses the dialog itself on open, so the close button's tooltip does not open over it
+  and one Escape closes it.
+
+## Manual publishing (ADR 0098)
+
+- **State:** `PublishingProvider` (`features/app/publishing/publishing-context.tsx`, inside `SiteProvider`'s
+  `EditorProvider`) derives `available`, `manual`, `unpublished`, `publishedAt` and `live` (what visitors see, from
+  `shownPage` in `features/publishing/release.ts`) from the store's snapshot, and owns `busy` and the sheet. Read it
+  with `usePublishing()`; never compare the page with the release yourself. A live setting (pause, search, the QR
+  code on computers, the media kit's switch) is never an unpublished change; a new one joins the "always applies at
+  once" lists (`app.publishing.setting.always`, `app.publishing.sheet.always`, `help.articles.veroeffentlichen`),
+  which `messages/parity.test.ts` reads.
+- **Actions:** publish, discard and the switch, with their toasts, are `usePublishActions()` in `actions.ts`, built on
+  the provider's `ops` (one operation at a time, `now()`, `closeSheet`). Only the lazy sheet, Home's lazy offer
+  (`publishing-intro-lazy.tsx`) and Settings' switch import it, so the dashboard's first load carries none of it;
+  `publishing/boundaries.test.ts` guards each lazy edge. Keep new publishing code out of the provider unless the
+  shell needs it on its first render.
+- **Controls:** `PublishButton` (the phone bar's one slot, `BarSlot` in `shell.tsx`: a save error or an unsaved legal
+  notice first, then the button while changes wait; the toolbar; the strip), `PublishPanel` (first on Home, and on
+  Page, Arbeiten and Design in app mode), the save status "Gespeichert, nicht veröffentlicht" as a button. They are
+  `aria-disabled` while busy, never `disabled`. Nothing can be published while a save failed, the page is too large or
+  the legal notice waits for its save: every control reads that one answer, `usePublishBlock()` (`save-block.ts`,
+  also the save status's first rule); the bar's slot then shows the save status, the toolbar's and the strip's
+  buttons and Home's panel stay, `aria-disabled`, and say why (`app.save.<reason>`). A publish control that
+  disappears while focused hands focus to the screen's title (`handOffFocus`).
+- **The sheet** (`publish-sheet.tsx`) loads with `next/dynamic` on first open only: what changed (`diff.ts`, which,
+  like `hasUnpublished`, leaves out blocks that are switched off on both sides), the note on what always applies at
+  once, the preview row, discard and confirm. The preview row is a link, except on "View my page" itself, where it
+  closes the sheet and shows "Mit Änderungen". With nothing left to publish, confirm and discard are both
+  `aria-disabled`. Enter on the sheet confirms; it stays open only after `failed` or `tooMany`. On phones the confirm is in the navigation row and discard is a block
+  button in the body; from `lg` the footer holds discard (`me-auto`), Cancel and Veröffentlichen.
+- **Discard** asks first (`ConfirmDialog`), then replaces the working copy with `discardDoc` in one undo step; the
+  toast offers Rückgängig. **Publish** flushes first; the toast follows `publishToastKind`, so "stale" never says
+  "Veröffentlicht".
+- **"View my page"** (`own-page-screen.tsx`) is the private preview: `PreviewStrip` with "Mit Änderungen | Live"
+  (`?show=live`, written with `history.replaceState`, as the Design tabs are) and the Publish button.
+- **Outside the frame** ("View my page" has no `data-console="frame"`): pass `console` to `Sheet`, `ConfirmDialog`
+  and the `Toaster`, which put `data-console="local"` on themselves through `consoleSurface()` in `packages/ui`. That
+  helper is the only place the marker may come from outside the shell; never pass `console` in the team console.
+- **Settings › Sichtbarkeit** has the "Veröffentlichen" group (`ManualSwitch`, only while available and onboarded):
+  switching off with private changes asks first. Home offers it once to existing accounts (`PublishingIntro`,
+  remembered per account; hidden while busy). New accounts get it from the welcome flow's `finish()`
+  (`startByDefault()`, `MANUAL_FOR_NEW_ACCOUNTS`). `startByDefault()` is busy from its start, so Home never offers
+  the switch while the flow waits for its details; `rememberIntroDone` (in `intro-done.ts`, also called by the
+  switch) keeps the offer gone. Home's wrapper (`publishing-intro-lazy.tsx`) decides from `useIntroDone()` and the
+  provider whether the card will show, and shows the same card (`intro-card.tsx`, buttons `aria-disabled`) while the
+  lazy chunk loads, so nothing on Home moves when it arrives.
+- **Keep in mind:** the provider and `actions.ts` use `next/navigation` (`usePathname`, `useRouter`), never
+  `@/i18n/navigation`, so `site-context.tsx` stays loadable in Node unit tests (the address already carries the
+  language). On `/app/preview` the screen measures the owner's bar into `--owner-bar-h` while the bar stands at the
+  top; `scroll-padding-top: calc(var(--owner-bar-h) + var(--spacing-2))` keeps the notes and a focused control clear
+  of it, and the band under it (`data-console="local"`) takes `bg-surface` meanwhile.
+- **Words:** Veröffentlichen, Änderungen, Vorschau, Live (`app.publishing`). Never "Entwurf": AI drafts own it.
+- **Tests:** `e2e/publishing-app.spec.ts` (demo and `@real`). A spec that edits through the welcome flow and then
+  checks the public page must publish first (or seed the account with `createRealAccount`, which has no release).
+
 ## Demo vs real
 
 - `accountStore.demo` is the browser demo; real accounts run on Supabase. Stats: the demo shows
@@ -147,6 +267,109 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 
 - Pill (`size="cta"`) only for flow footers (welcome, AI builder) and the website's lone CTA. In a
   card or an empty state buttons are rounded (`size="lg"` / `md`). Quiet partners are `tinted`.
+
+## Long lists and many pictures (ADR 0096)
+
+- The caps come from `@linkyo/blocks/rules` (`MAX_GALLERY_IMAGES` 50, `MAX_EVENT_DATES` 100), never a literal
+  (`limits-guard.test.ts` fails on one, and on a `Promise.all` batch of pictures).
+- A list that can grow long passes `fold` (`RepeaterFold`) to the shared `Repeater` (`form.tsx`). From `FOLD_FROM` (6,
+  `repeater-fold.ts`) each item is one toggle row: `aria-expanded`, `aria-controls` only while open, the fields mounted
+  only while open, a second line from `detail` (a ReactNode: put an address or a Latin city in a `<bdi>`), a `problem`
+  line while folded, `thumb` (`ItemThumb`). Open are the item the creator chose, the one just added and, after a failed
+  save, the first one with a problem (`attempt` = `editor.failedSaves`; its field takes focus); `show` opens one item at
+  its first field once per `seq` ("Add descriptions"). Focus after Add, remove and move is the Repeater's in fold lists;
+  after a removal it goes to the next item's toggle (or name), then up or down, then `emptyFocus` (the gallery's Add
+  photos) or Add, never to a Remove. Below `FOLD_FROM` a fold list keeps the old look but the folded rows' structure
+  (fields in a `data-fields` group, a focusable `data-row-name`), so a batch that folds the list keeps the focused row
+  open and its field mounted (`syncFold`'s `keep`). Without `fold` the markup is byte for byte the old one.
+- `onItems(next, edit)`: `next` is the list as this render drew it, `edit(current)` makes the same change on the list
+  as it is now (`latest-draft.ts`: the item found by identity, or by what it became since). A form whose list can grow
+  while it is open (a batch) applies `edit` to its latest draft; whole-draft edits go through `onLatest`.
+- At a cap nothing vanishes without a word: `limitNote` stands where Add was (events), or the button stays focusable
+  with `aria-disabled` and `aria-describedby` to the note (the gallery) or the count (the project's pictures). Counters
+  read "n of max".
+- Any pick of several pictures goes through `prepareAll` (`images.ts`): three at a time, results in picked order, never
+  rejects; `galleryImageKind` gives 480 px pictures in the demo (so 50 fit its storage), `workImageKind` for projects.
+  Its callers: `GalleryFields` (`gallery-fields.tsx`), and the three that moved off `Promise.all`, the Add sheet's
+  `store` (`add-sheet.tsx`), the project form's `usePictureBatch` (`project-form.tsx`) and Arbeiten's "from photos"
+  (`work-screen.tsx`). The two forms apply each picture to the latest draft through a ref (synced in a layout effect)
+  that ignores renders of drafts the form handed on itself (a `WeakSet`; without it a late picture replaced the one
+  before it), and put the creator's own changes on that draft too (`edit`, `onLatest`); the Add sheet
+  and Arbeiten make one block of what came through. All of them say failures with `batchProblem` (`photosFailed`;
+  `{ reason }` when none came through, for the `imageErrors.*` words; the gallery through `GalleryOutcome`). A toast that must outlive a sheet that is
+  opening (an opening sheet clears the toasts already showing) goes through `toastOverSheet` in `work-screen.tsx`.
+- While a batch runs Save waits: the form calls `onBusy` → `BlockEditor.setBusy`; `save()` is false while `busy`, and
+  the footer button and the phone's nav-row button show `loading` with `aria-disabled` (`Sheet` `confirm.busy`).
+  Cancel, or closing the sheet, aborts a form's batch (the gallery's, the project's pictures, the Add sheet's "As
+  project"); pictures already uploading finish and stay in Storage unreferenced. The Add sheet's gallery or image goes
+  on after the sheet closes and is added when ready, its toasts after the close.
+- Events sort by date in the editor (`byDate`, `show-order.ts`): one draft change, "Sorted by date." in a status
+  region mounted with the button (empty until a sort), the open row follows its show (`permuteOpen`).
+- A form's batch starts only once `pickFiles` hands back files: a picker dismissed without a `cancel` event (Safari
+  before 16.4) never answers, and must not leave the button doing nothing. Keep the pick's own controller apart from
+  the batch's (`picking` in `gallery-fields.tsx` and `usePictureBatch`), so the form going still stops both.
+- `e2e/long-lists-app.spec.ts` covers both editors, the Add sheet, a project's pictures (with every decode held, so
+  exactly three wait at once), a dismissed picker, and axe on the open sheets.
+
+## Events: past shows (ADR 0097)
+
+- The rule is `@linkyo/blocks/events` (`eventEnded`, `upcomingShows`, `blocksShownNow`): a show has ended 36 h after its
+  date's UTC midnight. The editor reads it through `features/app/shows.ts` (`showsState`, `withoutEndedShows`,
+  `reusedShow`, `headersOffPage`, `leavesSoon`); never test `item.date` against "today" in a screen.
+- Page list (`editor-screen.tsx`): an events row carries `app.shows.showsPast` ("1 show over") or `showsAllPast`
+  right after "Hidden"; a header that `blocksShownNow` leaves out carries `headerShowsPast` on a line of its own,
+  outlined (a header with a section action never does). `EditorScreen` reads `now` once per render and computes
+  `headersOffPage` once (newsletters dropped first on real accounts, as `filterPublic` does). The row's summary is
+  `blockSummary(block, label, now)`: the cities of upcoming shows, all of them once none is upcoming. A mark
+  (`ShowsMark`) is never cut: where even a line of its own is too narrow (German "Alle Shows vorbei" at 320 px) its
+  words wrap inside it; only the summary truncates (`past-events-app.spec.ts` case 7).
+- The events sheet (`EventsFields` in `block-form.tsx`): the note (`pastShowsNote`, `allShowsPastNote`); "Remove past
+  shows" (tinted md, beside Sort by date, only while some but not all have ended), said in an sr-only status line,
+  focus to "Add show" (`Repeater` `addRef`); a "Past" badge per show (`itemBadge`); "Copy as a new show" on an ended
+  show (aria-label `reuseShowFor {name}`), which appends the show without date and ticket link and opens it at its
+  date (`fold.show`); date hints `datePast` and `dateLeavesAt` ("Leaves your page today at 13:00"). A row's name
+  in a list with a fold or with marks has `dir="auto"` and only the width its words need (its group grows), so a Latin
+  name in Arabic sits at the row's start and is cut at its own end ("Release n…"), never at its first letters.
+- The toast `savedAllPast` (`edit-sheet.tsx`) comes only after a save that dispatched a change (`creating || dirty`,
+  read before saving) of an events block with no upcoming show; it never says "saved", and a Save with nothing changed
+  says nothing.
+- Nothing deletes a past show by itself: it stays in the page document until the creator removes it.
+- `e2e/past-events-app.spec.ts` covers the row marks, the sheet, Copy, the toast, the section titles and axe in en and
+  ar, light and dark, and a folded list of 50 shows with 8 ended (limits × past events: the "Past" mark sits inside
+  each folded row's toggle, and "Remove past shows" keeps the open show open, `removalOf` in `repeater-fold.ts`); seed
+  shows with dates computed from the clock (`dayFromNow`), never a literal date.
+
+## Music: a release's countdown (ADR 0099)
+
+- The rule is `@linkyo/blocks/release` (`releaseDaysLeft`, `releasePhase`, `isUpcoming`; Berlin calendar days),
+  imported from that subpath only, never from the `@linkyo/blocks` index. Never test `releaseDate` against "today" in a
+  screen. Nothing runs a timer: the words are recomputed on each render.
+- The music sheet (`block-form.tsx`): "Art" and "Erscheinungsdatum" stand one under the other at every width. The
+  date's own `hint` is `app.fields.releaseDateUpcomingHint` while `(releaseDaysLeft(block.releaseDate) ?? -1) >= 1`,
+  else `releaseDateHint`. Only while upcoming, a `SwitchRow` ("Links führen zu Pre-Save-Seiten", `presave` and
+  `presaveHint`) sits under the date, off by default, writing `presave: on || undefined`. When the date passes or is
+  cleared the switch hides and a stored `true` stays, inert.
+- The Page row: `BlockRow` computes `releaseBadge(block.releaseDate, now, locale)` (`features/app/release-badge.ts`, the
+  existing `now` and `useLocale()`; dates and counts in the dashboard's language, Arabic with Latin digits). It draws a
+  neutral `Badge size="sm"` with `data-release-badge={phase}`, after "Hervorgehoben" and before the schedule icon:
+  - a decorative `Hourglass`;
+  - the compact words, `aria-hidden` ("In 3 Tagen", or from 100 days out the date with its year);
+  - the full words in `sr-only` (`app.release.badge` or `badgeLater`), which the meta line, the row's description,
+    reads out.
+- **The badge is never cut.** It takes `ShowsMark`'s shape (`h-auto min-h-5 min-w-0 max-w-full whitespace-normal
+  rounded-sm py-0.5 text-start`, the words in a `min-w-0 break-words` span): where the line is narrower than the badge
+  (a `later` date at 320 px) its words wrap inside it. The meta line already wraps (ADR 0097); do not rewrite its
+  classes. A new badge in that line follows the same pattern: compact, never `truncate`, the full words in `sr-only`.
+- Words: `app.release` (a namespace outside `SITE`), the four `app.fields` keys, `app.add.keywords.music` ("Countdown",
+  "Pre-Save") and a paragraph in the help article `bloecke`. Arabic plurals carry all six forms, with `zero`/`one` next
+  to `=0`/`=1`.
+- Tests: `release-badge.test.ts`, the music cases in `block-form.test.ts`, and `e2e/release-countdown-app.spec.ts`
+  (the sheet, the preview's words and button names, the row at 320 and 390 px in de and ar, axe, the sheet's own
+  full-screen preview with taps and Escape). The browser's clock is installed before the first navigation.
+- **Lazy content in a dialog inside a sheet gets its own `Suspense` boundary inside that dialog** (`PreviewButton`
+  does). Without one, its first load suspends up to a boundary outside the sheet: React hides the sheet and shows it
+  again after the dialog opened, which puts the sheet above the dialog in Radix's layer stack. The dialog then takes
+  no pointer (`pointer-events: none`, its X cannot be pressed on a phone) and Escape closes the sheet (ADR 0099).
 
 ## A new block type: the silent places
 

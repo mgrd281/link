@@ -1,11 +1,15 @@
+import { hasImage } from "@linkyo/blocks/rules";
 import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { desktopQrFit, desktopQrShown, exampleQrUrl } from "@/features/creator/desktop-qr";
+import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { documentsView } from "@/features/documents/view";
+import { kitFooterLink } from "@/features/media-kit/entry";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome, sampleLabel } from "@/features/previews/preview-chrome";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
@@ -13,6 +17,7 @@ import { rotationTurn, withRotationClip } from "@/features/previews/rotation";
 import { creatorCardImage } from "@/features/share/og-meta";
 import { RotationAddress } from "@/features/previews/rotation-address";
 import { ROTATION_PARAM } from "@/features/previews/rotation-param";
+import { siteUrl } from "@/lib/site-url";
 
 import "../../../creator-motion.css";
 
@@ -94,7 +99,10 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
  */
 export default async function PreviewRoute({ params, searchParams }: Props) {
   const { locale, slug } = await params;
-  const found = previewPage(slug, locale);
+  // One instant per render: an example's show dates roll to it (ADR 0097), the renderer leaves out the shows that ended
+  // by it, and its documents are dated by it.
+  const now = new Date();
+  const found = previewPage(slug, locale, now);
   if (!found) {
     const home = exampleHome(slug, locale);
     if (home) permanentRedirect(home);
@@ -113,7 +121,10 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   const page = turn ? withRotationClip(found.page, turn.clip) : found.page;
   // An application page (Laufbahn) offers its Lebenslauf and Anschreiben as PDFs under its own address
   // (features/documents): never indexed, never cached in a shared cache, no public address on paper.
-  const documents = await documentsView(page, { base: `/${locale}/p/${slug}`, signposted: theme.layout.headings === "signpost", now: new Date(), asOf: null, publicAddress: null });
+  const documents = await documentsView(page, { base: `/${locale}/p/${slug}`, signposted: theme.layout.headings === "signpost", now, asOf: null, publicAddress: null });
+  // "Media kit for brands" in the footer while the page's kit is on (ADR 0095); a concept (a real public figure)
+  // never has a kit, so it never leads to one.
+  const kit = found.preview.concept ? undefined : await kitFooterLink({ page, base: `/${locale}/p/${slug}`, locale });
   return (
     <>
       {/* The bleed hero's label lies over the picture (labelInFlow), so its colour is the top's. */}
@@ -122,15 +133,28 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
       <PosterRenderer
         page={page}
         theme={theme}
+        now={now}
         overlay={chrome.overlay}
         dock={chrome.dock}
         projectBase={`/${locale}/p/${slug}`}
         documents={documents}
         // The same real footer links as a creator's own page (audit item 44); no imprint until the handover.
-        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale })}
+        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale, kit })}
         // The verified look on a preview is an example until the team verifies the creator (audit item 46).
         verifiedExample={found.preview.verified !== true}
       />
+      {/* On computers, a QR code of this page (ADR 0101), right after it, as on a creator's own page: its own /p address
+          with no marker (examples are never counted), and room at its end for Linkyo's dock. */}
+      {desktopQrShown(page.profile) ? (
+        <DesktopQrBox
+          url={exampleQrUrl(siteUrl().origin, page.profile.locale, slug)}
+          config={found.preview.theme}
+          theme={theme}
+          locale={page.profile.locale}
+          fit={desktopQrFit(theme.layout, { photo: hasImage(page.profile.hero ?? page.profile.avatar), project: false })}
+          foot="dock"
+        />
+      ) : null}
       {turn ? <RotationAddress next={turn.next.key} /> : null}
     </>
   );

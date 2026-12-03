@@ -20,8 +20,11 @@ import { ProposalCard } from "./home/proposal-card";
 import { HomeIntents } from "./install/home-intents";
 import { InstallHint } from "./install/install-hint";
 import { ListGroup, ListRow } from "./list";
+import { KitDoor, kitStarted } from "./media-kit/kit-door";
 import { ProfileSheet } from "./profile-sheet-lazy";
 import { startedBlock } from "./project-start";
+import { PublishPanel } from "./publishing/publish-panel";
+import { PublishingIntroLazy } from "./publishing/publishing-intro-lazy";
 import { INVITE_HREF, NAV_ANCHORS } from "./routes";
 import { sampleStats, totals } from "./sample-stats";
 import { Panel, Screen } from "./screen";
@@ -40,6 +43,10 @@ import { weekdayLong, weekdayName } from "./weekday";
  * (`layout.column-wide`), the cards stand in two columns. CSS columns keep the phone's order: reading
  * and focus run down the first column, then the second. While the page is being built the link starts
  * the second column; once it is ready the week's numbers do.
+ *
+ * Manual publishing (ADR 0098) comes first: changes still private (`PublishPanel`), or, for an account that had
+ * its page before the feature, the offer to switch it on (`PublishingIntro`, in its own chunk). In Linkyo's iPhone
+ * app the screen frame shows the panel itself (`ShellScreen`), and the offer is not made there.
  */
 export function HomeScreen() {
   const t = useTranslations("app.home");
@@ -89,6 +96,8 @@ export function HomeScreen() {
 
   return (
     <Screen title={t("title", { name })} lead={lead} preview wide>
+      {app ? null : <PublishPanel />}
+      <PublishingIntroLazy />
       {site.prepared && !site.prepared.seen ? (
         // The banner is teal: its focus rings are drawn in the color on teal, or they would not show.
         <section aria-labelledby="prepared-title" className="relative grid gap-3 overflow-hidden rounded-lg bg-primary p-5 text-primary-fg [--color-focus:var(--color-primary-fg)]">
@@ -159,18 +168,22 @@ export function HomeScreen() {
           <WeekStats />
         </div>
       ) : null}
-      {/* Once the page is worth sharing, the invite program (the rail's Invite on wide screens). The
-          subtitle names the rewards, never a count: no request, no numbers to load. */}
-      {ready ? (
+      {/* Once the page is worth sharing (or the kit was started, a handed-over one too), the media kit for brands:
+          on phones Home and Settings are its doors (ADR 0095). Then the invite program (the rail's Invite on wide
+          screens); its subtitle names the rewards, never a count: no request, no numbers to load. */}
+      {ready || kitStarted(doc.profile.mediaKit) ? (
         <ListGroup>
-          <ListRow
-            icon={Gift}
-            title={tInvite("title")}
-            // The iPhone app names only the verification: it promises no paid plan (App Store 3.1.3(f)).
-            subtitle={app ? tApp("inviteSubtitle", { count: REFERRAL_RULES.verificationAt }) : t("inviteSubtitle", { verify: REFERRAL_RULES.verificationAt, pro: REFERRAL_RULES.proForLifeAt })}
-            subtitleWrap
-            href={INVITE_HREF}
-          />
+          <KitDoor place="home" />
+          {ready ? (
+            <ListRow
+              icon={Gift}
+              title={tInvite("title")}
+              // The iPhone app names only the verification: it promises no paid plan (App Store 3.1.3(f)).
+              subtitle={app ? tApp("inviteSubtitle", { count: REFERRAL_RULES.verificationAt }) : t("inviteSubtitle", { verify: REFERRAL_RULES.verificationAt, pro: REFERRAL_RULES.proForLifeAt })}
+              subtitleWrap
+              href={INVITE_HREF}
+            />
+          ) : null}
         </ListGroup>
       ) : null}
         </div>

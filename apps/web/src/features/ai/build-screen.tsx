@@ -12,7 +12,8 @@ import { accountStore } from "@/features/account/store";
 import { readTryDraft } from "@/features/account/try-draft";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { storePreparedImage } from "@/features/app/media-upload";
-import { useSite, type SiteDoc } from "@/features/app/site-context";
+import { usePublishing } from "@/features/app/publishing/publishing-context";
+import { useSite, withSettings, type SiteDoc } from "@/features/app/site-context";
 import { useScrolled } from "@/features/app/use-scrolled";
 import { formatEuro, PRICES } from "@/features/payments/prices";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -90,6 +91,7 @@ export function BuildScreen() {
   const router = useRouter();
   const params = useSearchParams();
   const { account, site, doc, dispatch, latest } = useSite();
+  const manual = usePublishing()?.manual === true;
   const quotaView = useAiQuota({ account: account.id, fresh: true });
   const { quota } = quotaView;
   const { state, start, stop, reset } = useAiRun({ endpoint: "/api/ai/runs" });
@@ -247,7 +249,9 @@ export function BuildScreen() {
       }
     }
     const before = latest();
-    const applied: SiteDoc = { profile: { ...use.page.profile, username: account.username, avatar }, blocks: use.page.blocks, sizes: {}, theme: use.theme };
+    // With the page's own settings (visibility, media kit) already in place, the page takes this very object,
+    // so the toast's Undo below finds it.
+    const applied: SiteDoc = withSettings({ profile: { ...use.page.profile, username: account.username, avatar }, blocks: use.page.blocks, sizes: {}, theme: use.theme }, before.profile);
     dispatch({ type: "replace", doc: applied });
     if (draft.kind && isKind(draft.kind)) {
       const kind = draft.kind;
@@ -264,6 +268,8 @@ export function BuildScreen() {
     }
     toast({
       title: t("applied"),
+      // With manual publishing on, the draft waits for "Veröffentlichen" like any change (ADR 0098).
+      ...(manual ? { description: tApp("publishing.appliedNote") } : {}),
       tone: "success",
       action: {
         label: tApp("undo"),

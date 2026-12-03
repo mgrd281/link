@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 
+import { loadDesktopQrMessages } from "@/features/app/desktop-qr-messages";
 import { OwnPageScreen } from "@/features/app/own-page-screen";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -9,8 +10,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: t("preview") };
 }
 
+/**
+ * "View my page". The page's QR code on computers (ADR 0101) speaks the page's language, not the dashboard's: the box's
+ * words come in all three.
+ */
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  return <OwnPageScreen />;
+  const qrMessages = await loadDesktopQrMessages((language) => getMessages({ locale: language }));
+  return <OwnPageScreen qrMessages={qrMessages} />;
 }

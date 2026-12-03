@@ -56,6 +56,7 @@ import { CREATOR_DOMAIN } from "@/lib/page-url";
 
 import { SwitchRow, TextArea, TextInput } from "./form";
 import { ImportBox, useImport } from "./import-box";
+import { usePublishing } from "./publishing/publishing-context";
 import { changeAddress } from "@/features/creator/refresh";
 
 import { sortImported } from "./import-links";
@@ -159,6 +160,7 @@ export function WelcomeScreen() {
   const tApp = useTranslations("app");
   const tAi = useTranslations("app.ai");
   const { doc, dispatch, account, site, enrich, latest } = useSite();
+  const publishing = usePublishing();
   const params = useSearchParams();
   // Back from an AI draft that was used: only the "you" step is left (name and address).
   const fromAi = params.get("from") === "ai";
@@ -252,6 +254,10 @@ export function WelcomeScreen() {
   const finish = (to: "/app" | "/app/editor" | "/app/preview") => {
     accountStore.updateSite((site) => ({ ...site, onboarded: true }));
     router.replace(to);
+    // New accounts start with manual publishing on (ADR 0098, D1): once the link details still on their way are in,
+    // visitors keep the page as the flow built it. Silent; it runs on in the provider, which outlives this screen.
+    // Last, so it starts after every other save of the welcome flow.
+    publishing?.startByDefault();
   };
 
   /** Picking a kind applies its template right away (the phone shows it) and remembers the choice. */

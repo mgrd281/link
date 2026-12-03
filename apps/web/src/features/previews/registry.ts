@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { EXAMPLES } from "@/features/examples/catalog";
 import { isLook, LOOKS, type Look } from "@/features/examples/looks";
+import { rollShows } from "@/features/examples/rolling-dates";
 
 import { applicationSample } from "./application-sample";
 import { ELIJAH_THEME, elijahAr, elijahDe, elijahEn } from "./elijah";
@@ -271,10 +272,18 @@ export const PREVIEWS: Record<string, Preview> = {
 
 export { PREVIEW_ALIASES } from "./aliases";
 
+/**
+ * A preview's page in a language, as it shows at `now` (a route passes its one `now` to this and to the renderer). An
+ * example (`sample`: the gallery's fictional people, the journalist, the Laufbahn applicants) has its show dates
+ * rolled forward by whole weeks, so it never runs out of shows and every weekday in its titles stays true
+ * (features/examples/rolling-dates.ts, ADR 0097). Real people's pages (prepared, concept, hand-made) keep their dates:
+ * they are facts.
+ */
 export const previewPage = (slug: string, locale: string, now = new Date()) => {
   // Own entries only: "constructor", "toString" or "__proto__" name no prepared page.
   const preview = Object.hasOwn(PREVIEWS, slug) ? PREVIEWS[slug] : undefined;
   const page = preview?.pages && Object.hasOwn(preview.pages, locale) ? preview.pages[locale as "de" | "en" | "ar"] : undefined;
   if (!preview || !page) return null;
-  return { preview, page: preview.prepare ? preview.prepare(page, now) : page };
+  const prepared = preview.prepare ? preview.prepare(page, now) : page;
+  return { preview, page: preview.sample ? rollShows(prepared, now, "week") : prepared };
 };

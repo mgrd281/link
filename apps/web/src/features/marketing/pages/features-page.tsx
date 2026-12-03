@@ -13,14 +13,13 @@ import { SECTION_TITLE } from "../headings";
 import { PROJECT_SHOTS } from "../portfolio/shots";
 import { FinalCta } from "../sections";
 import { siteState } from "../site-state";
+import { featurePoints, type FeatureGroup } from "./feature-points";
 import { SITE_NUMBERS } from "./numbers";
 import { SitePage, standaloneLink } from "./site-page";
 import { bdi } from "./text";
 
-type GroupKey = "page" | "portfolio" | "design" | "statistics" | "privacy";
-
 /** The groups in reading order, each with its anchor, its glyph and where it leads. */
-const GROUPS: { key: GroupKey; id: string; icon: LucideIcon; href: string; points: boolean }[] = [
+const GROUPS: { key: FeatureGroup; id: string; icon: LucideIcon; href: string; points: boolean }[] = [
   { key: "page", id: "seite", icon: icons.page, href: "/templates", points: true },
   { key: "portfolio", id: "portfolio", icon: icons.portfolio, href: "/portfolio", points: true },
   { key: "design", id: "design", icon: icons.design, href: "/templates", points: true },
@@ -48,13 +47,14 @@ function Phone({ shot, alt }: { shot: StaticImageData; alt: string }) {
  * privacy). Each shows the thing itself: a real page captured from the product, the live theme engine,
  * the analytics card with its sample numbers, or what a creator page does when it opens; and each leads
  * on (to the gallery, the Portfolio page or the security page). Where creator pages are not counted,
- * the statistics group says it is planned instead of claiming it.
+ * the statistics group says it is planned instead of claiming it; manual publishing is a point of the
+ * page group only where the build has it (`featurePoints`).
  */
 export async function FeaturesPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "sitePages.features" });
   const state = siteState();
   const project = PROJECT_SHOTS["ronja-feldkamp"];
-  const pictures: Record<GroupKey, ReactNode> = {
+  const pictures: Record<FeatureGroup, ReactNode> = {
     page: <Phone shot={EXAMPLE_SHOTS["juno-kade"]} alt={t("groups.page.picture")} />,
     portfolio: project ? <Phone shot={project.image} alt={t("groups.portfolio.picture")} /> : null,
     design: (
@@ -97,7 +97,7 @@ export async function FeaturesPage({ locale }: { locale: string }) {
       </nav>
       <div className="mx-auto grid w-full max-w-content gap-4 px-5 pt-8 md:px-10 md:pt-12">
         {GROUPS.map((group, index) => {
-          const points = group.points ? (t.raw(`groups.${group.key}.points`) as unknown[]) : null;
+          const points = group.points ? featurePoints(group.key, (t.raw(`groups.${group.key}.points`) as unknown[]).length, state) : null;
           const planned = group.key === "statistics" && !state.statistics;
           return (
             <section
@@ -119,12 +119,12 @@ export async function FeaturesPage({ locale }: { locale: string }) {
                 <p className="max-w-prose text-body-lg text-pretty text-fg-secondary">{t.rich(`groups.${group.key}.lead`, { ...SITE_NUMBERS, bdi })}</p>
                 {points ? (
                   <ul className="grid gap-2">
-                    {points.map((_, point) => (
-                      <li key={`${group.key}-${String(point)}`} className="flex items-start gap-3 text-body">
+                    {points.map((point) => (
+                      <li key={point} className="flex items-start gap-3 text-body">
                         <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-selected text-selected-fg">
                           <Icon icon={icons.confirm} size="sm" />
                         </span>
-                        <span className="min-w-0">{t.rich(`groups.${group.key}.points.${String(point)}`, { ...SITE_NUMBERS, bdi })}</span>
+                        <span className="min-w-0">{t.rich(point, { ...SITE_NUMBERS, bdi })}</span>
                       </li>
                     ))}
                   </ul>

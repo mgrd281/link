@@ -12,7 +12,9 @@ import { blockTitle } from "@/features/directions/editor/use-editor";
 import { isRtl } from "@/i18n/routing";
 
 import { insertAt } from "./blocks";
+import { enrichTracker } from "./enrich-tracker";
 import { fetchLinkMetadata, metadataPatch, metadataUrl } from "./metadata";
+import { PublishingProvider } from "./publishing/publishing-context";
 
 type Profile = Page["profile"];
 
@@ -24,7 +26,12 @@ export interface SiteDoc extends EditorDoc {
 export type SiteAction =
   | EditorAction
   | { type: "profile"; patch: Partial<Profile> }
-  | { type: "replace"; doc: SiteDoc }
+  /**
+   * A whole new page in one step: an AI draft, a proposal, an imported file. The page's own settings stay
+   * (`withSettings`); with `kit: "incoming"` (an import) the media kit comes from `doc`, which `importedKit`
+   * prepared with the current switch.
+   */
+  | { type: "replace"; doc: SiteDoc; kit?: "incoming" | undefined }
   /** Several blocks at once (a pasted list of links): one step in the history, so one undo takes them all back. */
   | { type: "addMany"; blocks: Block[]; index: number }
   /** Takes several blocks off the page in one step (the Undo of an `addMany`). */
@@ -42,12 +49,21 @@ const step = (state: EditorState<SiteDoc>, present: SiteDoc, selectedId = state.
   selectedId,
 });
 
-/** `doc` with the visibility settings `kept` (none when `kept` is undefined), whatever `doc` brought. */
-function withVisibility(doc: SiteDoc, kept: Profile["visibility"]): SiteDoc {
+/**
+ * `doc` with the settings of the page it replaces (`current`), whatever `doc` brought: the visibility settings
+ * always (none when there were none), and the media kit unless `kit` is "incoming" (ADR 0095: an imported file's
+ * kit content, prepared by `importedKit` with the current switch). An AI draft or a proposal never touches either.
+ *
+ * `replace` applies it; a caller that compares its document with `latest()` afterwards (the Undo of an applied
+ * AI draft or proposal) prepares the document with it first, so the page takes that very object.
+ */
+export function withSettings(doc: SiteDoc, current: Profile, { kit }: { kit?: "incoming" | undefined } = {}): SiteDoc {
+  const visibility = current.visibility;
+  const mediaKit = kit === "incoming" ? doc.profile.mediaKit : current.mediaKit;
   // The same document when it already carries them: callers compare it with `latest()` (an import's Undo).
-  if (doc.profile.visibility === kept) return doc;
-  const { visibility: _brought, ...profile } = doc.profile;
-  return { ...doc, profile: kept ? { ...profile, visibility: kept } : profile };
+  if (doc.profile.visibility === visibility && doc.profile.mediaKit === mediaKit) return doc;
+  const { visibility: _visibility, mediaKit: _mediaKit, ...profile } = doc.profile;
+  return { ...doc, profile: { ...profile, ...(visibility ? { visibility } : {}), ...(mediaKit ? { mediaKit } : {}) } };
 }
 
 export function siteReducer(state: EditorState<SiteDoc>, action: SiteAction): EditorState<SiteDoc> {
@@ -68,8 +84,9 @@ export function siteReducer(state: EditorState<SiteDoc>, action: SiteAction): Ed
   if (action.type === "replace") {
     // Importing a page is one step in the history, so it can be undone like any edit. Visibility
     // (Settings › Sichtbarkeit) is a setting of this page, not content: an AI draft, a proposal or an
-    // imported file never pauses, unpauses, hides or retitles it (the AI never publishes).
-    const present = withVisibility(action.doc, state.present.profile.visibility);
+    // imported file never pauses, unpauses, hides or retitles it (the AI never publishes). The media kit
+    // holds the creator's own figures: only an imported file brings one, and never switched on.
+    const present = withSettings(action.doc, state.present.profile, { kit: action.kit });
     return { ...state, past: [...state.past, state.present].slice(-HISTORY_LIMIT), present, future: [], selectedId: null };
   }
   if (action.type === "profile") {
@@ -118,6 +135,12 @@ interface SiteContextValue {
   addBlocks: (blocks: Block[], options?: { open?: boolean; index?: number | undefined }) => void;
   /** Fills in title and picture of freshly added songs and videos from their platform. */
   enrich: (blocks: Block[]) => void;
+  /**
+   * Resolves once the details `enrich` is still fetching are in the document (at once when none are on their
+   * way), or after `ENRICH_WAIT_MS` at most. The welcome flow's default switch-on of manual publishing waits for
+   * them, so the first published version has the songs' titles and pictures (ADR 0098).
+   */
+  whenEnriched: () => Promise<void>;
   removeBlock: (block: Block) => void;
   /** The block added last (pasted, picked or restored), until the next change: the editor marks and shows it. */
   justAdded: string | null;
@@ -167,7 +190,7 @@ const writeDoc = (doc: SiteDoc) =>
   }));
 
 /** How often the store has replaced the page from the server so far (`AccountSnapshot.revision`). */
-const storeRevision = () => {
+export const storeRevision = () => {
   const now = accountStore.getSnapshot();
   return now.status === "signedIn" ? (now.revision ?? 0) : 0;
 };
@@ -181,10 +204,12 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   // A change made on a page the store has since replaced (a newer version from elsewhere, ADR 0088)
   // is never written over it: the editor starts over from the newer one instead.
   const write = useCallback((doc: SiteDoc): Result => (storeRevision() === revision ? writeDoc(doc) : { ok: true }), [revision]);
+  // Publishing (ADR 0098) lives here, inside the creator's own editor: the shell, Settings, the welcome flow and
+  // "View my page" all have it, and the team area's bare EditorProvider for prepared pages does not.
   return (
     <EditorProvider account={account} site={site} write={write} revision={revision} conflicts={conflicts}>
       <PendingEdits />
-      {children}
+      <PublishingProvider>{children}</PublishingProvider>
     </EditorProvider>
   );
 }
@@ -365,20 +390,36 @@ export function EditorProvider({
     docRef.current = doc;
   }, [doc]);
   const latest = useCallback(() => docRef.current, []);
+
+  // The link details on their way (`whenEnriched`). A fetch that brought details counts until the document holds
+  // them: the effect below ends it after the commit that took them in, once the autosave effect above has seen
+  // that document, so a `flush()` right after `whenEnriched()` hands them over.
+  const [tracker] = useState(() => enrichTracker());
+  const enrichedPending = useRef(0);
+  useEffect(() => {
+    for (; enrichedPending.current > 0; enrichedPending.current -= 1) tracker.done();
+  }, [doc, tracker]);
   const enrich = useCallback(
     (blocks: Block[]) => {
       for (const added of blocks) {
         const url = metadataUrl(added);
         if (!url) continue;
+        tracker.start();
         void fetchLinkMetadata(url).then((meta) => {
           const current = docRef.current.blocks.find((block) => block.id === added.id);
           const patch = meta && current ? metadataPatch(current, added, meta) : null;
-          if (patch) dispatch({ type: "enrich", id: added.id, patch });
+          if (!patch) {
+            tracker.done();
+            return;
+          }
+          enrichedPending.current += 1;
+          dispatch({ type: "enrich", id: added.id, patch });
         });
       }
     },
-    [dispatch],
+    [dispatch, tracker],
   );
+  const whenEnriched = useCallback(() => tracker.whenIdle(), [tracker]);
 
   const addBlocks = useCallback(
     (blocks: Block[], options: { open?: boolean; index?: number | undefined } = {}) => {
@@ -472,6 +513,7 @@ export function EditorProvider({
     addIndex: add.index,
     addBlocks,
     enrich,
+    whenEnriched,
     removeBlock,
     justAdded,
     announce,

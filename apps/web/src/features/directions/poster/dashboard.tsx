@@ -6,7 +6,7 @@ import { Badge, Button, cn, Icon, IconButton, icons, Kbd, Logo, Menu, Switch, to
 import { ArrowDown, ArrowUp, Copy, Eye, Gem, GripVertical, Plus, Share2, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { copyText } from "@/lib/clipboard";
 
@@ -25,8 +25,13 @@ import { TemplatePicker } from "./template-picker";
  * Section titles are rows of their own; the blocks under them are indented exactly as they will
  * group on the page. Templates switch the whole look in one click. The live phone preview uses the
  * real renderer.
+ *
+ * `now`: the instant the route rendered with, as an ISO string (ADR 0097). The preview and the row summaries leave out
+ * the shows that ended by then, so the server's HTML and the browser's hydration agree; an open dashboard keeps it until
+ * reloaded (a prototype).
  */
-export function PosterDashboard({ initial, profile, pageHref }: { initial: EditorDoc; profile: Page["profile"]; pageHref: string }) {
+export function PosterDashboard({ initial, profile, pageHref, now }: { initial: EditorDoc; profile: Page["profile"]; pageHref: string; now: string }) {
+  const at = useMemo(() => new Date(now), [now]);
   const t = useTranslations("dashboard");
   const tTypes = useTranslations("dashboard.types");
   const { editor, doc, dispatch, add, addRef, focusAdd, dragging, previewOpen, setPreviewOpen, label, page, url } = useDashboard(initial, profile);
@@ -168,7 +173,7 @@ export function PosterDashboard({ initial, profile, pageHref }: { initial: Edito
                 return block.type === "header" ? (
                   <SectionRow key={block.id} {...common} count={countAfter(index)} focus={focusSection === block.id} />
                 ) : (
-                  <PosterRow key={block.id} {...common} typeLabel={tTypes(block.type)} nested={row?.nested ?? false} opensSection={row?.opensSection ?? false} />
+                  <PosterRow key={block.id} {...common} typeLabel={tTypes(block.type)} nested={row?.nested ?? false} opensSection={row?.opensSection ?? false} now={at} />
                 );
               }}
             </SortableBlocks>
@@ -176,7 +181,7 @@ export function PosterDashboard({ initial, profile, pageHref }: { initial: Edito
         </div>
       </main>
 
-      <PreviewPane direction="poster" page={page} theme={doc.theme} pageHref={pageHref} open={previewOpen} onClose={() => setPreviewOpen(false)} />
+      <PreviewPane direction="poster" page={page} theme={doc.theme} pageHref={pageHref} open={previewOpen} onClose={() => setPreviewOpen(false)} now={at} />
       <DropOverlay visible={dragging} />
       <CommandPalette
         onAddType={(type) => (type === "header" ? addSection() : focusAdd())}
@@ -335,12 +340,13 @@ function PosterRow({
   onDuplicate,
   onRemove,
   onMove,
-}: RowProps & { typeLabel: string; nested: boolean; opensSection: boolean }) {
+  now,
+}: RowProps & { typeLabel: string; nested: boolean; opensSection: boolean; now: Date }) {
   const t = useTranslations("dashboard");
   const sortable = useSortableRow(block.id);
   const { rowRef, rowStyle, isDragging } = sortable;
   const editable = (block.type === "link" || block.type === "card" || block.type === "music" || block.type === "video" || block.type === "product" || block.type === "newsletter") && "title" in block;
-  const subtitle = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]));
+  const subtitle = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]), now);
   return (
     <li
       ref={rowRef}

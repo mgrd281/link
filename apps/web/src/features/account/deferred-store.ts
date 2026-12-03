@@ -4,7 +4,7 @@ import type { ReferralOverview, VerificationResult } from "@/features/referrals/
 import { browserSupabase, loadBrowserSupabase } from "@/lib/supabase/browser";
 
 import { browserDevice } from "./login-context";
-import type { AccountSnapshot, AccountStore, CodeRequest, LoginEvent, Result, Site, UsernameStatus } from "./types";
+import type { AccountSnapshot, AccountStore, CodeRequest, LoginEvent, PublishResult, Result, Site, UsernameStatus } from "./types";
 
 const LOADING: AccountSnapshot = { status: "loading" };
 
@@ -71,4 +71,7 @@ export class DeferredAccountStore implements AccountStore {
   referrals = async (): Promise<ReferralOverview | null> => (await this.load()).referrals();
   requestVerification = async (input: { links: string[]; note?: string | undefined }): Promise<VerificationResult> => (await this.load()).requestVerification(input);
   referralInviter = async (code: string): Promise<{ name: string | null } | null> => (await this.load()).referralInviter(code);
+  setManualPublishing = async (on: boolean): Promise<PublishResult> => (await this.load()).setManualPublishing(on);
+  publish = async (): Promise<PublishResult> => (await this.load()).publish();
+  refreshRelease = async (options?: { force?: boolean }): Promise<void> => (await this.load()).refreshRelease(options);
 }

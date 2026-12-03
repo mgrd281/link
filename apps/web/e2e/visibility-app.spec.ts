@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { gzipSync } from "node:zlib";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import { qrModules } from "../src/lib/qr";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -14,7 +16,8 @@ import { enterDemoCode } from "./auth";
  * description with live previews), the help entries (the Settings row, the rail's "?", each screen's
  * article), no dead band at 1920 and the Arabic week names at 360. Demo build: everything lives in this
  * browser's storage. The public side of a paused page needs real accounts: the stub block at the end
- * (E2E_STUB=1, as e2e/stub-app.spec.ts).
+ * (E2E_STUB=1, as e2e/stub-app.spec.ts), with the QR code of a page on computers on /u pages and in "View my page"
+ * (ADR 0101; its demo side is e2e/desktop-qr-app.spec.ts).
  */
 
 const MESSAGES = { de, en, ar } as const;
@@ -22,6 +25,9 @@ type Locale = keyof typeof MESSAGES;
 const STORAGE_KEY = "linkyo.demo.v1";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const SHOTS = process.env.WP45_SHOTS ?? "";
+// The stub build (real accounts, the Supabase stand-in) runs only the stub blocks at the end; the rest sign in with
+// the demo code.
+const stubEnabled = process.env.E2E_STUB === "1";
 
 let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
@@ -84,6 +90,8 @@ async function shot(page: Page, name: string) {
 }
 
 test.describe("Settings › Visibility (D-09)", () => {
+  test.skip(stubEnabled, "Runs on the demo build: it signs in with the demo code.");
+
   test("pausing, search engines, the texts and their previews, saved as part of the page", async ({ page }) => {
     const m = await signedIn(page);
     const v = m.app.visibility;
@@ -100,6 +108,11 @@ test.describe("Settings › Visibility (D-09)", () => {
     await expect(pause).not.toBeChecked();
     await expect(search).toBeChecked();
     expect(await stored(page)).toBeNull();
+
+    // One more group since manual publishing (ADR 0098): the page, publishing (on for a new account), the texts.
+    expect(await page.locator("#visibility-page, #visibility-publishing, #visibility-texts").evaluateAll((titles) => titles.map((title) => title.id))).toEqual(["visibility-page", "visibility-publishing", "visibility-texts"]);
+    await expect(page.locator("#visibility-publishing")).toHaveText(m.app.publishing.setting.group);
+    await expect(page.locator("#manual-publishing")).toHaveAttribute("aria-checked", "true");
 
     // The previews show today's defaults: the name and the bio.
     const titlePreview = page.locator("[data-preview-title]");
@@ -180,6 +193,8 @@ test.describe("Settings › Visibility (D-09)", () => {
 });
 
 test.describe("help in the dashboard (W-04)", () => {
+  test.skip(stubEnabled, "Runs on the demo build: it signs in with the demo code.");
+
   test("the Settings row opens the help page in the same tab", async ({ page }) => {
     const m = await signedIn(page, "de");
     await page.goto("/de/app/settings");
@@ -237,6 +252,8 @@ test.describe("help in the dashboard (W-04)", () => {
 });
 
 test.describe("laptops and small phones (leftovers 1 and 2)", () => {
+  test.skip(stubEnabled, "Runs on the demo build: it signs in with the demo code.");
+
   test("at 1920 no screen leaves a dead band: Stats, Invite, Settings and its form panes", async ({ page, isMobile }) => {
     test.skip(isMobile, "a 1920 px window");
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -279,7 +296,6 @@ test.describe("laptops and small phones (leftovers 1 and 2)", () => {
 // ---------------------------------------------------------------------------------------------
 // The public side, with real accounts (the stand-in for Supabase): the offline page and noindex.
 
-const stubEnabled = process.env.E2E_STUB === "1";
 const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const tokenFor = (id: string) => `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: id, role: "authenticated", exp: 4_070_908_800 })}.stub`;
@@ -289,8 +305,8 @@ async function stubSeed(data: Record<string, unknown>) {
   if (!response.ok) throw new Error(`stub seed failed: ${String(response.status)}`);
 }
 
-/** An active, onboarded account whose page has two links and a project, with the given visibility. */
-async function stubPage(id: string, username: string, locale: Locale, visibility?: Record<string, unknown>) {
+/** An active, onboarded account whose page has two links and a project, with the given visibility and theme. */
+async function stubPage(id: string, username: string, locale: Locale, visibility?: Record<string, unknown>, theme: Record<string, unknown> = { template: "nocturne" }) {
   const block = (extra: Record<string, unknown>) => ({ visible: true, highlight: false, ...extra });
   await stubSeed({
     users: { [id]: { id, email: `${username}@example.com` } },
@@ -308,7 +324,7 @@ async function stubPage(id: string, username: string, locale: Locale, visibility
             block({ id: "p1", type: "project", slug: "harbour", title: "Harbour", summary: "A record." }),
           ],
         },
-        theme: { template: "nocturne" },
+        theme,
         legal: { name: "", address: "", email: "", phone: "" },
         updated_at: "2026-11-20T10:00:00Z",
       },
@@ -395,5 +411,157 @@ test.describe("a paused page, seen by visitors (stub)", () => {
     expect(card.length).toBeLessThan(300_000);
     // The same page and address with its own texts draws another card.
     expect(Buffer.compare(card, plain)).not.toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The QR code of a page on computers (ADR 0101) on real pages: /u codes carry the `?src=qr` marker, so a scan is
+// counted as "QR code"; the owner's own box in "View my page" carries none.
+
+/** Signs the browser in as this stub account: the session cookie the app's Supabase client reads (no e-mail, no code). */
+async function stubSignIn(context: BrowserContext, baseURL: string | undefined, id: string, email: string) {
+  const session = {
+    access_token: tokenFor(id),
+    refresh_token: "stub-refresh",
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: 4_070_908_800,
+    user: { id, aud: "authenticated", role: "authenticated", email, app_metadata: {}, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" },
+  };
+  const host = new URL(STUB).hostname.split(".")[0] ?? "127";
+  await context.addCookies([{ name: `sb-${host}-auth-token`, value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: baseURL ?? "http://localhost:3100" }]);
+}
+
+const qrBox = (page: Page, locale: Locale) => page.getByRole("complementary", { name: MESSAGES[locale].creator.desktopQr.title });
+const qrPath = (page: Page) => page.locator("aside[data-desktop-qr] svg[role=img] path").getAttribute("d");
+const qrName = (page: Page) => page.locator("aside[data-desktop-qr] svg[role=img]").getAttribute("aria-label");
+const freshName = (prefix: string) => `${prefix}-${randomUUID().replaceAll("-", "").slice(0, 8)}`;
+
+/** Where the box stands now: its fit, its position and whether it lies below the page's footer. */
+const qrPlace = (page: Page) =>
+  page.evaluate(() => {
+    const element = document.querySelector<HTMLElement>("aside[data-desktop-qr]");
+    const footers = [...document.querySelectorAll("footer")].filter((footer) => footer.getBoundingClientRect().height > 0);
+    const top = element?.getBoundingClientRect().top ?? -Infinity;
+    return {
+      fit: element?.dataset.desktopQr ?? null,
+      position: element ? getComputedStyle(element).position : null,
+      belowFooter: footers.every((footer) => footer.getBoundingClientRect().bottom <= top + 0.5),
+    };
+  });
+
+test.describe("the QR code of a page on computers (stub)", () => {
+  test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
+
+  for (const locale of ["de", "ar"] as const) {
+    test(`${locale}: /u/<name> shows the box with the page's address and the marker; switched off or paused, none`, async ({ page, context, baseURL, isMobile }) => {
+      const origin = new URL(baseURL ?? "http://localhost:3100").origin;
+      const id = randomUUID();
+      const username = freshName("qr");
+      await stubPage(id, username, locale);
+      const foreign: string[] = [];
+      page.on("request", (request) => {
+        if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== origin) foreign.push(request.url());
+      });
+      if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/${username}`);
+      await expect(page.getByText("Tickets").first()).toBeVisible();
+      if (isMobile) {
+        // A phone: the markup is there, nothing of it is shown or read out.
+        await expect(page.locator("aside[data-desktop-qr]")).toHaveCount(1);
+        await expect(page.locator("aside[data-desktop-qr]")).toBeHidden();
+        await expect(qrBox(page, locale)).toHaveCount(0);
+      } else {
+        await expect(qrBox(page, locale)).toBeVisible();
+        await expect(page.locator("aside[data-desktop-qr]")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+        // Today's address (no creator domain in this build): the served origin and the name, read without the marker.
+        expect(await qrName(page)).toBe(MESSAGES[locale].creator.desktopQr.label.replace("{address}", `${new URL(origin).host}/${username}`));
+        // The code itself carries the marker, so a scan counts as "QR code".
+        expect(await qrPath(page)).toBe(qrModules(`${origin}/${username}?src=qr`).path);
+      }
+      await page.waitForLoadState("networkidle");
+      expect(foreign).toEqual([]);
+      expect(await context.cookies()).toEqual([]);
+      expect(await axe(page)).toEqual([]);
+      const shown = await (await page.request.get(`/${username}`)).text();
+
+      // Switched off: not a byte of it in the page.
+      await stubPage(id, username, locale, { desktopQr: false });
+      expect((await page.request.post("/api/account/revalidate", { headers: { Authorization: `Bearer ${tokenFor(id)}` }, data: {} })).status()).toBe(200);
+      await page.goto(`/${username}`);
+      await expect(page.getByText("Tickets").first()).toBeVisible();
+      await expect(page.locator("[data-desktop-qr]")).toHaveCount(0);
+      const off = await (await page.request.get(`/${username}`)).text();
+      expect(off).not.toContain("desktop_qr");
+      // What the box adds to the page's response (spec §11: measured, not budgeted; HTML and RSC payload, phones too).
+      const size = (html: string) => `${String(Buffer.byteLength(html))} B raw, ${String(gzipSync(html).length)} B gzip`;
+      test.info().annotations.push({ type: "desktop-qr-bytes", description: `${locale} /u: with the box ${size(shown)}; switched off ${size(off)}` });
+
+      // Paused: the offline page, no box.
+      await stubPage(id, username, locale, { paused: true });
+      expect((await page.request.post("/api/account/revalidate", { headers: { Authorization: `Bearer ${tokenFor(id)}` }, data: {} })).status()).toBe(200);
+      await page.goto(`/${username}`);
+      await expect(page.getByText(MESSAGES[locale].app.visibility.offline.title)).toBeVisible();
+      await expect(page.locator("[data-desktop-qr]")).toHaveCount(0);
+    });
+  }
+
+  test("a project page's code holds the project's own address with the marker", async ({ page, baseURL, isMobile }) => {
+    test.skip(isMobile, "the box shows on computers");
+    const origin = new URL(baseURL ?? "http://localhost:3100").origin;
+    const id = randomUUID();
+    const username = freshName("qp");
+    await stubPage(id, username, "de");
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto(`/${username}/harbour`);
+    await expect(qrBox(page, "de")).toBeVisible();
+    expect(await qrPlace(page)).toMatchObject({ fit: "work", position: "fixed" });
+    expect((await qrName(page)) ?? "").toMatch(new RegExp(`/${username}/harbour$`));
+    expect(await qrPath(page)).toBe(qrModules(`${origin}/${username}/harbour?src=qr`).path);
+    expect(await axe(page)).toEqual([]);
+  });
+
+  test("a Werkbogen page: the band at the page's end at 1440, beside the canvas at 1920", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the box shows on computers");
+    const id = randomUUID();
+    const username = freshName("qw");
+    await stubPage(id, username, "de", undefined, { template: "werkbogen" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${username}`);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(qrBox(page, "de")).toBeVisible();
+    expect(await qrPlace(page)).toEqual({ fit: "work", position: "static", belowFooter: true });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto(`/${username}`);
+    await expect(qrBox(page, "de")).toBeVisible();
+    expect(await qrPlace(page)).toMatchObject({ fit: "work", position: "fixed" });
+    expect(await axe(page)).toEqual([]);
+  });
+
+  test("View my page: the owner's own box holds the page's address with no marker; a paused page has none", async ({ page, context, baseURL, isMobile }) => {
+    test.skip(isMobile, "the box shows on computers");
+    const origin = new URL(baseURL ?? "http://localhost:3100").origin;
+    const id = randomUUID();
+    const username = freshName("qo");
+    await stubPage(id, username, "de");
+    await stubSignIn(context, baseURL, id, `${username}@example.com`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/de/app/preview");
+    await expect(page.getByRole("heading", { level: 1, name: "Mila Berg" })).toBeVisible();
+    // Loaded with its encoder once the page is drawn (next/dynamic), as on the public page beside the column.
+    const owner = page.locator("aside[data-desktop-qr]");
+    await expect(owner).toBeVisible();
+    await expect(owner).toHaveAttribute("data-desktop-qr", "column");
+    expect(await qrPath(page)).toBe(qrModules(`${origin}/${username}`).path);
+    expect(await page.locator("aside[data-desktop-qr] svg[role=img]").getAttribute("aria-label")).toBe(de.creator.desktopQr.label.replace("{address}", `${new URL(origin).host}/${username}`));
+    expect(await axe(page)).toEqual([]);
+
+    // Paused: the owner still sees the page (with the note), but it offers visitors no code.
+    await stubPage(id, username, "de", { paused: true });
+    await page.goto("/de/app/preview");
+    await expect(page.locator("[data-paused-note]")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Mila Berg" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("aside[data-desktop-qr]")).toHaveCount(0);
   });
 });

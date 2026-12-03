@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { previewPage } from "@/features/previews/registry";
 
-import { creatorCardImage, OG_SIZE, ogImageAlt } from "./og-meta";
+import { creatorCardImage, kitCardImage, OG_SIZE, ogImageAlt } from "./og-meta";
 
 describe("the link preview card's text alternative (audit item 42)", () => {
   it("names the person and their line in each language, never just 'Linkyo'", () => {
@@ -29,6 +29,15 @@ describe("the link preview card's text alternative (audit item 42)", () => {
       ...OG_SIZE,
       type: "image/jpeg",
       alt: "Elijah Buchan, Founder of BUCHAN · Ghent",
+    });
+  });
+
+  it("names a media kit's card with the kit's own words (ADR 0095)", () => {
+    expect(kitCardImage("/u/mila/media-kit/opengraph-image", "Mila Aurel's media kit")).toEqual({
+      url: "/u/mila/media-kit/opengraph-image",
+      ...OG_SIZE,
+      type: "image/jpeg",
+      alt: "Mila Aurel's media kit",
     });
   });
 });

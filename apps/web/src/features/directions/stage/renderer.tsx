@@ -1,4 +1,5 @@
-import { isBlockActive, type Block, type BlockOf, type Page } from "@linkyo/blocks";
+import type { Block, BlockOf, Page } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, Ticket } from "lucide-react";
@@ -8,8 +9,10 @@ import type { ReactNode } from "react";
 import { CreatorLink } from "@/features/creator/link-button";
 import { themeStyle } from "@/features/creator/theme";
 
-import { CreatorFooter, MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
+import { CreatorFooter } from "../shared/creator-footer";
+import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { releaseStatus, type Say } from "../poster/release";
 
 const displayStyle = {
   fontWeight: "var(--creator-display-weight)",
@@ -22,10 +25,24 @@ const displayStyle = {
  * The creator's photo fills the screen, the name is set like a poster, the newest release and the
  * live status come first. On desktop the photo becomes an ambient, blurred backdrop.
  */
-export function StageRenderer({ page, theme, preview = false }: { page: Page; theme: ResolvedCreatorTheme; preview?: boolean }) {
+export function StageRenderer({
+  page,
+  theme,
+  preview = false,
+  now: nowProp,
+}: {
+  page: Page;
+  theme: ResolvedCreatorTheme;
+  preview?: boolean;
+  /** The instant the page is drawn for (ADR 0097); default: the current time. */
+  now?: Date | undefined;
+}) {
   const t = useTranslations("creator");
   const { profile } = page;
-  const blocks = page.blocks.filter((block) => isBlockActive(block));
+  // Taken once: the shows left out and the releases' words (ADR 0099) are read at the same instant.
+  const now = nowProp ?? new Date();
+  // Switched-on blocks inside their schedule, shows that have not ended (@linkyo/blocks/events).
+  const blocks = blocksShownNow(page.blocks, now);
   const socials = blocks.find((block): block is BlockOf<"socials"> => block.type === "socials");
   const isRtl = profile.locale === "ar";
   const hero = profile.hero ?? profile.avatar;
@@ -78,7 +95,7 @@ export function StageRenderer({ page, theme, preview = false }: { page: Page; th
           {blocks
             .filter((block) => block.type !== "socials")
             .map((block) => (
-              <StageBlock key={block.id} block={block} theme={theme} />
+              <StageBlock key={block.id} block={block} theme={theme} now={now} />
             ))}
         </main>
         <CreatorFooter />
@@ -102,10 +119,11 @@ function Eyebrow({ children }: { children: string }) {
   return <h2 className="pt-6 text-caption font-semibold tracking-wide text-creator-fg-muted uppercase">{children}</h2>;
 }
 
-function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTheme }) {
+function StageBlock({ block, theme, now }: { block: Block; theme: ResolvedCreatorTheme; now: Date }) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
+  const say: Say = (key, values) => t(key as never, values as never);
 
   switch (block.type) {
     case "live":
@@ -125,7 +143,9 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
         </a>
       ) : null;
 
-    case "music":
+    case "music": {
+      // Until release day the caption says when (ADR 0099), never "Out now".
+      const status = releaseStatus(block, now, locale, say);
       return (
         <article className="grid grid-cols-1 gap-4 pt-4">
           <div className="relative aspect-square overflow-hidden rounded-xl">
@@ -133,7 +153,7 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
           </div>
           <div className="grid gap-1">
             <p className="text-caption font-semibold tracking-wide text-creator-accent-text uppercase">
-              {t(`kind.${block.kind}`)} · {t("outNow")}
+              {t(`kind.${block.kind}`)} · {status ? status.text : t("outNow")}
             </p>
             <h2 className="font-creator-display text-h1 leading-none" style={displayStyle}>
               {block.title}
@@ -154,6 +174,7 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
           </ul>
         </article>
       );
+    }
 
     case "shorts":
       return (
@@ -186,10 +207,10 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
         <section aria-label={block.title} className="grid min-w-0 grid-cols-1 gap-3">
           {block.title ? <Eyebrow>{block.title}</Eyebrow> : null}
           <ol className="grid gap-2">
-            {block.items.map((event) => {
+            {block.items.map((event, index) => {
               const soldOut = event.status === "soldout";
               return (
-                <li key={event.date + event.city}>
+                <li key={String(index)}>
                   <EventRow
                     href={soldOut ? null : event.url}
                     className={cn(
@@ -321,8 +342,8 @@ function StageBlock({ block, theme }: { block: Block; theme: ResolvedCreatorThem
     case "gallery":
       return (
         <ul className="-mx-creator-gutter flex snap-x gap-2 overflow-x-auto px-creator-gutter">
-          {block.images.map((image) => (
-            <li key={image.src} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-lg">
+          {block.images.map((image, index) => (
+            <li key={`${String(index)}:${image.src}`} className="relative aspect-portrait w-3/5 shrink-0 snap-start overflow-hidden rounded-lg">
               <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.half} />
             </li>
           ))}

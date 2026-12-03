@@ -505,7 +505,9 @@ test.describe("dashboard structure", () => {
     test.skip(isMobile, "the preview column shows from 1200 px");
     await signedIn(page);
     await page.goto("/en/app/editor");
-    const preview = page.getByRole("complementary", { name: "Live preview" });
+    // drafts (ADR 0098): a new account leaves the welcome flow with manual publishing on, so the column is called
+    // "Preview of your changes" (app.preview.labelManual), not "Live preview".
+    const preview = page.getByRole("complementary", { name: en.app.preview.labelManual });
     const picture = preview.locator("[inert]");
     await expect(picture).toHaveCount(1);
     const box = await picture.boundingBox();

@@ -12,7 +12,12 @@ export interface SiteState {
   payments: boolean;
   /** Creator pages are counted (the demo's sample numbers, or real accounts with LINKYO_ANALYTICS=on). */
   statistics: boolean;
+  /** "Manuell veröffentlichen" ships (ADR 0098): always in the demo, with real accounts once NEXT_PUBLIC_MANUAL_PUBLISHING=1. */
+  publishing: boolean;
 }
+
+/** One switch of `SiteState`: what a help article may follow (`HelpArticle.requires`). */
+export type SiteStateKey = keyof SiteState;
 
 /** "now": it is there today. "launch": it comes when Linkyo starts selling (payments on). "planned": later. */
 export type When = "now" | "launch" | "planned";
@@ -43,7 +48,9 @@ export interface Plan {
  * is there today. Pro (ADR 0066: AI drafts; its own domain, selling and the e-mail list are planned)
  * and the page service come with the start while payments are off. The cookie-free statistics are a
  * Free line that is there today wherever pages are counted; where they are not, the line says it is
- * planned instead of claiming it.
+ * planned instead of claiming it. Manual publishing is a Free line the same way (ADR 0098, no plan
+ * gate): there today where the build has it, planned where not. Free's lines keep the program's order
+ * (PLAN I-13): templates, links, media, publishing, statistics, imprint.
  */
 export function pricingPlans(state: SiteState): Plan[] {
   const sold: "now" | "launch" = state.payments ? "now" : "launch";
@@ -55,6 +62,7 @@ export function pricingPlans(state: SiteState): Plan[] {
         { key: "pricing.free.lines.templates", when: "now" },
         { key: "pricing.free.lines.links", when: "now" },
         { key: "pricing.free.lines.media", when: "now" },
+        { key: "pricing.free.lines.publishing", when: state.publishing ? "now" : "planned" },
         { key: "pricing.free.lines.statistics", when: state.statistics ? "now" : "planned" },
         { key: "pricing.free.lines.imprint", when: "now" },
       ],

@@ -3,12 +3,12 @@
 What has to happen once, in order. Steps that need payment or accounts are the founder's; the rest
 can be done by Claude with an access token given through the secure form, never in a chat.
 
-## Where we are (2026-11-22)
+## Where we are (2026-12-03)
 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Done.** All eight migrations (below) were applied with the Management API on 2026-11-22. |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing` and `release_countdown` are local only: they wait for the founder's go-ahead, in the go-live order below. |
 | 4. Auth e-mails | **Blocked.** Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain**, which the founder has not chosen yet. |
 | 2. Keys into Vercel | **Not done, on purpose.** Connecting the project switches the live deployment from demo to real accounts; without working sign-in e-mails nobody could sign up. It waits for step 4. |
 | 5–6. First owner, deploy | Wait for step 2. |
@@ -59,9 +59,9 @@ declared under `tasks.build.env` in `turbo.json`: Turborepo's strict env mode ha
 variables declared there (and `NEXT_PUBLIC_*`). A new variable read at build time goes there too
 (`features/legal/build-env.test.ts` checks it).
 
-## 3. Schema — done
+## 3. Schema — partly done
 
-The migrations in `supabase/migrations/`, in order:
+The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 13; check before applying, below):
 
 1. `20261119100000_core.sql` (profiles, sites, history, `public_page`);
 2. `20261119100100_security.sql` (sign-ins, blocked IPs, retention, `pg_cron`);
@@ -70,13 +70,66 @@ The migrations in `supabase/migrations/`, in order:
 5. `20261123100000_public_pages.sql` (block filter for public pages, reserved names);
 6. `20261123100100_media.sql` (Storage buckets and policies, `storage_purge`);
 7. `20261123100200_billing.sql` (entitlements, orders, proposals, withdrawals, cancellations);
-8. `20261123100300_ai.sql` (AI settings, runs, budget, usage).
+8. `20261123100300_ai.sql` (AI settings, runs, budget, usage);
+9. `20261123100400_review_fixes.sql` (the legal notice only when complete, `has_pro`, `record_refund`);
+10. `20261123100500_team_fixes.sql` (team refunds, withdrawals, team uploads for an order);
+11. `20261124100000_reserved_portfolio.sql` (reserved names for the portfolio and the website's pages);
+12. `20261124100100_admin_money.sql` (team money only through Stripe, ADR 0073);
+13. `20261125100000_page_stats.sql` (cookie-free page statistics, ADR 0081);
+14. `20261128100000_reports.sql` (notice and action, ADR 0092) — local only;
+15. `20261201100000_media_kit.sql` (the media kit's privacy and moderation, ADR 0095) — local only;
+16. `20261203100000_past_events.sql` (what the daily refresh needs, ADR 0097: `event_day_end`,
+    `block_turns_between`, `pages_due_refresh`; three functions, no table, `public_page()` unchanged) — local only.
+    Rollback: drop the three functions;
+17. `20261204100000_manual_publishing.sql` (the published copy, `site_releases`, ADR 0098; it replaces
+    `pages_due_refresh` so the daily refresh reads the published copy) — local only;
+18. `20261205100000_release_countdown.sql` (a release's day turns for the daily refresh, ADR 0099: the new
+    `release_turns_between`, and `block_turns_between` replaced by past events' body plus one call of it; no table,
+    `public_page()` and `pages_due_refresh()` unchanged) — local only. It refuses to run without migration 16 or on a
+    server older than Postgres 16.
+    Rollback: create `block_turns_between` again as `20261203100000_past_events.sql` has it (same revoke), then
+    `drop function public.release_turns_between(jsonb, timestamptz, timestamptz);`.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
 (`POST /v1/projects/<ref>/database/query`, one file at a time; this is how they were applied). A
 migration that production has is never edited again: changes go into a new migration. Then
 `pnpm db:test` can run against a branch or staging copy.
+
+### Go-live order
+
+The hosted project gets the local-only migrations in name order, each only with the founder's go-ahead, through the
+Management API as before. The Management API does not record versions in `supabase_migrations.schema_migrations`, so
+each step starts and ends with a read-only check (`to_regclass`, `to_regprocedure`, `pg_proc.prosrc`). A step whose
+check fails stops the order.
+
+| Step | What | Read-only check (each must be `true`) |
+|---|---|---|
+| 0 | Confirm what the project has | one marker per applied migration, e.g. `select to_regclass('public.page_stats') is not null;` for `page_stats` |
+| 1 | `20261128100000_reports.sql` | `select to_regclass('public.moderation_decisions') is not null;` |
+| 2 | `20261201100000_media_kit.sql` | `select prosrc like '%{profile,mediaKit}%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
+| 3 | `20261203100000_past_events.sql` ([ADR 0097](DECISIONS/0097-past-events.md)) | `select to_regprocedure('public.pages_due_refresh(timestamptz,timestamptz,text)') is not null;` |
+| 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1, 2 and 3 | `select to_regclass('public.site_releases') is not null;`, `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` and the same for `'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure` |
+| 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
+| 6 | `20261205100000_release_countdown.sql` ([ADR 0099](DECISIONS/0099-release-countdown.md)); it refuses to run before step 3 or on a server older than Postgres 16 (its guard uses `pg_input_is_valid`), and it follows step 4 in name order | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regprocedure('public.release_turns_between(jsonb,timestamptz,timestamptz)') is not null;` and `select prosrc like '%release_turns_between(%' from pg_proc where oid = 'public.block_turns_between(jsonb,timestamptz,timestamptz)'::regprocedure;` |
+
+The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
+fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
+say "now" too early.
+
+**Rolling manual publishing back.** Never by unsetting the flag alone: `public_page()` serves a published copy whenever
+`public.site_releases` has a row for the account, flag or not. With the flag gone, those creators keep a frozen page
+for visitors and lose every control to publish or switch off (the route answers 409 `unavailable`). The order, each
+step with the founder's go-ahead:
+
+| Step | What | Read-only check |
+|---|---|---|
+| R1 | Vercel (Production): remove `NEXT_PUBLIC_MANUAL_PUBLISHING`, then redeploy. No account can switch on from then on | the switch is gone from Settings › Sichtbarkeit; `POST /api/account/publish` answers 409 `unavailable` |
+| R2 | At once after R1, through the Management API: `delete from public.site_releases;` Visitors see each working copy, changes that were still private included, within the one-minute cache window | `select count(*) = 0 from public.site_releases;` |
+
+The migration itself stays (its functions serve the working copy without a release). Turning the feature on again later
+is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
+used it on that device.
 
 ### Scheduled jobs (6)
 
@@ -111,6 +164,52 @@ unless `MAINTENANCE_SECRET` is set (server only, a long random value) and the re
 `Authorization: Bearer <MAINTENANCE_SECRET>`. Phase 1 has no scheduler for it: at go-live, add a
 daily Vercel Cron that calls it with the secret. Deleting an account removes its three folders at
 once and queues only what failed.
+
+### Daily refresh of creator pages (Vercel Cron)
+
+Past shows leave a creator page by themselves once their day is over everywhere on Earth, 36 hours
+after the date's UTC midnight ([ADR 0097](DECISIONS/0097-past-events.md)). The page applies the rule
+whenever it is rendered; a cached copy rendered before a show ended is served once more to the first
+visitor after it went stale. A daily job closes that gap:
+
+- **Route:** `/api/maintenance/refresh-pages` (GET for Vercel Cron, POST by hand). It drops the
+  cached example pages and `/directions` routes, then asks `pages_due_refresh(since, until, after)`
+  for the pages whose show ended or whose block schedule turned in the last 26 hours (1000 names at
+  a time, within 45 seconds) and drops one `/u/<name>` per page. Answer `200 { ok, pages, capped }`;
+  a database without the function answers 200 with `creators: "skipped"`.
+- **Schedule:** two daily entries on the same plain path in `apps/web/vercel.json` → `"crons": [{ "path":
+  "/api/maintenance/refresh-pages", "schedule": "1 12 * * *" }, { "path": "/api/maintenance/refresh-pages",
+  "schedule": "5 23 * * *" }]`:
+  - `1 12 * * *`, daily at 12:01 UTC, right after every show of the day before has ended (ADR 0097);
+  - `5 23 * * *`, daily at 23:05 UTC, the first run after midnight in Berlin in both seasons (00:05 in winter, 01:05
+    in summer), when a release's count turns ([ADR 0099](DECISIONS/0099-release-countdown.md)). Hobby promises only
+    the hour, so it may run anywhere from 23:00 to 23:59 UTC; that is never before midnight in Berlin (23:00 UTC is
+    already midnight in winter, 22:00 UTC in summer). A 22:xx UTC time would run before it in winter.
+
+  The path takes no query (`vercel-crons.test.ts` refuses one); entries are told apart by path and schedule. Only
+  production deployments run crons; previews never do.
+- **Secret:** `CRON_SECRET` in the Vercel project (Production; server only, a long random value, it
+  may equal `MAINTENANCE_SECRET`). Vercel Cron sends it as `Authorization: Bearer <CRON_SECRET>`; a
+  manual call may use either secret. Without `CRON_SECRET` the scheduled Vercel call answers 404
+  and the daily refresh does not run; a manual call with `MAINTENANCE_SECRET` still works. Pages
+  stay correct after their next re-render (60 s on `/u`) either way. Nothing in this repository
+  sets it on Vercel.
+- **The Hobby cron rule:** the Vercel plan is treated as **Hobby** until the founder confirms Pro
+  (`PLAN = "hobby"` in `apps/web/src/lib/server/vercel-crons.test.ts`). On Hobby every `crons`
+  entry must run at most once a day, or Vercel fails the whole **deployment**, not only the job;
+  Hobby may also run a daily job at any minute of its hour. The test keeps every entry daily at
+  most, on a GET route that accepts `CRON_SECRET`. Anything more frequent goes through pg_cron, or
+  waits for Pro.
+- **Needs:** migration 16 (`20261203100000_past_events.sql`) on the hosted project, else the
+  creator part is skipped and only examples and `/directions` refresh.
+- **Manual publishing:** migration 17 (`20261204100000_manual_publishing.sql`) replaces
+  `pages_due_refresh` so it reads what visitors see: the published copy while an account has one
+  ([ADR 0098](DECISIONS/0098-manual-publishing.md)). A show that only the private working copy holds
+  never makes a page due; publishing drops the page's cache by itself.
+- **Release countdown:** migration 18 (`20261205100000_release_countdown.sql`) makes `pages_due_refresh` also list
+  pages with a music block whose words change at a Berlin midnight in the window (99 days before its release date to
+  the day after). Without it, such a page is still correct after its next re-render; a quiet one may show its previous
+  count once, to its first visitor after midnight.
 
 ### Other settings
 

@@ -1,4 +1,5 @@
-import { helpHref, type HelpSlug } from "@/features/help/articles";
+import { articleListed, HELP_ARTICLES, helpHref, type HelpSlug, type HelpSwitches } from "@/features/help/articles";
+import { manualPublishingEnabled } from "@/lib/flags";
 
 /*
  * The dashboard's places, in one table: the name each screen shows in the bars, the tab it belongs
@@ -26,10 +27,13 @@ export const WORK_HREF = "/app/work";
 /** The invite program's screen. Code, data and URLs say "referral"; only the copy says "invite". */
 export const INVITE_HREF = "/app/invite";
 
-/** A place in the wide-screen rail: the four tabs, Invite and Settings. */
-export type SectionKey = TabKey | "invite" | "settings";
+/** The media kit's editor (ADR 0095): a place of its own in the rail, a pushed screen on phones. */
+export const MEDIA_KIT_HREF = "/app/media-kit";
 
-export const SECTION_HREF: Record<SectionKey, string> = { ...TAB_HREF, invite: INVITE_HREF, settings: SETTINGS_HREF };
+/** A place in the wide-screen rail: the four tabs, the media kit, Invite and Settings. */
+export type SectionKey = TabKey | "mediaKit" | "invite" | "settings";
+
+export const SECTION_HREF: Record<SectionKey, string> = { ...TAB_HREF, mediaKit: MEDIA_KIT_HREF, invite: INVITE_HREF, settings: SETTINGS_HREF };
 
 /** A message key under `app`. */
 export type RouteTitle =
@@ -38,6 +42,7 @@ export type RouteTitle =
   | "nav.design"
   | "nav.analytics"
   | "nav.work"
+  | "nav.mediaKit"
   | "nav.settings"
   | "settings.panes.account"
   | "settings.panes.address"
@@ -74,6 +79,9 @@ const ROUTES: Record<string, RouteInfo> = {
   // Phones reach Invite from a Settings row (always there), so back leads to Settings, like the
   // legal notice opened from Home. Wide screens reach it from the rail and show no back link.
   "/app/invite": { title: "invite.title", tab: null, parent: SETTINGS_HREF, section: "invite" },
+  // Pushed over the tab it was opened from (Home's row, Settings › Your page, ⌘K), as Settings is: back
+  // leads to that tab even when it came from Settings (ADR 0095, accepted). Wide screens: its own rail place.
+  "/app/media-kit": { title: "nav.mediaKit", tab: null, parent: "origin", section: "mediaKit" },
 };
 
 /** Session storage: the last dashboard path ("Fertig" on the own page returns there). */
@@ -113,11 +121,11 @@ export function markedTab(pathname: string, pendingTab?: TabKey | null): TabKey 
  * "dashboard on laptops" decision): only places with four or more parts, or with parts that are
  * pages of their own (Settings). Home, Page (with Arbeiten) and Design have two or three parts and
  * use the width for their content instead; Design keeps its own tabs in its card. Stats lists its
- * parts only while there are numbers to show (`counted`).
+ * parts only while there are numbers to show (`counted`). The media kit has more parts than any of them.
  */
 export function hasSectionPanel(section: SectionKey, counted: boolean): boolean {
   if (section === "analytics") return counted;
-  return section === "invite" || section === "settings";
+  return section === "mediaKit" || section === "invite" || section === "settings";
 }
 
 /**
@@ -138,6 +146,7 @@ const GROWN_PATHS: ReadonlySet<string> = new Set([
   "/app/settings/address",
   "/app/settings/legal",
   "/app/settings/visibility",
+  "/app/media-kit",
 ]);
 
 export const isGrownPath = (pathname: string): boolean => GROWN_PATHS.has(pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname);
@@ -171,6 +180,15 @@ export const NAV_ANCHORS = {
   inviteRewards: "invite-rewards",
   invitePeople: "invite-people",
   inviteRules: "invite-rules",
+  // The media kit's editor (ADR 0095). `kit-*`: never the kit renderer's own `mk-*` / `mkp-*` ids.
+  kitStatus: "kit-status",
+  kitIntro: "kit-intro",
+  kitReach: "kit-reach",
+  kitAudience: "kit-audience",
+  kitCollabs: "kit-collabs",
+  kitWork: "kit-work",
+  kitOffer: "kit-offer",
+  kitContact: "kit-contact",
 } as const;
 
 /** The Settings panes in the order the section panel and the palette list them. */
@@ -189,8 +207,20 @@ const HELP_FOR: Readonly<Record<string, HelpSlug>> = {
   "/app/settings/account": "konto-loeschen",
 };
 
-export function helpFor(pathname: string): HelpSlug | undefined {
-  return HELP_FOR[pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname];
+/**
+ * The switches the dashboard's help links follow (`HelpArticle.requires`), as the browser can read them:
+ * build flags, never a server variable. An article whose switch is missing here is never linked from
+ * the dashboard; a feature whose article follows a switch adds that switch here.
+ */
+export const HELP_SWITCHES: HelpSwitches = {
+  // Manual publishing (ADR 0098): a build flag, so the browser knows it.
+  publishing: manualPublishingEnabled,
+};
+
+export function helpFor(pathname: string, switches: HelpSwitches = HELP_SWITCHES): HelpSlug | undefined {
+  const slug = HELP_FOR[pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname];
+  const article = HELP_ARTICLES.find((entry) => entry.slug === slug);
+  return article && articleListed(article, switches) ? article.slug : undefined;
 }
 
 /**

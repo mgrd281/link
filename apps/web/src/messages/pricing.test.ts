@@ -41,12 +41,12 @@ const plain = (locale: Locale) => {
   return ({ key, values }: MessageRef) => t.markup(key, { ...values, bdi: (chunks: string) => chunks });
 };
 
-const STATES: SiteState[] = [
-  { payments: false, statistics: true },
-  { payments: false, statistics: false },
-  { payments: true, statistics: true },
-  { payments: true, statistics: false },
-];
+/** Every combination of the build's switches. */
+const STATES: SiteState[] = [false, true].flatMap((payments) =>
+  [true, false].flatMap((statistics) => [true, false].map((publishing) => ({ payments, statistics, publishing }))),
+);
+/** A build with everything Free names: pages counted, manual publishing on. */
+const FULL = { statistics: true, publishing: true } as const;
 
 /** Every sentence the home page's pricing, FAQ and trust card show in a state. */
 function sentences(locale: Locale, state: SiteState): string[] {
@@ -58,7 +58,7 @@ function sentences(locale: Locale, state: SiteState): string[] {
 
 describe("the pricing comparison", () => {
   it("keeps now apart from the start: Free now, Pro and the page service with the start while payments are off", () => {
-    const plans = pricingPlans({ payments: false, statistics: true });
+    const plans = pricingPlans({ payments: false, ...FULL });
     expect(plans.map((plan) => [plan.id, plan.when])).toEqual([
       ["free", "now"],
       ["pro", "launch"],
@@ -73,18 +73,30 @@ describe("the pricing comparison", () => {
   });
 
   it("sells Pro and the page service now once payments are on", () => {
-    const plans = pricingPlans({ payments: true, statistics: true });
+    const plans = pricingPlans({ payments: true, ...FULL });
     expect(plans.map((plan) => plan.when)).toEqual(["now", "now", "now"]);
   });
 
   it("lists the cookie-free statistics as there today where pages are counted, and as planned where not", () => {
-    const line = (statistics: boolean) => pricingPlans({ payments: false, statistics })[0]?.lines.find((entry) => entry.key.endsWith(".statistics"))?.when;
+    const line = (statistics: boolean) => pricingPlans({ payments: false, statistics, publishing: true })[0]?.lines.find((entry) => entry.key.endsWith(".statistics"))?.when;
     expect(line(true)).toBe("now");
     expect(line(false)).toBe("planned");
   });
 
+  it("lists manual publishing on Free as there today where the build has it, and as planned where not (ADR 0098)", () => {
+    const free = (publishing: boolean) => pricingPlans({ payments: false, statistics: true, publishing })[0]?.lines ?? [];
+    expect(free(true).find((entry) => entry.key === "pricing.free.lines.publishing")?.when).toBe("now");
+    expect(free(false).find((entry) => entry.key === "pricing.free.lines.publishing")?.when).toBe("planned");
+    // Free's lines in the program's order (PLAN I-13): publishing right after media, before the statistics.
+    for (const publishing of [true, false]) {
+      expect(free(publishing).map((entry) => entry.key.split(".").at(-1))).toEqual(["templates", "links", "media", "publishing", "statistics", "imprint"]);
+    }
+    // It is Free in every state: never a Pro line, never sold.
+    for (const state of STATES) expect(pricingPlans(state).slice(1).flatMap((plan) => plan.lines.map((entry) => entry.key))).not.toContain("pricing.free.lines.publishing");
+  });
+
   it("asks different questions before and after the start, and never promises Pro's checkout before it", () => {
-    const keys = (payments: boolean) => billingQuestions({ payments, statistics: true }, "de").map(({ q }) => q.key.split(".")[3]);
+    const keys = (payments: boolean) => billingQuestions({ payments, ...FULL }, "de").map(({ q }) => q.key.split(".")[3]);
     expect(keys(false)).toEqual(["card", "when", "cancel", "service"]);
     expect(keys(true)).toEqual(["card", "pay", "cancel", "ends", "service"]);
   });
@@ -111,7 +123,7 @@ describe("pricing messages", () => {
           expect(sentence).not.toMatch(/[{}<>]/);
         }
       }
-      const before = billingQuestions({ payments: false, statistics: true }, locale).map(({ a }) => plain(locale)(a)).join(" ");
+      const before = billingQuestions({ payments: false, ...FULL }, locale).map(({ a }) => plain(locale)(a)).join(" ");
       expect(before).toContain(String(pricingValues(locale).price));
       expect(before).toContain(String(pricingValues(locale).start));
     });
@@ -143,7 +155,7 @@ describe("pricing messages", () => {
   for (const locale of LOCALES) {
     it(`${locale}: the answers name VAT as the price configuration shows it (VAT_MODE), never otherwise`, () => {
       const answers = (vat: string) =>
-        [false, true].flatMap((payments) => billingQuestions({ payments, statistics: true }, locale).map(({ a }) => plain(locale)({ key: a.key, values: { ...a.values, vat } }))).join(" ");
+        [false, true].flatMap((payments) => billingQuestions({ payments, ...FULL }, locale).map(({ a }) => plain(locale)({ key: a.key, values: { ...a.values, vat } }))).join(" ");
       expect(answers("standard19")).toMatch(VAT_WORDS[locale]);
       expect(answers("kleinunternehmer")).not.toMatch(VAT_WORDS[locale]);
       expect(pricingValues(locale).vat).toBe(VAT_MODE);

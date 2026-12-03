@@ -1,9 +1,11 @@
 import type { Block, Page } from "@linkyo/blocks";
 import { describe, expect, it } from "vitest";
 
+import type { Release } from "@/features/account/types";
 import { initialEditorState } from "@/features/directions/editor/state";
+import { discardDoc } from "@/features/publishing/release";
 
-import { siteReducer, type SiteDoc } from "./site-context";
+import { siteReducer, withSettings, type SiteDoc } from "./site-context";
 
 // Provenance on the owner's own edits: an AI block that is changed becomes "ai-edited"; the profile's
 // list of AI texts stays as it is when the owner edits them (only a new applied draft replaces it).
@@ -97,5 +99,148 @@ describe("siteReducer and the page's visibility", () => {
   it("comes from the server as it is when the store replaced the page (reset)", () => {
     const state = initialEditorState(withVisibility(paused));
     expect(siteReducer(state, { type: "reset", doc: withVisibility() }).present.profile.visibility).toBeUndefined();
+  });
+
+  // ADR 0101: the QR code on computers is switched off in Settings › Sichtbarkeit, never by the AI or a file.
+  it("keeps the desktop QR code switched off when a draft, a proposal or an imported page replaces the page", () => {
+    const off = { desktopQr: false };
+    const state = initialEditorState(withVisibility(off));
+    // An AI draft or a proposal carries no visibility (the AI never writes it): the page keeps its own.
+    const draft: SiteDoc = { ...doc([link("ai-1", "ai")]), profile: { ...profile, displayName: "Neu" } };
+    expect(siteReducer(state, { type: "replace", doc: draft }).present.profile.visibility).toEqual(off);
+    // Prepared for its Undo (withSettings), the draft takes the page's very settings and is applied as it is.
+    const applied = withSettings(draft, state.present.profile);
+    expect(applied.profile.visibility).toBe(state.present.profile.visibility);
+    expect(siteReducer(state, { type: "replace", doc: applied }).present).toBe(applied);
+    // An imported file never switches it back on: not with the code shown, not without settings, not with its kit.
+    expect(siteReducer(state, { type: "replace", doc: withVisibility({ desktopQr: true }) }).present.profile.visibility).toEqual(off);
+    expect(siteReducer(state, { type: "replace", doc: withVisibility(), kit: "incoming" }).present.profile.visibility).toEqual(off);
+    // Nor does a file switch it off on a page that shows the code.
+    const shown = initialEditorState(withVisibility({ search: false }));
+    expect(siteReducer(shown, { type: "replace", doc: withVisibility(off) }).present.profile.visibility).toEqual({ search: false });
+  });
+
+  it("switches the desktop QR code off like any other setting, as one undoable step", () => {
+    const state = initialEditorState(withVisibility(paused));
+    const off = siteReducer(state, { type: "profile", patch: { visibility: { ...paused, desktopQr: false } } });
+    expect(off.present.profile.visibility).toEqual({ ...paused, desktopQr: false });
+    expect(siteReducer(off, { type: "undo" }).present.profile.visibility).toEqual(paused);
+  });
+});
+
+// ADR 0095: the media kit holds the creator's own figures and its switch; only an imported file brings one.
+describe("siteReducer and the media kit", () => {
+  const kit: NonNullable<Page["profile"]["mediaKit"]> = { on: true, reachAsOf: "2026-11-29", reach: [{ id: "ig", platform: "instagram", handle: "@lio", metric: "followers", value: 12_000 }] };
+  const withKit = (mediaKit?: Page["profile"]["mediaKit"], visibility?: Page["profile"]["visibility"]): SiteDoc => ({
+    ...doc([link("a")]),
+    profile: { ...profile, ...(visibility ? { visibility } : {}), ...(mediaKit ? { mediaKit } : {}) },
+  });
+
+  it("is kept when an AI draft or a proposal replaces the page, whatever it brought", () => {
+    const state = initialEditorState(withKit(kit));
+    const draft: SiteDoc = { ...doc([link("ai-1", "ai")]), profile: { ...profile, displayName: "Neu" } };
+    expect(siteReducer(state, { type: "replace", doc: draft }).present.profile.mediaKit).toBe(kit);
+    const other = withKit({ on: true, reach: [] });
+    expect(siteReducer(state, { type: "replace", doc: other }).present.profile.mediaKit).toBe(kit);
+    // A page without a kit gets none from a draft.
+    expect(siteReducer(initialEditorState(withKit()), { type: "replace", doc: other }).present.profile).not.toHaveProperty("mediaKit");
+  });
+
+  it("comes from the document when an import says so (`kit: \"incoming\"`), the visibility still the page's own", () => {
+    const paused = { paused: true };
+    const state = initialEditorState(withKit(kit, paused));
+    const incoming = { reach: [{ id: "tt", platform: "tiktok" as const, handle: "@lio", metric: "followers" as const, value: 3_000 }] };
+    const next = siteReducer(state, { type: "replace", doc: withKit(incoming, { paused: false }), kit: "incoming" });
+    expect(next.present.profile.mediaKit).toBe(incoming);
+    expect(next.present.profile.visibility).toBe(paused);
+    // A file without a kit, taken as it is, leaves the page without one.
+    expect(siteReducer(state, { type: "replace", doc: withKit(undefined, paused), kit: "incoming" }).present.profile).not.toHaveProperty("mediaKit");
+    // One step: undo brings the kit back.
+    expect(siteReducer(next, { type: "undo" }).present.profile.mediaKit).toBe(kit);
+  });
+
+  it("takes a document that already carries the page's settings as it is (an import's Undo compares it)", () => {
+    const paused = { paused: true };
+    const state = initialEditorState(withKit(kit, paused));
+    const same = withKit(kit, paused);
+    expect(siteReducer(state, { type: "replace", doc: same }).present).toBe(same);
+    const imported = withKit({ reach: [] }, paused);
+    expect(siteReducer(state, { type: "replace", doc: imported, kit: "incoming" }).present).toBe(imported);
+  });
+
+  it("lets an applied AI draft or proposal be found again for its Undo: prepared with the page's settings, it is taken as it is", () => {
+    const paused = { paused: true };
+    const state = initialEditorState(withKit(kit, paused));
+    const draft: SiteDoc = { ...doc([link("ai-1", "ai")]), profile: { ...profile, displayName: "Neu" } };
+    // As the AI and proposal screens built it before: without the page's settings the page takes a copy, so
+    // `latest() === applied` (the toast's Undo) never held for a page with a kit.
+    expect(siteReducer(state, { type: "replace", doc: draft }).present).not.toBe(draft);
+    const applied = withSettings(draft, state.present.profile);
+    expect(applied.profile).toMatchObject({ displayName: "Neu", mediaKit: kit, visibility: paused });
+    const next = siteReducer(state, { type: "replace", doc: applied });
+    expect(next.present).toBe(applied);
+    expect(siteReducer(next, { type: "undo" }).present).toBe(state.present);
+    // A page without settings takes the draft itself, as before.
+    expect(withSettings(draft, initialEditorState(withKit()).present.profile)).toBe(draft);
+  });
+
+  it("is changed like any profile field, as one undoable step", () => {
+    const state = initialEditorState(withKit());
+    const next = siteReducer(state, { type: "profile", patch: { mediaKit: kit } });
+    expect(next.present.profile.mediaKit).toBe(kit);
+    expect(siteReducer(next, { type: "undo" }).present.profile.mediaKit).toBeUndefined();
+  });
+});
+
+// ADR 0098: "Änderungen verwerfen" is a client-side `replace` of the working copy with what visitors see.
+describe("siteReducer and a discard of unpublished changes", () => {
+  type LiveBlock = Extract<Block, { type: "live" }>;
+  type LinkBlock = Extract<Block, { type: "link" }>;
+  const live = (patch: Partial<LiveBlock>): LiveBlock => ({ id: "live", type: "live", platform: "twitch", channel: "lio", url: "https://www.twitch.tv/lio", isLive: false, visible: true, highlight: false, ...patch });
+  const kit: NonNullable<Page["profile"]["mediaKit"]> = { on: true, reach: [] };
+  const visibility = { paused: true, title: "Lio Vance – DJ" };
+  // What visitors see: the profile as published, three blocks in the published order and an older look.
+  const release: Release = {
+    page: { profile: { ...profile, bio: "Veröffentlicht." }, blocks: [link("a"), live({ title: "Freitag" }), link("b")] },
+    theme: { template: "daylight" },
+    publishedAt: "2026-12-01T09:00:00.000Z",
+  };
+  // The working copy since: a new bio and a new block, "a" retitled and switched off, the live block on air with a new
+  // title, a new look, and the page's own settings.
+  const working: SiteDoc = {
+    profile: { ...profile, bio: "Noch privat.", visibility, mediaKit: kit },
+    blocks: [{ ...(link("a") as LinkBlock), title: "Neu", visible: false }, live({ title: "Samstag", isLive: true, viewers: 40 }), link("b"), link("c")],
+    sizes: {},
+    theme: { template: "nocturne" },
+  };
+
+  it("goes back to the published content and look in one undo step", () => {
+    const state = initialEditorState(working);
+    const doc = withSettings(discardDoc({ release }, working), working.profile);
+    const next = siteReducer(state, { type: "replace", doc });
+    // The page takes this very object, so the toast's Undo (`latest() === doc`) finds it.
+    expect(next.present).toBe(doc);
+    expect(next.present.profile.bio).toBe("Veröffentlicht.");
+    expect(next.present.blocks.map((block) => block.id)).toEqual(["a", "live", "b"]);
+    expect(next.present.blocks[0]).toMatchObject({ title: "Link a" });
+    expect(next.present.blocks[1]).toMatchObject({ title: "Freitag" });
+    expect(next.present.theme).toEqual({ template: "daylight" });
+    expect(next.past).toHaveLength(1);
+    expect(next.future).toEqual([]);
+    expect(siteReducer(next, { type: "undo" }).present).toBe(working);
+  });
+
+  it("keeps the page's settings, the live status and the hides, which already apply without a publish", () => {
+    const next = siteReducer(initialEditorState(working), { type: "replace", doc: discardDoc({ release }, working) });
+    expect(next.present.profile.visibility).toBe(visibility);
+    expect(next.present.profile.mediaKit).toBe(kit);
+    expect(next.present.blocks[1]).toMatchObject({ isLive: true, viewers: 40 });
+    // Hide wins: the block switched off since stays off; going back never shows it again.
+    expect(next.present.blocks[0]).toMatchObject({ visible: false });
+    expect(next.present.blocks[2]).toMatchObject({ visible: true });
+  });
+
+  it("changes nothing without a published copy (manual publishing is off)", () => {
+    expect(discardDoc({}, working)).toBe(working);
   });
 });

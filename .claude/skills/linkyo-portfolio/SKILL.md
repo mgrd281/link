@@ -35,6 +35,12 @@ templates: Leuchttisch, Grundriss, Logbuch).
   its first link, then the repository, else nothing (`projectTarget`).
 - **Addresses never move.** Slugs are made by code (`slugFor`), unique, never reserved; renaming keeps the old
   slug in `was` and the route redirects. Example projects choose their slug by hand (`h.project(..., { slug })`).
+- **Reserved project addresses** (`RESERVED_PROJECT_SLUGS`, `rules.ts`): the documents (`cv`, `letter`,
+  `application`, ADR 0089) and the media kit's `media-kit` with the six words people type for it (`MEDIA_KIT_ALIASES`:
+  kit, mediakit, press-kit, presskit, presse, pressemappe; ADR 0095). The schema refuses a project there, `slugProblem`
+  says why in the editor, and `creatorRedirect` sends `/<name>/<word>` to `/<name>/media-kit` (308, any case). A new
+  second part of a creator address (`isSecondPart`, `lib/creator-path.ts`) needs its words reserved here and the live
+  query of ADR 0089/0095 run before release.
 - **Every card has a cover, never a placeholder** (`coverMode`: picture, else first figure, else title). A title
   cover is a project with no cover, no pictures and no results.
 - **Confidential means no stored client name** (schema refuses `confidential` with a `client`).
@@ -69,6 +75,9 @@ templates: Leuchttisch, Grundriss, Logbuch).
    (`features/app/project-runs.ts` derives its type from it). Owner-settable values go into `PROJECTS_STYLES`.
 4. Table tests for any arithmetic (justified rows, year groups), the picker card (`template-picker.tsx`) and the
    gallery card face (`examples/gallery-card.tsx`, which receives `theme.layout.hero`).
+   A `canvas`, `headings` or `desktop` value also decides where the desktop QR box stands (ADR 0101): place it in
+   `desktopQrFit` (`features/creator/desktop-qr.ts`) and in the rows of `features/creator/desktop-qr.test.ts`, and keep
+   the top inline-end gutter free (linkyo-poster-template, "The compact bar").
 
 ## Add a section block (a new kind of portfolio section)
 
@@ -97,6 +106,9 @@ collector (`examples/catalog.test.ts`, `urls()`: it fails on an address it does 
 8. **Baseline:** every existing template stays byte-equal (`BASELINE_SET=s2` or newer, see linkyo-qa-release);
    name every intended difference.
 9. **An example person** per template (below), in the gallery's `portfolio` category.
+10. **Desktop QR:** a row in `TEMPLATE_FITS` (`features/creator/desktop-qr.test.ts`; the test fails without one): a
+    template on the wide canvas is `work`, one that fills the window (`canvas: "full"`, signposts) `full`; its project
+    pages are `work` anyway (ADR 0101). It keeps the top inline-end gutter free.
 
 ## Add an example person (portfolio)
 

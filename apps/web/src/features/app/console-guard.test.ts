@@ -9,7 +9,9 @@
  *    violet or warm grey inside the console.
  * 4. No data-theme under features/app: a light subtree would bring the teal roles back.
  * 5. The creator page renderer never uses the app roles the console changes, so the live preview keeps
- *    the creator's own colours.
+ *    the creator's own colours. The media kit's renderer (features/media-kit, ADR 0095) is part of it.
+ * 6. The media kit's renderer takes no Linkyo components from @linkyo/ui, only `cn` and `Icon`: it is
+ *    drawn in the creator's look with creator classes, in the public kit and in the dashboard's aside.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -32,7 +34,8 @@ const PALETTE_ALLOWED: Record<string, readonly string[]> = {
 };
 
 /** Rule 5: the files the creator page renderer is made of. */
-const RENDERER_DIRS = ["features/directions/poster", "features/directions/shared"];
+const MEDIA_KIT = "features/media-kit";
+const RENDERER_DIRS = ["features/directions/poster", "features/directions/shared", MEDIA_KIT];
 const RENDERER_EXCEPTIONS = new Set([
   // Dashboard chrome around the renderer, not part of the page.
   "features/directions/poster/template-picker.tsx",
@@ -43,6 +46,8 @@ const RENDERER_EXCEPTIONS = new Set([
   "features/directions/shared/dock-island.tsx",
 ]);
 const RENDERER_FORBIDDEN = ["bg-primary", "text-link", "bg-selected", "bg-tinted", "bg-canvas-muted"];
+/** Rule 6: what the media kit's renderer may take from @linkyo/ui (helpers, no components). */
+const MEDIA_KIT_UI = new Set(["cn", "Icon"]);
 
 // ---------------------------------------------------------------------------------------------
 // Reading the code
@@ -199,6 +204,19 @@ function rendererAppRoles(source: Source): string[] {
   return found;
 }
 
+function uiComponents(source: Source): string[] {
+  const found: string[] = [];
+  walk(source.ast, (node) => {
+    if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier) || node.moduleSpecifier.text !== "@linkyo/ui") return;
+    const bindings = node.importClause?.namedBindings;
+    const names = bindings && ts.isNamedImports(bindings) ? bindings.elements.map((element) => (element.propertyName ?? element.name).text) : ["*"];
+    for (const name of names) {
+      if (!MEDIA_KIT_UI.has(name)) found.push(`${source.file}:${lineOf(source, node)}  "${name}" from @linkyo/ui: the media kit is drawn with creator classes (cn and Icon only)`);
+    }
+  });
+  return found;
+}
+
 // ---------------------------------------------------------------------------------------------
 
 describe("the guards themselves catch what they guard", () => {
@@ -229,6 +247,14 @@ describe("the guards themselves catch what they guard", () => {
     expect(themeOverrides(sample)).toHaveLength(2);
     expect(rendererAppRoles(sample).map((line) => /"([^"]+)"/.exec(line)?.[1])).toEqual(["text-link", "bg-tinted", "bg-primary-hover", "text-link-hover"]);
   });
+
+  it("flags a Linkyo component in the media kit's renderer, and not its helpers", () => {
+    const kit = parse(
+      `${MEDIA_KIT}/sample.tsx`,
+      ['import { Button, cn, Icon, Switch as Toggle } from "@linkyo/ui";', 'import * as ui from "@linkyo/ui";', 'import { cx } from "../directions/shared/cx";'].join("\n"),
+    );
+    expect(uiComponents(kit).map((line) => /"([^"]+)"/.exec(line)?.[1])).toEqual(["Button", "Switch", "*"]);
+  });
 });
 
 describe("console guard (ADR 0062)", () => {
@@ -237,9 +263,22 @@ describe("console guard (ADR 0062)", () => {
   const renderer = RENDERER_DIRS.flatMap((dir) => sources(dir, false)).filter((source) => !RENDERER_EXCEPTIONS.has(source.file));
 
   it("scans the dashboard and the page renderer", () => {
-    expect(app.map((source) => source.file)).toEqual(expect.arrayContaining(["features/app/shell.tsx", "features/app/home/link-card.tsx"]));
+    expect(app.map((source) => source.file)).toEqual(
+      expect.arrayContaining([
+        "features/app/shell.tsx",
+        "features/app/home/link-card.tsx",
+        // Manual publishing's controls and sheet (ADR 0098).
+        "features/app/publishing/manual-switch.tsx",
+        "features/app/publishing/preview-strip.tsx",
+        "features/app/publishing/publish-button.tsx",
+        "features/app/publishing/publish-panel.tsx",
+        "features/app/publishing/publish-sheet.tsx",
+        "features/app/publishing/publishing-context.tsx",
+        "features/app/publishing/publishing-intro.tsx",
+      ]),
+    );
     expect(ai.map((source) => source.file)).toEqual(expect.arrayContaining(["features/ai/run-view.tsx", "features/ai/build-screen.tsx"]));
-    expect(renderer.map((source) => source.file)).toEqual(expect.arrayContaining(["features/directions/poster/renderer.tsx", "features/directions/shared/creator-kit.tsx"]));
+    expect(renderer.map((source) => source.file)).toEqual(expect.arrayContaining(["features/directions/poster/renderer.tsx", "features/directions/shared/creator-kit.tsx", "features/directions/shared/creator-footer.tsx", `${MEDIA_KIT}/view.ts`]));
     // The allowances are still needed (otherwise drop them).
     for (const [file, allowed] of Object.entries(PALETTE_ALLOWED)) {
       const source = app.find((candidate) => candidate.file === file);
@@ -266,5 +305,9 @@ describe("console guard (ADR 0062)", () => {
 
   it("5. the page renderer uses none of the app roles the console changes", () => {
     expect(renderer.flatMap(rendererAppRoles)).toEqual([]);
+  });
+
+  it("6. the media kit's renderer takes only cn and Icon from @linkyo/ui", () => {
+    expect(renderer.filter((source) => source.file.startsWith(`${MEDIA_KIT}/`)).flatMap(uiComponents)).toEqual([]);
   });
 });

@@ -1,12 +1,17 @@
+import { hasImage } from "@linkyo/blocks/rules";
 import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
+import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
+import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { loadPublicPage } from "@/features/creator/public-page";
 import { findProject, isAiProject, ProjectPage } from "@/features/directions/poster/project-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
+import { kitFooterLink } from "@/features/media-kit/entry";
+import { desktopQrUrl } from "@/lib/desktop-qr-url";
 import { projectUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
 
@@ -80,6 +85,8 @@ export default async function CreatorProjectRoute({ params }: Props) {
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.theme, { rtlScript: locale === "ar" });
   const site = siteUrl().origin;
+  // The page's media kit, as in the page's own footer (ADR 0095).
+  const kit = await kitFooterLink({ page, base: `/${username}`, locale });
   return (
     <>
       <style>{`html,body{background-color:${theme.palette.bg}}`}</style>
@@ -97,8 +104,20 @@ export default async function CreatorProjectRoute({ params }: Props) {
           address: projectUrl(username, lookup.project.slug),
           imprint: hasCreatorLegal(found.legal) ? `/${username}#imprint` : undefined,
           from: username,
+          kit,
         })}
       />
+      {/* On computers, a QR code of this project's page (ADR 0101), right after it: at its end, beside the wide
+          canvas from 2xl. It holds this project's address, so a scan lands here, counted as "QR code". */}
+      {desktopQrShown(page.profile) ? (
+        <DesktopQrBox
+          url={desktopQrUrl(site, page.profile.username, lookup.project.slug)}
+          config={found.theme}
+          theme={theme}
+          locale={locale}
+          fit={desktopQrFit(theme.layout, { photo: hasImage(page.profile.hero ?? page.profile.avatar), project: true })}
+        />
+      ) : null}
     </>
   );
 }

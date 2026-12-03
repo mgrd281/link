@@ -1,4 +1,5 @@
-import { isBlockActive, type Block, type BlockOf, type Page } from "@linkyo/blocks";
+import type { Block, BlockOf, Page } from "@linkyo/blocks";
+import { blocksShownNow } from "@linkyo/blocks/events";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, MapPin, Radio } from "lucide-react";
@@ -7,16 +8,32 @@ import { useLocale, useTranslations } from "next-intl";
 import { CreatorLink } from "@/features/creator/link-button";
 import { themeStyle } from "@/features/creator/theme";
 
-import { CreatorFooter, MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
+import { CreatorFooter } from "../shared/creator-footer";
+import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { releaseStatus, type Say } from "../poster/release";
 
 /**
  * Direction A — "Gallery": quiet, editorial, typographic.
  * A magazine page for one person: big display name, calm cards, generous whitespace.
  */
-export function GalleryRenderer({ page, theme, preview = false }: { page: Page; theme: ResolvedCreatorTheme; preview?: boolean }) {
+export function GalleryRenderer({
+  page,
+  theme,
+  preview = false,
+  now: nowProp,
+}: {
+  page: Page;
+  theme: ResolvedCreatorTheme;
+  preview?: boolean;
+  /** The instant the page is drawn for (ADR 0097); default: the current time. */
+  now?: Date | undefined;
+}) {
   const { profile } = page;
-  const blocks = page.blocks.filter((block) => isBlockActive(block));
+  // Taken once: the shows left out and the releases' words (ADR 0099) are read at the same instant.
+  const now = nowProp ?? new Date();
+  // Switched-on blocks inside their schedule, shows that have not ended (@linkyo/blocks/events).
+  const blocks = blocksShownNow(page.blocks, now);
   const socials = blocks.find((block): block is BlockOf<"socials"> => block.type === "socials");
   const isRtl = profile.locale === "ar";
 
@@ -65,7 +82,7 @@ export function GalleryRenderer({ page, theme, preview = false }: { page: Page; 
           {blocks
             .filter((block) => block.type !== "socials")
             .map((block) => (
-              <GalleryBlock key={block.id} block={block} theme={theme} />
+              <GalleryBlock key={block.id} block={block} theme={theme} now={now} />
             ))}
         </main>
         <CreatorFooter />
@@ -107,13 +124,16 @@ function SectionTitle({ children }: { children: string }) {
   return <h2 className="px-1 pt-8 pb-1 text-small font-semibold tracking-wide text-creator-fg-muted uppercase">{children}</h2>;
 }
 
-function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTheme }) {
+function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCreatorTheme; now: Date }) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
+  const say: Say = (key, values) => t(key as never, values as never);
 
   switch (block.type) {
-    case "music":
+    case "music": {
+      // Until release day the caption says when (ADR 0099), never "Out now".
+      const status = releaseStatus(block, now, locale, say);
       return (
         <article className={cn(card, "grid gap-5 p-4")}>
           <div className="flex items-center gap-4">
@@ -122,7 +142,7 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
             </div>
             <div className="grid min-w-0 gap-1">
               <p className="text-caption font-medium tracking-wide text-creator-accent-text uppercase">
-                {t(`kind.${block.kind}`)} · {t("outNow")}
+                {t(`kind.${block.kind}`)} · {status ? status.text : t("outNow")}
               </p>
               <h2 className="font-creator-display text-h2 leading-tight" style={{ fontWeight: "var(--creator-display-weight)" }}>
                 {block.title}
@@ -145,6 +165,7 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
           </ul>
         </article>
       );
+    }
 
     case "live":
       return block.isLive ? (
@@ -183,8 +204,8 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
         <section aria-label={block.title} className="grid gap-2">
           {block.title ? <SectionTitle>{block.title}</SectionTitle> : null}
           <ol className={cn(card, "divide-y divide-creator-line")}>
-            {block.items.map((event) => (
-              <li key={event.date + event.city} className="flex items-center gap-4 px-4 py-3">
+            {block.items.map((event, index) => (
+              <li key={String(index)} className="flex items-center gap-4 px-4 py-3">
                 <div className="grid w-12 shrink-0 justify-items-center leading-none">
                   <span className="text-caption font-medium text-creator-fg-muted uppercase">{f.date(event.date, { month: "short" })}</span>
                   <span className="font-creator-display text-h2" style={{ fontWeight: "var(--creator-display-weight)" }}>
@@ -316,8 +337,8 @@ function GalleryBlock({ block, theme }: { block: Block; theme: ResolvedCreatorTh
     case "gallery":
       return (
         <ul className="grid grid-cols-2 gap-2">
-          {block.images.map((image) => (
-            <li key={image.src} className="relative aspect-square overflow-hidden rounded-md">
+          {block.images.map((image, index) => (
+            <li key={`${String(index)}:${image.src}`} className="relative aspect-square overflow-hidden rounded-md">
               <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.half} />
             </li>
           ))}

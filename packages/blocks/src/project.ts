@@ -379,8 +379,11 @@ export function nearestRatio(w: number | undefined, h: number | undefined): Cove
 
 // ─── The primary action ───────────────────────────────────────────────────────────────────────
 
-/** The same test as `isBlockActive` in the schema file, which this file must not import (Zod). */
-function active(block: Block, now: Date): boolean {
+/**
+ * Whether a block shows now (switched on, inside its schedule): the same test as `isBlockActive` in the schema
+ * file, which this file and ./media-kit must not import (Zod).
+ */
+export function blockActive(block: Block, now: Date = new Date()): boolean {
   if (!block.visible) return false;
   const from = block.schedule?.from ? new Date(block.schedule.from) : null;
   const until = block.schedule?.until ? new Date(block.schedule.until) : null;
@@ -392,7 +395,7 @@ function active(block: Block, now: Date): boolean {
  * without a contact block has none; a highlighted link is never promoted to one.
  */
 export function primaryAction(blocks: readonly Block[], now: Date = new Date()): Contact["primary"] | null {
-  return blocks.find((block): block is Contact => block.type === "contact" && active(block, now))?.primary ?? null;
+  return blocks.find((block): block is Contact => block.type === "contact" && blockActive(block, now))?.primary ?? null;
 }
 
 /**
@@ -404,7 +407,7 @@ export function primaryAction(blocks: readonly Block[], now: Date = new Date()):
 export function barLink(blocks: readonly Block[], barAction: string | undefined, now: Date = new Date()): Link | null {
   if (barAction === undefined) return null;
   const block = blocks.find((candidate) => candidate.id === barAction);
-  return block?.type === "link" && active(block, now) && block.affiliate !== true ? block : null;
+  return block?.type === "link" && blockActive(block, now) && block.affiliate !== true ? block : null;
 }
 
 /** The availability line, or null when there is none or its last day (`statusUntil`) has passed. */

@@ -296,6 +296,7 @@ test.describe("D3: targets and symmetry on phones", () => {
       ["Seite", "/en/app/editor"],
       ["Arbeiten", "/en/app/work"],
       ["Settings", "/en/app/settings"],
+      ["Media kit", "/en/app/media-kit"],
     ] as const) {
       await page.goto(path);
       await expect(heading(page)).toBeVisible();
@@ -436,6 +437,20 @@ test.describe("D5: dead areas on laptops", () => {
       }
       expect(new Set(Object.values(columns).map((box) => box.x)).size, `start edges ${JSON.stringify(columns)}`).toBe(1);
       expect(new Set(Object.values(columns).map((box) => box.w)).size, `widths ${JSON.stringify(columns)}`).toBe(1);
+      // Settings and the media kit (ADR 0095) open with their section panel, so their column starts after it: at one
+      // edge of their own, the same for both.
+      const panelled: Record<string, number> = {};
+      for (const [name, path] of [
+        ["Settings", "/en/app/settings"],
+        ["Media kit", "/en/app/media-kit"],
+      ] as const) {
+        await page.goto(path);
+        await expect(heading(page)).toBeVisible();
+        const box = await column(page).boundingBox();
+        if (!box) throw new Error(`no column on ${name}`);
+        panelled[name] = Math.round(box.x);
+      }
+      expect(new Set(Object.values(panelled)).size, `start edges after the section panel ${JSON.stringify(panelled)}`).toBe(1);
       // At 1920 the column is the content width (1120), not the 840 px one with 290 px of nothing on both sides.
       if (width === 1920) {
         expect(columns.Seite?.w, "the editor's column at 1920").toBeGreaterThanOrEqual(1100);
@@ -459,10 +474,12 @@ test.describe("D5: dead areas on laptops", () => {
       const feet = await page.locator("#main ul[aria-label] > li").evaluateAll((items) => items.map((item) => Math.round([...item.querySelectorAll("button")].at(-1)?.getBoundingClientRect().bottom ?? 0)));
       expect(new Set(feet).size, `where the arrows end: ${JSON.stringify(feet)}`).toBe(1);
 
-      // Plan and Konto: their groups stand in two columns where the column has the room, and use the width.
+      // Plan, Konto and the media kit: their groups stand in two columns where the column has the room, and use the width.
       for (const [name, path] of [
         ["Plan", "/en/app/settings/plan"],
         ["Konto", "/en/app/settings/account"],
+        // The media kit's editor (ADR 0095): its status and ways in, beside them its content.
+        ["Media kit", "/en/app/media-kit"],
       ] as const) {
         await page.goto(path);
         await expect(heading(page)).toBeVisible();

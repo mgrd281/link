@@ -29,8 +29,9 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 **Decision.**
 
 1. **Budgets** (gzip at zlib's default level; 1 KB = 1,000 bytes):
-   - creator pages (`/u/<name>`, `/u/<name>/<project>`, `/<locale>/p/<slug>`, `/<locale>/p/<slug>/<project>`): page
-     code at most 35 KB;
+   - creator pages (`/u/<name>`, `/u/<name>/<project>`, `/<locale>/p/<slug>`, `/<locale>/p/<slug>/<project>`, and the
+     media kits `/u/<name>/media-kit` and `/<locale>/p/<slug>/media-kit`, [0095](0095-media-kit.md)): page code at most
+     35 KB;
    - the dashboard (`/<locale>/app`): first load (framework and page code) at most 350 KB, and a demo build ships no
      Supabase code to any `/app` route;
    - the home page (`/de`): its HTML at most 60 KB;
@@ -62,10 +63,28 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 | page code `/u/<name>/<project>` | 102.9 KB | 23.0 KB | 35 KB |
 | page code `/<locale>/p/<slug>` | 180.9 KB | 31.7 KB | 35 KB |
 | page code `/<locale>/p/<slug>/<project>` | 127.6 KB | 26.1 KB | 35 KB |
+| page code `/<locale>/p/<slug>/media-kit` ([0095](0095-media-kit.md), 2026-12-01) | – | 30.7 KB | 35 KB |
+| page code `/u/<name>/media-kit` ([0095](0095-media-kit.md), 2026-12-01) | – | 29.2 KB | 35 KB |
+| page code `/<locale>/p/<slug>`, long date lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 34.1 KB | 34.2 KB (+115 B) | 35 KB |
+| page code `/u/<name>`, long date lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 32.3 KB | 32.5 KB (+116 B) | 35 KB |
+| first load `/<locale>/app`, long lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | 330.8 KB | 330.8 KB (+28 B) | 350 KB |
 | first load `/<locale>/app` | 605.3 KB | 319.6 KB | 350 KB |
 | `/app` routes with Supabase code (demo) | 16 | 0 | 0 |
 | HTML `/de` | 119.2 KB | 53.5 KB (after [0085](0085-home-page-speed.md); 72.2 KB with the site pages before it) | 60 KB |
 | largest link preview card | 994.8 KB | 233.1 KB | 300 KB |
+
+**Allowances of the 2026-12 build program.** Six features share the 889 B left on `/<locale>/p/<slug>` and the
+19.2 KB left on the `/app` first load (wave-0 scaffold `9e9472a`: 34,111 B and 330,752 B). Each feature adds its row
+here when it lands, measured on the tree it lands on with `node scripts/check-route-budgets.mjs --json` (gzip,
+1 KB = 1,000 B), so the next one knows what is left:
+
+| Feature (ADR, landed) | `/<locale>/p/<slug>` allowance | measured | after (left) | `/<locale>/app` allowance | measured | after (left) |
+|---|---|---|---|---|---|---|
+| long lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | ≤ 160 B | +115 B | 34,226 B (774 B) | ≤ 1.5 KB | +28 B | 330,780 B (19,220 B) |
+| past events ([0097](0097-past-events.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | ≤ 1.8 KB | +350 B | 331,130 B (18,870 B) |
+| drafts ([0098](0098-manual-publishing.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | ≤ 3.5 KB | +3,209 B | 334,339 B (15,661 B) |
+| release countdown ([0099](0099-release-countdown.md), 2026-12-03) | 0 B | +0 B | 34,226 B (774 B) | 0 B | +29 B (+4 B the feature, +25 B the preview's `Suspense` fix for every sheet) | 334,368 B (15,632 B) |
+| desktop QR ([0101](0101-desktop-qr.md), 2026-12-03; measured on the integration branch after the release countdown) | 0 B | +0 B raw (−1 B gzip, chunk names) | 34,225 B (775 B) | 0 B | +0 B raw (−2 B gzip, chunk names) | 334,366 B (15,634 B) |
 
 **Consequences.**
 
@@ -75,5 +94,9 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
   [0085](0085-home-page-speed.md) brought it to 53.5 KB without a visible change.
 - A new island on creator pages counts against 35 KB; a client component that starts reading a namespace adds it to
   its route group's list.
+- A segment's picture files count too: whatever client component an `opengraph-image.tsx` imports, even only through
+  a module it reads for one helper, joins the route's script (`opengraph-image--metadata` in the client manifest).
+  The media kit's first card brought the preview dock that way, 4.7 KB ([0095](0095-media-kit.md)); cards import
+  only server code.
 
 **Status.** Revised (Stage 4, WP4.3); the spike's proposal above is superseded by this revision.

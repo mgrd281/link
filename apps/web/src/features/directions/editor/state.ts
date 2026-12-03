@@ -1,6 +1,6 @@
 import type { Block, BlockOf, Detection, Platform } from "@linkyo/blocks";
 import { slugFor } from "@linkyo/blocks/project";
-import { MAX_PROJECTS, NO_IMAGE, PLATFORMS } from "@linkyo/blocks/rules";
+import { MAX_EVENT_DATES, MAX_PROJECTS, NO_IMAGE, PLATFORMS } from "@linkyo/blocks/rules";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 import type { TileSize } from "../mosaic/renderer";
@@ -206,14 +206,11 @@ export function blockFromDetection(detection: Detection, labels: { video: string
   }
 }
 
-/** A page holds at most this many shows in one Events block (the schema's limit). */
-const MAX_SHOWS = 50;
-
 /**
  * The Events form pasted ticket links open with: one show per link, its ticket address filled in,
  * date, city and venue left empty for the owner to fill in (a link knows none of them), and no title
  * (the page then names the section itself). It is not valid until each show has a date, so it
- * reaches the page only then.
+ * reaches the page only then. One block holds `MAX_EVENT_DATES` shows (ADR 0096): links beyond that are left out.
  */
 export function showsFromTickets(tickets: readonly Detection[]): BlockOf<"events"> {
   return {
@@ -221,7 +218,7 @@ export function showsFromTickets(tickets: readonly Detection[]): BlockOf<"events
     visible: true,
     highlight: false,
     type: "events",
-    items: tickets.slice(0, MAX_SHOWS).map((ticket) => ({ date: "", city: "", venue: "", url: ticket.url, status: "onsale" as const })),
+    items: tickets.slice(0, MAX_EVENT_DATES).map((ticket) => ({ date: "", city: "", venue: "", url: ticket.url, status: "onsale" as const })),
   };
 }
 

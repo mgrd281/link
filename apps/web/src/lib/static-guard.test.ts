@@ -38,7 +38,7 @@ const WEB = path.resolve(import.meta.dirname, "../..");
 const SELF = "src/lib/static-guard.test.ts";
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const SKIP = new Set(["node_modules", ".next", "dist", "test-results", "playwright-report", ".turbo"]);
-const SECRETS = ["ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "SUPABASE_SECRET_KEY", "SCW_SECRET_KEY", "MAINTENANCE_SECRET"];
+const SECRETS = ["ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "SUPABASE_SECRET_KEY", "SCW_SECRET_KEY", "MAINTENANCE_SECRET", "CRON_SECRET"];
 
 function walk(root: string, dir: string, out: SourceFile[]): void {
   let entries;

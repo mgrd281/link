@@ -22,8 +22,8 @@
  * (e2e/portfolio-perf-app.spec.ts) measures what a creator page really loads.
  *
  * Budgets:
- * - creator pages (`/u/<name>`, `/u/<name>/<project>`, `/<locale>/p/<slug>`, `/<locale>/p/<slug>/<project>`):
- *   page code at most 35 KB;
+ * - creator pages (`/u/<name>`, `/u/<name>/<project>`, `/<locale>/p/<slug>`, `/<locale>/p/<slug>/<project>`, and the
+ *   media kits `/u/<name>/media-kit` and `/<locale>/p/<slug>/media-kit`, ADR 0095): page code at most 35 KB;
  * - the dashboard (`/<locale>/app`): first load (framework and page code) at most 350 KB, and in a demo build
  *   (no `NEXT_PUBLIC_SUPABASE_URL`) no Supabase code in any `/app` chunk;
  * - the home page (`/de`): its HTML at most 60 KB;
@@ -51,7 +51,14 @@ export const BUDGETS = Object.freeze({
 });
 
 /** Creator pages: public pages and their projects, and the example pages and their projects. */
-export const CREATOR_ROUTES = Object.freeze(["/u/[username]", "/u/[username]/[project]", "/[locale]/p/[slug]", "/[locale]/p/[slug]/[project]"]);
+export const CREATOR_ROUTES = Object.freeze([
+  "/u/[username]",
+  "/u/[username]/[project]",
+  "/u/[username]/media-kit",
+  "/[locale]/p/[slug]",
+  "/[locale]/p/[slug]/[project]",
+  "/[locale]/p/[slug]/media-kit",
+]);
 export const APP_ROUTE = "/[locale]/app";
 /** The prerendered home page whose HTML is budgeted. */
 export const HOME_HTML = "server/app/de.html";

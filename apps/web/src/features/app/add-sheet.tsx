@@ -1,6 +1,7 @@
 "use client";
 
 import { detectLink, detectMany, normalizeUrl, slugWord, type Block, type BlockOf, type BlockType, type CreatorKind, type Detection, type Platform } from "@linkyo/blocks";
+import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { Badge, Button, cn, ConfirmDialog, Icon, toast } from "@linkyo/ui";
 import { Building2, CircleAlert, ClipboardPaste, FolderKanban, ImagePlus, Images, Link2, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -18,7 +19,19 @@ import { addMenu, entryKey, filterMenu, type AddEntry } from "./add-search";
 import { blankBlock, blockFromLink, insertAt, newBlockId, presetBlock, type AddPreset } from "./blocks";
 import { useShowRules } from "./edit-sheet";
 import { readSharedOffer, subscribeSharedOffer, takeSharedOffer } from "./install/intents";
-import { ImageError, pickFiles, prepareAndStore, projectPictureLimit, storedImage, workImageKind } from "./images";
+import {
+  batchProblem,
+  galleryImageKind,
+  pickFiles,
+  prepareAll,
+  projectPictureLimit,
+  storedImage,
+  workImageKind,
+  type ImageError,
+  type ImageKind,
+  type PrepareAllResult,
+  type PreparedImage,
+} from "./images";
 import { isPortfolioKind, titleKeys } from "./kinds";
 import { useMediaOwner } from "./media-owner";
 import { fetchLinkMetadata } from "./metadata";
@@ -31,6 +44,8 @@ import { inPage } from "./validate";
 
 // Whether the clipboard can be read never changes while the page is open; the server can't know it.
 const never = () => () => undefined;
+/** The form's changes while the sheet slides away: none are taken (a photo that arrives late is not applied). */
+const closedForm = () => undefined;
 
 /**
  * Add anything from one sheet: paste a link (we recognise the platform and make the right block),
@@ -88,6 +103,67 @@ const profileKey = (address: string) => {
 export const sameProfile = (a: string, b: string) => profileKey(a) === profileKey(b);
 
 /**
+ * What uploaded photos become (ADR 0096): one picked photo an image; several, what the creator chose for them
+ * ("As gallery", "As project").
+ */
+export type PhotosAs = "image" | "gallery" | "project";
+
+/**
+ * How many of the picked photos are prepared and stored: an image one, a gallery as many as it holds, a project its
+ * cover and as many pictures as it holds. The rest are never decoded (a file uploaded and then dropped would wait in
+ * Storage with nothing pointing to it).
+ */
+export const photosTaken = (as: PhotosAs, real: boolean): number => (as === "image" ? 1 : as === "gallery" ? MAX_GALLERY_IMAGES : projectPictureLimit(real) + 1);
+
+/** The size they are prepared at: a gallery's (smaller in the demo), a project's work size, an image's photo size. */
+export const photosKind = (as: PhotosAs, real: boolean): ImageKind => (as === "gallery" ? galleryImageKind(real) : as === "project" ? workImageKind(real) : "photo");
+
+/**
+ * The block the prepared photos make: an image for "image"; for "gallery" a gallery of every photo that made it,
+ * even a single one (the creator chose a gallery); null when none did.
+ */
+export function photosBlock(images: readonly PreparedImage[], as: "image" | "gallery", id: (type: "image" | "gallery") => string = newBlockId): Block | null {
+  const [first] = images;
+  if (!first) return null;
+  const base = { visible: true, highlight: false };
+  if (as === "image") return { ...base, id: id("image"), type: "image", image: storedImage(first) };
+  return { ...base, id: id("gallery"), type: "gallery", images: images.slice(0, MAX_GALLERY_IMAGES).map((image) => storedImage(image)) };
+}
+
+/** What one upload came to, said once it is through (ADR 0096). */
+export interface PhotosOutcome {
+  /** The photos prepared, in the order they were picked. */
+  images: PreparedImage[];
+  /** More photos picked than a gallery holds: how many it has, of how many picked, and its cap (a neutral toast). */
+  capped: { kept: number; picked: number; max: number } | null;
+  /** Photos that failed while others made it (a danger toast, `app.fields.photosFailed`); the others are kept. */
+  failed: number;
+  /** None could be prepared: why the first one failed (its `imageErrors.*` toast), and nothing is added. */
+  error: ImageError["reason"] | null;
+}
+
+/** The outcome of `picked` photos uploaded as `as`, from what `prepareAll` made of the ones taken. */
+export function photosOutcome(as: PhotosAs, picked: number, result: PrepareAllResult): PhotosOutcome {
+  const problem = batchProblem(result);
+  if (result.images.length === 0) return { images: [], capped: null, failed: 0, error: problem && "reason" in problem ? problem.reason : "decode" };
+  return {
+    images: result.images,
+    capped: as === "gallery" && picked > MAX_GALLERY_IMAGES ? { kept: Math.min(result.images.length, MAX_GALLERY_IMAGES), picked, max: MAX_GALLERY_IMAGES } : null,
+    failed: problem && "failed" in problem ? problem.failed : 0,
+    error: null,
+  };
+}
+
+/**
+ * The line the Events form opens with after pasted ticket links: what a ticket link does not say and, beyond the
+ * dates one block holds (ADR 0096), that only the first ones are in.
+ */
+export function ticketLine(count: number, t: (key: "ticketNotice" | "ticketsCapped", values: Record<string, number>) => string): string {
+  const line = t("ticketNotice", { count });
+  return count > MAX_EVENT_DATES ? `${line} ${t("ticketsCapped", { max: MAX_EVENT_DATES })}` : line;
+}
+
+/**
  * The door the sheet was opened at. "all": everything (the rail, the tab bar, a row's "Add below").
  * "workLink": straight at a project from a link (Arbeiten's "From a link"): only the link field,
  * and what is pasted there becomes a project, never a plain block. `{ pick }`: straight at one entry's
@@ -134,7 +210,12 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
   useEffect(() => {
     if (takenOffer) takeSharedOffer(takenOffer);
   }, [takenOffer]);
-  const [uploading, setUploading] = useState(false);
+  // Photos being prepared (ADR 0096): what they were picked as, how far they are, and the batch itself. Each close
+  // starts a new session, so a batch that ends after the sheet closed (and maybe opened again) leaves it be.
+  const [uploading, setUploading] = useState<PhotosAs | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const batch = useRef<{ as: PhotosAs; controller: AbortController } | null>(null);
+  const sessions = useRef(0);
   const canPaste = useSyncExternalStore(never, canReadClipboard, () => false);
   const detection = useMemo(() => (value.trim() ? detectLink(value.trim()) : null), [value]);
   // One profile on a social platform in the field: it can go to the Social icons row instead (D-16).
@@ -156,13 +237,17 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
   const [shown, setShown] = useState(current);
   if (addOpen && shown !== current) setShown(current);
   const step = addOpen ? current : shown;
-  // A show is added only with its date and city (see `useShowRules`).
-  const editor = useShowRules(useBlockEditor({ source: step?.block ?? null, creating: true, index: step?.index }));
+  // A show is added only with its date and city (see `useShowRules`); every save here adds a block.
+  const editor = useShowRules(useBlockEditor({ source: step?.block ?? null, creating: true, index: step?.index }), true);
   const [discard, setDiscard] = useState<"back" | "close" | null>(null);
   // The sheet can close without asking (Back to another screen closes it): its question goes with it.
   if (!addOpen && discard !== null) setDiscard(null);
 
   const close = () => {
+    // A project's pictures stop with the sheet: its form was this sheet (the at most three in flight are dropped).
+    // A gallery or an image goes on and is added when ready: the choice was made.
+    if (batch.current?.as === "project") batch.current.controller.abort();
+    sessions.current += 1;
     // Also forgets the place chosen with "Add below".
     setAddOpen(false);
     setQuery("");
@@ -215,7 +300,8 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
     }
     setValue("");
     setError(false);
-    create(showsFromTickets(tickets), t("ticketNotice", { count: tickets.length }));
+    // One block holds 100 dates: beyond that the line says only the first ones are in (showsFromTickets takes them).
+    create(showsFromTickets(tickets), ticketLine(tickets.length, (key, values) => t(key, values)));
   };
 
   // A single pasted link that has a second home waits in the field for the owner's choice: on a page
@@ -349,39 +435,53 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
   const owner = useMediaOwner();
   // One picture becomes an image; several ask first whether they are a gallery or a project.
   const upload = async () => {
+    // While photos are being prepared the button says so (loading or aria-disabled) and does nothing.
+    if (batch.current) return;
     const files = await pickFiles({ multiple: true });
     if (files.length === 0) return;
     if (files.length > 1) setPhotos(files);
-    else await store(files, "gallery");
+    else await store(files, "image");
   };
-  const store = async (files: File[], as: "gallery" | "project") => {
-    setUploading(true);
+  // Prepared three at a time (prepareAll, ADR 0096): 50 photos decoded at once would end the tab on a phone. A photo
+  // that fails is counted and the others are kept; only when none could be prepared is nothing added.
+  const store = async (files: File[], as: PhotosAs) => {
+    if (batch.current) return;
+    const real = supabaseEnabled;
+    const taken = files.slice(0, photosTaken(as, real));
+    const controller = new AbortController();
+    const session = sessions.current;
+    batch.current = { as, controller };
+    setUploading(as);
+    if (as !== "image") setProgress({ done: 0, total: taken.length });
     try {
-      const real = supabaseEnabled;
-      // A project keeps its cover and as many pictures as it holds: only those are prepared and stored
-      // (a file uploaded and then dropped would wait in Storage with nothing pointing to it).
-      const cap = as === "project" ? projectPictureLimit(real) + 1 : 24;
-      const images = await Promise.all(files.slice(0, cap).map((file) => prepareAndStore(file, as === "project" ? workImageKind(real) : "photo", owner)));
-      setPhotos(null);
-      if (as === "project") {
-        // The demo says why some were left out; a real account sees "20 of 20" on the Pictures row.
-        create(projectFromPictures(newBlockId("project"), images, real), files.length > cap && !real ? tPortfolio("demoPictures") : null);
+      const result = await prepareAll(taken, photosKind(as, real), owner, {
+        signal: controller.signal,
+        ...(as === "image" ? {} : { onProgress: (done: number, total: number) => setProgress({ done, total }) }),
+      });
+      // The sheet closed on a project's pictures: no project is made of them.
+      if (result.aborted) return;
+      const outcome = photosOutcome(as, files.length, result);
+      if (outcome.error) {
+        toast({ title: t(`imageErrors.${outcome.error}`), tone: "danger" });
         return;
       }
-      const base = { visible: true, highlight: false };
-      const first = images[0];
-      const block: Block | null =
-        images.length === 1 && first
-          ? { ...base, id: newBlockId("image"), type: "image", image: storedImage(first) }
-          : images.length > 1
-            ? { ...base, id: newBlockId("gallery"), type: "gallery", images: images.map((image) => storedImage(image)) }
-            : null;
-      if (block) addBlocks([block], { index: addIndex });
-      close();
-    } catch (problem) {
-      toast({ title: t(`imageErrors.${problem instanceof ImageError ? problem.reason : "decode"}`), tone: "danger" });
+      if (as === "project") {
+        setPhotos(null);
+        // The demo says why some were left out; a real account sees "20 of 20" on the Pictures row.
+        create(projectFromPictures(newBlockId("project"), outcome.images, real), files.length > taken.length && !real ? tPortfolio("demoPictures") : null);
+      } else {
+        const block = photosBlock(outcome.images, as);
+        if (block) addBlocks([block], { index: addIndex });
+        // Closed meanwhile (and maybe opened again for something else): the sheet stays as the creator left it.
+        if (session === sessions.current) close();
+      }
+      // Said once the sheet has closed (a gallery), or over the project's form.
+      if (outcome.capped) toast({ title: t("photosCapped", outcome.capped) });
+      if (outcome.failed > 0) toast({ title: tFields("photosFailed", { count: outcome.failed }), tone: "danger" });
     } finally {
-      setUploading(false);
+      batch.current = null;
+      setUploading(null);
+      setProgress(null);
     }
   };
 
@@ -400,15 +500,16 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
         back={step ? { label: tEdit("back"), onBack: back } : undefined}
         // Hidden where the page shows beside the sheet: from desk in the dashboard, from xl in the team area.
         headerAction={step ? <PreviewButton className={inShell ? "desk:hidden" : "xl:hidden"} /> : undefined}
-        // The navigation row has room for one short word; the button's name stays "Add to page".
-        confirm={step ? { label: tEdit("addShort"), ariaLabel: tEdit("add"), onConfirm: save } : undefined}
+        // The navigation row has room for one short word; the button's name stays "Add to page". While photos are
+        // still being prepared, Add says it waits and does nothing (ADR 0096).
+        confirm={step ? { label: tEdit("addShort"), ariaLabel: tEdit("add"), onConfirm: save, busy: editor.busy } : undefined}
         footer={
           step ? (
             <>
               <Button variant="ghost" onClick={requestClose}>
                 {tEdit("cancel")}
               </Button>
-              <Button variant="primary" onClick={save}>
+              <Button variant="primary" loading={editor.busy} aria-disabled={editor.busy || undefined} onClick={save}>
                 {tEdit("add")}
               </Button>
             </>
@@ -420,7 +521,9 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
             <p role="status" className="rounded-md border border-line-strong bg-surface p-3 text-small empty:hidden">
               {spoken}
             </p>
-            <BlockEditorFields editor={{ ...editor, draft: editor.draft }} creating onSave={save} />
+            {/* While the sheet slides away the form is still shown but takes no change: a gallery's photos that arrive
+                then would put the block back into the preview (the sheet's closing stops their batch once it is gone). */}
+            <BlockEditorFields editor={{ ...editor, draft: editor.draft, ...(addOpen ? {} : { change: closedForm }) }} creating onSave={save} />
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6">
@@ -518,22 +621,47 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
 
             {workLink ? null : (
             <div className="grid grid-cols-1 gap-2">
-              <Button variant="tinted" size="lg" block icon={ImagePlus} loading={uploading && photos === null} onClick={() => void upload()}>
+              <Button
+                variant="tinted"
+                size="lg"
+                block
+                icon={ImagePlus}
+                loading={uploading !== null && photos === null}
+                aria-disabled={(uploading !== null && photos !== null) || undefined}
+                onClick={() => void upload()}
+              >
                 {t("photos")}
               </Button>
               {photos ? (
-                // Several pictures: a gallery, or the pictures of one piece of work (the first is its cover).
+                // Several pictures: a gallery, or the pictures of one piece of work (the first is its cover). While they
+                // are prepared the chosen button shows it and the other one does nothing (it keeps its place in the
+                // focus order).
                 <div role="group" aria-label={t("photos")} className="grid grid-cols-2 gap-2">
-                  <Button size="lg" icon={Images} disabled={uploading} onClick={() => void store(photos, "gallery")}>
+                  <Button
+                    size="lg"
+                    icon={Images}
+                    loading={uploading === "gallery"}
+                    aria-disabled={uploading === "project" || undefined}
+                    onClick={() => void store(photos, "gallery")}
+                  >
                     {t("photosAsGallery")}
                   </Button>
-                  <Button size="lg" variant="primary" icon={FolderKanban} loading={uploading} onClick={() => void store(photos, "project")}>
+                  <Button
+                    size="lg"
+                    variant="primary"
+                    icon={FolderKanban}
+                    loading={uploading === "project"}
+                    aria-disabled={uploading === "gallery" || undefined}
+                    onClick={() => void store(photos, "project")}
+                  >
                     {t("photosAsProject")}
                   </Button>
                 </div>
-              ) : (
+              ) : progress ? null : (
                 <p className="text-caption text-fg-secondary">{t("photosHint")}</p>
               )}
+              {/* How far the photos are (not read out after each one: the toasts say how it ended). */}
+              {progress ? <p className="text-small font-regular text-fg-secondary">{t("photosProgress", progress)}</p> : null}
             </div>
             )}
 

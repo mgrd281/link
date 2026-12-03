@@ -1,17 +1,22 @@
 import { hasAiContent } from "@linkyo/blocks";
+import { hasImage } from "@linkyo/blocks/rules";
 import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
+import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
+import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { PausedPage } from "@/features/creator/paused-page";
 import { cardPage, indexable, loadPublicPage, searchTexts } from "@/features/creator/public-page";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { documentsView } from "@/features/documents/view";
+import { kitFooterLink } from "@/features/media-kit/entry";
 import { creatorCardImage } from "@/features/share/og-meta";
+import { desktopQrUrl } from "@/lib/desktop-qr-url";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
 
@@ -93,29 +98,48 @@ export default async function CreatorRoute({ params }: Props) {
       </>
     );
   }
+  // One instant per render (ADR 0097): the documents are dated by it and the renderer leaves out the shows that ended
+  // by then. The cached read (loadPublicPage) trimmed with its own instant; trimming again is idempotent, so a copy
+  // read a moment earlier never shows a show that has ended since.
+  const now = new Date();
   // An application page (Laufbahn) offers its Lebenslauf and Anschreiben as PDFs at /<username>/cv and
   // /<username>/letter (features/documents): their addresses, page counts and miniatures.
   const { username: name } = page.profile;
   const documents = await documentsView(page, {
     base: `/${name}`,
     signposted: theme.layout.headings === "signpost",
-    now: new Date(),
+    now,
     asOf: found.updatedAt,
     publicAddress: pageAddress(name),
   });
+  // "Media kit for brands" in the footer while the kit is public (ADR 0095): server HTML, no script.
+  const kit = await kitFooterLink({ page, base: `/${name}`, locale });
   return (
     <>
       <style>{rootBackground(page.profile, theme)}</style>
       <PosterRenderer
         page={page}
         theme={theme}
+        now={now}
         // Cards of projects with a page of their own lead to /<username>/<slug>.
         projectBase={`/${page.profile.username}`}
         documents={documents}
-        // The imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with this
-        // page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
-        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name })}
+        // The media kit, the imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with
+        // this page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
+        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit })}
       />
+      {/* On computers, a QR code of this page (ADR 0101): drawn here on the server with no script, beside the page where
+          there is room, else at its end. It stays right after the renderer; the imprint stays the page's last part.
+          Counted as "QR code" when scanned (?src=qr). Paused pages returned above, so they never draw it. */}
+      {desktopQrShown(page.profile) ? (
+        <DesktopQrBox
+          url={desktopQrUrl(site, name)}
+          config={found.theme}
+          theme={theme}
+          locale={locale}
+          fit={desktopQrFit(theme.layout, { photo: hasImage(page.profile.hero ?? page.profile.avatar), project: false })}
+        />
+      ) : null}
       <CreatorLegal legal={legal} theme={theme} locale={locale} />
     </>
   );

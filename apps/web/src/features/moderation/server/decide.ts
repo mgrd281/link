@@ -5,7 +5,7 @@ import type { EmailLocale, EmailT } from "@/features/email/templates/render";
 import { statementOfReasons } from "@/features/email/templates/statement-of-reasons";
 import type { EmailMessage } from "@/features/email/types";
 
-import { GROUNDS, isCategory, isDecision, LIMITS, type DecideError, type Decision, type DecisionDone, type Ground } from "../types";
+import { GROUNDS, isCategory, isDecision, LIMITS, MEDIA_KIT_TARGET, type DecideError, type Decision, type DecisionDone, type Ground } from "../types";
 
 import { missingFunction } from "./submit";
 
@@ -147,6 +147,8 @@ export async function decide(input: DecideInput, deps: DecideDeps): Promise<Deci
           page,
           action,
           blockLabel: done.blockLabel,
+          // The media kit is named in the creator's language, not by the database's label.
+          target: action === "hide_block" && input.block === MEDIA_KIT_TARGET ? "mediaKit" : undefined,
           ground,
           reason: input.reason,
           decidedAt: new Date(done.decidedAt),

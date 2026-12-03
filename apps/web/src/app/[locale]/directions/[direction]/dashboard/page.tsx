@@ -12,6 +12,10 @@ import { StageDashboard } from "@/features/directions/stage/dashboard";
 import { DirectionToolbar } from "@/features/directions/toolbar";
 import { routing } from "@/i18n/routing";
 
+// Rendered again at most every five minutes, so the sample's show dates roll and ended shows leave the preview
+// without a deploy (ADR 0097).
+export const revalidate = 300;
+
 export function generateStaticParams() {
   return routing.locales.flatMap((locale) => DIRECTIONS.map((direction) => ({ locale, direction })));
 }
@@ -26,14 +30,17 @@ export default async function DashboardRoute({ params }: { params: Promise<{ loc
   const { locale, direction } = await params;
   if (!isDirection(direction)) notFound();
   setRequestLocale(locale);
-  const page = await loadSamplePage(locale, direction);
+  // One instant per render: the sample's dates roll to it, and the dashboard gets it as a string (a client component's
+  // props) for its preview and row summaries, so its server HTML and the browser's hydration agree (ADR 0097).
+  const now = new Date();
+  const page = await loadSamplePage(locale, direction, now);
   const initial = { blocks: page.blocks, sizes: {}, theme: defaultTheme(direction, page) };
   const pageHref = `/${locale}/directions/${direction}?chrome=0`;
   const dashboards = { poster: PosterDashboard, gallery: GalleryDashboard, stage: StageDashboard, mosaic: MosaicDashboard } as const;
   const Dashboard = dashboards[direction];
   return (
     <>
-      <Dashboard initial={initial} profile={page.profile} pageHref={pageHref} />
+      <Dashboard initial={initial} profile={page.profile} pageHref={pageHref} now={now.toISOString()} />
       <Suspense>
         <DirectionToolbar direction={direction} view="dashboard" />
       </Suspense>

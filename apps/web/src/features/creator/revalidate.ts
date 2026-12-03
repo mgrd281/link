@@ -1,14 +1,16 @@
-import { isProjectSlug, isUsernameFormat } from "@linkyo/blocks/rules";
+import { isProjectSlug, isUsernameFormat, MEDIA_KIT_SEGMENT } from "@linkyo/blocks/rules";
 import { revalidatePath } from "next/cache";
 
+import { readRelease } from "@/features/publishing/server";
 import type { Db } from "@/lib/supabase/server";
 
 /**
  * Creator pages are cached (app/u/[username] and its project pages, refreshed at most once a minute),
  * and a cached page is still served once after it went stale, however much later that visit comes. So
  * whatever takes a page off the web or moves it (the account is deleted or suspended, the address
- * changes) drops the cached copies here, from the server route that did it: the very next visit is
- * rendered from the database. Saves keep the one-minute window.
+ * changes), and a publish or the end of manual publishing (ADR 0098), drops the cached copies here,
+ * from the server route that did it: the very next visit is rendered from the database. Saves keep
+ * the one-minute window.
  *
  * Next.js tags a cached page with its own path only (`/u/mila/tidewatch` is not dropped with
  * `/u/mila`), so the routes read the page's project addresses before they act and each one is
@@ -17,12 +19,15 @@ import type { Db } from "@/lib/supabase/server";
 
 /**
  * The internal paths of a creator address (proxy.ts rewrites `/<name>` to `/u/<name>`): the page and
- * its link preview, then each project page with its link preview.
+ * its link preview, its media kit and the kit's link preview (always: a kit switched off must not stay
+ * cached, ADR 0095), then each project page with its link preview.
  */
 export function creatorPaths(username: string, slugs: readonly string[] = []): string[] {
   return [
     `/u/${username}`,
     `/u/${username}/opengraph-image`,
+    `/u/${username}/${MEDIA_KIT_SEGMENT}`,
+    `/u/${username}/${MEDIA_KIT_SEGMENT}/opengraph-image`,
     ...slugs.flatMap((slug) => [`/u/${username}/${slug}`, `/u/${username}/${slug}/opengraph-image`]),
   ];
 }
@@ -66,12 +71,22 @@ export async function usernameOf(db: Db, id: string): Promise<string | null> {
   }
 }
 
-/** The project addresses of an account's stored page (`projectSlugs`); [] when it cannot be read. */
-export async function projectSlugsOf(db: Db, id: string): Promise<string[]> {
+/** The project addresses of an account's working copy (`sites.page`); [] when it cannot be read. */
+async function workingSlugs(db: Db, id: string): Promise<string[]> {
   try {
     const { data } = await db.from("sites").select("page").eq("profile_id", id).maybeSingle();
     return projectSlugs(data?.page);
   } catch {
     return [];
   }
+}
+
+/**
+ * The project addresses of an account's stored pages (`projectSlugs`): the working copy's, and while manual publishing
+ * is on the published copy's too (ADR 0098), since visitors' project pages are cached from that one. A copy that
+ * cannot be read adds none; a database without the published copies yet adds none either (`readRelease`).
+ */
+export async function projectSlugsOf(db: Db, id: string): Promise<string[]> {
+  const [working, release] = await Promise.all([workingSlugs(db, id), readRelease(db, id)]);
+  return [...new Set([...working, ...(release.state === "release" ? projectSlugs(release.page) : [])])];
 }

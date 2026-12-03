@@ -1257,6 +1257,36 @@ export type Database = {
           },
         ];
       };
+      site_releases: {
+        Row: {
+          page: NonNullable<Json>;
+          profile_id: string;
+          published_at: string;
+          theme: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          page: NonNullable<Json>;
+          profile_id: string;
+          published_at?: string;
+          theme: NonNullable<Json>;
+        };
+        Update: {
+          page?: NonNullable<Json>;
+          profile_id?: string;
+          published_at?: string;
+          theme?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "site_releases_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: true;
+            referencedRelation: "sites";
+            referencedColumns: ["profile_id"];
+          },
+        ];
+      };
       site_versions: {
         Row: {
           created_at: string;
@@ -1719,6 +1749,7 @@ export type Database = {
       berlin_today: { Args: Record<PropertyKey, never>; Returns: string };
       block_is_public: { Args: { at: string; block: Json }; Returns: boolean };
       block_label: { Args: { block: Json }; Returns: string };
+      block_turns_between: { Args: { block: Json; since: string; until: string }; Returns: boolean };
       cancellation_step_allowed: { Args: { current: string; next: string }; Returns: boolean };
       change_username: { Args: { candidate: string }; Returns: string };
       confirm_cancellation: {
@@ -1728,6 +1759,7 @@ export type Database = {
       customer_label: { Args: { customer: string }; Returns: string };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       email_identity: { Args: { address: string }; Returns: string };
+      event_day_end: { Args: { day: string }; Returns: string };
       form_suspect: { Args: { form: string; ip_hash: string; recipient: string }; Returns: boolean };
       grant_referral_rewards: { Args: { inviter: string }; Returns: undefined };
       has_permission: { Args: { wanted: string }; Returns: boolean };
@@ -1788,8 +1820,15 @@ export type Database = {
         Returns: string;
       };
       page_stats_salt: { Args: Record<PropertyKey, never>; Returns: Json };
+      pages_due_refresh: {
+        Args: { after?: string; since: string; until: string };
+        Returns: {
+          username: string;
+        }[];
+      };
       proposal_kit_complete: { Args: { extras: Json; story_paths: string[] }; Returns: boolean };
       public_page: { Args: { handle: string }; Returns: Json };
+      publish_my_page: { Args: { expected: string }; Returns: Json };
       purge_form_limits: { Args: Record<PropertyKey, never>; Returns: number };
       purge_old_sign_ins: { Args: Record<PropertyKey, never>; Returns: number };
       purge_unconfirmed_accounts: { Args: Record<PropertyKey, never>; Returns: number };
@@ -1870,6 +1909,8 @@ export type Database = {
       referral_count: { Args: { inviter: string }; Returns: number };
       referral_inviter: { Args: { code: string }; Returns: Json };
       referral_rule: { Args: { name: string }; Returns: number };
+      release_copy: { Args: { page: Json }; Returns: Json };
+      release_turns_between: { Args: { block: Json; since: string; until: string }; Returns: boolean };
       reports_accepting: { Args: Record<PropertyKey, never>; Returns: boolean };
       request_verification: { Args: { links: string[]; note?: string }; Returns: string };
       require_permission: { Args: { wanted: string }; Returns: undefined };
@@ -1890,6 +1931,9 @@ export type Database = {
       settle_pending_referrals: { Args: Record<PropertyKey, never>; Returns: number };
       settle_referral: { Args: { invitee: string; ref?: string }; Returns: string };
       settle_withdrawal: { Args: { target: string }; Returns: undefined };
+      shown_page: { Args: { release: Json; working: Json }; Returns: Json };
+      start_manual_publishing: { Args: Record<PropertyKey, never>; Returns: Json };
+      stop_manual_publishing: { Args: { expected: string }; Returns: Json };
       story_handed_to_me: { Args: { path: string }; Returns: boolean };
       submit_report: {
         Args: {

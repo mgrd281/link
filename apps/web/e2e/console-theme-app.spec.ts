@@ -131,7 +131,8 @@ test.describe("black-and-grey dashboard (ADR 0062)", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await signedIn(page);
     await page.goto("/en/app/editor");
-    const inPreview = page.getByRole("complementary", { name: "Live preview" }).locator(".poster-scope");
+    // A new account publishes by hand (ADR 0098): the column shows the page with its private changes.
+    const inPreview = page.getByRole("complementary", { name: "Preview of your changes" }).locator(".poster-scope");
     await expect(inPreview).toHaveCount(1);
     await expect.poll(() => rootVar(page, "--color-primary")).toBe(consoleLight);
     const accent = await cssVar(inPreview, "--creator-accent");
@@ -148,6 +149,73 @@ test.describe("black-and-grey dashboard (ADR 0062)", () => {
     const bar = page.locator('nav[data-console="local"]');
     expect(await cssVar(bar, "--color-primary")).toBe(consoleLight);
     await expect(bar.getByRole("link", { name: "Edit" })).toHaveCSS("background-color", rgb(s.primary.console.light));
+  });
+
+  test("from View my page, the publish sheet, the discard question and the toast are black and grey; the page keeps its colours (ADR 0098)", async ({ page }) => {
+    await signedIn(page);
+    const full = page.locator(".poster-scope").first();
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const grey = scheme === "light" ? consoleLight : consoleDark;
+      // A change visitors do not see yet: a link in the working copy only.
+      await page.evaluate((id) => {
+        const db = JSON.parse(window.localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session: { accountId: string }; sites: Record<string, { page: { blocks: unknown[] } }> };
+        db.sites[db.session.accountId]?.page.blocks.push({ id, type: "link", title: `Link ${id}`, url: `https://example.com/${id}`, visible: true, highlight: false });
+        window.localStorage.setItem("linkyo.demo.v1", JSON.stringify(db));
+      }, `l-${scheme}`);
+      await page.goto("/en/app/preview");
+      const strip = page.locator("[data-publish-return]");
+      await expect(strip).toBeVisible();
+      // The window is the website's (teal); the strip and everything it opens are the console's.
+      await expect.poll(() => rootVar(page, "--color-primary"), scheme).toBe(s.primary[scheme].toLowerCase());
+      expect(await cssVar(strip, "--color-primary"), `${scheme}: strip`).toBe(grey);
+      const accent = await cssVar(full, "--creator-accent");
+      expect(accent).not.toBe("");
+
+      await strip.getByRole("button", { name: "Publish changes", exact: true }).click();
+      const sheet = page.getByRole("dialog").filter({ has: page.locator("[data-publish-sheet]") });
+      await expect(sheet).toBeVisible();
+      expect(await cssVar(sheet, "--color-primary"), `${scheme}: sheet`).toBe(grey);
+
+      await sheet.getByRole("button", { name: "Discard changes", exact: true }).locator("visible=true").first().click();
+      const question = page.getByRole("alertdialog", { name: "Discard changes?" });
+      await expect(question).toBeVisible();
+      expect(await cssVar(question, "--color-primary"), `${scheme}: discard question`).toBe(grey);
+      await page.keyboard.press("Escape");
+      await expect(question).toBeHidden();
+
+      await sheet.getByRole("button", { name: "Publish", exact: true }).locator("visible=true").first().click();
+      const toast = page.locator("ol li").filter({ hasText: "Published" });
+      await expect(toast).toBeVisible();
+      expect(await cssVar(toast, "--color-primary"), `${scheme}: toast`).toBe(grey);
+      // The creator's page under the strip keeps its own colours.
+      expect(await cssVar(full, "--creator-accent")).toBe(accent);
+    }
+  });
+
+  test("the media kit's editor is grey, its kit keeps the page's colours, and its full view has a grey bar only (ADR 0095)", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the kit's preview column shows from the desk breakpoint");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signedIn(page);
+    await page.goto("/en/app/media-kit");
+    await expect(page.locator("#main h1").first()).toHaveText("Media kit");
+    await expect.poll(() => rootVar(page, "--color-primary")).toBe(consoleLight);
+    const kit = page.getByRole("complementary", { name: "Media kit preview" }).locator("[data-media-kit]");
+    await expect(kit).toHaveCount(1);
+    const accent = await cssVar(kit, "--creator-accent");
+    expect(accent).not.toBe("");
+    // A switch off is grey, never teal.
+    const off = page.getByRole("switch", { name: "Show my media kit" });
+    await expect(off).toHaveAttribute("aria-checked", "false");
+    expect(await off.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(rgb(TEAL.toUpperCase()));
+
+    // The full view, as brands see it: the kit's own colours; grey only on the owner's bar above it.
+    await page.goto("/en/app/preview/media-kit");
+    const full = page.locator("[data-media-kit]");
+    await expect(full).toBeVisible();
+    expect(await cssVar(full, "--creator-accent")).toBe(accent);
+    const bar = page.locator('nav[data-console="local"]');
+    expect(await cssVar(bar, "--color-primary")).toBe(consoleLight);
   });
 
   test("leaving the dashboard brings the teal back", async ({ page }) => {

@@ -6,7 +6,7 @@ import { COMPANY, legalReady } from "./company";
 import { infoPageMarkers } from "../marketing/pages/review";
 
 import { assertLiveReady, launchMarkers, legalDocs, legalIsDraft, reviewMarkers } from "./live-guard";
-import { REVIEW, type LegalDoc } from "./texts";
+import { agb, datenschutz, REVIEW, type LegalDoc } from "./texts";
 
 const message = "NEXT_PUBLIC_PAYMENTS=live needs the real company data and LEGAL_REVIEWED=1";
 const mailMessage = "NEXT_PUBLIC_PAYMENTS=live needs EMAIL_TRANSPORT=tem: contract e-mails must really go out";
@@ -96,6 +96,14 @@ describe("launch gate (LAUNCH=1)", () => {
     expect(new Set(infoPageMarkers())).toEqual(new Set([REVIEW.check]));
     expect(launchMarkers()).toEqual(expect.arrayContaining([...reviewMarkers(legalDocs()), REVIEW.check]));
     expect(() => assertLiveReady({ ...final, launch: "1", markers: infoPageMarkers() })).toThrow(launchMessage);
+  });
+
+  it("checks the legal documents in their fullest form: every switch's passages, manual publishing's included (ADR 0098)", () => {
+    const text = JSON.stringify(legalDocs());
+    expect(text).toContain("Reichweitenmessung auf Creator-Seiten");
+    expect(text).toContain("die zuletzt veröffentlichte Fassung Ihrer Seite");
+    expect(text).toContain("sehen Besucher ihn erst, nachdem Sie veröffentlicht haben");
+    expect(launchMarkers()).toEqual(expect.arrayContaining(reviewMarkers([datenschutz({ publishing: true }), agb({ publishing: true })])));
   });
 
   it("finds every bracketed text in headings, paragraphs, lists and lines, once each", () => {

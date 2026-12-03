@@ -21,6 +21,7 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
   (`page_stats_purge`, cron `linkyo-purge-page-stats`). A visitor counts once a day.
 - **Same origin only.** The beacon posts to `/api/collect` on the page's own origin; the route refuses other
   origins (`Sec-Fetch-Site`, `Origin`). No third-party script, pixel or host, ever (CLAUDE.md privacy).
+- **A tap is a link or a button, never a tab.** `tap()` counts `a[href]`, `button:not([role=tab])` and `[role=button]` inside a block: a month tab only switches the dates an events block shows (ADR 0096), and a `<summary>` (a long list's fold) keeps its own role. A control that should or should not count changes this selector, `beacon.test.ts` (one case each) and ADR 0081 in the same commit.
 - **GPC and DNT** stop counting twice: the island sends nothing, and the route ignores `Sec-GPC: 1` / `DNT: 1`.
 - **At most 2 KB gzip** added to a page. The page carries the island twice (the script element and, escaped, the
   RSC payload of the server layout), so one copy must stay under 1 KB (the unit test); the e2e counts the copies
@@ -58,7 +59,15 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
 
 ## How a view becomes a number
 
+0. **Pages that count nothing.** The island stops at once on a page that carries `[data-paused]` (a paused page's
+   offline view, `features/creator/paused-page.tsx`) or `[data-uncounted]` (anything served under `/u/<name>` that
+   is not the page: the media kit's root, ADR 0095). The `/u` layout writes the island into every page it serves,
+   so a new sub-page of a creator that must not count marks its root `data-uncounted`; `beacon.test.ts` covers both
+   markers and a step from the kit to the page (that view is a step inside the page, `s: "page"`). The dashboard's
+   previews draw the kit too: it carries the marker there as well, and nothing in the dashboard runs the island.
 1. The page is seen (visible, not prerendered): `{ p: username, t: "v", r: referrer host, s?: "qr" }`.
+   `s: "qr"` also comes from the desktop QR code of the page (ADR 0101): its `/u` codes carry `?src=qr`, so a scan is
+   a view from "QR code" with no change here; `/p` codes and the dashboard's previews carry no marker.
 2. `collect`: switch on, real accounts, same origin, no GPC/DNT, no prefetch, no bot, a valid body (≤ 1 KB).
 3. Salt of the day (cached per process), visitor hash, referrer group, country (`x-vercel-ip-country`), device
    class (`parseUserAgent(ua).type`), then `page_stats_record` (service): public page and visible block only,

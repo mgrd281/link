@@ -65,6 +65,18 @@ test("elijahbuchan: his shop's photos come through our optimizer too, and nothin
   expect(await context.cookies()).toEqual([]);
 });
 
+test("elijahbuchan's media kit: its work tiles come through our optimizer, nothing leaves, no cookie (ADR 0095)", async ({ page, context, baseURL }) => {
+  const origin = new URL(baseURL ?? "http://localhost:3100").origin;
+  const foreign = foreignRequests(page, origin);
+  for (const locale of ["en", "de", "ar"] as const) {
+    expect(await visit(page, `/${locale}/p/elijahbuchan/media-kit`)).toBe(200);
+    // Pictures are ours or re-served by our optimizer; nothing on the kit names another host as a source.
+    for (const src of await page.locator("[data-media-kit] img").evaluateAll((images) => images.map((image) => image.getAttribute("src") ?? ""))) expect(src).toMatch(/^\/(_next\/image\?|_next\/static\/)/);
+  }
+  expect(foreign).toEqual([]);
+  expect(await context.cookies()).toEqual([]);
+});
+
 test.describe("every listed page under /p", () => {
   // In slices, so the workers share the list.
   const SLICES = 4;
@@ -117,13 +129,28 @@ const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
 test.describe("a real portfolio under /u (stub)", () => {
   test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
 
-  test("its portfolio and project pages load nothing from another origin, even with foreign picture addresses", async ({ page, context, baseURL }) => {
+  test("its portfolio, project pages and media kit load nothing from another origin, even with foreign picture addresses", async ({ page, context, baseURL }) => {
     const id = randomUUID();
     const username = `pf-${randomUUID().replaceAll("-", "").slice(0, 8)}`;
     const storage = (name: string) => `${STUB}/storage/v1/object/public/media/u/2026/${name}`;
     const picture = (name: string, alt: string) => ({ image: { src: storage(name), alt, w: 1200, h: 800 } });
     const page_ = {
-      profile: { username, displayName: "Mira Feld", bio: "", avatar: { src: "https://tracker.example/avatar.jpg", alt: "Mira Feld" }, verified: false, locale: "de" },
+      profile: {
+        username,
+        displayName: "Mira Feld",
+        bio: "",
+        avatar: { src: "https://tracker.example/avatar.jpg", alt: "Mira Feld" },
+        verified: false,
+        locale: "de",
+        // Her media kit is on (ADR 0095): its work tile is her project, with its foreign cover.
+        mediaKit: {
+          on: true,
+          email: "mira@example.com",
+          reachAsOf: "2026-11-20",
+          reach: [{ id: "ig", platform: "instagram", handle: "@mira_feld", url: "https://www.instagram.com/mira_feld", metric: "followers", value: 12_400 }],
+          work: [{ block: "p1" }],
+        },
+      },
       blocks: [
         {
           id: "p1",
@@ -151,6 +178,7 @@ test.describe("a real portfolio under /u (stub)", () => {
     const foreign = foreignRequests(page, origin);
     expect(await visit(page, `/${username}`)).toBe(200);
     expect(await visit(page, `/${username}/hafenstudie`)).toBe(200);
+    expect(await visit(page, `/${username}/media-kit`)).toBe(200);
     expect(foreign).toEqual([]);
     expect(await page.content()).not.toContain("tracker.example");
     expect(await context.cookies()).toEqual([]);

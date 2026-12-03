@@ -1,7 +1,7 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { Button, cn, IconButton, toast } from "@linkyo/ui";
+import { Button, cn, consoleSurface, IconButton, toast } from "@linkyo/ui";
 import { ChevronLeft, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useLocale } from "next-intl";
@@ -186,6 +186,9 @@ function focusStart(sheet: HTMLElement) {
  * With `step` the sheet can show one screen after another without closing (the Add sheet: pick a type,
  * then fill it in). A new step slides in from the reading direction; `back` puts "‹ Back" where Cancel
  * was (phones) and a back button before the title (wide screens).
+ *
+ * With `console` the sheet and its backdrop carry the dashboard's black and grey themselves (ADR 0062), for a
+ * dashboard route without the dashboard's frame ("View my page", ADR 0098).
  */
 export function Sheet({
   open,
@@ -202,6 +205,8 @@ export function Sheet({
   step,
   back,
   detent = "fit",
+  console: consoleOn = false,
+  returnFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -215,9 +220,13 @@ export function Sheet({
   headerAction?: ReactNode;
   /**
    * The confirming action of the phone's navigation row ("Save", "Add"). A short `label` fits the row;
-   * `ariaLabel` then keeps the full name ("Add to page"), so the visible word is part of it.
+   * `ariaLabel` then keeps the full name ("Add to page"), so the visible word is part of it. `busy`: the action
+   * is on its way or waits (a publish, photos still being prepared; a spinner); `disabled`: there is nothing to
+   * confirm. Either way the button stays focusable (`aria-disabled`, never `disabled`) and a tap does nothing.
    */
-  confirm?: { label: string; ariaLabel?: string | undefined; onConfirm: () => void } | undefined;
+  confirm?:
+    | { label: string; ariaLabel?: string | undefined; onConfirm: () => void; busy?: boolean | undefined; disabled?: boolean | undefined }
+    | undefined;
   /** The cancelling action of the phone's navigation row. Without it, the row's start just closes the sheet. */
   cancel?: { label: string; onCancel: () => void } | undefined;
   /** Which screen of the sheet is showing; when it changes, the new one slides in. */
@@ -226,6 +235,13 @@ export function Sheet({
   back?: { label: string; onBack: () => void } | undefined;
   /** "large": nearly the whole screen on phones from the start, so a following step does not jump in height. */
   detent?: "fit" | "large";
+  /** The dashboard's black and grey on the sheet and its backdrop, outside the dashboard's frame (ADR 0098). */
+  console?: boolean | undefined;
+  /**
+   * Where focus goes when the sheet closes and the control that opened it is gone (it was there only while there
+   * was something to do, ADR 0098): tried before the screen's main content.
+   */
+  returnFocus?: (() => HTMLElement | null) | undefined;
 }) {
   const { content, overlay, handle } = useDragToDismiss(() => onOpenChange(false));
   useToastsClear(open, content);
@@ -257,6 +273,7 @@ export function Sheet({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay
+          {...consoleSurface(consoleOn)}
           ref={overlay}
           className={cn(
             "layer-modal fixed inset-0 bg-scrim motion-safe:animate-scrim-in data-[state=closed]:motion-safe:animate-fade-out",
@@ -264,6 +281,7 @@ export function Sheet({
           )}
         />
         <Dialog.Content
+          {...consoleSurface(consoleOn)}
           ref={content}
           {...(description ? {} : { "aria-describedby": undefined })}
           onOpenAutoFocus={(event) => {
@@ -273,11 +291,12 @@ export function Sheet({
           }}
           onCloseAutoFocus={(event) => {
             // Back to the control that opened the sheet. When that is gone (a deleted row) or was never
-            // focused (iOS Safari does not focus a tapped button), the screen's main content takes focus,
-            // so the keyboard and screen readers carry on from the screen, not from the top of the page.
+            // focused (iOS Safari does not focus a tapped button), the sheet's own `returnFocus`, else the
+            // screen's main content takes focus, so the keyboard and screen readers carry on from the screen,
+            // not from the top of the page.
             event.preventDefault();
             const element = returnTo.current;
-            const target = element && element.isConnected && element !== document.body ? element : document.getElementById("main");
+            const target = element && element.isConnected && element !== document.body ? element : (returnFocus?.() ?? document.getElementById("main"));
             target?.focus({ preventScroll: true });
           }}
           className={cn(
@@ -324,7 +343,17 @@ export function Sheet({
                   </Dialog.Close>
                 )}
                 <Dialog.Title className="line-clamp-2 text-center text-body font-semibold text-balance lg:flex-1 lg:self-center lg:text-start lg:text-h3">{title}</Dialog.Title>
-                <Button variant="primary" size="sm" className="justify-self-end lg:hidden" aria-label={confirm.ariaLabel} onClick={confirm.onConfirm}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="justify-self-end lg:hidden"
+                  aria-label={confirm.ariaLabel}
+                  loading={confirm.busy}
+                  aria-disabled={confirm.busy || confirm.disabled ? true : undefined}
+                  onClick={() => {
+                    if (!confirm.busy && !confirm.disabled) confirm.onConfirm();
+                  }}
+                >
                   {confirm.label}
                 </Button>
                 {close}
@@ -355,9 +384,10 @@ export function Sheet({
               footer && confirm && "max-lg:pb-[max(var(--spacing-5),env(safe-area-inset-bottom))]",
             )}
           >
-            {/* The navigation row only has room for the title: the explanation and the extra control open the body. */}
+            {/* The navigation row only has room for the title: the explanation and the extra control open the body. The
+                control keeps to the end of the line, beside the explanation or alone, as in a toolbar. */}
             {confirm && (describe || headerAction) ? (
-              <div className="mb-6 flex items-start justify-between gap-3">
+              <div className={cn("mb-6 flex items-start gap-3", describe ? "justify-between" : "justify-end")}>
                 {describe}
                 {headerAction}
               </div>

@@ -61,7 +61,7 @@ export const CATALOG_D: Record<string, Page> = {
       h.socials("instagram", "tiktok", "soundcloud", "spotify"),
       h.link("Tickets: Neon Nights Tour", "tickets", { highlight: true, subtitle: "12 cities · presale ends Friday" }),
       h.music("Afterglow", "Juno Kade", "single", ["spotify", "applemusic", "soundcloud", "youtubemusic"], "2026-11-06", { cover: "ex6-cover-afterglow", highlight: true }),
-      h.events("Neon Nights Tour 2027", [
+      h.events("Neon Nights Tour", [
         { date: "2027-02-12", time: "23:00", name: "Neon Nights", city: "London", venue: "Warehouse 9", status: "soldout", image: "ex6-club-lasers" },
         { date: "2027-02-19", time: "23:30", name: "Neon Nights", city: "Berlin", venue: "Halle am Kanal", status: "few", image: "ex6-club-lasers" },
         { date: "2027-03-05", time: "23:00", name: "Neon Nights", city: "Amsterdam", venue: "Docklands", image: "ex6-club-lasers" },
@@ -96,7 +96,7 @@ export const CATALOG_D: Record<string, Page> = {
     (h) => [
       h.socials("instagram", "tiktok", "youtube"),
       h.link("Tenniscamp auf Mallorca", "camp", { highlight: true, icon: "calendar", subtitle: "Juli 2027 · eine Woche · ab 16" }),
-      h.events("Turniere 2027", [
+      h.events("Turniere", [
         { date: "2027-01-18", time: "11:00", name: "Grand-Slam-Turnier · 1. Runde", city: "Melbourne", venue: "Court 3" },
         { date: "2027-04-19", time: "14:00", name: "Sandplatz-Turnier", city: "Stuttgart", venue: "Arena", status: "few" },
         { date: "2027-06-14", time: "13:00", name: "Rasen-Turnier · Heimspiel", city: "Berlin", venue: "Center Court", status: "soldout" },

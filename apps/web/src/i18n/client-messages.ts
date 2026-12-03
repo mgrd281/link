@@ -5,7 +5,8 @@ import { TRY_AI_ANY } from "@/features/marketing/try-ai";
 /**
  * What a creator page's islands read: the picture viewer, the rail buttons, the code sample's copy
  * button, the way back from a missing project, the privacy notice and the players. Of a portfolio's
- * words only those travel; the rest is rendered on the server.
+ * words only those travel; the rest is rendered on the server, as are a date list's (`creator.events`)
+ * and a release's countdown (`creator.release`).
  */
 const CREATOR_ISLANDS = [
   "creator",
@@ -20,6 +21,15 @@ const CREATOR_ISLANDS = [
   "creator.portfolio.copyCodeSample",
   "creator.portfolio.toPage",
   "creator.portfolio.projectMissing",
+  // A long date list's fold is drawn on the server, its words with it (ADR 0096): the month tabs' island
+  // reads only `creator.allDates` and `creator.filterMonths`.
+  "!creator.events",
+  // Release words are drawn on the server (cards.tsx); the site's client renderers never meet an
+  // upcoming release (ADR 0099).
+  "!creator.release",
+  // The QR code of the page on computers is drawn on the server, its words with it (ADR 0101): no island reads
+  // them, so creator pages ship none of them. The dashboard's previews get them from their routes.
+  "!creator.desktopQr",
 ] as const;
 
 /**
@@ -27,6 +37,20 @@ const CREATOR_ISLANDS = [
  * recording exists (`TRY_AI_ANY`, none in phase 1); without it these words stay out of the page.
  */
 const TRY_AI = TRY_AI_ANY ? (["ai.run", "app.ai.platform", "app.ai.review.topics"] as const) : (["!marketing.try.ai"] as const);
+
+/**
+ * Island words that no example page renders, left out of the website's words (`SITE`) only: creator
+ * pages (`creator`) and the dashboard keep them. The website's Arabic words are budgeted at 9,000 B
+ * gzip (ADR 0008), and every byte travels inside every page's HTML. An entry is a `!path`, appended in
+ * feature order; `site-excludes.test.ts` renders every example and prepared page under /p and fails
+ * when one of them reads an excluded word.
+ */
+export const SITE_EXCLUDES: readonly `!${string}`[] = [
+  // drafts (ADR 0098): the dashboard's preview label while manual publishing is on. Its only reader,
+  // `usePreviewLabel` in features/app/preview.tsx, reads it only under the dashboard's PublishingProvider
+  // (SiteProvider), which the website never mounts; the website takes only PhoneFrame from that module.
+  "!app.preview.labelManual",
+];
 
 /**
  * What the website's client components read: the root layout of `/<locale>` passes it to the home page
@@ -67,6 +91,8 @@ const SITE = [
   "dashboard.invalid",
   "dashboard.undo",
   ...TRY_AI,
+  // Last, so they leave out what the entries above added.
+  ...SITE_EXCLUDES,
 ] as const;
 
 /**

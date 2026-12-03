@@ -1,5 +1,8 @@
-import type { Block } from "@linkyo/blocks";
+import type { Block, Page } from "@linkyo/blocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { hasUnpublished, releaseCopy } from "@/features/publishing/release";
+import type * as Flags from "@/lib/flags";
 
 import type { Site } from "./types";
 
@@ -12,10 +15,30 @@ import type { Site } from "./types";
 
 vi.mock("@/features/app/media-upload", () => ({ uploadDataUrl: () => Promise.reject(new Error("no uploads in this test")) }));
 
-const { HIDDEN_WAIT, READ_BACK_LIMIT, SupabaseAccountStore } = await import("./supabase-store");
+/** Manual publishing in this build (ADR 0098); one case imports the store again with it off. */
+const flags = vi.hoisted(() => ({ manualPublishing: true }));
+vi.mock("@/lib/flags", async (importOriginal) => ({
+  ...(await importOriginal<typeof Flags>()),
+  get manualPublishingEnabled() {
+    return flags.manualPublishing;
+  },
+}));
+
+const { HIDDEN_WAIT, READ_BACK_LIMIT, RELEASE_REFRESH, SupabaseAccountStore, fromRow } = await import("./supabase-store");
 const { registerPendingEdits } = await import("./pending-edits");
 
 type Row = Record<string, unknown> & { profile_id: string; page: Record<string, unknown>; updated_at: string };
+/** A row of site_releases as the embed answers it. */
+interface ReleaseRow {
+  page: Record<string, unknown>;
+  theme: Record<string, unknown>;
+  published_at: string;
+}
+/** A request to POST /api/account/publish. */
+interface PublishRequest {
+  action: string;
+  expected?: string;
+}
 
 const ID = "0f4c5a3e-1111-4222-8333-444455556666";
 const link = (id: string, title = id): Block => ({ id, type: "link", title, url: `https://example.com/${id}`, visible: true, highlight: false });
@@ -60,6 +83,13 @@ class FakeDb {
   }
   writes: { filters: Record<string, unknown>; values: Record<string, unknown> }[] = [];
   authListener: ((event: string, session: unknown) => void) | null = null;
+  /** The account's published copy (site_releases, ADR 0098): null while manual publishing is off. */
+  published: ReleaseRow | null = null;
+  /** The database has site_releases (this migration is applied); without it an embed answers PGRST200. */
+  releaseTable = true;
+  /** The columns each read of the row asked for. */
+  selects: string[] = [];
+  private publishes = 0;
 
   constructor(blocks: Block[] = [link("a"), link("b")]) {
     this.row = {
@@ -97,10 +127,50 @@ class FakeDb {
     return (this.row.page.blocks as Block[]).map((block) => block.id);
   }
 
+  /** What release_copy stores: the row's page without the live settings, and its theme, stamped now. */
+  copy(): ReleaseRow {
+    this.publishes += 1;
+    return {
+      page: releaseCopy(clone(this.row.page) as unknown as Page),
+      theme: clone(this.row.theme) as Record<string, unknown>,
+      published_at: `2026-11-26T12:00:00.${String(this.publishes).padStart(6, "0")}+00:00`,
+    };
+  }
+
+  /** A read of the row as PostgREST answers `columns`: the published copy embedded when asked for (PGRST200 without the table). */
+  readAnswer(columns: string) {
+    if (!columns.includes("site_releases")) return { data: clone(this.row), error: null };
+    if (!this.releaseTable) {
+      return { data: null, error: { code: "PGRST200", message: "Could not find a relationship between 'sites' and 'site_releases' in the schema cache" }, status: 400 };
+    }
+    const release = clone(this.published);
+    return { data: columns.startsWith("release:") ? { release } : { ...clone(this.row), release }, error: null };
+  }
+
+  /** POST /api/account/publish as the route and its SQL functions answer it (start, publish_my_page, stop). */
+  publishing(request: PublishRequest): { status: number; body: Record<string, unknown> } {
+    const refused = (error: string, extra: Record<string, unknown> = {}) => ({ status: 409, body: { ok: false, error, ...extra } });
+    if (!this.releaseTable) return refused("unavailable");
+    if (request.action === "start") {
+      if (this.row.onboarded !== true) return refused("notReady");
+      this.published ??= this.copy();
+      return { status: 200, body: { ok: true, publishedAt: this.published.published_at } };
+    }
+    if (request.expected !== this.row.updated_at) return refused("stale", { updatedAt: this.row.updated_at });
+    if (!this.published) return refused("notManual");
+    if (request.action === "publish") {
+      this.published = this.copy();
+      return { status: 200, body: { ok: true, publishedAt: this.published.published_at } };
+    }
+    this.published = null;
+    return { status: 200, body: { ok: true, publishedAt: null } };
+  }
+
   client() {
     const query = (table: string) => {
       const filters: Record<string, unknown> = {};
       let values: Record<string, unknown> | null = null;
+      let columns = "*";
       let retry = true;
       let signal: AbortSignal | null = null;
       const failingNow = () => (typeof this.failReads === "function" ? this.failReads() : this.failReads);
@@ -118,7 +188,7 @@ class FakeDb {
           return { data: { page: clone(this.row.page), updated_at: this.row.updated_at }, error: null };
         }
         if (failing) return { data: null, error: { message: "TypeError: fetch failed" }, status: 0 };
-        return { data: clone(this.row), error: null };
+        return this.readAnswer(columns);
       };
       /** Waits `ms` (null: for ever) unless the query's signal aborts first. */
       const wait = (ms: number | null) =>
@@ -136,6 +206,7 @@ class FakeDb {
       const aborted = { data: null, error: { message: "AbortError: signal is aborted without reason" }, status: 0 };
       /** A read as postgrest-js runs it: tried again after 1, 2 and 4 s when it fails, unless `.retry(false)`. */
       const read = async () => {
+        if (table === "sites") this.selects.push(columns);
         if (this.hangReads) {
           await wait(null);
           return aborted;
@@ -154,7 +225,10 @@ class FakeDb {
         }
       };
       const chain = {
-        select: () => chain,
+        select: (asked?: string) => {
+          if (!values) columns = asked ?? "*";
+          return chain;
+        },
         update: (next: Record<string, unknown>) => {
           values = next;
           return chain;
@@ -205,6 +279,7 @@ class FakeDb {
           this.authListener?.("SIGNED_OUT", null);
           return Promise.resolve({ error: null });
         },
+        getSession: () => Promise.resolve({ data: { session: this.signedOut ? null : { access_token: "token" } } }),
       },
     };
   }
@@ -1520,5 +1595,525 @@ describe(`a slow network: every read of the row takes 1.8 s, longer than READ_BA
     // One keepalive, with the exact guard on the version the hidden read found: no keepalive certain to be refused.
     expect(sent).toEqual([`eq.${badge}`]);
     expect(db.blocks()).toEqual(["a", "b", "c"]);
+  });
+});
+
+// ── Manual publishing (ADR 0098, spec §5.4) ─────────────────────────────────────────────────────────
+
+/** The columns of a read that asks for the published copy alone (`refreshRelease`). */
+const RELEASE_ONLY = "release:site_releases(page, theme, published_at)";
+
+/** The Authorization header of each request `publishRoute` answered. */
+let publishTokens: (string | null)[] = [];
+
+/**
+ * POST /api/account/publish, answered by the stand-in's functions. `onArrival` runs as a request reaches the server
+ * (what happens elsewhere meanwhile); with `delay` the answer is decided only when it is sent, `delay` ms later (a
+ * request still on its way while this tab goes on).
+ */
+function publishRoute(db: FakeDb, options: { delay?: number; onArrival?: (request: PublishRequest, index: number) => void } = {}) {
+  const requests: PublishRequest[] = [];
+  publishTokens = [];
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+    if (url !== "/api/account/publish") return Promise.reject(new Error(`unexpected request to ${url}`));
+    const request = JSON.parse(init.body as string) as PublishRequest;
+    requests.push(request);
+    publishTokens.push(new Headers(init.headers).get("Authorization"));
+    options.onArrival?.(request, requests.length - 1);
+    const respond = () => {
+      const { status, body } = db.publishing(request);
+      return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    };
+    if (!options.delay) return Promise.resolve(respond());
+    return new Promise<Response>((resolve) => setTimeout(() => resolve(respond()), options.delay));
+  });
+  return requests;
+}
+
+/** The answer of `promise` once it is there (the timers are fake: the test advances them). */
+function settle<T>(promise: Promise<T>) {
+  const box: { value?: T } = {};
+  void promise.then((value) => {
+    box.value = value;
+  });
+  return box;
+}
+
+/** An account with manual publishing on: the published copy is the row as it is now. */
+async function manual(blocks?: Block[]) {
+  const db = new FakeDb(blocks);
+  db.published = db.copy();
+  const store = await signedIn(db);
+  return { db, store };
+}
+
+const releaseIds = (store: InstanceType<typeof SupabaseAccountStore>) => site(store).release?.page.blocks.map((block) => block.id);
+const pageOf = (blocks: Block[]) => ({ profile: { username: "mira", displayName: "Mira", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" }, blocks });
+const rowOf = (extra: Record<string, unknown>) => ({
+  profile_id: ID,
+  kind: null,
+  onboarded: true,
+  theme: { template: "nocturne" },
+  page: pageOf([link("a")]),
+  legal: { name: "", address: "", email: "", phone: "" },
+  prepared: null,
+  updated_at: "2026-11-26T10:00:00.000001+00:00",
+  ...extra,
+});
+
+describe("fromRow: the published copy a read of the row carries", () => {
+  const previous = { page: pageOf([link("old")]) as unknown as Page, theme: { template: "daylight" } as Site["theme"], publishedAt: "2026-11-20T09:00:00+00:00" };
+
+  it("a release object becomes the site's release", () => {
+    const release = { page: pageOf([link("p")]), theme: { template: "marquee" }, published_at: "2026-11-25T08:00:00.000001+00:00" };
+    const read = fromRow(rowOf({ release }), previous);
+    expect(read.release).toEqual({ page: release.page, theme: release.theme, publishedAt: release.published_at });
+    // PostgREST answers a one-to-one embed as an object; an array is read the same way.
+    expect(fromRow(rowOf({ release: [release] })).release?.publishedAt).toBe(release.published_at);
+  });
+
+  it("null means there is none, whatever was known before", () => {
+    const read = fromRow(rowOf({ release: null }), previous);
+    expect(read.release).toBeUndefined();
+    expect("release" in read).toBe(false);
+  });
+
+  it("a read without the key (the insert, a database without site_releases) keeps the previous one", () => {
+    expect(fromRow(rowOf({}), previous).release).toBe(previous);
+    expect("release" in fromRow(rowOf({}))).toBe(false);
+  });
+});
+
+describe("the published copy in the store", () => {
+  it("is read with the row, and every read of the row asks for it", async () => {
+    const { db, store } = await manual();
+    expect(db.selects).toEqual(["*, release:site_releases(page, theme, published_at)"]);
+    expect(site(store).release).toEqual({ page: db.published?.page, theme: db.published?.theme, publishedAt: db.published?.published_at });
+    expect(snapshotOf(store).publishing).toBeUndefined();
+    db.elsewhere([link("a"), link("b"), link("c")]);
+    await store.reload();
+    expect(db.selects.every((columns) => columns.includes("site_releases"))).toBe(true);
+  });
+
+  it("PGRST200 (the database has no site_releases): read again without it, publishing unavailable for the session", async () => {
+    const db = new FakeDb();
+    db.releaseTable = false;
+    const requests = publishRoute(db);
+    const store = await signedIn(db);
+    expect(db.selects).toEqual(["*, release:site_releases(page, theme, published_at)", "*"]);
+    expect(ids(store)).toEqual(["a", "b"]);
+    expect(site(store).release).toBeUndefined();
+    expect(snapshotOf(store).publishing).toBe("unavailable");
+    // From now on the row is read without the embed, and nothing about publishing is asked or sent.
+    db.elsewhere([link("a"), link("b"), link("c")]);
+    await store.reload();
+    expect(db.selects.slice(2)).toEqual(["*"]);
+    expect(await store.publish()).toEqual({ ok: false, error: "unavailable" });
+    expect(await store.setManualPublishing(true)).toEqual({ ok: false, error: "unavailable" });
+    await store.refreshRelease({ force: true });
+    expect(requests).toHaveLength(0);
+    expect(db.selects.slice(2)).toEqual(["*"]);
+    // Editing goes on as before.
+    addLink(store, "d");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(db.blocks()).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("a row read without the embed later keeps the release known here (replace)", async () => {
+    const { db, store } = await manual();
+    const known = site(store).release;
+    // Say the relationship went missing (a restore): the read falls back to "*", which has no `release` key.
+    db.releaseTable = false;
+    db.elsewhere([link("a"), link("b"), link("theirs")]);
+    await store.reload();
+    expect(ids(store)).toEqual(["a", "b", "theirs"]);
+    expect(site(store).release).toBe(known);
+    expect(snapshotOf(store).publishing).toBe("unavailable");
+  });
+
+  it("replace() after a refused save takes the release the row carries", async () => {
+    const { db, store } = await manual();
+    const known = site(store).release;
+    db.elsewhere([link("a"), link("b"), link("theirs")]);
+    addLink(store, "mine");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(snapshotOf(store).conflicts).toBe(1);
+    expect(ids(store)).toEqual(["a", "b", "theirs"]);
+    expect(site(store).release).toEqual(known);
+  });
+
+  it("updateSite keeps the release whatever the callback does, and a no-op stays a no-op (no save scheduled)", async () => {
+    const { db, store } = await manual();
+    const known = site(store).release;
+    expect(store.updateSite((current) => current)).toEqual({ ok: true });
+    expect(snapshotOf(store).sync).toBe("saved");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(db.writes).toHaveLength(0);
+    store.updateSite(({ release: _dropped, ...current }) => ({ ...current, page: { ...current.page, blocks: [...current.page.blocks, link("c")] } }));
+    expect(site(store).release).toBe(known);
+    store.updateSite((current) => ({ ...current, release: { page: current.page, theme: current.theme, publishedAt: "2030-01-01T00:00:00Z" } }));
+    expect(site(store).release).toBe(known);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(db.blocks()).toEqual(["a", "b", "c"]);
+    // The row is saved as always; the published copy is never written by a save.
+    expect(Object.keys(db.writes[0]?.values ?? {})).not.toContain("release");
+    expect(site(store).release).toBe(known);
+  });
+});
+
+describe("publish(): never a version the creator has not seen", () => {
+  it("saves what waits, then publishes exactly the version that save answered", async () => {
+    const { db, store } = await manual();
+    const requests = publishRoute(db);
+    addLink(store, "c");
+    expect(hasUnpublished(site(store))).toBe(true);
+    const outcome = await store.publish();
+    expect(db.writes).toHaveLength(1);
+    expect(requests).toEqual([{ action: "publish", expected: db.row.updated_at }]);
+    expect(publishTokens).toEqual(["Bearer token"]);
+    expect(outcome).toEqual({ ok: true, publishedAt: db.published?.published_at });
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+    expect(site(store).release?.publishedAt).toBe(db.published?.published_at);
+    expect(hasUnpublished(site(store))).toBe(false);
+    expect(snapshotOf(store).revision).toBe(0);
+  });
+
+  it("a waiting change meets a newer version from elsewhere while saving: stale, nothing is posted, the release stays", async () => {
+    const { db, store } = await manual();
+    const requests = publishRoute(db);
+    const known = site(store).release;
+    addLink(store, "mine");
+    db.elsewhere([link("a"), link("b"), link("theirs")]);
+    expect(await store.publish()).toEqual({ ok: false, error: "stale" });
+    expect(requests).toHaveLength(0);
+    expect(ids(store)).toEqual(["a", "b", "theirs"]);
+    expect(snapshotOf(store).revision).toBe(1);
+    expect(site(store).release).toEqual(known);
+    expect(db.published?.page.blocks).toEqual(known?.page.blocks);
+  });
+
+  it("self-race: this tab's own save lands after the flush; one retry on the new version, no reload, no new revision", async () => {
+    const { db, store } = await manual();
+    const requests = publishRoute(db, { delay: 1_000 });
+    const reload = vi.spyOn(store, "reload");
+    const flushed = db.row.updated_at;
+    const outcome = settle(store.publish());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(requests).toEqual([{ action: "publish", expected: flushed }]);
+    // Link details arrive while the publish is on its way (enrich): saved 400 ms later, before the answer.
+    addLink(store, "late");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(db.blocks()).toEqual(["a", "b", "late"]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(requests).toEqual([
+      { action: "publish", expected: flushed },
+      { action: "publish", expected: db.row.updated_at },
+    ]);
+    expect(outcome.value).toEqual({ ok: true, publishedAt: db.published?.published_at });
+    expect(reload).not.toHaveBeenCalled();
+    expect(snapshotOf(store).revision).toBe(0);
+    expect(snapshotOf(store).conflicts).toBe(0);
+    expect(releaseIds(store)).toEqual(["a", "b", "late"]);
+    expect(db.published?.page.blocks).toEqual(db.row.page.blocks);
+  });
+
+  it("a badge-only change after the flush: the server's version is adopted and one retry publishes; the editor's history stays", async () => {
+    const { db, store } = await manual();
+    addLink(store, "c");
+    await vi.advanceTimersByTimeAsync(500);
+    const requests = publishRoute(db, {
+      onArrival: (_request, index) => {
+        // The team gives the badge as the first request arrives: a new version of the same content (sites_guard).
+        if (index > 0) return;
+        db.profile.verified = true;
+        db.write({});
+      },
+    });
+    const flushed = db.row.updated_at;
+    const outcome = await store.publish();
+    expect(requests.map((request) => request.expected)).toEqual([flushed, db.row.updated_at]);
+    expect(outcome.ok).toBe(true);
+    expect(snapshotOf(store).revision).toBe(0);
+    expect(snapshotOf(store).baseUpdatedAt).toBe(db.row.updated_at);
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+    // The next change saves over the adopted version: no conflict.
+    addLink(store, "d");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(db.blocks()).toEqual(["a", "b", "c", "d"]);
+    expect(snapshotOf(store).conflicts).toBe(0);
+  });
+
+  it("a change from elsewhere after the flush: the newer page is loaded and nothing is published (stale)", async () => {
+    const { db, store } = await manual();
+    const known = site(store).release;
+    const before = db.published;
+    const requests = publishRoute(db, {
+      onArrival: () => {
+        db.elsewhere([link("a"), link("b"), link("theirs")]);
+      },
+    });
+    expect(await store.publish()).toEqual({ ok: false, error: "stale" });
+    expect(requests).toHaveLength(1);
+    expect(ids(store)).toEqual(["a", "b", "theirs"]);
+    expect(snapshotOf(store).revision).toBe(1);
+    expect(db.published).toEqual(before);
+    expect(site(store).release).toEqual(known);
+  });
+
+  it("notManual (switched off elsewhere): the published copy is read again at once, inside the 30 s", async () => {
+    const { db, store } = await manual();
+    publishRoute(db);
+    db.published = null;
+    expect(site(store).release).toBeDefined();
+    expect(await store.publish()).toEqual({ ok: false, error: "notManual" });
+    expect(db.selects.at(-1)).toBe(RELEASE_ONLY);
+    expect(site(store).release).toBeUndefined();
+  });
+
+  it("the route answers unavailable: publishing hides for the session, and nothing more is sent", async () => {
+    const { db, store } = await manual();
+    const requests = publishRoute(db);
+    db.releaseTable = false;
+    expect(await store.publish()).toEqual({ ok: false, error: "unavailable" });
+    expect(snapshotOf(store).publishing).toBe("unavailable");
+    expect(await store.publish()).toEqual({ ok: false, error: "unavailable" });
+    expect(requests).toHaveLength(1);
+  });
+
+  it("a change that cannot be saved: nothing is posted", async () => {
+    const { db, store } = await manual();
+    const requests = publishRoute(db);
+    db.failWrites = true;
+    addLink(store, "c");
+    expect(await store.publish()).toEqual({ ok: false, error: "serverError" });
+    expect(requests).toHaveLength(0);
+  });
+});
+
+describe("setManualPublishing()", () => {
+  it("on: the saved page becomes the published copy, without a version", async () => {
+    const db = new FakeDb();
+    const requests = publishRoute(db);
+    const store = await signedIn(db);
+    addLink(store, "c");
+    const outcome = await store.setManualPublishing(true);
+    expect(requests).toEqual([{ action: "start" }]);
+    expect(outcome).toEqual({ ok: true, publishedAt: db.published?.published_at });
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+    expect(hasUnpublished(site(store))).toBe(false);
+  });
+
+  it("on while a release exists already (another tab switched on first, or a retried start): this tab takes the server's copy", async () => {
+    const db = new FakeDb();
+    const requests = publishRoute(db);
+    const store = await signedIn(db);
+    // Another tab or device switched on a moment ago, with the page as it was then; this tab has not read it yet.
+    db.published = db.copy();
+    addLink(store, "c");
+    const outcome = await store.setManualPublishing(true);
+    // The start is idempotent: the server kept the first release and answered its time.
+    expect(requests).toEqual([{ action: "start" }]);
+    expect(outcome).toEqual({ ok: true, publishedAt: db.published.published_at });
+    expect(db.selects.at(-1)).toBe(RELEASE_ONLY);
+    expect(releaseIds(store)).toEqual(["a", "b"]);
+    // So "c" is a change visitors do not see yet: the Publish button shows.
+    expect(hasUnpublished(site(store))).toBe(true);
+  });
+
+  it("on, and the read back fails: the saved page stays the copy until the next refresh, which corrects it", async () => {
+    const db = new FakeDb();
+    publishRoute(db);
+    const store = await signedIn(db);
+    db.published = db.copy();
+    addLink(store, "c");
+    db.failReads = () => db.selects.at(-1) === RELEASE_ONLY;
+    const switching = store.setManualPublishing(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await switching).toEqual({ ok: true, publishedAt: db.published.published_at });
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+    db.failReads = false;
+    // Same time, other content: the refresh replaces it (the time alone does not name the copy).
+    await store.refreshRelease({ force: true });
+    expect(releaseIds(store)).toEqual(["a", "b"]);
+    expect(hasUnpublished(site(store))).toBe(true);
+  });
+
+  it("on before the welcome flow is finished: notReady, no release", async () => {
+    const db = new FakeDb();
+    db.row.onboarded = false;
+    publishRoute(db);
+    const store = await signedIn(db);
+    expect(await store.setManualPublishing(true)).toEqual({ ok: false, error: "notReady" });
+    expect(site(store).release).toBeUndefined();
+  });
+
+  it("off: the saved version is sent, and the release goes", async () => {
+    const { db, store } = await manual();
+    const requests = publishRoute(db);
+    addLink(store, "c");
+    expect(await store.setManualPublishing(false)).toEqual({ ok: true, publishedAt: null });
+    expect(requests).toEqual([{ action: "stop", expected: db.row.updated_at }]);
+    expect(db.published).toBeNull();
+    expect(site(store).release).toBeUndefined();
+  });
+
+  it("off while already off elsewhere (notManual) counts as done", async () => {
+    const { db, store } = await manual();
+    publishRoute(db);
+    db.published = null;
+    expect(await store.setManualPublishing(false)).toEqual({ ok: true, publishedAt: null });
+    expect(site(store).release).toBeUndefined();
+  });
+
+  it("off with a newer version from elsewhere met while saving: stale, and stop is never posted", async () => {
+    const { db, store } = await manual();
+    const requests = publishRoute(db);
+    const known = site(store).release;
+    addLink(store, "mine");
+    db.elsewhere([link("a"), link("b"), link("theirs")]);
+    expect(await store.setManualPublishing(false)).toEqual({ ok: false, error: "stale" });
+    expect(requests).toHaveLength(0);
+    expect(db.published).not.toBeNull();
+    expect(site(store).release).toEqual(known);
+  });
+
+  it("off after a badge-only change: one retry on the adopted version", async () => {
+    const { db, store } = await manual();
+    const requests = publishRoute(db, {
+      onArrival: (_request, index) => {
+        if (index > 0) return;
+        db.profile.verified = true;
+        db.write({});
+      },
+    });
+    expect(await store.setManualPublishing(false)).toEqual({ ok: true, publishedAt: null });
+    expect(requests).toHaveLength(2);
+    expect(db.published).toBeNull();
+    expect(snapshotOf(store).revision).toBe(0);
+  });
+});
+
+describe("refreshRelease(): a publish or switch in another tab or on another device shows here", () => {
+  it("runs on focus and when the tab comes back, at most every 30 s unless forced", async () => {
+    const { db, store } = await manual();
+    const reads = () => db.selects.filter((columns) => columns === RELEASE_ONLY).length;
+    // Another tab publishes a new block.
+    db.elsewhere([link("a"), link("b"), link("theirs")]);
+    db.published = db.copy();
+    listeners.get("focus")?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads()).toBe(0);
+    expect(releaseIds(store)).toEqual(["a", "b"]);
+    await vi.advanceTimersByTimeAsync(RELEASE_REFRESH);
+    listeners.get("focus")?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads()).toBe(1);
+    expect(releaseIds(store)).toEqual(["a", "b", "theirs"]);
+    // Back on screen right after: throttled.
+    listeners.get("visibilitychange")?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads()).toBe(1);
+    // Switched off in the other tab; forced, it reads at once.
+    db.published = null;
+    await store.refreshRelease({ force: true });
+    expect(reads()).toBe(2);
+    expect(site(store).release).toBeUndefined();
+    // And the tab coming back after 30 s reads again.
+    db.published = db.copy();
+    await vi.advanceTimersByTimeAsync(RELEASE_REFRESH);
+    listeners.get("visibilitychange")?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads()).toBe(3);
+    expect(site(store).release?.publishedAt).toBe(db.published.published_at);
+  });
+
+  it("an unchanged release keeps the snapshot as it is; a failed read changes nothing", async () => {
+    const { db, store } = await manual();
+    const before = store.getSnapshot();
+    await store.refreshRelease({ force: true });
+    expect(store.getSnapshot()).toBe(before);
+    db.failReads = true;
+    db.published = null;
+    const refreshing = store.refreshRelease({ force: true });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await refreshing;
+    expect(site(store).release).toBeDefined();
+  });
+
+  it("a refresh that started before this tab's own publish never puts the older copy back", async () => {
+    const { db, store } = await manual();
+    publishRoute(db);
+    const older = db.published;
+    db.readDelay = 1_000;
+    const refreshing = store.refreshRelease({ force: true });
+    await vi.advanceTimersByTimeAsync(100);
+    db.readDelay = 0;
+    addLink(store, "c");
+    await store.publish();
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+    // That read saw the row before the publish reached the database: it answers the older copy.
+    db.published = older;
+    await vi.advanceTimersByTimeAsync(1_000);
+    await refreshing;
+    expect(db.selects.at(-1)).toBe(RELEASE_ONLY);
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("a read of the row never puts an older published copy back", () => {
+  it("a reload that started before this tab's own publish keeps the release this tab published (replace)", async () => {
+    const { db, store } = await manual();
+    publishRoute(db);
+    const older = db.published;
+    db.readDelay = 1_000;
+    const reloading = store.reload();
+    await vi.advanceTimersByTimeAsync(100);
+    db.readDelay = 0;
+    addLink(store, "c");
+    await store.publish();
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+    // The iPhone app changed the page meanwhile, and that read saw the release from before the publish.
+    db.elsewhere([link("a"), link("b"), link("c"), link("app")]);
+    db.published = older;
+    await vi.advanceTimersByTimeAsync(1_000);
+    await reloading;
+    expect(ids(store)).toEqual(["a", "b", "c", "app"]);
+    expect(releaseIds(store)).toEqual(["a", "b", "c"]);
+  });
+
+  it("a read that started after it takes the release it carries, also an older-looking one (switched elsewhere)", async () => {
+    const { db, store } = await manual();
+    publishRoute(db);
+    addLink(store, "c");
+    await store.publish();
+    db.elsewhere([link("a"), link("app")]);
+    db.published = null;
+    await store.reload();
+    expect(ids(store)).toEqual(["a", "app"]);
+    expect(site(store).release).toBeUndefined();
+  });
+});
+
+describe("a build without manual publishing (NEXT_PUBLIC_MANUAL_PUBLISHING not set with real accounts)", () => {
+  it("reads the row without the embed, and never asks or sends anything about publishing", async () => {
+    flags.manualPublishing = false;
+    vi.resetModules();
+    try {
+      const { SupabaseAccountStore: Store } = await import("./supabase-store");
+      const db = new FakeDb();
+      const requests = publishRoute(db);
+      const store = new Store(() => db.client() as never, () => Promise.resolve({ device: { type: "desktop", os: "", browser: "" }, deviceId: "dev_000000000000" }));
+      store.subscribe(() => undefined);
+      db.authListener?.("SIGNED_IN", { user: { id: ID, email: "mira@example.com" }, access_token: "token" });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(db.selects).toEqual(["*"]);
+      expect(await store.publish()).toEqual({ ok: false, error: "unavailable" });
+      expect(await store.setManualPublishing(true)).toEqual({ ok: false, error: "unavailable" });
+      await store.refreshRelease({ force: true });
+      expect(requests).toHaveLength(0);
+      expect(db.selects).toEqual(["*"]);
+    } finally {
+      flags.manualPublishing = true;
+    }
   });
 });

@@ -118,8 +118,9 @@ test.describe("dashboard fixes", () => {
     await signedIn(page);
     await page.goto("/en/app/editor");
     if (!isMobile) {
-      // The column beside the screen has "Open"; its frame says so.
-      const aside = page.getByRole("complementary", { name: "Live preview" });
+      // The column beside the screen has "Open"; its frame says so. drafts (ADR 0098): a new account leaves the
+      // welcome flow with manual publishing on, so the column is called "Preview of your changes".
+      const aside = page.getByRole("complementary", { name: "Preview of your changes" });
       await expect(aside.getByRole("link", { name: "Open" })).toBeVisible();
       await expect(aside.getByRole("region", { name: /^Live preview: / })).toHaveAccessibleDescription(/“Open” shows the full page/);
       return;
@@ -128,7 +129,8 @@ test.describe("dashboard fixes", () => {
     await addButton(page).click();
     await page.getByRole("dialog", { name: "Add to your page" }).locator('[data-type="link"]').click();
     await page.getByRole("dialog", { name: "Add Link" }).getByRole("button", { name: "Preview" }).click();
-    const full = page.getByRole("dialog", { name: "Live preview" });
+    // drafts (ADR 0098): with manual publishing on (new accounts), the full-screen preview has the same name.
+    const full = page.getByRole("dialog", { name: "Preview of your changes" });
     await expect(full.getByRole("button", { name: "Close preview" })).toBeVisible();
     const region = full.getByRole("region", { name: /^Live preview: / });
     await expect(region).toBeVisible();

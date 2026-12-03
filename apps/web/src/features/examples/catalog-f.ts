@@ -30,7 +30,7 @@ export const CATALOG_F: Record<string, Page> = {
       h.music("Polarlicht", "Lenz & Ava Lind", "single", ["spotify", "applemusic", "youtubemusic", "tidal"], "2026-08-29", { cover: "ex8-cover-polarlicht" }),
       h.header("Playlist"),
       h.card("Alle Songs von Lenz", "Playlist · 41 Songs, immer aktuell", "playlist", "ex8-cover-lenz-playlist"),
-      h.events("Live 2027", [
+      h.events("Live", [
         { date: "2027-01-22", time: "21:00", name: "Nachtfahrt Live", city: "Berlin", venue: "Halle am Kanal", status: "few" },
         { date: "2027-01-29", time: "21:00", name: "Nachtfahrt Live", city: "Leipzig", venue: "Lichthof Ost" },
         { date: "2027-02-05", time: "21:00", name: "Nachtfahrt Live", city: "Wien", venue: "Saal Süd", status: "soldout" },
@@ -64,9 +64,9 @@ export const CATALOG_F: Record<string, Page> = {
       h.link("Book a 1:1 session", "book", { highlight: true, icon: "calendar", subtitle: "50 min · online or in Lisbon" }),
       h.header("Start here"),
       h.video("A 10-minute breath for busy mornings", "youtube", "morning-breath", "ex8-sunset-yoga", 612),
-      h.events("Classes this month", [
+      h.events("Classes", [
         { date: "2026-12-02", time: "07:30", name: "Morning Breath", city: "Lisbon", venue: "Estrela Studio" },
-        { date: "2026-12-09", time: "19:00", name: "Full Moon Breathwork", city: "Online", venue: "Live online", status: "few" },
+        { date: "2026-12-09", time: "19:00", name: "Evening Breathwork", city: "Online", venue: "Live online", status: "few" },
         { date: "2026-12-13", time: "10:00", name: "Sunday Slow Flow", city: "Lisbon", venue: "Estrela Studio" },
       ]),
       h.header("Retreat"),
@@ -131,7 +131,7 @@ export const CATALOG_F: Record<string, Page> = {
     (h) => [
       h.live("twitch", "rinavex", "Building NEON DRIFT live · day 47"),
       h.card("NEON DRIFT – wishlist now", "My game · out in spring 2027", "neon-drift", "ex8-neon-drift", { highlight: true }),
-      h.events("Live this week", [
+      h.events("Live on Twitch", [
         { date: "2026-12-01", time: "19:00", name: "Speedrun Tuesday", city: "Online", venue: "Twitch" },
         { date: "2026-12-03", time: "19:00", name: "Dev stream: the level editor", city: "Online", venue: "Twitch" },
         { date: "2026-12-05", time: "19:00", name: "Community night", city: "Online", venue: "Twitch" },
@@ -175,7 +175,7 @@ export const CATALOG_F: Record<string, Page> = {
       h.events("ورشات الخَبز", [
         { date: "2026-12-05", time: "10:00", name: "ورشة الكرواسون", city: "برلين", venue: "فرن دانة، نويكولن", status: "few" },
         { date: "2026-12-12", time: "10:00", name: "خبز العجين المخمّر", city: "برلين", venue: "فرن دانة، نويكولن" },
-        { date: "2026-12-19", time: "10:00", name: "حلويات العيد", city: "برلين", venue: "فرن دانة، نويكولن" },
+        { date: "2026-12-19", time: "10:00", name: "حلويات شرقية", city: "برلين", venue: "فرن دانة، نويكولن" },
       ]),
       h.header("زورونا"),
       h.card("تعالوا إلى الفرن", "نويكولن · كل يوم ما عدا الإثنين، من السابعة صباحًا", "visit", "ex8-bakery-shop"),
