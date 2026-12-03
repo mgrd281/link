@@ -30,6 +30,7 @@ and motion as layout options).
 | AI catalogue | a line per template in `features/ai/server/prompts.ts` and the template in `TEMPLATE_IDS` (`packages/blocks/src/ai-plan.ts`), with the next plan and prompt versions (see linkyo-ai-builder) |
 | Portfolio templates | the batch checklist, layout values, example people and acceptance captures are in **linkyo-portfolio** |
 | Example page | a `LOOKS` entry with `template: "<id>"` plus a page in `catalog-*.ts` (see `linkyo-example-page`) |
+| Desktop QR fit | a row in `TEMPLATE_FITS` (`apps/web/src/features/creator/desktop-qr.test.ts`, which fails for a template without one): `column` (the box beside the column from lg), `work` (wide canvas: at the page's end below 2xl, beside it from 2xl) or `full` (at the end at every width); a new rule goes into `desktopQrFit` (`features/creator/desktop-qr.ts`, ADR 0101) |
 | Decision | `docs/DECISIONS/00NN-*.md` + a row in its README, and a row in ADR 0012's table |
 
 ## Canvas desktop (ADR 0093)
@@ -92,6 +93,12 @@ and motion as layout options).
 - A page in the window marks the bar `data-poster-bar`, which keeps `scroll-padding-block-start` for it; the privacy bar
   and Linkyo's dock keep the foot (globals.css). Anything new that sticks to the top or the foot of a creator page needs
   its band there too, and `e2e/focus-not-obscured-app.spec.ts` walks the page with Tab to prove nothing focused hides.
+- The top inline-end gutter belongs to the desktop QR box (ADR 0101): fixed from y = 96 px to about 336 px, 178 px
+  from the window's edge (`top-24`, `right-6`, `left-6` in Arabic), beside the column from lg and beside the wide canvas
+  from 2xl. A new template or layout value keeps that room free (nothing drawn outside the column or canvas there) or
+  changes `desktopQrFit` and its row in `desktop-qr.test.ts` in the same change; anything floating goes to the foot,
+  with the bars. On `work` and `full` pages the page's end after the footer holds the QR band, so a route-level sibling
+  after the renderer goes after it.
 
 ## Cards and rows to swipe (ADR 0094)
 

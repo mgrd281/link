@@ -1,8 +1,11 @@
+import { hasImage } from "@linkyo/blocks/rules";
 import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { desktopQrFit, desktopQrShown, exampleQrUrl } from "@/features/creator/desktop-qr";
+import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { documentsView } from "@/features/documents/view";
@@ -14,6 +17,7 @@ import { rotationTurn, withRotationClip } from "@/features/previews/rotation";
 import { creatorCardImage } from "@/features/share/og-meta";
 import { RotationAddress } from "@/features/previews/rotation-address";
 import { ROTATION_PARAM } from "@/features/previews/rotation-param";
+import { siteUrl } from "@/lib/site-url";
 
 import "../../../creator-motion.css";
 
@@ -139,6 +143,18 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         // The verified look on a preview is an example until the team verifies the creator (audit item 46).
         verifiedExample={found.preview.verified !== true}
       />
+      {/* On computers, a QR code of this page (ADR 0101), right after it, as on a creator's own page: its own /p address
+          with no marker (examples are never counted), and room at its end for Linkyo's dock. */}
+      {desktopQrShown(page.profile) ? (
+        <DesktopQrBox
+          url={exampleQrUrl(siteUrl().origin, page.profile.locale, slug)}
+          config={found.preview.theme}
+          theme={theme}
+          locale={page.profile.locale}
+          fit={desktopQrFit(theme.layout, { photo: hasImage(page.profile.hero ?? page.profile.avatar), project: false })}
+          foot="dock"
+        />
+      ) : null}
       {turn ? <RotationAddress next={turn.next.key} /> : null}
     </>
   );

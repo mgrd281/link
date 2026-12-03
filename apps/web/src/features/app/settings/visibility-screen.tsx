@@ -3,18 +3,23 @@
 import { hasImage } from "@linkyo/blocks/rules";
 import { SEARCH_DESCRIPTION_MAX, SEARCH_TITLE_MAX, type Visibility } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Avatar, Icon } from "@linkyo/ui";
+import { Avatar, Icon, icons } from "@linkyo/ui";
 import { CirclePause, Search } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { accountStore } from "@/features/account/store";
+import { desktopQrFit, type DesktopQrFit } from "@/features/creator/desktop-qr";
 import { refreshPublicPage } from "@/features/creator/refresh";
 import { searchTexts } from "@/features/creator/visibility";
 import { themeStyle } from "@/features/creator/theme";
 import { plainImageSrc } from "@/features/directions/shared/media";
+import type { Locale } from "@/i18n/routing";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 
+import { dashboardOrigin, DesktopQrPreview } from "../desktop-qr-lazy";
+import type { DesktopQrMessages } from "../desktop-qr-messages";
+import { previewQrValue } from "../desktop-qr-owner";
 import { TextArea, TextInput } from "../form";
 import { FieldGroup, ListGroup } from "../list";
 import { ManualSwitch } from "../publishing/manual-switch";
@@ -27,7 +32,8 @@ import { SwitchListRow } from "./switch-list-row";
 
 /**
  * The settings as they are stored: only what differs from the default (a pause, search engines off,
- * a title or description that is not blank), and nothing at all when everything is the default.
+ * a title or description that is not blank, the QR code on computers switched off), and nothing at all
+ * when everything is the default.
  */
 export function storedVisibility(value: Visibility): Visibility | undefined {
   const title = value.title?.trim();
@@ -37,6 +43,7 @@ export function storedVisibility(value: Visibility): Visibility | undefined {
     ...(value.search === false ? { search: false } : {}),
     ...(title ? { title } : {}),
     ...(description ? { description } : {}),
+    ...(value.desktopQr === false ? { desktopQr: false } : {}),
   };
   return Object.keys(kept).length > 0 ? kept : undefined;
 }
@@ -65,15 +72,41 @@ function useRefreshWhenSaved(): () => void {
   };
 }
 
-/** One preview with its small heading; a picture of what others will show, not a control. Each note is a line under it. */
-function PreviewFrame({ title, notes = [], children }: { title: string; notes?: readonly (string | null)[]; children: ReactNode }) {
+/** A line of the "Auf Computern" group's footer (`app.visibility`). */
+export type DesktopQrNoteKey = `desktopQrNote.${DesktopQrFit | "demo" | "paused" | "manual"}`;
+
+/**
+ * The "Auf Computern" group's footer, its lines in order (ADR 0101), chosen as the page group's note is: a demo
+ * account has no public page, so its note stands alone; otherwise the paused note or where the box stands for the
+ * page's template, and, while manual publishing is on (ADR 0098), that this switch still applies at once, as the
+ * pause and the search engines do (it is a live setting, never an unpublished change).
+ */
+export function desktopQrNoteKeys({ demo, paused, manual, fit }: { demo: boolean; paused: boolean; manual: boolean; fit: DesktopQrFit }): DesktopQrNoteKey[] {
+  if (demo) return ["desktopQrNote.demo"];
+  return [paused ? "desktopQrNote.paused" : `desktopQrNote.${fit}`, ...(manual ? (["desktopQrNote.manual"] as const) : [])];
+}
+
+/**
+ * What the QR preview shows: the box while visitors on a computer get it (`drawn`), else why they do not: the switch
+ * is off (`off`), or the page is paused and shows no code at all (`paused`), as the search preview says so then.
+ */
+export function desktopQrPreviewState({ desktopQr, paused }: { desktopQr: boolean; paused: boolean }): "drawn" | "off" | "paused" {
+  if (!desktopQr) return "off";
+  return paused ? "paused" : "drawn";
+}
+
+/**
+ * One preview with its small heading; a picture of what others will show, not a control. Each note is a line under it.
+ * Without `children` only the heading and the notes stand (a preview of something switched off).
+ */
+function PreviewFrame({ title, notes = [], children }: { title: string; notes?: readonly (string | null)[]; children?: ReactNode }) {
   const id = useId();
   return (
     <figure aria-labelledby={id} className="grid min-w-0 gap-2">
       <figcaption id={id} className="px-4 text-small font-semibold text-fg-secondary">
         {title}
       </figcaption>
-      <div className="min-w-0 rounded-lg bg-group p-4 lg:border lg:border-line">{children}</div>
+      {children ? <div className="min-w-0 rounded-lg bg-group p-4 lg:border lg:border-line">{children}</div> : null}
       {notes.map((note) =>
         note ? (
           <p key={note} className="px-4 text-small text-fg-secondary">
@@ -93,10 +126,18 @@ function PreviewFrame({ title, notes = [], children }: { title: string; notes?: 
  * Manual publishing (ADR 0098) has its group after "Deine Seite" (`ManualSwitch`). While it is on, the pause and
  * the search engines still apply at once, and the page's footer says so. The previews keep showing the saved page;
  * with changes still private, the card says its name and photo are those visitors get once they are published.
+ *
+ * "Auf Computern" (ADR 0101) switches the page's QR code on computers (`visibility.desktopQr`, only `false` stored),
+ * a live setting like the pause. Its note says where the box stands for the page's template, and under manual
+ * publishing that the switch applies at once (`desktopQrNoteKeys`). While the switch is on and the page is not paused,
+ * its preview draws the box in the page's look and language (`qrMessages`, from the route in every language), loaded
+ * lazily with the encoder (desktop-qr-lazy.tsx). The preview's code is never marked, so the owner's own scans are not
+ * counted.
  */
-export function VisibilityScreen() {
+export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages }) {
   const t = useTranslations("app.visibility");
   const tApp = useTranslations("app");
+  const dashboardLocale = useLocale() as Locale;
   const { doc, dispatch, account } = useSite();
   const publishing = usePublishing();
   const manual = publishing?.manual === true;
@@ -134,6 +175,15 @@ export function VisibilityScreen() {
   const theme = useMemo(() => resolveCreatorTheme(doc.theme, { rtlScript: doc.profile.locale === "ar" }), [doc.theme, doc.profile.locale]);
   const avatar = doc.profile.avatar;
   const address = pageAddress(account.username);
+  // The QR code on computers: on unless switched off. Its note follows the account, the pause and the template, in
+  // that order, never this switch (so it is no live region).
+  const desktopQr = visibility.desktopQr !== false;
+  const qrFit = desktopQrFit(theme.layout, { photo: hasImage(doc.profile.hero ?? avatar), project: false });
+  const qrNote = desktopQrNoteKeys({ demo: accountStore.demo, paused, manual, fit: qrFit })
+    .map((key) => t(key))
+    .join(" ");
+  const qrPreview = desktopQrPreviewState({ desktopQr, paused });
+  const qrValue = previewQrValue({ demo: accountStore.demo, origin: dashboardOrigin(), username: account.username, dashboardLocale });
   const count = (value: string, max: number) => (
     <span aria-hidden className="shrink-0 text-caption text-fg-tertiary tabular-nums">
       {Array.from(value).length}/{max}
@@ -243,6 +293,27 @@ export function VisibilityScreen() {
               </bdi>
             </div>
           </div>
+        </PreviewFrame>
+
+        <ListGroup title={t("groups.computers")} titleId="visibility-computers" footer={qrNote}>
+          <SwitchListRow
+            id="visibility-desktop-qr"
+            icon={icons.qrCode}
+            label={t("desktopQr")}
+            description={t("desktopQrHint")}
+            checked={desktopQr}
+            onChecked={(next) => set({ desktopQr: next })}
+          />
+        </ListGroup>
+
+        <PreviewFrame title={t("previewDesktopQr")} notes={[qrPreview === "off" ? t("previewDesktopQrOff") : qrPreview === "paused" ? t("previewDesktopQrPaused") : null]}>
+          {qrPreview === "drawn" ? (
+            // The box on the page's own background, in its colours (every --creator-* class inside resolves, the
+            // loading square's too) and its language: the card and the code as visitors on a computer see them.
+            <div style={themeStyle(theme)} className="grid place-items-center rounded-md bg-creator-bg p-6">
+              <DesktopQrPreview value={qrValue} config={doc.theme} theme={theme} pageLocale={doc.profile.locale} qrMessages={qrMessages} />
+            </div>
+          ) : null}
         </PreviewFrame>
       </ColumnGroups>
     </Screen>

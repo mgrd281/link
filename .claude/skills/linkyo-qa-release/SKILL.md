@@ -86,6 +86,13 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   the countdown, the pre-save names and no `<time>` for the released one, with no cookie and nothing from another
   origin. With JavaScript, 25 h on the clock change no word. The refresh route answers 200 to `CRON_SECRET`, and
   `pages_due_refresh` lists the page around Berlin's last midnight. Real-mode runs set `CRON_SECRET` as a local dummy.
+- **Desktop QR (ADR 0101):** `e2e/desktop-qr-app.spec.ts` (demo build, desktop and mobile, A.1 to A.12: where the box
+  stands for each fit and width, Arabic, a touch screen, short windows, print, reduced motion, the privacy settings,
+  the Visibility pane, ⌘K), the stub section of `e2e/visibility-app.spec.ts` (`E2E_STUB=1`: `/u` codes with
+  `?src=qr`, switched off, paused, a project, Werkbogen, "View my page") and the QR cases of
+  `e2e/analytics-real.spec.ts` (`@real`, also with `LINKYO_ANALYTICS=off`). A spec that measures a creator page's
+  end at desktop widths meets the box's band on `work` and `full` pages, and the 1440 baseline captures of the three
+  `/p` pages include the box.
 - **Tour dates (ADR 0104):** `e2e/event-feeds-app.spec.ts` (demo, desktop and mobile) with the extra cases in
   `icons-rtl-app` and `console-theme-app`: every state of the events sheet's panel with axe in en and ar, light and
   dark, nothing sideways at 390 px, and no request to any host but the app's. `e2e/event-feeds-real.spec.ts`
@@ -270,7 +277,14 @@ curl until the new content appears, then check the changed URLs return 200.
   PAGE=https://link-web-one.vercel.app/en/p/elijahbuchan
   BADGE=$(curl -s "$PAGE" | grep -oE 'data-credit[^>]*href="[^"]+"' | sed -E 's/.*href="([^"]+)"/\1/; s/&amp;/\&/g')
   check "$BADGE"; check "https://${NEXT_PUBLIC_CREATOR_DOMAIN:-linkyo.app}/elijahbuchan"
+  QR=$(curl -s "$PAGE" | grep -oE 'aria-label="QR code for [^"]+"' | head -1 | sed -E 's/.*for ([^"]+)"/\1/')
+  check "https://$QR"
   ```
+
+  The second pair reads the address of the desktop QR box (ADR 0101), which must answer too: on `/p` the page's own
+  address, on `/u` the served origin until `NEXT_PUBLIC_CREATOR_DOMAIN` is set, then the creator domain. When a team
+  account's `/u` page is public, check its box the same way (`PAGE` set to that page; the label is in the page's
+  language: "QR-Code zu", "QR code for", "رمز QR للعنوان"). An empty `QR` fails the check.
 
   Never fix a failure by pointing the badge back at the creator domain or by changing Vercel or DNS settings from
   a session: the DNS is the founder's step.

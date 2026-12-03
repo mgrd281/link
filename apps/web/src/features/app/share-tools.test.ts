@@ -2,8 +2,9 @@ import { contrastRatio, PRESET_IDS, TEMPLATE_IDS, toHex } from "@linkyo/tokens/c
 import { describe, expect, it } from "vitest";
 
 import { pageAddress, pageUrl, qrPageUrl } from "@/lib/page-url";
+import { qrInk, qrModules } from "@/lib/qr";
 
-import { qrInk, qrModules, qrSvg } from "./share-qr";
+import { qrSvg } from "./share-qr";
 
 /**
  * D-16: the QR code downloads as a vector file in the page's accent colour, and that colour still

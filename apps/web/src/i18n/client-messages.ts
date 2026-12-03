@@ -27,6 +27,9 @@ const CREATOR_ISLANDS = [
   // Release words are drawn on the server (cards.tsx); the site's client renderers never meet an
   // upcoming release (ADR 0099).
   "!creator.release",
+  // The QR code of the page on computers is drawn on the server, its words with it (ADR 0101): no island reads
+  // them, so creator pages ship none of them. The dashboard's previews get them from their routes.
+  "!creator.desktopQr",
 ] as const;
 
 /**

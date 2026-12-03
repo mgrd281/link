@@ -176,6 +176,26 @@ describe("client messages per route group (E-03)", () => {
     }
   });
 
+  it("keeps the desktop QR code's words on the server: creator pages and the website ship none of them (ADR 0101)", () => {
+    for (const group of ["creator", "site"] as const) {
+      const messages = clientMessages(DE, group);
+      expect(has(messages, "creator.desktopQr"), group).toBe(false);
+      // Not under another namespace either: no key of any depth is called desktopQr.
+      expect(JSON.stringify(messages), group).not.toContain('"desktopQr"');
+      // The rest of the creator words still travel.
+      expect(has(messages, "creator.privacyAllow"), group).toBe(true);
+    }
+    // The catalogue holds them in all three languages, and the dashboard's previews (the app group) read them.
+    for (const locale of ["de", "en", "ar"] as const) {
+      for (const key of ["title", "hint", "label"]) expect(has(CATALOGUES[locale], `creator.desktopQr.${key}`), `${locale}: ${key}`).toBe(true);
+    }
+    for (const key of ["title", "hint", "label"]) expect(has(clientMessages(DE, "app"), `creator.desktopQr.${key}`), key).toBe(true);
+    // The creator words that travel are the same with or without them in the catalogue: 0 B more per creator page.
+    const without = structuredClone(DE) as { creator: Record<string, unknown> };
+    Reflect.deleteProperty(without.creator, "desktopQr");
+    for (const group of ["creator", "site"] as const) expect(clientMessages(without as AbstractIntlMessages, group), group).toEqual(clientMessages(DE, group));
+  });
+
   it("gives creator pages their islands' words and not the portfolio's server-rendered ones", () => {
     const creator = clientMessages(DE, "creator");
     expect(has(creator, "creator.portfolio.viewer")).toBe(true);

@@ -66,6 +66,8 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
    markers and a step from the kit to the page (that view is a step inside the page, `s: "page"`). The dashboard's
    previews draw the kit too: it carries the marker there as well, and nothing in the dashboard runs the island.
 1. The page is seen (visible, not prerendered): `{ p: username, t: "v", r: referrer host, s?: "qr" }`.
+   `s: "qr"` also comes from the desktop QR code of the page (ADR 0101): its `/u` codes carry `?src=qr`, so a scan is
+   a view from "QR code" with no change here; `/p` codes and the dashboard's previews carry no marker.
 2. `collect`: switch on, real accounts, same origin, no GPC/DNT, no prefetch, no bot, a valid body (≤ 1 KB).
 3. Salt of the day (cached per process), visitor hash, referrer group, country (`x-vercel-ip-country`), device
    class (`parseUserAgent(ua).type`), then `page_stats_record` (service): public page and visible block only,

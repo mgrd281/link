@@ -125,5 +125,18 @@ reset role;
 select is(public.legal_is_complete('[]'::jsonb), false, 'a notice that is not an object is never complete');
 select is(public.legal_is_complete(null), false, 'neither is a missing one');
 
+-- ── 7. The page's own settings reach the app as saved ───────────────────────────────────────
+-- Tia switched off the QR code of her page on computers (ADR 0101). public_page() filters blocks, the legal notice
+-- and the media kit, never profile.visibility: the app reads the switch from the answer.
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at, email_confirmed_at) values
+  ('a1000000-0000-4000-8000-000000000005', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tia@example.com', '{"username":"tia","locale":"de"}', '{}', now(), now(), now());
+insert into public.sites (profile_id, onboarded, theme, page) values
+  ('a1000000-0000-4000-8000-000000000005', true, '{}', '{"profile":{"displayName":"Tia","visibility":{"desktopQr":false}},"blocks":[]}');
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select is(public.public_page('tia') #> '{page,profile,visibility,desktopQr}', 'false'::jsonb,
+  'the desktop QR setting reaches the app unchanged');
+reset role;
+
 select * from finish();
 rollback;

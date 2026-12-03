@@ -177,8 +177,8 @@ test("/changelog: dated entries, newest first", async ({ page }) => {
   const dates = await page.locator("[data-changelog] time").evaluateAll((times) => times.map((time) => time.getAttribute("datetime") ?? ""));
   expect(dates.length).toBeGreaterThan(4);
   expect([...dates].sort().reverse()).toEqual(dates);
-  // The newest entries, both of 3 Dec 2026: releases count down to their day (ADR 0099, on top) and past show dates
-  // leave the page by themselves (ADR 0097).
+  // The newest entries, all of 3 Dec 2026: a QR code of the page on computers (ADR 0101, on top), releases count down
+  // to their day (ADR 0099) and past show dates leave the page by themselves (ADR 0097).
   await expect(page.locator("[data-changelog] time").first()).toHaveText("3. Dezember 2026");
 });
 

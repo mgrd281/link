@@ -126,13 +126,13 @@ describe("help articles", () => {
     for (const locale of ["de", "en", "ar"] as const) expect(body(locale), locale).not.toMatch(/Entwurf|Entwürfe|draft|مسودة/i);
   });
 
-  it("puts the QR count right after the paragraph about the QR code, only while pages are counted", () => {
+  it("puts the QR count right after the two paragraphs about QR codes, only while pages are counted", () => {
     const teilen = HELP_ARTICLES.find((article) => article.slug === "teilen");
     if (!teilen) throw new Error("no teilen article");
     const body = (index: number) => `help.articles.teilen.body.${String(index)}`;
     for (const tourDates of [true, false]) {
-      expect(articleKeys(teilen, 4, { statistics: true, tourDates }).body).toEqual([body(0), body(1), body(2), "help.articles.teilen.counting", body(3)]);
-      expect(articleKeys(teilen, 4, { statistics: false, tourDates }).body).toEqual([body(0), body(1), body(2), body(3)]);
+      expect(articleKeys(teilen, 5, { statistics: true, tourDates }).body).toEqual([body(0), body(1), body(2), body(3), "help.articles.teilen.counting", body(4)]);
+      expect(articleKeys(teilen, 5, { statistics: false, tourDates }).body).toEqual([body(0), body(1), body(2), body(3), body(4)]);
     }
   });
 
@@ -187,6 +187,15 @@ describe("help articles", () => {
       const raw = FILES[locale].help.articles.bloecke.tourDates;
       expect(raw, locale).toContain("<bdi>Ticketmaster</bdi>");
       expect(raw.replace(/<bdi>Ticketmaster<\/bdi>/g, ""), locale).not.toContain("Ticketmaster");
+    }
+  });
+
+  it("introduces the code a page shows on computers before the count names it (ADR 0101), in every language", () => {
+    const computers = { de: "Computern", en: "computers", ar: "الكمبيوتر" } as const;
+    for (const locale of ["de", "en", "ar"] as const) {
+      const paragraphs = articlesIn(locale, true).find((article) => article.slug === "teilen")?.body ?? [];
+      // The paragraph about the box, then the count that names it; nothing before them speaks of computers.
+      expect(paragraphs.flatMap((text, index) => (text.includes(computers[locale]) ? [index] : [])), locale).toEqual([3, 4]);
     }
   });
 

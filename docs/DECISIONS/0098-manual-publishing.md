@@ -40,8 +40,10 @@ page taken when it was last published; the editor keeps saving the working copy 
    `security definer`, `authenticated` only.
 4. **What visitors see is `shown_page(working, release)`**, inside `public_page()`:
    - the release's content (`release_copy()` leaves `profile.visibility` and `profile.mediaKit` out of it);
-   - the working copy's live settings (`profile.visibility`, `profile.mediaKit`) and server keys (`username`,
-     `verified`);
+   - the working copy's live settings (`profile.visibility`: the pause, search engines, search texts and, since
+     [0101](0101-desktop-qr.md), the QR code on computers `desktopQr`; `profile.mediaKit`) and server keys
+     (`username`, `verified`). The owner-facing lists of what always applies at once (`app.publishing.setting.always`,
+     `app.publishing.sheet.always`, `help.articles.veroeffentlichen.body[2]`) name each of them;
    - the live status of live blocks (`LIVE_BLOCK_FIELDS.live = ["isLive", "viewers"]`, matched by id). A player's
      `playback` is content and waits for "Veröffentlichen", like the video block's (build plan I-10);
    - **hide wins, one way:** a published block switched off in the working copy is hidden at once; switching it on

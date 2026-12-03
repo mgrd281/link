@@ -312,7 +312,7 @@ Every product uses this skeleton. They differ in the extra blocks:
 5. **Image over-delivery** is common: multi-megabyte GIFs, 1440 px photos in 100 px slots, 512 px PNG avatars shown at 90 px, and little `srcset`. *Opportunity: an automatic image pipeline (AVIF/WebP, correct sizes, video or animated AVIF instead of GIF) with no creator effort.*
 6. **Embeds are lazy but not privacy-safe.** There is no notice before loading, no privacy-enhanced domain, and the click is reported to ad pixels. *Opportunity: the German "two-click" pattern, done beautifully.*
 7. **Platform upsell overlays cover the creator's content.** Stan's bar is always visible, Planoly's stays until the visitor dismisses it, and Lnk.Bio's pill floats over the page. *Opportunity: a premium product never sells itself on the creator's page beyond a discreet footer credit.*
-8. **Desktop is unresolved.** Columns are too wide (680–859 px), layouts jump (Stan's CLS of 0.15), and bolt-ons like QR codes appear. *Opportunity: one elegant 560 px column with an ambient background that comes from the theme.*
+8. **Desktop is unresolved.** Columns are too wide (680–859 px), layouts jump (Stan's CLS of 0.15), and bolt-ons like QR codes appear. *Opportunity: one elegant 560 px column with an ambient background that comes from the theme.* (Reversed for one element by [ADR 0101](DECISIONS/0101-desktop-qr.md): a QR code of the page on computers, beside it only in free room, else at its end.)
 9. **Social previews and structured data are underused** outside Linktree. *Opportunity: generated 1200×630 OG images and full JSON-LD for every page, from day one.*
 10. **Caching and security hygiene vary:** `no-store` HTML (Stan), a 5-minute HSTS (Linktree), and no enforced CSP except on bio.link. *Opportunity: edge-cached HTML in the EU, purged when the creator publishes, plus a strict CSP that technically enforces the zero-third-party promise.*
 
@@ -429,7 +429,7 @@ Every product uses this skeleton. They differ in the extra blocks:
 - *Proof:* 0 axe violations across the theme × block matrix in CI, plus a manual VoiceOver (iOS) and TalkBack pass for each release.
 
 **11. Single column, max 560 px**
-- *How:* one centered column, `max-width: 560px`, and the same reading order on every device. On wide screens the theme continues into an ambient background (gradient or blur derived from the theme's OKLCH tokens, with no extra request). There are no QR codes or side panels by default.
+- *How:* one centered column, `max-width: 560px`, and the same reading order on every device. On wide screens the theme continues into an ambient background (gradient or blur derived from the theme's OKLCH tokens, with no extra request). There are no QR codes or side panels by default. (Reversed for one element by [ADR 0101](DECISIONS/0101-desktop-qr.md): a QR code of the page on computers, beside it only in free room, else at its end.)
 - *Proof:* visual regression snapshots at 320, 390, 768 and 1440 px.
 
 **12. Per-creator OKLCH themes with a contrast guard**

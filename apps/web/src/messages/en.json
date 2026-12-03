@@ -622,6 +622,11 @@
       "today": "Out today",
       "presaveOn": "Pre-save on {platform}",
       "choosePresave": "Where do you want to pre-save?"
+    },
+    "desktopQr": {
+      "title": "This page on your phone",
+      "hint": "Scan with your phone's camera",
+      "label": "QR code for {address}"
     }
   },
   "mediaKit": {
@@ -3867,7 +3872,7 @@
         "account": "email sign-in delete",
         "address": "url link name username",
         "legal": "imprint legal notice address",
-        "visibility": "pause search engines seo offline hide",
+        "visibility": "pause search engines seo offline hide qr code computer desktop phone",
         "help": "guide questions faq"
       }
     },
@@ -3890,7 +3895,8 @@
       "lead": "Whether visitors and search engines see your page, and how it is named in search results and link cards.",
       "groups": {
         "page": "Your page",
-        "texts": "Search result and link card"
+        "texts": "Search result and link card",
+        "computers": "On computers"
       },
       "pause": "Pause page",
       "pauseHint": "Visitors see only your name, your photo and “This page is paused right now.”",
@@ -3920,7 +3926,20 @@
         "title": "This page is paused right now."
       },
       "homePaused": "Paused: visitors now see only your name and photo.",
-      "ownPagePaused": "Paused: visitors see only your name and photo."
+      "ownPagePaused": "Paused: visitors see only your name and photo.",
+      "desktopQr": "QR code for phones",
+      "desktopQrHint": "On computers your page shows a QR code: beside it where there is room, else at its end. Visitors scan it and carry on on their phone.",
+      "desktopQrNote": {
+        "column": "The code appears beside your page on laptops and large screens when visitors use a mouse or trackpad. Never on phones and tablets.",
+        "work": "Your template uses the wide canvas. On large screens (from a window 1536 pixels wide) the code stands beside it, on smaller laptops at the end of your page. Never on phones and tablets.",
+        "full": "Your template fills the whole width, so on computers the code stands at the end of your page, not beside it. Never on phones and tablets.",
+        "paused": "While your page is paused, it shows no code.",
+        "demo": "Demo: there is no public page yet. The preview shows how the code will look; it leads to Linkyo's start page.",
+        "manual": "This switch applies at once, even when you publish manually."
+      },
+      "previewDesktopQr": "How your page shows the code on computers",
+      "previewDesktopQrOff": "Off: your page shows no code.",
+      "previewDesktopQrPaused": "Paused: your page shows no code."
     },
     "limits": {
       "galleryTooMany": "A gallery holds at most {max} photos. Remove some or spread them over a second gallery.",
@@ -3958,7 +3977,7 @@
         "profile": "Name, photo or intro changed",
         "theme": "Design changed",
         "none": "Everything is published.",
-        "always": "Pause, search engines, legal notice, media kit, “Live now” and hidden blocks always apply at once.",
+        "always": "Pause, search engines, QR code on computers, legal notice, media kit, “Live now” and hidden blocks always apply at once.",
         "preview": "See the preview",
         "discard": "Discard changes",
         "confirm": "Publish"
@@ -4009,7 +4028,7 @@
         "onPending": "Visitors see the version from {date}. Your newer changes are still private.",
         "off": "Saved changes are public within a minute.",
         "demo": "Demo: there is no public page. “Live” in your page view shows what visitors would see.",
-        "always": "Always applied at once: pause, search engines, search texts, legal notice, media kit, “Live now” and hidden blocks.",
+        "always": "Always applied at once: pause, search engines, search texts, QR code on computers, legal notice, media kit, “Live now” and hidden blocks.",
         "offTitle": "Turn off manual publishing?",
         "offBody": "Your private changes will be published. If you don't want them, discard them first.",
         "offConfirm": "Publish and turn off"
@@ -6273,6 +6292,14 @@
             "On laptops: a slim bar of icons, and beside it the parts of the area you are in.",
             "“Invite”: with your personal link you invite others to Linkyo."
           ]
+        },
+        "desktopQr": {
+          "title": "A QR code of your page on computers",
+          "items": [
+            "When someone opens your page on a computer, a small QR code of its address stands beside it where there is room, else at its end. One scan with a phone and they carry on there.",
+            "Phones, tablets and printouts never show the code. It is part of the page itself and needs no JavaScript and no cookies.",
+            "You can switch it off under “Settings” › “Visibility”, where a preview shows how it looks on your page."
+          ]
         }
       }
     },
@@ -6440,7 +6467,7 @@
         "body": [
           "Under “Settings” › “Visibility” you turn “Publish manually” on or off. While it is off, every saved change is public within a minute. While it is on, everything you change is saved but stays private.",
           "In “View my page” you switch between “With changes” and “Live”. “Publish changes” shows visitors the new version at once; “Discard changes” brings back the published one.",
-          "Always applied at once: pause, search engines, search texts, legal notice, your media kit, “Live now” and blocks you hide. Publishing is part of every plan."
+          "Always applied at once: pause, search engines, search texts, the QR code on computers, legal notice, your media kit, “Live now” and blocks you hide. Publishing is part of every plan."
         ]
       },
       "sprachen": {
@@ -6459,9 +6486,10 @@
           "Under “Home” you find your link with “Copy link”, “Share”, the QR code and “Image for story & post”.",
           "When you send the link in WhatsApp, iMessage or LinkedIn, the preview shows your photo or your initials, your name and your line.",
           "The QR code comes as a PNG and as an SVG in your page’s color; as an SVG it stays sharp at any size.",
+          "On computers your page shows a QR code, at the top beside it where there is room, else at its end, so visitors can carry on on their phone. You can switch it off under “Settings” › “Visibility”.",
           "The picture for stories and posts shows your photo, name and address in your look, as 9:16 or 4:5."
         ],
-        "counting": "Stats count scans as a source of their own, “QR code”."
+        "counting": "Stats count scans as a source of their own, “QR code”, including the code your page shows on computers. Someone who reads first on a computer and then on a phone counts twice that day."
       },
       "statistik": {
         "title": "Stats: how Linkyo counts",

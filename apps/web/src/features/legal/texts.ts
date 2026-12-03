@@ -96,13 +96,14 @@ function statistik(): LegalBlock[] {
     p(
       "Damit Creator sehen, wie ihre Seite genutzt wird, zählen wir Besuche und Tipps auf Links. " +
         "Das geschieht ohne Cookies und ohne etwas auf Ihrem Gerät zu speichern. " +
-        "Ein kurzes Skript der Seite liest dafür nur, von welcher Internetseite Sie kamen (den Domainnamen) und ob Ihr Browser „Do Not Track“ oder „Global Privacy Control“ meldet.",
+        "Ein kurzes Skript der Seite liest dafür nur, von welcher Internetseite Sie kamen (den Domainnamen, und ob Sie von einer anderen Stelle derselben Creator-Seite kamen), " +
+        "ob die Adresse der Seite den Zusatz „?src=qr“ trägt (dann wurde sie über einen QR-Code geöffnet) und ob Ihr Browser „Do Not Track“ oder „Global Privacy Control“ meldet.",
     ),
     p("Wir zählen:"),
     list(
       "dass eine Seite geöffnet wurde und wie viele verschiedene Besucher es an einem Tag waren;",
       "welchen Link oder welche Schaltfläche in welchem Abschnitt Sie antippen;",
-      "eine grobe Herkunft: Der Domainname der Seite, von der Sie kamen, wird einer Gruppe zugeordnet (zum Beispiel Instagram, Suche oder direkt); die vollständige Adresse speichern wir nie;",
+      "eine grobe Herkunft: Der Domainname der Seite, von der Sie kamen, wird einer Gruppe zugeordnet (zum Beispiel Instagram, Suche, QR-Code oder direkt); die vollständige Adresse speichern wir nie;",
       "das Land als Länderkürzel, das uns die Hosting-Plattform nennt;",
       "die Geräteart (Smartphone, Tablet oder Computer) aus der Browserangabe.",
     ),
@@ -199,6 +200,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Creator-Seiten auf Linkyo gehören den Creatorn, die sie gestalten; für ihre Inhalte sind sie selbst verantwortlich. " +
         "Beim Besuch einer Creator-Seite setzen wir keine Cookies und laden nichts von Dritten: Bilder liefern wir über unseren eigenen Server aus. " +
         "Eingebettete Videos oder Musik von Plattformen wie YouTube oder Spotify laden erst, wenn Sie es auf der Seite erlauben; Ihre Auswahl bleibt nur auf Ihrem Gerät gespeichert. " +
+        `Auf Computern kann eine Creator-Seite einen QR-Code mit ihrer eigenen Adresse zeigen; unser Server zeichnet ihn mit der Seite, er lädt nichts nach und speichert nichts auf Ihrem Gerät. ${REVIEW.check} ` +
         (counting ? "Wie wir Besuche ohne Cookies zählen, steht im nächsten Abschnitt." : "Wir zählen derzeit keine Besuche."),
     ),
     p("Rechtswidrige Inhalte auf einer Creator-Seite können Sie uns über den im Impressum beschriebenen Weg melden."),

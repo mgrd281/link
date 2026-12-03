@@ -1,15 +1,19 @@
 import { isBlockActive } from "@linkyo/blocks";
+import { hasImage } from "@linkyo/blocks/rules";
 import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
+import { desktopQrFit, desktopQrShown, exampleQrUrl } from "@/features/creator/desktop-qr";
+import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { findProject, isAiProject, ProjectPage } from "@/features/directions/poster/project-page";
 import { kitFooterLink } from "@/features/media-kit/entry";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome } from "@/features/previews/preview-chrome";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
 import { NOINDEX } from "@/lib/seo";
+import { siteUrl } from "@/lib/site-url";
 
 import "../../../../creator-motion.css";
 
@@ -92,6 +96,18 @@ export default async function ExampleProjectRoute({ params }: Props) {
         dock={chrome.dock}
         footerLinks={previewFooterLinks({ slug, preview: found.preview, locale, path: `/${project.slug}`, kit })}
       />
+      {/* On computers, a QR code of this project (ADR 0101), right after it: its own /p address with no marker, at the
+          page's end with room for Linkyo's dock, beside the wide canvas from 2xl. */}
+      {desktopQrShown(found.page.profile) ? (
+        <DesktopQrBox
+          url={exampleQrUrl(siteUrl().origin, found.page.profile.locale, slug, project.slug)}
+          config={found.preview.theme}
+          theme={theme}
+          locale={found.page.profile.locale}
+          fit={desktopQrFit(theme.layout, { photo: hasImage(found.page.profile.hero ?? found.page.profile.avatar), project: true })}
+          foot="dock"
+        />
+      ) : null}
     </>
   );
 }

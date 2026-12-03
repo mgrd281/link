@@ -622,6 +622,11 @@
       "today": "Ab heute erhältlich",
       "presaveOn": "Auf {platform} vorab speichern",
       "choosePresave": "Wo möchtest du vorab speichern?"
+    },
+    "desktopQr": {
+      "title": "Diese Seite auf dem Handy",
+      "hint": "Mit der Handykamera scannen",
+      "label": "QR-Code zu {address}"
     }
   },
   "mediaKit": {
@@ -3867,7 +3872,7 @@
         "account": "E-Mail Anmeldung löschen",
         "address": "URL Link Name",
         "legal": "Impressum Anschrift",
-        "visibility": "pausieren Suchmaschinen SEO offline verstecken",
+        "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy",
         "help": "Anleitung Fragen FAQ"
       }
     },
@@ -3890,7 +3895,8 @@
       "lead": "Ob Besucher und Suchmaschinen deine Seite sehen, und wie sie in Suchergebnissen und als Link-Karte heißt.",
       "groups": {
         "page": "Deine Seite",
-        "texts": "Suchergebnis und Link-Karte"
+        "texts": "Suchergebnis und Link-Karte",
+        "computers": "Auf Computern"
       },
       "pause": "Seite pausieren",
       "pauseHint": "Besucher sehen nur deinen Namen, dein Foto und „Diese Seite ist gerade pausiert.“",
@@ -3920,7 +3926,20 @@
         "title": "Diese Seite ist gerade pausiert."
       },
       "homePaused": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto.",
-      "ownPagePaused": "Pausiert: Besucher sehen nur deinen Namen und dein Foto."
+      "ownPagePaused": "Pausiert: Besucher sehen nur deinen Namen und dein Foto.",
+      "desktopQr": "QR-Code fürs Handy",
+      "desktopQrHint": "Auf Computern zeigt deine Seite einen QR-Code: neben ihr, wo Platz ist, sonst an ihrem Ende. Besucher scannen ihn und lesen auf dem Handy weiter.",
+      "desktopQrNote": {
+        "column": "Der Code erscheint auf Laptops und großen Bildschirmen neben deiner Seite, wenn Besucher eine Maus oder ein Trackpad nutzen. Handys und Tablets zeigen ihn nie.",
+        "work": "Deine Vorlage nutzt die breite Fläche. Auf großen Bildschirmen (ab 1536 Pixel Fensterbreite) steht der Code neben ihr, auf kleineren Laptops am Ende deiner Seite. Handys und Tablets zeigen ihn nie.",
+        "full": "Deine Vorlage füllt die ganze Breite. Darum steht der Code auf Computern am Ende deiner Seite, nicht daneben. Handys und Tablets zeigen ihn nie.",
+        "paused": "Solange deine Seite pausiert ist, zeigt sie keinen Code.",
+        "demo": "Demo: Es gibt noch keine öffentliche Seite. Die Vorschau zeigt, wie der Code aussehen wird; er führt zur Startseite von Linkyo.",
+        "manual": "Dieser Schalter gilt sofort, auch wenn du manuell veröffentlichst."
+      },
+      "previewDesktopQr": "So zeigt deine Seite den Code auf Computern",
+      "previewDesktopQrOff": "Aus: Deine Seite zeigt keinen Code.",
+      "previewDesktopQrPaused": "Pausiert: Deine Seite zeigt keinen Code."
     },
     "limits": {
       "galleryTooMany": "Eine Galerie fasst höchstens {max} Fotos. Entferne einige oder verteil sie auf eine zweite Galerie.",
@@ -3958,7 +3977,7 @@
         "profile": "Name, Foto oder Text oben geändert",
         "theme": "Design geändert",
         "none": "Alles ist veröffentlicht.",
-        "always": "Pause, Suchmaschinen, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke gelten immer sofort.",
+        "always": "Pause, Suchmaschinen, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke gelten immer sofort.",
         "preview": "Vorschau ansehen",
         "discard": "Änderungen verwerfen",
         "confirm": "Veröffentlichen"
@@ -4009,7 +4028,7 @@
         "onPending": "Besucher sehen die Version vom {date}. Deine neueren Änderungen sind noch privat.",
         "off": "Gespeicherte Änderungen sind nach spätestens einer Minute öffentlich.",
         "demo": "Demo: Es gibt keine öffentliche Seite. „Live“ in der Ansicht deiner Seite zeigt, was Besucher sehen würden.",
-        "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
+        "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
         "offTitle": "Manuell veröffentlichen ausschalten?",
         "offBody": "Deine Änderungen, die noch privat sind, werden dabei veröffentlicht. Möchtest du sie nicht, verwirf sie vorher.",
         "offConfirm": "Veröffentlichen und ausschalten"
@@ -6273,6 +6292,14 @@
             "Auf dem Laptop: eine schmale Leiste mit Symbolen und daneben die Teile des Bereichs, in dem du gerade bist.",
             "„Einladen“: Mit deinem persönlichen Link lädst du andere zu Linkyo ein."
           ]
+        },
+        "desktopQr": {
+          "title": "Ein QR-Code deiner Seite auf Computern",
+          "items": [
+            "Öffnet jemand deine Seite am Computer, steht neben ihr ein kleiner QR-Code mit ihrer Adresse, wo Platz ist, sonst an ihrem Ende. Ein Scan mit dem Handy, und es geht dort weiter.",
+            "Auf Handys, Tablets und beim Drucken erscheint der Code nicht. Er ist Teil der Seite selbst und kommt ohne JavaScript und ohne Cookies aus.",
+            "Ausschalten kannst du ihn unter „Einstellungen“ › „Sichtbarkeit“; eine Vorschau zeigt dort, wie er auf deiner Seite aussieht."
+          ]
         }
       }
     },
@@ -6440,7 +6467,7 @@
         "body": [
           "Unter „Einstellungen“ › „Sichtbarkeit“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
           "Unter „Meine Seite ansehen“ wechselst du zwischen „Mit Änderungen“ und „Live“. „Änderungen veröffentlichen“ zeigt Besuchern die neue Version sofort; „Änderungen verwerfen“ holt die veröffentlichte zurück.",
-          "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
+          "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
         ]
       },
       "sprachen": {
@@ -6459,9 +6486,10 @@
           "Unter „Start“ findest du deinen Link mit „Link kopieren“, „Teilen“, dem QR-Code und „Bild für Story & Post“.",
           "Schickst du den Link in WhatsApp, iMessage oder LinkedIn, zeigt die Vorschau dein Foto oder deine Initialen, deinen Namen und deine Zeile.",
           "Den QR-Code gibt es als PNG und als SVG in der Farbe deiner Seite; als SVG bleibt er in jeder Größe scharf.",
+          "Auf Computern zeigt deine Seite einen QR-Code, oben neben ihr, wo Platz ist, sonst an ihrem Ende. So lesen Besucher auf dem Handy weiter. Ausschalten kannst du ihn unter „Einstellungen“ › „Sichtbarkeit“.",
           "Das Bild für Story und Beitrag zeigt Foto, Name und Adresse in deinem Look, im Format 9:16 oder 4:5."
         ],
-        "counting": "Scans zählt die Statistik als eigene Herkunft „QR-Code“."
+        "counting": "Scans zählt die Statistik als eigene Herkunft „QR-Code“, auch die des Codes, den deine Seite auf Computern zeigt. Wer erst am Computer und dann auf dem Handy liest, zählt an dem Tag zweimal."
       },
       "statistik": {
         "title": "Statistik: wie Linkyo zählt",
