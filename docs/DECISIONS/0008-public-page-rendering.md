@@ -81,6 +81,7 @@ here when it lands, measured on the tree it lands on with `node scripts/check-ro
 | Feature (ADR, landed) | `/<locale>/p/<slug>` allowance | measured | after (left) | `/<locale>/app` allowance | measured | after (left) |
 |---|---|---|---|---|---|---|
 | long lists ([0096](0096-bigger-galleries-and-date-lists.md), 2026-12-03) | ≤ 160 B | +115 B | 34,226 B (774 B) | ≤ 1.5 KB | +28 B | 330,780 B (19,220 B) |
+| past events ([0097](0097-past-events.md), 2026-12-03, lane gate) | 0 B | +0 B | 34,226 B (774 B) | ≤ 1.8 KB | +350 B | 331,130 B (18,870 B) |
 
 **Consequences.**
 

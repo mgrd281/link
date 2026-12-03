@@ -144,12 +144,22 @@ Planned: creator page code unchanged (the rule runs in server modules; `events-i
 rows already trimmed), `/app` first load within +1.8 KB gzip, Home `/de` HTML from 55,074 B by about one clause per
 language.
 
+Measured at the lane gate (demo builds, `node scripts/check-route-budgets.mjs --json`, gzip, 1 KB = 1,000 B):
+"before" is the build of `c44c2d2` (the tree this feature starts from), "after" the build of the lane's final code
+(`10ef4d3`). Re-measure on the tree the feature lands on (PLAN §3.3).
+
 | Route | Before | After | Budget |
 |---|---|---|---|
-| `/u/[username]` page code | to be filled by the gate | to be filled by the gate | 35 KB |
-| `/[locale]/p/[slug]` page code | to be filled by the gate | to be filled by the gate | 35 KB |
-| `/[locale]/app` first load | to be filled by the gate | to be filled by the gate | 350 KB |
-| `/de` HTML | to be filled by the gate | to be filled by the gate | 60 KB |
+| `/u/[username]` page code | 32,461 B | 32,461 B (+0 B) | 35,000 B |
+| `/[locale]/p/[slug]` page code | 34,226 B | 34,226 B (+0 B; 774 B left) | 35,000 B |
+| project and media kit pages (`/u` and `/p`) | 24,369 / 27,451 / 29,247 / 30,684 B | unchanged | 35,000 B |
+| `/[locale]/app` first load | 330,780 B | 331,130 B (+350 B of the 1.8 KB allowed; 18,870 B left) | 350,000 B |
+| `/app` routes with Supabase code (demo) | 0 | 0 | 0 |
+| `/de` HTML | 55,080 B | 55,080 B (+0 B) | 60,000 B |
+| largest link preview card | 233,116 B | 233,116 B | 300,000 B |
+
+The story step's extra clause did not move the gzip size of `/de`. Every route is inside its budget; the row is in
+[0008](0008-public-page-rendering.md)'s table of the build program.
 
 ### 10. Consequences
 

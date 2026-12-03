@@ -143,9 +143,10 @@ visitor after it went stale. A daily job closes that gap:
   ended. Only production deployments run crons; previews never do.
 - **Secret:** `CRON_SECRET` in the Vercel project (Production; server only, a long random value, it
   may equal `MAINTENANCE_SECRET`). Vercel Cron sends it as `Authorization: Bearer <CRON_SECRET>`; a
-  manual call may use either secret. Without it the route answers 404 to everyone, so the job is
-  inert until the founder sets it; pages stay correct after their next re-render (60 s on `/u`).
-  Nothing in this repository sets it on Vercel.
+  manual call may use either secret. Without `CRON_SECRET` the scheduled Vercel call answers 404
+  and the daily refresh does not run; a manual call with `MAINTENANCE_SECRET` still works. Pages
+  stay correct after their next re-render (60 s on `/u`) either way. Nothing in this repository
+  sets it on Vercel.
 - **The Hobby cron rule:** the Vercel plan is treated as **Hobby** until the founder confirms Pro
   (`PLAN = "hobby"` in `apps/web/src/lib/server/vercel-crons.test.ts`). On Hobby every `crons`
   entry must run at most once a day, or Vercel fails the whole **deployment**, not only the job;
