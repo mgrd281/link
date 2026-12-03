@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Vercel Cron entries in apps/web/vercel.json (ADR 0097). Vercel calls each `path` with GET and
+ * Vercel Cron entries in apps/web/vercel.json (ADR 0097, ADR 0099). Vercel calls each `path` with GET and
  * `Authorization: Bearer <CRON_SECRET>`, and only on production deployments.
  *
  * On the Hobby plan every entry must run at most once a day, or Vercel fails the whole deployment
@@ -122,6 +122,30 @@ describe("Vercel Cron entries", () => {
 
   it("include the daily refresh at 12:01 UTC, right after the previous day's shows have ended everywhere", () => {
     expect(config.crons).toContainEqual({ path: "/api/maintenance/refresh-pages", schedule: "1 12 * * *" });
+  });
+
+  it("include the daily refresh at 23:05 UTC, which on Hobby runs only after midnight in Berlin, winter and summer (ADR 0099)", () => {
+    const entry = { path: "/api/maintenance/refresh-pages", schedule: "5 23 * * *" };
+    expect(config.crons).toContainEqual(entry);
+    expect(config.crons).toContainEqual({ path: "/api/maintenance/refresh-pages", schedule: "1 12 * * *" });
+
+    // Hobby may run a daily entry at any minute of its hour: 23:05 to 23:59 UTC. Each of those minutes is already the
+    // next day in Berlin, in winter (CET, midnight at 23:00 UTC) and in summer (CEST, midnight at 22:00 UTC), so the run
+    // always sees the day's turn of a release's countdown.
+    const [minute = "", hour = ""] = entry.schedule.split(" ");
+    const berlinDay = (at: Date) => {
+      const parts = new Intl.DateTimeFormat("en", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
+      const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+      return `${part("year")}-${part("month")}-${part("day")}`;
+    };
+    for (const [day, next] of [["2027-01-15", "2027-01-16"], ["2027-07-15", "2027-07-16"]] as const) {
+      for (let at = Number(minute); at <= 59; at += 1) {
+        const run = new Date(`${day}T${hour.padStart(2, "0")}:${String(at).padStart(2, "0")}:00Z`);
+        expect(berlinDay(run), run.toISOString()).toBe(next);
+      }
+    }
+    // An hour earlier would not do: in winter 22:05 UTC is still the evening before in Berlin.
+    expect(berlinDay(new Date("2027-01-15T22:05:00Z"))).toBe("2027-01-15");
   });
 
   it("refuse an hourly entry on Hobby, and allow it on Pro", () => {
