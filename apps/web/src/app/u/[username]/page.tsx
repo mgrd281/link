@@ -1,10 +1,13 @@
 import { hasAiContent } from "@linkyo/blocks";
+import { hasImage } from "@linkyo/blocks/rules";
 import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
+import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
+import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { PausedPage } from "@/features/creator/paused-page";
 import { cardPage, indexable, loadPublicPage, searchTexts } from "@/features/creator/public-page";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
@@ -13,7 +16,7 @@ import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { documentsView } from "@/features/documents/view";
 import { kitFooterLink } from "@/features/media-kit/entry";
 import { creatorCardImage } from "@/features/share/og-meta";
-import { pageAddress, pageUrl } from "@/lib/page-url";
+import { desktopQrUrl, pageAddress, pageUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
 
 interface Props {
@@ -124,6 +127,18 @@ export default async function CreatorRoute({ params }: Props) {
         // this page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
         footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit })}
       />
+      {/* On computers, a QR code of this page (ADR 0101): drawn here on the server with no script, beside the page where
+          there is room, else at its end. It stays right after the renderer; the imprint stays the page's last part.
+          Counted as "QR code" when scanned (?src=qr). Paused pages returned above, so they never draw it. */}
+      {desktopQrShown(page.profile) ? (
+        <DesktopQrBox
+          url={desktopQrUrl(site, name)}
+          config={found.theme}
+          theme={theme}
+          locale={locale}
+          fit={desktopQrFit(theme.layout, { photo: hasImage(page.profile.hero ?? page.profile.avatar), project: false })}
+        />
+      ) : null}
       <CreatorLegal legal={legal} theme={theme} locale={locale} />
     </>
   );

@@ -6365,9 +6365,10 @@
           "Under “Home” you find your link with “Copy link”, “Share”, the QR code and “Image for story & post”.",
           "When you send the link in WhatsApp, iMessage or LinkedIn, the preview shows your photo or your initials, your name and your line.",
           "The QR code comes as a PNG and as an SVG in your page’s color; as an SVG it stays sharp at any size.",
-          "The picture for stories and posts shows your photo, name and address in your look, as 9:16 or 4:5."
+          "The picture for stories and posts shows your photo, name and address in your look, as 9:16 or 4:5.",
+          "On computers your page shows a QR code, at the top beside it where there is room, else at its end, so visitors can carry on on their phone. You can switch it off under “Settings” › “Visibility”."
         ],
-        "counting": "Stats count scans as a source of their own, “QR code”."
+        "counting": "Stats count scans as a source of their own, “QR code”, including the code your page shows on computers. Someone who reads first on a computer and then on a phone counts twice that day."
       },
       "statistik": {
         "title": "Stats: how Linkyo counts",

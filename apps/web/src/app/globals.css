@@ -129,6 +129,12 @@
     scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4) + env(safe-area-inset-bottom));
   }
 
+  /* The desktop QR code (ADR 0101) stands outside the page's root, above its layers: while the visitor decides in the
+     privacy settings, it steps away so nothing sits over that sheet. */
+  html:has([data-privacy-notice="settings"]) aside[data-desktop-qr] {
+    visibility: hidden;
+  }
+
   /* Linkyo's dock at the foot of example and concept pages, while it shows (its pill, the pill's padding and
      hairline, its own padding, as the privacy bar stands above it), and the privacy bar on top of it. */
   html:has([data-dock][data-shown]) {

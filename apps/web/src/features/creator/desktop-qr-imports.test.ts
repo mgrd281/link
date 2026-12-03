@@ -8,7 +8,9 @@
  * - the rules (desktop-qr.ts) and the view (desktop-qr-view.tsx) carry no directive and call no React hook, so a server
  *   component renders them and no client boundary is drawn around them; the view takes nothing server-only, so the
  *   dashboard's previews can draw it too;
- * - the server component (desktop-qr-box.tsx) is imported only by the four creator routes.
+ * - the server component (desktop-qr-box.tsx) is imported by exactly the four creator routes, and each draws it right
+ *   after the page (PosterRenderer or ProjectPage), behind `desktopQrShown`, with the address its surface holds: other
+ *   lanes add their route-level siblings after it (build plan §3.2).
  *
  * The dashboard's lazy previews and their inner module get their own rule with them.
  */
@@ -22,6 +24,17 @@ const SRC = path.resolve(import.meta.dirname, "../..");
 
 /** The four creator routes that place the box after the page (spec §5.1). */
 const CREATOR_ROUTES = ["app/u/[username]/page.tsx", "app/u/[username]/[project]/page.tsx", "app/[locale]/p/[slug]/page.tsx", "app/[locale]/p/[slug]/[project]/page.tsx"];
+
+/**
+ * Where each route draws the box (spec §5.1, §5.2): the page element right before it, the sibling right after it (none
+ * on the project routes), the helper that makes its address and whether it keeps room for Linkyo's dock.
+ */
+const PLACEMENT: Record<string, { before: string; after: string | null; url: string; dock: boolean }> = {
+  "app/u/[username]/page.tsx": { before: "PosterRenderer", after: "CreatorLegal", url: "desktopQrUrl", dock: false },
+  "app/u/[username]/[project]/page.tsx": { before: "ProjectPage", after: null, url: "desktopQrUrl", dock: false },
+  "app/[locale]/p/[slug]/page.tsx": { before: "PosterRenderer", after: "RotationAddress", url: "exampleQrUrl", dock: true },
+  "app/[locale]/p/[slug]/[project]/page.tsx": { before: "ProjectPage", after: null, url: "exampleQrUrl", dock: true },
+};
 
 interface Import {
   file: string;
@@ -84,6 +97,44 @@ function directives(ast: ts.SourceFile): string[] {
   return out;
 }
 
+/** The tag of a JSX element (in any parentheses), or null for anything else. */
+function tagOf(node: ts.Node): string | null {
+  if (ts.isParenthesizedExpression(node)) return tagOf(node.expression);
+  if (ts.isJsxSelfClosingElement(node)) return node.tagName.getText();
+  if (ts.isJsxElement(node)) return node.openingElement.tagName.getText();
+  return null;
+}
+
+/** Every JSX element (self-closing or not) under a node, the node included. */
+function elements(root: ts.Node): (ts.JsxSelfClosingElement | ts.JsxElement)[] {
+  const found: (ts.JsxSelfClosingElement | ts.JsxElement)[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxSelfClosingElement(node) || ts.isJsxElement(node)) found.push(node);
+    node.forEachChild(visit);
+  };
+  visit(root);
+  return found;
+}
+
+/**
+ * A fragment's children as they render: no whitespace text, no `{/* comment *\/}`. A child `{cond ? <X /> : null}`
+ * stands for the element it draws.
+ */
+function rendered(children: ts.NodeArray<ts.JsxChild>): ts.JsxChild[] {
+  return children.filter((child) => !(ts.isJsxText(child) && child.containsOnlyTriviaWhiteSpaces) && !(ts.isJsxExpression(child) && child.expression === undefined));
+}
+
+/** The tag a rendered child draws: its own, or the element of `{cond ? <X /> : null}` / `{cond && <X />}`. */
+function drawn(child: ts.JsxChild): string | null {
+  const own = tagOf(child);
+  if (own) return own;
+  if (!ts.isJsxExpression(child) || !child.expression) return null;
+  const { expression } = child;
+  if (ts.isConditionalExpression(expression)) return tagOf(expression.whenTrue);
+  if (ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return tagOf(expression.right);
+  return null;
+}
+
 const HOOK = /^use[A-Z0-9]/;
 
 /** Every hook the file calls (`useX(…)` or `React.useX(…)`) or imports by name. */
@@ -137,14 +188,53 @@ describe("the desktop QR code's boundaries (ADR 0101)", () => {
     }
   });
 
-  it("draws the box on the server only, imported by the creator routes and nowhere else", () => {
+  it("draws the box on the server only, imported by exactly the four creator routes", () => {
     const box = source("features/creator/desktop-qr-box.tsx");
     expect(directives(box.ast)).toEqual([]);
     expect(box.imports.map(({ specifier }) => specifier)).toContain("next-intl/server");
-    for (const entry of importersOf("features/creator/desktop-qr-box")) {
-      expect(CREATOR_ROUTES, entry.file).toContain(entry.file);
+    const importers = importersOf("features/creator/desktop-qr-box");
+    expect([...new Set(importers.map(({ file }) => file))].sort()).toEqual([...CREATOR_ROUTES].sort());
+    for (const entry of importers) {
       expect(entry.dynamic, entry.file).toBe(false);
+      expect(entry.names, entry.file).toEqual(["DesktopQrBox"]);
     }
+  });
+
+  it.each(CREATOR_ROUTES)("%s draws the box once, right after the page, behind the page's own switch", (file) => {
+    const route = source(file);
+    const place = PLACEMENT[file];
+    if (!place) throw new Error(`${file} has no placement row`);
+    const boxes = elements(route.ast).filter((node) => tagOf(node) === "DesktopQrBox");
+    expect(boxes).toHaveLength(1);
+    const [box] = boxes;
+    if (!box) return;
+    // `{desktopQrShown(…) ? <DesktopQrBox … /> : null}`, a child of the fragment the route returns.
+    let gate: ts.Node = box.parent;
+    while (ts.isParenthesizedExpression(gate)) gate = gate.parent;
+    expect(ts.isConditionalExpression(gate), file).toBe(true);
+    if (!ts.isConditionalExpression(gate)) return;
+    expect(ts.isCallExpression(gate.condition) && gate.condition.expression.getText(), file).toBe("desktopQrShown");
+    expect(gate.whenFalse.kind, file).toBe(ts.SyntaxKind.NullKeyword);
+    const container = gate.parent;
+    const fragment = container.parent;
+    expect(ts.isJsxExpression(container) && ts.isJsxFragment(fragment), file).toBe(true);
+    if (!ts.isJsxFragment(fragment)) return;
+    const children = rendered(fragment.children).map(drawn);
+    const at = children.indexOf("DesktopQrBox");
+    expect(children[at - 1], file).toBe(place.before);
+    expect(children[at + 1] ?? null, file).toBe(place.after);
+    // The address its surface holds (§2.6) and, on /p, room for the dock.
+    const attributes = new Map(
+      (ts.isJsxSelfClosingElement(box) ? box.attributes : box.openingElement.attributes).properties.flatMap((attribute) =>
+        ts.isJsxAttribute(attribute) ? [[attribute.name.getText(), attribute.initializer] as const] : [],
+      ),
+    );
+    const url = attributes.get("url");
+    const call = url && ts.isJsxExpression(url) ? url.expression : undefined;
+    expect(call && ts.isCallExpression(call) ? call.expression.getText() : null, file).toBe(place.url);
+    const foot = attributes.get("foot");
+    expect(foot && ts.isStringLiteral(foot) ? foot.text : null, file).toBe(place.dock ? "dock" : null);
+    for (const name of ["config", "theme", "locale", "fit"]) expect(attributes.has(name), `${file}: ${name}`).toBe(true);
   });
 
   it("finds the imports it guards (the probe would pass on nothing)", () => {

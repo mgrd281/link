@@ -113,6 +113,30 @@ describe("legal texts (drafts)", () => {
     for (const bracket of on.match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
   });
 
+  it("names both reads of the counting script and the QR code a creator page shows on computers (ADR 0101)", () => {
+    const blocks = datenschutz({ statistics: true });
+    const start = blocks.findIndex((block) => block.kind === "h2" && block.id === "statistik");
+    const end = blocks.findIndex((block, index) => index > start && block.kind === "h2");
+    const statistik = textOf(blocks.slice(start, end));
+    // The beacon reads the ?src=qr marker and whether the visitor came from elsewhere on the same page
+    // (features/analytics/beacon-script.ts): the text names both, and the group a scan falls into.
+    for (const needle of ["„?src=qr“", "QR-Code", "derselben Creator-Seite", "(zum Beispiel Instagram, Suche, QR-Code oder direkt)"]) {
+      expect(statistik, needle).toContain(needle);
+    }
+    expect(statistik).toContain(REVIEW.check);
+
+    // The box itself is drawn by the server, whether pages are counted or not, so the Creator-Seiten paragraph
+    // names it in both texts, marked for the lawyer.
+    const sentence = "Auf Computern kann eine Creator-Seite einen QR-Code mit ihrer eigenen Adresse zeigen; unser Server zeichnet ihn mit der Seite, er lädt nichts nach und speichert nichts auf Ihrem Gerät.";
+    for (const statistics of [false, true]) {
+      const creatorPages = datenschutz({ statistics }).find((block) => block.kind === "p" && block.text.startsWith("Creator-Seiten auf Linkyo"));
+      const text = creatorPages?.kind === "p" ? creatorPages.text : "";
+      expect(text, String(statistics)).toContain(`${sentence} ${REVIEW.check}`);
+    }
+    // While nothing is counted, nothing says a scan is counted.
+    expect(textOf(datenschutz())).not.toContain("?src=qr");
+  });
+
   it("says Arbeitstag, never Werktag, and keeps the money-back promise to once per account", () => {
     for (const doc of Object.values(DOCS)) expect(textOf(doc)).not.toMatch(/werktag/i);
     expect(textOf(DOCS.agb ?? [])).toContain("Arbeitstag (Mo–Fr, außer bundesweite Feiertage)");

@@ -6365,9 +6365,10 @@
           "Unter „Start“ findest du deinen Link mit „Link kopieren“, „Teilen“, dem QR-Code und „Bild für Story & Post“.",
           "Schickst du den Link in WhatsApp, iMessage oder LinkedIn, zeigt die Vorschau dein Foto oder deine Initialen, deinen Namen und deine Zeile.",
           "Den QR-Code gibt es als PNG und als SVG in der Farbe deiner Seite; als SVG bleibt er in jeder Größe scharf.",
-          "Das Bild für Story und Beitrag zeigt Foto, Name und Adresse in deinem Look, im Format 9:16 oder 4:5."
+          "Das Bild für Story und Beitrag zeigt Foto, Name und Adresse in deinem Look, im Format 9:16 oder 4:5.",
+          "Auf Computern zeigt deine Seite einen QR-Code, oben neben ihr, wo Platz ist, sonst an ihrem Ende. So lesen Besucher auf dem Handy weiter. Ausschalten kannst du ihn unter „Einstellungen“ › „Sichtbarkeit“."
         ],
-        "counting": "Scans zählt die Statistik als eigene Herkunft „QR-Code“."
+        "counting": "Scans zählt die Statistik als eigene Herkunft „QR-Code“, auch die des Codes, den deine Seite auf Computern zeigt. Wer erst am Computer und dann auf dem Handy liest, zählt an dem Tag zweimal."
       },
       "statistik": {
         "title": "Statistik: wie Linkyo zählt",
