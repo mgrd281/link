@@ -1,0 +1,167 @@
+{
+  "_links": {
+    "self": { "href": "/discovery/v2/events.json?attractionId=K8vZ9Tf0001&sort=date,asc&size=100&page=0&locale=*" }
+  },
+  "_embedded": {
+    "events": [
+      {
+        "name": "Nachtfalter – Live 2027",
+        "type": "event",
+        "id": "Z7Tf00001",
+        "test": false,
+        "url": "https://www.ticketmaster.de/event/nachtfalter-live-2027-leipzig-tickets/900001",
+        "locale": "de-de",
+        "dates": {
+          "start": { "localDate": "2027-03-12", "localTime": "20:00:00", "dateTBD": false, "dateTBA": false, "timeTBA": false, "noSpecificTime": false },
+          "timezone": "Europe/Berlin",
+          "status": { "code": "onsale" }
+        },
+        "_embedded": {
+          "venues": [{ "name": "Halle am Fluss", "city": { "name": "Leipzig" }, "country": { "name": "Germany", "countryCode": "DE" } }],
+          "attractions": [{ "name": "Nachtfalter", "id": "K8vZ9Tf0001", "url": "https://www.ticketmaster.com/nachtfalter-tickets/artist/1000001" }]
+        }
+      },
+      {
+        "name": "NACHTFALTER",
+        "type": "event",
+        "id": "Z7Tf00002",
+        "url": "https://www.ticketmaster.at/event/nachtfalter-wien-tickets/900002",
+        "dates": {
+          "start": { "localDate": "2027-03-05", "localTime": "19:30:00", "dateTBD": false, "dateTBA": false, "timeTBA": true, "noSpecificTime": false },
+          "timezone": "Europe/Vienna",
+          "status": { "code": "onsale" }
+        },
+        "_embedded": {
+          "venues": [{ "name": "Saal Morgenrot", "city": { "name": "Wien" }, "country": { "name": "Austria", "countryCode": "AT" } }]
+        }
+      },
+      {
+        "name": "Nachtfalter",
+        "type": "event",
+        "id": "Z7Tf00003",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-koeln-tickets/900003",
+        "dates": {
+          "start": { "localDate": "2027-03-14", "localTime": "20:00:00", "dateTBD": false, "dateTBA": false },
+          "timezone": "Europe/Berlin",
+          "status": { "code": "canceled" }
+        },
+        "_embedded": { "venues": [{ "name": "Studio Weststrand", "city": { "name": "Köln" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter",
+        "type": "event",
+        "id": "Z7Tf00004",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-bremen-tickets/900004",
+        "dates": {
+          "start": { "localDate": "2027-03-16", "localTime": "20:00:00" },
+          "timezone": "Europe/Berlin",
+          "status": { "code": "postponed" }
+        },
+        "_embedded": { "venues": [{ "name": "Kesselhaus Nord", "city": { "name": "Bremen" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter",
+        "type": "event",
+        "id": "Z7Tf00005",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-tickets/900005",
+        "dates": {
+          "start": { "localDate": "2027-04-01", "dateTBD": false, "dateTBA": true, "timeTBA": true },
+          "status": { "code": "onsale" }
+        },
+        "_embedded": { "venues": [{ "name": "Halle am Fluss", "city": { "name": "Leipzig" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter",
+        "type": "event",
+        "id": "Z7Tf00017",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-tickets/900017",
+        "dates": {
+          "start": { "localDate": "2027-04-02", "dateTBD": true, "dateTBA": false },
+          "status": { "code": "onsale" }
+        },
+        "_embedded": { "venues": [{ "name": "Halle am Fluss", "city": { "name": "Leipzig" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter – Seebühne",
+        "type": "event",
+        "id": "Z7Tf00006",
+        "url": "https://tickets.example.com/nachtfalter/900006",
+        "dates": {
+          "start": { "localDate": "2027-03-20", "localTime": "21:00:00" },
+          "timezone": "Europe/Zurich",
+          "status": { "code": "offsale" }
+        },
+        "_embedded": { "venues": [{ "name": "Seebühne", "city": { "name": "Zürich" }, "country": { "countryCode": "CH" } }] }
+      },
+      {
+        "name": "Nachtfalter",
+        "type": "event",
+        "id": "Z7 Tf00008",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-tickets/900008",
+        "dates": { "start": { "localDate": "2027-03-22", "localTime": "20:00:00" }, "status": { "code": "onsale" } },
+        "_embedded": { "venues": [{ "name": "Halle am Fluss", "city": { "name": "Leipzig" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter",
+        "type": "event",
+        "id": "Z7Tf00009",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-dresden-tickets/900009",
+        "dates": { "start": { "localDate": "2027-02-27", "localTime": "20:00:00" }, "timezone": "Europe/Berlin", "status": { "code": "onsale" } },
+        "_embedded": { "venues": [{ "name": "Werkhalle Ost", "city": { "name": "Dresden" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter – Zusatzshow",
+        "type": "event",
+        "id": "Z7Tf00001",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-zusatz-tickets/900010",
+        "dates": { "start": { "localDate": "2027-03-13", "localTime": "20:00:00" }, "timezone": "Europe/Berlin", "status": { "code": "onsale" } },
+        "_embedded": { "venues": [{ "name": "Halle am Fluss", "city": { "name": "Leipzig" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter",
+        "type": "event",
+        "id": "Z7Tf00012",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-hamburg-abend-tickets/900012",
+        "dates": { "start": { "localDate": "2027-03-25", "localTime": "20:00:00" }, "timezone": "Europe/Berlin", "status": { "code": "rescheduled" } },
+        "_embedded": { "venues": [{ "name": "Hafenbühne", "city": { "name": "Hamburg" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter – Matinee",
+        "type": "event",
+        "id": "Z7Tf00011",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-hamburg-matinee-tickets/900011",
+        "dates": { "start": { "localDate": "2027-03-25", "localTime": "15:00:00" }, "timezone": "Europe/Berlin", "status": { "code": "onsale" } },
+        "_embedded": { "venues": [{ "name": "Hafenbühne", "city": { "name": "Hamburg" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter im Park",
+        "type": "event",
+        "id": "Z7Tf00014",
+        "url": "https://www.livenation.de/event/nachtfalter-im-park/900014",
+        "dates": {
+          "start": { "localDate": "2027-03-08", "localTime": "00:00:00", "noSpecificTime": true },
+          "timezone": "Mars/Olympus Mons",
+          "status": { "code": "onsale" }
+        },
+        "_embedded": { "venues": [{ "name": "Stadtpark", "city": { "name": "Graz" }, "country": { "name": "Austria", "countryCode": "AUT" } }] }
+      },
+      {
+        "name": "Nachtfalter",
+        "type": "event",
+        "id": "Z7Tf00015",
+        "url": "https://www.ticketmaster.de/event/nachtfalter-tickets/900015",
+        "dates": { "start": { "localDate": "2027-3-7", "localTime": "20:00:00" }, "status": { "code": "onsale" } },
+        "_embedded": { "venues": [{ "name": "Halle am Fluss", "city": { "name": "Leipzig" }, "country": { "countryCode": "DE" } }] }
+      },
+      {
+        "name": "Nachtfalter",
+        "type": "event",
+        "id": "Z7Tf00016",
+        "url": "http://www.ticketmaster.de/event/nachtfalter-bern-tickets/900016",
+        "dates": { "start": { "localDate": "2027-03-27", "localTime": "19:00:00" }, "timezone": "Europe/Zurich", "status": { "code": "onsale" } },
+        "_embedded": { "venues": [{ "name": "Kornhalle", "city": { "name": "Bern" }, "country": { "countryCode": "CH" } }] }
+      }
+    ]
+  },
+  "page": { "size": 100, "totalElements": 15, "totalPages": 1, "number": 0 }
+}

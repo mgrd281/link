@@ -8,6 +8,8 @@ import type * as Auth from "@/features/account/server/auth";
  * something (a fetch to another host, a platform request, a code guess, an e-mail) answers 429 with
  * `Retry-After` once an address used its share, while another address and the machine itself (local
  * development, the e2e run) go on. The routes' own work is stubbed: only the limits are under test.
+ * The tour-date routes (ADR 0104) count per signed-in account too; their sign-in is stubbed (the
+ * bearer token is the account id) and the provider is off, so they never call Ticketmaster.
  */
 
 vi.mock("@/features/ai/server/safe-fetch", () => ({ safeFetch: () => Promise.resolve({ ok: false, reason: "failed" }) }));
@@ -27,6 +29,12 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
   serviceSupabase: () => ({ rpc: () => Promise.resolve({ data: 0, error: null }) }),
 }));
+vi.mock("@/lib/server/user", () => ({
+  requireUser: (request: Request) => {
+    const account = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+    return Promise.resolve(account ? { user: { id: account, email: "mira@example.com" }, db: {} } : Response.json({ ok: false, error: "unauthorized" }, { status: 401 }));
+  },
+}));
 vi.mock("@/features/account/server/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof Auth>()),
   isBlocked: () => Promise.resolve(false),
@@ -39,12 +47,22 @@ const adminVerify = await import("./admin/verify/route");
 const authCode = await import("./auth/code/route");
 const authVerify = await import("./auth/verify/route");
 const authPassword = await import("./auth/password/route");
+const feedLookup = await import("./event-feeds/lookup/route");
+const feedConnect = await import("./event-feeds/route");
 
 const post = (path: string, body: unknown, from: string | null) =>
   new Request(`http://localhost${path}`, {
     method: "POST",
     headers: { "content-type": "application/json", ...(from === null ? {} : { "x-forwarded-for": from }) },
     body: JSON.stringify(body),
+  });
+
+/** A signed-in request of `account` to a tour-date route. */
+const signedIn = (method: "GET" | "POST", path: string, account: string, from: string | null) =>
+  new Request(`http://localhost${path}`, {
+    method,
+    headers: { "content-type": "application/json", authorization: `Bearer ${account}`, ...(from === null ? {} : { "x-forwarded-for": from }) },
+    ...(method === "POST" ? { body: JSON.stringify({ provider: "ticketmaster", id: "K8vZ9Tf0001" }) } : {}),
   });
 
 interface Case {
@@ -126,7 +144,40 @@ const CASES: Case[] = [
     send: (from, n) => authPassword.POST(post("/api/auth/password", { email: "mira@example.com", password: "not-it" }, from === null ? null : `${from}-${String(n)}`)),
     refusal: { ok: false, error: "tooManyAttempts" },
   },
+  {
+    name: "/api/event-feeds/lookup (per address)",
+    max: 60,
+    window: 600,
+    // A new account each time, so only the address limit is reached.
+    send: (from, n) => feedLookup.GET(signedIn("GET", "/api/event-feeds/lookup?q=Nachtfalter", `lookup-${String(n)}`, from)),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/event-feeds/lookup (per account)",
+    max: 30,
+    window: 600,
+    // A new client address each time, so only the account limit is reached.
+    send: (from, n) => feedLookup.GET(signedIn("GET", "/api/event-feeds/lookup?q=Nachtfalter", "lookup-account", from === null ? null : `${from}-${String(n)}`)),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/event-feeds connect (per address)",
+    max: 30,
+    window: 3600,
+    send: (from, n) => feedConnect.POST(signedIn("POST", "/api/event-feeds", `connect-${String(n)}`, from)),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/event-feeds connect (per account)",
+    max: 10,
+    window: 3600,
+    send: (from, n) => feedConnect.POST(signedIn("POST", "/api/event-feeds", "connect-account", from === null ? null : `${from}-${String(n)}`)),
+    refusal: { ok: false, error: "rateLimited" },
+  },
 ];
+
+/** A limit per e-mail address or per account holds for every client, wherever the request comes from. */
+const perValue = (name: string) => name.includes("e-mail") || name.includes("account");
 
 let run = 0;
 beforeEach(() => {
@@ -135,9 +186,16 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(Date.parse("2026-11-28T00:00:00Z") + run * 3_600_000);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+  // The tour-date routes answer 503 after counting: no key, so no provider and no request to Ticketmaster.
+  vi.stubEnv("TICKETMASTER_API_KEY", "");
+  vi.stubGlobal("fetch", () => {
+    throw new Error("a limits test reached the global fetch");
+  });
   return () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   };
 });
 
@@ -155,15 +213,15 @@ describe.each(CASES.map((item, index) => ({ ...item, index })))("$name", ({ name
     expect(retry).toBeGreaterThan(0);
     expect(retry).toBeLessThanOrEqual(window);
     expect(refused.headers.get("cache-control")).toBe("no-store");
-    // Another client is still answered (per address), or another e-mail address (per e-mail).
-    if (!name.includes("e-mail")) expect((await send(addressOf(index + 50), 0)).status).not.toBe(429);
+    // Another client is still answered (per address), or another e-mail address or account (per value).
+    if (!perValue(name)) expect((await send(addressOf(index + 50), 0)).status).not.toBe(429);
     // Once the window has ended, the same client is answered again.
     vi.setSystemTime(Date.now() + window * 1000);
     expect((await send(from, max + 1)).status).not.toBe(429);
   });
 
-  // The e-mail limits hold for every client: an e-mail address is the same wherever it is typed.
-  it.skipIf(name.includes("e-mail"))("never limits the machine itself (no address, or loopback: local development and the e2e run)", async () => {
+  // The e-mail and account limits hold for every client: an e-mail address or an account is the same wherever it is used.
+  it.skipIf(perValue(name))("never limits the machine itself (no address, or loopback: local development and the e2e run)", async () => {
     for (let n = 0; n < max + 2; n++) expect((await send(null, n)).status).not.toBe(429);
     for (let n = 0; n < max + 2; n++) expect((await send("127.0.0.1", n)).status).not.toBe(429);
     for (let n = 0; n < max + 2; n++) expect((await send("::1", n)).status).not.toBe(429);

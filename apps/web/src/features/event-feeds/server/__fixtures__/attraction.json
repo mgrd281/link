@@ -1,0 +1,17 @@
+{
+  "name": "Nachtfalter",
+  "type": "attraction",
+  "id": "K8vZ9Tf0001",
+  "test": false,
+  "url": "https://www.ticketmaster.com/nachtfalter-tickets/artist/1000001",
+  "locale": "en-us",
+  "classifications": [
+    {
+      "primary": true,
+      "segment": { "id": "KZFzniwnSyZfZ7v7nJ", "name": "Music" },
+      "genre": { "id": "KnvZfZ7vAeA", "name": "Rock" }
+    }
+  ],
+  "upcomingEvents": { "_total": 12, "ticketmaster": 12, "_filtered": 0 },
+  "_links": { "self": { "href": "/discovery/v2/attractions/K8vZ9Tf0001?locale=en-us" } }
+}

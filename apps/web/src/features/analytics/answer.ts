@@ -112,11 +112,7 @@ export function parseConsoleStats(json: unknown): ConsoleStats | null {
 /**
  * The database does not have the statistics yet (the hosted project before 20261125100000_page_stats.sql):
  * PostgREST's "function not found" (PGRST202) or "table not found" (PGRST205), or Postgres' 42883 / 42P01.
- * The app then behaves as before: "not counted yet", never an error and never zeros.
+ * The app then behaves as before: "not counted yet", never an error and never zeros. The check itself is the shared
+ * `missingInDatabase` (lib/supabase/missing.ts); this name stays for the statistics' own imports.
  */
-export const missingStats = (error: { code?: string | undefined; message?: string | undefined }): boolean =>
-  error.code === "PGRST202" ||
-  error.code === "PGRST205" ||
-  error.code === "42883" ||
-  error.code === "42P01" ||
-  /could not find the (function|table)|(function|relation) \S+ does not exist/i.test(error.message ?? "");
+export { missingInDatabase as missingStats } from "@/lib/supabase/missing";
