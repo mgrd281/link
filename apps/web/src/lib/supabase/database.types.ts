@@ -1910,6 +1910,7 @@ export type Database = {
       referral_inviter: { Args: { code: string }; Returns: Json };
       referral_rule: { Args: { name: string }; Returns: number };
       release_copy: { Args: { page: Json }; Returns: Json };
+      release_turns_between: { Args: { block: Json; since: string; until: string }; Returns: boolean };
       reports_accepting: { Args: Record<PropertyKey, never>; Returns: boolean };
       request_verification: { Args: { links: string[]; note?: string }; Returns: string };
       require_permission: { Args: { wanted: string }; Returns: undefined };
