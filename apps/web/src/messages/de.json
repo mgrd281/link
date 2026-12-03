@@ -6116,6 +6116,15 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
+        "releaseCountdown": {
+          "title": "Releases zählen die Tage bis zum Erscheinen",
+          "items": [
+            "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, am Tag selbst „Ab heute erhältlich“ und danach „Jetzt erhältlich“.",
+            "Führen die Links eines Releases zu Pre-Save-Seiten, schalte das im Release ein: Bis zum Erscheinen bietet deine Seite sie zum Vorab-Speichern an.",
+            "Unter „Seite“ zeigt die Zeile eines kommenden Releases, in wie vielen Tagen es erscheint.",
+            "Der Countdown ist einfacher Text auf deiner Seite: Er braucht kein JavaScript, und nichts daran bewegt sich."
+          ]
+        },
         "pastEvents": {
           "title": "Vergangene Termine verschwinden von selbst",
           "items": [

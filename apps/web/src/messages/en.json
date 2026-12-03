@@ -6116,6 +6116,15 @@
       "lead": "What is new on the website, on the pages and in the dashboard, with dates. Newest changes first.",
       "more": "Read more",
       "entries": {
+        "releaseCountdown": {
+          "title": "Releases count down to their day",
+          "items": [
+            "When a release has a date in the future, your page shows the date and the days left until then, “Out today” on the day and “Out now” after it.",
+            "If a release's links lead to pre-save pages, turn that on in the release: until release day your page offers them for pre-saving.",
+            "Under “Page”, an upcoming release's row says in how many days it comes out.",
+            "The countdown is plain text on your page: it needs no JavaScript, and nothing in it moves."
+          ]
+        },
         "pastEvents": {
           "title": "Past dates leave your page by themselves",
           "items": [
