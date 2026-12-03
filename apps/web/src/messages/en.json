@@ -3796,7 +3796,7 @@
         "account": "email sign-in delete",
         "address": "url link name username",
         "legal": "imprint legal notice address",
-        "visibility": "pause search engines seo offline hide",
+        "visibility": "pause search engines seo offline hide qr code computer desktop phone",
         "help": "guide questions faq"
       }
     },
@@ -3819,7 +3819,8 @@
       "lead": "Whether visitors and search engines see your page, and how it is named in search results and link cards.",
       "groups": {
         "page": "Your page",
-        "texts": "Search result and link card"
+        "texts": "Search result and link card",
+        "computers": "On computers"
       },
       "pause": "Pause page",
       "pauseHint": "Visitors see only your name, your photo and “This page is paused right now.”",
@@ -3841,6 +3842,17 @@
       "previewCard": "How your link looks in messages",
       "previewCardNote": "Simplified. The real card also shows your design, and WhatsApp, iMessage and LinkedIn draw it slightly differently.",
       "previewCardManual": "Name and photo as they will look once published.",
+      "desktopQr": "QR code for phones",
+      "desktopQrHint": "On computers your page shows a QR code: beside it where there is room, else at its end. Visitors scan it and carry on on their phone.",
+      "desktopQrNote": {
+        "column": "The code appears beside your page on laptops and large screens when visitors use a mouse or trackpad. Never on phones and tablets.",
+        "work": "Your template uses the wide canvas. On large screens (from a window 1536 pixels wide) the code stands beside it, on smaller laptops at the end of your page. Never on phones and tablets.",
+        "full": "Your template fills the whole width, so on computers the code stands at the end of your page, not beside it. Never on phones and tablets.",
+        "paused": "While your page is paused, it shows no code.",
+        "demo": "Demo: there is no public page yet. The preview shows how the code will look; it leads to Linkyo's start page."
+      },
+      "previewDesktopQr": "How your page shows the code on computers",
+      "previewDesktopQrOff": "Off: your page shows no code.",
       "state": {
         "paused": "Paused",
         "hidden": "Not in search engines"

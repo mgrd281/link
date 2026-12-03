@@ -3796,7 +3796,7 @@
         "account": "E-Mail Anmeldung löschen",
         "address": "URL Link Name",
         "legal": "Impressum Anschrift",
-        "visibility": "pausieren Suchmaschinen SEO offline verstecken",
+        "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy",
         "help": "Anleitung Fragen FAQ"
       }
     },
@@ -3819,7 +3819,8 @@
       "lead": "Ob Besucher und Suchmaschinen deine Seite sehen, und wie sie in Suchergebnissen und als Link-Karte heißt.",
       "groups": {
         "page": "Deine Seite",
-        "texts": "Suchergebnis und Link-Karte"
+        "texts": "Suchergebnis und Link-Karte",
+        "computers": "Auf Computern"
       },
       "pause": "Seite pausieren",
       "pauseHint": "Besucher sehen nur deinen Namen, dein Foto und „Diese Seite ist gerade pausiert.“",
@@ -3841,6 +3842,17 @@
       "previewCard": "So sieht dein Link in Nachrichten aus",
       "previewCardNote": "Vereinfacht. Die echte Karte zeigt dazu dein Design, und WhatsApp, iMessage und LinkedIn zeichnen sie etwas verschieden.",
       "previewCardManual": "Name und Foto so, wie sie nach dem Veröffentlichen aussehen.",
+      "desktopQr": "QR-Code fürs Handy",
+      "desktopQrHint": "Auf Computern zeigt deine Seite einen QR-Code: neben ihr, wo Platz ist, sonst an ihrem Ende. Besucher scannen ihn und lesen auf dem Handy weiter.",
+      "desktopQrNote": {
+        "column": "Der Code erscheint auf Laptops und großen Bildschirmen neben deiner Seite, wenn Besucher eine Maus oder ein Trackpad nutzen. Handys und Tablets zeigen ihn nie.",
+        "work": "Deine Vorlage nutzt die breite Fläche. Auf großen Bildschirmen (ab 1536 Pixel Fensterbreite) steht der Code neben ihr, auf kleineren Laptops am Ende deiner Seite. Handys und Tablets zeigen ihn nie.",
+        "full": "Deine Vorlage füllt die ganze Breite. Darum steht der Code auf Computern am Ende deiner Seite, nicht daneben. Handys und Tablets zeigen ihn nie.",
+        "paused": "Solange deine Seite pausiert ist, zeigt sie keinen Code.",
+        "demo": "Demo: Es gibt noch keine öffentliche Seite. Die Vorschau zeigt, wie der Code aussehen wird; er führt zur Startseite von Linkyo."
+      },
+      "previewDesktopQr": "So zeigt deine Seite den Code auf Computern",
+      "previewDesktopQrOff": "Aus: Deine Seite zeigt keinen Code.",
       "state": {
         "paused": "Pausiert",
         "hidden": "Ohne Suchmaschinen"

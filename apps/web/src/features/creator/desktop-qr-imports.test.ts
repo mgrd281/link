@@ -10,9 +10,11 @@
  *   dashboard's previews can draw it too;
  * - the server component (desktop-qr-box.tsx) is imported by exactly the four creator routes, and each draws it right
  *   after the page (PosterRenderer or ProjectPage), behind `desktopQrShown`, with the address its surface holds: other
- *   lanes add their route-level siblings after it (build plan §3.2).
- *
- * The dashboard's lazy previews and their inner module get their own rule with them.
+ *   lanes add their route-level siblings after it (build plan §3.2);
+ * - the dashboard draws the box lazily: its inner module (desktop-qr-inner.tsx, which carries the encoder and the view)
+ *   is reached only through `next/dynamic(…, { ssr: false })` in desktop-qr-lazy.tsx, so no dashboard first load and
+ *   no server render of a screen carries `uqr` (spec §11); the view is drawn only by the box and that inner module, and
+ *   lib/qr.ts is loaded only by them and the owner's share sheet (itself loaded lazily, share-tools.tsx).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -21,6 +23,10 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(import.meta.dirname, "../..");
+
+/** The dashboard's way in (`next/dynamic`) and the module it loads lazily, with the encoder and the view. */
+const LAZY = "features/app/desktop-qr-lazy.tsx";
+const INNER = "features/app/desktop-qr-inner";
 
 /** The four creator routes that place the box after the page (spec §5.1). */
 const CREATOR_ROUTES = ["app/u/[username]/page.tsx", "app/u/[username]/[project]/page.tsx", "app/[locale]/p/[slug]/page.tsx", "app/[locale]/p/[slug]/[project]/page.tsx"];
@@ -55,14 +61,14 @@ interface Source {
 
 const parse = (file: string, text: string): ts.SourceFile => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 
-/** Every source file under src (tests aside) that mentions the encoder or the box, with its imports. */
+/** Every source file under src (tests aside) that mentions the encoder, the box or the share sheet, with its imports. */
 function sources(): Source[] {
   const found: Source[] = [];
   const files = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && !name.endsWith(".d.ts"));
   for (const name of files) {
     const file = name.split(path.sep).join("/");
     const text = readFileSync(path.join(SRC, file), "utf8");
-    if (!["uqr", "lib/qr", "desktop-qr"].some((needle) => text.includes(needle))) continue;
+    if (!["uqr", "lib/qr", "desktop-qr", "share-qr"].some((needle) => text.includes(needle))) continue;
     const ast = parse(file, text);
     const resolve = (specifier: string) =>
       specifier.startsWith("@/") ? specifier.slice(2) : specifier.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)) : specifier;
@@ -133,6 +139,25 @@ function drawn(child: ts.JsxChild): string | null {
   if (ts.isConditionalExpression(expression)) return tagOf(expression.whenTrue);
   if (ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return tagOf(expression.right);
   return null;
+}
+
+/**
+ * The `dynamic(…)` call (from next/dynamic, under whatever name it is imported) around an `import("…")`, with the
+ * import in its loader (the first argument), or null.
+ */
+function dynamicAround(node: ts.Node, names: readonly string[]): ts.CallExpression | null {
+  let child: ts.Node = node;
+  for (let parent = node.parent; ; child = parent, parent = parent.parent) {
+    if (ts.isSourceFile(parent)) return null;
+    if (ts.isCallExpression(parent) && ts.isIdentifier(parent.expression) && names.includes(parent.expression.text)) return parent.arguments[0] === child ? parent : null;
+  }
+}
+
+/** Whether a `dynamic(…)` call's options say `ssr: false`. */
+function clientOnly(call: ts.CallExpression): boolean {
+  const options = call.arguments[1];
+  if (!options || !ts.isObjectLiteralExpression(options)) return false;
+  return options.properties.some((property) => ts.isPropertyAssignment(property) && property.name.getText() === "ssr" && property.initializer.kind === ts.SyntaxKind.FalseKeyword);
 }
 
 const HOOK = /^use[A-Z0-9]/;
@@ -237,6 +262,49 @@ describe("the desktop QR code's boundaries (ADR 0101)", () => {
     for (const name of ["config", "theme", "locale", "fit"]) expect(attributes.has(name), `${file}: ${name}`).toBe(true);
   });
 
+  it("reaches the dashboard's inner module only lazily, from desktop-qr-lazy.tsx, drawn in the browser only", () => {
+    const lazy = source(LAZY);
+    const inner = source(`${INNER}.tsx`);
+    expect(directives(lazy.ast)).toEqual(["use client"]);
+    expect(directives(inner.ast)).toEqual(["use client"]);
+    // Every way to the inner module is a dynamic import in the lazy module (type-only imports carry no code).
+    const importers = importersOf(INNER);
+    expect(importers.length).toBeGreaterThan(0);
+    for (const entry of importers) {
+      expect(entry.file).toBe(LAZY);
+      expect(entry.dynamic, entry.file).toBe(true);
+    }
+    // Each of those imports is the loader of a next/dynamic call with `ssr: false`.
+    const names = lazy.imports.filter(({ specifier }) => specifier === "next/dynamic").flatMap(({ names: imported }) => imported);
+    expect(names.length).toBeGreaterThan(0);
+    const loads: ts.CallExpression[] = [];
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) loads.push(node);
+      node.forEachChild(visit);
+    };
+    visit(lazy.ast);
+    expect(loads.length).toBe(importers.length);
+    for (const load of loads) {
+      const call = dynamicAround(load, names);
+      expect(call, load.getText()).not.toBeNull();
+      if (call) expect(clientOnly(call), call.getText()).toBe(true);
+    }
+    // The lazy module itself carries neither the encoder nor the view.
+    for (const { specifier, dynamic, typeOnly } of lazy.imports) {
+      if (dynamic || typeOnly) continue;
+      expect(["uqr", "lib/qr", "features/creator/desktop-qr-view"], specifier).not.toContain(specifier);
+    }
+  });
+
+  it("draws the view only from the box and the dashboard's inner module, and loads the encoder only with them and the share sheet", () => {
+    expect([...new Set(importersOf("features/creator/desktop-qr-view").map(({ file }) => file))].sort()).toEqual(["features/app/desktop-qr-inner.tsx", "features/creator/desktop-qr-box.tsx"]);
+    expect([...new Set(importersOf("lib/qr").map(({ file }) => file))].sort()).toEqual(["features/app/desktop-qr-inner.tsx", "features/app/share-qr.tsx", "features/creator/desktop-qr-box.tsx"]);
+    // The share sheet is itself loaded lazily, in the browser only.
+    const shareImporters = importersOf("features/app/share-qr");
+    expect(shareImporters.length).toBeGreaterThan(0);
+    for (const entry of shareImporters) expect(entry.dynamic, entry.file).toBe(true);
+  });
+
   it("finds the imports it guards (the probe would pass on nothing)", () => {
     expect(importersOf("lib/qr").map(({ file }) => file)).toEqual(expect.arrayContaining(["features/app/share-qr.tsx", "features/creator/desktop-qr-box.tsx"]));
     expect(importersOf("features/creator/desktop-qr-view").map(({ file }) => file)).toContain("features/creator/desktop-qr-box.tsx");
@@ -246,5 +314,15 @@ describe("the desktop QR code's boundaries (ADR 0101)", () => {
       "useState",
     ]);
     expect(directives(parse("probe.ts", '"use client";\nexport const a = 1;'))).toEqual(["use client"]);
+    expect(importersOf(INNER).map(({ file }) => file)).toContain(LAZY);
+    // The ssr check reads the options, and finds no dynamic() around an import outside its loader.
+    const probe = parse("probe.tsx", 'import dynamic from "next/dynamic";\nconst A = dynamic(() => import("./a"), { ssr: false });\nconst B = dynamic(() => import("./b"));\nconst C = load(import("./c"));');
+    const found: ts.CallExpression[] = [];
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) found.push(node);
+      node.forEachChild(visit);
+    };
+    visit(probe);
+    expect(found.map((load) => { const call = dynamicAround(load, ["dynamic"]); return call ? clientOnly(call) : null; })).toEqual([true, false, null]);
   });
 });
