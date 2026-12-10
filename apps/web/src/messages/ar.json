@@ -4783,6 +4783,7 @@
         "onboarded": "أكمل الإعداد",
         "views": "المشاهدات (<bdi>30</bdi> يومًا)",
         "clicks": "النقرات (<bdi>30</bdi> يومًا)",
+        "tourDates": "مواعيد الجولات",
         "plan": "الخطة",
         "status": "الحالة",
         "mrr": "الإيراد الشهري",
@@ -4792,6 +4793,14 @@
         "canceled": "أُلغي في",
         "planSource": "مصدر <bdi>Pro</bdi>",
         "endsAt": "ينتهي في"
+      },
+      "tourDates": {
+        "loading": "جارٍ التحميل …",
+        "failed": "تعذّر التحميل",
+        "none": "لا فنان مربوط",
+        "ok": "<bdi>{name}</bdi>",
+        "error": "<bdi>{name}</bdi> (لا تُقرأ مواعيده الآن)",
+        "gone": "<bdi>{name}</bdi> (لم يعد موجودًا على <bdi>{provider}</bdi>)"
       },
       "subscription": "الاشتراك",
       "month": "شهريًا",

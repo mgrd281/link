@@ -1,0 +1,107 @@
+"use client";
+
+import type { EventFeedProvider } from "@linkyo/blocks/rules";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+
+import { deviceEventFeeds, STORAGE_KEY } from "@/features/account/local-store";
+import { accountStore } from "@/features/account/store";
+import { toFeedState } from "@/features/event-feeds/rows";
+import { browserSupabase } from "@/lib/supabase/browser";
+import { supabaseEnabled } from "@/lib/supabase/config";
+import { missingInDatabase } from "@/lib/supabase/missing";
+
+/*
+ * Tour dates on a customer's Overview (ADR 0104, the follow-up "a line in the team console's customer screen"): which
+ * artists the account connected and whether each is read. Support answers "my dates are missing" from it.
+ * - Real accounts: public.event_feeds under row-level security ("team reads event feeds", customers.view) and the
+ *   column grant; only the name, provider and state, never the shows or the job's bookkeeping. A database without the
+ *   table answers `off` and the line is left out.
+ * - Demo: the accounts in this browser (`db.eventFeeds`); a sample customer has none.
+ */
+
+/** One connected artist as the team sees it. */
+export interface TeamFeed {
+  provider: EventFeedProvider;
+  id: string;
+  name: string;
+  /** "error" after three failed reads in a row; "gone" when the provider no longer knows the artist. */
+  status: "ok" | "error" | "gone";
+}
+
+export type TourDates =
+  | { status: "loading" }
+  /** The database has no tour dates yet: say nothing. */
+  | { status: "off" }
+  /** They could not be read: a dash, never "none". */
+  | { status: "error" }
+  | { status: "ready"; feeds: TeamFeed[] };
+
+/** The columns read: each in the migration's grant to `authenticated` (tour-dates.test.ts checks them). */
+export const TEAM_FEED_COLUMNS = "provider, external_id, name, status";
+
+/** Table rows as artists: a row that does not parse (unknown provider, a bad id, no name) is left out. */
+export function teamFeeds(rows: unknown): TeamFeed[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row) => {
+    const feed = toFeedState(row);
+    return feed ? [{ provider: feed.provider, id: feed.id, name: feed.name, status: feed.status }] : [];
+  });
+}
+
+/** What a read of the table answered, as the line's state. */
+export function tourDatesFrom(answer: { data: unknown; error: { code?: string; message?: string } | null }): TourDates {
+  if (answer.error) return missingInDatabase(answer.error) ? { status: "off" } : { status: "error" };
+  return { status: "ready", feeds: teamFeeds(answer.data) };
+}
+
+function useLiveTourDates(customerId: string, enabled: boolean): TourDates {
+  const [state, setState] = useState<{ key: string; value: TourDates }>({ key: "", value: { status: "loading" } });
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    browserSupabase()
+      .from("event_feeds")
+      .select(TEAM_FEED_COLUMNS)
+      .eq("profile_id", customerId)
+      .order("created_at", { ascending: true })
+      .then(
+        (answer) => {
+          if (live) setState({ key: customerId, value: tourDatesFrom(answer) });
+        },
+        () => {
+          if (live) setState({ key: customerId, value: { status: "error" } });
+        },
+      );
+    return () => {
+      live = false;
+    };
+  }, [customerId, enabled]);
+  if (!enabled) return { status: "off" };
+  return state.key === customerId ? state.value : { status: "loading" };
+}
+
+/** The accounts created in this browser, read whenever they change (this tab or another). */
+const readRaw = () => {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+function useDemoTourDates(customerId: string, enabled: boolean): TourDates {
+  const raw = useSyncExternalStore((listener) => accountStore.subscribe(listener), readRaw, () => "");
+  return useMemo(() => {
+    if (!enabled) return { status: "off" };
+    const feeds = deviceEventFeeds({ getItem: () => raw, setItem: () => undefined, removeItem: () => undefined }, customerId);
+    // The demo keeps only the connection; its fictional provider always answers.
+    return { status: "ready", feeds: feeds.map(({ provider, id, name }) => ({ provider, id, name, status: "ok" as const })) };
+  }, [raw, customerId, enabled]);
+}
+
+/**
+ * The artists one customer connected. `enabled` false (a role without customers.view): nothing is asked, `off`.
+ */
+export const useCustomerTourDates: (customerId: string, enabled: boolean) => TourDates = supabaseEnabled
+  ? useLiveTourDates
+  : useDemoTourDates;

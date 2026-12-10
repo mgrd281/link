@@ -49,6 +49,7 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 | Creator page | `features/creator/public-page.ts` (`loadPublicPage` merges), `creator.events.feedSource` ("Termine von …" under the dates) |
 | Dashboard | `features/app/event-feeds/`: `feed-context.tsx` (provider on the first load, decides when feeds are wanted), `feed-engine.ts` (loaded lazily: read, connect, refresh, `mergedPreview`), `feed-panel.tsx` / `feed-rows.tsx` / `feed-search.tsx` / `feed-messages.ts` (the events sheet's panel, lazy), `client.ts` (our routes), `demo-client.ts` and `sample.ts` (the demo's fictional provider) |
 | Stores | `features/account/local-store.ts` (`db.eventFeeds` in `linkyo.demo.v1`), `supabase-store.ts` (export) |
+| Team console | `features/admin/customers/tour-dates.ts` (`useCustomerTourDates`: the artists and their state on a customer's Overview, read-only; `deviceEventFeeds` in the demo), `TourDatesValue` in `customer-detail-screen.tsx`, messages `admin.customer.tourDates.*` |
 | Legal and texts | `features/legal/options.ts` (`tourDates: eventFeedsEnabled()`), `legal/texts.ts`, `[locale]/(legal)/datenschutz`, pricing and help via `features/marketing/site-state.ts`; messages `app.feeds.*` in de, en and ar |
 | SQL | `supabase/migrations/20261207100000_event_feeds.sql`, `supabase/tests/event_feeds.test.sql` |
 | Schedule | `apps/web/vercel.json` (`17 4 * * *`), pg_cron `linkyo-event-feeds-sweep` (`33 3 * * *`); `lib/server/vercel-crons.test.ts` keeps every entry daily while the plan is Hobby |

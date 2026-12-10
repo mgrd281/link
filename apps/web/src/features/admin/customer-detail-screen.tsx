@@ -1,5 +1,6 @@
 "use client";
 
+import { FEED_PROVIDER_NAMES } from "@linkyo/blocks/rules";
 import {
   Badge,
   Button,
@@ -51,6 +52,7 @@ import { billingActions, scheduledEnd, type BillingAnswer } from "./billing";
 import { CustomersHidden } from "./customers-list-screen";
 import { sessionsOf, useCustomers } from "./customers/data";
 import { DAY, hasProForLife, isPaying, monthlyRevenue, riskFlags, subscriptionSource, type Customer } from "./customers/model";
+import { useCustomerTourDates, type TourDates } from "./customers/tour-dates";
 import { BlockButton, DemoNote, DeviceLabel, PlanBadge, RiskBadges, StatusBadges } from "./customers/ui";
 import { count, date, dateTime, money, timeAgo } from "./format";
 import { bare, CustomerLink, ProfileLinks, SignalChips, useReasonLabel, WHY_MAX } from "./referrals-screen";
@@ -99,6 +101,8 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const [note, setNote] = useState("");
   const noteId = useId();
   const blocked = useMemo(() => new Set(blockedIps.map((entry) => entry.ip)), [blockedIps]);
+  // Asked only of a role that may see customers (the table's row-level security says the same).
+  const tourDates = useCustomerTourDates(id, can("customers.view"));
 
   // Editors see no customers (and no e-mail addresses), also when the address is typed in.
   if (!can("customers.view")) return <CustomersHidden />;
@@ -471,6 +475,9 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                 [t("facts.onboarded"), customer.usage.onboarded ? t("yes") : t("no")],
                 [t.markup("facts.views", { bdi: isolate }), viewsMeasured ? count(customer.usage.views30, locale) : t("notMeasured")],
                 [t.markup("facts.clicks", { bdi: isolate }), viewsMeasured ? count(customer.usage.clicks30, locale) : t("notMeasured")],
+                ...(tourDates.status === "off"
+                  ? []
+                  : ([[t("facts.tourDates"), <TourDatesValue key="tour-dates" state={tourDates} />]] as [string, ReactNode][])),
               ]}
             />
           </Panel>
@@ -794,6 +801,35 @@ interface InviteAction {
   icon: LucideIcon;
   destructive: boolean;
 }
+/**
+ * The tour-dates line's value (ADR 0104): the artists the customer connected, in the order they were connected, each
+ * with its state when it is not being read; "none", or a dash when they could not be read (never "none" then).
+ */
+function TourDatesValue({ state }: { state: Exclude<TourDates, { status: "off" }> }) {
+  const t = useTranslations("admin.customer.tourDates");
+  const locale = useLocale();
+  if (state.status === "loading") return <span className="text-fg-tertiary">{t("loading")}</span>;
+  if (state.status === "error") {
+    return (
+      <span data-tour-dates="failed">
+        <span aria-hidden="true">–</span>
+        <span className="sr-only">{t("failed")}</span>
+      </span>
+    );
+  }
+  if (state.feeds.length === 0) return <span data-tour-dates="0">{t("none")}</span>;
+  const names = state.feeds.map((feed) =>
+    t.markup(feed.status, { name: feed.name, provider: FEED_PROVIDER_NAMES[feed.provider], bdi: isolate }),
+  );
+  const text = new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+  // A long list is cut at the line's end; the title holds all of it.
+  return (
+    <span title={text} data-tour-dates={state.feeds.length}>
+      {text}
+    </span>
+  );
+}
+
 type InvitePending = { kind: "reward"; reward: RewardKind; granted: boolean } | { kind: "invite"; invite: Invited; action: InviteAction } | null;
 
 /** A sample customer has no program data in this browser: what the console knows is their rewards. */

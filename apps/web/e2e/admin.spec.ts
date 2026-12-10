@@ -257,6 +257,35 @@ test.describe("customer console", () => {
     await expect(page.getByText(/suspended/).first()).toBeVisible();
   });
 
+  test("a customer's Overview names the artists they connected for tour dates (ADR 0104)", async ({ page }) => {
+    await owner(page);
+    // Two artists connected in this browser, the second first: the line lists them in the order they were connected.
+    const id = await page.evaluate((key) => {
+      const db = JSON.parse(window.localStorage.getItem(key) ?? "{}") as { session?: { accountId: string }; eventFeeds?: Record<string, unknown[]> };
+      const account = db.session?.accountId ?? "";
+      const feed = (name: string, connectedAt: string) => ({ provider: "ticketmaster", id: `tm${name}`, name, url: null, connectedAt });
+      db.eventFeeds = { ...db.eventFeeds, [account]: [feed("Mondkapelle", "2026-12-02T10:00:00.000Z"), feed("Nachtfalter", "2026-12-01T10:00:00.000Z")] };
+      window.localStorage.setItem(key, JSON.stringify(db));
+      return account;
+    }, "linkyo.demo.v1");
+    expect(id).not.toBe("");
+    await page.goto(`/en/admin/customers/${id}`);
+    const line = page.locator("[data-tour-dates]");
+    await expect(line).toHaveText("Nachtfalter and Mondkapelle");
+    await expect(page.locator("dt", { hasText: "Tour dates" })).toBeVisible();
+
+    // A sample customer has none, and says so (never a dash, which means "could not be read").
+    await go(page, "Customers");
+    await page.locator("main a[href*='/admin/customers/cus_']").locator("visible=true").first().click();
+    await expect(page.locator("[data-tour-dates]")).toHaveText("No artist connected");
+
+    // Arabic: the Latin names keep their own direction inside the Arabic list.
+    await page.goto(`/ar/admin/customers/${id}`);
+    await expect(page.locator("dt", { hasText: "مواعيد الجولات" })).toBeVisible();
+    await expect(page.locator("[data-tour-dates]")).toHaveText("⁨Nachtfalter⁩ و⁨Mondkapelle⁩");
+    expect(await axe(page)).toEqual([]);
+  });
+
   test("security shows this browser's sign-in with IP and device, and an address can be blocked", async ({ page }) => {
     const account = await owner(page);
     await go(page, "Security");

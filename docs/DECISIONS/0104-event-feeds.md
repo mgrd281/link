@@ -188,8 +188,8 @@ allowance is +1 KB over `3635fd7`**, the build lead's decision recorded in "The 
 - Two RPCs per creator page render (the second calls `public_page` again inside); acceptable at current scale.
 - A new pg_cron job, a new Vercel Cron entry, three new tables and a new skill.
 - Follow-ups: the hourly schedule (OD-8), Eventim and Bandsintown (`feeds`), a per-show time zone for the end rule, an
-  `offsale` state, show pictures through our optimizer, a line in the team console's customer screen, a "new show"
-  trigger for mailings (from `event_feed_store` answering `true`, always through the merged list).
+  `offsale` state, show pictures through our optimizer, a "new show" trigger for mailings (from `event_feed_store`
+  answering `true`, always through the merged list). Done: the line in the team console's customer screen (below).
 
 ## E7: the provider's terms (open)
 
@@ -396,3 +396,21 @@ demo (`next build --experimental-build-mode=compile`, the same `/app` numbers as
   | Supabase chunks in a demo `/app` | 0 | 0 | 0 | |
 
   No `sk-ant-`, `sk_test_`, `whsec_` or `TICKETMASTER` in `.next/static` of the demo or the real build.
+
+## Follow-up: the team console's line (2026-12-10)
+
+A customer's Overview names, in the panel "Seite", the artists the account connected (`facts.tourDates`), in the
+order they were connected, each with its state when it is not being read: "(wird gerade nicht gelesen)" for
+`error`, "(nicht mehr bei Ticketmaster)" for `gone`. Support answers "my dates are missing" from it.
+
+- **Real accounts** read `public.event_feeds` in the browser under the policy that was already there ("team reads
+  event feeds", `customers.view`) and its column grant: `provider, external_id, name, status`, filtered by
+  `profile_id` and ordered by `created_at`. Never the shows, the error code or the job's bookkeeping
+  (`customers/tour-dates.ts`, `TEAM_FEED_COLUMNS`; its test compares the grant). No migration, no new function.
+- A role without `customers.view` asks nothing (the screen is closed to it anyway). A database without the table
+  (`missingInDatabase`) leaves the line out; any other failure shows a dash with "Konnte nicht geladen werden" for
+  screen readers, never "Kein Künstler verbunden".
+- **Demo:** the accounts in this browser (`deviceEventFeeds`, `db.eventFeeds`); a sample customer has none.
+- The line is read-only: the team neither connects nor disconnects an artist for a customer.
+- Tests: `customers/tour-dates.test.ts`; `e2e/admin.spec.ts` ("a customer's Overview names the artists …", en and ar
+  with axe).

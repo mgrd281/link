@@ -21,6 +21,7 @@ the team area: **teal**, not the dashboard's black and grey. Never put `data-con
 | Every action | `features/admin/actions.ts` (`useConsoleActions()`); screens never write overrides or call RPCs directly |
 | Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`, `admin_activity`, `admin_customers`, `admin_blocked_ips`) |
 | Customers (one shape for demo and real) | `features/admin/customers/{model,data,stats,sample,overrides,ui}.ts(x)` |
+| A customer's tour dates (ADR 0104) | `features/admin/customers/tour-dates.ts`: the connected artists on Overview, read under RLS (`customers.view`), read-only |
 | Money | `features/admin/billing.ts` (what may happen, the browser call, the server's orchestration) and `app/api/admin/customers/[id]/billing/{refund,cancel,resume}/route.ts` |
 | Orders, contracts, AI switch | `features/admin/orders/**`, `app/api/admin/orders/**`, `app/api/admin/contracts/**` |
 | Reports (DSA notice and action) | `features/moderation/**` (contract, form, the queue's data, server logic), `features/admin/reports-screen.tsx`, `app/api/admin/moderation/**`, `app/api/reports`, `/melden`; draft ADR notice-and-action |

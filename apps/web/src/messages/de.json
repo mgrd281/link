@@ -4783,6 +4783,7 @@
         "onboarded": "Einrichtung abgeschlossen",
         "views": "Aufrufe (30 Tage)",
         "clicks": "Klicks (30 Tage)",
+        "tourDates": "Tourdaten",
         "plan": "Plan",
         "status": "Status",
         "mrr": "Umsatz pro Monat",
@@ -4792,6 +4793,14 @@
         "canceled": "Gekündigt am",
         "planSource": "Pro über",
         "endsAt": "Endet am"
+      },
+      "tourDates": {
+        "loading": "Wird geladen …",
+        "failed": "Konnte nicht geladen werden",
+        "none": "Kein Künstler verbunden",
+        "ok": "{name}",
+        "error": "{name} (wird gerade nicht gelesen)",
+        "gone": "{name} (nicht mehr bei {provider})"
       },
       "subscription": "Abo",
       "month": "Monat",

@@ -4783,6 +4783,7 @@
         "onboarded": "Set-up finished",
         "views": "Views (30 days)",
         "clicks": "Clicks (30 days)",
+        "tourDates": "Tour dates",
         "plan": "Plan",
         "status": "Status",
         "mrr": "Revenue per month",
@@ -4792,6 +4793,14 @@
         "canceled": "Canceled",
         "planSource": "Pro through",
         "endsAt": "Ends on"
+      },
+      "tourDates": {
+        "loading": "Loading …",
+        "failed": "Could not be loaded",
+        "none": "No artist connected",
+        "ok": "{name}",
+        "error": "{name} (not being read right now)",
+        "gone": "{name} (no longer on {provider})"
       },
       "subscription": "Subscription",
       "month": "month",
