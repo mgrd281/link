@@ -3,7 +3,7 @@
 import type { EventFeedProvider } from "@linkyo/blocks/rules";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import { deviceEventFeeds, STORAGE_KEY } from "@/features/account/local-store";
+import { STORAGE_KEY, type DemoFeed } from "@/features/account/local-store";
 import { accountStore } from "@/features/account/store";
 import { toFeedState } from "@/features/event-feeds/rows";
 import { browserSupabase } from "@/lib/supabase/browser";
@@ -80,6 +80,25 @@ function useLiveTourDates(customerId: string, enabled: boolean): TourDates {
   return state.key === customerId ? state.value : { status: "loading" };
 }
 
+/**
+ * One demo account's connected artists, in the order they were connected, from the demo store's JSON (`raw`), without
+ * signing anyone in. Here rather than in local-store.ts, which the dashboard loads first. None for an unknown account
+ * or anything that does not parse; an entry without a name or time is left out (storage anyone can edit).
+ */
+export function deviceEventFeeds(raw: string | null, accountId: string): DemoFeed[] {
+  let feeds: unknown;
+  try {
+    const db = JSON.parse(raw ?? "null") as { version?: unknown; eventFeeds?: Record<string, unknown> } | null;
+    feeds = db?.version === 1 ? db.eventFeeds?.[accountId] : undefined;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(feeds)) return [];
+  const valid = (feed: unknown): feed is DemoFeed =>
+    typeof feed === "object" && feed !== null && typeof (feed as DemoFeed).name === "string" && typeof (feed as DemoFeed).connectedAt === "string";
+  return feeds.filter(valid).sort((a, b) => a.connectedAt.localeCompare(b.connectedAt));
+}
+
 /** The accounts created in this browser, read whenever they change (this tab or another). */
 const readRaw = () => {
   try {
@@ -93,7 +112,7 @@ function useDemoTourDates(customerId: string, enabled: boolean): TourDates {
   const raw = useSyncExternalStore((listener) => accountStore.subscribe(listener), readRaw, () => "");
   return useMemo(() => {
     if (!enabled) return { status: "off" };
-    const feeds = deviceEventFeeds({ getItem: () => raw, setItem: () => undefined, removeItem: () => undefined }, customerId);
+    const feeds = deviceEventFeeds(raw, customerId);
     // The demo keeps only the connection; its fictional provider always answers.
     return { status: "ready", feeds: feeds.map(({ provider, id, name }) => ({ provider, id, name, status: "ok" as const })) };
   }, [raw, customerId, enabled]);

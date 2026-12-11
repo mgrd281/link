@@ -3,9 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { deviceEventFeeds, STORAGE_KEY } from "@/features/account/local-store";
-
-import { TEAM_FEED_COLUMNS, teamFeeds, tourDatesFrom } from "./tour-dates";
+import { deviceEventFeeds, TEAM_FEED_COLUMNS, teamFeeds, tourDatesFrom } from "./tour-dates";
 
 /** Tour dates on a customer's Overview (ADR 0104): what the team reads, and how each answer reads on the line. */
 
@@ -57,7 +55,7 @@ describe("TEAM_FEED_COLUMNS", () => {
 });
 
 describe("deviceEventFeeds", () => {
-  const storage = (value: unknown) => ({ getItem: (key: string) => (key === STORAGE_KEY ? JSON.stringify(value) : null), setItem: () => undefined, removeItem: () => undefined });
+  const storage = (value: unknown) => JSON.stringify(value);
   const feed = (name: string, connectedAt: string) => ({ provider: "ticketmaster", id: name.toLowerCase(), name, url: null, connectedAt });
 
   it("reads one account's artists in the order they were connected", () => {
@@ -68,7 +66,8 @@ describe("deviceEventFeeds", () => {
 
   it("gives none for nothing stored, broken storage or entries without a name or time", () => {
     expect(deviceEventFeeds(null, "a")).toEqual([]);
-    expect(deviceEventFeeds({ getItem: () => "{", setItem: () => undefined, removeItem: () => undefined }, "a")).toEqual([]);
+    expect(deviceEventFeeds("{", "a")).toEqual([]);
+    expect(deviceEventFeeds(JSON.stringify({ version: 2, eventFeeds: { a: [] } }), "a")).toEqual([]);
     const db = { version: 1, accounts: [], sites: {}, session: null, eventFeeds: { a: [null, { name: "Ohne Zeit" }, feed("Nachtfalter", "2026-12-01T10:00:00.000Z")] } };
     expect(deviceEventFeeds(storage(db), "a").map((entry) => entry.name)).toEqual(["Nachtfalter"]);
   });

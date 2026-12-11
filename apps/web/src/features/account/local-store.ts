@@ -850,26 +850,6 @@ export class LocalAccountStore implements AccountStore {
  * The accounts kept in this browser: for the team console in demo
  * mode, which runs in the same browser. Phase 1 replaces this with a team-only database view.
  */
-/**
- * One demo account's connected artists (tour dates, ADR 0104), in the order they were connected, read from `storage`
- * without signing anyone in: the team console's customer screen shows them. None for an unknown account or when
- * nothing can be read.
- */
-export function deviceEventFeeds(storage: StorageLike | null, accountId: string): DemoFeed[] {
-  let raw: string | null = null;
-  try {
-    raw = storage?.getItem(STORAGE_KEY) ?? null;
-  } catch {
-    raw = null;
-  }
-  const feeds: unknown = parse(raw).eventFeeds?.[accountId];
-  if (!Array.isArray(feeds)) return [];
-  // Written only by this store, but read from storage anyone can edit: an entry without a name or time is left out.
-  const valid = (feed: unknown): feed is DemoFeed =>
-    typeof feed === "object" && feed !== null && typeof (feed as DemoFeed).name === "string" && typeof (feed as DemoFeed).connectedAt === "string";
-  return feeds.filter(valid).sort((a, b) => a.connectedAt.localeCompare(b.connectedAt));
-}
-
 export function deviceAccounts(storage: StorageLike | null): { account: Account; site: Site; logins: LoginEvent[] }[] {
   let raw: string | null = null;
   try {
