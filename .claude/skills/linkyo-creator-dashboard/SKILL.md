@@ -398,6 +398,12 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
   `refreshed` in an `sr-only` status line (said only when something changed), problem notes as `role="alert"`
   (`tooSoon`, `tooMany`, `gone`), `error` and `stale` as `role="status"`, and `unavailable` with the "Bald" badge while
   the server has no key. The demo's sample provider is marked `sample` ("Beispieldaten").
+- **New shows** (ADR 0104, "Follow-up: new shows"): a shown row whose id is in `FeedState.fresh` gets a `Badge`
+  `tone="primary"` "Neu" (`app.feeds.fresh`), tied to its switch by `aria-describedby` so the switch's name stays the
+  show; the panel says how many with `freshCount` and the status line adds `freshArrived` after an "Update now" that
+  changed the shows (never beside `unchanged`). Only rows the merged list puts on the page, and only in the block that
+  shows the feed's dates (`freshOnPage(state, view, holdsFeed(…))`: a block switched off, scheduled or below the holder
+  marks nothing); never in the page list or the preview.
 - **The page list:** `useEventFeeds()?.markFor(block, blocks, now)` gives an events row a neutral badge with the
   provider's name and a refresh icon, or `feedProblem` ("<provider> prüfen", `tone="warning"`) when its feed is
   missing, failing, gone or too old to show. The badge keeps `ShowsMark`'s never-cut rules.

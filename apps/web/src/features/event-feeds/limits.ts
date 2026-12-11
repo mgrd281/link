@@ -40,3 +40,8 @@ export const SYNC_NOW_GAP_SECONDS = 300;
 export const UPSTREAM_TIMEOUT_MS = 8_000;
 /** The dashboard refreshes an older feed once on open (6 h, plus up to 30 min, plus slack). */
 export const STALE_REFRESH_HOURS = 8;
+/**
+ * A show a read after the connect listed for the first time is "new" this long (the creator's mark in the feed panel;
+ * ADR 0104, "Follow-up: new shows"). The routes pass the bound when they read event_feed_seen; SQL holds no copy.
+ */
+export const FRESH_DAYS = 7;

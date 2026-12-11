@@ -2135,6 +2135,30 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     maybeSingle: () => Promise<Answer>;
   }
 
+  /** A select's top-level columns, an embedded table (`event_feeds!inner(provider, external_id)`) with its own. */
+  function selected(columns: string): [string, string[] | null][] {
+    const parts: string[] = [];
+    let depth = 0;
+    let part = "";
+    for (const char of columns) {
+      depth += char === "(" ? 1 : char === ")" ? -1 : 0;
+      if (char === "," && depth === 0) {
+        parts.push(part.trim());
+        part = "";
+      } else part += char;
+    }
+    if (part.trim() !== "") parts.push(part.trim());
+    return parts.map((column) => {
+      const embedded = /^(\w+)(?:!\w+)?\((.*)\)$/.exec(column);
+      return embedded ? [embedded[1] ?? "", (embedded[2] ?? "").split(",").map((inner) => inner.trim())] : [column, null];
+    });
+  }
+  /** A row's value at `column`, or at `table.column` inside an embedded table (a filter PostgREST takes on `!inner`). */
+  const valueAt = (row: Record<string, unknown>, column: string): unknown =>
+    column.split(".").reduce<unknown>((value, key) => (typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined), row);
+  const pick = (row: Record<string, unknown>, columns: [string, string[] | null][]): Record<string, unknown> =>
+    Object.fromEntries(columns.map(([column, inner]) => [column, inner ? pick((row[column] ?? {}) as Record<string, unknown>, inner.map((name) => [name, null])) : row[column]]));
+
   /** The store over `db`, with every table but the page's answered from `tables` (none: an empty list). */
   async function exporting(db: FakeDb, tables: Record<string, Answer>) {
     const asked: Record<string, string> = {};
@@ -2145,9 +2169,9 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
       scoped[table] = filters;
       const read = (): Answer => {
         if (!Array.isArray(answer.data)) return answer;
-        const columns = (asked[table] ?? "*").split(",").map((column) => column.trim());
-        const rows = (answer.data as Record<string, unknown>[]).filter((row) => filters.every(([column, value]) => row[column] === value));
-        return { ...answer, data: columns.includes("*") ? rows : rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]]))) };
+        const columns = selected(asked[table] ?? "*");
+        const rows = (answer.data as Record<string, unknown>[]).filter((row) => filters.every(([column, value]) => valueAt(row, column) === value));
+        return { ...answer, data: columns.some(([column]) => column === "*") ? rows : rows.map((row) => pick(row, columns)) };
       };
       const query: ListQuery = {
         select: (columns) => {
@@ -2179,7 +2203,7 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     await vi.advanceTimersByTimeAsync(0);
     const exported = store.exportData();
     await vi.advanceTimersByTimeAsync(0);
-    interface Exported { eventFeeds: { id: string; name: string }[]; site: unknown; invoices: unknown; subscription: unknown; signIns: { id: string }[] }
+    interface Exported { eventFeeds: { id: string; name: string; seenShows: unknown[] }[]; site: unknown; invoices: unknown; subscription: unknown; signIns: { id: string }[] }
     return { exported: JSON.parse(await exported) as Exported, asked, scoped };
   }
 
@@ -2188,7 +2212,15 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     const row = { profile_id: ID, provider: "ticketmaster", external_id: "K8vZ917abc", name: "Nachtfalter", url: "https://www.ticketmaster.de/artist/123456", created_at: "2026-12-01T09:00:00+00:00", synced_at: "2026-12-03T04:17:00+00:00" };
     const { exported, asked } = await exporting(db, { event_feeds: { data: [row], error: null } });
     expect(exported.eventFeeds).toEqual([
-      { provider: "ticketmaster", id: "K8vZ917abc", name: "Nachtfalter", url: "https://www.ticketmaster.de/artist/123456", createdAt: "2026-12-01T09:00:00+00:00", syncedAt: "2026-12-03T04:17:00+00:00" },
+      {
+        provider: "ticketmaster",
+        id: "K8vZ917abc",
+        name: "Nachtfalter",
+        url: "https://www.ticketmaster.de/artist/123456",
+        createdAt: "2026-12-01T09:00:00+00:00",
+        syncedAt: "2026-12-03T04:17:00+00:00",
+        seenShows: [],
+      },
     ]);
     expect(asked.event_feeds).toBe("provider, external_id, name, url, created_at, synced_at");
     expect(asked.event_feeds).not.toMatch(/items/);
@@ -2209,6 +2241,7 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
       event_feeds: { data: [feed(OTHER, "K8vZ917xyz", "Fremde Band"), feed(ID, "K8vZ917abc", "Nachtfalter")], error: null },
     });
     for (const table of ["sign_ins", "subscriptions", "invoices", "event_feeds"]) expect(scoped[table], table).toEqual([["profile_id", ID]]);
+    expect(scoped.event_feed_seen).toEqual([["event_feeds.profile_id", ID]]);
     expect(exported.signIns.map((event) => event.id)).toEqual(["si_own"]);
     expect(exported.subscription).toEqual({ plan: "pro", status: "active", started_at: "2026-10-01T00:00:00+00:00", renews_at: null, trial_ends_at: null, canceled_at: null });
     expect(exported.invoices).toEqual([{ id: "in_own", at: "2026-11-01T00:00:00+00:00", amount_cents: 900, status: "paid" }]);
@@ -2221,5 +2254,40 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     const { exported } = await exporting(db, { event_feeds: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.event_feeds' in the schema cache" } } });
     expect(exported.eventFeeds).toEqual([]);
     expect(exported.site).toBeTruthy();
+  });
+
+  it("lists, per artist, which of its shows were read and when first (ADR 0104, new shows), only this account's", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const db = new FakeDb();
+    const feed = (profile: string, id: string, name: string) => ({ profile_id: profile, provider: "ticketmaster", external_id: id, name, url: null, created_at: "2026-12-01T09:00:00+00:00", synced_at: null });
+    const seen = (profile: string, artist: string, show: string, atConnect: boolean) => ({
+      feed_id: `feed-${artist}`,
+      show_id: show,
+      show_date: "2027-02-14",
+      first_seen_at: "2026-12-02T06:00:00+00:00",
+      at_connect: atConnect,
+      event_feeds: { profile_id: profile, provider: "ticketmaster", external_id: artist },
+    });
+    const tables = {
+      event_feeds: { data: [feed(ID, "K8vZ917abc", "Nachtfalter"), feed(ID, "K8vZ917def", "Mira Sonnfeld"), feed(OTHER, "K8vZ917xyz", "Fremde Band")], error: null },
+      event_feed_seen: { data: [seen(ID, "K8vZ917abc", "Z7a1", true), seen(OTHER, "K8vZ917xyz", "Z7other", false), seen(ID, "K8vZ917abc", "Z7a2", false)], error: null },
+    };
+    const { exported, asked } = await exporting(db, tables);
+    expect(exported.eventFeeds.map(({ name, seenShows }) => [name, seenShows])).toEqual([
+      [
+        "Nachtfalter",
+        [
+          { id: "Z7a1", date: "2027-02-14", firstSeenAt: "2026-12-02T06:00:00+00:00", atConnect: true },
+          { id: "Z7a2", date: "2027-02-14", firstSeenAt: "2026-12-02T06:00:00+00:00", atConnect: false },
+        ],
+      ],
+      ["Mira Sonnfeld", []],
+    ]);
+    expect(asked.event_feed_seen).toBe("show_id, show_date, first_seen_at, at_connect, event_feeds!inner(provider, external_id)");
+    expect(JSON.stringify(exported)).not.toMatch(/Z7other|feed-K8vZ917/);
+
+    // No such table yet: every artist lists none, and the export goes through.
+    const missing = await exporting(new FakeDb(), { ...tables, event_feed_seen: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.event_feed_seen' in the schema cache" } } });
+    expect(missing.exported.eventFeeds.map(({ seenShows }) => seenShows)).toEqual([[], []]);
   });
 });

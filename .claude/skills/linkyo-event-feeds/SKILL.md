@@ -1,6 +1,6 @@
 ---
 name: linkyo-event-feeds
-description: How Linkyo's tour dates from ticket providers work and how to change them safely (ADR 0104) - the event_feeds cache keyed by artist, the merge at render, the provider interface and the Ticketmaster client, quota and cap in SQL, the daily job and the sweep, the events sheet's feed panel, the demo's sample provider, the local Discovery API stand-in, and the checklist for adding a provider (Eventim, Bandsintown). Use when touching features/event-feeds/**, features/app/event-feeds/**, app/api/event-feeds/**, app/api/maintenance/event-feeds, @linkyo/blocks/event-feeds, the feed field of the events block, the app.feeds.* or creator.events.feedSource messages, help.articles.bloecke.tourDates, the event_feeds or feed_show_zones migrations (feed_show_end, feeds_turn_between, pages_due_refresh's synced-show part), a synced show's end (feedShowEnd, feedShowEnded, venueZone), or TICKETMASTER_* variables.
+description: How Linkyo's tour dates from ticket providers work and how to change them safely (ADR 0104) - the event_feeds cache keyed by artist, the merge at render, the provider interface and the Ticketmaster client, quota and cap in SQL, the daily job and the sweep, the events sheet's feed panel, the demo's sample provider, the local Discovery API stand-in, and the checklist for adding a provider (Eventim, Bandsintown). Use when touching features/event-feeds/**, features/app/event-feeds/**, app/api/event-feeds/**, app/api/maintenance/event-feeds, @linkyo/blocks/event-feeds, the feed field of the events block, the app.feeds.* or creator.events.feedSource messages, help.articles.bloecke.tourDates, the event_feeds, feed_show_zones or event_feed_seen migrations (feed_show_end, feeds_turn_between, pages_due_refresh's synced-show part, the new-show record), a synced show's end (feedShowEnd, feedShowEnded, venueZone), new shows (fresh, FRESH_DAYS, the "Neu" mark, a mailing about new shows), or TICKETMASTER_* variables.
 ---
 
 # Linkyo tour dates (event feeds)
@@ -37,6 +37,13 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 - **The end rule stays out of the dashboard's first load.** It lives in `event-feeds.ts` (lazy), never in `events.ts`
   or `rules.ts`; its formatter is pinned (`en-US`, Gregorian, Latin digits, `h23`) so an Arabic or Persian browser
   reads the same numbers, and anything not finite falls back to the 36 hours.
+- **A show is new only by `event_feed_seen`, and only on the page.** New means: a read after the connect listed its id
+  for the first time, in the last `FRESH_DAYS` (ADR 0104, "Follow-up: new shows"). Never derive it from
+  `event_feed_store` answering `true` (a sweep, a moved show or an empty read make that true too), and mark or mail
+  only what the merged list puts on the page, in the block that holds the feed (`freshOnPage(state, view,
+  holdsFeed(…))`: never in a block switched off, out of its schedule or below the holder; a mailing checks again
+  through `toPublicPage` when it sends and keeps its own record of what it sent). Nothing in the app sends anything
+  about a new show.
 - **Free on every plan, at most 5 artists per account** (an abuse and quota cap, the same for everyone).
 - **The demo never claims "saved" when nothing was saved:** a connect the demo store cannot keep is refused.
 - **Original work only.** A competitor syncs Ticketmaster dates; nothing of its code, words or pictures is used.
@@ -47,18 +54,19 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 |---|---|
 | Block field, merge, holder, names | `packages/blocks/src/event-feeds.ts` (subpath `@linkyo/blocks/event-feeds`); `EVENT_FEED_PROVIDERS`, `FEED_PROVIDER_NAMES`, `EVENT_FEED_ID` in `rules.ts`; the `feed` and `source` fields in `schema.ts` |
 | A synced show's end | `event-feeds.ts`: `feedShowEnd`, `feedShowEnded`, `venueDayEnd`, `venueZone`, `VENUE_ZONE_PATTERN`, `EARLIEST_END_HOURS` (upper bound `eventDayEnd`); SQL twin `feed_show_end(day, zone)` and the refresh's `feeds_turn_between` in `20261210100000_feed_show_zones.sql`; `feed-end-sql.test.ts` compares them |
-| Numbers | `apps/web/src/features/event-feeds/limits.ts` (interval 6 h, 5 per account, 60 min recent, 14 days stale, 7 days sweep, shares 4,000 / 500 / 100 a day, job batch 150, chunk 12, 3 in flight, 4 a second, 45 s budget, 300 s lease, 300 s gap for "update now", 8 s timeout, refresh on open after 8 h); `limits.test.ts` compares the SQL mirrors |
-| Rows from the database | `features/event-feeds/rows.ts` (`FEED_COLUMNS`, parsing every show with `feedShowSchema`), `types.ts` |
+| Numbers | `apps/web/src/features/event-feeds/limits.ts` (interval 6 h, 5 per account, 60 min recent, 14 days stale, 7 days sweep, shares 4,000 / 500 / 100 a day, job batch 150, chunk 12, 3 in flight, 4 a second, 45 s budget, 300 s lease, 300 s gap for "update now", 8 s timeout, refresh on open after 8 h, a show new for 7 days (`FRESH_DAYS`, passed, not mirrored)); `limits.test.ts` compares the SQL mirrors |
+| Rows from the database | `features/event-feeds/rows.ts` (`FEED_COLUMNS`, parsing every show with `feedShowSchema`; `SEEN_COLUMNS`, `freshByFeed` and `toFeedState(raw, fresh)` for new shows), `types.ts` (`FeedState.fresh`) |
+| New shows | `20261211100000_event_feed_seen.sql` (table `event_feed_seen`; `event_feed_connect`, `event_feed_store` (with the cut-list rule) and `event_feeds_sweep` replaced), `server/fresh.ts` (`readFresh`: the account's new shows, as the account; a missing table reads as none), the three dashboard routes (`fresh` on every `FeedState`), `feed-panel.tsx` (`freshOnPage`, `holdsFeed`, the count line, the status line's `freshArrived`), `feed-rows.tsx` (the "Neu" badge, the switch's `aria-describedby`), `client.ts` (`fresh` parsed), `demo-client.ts` (`noteSeen`, `freshIn`, `seenOf`; `DemoFeed.seen`), the export in `supabase-store.ts` (`seenShows`), the Datenschutz in `legal/texts.ts` |
 | Provider | `server/provider.ts` (`FeedProvider`, `FACTORIES`, `providerFor`), `server/ticketmaster.ts` (Discovery API v2 client), `server/config.ts` (`ticketmasterBase`, `eventFeedsEnabled`), `server/unavailable.ts` (`FeedUnavailable`, the only error a provider throws), fixtures in `server/__fixtures__/` |
 | Quota | `server/quota.ts` over `event_feed_quota_take` (shares `sync` and `interactive` plus the account's day; both or neither) |
 | Job | `server/sync.ts` (`runDueFeeds`), `app/api/maintenance/event-feeds/route.ts` (GET for Vercel Cron, POST for manual runs; 404 without `CRON_SECRET`/`MAINTENANCE_SECRET`, in a demo build and without the key; 200 `skipped: "migration"` while the table is missing) |
 | Dashboard routes | `app/api/event-feeds/route.ts` (GET the account's feeds, POST connect), `lookup/route.ts` (search or a pasted artist link), `sync/route.ts` ("update now" and refresh on open); all bearer only, 404 in a demo build |
 | Creator page | `features/creator/public-page.ts` (`loadPublicPage` merges), `creator.events.feedSource` ("Termine von …" under the dates) |
 | Dashboard | `features/app/event-feeds/`: `feed-context.tsx` (provider on the first load, decides when feeds are wanted), `feed-engine.ts` (loaded lazily: read, connect, refresh, `mergedPreview`), `feed-panel.tsx` / `feed-rows.tsx` / `feed-search.tsx` / `feed-messages.ts` (the events sheet's panel, lazy), `client.ts` (our routes), `demo-client.ts` and `sample.ts` (the demo's fictional provider) |
-| Stores | `features/account/local-store.ts` (`db.eventFeeds` in `linkyo.demo.v1`), `supabase-store.ts` (export) |
+| Stores | `features/account/local-store.ts` (`db.eventFeeds` in `linkyo.demo.v1`, each with the `seen` shows), `supabase-store.ts` (export, with each artist's `seenShows`) |
 | Team console | `features/admin/customers/tour-dates.ts` (`useCustomerTourDates`: the artists and their state on a customer's Overview, read-only; `deviceEventFeeds` in the demo), `TourDatesValue` in `customer-detail-screen.tsx`, messages `admin.customer.tourDates.*` |
 | Legal and texts | `features/legal/options.ts` (`tourDates: eventFeedsEnabled()`), `legal/texts.ts`, `[locale]/(legal)/datenschutz`, pricing and help via `features/marketing/site-state.ts`; messages `app.feeds.*` in de, en and ar |
-| SQL | `supabase/migrations/20261207100000_event_feeds.sql`, `supabase/tests/event_feeds.test.sql`; `20261210100000_feed_show_zones.sql` (a show's own time zone, `pages_due_refresh` replaced), `supabase/tests/feed_show_zones.test.sql` |
+| SQL | `supabase/migrations/20261207100000_event_feeds.sql`, `supabase/tests/event_feeds.test.sql`; `20261210100000_feed_show_zones.sql` (a show's own time zone, `pages_due_refresh` replaced), `supabase/tests/feed_show_zones.test.sql`; `20261211100000_event_feed_seen.sql` (new shows), `supabase/tests/event_feed_seen.test.sql` |
 | Schedule | `apps/web/vercel.json` (`17 4 * * *`), pg_cron `linkyo-event-feeds-sweep` (`33 3 * * *`); `lib/server/vercel-crons.test.ts` keeps every entry daily while the plan is Hobby |
 | Tests | stand-in `e2e/mocks/ticketmaster.handler.mjs`; `server/ticketmaster-mock.test.ts`; `packages/blocks/test/feed-end.test.ts` (the end rule, also run with ar-EG and fa-IR as the default language by `packages/blocks/vitest.config.ts`); `creator/feed-end-sql.test.ts`; `e2e/event-feeds-app.spec.ts` (demo), `e2e/event-feeds-real.spec.ts` (`@real`), the tour-dates block of `e2e/stub-app.spec.ts` (its second sample artist `stub-zonen`), and the feed cases in `icons-rtl-app` and `console-theme-app` |
 
@@ -92,6 +100,22 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 - The zone comes only from the provider (`dates.timezone`), stored only when `feedShowSchema` and `venueZone` accept
   it; never guessed from the city. Node and Postgres agree to the millisecond while their zone data agree; ADR 0104
   lists where they did not (Winnipeg and three more, one hour, from 2026-11-01).
+- **`event_feed_seen`** (ADR 0104, "Follow-up: new shows"): one row per feed and show id: `show_date`, `first_seen_at`,
+  `at_connect`. `event_feed_connect` writes the connect read's shows as `at_connect`; `event_feed_store` writes, only
+  when the hash changed, the ids the feed never listed (first seen now, not at connect); an existing row keeps
+  `first_seen_at` and `at_connect` and only its `show_date` follows the provider; the sweep deletes rows dated before
+  its cutoff; rows go with the feed and the account (cascade). Owners and the team (`customers.view`) read it, nobody
+  but the server writes it. The conflict target is `ON CONSTRAINT event_feed_seen_pkey` (the connect's argument
+  `feed_id` would shadow a column list). A show is new when `at_connect` is false and `first_seen_at` is within
+  `FRESH_DAYS`; the routes answer it as `FeedState.fresh` (`readFresh` filters by the feed's `profile_id`, since the
+  team reads every row). **A list cut at the provider's page:** when the previous read's `upstream_total` is above 100
+  (`MAX_EVENT_DATES`, the page size; mirrored in `limits.test.ts`), a show the feed never listed dated on or after two
+  days before that list's last date is written `at_connect` true (never new), so a big tour's moving window makes no
+  daily "new" show; without a date in the previous list (an empty read between), the feed's latest row date stands in
+  and this read's total decides. `at_connect` means "never new". Known limits: a show the provider re-issues under a
+  new id reads as new, and so does one moved after its old date had passed and been swept, or one moved from beyond
+  the cut into the list; for an artist with more than 100 upcoming shows, one announced past the list's end (or in
+  its last two days) is never new.
 
 ## Schedule
 
@@ -140,7 +164,7 @@ pnpm exec vitest run src/features/event-feeds src/app/api/event-feeds src/app/ap
   src/features/app/event-feeds
 pnpm exec vitest run src/features/creator/feed-end-sql.test.ts src/features/creator/public-page.test.ts
 (cd ../../packages/blocks && pnpm exec vitest run test/event-feeds.test.ts test/schema-event-feed.test.ts test/feed-end.test.ts)
-(cd ../.. && flock /tmp/linkyo-db.lock -c 'pnpm db:test')    # event_feeds.test.sql, feed_show_zones.test.sql
+(cd ../.. && flock /tmp/linkyo-db.lock -c 'pnpm db:test')    # event_feeds, feed_show_zones, event_feed_seen .test.sql
 
 # demo build (no Supabase variables), desktop and mobile
 pnpm exec playwright test e2e/event-feeds-app.spec.ts e2e/icons-rtl-app.spec.ts e2e/console-theme-app.spec.ts \
@@ -162,7 +186,13 @@ flock /tmp/linkyo-db.lock -c "env $REAL $TM \
 - `event-feeds-real.spec.ts` runs on desktop only (the mobile project's `testMatch` does not take `-real` specs); case
   7 (a paused page) calls `public_event_feeds` through REST with the publishable key and skips without it. Case 9 is
   the help paragraph `help.articles.bloecke.tourDates`, which only a build with the key shows: de, en and ar at 320 and
-  1440 px (it sets the viewport itself), Ticketmaster in `<bdi>`, axe; `TM_SHOTS=<dir>` saves the screenshots.
+  1440 px (it sets the viewport itself), Ticketmaster in `<bdi>`, axe; `TM_SHOTS=<dir>` saves the screenshots. Case
+  10 is the new-show mark: it posts the stand-in's own list back without numbers (so every id stays) plus one show
+  after the +40 one, moves `attempted_at` back ten minutes and presses "Update now"; then it reopens the sheet in de
+  and ar at 320 and 1440 px (the mark, the switch's description and the count line in that language, Arabic right to
+  left, nothing past the window's edges, axe; `TM_SHOTS` saves `new-show-<locale>-<width>.png`).
+- The demo never marks a show new (the sample's ids are fixed): its spec checks there is no mark; never invent a new
+  date to show one.
 - The stub's `missing` can name one page: `{"missing": ["public_event_feeds@<username>"]}` makes only that handle's
   call answer "function not found", so parallel workers never see each other's missing function.
 - The demo spec asserts no request to any host but the app's, axe in every panel state (en and ar, light and dark)

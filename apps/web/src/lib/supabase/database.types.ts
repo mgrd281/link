@@ -562,6 +562,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      event_feed_seen: {
+        Row: {
+          at_connect: boolean;
+          feed_id: string;
+          first_seen_at: string;
+          show_date: string;
+          show_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          at_connect?: boolean;
+          feed_id: string;
+          first_seen_at?: string;
+          show_date: string;
+          show_id: string;
+        };
+        Update: {
+          at_connect?: boolean;
+          feed_id?: string;
+          first_seen_at?: string;
+          show_date?: string;
+          show_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "event_feed_seen_feed_id_fkey";
+            columns: ["feed_id"];
+            isOneToOne: false;
+            referencedRelation: "event_feeds";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       event_feeds: {
         Row: {
           attempted_at: string | null;

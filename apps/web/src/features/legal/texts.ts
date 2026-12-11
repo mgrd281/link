@@ -129,7 +129,9 @@ function statistik(): LegalBlock[] {
  * Facts to keep in step with features/event-feeds (server/ticketmaster.ts asks with the search term or the artist id
  * and the key only; limits.ts FEED_SWEEP_DAYS) and 20261207100000_event_feeds.sql (event_feeds_sweep keeps shows dated
  * yesterday, UTC, so a show leaves at the latest two days after its date; a connection no page names goes after 7 days,
- * with the account at once; the call counters after 30 days). Ticketmaster is a data source, not a processor.
+ * with the account at once; the call counters after 30 days). Which shows were read and when first (event_feed_seen,
+ * 20261211100000_event_feed_seen.sql: show id and date, the time, whether at the connect) leave by the same date rule,
+ * with the connection and with the account. Ticketmaster is a data source, not a processor.
  */
 function tourdaten(): LegalBlock[] {
   return [
@@ -140,7 +142,9 @@ function tourdaten(): LegalBlock[] {
     ),
     p(
       "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers) und die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link). " +
-        "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin. Trennt der Creator die Verbindung, löschen wir sie nach 7 Tagen; mit dem Konto sofort. " +
+        "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin. " +
+        "Außerdem merken wir uns für jeden verbundenen Künstler, welche Termine wir schon abgerufen haben und wann zum ersten Mal (Kennung und Datum des Termins, Zeitpunkt des ersten Abrufs), damit der Creator neue Termine erkennt; auch das löschen wir spätestens zwei Tage nach dem Termin. " +
+        "Trennt der Creator die Verbindung, löschen wir sie nach 7 Tagen; mit dem Konto sofort. " +
         "Wie oft ein Konto am Tag Ticketmaster abfragt, zählen wir ohne weitere Angaben und löschen die Zahl nach 30 Tagen.",
     ),
     p("Besucher einer Creator-Seite laden dabei nichts von Ticketmaster. Erst ein Tipp auf einen Ticket-Link führt zu Ticketmaster; dort gilt deren Datenschutzerklärung."),
@@ -247,7 +251,9 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         : []),
       ...(publishing ? ["Die veröffentlichte Fassung bei „Manuell veröffentlichen“: bis Sie die Funktion ausschalten oder Ihr Konto löschen."] : []),
       ...(tourDates
-        ? ["Tourdaten von Ticketmaster: kommende Termine bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage."]
+        ? [
+            "Tourdaten von Ticketmaster: kommende Termine und wann wir sie zuerst abgerufen haben bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage.",
+          ]
         : []),
       "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),

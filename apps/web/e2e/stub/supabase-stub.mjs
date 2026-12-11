@@ -12,8 +12,8 @@
 // paused page gets [] (as in SQL). A run that seeds `{ "missing": ["public_event_feeds"] }` gets the answer
 // of a database without that function (404, PGRST202), as the hosted database answers before the
 // migration; `"public_event_feeds@<username>"` answers so for that page only, so one test's missing function
-// never reaches a page another worker opens meanwhile. Reads of the event_feeds table always answer that the
-// table does not exist (404, PGRST205).
+// never reaches a page another worker opens meanwhile. Reads of the event_feeds and event_feed_seen tables
+// always answer that the table does not exist (404, PGRST205).
 //
 //   STUB_SUPABASE_PORT=55103 node e2e/stub/supabase-stub.mjs
 import { randomUUID } from "node:crypto";
@@ -233,8 +233,8 @@ const server = http.createServer(async (req, res) => {
 
   if (path.startsWith("/rest/v1/")) {
     const table = path.slice("/rest/v1/".length);
-    // Tour dates live in a table the stub does not have (ADR 0104).
-    if (table === "event_feeds") return send(res, 404, missingTable(table));
+    // Tour dates live in tables the stub does not have (ADR 0104; event_feed_seen, its new shows, came after).
+    if (table === "event_feeds" || table === "event_feed_seen") return send(res, 404, missingTable(table));
     if (table === "profiles" && req.method === "GET") return rows(req, res, matching(Object.values(state.profiles), url));
     if (table === "sites") {
       const found = matching(Object.values(state.sites), url);

@@ -1288,7 +1288,7 @@ export class SupabaseAccountStore implements AccountStore {
     // Every table read here is scoped to this account in the query itself, never by row-level security alone: a team
     // member's role also reads other customers' sign-ins, subscriptions, invoices and connected artists (the security,
     // billing and customer read policies), and none of that is theirs to export (GDPR Art. 15 and 20 cover one's own data).
-    const [signIns, subscription, invoices, program, requests, feeds] = await Promise.all([
+    const [signIns, subscription, invoices, program, requests, feeds, seen] = await Promise.all([
       this.signIns(),
       supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").eq("profile_id", account.id).maybeSingle(),
       supabase.from("invoices").select("id, at, amount_cents, status").eq("profile_id", account.id).order("at", { ascending: false }),
@@ -1297,7 +1297,19 @@ export class SupabaseAccountStore implements AccountStore {
       // Connected artists (tour dates, ADR 0104): the connection, not the provider's public shows. A database without
       // the table yet (the migration not applied) answers an error, and the export lists none.
       supabase.from("event_feeds").select("provider, external_id, name, url, created_at, synced_at").eq("profile_id", account.id).order("created_at"),
+      // Which shows of each connected artist were read and when first (ADR 0104, "Follow-up: new shows"), through the
+      // artist's row, scoped to this account the same way. No table yet: an error, and every artist lists none.
+      supabase
+        .from("event_feed_seen")
+        .select("show_id, show_date, first_seen_at, at_connect, event_feeds!inner(provider, external_id)")
+        .eq("event_feeds.profile_id", account.id)
+        .order("show_date"),
     ]);
+    const seenShows = new Map<string, { id: string; date: string; firstSeenAt: string; atConnect: boolean }[]>();
+    for (const row of seen.error ? [] : seen.data) {
+      const key = `${row.event_feeds.provider}:${row.event_feeds.external_id}`;
+      seenShows.set(key, [...(seenShows.get(key) ?? []), { id: row.show_id, date: row.show_date, firstSeenAt: row.first_seen_at, atConnect: row.at_connect }]);
+    }
     // The invite program: the people this account invited appear without names (other people's data).
     const overview = fromJson<ReferralOverview | null>(program.data ?? null);
     const referrals = overview
@@ -1327,6 +1339,7 @@ export class SupabaseAccountStore implements AccountStore {
           url: feed.url,
           createdAt: feed.created_at,
           syncedAt: feed.synced_at,
+          seenShows: seenShows.get(`${feed.provider}:${feed.external_id}`) ?? [],
         })),
       },
       null,

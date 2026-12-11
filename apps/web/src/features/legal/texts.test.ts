@@ -232,7 +232,8 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
 
   it("describe tour dates from Ticketmaster in the Datenschutz only while they run (ADR 0104)", () => {
     const section = "Tourdaten von Ticketmaster";
-    const retention = "Tourdaten von Ticketmaster: kommende Termine bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage.";
+    const retention =
+      "Tourdaten von Ticketmaster: kommende Termine und wann wir sie zuerst abgerufen haben bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage.";
     const anchor = (doc: LegalDoc) => doc.findIndex((block) => block.kind === "h2" && block.id === "ticketmaster");
     for (const options of [{}, { statistics: true, publishing: true }, { tourDates: false }]) {
       const off = datenschutz(options);
@@ -251,6 +252,8 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
       "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers)",
       "die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link)",
       "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin.",
+      // New shows (ADR 0104, follow-up; event_feed_seen): what is kept, why, and until when.
+      "welche Termine wir schon abgerufen haben und wann zum ersten Mal (Kennung und Datum des Termins, Zeitpunkt des ersten Abrufs), damit der Creator neue Termine erkennt; auch das löschen wir spätestens zwei Tage nach dem Termin.",
       "Trennt der Creator die Verbindung, löschen wir sie nach 7 Tagen; mit dem Konto sofort.",
       "löschen die Zahl nach 30 Tagen",
       "Besucher einer Creator-Seite laden dabei nichts von Ticketmaster.",

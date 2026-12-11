@@ -109,7 +109,8 @@ export function sampleShows(artistId: string, now: Date, revision = 0): FeedShow
  */
 export function sampleFeed(artistId: string, now: Date, revision = 0): FeedState {
   const found = sampleArtist(artistId);
-  if (!found) return { provider: "ticketmaster", id: artistId, name: artistId, url: null, items: [], total: null, status: "gone", lastError: "notFound", syncedAt: null };
+  if (!found) return { provider: "ticketmaster", id: artistId, name: artistId, url: null, items: [], total: null, status: "gone", lastError: "notFound", syncedAt: null, fresh: [] };
   const items = sampleShows(artistId, now, revision);
-  return { provider: found.provider, id: found.id, name: found.name, url: found.url, items, total: items.length, status: "ok", lastError: null, syncedAt: now.toISOString() };
+  // No show is new here: the demo client works that out from what the feed has listed before (`demo-client.ts`).
+  return { provider: found.provider, id: found.id, name: found.name, url: found.url, items, total: items.length, status: "ok", lastError: null, syncedAt: now.toISOString(), fresh: [] };
 }

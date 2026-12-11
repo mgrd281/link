@@ -103,8 +103,8 @@ interface DemoVerification {
 }
 
 /**
- * An artist connected in the demo (ADR 0104): the connection only. Its shows come from the fictional sample provider
- * (`features/app/event-feeds/sample.ts`), derived from the clock, so nothing else needs keeping.
+ * An artist connected in the demo (ADR 0104): the connection, and which shows it has listed. Its shows come from the
+ * fictional sample provider (`features/app/event-feeds/sample.ts`), derived from the clock, so nothing else needs keeping.
  */
 export interface DemoFeed {
   provider: EventFeedProvider;
@@ -112,6 +112,19 @@ export interface DemoFeed {
   name: string;
   url: string | null;
   connectedAt: string;
+  /**
+   * The shows the feed has listed, as event_feed_seen keeps them for a real account (ADR 0104, "Follow-up: new shows"):
+   * written by the demo feed client (`demo-client.ts`). Missing in an entry from before it: read as all seen at connect.
+   */
+  seen?: DemoSeenShow[] | undefined;
+}
+
+/** A show a demo feed has listed: its id and date, when it was first listed, and whether that was at the connect. */
+export interface DemoSeenShow {
+  id: string;
+  date: string;
+  firstSeenAt: string;
+  atConnect: boolean;
 }
 
 interface Db {

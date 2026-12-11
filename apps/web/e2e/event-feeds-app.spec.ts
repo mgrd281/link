@@ -30,7 +30,8 @@ import { expect, realEnabled, test } from "./real";
  *    each date once, and the copy's row has no Ticketmaster mark.
  * 8. axe in every state of the panel (results, none found, a connect that could not be stored, connected with a
  *    duplicate, shown above, an artist the provider no longer knows), in en and ar, light and dark; at 390 px nothing
- *    scrolls sideways; every switch is named first by its row's visible day.
+ *    scrolls sideways; every switch is named first by its row's visible day; no show is marked new (the sample tour
+ *    never adds one; the mark itself is real case 10).
  * 9. Nothing leaves the app's origin, and the demo asks none of our feed routes (every test checks the origin).
  * 10. de and ar at 320 px: the search row and the result cards stay inside the panel; "Update now" and "Disconnect"
  *    keep their touch targets apart; the connected list says the demo's dates are made up.
@@ -470,10 +471,13 @@ test.describe("tour dates in the dashboard (demo)", () => {
       await expect(panel.getByRole("status").filter({ hasText: feedLabel(locale, "connected", { name: "Kollektiv Ostwind", count: 4 }) })).toHaveCount(0);
       await axeBoth(page, `${locale} not stored`);
 
-      // Connected, with an own duplicate.
+      // Connected, with an own duplicate. The sample tour never adds a show, so the demo marks none new (ADR 0104,
+      // "Follow-up: new shows"): no mark, no count of new dates, no switch described by one.
       form = await editSheet(page, locale, "ev-feed");
       panel = panelOf(form, locale);
       await expect(panel.getByText(m.app.feeds.duplicate, { exact: true })).toBeVisible();
+      await expect(panel.getByText(m.app.feeds.fresh, { exact: true })).toHaveCount(0);
+      await expect(panel.locator('[role="switch"][aria-describedby]')).toHaveCount(0);
       await axeBoth(page, `${locale} connected`);
       // Each switch is named first by its row's visible day, and last by what it does (WCAG 2.5.3).
       const switches = panel.getByRole("switch");

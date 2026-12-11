@@ -32,7 +32,7 @@ function translator(locale: keyof typeof CATALOGUES, errors: string[]): FeedTran
 }
 
 const values = (count: number) =>
-  ({ provider: "ticketmaster", name: NAME, count, total: count, max: count, minutes: count, when: "قبل ساعتين", date: "3 ديسمبر", names: "X" }) as const;
+  ({ provider: "ticketmaster", name: NAME, count, total: count, max: count, minutes: count, days: count, when: "قبل ساعتين", date: "3 ديسمبر", names: "X" }) as const;
 
 const html = (node: ReactNode): string => renderToStaticMarkup(createElement(Fragment, null, node));
 
@@ -71,7 +71,7 @@ describe("app.feeds", () => {
       expect(message.includes("=0 {"), `${key}: =0`).toBe(germanZero);
       expect(en.app.feeds[key as keyof typeof en.app.feeds].includes("=0 {"), `${key}: =0 in en`).toBe(germanZero);
     }
-    expect(plurals).toBe(13);
+    expect(plurals).toBe(16);
   });
 
   for (const locale of ["ar", "de", "en"] as const) {
@@ -98,6 +98,17 @@ describe("app.feeds", () => {
     expect(html(feedText(t, "count", values(3)))).toBe("3 مواعيد");
     expect(html(feedText(t, "count", values(100)))).toBe("100 موعد");
     expect(html(feedText(t, "count", values(0)))).toBe("لا مواعيد قادمة");
+  });
+
+  it("says how many shows are new in how many days, without naming the provider", () => {
+    const say = (locale: "ar" | "de" | "en", key: "freshCount" | "freshArrived", count: number) => html(feedText(translator(locale, []), key, { provider: "ticketmaster", count, days: 7 }));
+    expect(say("de", "freshCount", 1)).toBe("Ein neuer Termin in den letzten 7 Tagen");
+    expect(say("de", "freshCount", 3)).toBe("3 neue Termine in den letzten 7 Tagen");
+    expect(say("en", "freshCount", 2)).toBe("2 new dates in the last 7 days");
+    expect(say("ar", "freshCount", 1)).toBe("موعد جديد واحد خلال آخر 7 أيام");
+    expect(say("de", "freshArrived", 1)).toBe("Ein Termin ist neu.");
+    expect(say("en", "freshArrived", 4)).toBe("4 dates are new.");
+    expect(say("ar", "freshArrived", 2)).toBe("موعدان جديدان.");
   });
 
   it("isolates names with U+2068 … U+2069 in the strings of connectName, disconnectName and connected", () => {

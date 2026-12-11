@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { MAX_EVENT_DATES } from "@linkyo/blocks/rules";
+import { EVENT_FEED_ID, MAX_EVENT_DATES } from "@linkyo/blocks/rules";
 import { describe, expect, it } from "vitest";
 
-import { FEED_COLUMNS, parseFeeds, toFeedState } from "./rows";
+import { FEED_COLUMNS, freshByFeed, parseFeeds, SEEN_COLUMNS, toFeedState } from "./rows";
 
 /** Feed rows and RPC answers (ADR 0104): what passes, what is dropped, and the columns the routes may read. */
 
@@ -91,6 +91,7 @@ describe("toFeedState", () => {
     status: "ok",
     lastError: null,
     syncedAt: "2026-12-03T10:00:00.000Z",
+    fresh: [],
   } as const;
 
   it("reads event_feed_connect's answer", () => {
@@ -124,6 +125,21 @@ describe("toFeedState", () => {
     expect(toFeedState({ ...STATE, status: "gone", lastError: "notFound", items: null })).toEqual({ ...STATE, status: "gone", lastError: "notFound", items: [] });
   });
 
+  it("keeps the feed's own new shows that it still lists, in the order of its shows, each once", () => {
+    const fresh = new Map([
+      ["ticketmaster:K8vNf01", ["a3", "gone", "a1", "a3"]],
+      ["ticketmaster:K8vNf02", ["a2"]],
+    ]);
+    const state = toFeedState({ ...STATE, items: [show("a1"), show("a2"), show("a3")], total: 3 }, fresh);
+    expect(state?.fresh).toEqual(["a1", "a3"]);
+    expect(toFeedState({ ...STATE, id: "K8vNf02", items: [show("a1")] }, fresh)?.fresh).toEqual([]);
+    expect(toFeedState({ ...STATE, items: [show("a1")] })?.fresh).toEqual([]);
+  });
+
+  it("never takes new shows from the answer itself", () => {
+    expect(toFeedState({ ...STATE, fresh: [SHOW.id] })?.fresh).toEqual([]);
+  });
+
   it("answers null for a feed it cannot name", () => {
     expect(toFeedState({ ...STATE, provider: "eventim" })).toBeNull();
     expect(toFeedState({ ...STATE, id: "no spaces please" })).toBeNull();
@@ -134,15 +150,69 @@ describe("toFeedState", () => {
   });
 });
 
-describe("FEED_COLUMNS", () => {
-  it("reads only columns the newest migration grants to signed-in accounts (never the job's bookkeeping)", () => {
+describe("freshByFeed", () => {
+  const seen = (show_id: unknown, provider: unknown = "ticketmaster", external_id: unknown = "K8vNf01") => ({ show_id, event_feeds: { provider, external_id } });
+
+  it("groups the new shows by feed, each id once", () => {
+    expect(freshByFeed([seen("a1"), seen("a2"), seen("a1"), seen("b1", "ticketmaster", "K8vNf02")])).toEqual(
+      new Map([
+        ["ticketmaster:K8vNf01", ["a1", "a2"]],
+        ["ticketmaster:K8vNf02", ["b1"]],
+      ]),
+    );
+  });
+
+  it("drops a row it cannot read, and reads anything that is not a list as none", () => {
+    expect(freshByFeed([seen("bad id"), seen("a1", "eventim"), seen("a1", "ticketmaster", "no spaces"), { show_id: "a1" }, { show_id: "a1", event_feeds: [] }, null, "a1", seen("a2")])).toEqual(
+      new Map([["ticketmaster:K8vNf01", ["a2"]]]),
+    );
+    for (const raw of [null, undefined, {}, "[]", 3]) expect(freshByFeed(raw)).toEqual(new Map());
+  });
+});
+
+/** The column list of the newest `grant select (…) on public.<table> to authenticated` in supabase/migrations. */
+function grantedColumns(table: string): Set<string> {
+  const dir = path.resolve(import.meta.dirname, "../../../../../supabase/migrations");
+  const grants = readdirSync(dir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort()
+    .flatMap((name) =>
+      [...readFileSync(path.join(dir, name), "utf8").matchAll(new RegExp(String.raw`grant select \(([^)]*)\)\s+on public\.${table} to authenticated`, "g"))].map((match) => match[1] ?? ""),
+    );
+  expect(grants.length).toBeGreaterThan(0);
+  return new Set((grants.at(-1) ?? "").split(",").map((column) => column.trim()));
+}
+
+describe("event_feed_seen's show id in SQL", () => {
+  it("is checked, and filtered before every insert, by EVENT_FEED_ID's pattern", () => {
     const dir = path.resolve(import.meta.dirname, "../../../../../supabase/migrations");
-    const grants = readdirSync(dir)
+    const files = readdirSync(dir)
       .filter((name) => name.endsWith(".sql"))
       .sort()
-      .flatMap((name) => [...readFileSync(path.join(dir, name), "utf8").matchAll(/grant select \(([^)]*)\)\s+on public\.event_feeds to authenticated/g)].map((match) => match[1] ?? ""));
-    expect(grants.length).toBeGreaterThan(0);
-    const granted = new Set((grants.at(-1) ?? "").split(",").map((column) => column.trim()));
+      .map((name) => readFileSync(path.join(dir, name), "utf8"))
+      .filter((sql) => /insert into public\.event_feed_seen\b|create table public\.event_feed_seen\b/.test(sql));
+    expect(files.length).toBeGreaterThan(0);
+    const patterns = files.flatMap((sql) => [...sql.matchAll(/show_id_format check \(show_id ~ '([^']+)'\)|item ->> 'id' ~ '([^']+)'/g)].map((match) => match[1] ?? match[2]));
+    // The check, the backfill and the inserts of event_feed_connect and event_feed_store.
+    expect(patterns.length).toBeGreaterThanOrEqual(4);
+    for (const pattern of patterns) expect(pattern).toBe(EVENT_FEED_ID.source);
+  });
+});
+
+describe("SEEN_COLUMNS", () => {
+  it("reads and filters only columns the migrations grant to signed-in accounts", () => {
+    const seen = grantedColumns("event_feed_seen");
+    // server/fresh.ts filters on at_connect and first_seen_at, joins on feed_id, and on the feed's profile_id.
+    for (const column of ["feed_id", "show_id", "at_connect", "first_seen_at"]) expect(seen).toContain(column);
+    const feeds = grantedColumns("event_feeds");
+    for (const column of ["id", "provider", "external_id", "profile_id"]) expect(feeds).toContain(column);
+    expect(SEEN_COLUMNS).toBe("show_id, event_feeds!inner(provider, external_id)");
+  });
+});
+
+describe("FEED_COLUMNS", () => {
+  it("reads only columns the newest migration grants to signed-in accounts (never the job's bookkeeping)", () => {
+    const granted = grantedColumns("event_feeds");
     const read = FEED_COLUMNS.split(",").map((column) => column.trim());
     expect(read.filter((column) => !granted.has(column))).toEqual([]);
     for (const column of ["claim", "claimed_until", "items_hash", "fail_count", "next_sync_at", "attempted_at"]) expect(read).not.toContain(column);

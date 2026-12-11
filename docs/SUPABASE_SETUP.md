@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown` and `event_feeds` are local only: they wait for the founder's go-ahead, in the go-live order below. |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, `feed_show_zones` and `event_feed_seen` are local only: they wait for the founder's go-ahead, in the go-live order below. |
 | 4. Auth e-mails | **Blocked.** Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain**, which the founder has not chosen yet. |
 | 2. Keys into Vercel | **Not done, on purpose.** Connecting the project switches the live deployment from demo to real accounts; without working sign-in e-mails nobody could sign up. It waits for step 4. |
 | 5–6. First owner, deploy | Wait for step 2. |
@@ -101,6 +101,14 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `pages_due_refresh` again as `20261204100000_manual_publishing.sql` has it (same revoke and grant), then
     `drop function public.feeds_turn_between(uuid, jsonb, timestamptz, timestamptz);` and
     `drop function public.feed_show_end(text, text);`.
+21. `20261211100000_event_feed_seen.sql` (new shows, ADR 0104, "Follow-up: new shows": the table `event_feed_seen`, one
+    row per connected artist and show id with the date, when Linkyo first read it and whether that was the connect;
+    a one-time backfill of every existing feed's shows as seen at connect; `event_feed_connect`, `event_feed_store` and
+    `event_feeds_sweep` replaced with their whole body plus the rows they write or delete; no new function,
+    `public_page()` and `public_event_feeds()` unchanged) — local only. It refuses to run without migration 19 or on a
+    server older than Postgres 16.
+    Rollback: run the three functions from `20261207100000_event_feeds.sql` again (same revoke and grant), then
+    `drop table public.event_feed_seen;`.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -128,6 +136,7 @@ check fails stops the order.
 | 7 | `20261207100000_event_feeds.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md)); it refuses to run before step 4 | `select to_regclass('public.event_feeds') is not null;`, `select to_regprocedure('public.public_event_feeds(text,integer)') is not null;` and `select to_regprocedure('public.event_feeds_claim(integer,integer)') is not null;`; `select count(*) = 1 from cron.job where jobname = 'linkyo-event-feeds-sweep';` |
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
 | 9 | `20261210100000_feed_show_zones.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md), "a show's own time zone"); it refuses to run before step 7 and may come before step 8 (without it the refresh drops no page for a synced show; pages are still correct after their next render) | `select to_regprocedure('public.feed_show_end(text,text)') is not null;`, `select prosrc like '%feeds_turn_between(%' from pg_proc where oid = 'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure;` and `select public.feed_show_end('2026-12-05', 'Europe/Berlin') = '2026-12-05 23:00+00' and public.feed_show_end('2026-12-05', 'Pacific/Kiritimati') = '2026-12-05 10:00+00';`; then record the zone data (below the table) |
+| 10 | `20261211100000_event_feed_seen.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md), "new shows"); it refuses to run before step 7 or on a server older than Postgres 16 (`event_feed_store` guards its date casts with `pg_input_is_valid`), does not need step 9 and may come before step 8 (the app reads a missing table as "nothing new"; the dashboard then marks no show "Neu") | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regclass('public.event_feed_seen') is not null;`, `select prosrc like '%event_feed_seen%' from pg_proc where oid = 'public.event_feed_connect(uuid,text,text,text,jsonb,text,integer,integer,integer,integer,text)'::regprocedure;` and the same for `'public.event_feed_store(uuid,uuid,jsonb,text,integer,integer)'::regprocedure` (there also `prosrc like '%upstream_total, 0) > 100%'`: a list cut at the provider's 100) and `'public.event_feeds_sweep()'::regprocedure`; while step 8 is not done, also `select not exists (select 1 from public.event_feed_seen where not at_connect);` (the backfill marks every show it wrote as seen at connect, and without the key nothing reads) |
 
 **Step 9 also records the hosted zone data** (a note, not a check: no answer stops the order). Run
 `select public.feed_show_end('2026-12-05', 'America/Winnipeg');` and write the answer, with the date and the server
@@ -169,7 +178,7 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-purge-form-limits` | daily 03:37 | deletes the withdrawal and cancellation form counters older than 1 day |
 | `linkyo-service-maintenance` | daily 03:47 | completes delivered orders after 14 days, queues briefing photos for deletion and clears briefing text 30 days after an order ends, deletes withdrawal and cancellation records after 3 years |
 | `linkyo-ai-cleanup` | every 5 minutes | fails AI runs stuck for 10 minutes and releases their budget, drops drafts after 7 days and the run log after 30 days, budget days after 90 |
-| `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
+| `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists and (migration 21) from the record of when each show was first read, and the quota counters after 30 days; pure SQL, it calls no provider |
 
 ### Storage buckets
 

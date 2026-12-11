@@ -10,6 +10,8 @@ import { Fragment, useId } from "react";
  * order, each with a switch that puts it on the page or leaves it off (`feed.hidden`). A show the creator also typed
  * in themselves is marked "Doppelt" and has no switch: the own one is shown. The switch is named by the row's own
  * visible date and place, then "auf deiner Seite zeigen" (WCAG 2.5.3, label in name), a hidden part of its name only.
+ * A new show on the page (`fresh`: ADR 0104, "Follow-up: new shows") is marked "Neu"; the mark describes the switch
+ * (aria-describedby), so its name stays the same.
  */
 
 type Kind = "shown" | "hidden" | "duplicate";
@@ -19,7 +21,9 @@ const DAY = { day: "numeric", month: "short", timeZone: "UTC" } as const;
 /** Date, then time (none first): the order visitors see. */
 const byTime = (a: FeedShow, b: FeedShow): number => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? "");
 
-export function FeedRows({ view, onToggle }: { view: FeedView; onToggle: (id: string, hide: boolean) => void }) {
+const NONE: ReadonlySet<string> = new Set();
+
+export function FeedRows({ view, onToggle, fresh = NONE }: { view: FeedView; onToggle: (id: string, hide: boolean) => void; fresh?: ReadonlySet<string> }) {
   const rows: { show: FeedShow; kind: Kind }[] = [
     ...view.shown.map((show) => ({ show, kind: "shown" as const })),
     ...view.hidden.map((show) => ({ show, kind: "hidden" as const })),
@@ -31,13 +35,13 @@ export function FeedRows({ view, onToggle }: { view: FeedView; onToggle: (id: st
     // eslint-disable-next-line jsx-a11y/no-redundant-roles -- see above
     <ul role="list" className="overflow-hidden rounded-lg border border-line">
       {rows.map(({ show, kind }) => (
-        <FeedRow key={show.id} show={show} kind={kind} onToggle={onToggle} />
+        <FeedRow key={show.id} show={show} kind={kind} fresh={kind === "shown" && fresh.has(show.id)} onToggle={onToggle} />
       ))}
     </ul>
   );
 }
 
-function FeedRow({ show, kind, onToggle }: { show: FeedShow; kind: Kind; onToggle: (id: string, hide: boolean) => void }) {
+function FeedRow({ show, kind, fresh, onToggle }: { show: FeedShow; kind: Kind; fresh: boolean; onToggle: (id: string, hide: boolean) => void }) {
   const t = useTranslations("app.feeds");
   const format = useFormatter();
   const id = useId();
@@ -58,6 +62,13 @@ function FeedRow({ show, kind, onToggle }: { show: FeedShow; kind: Kind; onToggl
             </Fragment>
           ))}
         </span>
+        {fresh ? (
+          <span className="flex">
+            <Badge id={`${id}-fresh`} size="sm" tone="primary">
+              {t("fresh")}
+            </Badge>
+          </span>
+        ) : null}
         {kind === "hidden" ? <span className="text-small font-regular text-fg-secondary">{t("hiddenRow")}</span> : null}
         {kind === "duplicate" ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -73,7 +84,12 @@ function FeedRow({ show, kind, onToggle }: { show: FeedShow; kind: Kind; onToggl
           <span id={`${id}-on`} hidden>
             {t("showOnPage")}
           </span>
-          <Switch checked={kind === "shown"} onCheckedChange={(on) => onToggle(show.id, !on)} aria-labelledby={`${id}-day ${id}-place ${id}-on`} />
+          <Switch
+            checked={kind === "shown"}
+            onCheckedChange={(on) => onToggle(show.id, !on)}
+            aria-labelledby={`${id}-day ${id}-place ${id}-on`}
+            aria-describedby={fresh ? `${id}-fresh` : undefined}
+          />
         </>
       )}
     </li>

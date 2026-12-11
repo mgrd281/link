@@ -6,6 +6,7 @@ import type { Block } from "@linkyo/blocks";
 import type { Locator, Page } from "@playwright/test";
 import { createTranslator } from "next-intl";
 
+import { FRESH_DAYS } from "../src/features/event-feeds/limits";
 import { articleKeys, HELP_ARTICLES } from "../src/features/help/articles";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
@@ -36,6 +37,11 @@ import { createRealAccount, expect, realEnabled, seedPage, service, signIn, test
  * 9. Help: the tour-dates paragraph of "Blöcke" (only in a build with the key), its last sentence on the venue's day,
  *    in de, en and ar (Arabic mirrored, Ticketmaster in <bdi>), with axe at 320 and 1440 px. `TM_SHOTS=<dir>` saves
  *    the article's screenshots.
+ * 10. A new show (ADR 0104, "Follow-up: new shows"): connected, no show is marked; the stand-in adds one after the +40
+ *    show and "Update now" reads it: exactly that row is marked "New" (the switch's description, its name unchanged),
+ *    the panel counts it, the status line says so, and event_feed_seen holds it as not seen at the connect. Then the
+ *    same sheet in de and ar (Arabic mirrored) at 320 and 1440 px: the mark, the switch's description and the count
+ *    line in that language, nothing past the window's edges, axe. `TM_SHOTS=<dir>` saves the sheet's screenshots.
  */
 
 const MOCK = `http://127.0.0.1:${process.env.MOCK_TICKETMASTER_PORT ?? "54397"}`;
@@ -46,6 +52,19 @@ const NAMES = { a: "Nachtfalter", b: "Mondkapelle", c: "Abendrot", d: "Nordlicht
 type Letter = keyof typeof NAMES;
 /** The stand-in's shows that a page draws: +5, +12 twice and +40 days (one cancelled, one on another host, one ended are not). */
 const SHOWN_DAYS = [5, 12, 12, 40];
+/**
+ * The stand-in's own list (ticketmaster.handler.mjs, EVENTS) without its numbers: posted back in this order, each keeps
+ * its id (`<artist>-e1` … `-e7`), so a show added after them is the only new id.
+ */
+const STAND_IN_SHOWS = [
+  { days: 5, time: "20:00", city: "Hamburg", venue: "Halle am Fluss" },
+  { days: 12, time: "15:00", city: "Wien", venue: "Saal Morgenrot", country: "AT" },
+  { days: 12, time: "20:00", city: "Wien", venue: "Saal Morgenrot", country: "AT" },
+  { days: 40, time: "19:30", city: "Zürich", venue: "Studio Weststrand", country: "CH" },
+  { days: 20, city: "Köln", venue: "Remise Funkenflug", status: "cancelled" },
+  { days: 30, city: "Leipzig", venue: "Speicher Nordlicht", host: "tickets.example.com" },
+  { days: -2, city: "Rostock", venue: "Kino Mondsichel" },
+] as const;
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const SHOTS = process.env.TM_SHOTS ?? "";
 const MESSAGES = { de, en, ar } as const;
@@ -169,6 +188,34 @@ const save = async (form: Locator) => {
   await form.getByRole("button", { name: en.app.edit.save, exact: true }).locator("visible=true").first().click();
   await expect(form).toBeHidden();
 };
+
+/** This test's feed's event_feed_seen rows (service client) as `show id: at connect`, by show id. */
+async function seenRows(profileId: string, externalId: string): Promise<string[]> {
+  const db = service();
+  const feed = await db.from("event_feeds").select("id").eq("profile_id", profileId).eq("external_id", externalId).single();
+  if (feed.error) throw new Error(`seenRows: ${feed.error.message}`);
+  const { data, error } = await db.from("event_feed_seen").select("show_id, at_connect").eq("feed_id", feed.data.id).order("show_id");
+  if (error) throw new Error(`seenRows: ${error.message}`);
+  return data.map((row) => `${row.show_id}: ${row.at_connect ? "connect" : "new"}`);
+}
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Nothing in the sheet reaches past the window's edges, and the page scrolls nowhere sideways (WCAG 1.4.10). */
+async function noSidewaysScroll(dialog: Locator, label: string) {
+  const found = await dialog.evaluate((sheet) => {
+    const width = window.innerWidth;
+    const outside = [...sheet.querySelectorAll("*")]
+      // Not a switch's hidden form input (opacity 0, aria-hidden, moved out of its box by design).
+      .filter((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !element.closest("[aria-hidden=true]"))
+      .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 1 && (box.left < -1 || box.right > width + 1))
+      .map(({ element, box }) => `${element.tagName.toLowerCase()} "${element.textContent.trim().slice(0, 40)}": ${String(Math.round(box.left))}..${String(Math.round(box.right))}`);
+    return { page: document.documentElement.scrollWidth, width, outside };
+  });
+  expect(found.outside, `${label}: past the window's edges`).toEqual([]);
+  expect(found.page, `${label}: page`).toBeLessThanOrEqual(found.width);
+}
 
 const drawnDays = (scope: Locator) => scope.locator("[data-events] time[datetime]").evaluateAll((times) => times.map((time) => (time.getAttribute("datetime") ?? "").slice(0, 10)));
 const attribution = (page: Page) => page.getByText(en.creator.events.feedSource.replace(/<\/?bdi>/g, "").replace("{name}", PROVIDER), { exact: true });
@@ -444,6 +491,85 @@ test.describe("tour dates with real accounts @real", () => {
         if (SHOTS) {
           mkdirSync(SHOTS, { recursive: true });
           await article.screenshot({ path: path.join(SHOTS, `help-bloecke-${locale}-${String(width)}.png`) });
+        }
+      }
+    }
+  });
+
+  test("10. a new show: Update now reads it, and only its row is marked New, as the switch's description @real", async ({ page, tag }) => {
+    test.setTimeout(240_000);
+    const id = artistId(tag, "f");
+    const name = artistName(tag, "f");
+    const owner = await account("tm-new", [eventsBlock("ev-1", [own(8, "Bremen")])]);
+    await signIn(page, owner.email, "/en/app");
+    await page.waitForURL("**/en/app**");
+    let { form, panel } = await editSheet(page, "ev-1");
+    await searchAndConnect(form, panel, name, name);
+    await expect(form.getByRole("status").filter({ hasText: feedLabel("connected", { name, count: SHOWN_DAYS.length }) })).toHaveCount(1);
+    await expect(panel.getByRole("switch")).toHaveCount(SHOWN_DAYS.length);
+    // The tour as it stood at the connect is never new.
+    await expect(panel.getByText(en.app.feeds.fresh, { exact: true })).toHaveCount(0);
+    await save(form);
+    await expect.poll(async () => (await savedBlock(owner.id, "ev-1"))?.feed?.id, { timeout: 20_000 }).toBe(id);
+    expect(await seenRows(owner.id, id)).toEqual(["e1", "e2", "e3", "e4"].map((n) => `${id}-${n}: connect`));
+
+    // The provider lists one more show, after the +40 one; the last read was ten minutes ago, so "Update now" may run.
+    await control(id, "shows", [...STAND_IN_SHOWS, { days: 50, time: "20:00", city: "Kiel", venue: "Bühne Lichtung" }]);
+    const { error } = await service().from("event_feeds").update({ attempted_at: ago(10 * 60_000) }).eq("profile_id", owner.id).eq("external_id", id);
+    if (error) throw new Error(error.message);
+    ({ form, panel } = await editSheet(page, "ev-1"));
+    await expect(panel.getByRole("switch")).toHaveCount(SHOWN_DAYS.length);
+    await panel.getByRole("button", { name: en.app.feeds.refresh, exact: true }).click();
+    const said = `${feedLabel("refreshed", { count: SHOWN_DAYS.length + 1 })} ${feedLabel("freshArrived", { count: 1 })}`;
+    await expect(form.getByRole("status").filter({ hasText: said })).toHaveCount(1);
+
+    // Exactly that row is marked, its switch described by the mark and named as before; the panel counts it.
+    await expect(panel.getByRole("switch")).toHaveCount(SHOWN_DAYS.length + 1);
+    await expect(panel.getByText(en.app.feeds.fresh, { exact: true })).toHaveCount(1);
+    const kiel = panel.getByRole("listitem").filter({ hasText: "Kiel" });
+    await expect(kiel.getByText(en.app.feeds.fresh, { exact: true })).toBeVisible();
+    const toggle = kiel.getByRole("switch");
+    await expect(toggle).toHaveAccessibleDescription(en.app.feeds.fresh);
+    await expect(toggle).toHaveAccessibleName(new RegExp(`Kiel .*${escape(en.app.feeds.showOnPage)}$`));
+    await expect(toggle).not.toHaveAccessibleName(new RegExp(`\\b${escape(en.app.feeds.fresh)}\\b`));
+    await expect(panel.getByRole("listitem").filter({ hasText: "Hamburg" }).getByRole("switch")).toHaveAccessibleDescription("");
+    await expect(panel.getByText(feedText("freshCount", { count: 1, days: FRESH_DAYS }), { exact: true })).toBeVisible();
+    await expect.poll(async () => seenRows(owner.id, id)).toEqual([...["e1", "e2", "e3", "e4"].map((n) => `${id}-${n}: connect`), `${id}-e8: new`]);
+
+    const results = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG).analyze();
+    expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
+
+    // The same sheet in German and in Arabic (mirrored), on a phone and on a desktop: the mark stays for FRESH_DAYS, so
+    // reopening shows it from event_feed_seen without another read.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const locale of ["de", "ar"] as const) {
+      const words = MESSAGES[locale].app.feeds;
+      const local = createTranslator({ locale, messages: MESSAGES[locale], namespace: "app.feeds" });
+      const plain = (key: FeedKey, values: Record<string, string | number> = {}) => local.markup(key, { provider: PROVIDER, ...values, bdi: (chunks) => chunks });
+      for (const width of [320, 1440]) {
+        const label = `${locale} at ${String(width)} px`;
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/${locale}/app/editor?edit=ev-1`);
+        await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+        const sheet = page.getByRole("dialog", { name: MESSAGES[locale].app.edit.editTitle.replace("{type}", MESSAGES[locale].dashboard.types.events) });
+        await expect(sheet).toBeVisible();
+        const sheetPanel = sheet.locator("fieldset").filter({ has: page.locator("legend", { hasText: plain("title") }) }).last();
+        await expect(sheetPanel.getByRole("switch")).toHaveCount(SHOWN_DAYS.length + 1);
+        await expect(sheetPanel.getByText(words.fresh, { exact: true }), label).toHaveCount(1);
+        const row = sheetPanel.getByRole("listitem").filter({ hasText: "Kiel" });
+        await expect(row.getByText(words.fresh, { exact: true }), label).toBeVisible();
+        const marked = row.getByRole("switch");
+        await expect(marked, label).toHaveAccessibleDescription(words.fresh);
+        await expect(marked, label).toHaveAccessibleName(new RegExp(`Kiel .*${escape(words.showOnPage)}$`));
+        await expect(sheetPanel.getByRole("listitem").filter({ hasText: "Hamburg" }).getByRole("switch"), label).toHaveAccessibleDescription("");
+        await expect(sheetPanel.getByText(plain("freshCount", { count: 1, days: FRESH_DAYS }), { exact: true }), label).toBeVisible();
+        expect(await sheetPanel.evaluate((element) => getComputedStyle(element).direction), label).toBe(locale === "ar" ? "rtl" : "ltr");
+        await noSidewaysScroll(sheet, label);
+        const found = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG).analyze();
+        expect(found.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), label).toEqual([]);
+        if (SHOTS) {
+          mkdirSync(SHOTS, { recursive: true });
+          await sheet.screenshot({ path: path.join(SHOTS, `new-show-${locale}-${String(width)}.png`) });
         }
       }
     }

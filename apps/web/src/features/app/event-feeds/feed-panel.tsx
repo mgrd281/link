@@ -1,7 +1,7 @@
 "use client";
 
 import type { Block, BlockOf } from "@linkyo/blocks";
-import { afterConnect, feedHolder, feedView, prunedHidden, sameShow, type FeedView } from "@linkyo/blocks/event-feeds";
+import { afterConnect, feedHolder, feedView, prunedHidden, sameShow, type FeedShow, type FeedView } from "@linkyo/blocks/event-feeds";
 import { eventEnded } from "@linkyo/blocks/events";
 import { EVENT_FEED_PROVIDERS, MAX_EVENT_DATES, type EventFeedProvider } from "@linkyo/blocks/rules";
 import { Badge, Button, Icon, icons } from "@linkyo/ui";
@@ -9,7 +9,7 @@ import { Unlink } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
+import { FEED_STALE_DAYS, FRESH_DAYS } from "@/features/event-feeds/limits";
 import type { FeedArtist, FeedResult, FeedState, LookupResult } from "@/features/event-feeds/types";
 
 import type { FeedClient } from "./client";
@@ -51,6 +51,15 @@ const DATE = { day: "numeric", month: "long", year: "numeric" } as const;
 /** How many upcoming shows the feed has for this block: shown, hidden, duplicates and those past the page's cap. */
 export const syncedCount = (view: FeedView): number => view.shown.length + view.hidden.length + view.duplicates.length + view.capped;
 
+/**
+ * The new shows the panel marks (ADR 0104, "Follow-up: new shows"): those of the feed's new ones (`fresh`) that the
+ * merged list puts on the page, so never one that is hidden, a duplicate of an own show, past the page's cap or over,
+ * and none at all unless this block `holds` the feed (`holdsFeed`): a block switched off, out of its schedule or below
+ * the one that shows the dates shows them to no visitor.
+ */
+export const freshOnPage = (state: Pick<FeedState, "fresh">, view: FeedView, holds: boolean): FeedShow[] =>
+  holds ? view.shown.filter((show) => state.fresh.includes(show.id)) : [];
+
 /** The one note a connected artist shows, the most important first (spec §3.2), or null. */
 export type FeedNote = { key: "gone" | "failed" | "emptyFeed" } | { key: "stale" | "error"; date: Date } | { key: "capped"; total: number; max: number } | null;
 
@@ -70,18 +79,31 @@ export function feedNote(state: FeedState, view: FeedView, now: Date): FeedNote 
   return null;
 }
 
+/** The page with the draft block in it: in place of the saved one, or a new block where it will go (`at`). */
+function withDraft(blocks: readonly Block[], block: Events, at: number | undefined): readonly Block[] {
+  const index = blocks.findIndex((candidate) => candidate.id === block.id);
+  const place = at ?? blocks.length;
+  return index >= 0 ? blocks.map((candidate, i) => (i === index ? block : candidate)) : [...blocks.slice(0, place), block, ...blocks.slice(place)];
+}
+
 /**
  * Whether an earlier events block on the page shows this feed's dates (a duplicated block, a pasted copy): only the
  * first shown block that names a feed shows its dates (`feedHolder`). A new block is placed where it will go (`at`).
  */
 export function shownAbove(blocks: readonly Block[], block: Events, at: number | undefined, now: Date): boolean {
   if (!block.feed) return false;
-  const index = blocks.findIndex((candidate) => candidate.id === block.id);
-  const place = at ?? blocks.length;
-  const page = index >= 0 ? blocks.map((candidate, i) => (i === index ? block : candidate)) : [...blocks.slice(0, place), block, ...blocks.slice(place)];
+  const page = withDraft(blocks, block, at);
   const holder = feedHolder(page, block.feed, now);
   if (holder === null || holder === block.id) return false;
   return page.findIndex((candidate) => candidate.id === holder) < page.findIndex((candidate) => candidate.id === block.id);
+}
+
+/**
+ * Whether this block shows its feed's dates to visitors (`feedHolder`: switched on, within its schedule and the first
+ * shown block that names the feed), with the draft placed as in `shownAbove`. Only then does the panel mark new shows.
+ */
+export function holdsFeed(blocks: readonly Block[], block: Events, at: number | undefined, now: Date): boolean {
+  return block.feed !== undefined && feedHolder(withDraft(blocks, block, at), block.feed, now) === block.id;
 }
 
 /** The own show a new events block starts with: what the form asks for first. */
@@ -149,10 +171,10 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
   const prepared = usePrepareSource(feeds === null, loadFeedClient);
   const source: Source | null = feeds ? { ...feeds, prepare: false } : prepared;
 
-  // The latest draft and callback, for answers that arrive after this render.
-  const latest = useRef({ block, onChange });
+  // The latest draft, page and callback, for answers that arrive after this render.
+  const latest = useRef({ block, onChange, blocks, at });
   useLayoutEffect(() => {
-    latest.current = { block, onChange };
+    latest.current = { block, onChange, blocks, at };
   });
   /** A change made here: the next answer builds on it, even before the form shows it. */
   const emit = (next: Events) => {
@@ -241,14 +263,25 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
       if (!source || !ref) return;
       setBusy("refresh");
       setProblem(null);
+      const wasNew = new Set(source.feedFor(ref)?.fresh ?? []);
       const result = await source.refresh(ref.provider, ref.id, "button");
       setBusy(null);
       if (!result.ok) {
         setProblem(refusalOf(result));
         return;
       }
-      const count = syncedCount(feedView(latest.current.block, result.value.feed, new Date()));
-      announce(result.value.changed ? say("refreshed", { count }) : say("unchanged"));
+      if (!result.value.changed) {
+        announce(say("unchanged"));
+        return;
+      }
+      const read = new Date();
+      const { block: draft, blocks: page, at: place } = latest.current;
+      const view = feedView(draft, result.value.feed, read);
+      const count = syncedCount(view);
+      // New shows this read brought to the page (ADR 0104, "Follow-up: new shows"). Only a read that changed the shows
+      // records new ones; an unchanged one says only that, never "Nothing has changed" beside "One date is new".
+      const arrived = freshOnPage(result.value.feed, view, holdsFeed(page, draft, place, read)).filter((show) => !wasNew.has(show.id)).length;
+      announce(arrived > 0 ? `${say("refreshed", { count })} ${say("freshArrived", { count: arrived })}` : say("refreshed", { count }));
     });
 
   const disconnect = () => {
@@ -382,6 +415,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
     } else {
       const view = feedView(block, state, now);
       const count = syncedCount(view);
+      const fresh = freshOnPage(state, view, holdsFeed(blocks, block, at, now));
       const synced = state.syncedAt === null ? null : new Date(state.syncedAt);
       const shown = feedNote(state, view, now);
       const gone = shown?.key === "gone";
@@ -393,6 +427,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
               {t("count", { count })}
               {synced ? ` · ${t("updated", { when: format.relativeTime(synced, now) })}` : null}
             </p>
+            {!gone && fresh.length > 0 ? <p className="text-small font-regular text-fg-secondary">{words("freshCount", { count: fresh.length, days: FRESH_DAYS })}</p> : null}
           </div>
           {/* On a touch screen a small button's target reaches 8 px above and below it, so wrapped rows keep 16 px
               between them and two targets never overlap: a tap just under "Jetzt aktualisieren" is never "Trennen".
@@ -423,7 +458,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
               <h3 ref={syncedRef} tabIndex={-1} className="text-small font-semibold text-fg-secondary outline-none">
                 {words("syncedTitle")}
               </h3>
-              <FeedRows view={view} onToggle={(id, hide) => toggle(state, id, hide)} />
+              <FeedRows view={view} fresh={new Set(fresh.map((show) => show.id))} onToggle={(id, hide) => toggle(state, id, hide)} />
               {/* The demo's sample artists are made up: the panel says their dates come from no provider, though the
                   preview names one under them as it would under real dates (ADR 0104, Demo). */}
               <p className="text-small font-regular text-fg-secondary">{words(source.sample ? "sampleDates" : "syncedNote")}</p>

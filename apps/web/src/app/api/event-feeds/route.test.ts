@@ -31,6 +31,8 @@ interface State {
   enabled: boolean;
   /** The user client's read of event_feeds. */
   rows: Answer;
+  /** The user client's read of event_feed_seen (the new shows). */
+  seen: Answer;
   quota: Answer;
   connect: Answer;
   artist: FeedArtist | null | Error;
@@ -46,6 +48,7 @@ const state = vi.hoisted(
   (): State => ({
     enabled: true,
     rows: { data: [], error: null },
+    seen: { data: [], error: null },
     quota: { data: "ok", error: null },
     connect: { data: null, error: null },
     artist: null,
@@ -83,6 +86,11 @@ function client(kind: "user" | "service") {
           reads.push(`order ${column}`);
           state.log.push(`${kind} from ${table} ${reads.join(" ")}`);
           return Promise.resolve(state.rows);
+        },
+        gte: (column: string, value: unknown) => {
+          reads.push(`gte ${column} ${String(value)}`);
+          state.log.push(`${kind} from ${table} ${reads.join(" ")}`);
+          return Promise.resolve(state.seen);
         },
         maybeSingle: () => {
           state.log.push(`${kind} from ${table} ${reads.join(" ")}`);
@@ -139,6 +147,10 @@ const list = (token: string | null = "session") => route.GET(new Request("http:/
 const connect = (body: unknown, { token = "session", raw, from }: { token?: string | null; raw?: string | undefined; from?: string } = {}) =>
   route.POST(new Request("http://localhost/api/event-feeds", { method: "POST", headers: headers(token, from), body: raw ?? JSON.stringify(body) }));
 const BODY = { provider: "ticketmaster", id: ARTIST.id };
+/** The read of the account's new shows, as the account: first seen after the connect, in the last 7 days. */
+const seenRead = () =>
+  `user from event_feed_seen select show_id, event_feeds!inner(provider, external_id) eq event_feeds.profile_id ${OWNER} eq at_connect false gte first_seen_at ${new Date(Date.now() - 7 * 86_400_000).toISOString()}`;
+const seenRow = (show: string, artist = ARTIST.id) => ({ show_id: show, event_feeds: { provider: "ticketmaster", external_id: artist } });
 
 const expectRefusal = async (response: Response, status: number, body: object) => {
   expect(response.status).toBe(status);
@@ -160,6 +172,7 @@ beforeEach(() => {
   Object.assign(state, {
     enabled: true,
     rows: { data: [], error: null },
+    seen: { data: [], error: null },
     quota: { data: "ok", error: null },
     connect: { data: CONNECTED, error: null },
     artist: ARTIST,
@@ -204,9 +217,33 @@ describe("GET /api/event-feeds", () => {
     expect(await response.json()).toEqual({
       ok: true,
       available: true,
-      feeds: [{ provider: "ticketmaster", id: ARTIST.id, name: ARTIST.name, url: ARTIST.url, items: [SHOW], total: 1, status: "ok", lastError: null, syncedAt: "2027-03-01T12:00:00.000Z" }],
+      feeds: [{ provider: "ticketmaster", id: ARTIST.id, name: ARTIST.name, url: ARTIST.url, items: [SHOW], total: 1, status: "ok", lastError: null, syncedAt: "2027-03-01T12:00:00.000Z", fresh: [] }],
     });
-    expect(state.log).toEqual([`user from event_feeds select provider, external_id, name, url, items, upstream_total, status, last_error, synced_at eq profile_id ${OWNER} order created_at`]);
+    expect(state.log).toEqual([`user from event_feeds select provider, external_id, name, url, items, upstream_total, status, last_error, synced_at eq profile_id ${OWNER} order created_at`, seenRead()]);
+  });
+
+  it("marks each feed's new shows, read as the account, only among the shows it lists", async () => {
+    const SECOND = { ...SHOW, id: "Z7Tf00002", date: "2027-06-01" };
+    state.rows = {
+      data: [{ provider: "ticketmaster", external_id: ARTIST.id, name: ARTIST.name, url: null, items: [SHOW, SECOND], upstream_total: 2, status: "ok", last_error: null, synced_at: null }],
+      error: null,
+    };
+    state.seen = { data: [seenRow(SECOND.id), seenRow("Z7Tf00099"), seenRow(SHOW.id, "K8vZ9Tf0002")], error: null };
+    const body = (await (await list()).json()) as { feeds: { fresh: string[] }[] };
+    expect(body.feeds.map((feed) => feed.fresh)).toEqual([[SECOND.id]]);
+  });
+
+  it("answers fresh [] while the database lacks event_feed_seen, and lists the feeds as before", async () => {
+    state.rows = { data: [{ provider: "ticketmaster", external_id: ARTIST.id, name: ARTIST.name, url: null, items: [SHOW], upstream_total: 1, status: "ok", last_error: null, synced_at: null }], error: null };
+    for (const failure of [
+      { code: "PGRST205", message: "Could not find the table 'public.event_feed_seen' in the schema cache" },
+      { code: "57014", message: "canceling statement due to statement timeout" },
+    ]) {
+      state.seen = { data: null, error: failure };
+      const response = await list();
+      expect(response.status).toBe(200);
+      expect(((await response.json()) as { feeds: { fresh: string[] }[] }).feeds).toEqual([expect.objectContaining({ id: ARTIST.id, items: [SHOW], fresh: [] })]);
+    }
   });
 
   it("says unavailable without the key, and still lists what is stored", async () => {
@@ -308,12 +345,13 @@ describe("POST /api/event-feeds: the provider and the database", () => {
     const response = await connect(BODY);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toEqual({ ok: true, feed: { ...CONNECTED, syncedAt: "2027-03-01T12:00:00.123Z" } });
+    expect(await response.json()).toEqual({ ok: true, feed: { ...CONNECTED, syncedAt: "2027-03-01T12:00:00.123Z", fresh: [] } });
     expect(state.log).toEqual([
       "service rpc event_feed_quota_take",
       `provider artist ${ARTIST.id}`,
       `provider shows ${ARTIST.id}`,
       "service rpc event_feed_connect",
+      seenRead(),
       `service from profiles select username eq id ${OWNER}`,
     ]);
     const stored = state.rpc.find((call) => call.name === "event_feed_connect");
@@ -332,6 +370,13 @@ describe("POST /api/event-feeds: the provider and the database", () => {
     });
     expect(stored?.args.feed_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(state.revalidated).toContain("/u/mira");
+  });
+
+  it("keeps the shows that were new before a reconnect, read as the account", async () => {
+    state.seen = { data: [seenRow(SHOW.id)], error: null };
+    expect(await (await connect(BODY)).json()).toEqual({ ok: true, feed: { ...CONNECTED, syncedAt: "2027-03-01T12:00:00.123Z", fresh: [SHOW.id] } });
+    state.seen = { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.event_feed_seen' in the schema cache" } };
+    expect(await (await connect(BODY)).json()).toMatchObject({ ok: true, feed: { fresh: [] } });
   });
 
   it("sends no feed_url when the artist has no page", async () => {

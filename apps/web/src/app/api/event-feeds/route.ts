@@ -5,6 +5,7 @@ import { usernameOf, revalidateCreatorPages } from "@/features/creator/revalidat
 import { ACCOUNT_DAILY_CALLS, FEED_INTERVAL_HOURS, FEED_RECENT_MINUTES, FEEDS_PER_ACCOUNT, INTERACTIVE_DAILY_CALLS } from "@/features/event-feeds/limits";
 import { FEED_COLUMNS, toFeedState } from "@/features/event-feeds/rows";
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
+import { readFresh } from "@/features/event-feeds/server/fresh";
 import { FeedUnavailable, type FeedShows, providerFor } from "@/features/event-feeds/server/provider";
 import { RpcFailed, takeCalls } from "@/features/event-feeds/server/quota";
 import { absent, answer, databaseRefusal, quotaRefusal, rateLimited, readJson, refuse } from "@/features/event-feeds/server/respond";
@@ -26,6 +27,9 @@ export const dynamic = "force-dynamic";
  *
  *   GET                         200 { ok, available, feeds: FeedState[] }
  *   POST { provider, id }       connect an artist: 200 { ok, feed: FeedState }
+ *
+ * - Each FeedState carries `fresh`, its new shows (ADR 0104, "Follow-up: new shows"), read from event_feed_seen as the
+ *   account (`readFresh`); a database without that table answers `fresh: []`.
  *
  * - Bearer only (`requireUser`); 404 in a demo build. GET reads as the account under row-level security; `available`
  *   is false while the feature is off (no key, a refused base address) or the hosted database lacks the table, and then
@@ -50,9 +54,12 @@ export async function GET(request: Request) {
   if (!supabaseEnabled) return absent();
   const signedIn = await requireUser(request);
   if (signedIn instanceof Response) return signedIn;
-  const { data, error } = await signedIn.db.from("event_feeds").select(FEED_COLUMNS).eq("profile_id", signedIn.user.id).order("created_at");
+  const [{ data, error }, fresh] = await Promise.all([
+    signedIn.db.from("event_feeds").select(FEED_COLUMNS).eq("profile_id", signedIn.user.id).order("created_at"),
+    readFresh(signedIn.db, signedIn.user.id),
+  ]);
   if (error) return missingInDatabase(error) ? answer({ ok: true, available: false, feeds: [] }) : refuse("failed", 502);
-  const feeds = (Array.isArray(data) ? (data as unknown[]) : []).map(toFeedState).filter((feed): feed is FeedState => feed !== null);
+  const feeds = (Array.isArray(data) ? (data as unknown[]) : []).map((row) => toFeedState(row, fresh)).filter((feed): feed is FeedState => feed !== null);
   return answer({ ok: true, available: eventFeedsEnabled(), feeds });
 }
 
@@ -112,7 +119,8 @@ export async function POST(request: Request) {
     ...(artist.url === null ? {} : { feed_url: artist.url }),
   });
   if (error) return connectRefusal(error);
-  const feed = toFeedState(data);
+  // A connect records its shows as seen at connect; a reconnect within the week keeps the ones that were new before.
+  const feed = toFeedState(data, await readFresh(signedIn.db, account));
   if (!feed) return refuse("failed", 502);
   revalidateCreatorPages([await usernameOf(service, account)]);
   return answer({ ok: true, feed });
