@@ -418,6 +418,9 @@ test.describe("tour dates with real accounts @real", () => {
       expect(names.length, `${locale}: Ticketmaster is named, each time in <bdi>`).toBeGreaterThanOrEqual(2);
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: 900 });
+        // A fresh document each time: the same address again with only its #fragment would be a same-document
+        // navigation, which answers no response.
+        await page.goto("about:blank");
         const response = await page.goto(`/${locale}/hilfe#bloecke`);
         expect(response?.status()).toBe(200);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
