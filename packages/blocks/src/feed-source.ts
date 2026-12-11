@@ -3,8 +3,8 @@ import type { Block, BlockOf } from "./schema";
 /**
  * An events item's `source` (ADR 0104): where a synced show came from, set only by the merge in ./event-feeds, and the
  * render-only `offsale` mark. What drawing code needs of it without the merge: whether a row promises tickets, and a
- * stored block without the `source` a stored page must never carry. The Poster and every screen that draws a stored
- * page import this, never the merge, so their chunks stay without it (ADR 0104, follow-up "An offsale state").
+ * stored block without the `source` a stored page must never carry. The Poster and the screens that strip a stored
+ * page (the team's previews, the AI review's phone) import this, never the merge, so their chunks stay without it (ADR 0104, follow-up "An offsale state").
  *
  * Nothing here is imported at runtime (the schema types are type-only). It is published as the subpath
  * `@linkyo/blocks/feed-source` and re-exported by `@linkyo/blocks/event-feeds`, never from the package's index.

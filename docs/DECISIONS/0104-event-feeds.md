@@ -566,8 +566,9 @@ key, no flag, no new variable).
     Arabic mirrored with Ticketmaster in `<bdi>`, axe, screenshots at 320 and 1440 px with `TM_SHOTS=<dir>`).
 - **Budgets.** Nothing was added to a module the dashboard loads first: `events.ts`, `rules.ts` and `schema.ts`
   changed in comments only. The rule is in `event-feeds.ts`, which `/app` loads lazily (the edit sheet, the feed
-  engine). To be measured by the lead with `check-route-budgets.mjs` on a fresh demo build (57 B were left under the
-  +1 KB). On the server, about 13 µs per synced show (Node 22, one formatter per zone), at most about 7 ms for five
+  engine). Measured with `check-route-budgets.mjs --json` on a full demo build (with the team console's tour-dates line,
+  2026-12-10): `/[locale]/app` **335,321 B** (page 199,068 B), 47 B inside the +1 KB over `3635fd7`. A first try that
+  put the console's demo reader in `local-store.ts` measured 335,380 B (12 B over) and moved it to the console's module. On the server, about 13 µs per synced show (Node 22, one formatter per zone), at most about 7 ms for five
   feeds of 100 shows.
 - **Not changed:** `public_page()`, `public_event_feeds()`, `event_feeds_sweep`, `sites.page`, retention, the privacy
   policy, and the time of a show (still ignored). Rollback: the migration's header (`pages_due_refresh` as
@@ -703,8 +704,9 @@ no key, no flag, no new variable).
   `local-store.ts`: 0 B of JavaScript). The mark, the count line, the announcement and `holdsFeed` are in the feed
   panel's chunk (it uses `feedHolder`, which that chunk already imported from the `event-feeds` subpath), the
   parsing of `fresh` in the live client's, the demo logic in the demo client's, `FRESH_DAYS` in `limits.ts` (imported by
-  lazy chunks and server code only), the export in the Supabase store's own chunk. To be measured by the lead with
-  `check-route-budgets.mjs` on a fresh demo build.
+  lazy chunks and server code only), the export in the Supabase store's own chunk. Measured with
+  `check-route-budgets.mjs --json` on a full demo build (2026-12-11): `/[locale]/app` **335,319 B** (page 199,066 B),
+  2 B less than before, 49 B inside the +1 KB.
 - **Rollback:** the migration's header (the three functions as `20261207100000_event_feeds.sql` has them, then drop the
   table), and in the app `fresh` out of `FeedState` with what reads and shows it.
 
@@ -745,8 +747,9 @@ with the rest of the feature (E7 stays open: no key, no flag, no new variable).
   before, in any case too); `status` stays `"onsale"` for every stored show. `feedShowSchema` keeps the two words and
   drops any other value (`.optional().catch(undefined)`), keeping the show; `rows.ts` and the live client's `asShow`
   keep the key; the demo's sample never has it (`sample.test.ts`). **No migration:** `event_feeds.items` is `jsonb`, no
-  SQL function reads or rebuilds a show's keys (`event_feed_store`, `public_event_feeds`, the sweep and `event_feed_seen`
-  pass or read `id` and `date` only), and pgTAP pins that a show with the word is stored, handed to visitors and kept by
+  SQL function reads or rebuilds a show's keys beyond `id`, `date` and `timezone` (`event_feed_store`,
+  `public_event_feeds`, the sweep and `event_feed_seen` pass or read `id` and `date`; `feeds_turn_between`, which
+  `pages_due_refresh` calls, reads `date` and `timezone`), and pgTAP pins that a show with the word is stored, handed to visitors and kept by
   the sweep unchanged.
 - **The hash.** `feedHash` reads `providerStatus` last and only when present, so every show without it hashes byte for
   byte as before (`ticketmaster.test.ts` writes the old key order out): deploying makes no stored feed look changed. A
@@ -797,8 +800,9 @@ with the rest of the feature (E7 stays open: no key, no flag, no new variable).
   liefert") stays: the page now follows the provider's listing more closely than before, and the sentence's
   disclaimer is unchanged (the lawyer's review marker stays). The export of a real account lists connected artists
   without their shows (as before), so there is nothing to add; the demo's sample has no word to export.
-- **Known limits.** Linkyo reads the word at each read (the job every 6 hours, "Jetzt aktualisieren"), so a sale that
-  starts between two reads still shows the arrow until the next one. A rescheduled show whose own entry keeps the old
+- **Known limits.** Linkyo reads the word at each read: the daily job (`17 4 * * *`; hourly only after OD-8), the
+  refresh when the dashboard opens on a feed older than 8 hours (`STALE_REFRESH_HOURS`), and "Jetzt aktualisieren". So a
+  sale that starts between two reads keeps the arrow until the next one, up to about a day. A rescheduled show whose own entry keeps the old
   date stays a duplicate when the ticket address matches, and the page shows the own (old) date; the sheet says so.
   A rescheduled show matched only by day and city (another address) is not a duplicate once its day moves, so both
   dates show. A failed read of the team's decisions counts as nothing decided (`useMyModeration`, as everywhere in the
@@ -833,9 +837,11 @@ with the rest of the feature (E7 stays open: no key, no flag, no new variable).
   notes and `shownOnPage` are in the feed panel's chunk; `livePage` (`live-page.ts`) and the team's decisions
   (`moderation-state.ts`, not on `/app`'s first load; its own imports are) are in the sheet's chunk; the live client's
   check in its own. The `app` group's words grow by the five new keys in the page's language (HTML, not JavaScript).
-  Creator pages draw the Poster on the server (+0 B of page code). First-load bytes: _to be measured by the lead with
-  `check-route-budgets.mjs` on a fresh demo build (`/[locale]/app` against the +1 KB allowance, `/u` and
-  `/[locale]/p/[slug]`), and `/[locale]/app/preview`, `/[locale]/app/build` and `/[locale]/app/proposals/[id]` read from
-  `route-bundle-stats.json` (no budget, but the Poster is in their first load)._
+  Creator pages draw the Poster on the server (+0 B of page code). Measured with `check-route-budgets.mjs --json` on a full demo build (2026-12-11),
+  against the new-show commit: `/[locale]/app` **335,322 B** (+3 B, 46 B inside the +1 KB over `3635fd7`); page code
+  `/u/[username]` 32,459 B and `/[locale]/p/[slug]` 34,224 B (−1 B each). Routes without a budget whose first load
+  draws the Poster: `/[locale]/app/preview` 494,060 B (+135 B), `/[locale]/app/build` 565,639 B (+178 B),
+  `/[locale]/app/proposals/[id]` 553,088 B (+176 B); the team's `/[locale]/admin/creators/[slug]` +722 B (its edit
+  sheet already reached the merge).
 - **Rollback:** take `providerStatus` out of `ordered()` and `normalizeShow` (stored shows keep the key harmlessly until
   their next read; their hash changes once), and the arrow out of `EventRow`.

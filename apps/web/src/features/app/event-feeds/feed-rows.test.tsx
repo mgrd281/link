@@ -201,7 +201,17 @@ describe("FeedRows: the provider's word (ADR 0104, follow-up \"An offsale state\
         expect(note).not.toMatch(/\.\.|\.\s*\.$/);
       }
     }
-    expect(notes(render({ ...moved, ownDates: new Map([[first.id, "2027-09-01"]]) }, NONE))).toEqual([said("de", "rescheduledOwnDate", "1. September")]);
+    const year = first.date.slice(0, 4);
+    expect(notes(render({ ...moved, ownDates: new Map([[first.id, `${year}-09-01`]]) }, NONE))).toEqual([said("de", "rescheduledOwnDate", "1. September")]);
+    // Another year: the note names it, so it never reads like the row's own day (moved to the same day a year later).
+    const later = `${Number(year) + 1}${first.date.slice(4)}`;
+    const nextYear = { ...moved, duplicates: [rescheduled({ ...first, date: later })], ownDates: new Map([[first.id, first.date]]) };
+    const [deNote] = notes(render(nextYear, NONE));
+    expect(deNote).toContain(` ${year}.`);
+    expect(notes(render(nextYear, NONE, "en"))[0]).toContain(`, ${year}.`);
+    expect(notes(render({ ...moved, ownDates: new Map([[first.id, `${Number(year) + 1}-09-01`]]) }, NONE))).toEqual([
+      said("de", "rescheduledOwnDate", `1. September ${Number(year) + 1}`),
+    ]);
     // Without another day: the plain note.
     expect(notes(render({ ...moved, ownDates: undefined }, NONE))).toEqual([said("de", "rescheduledRow")]);
     // An own day on a show that was not moved changes nothing.

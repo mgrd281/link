@@ -28,7 +28,8 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 - **One merge, at render.** `loadPublicPage` reads `public_event_feeds(handle, stale_days)` beside `public_page(handle)`
   and merges in TypeScript (`withEventFeeds` from `@linkyo/blocks/event-feeds`, a subpath export: never from the
   package root, so no other import of `@linkyo/blocks` carries it). `public_page()` is not changed by this feature.
-  The dashboard's preview uses the same merge (`mergedPreview`), so it never shows what visitors would not.
+  The dashboard's preview uses the same merge (`mergedPreview`), so it never shows a synced show visitors would not
+  (the one accepted gap, a mark forged into one's own working copy, is under the offsale rule below).
 - **Synced shows end at the end of their own day at the venue** (`feedShowEnd` / `feedShowEnded`: local midnight
   after the date in the show's IANA zone, never later than ADR 0097's 36 hours, never earlier than the end of the day
   in UTC+14; ADR 0104, "a show's own time zone"). Without a zone the rule trusts (`venueZone`), like typed ones: 36
@@ -41,11 +42,14 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
   marks an offsale show's `source` with `offsale: true` at render only; renderers ask `promisesTickets(item)` (false
   for `soldout` or that mark) and draw a neutral arrow named `creator.events.details` ("Mehr Infos") instead of the
   ticket badge. The page never says sold out, not yet or no longer. The mark is a type, never in `eventItemSchema`: a
-  parse strips it and `withoutStoredSources` drops a stored `source` whole, so a stored page cannot forge it; keep
-  both true for every path that draws a stored page. `rescheduled` changes nothing on the page; the events sheet says
+  parse strips it and `withoutStoredSources` drops a stored `source` whole, so no page a visitor or the team sees can
+  carry a forged mark. One gap is accepted (ADR 0104, "Forging"): the dashboard's own previews draw the unparsed
+  working copy, and when it names no feed `useFeedMerge` hands it back unchanged, so a mark forged into one's own
+  working copy can take a ticket badge away on one's own screen; it can never add a claim. Keep the parse and the strip
+  on every other path that draws a stored page. `rescheduled` changes nothing on the page; the events sheet says
   the date is the new one. The demo's sample never carries a provider status. `promisesTickets` and
   `withoutStoredSources` live in `@linkyo/blocks/feed-source` (a few lines, type-only imports; re-exported by
-  `event-feeds`): the Poster and every screen that draws a stored page import that subpath, never the merge, so no
+  `event-feeds`): the Poster and the screens that strip a stored page (the team's previews, the AI review's phone) import that subpath, never the merge, so no
   Poster chunk (the website's try-phone, sign-up's thumbnail, `/app/preview`, `/app/build`, `/app/proposals/[id]`)
   carries `event-feeds`.
 - **The end rule stays out of the dashboard's first load.** It lives in `event-feeds.ts` (lazy), never in `events.ts`

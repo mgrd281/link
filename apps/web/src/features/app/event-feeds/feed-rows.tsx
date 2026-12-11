@@ -31,6 +31,8 @@ const DAY = { day: "numeric", month: "short", timeZone: "UTC" } as const;
  * day closes the note's sentence.
  */
 const NOTE_DAY = { day: "numeric", month: "long", timeZone: "UTC" } as const;
+/** The same with the year, when the own entry's year is not the show's: else "moved to 20 Dec" beside "still 20 December". */
+const NOTE_DAY_YEAR = { ...NOTE_DAY, year: "numeric" } as const;
 
 /** Date, then time (none first): the order visitors see. */
 const byTime = (a: FeedShow, b: FeedShow): number => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? "");
@@ -93,14 +95,14 @@ function FeedRow({ show, kind, provider, onPage, ownDate, fresh, onToggle }: Fee
   const t = useTranslations("app.feeds");
   const format = useFormatter();
   const id = useId();
-  const dayOf = (date: string, style: typeof DAY | typeof NOTE_DAY = DAY): string => format.dateTime(new Date(`${date}T12:00:00Z`), style);
+  const dayOf = (date: string, style: typeof DAY | typeof NOTE_DAY | typeof NOTE_DAY_YEAR = DAY): string => format.dateTime(new Date(`${date}T12:00:00Z`), style);
   const day = dayOf(show.date);
   let note: ReactNode = null;
   if (show.providerStatus === "offsale") {
     const promise = onPage ? feedText(t, "offsaleOnPage", { provider }) : null;
     note = promise === null ? feedText(t, "offsaleRow", { provider }) : <>{feedText(t, "offsaleRow", { provider })} {promise}</>;
   } else if (show.providerStatus === "rescheduled") {
-    note = ownDate !== undefined && ownDate !== show.date ? feedText(t, "rescheduledOwnDate", { provider, date: dayOf(ownDate, NOTE_DAY) }) : feedText(t, "rescheduledRow", { provider });
+    note = ownDate !== undefined && ownDate !== show.date ? feedText(t, "rescheduledOwnDate", { provider, date: dayOf(ownDate, ownDate.slice(0, 4) === show.date.slice(0, 4) ? NOTE_DAY : NOTE_DAY_YEAR) }) : feedText(t, "rescheduledRow", { provider });
   }
   const described = [fresh ? `${id}-fresh` : null, note === null ? null : `${id}-note`].filter((part) => part !== null).join(" ");
   // Names, cities and venues are the provider's words in their own script: each keeps its direction.
