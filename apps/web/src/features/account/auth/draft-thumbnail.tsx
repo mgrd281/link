@@ -99,6 +99,7 @@ export function DraftThumbnail() {
             className={cn("absolute start-0 top-0 w-preview origin-top-left bg-creator-bg text-creator-fg rtl:origin-top-right", scale === null && "invisible")}
             style={scale === null ? undefined : { scale }}
           >
+            {/* buildTryPage makes the page from pasted links: never an events item with a `source`, so never the offsale mark (ADR 0104). */}
             <PosterRenderer page={draft.page} theme={draft.theme} preview />
           </div>
         </div>

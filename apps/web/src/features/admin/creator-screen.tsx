@@ -1,6 +1,7 @@
 "use client";
 
 import { profileSchema, RESERVED_USERNAMES, type Page } from "@linkyo/blocks";
+import { withoutStoredSources } from "@linkyo/blocks/feed-source";
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { Badge, Button, cn, ConfirmDialog, Icon, IconButton, Segmented, Skeleton, TextField, toast } from "@linkyo/ui";
 import { ArrowLeft, BadgeCheck, Copy, Download, Languages, Mail, Pencil, Plus, ShieldAlert, Trash2, X } from "lucide-react";
@@ -33,14 +34,19 @@ import { LOCALES, nameIn, type Locale, type PreparedDraft } from "./types";
 
 const EMPTY_LEGAL = { name: "", address: "", email: "", phone: "" };
 
-/** The prepared page in a phone frame, without an editor (published pages, read-only roles). */
+/**
+ * The prepared page in a phone frame, without an editor (published pages, read-only roles). A stored `source` (only a
+ * merge may set one, and with it the offsale mark: ADR 0104) is dropped first, so a row draws as its own status says;
+ * from @linkyo/blocks/feed-source, which the Poster brings anyway, never the merge.
+ */
 export function StaticPhone({ page, theme, className }: { page: Page; theme: CreatorThemeConfig; className?: string }) {
   const resolved = useMemo(() => resolveCreatorTheme(theme, { rtlScript: page.profile.locale === "ar" }), [theme, page.profile.locale]);
+  const shown = useMemo(() => ({ ...page, blocks: page.blocks.map(withoutStoredSources) }), [page]);
   return (
     <div className={cn("relative mx-auto w-full max-w-preview overflow-hidden rounded-xl border border-line-strong bg-ink p-1", className)}>
       <div className="relative size-full overflow-hidden rounded-lg" style={{ transform: "translateZ(0)" }}>
         <div className="absolute inset-0 overflow-y-auto overscroll-contain" tabIndex={0} role="region" aria-label={page.profile.displayName}>
-          <PosterRenderer page={page} theme={resolved} preview />
+          <PosterRenderer page={shown} theme={resolved} preview />
         </div>
       </div>
     </div>

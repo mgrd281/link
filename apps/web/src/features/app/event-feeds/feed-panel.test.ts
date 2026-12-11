@@ -1,4 +1,4 @@
-import type { Block, BlockOf } from "@linkyo/blocks";
+import type { Block, BlockOf, Page } from "@linkyo/blocks";
 import { feedView } from "@linkyo/blocks/event-feeds";
 import { MAX_EVENT_DATES } from "@linkyo/blocks/rules";
 import { DIRECTIONAL } from "@linkyo/ui";
@@ -6,8 +6,11 @@ import { Unlink } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import type { FeedState } from "@/features/event-feeds/types";
+import { shownPage } from "@/features/publishing/release";
 
-import { DISCONNECT_ICON, feedNote, freshOnPage, holdsFeed, shownAbove, syncedCount } from "./feed-panel";
+import type { MyModeration } from "../moderation-state";
+import { DISCONNECT_ICON, feedNote, freshOnPage, holdsFeed, shownAbove, shownOnPage, syncedCount } from "./feed-panel";
+import { livePage, type LivePage } from "./live-page";
 import { sampleFeed } from "./sample";
 
 /**
@@ -174,6 +177,117 @@ describe("holdsFeed: only the block that shows the feed's dates marks new shows"
     expect(freshOnPage(all, view, holdsFeed([off], off, undefined, NOW))).toEqual([]);
     const soon = events("e1", nachtfalter, { schedule: { from: later } });
     expect(freshOnPage(all, feedView(soon, all, NOW), holdsFeed([soon, events("e2", nachtfalter)], soon, undefined, NOW))).toEqual([]);
+  });
+});
+
+describe("shownOnPage: the synced shows the page visitors get shows now (ADR 0104, follow-up \"An offsale state\")", () => {
+  const state = feed();
+  const ids = state.items.map((show) => show.id);
+  const on = (blocks: readonly Block[], block: BlockOf<"events">, current: FeedState = state, offline = false) =>
+    [...shownOnPage({ blocks, offline }, block, current, feedNote(current, feedView(block, current, NOW), NOW), NOW)].sort();
+
+  it("is every show the live block's merge shows, without those it hides", () => {
+    const saved = events("e1", nachtfalter);
+    expect(on([saved], saved)).toEqual([...ids].sort());
+    const first = ids[0] ?? "";
+    const hiding = events("e1", { ...nachtfalter, hidden: [first] });
+    expect(on([hiding], saved)).not.toContain(first);
+    // The draft shows it again, the live page does not yet: it is not on the page.
+    expect(on([hiding], saved).length).toBe(ids.length - 1);
+  });
+
+  it("is none for a block the live page lacks, that names another artist or does not hold the feed", () => {
+    const draft = events("e1", nachtfalter);
+    expect(on([], draft)).toEqual([]);
+    expect(on([events("e1")], draft)).toEqual([]);
+    expect(on([events("e1", { ...nachtfalter, id: "sample-mira-sonnfeld" })], draft)).toEqual([]);
+    expect(on([events("e1", nachtfalter, { visible: false })], draft)).toEqual([]);
+    expect(on([events("e0", nachtfalter), events("e1", nachtfalter)], draft)).toEqual([]);
+  });
+
+  it("is none while no visitor gets the page or the feed is gone, never read or stale", () => {
+    const saved = events("e1", nachtfalter);
+    expect(on([saved], saved, state, true)).toEqual([]);
+    expect(on([saved], saved, feed({ status: "gone" }))).toEqual([]);
+    expect(on([saved], saved, feed({ syncedAt: null }))).toEqual([]);
+    expect(on([saved], saved, feed({ syncedAt: new Date(NOW.getTime() - 15 * DAY).toISOString() }))).toEqual([]);
+    // An error within the stale days leaves the stored shows on the page.
+    expect(on([saved], saved, feed({ status: "error", syncedAt: new Date(NOW.getTime() - DAY).toISOString() }))).toEqual([...ids].sort());
+  });
+});
+
+describe("livePage: the page visitors get, by publishing's own rule and the team's decisions (ADR 0098, ADR 0092)", () => {
+  const state = feed();
+  const all = [...state.items.map((show) => show.id)].sort();
+  const profile = { username: "mila", displayName: "Mila", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" } as Page["profile"];
+  const page = (blocks: Block[], visibility?: Page["profile"]["visibility"]): Page => ({ profile: { ...profile, ...(visibility ? { visibility } : {}) }, blocks });
+  /** The team's answer as `my_moderation()` lists it. */
+  const decided = (...decisions: { action: string; blockId?: string }[]): MyModeration => ({
+    answer: decisions.map(({ action, blockId }) => ({ action, blockId: blockId ?? null, blockLabel: null, ground: "terms", reason: "…", decidedAt: "2026-12-01T10:00:00Z" })),
+    known: true,
+  });
+  const NOTHING = decided();
+  const saved = events("e1", nachtfalter);
+  /** The rows the sheet says are on the page, for the block the sheet edits (`saved`). */
+  const on = (live: LivePage, block: BlockOf<"events"> = saved) => [...shownOnPage(live, block, state, feedNote(state, feedView(block, state, NOW), NOW), NOW)].sort();
+
+  it("is the saved page without a release, and exactly what publishing shows visitors with one", () => {
+    expect(livePage(page([link, saved]), undefined, NOTHING)).toEqual({ blocks: [link, saved], offline: false });
+    expect(on(livePage(page([saved]), undefined, NOTHING))).toEqual(all);
+    // The same blocks as publishing's shownPage for every pair (a block switched off since publishing, one deleted
+    // from the working copy, duplicate ids, two blocks naming the artist, one the release hides and the working copy
+    // shows): the sheet reads that rule itself, never a copy of it.
+    const off = events("e1", nachtfalter, { visible: false });
+    const pairs: [Page, Page][] = [
+      [page([saved]), page([saved])],
+      [page([off]), page([saved])],
+      [page([]), page([saved])],
+      [page([link]), page([saved, link])],
+      [page([off, saved]), page([saved])],
+      [page([events("e0", nachtfalter, { visible: false }), saved]), page([events("e0", nachtfalter), saved])],
+      [page([saved]), page([off])],
+    ];
+    for (const [working, published] of pairs) {
+      expect(livePage(working, { page: published }, NOTHING).blocks).toEqual(shownPage(working, { page: published }).blocks);
+    }
+  });
+
+  it("follows hide wins: a block switched off and saved is off the page before any publish, one switched on waits for it", () => {
+    const published = { page: page([saved]) };
+    expect(on(livePage(page([saved]), published, NOTHING))).toEqual(all);
+    expect(on(livePage(page([events("e1", nachtfalter, { visible: false })]), published, NOTHING))).toEqual([]);
+    // Switched on again but not published: the release still hides it.
+    expect(on(livePage(page([saved]), { page: page([events("e1", nachtfalter, { visible: false })]) }, NOTHING))).toEqual([]);
+    // A published block the working copy no longer has stays on the page until a publish.
+    expect(on(livePage(page([]), published, NOTHING))).toEqual(all);
+    // Hiding an earlier holder hands the dates to the next block that names the feed.
+    const twice = page([events("e0", nachtfalter), saved]);
+    expect(on(livePage(twice, { page: twice }, NOTHING))).toEqual([]);
+    expect(on(livePage(page([events("e0", nachtfalter, { visible: false }), saved]), { page: twice }, NOTHING))).toEqual(all);
+  });
+
+  it("drops a block the team hid, as public_page() does, so no row of it is on the page and the next block holds the feed", () => {
+    expect(livePage(page([link, saved]), undefined, decided({ action: "hide_block", blockId: "e1" })).blocks).toEqual([link]);
+    expect(on(livePage(page([saved]), undefined, decided({ action: "hide_block", blockId: "e1" })))).toEqual([]);
+    expect(on(livePage(page([saved]), { page: page([saved]) }, decided({ action: "hide_block", blockId: "e1" })))).toEqual([]);
+    // Another block hidden changes nothing here.
+    expect(on(livePage(page([link, saved]), undefined, decided({ action: "hide_block", blockId: "l1" })))).toEqual(all);
+    // The team hid the earlier block naming the artist: this one holds the feed on the page.
+    expect(on(livePage(page([events("e0", nachtfalter), saved]), undefined, decided({ action: "hide_block", blockId: "e0" })))).toEqual(all);
+  });
+
+  it("is offline for a paused page, a page the team took off the web, and until the team's answer is in", () => {
+    const live = (moderation: MyModeration, visibility?: Page["profile"]["visibility"]) => livePage(page([saved], visibility), undefined, moderation);
+    expect(live(NOTHING, { paused: true })).toEqual({ blocks: [], offline: true });
+    expect(live(decided({ action: "unpublish" }))).toEqual({ blocks: [], offline: true });
+    expect(live(decided({ action: "suspend" }))).toEqual({ blocks: [], offline: true });
+    // Unknown counts as hidden: the sheet claims nothing until the answer is in. A failed read answers nothing decided.
+    expect(live({ answer: null, known: false })).toEqual({ blocks: [], offline: true });
+    // Paused in the working copy also pauses a published page (visibility is a live setting).
+    expect(livePage(page([saved], { paused: true }), { page: page([saved]) }, NOTHING).offline).toBe(true);
+    for (const moderation of [decided({ action: "unpublish" }), { answer: null, known: false }, decided({ action: "hide_block", blockId: "e1" })]) {
+      expect(on(livePage(page([saved]), undefined, moderation))).toEqual([]);
+    }
   });
 });
 

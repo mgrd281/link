@@ -50,6 +50,18 @@ describe("parseFeeds", () => {
     expect(feed?.items).toEqual([show("a1"), show("a10", { name: "Release night" })]);
   });
 
+  it("keeps the provider's offsale and rescheduled on a show, and drops any other word but not the show (ADR 0104, follow-up)", () => {
+    const items = [
+      show("w1", { providerStatus: "offsale" }),
+      show("w2", { providerStatus: "rescheduled" }),
+      show("w3", { providerStatus: "cancelled" }),
+      show("w4", { providerStatus: 1 }),
+    ];
+    const [feed] = parseFeeds([{ provider: "ticketmaster", id: "K8vNf01", items, total: 4, syncedAt: null }]);
+    expect(feed?.items).toEqual([show("w1", { providerStatus: "offsale" }), show("w2", { providerStatus: "rescheduled" }), show("w3"), show("w4")]);
+    for (const item of feed?.items ?? []) expect(item.status).toBe("onsale");
+  });
+
   it("drops a feed with an unknown provider or an id that is not one, and anything that is not a feed", () => {
     const good = { provider: "ticketmaster", id: "K8vNf01", items: [], total: null, syncedAt: null };
     expect(

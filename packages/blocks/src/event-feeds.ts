@@ -1,5 +1,6 @@
 import { detectLink } from "./detect";
 import { EVENT_END_HOURS, eventDayEnd, upcomingShows } from "./events";
+import type { MergedSource } from "./feed-source";
 import { blockActive } from "./project";
 import { EVENT_FEED_HIDDEN_MAX, EVENT_FEED_ID, EVENT_FEED_NAME_MAX, MAX_EVENT_DATES, type EventFeedProvider } from "./rules";
 import type { Block, BlockOf, EventFeedRef, Page } from "./schema";
@@ -30,7 +31,17 @@ export interface FeedShow {
   country?: string | undefined;
   url: string;
   status: Show["status"];
+  /**
+   * The provider's own word for a show it still lists, when that is one Linkyo passes on (ADR 0104, follow-up "An
+   * offsale state"): "offsale" (listed as not on sale when last checked: the page links to the show without promising
+   * tickets) or "rescheduled" (moved; the date is the new one, and the page changes nothing). Absent for every other
+   * show. It never reaches a page as a status: `status` stays "onsale" (asItem).
+   */
+  providerStatus?: "offsale" | "rescheduled" | undefined;
 }
+
+/** An events item as the merge answers it: a stored item, or a synced show whose `source` may carry `offsale`. */
+export type MergedShow = Omit<Show, "source"> & { source?: MergedSource | undefined };
 
 /** One connected artist's upcoming shows, as public_event_feeds() and GET /api/event-feeds answer them. */
 export interface EventFeed {
@@ -44,16 +55,22 @@ export interface EventFeed {
 /**
  * What the editor shows of a feed: the synced shows the page shows, those the owner hid, those that duplicate an own
  * show (the own one is shown), and how many of the rest fell past the page's cap (MAX_EVENT_DATES). A synced show that
- * has ended at its venue (feedShowEnded) is in none of them.
+ * has ended at its venue (feedShowEnded) is in none of them. `ownDates` (only when there is one) names, by synced show
+ * id, the day of the own show a duplicate matched by its ticket address when no own show with that address is on the
+ * synced show's day: the owner's entry still has the old date of a show the provider moved.
  */
 export interface FeedView {
   shown: FeedShow[];
   hidden: FeedShow[];
   duplicates: FeedShow[];
   capped: number;
+  ownDates?: ReadonlyMap<string, string> | undefined;
 }
 
 export { feedKey, hasFeedBlock } from "./rules";
+// The render-only mark and the stored-source strip live in ./feed-source (a subpath of their own), so drawing code that
+// needs only them does not carry the merge.
+export { promisesTickets, withoutStoredSources, type MergedSource } from "./feed-source";
 
 // ─── When a synced show has ended (ADR 0104, follow-up "A show's own time zone") ─────────────────
 
@@ -229,10 +246,12 @@ function address(value: string): string | null {
   }
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 /** A real day and a city: the other way two rows name one show. Null when either is missing. */
 const dayAndCity = (show: Pick<Show, "date" | "city">): string | null => {
   const city = fold(show.city);
-  return /^\d{4}-\d{2}-\d{2}$/.test(show.date) && city !== "" ? `${show.date}|${city}` : null;
+  return DAY.test(show.date) && city !== "" ? `${show.date}|${city}` : null;
 };
 
 /**
@@ -317,11 +336,14 @@ const byTime = (a: Row, b: Row): number =>
   a.item.date < b.item.date ? -1 : a.item.date > b.item.date ? 1 : (a.item.time ?? "") < (b.item.time ?? "") ? -1 : (a.item.time ?? "") > (b.item.time ?? "") ? 1 : 0;
 
 /**
- * A synced show as an item of the block: no id, time zone or country, and `source` saying where it came from. Always
- * on sale, whatever the feed says: a provider does not report what is left reliably, so a synced row never says "few
- * left" or "sold out" and always keeps its ticket link (ADR 0104, spec §14 D4). This is the one way into a page.
+ * A synced show as an item of the block: no id, time zone, country or provider status, and `source` saying where it
+ * came from. Always on sale, whatever the feed says: a provider does not report what is left reliably, so a synced row
+ * never says "few left" or "sold out" and always keeps its link (ADR 0104, spec §14 D4). A show the provider listed as
+ * not on sale (`providerStatus: "offsale"`) adds `offsale: true` to `source`: the page keeps the row and its link but
+ * drops the ticket promise (promisesTickets), and says nothing about stock or a sale date (ADR 0104, follow-up "An
+ * offsale state"). "rescheduled" changes nothing here: the date is already the new one. This is the one way into a page.
  */
-function asItem(show: FeedShow, provider: EventFeedProvider): Show {
+function asItem(show: FeedShow, provider: EventFeedProvider): MergedShow {
   return {
     date: show.date,
     city: show.city,
@@ -330,7 +352,7 @@ function asItem(show: FeedShow, provider: EventFeedProvider): Show {
     status: "onsale",
     ...(show.name !== undefined ? { name: show.name } : {}),
     ...(show.time !== undefined ? { time: show.time } : {}),
-    source: { provider, id: show.id },
+    source: { provider, id: show.id, ...(show.providerStatus === "offsale" ? { offsale: true as const } : {}) },
   };
 }
 
@@ -345,8 +367,14 @@ const ownShows = (items: readonly Show[]): Show[] => items.filter((item) => item
  */
 function merge(block: Events, feed: EventFeed, now: Date): { items: Show[]; view: FeedView } {
   const own = upcomingShows(ownShows(block.items), now);
-  const links = new Set(own.flatMap((item) => address(item.url) ?? []));
+  // Each own ticket address with the real days of the own shows that carry it (for FeedView.ownDates).
+  const links = new Map<string, string[]>();
+  for (const item of own) {
+    const link = address(item.url);
+    if (link !== null) links.set(link, [...(links.get(link) ?? []), ...(DAY.test(item.date) ? [item.date] : [])]);
+  }
   const days = new Set(own.flatMap((item) => dayAndCity(item) ?? []));
+  const ownDates = new Map<string, string>();
   const hidden = new Set(block.feed?.hidden ?? []);
   const view: FeedView = { shown: [], hidden: [], duplicates: [], capped: 0 };
   const seen = new Set<string>();
@@ -357,8 +385,14 @@ function merge(block: Events, feed: EventFeed, now: Date): { items: Show[]; view
     seen.add(show.id);
     const link = address(show.url);
     const day = dayAndCity(show);
-    if ((link !== null && links.has(link)) || (day !== null && days.has(day))) view.duplicates.push(show);
-    else if (hidden.has(show.id)) view.hidden.push(show);
+    const sameLink = link === null ? undefined : links.get(link);
+    const sameDay = day !== null && days.has(day);
+    if (sameLink !== undefined || sameDay) {
+      view.duplicates.push(show);
+      // Matched by address only, and no own show with it is on this day: the owner's entry has another date.
+      const ownDay = sameLink?.[0];
+      if (ownDay !== undefined && !sameDay && !sameLink?.includes(show.date)) ownDates.set(show.id, ownDay);
+    } else if (hidden.has(show.id)) view.hidden.push(show);
     else candidates.push(show);
   }
   // A stable sort over own rows first keeps the owner's order among equals and puts an own show before a synced one.
@@ -366,6 +400,7 @@ function merge(block: Events, feed: EventFeed, now: Date): { items: Show[]; view
   const kept = rows.slice(0, MAX_EVENT_DATES);
   view.shown = kept.flatMap((row) => (row.synced ? [row.synced] : []));
   view.capped = candidates.length - view.shown.length;
+  if (ownDates.size > 0) view.ownDates = ownDates;
   return { items: kept.map((row) => row.item), view };
 }
 
@@ -373,12 +408,6 @@ function merge(block: Events, feed: EventFeed, now: Date): { items: Show[]; view
 export function feedView(block: Events, feed: EventFeed | undefined, now: Date = new Date()): FeedView {
   if (feed === undefined || !names(block.feed, feed)) return { shown: [], hidden: [], duplicates: [], capped: 0 };
   return merge(block, feed, now).view;
-}
-
-/** A stored events block's items without `source` (only a merge may set it). Other blocks are returned as they are. */
-export function withoutStoredSources(block: Block): Block {
-  if (block.type !== "events" || block.items.every((item) => item.source === undefined)) return block;
-  return { ...block, items: block.items.map(({ source: _source, ...item }) => item) };
 }
 
 /**

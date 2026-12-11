@@ -613,7 +613,8 @@
     },
     "events": {
       "showAll": "عرض كل المواعيد ({count})",
-      "feedSource": "المواعيد من <bdi>{name}</bdi>"
+      "feedSource": "المواعيد من <bdi>{name}</bdi>",
+      "details": "التفاصيل"
     },
     "release": {
       "soon": "الإصدار في {date} · بعد {days, plural, zero {{count} يوم} one {يوم واحد} two {يومين} few {{count} أيام} many {{count} يومًا} other {{count} يوم}}",
@@ -3776,6 +3777,10 @@
       "hiddenRow": "مخفي",
       "duplicate": "مكرر",
       "duplicateNote": "موجود بالفعل ضمن مواعيدك، وتظهر نسختك.",
+      "offsaleRow": "لم يكن هذا العرض معروضًا للبيع على <bdi>{provider}</bdi> عند آخر تحديث.",
+      "offsaleOnPage": "تربط صفحتك بالعرض دون أن تعد بتذاكر.",
+      "rescheduledRow": "غُيّر موعد هذا العرض حسب <bdi>{provider}</bdi>، والتاريخ هنا هو الموعد الجديد.",
+      "rescheduledOwnDate": "نُقل هذا العرض إلى هذا التاريخ حسب <bdi>{provider}</bdi>، لكن إدخالك الخاص ما زال يذكر {date}.",
       "fresh": "جديد",
       "freshCount": "{count, plural, zero {لا مواعيد جديدة} one {موعد جديد واحد} two {موعدان جديدان} few {# مواعيد جديدة} many {# موعدًا جديدًا} other {# موعد جديد}} خلال {days, plural, zero {اليوم} one {آخر 24 ساعة} two {آخر يومين} few {آخر # أيام} many {آخر # يومًا} other {آخر # يوم}}",
       "freshArrived": "{count, plural, zero {لا مواعيد جديدة.} one {موعد جديد واحد.} two {موعدان جديدان.} few {# مواعيد جديدة.} many {# موعدًا جديدًا.} other {# موعد جديد.}}",

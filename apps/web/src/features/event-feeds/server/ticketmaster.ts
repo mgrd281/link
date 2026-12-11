@@ -24,6 +24,12 @@ import { FeedUnavailable } from "./unavailable";
  * `console.warn("event_feed_failed", { provider, code })`, never the address, the key, the search term or a username.
  * The API facts (paths, parameters, field names, status codes) follow Ticketmaster's documentation; the fixtures in
  * __fixtures__ are written by hand with fictional data in its shape.
+ *
+ * An event's `dates.status.code` is one of the words the documentation lists ("onsale", "offsale", "canceled",
+ * "postponed", "rescheduled") without defining them, and says nothing about how many tickets are left. It is read in
+ * any letter case: cancelled and postponed shows are left out; "offsale" and "rescheduled" are kept as the show's
+ * `providerStatus` (ADR 0104, follow-up "An offsale state"); every other word, or none, is a show like any other.
+ * `status` is "onsale" for every show kept.
  */
 
 /** Hosts a ticket or artist link may point at: Ticketmaster's country sites and its sister ticket shops. */
@@ -136,6 +142,8 @@ function ordered(show: FeedShow): FeedShow {
     ...(show.country === undefined ? {} : { country: show.country }),
     url: show.url,
     status: show.status,
+    // Last and only when present: the hash of every show without it is the one it was before the key existed.
+    ...(show.providerStatus === undefined ? {} : { providerStatus: show.providerStatus }),
   };
 }
 
@@ -143,6 +151,11 @@ const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const LOCAL_TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 const COUNTRY = /^[A-Z]{2}$/;
 const SKIPPED_STATUSES = new Set(["canceled", "cancelled", "postponed"]);
+/** The provider's words a kept show carries on (FeedShow.providerStatus), by the lower-case code. */
+const PROVIDER_STATUSES = new Map<string, NonNullable<FeedShow["providerStatus"]>>([
+  ["offsale", "offsale"],
+  ["rescheduled", "rescheduled"],
+]);
 
 /**
  * One event as a show (§5.2 of the spec), or null when it is not one to show: cancelled or postponed, no fixed date,
@@ -153,9 +166,11 @@ function normalizeShow(raw: unknown, artistName: string, artistUrl: string | nul
   const dates = record(event?.dates);
   const start = record(dates?.start);
   if (!event || !dates || !start) return null;
-  // 1. Not a show to list.
-  const status = record(dates.status)?.code;
-  if (typeof status === "string" && SKIPPED_STATUSES.has(status.toLowerCase())) return null;
+  // 1. Not a show to list. The code in any letter case.
+  const code = record(dates.status)?.code;
+  const status = typeof code === "string" ? code.trim().toLowerCase() : "";
+  if (SKIPPED_STATUSES.has(status)) return null;
+  const providerStatus = PROVIDER_STATUSES.get(status);
   if (start.dateTBA === true || start.dateTBD === true) return null;
   const date = start.localDate;
   if (typeof date !== "string" || !LOCAL_DATE.test(date)) return null;
@@ -186,8 +201,11 @@ function normalizeShow(raw: unknown, artistName: string, artistUrl: string | nul
     venue: within(clean(venue?.name), VENUE_MAX),
     ...(typeof countryCode === "string" && COUNTRY.test(countryCode) ? { country: countryCode } : {}),
     url,
-    // 6. Every show kept links to the provider's page, which states the real situation (spec §14 D4).
+    // 6. Every show kept links to the provider's page, which states the real situation (spec §14 D4). The provider's
+    // "offsale" or "rescheduled" rides along as providerStatus: the page then drops the ticket promise (offsale) or
+    // changes nothing (rescheduled), and the events sheet names the word (ADR 0104, follow-up "An offsale state").
     status: "onsale",
+    ...(providerStatus === undefined ? {} : { providerStatus }),
   };
   // 8. The schema has the last word.
   return feedShowSchema.safeParse(show).success ? ordered(show) : null;

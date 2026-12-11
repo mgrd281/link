@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,6 +10,7 @@ import {
   hasFeedBlock,
   isBlankShow,
   namedFeeds,
+  promisesTickets,
   prunedHidden,
   sameShow,
   withEventFeeds,
@@ -18,6 +21,7 @@ import {
   type FeedShow,
 } from "../src/event-feeds";
 import { blocksShownNow } from "../src/events";
+import * as FeedSource from "../src/feed-source";
 import * as root from "../src/index";
 import { EVENT_FEED_HIDDEN_MAX, MAX_EVENT_DATES } from "../src/rules";
 import { blockSchema, pageSchema, type Block, type BlockOf, type Page } from "../src/schema";
@@ -328,7 +332,7 @@ describe("namedFeeds and feedHolder", () => {
   it("are re-exported with the rules' feedKey and hasFeedBlock, and none of this is in the package's index", () => {
     expect(feedKey(REF)).toBe(`ticketmaster:${REF.id}`);
     expect(hasFeedBlock([events([], REF)])).toBe(true);
-    const lazy = ["withFeed", "withEventFeeds", "feedView", "afterConnect", "namedFeeds", "feedHolder", "feedShowEnd", "feedShowEnded", "venueDayEnd", "venueZone"];
+    const lazy = ["withFeed", "withEventFeeds", "feedView", "afterConnect", "namedFeeds", "feedHolder", "feedShowEnd", "feedShowEnded", "venueDayEnd", "venueZone", "promisesTickets"];
     for (const name of [...lazy, "EARLIEST_END_HOURS", "VENUE_ZONE_PATTERN"]) expect(Object.keys(root)).not.toContain(name);
   });
 });
@@ -485,5 +489,75 @@ describe("prunedHidden", () => {
     expect(hidden?.length).toBeLessThanOrEqual(EVENT_FEED_HIDDEN_MAX);
     expect(blockSchema.safeParse(events([], { ...REF, ...(hidden ? { hidden } : {}) })).success).toBe(true);
     expect(withFeed(events([], { ...REF, ...(hidden ? { hidden } : {}) }), full, NOW).items).toEqual([]);
+  });
+});
+
+describe("the provider's word (ADR 0104, follow-up \"An offsale state\")", () => {
+  const feed = feedOf([
+    synced("G1", "2027-03-15", "Wien", { providerStatus: "offsale" }),
+    synced("G2", "2027-03-16", "Graz", { providerStatus: "rescheduled" }),
+    synced("G3", "2027-03-17", "Linz"),
+  ]);
+  const merged = withFeed(events([own("2027-03-20", "Leipzig")]), feed, NOW);
+
+  it("marks only a show the provider listed as not on sale, and keeps it on sale with its link", () => {
+    expect(merged.items.map((item) => [item.city, item.status, item.source])).toEqual([
+      ["Wien", "onsale", { provider: "ticketmaster", id: "G1", offsale: true }],
+      ["Graz", "onsale", { provider: "ticketmaster", id: "G2" }],
+      ["Linz", "onsale", { provider: "ticketmaster", id: "G3" }],
+      ["Leipzig", "onsale", undefined],
+    ]);
+    expect(merged.items[0]?.url).toBe("https://www.ticketmaster.de/event/G1");
+    // The provider's word itself never reaches a page.
+    for (const item of merged.items) expect(item).not.toHaveProperty("providerStatus");
+    // Idempotent on its own output: the marked row is merged anew, not kept as an own one.
+    expect(withFeed(merged, feed, NOW)).toEqual(merged);
+  });
+
+  it("promises tickets on every row but a sold-out one and one the provider listed as not on sale", () => {
+    expect(merged.items.map((item) => promisesTickets(item))).toEqual([false, true, true, true]);
+    expect(promisesTickets(own("2027-03-20", "Leipzig", { status: "few" }))).toBe(true);
+    expect(promisesTickets(own("2027-03-20", "Leipzig", { status: "soldout" }))).toBe(false);
+  });
+
+  it("lives in its own small subpath, which the Poster and stored-page screens import instead of the merge", () => {
+    const read = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
+    // Re-exported here as the same functions.
+    expect(promisesTickets).toBe(FeedSource.promisesTickets);
+    expect(withoutStoredSources).toBe(FeedSource.withoutStoredSources);
+    // Nothing imported at runtime: drawing code that needs the mark never carries the merge or its rules.
+    const imports = [...read("../src/feed-source.ts").matchAll(/^import .*$/gm)].map((match) => match[0]);
+    expect(imports).toEqual(['import type { Block, BlockOf } from "./schema";']);
+    const pkg = JSON.parse(read("../package.json")) as { exports: Record<string, string> };
+    expect(pkg.exports["./feed-source"]).toBe("./src/feed-source.ts");
+    expect(read("../src/index.ts")).not.toMatch(/feed-source/);
+    for (const name of ["promisesTickets", "withoutStoredSources"]) expect(Object.keys(root)).not.toContain(name);
+  });
+
+  it("drops a stored mark: a parse strips `offsale`, withoutStoredSources the whole stored source", () => {
+    const stored = { ...events([own("2027-03-20", "Leipzig")], null), items: [{ ...own("2027-03-20", "Leipzig"), source: { provider: "ticketmaster", id: "G1", offsale: true } }] };
+    const parsed = blockSchema.parse(stored) as Events;
+    expect(parsed.items[0]?.source).toEqual({ provider: "ticketmaster", id: "G1" });
+    const page = pageSchema.parse({ profile: { username: "nachtfalter", displayName: "Nachtfalter", bio: "", avatar: { src: "none:", alt: "" }, locale: "de", verified: false }, blocks: [stored] });
+    expect((page.blocks[0] as Events).items[0]?.source).toEqual({ provider: "ticketmaster", id: "G1" });
+    // Even unparsed, the mark goes with the stored source, so a stored row always promises tickets as its status says.
+    const clean = withoutStoredSources(stored as Events) as Events;
+    expect(clean.items[0]).not.toHaveProperty("source");
+    expect(promisesTickets(clean.items[0] ?? own("", ""))).toBe(true);
+  });
+
+  it("names the own entry's day for a duplicate matched by its ticket address on another day", () => {
+    const address = "https://www.ticketmaster.de/event/M1";
+    const moved = synced("M1", "2027-03-25", "Wien", { providerStatus: "rescheduled" });
+    const view = (items: Show[]) => feedView(events(items), feedOf([moved]), NOW);
+    expect(view([own("2027-03-20", "Wien", { url: address })]).ownDates).toEqual(new Map([["M1", "2027-03-20"]]));
+    // The same address on the same day, a second own row on the new day, the same day and city, or an undated row: no other day.
+    expect(view([own("2027-03-25", "Graz", { url: address })]).ownDates).toBeUndefined();
+    expect(view([own("2027-03-20", "Wien", { url: address }), own("2027-03-25", "Wien", { url: `${address}/` })]).ownDates).toBeUndefined();
+    expect(view([own("2027-03-20", "Linz", { url: address }), own("2027-03-25", "Wien")]).ownDates).toBeUndefined();
+    expect(view([own("", "", { url: address })]).ownDates).toBeUndefined();
+    expect(view([own("", "", { url: address })]).duplicates.map((show) => show.id)).toEqual(["M1"]);
+    // The first own row with the address names the day.
+    expect(view([own("2027-03-22", "Graz", { url: address }), own("2027-03-20", "Wien", { url: address })]).ownDates?.get("M1")).toBe("2027-03-22");
   });
 });

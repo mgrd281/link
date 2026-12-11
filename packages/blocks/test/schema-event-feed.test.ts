@@ -152,4 +152,22 @@ describe("a provider's show (public.event_feeds.items)", () => {
     expect(Object.keys(parsed)).not.toContain("image");
     expect(Object.keys(parsed)).not.toContain("source");
   });
+
+  it("keeps the provider's two words, and drops any other value while keeping the show (ADR 0104, follow-up \"An offsale state\")", () => {
+    expect(feedShowSchema.parse({ ...synced, providerStatus: "offsale" })).toEqual({ ...synced, providerStatus: "offsale" });
+    expect(feedShowSchema.parse({ ...synced, providerStatus: "rescheduled" })).toEqual({ ...synced, providerStatus: "rescheduled" });
+    for (const providerStatus of ["onsale", "OFFSALE", "cancelled", "soldout", "", 1, null, { code: "offsale" }]) {
+      const parsed = feedShowSchema.safeParse({ ...synced, providerStatus });
+      expect(parsed.success, JSON.stringify(providerStatus)).toBe(true);
+      expect(parsed.data?.providerStatus, JSON.stringify(providerStatus)).toBeUndefined();
+    }
+    // Never a status of the page: the show's own status is unchanged and still only one of the block's three.
+    expect(feedShowSchema.parse({ ...synced, providerStatus: "offsale" }).status).toBe("onsale");
+  });
+
+  it("is no key of a page's item: a stored item's provider word and a stored offsale mark are dropped", () => {
+    expect(eventItemSchema.parse({ ...show(0), providerStatus: "offsale" })).not.toHaveProperty("providerStatus");
+    expect(eventItemSchema.parse({ ...show(0), source: { provider: "ticketmaster", id: "G5v0001", offsale: true } }).source).toEqual({ provider: "ticketmaster", id: "G5v0001" });
+    expect(issues({ ...base, items: [{ ...show(0), source: { provider: "ticketmaster", id: "G5v0001", offsale: true } }] })).toEqual([]);
+  });
 });

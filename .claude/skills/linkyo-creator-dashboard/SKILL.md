@@ -404,6 +404,18 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
   changed the shows (never beside `unchanged`). Only rows the merged list puts on the page, and only in the block that
   shows the feed's dates (`freshOnPage(state, view, holdsFeed(…))`: a block switched off, scheduled or below the holder
   marks nothing); never in the page list or the preview.
+- **Provider-status notes** (ADR 0104, "Follow-up: an offsale state"): a row whose show the provider lists as
+  `offsale` or `rescheduled` gets a small secondary note under its line (`text-small font-regular text-fg-secondary`,
+  an id the switch's `aria-describedby` names beside the "Neu" badge's; duplicate rows have no switch, the note stands
+  alone). Offsale says the provider listed it as not on sale when last checked, plus, only for a shown row the live
+  page shows now (`shownOnPage(live, block, state, note, now)`: `FeedPanelLazy`, in the sheet's chunk, passes
+  `livePage(doc, site.release, useMyModeration(…))` from `live-page.ts`, which is publishing's own `shownPage` (ADR
+  0098, "hide wins") without the blocks the team hid, and offline while the page is paused, taken off the web or the
+  team's answer is not in; the panel's chunk itself imports neither), that the page links to it without promising
+  tickets. Rescheduled says the date is the new one, or for a duplicate whose own entry has another
+  date, names that date (`FeedView.ownDates`). The page itself only loses the ticket badge (an arrow named "Mehr
+  Infos", `creator.events.details`, which every dashboard message group carries for the preview); never a word about
+  stock or sale timing on the page, the page list or the preview.
 - **The page list:** `useEventFeeds()?.markFor(block, blocks, now)` gives an events row a neutral badge with the
   provider's name and a refresh icon, or `feedProblem` ("<provider> prüfen", `tone="warning"`) when its feed is
   missing, failing, gone or too old to show. The badge keeps `ShowsMark`'s never-cut rules.

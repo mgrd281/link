@@ -248,3 +248,69 @@ describe("row keys", () => {
     expect(seen.repeated).toEqual([]);
   });
 });
+
+describe("a show the provider listed as not on sale (ADR 0104, follow-up \"An offsale state\")", () => {
+  const base = { visible: true, highlight: false } as const;
+  const show = (id: string, date: string, city: string, providerStatus?: FeedShow["providerStatus"]): FeedShow => ({
+    id,
+    date,
+    city,
+    venue: "Arena",
+    url: `https://www.ticketmaster.de/event/${id}`,
+    status: "onsale",
+    ...(providerStatus ? { providerStatus } : {}),
+  });
+  const feed: EventFeed = {
+    provider: "ticketmaster",
+    id: "K8vZ9171Mila",
+    items: [show("e1", "2026-12-12", "Wien", "offsale"), show("e2", "2026-12-14", "Linz"), show("e3", "2026-12-16", "Salzburg", "rescheduled")],
+    total: 3,
+    syncedAt: "2026-12-06T06:00:00Z",
+  };
+  const page = (locale: Locale): Page => ({
+    profile: { username: "mila", displayName: "Mila Aurel", bio: "", avatar: { src: "sample:mila-hero", alt: "" }, verified: false, locale },
+    blocks: [{ ...base, id: "tour", type: "events", title: "Tour", items: [own("2026-12-20", "Graz")], feed: { provider: "ticketmaster", id: "K8vZ9171Mila", name: "Mila Aurel" } }],
+  });
+  const poster = (locale: Locale) => html(<PosterRenderer page={withEventFeeds(page(locale), [feed], NOW)} theme={resolveCreatorTheme({ template: "nocturne" })} now={NOW} />, locale);
+  /** Each drawn row, by its city. */
+  const rows = (markup: string): Record<string, string> =>
+    Object.fromEntries(
+      [...markup.matchAll(/<li>([\s\S]*?)<\/li>/g)].flatMap(([, row = ""]) => {
+        const city = ["Wien", "Linz", "Salzburg", "Graz"].find((name) => row.includes(name));
+        return city ? [[city, row]] : [];
+      }),
+    );
+  /** The names of the row's pictures (`<svg aria-label="…" role="img">`). */
+  const named = (row: string | undefined): string[] => [...(row ?? "").matchAll(/<svg[^>]*aria-label="([^"]+)"[^>]*role="img"/g)].map((match) => match[1] ?? "");
+
+  it("keeps the row a link to the show, with a neutral arrow named Details instead of the ticket badge", () => {
+    const drawn = rows(poster("en"));
+    expect(drawn.Wien).toMatch(/^<a href="https:\/\/www\.ticketmaster\.de\/event\/e1" class="[^"]*\bfocus-visible:/);
+    expect(named(drawn.Wien)).toEqual([en.creator.events.details]);
+    expect(drawn.Wien).not.toContain(en.creator.tickets);
+    expect(drawn.Wien).not.toContain("bg-creator-accent");
+    expect(drawn.Wien).toContain("border border-creator-line-strong text-creator-fg");
+    // Every other row, synced (a rescheduled one too) or own, still promises tickets.
+    for (const city of ["Linz", "Salzburg", "Graz"]) expect(named(drawn[city]), city).toEqual([en.creator.tickets]);
+  });
+
+  it("says nothing about stock, a sale date or the provider's word on the page", () => {
+    const markup = poster("en");
+    for (const word of [en.creator.soldOut, en.creator.fewLeft, "offsale", "rescheduled", "not on sale", "line-through"]) expect(markup, word).not.toContain(word);
+  });
+
+  it("names the arrow in German and Arabic, the Arabic arrow mirrored", () => {
+    expect(named(rows(poster("de")).Wien)).toEqual(["Mehr Infos"]);
+    const arabic = rows(poster("ar")).Wien ?? "";
+    expect(named(arabic)).toEqual(["التفاصيل"]);
+    expect(arabic).toContain('data-icon-dir="mirror"');
+  });
+
+  it("draws a row without the mark byte for byte as before", () => {
+    const plain = feed.items.map(({ providerStatus: _word, ...rest }) => rest);
+    const before = rows(html(<PosterRenderer page={withEventFeeds(page("en"), [{ ...feed, items: plain }], NOW)} theme={resolveCreatorTheme({ template: "nocturne" })} now={NOW} />));
+    const after = rows(poster("en"));
+    for (const city of ["Linz", "Salzburg", "Graz"]) expect(after[city], city).toBe(before[city]);
+    expect(after.Wien).not.toBe(before.Wien);
+  });
+});

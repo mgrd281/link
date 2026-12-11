@@ -208,6 +208,7 @@ function StageBlock({ block, theme, now }: { block: Block; theme: ResolvedCreato
           {block.title ? <Eyebrow>{block.title}</Eyebrow> : null}
           <ol className="grid gap-2">
             {block.items.map((event, index) => {
+              // Sample pages only (never merged feeds): a look drawing creator pages asks promisesTickets (@linkyo/blocks/feed-source).
               const soldOut = event.status === "soldout";
               return (
                 <li key={String(index)}>

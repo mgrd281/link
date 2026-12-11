@@ -613,7 +613,8 @@
     },
     "events": {
       "showAll": "Alle {count} Termine zeigen",
-      "feedSource": "Termine von <bdi>{name}</bdi>"
+      "feedSource": "Termine von <bdi>{name}</bdi>",
+      "details": "Mehr Infos"
     },
     "release": {
       "soon": "Erscheint am {date} · noch {days, plural, one {{count} Tag} other {{count} Tage}}",
@@ -3776,6 +3777,10 @@
       "hiddenRow": "Ausgeblendet",
       "duplicate": "Doppelt",
       "duplicateNote": "Steht schon bei deinen eigenen Terminen. Deine Fassung wird gezeigt.",
+      "offsaleRow": "Laut <bdi>{provider}</bdi> beim letzten Abruf nicht im Verkauf.",
+      "offsaleOnPage": "Deine Seite verlinkt die Show, verspricht aber keine Tickets.",
+      "rescheduledRow": "Laut <bdi>{provider}</bdi> verlegt; das Datum hier ist das neue.",
+      "rescheduledOwnDate": "Laut <bdi>{provider}</bdi> auf dieses Datum verlegt; dein eigener Eintrag nennt noch den {date}.",
       "fresh": "Neu",
       "freshCount": "{count, plural, one {Ein neuer Termin} other {# neue Termine}} in den letzten {days, plural, one {24 Stunden} other {# Tagen}}",
       "freshArrived": "{count, plural, one {Ein Termin ist neu.} other {# Termine sind neu.}}",

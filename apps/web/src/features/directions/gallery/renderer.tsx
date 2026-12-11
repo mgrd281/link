@@ -218,6 +218,7 @@ function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCrea
                   </span>
                   <span className="truncate text-small text-creator-fg-muted">{event.venue}</span>
                 </div>
+                {/* Sample pages only (never merged feeds): a look drawing creator pages asks promisesTickets (@linkyo/blocks/feed-source). */}
                 {event.status === "soldout" ? (
                   <span className="shrink-0 text-small text-creator-fg-muted">{t("soldOut")}</span>
                 ) : (

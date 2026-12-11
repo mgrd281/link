@@ -213,7 +213,8 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
 
   it("name every part of a stored show in the tour dates' Datenschutz (ADR 0104)", () => {
     // Each field a provider's show is stored with (public.event_feeds.items), as the notice names it. Not named: the
-    // provider's own key of the show, and its status, which is "on sale" for every stored show.
+    // provider's own key of the show, and `status`, which is "on sale" for every stored show; the provider's own word
+    // ("offsale", "rescheduled": ADR 0104, follow-up "An offsale state") is the show's status.
     const words: Record<string, string> = {
       name: "Name der Veranstaltung",
       date: "Datum",
@@ -223,6 +224,7 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
       venue: "Veranstaltungsort",
       country: "Land",
       url: "Ticket-Link",
+      providerStatus: "Status der Veranstaltung",
     };
     const unnamed = ["id", "status"];
     expect(Object.keys(feedShowSchema.shape).filter((field) => !unnamed.includes(field)).sort()).toEqual(Object.keys(words).sort());
@@ -250,7 +252,7 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
       "nur der Suchbegriff oder die Kennung des Künstlers und unser Zugangsschlüssel",
       "keine E-Mail-Adresse, keine IP-Adresse des Creators und nichts über Besucher",
       "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers)",
-      "die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link)",
+      "die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link, Status der Veranstaltung)",
       "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin.",
       // New shows (ADR 0104, follow-up; event_feed_seen): what is kept, why, and until when.
       "welche Termine wir schon abgerufen haben und wann zum ersten Mal (Kennung und Datum des Termins, Zeitpunkt des ersten Abrufs), damit der Creator neue Termine erkennt; auch das löschen wir spätestens zwei Tage nach dem Termin.",

@@ -613,7 +613,8 @@
     },
     "events": {
       "showAll": "Show all {count} dates",
-      "feedSource": "Dates from <bdi>{name}</bdi>"
+      "feedSource": "Dates from <bdi>{name}</bdi>",
+      "details": "Details"
     },
     "release": {
       "soon": "Out on {date} · {days, plural, one {{count} day} other {{count} days}} to go",
@@ -3776,6 +3777,10 @@
       "hiddenRow": "Hidden",
       "duplicate": "Duplicate",
       "duplicateNote": "Already among your own dates. Your version is shown.",
+      "offsaleRow": "<bdi>{provider}</bdi> listed this show as not on sale when last checked.",
+      "offsaleOnPage": "Your page links to it without promising tickets.",
+      "rescheduledRow": "<bdi>{provider}</bdi> lists this show as rescheduled; the date here is the new one.",
+      "rescheduledOwnDate": "<bdi>{provider}</bdi> lists this show as rescheduled to this date; your own entry still has {date}.",
       "fresh": "New",
       "freshCount": "{count, plural, one {One new date} other {# new dates}} in the last {days, plural, one {24 hours} other {# days}}",
       "freshArrived": "{count, plural, one {One date is new.} other {# dates are new.}}",

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -149,8 +150,21 @@ const EXPECTED_SHOWS: FeedShow[] = [
     url: "https://www.ticketmaster.de/event/nachtfalter-live-2027-leipzig-tickets/900001",
     status: "onsale",
   },
-  // A ticket address on another host: the artist's page instead. "offsale" is listed as on sale (the page states the rest).
-  { id: "Z7Tf00006", date: "2027-03-20", time: "21:00", timezone: "Europe/Zurich", name: "Nachtfalter – Seebühne", city: "Zürich", venue: "Seebühne", country: "CH", url: ARTIST_URL, status: "onsale" },
+  // A ticket address on another host: the artist's page instead. "offsale" stays on sale with the provider's word kept
+  // (ADR 0104, follow-up "An offsale state": the page links to it without promising tickets).
+  {
+    id: "Z7Tf00006",
+    date: "2027-03-20",
+    time: "21:00",
+    timezone: "Europe/Zurich",
+    name: "Nachtfalter – Seebühne",
+    city: "Zürich",
+    venue: "Seebühne",
+    country: "CH",
+    url: ARTIST_URL,
+    status: "onsale",
+    providerStatus: "offsale",
+  },
   // Two shows on one day in one city, with their own ids: both, by time.
   {
     id: "Z7Tf00011",
@@ -164,7 +178,19 @@ const EXPECTED_SHOWS: FeedShow[] = [
     url: "https://www.ticketmaster.de/event/nachtfalter-hamburg-matinee-tickets/900011",
     status: "onsale",
   },
-  { id: "Z7Tf00012", date: "2027-03-25", time: "20:00", timezone: "Europe/Berlin", city: "Hamburg", venue: "Hafenbühne", country: "DE", url: "https://www.ticketmaster.de/event/nachtfalter-hamburg-abend-tickets/900012", status: "onsale" },
+  // "rescheduled": the date is the new one; the provider's word is kept for the events sheet.
+  {
+    id: "Z7Tf00012",
+    date: "2027-03-25",
+    time: "20:00",
+    timezone: "Europe/Berlin",
+    city: "Hamburg",
+    venue: "Hafenbühne",
+    country: "DE",
+    url: "https://www.ticketmaster.de/event/nachtfalter-hamburg-abend-tickets/900012",
+    status: "onsale",
+    providerStatus: "rescheduled",
+  },
   // Plain http is no ticket address: the artist's page instead.
   { id: "Z7Tf00016", date: "2027-03-27", time: "19:00", timezone: "Europe/Zurich", city: "Bern", venue: "Kornhalle", country: "CH", url: ARTIST_URL, status: "onsale" },
 ];
@@ -242,6 +268,34 @@ describe("shows", () => {
       const before = feedHash(normalizeShows(events, "Nachtfalter", new Date("2027-03-01T09:00:00Z"), null));
       const after = feedHash(normalizeShows(events, "Nachtfalter", new Date("2027-03-01T11:00:00Z"), null));
       expect(after).not.toBe(before);
+    });
+  });
+
+  describe("the provider's status code (ADR 0104, follow-up \"An offsale state\")", () => {
+    const event = (id: string, status: unknown) => ({
+      id,
+      name: "Nachtfalter",
+      url: `https://www.ticketmaster.de/event/nachtfalter-tickets/${id}`,
+      dates: { start: { localDate: "2027-03-10" }, timezone: "Europe/Berlin", ...(status === undefined ? {} : { status }) },
+      _embedded: { venues: [{ name: "Halle am Fluss", city: { name: "Leipzig" }, country: { countryCode: "DE" } }] },
+    });
+    const read = (status: unknown) => normalizeShows([event("Z7Code001", status)], "Nachtfalter", NOW, null)[0] ?? null;
+
+    it("keeps offsale and rescheduled in any letter case as the show's providerStatus, every show on sale", () => {
+      for (const code of ["offsale", "OFFSALE", "OffSale", " offsale "]) expect(read({ code }), code).toMatchObject({ status: "onsale", providerStatus: "offsale" });
+      for (const code of ["rescheduled", "RESCHEDULED", "Rescheduled"]) expect(read({ code }), code).toMatchObject({ status: "onsale", providerStatus: "rescheduled" });
+    });
+
+    it("still leaves out a cancelled or postponed show, in any letter case", () => {
+      for (const code of ["canceled", "CANCELED", "Cancelled", "postponed", "POSTPONED"]) expect(read({ code }), code).toBeNull();
+    });
+
+    it("passes on no other word: onsale, an unknown code, a code that is no string, or none", () => {
+      for (const status of [{ code: "onsale" }, { code: "ONSALE" }, { code: "presale" }, { code: "" }, { code: 42 }, { code: null }, "offsale", undefined]) {
+        const show = read(status);
+        expect(show, JSON.stringify(status)).toMatchObject({ id: "Z7Code001", status: "onsale" });
+        expect(show, JSON.stringify(status)).not.toHaveProperty("providerStatus");
+      }
     });
   });
 
@@ -423,6 +477,33 @@ describe("feedHash", () => {
     expect(feedHash([{ ...show, venue: "Saal Abendrot" }])).not.toBe(hash);
     expect(feedHash([{ ...show, time: "20:00" }])).not.toBe(hash);
     expect(feedHash([])).not.toBe(hash);
+  });
+
+  it("hashes every show without the provider's word exactly as before the word existed, and changes with the word alone", () => {
+    // The key order of feedHash before ADR 0104's follow-up "An offsale state", written out: no stored feed's hash moves.
+    const before = (show: FeedShow) => ({
+      id: show.id,
+      date: show.date,
+      ...(show.time === undefined ? {} : { time: show.time }),
+      ...(show.timezone === undefined ? {} : { timezone: show.timezone }),
+      ...(show.name === undefined ? {} : { name: show.name }),
+      city: show.city,
+      venue: show.venue,
+      ...(show.country === undefined ? {} : { country: show.country }),
+      url: show.url,
+      status: show.status,
+    });
+    const plain = EXPECTED_SHOWS.map(({ providerStatus: _word, ...show }) => show);
+    expect(feedHash(plain)).toBe(createHash("sha256").update(JSON.stringify(plain.map(before))).digest("hex"));
+    const [show] = plain;
+    if (!show) throw new Error("no show");
+    const hash = feedHash([show]);
+    expect(feedHash([{ ...show, providerStatus: "offsale" }])).not.toBe(hash);
+    expect(feedHash([{ ...show, providerStatus: "rescheduled" }])).not.toBe(feedHash([{ ...show, providerStatus: "offsale" }]));
+    expect(feedHash([{ ...show, providerStatus: undefined }])).toBe(hash);
+    // The word is read last, whatever the key order it came in.
+    const marked = { providerStatus: "offsale" as const, ...show };
+    expect(feedHash([marked])).toBe(feedHash([{ ...show, providerStatus: "offsale" }]));
   });
 });
 

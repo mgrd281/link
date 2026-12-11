@@ -1,6 +1,7 @@
 "use client";
 
 import type { Page } from "@linkyo/blocks";
+import { withoutStoredSources } from "@linkyo/blocks/feed-source";
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { cn } from "@linkyo/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -92,6 +93,10 @@ export function DraftPhone({
 }) {
   const rtl = page.profile.locale === "ar";
   const resolved = useMemo(() => resolveCreatorTheme(theme, { rtlScript: rtl }), [theme, rtl]);
+  // The review's "before" is the dashboard's working copy, unparsed: a stored `source` (only a merge may set one, and
+  // with it the offsale mark: ADR 0104) is dropped, as on the creator's page. From @linkyo/blocks/feed-source, the
+  // Poster's own small module, never the merge (@linkyo/blocks/event-feeds).
+  const shown = useMemo(() => ({ ...page, blocks: page.blocks.map(withoutStoredSources) }), [page]);
   const screen = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number | null>(null);
@@ -169,7 +174,7 @@ export function DraftPhone({
   const content = (
     // A grid, so the page fills the phone even while it is short (its own background, no gap below).
     <div inert aria-hidden className="grid min-h-full">
-      <PosterRenderer page={page} theme={resolved} preview />
+      <PosterRenderer page={shown} theme={resolved} preview />
     </div>
   );
 

@@ -146,10 +146,15 @@ copy).
 
 ### 8. What is shown
 
-- Only upcoming shows that are not cancelled or postponed, each as a ticket link; no sold-out claim from the provider:
-  `asItem`, the one way a feed's show reaches a page, sets every synced show "on sale", whatever the feed says (the
-  demo's sample shows too). Own dates keep their "few left" and "sold out".
+- Only upcoming shows that are not cancelled or postponed, each as a link to the provider's page; no stock claim from
+  the provider: `asItem`, the one way a feed's show reaches a page, sets every synced show "on sale", whatever the feed
+  says (the demo's sample shows too). Own dates keep their "few left" and "sold out".
   A text attribution under the list, "Termine von Ticketmaster" (`creator.events.feedSource`).
+  **Amended 2026-12-11** (decided by the build lead, carrying out the §13 follow-ups the owner asked for; see
+  "Follow-up: an offsale state"): a show the provider lists as `offsale` stays on the page with its link, but a neutral
+  arrow named "Mehr Infos" stands where the ticket badge stood. This reverses the literal wording of the `46ca385`
+  review fix ("each as a ticket link") only in that an offsale show loses the ticket symbol; it never adds a claim: the
+  page still says nothing about stock, a sale date or the provider's word, and the row's status stays "on sale".
 - Synced shows stop showing 14 days after the last successful read; a feed the provider no longer knows shows nothing.
 
 ### 9. Privacy
@@ -195,12 +200,16 @@ allowance is +1 KB over `3635fd7`**, the build lead's decision recorded in "The 
 - Two RPCs per creator page render (the second calls `public_page` again inside); acceptable at current scale.
 - A new pg_cron job, a new Vercel Cron entry, three new tables and a new skill (a fourth table, `event_feed_seen`, came
   with the new-show follow-up).
-- Follow-ups: the hourly schedule (OD-8), Eventim and Bandsintown (`feeds`), an `offsale` state, show pictures
-  through our optimizer, a "new show" trigger for mailings (always through the merged list). Done: the line in the team
-  console's customer screen, and a per-show time zone for the end rule (both below; the instant awaits the owner's
-  confirmation). **Done: the new-show signal (`event_feed_seen`) and the creator's mark; open: the mailing that reads
-  it** (its contract is in "Follow-up: new shows"; not from `event_feed_store` answering `true`, which a sweep, a moved
-  show or an empty read also makes true).
+- Follow-ups: the hourly schedule (OD-8), Eventim and Bandsintown (`feeds`), show pictures through our optimizer, a
+  "new show" trigger for mailings (always through the merged list). Done: the line in the team console's customer
+  screen, and a per-show time zone for the end rule (both below; the instant awaits the owner's confirmation). **Done:
+  the new-show signal (`event_feed_seen`) and the creator's mark; open: the mailing that reads it** (its contract is in
+  "Follow-up: new shows"; not from `event_feed_store` answering `true`, which a sweep, a moved show or an empty read
+  also makes true). **Done: an `offsale` state** (the page keeps the show and its link without the ticket promise; the
+  sheet names the provider's word, "rescheduled" too; see "Follow-up: an offsale state"); **open from it:** a sale's
+  start date on the page (`sales.public.startDateTime`, not read or stored), and what a rescheduled show does when the
+  creator's own entry still has the old date (today the own entry wins as a duplicate whenever the address matches; the
+  sheet says so, the page shows the own date).
 
 ## E7: the provider's terms (open)
 
@@ -226,7 +235,8 @@ learns availability only from `GET /api/event-feeds`.
   fallback to the artist's page for a show whose ticket address is on another host is covered there, not by the
   stand-in), config, quota, the job (fake time), the four routes, limits mirrored in SQL, the panel's states, the demo
   client, the stores. `ticketmaster-mock.test.ts` runs the client against the stand-in on an ephemeral port.
-- **pgTAP:** `event_feeds.test.sql`, 152 assertions (cases 1–14 and the drafts cases; `public_page` byte-equal);
+- **pgTAP:** `event_feeds.test.sql`, 156 assertions (cases 1–14 and the drafts cases; `public_page` byte-equal; four
+  for the provider's word on a stored show, "Follow-up: an offsale state");
   `feed_show_zones.test.sql`, 136 assertions (a synced show's end in SQL and the refresh that follows it, below);
   `event_feed_seen.test.sql`, 67 assertions (new shows, below).
 - **The stand-in** (`e2e/mocks/ticketmaster.handler.mjs`, started with the other mocks when `E2E_MOCKS=1`, port
@@ -249,8 +259,8 @@ learns availability only from `GET /api/event-feeds`.
   list; the job's 404 and 200; replaced shows reaching the row and the next visit; three failures (`error`); a gone
   artist; `tooSoon`; `tooMany` and a place freed by disconnect and save; a paused page; a show whose day has ended at
   its venue (Kiritimati) neither stored nor drawn beside one that has not (Pago Pago); a show the stand-in adds after
-  the connect marked "New" after "Update now" (case 10). Every assertion reads the test's own `event_feeds` row, never
-  the job's totals.
+  the connect marked "New" after "Update now" (case 10); an offsale and a rescheduled show (case 11). Every assertion
+  reads the test's own `event_feeds` row, never the job's totals.
 - **Stub e2e** (`stub-app.spec.ts`, a real-mode build without a key): merged dates with the attribution, a database
   without `public_event_feeds` still drawing own dates (the stub's `missing` can name one page:
   `"public_event_feeds@<username>"`), the Add sheet with a pasted artist link keeping today's undated row while the
@@ -285,7 +295,8 @@ The lane's review (spec and rules lenses) found these; each has a test.
 - **A suspended account calls no provider.** `event_feed_claim_one` answers `inactive` (the route's 403) before it
   looks for the feed, as `event_feed_connect` refuses with `linkyo:inactive` and the job skips paused pages.
 - **No inventory claims under a provider's name**, in the merge (`asItem`) and the demo's sample (see "What is
-  shown"), and the demo's connected list says its dates are made up (see "Demo").
+  shown"), and the demo's connected list says its dates are made up (see "Demo"). Still true after "Follow-up: an
+  offsale state", which only takes the ticket symbol off a show the provider lists as not on sale.
 - **The panel and the search, at 320 px and in Arabic.** Their grids are `grid-cols-1`, so a long artist name or
   message wraps instead of widening the sheet (WCAG 1.4.10); wrapped button rows keep 16 px between them, so a small
   button's touch target (8 px beyond it, above and below) never overlaps the next row's. `event-feeds-app.spec.ts`
@@ -696,3 +707,135 @@ no key, no flag, no new variable).
   `check-route-budgets.mjs` on a fresh demo build.
 - **Rollback:** the migration's header (the three functions as `20261207100000_event_feeds.sql` has them, then drop the
   table), and in the app `fresh` out of `FeedState` with what reads and shows it.
+
+## Follow-up: an offsale state (2026-12-11)
+
+A show Ticketmaster lists as `offsale` stays on the page and keeps its link, but no longer promises tickets: a neutral
+arrow named "Mehr Infos" ("Details", "التفاصيل") stands where the ticket badge stood. The page never says anything
+about stock, a sale date or the provider's word. The events sheet tells the creator what the provider said, for
+`rescheduled` too. Decided by the build lead, carrying out the §13 follow-ups the owner asked for; it ships switched off
+with the rest of the feature (E7 stays open: no key, no flag, no new variable).
+
+- **What Ticketmaster says.** An event's `dates.status.code` is one of the words the Discovery API's documentation
+  lists (`onsale`, `offsale`, `canceled`, `postponed`, `rescheduled`) without defining them, and the answer carries no
+  figure of what is left. `offsale` can mean that the public sale has not started, that it has ended (sold out, closed
+  before the show), or that tickets are sold elsewhere; Linkyo cannot tell which. Linkyo reads no other field for this
+  (not `sales.public`, not a price range).
+- **What Linkyo says.** Nothing in words on the page. It keeps the show (it is a real date, and before a sale starts it
+  is the one fans look for) and its link (the provider's page states the real situation), and drops only what would be
+  untrue in some of those cases: the ticket symbol and the word "Tickets" as the link's picture. In the sheet, in the
+  creator's language and with the provider's name in `<bdi>`: "Laut Ticketmaster beim letzten Abruf nicht im
+  Verkauf." and, only for a shown row whose show the page visitors get shows now, "Deine Seite verlinkt die Show,
+  verspricht aber keine Tickets."; for a rescheduled show "Laut Ticketmaster verlegt; das Datum hier ist das neue." or,
+  for a duplicate whose own entry (matched by its ticket address) has another day, "Laut Ticketmaster auf dieses Datum
+  verlegt; dein eigener Eintrag nennt noch den 3. Dezember." (the day with its month written out: it closes the
+  sentence, and most short German months end in a full stop, which would end it in "3. Dez..").
+- **Options weighed.**
+  - Keep the ticket badge on every synced show (the `46ca385` wording): it promises tickets the provider says are not
+    on sale. Rejected.
+  - Leave an offsale show out: loses a real date, most often one whose sale is about to start. Rejected.
+  - Mark it "sold out" or "not on sale" on the page: a stock or sale claim under the provider's name, wrong for a sale
+    that has not started. Rejected (the "No inventory claims" review fix stands).
+  - Show the sale's start ("Vorverkauf ab …") from `sales.public.startDateTime`: a timing claim from data Linkyo neither
+    reads nor stores, which moves; left open as a follow-up.
+  - Chosen: keep show and link, take only the promise away. `rescheduled` changes nothing on the page: the date the
+    provider lists is the new one.
+- **Data.** `FeedShow` (`@linkyo/blocks/event-feeds`) has `providerStatus?: "offsale" | "rescheduled"`, set by the
+  Ticketmaster client only for those two codes, read in any letter case (cancelled and postponed are left out as
+  before, in any case too); `status` stays `"onsale"` for every stored show. `feedShowSchema` keeps the two words and
+  drops any other value (`.optional().catch(undefined)`), keeping the show; `rows.ts` and the live client's `asShow`
+  keep the key; the demo's sample never has it (`sample.test.ts`). **No migration:** `event_feeds.items` is `jsonb`, no
+  SQL function reads or rebuilds a show's keys (`event_feed_store`, `public_event_feeds`, the sweep and `event_feed_seen`
+  pass or read `id` and `date` only), and pgTAP pins that a show with the word is stored, handed to visitors and kept by
+  the sweep unchanged.
+- **The hash.** `feedHash` reads `providerStatus` last and only when present, so every show without it hashes byte for
+  byte as before (`ticketmaster.test.ts` writes the old key order out): deploying makes no stored feed look changed. A
+  feed whose shows carry a word hashes differently at its next read, is stored once, and its pages are refreshed; until
+  that read its page shows the ticket badge as before.
+- **The mark.** `asItem` adds `offsale: true` to a synced item's `source` (type `MergedSource`; nothing else, the word
+  itself never reaches a page) only for an offsale show. `promisesTickets(item)` (`@linkyo/blocks/feed-source`, a
+  subpath of a few lines with type-only imports, re-exported by `@linkyo/blocks/event-feeds`): false for a sold-out
+  row and for a row whose `source.offsale` is true. The Poster's `EventRow` asks it; a row that promises
+  no tickets and is not sold out keeps `EventLink` with its address and its press feedback, and draws the arrow
+  (`ArrowUpRight`, mirrored in Arabic by the icon registry) in a `border-creator-line-strong` circle, `text-creator-fg`,
+  named `creator.events.details`. Gallery, Stage and Mosaic draw only the `/directions` sample pages (never a merged
+  feed) and carry a pointer to `promisesTickets`.
+- **Forging.** `offsale` is no key of `eventItemSchema`, so any parse of a stored page drops it, and
+  `withoutStoredSources` drops a stored `source` whole before every merge (public pages parse, then strip, then merge;
+  the dashboard's preview strips and merges when the page names a feed). The four places that draw a stored page
+  without that path: the team's full-screen preview and `StaticPhone` (a member's local draft or a prepared page) and
+  the AI review's phone (the working copy as "before") now drop stored sources (`withoutStoredSources`, from
+  `@linkyo/blocks/feed-source` like the Poster's `promisesTickets`, never from the merge); the sign-up's draft thumbnail builds its page from pasted links
+  (`buildTryPage`), which never makes an events item with a `source`, so it only says so in a comment. What a forged
+  mark could still do, on its owner's own screen only (an unparsed working copy whose page names no feed): take a
+  ticket badge away. It can never add a claim. `providerStatus` itself is written only by the server (`event_feeds`
+  has no client writes) from the provider's answer.
+- **The sheet.** `FeedRows` takes the feed's `provider` and `onPage`: the ids `shownOnPage` (`feed-panel.tsx`) finds
+  shown on the page visitors get now. That page is `livePage` (`live-page.ts`), which `FeedPanelLazy` reads in the
+  sheet's chunk and hands down: publishing's own `shownPage(doc, site.release)` (the published copy while manual
+  publishing is on, with a block switched off since hidden as ADR 0098's "hide wins" has it, else the saved page; the
+  rule itself, not a copy, since `release.ts` is on the first load already and the sheet's chunk reaches it), without
+  the blocks the team hid (`hide_block`, as `public_page()` drops them, so the next block naming the feed holds it),
+  and offline while the page is paused, the team took it off the web (`unpublish`, `suspend`) or the team's answer
+  (`useMyModeration`, asked only in the creator's own editor once the block names an artist) is not in: unknown counts
+  as hidden. `shownOnPage` answers none while offline or the feed is gone, never read or stale, none when the live
+  copy of the block is missing, does not name the feed or does not hold it (`feedHolder`), else what that copy's merge
+  shows. So an unsaved switch, an unpublished change, a paused page or a decision of the team never makes the sheet
+  say "your page links to it". A hidden or
+  duplicate row says only the provider's word. Each note (`text-small font-regular text-fg-secondary`, id `<row>-note`)
+  joins the new-show mark in the switch's `aria-describedby`; the switch's name stays day, place and "auf deiner Seite
+  zeigen" (WCAG 2.5.3); a duplicate has no switch. The own entry's day comes from `FeedView.ownDates` (the merge's
+  address match, set only when no own show with that address is on the synced show's day). Keys `offsaleRow`,
+  `offsaleOnPage`, `rescheduledRow`, `rescheduledOwnDate` after `duplicateNote` in `FEED_KEYS` and in all three
+  catalogues; no plurals (the Arabic count stays 16).
+- **Words in the browser.** `creator.events.details` reaches every group that draws a merged Poster in the browser
+  (`app`, `admin`, `design`, `directions`: `/app/preview`, the editor's phone, the team's screens); creator pages draw
+  rows on the server, and the `creator`, `site` and `auth` groups never carry it (`client-messages.test.ts`), which is
+  right because no row there has the mark.
+- **Privacy and terms.** The Datenschutz's list of a stored show's parts adds "Status der Veranstaltung"
+  (`texts.test.ts` maps `providerStatus` to it). The AGB's § 3 sentence ("zeigen wir sie so, wie der Dienst sie
+  liefert") stays: the page now follows the provider's listing more closely than before, and the sentence's
+  disclaimer is unchanged (the lawyer's review marker stays). The export of a real account lists connected artists
+  without their shows (as before), so there is nothing to add; the demo's sample has no word to export.
+- **Known limits.** Linkyo reads the word at each read (the job every 6 hours, "Jetzt aktualisieren"), so a sale that
+  starts between two reads still shows the arrow until the next one. A rescheduled show whose own entry keeps the old
+  date stays a duplicate when the ticket address matches, and the page shows the own (old) date; the sheet says so.
+  A rescheduled show matched only by day and city (another address) is not a duplicate once its day moves, so both
+  dates show. A failed read of the team's decisions counts as nothing decided (`useMyModeration`, as everywhere in the
+  dashboard), so after such a failure a block the team hid could still be called linked; the team's decision applies
+  to what visitors get either way. A decision taken while the sheet is open is read at the sheet's next opening.
+- **Tests.** `ticketmaster.test.ts` (the fixture's `offsale` and `rescheduled` keep their word; letter case; codes that
+  pass nothing; the hash identity and change), `ticketmaster-mock.test.ts` (the stand-in's artist `f`, the one no other
+  case there uses: on sale, offsale, rescheduled, cancelled), `packages/blocks` (`asItem` marks only an offsale show and
+  stays idempotent, `promisesTickets`, a parse and `withoutStoredSources` dropping a stored mark, `ownDates`; the schema
+  keeping the two words and dropping others), `rows.test.ts`, `client.test.ts`, `feed-rows.test.tsx` (each note by kind
+  and page, the description order with the new-show mark, the name unchanged, en and ar), `feed-panel.test.ts`
+  (`shownOnPage`; `livePage` against publishing's `shownPage` for working and published pairs, hide wins, a block the
+  team hid, a page taken off the web, an answer not in yet), `public-page.test.ts` (the mark through `toPublicPage`'s
+  whole path, on the offsale show alone, and a stored mark dropped), `poster/events.test.tsx` (the link kept, the arrow named in en, de and ar and mirrored, no
+  "Tickets", nothing about stock, other rows byte for byte as before), `sample.test.ts`, `client-messages.test.ts`,
+  `legal/texts.test.ts`, `feed-messages.test.ts` (the new keys in every language); pgTAP 4 in `event_feeds.test.sql`;
+  e2e (written; the lead runs it): `event-feeds-real.spec.ts` case 11 (the stand-in lists one show on sale, one offsale,
+  one rescheduled; connect and save; the row keeps the words; the German creator page and `/de/app/preview` keep the
+  offsale show as a link with "Mehr Infos" and no "Tickets", the others "Tickets", nothing about stock, no
+  `MISSING_MESSAGE`; the sheet's notes in de and ar at 320 and 1440 px as the switches' descriptions, names unchanged,
+  nothing past the window's edges, axe; an Arabic page with "التفاصيل" mirrored; axe on the pages; screenshots
+  `offsale-sheet-{de,ar}-{320,1440}.png` and `offsale-page-{de,ar}-{320,1440}.png` with `TM_SHOTS`).
+- **Budgets.** Nothing was added to a module the dashboard loads first. The merged types and `ownDates` are in
+  `@linkyo/blocks/event-feeds` (lazy). `promisesTickets` and `withoutStoredSources` moved to `@linkyo/blocks/feed-source`
+  (a few lines, type-only imports): the Poster (`poster/events.tsx`), `DraftPhone` and the team's two preview screens
+  import that, so no Poster carries the merge. The Poster is drawn in the browser in a lazy chunk on `/app` (the
+  editor's preview), statically in the first load of `/[locale]/app/preview` (`OwnPageScreen`), `/[locale]/app/build`
+  and `/[locale]/app/proposals/[id]` (`DraftPhone`), and in the lazy Poster chunks of the website's try-phone (idle
+  preloaded on the home page), sign-up's draft thumbnail and the `/directions` preview pane: each of these gains only
+  `feed-source` and the arrow's icon, never `event-feeds` (a static import walk from those routes no longer reaches it;
+  `/[locale]/app` reaches neither). `feedShowSchema`'s one line is in `schema.ts` (not on `/app`'s first load); the
+  notes and `shownOnPage` are in the feed panel's chunk; `livePage` (`live-page.ts`) and the team's decisions
+  (`moderation-state.ts`, not on `/app`'s first load; its own imports are) are in the sheet's chunk; the live client's
+  check in its own. The `app` group's words grow by the five new keys in the page's language (HTML, not JavaScript).
+  Creator pages draw the Poster on the server (+0 B of page code). First-load bytes: _to be measured by the lead with
+  `check-route-budgets.mjs` on a fresh demo build (`/[locale]/app` against the +1 KB allowance, `/u` and
+  `/[locale]/p/[slug]`), and `/[locale]/app/preview`, `/[locale]/app/build` and `/[locale]/app/proposals/[id]` read from
+  `route-bundle-stats.json` (no budget, but the Poster is in their first load)._
+- **Rollback:** take `providerStatus` out of `ordered()` and `normalizeShow` (stored shows keep the key harmlessly until
+  their next read; their hash changes once), and the arrow out of `EventRow`.

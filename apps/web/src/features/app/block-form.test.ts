@@ -11,8 +11,9 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push: () => undefined }), usePathname: () => "/" }));
-// The form reads the page it is edited on and the kind of page; neither matters to the words below.
-vi.mock("./site-context", () => ({ useSite: () => ({ doc: { blocks: [] }, site: {} }) }));
+// The form reads the page it is edited on and the kind of page; neither matters to the words below. The events form's
+// tour-dates panel also reads the page visitors get (its profile, the release: `livePage`).
+vi.mock("./site-context", () => ({ useSite: () => ({ doc: { profile: {}, blocks: [] }, site: {} }) }));
 
 import { BlockForm } from "./block-form";
 import { canCopyShow, pastShowsRemoval, showDateHint, withShowCopy } from "./shows";

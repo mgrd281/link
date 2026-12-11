@@ -1,5 +1,6 @@
 "use client";
 
+import { withoutStoredSources } from "@linkyo/blocks/feed-source";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Button, Icon } from "@linkyo/ui";
 import { ArrowLeft } from "lucide-react";
@@ -13,7 +14,12 @@ import { usePublished } from "./data";
 import { useAdmin } from "./session";
 import { LOCALES } from "./types";
 
-/** A prepared page full screen, exactly as the creator will see it, with a way back to the editor. */
+/**
+ * A prepared page full screen, exactly as the creator will see it, with a way back to the editor. A team member's
+ * draft comes from this browser's storage unparsed, so a stored `source` (only a merge may set one, and with it the
+ * offsale mark: ADR 0104) is dropped first, as on the creator's page (@linkyo/blocks/feed-source, which the Poster
+ * brings anyway, never the merge).
+ */
 export function TeamPreviewScreen({ slug, lang }: { slug: string; lang: string | undefined }) {
   const t = useTranslations("admin.preview");
   const uiLocale = useLocale();
@@ -28,7 +34,7 @@ export function TeamPreviewScreen({ slug, lang }: { slug: string; lang: string |
   return (
     <>
       {page && theme ? (
-        <PosterRenderer page={{ ...page, profile: { ...page.profile, verified } }} theme={theme} preview />
+        <PosterRenderer page={{ ...page, profile: { ...page.profile, verified }, blocks: page.blocks.map(withoutStoredSources) }} theme={theme} preview />
       ) : (
         <p className="p-8 text-body text-fg-secondary">{published.status === "loading" ? t("loading") : t("missing")}</p>
       )}

@@ -141,7 +141,7 @@ function tourdaten(): LegalBlock[] {
         "An Ticketmaster gehen dabei nur der Suchbegriff oder die Kennung des Künstlers und unser Zugangsschlüssel, keine E-Mail-Adresse, keine IP-Adresse des Creators und nichts über Besucher.",
     ),
     p(
-      "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers) und die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link). " +
+      "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers) und die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link, Status der Veranstaltung). " +
         "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin. " +
         "Außerdem merken wir uns für jeden verbundenen Künstler, welche Termine wir schon abgerufen haben und wann zum ersten Mal (Kennung und Datum des Termins, Zeitpunkt des ersten Abrufs), damit der Creator neue Termine erkennt; auch das löschen wir spätestens zwei Tage nach dem Termin. " +
         "Trennt der Creator die Verbindung, löschen wir sie nach 7 Tagen; mit dem Konto sofort. " +

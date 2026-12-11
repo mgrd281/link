@@ -1,4 +1,5 @@
 import type { Block, Page } from "@linkyo/blocks";
+import { promisesTickets } from "@linkyo/blocks/feed-source";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
@@ -385,6 +386,43 @@ describe("tour dates from a connected artist", () => {
     const twice = toPublicPage(answer([tour("tour", []), tour("copy", [own("2026-12-02", "Bern")])]), NOW, parseFeeds(feedsAnswer()));
     expect(cities(eventsOf(twice))).toEqual(["Wien", "Linz"]);
     expect(cities(eventsOf(twice, "copy"))).toEqual(["Bern"]);
+  });
+
+  it("hands the Poster an offsale show's mark through the whole visitor path, and only the merge sets it", () => {
+    // public_event_feeds() as stored: one show the provider lists as not on sale, one as rescheduled, one plain.
+    const feeds = parseFeeds([
+      {
+        ...feedsAnswer()[0],
+        items: [{ ...synced("e1", "2026-11-30", "Wien"), providerStatus: "offsale" }, { ...synced("e2", "2026-12-05", "Linz"), providerStatus: "rescheduled" }, synced("e3", "2026-12-07", "Graz")],
+      },
+    ]);
+    const found = toPublicPage(answer([tour("tour", [own("2026-12-01", "Bern")])]), NOW, feeds);
+    const items = eventsOf(found)?.items ?? [];
+    expect(items.map((item) => item.city)).toEqual(["Wien", "Bern", "Linz", "Graz"]);
+    // parseFeeds → withFeeds → filterPublic → withoutThirdParties keep the mark on the offsale show alone.
+    expect(items.map((item) => item.source)).toStrictEqual([
+      { provider: "ticketmaster", id: "e1", offsale: true },
+      undefined,
+      { provider: "ticketmaster", id: "e2" },
+      { provider: "ticketmaster", id: "e3" },
+    ]);
+    expect(items.map((item) => promisesTickets(item))).toEqual([false, true, true, true]);
+    // Every synced row stays on sale with its link; the provider's word itself never reaches the page.
+    expect(items.every((item) => item.status === "onsale")).toBe(true);
+    expect(items[0]?.url).toBe("https://www.ticketmaster.de/event/e1");
+    expect(JSON.stringify(found)).not.toMatch(/providerStatus|rescheduled|:"offsale"/);
+  });
+
+  it("drops a stored offsale mark with the rest of a stored `source`", () => {
+    // As a stored page could carry it (a type only: the schema has no such key).
+    const forged = own("2026-12-03", "Salzburg", { source: { provider: "ticketmaster", id: "forged", offsale: true } as Show["source"] });
+    for (const block of [tour("tour", [forged], null), tour("tour", [forged])]) {
+      const found = toPublicPage(answer([block]), NOW, parseFeeds(feedsAnswer()));
+      const shown = eventsOf(found)?.items.find((item) => item.city === "Salzburg");
+      expect(shown).toStrictEqual(own("2026-12-03", "Salzburg"));
+      expect(shown && promisesTickets(shown)).toBe(true);
+      expect(JSON.stringify(found)).not.toMatch(/forged|offsale/);
+    }
   });
 
   it("drops a stored `source`: only the merge marks a show as synced", () => {

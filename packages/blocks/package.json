@@ -10,6 +10,7 @@
     "./detect": "./src/detect.ts",
     "./event-feeds": "./src/event-feeds.ts",
     "./events": "./src/events.ts",
+    "./feed-source": "./src/feed-source.ts",
     "./kinds": "./src/kinds.ts",
     "./media-kit": "./src/media-kit.ts",
     "./project": "./src/project.ts",

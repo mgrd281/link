@@ -190,7 +190,10 @@ export const eventItemSchema = z.object({
   name: z.string().max(120).optional(),
   /** Doors/start, local time "HH:MM". */
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
-  /** Where a merged-in show came from (provider and its show id, ADR 0104). Public pages strip it from stored items. */
+  /**
+   * Where a merged-in show came from (provider and its show id, ADR 0104). Public pages strip it from stored items. The
+   * merge may add `offsale: true` (MergedSource in ./event-feeds); it is no key here, so a parse drops it.
+   */
   source: z.object({ provider: z.enum(EVENT_FEED_PROVIDERS), id: z.string().regex(EVENT_FEED_ID) }).optional(),
 });
 
@@ -205,6 +208,11 @@ export const feedShowSchema = eventItemSchema.omit({ image: true, source: true }
   timezone: z.string().regex(/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/).max(64).optional(),
   /** ISO 3166-1 alpha-2. */
   country: z.string().regex(/^[A-Z]{2}$/).optional(),
+  /**
+   * The provider's word for a show it still lists, when Linkyo passes it on (FeedShow.providerStatus, ADR 0104,
+   * follow-up "An offsale state"); any other value is dropped and the show kept.
+   */
+  providerStatus: z.enum(["offsale", "rescheduled"]).optional().catch(undefined),
 });
 
 export const blockSchema = z.discriminatedUnion("type", [

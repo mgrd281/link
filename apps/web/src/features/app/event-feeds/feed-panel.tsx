@@ -17,6 +17,7 @@ import { feedLabel, feedText, type FeedKey, type FeedValues } from "./feed-messa
 import type { FeedPanelProps } from "./feed-panel-lazy";
 import { FeedRows } from "./feed-rows";
 import { FeedSearch, refusalOf, type Refusal } from "./feed-search";
+import type { LivePage } from "./live-page";
 import { oneAtATime } from "./one-at-a-time";
 import { PanelSkeleton } from "./panel-skeleton";
 
@@ -59,6 +60,22 @@ export const syncedCount = (view: FeedView): number => view.shown.length + view.
  */
 export const freshOnPage = (state: Pick<FeedState, "fresh">, view: FeedView, holds: boolean): FeedShow[] =>
   holds ? view.shown.filter((show) => state.fresh.includes(show.id)) : [];
+
+/**
+ * The synced shows the page visitors get shows now (ADR 0104, follow-up "An offsale state"): none while no visitor
+ * gets the page (`live.offline`: paused, taken off the web by the team, or the team's answer not in yet), while the
+ * feed is gone, never read or stale (the page then shows only own dates), or when the live page's copy of this block
+ * is missing (the team hid it), does not name the feed or does not hold it (`feedHolder`); else those the live block's
+ * merge shows. `live` is `livePage` (./live-page: publishing's own `shownPage` and the team's decisions). A row says
+ * "your page links to it without promising tickets" only for one of these, so an unsaved or unpublished change, a
+ * paused page or a decision of the team never makes the sheet claim what visitors do not see.
+ */
+export function shownOnPage(live: LivePage, block: Events, state: FeedState, note: FeedNote, now: Date): ReadonlySet<string> {
+  if (live.offline || note?.key === "gone" || note?.key === "failed" || note?.key === "stale") return new Set();
+  const saved = live.blocks.find((candidate): candidate is Events => candidate.type === "events" && candidate.id === block.id);
+  if (saved?.feed === undefined || feedHolder(live.blocks, saved.feed, now) !== saved.id) return new Set();
+  return new Set(feedView(saved, state, now).shown.map((show) => show.id));
+}
 
 /** The one note a connected artist shows, the most important first (spec §3.2), or null. */
 export type FeedNote = { key: "gone" | "failed" | "emptyFeed" } | { key: "stale" | "error"; date: Date } | { key: "capped"; total: number; max: number } | null;
@@ -165,7 +182,7 @@ function usePrepareSource(wanted: boolean, loadFeedClient: () => Promise<FeedCli
   };
 }
 
-export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, loadFeedClient }: FeedPanelProps) {
+export default function FeedPanel({ block, onChange, hint, blocks, at, live, feeds, loadFeedClient }: FeedPanelProps) {
   const t = useTranslations("app.feeds");
   const format = useFormatter();
   const prepared = usePrepareSource(feeds === null, loadFeedClient);
@@ -419,6 +436,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
       const synced = state.syncedAt === null ? null : new Date(state.syncedAt);
       const shown = feedNote(state, view, now);
       const gone = shown?.key === "gone";
+      const onPage = shownOnPage(live, block, state, shown, now);
       body = (
         <div className="grid grid-cols-1 gap-4">
           <div className="grid gap-1">
@@ -458,7 +476,13 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
               <h3 ref={syncedRef} tabIndex={-1} className="text-small font-semibold text-fg-secondary outline-none">
                 {words("syncedTitle")}
               </h3>
-              <FeedRows view={view} fresh={new Set(fresh.map((show) => show.id))} onToggle={(id, hide) => toggle(state, id, hide)} />
+              <FeedRows
+                view={view}
+                provider={state.provider}
+                onPage={onPage}
+                fresh={new Set(fresh.map((show) => show.id))}
+                onToggle={(id, hide) => toggle(state, id, hide)}
+              />
               {/* The demo's sample artists are made up: the panel says their dates come from no provider, though the
                   preview names one under them as it would under real dates (ADR 0104, Demo). */}
               <p className="text-small font-regular text-fg-secondary">{words(source.sample ? "sampleDates" : "syncedNote")}</p>

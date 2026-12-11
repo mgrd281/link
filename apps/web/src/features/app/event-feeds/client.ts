@@ -56,6 +56,8 @@ function asShow(raw: unknown): FeedShow | null {
   const name = optional(raw.name);
   const timezone = optional(raw.timezone);
   const country = optional(raw.country);
+  // The provider's word, only as one of the two Linkyo passes on (FeedShow.providerStatus); anything else is dropped.
+  const providerStatus = raw.providerStatus === "offsale" || raw.providerStatus === "rescheduled" ? raw.providerStatus : undefined;
   return {
     id,
     date,
@@ -67,6 +69,7 @@ function asShow(raw: unknown): FeedShow | null {
     ...(name !== undefined ? { name } : {}),
     ...(timezone !== undefined ? { timezone } : {}),
     ...(country !== undefined ? { country } : {}),
+    ...(providerStatus !== undefined ? { providerStatus } : {}),
   };
 }
 

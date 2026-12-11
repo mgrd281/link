@@ -139,6 +139,17 @@ describe("client messages per route group (E-03)", () => {
     }
   });
 
+  it("gives the offsale row's arrow its name wherever the browser draws a merged Poster (ADR 0104, follow-up \"An offsale state\")", () => {
+    for (const locale of ["de", "en", "ar"] as const) {
+      const catalogue = CATALOGUES[locale];
+      // The dashboard's preview and Home (/app/preview, the editor), the team area's screens and the design playground draw it in the browser.
+      for (const group of ["app", "admin", "design", "directions"] as const) expect(has(clientMessages(catalogue, group), "creator.events.details"), `${group} in ${locale}`).toBe(true);
+      // Creator pages draw rows on the server; the sign-up draft and the website's phones never carry a synced show.
+      for (const group of ["creator", "site", "auth"] as const) expect(has(clientMessages(catalogue, group), "creator.events.details"), `${group} in ${locale}`).toBe(false);
+    }
+    expect([de.creator.events.details, en.creator.events.details, ar.creator.events.details]).toEqual(["Mehr Infos", "Details", "التفاصيل"]);
+  });
+
   it("keeps the release words server-only on creator pages and the website (ADR 0099)", () => {
     // cards.tsx draws a release's countdown on the server; the site's client renderers (the playground's phone, the
     // sign-up draft) build blocks from pasted links, which never carry a date.
