@@ -36,9 +36,16 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 /** No axe violation (WCAG 2.2 AA) on the screen as it stands. */
 async function expectAccessible(page: Page): Promise<void> {
-  // Measured mid-fade, a sheet's text reads as too faint: wait for every finite animation to end first.
+  // Measured mid-fade, a sheet's text reads as too faint: wait for the open dialogs' own animations to end first
+  // (only theirs: a page may run a long animation of its own).
   await expect
-    .poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity).length))
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
+          .flatMap((dialog) => dialog.getAnimations({ subtree: true }))
+          .filter((animation) => animation.playState === "running").length,
+      ),
+    )
     .toBe(0);
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
