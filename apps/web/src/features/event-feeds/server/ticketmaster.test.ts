@@ -200,6 +200,51 @@ describe("shows", () => {
     expect(normalizeShows("not a list", "Nachtfalter", NOW)).toEqual([]);
   });
 
+  describe("the venue's time zone (ADR 0104: a show leaves when its day has ended there)", () => {
+    const event = (id: string, localDate: string, timezone?: unknown) => ({
+      id,
+      name: "Nachtfalter",
+      url: `https://www.ticketmaster.de/event/nachtfalter-tickets/${id}`,
+      dates: { start: { localDate }, ...(timezone === undefined ? {} : { timezone }), status: { code: "onsale" } },
+      _embedded: { venues: [{ name: "Lagunenbühne", city: { name: "Ort" }, country: { countryCode: "DE" } }] },
+    });
+    const ids = (events: unknown[], at: Date) => normalizeShows(events, "Nachtfalter", new Date(at), null).map((show) => show.id);
+
+    it("drops a show in Kiritimati (UTC+14) at 10:00 UTC on its day, and one in UTC−12 only 36 hours after its date", () => {
+      const events = [event("Z7Kiri001", "2027-03-01", "Pacific/Kiritimati"), event("Z7Gmt1201", "2027-03-01", "Etc/GMT+12")];
+      expect(ids(events, new Date("2027-03-01T09:59:59.999Z"))).toEqual(["Z7Kiri001", "Z7Gmt1201"]);
+      expect(ids(events, new Date("2027-03-01T10:00:00.000Z"))).toEqual(["Z7Gmt1201"]);
+      expect(ids(events, new Date("2027-03-02T11:59:59.999Z"))).toEqual(["Z7Gmt1201"]);
+      expect(ids(events, new Date("2027-03-02T12:00:00.000Z"))).toEqual([]);
+    });
+
+    it("stores only a zone the end rule trusts, and keeps the show without it (36 hours)", () => {
+      const events = [
+        event("Z7Mars001", "2027-03-01", "Mars/Olympus_Mons"),
+        event("Z7Pst0001", "2027-03-01", "PST"),
+        event("Z7Num0001", "2027-03-01", 14),
+        event("Z7Berl001", "2027-03-01", "Europe/Berlin"),
+      ];
+      const shows = normalizeShows(events, "Nachtfalter", new Date("2027-03-01T12:00:00Z"), null);
+      expect(shows.map((show) => [show.id, show.timezone ?? null])).toEqual([
+        ["Z7Mars001", null],
+        ["Z7Pst0001", null],
+        ["Z7Num0001", null],
+        ["Z7Berl001", "Europe/Berlin"],
+      ]);
+      for (const show of shows.slice(0, 3)) expect(show).not.toHaveProperty("timezone");
+      // At 23:00 UTC Berlin's 1 March is over; the three without a zone stay until 12:00 UTC on the 2nd.
+      expect(ids(events, new Date("2027-03-01T23:00:00Z"))).toEqual(["Z7Mars001", "Z7Pst0001", "Z7Num0001"]);
+    });
+
+    it("changes the feed's hash when a show leaves, so the cache and its pages are refreshed", () => {
+      const events = [event("Z7Kiri001", "2027-03-01", "Pacific/Kiritimati"), event("Z7Berl001", "2027-03-02", "Europe/Berlin")];
+      const before = feedHash(normalizeShows(events, "Nachtfalter", new Date("2027-03-01T09:00:00Z"), null));
+      const after = feedHash(normalizeShows(events, "Nachtfalter", new Date("2027-03-01T11:00:00Z"), null));
+      expect(after).not.toBe(before);
+    });
+  });
+
   it("keeps the first 100 of 120 shows in date order, with the provider's total of 120", async () => {
     const events = Array.from({ length: 120 }, (_, index) => {
       const day = new Date(Date.UTC(2027, 3, 1) + (119 - index) * 86_400_000).toISOString().slice(0, 10);

@@ -410,6 +410,32 @@ describe("tour dates from a connected artist", () => {
     expect(cities(eventsOf(toPublicPage(answer([tour("tour", [own("2026-12-01", "Graz")])]), NOW)))).toEqual(["Graz"]);
   });
 
+  it("leaves out a synced show whose day has ended at its venue, and keeps an own show on that day by the 36 hours", () => {
+    // NOW is 12:00 UTC on 22 November: that day ended in Kiritimati (UTC+14) at 10:00 UTC, in New York it runs until
+    // 05:00 UTC on the 23rd. The creator's own show in Kiritimati that day has no zone and stays until 12:00 UTC.
+    const feeds = parseFeeds([
+      {
+        provider: "ticketmaster",
+        id: FEED.id,
+        items: [
+          { ...synced("k1", "2026-11-22", "Kiritimati"), timezone: "Pacific/Kiritimati", country: "KI" },
+          { ...synced("n1", "2026-11-22", "New York"), timezone: "America/New_York", country: "US" },
+        ],
+        total: 2,
+        syncedAt: "2026-11-22T06:00:00+00:00",
+      },
+    ]);
+    expect(feeds[0]?.items.map((show) => show.timezone)).toEqual(["Pacific/Kiritimati", "America/New_York"]);
+    const syncedOnly = toPublicPage(answer([tour("tour", [])]), NOW, feeds);
+    expect(cities(eventsOf(syncedOnly))).toEqual(["New York"]);
+    expect(JSON.stringify(syncedOnly)).not.toMatch(/Kiritimati|"timezone"/);
+    const withOwn = toPublicPage(answer([tour("tour", [own("2026-11-22", "Kiritimati")])]), NOW, feeds);
+    expect(eventsOf(withOwn)?.items.map((item) => [item.city, item.source?.id ?? null])).toEqual([
+      ["Kiritimati", null],
+      ["New York", "n1"],
+    ]);
+  });
+
   it("never merges a paused page: name and photo only, no synced show", () => {
     const found = toPublicPage(answer([tour("tour", [own("2026-12-01", "Graz")])], { paused: true }), NOW, parseFeeds(feedsAnswer()));
     expect(found?.paused).toBe(true);

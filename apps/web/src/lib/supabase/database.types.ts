@@ -1945,6 +1945,11 @@ export type Database = {
         }[];
       };
       event_feeds_sweep: { Args: Record<PropertyKey, never>; Returns: number };
+      feed_show_end: { Args: { day: string; zone: string }; Returns: string };
+      feeds_turn_between: {
+        Args: { account: string; page: Json; since: string; until: string };
+        Returns: boolean;
+      };
       form_suspect: { Args: { form: string; ip_hash: string; recipient: string }; Returns: boolean };
       grant_referral_rewards: { Args: { inviter: string }; Returns: undefined };
       has_permission: { Args: { wanted: string }; Returns: boolean };

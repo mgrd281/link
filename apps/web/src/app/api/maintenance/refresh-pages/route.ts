@@ -24,16 +24,20 @@ const noStore = { "Cache-Control": "no-store" };
 
 /**
  * The daily refresh (ADR 0097, past events). Vercel Cron calls it with GET at 12:01 UTC, right after
- * every show of the previous day has ended everywhere on Earth; POST is for manual runs. Only a caller
- * with MAINTENANCE_SECRET or CRON_SECRET gets past `maintenanceAllowed`; anyone else gets a 404.
+ * every show of the previous day has ended everywhere on Earth, and at 23:05 UTC, right after midnight
+ * in Berlin (ADR 0099); POST is for manual runs. Only a caller with MAINTENANCE_SECRET or CRON_SECRET
+ * gets past `maintenanceAllowed`; anyone else gets a 404.
  *
  * A cached creator page is served once more after it went stale, however late that visit comes. So
  * the route drops the cached copy of
  *  1. every fictional page (rolled dates, ended shows), and
- *  2. with real accounts, `/u/<name>` of every page whose show ended, or whose block schedule
- *     started or ended, in the last 26 hours (`pages_due_refresh`, read 1000 names at a time after the
- *     last name of the page before). One path per name: the page is what draws shows and scheduled
- *     blocks; its link preview reads no blocks, and its kit and project pages draw no shows.
+ *  2. with real accounts, `/u/<name>` of every page whose show ended (typed: 36 h after its date's UTC
+ *     midnight, ADR 0097; synced from a ticket provider: at the end of its day at the venue, ADR 0104),
+ *     or whose block schedule started or ended, or whose release's day turned, in the last 26 hours
+ *     (`pages_due_refresh`, read 1000 names at a time after the last name of the page before). One path
+ *     per name: the page is what draws shows and scheduled blocks; its link preview reads no blocks, and
+ *     its kit and project pages draw no shows. The window is longer than the longest gap between two
+ *     runs, so every end is in the window of the first run after it.
  * Dropping a copy twice is the same as once, so overlapping windows and repeated calls are harmless.
  * Names are not logged. While the hosted database lacks `pages_due_refresh`, the creator part is
  * skipped with a 200, so the daily job does not alarm.

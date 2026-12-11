@@ -72,8 +72,9 @@ copy).
 ### 2. One merge, at render
 
 - `withEventFeeds` merges own and synced shows: date order (own first on a tie), the own show wins on a duplicate (same
-  day and city), hidden ones out (`feed.hidden`), ended ones out by ADR 0097's rule, at most `MAX_EVENT_DATES` (100),
-  and a feed shown only by the first block that names it (`feedHolder`; a later block says `shownAbove`).
+  day and city), hidden ones out (`feed.hidden`), ended ones out (own shows by ADR 0097's rule; synced ones at the end
+  of their day at the venue, `feedShowEnded`, see "Follow-up: a show's own time zone"), at most `MAX_EVENT_DATES`
+  (100), and a feed shown only by the first block that names it (`feedHolder`; a later block says `shownAbove`).
 - `public_event_feeds` reads `public_page()`, so every rule of who and what is public applies unchanged (the published
   copy under manual publishing included), and adds the pause check `public_page()` leaves to the app. It hands out no
   `gone` feed and none whose last success is older than `stale_days` (the app passes `FEED_STALE_DAYS` = 14; SQL clamps
@@ -98,7 +99,8 @@ copy).
 
 - `features/event-feeds/server/provider.ts` (server only) and `ticketmaster.ts`. The client sends only the search term
   or the artist id, normalises shows (no cancelled or postponed show, no ticket address on a foreign host unless the
-  artist's own page can stand in, the venue's zone kept for ADR 0097's follow-up), and hashes them.
+  artist's own page can stand in, no show that has ended at its venue, the venue's zone kept only when the end rule
+  trusts it: `venueZone`), and hashes them.
 - `readShows` (in `provider.ts`) is how the job and "update now" read: `shows`, and when that lists none at all, the
   artist lookup, since the Discovery API answers a removed artist's events with an empty page and only the lookup with
   404 (one more call from the same share; see "Review fixes").
@@ -187,9 +189,10 @@ allowance is +1 KB over `3635fd7`**, the build lead's decision recorded in "The 
 
 - Two RPCs per creator page render (the second calls `public_page` again inside); acceptable at current scale.
 - A new pg_cron job, a new Vercel Cron entry, three new tables and a new skill.
-- Follow-ups: the hourly schedule (OD-8), Eventim and Bandsintown (`feeds`), a per-show time zone for the end rule, an
-  `offsale` state, show pictures through our optimizer, a "new show" trigger for mailings (from `event_feed_store`
-  answering `true`, always through the merged list). Done: the line in the team console's customer screen (below).
+- Follow-ups: the hourly schedule (OD-8), Eventim and Bandsintown (`feeds`), an `offsale` state, show pictures
+  through our optimizer, a "new show" trigger for mailings (from `event_feed_store` answering `true`, always through
+  the merged list). Done: the line in the team console's customer screen, and a per-show time zone for the end rule
+  (both below; the instant awaits the owner's confirmation).
 
 ## E7: the provider's terms (open)
 
@@ -215,7 +218,8 @@ learns availability only from `GET /api/event-feeds`.
   fallback to the artist's page for a show whose ticket address is on another host is covered there, not by the
   stand-in), config, quota, the job (fake time), the four routes, limits mirrored in SQL, the panel's states, the demo
   client, the stores. `ticketmaster-mock.test.ts` runs the client against the stand-in on an ephemeral port.
-- **pgTAP:** `event_feeds.test.sql`, 152 assertions (cases 1–14 and the drafts cases; `public_page` byte-equal).
+- **pgTAP:** `event_feeds.test.sql`, 152 assertions (cases 1–14 and the drafts cases; `public_page` byte-equal);
+  `feed_show_zones.test.sql`, 136 assertions (a synced show's end in SQL and the refresh that follows it, below).
 - **The stand-in** (`e2e/mocks/ticketmaster.handler.mjs`, started with the other mocks when `E2E_MOCKS=1`, port
   `MOCK_TICKETMASTER_PORT`, default 54397, key `tm-local-test`): isolated per test like the Messages API mock. A
   `@real` test's artists come from its own `tag` (`tm<tag>a` … `tm<tag>f`, "Nachtfalter <tag>" and five more), so the
@@ -223,7 +227,9 @@ learns availability only from `GET /api/event-feeds`.
   stand-in's clock: +5, +12 twice (a matinee and an evening show in one city), +40 days, and three the app must leave
   out: one cancelled, one with its tickets only on another host, one **two days back** (two days back has ended
   everywhere under the 36-hour rule; yesterday's could still run until 12:00 UTC today, which would make a test depend
-  on the hour). Controls per artist: `POST /__tm/:id/fail {status, count}`, `POST /__tm/:id/shows [...]`,
+  on the hour). Every event carries its venue's zone (`dates.timezone`: the country's unless a test names one, and a
+  fraction of a day is hours, so `-10 / 24` is the UTC date of ten hours ago). Controls per artist:
+  `POST /__tm/:id/fail {status, count}`, `POST /__tm/:id/shows [...]` (`timezone` a string or left out),
   `GET /__tm/:id/calls`.
 - **Demo e2e** (`event-feeds-app.spec.ts`, desktop and mobile): connect from the Add sheet, an own date among the
   synced ones and one hidden, a duplicate removed, disconnect with undo, a pasted artist link, Save rules, a duplicated
@@ -232,12 +238,14 @@ learns availability only from `GET /api/event-feeds`.
   black and grey.
 - **Real-mode e2e** (`event-feeds-real.spec.ts`, `@real`, desktop): connect through the sheet and the page's merged
   list; the job's 404 and 200; replaced shows reaching the row and the next visit; three failures (`error`); a gone
-  artist; `tooSoon`; `tooMany` and a place freed by disconnect and save; a paused page. Every assertion reads the test's
-  own `event_feeds` row, never the job's totals.
+  artist; `tooSoon`; `tooMany` and a place freed by disconnect and save; a paused page; a show whose day has ended at
+  its venue (Kiritimati) neither stored nor drawn beside one that has not (Pago Pago). Every assertion reads the
+  test's own `event_feeds` row, never the job's totals.
 - **Stub e2e** (`stub-app.spec.ts`, a real-mode build without a key): merged dates with the attribution, a database
   without `public_event_feeds` still drawing own dates (the stub's `missing` can name one page:
-  `"public_event_feeds@<username>"`), and the Add sheet with a pasted artist link keeping today's undated row while the
-  panel says "Bald".
+  `"public_event_feeds@<username>"`), the Add sheet with a pasted artist link keeping today's undated row while the
+  panel says "Bald", and a page naming the second sample artist (`stub-zonen`) drawing Pago Pago and Hamburg but not
+  Kiritimati, in de and in ar (mirrored, the Latin city names in their own direction).
 - **CI:** the real-mode build gets `TICKETMASTER_API_KEY=tm-local-test` (the privacy policy, pricing and help read the
   switch when built); the real-mode suite gets the same key, `TICKETMASTER_API_BASE=http://127.0.0.1:54397/discovery/v2`,
   `MOCK_TICKETMASTER_PORT=54397` and `CRON_SECRET`. The e-mail step, the `@global` step and the stub build get none.
@@ -414,3 +422,134 @@ order they were connected, each with its state when it is not being read: "(wird
 - The line is read-only: the team neither connects nor disconnects an artist for a customer.
 - Tests: `customers/tour-dates.test.ts`; `e2e/admin.spec.ts` ("a customer's Overview names the artists …", en and ar
   with axe).
+
+## Follow-up: a show's own time zone (2026-12-11)
+
+A synced show whose provider names its venue's IANA zone leaves visitors' pages at **local midnight after its date
+there**, not 36 hours after the date's UTC midnight: a Berlin show at 00:00 in Berlin (23:00 UTC in winter) rather
+than 13:00 the next day. Typed shows, and synced shows without a zone the rule trusts, keep
+[0097](0097-past-events.md)'s 36 hours unchanged. It ships switched off with the rest of the feature (E7 stays open; no
+key, no flag, no new variable).
+
+- **The instant is a recommendation awaiting the owner's confirmation.** Local midnight at the venue, no grace, typed
+  shows unchanged. It is one of OD-1's options ([0097](0097-past-events.md) §1, whose own answer still awaits the
+  owner), recorded here and next to OD-1 as the build's recommendation; the owner's confirmation and its date are to be
+  added to both lines. Reasons: 0097 has no grace (its extra hours are a cost of not knowing the zone); a ticket link
+  sells before the show; and a grace into the next morning would push zones west of UTC−12 + grace past the 36 hours
+  the refresh relies on.
+- **What depends on the instant** (to change together if the owner picks another one, such as a grace period, or
+  declines the zone):
+  - the rule: `feedShowEnd` and `EARLIEST_END_HOURS` in `event-feeds.ts`; `feed_show_end` and, if the earliest end
+    moves, `feeds_turn_between`'s band, in a new migration (never by editing `20261210100000_feed_show_zones.sql`);
+  - their tests: `feed-end.test.ts`, `event-feeds.test.ts`, `ticketmaster.test.ts`, `public-page.test.ts`,
+    `sample.test.ts`, `feed-end-sql.test.ts`, and `feed_show_zones.test.sql`'s literal cases and refresh windows;
+  - the words: the last sentence of `help.articles.bloecke.tourDates` in de, en and ar promises that a Ticketmaster
+    date leaves "as soon as its day has ended there": reword it for another instant, remove it if the owner declines;
+  - the go-live check: step 9 in `docs/SUPABASE_SETUP.md` (Berlin at 23:00 UTC, Kiritimati at 10:00 UTC);
+  - e2e: the cases that expect Kiritimati's show gone ten hours after its UTC date began (`stub-app.spec.ts` with the
+    stub's `stub-zonen` in `e2e/stub/supabase-stub.mjs`, de and ar; `event-feeds-real.spec.ts` case 8) and the help
+    paragraph's case (`event-feeds-real.spec.ts` case 9); the stand-in's notes in linkyo-event-feeds;
+  - the docs: [0097](0097-past-events.md) (OD-1's line, §2 and §6), [0099](0099-release-countdown.md)'s note on the
+    23:05 entry, `ARCHITECTURE.md`, `docs/SUPABASE_SETUP.md`'s refresh section, the `docs/DECISIONS/README.md` rows of
+    0097 and 0104, and the skills linkyo-event-feeds, linkyo-supabase, linkyo-qa-release, linkyo-creator-dashboard and
+    linkyo-poster-template.
+- **Midnights a clock change skips or repeats** resolve as Postgres' `timestamp AT TIME ZONE` does, on both sides: a
+  skipped midnight ends at the moment of the change (America/Santiago 2025-09-06 → 2025-09-07 04:00 UTC; the Azores
+  2025-03-29 → 2025-03-30 01:00 UTC; Samoa's skipped 2011-12-30: the 29th ends 2011-12-30 10:00 UTC), a repeated one at
+  the later instant (Havana 2025-11-01 → 2025-11-02 05:00 UTC, an hour after the first midnight; accepted and mirrored).
+- **The clamp.** The end is held to [`eventDayEnd` − 26 h, `eventDayEnd`], that is from 10:00 UTC on the day (the end
+  of the day in UTC+14) to 12:00 UTC the next day (UTC−12, 0097's 36 hours; `EARLIEST_END_HOURS` = 10). So a synced
+  show never ends later than under 0097. No real zone reaches the clamp: every zone Node lists, and every name of
+  Postgres' that the pattern lets through, ends inside it on every day of 2027 before clamping (both sweeps are tests).
+  It guards odd input only: local mean time before standard time (Manila before 1845, UTC−15:56, clamped to the late
+  bound; Metlakatla before 1867, UTC+15:13, to the early one).
+- **Which zones are trusted** (`VENUE_ZONE_PATTERN`, one text for JavaScript and POSIX regular expressions, at most 64
+  characters): `Etc/GMT+0` to `Etc/GMT+12`, `Etc/GMT-0` to `Etc/GMT-14`, or `Area/Location[/Sub]` of letters, `_` and
+  `-`. Not abbreviations (`PST`: Intl reads Los Angeles with its summer time, Postgres a fixed UTC−8), not POSIX
+  strings (`EST5EDT`, `Foo/ABC+15`, which Postgres reads as offsets), not `Etc/GMT+13` (tzdata has none). Beyond the
+  shape, TypeScript needs Intl to know the zone (`venueZone`), and SQL catches a name it does not know in an exception
+  block; either way the show keeps the 36 hours. The Ticketmaster client stores `dates.timezone` only when both
+  `feedShowSchema` and `venueZone` accept it. The stored schema's regex is unchanged, so an older row with a zone the
+  rule ignores keeps working, by the 36 hours.
+- **Locale and host zone play no part.** The formatter is pinned (`en-US`, Gregorian calendar, Latin digits, `h23`), so
+  an Arabic or Persian browser gets the same numbers; an answer that is not a finite number falls back to the 36 hours.
+  An explicit `timeZone` never reads the host's zone.
+- **Where it lives.** `feedShowEnd`, `feedShowEnded`, `venueDayEnd`, `venueZone`, `VENUE_ZONE_PATTERN` and
+  `EARLIEST_END_HOURS` in `@linkyo/blocks/event-feeds`, not in `events.ts`, which the dashboard loads first
+  (`shows.ts`, `block-form.tsx`); the upper bound is `eventDayEnd`, so 36 stays one constant. Not in the package's
+  index. Used by the merge (`withFeed`, `withEventFeeds`, `feedView`: visitors' pages, the dashboard preview, the feed
+  panel) and by `normalizeShows` (a show that ended at its venue is not stored, and the feed's hash changes when one
+  leaves). Merged items carry no zone, so the visitors' second trim (`blocksShownNow`, 36 hours) is never earlier and
+  never brings back what the merge left out. An own show on the day and in the city of a synced show that ended stays
+  by its own rule and is no longer a duplicate of it (by design: typed shows are unchanged).
+- **Who drops a synced show, and when:**
+
+  | Where | By | When |
+  |---|---|---|
+  | A visitor's render (`toPublicPage`) | the merge, at the render's `now` | every render (ISR 60 s / 300 s) |
+  | The cached copy of a page | `pages_due_refresh` → `feeds_turn_between` → `feed_show_end` | the 12:01 and 23:05 UTC runs, 26-hour window each: venues at UTC+1 to UTC+11 by the 23:05 run on the date, UTC+12 to UTC+14 by the 12:01 run on the date, UTC+0 and west by the 12:01 run the next day ([0099](0099-release-countdown.md)) |
+  | `event_feeds.items` | `normalizeShows` | the feed's next sync |
+  | The dashboard preview and the feed panel | the merge in the browser | every render, by the browser's zone data |
+
+  Before this change `pages_due_refresh` never looked at synced shows, not even under the 36 hours: a cached page lost
+  one only when it was rendered again for another reason. Now it also lists a page when a feed it names (the shown copy,
+  `page_names_feed`; not a `gone` feed) has a show whose end lies in the window. `feeds_turn_between` asks only the days
+  whose end can fall in it (from the UTC date of `since − 36 h` to that of `until − 10 h`) and computes each end once
+  (a lateral subquery with `offset 0`). Each `feed_show_end` opens a subtransaction (its exception block); measured
+  about 4.4 µs a call locally. `pg_timezone_names` was not used to validate names: it reads every zone file on each
+  call (about 10 ms).
+- **Parity, measured.** Node 22.23.5 (ICU 78.3, tz 2026e) against the image `supabase/config.toml` names
+  (`supabase/postgres:17.11.0.006`): the 552 names of `pg_timezone_names` that match the pattern, every day from
+  2026-01-01 to 2028-12-31, 604,992 pairs. **603,728 are identical; 1,264 differ by exactly one hour**, all in
+  America/Winnipeg, Canada/Central, America/Rainy_River and America/Inuvik from 2026-11-01, Postgres the later (Inuvik's
+  2026-11-01 ends 06:00 UTC in Node, 07:00 UTC in Postgres): a rule change one zone database has and the other not yet.
+  Intl knows every name Postgres lets through, and neither side has an unclamped end outside the range. The plan's
+  earlier figures (Postgres 16 with Debian's zone data, 418 zones identical, 18 legacy names unknown to Postgres) came
+  from the wrong image and are withdrawn, and with them the claim that SQL is never earlier than TypeScript.
+  The hosted database's side is recorded at go-live step 9: `feed_show_end('2026-12-05', 'America/Winnipeg')`, locally
+  `2026-12-06 06:00:00+00` in Postgres and `05:00` in Node; hosted: _to be added with its date and server version_.
+  Either answer is accepted (below).
+- **What holds instead.** Every end, on either side, lies in [D 10:00 UTC, D+1 12:00 UTC]. The runs at 12:01 and
+  23:05 UTC (each anywhere in its hour on Hobby) are about 11 to 14 hours apart, any two in a row less than 26 hours,
+  and each looks back 26 hours, so every instant lies in the windows of the next two runs. A skew between the two zone
+  databases, in either direction, of up to the gap between two runs (about 11 hours at the least; the real ones are an
+  hour) is caught by a later run; the worst case stays what it was: a cached page showing an ended show until the run
+  after D+1 12:01 UTC. A visitor's render follows the server's Node, never the browser's data.
+- **The preview may differ from the page.** The dashboard preview and the feed rows use the browser's zone data. Where
+  it differs from the server's (a recent rule change, as Winnipeg's above), a synced show leaves the preview about an
+  hour before or after the page. [0097](0097-past-events.md)'s "server, browser and SQL agree to the millisecond" now
+  holds for typed shows only (`events.ts` says so).
+- **Help.** One sentence at the end of `help.articles.bloecke.tourDates` in de, en and ar, naming Ticketmaster's dates
+  (own dates keep the rule in `body[4]`); that paragraph shows only while tour dates run.
+- **Go-live.** A read-only check on the hosted project before the key is set (`docs/SUPABASE_SETUP.md`, step 9), and a
+  note of the hosted Postgres' zone data (Winnipeg's end, recorded under "Parity, measured"; any answer is accepted).
+- **Tests.**
+  - `packages/blocks/test/feed-end.test.ts`: past and `Etc/GMT` cases under TZ=UTC, Pacific/Kiritimati and
+    America/Adak; fallbacks; the clamp reached; the end 1 ms before and at the instant; every Node zone × every day of
+    2027 before clamping; run again by `vitest.config.ts` with ar-EG and fa-IR as the default language (Arabic-Indic
+    digits, the Persian calendar).
+  - `event-feeds.test.ts` (the merge at the venue's end, the own show beside an ended synced one, no zone in merged
+    items, nothing new in the index), `schema-event-feed.test.ts`, `ticketmaster.test.ts` (Kiritimati at 10:00 UTC,
+    `Etc/GMT+12` at 12:00 UTC the next day, untrusted zones not stored, the hash), `ticketmaster-mock.test.ts` (the
+    stand-in's `timezone`), `public-page.test.ts`.
+  - `apps/web/src/features/creator/feed-end-sql.test.ts`: reads the newest `feed_show_end` and `feeds_turn_between`
+    (the pattern, the 26 hours, the 36- and 10-hour band) and runs `feed_show_zones.test.sql`'s literal cases through
+    `feedShowEnd`. Those cases are `Etc/GMT` or days before 2026, so a newer zone database on either side cannot break
+    CI. `public-page-anatomy.test.ts` holds the new call in the newest `pages_due_refresh`.
+  - `supabase/tests/feed_show_zones.test.sql` (136 assertions): the literal cases under the session zones UTC,
+    Pacific/Kiritimati and America/Los_Angeles; the fallbacks; the unclamped sweep; privileges; and
+    `pages_due_refresh`'s windows (a Berlin show, the same show without a zone, a Kiritimati one beside rows
+    that do not parse, a feed the page does not name, a `gone` one, a published copy, a suspended account).
+  - e2e (written; the lead runs them): `stub-app.spec.ts` (the `stub-zonen` sample artist, de and ar with axe),
+    `event-feeds-real.spec.ts` case 8, and its case 9 (the help paragraph with this sentence in de, en and ar, the
+    Arabic mirrored with Ticketmaster in `<bdi>`, axe, screenshots at 320 and 1440 px with `TM_SHOTS=<dir>`).
+- **Budgets.** Nothing was added to a module the dashboard loads first: `events.ts`, `rules.ts` and `schema.ts`
+  changed in comments only. The rule is in `event-feeds.ts`, which `/app` loads lazily (the edit sheet, the feed
+  engine). To be measured by the lead with `check-route-budgets.mjs` on a fresh demo build (57 B were left under the
+  +1 KB). On the server, about 13 µs per synced show (Node 22, one formatter per zone), at most about 7 ms for five
+  feeds of 100 shows.
+- **Not changed:** `public_page()`, `public_event_feeds()`, `event_feeds_sweep`, `sites.page`, retention, the privacy
+  policy, and the time of a show (still ignored). Rollback: the migration's header (`pages_due_refresh` as
+  `20261204100000_manual_publishing.sql` has it, then drop the two functions) and `eventEnded` in place of
+  `feedShowEnded` in the merge and the client, plus the words, checks, cases and docs under "What depends on the
+  instant" above.

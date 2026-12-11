@@ -3,9 +3,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { feedShowSchema } from "@linkyo/blocks";
-import { ticketmasterArtist } from "@linkyo/blocks/event-feeds";
+import { feedShowEnded, ticketmasterArtist, venueZone } from "@linkyo/blocks/event-feeds";
 import type { FeedShow } from "@linkyo/blocks/event-feeds";
-import { eventEnded } from "@linkyo/blocks/events";
 import { EVENT_FEED_ID, EVENT_FEED_NAME_MAX, MAX_EVENT_DATES } from "@linkyo/blocks/rules";
 
 import { UPSTREAM_TIMEOUT_MS } from "../limits";
@@ -163,9 +162,10 @@ function normalizeShow(raw: unknown, artistName: string, artistUrl: string | nul
   // 2. The time, unless it is not fixed yet.
   const localTime = start.localTime;
   const time = typeof localTime === "string" && LOCAL_TIME.test(localTime) && start.timeTBA !== true && start.noSpecificTime !== true ? localTime.slice(0, 5) : undefined;
-  // 3. Where.
+  // 3. Where. The venue's zone only when the end rule trusts it (venueZone: an IANA name this runtime knows, or an
+  // Etc/GMT offset); any other one is not stored, and the show then ends by ADR 0097's 36 hours.
   const zone = dates.timezone;
-  const timezone = typeof zone === "string" && feedShowSchema.shape.timezone.safeParse(zone).success ? zone : undefined;
+  const timezone = typeof zone === "string" && feedShowSchema.shape.timezone.safeParse(zone).success && venueZone(zone) !== null ? zone : undefined;
   const venue = first(record(event._embedded)?.venues);
   const countryCode = record(venue?.country)?.countryCode;
   // 4. The show's own name, unless it only repeats the artist's (the page then shows the city).
@@ -201,16 +201,17 @@ const byDateAndTime = (a: FeedShow, b: FeedShow): number => {
 };
 
 /**
- * The events of one artist as shows: each through the rules of normalizeShow, then those that ended at `now` out,
- * each id once (the first), in date and time order, at most MAX_EVENT_DATES. `artistUrl` stands in for a ticket
- * address on a host we do not link to; without it such a show is left out.
+ * The events of one artist as shows: each through the rules of normalizeShow, then those that ended at their venue by
+ * `now` out (feedShowEnded: local midnight after the date in the venue's zone; without one, ADR 0097's 36 hours), each
+ * id once (the first), in date and time order, at most MAX_EVENT_DATES. `artistUrl` stands in for a ticket address on
+ * a host we do not link to; without it such a show is left out.
  */
 export function normalizeShows(events: unknown, artistName: string, now: Date, artistUrl: string | null = null): FeedShow[] {
   const seen = new Set<string>();
   const shows: FeedShow[] = [];
   for (const raw of Array.isArray(events) ? events : []) {
     const show = normalizeShow(raw, artistName, artistUrl);
-    if (show === null || eventEnded(show, now) || seen.has(show.id)) continue;
+    if (show === null || feedShowEnded(show, now) || seen.has(show.id)) continue;
     seen.add(show.id);
     shows.push(show);
   }
@@ -330,7 +331,8 @@ export function createTicketmaster(options: TicketmasterOptions): FeedProvider {
           size: String(MAX_EVENT_DATES),
           page: "0",
           locale: "*",
-          // A day back, so a show still running somewhere on Earth is not missed; ended ones are dropped below.
+          // A day back, so a show whose day has not ended at its venue (without a zone: everywhere on Earth) is not
+          // missed; ended ones are dropped below (normalizeShows).
           startDateTime: isoSeconds(new Date(now.getTime() - DAY_MS)),
           includeTBA: "no",
           includeTBD: "no",

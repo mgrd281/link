@@ -100,7 +100,9 @@ export default async function CreatorRoute({ params }: Props) {
   }
   // One instant per render (ADR 0097): the documents are dated by it and the renderer leaves out the shows that ended
   // by then. The cached read (loadPublicPage) trimmed with its own instant; trimming again is idempotent, so a copy
-  // read a moment earlier never shows a show that has ended since.
+  // read a moment earlier never shows a typed show that has ended since. Synced shows (ADR 0104) end at their venue
+  // by the read's instant: the merged rows carry no zone, so this second trim only applies the 36 hours to them, which
+  // never brings one back. The two instants lie milliseconds apart within one request.
   const now = new Date();
   // An application page (Laufbahn) offers its Lebenslauf and Anschreiben as PDFs at /<username>/cv and
   // /<username>/letter (features/documents): their addresses, page counts and miniatures.

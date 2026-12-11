@@ -1,7 +1,14 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+
+import AxeBuilder from "@axe-core/playwright";
 import type { Block } from "@linkyo/blocks";
 import type { Locator, Page } from "@playwright/test";
 import { createTranslator } from "next-intl";
 
+import { articleKeys, HELP_ARTICLES } from "../src/features/help/articles";
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 import { toJson } from "../src/lib/supabase/json";
 
@@ -24,6 +31,11 @@ import { createRealAccount, expect, realEnabled, seedPage, service, signIn, test
  * 5. "Update now" twice within five minutes: the second time says when it works again.
  * 6. Five artists connected: a sixth is refused; one disconnected and saved, the sixth connects.
  * 7. A paused page hands out no synced dates (`public_event_feeds` as a visitor reads it).
+ * 8. A show whose day has ended at its venue (ADR 0104, a show's own time zone) is neither stored nor drawn, though the
+ *    36-hour rule would still keep it; the row keeps each show's zone.
+ * 9. Help: the tour-dates paragraph of "Blöcke" (only in a build with the key), its last sentence on the venue's day,
+ *    in de, en and ar (Arabic mirrored, Ticketmaster in <bdi>), with axe at 320 and 1440 px. `TM_SHOTS=<dir>` saves
+ *    the article's screenshots.
  */
 
 const MOCK = `http://127.0.0.1:${process.env.MOCK_TICKETMASTER_PORT ?? "54397"}`;
@@ -34,6 +46,9 @@ const NAMES = { a: "Nachtfalter", b: "Mondkapelle", c: "Abendrot", d: "Nordlicht
 type Letter = keyof typeof NAMES;
 /** The stand-in's shows that a page draws: +5, +12 twice and +40 days (one cancelled, one on another host, one ended are not). */
 const SHOWN_DAYS = [5, 12, 12, 40];
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const SHOTS = process.env.TM_SHOTS ?? "";
+const MESSAGES = { de, en, ar } as const;
 
 const feeds = createTranslator({ locale: "en", messages: en, namespace: "app.feeds" });
 type FeedKey = keyof typeof en.app.feeds;
@@ -89,7 +104,7 @@ interface FeedRow {
   synced_at: string | null;
   attempted_at: string | null;
   fail_count: number;
-  items: { date: string; city: string; url: string }[];
+  items: { date: string; city: string; url: string; timezone?: string }[];
 }
 
 /** This test's own row. */
@@ -350,5 +365,84 @@ test.describe("tour dates with real accounts @real", () => {
     const { error: pauseError } = await db.from("sites").update({ page: toJson(paused) }).eq("profile_id", owner.id);
     if (pauseError) throw new Error(pauseError.message);
     expect(await visitor()).toEqual([]);
+  });
+
+  test("8. a show whose day has ended at its venue is neither stored nor drawn, 36 hours or not @real", async ({ page, tag }) => {
+    test.setTimeout(120_000);
+    const id = artistId(tag, "b");
+    // Ten hours ago's UTC date: over in Kiritimati (UTC+14) since 10:00 UTC on that date, never over yet in Pago Pago
+    // (UTC−11, until 11:00 UTC on the next). Under the 36-hour rule both would still be drawn.
+    await control(id, "shows", [
+      { days: -10 / 24, time: "", city: "Kiritimati", venue: "Lagunenbühne", country: "KI", timezone: "Pacific/Kiritimati" },
+      { days: -10 / 24, time: "", city: "Pago Pago", venue: "Hafenhalle", country: "AS", timezone: "Pacific/Pago_Pago" },
+      { days: 5, city: "Hamburg", venue: "Halle am Fluss" },
+    ]);
+    const owner = await account("tm-zone", [eventsBlock("ev-1", [own(8, "Bremen")])]);
+    await signIn(page, owner.email, "/en/app");
+    await page.waitForURL("**/en/app**");
+    const { form, panel } = await editSheet(page, "ev-1");
+    await searchAndConnect(form, panel, artistName(tag, "b"), artistName(tag, "b"));
+    await expect(form.getByRole("status").filter({ hasText: feedLabel("connected", { name: artistName(tag, "b"), count: 2 }) })).toHaveCount(1);
+    await save(form);
+
+    await expect.poll(async () => (await savedBlock(owner.id, "ev-1"))?.feed?.id, { timeout: 20_000 }).toBe(id);
+    const row = await feedRow(owner.id, id);
+    expect(row?.status).toBe("ok");
+    expect(row?.items.map((item) => [item.date, item.city, item.timezone ?? null])).toEqual([
+      [dayFromNow(-10 / 24), "Pago Pago", "Pacific/Pago_Pago"],
+      [dayFromNow(5), "Hamburg", "Europe/Berlin"],
+    ]);
+
+    const response = await page.goto(`/${owner.username}`);
+    expect(response?.status()).toBe(200);
+    const body = page.locator("body");
+    expect(await drawnDays(body)).toEqual([dayFromNow(-10 / 24), dayFromNow(5), dayFromNow(8)]);
+    for (const city of ["Pago Pago", "Hamburg", "Bremen"]) await expect(body).toContainText(city);
+    await expect(body).not.toContainText("Kiritimati");
+  });
+
+  test("9. help: the tour-dates paragraph of Blöcke says when a synced date leaves, in de, en and ar @real", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const blocks = HELP_ARTICLES.find((article) => article.slug === "bloecke");
+    if (!blocks) throw new Error("no help article bloecke");
+    for (const locale of ["de", "en", "ar"] as const) {
+      const words = MESSAGES[locale].help.articles.bloecke;
+      // Where the paragraph stands in this build (tour dates on; Blöcke has no counting paragraph).
+      const keys = articleKeys(blocks, words.body.length, { statistics: false, tourDates: true }).body;
+      const at = keys.indexOf("help.articles.bloecke.tourDates");
+      expect(at, "the paragraph follows the one on past dates").toBe(5);
+      const marked = words.tourDates;
+      const plain = marked.replace(/<\/?bdi>/g, "");
+      const names = marked.match(/<bdi>[^<]*<\/bdi>/g)?.map((name) => name.replace(/<\/?bdi>/g, "")) ?? [];
+      expect(names.length, `${locale}: Ticketmaster is named, each time in <bdi>`).toBeGreaterThanOrEqual(2);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const response = await page.goto(`/${locale}/hilfe#bloecke`);
+        expect(response?.status()).toBe(200);
+        await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+        const article = page.locator('[data-help-article="bloecke"]');
+        await expect(article).toHaveAttribute("open", "");
+        const paragraph = article.locator("p").nth(at);
+        await expect(paragraph).toHaveText(plain);
+        await expect(paragraph).toBeVisible();
+        // Every Latin name keeps its own direction inside the sentence: a <bdi> each, isolated.
+        const bdis = paragraph.locator("bdi");
+        await expect(bdis).toHaveText(names);
+        expect(await bdis.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).unicodeBidi))).toEqual(names.map(() => "isolate"));
+        expect(await paragraph.evaluate((element) => getComputedStyle(element).direction)).toBe(locale === "ar" ? "rtl" : "ltr");
+        // The paragraph before it is the one on past dates (body[4]), so own dates keep their rule beside it.
+        await expect(article.locator("p").nth(at - 1)).toHaveText((words.body[4] ?? "").replace(/<\/?bdi>/g, ""));
+        // Nothing wider than the screen.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${locale} at ${String(width)} px`).toBeLessThanOrEqual(0);
+        const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), `${locale} at ${String(width)} px`).toEqual([]);
+        if (SHOTS) {
+          mkdirSync(SHOTS, { recursive: true });
+          await article.screenshot({ path: path.join(SHOTS, `help-bloecke-${locale}-${String(width)}.png`) });
+        }
+      }
+    }
   });
 });

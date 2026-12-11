@@ -137,6 +137,16 @@ describe("a provider's show (public.event_feeds.items)", () => {
     expect(feedShowSchema.safeParse({ ...synced, date: "2027-02-30" }).success).toBe(false);
   });
 
+  it("keeps the venue's zone out of a typed show, so only a synced show can end at local midnight (ADR 0104)", () => {
+    expect(Object.keys(eventItemSchema.parse({ ...show(0), timezone: "Pacific/Kiritimati" }))).not.toContain("timezone");
+    expect(issues({ ...base, items: [{ ...show(0), timezone: "Pacific/Kiritimati" }] })).toEqual([]);
+    expect((blockSchema.parse({ ...base, items: [{ ...show(0), timezone: "Pacific/Kiritimati" }] }) as BlockOf<"events">).items[0]).not.toHaveProperty("timezone");
+  });
+
+  it("stores a zone of a shape the end rule does not trust; that show keeps ADR 0097's 36 hours (feedShowEnd)", () => {
+    for (const timezone of ["PST", "Etc/GMT+13", "Mars/Olympus_Mons"]) expect(feedShowSchema.safeParse({ ...synced, timezone }).success, timezone).toBe(true);
+  });
+
   it("carries no picture and no source: a provider's show never brings either into the page", () => {
     const parsed = feedShowSchema.parse({ ...synced, image: { src: "https://cdn.example.com/a.jpg", alt: "" }, source: { provider: "ticketmaster", id: "x" } });
     expect(Object.keys(parsed)).not.toContain("image");

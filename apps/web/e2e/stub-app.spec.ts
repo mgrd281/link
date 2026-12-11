@@ -630,6 +630,33 @@ test.describe("tour dates (stub, no Ticketmaster key)", () => {
     await shot(page, "feed-page", true);
   });
 
+  // The stand-in's second sample artist (`stub-zonen`): ten hours ago's UTC date in Kiritimati (UTC+14, that day has
+  // ended there), the same date in Pago Pago (UTC−11, it has not), and Hamburg in five days, each with its zone.
+  for (const locale of ["de", "ar"] as const) {
+    test(`a synced show leaves when its day has ended at the venue, not 36 hours after (${locale})`, async ({ page }) => {
+      const ZONED = { provider: "ticketmaster", id: "stub-zonen", name: "Nachtfalter" };
+      const name = locale === "ar" ? "ميرا أوكافور" : "Mira Okafor";
+      const who = await account(`feed-zone-${locale}`, locale, { profile: profilePage("x", locale, name), blocks: [tour([], ZONED)] });
+      const response = await page.goto(`/${who.username}`);
+      expect(response?.status()).toBe(200);
+      const events = page.locator("[data-events]");
+      expect(await drawnDays(page)).toEqual([dayFromNow(-10 / 24), dayFromNow(5)]);
+      await expect(events).toContainText("Pago Pago");
+      await expect(events).toContainText("Hamburg");
+      // Under the 36-hour rule Kiritimati would still be drawn: its date is at most a day old.
+      await expect(events).not.toContainText("Kiritimati");
+      if (locale === "ar") {
+        await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+        // Latin city names keep their own direction inside the mirrored list.
+        const city = events.getByText("Pago Pago", { exact: true });
+        expect(await city.evaluate((element) => element.getAttribute("dir"))).toBe("auto");
+        expect(await city.evaluate((element) => getComputedStyle(element).direction)).toBe("ltr");
+      }
+      await expectAccessible(page);
+      await shot(page, `feed-zone-${locale}`, true);
+    });
+  }
+
   test("a database without the tour-dates function: the page still draws its own dates, and claims no source", async ({ page }) => {
     const who = await account("feed-old", "de", { profile: profilePage("x", "de", "Mira Okafor"), blocks: [tour([own(8, "Bremen")], ARTIST)] });
     // This page only: another worker's feed page meanwhile still gets its dates.

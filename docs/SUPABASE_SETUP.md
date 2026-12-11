@@ -94,6 +94,13 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     the quota; pg_cron `linkyo-event-feeds-sweep`; `public_page()` unchanged) — local only. It refuses to run without
     migration 17 (`shown_page`, `site_releases`). Rollback: the header of the file lists it (unschedule the job, drop the
     ten functions and the three tables).
+20. `20261210100000_feed_show_zones.sql` (a synced show ends at the end of its own day at the venue, ADR 0104,
+    "Follow-up: a show's own time zone": the new `feed_show_end` and `feeds_turn_between`, and `pages_due_refresh`
+    replaced by manual publishing's body plus one call of `feeds_turn_between`; no table, `public_page()` and
+    `public_event_feeds()` unchanged) — local only. It refuses to run without migration 19. Rollback: create
+    `pages_due_refresh` again as `20261204100000_manual_publishing.sql` has it (same revoke and grant), then
+    `drop function public.feeds_turn_between(uuid, jsonb, timestamptz, timestamptz);` and
+    `drop function public.feed_show_end(text, text);`.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -120,6 +127,16 @@ check fails stops the order.
 
 | 7 | `20261207100000_event_feeds.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md)); it refuses to run before step 4 | `select to_regclass('public.event_feeds') is not null;`, `select to_regprocedure('public.public_event_feeds(text,integer)') is not null;` and `select to_regprocedure('public.event_feeds_claim(integer,integer)') is not null;`; `select count(*) = 1 from cron.job where jobname = 'linkyo-event-feeds-sweep';` |
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
+| 9 | `20261210100000_feed_show_zones.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md), "a show's own time zone"); it refuses to run before step 7 and may come before step 8 (without it the refresh drops no page for a synced show; pages are still correct after their next render) | `select to_regprocedure('public.feed_show_end(text,text)') is not null;`, `select prosrc like '%feeds_turn_between(%' from pg_proc where oid = 'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure;` and `select public.feed_show_end('2026-12-05', 'Europe/Berlin') = '2026-12-05 23:00+00' and public.feed_show_end('2026-12-05', 'Pacific/Kiritimati') = '2026-12-05 10:00+00';`; then record the zone data (below the table) |
+
+**Step 9 also records the hosted zone data** (a note, not a check: no answer stops the order). Run
+`select public.feed_show_end('2026-12-05', 'America/Winnipeg');` and write the answer, with the date and the server
+version, into ADR 0104's "Parity, measured" next to the local measurement: the local image
+(`supabase/postgres:17.11.0.006`) answers `2026-12-06 06:00:00+00` (Winnipeg at UTC−6 in winter), Node 22.23.5 (ICU
+78.3, tz 2026e) `2026-12-06 05:00:00+00` (UTC−5 from 2026-11-01). Either answer is accepted: the refresh's 26-hour
+windows hold a one-hour skew (ADR 0104, "What holds instead"). The answer says only which zone data the hosted
+database has: where it differs from the server's Node, the refresh computes such a show's end an hour away from the
+end a render computes, and a later run still covers it.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
@@ -219,6 +236,13 @@ visitor after it went stale. A daily job closes that gap:
   pages with a music block whose words change at a Berlin midnight in the window (99 days before its release date to
   the day after). Without it, such a page is still correct after its next re-render; a quiet one may show its previous
   count once, to its first visitor after midnight.
+- **Tour dates:** migration 20 (`20261210100000_feed_show_zones.sql`) makes `pages_due_refresh` also list pages whose
+  synced show ended at its venue in the window: at local midnight after its date where the provider names the venue's
+  zone, else after the 36 hours (`feeds_turn_between`, [ADR 0104](DECISIONS/0104-event-feeds.md)). The 23:05 UTC run
+  catches a show at a venue from UTC+1 to about UTC+11 (Berlin in either season, Tokyo, Sydney) the day it ends;
+  venues at UTC+12 to UTC+14 end by 12:00 UTC on the date and the same day's 12:01 run catches them; venues at UTC+0
+  and west of it wait for the next day's 12:01 run. Without the migration, such a page is still correct after its next
+  re-render; a quiet one may show an ended synced show once, to its first visitor.
 
 ### Tour dates from Ticketmaster (Vercel Cron)
 

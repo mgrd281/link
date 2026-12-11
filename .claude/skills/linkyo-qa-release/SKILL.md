@@ -102,7 +102,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   `"public_event_feeds@<username>"`, so a missing function never leaks into another worker's pages (prefer that form
   over a bare function name whenever the spec runs in parallel).
 - **Dates in tests never expire.** Shows leave the page 36 h after their date's UTC midnight, so a literal show date
-  is a time bomb. Unit tests pass an explicit `now` (renderers, `blockSummary`, `blocksShownNow`, the golden and
+  is a time bomb. A synced show with its venue's zone leaves earlier, at local midnight there (ADR 0104): a stand-in or
+  stub show dated today in Europe/Berlin is gone from 22:00 or 23:00 UTC, so seed synced shows at least a day ahead,
+  or use the fixed cases (`-10 / 24` days in Pacific/Kiritimati has always ended, in Pacific/Pago_Pago never). Unit tests pass an explicit `now` (renderers, `blockSummary`, `blocksShownNow`, the golden and
   `block-marks.test.ts` do); e2e specs compute dates from the clock (`dayFromNow(30)` for an upcoming show,
   `dayFromNow(-3)` for an ended one). `grep -rnE '"20[0-9]{2}-[0-9]{2}-[0-9]{2}"|Date.UTC\(20' apps/web/e2e` must list
   only the media kit's `asOf` dates. A spec that pins the browser's clock before its first navigation

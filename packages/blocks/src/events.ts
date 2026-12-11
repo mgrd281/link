@@ -4,12 +4,17 @@ import type { Block, BlockOf } from "./schema";
 /**
  * Past events leave the page by themselves (ADR 0097): when a show has ended, and which blocks a visitor sees now.
  * One rule for every rendering of a page (creator pages, examples, prototypes, the dashboard's preview and its
- * markings), so the server, any browser and SQL (`public.event_day_end`) agree to the millisecond.
+ * markings), so the server, any browser and SQL (`public.event_day_end`) agree to the millisecond on every typed show.
  *
  * A show has ended once its day is over everywhere on Earth: at the end of that day in UTC−12 ("Anywhere on Earth"),
  * which is 12:00 UTC on the next day. Its clock time is ignored (without the venue's time zone it names no instant)
  * and no zone is guessed from the city. Everything here is arithmetic on absolute instants: no local-time API, so no
  * result depends on the time zone of the server or the browser.
+ *
+ * One exception lives elsewhere: a show synced from a ticket provider that names its venue's time zone leaves earlier,
+ * at the end of its day there (`feedShowEnd` in ./event-feeds, ADR 0104), never later than `eventDayEnd`. That rule
+ * reads the zone's data, so a browser and the server (ICU) and SQL (Postgres) agree on it only as far as their time-zone
+ * data agree. It is not here because this module is on the dashboard's first load and that one is not.
  *
  * Nothing here imports Zod (the schema types are type-only), so creator pages can use it (`@linkyo/blocks/events`)
  * without the schemas in their JavaScript. It is published as that subpath only, never from the package's index.

@@ -316,6 +316,9 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - The rule is `@linkyo/blocks/events` (`eventEnded`, `upcomingShows`, `blocksShownNow`): a show has ended 36 h after its
   date's UTC midnight. The editor reads it through `features/app/shows.ts` (`showsState`, `withoutEndedShows`,
   `reusedShow`, `headersOffPage`, `leavesSoon`); never test `item.date` against "today" in a screen.
+- The exception: a synced show (ADR 0104) whose provider names its venue's zone ends at local midnight there
+  (`feedShowEnded` in `@linkyo/blocks/event-feeds`, lazy). The preview and the feed panel get it through the merge
+  (`mergedPreview`, `feedView`); never import the end rule into `shows.ts` or anything else on `/app`'s first load.
 - Page list (`editor-screen.tsx`): an events row carries `app.shows.showsPast` ("1 show over") or `showsAllPast`
   right after "Hidden"; a header that `blocksShownNow` leaves out carries `headerShowsPast` on a line of its own,
   outlined (a header with a section action never does). `EditorScreen` reads `now` once per render and computes

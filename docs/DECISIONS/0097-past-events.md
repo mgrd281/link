@@ -40,6 +40,12 @@ date).
   venue's zone. Recorded here as the build plan's recommended answer, AoE (`build/PLAN.md`, OD-1, 2026-12-02); the
   owner's own confirmation and its date are to be added to this line. A per-show IANA time zone is the named
   follow-up (with Ticketmaster, which sends one); a show with a zone would then end at the end of its local day.
+  - **Built for synced shows, awaiting the same confirmation** ([0104](0104-event-feeds.md), "Follow-up: a show's own
+    time zone", 2026-12-11): a show from a ticket provider that names its venue's IANA zone ends at local midnight
+    after its date there, with no grace, never later than this rule's 36 hours and never earlier than the end of the
+    day in UTC+14. Recorded as the build's recommendation; the owner's confirmation and its date are to be added here
+    and in 0104. Typed shows, and synced shows without a zone the rule trusts, keep this rule unchanged. It ships
+    switched off with tour dates (0104's E7).
 
 ### 2. One implementation
 
@@ -56,6 +62,12 @@ date).
 - The tests run every case under UTC, Pacific/Kiritimati and America/Adak; no local-time API is used in the rule.
 - SQL has the same instant in `event_day_end(day)`; `event-end-sql.test.ts` compares the newest migration that
   defines it with `EVENT_END_HOURS`.
+- The exception for synced shows with a venue zone ([0104](0104-event-feeds.md)) lives beside the only code that holds
+  zones, `@linkyo/blocks/event-feeds` (`feedShowEnd`, which takes its upper bound from `eventDayEnd`), not in
+  `events.ts`, which the dashboard loads first. It reads the zone's clock through `Intl` with an explicit zone, so the
+  host's zone and language play no part; its SQL twin is `feed_show_end(day, zone)`, compared by
+  `feed-end-sql.test.ts`. Server, browser and SQL agree to the millisecond on every typed show; on a synced one they
+  agree while their zone data agree (0104 measures where they do not).
 
 ### 3. Nothing left
 
@@ -115,7 +127,13 @@ date).
     until, after)` over the last 26 hours, 1000 names at a time after the last name, within a 45-second budget
     (`capped: true`), and drops one `/u/<name>` per valid address.
   - `pages_due_refresh` returns active, onboarded pages whose show ended or whose block schedule turned in the
-    window (at most 7 days); security definer, executable by the service role only.
+    window (at most 7 days); security definer, executable by the service role only. Since
+    `20261210100000_feed_show_zones.sql` it also returns a page when a feed it names has a synced show that ended at
+    its venue in the window (`feeds_turn_between`, [0104](0104-event-feeds.md)); before, it did not look at synced
+    shows at all. The 23:05 UTC run drops a page for a synced show at a venue from UTC+1 to about UTC+11 (Berlin in
+    either season, Tokyo, Sydney) the day it ends; venues at UTC+12 to UTC+14 end by 12:00 UTC on the date and the
+    same day's 12:01 run drops them; venues at UTC+0 and west of it wait for the next day's 12:01 run
+    ([0099](0099-release-countdown.md), the 23:05 entry).
   - A database without the function answers 200 with `creators: "skipped"`; any other error 500. Demo mode skips the
     database (`pages: 0`).
   - Answer: `200 { ok: true, pages, capped }`, `no-store`. Usernames are not logged.
@@ -190,8 +208,9 @@ in [0008](0008-public-page-rendering.md)'s table of the build program.
   page draws, and its `@real` twin checks `/<username>` ("Show all 42 dates", ten visible, none ended).
 - The same route is the place for the release countdown's refresh (its own daily entry `5 23 * * *`, added by that
   feature), and `maintenanceAllowed` is shared with the later scheduled jobs.
-- Named follow-ups: a per-show time zone, an end date for multi-day shows (D7), sorting upcoming shows by date (D6), a
-  Home nudge when every show has ended (D10).
+- Named follow-ups: an end date for multi-day shows (D7), sorting upcoming shows by date (D6), a Home nudge when every
+  show has ended (D10). A per-show time zone is built for synced shows ([0104](0104-event-feeds.md), awaiting the
+  owner's confirmation with OD-1); typed shows have no zone field.
 
 ### 11. Scheduled jobs and the Vercel plan
 

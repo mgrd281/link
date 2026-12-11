@@ -94,8 +94,14 @@ describe("the newest pages_due_refresh() reads the published copy (drafts × pas
     }
   });
 
+  it("keeps the tour dates' part: a page whose synced show ended at its venue in the window (ADR 0104)", () => {
+    expect((newest?.file ?? "") >= "20261210100000_feed_show_zones.sql", newest?.file).toBe(true);
+    expect(newest?.body, `${newest?.file} lacks the synced shows`).toContain("public.feeds_turn_between(p.id, v.page, since, until)");
+  });
+
   it("finds the newest definition (the probe would pass on nothing)", () => {
     const named = migrations.filter(({ sql }) => /function\s+public\.pages_due_refresh\(/i.test(sql)).map(({ file }) => file);
+    expect(named).toContain("20261210100000_feed_show_zones.sql");
     expect(named[0]).toBe("20261203100000_past_events.sql");
     expect(newest?.file ?? null).toBe(named.at(-1) ?? null);
   });

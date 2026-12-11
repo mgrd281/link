@@ -6439,7 +6439,7 @@
           "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, danach „Jetzt erhältlich“. Führen seine Links bis dahin zu Pre-Save-Seiten, schalte „Links führen zu Pre-Save-Seiten“ ein: Dann bietet deine Seite sie zum Vorab-Speichern an.",
           "Unter „Seite“ ordnest, bearbeitest und löschst du deine Blöcke. Eine Änderung nimmst du mit „Rückgängig“ zurück."
         ],
-        "tourDates": "Bist du bei <bdi>Ticketmaster</bdi> gelistet, verbindest du im Block „Events“ deinen Künstlernamen. Deine Termine kommen dann von selbst und bleiben aktuell; eigene Termine kannst du daneben weiter eintragen, und einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus."
+        "tourDates": "Bist du bei <bdi>Ticketmaster</bdi> gelistet, verbindest du im Block „Events“ deinen Künstlernamen. Deine Termine kommen dann von selbst und bleiben aktuell; eigene Termine kannst du daneben weiter eintragen, und einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus. Nennt <bdi>Ticketmaster</bdi> die Zeitzone des Veranstaltungsorts, verschwindet ein Termin von <bdi>Ticketmaster</bdi> schon, sobald sein Tag dort zu Ende ist."
       },
       "projekte": {
         "title": "Portfolio: Projekte mit eigener Seite",

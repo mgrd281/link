@@ -6,8 +6,9 @@
 // browser behaviour of public pages, the order screen and the checkouts can be driven end to end.
 //
 // Tour dates (ADR 0104): there is no event_feeds table here. `public_event_feeds` answers [] for every
-// page except one whose events block names the stub's one sample artist (STUB_FEED below, fictional, with
-// shows dated from now so they never end): that page gets the sample feed, as SQL would hand it out. A
+// page except one whose events blocks name the stub's sample artists (STUB_FEED below, fictional, with
+// shows dated from now so they never end; STUB_ZONE_FEED, whose shows carry their venue's zone and one of
+// which has always ended there): that page gets those feeds, as SQL would hand them out. A
 // paused page gets [] (as in SQL). A run that seeds `{ "missing": ["public_event_feeds"] }` gets the answer
 // of a database without that function (404, PGRST202), as the hosted database answers before the
 // migration; `"public_event_feeds@<username>"` answers so for that page only, so one test's missing function
@@ -109,16 +110,39 @@ function stubShows() {
   ];
 }
 
+/**
+ * The second sample artist (fictional), whose shows end at their venue (ADR 0104, a show's own time zone): two on the
+ * UTC date of ten hours ago, one in Kiritimati (UTC+14), whose day ended there at 10:00 UTC on that date, so always
+ * before now, and one in Pago Pago (UTC−11), whose day ends at 11:00 UTC on the next date, so at least an hour after
+ * now; and one in Hamburg in five days. As the server stores them, so with a `timezone` each.
+ */
+const STUB_ZONE_FEED = { provider: "ticketmaster", id: "stub-zonen" };
+
+function zoneShows() {
+  const day = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+  const show = (n, days, city, venue, timezone, extra = {}) => ({ id: `stub-z-${String(n)}`, date: day(days), city, venue, url: `https://example.com/tickets/zonen/${String(n)}`, status: "onsale", timezone, ...extra });
+  return [
+    show(1, -10 / 24, "Kiritimati", "Lagunenbühne", "Pacific/Kiritimati", { time: "20:00", country: "KI" }),
+    show(2, -10 / 24, "Pago Pago", "Hafenhalle", "Pacific/Pago_Pago", { time: "20:00", country: "AS" }),
+    show(3, 5, "Hamburg", "Halle am Fluss", "Europe/Berlin", { time: "20:00", country: "DE" }),
+  ];
+}
+
 /** Whether a page's events blocks name this feed (public.page_names_feed). */
 const namesFeed = (page, feed) => Array.isArray(page?.blocks) && page.blocks.some((block) => block?.type === "events" && block.feed?.provider === feed.provider && block.feed?.id === feed.id);
 
-/** What `public_event_feeds()` answers: the sample feed for a shown, unpaused page that names it, else []. */
+/** What `public_event_feeds()` answers: the sample feeds a shown, unpaused page names, in provider and id order; else []. */
 function publicEventFeeds(handle) {
   const page = publicPage(handle)?.page;
-  if (!page || page.profile?.visibility?.paused === true || !namesFeed(page, STUB_FEED)) return [];
+  if (!page || page.profile?.visibility?.paused === true) return [];
   const syncedAt = new Date(Date.now() - 3_600_000).toISOString();
-  const items = stubShows();
-  return [{ ...STUB_FEED, items, total: items.length, syncedAt }];
+  return [
+    [STUB_FEED, stubShows()],
+    [STUB_ZONE_FEED, zoneShows()],
+  ]
+    .filter(([feed]) => namesFeed(page, feed))
+    .sort(([a], [b]) => (a.id < b.id ? -1 : 1))
+    .map(([feed, items]) => ({ ...feed, items, total: items.length, syncedAt }));
 }
 
 /** PostgREST's answers for a function or a table the database does not have. */

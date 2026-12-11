@@ -17,6 +17,7 @@ import {
   type EventFeed,
   type FeedShow,
 } from "../src/event-feeds";
+import { blocksShownNow } from "../src/events";
 import * as root from "../src/index";
 import { EVENT_FEED_HIDDEN_MAX, MAX_EVENT_DATES } from "../src/rules";
 import { blockSchema, pageSchema, type Block, type BlockOf, type Page } from "../src/schema";
@@ -146,6 +147,51 @@ describe("withFeed", () => {
     const block = events([own("2027-02-28", "Leipzig"), own("2027-03-01", "Halle")]);
     const feed = feedOf([synced("A", "2027-02-27", "Wien"), synced("B", "2027-02-28", "Graz"), synced("C", "2027-03-01", "Linz")]);
     expect(summary(withFeed(block, feed, NOW))).toEqual(["2027-03-01 --:-- Halle", "2027-03-01 --:-- Linz <C>"]);
+  });
+
+  it("leaves out a synced show when its day has ended at the venue, not 36 hours after", () => {
+    // At noon UTC on 1 March 2027 the 1st is over in Kiritimati (UTC+14, since 10:00 UTC) and still running in Los
+    // Angeles; the 28th ends in UTC−12 (Etc/GMT+12) at exactly this instant. Without a zone a show keeps ADR 0097's rule.
+    const feed = feedOf([
+      synced("KI", "2027-03-01", "Kiritimati", { timezone: "Pacific/Kiritimati", country: "KI" }),
+      synced("LA", "2027-03-01", "Los Angeles", { timezone: "America/Los_Angeles", country: "US" }),
+      synced("W12", "2027-02-28", "Baker", { timezone: "Etc/GMT+12", country: "UM" }),
+      synced("NZ", "2027-03-01", "Nirgendwo", { timezone: undefined }),
+    ]);
+    expect(summary(withFeed(events([]), feed, NOW))).toEqual(["2027-03-01 --:-- Los Angeles <LA>", "2027-03-01 --:-- Nirgendwo <NZ>"]);
+    expect(summary(withFeed(events([]), feed, new Date(NOW.getTime() - 1)))).toEqual([
+      "2027-02-28 --:-- Baker <W12>",
+      "2027-03-01 --:-- Los Angeles <LA>",
+      "2027-03-01 --:-- Nirgendwo <NZ>",
+    ]);
+    expect(summary(withFeed(events([]), feed, new Date("2027-03-01T09:59:59.999Z")))).toContain("2027-03-01 --:-- Kiritimati <KI>");
+  });
+
+  it("keeps an own show on the day and in the city of a synced show that ended at its venue, and marks no duplicate", () => {
+    const block = events([own("2027-03-01", "Kiritimati")]);
+    const feed = feedOf([synced("KI", "2027-03-01", "Kiritimati", { timezone: "Pacific/Kiritimati", country: "KI" }), synced("S1", "2027-03-15", "Wien")]);
+    expect(summary(withFeed(block, feed, NOW))).toEqual(["2027-03-01 --:-- Kiritimati", "2027-03-15 --:-- Wien <S1>"]);
+    const view = feedView(block, feed, NOW);
+    expect([...view.shown, ...view.hidden, ...view.duplicates].map((show) => show.id)).toEqual(["S1"]);
+    expect(view.capped).toBe(0);
+    // An hour earlier the synced show was still on and the own one stood in for it.
+    expect(feedView(block, feed, new Date("2027-03-01T09:00:00Z")).duplicates.map((show) => show.id)).toEqual(["KI"]);
+  });
+
+  it("puts no zone into the merged items, so the visitors' second trim (36 hours) never brings a show back", () => {
+    const feed = feedOf([
+      synced("KI", "2027-03-01", "Kiritimati", { timezone: "Pacific/Kiritimati", country: "KI" }),
+      synced("LA", "2027-03-01", "Los Angeles", { timezone: "America/Los_Angeles", country: "US" }),
+    ]);
+    const page: Page = { profile: { username: "nachtfalter", displayName: "Nachtfalter", bio: "", avatar: { src: "none:", alt: "" }, locale: "de", verified: false }, blocks: [events([])] };
+    const merged = withEventFeeds(page, [feed], NOW);
+    const block = merged.blocks[0] as Events;
+    expect(block.items.every((item) => !("timezone" in item))).toBe(true);
+    expect(summary(block)).toEqual(["2027-03-01 --:-- Los Angeles <LA>"]);
+    const shown = blocksShownNow(merged.blocks, NOW);
+    expect(summary(shown[0] as Events)).toEqual(["2027-03-01 --:-- Los Angeles <LA>"]);
+    // Later the same day in Los Angeles, the block is gone with its last show.
+    expect(blocksShownNow(withEventFeeds(page, [feed], new Date("2027-03-02T08:00:00Z")).blocks, new Date("2027-03-02T08:00:00Z"))).toEqual([]);
   });
 
   it("takes a show the feed lists twice once", () => {
@@ -282,7 +328,8 @@ describe("namedFeeds and feedHolder", () => {
   it("are re-exported with the rules' feedKey and hasFeedBlock, and none of this is in the package's index", () => {
     expect(feedKey(REF)).toBe(`ticketmaster:${REF.id}`);
     expect(hasFeedBlock([events([], REF)])).toBe(true);
-    for (const name of ["withFeed", "withEventFeeds", "feedView", "afterConnect", "namedFeeds", "feedHolder"]) expect(Object.keys(root)).not.toContain(name);
+    const lazy = ["withFeed", "withEventFeeds", "feedView", "afterConnect", "namedFeeds", "feedHolder", "feedShowEnd", "feedShowEnded", "venueDayEnd", "venueZone"];
+    for (const name of [...lazy, "EARLIEST_END_HOURS", "VENUE_ZONE_PATTERN"]) expect(Object.keys(root)).not.toContain(name);
   });
 });
 

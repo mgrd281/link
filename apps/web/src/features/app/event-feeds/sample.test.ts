@@ -1,5 +1,5 @@
 import { feedShowSchema } from "@linkyo/blocks";
-import { eventEnded } from "@linkyo/blocks/events";
+import { feedShowEnded } from "@linkyo/blocks/event-feeds";
 import { EVENT_FEED_ID } from "@linkyo/blocks/rules";
 import { describe, expect, it } from "vitest";
 
@@ -61,10 +61,10 @@ describe("the demo's sample provider (ADR 0104, spec §12.3)", () => {
     }
   });
 
-  it("never has an ended show, at any moment", () => {
+  it("never has an ended show, at any moment (by the synced shows' rule: the end of the day at the venue)", () => {
     for (const now of MOMENTS) {
       for (const artist of SAMPLE_ARTISTS) {
-        for (const show of sampleShows(artist.id, now)) expect(eventEnded(show, now), `${artist.id} ${show.date} at ${now.toISOString()}`).toBe(false);
+        for (const show of sampleShows(artist.id, now)) expect(feedShowEnded(show, now), `${artist.id} ${show.date} at ${now.toISOString()}`).toBe(false);
       }
     }
   });

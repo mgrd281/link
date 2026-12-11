@@ -145,6 +145,17 @@ are never cut) and [0098](0098-manual-publishing.md) (the published copy).
   day is already the next day in Berlin, and every minute of 22:xx UTC in winter is still the same day.
 - Each run looks back 26 hours, so a late run still covers its day turn, and the 12:01 entry (also anywhere up to 12:59)
   covers it again. Overlaps only drop a page twice.
+- **Tour dates depend on the 23:05 entry too** ([0104](0104-event-feeds.md), "Follow-up: a show's own time zone",
+  2026-12-11). A synced show with its venue's zone ends at local midnight after its date there (Berlin in winter:
+  23:00 UTC on the date; Tokyo: 15:00 UTC; New York: 05:00 UTC the next day). The 23:05 run drops the cached copies of
+  pages whose show ends between about 12:01 and 23:05 UTC: venues whose clocks are at UTC+1 to UTC+11 that night
+  (Berlin in either season, Moscow, Tokyo, Sydney). At the configured minute that is 5 minutes after a Berlin show's
+  end in winter (23:00 UTC), 65 in summer (22:00 UTC), and about 10 hours at UTC+11 (13:00 UTC). Venues at UTC+12 to
+  UTC+14 (New Zealand, Fiji, Kiritimati) end by 12:00 UTC on the date and the same day's 12:01 run drops them; venues
+  at UTC+0 and west of it end at or after midnight UTC and the next day's 12:01 run drops them. Removing this entry
+  leaves only the 12:01 run for the UTC+1 to UTC+11 band and widens their gap to about 13 hours for Berlin in winter
+  (14 in summer) and up to about 23 hours at UTC+11 (a cached page showing a show that is over, once, to its first
+  visitor). Keep it while tour dates can be on.
 - How many entries the plan allows is the founder's confirmation (build plan OD-8, §4.3).
 
 ## Budgets

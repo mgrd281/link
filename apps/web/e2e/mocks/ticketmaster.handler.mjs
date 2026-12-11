@@ -19,7 +19,8 @@
 //                                                  events) are `status`. 404 is the artist the API no longer knows,
 //                                                  answered as the API does: its events are an empty page (200, no
 //                                                  `_embedded`) and only its next `count` lookups are 404.
-//   POST /__tm/:id/shows   [{ days, city, … }]     replaces that artist's events (see `event` for the fields).
+//   POST /__tm/:id/shows   [{ days, city, … }]     replaces that artist's events (see `event` for the fields; `timezone`
+//                                                  names the venue's zone, so a test can end a show at its venue).
 //   GET  /__tm/:id/calls                           { count } of requests that named that artist.
 //
 // The events embed their artist without a page address, as a trimmed embed: a show whose only ticket address is on
@@ -87,11 +88,12 @@ const day = (days) => new Date(Date.now() + days * DAY_MS).toISOString().slice(0
 const ZONES = { DE: "Europe/Berlin", AT: "Europe/Vienna", CH: "Europe/Zurich" };
 
 /**
- * One event. `days` from today, `time` (HH:MM, or none), `city`, `venue`, `country` (DE, AT or CH), `status` (the API's
- * code: onsale, cancelled, …), `host` (where its tickets are: Ticketmaster's German site unless given) and `n` (its
- * number within the artist).
+ * One event. `days` from today (a fraction is hours: -10 / 24 is the UTC date of ten hours ago), `time` (HH:MM, or
+ * none), `city`, `venue`, `country` (DE, AT or CH), `timezone` (the venue's IANA zone; the country's unless given),
+ * `status` (the API's code: onsale, cancelled, …), `host` (where its tickets are: Ticketmaster's German site unless
+ * given) and `n` (its number within the artist).
  */
-function event(artist, { n, days, time = "20:00", city, venue = "Halle am Fluss", country = "DE", status = "onsale", host = "www.ticketmaster.de" }) {
+function event(artist, { n, days, time = "20:00", city, venue = "Halle am Fluss", country = "DE", timezone, status = "onsale", host = "www.ticketmaster.de" }) {
   const id = `${artist.id}-e${String(n)}`;
   return {
     name: artist.name,
@@ -101,7 +103,7 @@ function event(artist, { n, days, time = "20:00", city, venue = "Halle am Fluss"
     locale: "de",
     dates: {
       start: { localDate: day(days), ...(time ? { localTime: `${time}:00` } : {}), dateTBD: false, dateTBA: false, timeTBA: false, noSpecificTime: !time },
-      timezone: ZONES[country] ?? "Europe/Berlin",
+      timezone: timezone ?? ZONES[country] ?? "Europe/Berlin",
       status: { code: status },
     },
     _embedded: {
@@ -119,7 +121,8 @@ const EVENTS = [
   { n: 4, days: 40, time: "19:30", city: "Zürich", venue: "Studio Weststrand", country: "CH" },
   { n: 5, days: 20, city: "Köln", venue: "Remise Funkenflug", status: "cancelled" },
   { n: 6, days: 30, city: "Leipzig", venue: "Speicher Nordlicht", host: "tickets.example.com" },
-  // Two days back has ended everywhere under the 36-hour rule; yesterday's may still run until today 12:00 UTC.
+  // Two days back has ended everywhere, under the 36-hour rule and at any venue; yesterday's may still run until today
+  // 12:00 UTC (a show without a zone, or one in UTC−12).
   { n: 7, days: -2, city: "Rostock", venue: "Kino Mondsichel" },
 ];
 
@@ -195,7 +198,8 @@ export async function handle(req, res) {
       return json(res, 200, { ok: true });
     }
     const shows = Array.isArray(body) ? body : body?.shows;
-    if (!Array.isArray(shows) || shows.some((show) => typeof show?.days !== "number" || typeof show?.city !== "string")) return json(res, 400, { error: "shows" });
+    const bad = (show) => typeof show?.days !== "number" || typeof show?.city !== "string" || (show.timezone !== undefined && typeof show.timezone !== "string");
+    if (!Array.isArray(shows) || shows.some(bad)) return json(res, 400, { error: "shows" });
     replaced.set(id, shows);
     return json(res, 200, { ok: true });
   }

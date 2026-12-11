@@ -1,6 +1,6 @@
 ---
 name: linkyo-event-feeds
-description: How Linkyo's tour dates from ticket providers work and how to change them safely (ADR 0104) - the event_feeds cache keyed by artist, the merge at render, the provider interface and the Ticketmaster client, quota and cap in SQL, the daily job and the sweep, the events sheet's feed panel, the demo's sample provider, the local Discovery API stand-in, and the checklist for adding a provider (Eventim, Bandsintown). Use when touching features/event-feeds/**, features/app/event-feeds/**, app/api/event-feeds/**, app/api/maintenance/event-feeds, @linkyo/blocks/event-feeds, the feed field of the events block, the app.feeds.* or creator.events.feedSource messages, the event_feeds migration, or TICKETMASTER_* variables.
+description: How Linkyo's tour dates from ticket providers work and how to change them safely (ADR 0104) - the event_feeds cache keyed by artist, the merge at render, the provider interface and the Ticketmaster client, quota and cap in SQL, the daily job and the sweep, the events sheet's feed panel, the demo's sample provider, the local Discovery API stand-in, and the checklist for adding a provider (Eventim, Bandsintown). Use when touching features/event-feeds/**, features/app/event-feeds/**, app/api/event-feeds/**, app/api/maintenance/event-feeds, @linkyo/blocks/event-feeds, the feed field of the events block, the app.feeds.* or creator.events.feedSource messages, help.articles.bloecke.tourDates, the event_feeds or feed_show_zones migrations (feed_show_end, feeds_turn_between, pages_due_refresh's synced-show part), a synced show's end (feedShowEnd, feedShowEnded, venueZone), or TICKETMASTER_* variables.
 ---
 
 # Linkyo tour dates (event feeds)
@@ -29,8 +29,14 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
   and merges in TypeScript (`withEventFeeds` from `@linkyo/blocks/event-feeds`, a subpath export: never from the
   package root, so no other import of `@linkyo/blocks` carries it). `public_page()` is not changed by this feature.
   The dashboard's preview uses the same merge (`mergedPreview`), so it never shows what visitors would not.
-- **Synced shows end like typed ones** (36 hours after their date's UTC midnight, ADR 0097), and a feed's dates are
-  shown by one block only (`feedHolder`: the first shown events block that names it).
+- **Synced shows end at the end of their own day at the venue** (`feedShowEnd` / `feedShowEnded`: local midnight
+  after the date in the show's IANA zone, never later than ADR 0097's 36 hours, never earlier than the end of the day
+  in UTC+14; ADR 0104, "a show's own time zone"). Without a zone the rule trusts (`venueZone`), like typed ones: 36
+  hours after the date's UTC midnight. Typed shows never get a zone. A feed's dates are shown by one block only
+  (`feedHolder`: the first shown events block that names it).
+- **The end rule stays out of the dashboard's first load.** It lives in `event-feeds.ts` (lazy), never in `events.ts`
+  or `rules.ts`; its formatter is pinned (`en-US`, Gregorian, Latin digits, `h23`) so an Arabic or Persian browser
+  reads the same numbers, and anything not finite falls back to the 36 hours.
 - **Free on every plan, at most 5 artists per account** (an abuse and quota cap, the same for everyone).
 - **The demo never claims "saved" when nothing was saved:** a connect the demo store cannot keep is refused.
 - **Original work only.** A competitor syncs Ticketmaster dates; nothing of its code, words or pictures is used.
@@ -40,6 +46,7 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 | Part | Where |
 |---|---|
 | Block field, merge, holder, names | `packages/blocks/src/event-feeds.ts` (subpath `@linkyo/blocks/event-feeds`); `EVENT_FEED_PROVIDERS`, `FEED_PROVIDER_NAMES`, `EVENT_FEED_ID` in `rules.ts`; the `feed` and `source` fields in `schema.ts` |
+| A synced show's end | `event-feeds.ts`: `feedShowEnd`, `feedShowEnded`, `venueDayEnd`, `venueZone`, `VENUE_ZONE_PATTERN`, `EARLIEST_END_HOURS` (upper bound `eventDayEnd`); SQL twin `feed_show_end(day, zone)` and the refresh's `feeds_turn_between` in `20261210100000_feed_show_zones.sql`; `feed-end-sql.test.ts` compares them |
 | Numbers | `apps/web/src/features/event-feeds/limits.ts` (interval 6 h, 5 per account, 60 min recent, 14 days stale, 7 days sweep, shares 4,000 / 500 / 100 a day, job batch 150, chunk 12, 3 in flight, 4 a second, 45 s budget, 300 s lease, 300 s gap for "update now", 8 s timeout, refresh on open after 8 h); `limits.test.ts` compares the SQL mirrors |
 | Rows from the database | `features/event-feeds/rows.ts` (`FEED_COLUMNS`, parsing every show with `feedShowSchema`), `types.ts` |
 | Provider | `server/provider.ts` (`FeedProvider`, `FACTORIES`, `providerFor`), `server/ticketmaster.ts` (Discovery API v2 client), `server/config.ts` (`ticketmasterBase`, `eventFeedsEnabled`), `server/unavailable.ts` (`FeedUnavailable`, the only error a provider throws), fixtures in `server/__fixtures__/` |
@@ -51,9 +58,9 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 | Stores | `features/account/local-store.ts` (`db.eventFeeds` in `linkyo.demo.v1`), `supabase-store.ts` (export) |
 | Team console | `features/admin/customers/tour-dates.ts` (`useCustomerTourDates`: the artists and their state on a customer's Overview, read-only; `deviceEventFeeds` in the demo), `TourDatesValue` in `customer-detail-screen.tsx`, messages `admin.customer.tourDates.*` |
 | Legal and texts | `features/legal/options.ts` (`tourDates: eventFeedsEnabled()`), `legal/texts.ts`, `[locale]/(legal)/datenschutz`, pricing and help via `features/marketing/site-state.ts`; messages `app.feeds.*` in de, en and ar |
-| SQL | `supabase/migrations/20261207100000_event_feeds.sql`, `supabase/tests/event_feeds.test.sql` |
+| SQL | `supabase/migrations/20261207100000_event_feeds.sql`, `supabase/tests/event_feeds.test.sql`; `20261210100000_feed_show_zones.sql` (a show's own time zone, `pages_due_refresh` replaced), `supabase/tests/feed_show_zones.test.sql` |
 | Schedule | `apps/web/vercel.json` (`17 4 * * *`), pg_cron `linkyo-event-feeds-sweep` (`33 3 * * *`); `lib/server/vercel-crons.test.ts` keeps every entry daily while the plan is Hobby |
-| Tests | stand-in `e2e/mocks/ticketmaster.handler.mjs`; `server/ticketmaster-mock.test.ts`; `e2e/event-feeds-app.spec.ts` (demo), `e2e/event-feeds-real.spec.ts` (`@real`), the tour-dates block of `e2e/stub-app.spec.ts`, and the feed cases in `icons-rtl-app` and `console-theme-app` |
+| Tests | stand-in `e2e/mocks/ticketmaster.handler.mjs`; `server/ticketmaster-mock.test.ts`; `packages/blocks/test/feed-end.test.ts` (the end rule, also run with ar-EG and fa-IR as the default language by `packages/blocks/vitest.config.ts`); `creator/feed-end-sql.test.ts`; `e2e/event-feeds-app.spec.ts` (demo), `e2e/event-feeds-real.spec.ts` (`@real`), the tour-dates block of `e2e/stub-app.spec.ts` (its second sample artist `stub-zonen`), and the feed cases in `icons-rtl-app` and `console-theme-app` |
 
 ## Data and SQL
 
@@ -76,6 +83,15 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 - `public_event_feeds(handle, stale_days)` answers `[{provider, id, items, total, syncedAt}]`: never for a paused page,
   never a `gone` feed, never one read more than `FEED_STALE_DAYS` ago. Granted to `anon`.
 - The sweep removes feeds no page has named for `FEED_SWEEP_DAYS` and shows that ended. It is pure SQL.
+- The daily refresh (`pages_due_refresh`, 12:01 and 23:05 UTC) also drops a page whose synced show ended in its window:
+  `feeds_turn_between(account, shown page, since, until)` asks only the days whose end can fall in it (UTC date of
+  `since − 36 h` to that of `until − 10 h`) and computes each end once with `feed_show_end`. The 23:05 run drops the
+  pages of venues at UTC+1 to about UTC+11 the day their show ends (a Berlin show's within about an hour); UTC+12 to
+  +14 end by 12:00 UTC and go with that day's 12:01 run, UTC+0 and west with the next day's. Without the 23:05 entry
+  the UTC+1 to +11 band waits 13 to 23 hours: keep it while tour dates can be on (ADR 0099).
+- The zone comes only from the provider (`dates.timezone`), stored only when `feedShowSchema` and `venueZone` accept
+  it; never guessed from the city. Node and Postgres agree to the millisecond while their zone data agree; ADR 0104
+  lists where they did not (Winnipeg and three more, one hour, from 2026-11-01).
 
 ## Schedule
 
@@ -105,7 +121,11 @@ app leaves out (cancelled, tickets only on another host, two days back). Control
 
 - `POST /__tm/:id/fail {status, count}`: the next `count` answers naming the artist are `status`. 404 is the API's
   gone: the events answer an empty page (200) meanwhile and only the next `count` lookups answer 404;
-- `POST /__tm/:id/shows [{days, city, venue?, time?, country?, status?, host?}]`: replaces its events;
+- `POST /__tm/:id/shows [{days, city, venue?, time?, country?, timezone?, status?, host?}]`: replaces its events.
+  Every event carries `dates.timezone` (the country's for DE, AT and CH unless `timezone` names one). A fraction of a
+  day is hours: `-10 / 24` is the UTC date of ten hours ago, which has always ended in Pacific/Kiritimati and never
+  in Pacific/Pago_Pago. A show dated today in Europe/Berlin leaves at 22:00 or 23:00 UTC, so a test must not seed
+  one and expect it whatever the hour;
 - `GET /__tm/:id/calls`: `{count}` of requests that named it.
 
 A test reads **its own** `event_feeds` row (`status`, `fail_count`, `synced_at`, `items`), never the job's totals:
@@ -118,8 +138,9 @@ state before the job, and make it due right before it calls the job.
 cd apps/web
 pnpm exec vitest run src/features/event-feeds src/app/api/event-feeds src/app/api/maintenance/event-feeds \
   src/features/app/event-feeds
-(cd ../../packages/blocks && pnpm exec vitest run test/event-feeds.test.ts test/schema-event-feed.test.ts)
-(cd ../.. && flock /tmp/linkyo-db.lock -c 'pnpm db:test')    # event_feeds.test.sql
+pnpm exec vitest run src/features/creator/feed-end-sql.test.ts src/features/creator/public-page.test.ts
+(cd ../../packages/blocks && pnpm exec vitest run test/event-feeds.test.ts test/schema-event-feed.test.ts test/feed-end.test.ts)
+(cd ../.. && flock /tmp/linkyo-db.lock -c 'pnpm db:test')    # event_feeds.test.sql, feed_show_zones.test.sql
 
 # demo build (no Supabase variables), desktop and mobile
 pnpm exec playwright test e2e/event-feeds-app.spec.ts e2e/icons-rtl-app.spec.ts e2e/console-theme-app.spec.ts \
@@ -138,8 +159,10 @@ flock /tmp/linkyo-db.lock -c "env $REAL $TM \
   pnpm exec playwright test e2e/event-feeds-real.spec.ts --project desktop --project mobile"
 ```
 
-- `event-feeds-real.spec.ts` runs on desktop only (the mobile project's `testMatch` does not take `-real` specs); its
-  last case (a paused page) calls `public_event_feeds` through REST with the publishable key and skips without it.
+- `event-feeds-real.spec.ts` runs on desktop only (the mobile project's `testMatch` does not take `-real` specs); case
+  7 (a paused page) calls `public_event_feeds` through REST with the publishable key and skips without it. Case 9 is
+  the help paragraph `help.articles.bloecke.tourDates`, which only a build with the key shows: de, en and ar at 320 and
+  1440 px (it sets the viewport itself), Ticketmaster in `<bdi>`, axe; `TM_SHOTS=<dir>` saves the screenshots.
 - The stub's `missing` can name one page: `{"missing": ["public_event_feeds@<username>"]}` makes only that handle's
   call answer "function not found", so parallel workers never see each other's missing function.
 - The demo spec asserts no request to any host but the app's, axe in every panel state (en and ar, light and dark)

@@ -6439,7 +6439,7 @@
           "When a release has a date in the future, your page shows the date and the days left until then, and “Out now” after it. If its links lead to pre-save pages until then, turn on “Links lead to pre-save pages”, and your page offers them for pre-saving.",
           "Under “Page” you reorder, edit and delete your blocks. “Undo” takes a change back."
         ],
-        "tourDates": "If you're listed on <bdi>Ticketmaster</bdi>, connect your artist name in the Events block. Your dates then arrive by themselves and stay current; you can still add your own dates alongside and hide single <bdi>Ticketmaster</bdi> dates."
+        "tourDates": "If you're listed on <bdi>Ticketmaster</bdi>, connect your artist name in the Events block. Your dates then arrive by themselves and stay current; you can still add your own dates alongside and hide single <bdi>Ticketmaster</bdi> dates. When <bdi>Ticketmaster</bdi> gives the venue's time zone, a <bdi>Ticketmaster</bdi> date leaves your page as soon as its day has ended there."
       },
       "projekte": {
         "title": "Portfolio: projects with a page of their own",

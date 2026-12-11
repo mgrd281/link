@@ -197,7 +197,11 @@ export const eventItemSchema = z.object({
 /** A show as a provider lists it (ADR 0104): stored in public.event_feeds.items, never in the page document. */
 export const feedShowSchema = eventItemSchema.omit({ image: true, source: true }).extend({
   id: z.string().regex(EVENT_FEED_ID),
-  /** IANA zone of the venue (kept for a later end-of-show rule; not used in wave 1). */
+  /**
+   * IANA zone of the venue: a synced show leaves at local midnight after its date there (feedShowEnd in
+   * ./event-feeds, ADR 0104), when the zone has VENUE_ZONE_PATTERN's shape and the runtime knows it. Typed shows have
+   * none (eventItemSchema), and keep ADR 0097's 36 hours.
+   */
   timezone: z.string().regex(/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/).max(64).optional(),
   /** ISO 3166-1 alpha-2. */
   country: z.string().regex(/^[A-Z]{2}$/).optional(),

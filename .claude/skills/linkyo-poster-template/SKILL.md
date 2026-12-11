@@ -142,7 +142,9 @@ and motion as layout options).
 - Every renderer (Poster, Gallery, Stage, Mosaic, and any new direction) reads its blocks through `blocksShownNow(page.blocks,
   now)` from `@linkyo/blocks/events`, never `isBlockActive` alone and never a test of `item.date` of its own: a show
   leaves 36 h after its date's UTC midnight, an events block with nothing upcoming is not drawn, and a section title
-  over nothing else goes with it unless it carries its own action.
+  over nothing else goes with it unless it carries its own action. Synced tour dates (ADR 0104) reach a renderer
+  already merged: one whose venue's day has ended is left out before (`feedShowEnded`), so a renderer needs nothing
+  of its own for them.
 - The renderer takes an optional `now` (`PosterRenderer`, `DirectionRenderer`, `PreviewPane`). A route computes one
   `now` and passes it to the sample loader (`loadSamplePage`, `previewPage`) and to the renderer, so rolled dates and
   trimming agree; a server-rendered client component (the prototype dashboards) gets it as an ISO string prop.
