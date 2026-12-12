@@ -22,7 +22,8 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/dashboard-image";
+import { resolveMedia } from "@/features/directions/shared/media";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { ChipsInput } from "./chips-input";

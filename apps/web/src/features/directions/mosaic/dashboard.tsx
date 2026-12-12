@@ -18,6 +18,7 @@ import type { EditorDoc } from "../editor/state";
 import { blockIcon, AddTypeChips, CommandPalette, DropOverlay, SidebarNav, SortableBlocks, useSortableRow, WorkspaceBadge } from "../editor/ui";
 import { useDashboard } from "../editor/use-dashboard";
 import { mediaSizes } from "../shared/creator-kit";
+import { remoteImageProps } from "../shared/dashboard-image";
 import { resolveMedia } from "../shared/media";
 import { defaultTileSize, type TileSize } from "./renderer";
 
@@ -240,7 +241,7 @@ function MosaicEditTile({
         )}
       >
         {resolved ? (
-          <Image src={resolved} alt="" fill sizes={size === "s" ? mediaSizes.third : mediaSizes.half} className="object-cover" unoptimized={typeof resolved === "string"} />
+          <Image src={resolved} alt="" fill sizes={size === "s" ? mediaSizes.third : mediaSizes.half} className="object-cover" {...remoteImageProps(resolved)} />
         ) : null}
         <span className={cn("relative grid min-w-0 gap-0.5", resolved && "self-start rounded-md bg-creator-surface px-2 py-1")}>
           <span className="flex items-center gap-2 text-caption font-medium text-creator-fg-muted">

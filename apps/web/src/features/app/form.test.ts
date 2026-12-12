@@ -228,6 +228,10 @@ describe("ItemThumb", () => {
     expect(thumb).not.toContain("Bühne von oben");
     // A stored address is loaded as it is, without the referrer (remoteImageProps).
     expect(html(h(ItemThumb, { image: { src: "https://media.example.com/m/a.jpg", alt: "" } }))).toContain('referrerPolicy="no-referrer"');
+    // A platform's picture goes through our optimizer, so the creator's browser never asks the platform.
+    const cover = html(h(ItemThumb, { image: { src: "https://i.scdn.co/image/ab67616d0000b273", alt: "" } }));
+    expect(cover).toContain("/_next/image?url=https%3A%2F%2Fi.scdn.co");
+    expect(cover).not.toContain('src="https://i.scdn.co');
   });
 
   it("shows a calm tile without a picture", () => {

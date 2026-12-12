@@ -8,7 +8,8 @@ import { LayoutGrid } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/dashboard-image";
+import { resolveMedia } from "@/features/directions/shared/media";
 import { platformName } from "@/features/directions/shared/platforms";
 
 import { ListGroup, ListRow } from "../list";

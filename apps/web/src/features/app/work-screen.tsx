@@ -9,7 +9,8 @@ import { useTranslations } from "next-intl";
 import { useContext, useId, useRef, useState, type CSSProperties } from "react";
 
 import { blockIcon } from "@/features/directions/editor/ui";
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/dashboard-image";
+import { resolveMedia } from "@/features/directions/shared/media";
 import { Link } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 

@@ -16,6 +16,7 @@ import type { EditorDoc } from "../editor/state";
 import { thumbSizes, useDashboard } from "../editor/use-dashboard";
 import { blockSummary } from "../editor/use-editor";
 import { platformName } from "../shared/creator-kit";
+import { remoteImageProps } from "../shared/dashboard-image";
 import { resolveMedia } from "../shared/media";
 import { selfTitle } from "./sections";
 import { TemplatePicker } from "./template-picker";
@@ -315,7 +316,7 @@ function Thumb({ block }: { block: Block }) {
     const resolved = resolveMedia(src);
     return (
       <span className="relative size-control-lg shrink-0 overflow-hidden rounded-md bg-canvas-muted">
-        <Image src={resolved} alt="" fill sizes={thumbSizes} className="object-cover" unoptimized={typeof resolved === "string"} />
+        <Image src={resolved} alt="" fill sizes={thumbSizes} className="object-cover" {...remoteImageProps(resolved)} />
       </span>
     );
   }

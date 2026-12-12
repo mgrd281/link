@@ -6,7 +6,8 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useId, type MouseEvent } from "react";
 
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/dashboard-image";
+import { resolveMedia } from "@/features/directions/shared/media";
 
 import type { ImageValue } from "./form";
 

@@ -8,7 +8,8 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject, type TextareaHTMLAttributes } from "react";
 
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/dashboard-image";
+import { resolveMedia } from "@/features/directions/shared/media";
 
 import { ImageError, pickFiles, prepareAndStore, storedImage, type ImageKind } from "./images";
 import { lastOf, moveItem, removeItem, replaceItem } from "./latest-draft";

@@ -32,6 +32,20 @@ later the editor fills in the real details.
 - `next.config.ts` builds `images.remotePatterns` from it, and `MediaImage` sends those hosts
   through `/_next/image`. A visitor's browser never contacts YouTube or Spotify.
 - The route returns a picture only if `isProxiedImage()` accepts it.
+- The dashboard does the same: `remoteImageProps()` (`features/directions/shared/dashboard-image.ts`, used by `ImageInput`,
+  `ItemThumb` and the directions' editor thumbnails) leaves a proxied platform picture to `/_next/image`, so the
+  creator's browser never asks the platform either. Any other remote address (the creator's own Storage) is shown
+  as it is with `unoptimized` and no referrer.
+
+## Access and the Datenschutz
+
+- `/api/link-metadata` answers without a sign-in on purpose: the demo dashboard (no account) uses it too. It only
+  ever asks the fixed platform endpoints above with the pasted link or its id, never the address itself, and is
+  limited to 60 requests per address a minute (in memory), with answers cached a day at the CDN and an hour in the
+  browser.
+- The Datenschutz section `#link-details` (`linkDetails()` in `features/legal/texts.ts`, always present) names the
+  platforms asked, what they receive and what is kept; `texts.test.ts` holds it to that. A new platform is named
+  there too.
 
 ## Add a platform
 
@@ -45,6 +59,7 @@ later the editor fills in the real details.
    fields carry the title, author and thumbnail.
 3. Add the exact thumbnail host(s) to `PROXIED_IMAGE_HOSTS`. Never use wildcards, and skip signed,
    expiring URLs (TikTok).
+   Name the platform in the Datenschutz's `linkDetails()` and in its test.
 4. If the platform formats titles oddly (SoundCloud's "Song by Artist", YouTube's "Artist -
    Topic"), normalise it in the route or in `metadataPatch`.
 5. Tests:

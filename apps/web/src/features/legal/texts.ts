@@ -168,6 +168,31 @@ const MUSIC_SERVICE_NAMES: Readonly<Record<MusicStore, string>> = {
 const germanList = (items: readonly string[]): string => (items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} und ${items.at(-1) ?? ""}`);
 
 /**
+ * Details for a pasted link (/api/link-metadata, lib/link-metadata.ts), as the code does it: the editor asks our server,
+ * our server asks the platform's own public endpoint (oEmbed for YouTube, Spotify, Vimeo, SoundCloud and TikTok,
+ * Apple's lookup, GitHub's API) with the link or its id only; GitHub also with our token when one is set. Answers are
+ * kept a day in the Next data cache and at the CDN, an hour in the browser (route.ts: `cache-control`); the address
+ * only counts toward the per-minute limit in memory (rate-limit.ts). Platform pictures are re-served by our image
+ * optimizer on creator pages and in the dashboard (features/directions/shared/dashboard-image.ts: `remoteImageProps`).
+ * Always part of the statement: every account can paste a link.
+ */
+function linkDetails(): LegalBlock[] {
+  return [
+    h2("Angaben zu eingefügten Links", "link-details"),
+    p(
+      "Fügen Sie im Editor den Link zu einer Plattform ein (etwa YouTube, Spotify, Vimeo, SoundCloud, TikTok, den App Store oder GitHub), fragt unser Server die öffentliche Schnittstelle dieser Plattform nach Titel, Name und Vorschaubild zu diesem Link, damit Sie sie nicht abtippen müssen. " +
+        "An die Plattform gehen nur der eingefügte Link oder seine Kennung und, wo eine Plattform es verlangt, unser Zugangsschlüssel; keine E-Mail-Adresse, keine IP-Adresse und nichts über Besucher. " +
+        `Ihre IP-Adresse verarbeiten wir nur kurz im Arbeitsspeicher, um Missbrauch zu begrenzen; gespeichert wird sie nicht. ${REVIEW.check}`,
+    ),
+    p(
+      "Die Antworten halten wir bis zu einem Tag im Zwischenspeicher unseres Hosters, Ihr Browser behält sie bis zu einer Stunde; wer gefragt hat, speichern wir nicht. " +
+        "Vorschaubilder der Plattformen liefern wir über unseren eigenen Server aus, auf Creator-Seiten wie im Dashboard. " +
+        "Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO).",
+    ),
+  ];
+}
+
+/**
  * The smart music link (ADR 0123), as the code does it: what our server sends the music services while a creator
  * looks up a release, what it keeps and for how long. Part of the privacy statement only while the lookup runs
  * (`musicStoresAsked()`: real accounts, MUSIC_LOOKUP not off), naming exactly the services this build asks.
@@ -350,6 +375,8 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         "Dabei werden Ihre E-Mail-Adresse und der Inhalt der Nachricht verarbeitet. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.",
     ),
 
+    ...linkDetails(),
+
     h2("Zahlungen"),
     p(
       "Bezahlte Leistungen (Linkyo Pro und der Seitenservice) wickeln wir über Stripe ab (Stripe Payments Europe, Ltd., Dublin, Irland). " +
@@ -409,6 +436,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Bestell- und Rechnungsdaten: 10 Jahre (§ 147 Abgabenordnung).",
       "KI-Entwürfe: 7 Tage; Protokoll der KI-Läufe ohne Inhalte: 30 Tage.",
       "Anmeldeprotokolle: 30 Tage.",
+      "Angaben zu eingefügten Links: bis zu einem Tag im Zwischenspeicher unseres Hosters, eine Stunde in Ihrem Browser; wer gefragt hat, speichern wir nicht.",
       "Frühere Fassungen Ihrer Seite: die letzten 30; ältere löschen wir, sobald eine neue hinzukommt, alle beim Löschen Ihres Kontos.",
       ...(counting
         ? ["Zählung der Creator-Seiten: Prüfwerte und Tagesschlüssel bis zum Ende des jeweiligen Tages (Europe/Berlin); Tageszahlen je Seite, solange das Konto besteht."]

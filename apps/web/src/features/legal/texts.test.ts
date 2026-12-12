@@ -120,6 +120,15 @@ describe("legal texts (drafts)", () => {
     expect(DOCS.datenschutz?.some((block) => block.kind === "h2" && block.id === "creator-pages")).toBe(true);
   });
 
+  it("always says what a pasted link's details send to the platform and keep (lib/link-metadata.ts)", () => {
+    const doc = datenschutz();
+    expect(doc.some((block) => block.kind === "h2" && block.id === "link-details")).toBe(true);
+    const text = textOf(doc);
+    for (const platform of ["YouTube", "Spotify", "Vimeo", "SoundCloud", "TikTok", "App Store", "GitHub"]) expect(text).toContain(platform);
+    expect(text).toContain("bis zu einem Tag im Zwischenspeicher unseres Hosters");
+    expect(text).toContain("auf Creator-Seiten wie im Dashboard");
+  });
+
   it("says no visits are counted while the counting is off, and describes it fully while it runs", () => {
     const off = textOf(datenschutz());
     expect(off).toContain("Wir zählen derzeit keine Besuche.");
