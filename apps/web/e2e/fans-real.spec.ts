@@ -81,6 +81,15 @@ async function rows(profileId: string) {
 }
 
 async function axe(page: Page, label: string) {
+  // A transition still running (the dock fading in after a scroll) is measured mid-fade as low contrast: wait for the
+  // finite ones to end first. Endless animations never do and are left out.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.getAnimations().filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity).length,
+      ),
+    )
+    .toBe(0);
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(
     results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`),
