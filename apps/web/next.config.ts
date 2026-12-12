@@ -51,6 +51,15 @@ const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   { source: "/:path*", headers: securityHeaders },
   { source: `/${languages}/p/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, framable: true }) }] },
   { source: `/${languages}/checkout/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, checkout: true }) }] },
+  // Connecting an AI assistant (ADR 0126): the consent screen is never shown inside another page, not even ours
+  // (clickjacking an "Allow"). Enforced, unlike the report-only policy above.
+  {
+    source: `/${languages}/app/connect/:path*`,
+    headers: [
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+    ],
+  },
 ];
 
 /**

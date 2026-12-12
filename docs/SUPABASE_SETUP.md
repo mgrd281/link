@@ -134,6 +134,11 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     host's answers, the switch is the Vercel token) — local only. It needs `moderation_decisions` (migration of go-live
     step 1), `has_pro` and `has_permission`. Rollback: the header of the file lists it (drop the six functions, then
     the table and `domain_hostname_ok`).
+26. `20261212140000_mcp.sql` (editing a page from AI assistants over MCP, ADR 0126: the tables `mcp_clients`,
+    `mcp_requests`, `mcp_grants`, `mcp_codes`, `mcp_tokens`, `mcp_suggestions`, `mcp_limits` with RLS, the service
+    functions of our OAuth server and MCP endpoint, the owner's `revoke_my_mcp_grant()` and
+    `close_my_mcp_suggestion()`, and the daily job `linkyo-purge-mcp`; no existing function changes) — local only.
+    Rollback: `select cron.unschedule('linkyo-purge-mcp');`, drop the eleven functions, then the seven tables.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -168,6 +173,8 @@ check fails stops the order.
 | 15 | The smart music link ([ADR 0123](DECISIONS/0123-music-smart-link.md)): no migration and nothing to set for Deezer and Apple, which run keyless with real accounts. Vercel (Production, server only): `MUSIC_LOOKUP=off` only to switch it off. Each keyed store only after the founder has read its terms with the lawyer (ADR 0123, "Open points"): `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`; then redeploy (the Datenschutz names the stores asked when it is built). Never the `*_API_BASE`/`*_ACCOUNTS_BASE`/`*_OEMBED_BASE`/`TIDAL_AUTH_BASE` variables (tests only) and no `NEXT_PUBLIC_` variable | Signed in, `GET /api/music-links` answers `ok: true` and lists each store `on` (Deezer, Apple Music, and each store whose key is set), `off` or `manual` (Anghami); `/datenschutz#musik-links` names exactly the stores that are `on` (Spotify also while only its oEmbed reads pasted links) |
 | 16 | `20261212130000_custom_domains.sql` ([ADR 0125](DECISIONS/0125-custom-domains.md)); independent of steps 1 to 15 (it needs `moderation_decisions` from step 1, `has_pro` and `has_permission`). On its own it changes nothing for any host or account: the proxy looks at hosts only once step 17 sets the switch, and the pane says "kommt bald" until then | `select to_regclass('public.custom_domains') is not null;`, `select to_regprocedure('public.domain_page(text)') is not null;`, `select to_regprocedure('public.custom_domain_checked(uuid,uuid,boolean,boolean,text,jsonb)') is not null;`, `select not has_function_privilege('anon', 'public.custom_domain_checked(uuid,uuid,boolean,boolean,text,jsonb)', 'execute');` and `select not exists (select 1 from public.domain_page('nobody.example.test'));`; every own host still answers its pages |
 | 17 | Only once step 16's checks are true and the founder says go. First: every alias of the production deployment (each host the site answers on besides `NEXT_PUBLIC_SITE_URL`'s and its www/apex sibling, the creator domain and Vercel's own `*.vercel.app` hosts) in `LINKYO_APP_HOSTS` (Vercel, Production, comma-separated), and Supabase Auth's Redirect URLs list names Linkyo's own hosts only (no pattern such as `https://**` that covers other hosts: the second fence behind `/api/auth/code`, which links sign-in e-mails asked for on a creator's domain to the site; ADR 0125, decision 5a). Then Vercel (Production, server only) `VERCEL_API_TOKEN` (a token scoped to the Linkyo team, for this project), `VERCEL_PROJECT_ID` and, for a team project, `VERCEL_TEAM_ID`, and redeploy: from then on any other host is a creator's domain or a 404. Never `VERCEL_API_BASE` or `LINKYO_FAKE_DNS` (tests only) and no `NEXT_PUBLIC_` variable | Every alias still answers its pages; an unconnected host pointed at the project answers a bare 404; `GET /api/domains` (signed in) answers `available: true`; Settings › Eigene Domain shows the form for a Pro account; the pricing lists the domain under Pro; `/datenschutz#eigene-domain` is there; one throw-away test domain goes from TXT to active and is removed again |
+| 18 | `20261212140000_mcp.sql` ([ADR 0126](DECISIONS/0126-mcp-server.md)); needs none of steps 1 to 17. Harmless while `LINKYO_MCP` is unset (nothing reads the tables) | `select to_regclass('public.mcp_grants') is not null and to_regclass('public.mcp_suggestions') is not null;`, `select to_regprocedure('public.mcp_access(text,text)') is not null;`, `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-mcp';` and `select not has_table_privilege('authenticated', 'public.mcp_tokens', 'select');` |
+| 19 | Only after step 18, the lawyer's look at the Datenschutz passage "KI-Assistenten" (`REVIEW.check`) and a staging round trip with a real assistant (ADR 0126, "Open points"): Vercel (Production, server only) `LINKYO_MCP=on`, then redeploy (the help and the Datenschutz are built with it). `NEXT_PUBLIC_SITE_URL` must be the address assistants reach. Never `NEXT_PUBLIC_` for this switch | `GET /.well-known/oauth-authorization-server` answers 200 with `"issuer"` equal to the site address; `POST /api/mcp` without a token answers 401 with `WWW-Authenticate: Bearer resource_metadata=…`; Settings › KI-Assistenten shows the address; `/datenschutz#ki-assistenten` is there |
 
 **Step 9 also records the hosted zone data** (a note, not a check: no answer stops the order). Run
 `select public.feed_show_end('2026-12-05', 'America/Winnipeg');` and write the answer, with the date and the server
@@ -196,7 +203,7 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6, and 1 more with migration 19)
+### Scheduled jobs (6, and 1 more each with migrations 19, 24 and 26)
 
 The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
 Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
@@ -210,6 +217,8 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-service-maintenance` | daily 03:47 | completes delivered orders after 14 days, queues briefing photos for deletion and clears briefing text 30 days after an order ends, deletes withdrawal and cancellation records after 3 years |
 | `linkyo-ai-cleanup` | every 5 minutes | fails AI runs stuck for 10 minutes and releases their budget, drops drafts after 7 days and the run log after 30 days, budget days after 90 |
 | `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists and (migration 21) from the record of when each show was first read, and the quota counters after 30 days; pure SQL, it calls no provider |
+| `linkyo-fans-sweep` (migration 24) | daily 03:23 | the fan list (ADR 0122): deletes sign-ups nobody confirmed once their link expired, and unsubscribed rows after 30 days |
+| `linkyo-purge-mcp` (migration 26) | daily 03:43 | AI assistants (ADR 0126): deletes answered or expired authorizations and codes a day after they expire, expired tokens, connections revoked 30 days ago, suggestions untouched for 30 days, assistants without a connection for 90 days and the counters after two days |
 
 ### Storage buckets
 

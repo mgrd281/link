@@ -96,6 +96,16 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 - **Versions (ADR 0120):** `e2e/versions-app.spec.ts` (demo build, desktop and mobile, de and ar; it seeds versions
   into `linkyo.demo.v1`): the list, the sheet's preview, the question and restore, Undo, axe on the screen, the sheet
   and the alertdialog. Real accounts: `supabase/tests/version_history.test.sql` and the store's unit tests.
+- **AI assistants over MCP (ADR 0126):** `e2e/assistants-app.spec.ts` (demo build, desktop and mobile, de and ar:
+  the pane, the copied address, the sample assistant, the consent and review screens' demo state and their
+  `frame-ancestors 'none'`, the endpoint's and metadata's 503, no help article or Datenschutz passage; axe light and
+  dark; `MCP_SHOTS=<dir>` saves screenshots) and `e2e/mcp-real.spec.ts` (`@real`, desktop only by the mobile project's
+  `testMatch`: discovery, registration, consent with PKCE and a loopback callback, the code exchange with hashes only,
+  `tools/list`, `get_page` without contacts, a suggestion in the dashboard and not public until applied, the same
+  under manual publishing until published, refresh rotation and reuse, Trennen, Ablehnen, the Datenschutz passage).
+  Playwright's web server sets `LINKYO_MCP=on` unless the run sets it; the real build needs `LINKYO_MCP=on` too (the
+  help and the Datenschutz are built with it; CI's `real-e2e` build sets it) and no `NEXT_PUBLIC_SITE_URL` other than
+  the server under test (the issuer and the consent address follow it).
 - **Hiding the credit (ADR 0121):** the "Footer on Free" block of `e2e/visibility-app.spec.ts` (demo: always Free, the
   switch locked) and the credit case in `e2e/stub-app.spec.ts`'s "public creator pages (stub)" (`E2E_STUB=1`: Pro
   with the switch off has no credit and keeps Datenschutz and "Melden"); `supabase/tests/hide_credit.test.sql`.
@@ -197,7 +207,7 @@ pnpm db:start && pnpm db:reset && pnpm db:test && pnpm db:lint
 cd apps/web && fuser -k "$PORT/tcp"
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local> \
   SUPABASE_SECRET_KEY=<local> NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 \
-  TICKETMASTER_API_KEY=tm-local-test \
+  TICKETMASTER_API_KEY=tm-local-test LINKYO_MCP=on \
   npx next build                                     # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
 mkdir -p .mail
 

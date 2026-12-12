@@ -854,6 +854,308 @@ export type Database = {
           },
         ];
       };
+      mcp_clients: {
+        Row: {
+          client_id: string;
+          client_name: string | null;
+          last_used_at: string | null;
+          redirect_uris: string[];
+          registered_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          client_id: string;
+          client_name?: string | null;
+          last_used_at?: string | null;
+          redirect_uris: string[];
+          registered_at?: string;
+        };
+        Update: {
+          client_id?: string;
+          client_name?: string | null;
+          last_used_at?: string | null;
+          redirect_uris?: string[];
+          registered_at?: string;
+        };
+        Relationships: [];
+      };
+      mcp_codes: {
+        Row: {
+          code_challenge: string;
+          code_hash: string;
+          created_at: string;
+          expires_at: string;
+          family: string;
+          grant_id: string;
+          redirect_uri: string;
+          resource: string;
+          scopes: string[];
+          used_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          code_challenge: string;
+          code_hash: string;
+          created_at?: string;
+          expires_at?: string;
+          family?: string;
+          grant_id: string;
+          redirect_uri: string;
+          resource: string;
+          scopes: string[];
+          used_at?: string | null;
+        };
+        Update: {
+          code_challenge?: string;
+          code_hash?: string;
+          created_at?: string;
+          expires_at?: string;
+          family?: string;
+          grant_id?: string;
+          redirect_uri?: string;
+          resource?: string;
+          scopes?: string[];
+          used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mcp_codes_grant_id_fkey";
+            columns: ["grant_id"];
+            isOneToOne: false;
+            referencedRelation: "mcp_grants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      mcp_grants: {
+        Row: {
+          client_id: string;
+          client_name: string | null;
+          created_at: string;
+          id: string;
+          last_used_at: string | null;
+          profile_id: string;
+          redirect_host: string;
+          revoked_at: string | null;
+          scopes: string[];
+        };
+        ComputedFields: never;
+        Insert: {
+          client_id: string;
+          client_name?: string | null;
+          created_at?: string;
+          id?: string;
+          last_used_at?: string | null;
+          profile_id: string;
+          redirect_host: string;
+          revoked_at?: string | null;
+          scopes: string[];
+        };
+        Update: {
+          client_id?: string;
+          client_name?: string | null;
+          created_at?: string;
+          id?: string;
+          last_used_at?: string | null;
+          profile_id?: string;
+          redirect_host?: string;
+          revoked_at?: string | null;
+          scopes?: string[];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mcp_grants_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "mcp_clients";
+            referencedColumns: ["client_id"];
+          },
+          {
+            foreignKeyName: "mcp_grants_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      mcp_limits: {
+        Row: {
+          bucket: string;
+          hits: number;
+          window_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bucket: string;
+          hits?: number;
+          window_start: string;
+        };
+        Update: {
+          bucket?: string;
+          hits?: number;
+          window_start?: string;
+        };
+        Relationships: [];
+      };
+      mcp_requests: {
+        Row: {
+          client_id: string;
+          code_challenge: string;
+          created_at: string;
+          decided_at: string | null;
+          expires_at: string;
+          id: string;
+          nonce_hash: string | null;
+          profile_id: string | null;
+          redirect_uri: string;
+          resource: string;
+          scopes: string[];
+          session_id: string | null;
+          state: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          client_id: string;
+          code_challenge: string;
+          created_at?: string;
+          decided_at?: string | null;
+          expires_at?: string;
+          id: string;
+          nonce_hash?: string | null;
+          profile_id?: string | null;
+          redirect_uri: string;
+          resource: string;
+          scopes: string[];
+          session_id?: string | null;
+          state?: string | null;
+        };
+        Update: {
+          client_id?: string;
+          code_challenge?: string;
+          created_at?: string;
+          decided_at?: string | null;
+          expires_at?: string;
+          id?: string;
+          nonce_hash?: string | null;
+          profile_id?: string | null;
+          redirect_uri?: string;
+          resource?: string;
+          scopes?: string[];
+          session_id?: string | null;
+          state?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mcp_requests_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "mcp_clients";
+            referencedColumns: ["client_id"];
+          },
+          {
+            foreignKeyName: "mcp_requests_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      mcp_suggestions: {
+        Row: {
+          client_name: string | null;
+          created_at: string;
+          grant_id: string | null;
+          id: string;
+          ops: NonNullable<Json>;
+          profile_id: string;
+          revision: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          client_name?: string | null;
+          created_at?: string;
+          grant_id?: string | null;
+          id?: string;
+          ops?: NonNullable<Json>;
+          profile_id: string;
+          revision?: number;
+          updated_at?: string;
+        };
+        Update: {
+          client_name?: string | null;
+          created_at?: string;
+          grant_id?: string | null;
+          id?: string;
+          ops?: NonNullable<Json>;
+          profile_id?: string;
+          revision?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mcp_suggestions_grant_id_fkey";
+            columns: ["grant_id"];
+            isOneToOne: false;
+            referencedRelation: "mcp_grants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "mcp_suggestions_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      mcp_tokens: {
+        Row: {
+          created_at: string;
+          expires_at: string;
+          family: string;
+          grant_id: string;
+          kind: string;
+          resource: string;
+          scopes: string[];
+          token_hash: string;
+          used_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          expires_at: string;
+          family: string;
+          grant_id: string;
+          kind: string;
+          resource: string;
+          scopes: string[];
+          token_hash: string;
+          used_at?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          expires_at?: string;
+          family?: string;
+          grant_id?: string;
+          kind?: string;
+          resource?: string;
+          scopes?: string[];
+          token_hash?: string;
+          used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mcp_tokens_grant_id_fkey";
+            columns: ["grant_id"];
+            isOneToOne: false;
+            referencedRelation: "mcp_grants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       moderation_decisions: {
         Row: {
           action: string;
@@ -2041,6 +2343,7 @@ export type Database = {
       block_turns_between: { Args: { block: Json; since: string; until: string }; Returns: boolean };
       cancellation_step_allowed: { Args: { current: string; next: string }; Returns: boolean };
       change_username: { Args: { candidate: string }; Returns: string };
+      close_my_mcp_suggestion: { Args: { suggestion: string }; Returns: boolean };
       confirm_cancellation: {
         Args: { decision: string; effective?: string; target: string };
         Returns: undefined;
@@ -2162,6 +2465,52 @@ export type Database = {
       mark_pro_confirmation_sent: { Args: { subscription: string }; Returns: boolean };
       mark_proposal_applied: { Args: { proposal: string }; Returns: string };
       mark_receipt_sent: { Args: { kind: string; target: string }; Returns: undefined };
+      mcp_access: { Args: { target: string; token: string }; Returns: Json };
+      mcp_decide: {
+        Args: {
+          account: string;
+          allow: boolean;
+          code: string;
+          nonce: string;
+          request: string;
+          session_key: string;
+        };
+        Returns: Json;
+      };
+      mcp_exchange_code: {
+        Args: {
+          access_hash: string;
+          access_seconds: number;
+          challenge: string;
+          client: string;
+          code: string;
+          redirect: string;
+          refresh_hash: string;
+          refresh_seconds: number;
+          target: string;
+        };
+        Returns: Json;
+      };
+      mcp_open_request: {
+        Args: { account: string; nonce: string; request: string; session_key: string };
+        Returns: Json;
+      };
+      mcp_purge: { Args: Record<PropertyKey, never>; Returns: undefined };
+      mcp_refresh: {
+        Args: {
+          access_hash: string;
+          access_seconds: number;
+          client: string;
+          refresh: string;
+          refresh_hash: string;
+          refresh_seconds: number;
+          target: string;
+        };
+        Returns: Json;
+      };
+      mcp_revoke_token: { Args: { client: string; token: string }; Returns: undefined };
+      mcp_save_suggestion: { Args: { changes: Json; connection: string; expected: number }; Returns: Json };
+      mcp_take: { Args: { bucket_key: string; max_hits: number; window_seconds: number }; Returns: boolean };
       mirror_pro_subscription: {
         Args: {
           account: string;
@@ -2309,6 +2658,7 @@ export type Database = {
       reports_accepting: { Args: Record<PropertyKey, never>; Returns: boolean };
       request_verification: { Args: { links: string[]; note?: string }; Returns: string };
       require_permission: { Args: { wanted: string }; Returns: undefined };
+      revoke_my_mcp_grant: { Args: { connection: string }; Returns: boolean };
       same_network: { Args: { a: unknown; b: unknown }; Returns: boolean };
       service_capacity: { Args: Record<PropertyKey, never>; Returns: number };
       service_load: {

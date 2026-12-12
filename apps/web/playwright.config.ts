@@ -32,8 +32,13 @@ export default defineConfig({
       timeout: 120_000,
       // Cookie-free analytics is on in tests (lib/flags.ts); production leaves it unset, so it is off.
       // A run that checks the off state sets LINKYO_ANALYTICS=off itself. The fan list (ADR 0122) likewise: on in
-      // tests, but it only takes sign-ups with real accounts and e-mail that goes out (EMAIL_TRANSPORT=capture).
-      env: { LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on", LINKYO_FANS: process.env.LINKYO_FANS ?? "on" },
+      // tests, but it only takes sign-ups with real accounts and e-mail that goes out (EMAIL_TRANSPORT=capture). The
+      // same for AI assistants over MCP (ADR 0126).
+      env: {
+        LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on",
+        LINKYO_FANS: process.env.LINKYO_FANS ?? "on",
+        LINKYO_MCP: process.env.LINKYO_MCP ?? "on",
+      },
     },
     // Real-mode runs (E2E_MOCKS=1) also start the local mock APIs (e2e/mocks/server.mjs).
     ...(process.env.E2E_MOCKS === "1"

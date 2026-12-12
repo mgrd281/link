@@ -66,6 +66,9 @@ export const HELP_ARTICLES = [
   { slug: "datenschutz-seite", group: "account", related: "/sicherheit" },
   { slug: "impressum", group: "account" },
   { slug: "konto-loeschen", group: "account" },
+  // Editing from AI assistants over MCP (ADR 0126): only where creators can connect one (real accounts, LINKYO_MCP=on).
+  // Last, so no slug before it moves; it reads in the page group.
+  { slug: "ki-assistenten", group: "page", requires: "assistants" },
 ] as const satisfies readonly HelpArticle[];
 
 /** The build's switches an article's paragraphs follow (PLAN I-19: one object, so a later switch adds a field). */

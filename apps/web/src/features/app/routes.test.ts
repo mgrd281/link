@@ -72,7 +72,7 @@ describe("dashboard routes", () => {
     expect(routeInfo("/app/settings/visibility")).toEqual({ title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" });
     expect(markedTab("/app/settings/visibility")).toBeNull();
     expect(isReturnPath("/app/settings/visibility")).toBe(true);
-    expect(SETTINGS_PANES).toEqual(["plan", "account", "address", "legal", "visibility", "versions", "domain"]);
+    expect(SETTINGS_PANES).toEqual(["plan", "account", "address", "legal", "visibility", "versions", "domain", "assistants"]);
     for (const locale of [de, en, ar]) for (const pane of SETTINGS_PANES) expect(locale.app.settings.panes[pane].length, pane).toBeGreaterThan(0);
   });
 
@@ -89,6 +89,18 @@ describe("dashboard routes", () => {
     expect(markedTab("/app/settings/domain")).toBeNull();
     expect(isReturnPath("/app/settings/domain")).toBe(true);
     expect(isGrownPath("/app/settings/domain")).toBe(true);
+  });
+
+  it("pushes the AI assistants pane over Settings, titled by its own message, with the room of the other panes (ADR 0126)", () => {
+    expect(routeInfo("/app/settings/assistants")).toEqual({ title: "settings.panes.assistants", tab: null, parent: SETTINGS_HREF, section: "settings" });
+    expect(markedTab("/app/settings/assistants")).toBeNull();
+    expect(isReturnPath("/app/settings/assistants")).toBe(true);
+    expect(isGrownPath("/app/settings/assistants")).toBe(true);
+    for (const locale of [de, en, ar]) {
+      expect(locale.app.settings.panes.assistants.length).toBeGreaterThan(0);
+      expect(locale.app.settings.rows.assistants.length).toBeGreaterThan(0);
+      expect(locale.app.palette.words.assistants.length).toBeGreaterThan(0);
+    }
   });
 
   it("pushes the Plan pane over Settings, titled by its own message", () => {

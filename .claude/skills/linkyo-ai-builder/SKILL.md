@@ -82,6 +82,12 @@ Any thrown error settles `failed` or `refused`, uncounted. `ai_record_progress` 
 - **Newsletter blocks are dropped** in phase 1; at most 2 highlights; at most 30 blocks; every block
   gets `origin: "ai"`; `aiFields` lists the AI-written display name, tagline and bio.
 - **The AI never publishes.** Apply is the owner's, one undoable `replace`; it never sets `onboarded`.
+  The same holds for **AI assistants over MCP** (ADR 0126, `features/mcp/**`, `/api/mcp`): an outside assistant only
+  reads the page (`get_page` with `redactContacts`, pictures as `img:` references, no photo, no legal notice) and
+  saves changes into one waiting suggestion (`mcp_suggestions`); only the creator applies it in the dashboard
+  (`/app/suggestions/[id]`, one undoable `replace`, then the normal save; under manual publishing it still waits for
+  Publish). Never add a tool that applies, publishes, or touches settings, the legal notice, the account or payments,
+  and never accept a picture address from an assistant. Changes it writes get `origin: "ai"` and `aiFields`, as here.
 - **Team runs** (`route: "team"`) belong to the team member, skip quota and IP checks, use effort
   `high` and 32,000 tokens, and save a proposal (`admin_save_proposal`), never `sites`.
 - **Numbers live in one place each:** `ai_settings` in SQL, mirrored in `limits.ts` (the test

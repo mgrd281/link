@@ -11,6 +11,7 @@
         "EMAIL_TRANSPORT",
         "LINKYO_ANALYTICS",
         "LINKYO_FANS",
+        "LINKYO_MCP",
         "TICKETMASTER_API_KEY",
         "TICKETMASTER_API_BASE",
         "MUSIC_LOOKUP",

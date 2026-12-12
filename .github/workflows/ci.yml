@@ -140,6 +140,9 @@ jobs:
           YOUTUBE_API_KEY: mock-youtube-key
           TIDAL_CLIENT_ID: mock-tidal-id
           TIDAL_CLIENT_SECRET: mock-tidal-secret
+          # AI assistants over MCP (ADR 0126): the help and the Datenschutz name the feature only in a build with the
+          # switch on (e2e/mcp-real.spec.ts checks it); Playwright's web server sets it for the run.
+          LINKYO_MCP: "on"
       # The same budgets on the build with real accounts (the production configuration, ADR 0008).
       - name: Route budgets (real accounts)
         run: node apps/web/scripts/check-route-budgets.mjs

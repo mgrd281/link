@@ -1,6 +1,7 @@
 import { domainsEnabled } from "@/features/custom-domains/server/config";
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
 import { fanListEnabled } from "@/features/fans/server/config";
+import { mcpAvailable } from "@/features/mcp/config";
 import { musicStoresAsked } from "@/features/music-links/server/config";
 import type { MusicStore } from "@/features/music-links/types";
 import { analyticsEnabled, manualPublishingEnabled } from "@/lib/flags";
@@ -43,6 +44,11 @@ export interface LegalOptions {
    * token is set.
    */
   domains?: boolean;
+  /**
+   * Creators can connect AI assistants over MCP (ADR 0126: LINKYO_MCP=on with real accounts, `mcpAvailable()`): the
+   * Datenschutz says what an assistant receives, what we keep about a connection and for how long (#ki-assistenten).
+   */
+  assistants?: boolean;
 }
 
 /**
@@ -58,5 +64,6 @@ export function legalOptions(): Required<LegalOptions> {
     fans: fanListEnabled(),
     musicStores: musicStoresAsked(),
     domains: domainsEnabled(),
+    assistants: mcpAvailable(),
   };
 }

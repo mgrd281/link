@@ -52,6 +52,7 @@ export type RouteTitle =
   | "settings.panes.visibility"
   | "settings.panes.versions"
   | "settings.panes.domain"
+  | "settings.panes.assistants"
   | "invite.title";
 
 export interface RouteInfo {
@@ -82,6 +83,8 @@ const ROUTES: Record<string, RouteInfo> = {
   // Earlier versions of the page, one restored into the working copy (ADR 0120).
   "/app/settings/versions": { title: "settings.panes.versions", tab: null, parent: SETTINGS_HREF, section: "settings" },
   "/app/settings/domain": { title: "settings.panes.domain", tab: null, parent: SETTINGS_HREF, section: "settings" },
+  // AI assistants over MCP: connecting, connections, waiting suggestions (ADR 0126).
+  "/app/settings/assistants": { title: "settings.panes.assistants", tab: null, parent: SETTINGS_HREF, section: "settings" },
   // Phones reach Invite from a Settings row (always there), so back leads to Settings, like the
   // legal notice opened from Home. Wide screens reach it from the rail and show no back link.
   "/app/invite": { title: "invite.title", tab: null, parent: SETTINGS_HREF, section: "invite" },
@@ -157,6 +160,7 @@ const GROWN_PATHS: ReadonlySet<string> = new Set([
   "/app/settings/visibility",
   "/app/settings/versions",
   "/app/settings/domain",
+  "/app/settings/assistants",
   "/app/media-kit",
 ]);
 
@@ -203,7 +207,7 @@ export const NAV_ANCHORS = {
 } as const;
 
 /** The Settings panes in the order the section panel and the palette list them. */
-export const SETTINGS_PANES = ["plan", "account", "address", "legal", "visibility", "versions", "domain"] as const;
+export const SETTINGS_PANES = ["plan", "account", "address", "legal", "visibility", "versions", "domain", "assistants"] as const;
 export type SettingsPane = (typeof SETTINGS_PANES)[number];
 
 /** The help article that belongs to a screen (the rail's "?" and the screen's own help link); none: the help page's start. */

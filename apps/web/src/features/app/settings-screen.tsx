@@ -2,6 +2,7 @@
 
 import { ConfirmDialog, Icon, icons, toast } from "@linkyo/ui";
 import {
+  Bot,
   Check,
   CircleHelp,
   CircleUserRound,
@@ -336,6 +337,8 @@ export function SettingsScreen() {
           <ListRow icon={History} title={t("rows.versions")} href="/app/settings/versions" />
           {/* The page under the creator's own domain (ADR 0125): its pane says what the plan and this server allow. */}
           <ListRow icon={Globe} title={t("panes.domain")} href="/app/settings/domain" />
+          {/* AI assistants over MCP: connect, see connections, review their suggestions (ADR 0126). */}
+          <ListRow icon={Bot} title={t("rows.assistants")} href="/app/settings/assistants" />
           {/* The media kit belongs to the page; on phones this row and Home's are its doors (ADR 0095). */}
           <KitDoor place="settings" />
           <PickerRow

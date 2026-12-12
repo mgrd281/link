@@ -1289,7 +1289,7 @@ export class SupabaseAccountStore implements AccountStore {
     // Every table read here is scoped to this account in the query itself, never by row-level security alone: a team
     // member's role also reads other customers' sign-ins, subscriptions, invoices and connected artists (the security,
     // billing and customer read policies), and none of that is theirs to export (GDPR Art. 15 and 20 cover one's own data).
-    const [signIns, subscription, invoices, program, requests, feeds, seen, versions, fans, domain] = await Promise.all([
+    const [signIns, subscription, invoices, program, requests, feeds, seen, versions, fans, domain, connections, suggestions] = await Promise.all([
       this.signIns(),
       supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").eq("profile_id", account.id).maybeSingle(),
       supabase.from("invoices").select("id, at, amount_cents, status").eq("profile_id", account.id).order("at", { ascending: false }),
@@ -1315,6 +1315,10 @@ export class SupabaseAccountStore implements AccountStore {
         .select("hostname, status, token, vercel_records, created_at, verified_at, active_at, last_checked_at, last_error")
         .eq("profile_id", account.id)
         .maybeSingle(),
+      // AI assistants (ADR 0126): the connections, ended ones too while they are kept, and the waiting suggestions. Never
+      // a token: only their hashes are stored, and the owner cannot read those. No table yet: an error, and none.
+      supabase.from("mcp_grants").select("client_name, redirect_host, scopes, created_at, last_used_at, revoked_at").eq("profile_id", account.id).order("created_at"),
+      supabase.from("mcp_suggestions").select("client_name, ops, created_at, updated_at").eq("profile_id", account.id).order("created_at"),
     ]);
     const seenShows = new Map<string, { id: string; date: string; firstSeenAt: string; atConnect: boolean }[]>();
     for (const row of seen.error ? [] : seen.data) {
@@ -1333,8 +1337,8 @@ export class SupabaseAccountStore implements AccountStore {
           invited: overview.invited.map(({ status, at }) => ({ status, at })),
         }
       : null;
-    // Everything kept about the account, its connected artists, earlier versions of its page and its own domain included
-    // (GDPR Art. 15 and 20).
+    // Everything kept about the account, its connected artists, earlier versions of its page, its own domain and AI
+    // assistants included (GDPR Art. 15 and 20).
     return JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
@@ -1369,6 +1373,17 @@ export class SupabaseAccountStore implements AccountStore {
                 lastCheckedAt: domain.data.last_checked_at,
                 lastError: domain.data.last_error,
               },
+        assistants: {
+          connections: (connections.error ? [] : connections.data).map((row) => ({
+            name: row.client_name,
+            returnsTo: row.redirect_host,
+            scopes: row.scopes,
+            connectedAt: row.created_at,
+            lastUsedAt: row.last_used_at,
+            endedAt: row.revoked_at,
+          })),
+          suggestions: (suggestions.error ? [] : suggestions.data).map((row) => ({ from: row.client_name, changes: row.ops, createdAt: row.created_at, updatedAt: row.updated_at })),
+        },
       },
       null,
       2,

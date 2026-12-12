@@ -80,7 +80,9 @@ const LATER = ["mediaKit"];
 const PUBLISHING = ["app.publishing", "app.save.unpublished", "app.preview.labelManual"];
 /** The smart music link's sheet words (ADR 0123), formatted with the same checks. */
 const MUSIC_LOOKUP = ["app.musicLookup"];
-const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER, ...PUBLISHING, ...MUSIC_LOOKUP]));
+/** AI assistants over MCP (ADR 0126): the pane, the consent and review screens, their titles and the help article. */
+const ASSISTANTS = ["app.assistants", "app.meta.connect", "app.meta.suggestion", "app.settings.panes.assistants", "help.articles.ki-assistenten"];
+const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER, ...PUBLISHING, ...MUSIC_LOOKUP, ...ASSISTANTS]));
 
 type Value = string | number | Date | ((chunks: string) => string);
 

@@ -1566,7 +1566,9 @@
       "build": "Build with AI",
       "order": "Page service",
       "proposal": "Page proposal",
-      "fans": "Fan list"
+      "fans": "Fan list",
+      "connect": "Connect an assistant",
+      "suggestion": "Review suggestion"
     },
     "loading": "Loading your dashboard…",
     "skip": "Skip to content",
@@ -2579,7 +2581,8 @@
         "visibility": "Visibility",
         "help": "Help",
         "helpSubtitle": "Guides to your page, sharing and your account",
-        "versions": "Versions"
+        "versions": "Versions",
+        "assistants": "AI assistants"
       },
       "footers": {
         "pageLanguage": "For visitors: buttons, dates and notices on your page appear in this language.",
@@ -2599,7 +2602,8 @@
         "plan": "Plan",
         "visibility": "Visibility",
         "versions": "Versions",
-        "domain": "Custom domain"
+        "domain": "Custom domain",
+        "assistants": "AI assistants"
       },
       "emailConfirmTitle": "Change your email?",
       "emailConfirmBody": "We'll send a confirmation link to {new}. Until you open it, you keep signing in with {old}.",
@@ -3982,7 +3986,8 @@
         "help": "guide questions faq",
         "versions": "history earlier restore back version revert backup",
         "fans": "fans newsletter email subscribers list export csv",
-        "domain": "domain url address dns own web address www"
+        "domain": "domain url address dns own web address www",
+        "assistants": "AI assistant assistants ChatGPT Claude MCP connector connect suggestions"
       }
     },
     "shortcuts": {
@@ -4366,6 +4371,141 @@
         "leave": "Every email has an unsubscribe link. Anyone who unsubscribes is deleted right away."
       },
       "privacy": "You're responsible for your fan list; Linkyo processes it on your behalf (Terms, data processing annex). Only write to fans about what they signed up for."
+    },
+    "assistants": {
+      "title": "AI assistants",
+      "lead": "Connect an AI assistant to your page. It can read the page and suggest changes; only what you apply here goes live.",
+      "unnamed": "Unnamed assistant",
+      "loading": "Loading …",
+      "failed": "That didn’t work. Please try again.",
+      "retry": "Try again",
+      "soon": {
+        "title": "Coming soon",
+        "body": "Soon you can connect AI assistants to your page here. They will suggest changes that you review and apply yourself."
+      },
+      "connect": {
+        "title": "Connect",
+        "copy": "Copy address",
+        "copied": "Address copied.",
+        "copyFailed": "Copying didn’t work. Select the address and copy it yourself.",
+        "step1": "In your AI assistant, open the settings for connectors and add a custom connector.",
+        "step2": "Enter the address above there. You don’t need a key.",
+        "step3": "Sign in to Linkyo when asked and allow access.",
+        "footer": "This works with assistants that support custom MCP connectors, such as Claude or ChatGPT. Your assistant’s help explains where to find the setting.",
+        "demo": "No assistant connects in the demo. This address works with a real account."
+      },
+      "may": {
+        "title": "What an assistant may do",
+        "read": "Read your page",
+        "readNote": "Texts, blocks, design and your stats totals. No photos, email addresses, phone numbers or legal notice.",
+        "suggest": "Suggest changes",
+        "suggestNote": "Suggestions wait here for you. You choose what to apply.",
+        "never": "Never publish",
+        "neverNote": "An assistant never changes your live page itself. It doesn’t see your account, sign-in or payments."
+      },
+      "connections": {
+        "title": "Connected assistants",
+        "empty": "No assistant connected yet.",
+        "since": "Connected since {date}",
+        "used": "last used {time}",
+        "neverUsed": "not used yet",
+        "revoke": "Disconnect",
+        "footer": "Disconnecting ends access at once. Open suggestions stay until you apply or discard them."
+      },
+      "sample": {
+        "name": "Sample assistant",
+        "note": "Only a sample in the demo: this is how a connected assistant appears."
+      },
+      "suggestions": {
+        "title": "Suggestions to review",
+        "empty": "No open suggestions.",
+        "from": "Suggestion from <bdi>{name}</bdi>",
+        "count": "{count, plural, one {# change} other {# changes}}",
+        "footer": "An assistant gathers its changes in one suggestion. We delete suggestions left unchanged for 30 days."
+      },
+      "confirm": {
+        "title": "Disconnect {name}?",
+        "body": "The assistant can then no longer read your page or suggest anything. You can connect it again later.",
+        "confirm": "Disconnect",
+        "cancel": "Cancel"
+      },
+      "toast": {
+        "revoked": "{name} disconnected.",
+        "failed": "That didn’t work. Please try again."
+      },
+      "authorize": {
+        "title": "Can’t connect",
+        "invalid": "This request is invalid or has expired. Start connecting again in your assistant.",
+        "busy": "Too many requests right now. Try again in a few minutes."
+      },
+      "consent": {
+        "title": "Connect an assistant",
+        "loading": "Loading the request …",
+        "demo": "You can’t connect an assistant in the demo. For that you need a real account.",
+        "off": "Connecting assistants is coming soon.",
+        "gone": "This request no longer exists: it has expired, was already answered or belongs to another sign-in. Start connecting again in your assistant.",
+        "failed": "That didn’t work. Please try again.",
+        "unnamed": "An app without a name",
+        "ask": "<bdi>{name}</bdi> wants to access your page <ltr>{account}</ltr>.",
+        "returns": "Afterwards you return to <ltr>{host}</ltr>.",
+        "read": "Read your page",
+        "readNote": "Texts, blocks, design and your stats totals. No photos, email addresses, phone numbers or legal notice.",
+        "suggest": "Suggest changes",
+        "suggestNote": "Suggestions wait in your dashboard. Only what you apply there goes live.",
+        "never": "Never publish",
+        "neverNote": "The app never changes your live page itself. It doesn’t see your account, sign-in or payments.",
+        "warning": "The app gave this name itself; Linkyo has not checked it. Only allow access if you just started connecting in your assistant yourself.",
+        "again": "This app is already connected. If you allow again, it stays one connection.",
+        "allow": "Allow",
+        "deny": "Deny"
+      },
+      "review": {
+        "title": "Suggestion from <bdi>{name}</bdi>",
+        "titlePlain": "Suggestion",
+        "lead": "An AI assistant suggested these changes. Choose what to apply; until then none of it is live.",
+        "changes": "Changes",
+        "hint": "Changes you untick are left out.",
+        "noLonger": "No longer fits your page and is skipped.",
+        "apply": "Apply",
+        "discard": "Discard",
+        "later": "Review later",
+        "applied": "Suggestion applied.",
+        "discarded": "Suggestion discarded.",
+        "gone": "This suggestion no longer exists. Maybe you already applied or discarded it.",
+        "demo": "There are no suggestions from assistants in the demo.",
+        "none": "Nothing selected",
+        "count": "{count, plural, one {# change selected} other {# changes selected}}",
+        "compare": "Compare",
+        "before": "Now",
+        "after": "With suggestion",
+        "phoneAfter": "Your page with the selected changes",
+        "phoneBefore": "Your page as it is now",
+        "manualNote": "You publish yourself: applied changes go live only after “Publish”.",
+        "liveNote": "Applied changes go live on your page: visitors usually see them right away, within a minute at most. You can undo them like any change.",
+        "ops": {
+          "add": "Add <bdi>{title}</bdi>",
+          "update": "Change <bdi>{title}</bdi>",
+          "remove": "Remove <bdi>{title}</bdi>",
+          "order": "Change the order",
+          "orderDetail": "{count, plural, one {# block} other {# blocks}} rearranged",
+          "profile": "Change profile",
+          "theme": "Change design",
+          "templateColor": "Template color",
+          "accent": "Your color"
+        },
+        "fields": {
+          "displayName": "Name",
+          "tagline": "One line about you",
+          "bio": "Short bio",
+          "location": "Location",
+          "avatarAlt": "Profile picture description"
+        },
+        "discardConfirm": {
+          "title": "Discard suggestion?",
+          "body": "The changes from {name} are deleted. Your page stays as it is.",
+          "cancel": "Keep"
+        }
+      }
     }
   },
   "preview": {
@@ -6870,6 +7010,17 @@
           "“Export my data” downloads a JSON file with your account, your page and your latest sign-ins, plus, if there are any, your subscription, invoices, invites and your fan list.",
           "You find “Delete account” under “Settings” › “Account”. To confirm, you type the name in your page address. Your account, your page, your uploaded pictures, your stats and your fan list are deleted; this cannot be undone.",
           "After that your address no longer works."
+        ]
+      },
+      "ki-assistenten": {
+        "title": "Editing with AI assistants",
+        "summary": "Connect an AI assistant such as Claude or ChatGPT: it suggests changes, and only what you apply goes live.",
+        "body": [
+          "Under “Settings” › “AI assistants” you connect your page to an AI assistant that supports custom MCP connectors, such as Claude or ChatGPT. The assistant can then read your page and suggest changes.",
+          "Copy the address there and add it in your assistant as a custom connector. Then you sign in to Linkyo. Linkyo shows you which app wants access and what it may do; it is connected only once you choose “Allow”.",
+          "What the assistant wants to change waits as a suggestion in your dashboard. You see your page before and after, untick single changes and apply the rest. Nothing goes live before you apply it; if you publish yourself, only after “Publish”. You can undo it like any change.",
+          "The assistant gets no photos, no email addresses or phone numbers and not your legal notice. It can only choose pictures that are already on your page.",
+          "Under “Settings” › “AI assistants” you see every connected assistant and disconnect it with one tap. We delete suggestions left unchanged for 30 days."
         ]
       }
     }

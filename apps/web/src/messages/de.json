@@ -1566,7 +1566,9 @@
       "build": "Mit KI bauen",
       "order": "Seitenservice",
       "proposal": "Seitenvorschlag",
-      "fans": "Fan-Liste"
+      "fans": "Fan-Liste",
+      "connect": "Assistent verbinden",
+      "suggestion": "Vorschlag prüfen"
     },
     "loading": "Dein Dashboard wird geladen …",
     "skip": "Zum Inhalt springen",
@@ -2579,7 +2581,8 @@
         "visibility": "Sichtbarkeit",
         "help": "Hilfe",
         "helpSubtitle": "Anleitungen zu deiner Seite, zum Teilen und zu deinem Konto",
-        "versions": "Versionen"
+        "versions": "Versionen",
+        "assistants": "KI-Assistenten"
       },
       "footers": {
         "pageLanguage": "Für Besucher: Knöpfe, Daten und Hinweise auf deiner Seite erscheinen in dieser Sprache.",
@@ -2599,7 +2602,8 @@
         "plan": "Plan",
         "visibility": "Sichtbarkeit",
         "versions": "Versionen",
-        "domain": "Eigene Domain"
+        "domain": "Eigene Domain",
+        "assistants": "KI-Assistenten"
       },
       "emailConfirmTitle": "E-Mail ändern?",
       "emailConfirmBody": "Wir schicken einen Bestätigungslink an {new}. Bis du ihn öffnest, meldest du dich weiter mit {old} an.",
@@ -3982,7 +3986,8 @@
         "help": "Anleitung Fragen FAQ",
         "versions": "Verlauf früher Stand wiederherstellen zurück Version Sicherung",
         "fans": "Fans Newsletter E-Mail Abonnenten Liste Export CSV",
-        "domain": "Domain URL Adresse DNS eigene Webadresse www"
+        "domain": "Domain URL Adresse DNS eigene Webadresse www",
+        "assistants": "KI Assistent Assistenten ChatGPT Claude MCP Connector verbinden Vorschläge"
       }
     },
     "shortcuts": {
@@ -4366,6 +4371,141 @@
         "leave": "Jede E-Mail enthält einen Abmeldelink. Wer sich abmeldet, wird sofort gelöscht."
       },
       "privacy": "Du bist für deine Fan-Liste verantwortlich, Linkyo verarbeitet sie in deinem Auftrag (AGB, Anlage Auftragsverarbeitung). Schreib den Fans nur, wofür sie sich eingetragen haben."
+    },
+    "assistants": {
+      "title": "KI-Assistenten",
+      "lead": "Verbinde einen KI-Assistenten mit deiner Seite. Er kann sie lesen und Änderungen vorschlagen; live geht nur, was du hier übernimmst.",
+      "unnamed": "Assistent ohne Namen",
+      "loading": "Wird geladen …",
+      "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+      "retry": "Erneut versuchen",
+      "soon": {
+        "title": "Kommt bald",
+        "body": "Bald verbindest du hier KI-Assistenten mit deiner Seite. Sie schlagen dann Änderungen vor, die du prüfst und selbst übernimmst."
+      },
+      "connect": {
+        "title": "Verbinden",
+        "copy": "Adresse kopieren",
+        "copied": "Adresse kopiert.",
+        "copyFailed": "Kopieren hat nicht geklappt. Markiere die Adresse und kopiere sie selbst.",
+        "step1": "Öffne in deinem KI-Assistenten die Einstellungen für Connectoren und füge einen eigenen Connector hinzu.",
+        "step2": "Gib dort die Adresse von oben ein. Einen Schlüssel brauchst du nicht.",
+        "step3": "Melde dich bei Linkyo an, wenn du gefragt wirst, und erlaube den Zugriff.",
+        "footer": "Das klappt mit Assistenten, die eigene MCP-Connectoren unterstützen, etwa Claude oder ChatGPT. Wo du die Einstellung findest, erklärt die Hilfe deines Assistenten.",
+        "demo": "In der Demo verbindet sich kein Assistent. Mit einem echten Konto funktioniert diese Adresse."
+      },
+      "may": {
+        "title": "Was ein Assistent darf",
+        "read": "Deine Seite lesen",
+        "readNote": "Texte, Blöcke, Design und die Summen deiner Statistik. Keine Fotos, E-Mail-Adressen, Telefonnummern und kein Impressum.",
+        "suggest": "Änderungen vorschlagen",
+        "suggestNote": "Vorschläge warten hier auf dich. Du wählst aus, was du übernimmst.",
+        "never": "Niemals veröffentlichen",
+        "neverNote": "Ein Assistent ändert deine Live-Seite nie selbst. Dein Konto, deine Anmeldung und deine Zahlungen sieht er nicht."
+      },
+      "connections": {
+        "title": "Verbundene Assistenten",
+        "empty": "Noch kein Assistent verbunden.",
+        "since": "Verbunden seit {date}",
+        "used": "zuletzt {time}",
+        "neverUsed": "noch nicht genutzt",
+        "revoke": "Trennen",
+        "footer": "Trennen beendet den Zugriff sofort. Offene Vorschläge bleiben, bis du sie übernimmst oder verwirfst."
+      },
+      "sample": {
+        "name": "Beispiel-Assistent",
+        "note": "Nur ein Beispiel in der Demo: So erscheint ein verbundener Assistent."
+      },
+      "suggestions": {
+        "title": "Vorschläge zur Prüfung",
+        "empty": "Keine offenen Vorschläge.",
+        "from": "Vorschlag von <bdi>{name}</bdi>",
+        "count": "{count, plural, one {# Änderung} other {# Änderungen}}",
+        "footer": "Ein Assistent sammelt seine Änderungen in einem Vorschlag. Vorschläge, die 30 Tage unverändert bleiben, löschen wir."
+      },
+      "confirm": {
+        "title": "{name} trennen?",
+        "body": "Der Assistent kann deine Seite dann nicht mehr lesen und nichts mehr vorschlagen. Du kannst ihn später wieder verbinden.",
+        "confirm": "Trennen",
+        "cancel": "Abbrechen"
+      },
+      "toast": {
+        "revoked": "{name} getrennt.",
+        "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal."
+      },
+      "authorize": {
+        "title": "Verbinden nicht möglich",
+        "invalid": "Diese Anfrage ist ungültig oder abgelaufen. Starte das Verbinden in deinem Assistenten neu.",
+        "busy": "Gerade kommen zu viele Anfragen. Versuch es in ein paar Minuten noch einmal."
+      },
+      "consent": {
+        "title": "Assistent verbinden",
+        "loading": "Anfrage wird geladen …",
+        "demo": "In der Demo lässt sich kein Assistent verbinden. Dafür brauchst du ein echtes Konto.",
+        "off": "Assistenten verbinden kommt bald.",
+        "gone": "Diese Anfrage gibt es nicht mehr: Sie ist abgelaufen, schon beantwortet oder gehört zu einer anderen Anmeldung. Starte das Verbinden in deinem Assistenten neu.",
+        "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+        "unnamed": "Eine App ohne Namen",
+        "ask": "<bdi>{name}</bdi> möchte auf deine Seite <ltr>{account}</ltr> zugreifen.",
+        "returns": "Danach geht es zurück zu <ltr>{host}</ltr>.",
+        "read": "Deine Seite lesen",
+        "readNote": "Texte, Blöcke, Design und die Summen deiner Statistik. Keine Fotos, E-Mail-Adressen, Telefonnummern und kein Impressum.",
+        "suggest": "Änderungen vorschlagen",
+        "suggestNote": "Vorschläge landen in deinem Dashboard. Live geht nur, was du dort übernimmst.",
+        "never": "Niemals veröffentlichen",
+        "neverNote": "Die App ändert deine Live-Seite nie selbst. Dein Konto, deine Anmeldung und deine Zahlungen sieht sie nicht.",
+        "warning": "Den Namen hat die App selbst angegeben; Linkyo hat ihn nicht geprüft. Erlaube den Zugriff nur, wenn du das Verbinden gerade selbst in deinem Assistenten gestartet hast.",
+        "again": "Diese App ist schon verbunden. Erlaubst du erneut, bleibt es bei einer Verbindung.",
+        "allow": "Erlauben",
+        "deny": "Ablehnen"
+      },
+      "review": {
+        "title": "Vorschlag von <bdi>{name}</bdi>",
+        "titlePlain": "Vorschlag",
+        "lead": "Ein KI-Assistent hat diese Änderungen vorgeschlagen. Wähle aus, was du übernehmen willst; bis dahin ist nichts davon live.",
+        "changes": "Änderungen",
+        "hint": "Abgewählte Änderungen bleiben außen vor.",
+        "noLonger": "Passt nicht mehr zu deiner Seite und wird übersprungen.",
+        "apply": "Übernehmen",
+        "discard": "Verwerfen",
+        "later": "Später prüfen",
+        "applied": "Vorschlag übernommen.",
+        "discarded": "Vorschlag verworfen.",
+        "gone": "Diesen Vorschlag gibt es nicht mehr. Vielleicht hast du ihn schon übernommen oder verworfen.",
+        "demo": "In der Demo gibt es keine Vorschläge von Assistenten.",
+        "none": "Nichts ausgewählt",
+        "count": "{count, plural, one {# Änderung ausgewählt} other {# Änderungen ausgewählt}}",
+        "compare": "Vergleichen",
+        "before": "Jetzt",
+        "after": "Mit Vorschlag",
+        "phoneAfter": "Deine Seite mit den ausgewählten Änderungen",
+        "phoneBefore": "Deine Seite, wie sie jetzt ist",
+        "manualNote": "Du veröffentlichst selbst: Übernommene Änderungen sind erst nach „Veröffentlichen“ live.",
+        "liveNote": "Übernommene Änderungen gehen auf deiner Seite live: Besucher sehen sie meist sofort, spätestens nach einer Minute. Du kannst sie rückgängig machen wie jede Änderung.",
+        "ops": {
+          "add": "<bdi>{title}</bdi> hinzufügen",
+          "update": "<bdi>{title}</bdi> ändern",
+          "remove": "<bdi>{title}</bdi> entfernen",
+          "order": "Reihenfolge ändern",
+          "orderDetail": "{count, plural, one {# Block} other {# Blöcke}} neu angeordnet",
+          "profile": "Profil ändern",
+          "theme": "Design ändern",
+          "templateColor": "Farbe der Vorlage",
+          "accent": "Eigene Farbe"
+        },
+        "fields": {
+          "displayName": "Name",
+          "tagline": "Eine Zeile über dich",
+          "bio": "Kurze Bio",
+          "location": "Ort",
+          "avatarAlt": "Bildbeschreibung des Profilbilds"
+        },
+        "discardConfirm": {
+          "title": "Vorschlag verwerfen?",
+          "body": "Die Änderungen von {name} werden gelöscht. Deine Seite bleibt, wie sie ist.",
+          "cancel": "Behalten"
+        }
+      }
     }
   },
   "preview": {
@@ -6870,6 +7010,17 @@
           "„Meine Daten exportieren“ lädt eine JSON-Datei mit deinem Konto, deiner Seite und deinen letzten Anmeldungen, dazu, falls vorhanden, Abo, Rechnungen, Einladungen und deine Fan-Liste.",
           "„Konto löschen“ findest du unter „Einstellungen“ › „Konto“. Zur Bestätigung gibst du den Namen aus deiner Seitenadresse ein. Gelöscht werden dein Konto, deine Seite, deine hochgeladenen Bilder, deine Statistik und deine Fan-Liste; das lässt sich nicht rückgängig machen.",
           "Danach ist deine Adresse nicht mehr erreichbar."
+        ]
+      },
+      "ki-assistenten": {
+        "title": "Mit KI-Assistenten bearbeiten",
+        "summary": "Verbinde einen KI-Assistenten wie Claude oder ChatGPT: Er schlägt Änderungen vor, live geht nur, was du übernimmst.",
+        "body": [
+          "Unter „Einstellungen“ › „KI-Assistenten“ verbindest du deine Seite mit einem KI-Assistenten, der eigene MCP-Connectoren unterstützt, etwa Claude oder ChatGPT. Der Assistent kann deine Seite dann lesen und Änderungen vorschlagen.",
+          "Kopiere dort die Adresse und füge sie in deinem Assistenten als eigenen Connector hinzu. Danach meldest du dich bei Linkyo an. Linkyo zeigt dir, welche App Zugriff möchte und was sie darf; verbunden ist sie erst, wenn du „Erlauben“ wählst.",
+          "Was der Assistent ändern möchte, wartet als Vorschlag in deinem Dashboard. Du siehst deine Seite vorher und nachher, wählst einzelne Änderungen ab und übernimmst den Rest. Live geht nichts, bevor du übernimmst; veröffentlichst du selbst, erst nach „Veröffentlichen“. Rückgängig machen kannst du es wie jede Änderung.",
+          "Der Assistent bekommt keine Fotos, keine E-Mail-Adressen oder Telefonnummern und nicht dein Impressum. Bilder kann er nur aus denen wählen, die schon auf deiner Seite sind.",
+          "Unter „Einstellungen“ › „KI-Assistenten“ siehst du jeden verbundenen Assistenten und trennst ihn mit einem Tipp. Vorschläge, die 30 Tage unverändert bleiben, löschen wir."
         ]
       }
     }

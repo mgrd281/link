@@ -30,6 +30,11 @@ export interface SiteState {
    * as off, so the line says "planned".
    */
   domains?: boolean;
+  /**
+   * Creators can connect AI assistants over MCP (ADR 0126): only with real accounts and LINKYO_MCP=on
+   * (`mcpAvailable()`). Optional, so the website's own states (pricing, features) need not name it.
+   */
+  assistants?: boolean;
 }
 
 /** One switch of `SiteState`: what a help article may follow (`HelpArticle.requires`). */

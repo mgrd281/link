@@ -31,6 +31,8 @@
 │    its own host (domain_page, cached 60 s); /api/domains(/check) add and check through      │
 │    Vercel's REST API, server only; /api/maintenance/custom-domains: daily at 04:41 UTC      │
 │  • /api/beacon: cookie-free analytics ingest → Supabase                                     │
+│  • /api/mcp: MCP server for AI assistants (read + suggest only) with our own OAuth 2.1      │
+│    server (/api/mcp/oauth/*, /.well-known/*); off without LINKYO_MCP=on (ADR 0126)          │
 └──────────────┬───────────────────────────────────────────────────────────┬─────────────────┘
                │ supabase-js (RLS)                                          │ supabase-swift
 ┌──────────────▼────────────────────────────────────────────────────────────▼────────────────┐
@@ -38,6 +40,7 @@
 │  Postgres + RLS · Auth (6-digit e-mail code) · Storage (media, briefing, deliverables)       │
 │  AI limits and run log (ai_settings, ai_runs, ai_usage) · orders, entitlements, contracts    │
 │  pg_cron (6 jobs: sign-ins, unconfirmed, referrals, form limits, service, AI cleanup)        │
+│  + event-feeds sweep (0104) and the MCP purge (0126) with their migrations                   │
 │  Later: Edge Functions (image variants, feeds) · Realtime (live preview) · Vault (OAuth)      │
 └──────────────┬──────────────────────────────────────────────────────────────────────────────┘
                │
@@ -49,6 +52,7 @@
    Music stores (smart music link, server only, edit time; ADR 0123): Deezer API and iTunes Search (keyless),
    Spotify Web API (client credentials, else keyless oEmbed), YouTube Data API, TIDAL Open API (off until keys)
    Vercel REST API (project domains, server only, Linkyo's token; ADR 0125) · public DNS (domain checks)
+   AI assistants (Claude, ChatGPT, any MCP client) call /api/mcp with a bearer token (ADR 0126)
 ```
 
 Phase 1 of v7 runs all of this in **test mode**: the AI and Stripe calls go only to local mocks, no
@@ -150,6 +154,11 @@ webhook, the forms and the AI pipeline; owner and team functions check the calle
 | `event_feed_seen` ([ADR 0104](DECISIONS/0104-event-feeds.md), "new shows") | `feed_id` (→ `event_feeds`, cascade), `show_id`, `show_date`, `first_seen_at`, `at_connect`; one row per feed and show id: when Linkyo first read the show and whether it is never new (the connect's shows, and those a read cut at the provider's 100 brings in at its end). A show first read after the connect in the last 7 days is new (the dashboard's "Neu"; a later mailing reads the same rows). The daily sweep deletes rows dated before yesterday (UTC), as it trims the shows | owner selects the rows of its own feeds (a column list); team `customers.view`; no client writes: only `event_feed_connect`, `event_feed_store` and `event_feeds_sweep` |
 | `fan_subscribers` ([ADR 0122](DECISIONS/0122-fan-list.md)) | `profile_id`, `email` (lower case; null once unsubscribed), `status` (`pending`, `confirmed`, `unsubscribed`), `source_block`, `locale`, `consent_version`, `consent_hash` (sha256 of the sentence as shown), `consented_at`, `confirmed_at`, `unsubscribed_at`, `confirm_hash` / `unsubscribe_hash` (sha256 of the links' tokens, never the tokens), `confirm_until`, `mailed_at`; one row per account and address while it has one. The creator is the controller, Linkyo the processor (the AGB's annex). Cap 10,000 per account, 100 new rows per page and hour; `fans_sweep` (pg_cron `linkyo-fans-sweep`) deletes unconfirmed rows after 7 days and unsubscribed ones after 30 | owner selects its confirmed rows (a column grant, never a hash) and deletes its rows; team `customers.view` only counts (`admin_fan_counts`); no client writes: only `fan_subscribe`, `fan_confirm`, `fan_unsubscribe` (service role) |
 | `custom_domains` ([ADR 0125](DECISIONS/0125-custom-domains.md)) | `profile_id` (unique: one per account), `hostname` (`domain_hostname_ok()`: lowercase, punycode, no IP, port, path, Linkyo or platform host, reserved ending), `status` (`pending`, `verified`, `active`, `failing`), `token` (32 hex, made by the database), `vercel_records`, `verified_at`, `active_at`, `last_checked_at`, `last_error`; a verified hostname belongs to one account (partial unique index), pending claims block nobody. Visitors' hosts resolve through `domain_page(host)` (anon: `username`, `serve` or `forward` without Pro), pages name their domain through `public_domain(handle)` | owner selects its row; team `customers.view`; no client writes: `add_custom_domain` (Pro, active), `remove_custom_domain`, and `custom_domain_checked` for the service role |
+| `mcp_clients`, `mcp_requests` ([ADR 0126](DECISIONS/0126-mcp-server.md)) | AI assistants that registered themselves (`client_id` `lkc_…`, self-given `client_name`, 1–5 exact `redirect_uris`; public clients, no secret) and authorizations waiting for the consent screen (PKCE challenge, resource, scopes, `state`; bound to the account, Supabase session and a nonce hash; ten minutes) | none (our server only, through functions) |
+| `mcp_grants` ([ADR 0126](DECISIONS/0126-mcp-server.md)) | one connection per account and assistant: `client_name` and `redirect_host` as the creator allowed them, `scopes` (`page:read`, `page:suggest`), `created_at`, `last_used_at`, `revoked_at` | owner selects its own; ends one with `revoke_my_mcp_grant()` |
+| `mcp_codes`, `mcp_tokens` ([ADR 0126](DECISIONS/0126-mcp-server.md)) | SHA-256 hashes only: codes (single use, ten minutes) and access (1 h) and refresh tokens (30 d, rotated; a reuse revokes the connection), each bound to the resource `<origin>/api/mcp` | none |
+| `mcp_suggestions` ([ADR 0126](DECISIONS/0126-mcp-server.md)) | the one waiting suggestion per connection: `ops` (at most 50 changes, `features/mcp/ops.ts`), `revision`, `client_name`; the page never changes until the creator applies it in the dashboard (one undo step, then the normal save; manual publishing still waits for Publish) | owner selects its own; closes one with `close_my_mcp_suggestion()` |
+| `mcp_limits` ([ADR 0126](DECISIONS/0126-mcp-server.md)) | counters per connection (30 tool calls a minute, 60 saved changes an hour) and for registrations (500 a day); the daily `linkyo-purge-mcp` clears them after two days | none |
 
 Storage buckets: `media` (public), `briefing` and `deliverables` (private), with owner-folder policies on
 `storage.objects` and team read (`pages.edit`) where the service needs it.
@@ -165,6 +174,7 @@ Storage buckets: `media` (public), `briefing` and `deliverables` (private), with
 - **Media:** direct upload to Storage (signed URL) → variants (AVIF/WebP, 3 widths, focal-point crop, thumbhash) → CDN. Video: Mux direct upload, HLS, poster frame, captions prompt.
 - **Feeds (later phase):** `pg_cron` enqueues due connections into Supabase Queues; workers batch ~50 per invocation; **YouTube via the Data API** (an API key; the channel RSS is not used), Twitch via EventSub webhooks. In v7 phase 1 the AI builder only links a YouTube channel.
 - **Team area (`/admin`):** the Linkyo team prepares pages for top creators in the same editor creators use, with roles → permissions (owner, admin, editor, viewer), invites stored only as SHA-256, a verified badge, Draft → Ready → publish, and an activity log ([ADR 0016](DECISIONS/0016-team-area.md)). Phase 0 keeps team data in the browser and publishes via `scripts/prepare-page.mjs --add`; Phase 1 moves it to Supabase with RLS mirroring the permission table.
+- **AI assistants over MCP ([ADR 0126](DECISIONS/0126-mcp-server.md)):** an assistant reads `/.well-known/oauth-protected-resource/api/mcp` and `/.well-known/oauth-authorization-server`, registers (`/api/mcp/oauth/register`), sends the creator to `/api/mcp/oauth/authorize` (PKCE S256, `resource`) → the consent screen `/app/connect/[id]` in the signed-in dashboard → back at the assistant's exact redirect with a code → `/api/mcp/oauth/token` → `POST /api/mcp` with the bearer token: `get_page` (contacts, photos and the legal notice left out), `list_block_types`, `get_stats_summary`, and `propose_*` tools that add changes to one waiting suggestion, checked with the editor's own rules. The creator reviews it at `/app/suggestions/[id]` and applies the ticked changes as one undo step; nothing an assistant does is live before that. Settings › KI-Assistenten lists and ends connections.
 - **Realtime:** dashboard ↔ iOS edits sync through Supabase Realtime (postgres changes on `blocks`), last-writer-wins per field with `updated_at` guards; iOS queues offline edits (SwiftData) and replays them.
 
 ## 6. Design system pipeline
@@ -193,6 +203,7 @@ generated by XcodeGen ([ADR 0004](DECISIONS/0004-ios-project.md)). Debug builds 
 - OWASP Top 10 mapping per phase in the review report; secrets never in client bundles (`NEXT_PUBLIC_*` only for public keys).
 - Account deletion + data export on web and iOS; Impressum/AGB/Datenschutz; DSA "Report" on every page.
 - A creator's own domain answers only the creator page, its projects, documents and media kit (never the dashboard, the sign-in or the marketing site; the API, outside the proxy, answers as on linkyo.app and needs a bearer token); the Vercel token lives on the server only, and without it `proxy.ts` reads no host at all ([ADR 0125](DECISIONS/0125-custom-domains.md)).
+- AI assistants (MCP, [ADR 0126](DECISIONS/0126-mcp-server.md)) get opaque bearer tokens for two scopes from our own OAuth 2.1 server, never a Supabase session; the endpoint ignores cookies and checks the browser `Origin`; the consent screen is never framed and needs a same-origin POST with a nonce bound to the session; tokens and codes are stored as hashes only.
 
 ## 9. Quality gates (CI)
 

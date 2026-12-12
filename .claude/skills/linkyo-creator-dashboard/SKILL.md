@@ -111,6 +111,23 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   copy: `flush()`, the page as it is now kept as a version (`keep_my_page_version()` / `keepDemoVersion`), then one
   `replace` (`restoredDoc`: settings, address, verified and live status stay as now), so it is one undo step, autosaved
   and waits for "Veröffentlichen" under manual publishing.
+- **Settings › KI-Assistenten (ADR 0126):** `/app/settings/assistants` (`features/app/assistants/`, a route of its
+  own; a Settings pane in `SETTINGS_PANES` after Versionen, a row in "Deine Seite", the palette's `assistants` with
+  the `Bot` icon). The page reads the server switch (`mcpEnabled()`, `LINKYO_MCP`) and the address to show; off: one
+  row "Kommt bald". It shows the MCP address (`dir="ltr"`, copy button), three generic steps, what an assistant may
+  do and never does, the connections (real: `mcp_grants` through RLS; each a row that opens a `ConfirmDialog`, then
+  `revoke_my_mcp_grant`) and the waiting suggestions (`mcp_suggestions`, each a link to the review). The demo shows a
+  sample assistant marked as one and nothing to end. Two full-screen tasks outside the shell, each with its own
+  `data-console="frame"` header: the consent screen `/app/connect/[id]` (`connect-screen.tsx`: the client's name in
+  `<bdi>` with the warning that Linkyo did not check it, Allow and Deny posted with the creator's bearer and the nonce
+  the GET handed out; never framed, `next.config.ts`) and the review `/app/suggestions/[id]` (`suggestion-screen.tsx`:
+  each change with a box, before and after in `DraftPhone`, Apply as one `replace` through `withSettings`, then the
+  editor's autosave; under manual publishing it waits for "Veröffentlichen"; Discard after a question). Names an
+  assistant gave itself are untrusted: `<bdi>` in markup, `isolate()` (FSI…PDI) in plain strings such as toasts and
+  dialog titles. Messages with `<bdi>` are read with `t.rich(key, bdi)` (`assistants-messages.test.ts`). Both pages
+  import their screen from one client entry, `assistants/task-screens.tsx`: with an entry each, Turbopack regrouped the
+  chunks all dashboard routes share and `/[locale]/app` grew by 373 B for 30 B of code (ADR 0126, "Budgets"). A new
+  full-screen task can do the same: measure `/[locale]/app` with `check-route-budgets.mjs` before and after.
 - **Help:** link to articles with `helpLink(locale, slug)` (`routes.ts`, from `helpHref`), same tab. `helpFor`
   maps a screen to its article (the rail's "?"); `HelpLink` / `HelpGroup` (`help-link.tsx`) on the screens.
 - **⌘K palette** (`command-palette.tsx`, lazy, kit `CommandPalette`): screens, the Add entries (`openAdd({ pick })`

@@ -1,6 +1,7 @@
 import { domainsEnabled } from "@/features/custom-domains/server/config";
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
 import { fanListEnabled } from "@/features/fans/server/config";
+import { mcpAvailable } from "@/features/mcp/config";
 import { analyticsEnabled, manualPublishingEnabled, paymentsEnabled } from "@/lib/flags";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
@@ -14,10 +15,11 @@ import type { SiteState } from "./pricing";
  * from Ticketmaster run (real accounts with TICKETMASTER_API_KEY; the demo's sample artists never count,
  * so the live demo says "planned"), whether creator pages take sign-ups to a fan list (`fanListEnabled()`:
  * real accounts, LINKYO_FANS=on and e-mail that goes out; the demo's forms are samples, so it says "planned",
- * ADR 0122), and whether creators can connect their own domain (`domainsEnabled()`: real accounts with
- * VERCEL_API_TOKEN and VERCEL_PROJECT_ID, ADR 0125; the demo's sample never counts). Server only: the counter's switch,
- * the keys and the fan list's switch are server variables. Static pages read them while they are built (each is a
- * build variable in turbo.json, with EMAIL_TRANSPORT).
+ * ADR 0122), whether creators can connect their own domain (`domainsEnabled()`: real accounts with
+ * VERCEL_API_TOKEN and VERCEL_PROJECT_ID, ADR 0125; the demo's sample never counts), and whether creators can connect
+ * AI assistants (`mcpAvailable()`: real accounts with LINKYO_MCP=on, ADR 0126). Server only: the counter's switch,
+ * the keys and the fan list's and assistants' switches are server variables. Static pages read them while they are
+ * built (each is a build variable in turbo.json, with EMAIL_TRANSPORT).
  */
 export function siteState(): SiteState {
   return {
@@ -27,5 +29,6 @@ export function siteState(): SiteState {
     tourDates: supabaseEnabled && eventFeedsEnabled(),
     fans: fanListEnabled(),
     domains: domainsEnabled(),
+    assistants: mcpAvailable(process.env, supabaseEnabled),
   };
 }

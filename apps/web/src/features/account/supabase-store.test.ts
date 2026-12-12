@@ -2218,6 +2218,7 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
       subscription: unknown;
       signIns: { id: string }[];
       versions: { keptAt: string; savedAt: string | null; snapshot: unknown }[];
+      assistants: { connections: Record<string, unknown>[]; suggestions: Record<string, unknown>[] };
     }
     return { exported: JSON.parse(await exported) as Exported, asked, scoped, ranges };
   }
@@ -2350,6 +2351,38 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     const missing = await exporting(new FakeDb(), { custom_domains: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.custom_domains' in the schema cache" } } });
     expect(missing.exported.customDomain).toBeNull();
     expect(missing.exported.site).toBeTruthy();
+  });
+
+  it("lists the AI assistants connected and their waiting suggestions (ADR 0126), only this account's, never a token", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const grant = (profile: string, name: string, revoked: string | null) => ({
+      id: `grant-${name}`,
+      profile_id: profile,
+      client_id: "lkc_00000000000000000000000000000000",
+      client_name: name,
+      redirect_host: "assistant.example",
+      scopes: ["page:read", "page:suggest"],
+      created_at: "2026-12-10T09:00:00+00:00",
+      last_used_at: null,
+      revoked_at: revoked,
+    });
+    const suggestion = (profile: string, name: string) => ({ id: `s-${name}`, profile_id: profile, grant_id: null, client_name: name, ops: [{ kind: "remove", id: "b1" }], revision: 2, created_at: "2026-12-10T09:05:00+00:00", updated_at: "2026-12-10T09:06:00+00:00" });
+    const { exported, asked, scoped } = await exporting(new FakeDb(), {
+      mcp_grants: { data: [grant(OTHER, "Fremder Assistent", null), grant(ID, "Mein Assistent", null), grant(ID, "Alter Assistent", "2026-12-11T10:00:00+00:00")], error: null },
+      mcp_suggestions: { data: [suggestion(OTHER, "Fremder Assistent"), suggestion(ID, "Mein Assistent")], error: null },
+    });
+    expect(scoped.mcp_grants).toEqual([["profile_id", ID]]);
+    expect(scoped.mcp_suggestions).toEqual([["profile_id", ID]]);
+    expect(asked.mcp_grants).not.toMatch(/client_id|token/);
+    expect(exported.assistants.connections).toEqual([
+      { name: "Mein Assistent", returnsTo: "assistant.example", scopes: ["page:read", "page:suggest"], connectedAt: "2026-12-10T09:00:00+00:00", lastUsedAt: null, endedAt: null },
+      { name: "Alter Assistent", returnsTo: "assistant.example", scopes: ["page:read", "page:suggest"], connectedAt: "2026-12-10T09:00:00+00:00", lastUsedAt: null, endedAt: "2026-12-11T10:00:00+00:00" },
+    ]);
+    expect(exported.assistants.suggestions).toEqual([{ from: "Mein Assistent", changes: [{ kind: "remove", id: "b1" }], createdAt: "2026-12-10T09:05:00+00:00", updatedAt: "2026-12-10T09:06:00+00:00" }]);
+    expect(JSON.stringify(exported)).not.toContain("Fremder");
+    // A database without the tables lists none, and the export goes through.
+    const failed = await exporting(new FakeDb(), { mcp_grants: { data: null, error: { code: "PGRST205", message: "no table" } }, mcp_suggestions: { data: null, error: { code: "PGRST205", message: "no table" } } });
+    expect(failed.exported.assistants).toEqual({ connections: [], suggestions: [] });
   });
 
   it("lists none while the hosted database has no such table yet, and the export still goes through", async () => {

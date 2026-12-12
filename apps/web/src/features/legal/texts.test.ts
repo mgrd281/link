@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contractTexts } from "@/features/email/templates/order-confirmation";
 import { emailTranslator } from "@/features/email/templates/render";
+import type * as McpConfig from "@/features/mcp/config";
 import type { MusicStore } from "@/features/music-links/types";
 import { manualPublishingEnabled } from "@/lib/flags";
 import de from "@/messages/de.json";
@@ -42,6 +43,9 @@ function fanColumns(): string[] {
 /** Own domains' switch (ADR 0125), set per test: `domainsEnabled()` reads the Vercel token and real accounts. */
 const domains = vi.hoisted(() => ({ on: false }));
 vi.mock("@/features/custom-domains/server/config", () => ({ domainsEnabled: () => domains.on }));
+/** AI assistants' switch (ADR 0126), set per test: `mcpAvailable()` reads LINKYO_MCP and real accounts. */
+const assistants = vi.hoisted(() => ({ on: false }));
+vi.mock("@/features/mcp/config", async (importOriginal) => ({ ...(await importOriginal<typeof McpConfig>()), mcpAvailable: () => assistants.on }));
 
 /** Anlage 2 zu Art. 246a § 1 Abs. 2 Satz 1 Nr. 1 EGBGB, as quoted in the legal report (r3 §4.5). */
 const MUSTER_VERBATIM = [
@@ -197,26 +201,30 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     fans.on = false;
     music.stores = [];
     domains.on = false;
+    assistants.on = false;
   });
 
-  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled(), the fan list with fanListEnabled(), the music services with musicStoresAsked(), own domains with domainsEnabled()", () => {
+  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled(), the fan list with fanListEnabled(), the music services with musicStoresAsked(), own domains with domainsEnabled(), AI assistants with mcpAvailable()", () => {
+    const off = { fans: false, musicStores: [], domains: false, assistants: false };
     vi.stubEnv("LINKYO_ANALYTICS", undefined);
-    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false, fans: false, musicStores: [], domains: false });
+    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false, ...off });
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false, fans: false, musicStores: [], domains: false });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false, ...off });
     feeds.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: false, musicStores: [], domains: false });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, ...off });
     fans.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: [], domains: false });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, ...off, fans: true });
     music.stores = ["deezer", "applemusic"];
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: ["deezer", "applemusic"], domains: false });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, ...off, fans: true, musicStores: ["deezer", "applemusic"] });
     domains.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: ["deezer", "applemusic"], domains: true });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, ...off, fans: true, musicStores: ["deezer", "applemusic"], domains: true });
+    assistants.on = true;
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: ["deezer", "applemusic"], domains: true, assistants: true });
   });
 
   it("render the Datenschutz and the AGB as before: no options is every switch off", () => {
-    expect(datenschutz({ statistics: false, publishing: false, tourDates: false, fans: false, musicStores: [], domains: false })).toEqual(datenschutz());
-    expect(agb({ publishing: false, tourDates: false, fans: false, musicStores: [], domains: false })).toEqual(agb());
+    expect(datenschutz({ statistics: false, publishing: false, tourDates: false, fans: false, musicStores: [], domains: false, assistants: false })).toEqual(datenschutz());
+    expect(agb({ publishing: false, tourDates: false, fans: false, musicStores: [], domains: false, assistants: false })).toEqual(agb());
     vi.stubEnv("LINKYO_ANALYTICS", "on");
     expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled }));
     feeds.on = true;
@@ -399,6 +407,44 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     // legalOptions() carries the build's services into the page.
     music.stores = ["deezer", "applemusic"];
     expect(textOf(datenschutz(legalOptions()))).toContain("von Deezer und Apple (iTunes).");
+  });
+
+  it("describe connecting AI assistants in the Datenschutz only while creators can (ADR 0126), after the AI functions", () => {
+    const anchor = (doc: LegalDoc) => doc.findIndex((block) => block.kind === "h2" && block.id === "ki-assistenten");
+    const retention =
+      "KI-Assistenten: Vorschläge bis 30 Tage nach ihrer letzten Änderung, getrennte Verbindungen 30 Tage, Zugangsschlüssel eine Stunde (zum Erneuern 30 Tage), Anmeldeanfragen und Codes einen Tag nach ihrem Ablauf.";
+    for (const options of [{}, { statistics: true, publishing: true, tourDates: true }, { assistants: false }]) {
+      const off = datenschutz(options);
+      expect(anchor(off), JSON.stringify(options)).toBe(-1);
+      expect(textOf(off)).not.toContain("Model Context Protocol");
+      expect(textOf(off)).not.toContain(retention);
+    }
+    const doc = datenschutz({ assistants: true });
+    const on = textOf(doc);
+    expect(doc[anchor(doc)]).toEqual({ kind: "h2", text: "KI-Assistenten", id: "ki-assistenten" });
+    for (const needle of [
+      "der eigene Connectoren nach dem Model Context Protocol (MCP) unterstützt",
+      "erlauben sie in Ihrem Linkyo-Konto",
+      "die Texte, Links und Blöcke Ihrer Seite und ihr Design,",
+      "E-Mail-Adressen und Telefonnummern entfernen wir vorher aus Texten und Links.",
+      "Fotos, Ihr Impressum, Ihre E-Mail-Adresse und Angaben über Besucher übermitteln wir nicht",
+      "wird erst Teil Ihrer Seite, wenn Sie es in Ihrem Konto übernehmen",
+      "Zugangsschlüssel nur als Prüfwert (gültig eine Stunde, zum Erneuern 30 Tage)",
+      "Vorschläge löschen wir 30 Tage nach ihrer letzten Änderung, getrennte Verbindungen nach 30 Tagen",
+      "unter „Einstellungen“ › „KI-Assistenten“ trennen",
+    ]) {
+      expect(on, needle).toContain(needle);
+    }
+    // A heading, five paragraphs and a list, and one retention line; after the AI functions, before the page service.
+    expect(doc.length).toBe(datenschutz().length + 7);
+    const heading = (text: string) => doc.findIndex((block) => block.kind === "h2" && (block.id === text || block.text === text));
+    expect(heading("KI-Funktionen")).toBeLessThan(heading("ki-assistenten"));
+    expect(doc[heading("ki-assistenten") + 7]).toEqual({ kind: "h2", text: "Seitenservice" });
+    const list = doc.find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
+    expect(list?.kind === "list" ? list.items.at(-2) : undefined).toBe(retention);
+    for (const bracket of on.match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
+    // The contract terms do not change with it.
+    expect(agb({ assistants: true })).toEqual(agb());
   });
 
   it("keep the AGB's § 3 paragraph on dates from connected services in every build, with or without tour dates (ADR 0104)", () => {

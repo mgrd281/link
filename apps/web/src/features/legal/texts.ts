@@ -265,6 +265,43 @@ function eigeneDomain(): LegalBlock[] {
 }
 
 /**
+ * Editing a page from AI assistants over MCP (ADR 0126), as the code does it: what an assistant receives, what we keep
+ * about a connection and for how long. Part of the privacy statement only while creators can connect one (LINKYO_MCP=on
+ * with real accounts). Facts to keep in step with features/mcp (server/page-view.ts: get_page leaves out photos, the
+ * legal notice, visibility and the media kit, and replaces e-mail addresses and phone numbers; config.ts: ACCESS_SECONDS
+ * one hour, REFRESH_SECONDS 30 days; server/limits.ts: per-address counts in memory) and 20261212140000_mcp.sql
+ * (mcp_purge: suggestions 30 days after their last change, ended connections after 30 days, sign-in requests and codes a
+ * day after they expired, the call counters after two days; everything with the account at once). The assistant's
+ * provider is the creator's own choice, not our processor.
+ */
+function kiAssistenten(): LegalBlock[] {
+  return [
+    h2("KI-Assistenten", "ki-assistenten"),
+    p(
+      "Sie können Ihre Seite mit einem KI-Assistenten Ihrer Wahl verbinden, der eigene Connectoren nach dem Model Context Protocol (MCP) unterstützt, zum Beispiel Claude oder ChatGPT. " +
+        "Die Verbindung richten Sie selbst in Ihrem Assistenten ein und erlauben sie in Ihrem Linkyo-Konto. " +
+        `Den Assistenten nutzen Sie bei seinem Anbieter; für dessen Verarbeitung gilt die Datenschutzerklärung dieses Anbieters. ${REVIEW.check}`,
+    ),
+    p("Fragt der Assistent danach, übermitteln wir ihm:"),
+    list(
+      "die Texte, Links und Blöcke Ihrer Seite und ihr Design,",
+      "falls Besuche Ihrer Seite gezählt werden, die Summen Ihrer Statistik der letzten 30 Tage.",
+    ),
+    p(
+      "E-Mail-Adressen und Telefonnummern entfernen wir vorher aus Texten und Links. Fotos, Ihr Impressum, Ihre E-Mail-Adresse und Angaben über Besucher übermitteln wir nicht; " +
+        "Bilder Ihrer Seite benennen wir dem Assistenten nur mit einer Kennung. Was der Assistent vorschlägt, wird erst Teil Ihrer Seite, wenn Sie es in Ihrem Konto übernehmen.",
+    ),
+    p(
+      "Wir speichern den Namen und die Rückkehradressen, die die App des Assistenten bei der Anmeldung selbst angibt, Ihre Erlaubnis (welche App, wann erteilt, wann zuletzt genutzt, wann getrennt), " +
+        "Zugangsschlüssel nur als Prüfwert (gültig eine Stunde, zum Erneuern 30 Tage) und die Änderungsvorschläge des Assistenten, bis Sie sie übernehmen oder verwerfen. " +
+        "Vorschläge löschen wir 30 Tage nach ihrer letzten Änderung, getrennte Verbindungen nach 30 Tagen, offene Anmeldeanfragen einen Tag nach ihrem Ablauf; mit dem Konto alles sofort. " +
+        "Um Missbrauch abzuwehren, zählen wir Anfragen je Verbindung ohne weitere Angaben und löschen die Zähler nach zwei Tagen; Anfragen je IP-Adresse zählen wir nur kurz im Arbeitsspeicher des Servers.",
+    ),
+    p(`Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). Eine Verbindung können Sie jederzeit unter „Einstellungen“ › „KI-Assistenten“ trennen. ${REVIEW.check}`),
+  ];
+}
+
+/**
  * Datenschutzerklärung (Art. 13 DSGVO), including creator pages, the AI provider and the paid service.
  * `statistics`: the cookie-free counting of creator-page visits runs (the server switch), so the text
  * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
@@ -273,7 +310,8 @@ function eigeneDomain(): LegalBlock[] {
  * list runs, so the text describes it (#fan-list, after the tour dates) and how long sign-ups are kept. `musicStores`:
  * the smart music link runs, so the text names the services it asks and what it keeps (#musik-links, after the fan list).
  * `domains`: creators can connect their own domain, so the text describes it (#eigene-domain, after the music link)
- * and how long it is kept.
+ * and how long it is kept. `assistants`: creators can connect AI assistants over MCP, so the text says what they
+ * receive and what we keep (#ki-assistenten, after the AI functions).
  */
 export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
@@ -282,6 +320,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const fans = options.fans === true;
   const musicStores = options.musicStores ?? [];
   const domains = options.domains === true;
+  const assistants = options.assistants === true;
   return [
     h2("Verantwortlicher"),
     lines(COMPANY.name, COMPANY.address, `E-Mail: ${COMPANY.email}`),
@@ -355,6 +394,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Anthropic speichert Eingaben und Ausgaben nach eigenen Angaben standardmäßig nicht. Ausnahmen: bei Modellen, die Anthropic als „covered“ führt, bis zu 30 Tage, " +
         `und Inhalte, die für eine Prüfung auf Verstöße gegen die Nutzungsrichtlinien markiert werden, bis zu 2 Jahre. ${REVIEW.dpa}`,
     ),
+    ...(assistants ? kiAssistenten() : []),
 
     h2("Seitenservice"),
     p(
@@ -388,6 +428,11 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         ? ["Musik-Links: Antworten der Musikdienste bis zu 24 Stunden im Arbeitsspeicher unseres Servers, manche bis zu einem Tag im Zwischenspeicher unseres Hosters; wer gesucht hat, speichern wir nicht."]
         : []),
       ...(domains ? ["Eigene Domain: bis Sie sie entfernen oder Ihr Konto löschen; dann melden wir sie auch bei Vercel ab."] : []),
+      ...(assistants
+        ? [
+            "KI-Assistenten: Vorschläge bis 30 Tage nach ihrer letzten Änderung, getrennte Verbindungen 30 Tage, Zugangsschlüssel eine Stunde (zum Erneuern 30 Tage), Anmeldeanfragen und Codes einen Tag nach ihrem Ablauf.",
+          ]
+        : []),
       "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),
 
