@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { deviceBody, fail, isBlocked, json } from "@/features/account/server/auth";
 import { cleanRef } from "@/features/account/server/referrals";
+import { emailLinkOrigin } from "@/features/custom-domains/server/link-origin";
 import { startSchema } from "@/features/account/server/first-site";
 import { localUsernameStatus, normalizeEmail, normalizeUsername } from "@/features/account/username";
 import { findPrepared } from "@/features/previews/claim";
@@ -54,7 +55,8 @@ export async function POST(request: Request) {
   if (!byEmail.ok) return tooMany(byEmail);
   const service = serviceSupabase();
   if (await isBlocked(service, place)) return fail("blocked");
-  const origin = new URL(request.url).origin;
+  // The e-mail's link leads back here only on Linkyo's own hosts; from a creator's domain it leads to the site (ADR 0125).
+  const origin = emailLinkOrigin(request);
   const auth = anonServerSupabase().auth;
 
   if (input.signUp) {

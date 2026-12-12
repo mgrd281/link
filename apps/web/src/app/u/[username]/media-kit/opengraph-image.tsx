@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { loadPublicPage } from "@/features/creator/public-page";
 import { kitCard } from "@/features/media-kit/card";
 import { OG_SIZE } from "@/features/share/og-meta";
-import { kitAddress } from "@/lib/page-url";
+import { shownKitAddress } from "@/features/custom-domains/page-address";
 
 /**
  * The link preview of a creator's media kit (ADR 0095): the kit's own card in the page's look, dated as the kit is,
@@ -23,5 +23,5 @@ export default async function Image({ params }: { params: Promise<{ username: st
   const found = await loadPublicPage(username);
   if (!found || found.paused || !isKitOn(found.page.profile)) notFound();
   const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
-  return kitCard({ page: found.page, theme, address: kitAddress(found.page.profile.username), updatedAt: found.updatedAt });
+  return kitCard({ page: found.page, theme, address: shownKitAddress(found.page.profile.username, found.domain), updatedAt: found.updatedAt });
 }

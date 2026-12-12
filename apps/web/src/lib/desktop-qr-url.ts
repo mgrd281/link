@@ -26,7 +26,11 @@ export function desktopQrBase(origin: string, username: string, slug?: string): 
   return slug ? `${base}/${slug}` : base;
 }
 
-/** What a public page's desktop QR code holds: its address marked `?src=qr` once, counted as "QR-Code" (ADR 0081). */
-export function desktopQrUrl(origin: string, username: string, slug?: string): string {
-  return `${desktopQrBase(origin, username, slug)}?src=qr`;
+/**
+ * What a public page's desktop QR code holds: its address marked `?src=qr` once, counted as "QR-Code" (ADR 0081). A page
+ * with its own domain (ADR 0125: `domain`, active and with Pro, else null) holds that address instead.
+ */
+export function desktopQrUrl(origin: string, username: string, slug?: string, domain?: string | null): string {
+  const base = domain ? `https://${domain}${slug ? `/${slug}` : ""}` : desktopQrBase(origin, username, slug);
+  return `${base}?src=qr`;
 }

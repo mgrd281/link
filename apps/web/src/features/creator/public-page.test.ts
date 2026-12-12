@@ -541,14 +541,23 @@ describe("tour dates from a connected artist", () => {
 
   describe("read beside public_page()", () => {
     /** The two RPCs as the anon client answers them; `feeds` is what public_event_feeds() gives, or a rejection. */
-    async function load(feeds: { data: unknown; error: unknown } | Error, page: { data: unknown; error: unknown } = { data: answer([tour("tour", [own("2026-12-01", "Graz")])]), error: null }) {
+    async function load(
+      feeds: { data: unknown; error: unknown } | Error,
+      page: { data: unknown; error: unknown } = { data: answer([tour("tour", [own("2026-12-01", "Graz")])]), error: null },
+      domain: { data: unknown; error: unknown } | Error = { data: null, error: null },
+      domainsOn = true,
+    ) {
       const rpc = vi.fn((name: string) => {
         if (name === "public_page") return Promise.resolve(page);
+        // The page's own domain (ADR 0125), read beside them.
+        if (name === "public_domain") return domain instanceof Error ? Promise.reject(domain) : Promise.resolve(domain);
         return feeds instanceof Error ? Promise.reject(feeds) : Promise.resolve(feeds);
       });
       vi.resetModules();
       vi.doMock("@/lib/supabase/config", async (importOriginal) => ({ ...(await importOriginal<typeof SupabaseConfig>()), supabaseEnabled: true }));
       vi.doMock("@/lib/supabase/server", () => ({ anonServerSupabase: () => ({ rpc }) }));
+      // Custom domains' switch (ADR 0125): the Vercel token and project, read by the server and the proxy alike.
+      vi.doMock("@/features/custom-domains/server/config", () => ({ domainsEnabled: () => domainsOn }));
       const { loadPublicPage: loadFresh } = await import("./public-page");
       return { found: loadFresh("mila"), rpc };
     }
@@ -560,14 +569,16 @@ describe("tour dates from a connected artist", () => {
       vi.useRealTimers();
       vi.doUnmock("@/lib/supabase/config");
       vi.doUnmock("@/lib/supabase/server");
+      vi.doUnmock("@/features/custom-domains/server/config");
       vi.resetModules();
     });
 
     it("asks for the feeds with the stale window (FEED_STALE_DAYS) and merges them", async () => {
       const { found, rpc } = await load({ data: feedsAnswer(), error: null });
       expect(cities(eventsOf(await found))).toEqual(["Wien", "Graz", "Linz"]);
-      expect(rpc).toHaveBeenCalledTimes(2);
+      expect(rpc).toHaveBeenCalledTimes(3);
       expect(rpc).toHaveBeenCalledWith("public_page", { handle: "mila" });
+      expect(rpc).toHaveBeenCalledWith("public_domain", { handle: "mila" });
       expect(rpc).toHaveBeenCalledWith("public_event_feeds", { handle: "mila", stale_days: FEED_STALE_DAYS });
       expect(FEED_STALE_DAYS).toBe(14);
     });
@@ -583,6 +594,23 @@ describe("tour dates from a connected artist", () => {
       expect(page?.page.profile.username).toBe("mila");
       expect(cities(eventsOf(page))).toEqual(["Graz"]);
       expect(JSON.stringify(page)).not.toContain('"source"');
+    });
+
+    it("names the page's own domain while it is its address (ADR 0125), and none on any error", async () => {
+      expect((await (await load({ data: [], error: null }, undefined, { data: "www.mila-musik.de", error: null })).found)?.domain).toBe("www.mila-musik.de");
+      expect((await (await load({ data: [], error: null })).found)?.domain).toBeNull();
+      for (const domain of [{ data: null, error: { code: "PGRST202", message: "Could not find the function" } }, { data: "<b>evil</b>", error: null }, new Error("fetch failed")]) {
+        const page = await (await load({ data: [], error: null }, undefined, domain)).found;
+        expect(page?.page.profile.username).toBe("mila");
+        expect(page?.domain).toBeNull();
+      }
+    });
+
+    it("names no domain and does not ask while custom domains are switched off (ADR 0125), even for an active one", async () => {
+      const { found, rpc } = await load({ data: [], error: null }, undefined, { data: "www.mila-musik.de", error: null }, false);
+      expect((await found)?.domain).toBeNull();
+      expect(rpc).not.toHaveBeenCalledWith("public_domain", expect.anything());
+      expect(rpc).toHaveBeenCalledTimes(2);
     });
 
     it("fails as before when public_page() itself fails, whatever the feeds say", async () => {

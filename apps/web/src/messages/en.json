@@ -1454,6 +1454,7 @@
       "analyticsBadge": "In the works",
       "faqFree": "Yes. All templates, links and sections cost nothing. Cookie-free analytics is planned.",
       "faqFreePaid": "Yes. All templates, links and sections cost nothing. Pro includes AI drafts; your own domain, selling and sending emails to your fan list are planned.",
+      "faqFreePaidDomains": "Yes. All templates, links and sections cost nothing. Pro includes AI drafts and your own domain; selling and sending emails to your fan list are planned.",
       "trustFree": "Templates and links cost nothing. No credit card, no notice period."
     },
     "portfolio": {
@@ -2597,7 +2598,8 @@
         "legal": "Legal notice",
         "plan": "Plan",
         "visibility": "Visibility",
-        "versions": "Versions"
+        "versions": "Versions",
+        "domain": "Custom domain"
       },
       "emailConfirmTitle": "Change your email?",
       "emailConfirmBody": "We'll send a confirmation link to {new}. Until you open it, you keep signing in with {old}.",
@@ -2654,7 +2656,8 @@
           "freeDrafts": "{count, plural, one {# AI draft} other {# AI drafts}} free, once per account",
           "everything": "Everything in Free",
           "proDrafts": "Up to {count} AI drafts a month",
-          "proCredit": "Hide “Made with Linkyo”"
+          "proCredit": "Hide “Made with Linkyo”",
+          "domain": "Your own domain for your page"
         },
         "ai": {
           "left": "{left} of {allowance} left",
@@ -3978,7 +3981,8 @@
         "visibility": "pause search engines seo offline hide qr code computer desktop phone footer credit made with linkyo hide",
         "help": "guide questions faq",
         "versions": "history earlier restore back version revert backup",
-        "fans": "fans newsletter email subscribers list export csv"
+        "fans": "fans newsletter email subscribers list export csv",
+        "domain": "domain url address dns own web address www"
       }
     },
     "shortcuts": {
@@ -4051,6 +4055,107 @@
       "creditNote": {
         "free": "Hiding it is part of Pro. Until then your page shows the note.",
         "failed": "Your plan couldn't be read just now. Try again in a moment."
+      }
+    },
+    "domain": {
+      "introTitle": "Your page at your own domain",
+      "intro": "Show your page at an address you own, such as <bdi>www.your-name.com</bdi>. <bdi>{address}</bdi> keeps working.",
+      "soon": "Custom domains are coming soon.",
+      "soonBody": "Once they are here, you connect your domain on this screen.",
+      "proOnly": "Custom domains come with Pro.",
+      "proBody": "With Pro you connect your domain here. Everything else stays as it is.",
+      "appOnly": "Custom domains aren't available for this account.",
+      "planLink": "Go to your plan",
+      "groups": {
+        "connect": "Connect a domain",
+        "domain": "Your domain",
+        "records": "DNS records"
+      },
+      "connectLead": "You need a domain and access to its DNS settings at your provider.",
+      "field": "Your domain",
+      "placeholder": "www.your-name.com",
+      "hint": "Best with <bdi>www</bdi> in front. Without <bdi>https://</bdi> and without a <bdi>/</bdi> at the end.",
+      "connect": "Connect domain",
+      "connected": "Domain added. Now set the DNS records.",
+      "problems": {
+        "empty": "Enter your domain, such as <bdi>www.your-name.com</bdi>.",
+        "format": "That isn't a valid domain. Example: <bdi>www.your-name.com</bdi>",
+        "ip": "Please enter a domain, not an IP address.",
+        "port": "Please leave out the colon and port.",
+        "path": "Only the domain, without <bdi>/</bdi> and what follows it.",
+        "linkyo": "This address belongs to Linkyo or our hosting. Use a domain you own.",
+        "reserved": "This ending doesn't exist on the internet. Use a public domain.",
+        "long": "This domain is too long."
+      },
+      "errors": {
+        "unauthorized": "You're no longer signed in. Please sign in again.",
+        "unavailable": "Custom domains aren't available right now. Please try again later.",
+        "notPro": "Custom domains come with Pro.",
+        "inactive": "Your account is suspended. Write to us if this is a mistake.",
+        "invalid": "That isn't a valid domain.",
+        "exists": "You've already connected a domain. Remove it first.",
+        "taken": "Another Linkyo account has already verified this domain.",
+        "notFound": "This domain is no longer connected.",
+        "rateLimited": "Too many tries. Wait a few minutes.",
+        "failed": "That didn't work. Please try again."
+      },
+      "status": {
+        "pending": "Waiting for DNS",
+        "verified": "Verified",
+        "active": "Active",
+        "failing": "Not working",
+        "forwarding": "Forwarding"
+      },
+      "states": {
+        "pending": "Set the records below, then tap “Check now”.",
+        "verified": "The domain is yours. One record is still missing: the one that sends it to Linkyo.",
+        "active": "Your page can be reached at this address.",
+        "failing": "Your domain no longer points to Linkyo. Check the records below.",
+        "forwarding": "Without Pro your domain forwards to <bdi>{address}</bdi>. With Pro it shows your page again."
+      },
+      "problem": {
+        "txt": "The TXT record is still missing. New records often take a few minutes, sometimes up to an hour.",
+        "route": "Your domain doesn't point to Linkyo yet. Set the CNAME or A record below.",
+        "vercel": "Our hosting still needs the record marked “For our hosting” below.",
+        "vercelAdd": "This domain is already listed with another hosting account. Remove it there, then check again.",
+        "dns": "The DNS lookup didn't work just now. Try again in a moment.",
+        "taken": "Another Linkyo account has already verified this domain."
+      },
+      "checked": "Last checked: {when}",
+      "never": "Not checked yet.",
+      "check": "Check now",
+      "checking": "Checking …",
+      "checkedActive": "Checked: your domain is active.",
+      "checkedMissing": "Checked: something is still missing.",
+      "recordsLead": "Add these records at your domain provider, usually under “DNS”.",
+      "recordsHint": "Some providers add your domain to the name themselves. Then enter only the first part, such as <bdi>_linkyo.www</bdi>.",
+      "purpose": {
+        "verify": "Shows the domain is yours",
+        "route": "Sends your domain to Linkyo",
+        "vercel": "For our hosting"
+      },
+      "name": "Name",
+      "value": "Value",
+      "copyName": "Copy the name of the {type} record",
+      "copyValue": "Copy the value of the {type} record",
+      "copied": "Copied.",
+      "copyFailed": "Copying didn't work. Select the text and copy it yourself.",
+      "open": "Open your page at your domain",
+      "copyAddress": "Copy address",
+      "remove": "Remove domain",
+      "removeNote": "Your page stays reachable at <bdi>{address}</bdi>.",
+      "removeTitle": "Remove domain?",
+      "removeBody": "<bdi>{host}</bdi> will no longer show your page. It stays reachable at <bdi>{address}</bdi>. Afterwards, delete the DNS records at your provider too.",
+      "removeConfirm": "Remove",
+      "cancel": "Cancel",
+      "removed": "Domain removed.",
+      "loadFailed": "Your domain couldn't be loaded.",
+      "retry": "Try again",
+      "sample": {
+        "title": "What it looks like with Pro",
+        "badge": "Sample",
+        "lead": "Try it: nothing is saved, nothing goes out to the internet.",
+        "connected": "Sample: domain added."
       }
     },
     "limits": {
@@ -6652,7 +6757,7 @@
           "Lowercase letters, numbers and hyphens are allowed, {min} to {max} characters. Some names are reserved for Linkyo.",
           "You change the address under “Settings” › “Page address”. After that the old address stops working, so update the link in your profiles.",
           "Projects with a page of their own sit under your address, for example {domain}/yourname/project.",
-          "Your own domain is planned."
+          "Your own domain comes with Pro once Linkyo offers it. Settings › Custom domain shows whether it is available yet."
         ]
       },
       "bloecke": {

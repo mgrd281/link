@@ -45,7 +45,7 @@ describe("dashboard routes", () => {
   it("names the screens that take the content width on laptops (Screen `grow`)", () => {
     // Page, Arbeiten, Design, Settings and its panes start at Home's edge; the loading frame reads this
     // list. Settings and the form panes stand in two columns there (leftover 1: no dead band at 1920).
-    for (const path of ["/app/editor", "/app/work", "/app/design", "/app/settings", "/app/settings/plan", "/app/settings/account", "/app/settings/address", "/app/settings/legal", "/app/settings/visibility"]) {
+    for (const path of ["/app/editor", "/app/work", "/app/design", "/app/settings", "/app/settings/plan", "/app/settings/account", "/app/settings/address", "/app/settings/legal", "/app/settings/visibility", "/app/settings/domain"]) {
       expect(isGrownPath(path), path).toBe(true);
       expect(isGrownPath(`${path}/`), `${path}/`).toBe(true);
       // A place of its own, not the fallback an unknown path gets (Start).
@@ -72,7 +72,7 @@ describe("dashboard routes", () => {
     expect(routeInfo("/app/settings/visibility")).toEqual({ title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" });
     expect(markedTab("/app/settings/visibility")).toBeNull();
     expect(isReturnPath("/app/settings/visibility")).toBe(true);
-    expect(SETTINGS_PANES).toEqual(["plan", "account", "address", "legal", "visibility", "versions"]);
+    expect(SETTINGS_PANES).toEqual(["plan", "account", "address", "legal", "visibility", "versions", "domain"]);
     for (const locale of [de, en, ar]) for (const pane of SETTINGS_PANES) expect(locale.app.settings.panes[pane].length, pane).toBeGreaterThan(0);
   });
 
@@ -82,6 +82,13 @@ describe("dashboard routes", () => {
     expect(isReturnPath("/app/settings/versions")).toBe(true);
     expect(isGrownPath("/app/settings/versions")).toBe(true);
     for (const locale of [de, en, ar]) expect(locale.app.settings.panes.versions.length).toBeGreaterThan(0);
+  });
+
+  it("pushes the custom-domain pane over Settings (ADR 0125), titled by its own message", () => {
+    expect(routeInfo("/app/settings/domain")).toEqual({ title: "settings.panes.domain", tab: null, parent: SETTINGS_HREF, section: "settings" });
+    expect(markedTab("/app/settings/domain")).toBeNull();
+    expect(isReturnPath("/app/settings/domain")).toBe(true);
+    expect(isGrownPath("/app/settings/domain")).toBe(true);
   });
 
   it("pushes the Plan pane over Settings, titled by its own message", () => {

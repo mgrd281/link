@@ -1,3 +1,4 @@
+import { domainsEnabled } from "@/features/custom-domains/server/config";
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
 import { fanListEnabled } from "@/features/fans/server/config";
 import { musicStoresAsked } from "@/features/music-links/server/config";
@@ -35,6 +36,13 @@ export interface LegalOptions {
    * while MUSIC_LOOKUP=off or without real accounts: then the Datenschutz says nothing about it (#musik-links).
    */
   musicStores?: readonly MusicStore[];
+  /**
+   * Creators can connect their own domain (ADR 0125: VERCEL_API_TOKEN and VERCEL_PROJECT_ID with real accounts,
+   * `domainsEnabled()`): the Datenschutz describes what is stored, the DNS checks and what Vercel receives
+   * (#eigene-domain). The AGB's § 4 item on an own domain does not follow it: contract terms stay the same the day the
+   * token is set.
+   */
+  domains?: boolean;
 }
 
 /**
@@ -49,5 +57,6 @@ export function legalOptions(): Required<LegalOptions> {
     tourDates: eventFeedsEnabled(),
     fans: fanListEnabled(),
     musicStores: musicStoresAsked(),
+    domains: domainsEnabled(),
   };
 }

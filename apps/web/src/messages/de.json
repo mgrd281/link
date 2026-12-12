@@ -1454,6 +1454,7 @@
       "analyticsBadge": "In Arbeit",
       "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Analytics ohne Cookies ist geplant.",
       "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mails an deine Fan-Liste sind geplant.",
+      "faqFreePaidDomains": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe und deine eigene Domain; Verkauf und E-Mails an deine Fan-Liste sind geplant.",
       "trustFree": "Vorlagen und Links kosten nichts. Ohne Kreditkarte, ohne Kündigungsfrist."
     },
     "portfolio": {
@@ -2597,7 +2598,8 @@
         "legal": "Impressum",
         "plan": "Plan",
         "visibility": "Sichtbarkeit",
-        "versions": "Versionen"
+        "versions": "Versionen",
+        "domain": "Eigene Domain"
       },
       "emailConfirmTitle": "E-Mail ändern?",
       "emailConfirmBody": "Wir schicken einen Bestätigungslink an {new}. Bis du ihn öffnest, meldest du dich weiter mit {old} an.",
@@ -2654,7 +2656,8 @@
           "freeDrafts": "{count, plural, one {# KI-Entwurf} other {# KI-Entwürfe}} kostenlos, einmal pro Konto",
           "everything": "Alles aus „Kostenlos“",
           "proDrafts": "Bis zu {count} KI-Entwürfe im Monat",
-          "proCredit": "„Mit Linkyo gemacht“ ausblenden"
+          "proCredit": "„Mit Linkyo gemacht“ ausblenden",
+          "domain": "Eigene Domain für deine Seite"
         },
         "ai": {
           "left": "Noch {left} von {allowance}",
@@ -3978,7 +3981,8 @@
         "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy Fußzeile Hinweis Mit Linkyo gemacht ausblenden",
         "help": "Anleitung Fragen FAQ",
         "versions": "Verlauf früher Stand wiederherstellen zurück Version Sicherung",
-        "fans": "Fans Newsletter E-Mail Abonnenten Liste Export CSV"
+        "fans": "Fans Newsletter E-Mail Abonnenten Liste Export CSV",
+        "domain": "Domain URL Adresse DNS eigene Webadresse www"
       }
     },
     "shortcuts": {
@@ -4051,6 +4055,107 @@
       "creditNote": {
         "free": "Ausblenden ist in Pro enthalten. Bis dahin zeigt deine Seite den Hinweis.",
         "failed": "Dein Plan konnte gerade nicht gelesen werden. Versuch es gleich noch einmal."
+      }
+    },
+    "domain": {
+      "introTitle": "Deine Seite unter deiner Domain",
+      "intro": "Zeig deine Seite unter einer Adresse, die dir gehört, etwa <bdi>www.dein-name.de</bdi>. <bdi>{address}</bdi> funktioniert weiter.",
+      "soon": "Eigene Domains kommen bald.",
+      "soonBody": "Sobald es so weit ist, verbindest du hier deine Domain.",
+      "proOnly": "Eigene Domains gibt es mit Pro.",
+      "proBody": "Mit Pro verbindest du hier deine Domain. Alles andere bleibt, wie es ist.",
+      "appOnly": "Eigene Domains sind für dieses Konto nicht verfügbar.",
+      "planLink": "Zu deinem Plan",
+      "groups": {
+        "connect": "Domain verbinden",
+        "domain": "Deine Domain",
+        "records": "DNS-Einträge"
+      },
+      "connectLead": "Du brauchst eine Domain und Zugang zu ihren DNS-Einstellungen bei deinem Anbieter.",
+      "field": "Deine Domain",
+      "placeholder": "www.dein-name.de",
+      "hint": "Am besten mit <bdi>www</bdi> davor. Ohne <bdi>https://</bdi> und ohne <bdi>/</bdi> am Ende.",
+      "connect": "Domain verbinden",
+      "connected": "Domain hinzugefügt. Setz jetzt die DNS-Einträge.",
+      "problems": {
+        "empty": "Gib deine Domain ein, etwa <bdi>www.dein-name.de</bdi>.",
+        "format": "Das ist keine gültige Domain. Beispiel: <bdi>www.dein-name.de</bdi>",
+        "ip": "Bitte eine Domain, keine IP-Adresse.",
+        "port": "Bitte ohne Doppelpunkt und Port.",
+        "path": "Nur die Domain, ohne <bdi>/</bdi> und was danach kommt.",
+        "linkyo": "Diese Adresse gehört zu Linkyo oder unserem Hosting. Nimm eine Domain, die dir gehört.",
+        "reserved": "Diese Endung gibt es im Internet nicht. Nimm eine öffentliche Domain.",
+        "long": "Diese Domain ist zu lang."
+      },
+      "errors": {
+        "unauthorized": "Du bist nicht mehr angemeldet. Melde dich neu an.",
+        "unavailable": "Eigene Domains sind gerade nicht verfügbar. Versuch es später noch einmal.",
+        "notPro": "Eigene Domains gibt es mit Pro.",
+        "inactive": "Dein Konto ist gesperrt. Schreib uns, wenn das ein Irrtum ist.",
+        "invalid": "Das ist keine gültige Domain.",
+        "exists": "Du hast schon eine Domain verbunden. Entfern sie zuerst.",
+        "taken": "Ein anderes Linkyo-Konto hat diese Domain schon bestätigt.",
+        "notFound": "Diese Domain ist nicht mehr verbunden.",
+        "rateLimited": "Zu viele Versuche. Warte ein paar Minuten.",
+        "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+      },
+      "status": {
+        "pending": "Wartet auf DNS",
+        "verified": "Bestätigt",
+        "active": "Aktiv",
+        "failing": "Gestört",
+        "forwarding": "Leitet weiter"
+      },
+      "states": {
+        "pending": "Setz die Einträge unten und tipp dann auf „Jetzt prüfen“.",
+        "verified": "Die Domain gehört dir. Jetzt fehlt noch der Eintrag, der sie zu Linkyo leitet.",
+        "active": "Deine Seite ist unter dieser Adresse erreichbar.",
+        "failing": "Deine Domain zeigt nicht mehr auf Linkyo. Prüf die Einträge unten.",
+        "forwarding": "Ohne Pro leitet deine Domain zu <bdi>{address}</bdi> weiter. Mit Pro zeigt sie wieder deine Seite."
+      },
+      "problem": {
+        "txt": "Der TXT-Eintrag fehlt noch. Neue Einträge brauchen oft ein paar Minuten, manchmal bis zu einer Stunde.",
+        "route": "Deine Domain zeigt noch nicht auf Linkyo. Setz den CNAME- oder A-Eintrag unten.",
+        "vercel": "Unser Hosting braucht noch den Eintrag „Für unser Hosting“ unten.",
+        "vercelAdd": "Diese Domain ist schon bei einem anderen Hosting-Konto eingetragen. Entfern sie dort und prüf dann noch einmal.",
+        "dns": "Die DNS-Abfrage hat gerade nicht geklappt. Versuch es gleich noch einmal.",
+        "taken": "Ein anderes Linkyo-Konto hat diese Domain schon bestätigt."
+      },
+      "checked": "Zuletzt geprüft: {when}",
+      "never": "Noch nicht geprüft.",
+      "check": "Jetzt prüfen",
+      "checking": "Prüft …",
+      "checkedActive": "Geprüft: Deine Domain ist aktiv.",
+      "checkedMissing": "Geprüft: Es fehlt noch etwas.",
+      "recordsLead": "Trag diese Einträge bei deinem Domain-Anbieter ein, meist unter „DNS“.",
+      "recordsHint": "Manche Anbieter hängen deine Domain selbst an den Namen an. Dann trägst du nur den vorderen Teil ein, etwa <bdi>_linkyo.www</bdi>.",
+      "purpose": {
+        "verify": "Zeigt, dass die Domain dir gehört",
+        "route": "Leitet deine Domain zu Linkyo",
+        "vercel": "Für unser Hosting"
+      },
+      "name": "Name",
+      "value": "Wert",
+      "copyName": "Name des {type}-Eintrags kopieren",
+      "copyValue": "Wert des {type}-Eintrags kopieren",
+      "copied": "Kopiert.",
+      "copyFailed": "Kopieren hat nicht geklappt. Markier den Text und kopier ihn selbst.",
+      "open": "Seite unter deiner Domain öffnen",
+      "copyAddress": "Adresse kopieren",
+      "remove": "Domain entfernen",
+      "removeNote": "Deine Seite bleibt unter <bdi>{address}</bdi> erreichbar.",
+      "removeTitle": "Domain entfernen?",
+      "removeBody": "<bdi>{host}</bdi> zeigt dann nicht mehr deine Seite. Unter <bdi>{address}</bdi> bleibt sie erreichbar. Lösch danach auch die DNS-Einträge bei deinem Anbieter.",
+      "removeConfirm": "Entfernen",
+      "cancel": "Abbrechen",
+      "removed": "Domain entfernt.",
+      "loadFailed": "Deine Domain konnte nicht geladen werden.",
+      "retry": "Noch einmal versuchen",
+      "sample": {
+        "title": "So sieht es mit Pro aus",
+        "badge": "Beispiel",
+        "lead": "Probier es aus: Nichts wird gespeichert, nichts geht ins Internet.",
+        "connected": "Beispiel: Domain hinzugefügt."
       }
     },
     "limits": {
@@ -6652,7 +6757,7 @@
           "Erlaubt sind Kleinbuchstaben, Zahlen und Bindestriche, {min} bis {max} Zeichen. Manche Namen sind für Linkyo reserviert.",
           "Ändern kannst du die Adresse unter „Einstellungen“ › „Seitenadresse“. Danach funktioniert die alte Adresse nicht mehr; aktualisiere also den Link in deinen Profilen.",
           "Projekte mit eigener Seite liegen unter deiner Adresse, zum Beispiel {domain}/deinname/projekt.",
-          "Eine eigene Domain ist geplant."
+          "Eine eigene Domain gibt es mit Pro, sobald Linkyo sie anbietet. Ob es so weit ist, zeigt Einstellungen › Eigene Domain."
         ]
       },
       "bloecke": {

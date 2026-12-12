@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { PlanScreen } from "@/features/app/settings/plan-screen";
+import { domainsEnabled } from "@/features/custom-domains/server/config";
 
 export async function generateMetadata({
   params,
@@ -19,5 +20,6 @@ export async function generateMetadata({
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  return <PlanScreen />;
+  // Whether Pro's own domain can be connected here (ADR 0125): the server's switch, so the pane lists it only then.
+  return <PlanScreen domains={domainsEnabled()} />;
 }

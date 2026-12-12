@@ -11,6 +11,7 @@ import { loadPublicPage } from "@/features/creator/public-page";
 import { findProject, isAiProject, ProjectPage } from "@/features/directions/poster/project-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { kitFooterLink } from "@/features/media-kit/entry";
+import { canonicalProjectUrl } from "@/features/custom-domains/page-address";
 import { desktopQrUrl } from "@/lib/desktop-qr-url";
 import { projectUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
@@ -45,7 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { project } = lookup;
   const { profile } = found.page;
   const title = `${project.title} · ${profile.displayName}`;
-  const url = projectUrl(username, project.slug);
+  const url = canonicalProjectUrl(username, project.slug, found.domain);
   return {
     metadataBase: siteUrl(),
     title,
@@ -113,7 +114,7 @@ export default async function CreatorProjectRoute({ params }: Props) {
           canvas from 2xl. It holds this project's address, so a scan lands here, counted as "QR code". */}
       {desktopQrShown(page.profile) ? (
         <DesktopQrBox
-          url={desktopQrUrl(site, page.profile.username, lookup.project.slug)}
+          url={desktopQrUrl(site, page.profile.username, lookup.project.slug, found.domain)}
           config={found.theme}
           theme={theme}
           locale={locale}

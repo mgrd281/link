@@ -407,6 +407,60 @@ export type Database = {
           },
         ];
       };
+      custom_domains: {
+        Row: {
+          active_at: string | null;
+          created_at: string;
+          hostname: string;
+          id: string;
+          last_checked_at: string | null;
+          last_error: string | null;
+          profile_id: string;
+          status: string;
+          token: string;
+          updated_at: string;
+          vercel_records: NonNullable<Json>;
+          verified_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          active_at?: string | null;
+          created_at?: string;
+          hostname: string;
+          id?: string;
+          last_checked_at?: string | null;
+          last_error?: string | null;
+          profile_id: string;
+          status?: string;
+          token?: string;
+          updated_at?: string;
+          vercel_records?: NonNullable<Json>;
+          verified_at?: string | null;
+        };
+        Update: {
+          active_at?: string | null;
+          created_at?: string;
+          hostname?: string;
+          id?: string;
+          last_checked_at?: string | null;
+          last_error?: string | null;
+          profile_id?: string;
+          status?: string;
+          token?: string;
+          updated_at?: string;
+          vercel_records?: NonNullable<Json>;
+          verified_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "custom_domains_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customer_notes: {
         Row: {
           at: string;
@@ -1836,6 +1890,7 @@ export type Database = {
         Args: { account: string; feed_id: string; feed_provider: string };
         Returns: boolean;
       };
+      add_custom_domain: { Args: { host: string }; Returns: string };
       admin_activity: { Args: { max_rows?: number }; Returns: Json };
       admin_add_member: {
         Args: { member_email: string; member_role: Database["public"]["Enums"]["team_role"] };
@@ -1990,8 +2045,27 @@ export type Database = {
         Args: { decision: string; effective?: string; target: string };
         Returns: undefined;
       };
+      custom_domain_checked: {
+        Args: {
+          account: string;
+          domain: string;
+          problem?: string;
+          records?: Json;
+          route_ok: boolean;
+          txt_ok: boolean;
+        };
+        Returns: string;
+      };
       customer_label: { Args: { customer: string }; Returns: string };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      domain_hostname_ok: { Args: { host: string }; Returns: boolean };
+      domain_page: {
+        Args: { host: string };
+        Returns: {
+          action: string;
+          username: string;
+        }[];
+      };
       email_identity: { Args: { address: string }; Returns: string };
       event_day_end: { Args: { day: string }; Returns: string };
       event_feed_claim_one: {
@@ -2145,6 +2219,7 @@ export type Database = {
         }[];
       };
       proposal_kit_complete: { Args: { extras: Json; story_paths: string[] }; Returns: boolean };
+      public_domain: { Args: { handle: string }; Returns: string };
       public_event_feeds: { Args: { handle: string; stale_days?: number }; Returns: Json };
       public_page: { Args: { handle: string }; Returns: Json };
       publish_my_page: { Args: { expected: string }; Returns: Json };
@@ -2230,6 +2305,7 @@ export type Database = {
       referral_rule: { Args: { name: string }; Returns: number };
       release_copy: { Args: { page: Json }; Returns: Json };
       release_turns_between: { Args: { block: Json; since: string; until: string }; Returns: boolean };
+      remove_custom_domain: { Args: Record<PropertyKey, never>; Returns: Json };
       reports_accepting: { Args: Record<PropertyKey, never>; Returns: boolean };
       request_verification: { Args: { links: string[]; note?: string }; Returns: string };
       require_permission: { Args: { wanted: string }; Returns: undefined };

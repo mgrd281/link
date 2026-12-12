@@ -185,6 +185,28 @@ them the demo store runs. Both must keep working (ADR 0030).
   block (`to_regprocedure('pg_catalog.pg_input_is_valid(text, text)') is null` → raise), since a plpgsql body is
   resolved only when it first runs and would otherwise fail every call later (ADR 0099).
 
+## Custom domains (ADR 0125)
+
+- **`public.custom_domains`**, one row per account, read by the owner (a column list) and the team
+  (`customers.view`); no client writes. `add_custom_domain(host)` (Pro and an active account checked in SQL) and
+  `remove_custom_domain()` run as the user; `custom_domain_checked(…)` only as the service role, the one writer of
+  `status`, `verified_at`, `active_at`, `last_checked_at` and `last_error`. Visitors (anon) only call
+  `domain_page(host)` (the proxy, publishable key, cached 60 s) and `public_domain(handle)` (the page's canonical).
+- **The hostname rules live twice:** `domain_hostname_ok()` in SQL and `features/custom-domains/hostname.ts`;
+  `hostname-sql.test.ts` reads the migration and compares the pattern and the lists. Change both or neither.
+- **A pending claim blocks nobody;** a partial unique index on verified rows decides who holds a domain. A test or a
+  seed that writes a row directly must keep `pending_until_verified` and `active_once_routed`.
+- **The export and the deletion cover it:** `exportData` reads the row (`customDomain`), both delete routes read the
+  verified hostname before the deletion and release it on Vercel after (`server/release.ts`); the row cascades.
+- **Go-live:** the migration alone changes nothing (`proxy.ts` reads hosts only while the Vercel token and project,
+  or `LINKYO_SUBDOMAINS=on`, are set; `features/custom-domains/switch.ts` is the one switch for the proxy and the
+  server). Then aliases into `LINKYO_APP_HOSTS` and Supabase's Redirect URLs checked, then the Vercel token (foreign
+  hosts are creators' domains or 404 from then on; `docs/SUPABASE_SETUP.md`, steps 16 and 17).
+- **Sign-in links never name a creator's host:** the API answers there too (outside the proxy's matcher), so
+  `/api/auth/code` takes its `emailRedirectTo` origin from `emailLinkOrigin()` (`custom-domains/server/link-origin.ts`:
+  the request's origin on Linkyo's own hosts, else the site URL; as before while switched off). A new route that puts
+  the request's origin into an e-mail link does the same.
+
 ## Workflow
 
 ```bash

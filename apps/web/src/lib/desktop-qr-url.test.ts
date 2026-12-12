@@ -50,4 +50,14 @@ describe("desktop QR addresses (ADR 0101)", () => {
       }
     }
   });
+
+  it("leads a page with its own domain there, marked once, whatever the creator domain (ADR 0125)", async () => {
+    for (const domain of [undefined, "linkyo.app"]) {
+      const { desktopQrUrl } = await load(domain);
+      expect(desktopQrUrl("https://link-web-one.vercel.app", "mila", undefined, "www.mila-musik.de")).toBe("https://www.mila-musik.de?src=qr");
+      expect(desktopQrUrl("https://link-web-one.vercel.app", "mila", "hafenlicht", "www.mila-musik.de")).toBe("https://www.mila-musik.de/hafenlicht?src=qr");
+      // No domain (none, or not active with Pro): the page's own address, as before.
+      expect(desktopQrUrl("https://link-web-one.vercel.app", "mila", undefined, null)).toBe(desktopQrUrl("https://link-web-one.vercel.app", "mila"));
+    }
+  });
 });

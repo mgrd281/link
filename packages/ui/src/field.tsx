@@ -17,8 +17,11 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
    * An error takes its place.
    */
   note?: ReactNode;
-  /** Error message. Says what happened and how to fix it (brand §2). */
-  error?: string | undefined;
+  /**
+   * Error message. Says what happened and how to fix it (brand §2). Rich text is allowed, e.g. an example value in a
+   * left-to-right <bdi> inside an Arabic sentence.
+   */
+  error?: ReactNode;
   icon?: LucideIcon | undefined;
   /** Text before the value inside the box, e.g. "linkyo.app/". */
   leading?: ReactNode;
@@ -103,7 +106,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           {error ? (
             <span className="flex items-start gap-2 text-danger-strong">
               <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
-              {error}
+              {/* One flex item for the whole message, so rich text (a <bdi> in a sentence) flows inline with it. */}
+              <span className="min-w-0">{error}</span>
             </span>
           ) : hint ? (
             <span className="block font-regular text-fg-secondary">{hint}</span>

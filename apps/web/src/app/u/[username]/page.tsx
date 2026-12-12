@@ -16,9 +16,10 @@ import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { documentsView } from "@/features/documents/view";
 import { kitFooterLink } from "@/features/media-kit/entry";
+import { canonicalPageUrl, shownPageAddress } from "@/features/custom-domains/page-address";
 import { creatorCardImage } from "@/features/share/og-meta";
 import { desktopQrUrl } from "@/lib/desktop-qr-url";
-import { pageAddress, pageUrl } from "@/lib/page-url";
+import { pageUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
 
 interface Props {
@@ -56,8 +57,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     ...said,
     icons: { icon: "/favicon.svg" },
-    alternates: { canonical: pageUrl(username) },
-    openGraph: { title, ...said, type: "profile", siteName: "Linkyo", url: pageUrl(username), locale: OG_LOCALES[profile.locale] ?? "de_DE", images },
+    // Its own domain while that is its address (ADR 0125), else linkyo.app/<username>: one canonical for both hosts.
+    alternates: { canonical: canonicalPageUrl(username, found.domain) },
+    openGraph: { title, ...said, type: "profile", siteName: "Linkyo", url: canonicalPageUrl(username, found.domain), locale: OG_LOCALES[profile.locale] ?? "de_DE", images },
     twitter: { card: "summary_large_image", title, ...said, images },
     robots: { index, follow: index },
     formatDetection: { telephone: false, email: false, address: false },
@@ -113,7 +115,7 @@ export default async function CreatorRoute({ params }: Props) {
     signposted: theme.layout.headings === "signpost",
     now,
     asOf: found.updatedAt,
-    publicAddress: pageAddress(name),
+    publicAddress: shownPageAddress(name, found.domain),
   });
   // "Media kit for brands" in the footer while the kit is public (ADR 0095): server HTML, no script.
   const kit = await kitFooterLink({ page, base: `/${name}`, locale });
@@ -143,7 +145,7 @@ export default async function CreatorRoute({ params }: Props) {
           Counted as "QR code" when scanned (?src=qr). Paused pages returned above, so they never draw it. */}
       {desktopQrShown(page.profile) ? (
         <DesktopQrBox
-          url={desktopQrUrl(site, name)}
+          url={desktopQrUrl(site, name, undefined, found.domain)}
           config={found.theme}
           theme={theme}
           locale={locale}

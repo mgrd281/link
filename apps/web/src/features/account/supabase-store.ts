@@ -1289,7 +1289,7 @@ export class SupabaseAccountStore implements AccountStore {
     // Every table read here is scoped to this account in the query itself, never by row-level security alone: a team
     // member's role also reads other customers' sign-ins, subscriptions, invoices and connected artists (the security,
     // billing and customer read policies), and none of that is theirs to export (GDPR Art. 15 and 20 cover one's own data).
-    const [signIns, subscription, invoices, program, requests, feeds, seen, versions, fans] = await Promise.all([
+    const [signIns, subscription, invoices, program, requests, feeds, seen, versions, fans, domain] = await Promise.all([
       this.signIns(),
       supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").eq("profile_id", account.id).maybeSingle(),
       supabase.from("invoices").select("id, at, amount_cents, status").eq("profile_id", account.id).order("at", { ascending: false }),
@@ -1309,6 +1309,12 @@ export class SupabaseAccountStore implements AccountStore {
       supabase.from("site_versions").select("created_at, saved_at, snapshot").eq("profile_id", account.id).order("created_at", { ascending: false }).order("id", { ascending: false }),
       // The fan list (ADR 0122): the confirmed addresses, as the Fans screen lists them.
       this.fanList(account.id),
+      // The account's own domain (ADR 0125), with its check state. No table yet: an error, and the export names none.
+      supabase
+        .from("custom_domains")
+        .select("hostname, status, token, vercel_records, created_at, verified_at, active_at, last_checked_at, last_error")
+        .eq("profile_id", account.id)
+        .maybeSingle(),
     ]);
     const seenShows = new Map<string, { id: string; date: string; firstSeenAt: string; atConnect: boolean }[]>();
     for (const row of seen.error ? [] : seen.data) {
@@ -1327,7 +1333,8 @@ export class SupabaseAccountStore implements AccountStore {
           invited: overview.invited.map(({ status, at }) => ({ status, at })),
         }
       : null;
-    // Everything kept about the account, its connected artists and earlier versions of its page included (GDPR Art. 15 and 20).
+    // Everything kept about the account, its connected artists, earlier versions of its page and its own domain included
+    // (GDPR Art. 15 and 20).
     return JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
@@ -1348,6 +1355,20 @@ export class SupabaseAccountStore implements AccountStore {
         })),
         versions: (versions.error ? [] : versions.data).map((version) => ({ keptAt: version.created_at, savedAt: version.saved_at, snapshot: version.snapshot })),
         fanList: fans,
+        customDomain:
+          domain.error || !domain.data
+            ? null
+            : {
+                hostname: domain.data.hostname,
+                status: domain.data.status,
+                token: domain.data.token,
+                records: domain.data.vercel_records,
+                createdAt: domain.data.created_at,
+                verifiedAt: domain.data.verified_at,
+                activeAt: domain.data.active_at,
+                lastCheckedAt: domain.data.last_checked_at,
+                lastError: domain.data.last_error,
+              },
       },
       null,
       2,

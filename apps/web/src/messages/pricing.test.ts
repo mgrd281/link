@@ -85,6 +85,28 @@ describe("the pricing comparison", () => {
     expect(plans[0]?.lines.every((line) => line.when === "now")).toBe(true);
   });
 
+  it("lists Pro's own domain as there only once domains can be connected here (ADR 0125)", () => {
+    const line = (state: SiteState) => pricingPlans(state)[1]?.lines.find((entry) => entry.key === "pricing.pro.lines.domain")?.when;
+    expect(line({ payments: false, ...FULL })).toBe("planned");
+    expect(line({ payments: false, ...FULL, domains: false })).toBe("planned");
+    expect(line({ payments: false, ...FULL, domains: true })).toBe("launch");
+    expect(line({ payments: true, ...FULL, domains: true })).toBe("now");
+    expect(line({ payments: true, ...FULL, domains: false })).toBe("planned");
+  });
+
+  it("says in the FAQ what Pro holds: its own domain as part of it only once domains can be connected (ADR 0125)", () => {
+    const first = (state: SiteState) => faqQuestions(state, 1)[0]?.a.key;
+    expect(first({ payments: true, ...FULL })).toBe("real.faqFreePaid");
+    expect(first({ payments: true, ...FULL, domains: false })).toBe("real.faqFreePaid");
+    expect(first({ payments: true, ...FULL, domains: true })).toBe("real.faqFreePaidDomains");
+    for (const locale of LOCALES) {
+      const text = plain(locale);
+      const planned = { de: /eigene Domain, Verkauf/, en: /your own domain, selling/, ar: /النطاق الخاص والبيع/ }[locale];
+      expect(text({ key: "real.faqFreePaid", values: {} }), locale).toMatch(planned);
+      expect(text({ key: "real.faqFreePaidDomains", values: {} }), locale).not.toMatch(planned);
+    }
+  });
+
   it("sells Pro and the page service now once payments are on", () => {
     const plans = pricingPlans({ payments: true, ...FULL });
     expect(plans.map((plan) => plan.when)).toEqual(["now", "now", "now"]);

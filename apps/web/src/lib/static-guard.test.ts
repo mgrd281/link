@@ -40,7 +40,7 @@ const WEB = path.resolve(import.meta.dirname, "../..");
 const SELF = "src/lib/static-guard.test.ts";
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const SKIP = new Set(["node_modules", ".next", "dist", "test-results", "playwright-report", ".turbo"]);
-const SECRETS = ["ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "SUPABASE_SECRET_KEY", "SCW_SECRET_KEY", "MAINTENANCE_SECRET", "CRON_SECRET", "TICKETMASTER_API_KEY"];
+const SECRETS = ["ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "SUPABASE_SECRET_KEY", "SCW_SECRET_KEY", "MAINTENANCE_SECRET", "CRON_SECRET", "TICKETMASTER_API_KEY", "VERCEL_API_TOKEN"];
 /** Rule 7: a public variable for the ticket provider (the name is split so this file does not match itself). */
 const PUBLIC_TICKETMASTER = ["NEXT_PUBLIC", "TICKETMASTER"].join("_");
 

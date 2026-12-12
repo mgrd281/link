@@ -9,6 +9,7 @@ import {
   FileText,
   FileX,
   Gift,
+  Globe,
   History,
   Languages,
   Link2,
@@ -333,6 +334,8 @@ export function SettingsScreen() {
           <ListRow icon={View} title={t("rows.visibility")} value={<VisibilityValue />} href="/app/settings/visibility" />
           {/* Earlier versions of the page, one restored as an edit (ADR 0120). */}
           <ListRow icon={History} title={t("rows.versions")} href="/app/settings/versions" />
+          {/* The page under the creator's own domain (ADR 0125): its pane says what the plan and this server allow. */}
+          <ListRow icon={Globe} title={t("panes.domain")} href="/app/settings/domain" />
           {/* The media kit belongs to the page; on phones this row and Home's are its doors (ADR 0095). */}
           <KitDoor place="settings" />
           <PickerRow

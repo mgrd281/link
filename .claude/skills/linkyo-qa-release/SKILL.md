@@ -127,7 +127,8 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   Sample pages roll their dates (weeks for examples, months for `/directions`):
   a spec that reads the sample's months mirrors the roll (`long-lists-app.spec.ts`, `sampleMonthsRolled`).
 - **Several lanes at once (the 2026-12 build program).** Lane N uses `PORT=3100+N`, `MOCK_ANTHROPIC_PORT=55100+N`,
-  `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N` and `MOCK_INSTAGRAM_PORT=55400+N`; the defaults stay
+  `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N`, `MOCK_INSTAGRAM_PORT=55400+N` and
+  `MOCK_VERCEL_PORT=55500+N` (custom domains' Vercel and DNS stand-in, default 54395); the defaults stay
   for CI. The local Supabase stack is one per machine: wrap every `pnpm db:*` command and every `@real`/`@global` run
   in `flock /tmp/linkyo-db.lock -c '<command>'`. A Playwright filter is a regular expression over file paths, so
   `app.spec` also matches every `*-app.spec.ts`; name a single file as `e2e/app.spec.ts`.
@@ -236,6 +237,15 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   list section needs `LINKYO_FANS=on` and `EMAIL_TRANSPORT=capture` too (no spec reads that section in a real build
   today). A run that checks the off state sets `LINKYO_FANS=off`. Never set `LINKYO_FANS` on Vercel before the sending
   domain works (`docs/SUPABASE_SETUP.md`, go-live step 14).
+- **Custom domains (ADR 0125)** have their own `@real` run: the build and the run need `VERCEL_API_TOKEN=vercel-local-test
+  VERCEL_PROJECT_ID=prj_local VERCEL_API_BASE=http://127.0.0.1:$MOCK_VERCEL_PORT
+  LINKYO_FAKE_DNS=http://127.0.0.1:$MOCK_VERCEL_PORT/__dns` (and `MOCK_VERCEL_PORT`), never `LINKYO_DOMAIN_CNAME`;
+  `e2e/domains-real.spec.ts` skips itself without them and runs on desktop only. It sends requests with another
+  `Host` header to the app (node:http), so keep `NEXT_PUBLIC_CREATOR_DOMAIN` unset. The demo spec
+  `e2e/domains-app.spec.ts` runs on the plain demo build, desktop and mobile (`DOMAINS_SHOTS=<dir>` for pictures).
+  Every other `@real` run leaves the Vercel variables unset: the proxy then answers every host as before custom
+  domains (`proxy.test.ts` checks that). After a change to `proxy.ts`, run `proxy.test.ts`, `creator-path.test.ts`
+  (the matcher, unchanged: the API stays outside it) and the `@real` suites that read public pages.
 - `@real` specs import `test` from `e2e/real.ts` (a per-test `x-forwarded-for` and mock tag);
   `@global` tests change shared state and run alone with one worker. Use `--workers=2` if the machine
   swaps.

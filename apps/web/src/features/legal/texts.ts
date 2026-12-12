@@ -236,6 +236,35 @@ function fanListe(): LegalBlock[] {
 }
 
 /**
+ * Own domains for creator pages (ADR 0125), as the code does it: what is stored about a connected domain, the DNS
+ * checks and what Vercel receives. Part of the privacy statement only while the feature runs (VERCEL_API_TOKEN and
+ * VERCEL_PROJECT_ID with real accounts). Facts to keep in step with 20261212130000_custom_domains.sql (the row: domain,
+ * token, status, created/verified/active/checked times, last problem, the records Vercel asks for; one per account,
+ * removed by the creator or with the account) and features/custom-domains (server/check.ts reads TXT, CNAME and A
+ * records; server/vercel.ts sends Vercel the domain only; the daily re-check in app/api/maintenance/custom-domains).
+ * Vercel is already named as the host (processor); nothing new reaches a third party about visitors.
+ */
+function eigeneDomain(): LegalBlock[] {
+  return [
+    h2("Eigene Domain", "eigene-domain"),
+    p(
+      "Creator mit Linkyo Pro können ihre Seite unter einer eigenen Domain zeigen. Dafür speichern wir die Domain, einen zufälligen Prüfwert für den TXT-Eintrag, " +
+        "den Stand der Einrichtung, wann die Domain eingetragen, bestätigt, freigeschaltet und zuletzt geprüft wurde, den letzten Prüffehler und die DNS-Einträge, die unser Hosting-Anbieter für die Domain verlangt.",
+    ),
+    p(
+      "Zur Prüfung fragt unser Server das öffentliche DNS nach den Einträgen der Domain; bestätigte Domains prüfen wir einmal am Tag erneut. " +
+        "Ist der Prüfwert gefunden, melden wir die Domain bei Vercel an, damit Vercel die Seite unter ihr ausliefern und ein Zertifikat für sie ausstellen kann. " +
+        "Vercel erhält dabei nur die Domain, keine Angaben über den Creator oder über Besucher.",
+    ),
+    p(
+      "Besucher erreichen unter der Domain dieselbe Creator-Seite wie unter Linkyo; es gilt, was oben zu Hosting und Creator-Seiten steht. " +
+        "Die Domain selbst ist öffentlich: Sie steht in der Adresse und im DNS.",
+    ),
+    p(`Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.check}`),
+  ];
+}
+
+/**
  * Datenschutzerklärung (Art. 13 DSGVO), including creator pages, the AI provider and the paid service.
  * `statistics`: the cookie-free counting of creator-page visits runs (the server switch), so the text
  * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
@@ -243,6 +272,8 @@ function fanListe(): LegalBlock[] {
  * run, so the text describes them (#ticketmaster, after the creator pages) and how long they are kept. `fans`: the fan
  * list runs, so the text describes it (#fan-list, after the tour dates) and how long sign-ups are kept. `musicStores`:
  * the smart music link runs, so the text names the services it asks and what it keeps (#musik-links, after the fan list).
+ * `domains`: creators can connect their own domain, so the text describes it (#eigene-domain, after the music link)
+ * and how long it is kept.
  */
 export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
@@ -250,6 +281,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const tourDates = options.tourDates === true;
   const fans = options.fans === true;
   const musicStores = options.musicStores ?? [];
+  const domains = options.domains === true;
   return [
     h2("Verantwortlicher"),
     lines(COMPANY.name, COMPANY.address, `E-Mail: ${COMPANY.email}`),
@@ -300,6 +332,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
     ...(tourDates ? tourdaten() : []),
     ...(fans ? fanListe() : []),
     ...(musicStores.length > 0 ? musikLinks(musicStores) : []),
+    ...(domains ? eigeneDomain() : []),
 
     h2("KI-Funktionen"),
     p(
@@ -354,6 +387,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       ...(musicStores.length > 0
         ? ["Musik-Links: Antworten der Musikdienste bis zu 24 Stunden im Arbeitsspeicher unseres Servers, manche bis zu einem Tag im Zwischenspeicher unseres Hosters; wer gesucht hat, speichern wir nicht."]
         : []),
+      ...(domains ? ["Eigene Domain: bis Sie sie entfernen oder Ihr Konto löschen; dann melden wir sie auch bei Vercel ab."] : []),
       "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),
 
@@ -372,7 +406,8 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
  * list (#avv, in every build). `publishing`: manual publishing ships,
  * so the "Übernahme" says that visitors see an applied proposal only once it is published. § 3's paragraph on dates
  * from connected services (ADR 0104) stands in every build, whatever `tourDates` says: contract terms are mailed with
- * every order and must not change for existing customers the day the Ticketmaster key is set.
+ * every order and must not change for existing customers the day the Ticketmaster key is set. For the same reason
+ * § 4's item on an own domain (ADR 0125) stands in every build, whatever `domains` says, worded for when Pro offers it.
  */
 export function agb(options: LegalOptions = {}): LegalDoc {
   const publishing = options.publishing === true;
@@ -401,6 +436,9 @@ export function agb(options: LegalOptions = {}): LegalDoc {
     list(
       "Linkyo Pro kostet 8 € pro Monat inklusive Umsatzsteuer und enthält bis zu 5 KI-Entwürfe pro Kalendermonat (Zeitzone Europe/Berlin).",
       `Mit Linkyo Pro können Sie den Hinweis „Mit Linkyo gemacht“ am Ende Ihrer Seite ausblenden. Impressum, Datenschutzhinweis und „Melden“ bleiben immer auf Ihrer Seite. Endet Pro, zeigt Ihre Seite den Hinweis wieder. ${REVIEW.check}`,
+      "Bietet Linkyo Pro eine eigene Domain an, bleibt die Domain Ihre: Sie besitzen sie bei Ihrem Anbieter und richten die nötigen DNS-Einträge dort selbst ein. " +
+        "Endet Pro, leiten wir Besucher der Domain auf Ihre Linkyo-Adresse weiter, bis Sie die Domain entfernen. " +
+        `Für die Einträge und die Erreichbarkeit der Domain bei Ihrem Anbieter stehen wir, soweit gesetzlich zulässig, nicht ein. ${REVIEW.check}`,
       "Der Vertrag läuft einen Monat und verlängert sich jeweils um einen weiteren Monat, wenn Sie nicht kündigen.",
       "Sie können jederzeit kündigen, auch über die Schaltfläche „Verträge hier kündigen“. Die Kündigung wirkt zum Ende des bezahlten Monats.",
       "Das Recht zur außerordentlichen Kündigung aus wichtigem Grund bleibt unberührt.",

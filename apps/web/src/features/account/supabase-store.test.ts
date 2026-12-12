@@ -2212,6 +2212,7 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     interface Exported {
       eventFeeds: { id: string; name: string; seenShows: unknown[] }[];
       fanList: unknown[];
+      customDomain: unknown;
       site: unknown;
       invoices: unknown;
       subscription: unknown;
@@ -2290,7 +2291,7 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
       invoices: { data: [invoice(OTHER, "in_other", 4_900), invoice(ID, "in_own", 900)], error: null },
       event_feeds: { data: [feed(OTHER, "K8vZ917xyz", "Fremde Band"), feed(ID, "K8vZ917abc", "Nachtfalter")], error: null },
     });
-    for (const table of ["sign_ins", "subscriptions", "invoices", "event_feeds"]) expect(scoped[table], table).toEqual([["profile_id", ID]]);
+    for (const table of ["sign_ins", "subscriptions", "invoices", "event_feeds", "custom_domains"]) expect(scoped[table], table).toEqual([["profile_id", ID]]);
     expect(scoped.event_feed_seen).toEqual([["event_feeds.profile_id", ID]]);
     expect(exported.signIns.map((event) => event.id)).toEqual(["si_own"]);
     expect(exported.subscription).toEqual({ plan: "pro", status: "active", started_at: "2026-10-01T00:00:00+00:00", renews_at: null, trial_ends_at: null, canceled_at: null });
@@ -2312,6 +2313,43 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     // A failed read lists none, and the export goes through.
     const failed = await exporting(new FakeDb(), { site_versions: { data: null, error: { code: "42501", message: "permission denied" } } });
     expect(failed.exported.versions).toEqual([]);
+  });
+
+  it("names the account's own domain with its check state (ADR 0125), only this account's, and none without the table", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const row = (profile: string, hostname: string) => ({
+      id: `id-${hostname}`,
+      profile_id: profile,
+      hostname,
+      status: "active",
+      token: "0123456789abcdef0123456789abcdef",
+      vercel_records: [],
+      created_at: "2026-12-01T09:00:00+00:00",
+      verified_at: "2026-12-01T09:05:00+00:00",
+      active_at: "2026-12-01T09:30:00+00:00",
+      last_checked_at: "2026-12-02T04:41:00+00:00",
+      last_error: null,
+      updated_at: "2026-12-02T04:41:00+00:00",
+    });
+    const { exported, asked } = await exporting(new FakeDb(), { custom_domains: { data: [row(OTHER, "fremd.example.test"), row(ID, "mira.example.test")], error: null } });
+    expect(exported.customDomain).toEqual({
+      hostname: "mira.example.test",
+      status: "active",
+      token: "0123456789abcdef0123456789abcdef",
+      records: [],
+      createdAt: "2026-12-01T09:00:00+00:00",
+      verifiedAt: "2026-12-01T09:05:00+00:00",
+      activeAt: "2026-12-01T09:30:00+00:00",
+      lastCheckedAt: "2026-12-02T04:41:00+00:00",
+      lastError: null,
+    });
+    expect(asked.custom_domains).toBe("hostname, status, token, vercel_records, created_at, verified_at, active_at, last_checked_at, last_error");
+    expect(JSON.stringify(exported)).not.toMatch(/fremd\.example\.test/);
+
+    expect((await exporting(new FakeDb(), {})).exported.customDomain).toBeNull();
+    const missing = await exporting(new FakeDb(), { custom_domains: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.custom_domains' in the schema cache" } } });
+    expect(missing.exported.customDomain).toBeNull();
+    expect(missing.exported.site).toBeTruthy();
   });
 
   it("lists none while the hosted database has no such table yet, and the export still goes through", async () => {

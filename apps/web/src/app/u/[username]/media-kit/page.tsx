@@ -10,7 +10,8 @@ import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { MediaKitPage } from "@/features/media-kit/page";
 import { paperStyle } from "@/features/media-kit/paper";
 import { kitCardImage } from "@/features/share/og-meta";
-import { kitAddress, kitUrl } from "@/lib/page-url";
+import { canonicalKitUrl, shownKitAddress } from "@/features/custom-domains/page-address";
+import { kitUrl } from "@/lib/page-url";
 import { NOINDEX } from "@/lib/seo";
 import { siteUrl } from "@/lib/site-url";
 
@@ -45,7 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const name = profile.displayName;
   const title = t("title", { name });
   const description = t("description", { name });
-  const url = kitUrl(profile.username);
+  const url = canonicalKitUrl(profile.username, found.domain);
   // The kit's own card (./opengraph-image.tsx), named here with an alt of its own ("Mila Aurel's media kit").
   const images = [kitCardImage(`/u/${profile.username}/media-kit/opengraph-image`, t("imageAlt", { name }))];
   return {
@@ -85,7 +86,7 @@ export default async function CreatorKitRoute({ params }: Props) {
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.theme, { rtlScript: locale === "ar" });
   const site = siteUrl().origin;
-  const printAddress = kitAddress(username);
+  const printAddress = shownKitAddress(username, found.domain);
   return (
     <>
       <style>{`html,body{background-color:${theme.palette.bg}}`}</style>

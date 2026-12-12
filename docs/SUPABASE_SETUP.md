@@ -128,6 +128,12 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     refuses to run without `public_page` and `require_permission`. Rollback (the migration's header):
     `select cron.unschedule('linkyo-fans-sweep');`, drop the seven functions, then `drop table public.fan_subscribers;`
     (the reserved name may stay).
+25. `20261212130000_custom_domains.sql` (custom domains for creator pages, ADR 0125: the table `custom_domains`,
+    `domain_hostname_ok`, `add_custom_domain`, `remove_custom_domain`, `custom_domain_checked` (service role),
+    `domain_page` and `public_domain` for visitors; no existing table or function changed; on its own it changes no
+    host's answers, the switch is the Vercel token) — local only. It needs `moderation_decisions` (migration of go-live
+    step 1), `has_pro` and `has_permission`. Rollback: the header of the file lists it (drop the six functions, then
+    the table and `domain_hostname_ok`).
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -151,7 +157,6 @@ check fails stops the order.
 | 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1, 2 and 3 | `select to_regclass('public.site_releases') is not null;`, `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` and the same for `'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure` |
 | 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
 | 6 | `20261205100000_release_countdown.sql` ([ADR 0099](DECISIONS/0099-release-countdown.md)); it refuses to run before step 3 or on a server older than Postgres 16 (its guard uses `pg_input_is_valid`), and it follows step 4 in name order | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regprocedure('public.release_turns_between(jsonb,timestamptz,timestamptz)') is not null;` and `select prosrc like '%release_turns_between(%' from pg_proc where oid = 'public.block_turns_between(jsonb,timestamptz,timestamptz)'::regprocedure;` |
-
 | 7 | `20261207100000_event_feeds.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md)); it refuses to run before step 4 | `select to_regclass('public.event_feeds') is not null;`, `select to_regprocedure('public.public_event_feeds(text,integer)') is not null;` and `select to_regprocedure('public.event_feeds_claim(integer,integer)') is not null;`; `select count(*) = 1 from cron.job where jobname = 'linkyo-event-feeds-sweep';` |
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
 | 9 | `20261210100000_feed_show_zones.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md), "a show's own time zone"); it refuses to run before step 7 and may come before step 8 (without it the refresh drops no page for a synced show; pages are still correct after their next render) | `select to_regprocedure('public.feed_show_end(text,text)') is not null;`, `select prosrc like '%feeds_turn_between(%' from pg_proc where oid = 'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure;` and `select public.feed_show_end('2026-12-05', 'Europe/Berlin') = '2026-12-05 23:00+00' and public.feed_show_end('2026-12-05', 'Pacific/Kiritimati') = '2026-12-05 10:00+00';`; then record the zone data (below the table) |
@@ -161,6 +166,8 @@ check fails stops the order.
 | 13 | `20261212110000_fan_list.sql` ([ADR 0122](DECISIONS/0122-fan-list.md)); independent of steps 1 to 12 (it needs only the core and team migrations). Without it the app reads the fan list as not available, and with it nothing changes for visitors until step 12 | `select to_regclass('public.fan_subscribers') is not null;`, `select to_regprocedure('public.fan_subscribe(text,text,text,text,text,text,text,text,integer,integer,integer,integer)') is not null;`, `select to_regprocedure('public.fans_sweep()') is not null;`, `select count(*) = 1 from cron.job where jobname = 'linkyo-fans-sweep';` and `select exists (select 1 from public.reserved_usernames where username = 'fans');` |
 | 14 | Only once e-mail goes out from production (`EMAIL_TRANSPORT=tem` with a verified sending domain on Scaleway TEM: the domain the status table's step 4 waits for), the lawyer has reviewed the AGB annex, the Datenschutz section and the creator page's notice (ADR 0122, open points) and step 13's checks are true: Vercel (Production, server only) `LINKYO_FANS=on`, then redeploy (the Datenschutz is built with it). Never a `NEXT_PUBLIC_` variable | `GET /api/fans/status` answers `available: true`; a creator page with a sign-up block and a complete legal notice shows the form and `#fan-privacy`; `/datenschutz#fan-list` and `/agb#avv` are there; `/preise` lists the fan list on Free without "geplant"; a test sign-up to an inbox you own arrives in the page's language, confirms, shows in `/app/fans` and unsubscribes through its link |
 | 15 | The smart music link ([ADR 0123](DECISIONS/0123-music-smart-link.md)): no migration and nothing to set for Deezer and Apple, which run keyless with real accounts. Vercel (Production, server only): `MUSIC_LOOKUP=off` only to switch it off. Each keyed store only after the founder has read its terms with the lawyer (ADR 0123, "Open points"): `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`; then redeploy (the Datenschutz names the stores asked when it is built). Never the `*_API_BASE`/`*_ACCOUNTS_BASE`/`*_OEMBED_BASE`/`TIDAL_AUTH_BASE` variables (tests only) and no `NEXT_PUBLIC_` variable | Signed in, `GET /api/music-links` answers `ok: true` and lists each store `on` (Deezer, Apple Music, and each store whose key is set), `off` or `manual` (Anghami); `/datenschutz#musik-links` names exactly the stores that are `on` (Spotify also while only its oEmbed reads pasted links) |
+| 16 | `20261212130000_custom_domains.sql` ([ADR 0125](DECISIONS/0125-custom-domains.md)); independent of steps 1 to 15 (it needs `moderation_decisions` from step 1, `has_pro` and `has_permission`). On its own it changes nothing for any host or account: the proxy looks at hosts only once step 17 sets the switch, and the pane says "kommt bald" until then | `select to_regclass('public.custom_domains') is not null;`, `select to_regprocedure('public.domain_page(text)') is not null;`, `select to_regprocedure('public.custom_domain_checked(uuid,uuid,boolean,boolean,text,jsonb)') is not null;`, `select not has_function_privilege('anon', 'public.custom_domain_checked(uuid,uuid,boolean,boolean,text,jsonb)', 'execute');` and `select not exists (select 1 from public.domain_page('nobody.example.test'));`; every own host still answers its pages |
+| 17 | Only once step 16's checks are true and the founder says go. First: every alias of the production deployment (each host the site answers on besides `NEXT_PUBLIC_SITE_URL`'s and its www/apex sibling, the creator domain and Vercel's own `*.vercel.app` hosts) in `LINKYO_APP_HOSTS` (Vercel, Production, comma-separated), and Supabase Auth's Redirect URLs list names Linkyo's own hosts only (no pattern such as `https://**` that covers other hosts: the second fence behind `/api/auth/code`, which links sign-in e-mails asked for on a creator's domain to the site; ADR 0125, decision 5a). Then Vercel (Production, server only) `VERCEL_API_TOKEN` (a token scoped to the Linkyo team, for this project), `VERCEL_PROJECT_ID` and, for a team project, `VERCEL_TEAM_ID`, and redeploy: from then on any other host is a creator's domain or a 404. Never `VERCEL_API_BASE` or `LINKYO_FAKE_DNS` (tests only) and no `NEXT_PUBLIC_` variable | Every alias still answers its pages; an unconnected host pointed at the project answers a bare 404; `GET /api/domains` (signed in) answers `available: true`; Settings › Eigene Domain shows the form for a Pro account; the pricing lists the domain under Pro; `/datenschutz#eigene-domain` is there; one throw-away test domain goes from TXT to active and is removed again |
 
 **Step 9 also records the hosted zone data** (a note, not a check: no answer stops the order). Run
 `select public.feed_show_end('2026-12-05', 'America/Winnipeg');` and write the answer, with the date and the server
@@ -308,6 +315,27 @@ A pasted release is looked up on the other stores by our server, at edit time on
   `TIDAL_CLIENT_SECRET`. Removing a key switches that store off; the sheet then lists it as not set up. Redeploy after
   any change so the Datenschutz names the stores asked.
 - **No database:** answers are kept in each server instance's memory for at most a day; nothing per creator.
+### Custom domains (Vercel Cron)
+
+A creator's own domain is checked by our server only ([ADR 0125](DECISIONS/0125-custom-domains.md)):
+
+- **Route:** `/api/maintenance/custom-domains` (GET for Vercel Cron, POST by hand), bearer `CRON_SECRET` or
+  `MAINTENANCE_SECRET`. It checks every verified domain whose last check is older than 20 hours, 120 a run, four at a
+  time, no new one after 45 s. Answer `200 { ok, checked, active, failing, failed }`; without the Vercel token (or a
+  wrong secret) the route answers 404.
+- **Schedule:** `{ "path": "/api/maintenance/custom-domains", "schedule": "41 4 * * *" }` in `apps/web/vercel.json`,
+  daily like every entry while the plan is treated as Hobby.
+- **Token:** `VERCEL_API_TOKEN` with `VERCEL_PROJECT_ID` (Vercel, Production, server only) is the switch (go-live step
+  17), for the dashboard and for `proxy.ts` alike. Without it the proxy answers every host as before custom domains.
+  To switch off again, first remove the connected domains from the Vercel project (`select hostname from
+  public.custom_domains where verified_at is not null;`): Vercel keeps routing a domain that is on the project, and the
+  switched-off proxy would answer it like linkyo.app. Then unset the token and redeploy.
+- **Targets:** `LINKYO_DOMAIN_CNAME` (default `cname.vercel-dns.com`) and `LINKYO_DOMAIN_A` (default `76.76.21.21`,
+  comma-separated) only when Vercel names other targets for the project.
+- **Subdomains:** `mila.linkyo.app` needs `*.linkyo.app` on the project (Vercel's nameservers for the wildcard
+  certificate), every alias under `linkyo.app` in `LINKYO_APP_HOSTS`, then `LINKYO_SUBDOMAINS=on`. Off by default;
+  with it alone, hosts outside `linkyo.app` stay as before.
+- **Look at it:** `select status, count(*) from public.custom_domains group by status;`.
 
 ### Other settings
 

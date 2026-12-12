@@ -9,6 +9,7 @@ import { legalStatus } from "@/features/app/legal";
 import { isProxiedImage } from "@/features/directions/shared/remote-images";
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
 import { parseFeeds } from "@/features/event-feeds/rows";
+import { domainsEnabled } from "@/features/custom-domains/server/config";
 import { fanListEnabled } from "@/features/fans/server/config";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { anonServerSupabase, type Db } from "@/lib/supabase/server";
@@ -46,6 +47,11 @@ export interface PublicPage {
    * so a Free account that stored it keeps the credit. Absent means shown.
    */
   credit?: false | undefined;
+  /**
+   * The page's own domain while it is its address (ADR 0125: active, and its owner has Pro now; `public_domain()`),
+   * else null: the canonical link, link preview, QR code and printed address name it instead of linkyo.app/<username>.
+   */
+  domain?: string | null | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -241,14 +247,33 @@ async function readFeeds(client: Db, username: string): Promise<EventFeed[]> {
 }
 
 /**
- * One read per request (the layout, the page, its metadata and viewport share it): the page and its feeds side by
- * side, so the page waits only for the slower of the two. A demo build has no database: every name is unknown, so
+ * The page's own domain (ADR 0125), or null. Never breaks a page: any error (the hosted database without the
+ * migration answers PGRST202) gives none, and the page keeps its Linkyo address.
+ */
+async function readDomain(client: Db, username: string): Promise<string | null> {
+  try {
+    const { data, error } = await client.rpc("public_domain", { handle: username });
+    return !error && typeof data === "string" && /^[a-z0-9.-]{4,253}$/.test(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One read per request (the layout, the page, its metadata and viewport share it): the page, its feeds and, while
+ * custom domains are on, its own domain side by side, so the page waits only for the slowest. A demo build has no database: every name is unknown, so
  * `/u/<anything>` is the 404 page rather than an error.
  */
 export const loadPublicPage = cache(async (username: string): Promise<PublicPage | null> => {
   if (!supabaseEnabled) return null;
   const client = anonServerSupabase();
-  const [{ data, error }, feeds] = await Promise.all([client.rpc("public_page", { handle: username }), readFeeds(client, username)]);
+  // The own domain only while the feature is on (ADR 0125): switched off, no page names one, as the proxy serves none.
+  const [{ data, error }, feeds, domain] = await Promise.all([
+    client.rpc("public_page", { handle: username }),
+    readFeeds(client, username),
+    domainsEnabled() ? readDomain(client, username) : null,
+  ]);
   if (error) throw new Error(`public_page failed: ${error.message}`);
-  return toPublicPage(data, new Date(), feeds, { fans: fanListEnabled() });
+  const found = toPublicPage(data, new Date(), feeds, { fans: fanListEnabled() });
+  return found ? { ...found, domain } : null;
 });

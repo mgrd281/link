@@ -43,7 +43,7 @@ describe("siteState", () => {
 
   it("keeps the other switches as they were: the demo counts its sample pages and has manual publishing", async () => {
     const demo = await stateOf(false, true);
-    expect(demo).toEqual({ payments: false, statistics: true, publishing: true, tourDates: false, fans: false });
+    expect(demo).toEqual({ payments: false, statistics: true, publishing: true, tourDates: false, fans: false, domains: false });
   });
 
   it("says the fan list runs exactly when fanListEnabled() does (ADR 0122): the demo, with sample forms, never", async () => {

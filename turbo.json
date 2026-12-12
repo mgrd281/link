@@ -26,7 +26,11 @@
         "TIDAL_CLIENT_ID",
         "TIDAL_CLIENT_SECRET",
         "TIDAL_API_BASE",
-        "TIDAL_AUTH_BASE"
+        "TIDAL_AUTH_BASE",
+        "VERCEL_API_TOKEN",
+        "VERCEL_PROJECT_ID",
+        "VERCEL_TEAM_ID",
+        "VERCEL_API_BASE"
       ],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.test.*", "!e2e/**"],
       "outputs": ["dist/**", "src/generated/**", ".next/**", "!.next/cache/**"]

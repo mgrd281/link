@@ -253,6 +253,32 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - **Tests:** `e2e/publishing-app.spec.ts` (demo and `@real`). A spec that edits through the welcome flow and then
   checks the public page must publish first (or seed the account with `createRealAccount`, which has no release).
 
+## Settings › Eigene Domain (ADR 0125)
+
+- **A route of its own** (`/app/settings/domain`, `features/app/settings/domain-screen.tsx`): the pane, its client
+  (`features/custom-domains/client.ts`) and the hostname rules load with it. The first load carries only its row in
+  `routes.ts` (`ROUTES`, `SETTINGS_PANES`, `GROWN_PATHS`), the Settings row and the palette's icon (lazy palette).
+  Never import `features/custom-domains/*` from a first-load module.
+- **States:** loading, failed (retry), "kommt bald" (`available: false`), Free (one note and one row to the plan, no
+  dialog; in the iPhone app `appOnly`, never the word "Pro"), Pro (the form), then the domain (state in plain words,
+  "Jetzt prüfen" with a status region, the records until it is active and well, remove behind `ConfirmDialog console`),
+  forwarding after Pro (active, so no records).
+- **The demo is Free** and shows a sample marked "Beispiel" (`data-domain-sample`) that runs in the browser
+  (`SAMPLE_API`): it must never call `/api/domains` and never offer "open" (the domain is made up).
+- **Hostnames, record names and values** sit in `<bdi dir="ltr">`, `font-mono`, `wrap-anywhere`; copy buttons are
+  `IconButton`s named after the record ("Copy the value of the TXT record") and sit in the value's `<dd>`: a `<dl>`'s
+  `<div>` holds only its `<dt>` and `<dd>` (axe `definition-list`/`dlitem`). The state's badge follows the domain in
+  the row's title, so at 320 px it wraps under a long domain instead of squeezing it.
+- **Values inside sentences** (the example domain, the page's address, `https://`, `/`, `_linkyo.www`, the host) are
+  in a `<bdi>` tag in de, en and ar and render through `t.rich` with the pane's `bdi`: a left-to-right inline block,
+  so an Arabic sentence keeps its order and `www.your-name.com` moves to the next line whole instead of breaking at
+  its hyphen. The field's error takes rich text (`TextField` `error` is a `ReactNode`); a toast's plain title isolates
+  with U+2066 … U+2069 (`t.markup`). `src/messages/domain.test.ts` fails on a value outside the tag.
+- **Words** are `app.domain.*` and `app.settings.panes.domain` (de, en, ar); `app.settings.plan.includes.domain` shows
+  in the plan pane only while `domainsEnabled()`.
+- **Tests:** `e2e/domains-app.spec.ts` (demo, de and ar, desktop and mobile, axe, `DOMAINS_SHOTS`) and
+  `e2e/domains-real.spec.ts` (`@real`, desktop).
+
 ## Demo vs real
 
 - `accountStore.demo` is the browser demo; real accounts run on Supabase. Stats: the demo shows

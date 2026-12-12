@@ -108,7 +108,7 @@ describe("launch gate (LAUNCH=1)", () => {
 
   it("checks the tour dates section too, whether or not the Ticketmaster key is set (ADR 0104)", () => {
     const [, privacy, terms] = legalDocs();
-    expect(privacy).toEqual(datenschutz({ statistics: true, publishing: true, tourDates: true, fans: true }));
+    expect(privacy).toEqual(datenschutz({ statistics: true, publishing: true, tourDates: true, fans: true, domains: true }));
     expect(privacy?.some((block) => block.kind === "h2" && block.id === "ticketmaster")).toBe(true);
     expect(JSON.stringify(privacy)).toContain("spätestens zwei Tage nach dem Termin");
     expect(JSON.stringify(terms)).toContain("soweit gesetzlich zulässig");
@@ -123,6 +123,13 @@ describe("launch gate (LAUNCH=1)", () => {
     expect(privacy?.some((block) => block.kind === "h2" && block.id === "fan-list")).toBe(true);
     expect(terms?.some((block) => block.kind === "h2" && block.id === "avv")).toBe(true);
     expect(JSON.stringify(privacy)).toContain("Linkyo führt die Liste in seinem Auftrag");
+  });
+
+  it("checks the own-domain section too, whether or not the Vercel token is set (ADR 0125)", () => {
+    const [, privacy] = legalDocs();
+    expect(privacy?.some((block) => block.kind === "h2" && block.id === "eigene-domain")).toBe(true);
+    expect(JSON.stringify(privacy)).toContain("Eigene Domain: bis Sie sie entfernen oder Ihr Konto löschen");
+    expect(launchMarkers()).toContain(REVIEW.check);
   });
 
   it("finds every bracketed text in headings, paragraphs, lists and lines, once each", () => {

@@ -25,6 +25,11 @@ export interface SiteState {
    * e-mail that goes out (`fanListEnabled()`), never in the demo (its forms are samples). On every plan.
    */
   fans: boolean;
+  /**
+   * Creators can connect their own domain (ADR 0125): real accounts with the Vercel token and project set. Absent counts
+   * as off, so the line says "planned".
+   */
+  domains?: boolean;
 }
 
 /** One switch of `SiteState`: what a help article may follow (`HelpArticle.requires`). */
@@ -56,9 +61,9 @@ export interface Plan {
 
 /**
  * Free, Pro and the page service side by side, each line marked "now", "launch" or "planned". Free
- * is there today. Pro (ADR 0066: AI drafts; hiding "Mit Linkyo gemacht", ADR 0121; its own domain, selling and
- * sending e-mails to the fan list are planned) and the page service come with the start while payments are off. The
- * cookie-free statistics are a
+ * is there today. Pro (ADR 0066: AI drafts; hiding "Mit Linkyo gemacht", ADR 0121; its own domain once the switch is
+ * on, ADR 0125; selling and sending e-mails to the fan list are planned) and the page service come with the start while
+ * payments are off. The cookie-free statistics are a
  * Free line that is there today wherever pages are counted; where they are not, the line says it is
  * planned instead of claiming it. Manual publishing, tour dates from Ticketmaster and the fan list are Free lines
  * the same way (ADR 0098, ADR 0104, ADR 0122; no plan gate): there today where the build has them, planned where
@@ -90,7 +95,8 @@ export function pricingPlans(state: SiteState): Plan[] {
         // Hiding "Mit Linkyo gemacht" (ADR 0121): public_page() decides it from the entitlement, so it comes with Pro itself.
         { key: "pricing.pro.lines.credit", when: sold },
         { key: "pricing.pro.lines.free", when: sold },
-        { key: "pricing.pro.lines.domain", when: "planned" },
+        // Its own domain (ADR 0125): a Pro line once domains can be connected here, planned until then.
+        { key: "pricing.pro.lines.domain", when: state.domains === true ? sold : "planned" },
         { key: "pricing.pro.lines.selling", when: "planned" },
         // Collecting addresses is Free (`pricing.free.lines.fans`); writing to them from Linkyo is what Pro may add (ADR 0122).
         { key: "pricing.pro.lines.broadcasts", when: "planned" },
@@ -158,10 +164,11 @@ export function billingQuestions(state: SiteState, locale: "de" | "en" | "ar"): 
 /**
  * The FAQ's questions, in order (`count`: how many `marketing.faq.items` there are). The first answer
  * ("Is Linkyo really free?") names the cookie-free statistics as free only where pages are counted
- * (otherwise it says they are planned), and, where Pro can be bought, what Pro holds.
+ * (otherwise it says they are planned), and, where Pro can be bought, what Pro holds (its own domain once creators can
+ * connect one, ADR 0125; planned until then).
  */
 export function faqQuestions(state: SiteState, count: number): QuestionRef[] {
-  const first = state.payments ? "real.faqFreePaid" : state.statistics ? "faq.items.0.a" : "real.faqFree";
+  const first = state.payments ? (state.domains === true ? "real.faqFreePaidDomains" : "real.faqFreePaid") : state.statistics ? "faq.items.0.a" : "real.faqFree";
   return Array.from({ length: count }, (_, index) => ({
     q: { key: `faq.items.${String(index)}.q`, values: {} },
     a: { key: index === 0 ? first : `faq.items.${String(index)}.a`, values: {} },

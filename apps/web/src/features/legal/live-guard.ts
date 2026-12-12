@@ -20,11 +20,11 @@ export function reviewMarkers(docs: readonly LegalDoc[]): string[] {
 /**
  * All of Linkyo's legal documents, as the pages render them (the site address does not change any marker).
  * The privacy statement and the AGB count in their fullest form, with every switch's passages (the
- * statistics section, manual publishing, tour dates from Ticketmaster, the fan list), so a launch build still fails while
- * such a passage holds a review marker, whether or not its switch is on at that moment.
+ * statistics section, manual publishing, tour dates from Ticketmaster, the fan list, own domains), so a launch build
+ * still fails while such a passage holds a review marker, whether or not its switch is on at that moment.
  */
 export function legalDocs(): LegalDoc[] {
-  const every = { statistics: true, publishing: true, tourDates: true, fans: true } as const;
+  const every = { statistics: true, publishing: true, tourDates: true, fans: true, domains: true } as const;
   return [impressum(), datenschutz(every), agb(every), widerrufsbelehrung("https://linkyo.app")];
 }
 

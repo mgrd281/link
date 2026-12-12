@@ -390,8 +390,17 @@ test.describe("page service and checkout @real", () => {
     await expect(card("pro").locator("[data-price]")).toContainText(/8,00\s€/);
     await expect(card("pro").getByRole("link", { name: "Pro bestellen" })).toHaveAttribute("href", "/de/checkout/pro");
     await expect(card("service").getByRole("link", { name: "Zum Seitenservice" })).toHaveAttribute("href", "/de/service");
-    // The fan list itself is on every plan (ADR 0122): for Pro, only sending e-mails to it is planned.
-    await expect(page.locator("#faq")).toContainText("Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mails an deine Fan-Liste sind geplant.");
+    // The fan list itself is on every plan (ADR 0122): for Pro, only sending e-mails to it is planned. Its own domain
+    // (ADR 0125) is in Pro where this build can connect domains (the Vercel token and project are set), planned where it
+    // cannot; the answer says what the Pro card says.
+    const domain = card("pro").locator("li", { hasText: "Eigene Domain" });
+    await expect(domain).toHaveCount(1);
+    const domainsLive = (await domain.getAttribute("data-when")) === "now";
+    await expect(page.locator("#faq")).toContainText(
+      domainsLive
+        ? "Pro enthält KI-Entwürfe und deine eigene Domain; Verkauf und E-Mails an deine Fan-Liste sind geplant."
+        : "Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mails an deine Fan-Liste sind geplant.",
+    );
     // The cookie-free statistics: a Free line that is there today where the build counts pages
     // (LINKYO_ANALYTICS), listed as planned where it does not; never "in Arbeit" beside a live line.
     const statistics = card("free").locator("li", { hasText: "Analytics ohne Cookies" });

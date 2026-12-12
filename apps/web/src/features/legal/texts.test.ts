@@ -39,6 +39,9 @@ function fanColumns(): string[] {
     .map((line) => /^ {2}([a-z_]+) (?:uuid|text|timestamptz|integer|boolean)\b/.exec(line)?.[1])
     .filter((column): column is string => column !== undefined);
 }
+/** Own domains' switch (ADR 0125), set per test: `domainsEnabled()` reads the Vercel token and real accounts. */
+const domains = vi.hoisted(() => ({ on: false }));
+vi.mock("@/features/custom-domains/server/config", () => ({ domainsEnabled: () => domains.on }));
 
 /** Anlage 2 zu Art. 246a § 1 Abs. 2 Satz 1 Nr. 1 EGBGB, as quoted in the legal report (r3 §4.5). */
 const MUSTER_VERBATIM = [
@@ -193,24 +196,27 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     feeds.on = false;
     fans.on = false;
     music.stores = [];
+    domains.on = false;
   });
 
-  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled(), the fan list with fanListEnabled(), the music services with musicStoresAsked()", () => {
+  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled(), the fan list with fanListEnabled(), the music services with musicStoresAsked(), own domains with domainsEnabled()", () => {
     vi.stubEnv("LINKYO_ANALYTICS", undefined);
-    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false, fans: false, musicStores: [] });
+    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false, fans: false, musicStores: [], domains: false });
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false, fans: false, musicStores: [] });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false, fans: false, musicStores: [], domains: false });
     feeds.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: false, musicStores: [] });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: false, musicStores: [], domains: false });
     fans.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: [] });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: [], domains: false });
     music.stores = ["deezer", "applemusic"];
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: ["deezer", "applemusic"] });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: ["deezer", "applemusic"], domains: false });
+    domains.on = true;
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: ["deezer", "applemusic"], domains: true });
   });
 
   it("render the Datenschutz and the AGB as before: no options is every switch off", () => {
-    expect(datenschutz({ statistics: false, publishing: false, tourDates: false, fans: false, musicStores: [] })).toEqual(datenschutz());
-    expect(agb({ publishing: false, tourDates: false, fans: false, musicStores: [] })).toEqual(agb());
+    expect(datenschutz({ statistics: false, publishing: false, tourDates: false, fans: false, musicStores: [], domains: false })).toEqual(datenschutz());
+    expect(agb({ publishing: false, tourDates: false, fans: false, musicStores: [], domains: false })).toEqual(agb());
     vi.stubEnv("LINKYO_ANALYTICS", "on");
     expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled }));
     feeds.on = true;
@@ -486,6 +492,67 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     for (const bracket of textOf(full).match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
   });
 
+  it("name every stored part of an own domain in the Datenschutz (ADR 0125)", () => {
+    // Each column of public.custom_domains, as the notice names it. Not named: the row's key, the account it belongs
+    // to and the technical time of the last change.
+    const words: Record<string, string> = {
+      hostname: "speichern wir die Domain",
+      token: "einen zufälligen Prüfwert für den TXT-Eintrag",
+      status: "den Stand der Einrichtung",
+      created_at: "eingetragen",
+      verified_at: "bestätigt",
+      active_at: "freigeschaltet",
+      last_checked_at: "zuletzt geprüft",
+      last_error: "den letzten Prüffehler",
+      vercel_records: "die DNS-Einträge, die unser Hosting-Anbieter für die Domain verlangt",
+    };
+    const unnamed = ["id", "profile_id", "updated_at"];
+    const migrations = path.resolve(import.meta.dirname, "../../../../../supabase/migrations");
+    const sql = readFileSync(path.join(migrations, readdirSync(migrations).find((name) => name.endsWith("_custom_domains.sql")) ?? ""), "utf8");
+    const table = /create table public\.custom_domains \(([\s\S]*?)\n\);/.exec(sql)?.[1] ?? "";
+    const columns = [...table.matchAll(/^ {2}([a-z_]+) (?:uuid|text|jsonb|timestamptz)\b/gm)].map((match) => match[1] ?? "");
+    expect(columns.filter((column) => !unnamed.includes(column)).sort()).toEqual(Object.keys(words).sort());
+    const section = textOf(datenschutz({ domains: true }).filter((block) => block.kind === "p" && block.text.includes("eigenen Domain")));
+    for (const [column, word] of Object.entries(words)) expect(section, column).toContain(word);
+  });
+
+  it("describe own domains in the Datenschutz only while they run (ADR 0125)", () => {
+    const retention = "Eigene Domain: bis Sie sie entfernen oder Ihr Konto löschen; dann melden wir sie auch bei Vercel ab.";
+    const anchor = (doc: LegalDoc) => doc.findIndex((block) => block.kind === "h2" && block.id === "eigene-domain");
+    for (const options of [{}, { statistics: true, publishing: true, tourDates: true }, { domains: false }]) {
+      const off = datenschutz(options);
+      expect(anchor(off), JSON.stringify(options)).toBe(-1);
+      expect(textOf(off), JSON.stringify(options)).not.toContain("eigenen Domain");
+      expect(textOf(off)).not.toContain(retention);
+    }
+
+    const doc = datenschutz({ domains: true });
+    const on = textOf(doc);
+    expect(doc[anchor(doc)]).toEqual({ kind: "h2", text: "Eigene Domain", id: "eigene-domain" });
+    for (const needle of [
+      "Creator mit Linkyo Pro können ihre Seite unter einer eigenen Domain zeigen.",
+      "fragt unser Server das öffentliche DNS nach den Einträgen der Domain; bestätigte Domains prüfen wir einmal am Tag erneut.",
+      "melden wir die Domain bei Vercel an",
+      "Vercel erhält dabei nur die Domain, keine Angaben über den Creator oder über Besucher.",
+      "Die Domain selbst ist öffentlich",
+      `Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.check}`,
+    ]) {
+      expect(on, needle).toContain(needle);
+    }
+    // The section has four paragraphs and the retention list one line more; nothing else changes.
+    expect(doc.length).toBe(datenschutz().length + 5);
+    // It stands after tour dates, before the AI; its retention line last before "Alles Übrige".
+    const full = datenschutz({ statistics: true, publishing: true, tourDates: true, domains: true });
+    const heading = (text: string) => full.findIndex((block) => block.kind === "h2" && (block.id === text || block.text === text));
+    expect(heading("ticketmaster")).toBeLessThan(heading("eigene-domain"));
+    expect(full[heading("eigene-domain") + 5]).toEqual({ kind: "h2", text: "KI-Funktionen" });
+    const list = full.find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
+    const items = list?.kind === "list" ? list.items : [];
+    expect(items.at(-2)).toBe(retention);
+    expect(items.at(-3)).toMatch(/^Tourdaten von Ticketmaster/);
+    for (const bracket of textOf(full).match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
+  });
+
   it("keep the AGB's annex on processing for the fan list in every build, last, marked for the lawyer (ADR 0122)", () => {
     for (const options of [undefined, {}, { fans: false }, { fans: true }, { statistics: true, publishing: true, tourDates: true, fans: true }]) {
       const doc = agb(options);
@@ -512,6 +579,22 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     // The switch never changes the contract terms.
     expect(agb({ fans: true })).toEqual(agb());
     fans.on = true;
+    expect(agb(legalOptions())).toEqual(agb({ publishing: manualPublishingEnabled }));
+  });
+
+  it("keep the AGB's § 4 item on an own domain in every build, with or without the Vercel token (ADR 0125)", () => {
+    const item =
+      "Bietet Linkyo Pro eine eigene Domain an, bleibt die Domain Ihre: Sie besitzen sie bei Ihrem Anbieter und richten die nötigen DNS-Einträge dort selbst ein. " +
+      "Endet Pro, leiten wir Besucher der Domain auf Ihre Linkyo-Adresse weiter, bis Sie die Domain entfernen. " +
+      `Für die Einträge und die Erreichbarkeit der Domain bei Ihrem Anbieter stehen wir, soweit gesetzlich zulässig, nicht ein. ${REVIEW.check}`;
+    for (const options of [undefined, {}, { domains: false }, { domains: true }, { statistics: true, publishing: true, tourDates: true, domains: true }]) {
+      const doc = agb(options);
+      const pro = doc.findIndex((block) => block.kind === "h2" && block.text === "§ 4 Linkyo Pro");
+      const items = doc[pro + 1]?.kind === "list" ? (doc[pro + 1] as { items: readonly string[] }).items : [];
+      expect(items, JSON.stringify(options)).toContain(item);
+    }
+    expect(agb({ domains: true })).toEqual(agb());
+    domains.on = true;
     expect(agb(legalOptions())).toEqual(agb({ publishing: manualPublishingEnabled }));
   });
 

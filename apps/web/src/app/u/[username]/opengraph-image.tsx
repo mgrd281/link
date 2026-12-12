@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { cardPage, loadPublicPage } from "@/features/creator/public-page";
 import { OG_SIZE, ogCard } from "@/features/share/og-card";
-import { pageAddress } from "@/lib/page-url";
+import { shownPageAddress } from "@/features/custom-domains/page-address";
 
 /**
  * The link preview of a creator's page: their photo, name, line and address in their own template. The
@@ -21,5 +21,5 @@ export default async function Image({ params }: { params: Promise<{ username: st
   const found = await loadPublicPage(username);
   if (!found) notFound();
   const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
-  return ogCard({ page: cardPage(found), theme, address: pageAddress(username) });
+  return ogCard({ page: cardPage(found), theme, address: shownPageAddress(username, found.domain) });
 }
