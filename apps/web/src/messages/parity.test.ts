@@ -78,7 +78,9 @@ const v7Keys = [...flat.de.keys()].filter(under(V7));
 const LATER = ["mediaKit"];
 /** Manual publishing's dashboard words (ADR 0098), held to the same checks. */
 const PUBLISHING = ["app.publishing", "app.save.unpublished", "app.preview.labelManual"];
-const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER, ...PUBLISHING]));
+/** The smart music link's sheet words (ADR 0123), formatted with the same checks. */
+const MUSIC_LOOKUP = ["app.musicLookup"];
+const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER, ...PUBLISHING, ...MUSIC_LOOKUP]));
 
 type Value = string | number | Date | ((chunks: string) => string);
 

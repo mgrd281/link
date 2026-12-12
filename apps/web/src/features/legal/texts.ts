@@ -1,3 +1,5 @@
+import type { MusicStore } from "@/features/music-links/types";
+
 import { COMPANY } from "./company";
 import type { LegalOptions } from "./options";
 
@@ -152,6 +154,48 @@ function tourdaten(): LegalBlock[] {
   ];
 }
 
+/** The services of the smart music link as the Datenschutz names them. Anghami is never asked (no public search). */
+const MUSIC_SERVICE_NAMES: Readonly<Record<MusicStore, string>> = {
+  spotify: "Spotify",
+  applemusic: "Apple (iTunes)",
+  youtubemusic: "YouTube (Google)",
+  deezer: "Deezer",
+  tidal: "TIDAL",
+  anghami: "Anghami",
+};
+
+/** "A, B und C" */
+const germanList = (items: readonly string[]): string => (items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} und ${items.at(-1) ?? ""}`);
+
+/**
+ * The smart music link (ADR 0123), as the code does it: what our server sends the music services while a creator
+ * looks up a release, what it keeps and for how long. Part of the privacy statement only while the lookup runs
+ * (`musicStoresAsked()`: real accounts, MUSIC_LOOKUP not off), naming exactly the services this build asks.
+ * Facts to keep in step with features/music-links/server: the requests carry only the release (http.ts: no cookies,
+ * no referrer, no forwarded address; the keyed services also our key); answers are held in this instance's memory
+ * (cache.ts: 24 hours at most, searches 6 hours, "nothing found" 30 minutes); some, Apple's and Spotify's keyless
+ * oEmbed, also in the Next data cache for one day (apple.ts, oembed.ts: `revalidate`), hence "manche". Nothing is written per creator; the
+ * links become part of the page only when the creator adds them. The services are data sources, not processors.
+ */
+function musikLinks(stores: readonly MusicStore[]): LegalBlock[] {
+  const names = germanList(stores.map((store) => MUSIC_SERVICE_NAMES[store]));
+  return [
+    h2("Musik-Links", "musik-links"),
+    p(
+      "Fügt ein Creator im Musik-Block den Link zu einem Song oder Album ein, sucht unser Server dieselbe Veröffentlichung bei anderen Musikdiensten, damit der Creator die passenden Links übernehmen kann. " +
+        `Dafür fragt unser Server die öffentlichen Schnittstellen von ${names}. ${REVIEW.check} ` +
+        "An diese Dienste gehen nur Angaben zur Veröffentlichung (der eingefügte Link oder seine Kennung, Titel, Name des Künstlers, die Codes der Veröffentlichung ISRC und UPC) und, wo ein Dienst es verlangt, unser Zugangsschlüssel; " +
+        "keine E-Mail-Adresse, keine IP-Adresse des Creators und nichts über Besucher.",
+    ),
+    p(
+      "Die Antworten der Dienste (Titel, Künstler, Art und Datum der Veröffentlichung, ihre Codes, die Links und die Adresse des Covers) halten wir bis zu 24 Stunden im Arbeitsspeicher unseres Servers, damit dieselbe Frage nicht mehrmals gestellt wird, manche zusätzlich bis zu einem Tag im Zwischenspeicher unseres Hosters. " +
+        "Wer gesucht hat, speichern wir dabei nicht. Erst die Links, die der Creator auswählt, werden Teil seiner Seite; das Cover nur, wenn er es übernimmt, und wir liefern es über unseren eigenen Server aus.",
+    ),
+    p("Besucher einer Creator-Seite laden dabei nichts von diesen Diensten. Erst ein Tipp auf einen Musik-Link führt zum jeweiligen Dienst; dort gilt dessen Datenschutzerklärung."),
+    p(`Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.transfer}`),
+  ];
+}
+
 /**
  * The fan list (ADR 0122), as the code does it: the sign-up form on creator pages, the double opt-in mail, what is kept
  * and for how long. The creator is the controller, Linkyo the processor (the AGB's annex, #avv); this section says what
@@ -197,13 +241,15 @@ function fanListe(): LegalBlock[] {
  * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
  * the text names the published copy it keeps, and for how long. `tourDates`: tour dates from Ticketmaster
  * run, so the text describes them (#ticketmaster, after the creator pages) and how long they are kept. `fans`: the fan
- * list runs, so the text describes it (#fan-list, after the tour dates) and how long sign-ups are kept.
+ * list runs, so the text describes it (#fan-list, after the tour dates) and how long sign-ups are kept. `musicStores`:
+ * the smart music link runs, so the text names the services it asks and what it keeps (#musik-links, after the fan list).
  */
 export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
   const publishing = options.publishing === true;
   const tourDates = options.tourDates === true;
   const fans = options.fans === true;
+  const musicStores = options.musicStores ?? [];
   return [
     h2("Verantwortlicher"),
     lines(COMPANY.name, COMPANY.address, `E-Mail: ${COMPANY.email}`),
@@ -253,6 +299,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
     ...(counting ? statistik() : []),
     ...(tourDates ? tourdaten() : []),
     ...(fans ? fanListe() : []),
+    ...(musicStores.length > 0 ? musikLinks(musicStores) : []),
 
     h2("KI-Funktionen"),
     p(
@@ -303,6 +350,9 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         ? [
             "Fan-Listen: unbestätigte Anmeldungen bis zum Ablauf des Bestätigungslinks nach 7 Tagen; bestätigte Adressen, bis der Fan sich abmeldet, der Creator sie löscht oder sein Konto löscht; nach einer Abmeldung die Angabe ohne Adresse 30 Tage.",
           ]
+        : []),
+      ...(musicStores.length > 0
+        ? ["Musik-Links: Antworten der Musikdienste bis zu 24 Stunden im Arbeitsspeicher unseres Servers, manche bis zu einem Tag im Zwischenspeicher unseres Hosters; wer gesucht hat, speichern wir nicht."]
         : []),
       "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),

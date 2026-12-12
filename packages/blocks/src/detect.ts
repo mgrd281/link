@@ -72,24 +72,27 @@ export function detectLink(input: string): Detection | null {
   const url = normalizeUrl(input);
   if (!url) return null;
   const href = url.toString();
+  /** A detection without an id, as most are: the same four keys, in the same order. */
+  const hit = (type: BlockType, platform: NonNullable<Detection["platform"]>, label: string): Detection => ({ type, platform, url: href, label });
 
-  if (url.protocol === "mailto:") return { type: "link", platform: "email", url: href, label: url.pathname };
-  if (url.protocol === "tel:") return { type: "link", platform: "phone", url: href, label: url.pathname };
+  if (url.protocol === "mailto:") return hit("link", "email", url.pathname);
+  if (url.protocol === "tel:") return hit("link", "phone", url.pathname);
 
   const h = host(url);
   const path = url.pathname;
   const segments = path.split("/").filter(Boolean);
 
   // Music first: music.youtube.com is music, youtube.com is video.
-  if (url.hostname === "music.youtube.com") return { type: "music", platform: "youtubemusic", url: href, label: "YouTube Music" };
+  if (url.hostname === "music.youtube.com") return hit("music", "youtubemusic", "YouTube Music");
   if (h === "spotify.com" && ["track", "album", "playlist", "artist", "episode", "show"].includes(segments[0] ?? "")) {
     return { type: "music", platform: "spotify", id: segments[1], url: href, label: "Spotify" };
   }
-  if (h === "apple.com" && url.hostname.startsWith("music.")) return { type: "music", platform: "applemusic", url: href, label: "Apple Music" };
-  if (h === "soundcloud.com") return { type: "music", platform: "soundcloud", url: href, label: "SoundCloud" };
-  if (h === "deezer.com" || h === "deezer.page.link") return { type: "music", platform: "deezer", url: href, label: "Deezer" };
-  if (h === "tidal.com") return { type: "music", platform: "tidal", url: href, label: "TIDAL" };
-  if (h.endsWith("bandcamp.com")) return { type: "music", platform: "bandcamp", url: href, label: "Bandcamp" };
+  if (h === "apple.com" && url.hostname.startsWith("music.")) return hit("music", "applemusic", "Apple Music");
+  if (h === "soundcloud.com") return hit("music", "soundcloud", "SoundCloud");
+  if (h === "deezer.com" || h === "deezer.page.link") return hit("music", "deezer", "Deezer");
+  if (h === "tidal.com") return hit("music", "tidal", "TIDAL");
+  if (h.endsWith("anghami.com")) return hit("music", "anghami", "Anghami");
+  if (h.endsWith("bandcamp.com")) return hit("music", "bandcamp", "Bandcamp");
 
   if (h === "youtube.com" || h === "youtu.be" || h === "youtube-nocookie.com") {
     if (h === "youtu.be" && segments[0]) return { type: "video", platform: "youtube", id: segments[0], url: href, label: "YouTube" };
@@ -105,20 +108,20 @@ export function detectLink(input: string): Detection | null {
     const id = segments[1] === "video" ? segments[2] : undefined;
     return id
       ? { type: "video", platform: "tiktok", id, url: href, label: "TikTok" }
-      : { type: "link", platform: "tiktok", url: href, label: "TikTok" };
+      : hit("link", "tiktok", "TikTok");
   }
   if (h === "instagram.com") {
     if (["p", "reel", "reels", "tv"].includes(segments[0] ?? "")) {
       return { type: "video", platform: "instagram", id: segments[1], url: href, label: "Instagram" };
     }
-    return { type: "link", platform: "instagram", url: href, label: "Instagram" };
+    return hit("link", "instagram", "Instagram");
   }
   if (h === "twitch.tv" && segments[0]) return { type: "live", platform: "twitch", id: segments[0], url: href, label: "Twitch" };
 
   // Ticket shops: the address is all a link tells. When and where a show is, only its owner can say,
   // so a detection never carries a date, a city or a venue (the app asks for them).
-  if (h.endsWith("eventbrite.com") || h.endsWith("eventbrite.de")) return { type: "events", platform: "eventbrite", url: href, label: "Eventbrite" };
-  if (h.endsWith("eventim.de") || h.endsWith("eventim.com")) return { type: "events", platform: "eventim", url: href, label: "Eventim" };
+  if (h.endsWith("eventbrite.com") || h.endsWith("eventbrite.de")) return hit("events", "eventbrite", "Eventbrite");
+  if (h.endsWith("eventim.de") || h.endsWith("eventim.com")) return hit("events", "eventim", "Eventim");
   if (TICKETMASTER_HOST.test(h)) {
     // An artist page (`/artist/<slug>-tickets/<digits>` or `/<slug>-tickets/artist/<digits>`) names the artist whose
     // dates the events block can take from Ticketmaster (ADR 0104); still no date, city or venue.
@@ -126,13 +129,13 @@ export function detectLink(input: string): Detection | null {
     return { type: "events", platform: "ticketmaster", url: href, label: "Ticketmaster", ...(artist ? { id: `artist:${artist}` } : {}) };
   }
 
-  if (h === "wa.me" || h === "api.whatsapp.com") return { type: "link", platform: "whatsapp", url: href, label: "WhatsApp" };
-  if (h === "t.me") return { type: "link", platform: "telegram", url: href, label: "Telegram" };
-  if (h === "x.com" || h === "twitter.com") return { type: "link", platform: "x", url: href, label: "X" };
-  if (h === "threads.net" || h === "threads.com") return { type: "link", platform: "threads", url: href, label: "Threads" };
-  if (h === "bsky.app") return { type: "link", platform: "bluesky", url: href, label: "Bluesky" };
-  if (h === "discord.gg" || h === "discord.com") return { type: "link", platform: "discord", url: href, label: "Discord" };
-  if (h === "linkedin.com") return { type: "link", platform: "linkedin", url: href, label: "LinkedIn" };
+  if (h === "wa.me" || h === "api.whatsapp.com") return hit("link", "whatsapp", "WhatsApp");
+  if (h === "t.me") return hit("link", "telegram", "Telegram");
+  if (h === "x.com" || h === "twitter.com") return hit("link", "x", "X");
+  if (h === "threads.net" || h === "threads.com") return hit("link", "threads", "Threads");
+  if (h === "bsky.app") return hit("link", "bluesky", "Bluesky");
+  if (h === "discord.gg" || h === "discord.com") return hit("link", "discord", "Discord");
+  if (h === "linkedin.com") return hit("link", "linkedin", "LinkedIn");
   // Apps: a store page is an app (Apple's id is the last segment, Google's the "id" parameter).
   if (url.hostname === "apps.apple.com") {
     const id = /^id(\d+)$/.exec(segments.at(-1) ?? "")?.[1];
@@ -145,14 +148,14 @@ export function detectLink(input: string): Detection | null {
   if (h === "github.com" && segments[0]) {
     const repo = githubRepo(segments);
     if (repo) return { type: "repo", platform: "github", id: repo, url: href, label: repo };
-    return { type: "link", platform: "github", url: href, label: "GitHub" };
+    return hit("link", "github", "GitHub");
   }
 
-  if (/\.(png|jpe?g|webp|avif|gif)$/i.test(path)) return { type: "image", platform: "image", url: href, label: segments.at(-1) ?? h };
-  if (/\.pdf$/i.test(path)) return { type: "link", platform: "pdf", url: href, label: segments.at(-1) ?? "PDF" };
-  if (segments[0] === "products" && segments[1]) return { type: "product", platform: "shopify", url: href, label: h };
+  if (/\.(png|jpe?g|webp|avif|gif)$/i.test(path)) return hit("image", "image", segments.at(-1) ?? h);
+  if (/\.pdf$/i.test(path)) return hit("link", "pdf", segments.at(-1) ?? "PDF");
+  if (segments[0] === "products" && segments[1]) return hit("product", "shopify", h);
 
-  return { type: "card", platform: "website", url: href, label: h };
+  return hit("card", "website", h);
 }
 
 /** Bulk add: one detection per URL found in pasted text. */

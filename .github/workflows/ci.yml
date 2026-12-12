@@ -125,6 +125,21 @@ jobs:
           # Tour dates (ADR 0104): a dummy that only the local Discovery API stand-in accepts; the privacy policy,
           # pricing and help read the switch when they are built. Never a real key: E7 is still open.
           TICKETMASTER_API_KEY: tm-local-test
+          # The smart music link (ADR 0123): every store on, against the local stand-in (e2e/mocks/music.handler.mjs);
+          # the privacy policy names the stores it asks when it is built. Dummies only the stand-in accepts.
+          DEEZER_API_BASE: http://127.0.0.1:54396/deezer
+          ITUNES_API_BASE: http://127.0.0.1:54396/itunes
+          SPOTIFY_API_BASE: http://127.0.0.1:54396/spotify/v1
+          SPOTIFY_ACCOUNTS_BASE: http://127.0.0.1:54396/spotify-accounts
+          SPOTIFY_OEMBED_BASE: http://127.0.0.1:54396/spotify-oembed
+          YOUTUBE_API_BASE: http://127.0.0.1:54396/youtube/v3
+          TIDAL_API_BASE: http://127.0.0.1:54396/tidal/v2
+          TIDAL_AUTH_BASE: http://127.0.0.1:54396/tidal-auth/v1
+          SPOTIFY_CLIENT_ID: mock-spotify-id
+          SPOTIFY_CLIENT_SECRET: mock-spotify-secret
+          YOUTUBE_API_KEY: mock-youtube-key
+          TIDAL_CLIENT_ID: mock-tidal-id
+          TIDAL_CLIENT_SECRET: mock-tidal-secret
       # The same budgets on the build with real accounts (the production configuration, ADR 0008).
       - name: Route budgets (real accounts)
         run: node apps/web/scripts/check-route-budgets.mjs
@@ -168,6 +183,22 @@ jobs:
           TICKETMASTER_API_KEY: tm-local-test
           TICKETMASTER_API_BASE: http://127.0.0.1:54397/discovery/v2
           MOCK_TICKETMASTER_PORT: 54397
+          # The smart music link (ADR 0123) against the stores' local stand-in (e2e/mocks/music.handler.mjs): every
+          # base on its port (loopback, allowed off Vercel only) and the dummy keys only the stand-in accepts.
+          MOCK_MUSIC_PORT: 54396
+          DEEZER_API_BASE: http://127.0.0.1:54396/deezer
+          ITUNES_API_BASE: http://127.0.0.1:54396/itunes
+          SPOTIFY_API_BASE: http://127.0.0.1:54396/spotify/v1
+          SPOTIFY_ACCOUNTS_BASE: http://127.0.0.1:54396/spotify-accounts
+          SPOTIFY_OEMBED_BASE: http://127.0.0.1:54396/spotify-oembed
+          YOUTUBE_API_BASE: http://127.0.0.1:54396/youtube/v3
+          TIDAL_API_BASE: http://127.0.0.1:54396/tidal/v2
+          TIDAL_AUTH_BASE: http://127.0.0.1:54396/tidal-auth/v1
+          SPOTIFY_CLIENT_ID: mock-spotify-id
+          SPOTIFY_CLIENT_SECRET: mock-spotify-secret
+          YOUTUBE_API_KEY: mock-youtube-key
+          TIDAL_CLIENT_ID: mock-tidal-id
+          TIDAL_CLIENT_SECRET: mock-tidal-secret
           # SHA-256 of the local-only code "linkyo-team-local-e2e", never the demo code's: with Supabase on
           # the demo code must fail (public-page-app.spec.ts), and an unset hash fails closed.
           LINKYO_ADMIN_CODE_SHA256: 58ebb52192bc8c2c46eefe1977a34d0d0e79065d90214bd2328316fbf1a3a5d6

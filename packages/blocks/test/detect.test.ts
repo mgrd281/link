@@ -15,6 +15,8 @@ describe("detectLink", () => {
     ["https://music.apple.com/de/album/x/123", "music", "applemusic", undefined],
     ["https://soundcloud.com/mila/nachtstrom", "music", "soundcloud", undefined],
     ["https://milaaurel.bandcamp.com/album/nachtstrom", "music", "bandcamp", undefined],
+    ["https://play.anghami.com/song/1234567", "music", "anghami", undefined],
+    ["https://open.anghami.com/album/7654321", "music", "anghami", undefined],
     ["https://www.tiktok.com/@mila/video/7234", "video", "tiktok", "7234"],
     ["https://www.instagram.com/reel/Cx12/", "video", "instagram", "Cx12"],
     ["https://instagram.com/milaaurel", "link", "instagram", undefined],

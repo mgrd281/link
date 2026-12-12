@@ -1,5 +1,7 @@
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
 import { fanListEnabled } from "@/features/fans/server/config";
+import { musicStoresAsked } from "@/features/music-links/server/config";
+import type { MusicStore } from "@/features/music-links/types";
 import { analyticsEnabled, manualPublishingEnabled } from "@/lib/flags";
 
 /**
@@ -27,6 +29,12 @@ export interface LegalOptions {
    * AGB's annex on processing for the fan list (#avv) does not follow it: contract terms stay the same the day it is on.
    */
   fans?: boolean;
+  /**
+   * The smart music link (ADR 0123): the services our server asks while a creator looks up a release
+   * (`musicStoresAsked()`: Deezer and Apple without a key, Spotify, YouTube and TIDAL once their keys are set). Empty
+   * while MUSIC_LOOKUP=off or without real accounts: then the Datenschutz says nothing about it (#musik-links).
+   */
+  musicStores?: readonly MusicStore[];
 }
 
 /**
@@ -40,5 +48,6 @@ export function legalOptions(): Required<LegalOptions> {
     publishing: manualPublishingEnabled,
     tourDates: eventFeedsEnabled(),
     fans: fanListEnabled(),
+    musicStores: musicStoresAsked(),
   };
 }

@@ -1,0 +1,22 @@
+{
+  "album_type": "single",
+  "total_tracks": 5,
+  "available_markets": ["DE"],
+  "external_urls": { "spotify": "https://open.spotify.com/album/0GlaslandAlbum00000001" },
+  "href": "https://api.spotify.com/v1/albums/0GlaslandAlbum00000001",
+  "id": "0GlaslandAlbum00000001",
+  "images": [
+    { "url": "https://i.scdn.co/image/ab67616d00004851a1b2c3d4e5f60718293a4b5c", "height": 64, "width": 64 },
+    { "url": "https://i.scdn.co/image/ab67616d0000b273a1b2c3d4e5f60718293a4b5c", "height": 640, "width": 640 },
+    { "url": "https://images.example.com/not-ours.jpg", "height": 3000, "width": 3000 }
+  ],
+  "name": "Glasland",
+  "release_date": "2025",
+  "release_date_precision": "year",
+  "type": "album",
+  "uri": "spotify:album:0GlaslandAlbum00000001",
+  "artists": [{ "id": "0MilaAurelArtist000001", "name": "Mila Aurel", "type": "artist" }],
+  "external_ids": { "upc": "0196922000017" },
+  "label": "Mila Aurel",
+  "popularity": 3
+}

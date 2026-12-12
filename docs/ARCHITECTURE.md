@@ -25,6 +25,8 @@
 │    at midnight in Berlin, examples and /directions (ADR 0097, 0099, 0104)                   │
 │  • /api/maintenance/event-feeds: Vercel Cron, daily 04:17 UTC; reads connected artists'     │
 │    upcoming shows from Ticketmaster's Discovery API, server only, off without a key (0104)  │
+│  • /api/music-links: the smart music link, edit time only; finds a pasted release on the    │
+│    other stores (Deezer, iTunes keyless; Spotify, YouTube, TIDAL with keys) (0123)          │
 │  • /api/beacon: cookie-free analytics ingest → Supabase                                     │
 └──────────────┬───────────────────────────────────────────────────────────┬─────────────────┘
                │ supabase-js (RLS)                                          │ supabase-swift
@@ -41,6 +43,8 @@
    Mux (video, HLS) · App Store Server API · APNs
    Platform APIs: YouTube Data API, Twitch EventSub, RSS, Apple MusicKit, oEmbed (keyless)
    Ticketmaster Discovery API (tour dates, server only, Linkyo's own key; ADR 0104)
+   Music stores (smart music link, server only, edit time; ADR 0123): Deezer API and iTunes Search (keyless),
+   Spotify Web API (client credentials, else keyless oEmbed), YouTube Data API, TIDAL Open API (off until keys)
 ```
 
 Phase 1 of v7 runs all of this in **test mode**: the AI and Stripe calls go only to local mocks, no
@@ -152,7 +156,7 @@ Storage buckets: `media` (public), `briefing` and `deliverables` (private), with
 - **AI page builder (v7, [ADR 0065](DECISIONS/0065-ai-page-builder.md)):** `/app/build` → `POST /api/ai/runs` (SSE) → `ai_reserve_run` (once) → read sources → enrich media links → one streamed Claude call with structured output (PagePlan v1) → blocks streamed to the phone as their JSON closes → checks and at most one repair call → `ai_settle_run` → review → the owner's Apply (one undoable step). The team runs the same pipeline for a Start order and saves a proposal.
 - **Selling (v7, [ADR 0066](DECISIONS/0066-selling-in-germany.md)):** `/service` → `/checkout/service|pro` (Stripe Payment Element; § 312j summary above "Zahlungspflichtig bestellen"; consent route fixes early start and the due date) → `/api/stripe/webhook` (idempotent by `processed_at`) → order + confirmation e-mail → briefing → team queue → proposal → customer review. `/widerruf` and `/kuendigen` record every declaration; refunds and contract ends are team actions.
 - **Long lists ([ADR 0096](DECISIONS/0096-bigger-galleries-and-date-lists.md)):** a gallery holds `MAX_GALLERY_IMAGES` (50) photos and an events block `MAX_EVENT_DATES` (100) dates, the same on every plan, from `packages/blocks/src/rules.ts`; the schema, the editors, the Add sheet, the ticket paste, the concept pages and the help article read them (`limits-guard.test.ts` keeps literals out), and `site_size` stays the only page limit in SQL. Caps only go up: lowering one needs a trimming migration and a new ADR, because a saved block above the cap would drop out of public pages. Many picked pictures are prepared three at a time (`prepareAll`), each applied to the latest draft while Save waits; the creator page shows 10 of 13 or more dates and keeps the rest in a native `<details>`.
-- **Music smart links:** own resolver (Apple MusicKit search by ISRC/UPC + Deezer public API + Spotify oEmbed/embeds) instead of Odesli, which is owned by Linktree ([ADR 0009](DECISIONS/0009-music-smart-links.md)).
+- **Music smart links ([ADR 0123](DECISIONS/0123-music-smart-link.md), building [ADR 0009](DECISIONS/0009-music-smart-links.md)):** our own resolver instead of Odesli, which is owned by Linktree. The music sheet's panel (lazy) sends one pasted release link to `POST /api/music-links` (signed in, rate-limited); the server reads it from its own store, takes its ISRC or UPC and asks every other store at once (`features/music-links/server/`: one `StoreProvider` per store, zod-parsed; Deezer and iTunes Search keyless, Spotify/YouTube/TIDAL only with their server keys, Anghami never searched), each within 6 s; exact title-and-artist matches are marked "Bitte prüfen". Answers are kept in the instance's memory (≤ 24 h), nothing per creator. The creator ticks what to add; the links, empty details and an optional cover (re-served by our optimizer) become one undoable change of the draft. The demo answers from a sample resolver in the browser.
 - **Media:** direct upload to Storage (signed URL) → variants (AVIF/WebP, 3 widths, focal-point crop, thumbhash) → CDN. Video: Mux direct upload, HLS, poster frame, captions prompt.
 - **Feeds (later phase):** `pg_cron` enqueues due connections into Supabase Queues; workers batch ~50 per invocation; **YouTube via the Data API** (an API key; the channel RSS is not used), Twitch via EventSub webhooks. In v7 phase 1 the AI builder only links a YouTube channel.
 - **Team area (`/admin`):** the Linkyo team prepares pages for top creators in the same editor creators use, with roles → permissions (owner, admin, editor, viewer), invites stored only as SHA-256, a verified badge, Draft → Ready → publish, and an activity log ([ADR 0016](DECISIONS/0016-team-area.md)). Phase 0 keeps team data in the browser and publishes via `scripts/prepare-page.mjs --add`; Phase 1 moves it to Supabase with RLS mirroring the permission table.

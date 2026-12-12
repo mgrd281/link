@@ -362,6 +362,19 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   each folded row's toggle, and "Remove past shows" keeps the open show open, `removalOf` in `repeater-fold.ts`); seed
   shows with dates computed from the clock (`dayFromNow`), never a literal date.
 
+## Music: the smart music link (ADR 0123)
+
+- The music sheet opens with the lookup panel (`features/app/music-lookup/panel.tsx`), loaded by `lookup-lazy.tsx`
+  (`next/dynamic`, `ssr: false`) from `block-form.tsx`. The wrapper passes `accessToken` and `supabaseEnabled`; the
+  panel imports no first-load module (the dashboard's first load has almost no headroom). Keep it that way.
+- One field and "Links finden"; a pasted release link searches at once; Enter searches, never saves. Results are a
+  checkbox list (code matches ticked, name matches "Bitte prüfen", not ticked); "N Links hinzufügen" is one
+  `onChange` of the draft (`applyLookup` in `apply.ts`: at most 10 links, existing ones win, empty details filled, the
+  cover only where none is set), with an Undo that restores the block as it was. Nothing is saved by the panel.
+- Demo: `sample.ts` (no network, "Beispiel"); real accounts: `client.ts` → `/api/music-links`. Words: `app.musicLookup`
+  (store names in `<bdi>` or between U+2068/U+2069). Tests: `apply.test.ts`, `sample.test.ts`,
+  `e2e/music-link-app.spec.ts`, `e2e/music-link-real.spec.ts`. The server side is in the `linkyo-link-metadata` skill.
+
 ## Music: a release's countdown (ADR 0099)
 
 - The rule is `@linkyo/blocks/release` (`releaseDaysLeft`, `releasePhase`, `isUpcoming`; Berlin calendar days),
@@ -411,6 +424,12 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
   `loadFeedClient`), and the panel takes its disconnect icon straight from `lucide-react` (a new meaning in
   `@linkyo/ui`'s icon registry would ride on every first load). Measure with `check-route-budgets.mjs`, not by
   estimate.
+- **A threshold, not only bytes.** Turbopack keeps a batch of modules shared by the same routes inside a bigger chunk
+  only while the batch is under `minChunkSize` (50,000 B of unminified code). The blocks package's `rules.ts`,
+  `detect.ts`, `project.ts` and `release.ts` with `editor/state.ts`, `app/blocks.ts` and `app/metadata.ts` are such a
+  batch (shared with the team console and `/design`), close to the line: a few bytes more split it off for about
+  +245 B gzip (ADR 0123 "Budgets"). When `/app` jumps by far more than the code added, compare the chunk lists of two
+  builds before looking for savings.
 - **Words** are `app.feeds.*` (de, en, ar). The provider's name is always `{provider}` inside `<bdi>`
   (`feedLabel` in `feed-messages.ts`); never write "Ticketmaster" into a sentence. With a feed the shows list is titled
   `ownTitle` with `ownHint`, and its minimum is 0 (a connected block may have no own show).

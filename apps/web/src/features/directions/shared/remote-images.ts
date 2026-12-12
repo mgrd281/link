@@ -14,7 +14,10 @@ export const PROXIED_IMAGE_HOSTS = [
   "mosaic.scdn.co",
   "i.vimeocdn.com",
   "i1.sndcdn.com",
-  // App icons from Apple's lookup.
+  // Release covers from Deezer's public API (the smart music link, ADR 0123).
+  "cdn-images.dzcdn.net",
+  "e-cdns-images.dzcdn.net",
+  // App icons and release covers from Apple's lookup.
   "is1-ssl.mzstatic.com",
   "is2-ssl.mzstatic.com",
   "is3-ssl.mzstatic.com",

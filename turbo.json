@@ -5,7 +5,29 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["LAUNCH", "LEGAL_REVIEWED", "EMAIL_TRANSPORT", "LINKYO_ANALYTICS", "LINKYO_FANS", "TICKETMASTER_API_KEY", "TICKETMASTER_API_BASE"],
+      "env": [
+        "LAUNCH",
+        "LEGAL_REVIEWED",
+        "EMAIL_TRANSPORT",
+        "LINKYO_ANALYTICS",
+        "LINKYO_FANS",
+        "TICKETMASTER_API_KEY",
+        "TICKETMASTER_API_BASE",
+        "MUSIC_LOOKUP",
+        "DEEZER_API_BASE",
+        "ITUNES_API_BASE",
+        "SPOTIFY_CLIENT_ID",
+        "SPOTIFY_CLIENT_SECRET",
+        "SPOTIFY_API_BASE",
+        "SPOTIFY_ACCOUNTS_BASE",
+        "SPOTIFY_OEMBED_BASE",
+        "YOUTUBE_API_KEY",
+        "YOUTUBE_API_BASE",
+        "TIDAL_CLIENT_ID",
+        "TIDAL_CLIENT_SECRET",
+        "TIDAL_API_BASE",
+        "TIDAL_AUTH_BASE"
+      ],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.test.*", "!e2e/**"],
       "outputs": ["dist/**", "src/generated/**", ".next/**", "!.next/cache/**"]
     },

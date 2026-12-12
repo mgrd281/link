@@ -112,6 +112,20 @@ export const MAIL_GLYPH: SimpleIcon = {
   path: "M4 4.5h16a2 2 0 0 1 2 2v.5l-10 5.6L2 7v-.5a2 2 0 0 1 2-2zM2 8.834l10 5.6 10-5.6V17.5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z",
 };
 
+/**
+ * Anghami (ADR 0123): Simple Icons ships no mark for it, so Linkyo draws its own simple glyph on the
+ * 24 × 24 grid, not the store's logo: a disc with a geometric capital A cut out of it (the A turns
+ * against the disc, its counter with it, so one path fills under the default fill rule).
+ */
+export const ANGHAMI_GLYPH: SimpleIcon = {
+  title: "Anghami",
+  slug: "anghami",
+  hex: "000000",
+  source: "https://linkyo.app",
+  svg: "",
+  path: "M12 1a11 11 0 1 0 0 22 11 11 0 1 0 0-22zM10.6 5h2.8l4.8 13h-2.8l-1.1-3H9.7l-1.1 3H5.8zM12 8.8l-1.4 3.8h2.8z",
+};
+
 /** Platforms that have their own glyph; everything else gets a semantic icon. */
 const GLYPH_PLATFORMS = new Set<Platform>([
   "youtube",
@@ -121,6 +135,7 @@ const GLYPH_PLATFORMS = new Set<Platform>([
   "soundcloud",
   "deezer",
   "tidal",
+  "anghami",
   "bandcamp",
   "tiktok",
   "instagram",

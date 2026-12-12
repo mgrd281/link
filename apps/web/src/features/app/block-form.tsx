@@ -42,6 +42,7 @@ import { FeedPanelLazy } from "./event-feeds/feed-panel-lazy";
 import { FormSection, ImageInput, Repeater, SelectField, SwitchRow, TextArea, TextInput, UrlInput } from "./form";
 import { GalleryFields } from "./gallery-fields";
 import { fetchLinkMetadata, installCommand } from "./metadata";
+import { MusicLookupLazy } from "./music-lookup/lookup-lazy";
 import { ProjectForm } from "./project-form";
 import { ReachInput } from "./reach-input";
 import { isReachWay, reachFrom, shapeWay } from "./reach";
@@ -367,6 +368,8 @@ export function BlockForm({
       const upcoming = (releaseDaysLeft(block.releaseDate) ?? -1) >= 1;
       fields = (
         <>
+          {/* The smart music link (ADR 0123): one release link finds the others; loads with the first music sheet. */}
+          <MusicLookupLazy block={block} onChange={onChange} />
           <ImageInput label={t("cover")} image={block.cover} onImage={(cover) => set(block, { cover: cover ?? noImage })} />
           <TextInput label={t("releaseTitle")} value={block.title} onValue={(title) => set(block, { title })} maxLength={120} error={err("title")} />
           <TextInput label={t("artist")} value={block.artist} onValue={(artist) => set(block, { artist })} maxLength={120} error={err("artist")} />

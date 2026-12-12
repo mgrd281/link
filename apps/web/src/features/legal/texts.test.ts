@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contractTexts } from "@/features/email/templates/order-confirmation";
 import { emailTranslator } from "@/features/email/templates/render";
+import type { MusicStore } from "@/features/music-links/types";
 import { manualPublishingEnabled } from "@/lib/flags";
 import de from "@/messages/de.json";
 
@@ -19,6 +20,9 @@ vi.mock("@/features/event-feeds/server/config", () => ({ eventFeedsEnabled: () =
 /** The fan list's switch (ADR 0122), set per test: `fanListEnabled()` reads LINKYO_FANS, the mail transport and real accounts. */
 const fans = vi.hoisted(() => ({ on: false }));
 vi.mock("@/features/fans/server/config", () => ({ fanListEnabled: () => fans.on }));
+/** The smart music link's services (ADR 0123), set per test: `musicStoresAsked()` reads the switch, keys and accounts. */
+const music = vi.hoisted(() => ({ stores: [] as MusicStore[] }));
+vi.mock("@/features/music-links/server/config", () => ({ musicStoresAsked: () => music.stores }));
 
 /** The columns of public.fan_subscribers, from the newest migration that creates the table (file name order). */
 function fanColumns(): string[] {
@@ -188,22 +192,25 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     vi.unstubAllEnvs();
     feeds.on = false;
     fans.on = false;
+    music.stores = [];
   });
 
-  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled(), the fan list with fanListEnabled()", () => {
+  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled(), the fan list with fanListEnabled(), the music services with musicStoresAsked()", () => {
     vi.stubEnv("LINKYO_ANALYTICS", undefined);
-    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false, fans: false });
+    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false, fans: false, musicStores: [] });
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false, fans: false });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false, fans: false, musicStores: [] });
     feeds.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: false });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: false, musicStores: [] });
     fans.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: [] });
+    music.stores = ["deezer", "applemusic"];
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true, musicStores: ["deezer", "applemusic"] });
   });
 
   it("render the Datenschutz and the AGB as before: no options is every switch off", () => {
-    expect(datenschutz({ statistics: false, publishing: false, tourDates: false, fans: false })).toEqual(datenschutz());
-    expect(agb({ publishing: false, tourDates: false, fans: false })).toEqual(agb());
+    expect(datenschutz({ statistics: false, publishing: false, tourDates: false, fans: false, musicStores: [] })).toEqual(datenschutz());
+    expect(agb({ publishing: false, tourDates: false, fans: false, musicStores: [] })).toEqual(agb());
     vi.stubEnv("LINKYO_ANALYTICS", "on");
     expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled }));
     feeds.on = true;
@@ -324,6 +331,68 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     expect(on.match(/\[[^\]]*\]/g)).toEqual(expect.arrayContaining([REVIEW.provider, REVIEW.transfer]));
     expect(Object.values(REVIEW)).toContain(REVIEW.provider);
     expect(ALLOWED_PLACEHOLDERS).toContain(REVIEW.provider);
+  });
+
+  it("describe the smart music link in the Datenschutz only while it runs, naming exactly the services asked (ADR 0123)", () => {
+    const retention =
+      "Musik-Links: Antworten der Musikdienste bis zu 24 Stunden im Arbeitsspeicher unseres Servers, manche bis zu einem Tag im Zwischenspeicher unseres Hosters; wer gesucht hat, speichern wir nicht.";
+    const anchor = (doc: LegalDoc) => doc.findIndex((block) => block.kind === "h2" && block.id === "musik-links");
+    for (const options of [{}, { musicStores: [] }, { statistics: true, publishing: true, tourDates: true, fans: true }]) {
+      const off = datenschutz(options);
+      expect(anchor(off), JSON.stringify(options)).toBe(-1);
+      expect(textOf(off)).not.toContain("Musik-Links");
+      expect(textOf(off)).not.toContain("Deezer");
+    }
+
+    // The default build: the keyless services, Spotify's oEmbed included.
+    const keyless = textOf(datenschutz({ musicStores: ["deezer", "applemusic", "spotify"] }));
+    expect(keyless).toContain(`Dafür fragt unser Server die öffentlichen Schnittstellen von Deezer, Apple (iTunes) und Spotify. ${REVIEW.check}`);
+    expect(keyless).not.toContain("YouTube (Google)");
+    expect(keyless).not.toContain("TIDAL");
+    expect(keyless).not.toContain("Anghami");
+    const every = textOf(datenschutz({ musicStores: ["deezer", "applemusic", "spotify", "youtubemusic", "tidal"] }));
+    expect(every).toContain("von Deezer, Apple (iTunes), Spotify, YouTube (Google) und TIDAL.");
+    expect(textOf(datenschutz({ musicStores: ["deezer"] }))).toContain("die öffentlichen Schnittstellen von Deezer.");
+
+    const doc = datenschutz({ musicStores: ["deezer", "applemusic", "spotify"] });
+    expect(doc[anchor(doc)]).toEqual({ kind: "h2", text: "Musik-Links", id: "musik-links" });
+    for (const needle of [
+      "nur Angaben zur Veröffentlichung (der eingefügte Link oder seine Kennung, Titel, Name des Künstlers, die Codes der Veröffentlichung ISRC und UPC)",
+      "keine E-Mail-Adresse, keine IP-Adresse des Creators und nichts über Besucher",
+      "bis zu 24 Stunden im Arbeitsspeicher unseres Servers",
+      "manche zusätzlich bis zu einem Tag im Zwischenspeicher unseres Hosters",
+      "Wer gesucht hat, speichern wir dabei nicht.",
+      "Besucher einer Creator-Seite laden dabei nichts von diesen Diensten.",
+      `Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.transfer}`,
+    ]) {
+      expect(keyless, needle).toContain(needle);
+    }
+    // Four paragraphs and one retention line; nothing else changes.
+    expect(doc.length).toBe(datenschutz().length + 5);
+    // After the tour dates, before the AI; its retention line comes last before "Alles Übrige".
+    const full = datenschutz({ statistics: true, publishing: true, tourDates: true, musicStores: ["deezer"] });
+    const heading = (text: string) => full.findIndex((block) => block.kind === "h2" && (block.id === text || block.text === text));
+    expect(heading("ticketmaster")).toBeLessThan(heading("musik-links"));
+    expect(full[heading("musik-links") + 5]).toEqual({ kind: "h2", text: "KI-Funktionen" });
+    const list = full.find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
+    const items = list?.kind === "list" ? list.items : [];
+    expect(items.at(-2)).toBe(retention);
+    expect(items.at(-3)).toMatch(/^Tourdaten von Ticketmaster/);
+    for (const bracket of textOf(full).match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
+    // With the fan list on as well: the music services follow it, in the text and in the retention list.
+    const both = datenschutz({ statistics: true, publishing: true, tourDates: true, fans: true, musicStores: ["deezer"] });
+    const at = (id: string) => both.findIndex((block) => block.kind === "h2" && (block.id === id || block.text === id));
+    expect(at("ticketmaster")).toBeLessThan(at("fan-list"));
+    expect(at("fan-list") + 6).toBe(at("musik-links"));
+    expect(both[at("musik-links") + 5]).toEqual({ kind: "h2", text: "KI-Funktionen" });
+    expect(both.length).toBe(full.length + 6);
+    const bothList = both.find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
+    expect((bothList?.kind === "list" ? bothList.items : []).slice(-4, -1)).toEqual([expect.stringMatching(/^Tourdaten von Ticketmaster/), expect.stringMatching(/^Fan-Listen:/), retention]);
+    // The AGB do not change with it.
+    expect(agb({ musicStores: ["deezer"] })).toEqual(agb());
+    // legalOptions() carries the build's services into the page.
+    music.stores = ["deezer", "applemusic"];
+    expect(textOf(datenschutz(legalOptions()))).toContain("von Deezer und Apple (iTunes).");
   });
 
   it("keep the AGB's § 3 paragraph on dates from connected services in every build, with or without tour dates (ADR 0104)", () => {

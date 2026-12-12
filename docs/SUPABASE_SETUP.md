@@ -160,6 +160,7 @@ check fails stops the order.
 | 12 | `20261212100100_hide_credit.sql` ([ADR 0121](DECISIONS/0121-hide-credit.md)); it refuses to run before step 4. Until it runs every page shows the credit, whatever Pro creators switched (the switch is stored and does nothing yet) | `select prosrc like '%hideCredit%' and prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
 | 13 | `20261212110000_fan_list.sql` ([ADR 0122](DECISIONS/0122-fan-list.md)); independent of steps 1 to 12 (it needs only the core and team migrations). Without it the app reads the fan list as not available, and with it nothing changes for visitors until step 12 | `select to_regclass('public.fan_subscribers') is not null;`, `select to_regprocedure('public.fan_subscribe(text,text,text,text,text,text,text,text,integer,integer,integer,integer)') is not null;`, `select to_regprocedure('public.fans_sweep()') is not null;`, `select count(*) = 1 from cron.job where jobname = 'linkyo-fans-sweep';` and `select exists (select 1 from public.reserved_usernames where username = 'fans');` |
 | 14 | Only once e-mail goes out from production (`EMAIL_TRANSPORT=tem` with a verified sending domain on Scaleway TEM: the domain the status table's step 4 waits for), the lawyer has reviewed the AGB annex, the Datenschutz section and the creator page's notice (ADR 0122, open points) and step 13's checks are true: Vercel (Production, server only) `LINKYO_FANS=on`, then redeploy (the Datenschutz is built with it). Never a `NEXT_PUBLIC_` variable | `GET /api/fans/status` answers `available: true`; a creator page with a sign-up block and a complete legal notice shows the form and `#fan-privacy`; `/datenschutz#fan-list` and `/agb#avv` are there; `/preise` lists the fan list on Free without "geplant"; a test sign-up to an inbox you own arrives in the page's language, confirms, shows in `/app/fans` and unsubscribes through its link |
+| 15 | The smart music link ([ADR 0123](DECISIONS/0123-music-smart-link.md)): no migration and nothing to set for Deezer and Apple, which run keyless with real accounts. Vercel (Production, server only): `MUSIC_LOOKUP=off` only to switch it off. Each keyed store only after the founder has read its terms with the lawyer (ADR 0123, "Open points"): `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`; then redeploy (the Datenschutz names the stores asked when it is built). Never the `*_API_BASE`/`*_ACCOUNTS_BASE`/`*_OEMBED_BASE`/`TIDAL_AUTH_BASE` variables (tests only) and no `NEXT_PUBLIC_` variable | Signed in, `GET /api/music-links` answers `ok: true` and lists each store `on` (Deezer, Apple Music, and each store whose key is set), `off` or `manual` (Anghami); `/datenschutz#musik-links` names exactly the stores that are `on` (Spotify also while only its oEmbed reads pasted links) |
 
 **Step 9 also records the hosted zone data** (a note, not a check: no answer stops the order). Run
 `select public.feed_show_end('2026-12-05', 'America/Winnipeg');` and write the answer, with the date and the server
@@ -294,6 +295,19 @@ A connected artist's upcoming shows are read by our server only ([ADR 0104](DECI
   own dates, and synced shows leave them 14 days after the last successful read.
 - **Quota:** held in SQL per UTC day (sync 4,000, interactive 500, 100 per account). Check the day with
   `select share, calls from public.event_feed_calls where day = (now() at time zone 'UTC')::date;`.
+
+### The smart music link (ADR 0123)
+
+A pasted release is looked up on the other stores by our server, at edit time only ([ADR 0123](DECISIONS/0123-music-smart-link.md)):
+
+- **Route:** `/api/music-links` (GET: which stores are on; POST `{ url, artist? }`: the lookup), Bearer of a signed-in
+  account, 20 lookups per account and 40 per address in 10 minutes. 404 in a demo build, 503 with `MUSIC_LOOKUP=off`.
+- **Keys** (Vercel, Production, server only; go-live step 15): none for Deezer and Apple. `SPOTIFY_CLIENT_ID` and
+  `SPOTIFY_CLIENT_SECRET` (Spotify search; without them a pasted Spotify link is read through Spotify's keyless oEmbed),
+  `YOUTUBE_API_KEY` (YouTube Music; a search costs 100 of the default 10,000 daily units), `TIDAL_CLIENT_ID` and
+  `TIDAL_CLIENT_SECRET`. Removing a key switches that store off; the sheet then lists it as not set up. Redeploy after
+  any change so the Datenschutz names the stores asked.
+- **No database:** answers are kept in each server instance's memory for at most a day; nothing per creator.
 
 ### Other settings
 

@@ -50,6 +50,7 @@ export const PLATFORMS = [
   "soundcloud",
   "deezer",
   "tidal",
+  "anghami",
   "bandcamp",
   "tiktok",
   "instagram",

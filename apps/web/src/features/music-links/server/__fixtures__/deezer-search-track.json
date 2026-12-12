@@ -1,0 +1,8 @@
+{
+  "data": [
+    { "id": 800000000, "readable": true, "title": "Nachtstrom (Remix)", "artist": { "id": 27, "name": "Mila Aurel" }, "album": { "id": 800000010, "title": "Nachtstrom (Remixes)" }, "type": "track" },
+    { "id": 800000001, "readable": true, "title": "Nachtstrom", "artist": { "id": 28, "name": "Mila Aurelia" }, "album": { "id": 800000011, "title": "Nachtstrom" }, "type": "track" },
+    { "id": 900000101, "readable": true, "title": "Nachtstrom", "artist": { "id": 27, "name": "Mila Aurel" }, "album": { "id": 900000100, "title": "Nachtstrom" }, "type": "track" }
+  ],
+  "total": 3
+}

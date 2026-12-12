@@ -1,6 +1,6 @@
 ---
 name: linkyo-link-metadata
-description: How pasted links get their real title, artist and picture in Linkyo (/api/link-metadata via platform oEmbed, pictures re-served by our image optimizer). Use when adding a platform, when a pasted song or video shows a placeholder, when a platform picture fails to load, or when touching detectLink, PROXIED_IMAGE_HOSTS or images.remotePatterns.
+description: How pasted links get their real title, artist and picture in Linkyo (/api/link-metadata via platform oEmbed, pictures re-served by our image optimizer), and the smart music link that finds a pasted release on the other stores (/api/music-links, ADR 0123). Use when adding a platform or a music store, when a pasted song or video shows a placeholder, when a platform picture fails to load, or when touching detectLink, PLATFORMS, PROXIED_IMAGE_HOSTS, images.remotePatterns, features/music-links/** or features/app/music-lookup/**.
 ---
 
 # Linkyo link metadata
@@ -53,6 +53,42 @@ later the editor fills in the real details.
    - e2e stubs `**/api/link-metadata**` with `page.route` (never call real platforms in tests).
 6. Check it for real against the running app:
    `curl "localhost:3100/api/link-metadata?url=<encoded>"`.
+
+## The smart music link (ADR 0123)
+
+A second, separate path for music: the music sheet's panel (`features/app/music-lookup/panel.tsx`, loaded lazily by
+`lookup-lazy.tsx`) sends ONE pasted release link to `POST /api/music-links`; the server finds the same release on the
+other stores and the creator ticks what to add. It never touches `/api/link-metadata`.
+
+- **Identify** (`features/music-links/identify.ts`, pure, shared by browser and server): store, type, id and the
+  canonical address; short links (`spotify.link`, `apple.co`, …) are refused (`shortLink`), never followed.
+- **Providers** (`features/music-links/server/`): one `StoreProvider` per store (`deezer.ts`, `apple.ts` (iTunes
+  Search/Lookup), `spotify.ts`, `youtube.ts`, `tidal.ts`, plus `oembed.ts` for Spotify without its key), each parsing
+  with zod; `provider.ts` decides which are on (`musicProviders(env)`), `resolve.ts` runs the lookup: the pasted
+  release's own store, its ISRC/UPC, every other store at once by code, else by the exact title and artist
+  ("Bitte prüfen"). Each store 6 s, all 15 s; a failing store is "not found there".
+- **Switches** (server env only, never `NEXT_PUBLIC_`): `MUSIC_LOOKUP=off`; keys `SPOTIFY_CLIENT_ID`/`_SECRET`,
+  `YOUTUBE_API_KEY`, `TIDAL_CLIENT_ID`/`_SECRET` (Deezer and Apple keyless); bases `*_API_BASE` etc. accept only the
+  store's own https host or a loopback address off Vercel (`musicBase()` in `server/config.ts`).
+- **Pictures:** a cover is kept only if `isProxiedImage()` accepts it (Deezer's `cdn-images.dzcdn.net` and
+  `e-cdns-images.dzcdn.net` are on the list for it); the panel draws it through `/_next/image`.
+- **Memory, not database:** `server/cache.ts` (24 h ids/codes, 6 h searches, 30 min "none"; failures never kept).
+- **Demo:** `features/app/music-lookup/sample.ts`, two made-up links, no network.
+- **Legal:** the Datenschutz section `#musik-links` names exactly the stores asked (`musicStoresAsked()` →
+  `legalOptions().musicStores`); new store variables go into `turbo.json`'s build `env`.
+
+### Add a music store
+
+1. `PLATFORMS` (`packages/blocks/src/rules.ts`; it is in the dashboard's first load: measure the bytes) and
+   `detectLink`; a glyph in `features/directions/shared/platforms.tsx` (an original one in `link-icons.tsx` when
+   simple-icons has none).
+2. `MUSIC_STORES` in `features/music-links/types.ts`; its address forms in `identify.ts` (+ `identify.test.ts`).
+3. A provider module with zod schemas and fixtures in `server/__fixtures__`; its base in `MUSIC_BASES` and its key
+   check in `config.ts`; wire it in `provider.ts` and `musicStoresAsked()`.
+4. The stand-in `e2e/mocks/music.handler.mjs` (a prefix, the four releases), `resolve.test.ts`, `providers.test.ts`.
+5. Its name in the Datenschutz (`MUSIC_SERVICE_NAMES` in `features/legal/texts.ts`), `.env.example`, `turbo.json`,
+   CI's real-mode env, `SUPABASE_SETUP.md` (go-live step 15), `SETUP_ACCOUNTS.md`, ADR 0123.
+6. A store with no public search (Anghami) goes in `MANUAL_STORES` instead: listed, never asked.
 
 ## Shared with the AI builder
 
