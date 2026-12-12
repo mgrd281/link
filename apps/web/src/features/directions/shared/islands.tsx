@@ -1,10 +1,11 @@
 import type { VideoPlayback } from "@linkyo/blocks";
 import { cn, Icon } from "@linkyo/ui";
-import { ArrowRight, ArrowUpRight, AtSign, Info, Play, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, AtSign, CircleAlert, Info, MailCheck, Play, ShieldCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { cx } from "./cx";
-import { ClickToLoadIsland, NewsletterFormIsland } from "./players";
+import { ClickToLoadIsland, NewsletterFormIsland, type NewsletterAttributes, type NewsletterClasses, type NewsletterIcons } from "./players";
 
 /**
  * The players and the newsletter form of a creator page, drawn where the page is rendered: on a public
@@ -89,28 +90,136 @@ export function ClickToLoad({
   );
 }
 
+/** The sign-up form's classes and icons, joined here so the island carries none of them (ADR 0008). */
+const NEWSLETTER_CLASSES: NewsletterClasses = {
+  row: "grid grid-cols-1 gap-2 @prose:grid-cols-[minmax(0,1fr)_auto]",
+  field:
+    "flex h-control-lg min-w-0 items-center gap-3 rounded-creator-button border border-creator-line-strong bg-creator-bg px-4 transition-colors duration-micro focus-within:border-creator-accent-text focus-within:focus-field focus-within:outline-creator-accent-text",
+  input: "h-full w-full min-w-0 bg-transparent text-start text-body text-creator-fg outline-none placeholder:text-creator-fg-muted rtl:text-end",
+  submit:
+    "inline-flex h-control-lg w-full items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-6 text-body font-semibold text-creator-accent-fg transition-[scale,opacity] duration-micro focus-visible:focus-ring active:scale-pressed aria-disabled:opacity-disabled @prose:w-auto",
+  problem: "flex items-start gap-2 text-small font-semibold text-creator-fg",
+};
+
+const newsletterIcons = (): NewsletterIcons => ({
+  email: <Icon icon={AtSign} size="md" className="shrink-0 text-creator-fg-muted" />,
+  submit: <Icon icon={ArrowRight} size="md" />,
+  problem: <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />,
+});
+
 /**
- * Newsletter sign-up: one field, one button in the creator's accent, a promise underneath. It never
- * sends anything (there is no newsletter service yet, see `./players.tsx`).
+ * The plain form posts to our own route (it works without JavaScript); only a real form's field has a name, so a sample
+ * carries no address, with or without JavaScript. `data-fan-form` marks a real form.
  */
-export function NewsletterForm() {
+const newsletterAttributes = (real: boolean): NewsletterAttributes => ({
+  form: { method: "post", action: "/api/fans/subscribe", ...(real ? { "data-fan-form": "" as const } : {}) },
+  input: { ...(real ? { name: "email" as const } : {}), type: "email", required: true, maxLength: 254, autoComplete: "email", inputMode: "email", dir: "ltr" },
+});
+
+/** A note that replaces the form after a submit: an example's "nothing was sent", a real sign-up's "check your mail". */
+function NewsletterAnswer({ icon, title, body, mark }: { icon: ReactNode; title: string; body: string; mark: "data-newsletter-example" | "data-newsletter-sent" }) {
+  return (
+    <div role="status" {...{ [mark]: "" }} className="flex items-start gap-3 rounded-creator-button border border-creator-line bg-creator-bg p-4">
+      <span className="grid size-control-md shrink-0 place-items-center rounded-full border border-creator-line-strong text-creator-fg">{icon}</span>
+      <span className="grid min-w-0 gap-0.5">
+        <span className="text-body font-semibold">{title}</span>
+        <span className="text-small text-creator-fg-muted">{body}</span>
+      </span>
+    </div>
+  );
+}
+
+/** A sign-up form that takes real sign-ups (ADR 0122): the page, the block, the name the consent names, the privacy notice. */
+export interface FanForm {
+  page: string;
+  block: string;
+  /** The page's name as visitors see it: the consent sentence says who gets the address. */
+  name: string;
+  /** The page's notice on the fan list (`#fan-privacy`). */
+  privacy: string;
+}
+
+/**
+ * Newsletter sign-up: one field, one button in the creator's accent, a line underneath (`./players.tsx`). With `fan`
+ * (a creator page whose fan list is on) it takes real sign-ups, and the line is the consent sentence with the page's
+ * privacy notice; without, it is a sample that sends nothing. Everything here but the island is drawn on the server:
+ * the hidden fields, the line and the answers (ADR 0008).
+ */
+export function NewsletterForm({ label, locale, back, fan }: { label?: string | undefined; locale?: string | undefined; back?: string | undefined; fan?: FanForm | null | undefined }) {
+  const t = useTranslations("creator");
+  const hidden = (
+    <>
+      {fan ? (
+        <>
+          <input type="hidden" name="page" value={fan.page} />
+          <input type="hidden" name="block" value={fan.block} />
+          {/* People never see this field; scripts that fill in every field give themselves away. */}
+          <div hidden>
+            <label>
+              Website
+              <input type="text" name="website" tabIndex={-1} autoComplete="off" defaultValue="" />
+            </label>
+          </div>
+        </>
+      ) : (
+        <input type="hidden" name="sample" value="1" />
+      )}
+      {locale ? <input type="hidden" name="locale" value={locale} /> : null}
+      {back ? <input type="hidden" name="back" value={back} /> : null}
+    </>
+  );
+  const shared = {
+    classes: NEWSLETTER_CLASSES,
+    icons: newsletterIcons(),
+    attributes: newsletterAttributes(Boolean(fan)),
+    label: label?.trim() ? label.trim() : t("subscribe"),
+    fields: hidden,
+    example: <NewsletterAnswer icon={<Icon icon={Info} size="md" />} title={t("newsletter.exampleTitle")} body={t("newsletter.exampleBody")} mark="data-newsletter-example" />,
+  };
+  if (fan) return <FanNewsletterForm shared={shared} fan={fan} />;
   return (
     <NewsletterFormIsland
-      classes={{
-        example: "flex items-start gap-3 rounded-creator-button border border-creator-line bg-creator-bg p-4",
-        exampleIcon: "grid size-control-md shrink-0 place-items-center rounded-full border border-creator-line-strong text-creator-fg",
-        row: "grid grid-cols-1 gap-2 @prose:grid-cols-[minmax(0,1fr)_auto]",
-        field:
-          "flex h-control-lg min-w-0 items-center gap-3 rounded-creator-button border border-creator-line-strong bg-creator-bg px-4 transition-colors duration-micro focus-within:border-creator-accent-text focus-within:focus-field focus-within:outline-creator-accent-text",
-        input: "h-full w-full min-w-0 bg-transparent text-start text-body text-creator-fg outline-none placeholder:text-creator-fg-muted rtl:text-end",
-        submit:
-          "inline-flex h-control-lg w-full items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-6 text-body font-semibold text-creator-accent-fg transition-[scale,opacity] duration-micro focus-visible:focus-ring active:scale-pressed @prose:w-auto",
-      }}
-      icons={{
-        info: <Icon icon={Info} size="md" />,
-        email: <Icon icon={AtSign} size="md" className="shrink-0 text-creator-fg-muted" />,
-        submit: <Icon icon={ArrowRight} size="md" />,
-        promise: <Icon icon={ShieldCheck} size="sm" className="shrink-0" />,
+      {...shared}
+      note={
+        <p className="flex items-center gap-2 text-caption text-creator-fg-muted">
+          <Icon icon={ShieldCheck} size="sm" className="shrink-0" />
+          {t("newsletterPromise")}
+        </p>
+      }
+    />
+  );
+}
+
+/**
+ * The real form's words, drawn here on the server: the consent sentence (the name in a <bdi>), the privacy link on
+ * its own line, and the answers the island shows. `creator.fans` is left out of the page's messages
+ * (client-messages.ts), so these travel only with a page that has the form.
+ */
+function FanNewsletterForm({ shared, fan }: { shared: Omit<Parameters<typeof NewsletterFormIsland>[0], "note" | "fan">; fan: FanForm }) {
+  const t = useTranslations("creator.fans");
+  const note = (
+    <div className="grid justify-items-start gap-1 text-caption text-creator-fg-muted">
+      <p className="flex items-start gap-2 text-pretty">
+        <Icon icon={ShieldCheck} size="sm" className="mt-0.5 shrink-0" />
+        <span>{t.rich("consent", { creator: fan.name, name: (chunks) => <bdi>{chunks}</bdi> })}</span>
+      </p>
+      <a
+        href={fan.privacy}
+        className="-mx-2 inline-flex min-h-touch-target items-center gap-1 rounded-xs px-2 font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none"
+      >
+        {t("privacyLink")}
+        {/* The section further down this page (FanPrivacy), not another site. */}
+        <Icon icon={ArrowDown} size="sm" className="shrink-0" />
+      </a>
+    </div>
+  );
+  return (
+    <NewsletterFormIsland
+      {...shared}
+      note={note}
+      fan={{
+        sent: <NewsletterAnswer icon={<Icon icon={MailCheck} size="md" />} title={t("sentTitle")} body={t("sentBody")} mark="data-newsletter-sent" />,
+        problems: { invalid: t("invalid"), full: t("full"), busy: t("busy"), limited: t("limited"), unavailable: t("unavailable"), failed: t("failed") },
       }}
     />
   );

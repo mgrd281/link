@@ -346,82 +346,142 @@ export function ClickToLoadIsland({
 
 /** The newsletter form's icons, drawn where the page is rendered (`./islands.tsx`). */
 export interface NewsletterIcons {
-  info: ReactNode;
   email: ReactNode;
   submit: ReactNode;
-  promise: ReactNode;
+  /** An answer that asks the visitor to change something or try later. */
+  problem: ReactNode;
 }
 
 /** The newsletter form's longer class lists, joined where the page is rendered (`./islands.tsx`, ADR 0008). */
 export interface NewsletterClasses {
-  /** The note that an example sends nothing, and its icon's ring. */
-  example: string;
-  exampleIcon: string;
   /** The field and the button: stacked on phones, side by side on wide screens. */
   row: string;
   field: string;
   input: string;
   submit: string;
+  /** An answer that keeps the form (a wrong address, a full list, try later). */
+  problem: string;
 }
 
 /**
- * Newsletter sign-up: one field, one button in the creator's accent, a promise underneath. Stacks on
- * phones (a thumb-wide button), sits side by side on wide screens.
- *
- * There is no newsletter service yet, so the form only appears where nothing could be sent anyway
- * (example pages, the owner's preview in the dashboard and samples; real pages leave newsletter
- * blocks out, public-page.ts). It never claims a send: submitting says that sign-ups do not exist yet
- * and that nothing was sent or kept, words that are true on each of those surfaces. No request
- * leaves the page.
+ * The form's and the field's fixed attributes, set where the page is rendered (`./islands.tsx`, ADR 0008): the plain
+ * form's target, and the field's kind. Only a real form's field has a name, so a sample carries no address.
  */
-export function NewsletterFormIsland({ icons, classes }: { icons: NewsletterIcons; classes: NewsletterClasses }) {
+export interface NewsletterAttributes {
+  form: { method: "post"; action: string; "data-fan-form"?: "" };
+  input: { name?: "email"; type: "email"; required: true; maxLength: number; autoComplete: "email"; inputMode: "email"; dir: "ltr" };
+}
+
+/** The answers that keep a real form, with their words; drawn on the server, so no message travels with the page. */
+export type NewsletterProblems = Record<"invalid" | "full" | "busy" | "limited" | "unavailable" | "failed", string>;
+
+/** A real sign-up form (a creator page whose fan list is on, ADR 0122): its answers, drawn on the server. */
+export interface NewsletterFan {
+  /** What replaces the form once an e-mail is on its way. */
+  sent: ReactNode;
+  problems: NewsletterProblems;
+}
+
+/**
+ * Newsletter sign-up: one field, one button in the creator's accent, a line underneath. Stacks on phones (a
+ * thumb-wide button), sits side by side on wide screens. A plain HTML form first (ADR 0122): it works without
+ * JavaScript, posting to POST /api/fans/subscribe, which answers with a calm page. Everything but the field, the
+ * button and the answer's state is drawn on the server (`./islands.tsx`): the form's and the field's fixed attributes,
+ * the hidden fields, the line underneath and the answers, so the island stays small (ADR 0008).
+ *
+ * - Real (`fan`, a creator page whose fan list is on): with JavaScript the form posts the same fields as JSON and
+ *   answers in place. That code (`./fan-submit.ts`) is not part of the page: the island loads it when the field is
+ *   first focused, or at the latest on submit. The address goes to our own route only, no cookie, nothing kept in the
+ *   browser.
+ * - Sample (no `fan`: examples, the owner's preview, samples): nothing is sent. The field has no name
+ *   (`attributes`), so even the form without JavaScript carries no address (the route answers "a preview" from
+ *   `sample=1` alone); with JavaScript no request leaves the page and the form says that nothing was sent or kept
+ *   (`example`).
+ */
+export function NewsletterFormIsland({
+  icons,
+  classes,
+  attributes,
+  label,
+  fields,
+  note,
+  example,
+  fan,
+}: {
+  icons: NewsletterIcons;
+  classes: NewsletterClasses;
+  attributes: NewsletterAttributes;
+  /** The button's words (the block's own, or "Subscribe"). */
+  label: string;
+  /** The hidden fields: a real form's page, block and trap field, a sample's `sample=1`, the language and the way back. */
+  fields: ReactNode;
+  /** The line under the field: the promise, or a real form's consent sentence with its privacy link. */
+  note: ReactNode;
+  /** What a sample says once submitted: nothing was sent or kept. */
+  example: ReactNode;
+  fan?: NewsletterFan | null | undefined;
+}) {
   const t = useTranslations("creator");
   const id = useId();
-  const [example, setExample] = useState(false);
-  if (example) {
-    return (
-      <div role="status" data-newsletter-example className={classes.example}>
-        <span className={classes.exampleIcon}>{icons.info}</span>
-        <span className="grid min-w-0 gap-0.5">
-          <span className="text-body font-semibold">{t("newsletter.exampleTitle")}</span>
-          <span className="text-small text-creator-fg-muted">{t("newsletter.exampleBody")}</span>
-        </span>
-      </div>
-    );
-  }
+  // "" (idle), "example" (a sample was submitted), "sending", "sent", or the problem a real sign-up answered.
+  const [state, setState] = useState("");
+  if (state === "example") return example;
+  if (fan && state === "sent") return fan.sent;
+  const problem = fan?.problems[state as keyof NewsletterProblems];
+  const load = () => import("./fan-submit");
   return (
     <form
+      {...attributes.form}
       onSubmit={(event) => {
-        // Nothing is sent: the browser has checked the address, the page says what happens to it.
         event.preventDefault();
-        setExample(true);
+        // Sample: nothing is sent. The browser has checked the address, the page says what happens to it.
+        if (!fan) {
+          setState("example");
+          return;
+        }
+        if (state === "sending") return;
+        setState("sending");
+        const form = event.currentTarget;
+        load()
+          .then((module) => module.sendSignUp(form))
+          .then(setState, () => setState("failed"));
       }}
       className="grid grid-cols-1 gap-3"
     >
+      {fields}
       <div className={classes.row}>
         <label htmlFor={id} className={classes.field}>
           {icons.email}
           <span className="sr-only">{t("emailLabel")}</span>
           <input
             id={id}
-            type="email"
-            required
-            autoComplete="email"
-            inputMode="email"
-            dir="ltr"
+            {...attributes.input}
             placeholder={t("emailPlaceholder")}
+            // The sending code comes with the first focus, before the address is typed.
+            onFocus={
+              fan
+                ? () => {
+                    void load();
+                  }
+                : undefined
+            }
+            aria-invalid={state === "invalid" || undefined}
+            aria-describedby={problem ? `${id}-problem` : undefined}
             className={classes.input}
           />
         </label>
-        <button type="submit" className={classes.submit}>
-          {t("subscribe")}
+        <button type="submit" className={classes.submit} aria-disabled={state === "sending" || undefined}>
+          {label}
           {icons.submit}
         </button>
       </div>
-      <p className="flex items-center gap-2 text-caption text-creator-fg-muted">
-        {icons.promise}
-        {t("newsletterPromise")}
-      </p>
+      {problem ? (
+        <p id={`${id}-problem`} role="alert" className={classes.problem}>
+          {icons.problem}
+          {problem}
+        </p>
+      ) : null}
+      {note}
     </form>
   );
 }

@@ -6,7 +6,20 @@ import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
 import { parseFeeds } from "@/features/event-feeds/rows";
 import type * as SupabaseConfig from "@/lib/supabase/config";
 
-import { cardPage, filterPublic, indexable, isOwnPicture, loadPublicPage, parseBlocks, parseLegal, parseTheme, searchTexts, toPublicPage, withoutThirdParties } from "./public-page";
+import {
+  cardPage,
+  filterPublic,
+  indexable,
+  isOwnPicture,
+  loadPublicPage,
+  parseBlocks,
+  parseLegal,
+  parseTheme,
+  searchTexts,
+  signUpBlocks,
+  toPublicPage,
+  withoutThirdParties,
+} from "./public-page";
 
 const NOW = new Date("2026-11-22T12:00:00Z");
 const link = (id: string, extra: Partial<Block> = {}): Block => ({ id, type: "link", title: id, url: `https://example.com/${id}`, visible: true, highlight: false, ...extra }) as Block;
@@ -127,6 +140,42 @@ describe("what visitors see", () => {
 // Past events leave the page by themselves (ADR 0097). filterPublic's steps, one case each (PLAN §3.2): newsletters
 // first, then blocksShownNow, then the confidential client (above). At NOW (2026-11-22T12:00Z) the show of 2026-11-20
 // has ended (at 2026-11-21T12:00Z); today's, 2026-11-22, has not (until 2026-11-23T12:00Z).
+describe("sign-up blocks (the fan list, ADR 0122)", () => {
+  const news = { id: "news", type: "newsletter", title: "Newsletter", visible: true, highlight: false } as Block;
+  const complete = { name: "Mila Hart", address: "Musterstraße 1, 10115 Berlin", email: "mila@example.com", phone: "" };
+  const answer = (legal: unknown, extra: Partial<Block> = {}) => ({
+    page: { profile: { username: "mila", displayName: "Mila", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" }, blocks: [link("a"), { ...news, ...extra }] },
+    theme: {},
+    legal,
+    updatedAt: "2026-11-22T10:00:00Z",
+  });
+
+  it("stay only while the fan list takes sign-ups", () => {
+    expect(filterPublic(page([link("a"), news]), NOW, { fans: true }).blocks.map((block) => block.id)).toEqual(["a", "news"]);
+    expect(filterPublic(page([link("a"), news]), NOW, { fans: false }).blocks.map((block) => block.id)).toEqual(["a"]);
+    expect(filterPublic(page([link("a"), news]), NOW).blocks.map((block) => block.id)).toEqual(["a"]);
+  });
+
+  it("stay only on a page whose legal notice names who receives the addresses", () => {
+    expect(signUpBlocks(toPublicPage(answer(complete), NOW, [], { fans: true })?.page ?? page([])).map((block) => block.id)).toEqual(["news"]);
+    for (const legal of [{}, { ...complete, address: "" }, { ...complete, email: "not-an-address" }, null]) {
+      expect(signUpBlocks(toPublicPage(answer(legal), NOW, [], { fans: true })?.page ?? page([])), JSON.stringify(legal)).toEqual([]);
+    }
+    expect(signUpBlocks(toPublicPage(answer(complete), NOW)?.page ?? page([]))).toEqual([]);
+  });
+
+  it("follow the block's own switch and schedule like any block", () => {
+    expect(signUpBlocks(toPublicPage(answer(complete, { visible: false }), NOW, [], { fans: true })?.page ?? page([]))).toEqual([]);
+    expect(signUpBlocks(toPublicPage(answer(complete, { schedule: { from: "2026-12-01T00:00:00Z" } }), NOW, [], { fans: true })?.page ?? page([]))).toEqual([]);
+  });
+
+  it("never show on a paused page", () => {
+    const paused = answer(complete);
+    const profile = { ...paused.page.profile, visibility: { paused: true } };
+    expect(signUpBlocks(toPublicPage({ ...paused, page: { ...paused.page, profile } }, NOW, [], { fans: true })?.page ?? page([]))).toEqual([]);
+  });
+});
+
 describe("shows that have ended", () => {
   type Show = Extract<Block, { type: "events" }>["items"][number];
   const show = (date: string, city: string): Show => ({ date, city, venue: "Halle", url: `https://tickets.example.com/${city}`, status: "onsale" });

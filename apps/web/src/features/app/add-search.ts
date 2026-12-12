@@ -22,11 +22,12 @@ export function addEntries(types: readonly BlockType[], presets: readonly AddPre
 
 /**
  * Everything the Add sheet offers, in its groups: "For you" (or "Popular") first, then the fixed groups,
- * each type once. Real accounts have no newsletter backend yet, so the newsletter is not offered there.
+ * each type once. The sign-up block (`newsletter`) only where it can take sign-ups (`signUps`): the demo (a
+ * sample), and real accounts once the fan list is on (ADR 0122, `useFanListAvailable`).
  */
-export function addMenu(kind: string | undefined, demo: boolean): { key: AddGroupKey; entries: AddEntry[] }[] {
+export function addMenu(kind: string | undefined, signUps: boolean): { key: AddGroupKey; entries: AddEntry[] }[] {
   return addGroups(kind)
-    .map((group) => (demo ? group : { ...group, types: group.types.filter((type) => type !== "newsletter") }))
+    .map((group) => (signUps ? group : { ...group, types: group.types.filter((type) => type !== "newsletter") }))
     .map((group) => ({ key: group.key, entries: addEntries(group.types, (Object.hasOwn(ADD_PRESETS, group.key) ? ADD_PRESETS[group.key as keyof typeof ADD_PRESETS] : []) as readonly AddPreset[]) }))
     .filter((group) => group.entries.length > 0);
 }

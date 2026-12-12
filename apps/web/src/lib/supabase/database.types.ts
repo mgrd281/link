@@ -676,6 +676,72 @@ export type Database = {
           },
         ];
       };
+      fan_subscribers: {
+        Row: {
+          confirm_hash: string | null;
+          confirm_until: string;
+          confirmed_at: string | null;
+          consent_hash: string;
+          consent_version: string;
+          consented_at: string;
+          created_at: string;
+          email: string | null;
+          id: string;
+          locale: string;
+          mailed_at: string | null;
+          profile_id: string;
+          source_block: string;
+          status: string;
+          unsubscribe_hash: string;
+          unsubscribed_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          confirm_hash?: string | null;
+          confirm_until: string;
+          confirmed_at?: string | null;
+          consent_hash: string;
+          consent_version: string;
+          consented_at?: string;
+          created_at?: string;
+          email?: string | null;
+          id?: string;
+          locale: string;
+          mailed_at?: string | null;
+          profile_id: string;
+          source_block: string;
+          status?: string;
+          unsubscribe_hash: string;
+          unsubscribed_at?: string | null;
+        };
+        Update: {
+          confirm_hash?: string | null;
+          confirm_until?: string;
+          confirmed_at?: string | null;
+          consent_hash?: string;
+          consent_version?: string;
+          consented_at?: string;
+          created_at?: string;
+          email?: string | null;
+          id?: string;
+          locale?: string;
+          mailed_at?: string | null;
+          profile_id?: string;
+          source_block?: string;
+          status?: string;
+          unsubscribe_hash?: string;
+          unsubscribed_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fan_subscribers_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       form_limits: {
         Row: {
           at: string;
@@ -1786,6 +1852,7 @@ export type Database = {
       admin_customers_exported: { Args: { row_count: number }; Returns: undefined };
       admin_delete_customer: { Args: { customer: string }; Returns: undefined };
       admin_deliver_proposal: { Args: { proposal: string }; Returns: Json };
+      admin_fan_counts: { Args: { customer: string }; Returns: Json };
       admin_lift_moderation: { Args: { decision: string; why: string }; Returns: Json };
       admin_mark_contract_handled: {
         Args: { kind: string; note?: string; target: string };
@@ -1981,6 +2048,28 @@ export type Database = {
         }[];
       };
       event_feeds_sweep: { Args: Record<PropertyKey, never>; Returns: number };
+      fan_confirm: { Args: { link_hash: string }; Returns: Json };
+      fan_link: { Args: { link_hash: string; link_kind: string }; Returns: Json };
+      fan_page_name: { Args: { account: string }; Returns: Json };
+      fan_subscribe: {
+        Args: {
+          confirm_days: number;
+          fan_block: string;
+          fan_confirm_hash: string;
+          fan_consent_hash: string;
+          fan_consent_version: string;
+          fan_email: string;
+          fan_handle: string;
+          fan_locale: string;
+          fan_unsubscribe_hash: string;
+          list_cap: number;
+          page_hourly: number;
+          resend_minutes: number;
+        };
+        Returns: Json;
+      };
+      fan_unsubscribe: { Args: { link_hash: string }; Returns: Json };
+      fans_sweep: { Args: Record<PropertyKey, never>; Returns: Json };
       feed_show_end: { Args: { day: string; zone: string }; Returns: string };
       feeds_turn_between: {
         Args: { account: string; page: Json; since: string; until: string };
@@ -2010,6 +2099,7 @@ export type Database = {
       moderation_digest: { Args: Record<PropertyKey, never>; Returns: Json };
       moderation_purge: { Args: Record<PropertyKey, never>; Returns: number };
       my_ai_quota: { Args: Record<PropertyKey, never>; Returns: Json };
+      my_fan_counts: { Args: Record<PropertyKey, never>; Returns: Json };
       my_moderation: { Args: Record<PropertyKey, never>; Returns: Json };
       my_order: { Args: { target: string }; Returns: Json };
       my_orders: { Args: Record<PropertyKey, never>; Returns: Json };

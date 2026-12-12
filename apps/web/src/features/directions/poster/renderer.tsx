@@ -25,6 +25,7 @@ import {
   FeaturedRelease,
   LiveRow,
   NewsletterCard,
+  type FanPage,
   ProductGrid,
   ProductRow,
   RowGroup,
@@ -117,6 +118,7 @@ export function PosterRenderer({
   verifiedExample = false,
   credit = true,
   now: nowProp,
+  fans = null,
 }: {
   page: Page;
   theme: ResolvedCreatorTheme;
@@ -153,6 +155,11 @@ export function PosterRenderer({
    * dates and the trimming agree. Default: the current time.
    */
   now?: Date | undefined;
+  /**
+   * The fan list takes sign-ups on this page (ADR 0122; only `/u/<username>` passes it): its sign-up blocks' forms
+   * are real. Absent, every sign-up form is a sample that sends nothing.
+   */
+  fans?: FanPage | null | undefined;
 }) {
   const { profile } = page;
   const now = nowProp ?? new Date();
@@ -293,6 +300,7 @@ export function PosterRenderer({
     suffix: projectSuffix,
     onOpen: onOpenProject,
     now,
+    fans,
     sales,
     wide: wide || desk,
     ...(desk ? { desk: true } : {}),
@@ -798,6 +806,8 @@ interface PortfolioContext {
   suffix: string;
   onOpen: ((id: string) => void) | undefined;
   now: Date;
+  /** The fan list takes sign-ups on this page (ADR 0122). */
+  fans: FanPage | null;
   /** What the page's highlighted cards sell, by card id (`cardSales`): those products are drawn in their card. */
   sales: ReadonlyMap<string, BlockOf<"product">>;
   /** The wide canvas: the portfolio's sections spread over it (the full canvas keeps them in the column). */
@@ -983,7 +993,7 @@ function PosterBlock({
     case "contact":
       return <ContactBand block={block} now={portfolio.now} wide={portfolio.wide} />;
     case "newsletter":
-      return <NewsletterCard block={block} surface={surface} heading={heading} />;
+      return <NewsletterCard block={block} surface={surface} heading={heading} locale={portfolio.locale} back={portfolio.base} fans={portfolio.fans} />;
     case "gallery":
       // Leuchttisch: every picture uncropped, in rows of equal height across the canvas.
       if (gallery === "justified") {

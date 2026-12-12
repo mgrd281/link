@@ -43,6 +43,7 @@ export type RouteTitle =
   | "nav.analytics"
   | "nav.work"
   | "nav.mediaKit"
+  | "nav.fans"
   | "nav.settings"
   | "settings.panes.account"
   | "settings.panes.address"
@@ -85,6 +86,9 @@ const ROUTES: Record<string, RouteInfo> = {
   // Pushed over the tab it was opened from (Home's row, Settings › Your page, ⌘K), as Settings is: back
   // leads to that tab even when it came from Settings (ADR 0095, accepted). Wide screens: its own rail place.
   "/app/media-kit": { title: "nav.mediaKit", tab: null, parent: "origin", section: "mediaKit" },
+  // The fan list (ADR 0122), pushed over the tab it was opened from (Stats, the sign-up block's form, ⌘K). Its addresses
+  // come from the page's sign-up blocks: the rail keeps Page marked.
+  "/app/fans": { title: "nav.fans", tab: null, parent: "origin", section: "page" },
 };
 
 /** Session storage: the last dashboard path ("Fertig" on the own page returns there). */

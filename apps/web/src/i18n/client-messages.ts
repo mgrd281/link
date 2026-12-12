@@ -30,6 +30,10 @@ const CREATOR_ISLANDS = [
   // The QR code of the page on computers is drawn on the server, its words with it (ADR 0101): no island reads
   // them, so creator pages ship none of them. The dashboard's previews get them from their routes.
   "!creator.desktopQr",
+  // The fan list's form words (ADR 0122): the consent sentence, its answers and the page's notice are drawn on the
+  // server and handed to the form's island as text, so only a page with a real sign-up form carries them. Samples
+  // (examples, previews) read none of them.
+  "!creator.fans",
 ] as const;
 
 /**

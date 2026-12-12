@@ -609,7 +609,7 @@
     },
     "newsletter": {
       "exampleTitle": "Just a preview",
-      "exampleBody": "Newsletter sign-ups aren't available yet: nothing is sent here, and your email address was not stored."
+      "exampleBody": "This is a preview: nothing is sent here, and your email address was not stored."
     },
     "events": {
       "showAll": "Show all {count} dates",
@@ -628,6 +628,27 @@
       "title": "This page on your phone",
       "hint": "Scan with your phone's camera",
       "label": "QR code for {address}"
+    },
+    "fans": {
+      "consent": "Your address goes to <name>{creator}</name>, for news by email, once you confirm it through the link in the confirmation email. You can unsubscribe at any time.",
+      "privacyLink": "Fan list privacy",
+      "sentTitle": "Almost there!",
+      "sentBody": "Check your inbox and confirm your address with the link in the email.",
+      "invalid": "That email address doesn't look right. Check the spelling.",
+      "full": "This list isn't taking new addresses right now.",
+      "busy": "Lots of people are signing up right now. Try again in an hour.",
+      "limited": "Too many tries from here. Try again in an hour.",
+      "unavailable": "Sign-ups aren't possible on this page right now.",
+      "failed": "That didn't work. Try again in a moment.",
+      "privacy": {
+        "title": "Fan list privacy",
+        "controller": "<name>{creator}</name> is responsible for the fan list (legal notice below). Linkyo runs the list on their behalf and stores it in the EU.",
+        "stored": "Stored: your email address, when you signed up and confirmed, the form you signed up with, the page's language and the consent text you agreed to. No IP address, no cookie.",
+        "purpose": "What for: news from <name>{creator}</name> by email, because you agreed to it (Art. 6(1)(a) GDPR).",
+        "retention": "Without confirmation, your address is deleted after {days} days. Once confirmed, it stays until you unsubscribe or <name>{creator}</name> deletes it.",
+        "leave": "You can unsubscribe at any time with the link in every email. Your address is then deleted right away.",
+        "more": "More in Linkyo's privacy policy"
+      }
     }
   },
   "mediaKit": {
@@ -1152,6 +1173,7 @@
           "links": "Links and sections at no extra cost",
           "media": "Music, shows, videos, shop links",
           "tourDates": "Tour dates from <bdi>Ticketmaster</bdi>, kept current",
+          "fans": "A fan list with double opt-in: up to {fanCap} addresses, CSV export",
           "publishing": "Prepare changes and publish them when you choose",
           "statistics": "Cookie-free analytics",
           "imprint": "An imprint for your page"
@@ -1164,7 +1186,7 @@
           "free": "Everything in Free",
           "domain": "Your own domain",
           "selling": "Sell products and downloads",
-          "list": "Email list",
+          "broadcasts": "Send emails to your fan list",
           "credit": "Hide “Made with Linkyo”"
         }
       },
@@ -1431,7 +1453,7 @@
       "metaDescription": "The creator page that looks premium in five minutes: designs with character, portfolios with project pages, music, shows and a shop. Free to start, data stored in Frankfurt.",
       "analyticsBadge": "In the works",
       "faqFree": "Yes. All templates, links and sections cost nothing. Cookie-free analytics is planned.",
-      "faqFreePaid": "Yes. All templates, links and sections cost nothing. Pro includes AI drafts; your own domain, selling and an email list are planned.",
+      "faqFreePaid": "Yes. All templates, links and sections cost nothing. Pro includes AI drafts; your own domain, selling and sending emails to your fan list are planned.",
       "trustFree": "Templates and links cost nothing. No credit card, no notice period."
     },
     "portfolio": {
@@ -1542,7 +1564,8 @@
       "preview": "Preview",
       "build": "Build with AI",
       "order": "Page service",
-      "proposal": "Page proposal"
+      "proposal": "Page proposal",
+      "fans": "Fan list"
     },
     "loading": "Loading your dashboard…",
     "skip": "Skip to content",
@@ -1589,7 +1612,8 @@
       "add": "Add",
       "panel": "Sidebar",
       "work": "Work",
-      "mediaKit": "Media kit"
+      "mediaKit": "Media kit",
+      "fans": "Fan list"
     },
     "navPanel": {
       "sources": "Sources"
@@ -1721,7 +1745,6 @@
       "price": "Price",
       "currency": "Currency",
       "shopUrl": "Shop link",
-      "newsletterHint": "Sign-ups are collected with double opt-in once accounts go live. In the demo the form is shown but sends nothing.",
       "newsletterDefault": "Get my newsletter",
       "columns": "Layout",
       "columns3": "3 per row (logos only)",
@@ -1821,7 +1844,19 @@
         "skill": "Skill (with a SKILL.md)",
         "repo": "Repository"
       },
-      "moreOptions": "More options"
+      "moreOptions": "More options",
+      "newsletterPromise": "Short promise (optional)",
+      "newsletterPromiseHint": "For example: new songs first, once a month.",
+      "newsletterButton": "Button text (optional)",
+      "newsletterButtonHint": "Leave empty for “Subscribe”.",
+      "signUp": {
+        "demo": "In the demo the form is a preview and sends nothing. With a real account, fans confirm their address by email (double opt-in) and then appear in your fan list.",
+        "on": "Fans confirm their address by email (double opt-in). Only then are they on your fan list.",
+        "legal": "Your page shows the form only once your legal notice is complete: fans need to see who gets their address.",
+        "off": "Not visible yet: fan lists start once Linkyo can send emails. Until then, your page leaves this block out.",
+        "openList": "Open fan list",
+        "completeLegal": "Complete legal notice"
+      }
     },
     "edit": {
       "addTitle": "Add {type}",
@@ -2014,7 +2049,8 @@
       "aiTag": "Drafted by AI",
       "newsletterHidden": "Not visible yet",
       "feedBadge": "{provider}",
-      "feedProblem": "Check <bdi>{provider}</bdi>"
+      "feedProblem": "Check <bdi>{provider}</bdi>",
+      "newsletterLegal": "Needs legal notice"
     },
     "profile": {
       "title": "Profile",
@@ -2614,6 +2650,7 @@
         "includes": {
           "page": "Your page with every design",
           "blocks": "Links, videos, music, shows and projects",
+          "fans": "Fan list: up to {cap} confirmed addresses, CSV export",
           "freeDrafts": "{count, plural, one {# AI draft} other {# AI drafts}} free, once per account",
           "everything": "Everything in Free",
           "proDrafts": "Up to {count} AI drafts a month",
@@ -3886,7 +3923,8 @@
         "legal": "imprint legal notice address",
         "visibility": "pause search engines seo offline hide qr code computer desktop phone footer credit made with linkyo hide",
         "help": "guide questions faq",
-        "versions": "history earlier restore back version revert backup"
+        "versions": "history earlier restore back version revert backup",
+        "fans": "fans newsletter email subscribers list export csv"
       }
     },
     "shortcuts": {
@@ -4100,6 +4138,75 @@
         "restored": "Version restored",
         "failed": "The version couldn't be restored. Your page is unchanged."
       }
+    },
+    "fans": {
+      "title": "Fan list",
+      "lead": "Fans who signed up on your page and confirmed their address by email.",
+      "open": "Fan list",
+      "sample": {
+        "title": "Sample data",
+        "body": "In demo mode the fan list shows examples. Real addresses are never stored here.",
+        "footer": "Examples, not real addresses."
+      },
+      "counts": {
+        "confirmed": "Confirmed",
+        "pending": "Waiting for confirmation",
+        "left": "Unsubscribed",
+        "cap": "{count} of {cap} places",
+        "pendingNote": "Deleted after {days} days without confirmation",
+        "leftNote": "In the last {days} days"
+      },
+      "list": {
+        "title": "Confirmed fans",
+        "row": "{date} · {source}",
+        "more": "Show {count} more"
+      },
+      "sourceGone": "Block removed",
+      "delete": {
+        "label": "Delete {email}",
+        "title": "Delete address?",
+        "body": "<bdi>{email}</bdi> is deleted from your fan list right away and for good.",
+        "confirm": "Delete",
+        "cancel": "Cancel",
+        "done": "Address deleted",
+        "failed": "Couldn't delete. Try again."
+      },
+      "csv": {
+        "action": "Export as CSV",
+        "email": "Email",
+        "confirmed": "Confirmed on",
+        "source": "Form",
+        "file": "linkyo-fans-{date}.csv",
+        "fileSample": "linkyo-fans-sample.csv"
+      },
+      "empty": {
+        "title": "No fans yet",
+        "body": "Add the “Newsletter” block to your page. Anyone who signs up there and confirms their address shows up here.",
+        "bodyBlock": "As soon as someone signs up on your page and confirms their address, it shows up here.",
+        "action": "Add sign-up block"
+      },
+      "off": {
+        "title": "Not switched on yet",
+        "body": "Fan lists start once Linkyo can send emails. Until then, your page shows no sign-up form."
+      },
+      "legal": {
+        "title": "Legal notice missing",
+        "body": "Your page shows the sign-up form only once your legal notice is complete: fans need to see who gets their address.",
+        "action": "Complete legal notice"
+      },
+      "error": {
+        "title": "The list couldn't be loaded",
+        "body": "Try again in a moment.",
+        "retry": "Try again"
+      },
+      "optIn": {
+        "title": "How an address gets onto the list",
+        "form": "A fan signs up with the sign-up block on your page.",
+        "mail": "Linkyo sends an email with a confirmation link on your behalf (double opt-in).",
+        "confirm": "Only after the click does the address show up here. Unconfirmed addresses are deleted after {days} days.",
+        "leave": "Every email has an unsubscribe link. Anyone who unsubscribes is deleted right away."
+      },
+      "privacy": "You're responsible for your fan list; Linkyo processes it on your behalf (Terms, data processing annex). Only write to fans about what they signed up for."
     }
   },
   "preview": {
@@ -4982,7 +5089,7 @@
       "mrrTitle": "Recurring revenue per month",
       "plans": "Plans",
       "freeHint": "Everything a page needs, for good",
-      "proHint": "Custom domain, selling, email list, advanced analytics",
+      "proHint": "Custom domain, selling, emails to the fan list, advanced analytics",
       "proForLife": "Pro for life (rewards): {count} · not revenue",
       "month": "month",
       "conversion": "Free → Pro",
@@ -5911,6 +6018,18 @@
       "overdue": "{count, plural, one {One of them is} other {# of them are}} past our target.",
       "oldest": "The oldest arrived on {date}.",
       "action": "Open reports"
+    },
+    "fans": {
+      "subject": "Please confirm: news from {name}",
+      "fromName": "{name} via Linkyo",
+      "hello": "Hello,",
+      "asked": "someone, hopefully you, entered this address on {page} to get news from {name} by email.",
+      "confirm": "Confirm sign-up",
+      "expires": "The link works for {days} days. Without your confirmation, the address is deleted after that and you won't get anything.",
+      "notYou": "Wasn't you? Then you don't need to do anything.",
+      "behalf": "{name} is responsible for the fan list. Linkyo sends this email on their behalf.",
+      "leave": "No more emails from this list?",
+      "unsubscribe": "Unsubscribe"
     }
   },
   "portfolioLanding": {
@@ -6588,8 +6707,8 @@
         "title": "Exporting your data and deleting your account",
         "summary": "In Settings you download your data as a JSON file and delete your account.",
         "body": [
-          "“Export my data” downloads a JSON file with your account, your page and your latest sign-ins, plus, if there are any, your subscription, invoices and invites.",
-          "You find “Delete account” under “Settings” › “Account”. To confirm, you type the name in your page address. Your account, your page, your uploaded pictures and your stats are deleted; this cannot be undone.",
+          "“Export my data” downloads a JSON file with your account, your page and your latest sign-ins, plus, if there are any, your subscription, invoices, invites and your fan list.",
+          "You find “Delete account” under “Settings” › “Account”. To confirm, you type the name in your page address. Your account, your page, your uploaded pictures, your stats and your fan list are deleted; this cannot be undone.",
           "After that your address no longer works."
         ]
       }
@@ -6727,6 +6846,90 @@
       "anonymous": "You gave no e-mail address, so you won't get an answer from us.",
       "duplicate": "You already sent us this report today. We review it once.",
       "another": "Report something else"
+    }
+  },
+  "fans": {
+    "meta": {
+      "title": "Fan list"
+    },
+    "home": "Linkyo home",
+    "back": "Back to the page",
+    "toPage": "Go to <name>{creator}</name>'s page",
+    "unsubscribeLink": "Unsubscribe",
+    "wait": "Too many tries came from here just now. Please try again {minutes, plural, one {in a minute} other {in # minutes}}.",
+    "sent": {
+      "sent": {
+        "title": "Almost there!",
+        "body": "We've sent you an email. Click the link in it and you're on the list. The link works for {days} days."
+      },
+      "sample": {
+        "title": "Just a preview",
+        "body": "This is a preview: nothing is sent here, and your email address was not stored."
+      },
+      "invalid": {
+        "title": "That address doesn't look right",
+        "body": "Check the spelling of your email address and try again."
+      },
+      "full": {
+        "title": "The list is full",
+        "body": "This list isn't taking new addresses right now."
+      },
+      "busy": {
+        "title": "It's busy right now",
+        "body": "A lot of people signed up on this page in the last hour. Try again later."
+      },
+      "limited": {
+        "title": "Too many tries",
+        "body": "Too many sign-ups came from here in a short time. Try again in an hour."
+      },
+      "unavailable": {
+        "title": "Sign-up isn't possible",
+        "body": "This page isn't taking sign-ups right now."
+      },
+      "failed": {
+        "title": "That didn't work",
+        "body": "Something went wrong on our side. Try again in a moment."
+      }
+    },
+    "confirm": {
+      "pending": {
+        "title": "Confirm your sign-up",
+        "body": "You want news from <name>{creator}</name> by email. Confirm it with one click.",
+        "action": "Yes, confirm my sign-up",
+        "notYou": "Wasn't you? Just close this page: without confirmation, the address is deleted soon.",
+        "remove": "Delete the address now"
+      },
+      "confirmed": {
+        "title": "You're in",
+        "body": "From now on you'll get news from <name>{creator}</name>. You can unsubscribe at any time, here or with the link in every email."
+      },
+      "expired": {
+        "title": "This link has expired",
+        "body": "Confirmation links work for {days} days. Just sign up again on <name>{creator}</name>'s page."
+      },
+      "unknown": {
+        "title": "This link doesn't work",
+        "body": "It may have been replaced by a newer one, or the address has already been deleted. Sign up again on the page."
+      }
+    },
+    "unsubscribe": {
+      "listed": {
+        "title": "Unsubscribe?",
+        "body": "You'll no longer get news from <name>{creator}</name>, and your address is deleted right away.",
+        "action": "Yes, unsubscribe"
+      },
+      "done": {
+        "title": "You're unsubscribed",
+        "body": "Your address is deleted. You won't get any more emails from <name>{creator}</name>'s list."
+      },
+      "unknown": {
+        "title": "This link doesn't work",
+        "body": "Maybe you've already unsubscribed. Then your address is already deleted."
+      }
+    },
+    "unavailable": {
+      "title": "Not available right now",
+      "body": "Fan lists can't be reached right now. Try again later."
     }
   }
 }

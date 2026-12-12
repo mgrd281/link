@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { useAiQuota, type AiQuotaView } from "@/features/ai/quota";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
+import { FAN_LIST_CAP } from "@/features/fans/limits";
 import { formatEuro, PRICES, PRO_DRAFTS } from "@/features/payments/prices";
 import { PRO_AVAILABLE } from "@/features/referrals/rules";
 import type { Locale } from "@/i18n/routing";
@@ -15,6 +16,7 @@ import { accessToken } from "@/lib/supabase/access-token";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
+import { useFanListAvailable } from "../fans/availability";
 import { ListGroup, ListRow } from "../list";
 import { ProgressBar } from "../progress-bar";
 import { SETTINGS_HREF } from "../routes";
@@ -241,9 +243,16 @@ function PlanGroup({ view }: { view: PlanView }) {
   );
 }
 
-/** What the plan holds. Only what is true today: the AI line only while drafts can be made. */
+/**
+ * What the plan holds. Only what is true today: the AI line only while drafts can be made, the fan list only while
+ * real creator pages take sign-ups (ADR 0122, on every plan: Pro's "everything in Free" holds it; the demo's forms
+ * are samples, so the demo does not list it, as the website's pricing does not).
+ */
 function IncludesGroup({ view, quota }: { view: PlanView; quota: AiQuotaView }) {
   const t = useTranslations("app.settings.plan");
+  const format = useFormatter();
+  const available = useFanListAvailable();
+  const fans = supabaseEnabled && available === true;
   // Pro hides "Mit Linkyo gemacht" (ADR 0121); its Arabic wraps the name in <bdi>.
   const items: [string, ReactNode][] =
     view.plan === "pro"
@@ -255,6 +264,7 @@ function IncludesGroup({ view, quota }: { view: PlanView; quota: AiQuotaView }) 
       : [
           ["page", t("includes.page")],
           ["blocks", t("includes.blocks")],
+          ...(fans ? [["fans", t("includes.fans", { cap: format.number(FAN_LIST_CAP, { numberingSystem: "latn" }) })] as [string, ReactNode]] : []),
           ...(quota.quota?.period === "life" ? [["freeDrafts", t("includes.freeDrafts", { count: quota.quota.allowance })] as [string, ReactNode]] : []),
         ];
   return (

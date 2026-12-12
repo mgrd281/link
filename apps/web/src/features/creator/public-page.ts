@@ -1,13 +1,15 @@
-import { blockSchema, NO_IMAGE, profileSchema, type Block, type Page } from "@linkyo/blocks";
+import { blockSchema, NO_IMAGE, profileSchema, type Block, type BlockOf, type Page } from "@linkyo/blocks";
 import { withEventFeeds, withoutStoredSources, type EventFeed } from "@linkyo/blocks/event-feeds";
 import { blocksShownNow } from "@linkyo/blocks/events";
 import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { cache } from "react";
 
 import type { Legal } from "@/features/account/types";
+import { legalStatus } from "@/features/app/legal";
 import { isProxiedImage } from "@/features/directions/shared/remote-images";
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
 import { parseFeeds } from "@/features/event-feeds/rows";
+import { fanListEnabled } from "@/features/fans/server/config";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { anonServerSupabase, type Db } from "@/lib/supabase/server";
 
@@ -56,23 +58,33 @@ function withoutConfidentialClient(block: Block): Block {
   return rest;
 }
 
-/** Real accounts have no newsletter backend yet, so a sign-up form would promise something it cannot keep. */
+/**
+ * Sign-up blocks stay only where the fan list takes sign-ups (ADR 0122): with the list switched on
+ * (`fanListEnabled`) and the creator's legal notice complete (whoever receives the addresses must be named, Art. 13
+ * DSGVO). Anywhere else a sign-up form would promise something it cannot keep.
+ */
 function withoutNewsletters(blocks: readonly Block[]): Block[] {
   return blocks.filter((block) => block.type !== "newsletter");
+}
+
+export interface PublicOptions {
+  /** Sign-up blocks stay (the fan list is on and the page names its controller). Default false. */
+  fans?: boolean | undefined;
 }
 
 /**
  * What visitors see right now, step by step (one named step each, PLAN §3.2; public-page.test.ts holds one case per
  * step):
- * 1. no newsletter sign-ups (`withoutNewsletters`), first, so a section title is judged on what visitors really get;
+ * 1. no newsletter sign-ups (`withoutNewsletters`) unless the fan list takes them (`options.fans`), first, so a section
+ *    title is judged on what visitors really get;
  * 2. `blocksShownNow` (ADR 0097): switched-on blocks inside their schedule, events trimmed to the shows that have not
  *    ended at `now` (a block with none left is gone), and a section title gone whose section held nothing but such
  *    events, unless it carries a section action of its own;
  * 3. a confidential project loses its `client` (`withoutConfidentialClient`): the schema already refuses such a block
  *    and the editor clears the field, so this only matters for a page that reached this function unparsed.
  */
-export function filterPublic(page: Page, now: Date = new Date()): Page {
-  const blocks = blocksShownNow(withoutNewsletters(page.blocks), now);
+export function filterPublic(page: Page, now: Date = new Date(), options: PublicOptions = {}): Page {
+  const blocks = blocksShownNow(options.fans === true ? page.blocks : withoutNewsletters(page.blocks), now);
   return { ...page, blocks: blocks.map(withoutConfidentialClient) };
 }
 
@@ -189,24 +201,30 @@ function withFeeds(page: Page, feeds: readonly EventFeed[], now: Date): Page {
 /**
  * The answer of `public_page()` as a page visitors may see, or null, with `feeds` (the answer of
  * `public_event_feeds()`, parsed) merged into its events blocks before the rest of the filtering. A paused page
- * keeps only its name and photo (`pausedPage`) and is never merged: SQL hands it no feeds either.
+ * keeps only its name and photo (`pausedPage`) and is never merged: SQL hands it no feeds either. Sign-up blocks stay
+ * only with `options.fans` and a complete legal notice (ADR 0122).
  */
-export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readonly EventFeed[] = []): PublicPage | null {
+export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readonly EventFeed[] = [], options: PublicOptions = {}): PublicPage | null {
   if (!isRecord(raw)) return null;
   const page = parsePage(raw.page);
   if (!page) return null;
+  const legal = parseLegal(raw.legal);
+  const fans = options.fans === true && legalStatus(legal) === "complete";
   const paused = page.profile.visibility?.paused === true;
-  const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(withFeeds(page, feeds, now), now));
+  const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(withFeeds(page, feeds, now), now, { fans }));
   return {
     page: withoutThirdParties(shown),
     theme: parseTheme(raw.theme),
-    legal: parseLegal(raw.legal),
+    legal,
     updatedAt: text(raw.updatedAt),
     paused,
     // Only a plain true hides it; a database without the migration never answers the key, so its pages keep the credit.
     ...(raw.hideCredit === true ? { credit: false as const } : {}),
   };
 }
+
+/** The page's sign-up blocks a visitor can use now (none unless the fan list is on for it, `toPublicPage`). */
+export const signUpBlocks = (page: Page): BlockOf<"newsletter">[] => page.blocks.filter((block): block is BlockOf<"newsletter"> => block.type === "newsletter");
 
 /**
  * The feeds the page's events blocks name, as `public_event_feeds()` hands them out (at most FEED_STALE_DAYS old).
@@ -232,5 +250,5 @@ export const loadPublicPage = cache(async (username: string): Promise<PublicPage
   const client = anonServerSupabase();
   const [{ data, error }, feeds] = await Promise.all([client.rpc("public_page", { handle: username }), readFeeds(client, username)]);
   if (error) throw new Error(`public_page failed: ${error.message}`);
-  return toPublicPage(data, new Date(), feeds);
+  return toPublicPage(data, new Date(), feeds, { fans: fanListEnabled() });
 });

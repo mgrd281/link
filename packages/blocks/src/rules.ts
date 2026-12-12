@@ -27,6 +27,8 @@ export const RESERVED_USERNAMES = new Set([
   // The portfolio section, the help and trust pages that follow it, and words of the claim and report flows.
   "arbeiten", "changelog", "claim", "contact", "features", "funktionen", "hilfe", "melden", "plan", "portfolio",
   "portfolios", "sicherheit", "ueber-uns",
+  // The fan list's pages for visitors (/<locale>/fans/sent, /confirm, /unsubscribe; ADR 0122).
+  "fans",
 ]);
 
 /**

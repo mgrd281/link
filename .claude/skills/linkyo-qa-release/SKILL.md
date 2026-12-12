@@ -107,6 +107,14 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   attribution and the "Bald" panel; the stub's `missing` list can name one page with
   `"public_event_feeds@<username>"`, so a missing function never leaks into another worker's pages (prefer that form
   over a bare function name whenever the spec runs in parallel).
+- **Fan list (ADR 0122):** `e2e/fans-app.spec.ts` (demo, desktop and mobile): the sample form without JavaScript
+  (`javaScriptEnabled: false`: the post carries `sample=1` and no address, the result page `/<locale>/fans/sent`, no
+  cookie, axe) in de and ar, with JavaScript (no non-GET request), and the Fans screen (samples, CSV, delete, axe light
+  and dark, nothing sideways). `e2e/fans-real.spec.ts` (`@real`, desktop only) subscribes, reads the captured e-mail
+  (`readCapturedMail`), confirms, finds the fan in `/app/fans`, exports the CSV and unsubscribes through the e-mail's
+  link; it skips unless `LINKYO_FANS` is on (the default `playwright.config.ts` gives `next start`) and
+  `EMAIL_TRANSPORT=capture`. `public-page-app.spec.ts`'s Add-sheet case follows the same switch. The consent sentence's
+  hash is pinned (`features/fans/consent.test.ts`): a wording change in any language needs a new `CONSENT_VERSION`.
 - **Dates in tests never expire.** Shows leave the page 36 h after their date's UTC midnight, so a literal show date
   is a time bomb. A synced show with its venue's zone leaves earlier, at local midnight there (ADR 0104): a stand-in or
   stub show dated today in Europe/Berlin is gone from 22:00 or 23:00 UTC, so seed synced shows at least a day ahead,
@@ -222,6 +230,12 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   `real-e2e` build step and the real-mode suite; the e-mail step, the `@global` step and the stub build get none.
   This is a test key for the local stand-in: never set `TICKETMASTER_API_KEY` anywhere real while E7 is open (skill
   `linkyo-event-feeds`). `e2e/event-feeds-real.spec.ts` runs on desktop only (the mobile project's `testMatch`).
+- **The fan list (ADR 0122) runs wherever `EMAIL_TRANSPORT=capture` is set off Vercel.** `fanListEnabled()` needs
+  `LINKYO_FANS=on` (`playwright.config.ts` passes it to `next start` unless the run sets it) and a delivering transport,
+  read at run time for pages, routes and the dashboard; the Datenschutz is static, so a build that should show its fan
+  list section needs `LINKYO_FANS=on` and `EMAIL_TRANSPORT=capture` too (no spec reads that section in a real build
+  today). A run that checks the off state sets `LINKYO_FANS=off`. Never set `LINKYO_FANS` on Vercel before the sending
+  domain works (`docs/SUPABASE_SETUP.md`, go-live step 14).
 - `@real` specs import `test` from `e2e/real.ts` (a per-test `x-forwarded-for` and mock tag);
   `@global` tests change shared state and run alone with one worker. Use `--workers=2` if the machine
   swaps.
@@ -299,5 +313,5 @@ curl until the new content appears, then check the changed URLs return 200.
 
 - **Launch:** the launch build sets `LAUNCH=1` (with `LEGAL_REVIEWED=1` once the lawyer has
   reviewed the texts); it fails while the legal texts are drafts (ADR 0074).
-- **Build-time variables** (`LAUNCH`, `LEGAL_REVIEWED`, `EMAIL_TRANSPORT`) must be listed under
+- **Build-time variables** (`LAUNCH`, `LEGAL_REVIEWED`, `EMAIL_TRANSPORT`, `LINKYO_FANS`) must be listed under
   `tasks.build.env` in `turbo.json`, or Turborepo's strict env mode hides them from `next build`.

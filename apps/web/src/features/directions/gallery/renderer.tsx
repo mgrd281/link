@@ -319,7 +319,7 @@ function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCrea
             </h2>
             {block.description ? <p className="text-small text-creator-fg-muted">{block.description}</p> : null}
           </div>
-          <NewsletterForm />
+          <NewsletterForm label={block.button} />
         </section>
       );
 

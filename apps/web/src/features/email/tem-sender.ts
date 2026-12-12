@@ -32,7 +32,7 @@ export class TemEmailSender implements EmailSender {
       method: "POST",
       headers: { "X-Auth-Token": secretKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: parseSender(from),
+        from: { ...parseSender(from), ...(message.fromName ? { name: message.fromName } : {}) },
         to: [{ email: message.to }],
         subject: message.subject,
         text: message.text,

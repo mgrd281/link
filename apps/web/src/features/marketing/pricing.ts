@@ -1,3 +1,4 @@
+import { FAN_LIST_CAP } from "@/features/fans/limits";
 import { formatEuro, PRICES, PRO_DRAFTS, REVISIONS, VAT_MODE } from "@/features/payments/prices";
 
 /**
@@ -19,6 +20,11 @@ export interface SiteState {
    * (its sample artists are not the real thing).
    */
   tourDates: boolean;
+  /**
+   * Creator pages take sign-ups to the creator's fan list (ADR 0122): only with real accounts, `LINKYO_FANS=on` and
+   * e-mail that goes out (`fanListEnabled()`), never in the demo (its forms are samples). On every plan.
+   */
+  fans: boolean;
 }
 
 /** One switch of `SiteState`: what a help article may follow (`HelpArticle.requires`). */
@@ -50,13 +56,14 @@ export interface Plan {
 
 /**
  * Free, Pro and the page service side by side, each line marked "now", "launch" or "planned". Free
- * is there today. Pro (ADR 0066: AI drafts; hiding "Mit Linkyo gemacht", ADR 0121; its own domain, selling and the
- * e-mail list are planned) and the page service come with the start while payments are off. The cookie-free statistics are a
+ * is there today. Pro (ADR 0066: AI drafts; hiding "Mit Linkyo gemacht", ADR 0121; its own domain, selling and
+ * sending e-mails to the fan list are planned) and the page service come with the start while payments are off. The
+ * cookie-free statistics are a
  * Free line that is there today wherever pages are counted; where they are not, the line says it is
- * planned instead of claiming it. Manual publishing and tour dates from Ticketmaster are Free lines the
- * same way (ADR 0098, ADR 0104; no plan gate): there today where the build has them, planned where not.
- * Free's lines keep the program's order (PLAN I-13): templates, links, media, tourDates, publishing,
- * statistics, imprint.
+ * planned instead of claiming it. Manual publishing, tour dates from Ticketmaster and the fan list are Free lines
+ * the same way (ADR 0098, ADR 0104, ADR 0122; no plan gate): there today where the build has them, planned where
+ * not. Free's lines keep the program's order (PLAN I-13), the fan list beside tour dates (both come from the page's
+ * blocks): templates, links, media, tourDates, fans, publishing, statistics, imprint.
  */
 export function pricingPlans(state: SiteState): Plan[] {
   const sold: "now" | "launch" = state.payments ? "now" : "launch";
@@ -69,6 +76,7 @@ export function pricingPlans(state: SiteState): Plan[] {
         { key: "pricing.free.lines.links", when: "now" },
         { key: "pricing.free.lines.media", when: "now" },
         { key: "pricing.free.lines.tourDates", when: state.tourDates ? "now" : "planned" },
+        { key: "pricing.free.lines.fans", when: state.fans ? "now" : "planned" },
         { key: "pricing.free.lines.publishing", when: state.publishing ? "now" : "planned" },
         { key: "pricing.free.lines.statistics", when: state.statistics ? "now" : "planned" },
         { key: "pricing.free.lines.imprint", when: "now" },
@@ -84,7 +92,8 @@ export function pricingPlans(state: SiteState): Plan[] {
         { key: "pricing.pro.lines.free", when: sold },
         { key: "pricing.pro.lines.domain", when: "planned" },
         { key: "pricing.pro.lines.selling", when: "planned" },
-        { key: "pricing.pro.lines.list", when: "planned" },
+        // Collecting addresses is Free (`pricing.free.lines.fans`); writing to them from Linkyo is what Pro may add (ADR 0122).
+        { key: "pricing.pro.lines.broadcasts", when: "planned" },
       ],
     },
     {
@@ -100,8 +109,9 @@ export function pricingPlans(state: SiteState): Plan[] {
 
 /**
  * The values every pricing message may use, all from the price configuration (ADR 0066): the prices
- * (gross), Pro's AI drafts, the revision rounds of each service package, and how VAT is shown
- * (`vat`: "standard19" says "VAT included", a small business says nothing about VAT).
+ * (gross), Pro's AI drafts, the revision rounds of each service package, how VAT is shown
+ * (`vat`: "standard19" says "VAT included", a small business says nothing about VAT), and the fan list's cap
+ * (`fanCap`, FAN_LIST_CAP in Latin digits with the language's grouping, ADR 0122).
  */
 export function pricingValues(locale: "de" | "en" | "ar"): Record<string, string | number> {
   return {
@@ -112,6 +122,7 @@ export function pricingValues(locale: "de" | "en" | "ar"): Record<string, string
     startRounds: REVISIONS.start,
     premiumRounds: REVISIONS.premium,
     vat: VAT_MODE,
+    fanCap: new Intl.NumberFormat(locale, { numberingSystem: "latn" }).format(FAN_LIST_CAP),
   };
 }
 

@@ -5,6 +5,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 
 import { uploadDataUrl } from "@/features/app/media-upload";
+import { FAN_LIST_CAP } from "@/features/fans/limits";
 import { type PublishAction, postPublishing } from "@/features/publishing/client";
 import { releaseCopy } from "@/features/publishing/release";
 import type { ReferralOverview, VerificationResult } from "@/features/referrals/types";
@@ -1288,7 +1289,7 @@ export class SupabaseAccountStore implements AccountStore {
     // Every table read here is scoped to this account in the query itself, never by row-level security alone: a team
     // member's role also reads other customers' sign-ins, subscriptions, invoices and connected artists (the security,
     // billing and customer read policies), and none of that is theirs to export (GDPR Art. 15 and 20 cover one's own data).
-    const [signIns, subscription, invoices, program, requests, feeds, seen, versions] = await Promise.all([
+    const [signIns, subscription, invoices, program, requests, feeds, seen, versions, fans] = await Promise.all([
       this.signIns(),
       supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").eq("profile_id", account.id).maybeSingle(),
       supabase.from("invoices").select("id, at, amount_cents, status").eq("profile_id", account.id).order("at", { ascending: false }),
@@ -1306,6 +1307,8 @@ export class SupabaseAccountStore implements AccountStore {
         .order("show_date"),
       // Earlier versions of the page (ADR 0120), newest first, as Settings › Versionen lists them.
       supabase.from("site_versions").select("created_at, saved_at, snapshot").eq("profile_id", account.id).order("created_at", { ascending: false }).order("id", { ascending: false }),
+      // The fan list (ADR 0122): the confirmed addresses, as the Fans screen lists them.
+      this.fanList(account.id),
     ]);
     const seenShows = new Map<string, { id: string; date: string; firstSeenAt: string; atConnect: boolean }[]>();
     for (const row of seen.error ? [] : seen.data) {
@@ -1344,10 +1347,38 @@ export class SupabaseAccountStore implements AccountStore {
           seenShows: seenShows.get(`${feed.provider}:${feed.external_id}`) ?? [],
         })),
         versions: (versions.error ? [] : versions.data).map((version) => ({ keptAt: version.created_at, savedAt: version.saved_at, snapshot: version.snapshot })),
+        fanList: fans,
       },
       null,
       2,
     );
+  }
+
+  /**
+   * The account's fan list for the export (ADR 0122): every confirmed address with where and when it signed up. The
+   * creator is its controller, so it is theirs to take along; sign-ups not yet confirmed are not (the database never shows
+   * them to the owner). Read in pages, as PostgREST hands out at most 1,000 rows at a time, up to the list's cap. Scoped
+   * to this account in the query like every other table here. No table yet (the migration not applied): none.
+   */
+  private async fanList(account: string): Promise<{ email: string; source: string; locale: string; signedUpAt: string; confirmedAt: string | null }[]> {
+    const page = 1000;
+    const fans: { email: string; source: string; locale: string; signedUpAt: string; confirmedAt: string | null }[] = [];
+    for (let from = 0; from < FAN_LIST_CAP; from += page) {
+      const { data, error } = await this.client()
+        .from("fan_subscribers")
+        .select("id, email, source_block, locale, consented_at, confirmed_at")
+        .eq("profile_id", account)
+        .eq("status", "confirmed")
+        .order("confirmed_at")
+        .order("id")
+        .range(from, from + page - 1);
+      if (error) return fans;
+      for (const row of data) {
+        if (row.email !== null) fans.push({ email: row.email, source: row.source_block, locale: row.locale, signedUpAt: row.consented_at, confirmedAt: row.confirmed_at });
+      }
+      if (data.length < page) break;
+    }
+    return fans;
   }
 
   async deleteAccount(): Promise<Result> {

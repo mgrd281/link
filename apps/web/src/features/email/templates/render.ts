@@ -67,8 +67,10 @@ export type EmailBlock =
   | { kind: "list"; items: readonly string[] }
   /** Words the customer agreed to, repeated verbatim. */
   | { kind: "quote"; text: string }
-  /** A link that looks like a button (the only links in our e-mails). */
+  /** A link that looks like a button (the main action of an e-mail). */
   | { kind: "button"; label: string; href: string }
+  /** A quiet line with a link at its end (an unsubscribe link): small text, the link in bold. */
+  | { kind: "link"; text: string; label: string; href: string }
   /** A highlighted note (test mode). */
   | { kind: "note"; text: string }
   /** One of our legal texts (features/legal/texts.ts), in full. */
@@ -88,6 +90,7 @@ const STYLE = {
   small: `margin:0 0 ${px(tokens.spacing[2])};font-size:${px(tokens.text.small.fontSize)};line-height:${String(tokens.text.small.lineHeight)};color:${color.gray["600"]}`,
   quote: `margin:0 0 ${px(tokens.spacing[3])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[4])};border:${px(tokens.borderWidth.hairline)} solid ${color.gray["200"]};border-radius:${px(tokens.radius.md)};font-size:${px(tokens.text.body.fontSize)};line-height:${String(tokens.text.body.lineHeight)}`,
   note: `margin:0 0 ${px(tokens.spacing[4])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[4])};background:${color.teal["50"]};border-radius:${px(tokens.radius.md)};font-weight:${String(tokens.font.weight.semibold)}`,
+  link: `color:${color.teal["700"]};font-weight:${String(tokens.font.weight.semibold)};text-decoration:none`,
   button: `display:inline-block;margin:${px(tokens.spacing[2])} 0 ${px(tokens.spacing[4])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[5])};background:${color.teal["700"]};color:${color.white};border-radius:${px(tokens.radius.full)};font-weight:${String(tokens.font.weight.semibold)};text-decoration:none`,
   footer: `margin:${px(tokens.spacing[8])} 0 0;padding-top:${px(tokens.spacing[4])};border-top:${px(tokens.borderWidth.hairline)} solid ${color.gray["200"]};font-size:${px(tokens.text.small.fontSize)};color:${color.gray["600"]}`,
 } as const;
@@ -142,6 +145,8 @@ function blockText(block: EmailBlock): string[] {
       return [`„${block.text}“`, ""];
     case "button":
       return [`${block.label}: ${block.href}`, ""];
+    case "link":
+      return [`${block.text} ${block.label}: ${block.href}`, ""];
     case "legal":
       return legalText(block.doc);
   }
@@ -163,6 +168,8 @@ function blockHtml(block: EmailBlock): string {
       return `<blockquote style="${STYLE.quote}">${escape(block.text)}</blockquote>`;
     case "button":
       return `<p style="${STYLE.text}"><a href="${escape(block.href)}" style="${STYLE.button}">${escape(block.label)}</a></p>`;
+    case "link":
+      return `<p style="${STYLE.small}">${escape(block.text)} <a href="${escape(block.href)}" style="${STYLE.link}">${escape(block.label)}</a></p>`;
     case "legal":
       return legalHtml(block.doc);
   }
@@ -179,7 +186,17 @@ export function greeting(t: EmailT, name: string | null | undefined): string {
 }
 
 /** Text and HTML of one e-mail from its blocks (the test-mode note first when set). */
-export function renderEmail(input: { to: string; subject: string; locale: EmailLocale; tag: EmailTag; blocks: readonly EmailBlock[]; t: EmailT; testMode?: boolean }): EmailMessage {
+export function renderEmail(input: {
+  to: string;
+  subject: string;
+  locale: EmailLocale;
+  tag: EmailTag;
+  blocks: readonly EmailBlock[];
+  t: EmailT;
+  testMode?: boolean;
+  /** The sender's display name (`EmailMessage.fromName`); cleaned by `senderName`. */
+  fromName?: string;
+}): EmailMessage {
   const { signature, footer } = closing(input.t);
   const blocks: EmailBlock[] = [...(input.testMode ? [{ kind: "note", text: input.t("email.common.testMode") } as const] : []), ...input.blocks];
   const text = [...blocks.flatMap(blockText), signature, "", "--", footer].join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -197,5 +214,23 @@ export function renderEmail(input: { to: string; subject: string; locale: EmailL
     "</body>",
     "</html>",
   ].join("\n");
-  return { to: input.to, subject: input.subject, text: `${text}\n`, html, locale: input.locale, tag: input.tag };
+  const fromName = input.fromName === undefined ? "" : senderName(input.fromName);
+  return { to: input.to, subject: input.subject, text: `${text}\n`, html, locale: input.locale, tag: input.tag, ...(fromName ? { fromName } : {}) };
+}
+
+/**
+ * A display name a mail header can carry: no line breaks or other control characters, none of the characters that
+ * end a name in a header (quotes, angle brackets, a backslash), spaces collapsed, at most 64 characters.
+ */
+export function senderName(name: string): string {
+  const unsafe = (char: string) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code < 0x20 || code === 0x7f || char === '"' || char === "<" || char === ">" || char === "\\";
+  };
+  return Array.from(name, (char) => (unsafe(char) ? " " : char))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 64)
+    .trim();
 }

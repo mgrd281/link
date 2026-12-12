@@ -260,8 +260,12 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   `/api/collect`, ADR 0081, skill `linkyo-analytics`), and while the switch is off or the database
   has no statistics they keep the honest "kommt bald" state. Never invent numbers, dates or cities;
   never say "saved" when nothing was saved.
-- Real accounts have no newsletter backend: the Add sheet does not offer it, public pages drop it, and
-  the editor marks existing newsletter blocks "Noch nicht sichtbar".
+- The sign-up block (`newsletter`) reaches visitors only where it can take sign-ups (ADR 0122): always in the demo (a
+  sample that sends nothing), and on real accounts once the fan list is on (`GET /api/fans/status`,
+  `useFanListAvailable` in `features/app/fans/availability.ts`) and the legal notice is complete. Until then the Add
+  sheet and ⌘K do not offer it, public pages drop it, and the editor's row says why (`signUpsState`: "Noch nicht
+  sichtbar" while the list is off, `newsletterLegal` while only the legal notice is missing). Never read
+  `accountStore.demo` alone for it.
 
 ## Toasts
 
@@ -337,7 +341,8 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - Page list (`editor-screen.tsx`): an events row carries `app.shows.showsPast` ("1 show over") or `showsAllPast`
   right after "Hidden"; a header that `blocksShownNow` leaves out carries `headerShowsPast` on a line of its own,
   outlined (a header with a section action never does). `EditorScreen` reads `now` once per render and computes
-  `headersOffPage` once (newsletters dropped first on real accounts, as `filterPublic` does). The row's summary is
+  `headersOffPage` once (sign-up blocks dropped first while they do not reach visitors, `useSignUpsShown`, as
+  `filterPublic` does). The row's summary is
   `blockSummary(block, label, now)`: the cities of upcoming shows, all of them once none is upcoming. A mark
   (`ShowsMark`) is never cut: where even a line of its own is too narrow (German "Alle Shows vorbei" at 320 px) its
   words wrap inside it; only the summary truncates (`past-events-app.spec.ts` case 7).
@@ -444,6 +449,28 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
   a date visitors would not see (a hidden one, a gone feed, a feed older than 14 days).
 - **Black and grey:** the panel uses the semantic classes under `data-console` like every sheet; `console-theme-app`
   and `icons-rtl-app` check its colours, its arrows and the rows' direction in Arabic.
+
+## The fan list (`/app/fans`, ADR 0122)
+
+- **Its own route** (`app/[locale]/app/(shell)/fans/page.tsx`, `features/app/fans/fans-screen.tsx`): pushed over the tab
+  it was opened from (`ROUTES`: `parent: "origin"`, `section: "page"`). The ways in are `FansLink` (Stats, every
+  state), the sign-up block's form (`SignUpNote`: "Fan-Liste öffnen") and ⌘K (`go-fans`); each shows only while the
+  list is available. Nothing of it is on `/app`'s first load: `availability.ts`, `sign-up-state.ts`, `fans-link.tsx`
+  and `sign-up-note.tsx` are imported only by lazy sheets, the palette and other routes. Keep it that way.
+- **The screen:** three `KpiTile`s (confirmed of the cap, waiting with the 7 days, left in the last 30 days), the double
+  opt-in in two sentences, the confirmed list (address in `<bdi>`, date, the block's title or "Block entfernt"), 50 at
+  a time, delete behind a dialog with a toast, "Als CSV exportieren" (`fansCsv` in `features/fans/list.ts`: every
+  cell quoted, a leading `'` before `=`, `+`, `-`, `@`, tab or CR; the screen adds a BOM), and an empty state with
+  "Anmelde-Block hinzufügen". Data: `GET /api/fans` and `DELETE /api/fans?id=` as the creator (RLS).
+- **Demo:** six samples on `example.com` (`features/app/fans/sample.ts`) under a "Beispieldaten" notice; export and
+  delete work in memory. Never store or show a real-looking address there.
+- **The block's form** (`block-form.tsx`): title, a short promise (`description`, 200), the button's words
+  (`button`, 30) and `SignUpNote` (what happens to the addresses, by state).
+- **Plan screen** (`settings/plan-screen.tsx`, `IncludesGroup`): Free lists the fan list (`includes.fans`, the cap
+  in Latin digits) only while real creator pages take sign-ups; the demo never (its forms are samples, as the
+  website's pricing says "planned" there). The list is on every plan (ADR 0122, decision 9).
+- **Tests:** `e2e/fans-app.spec.ts` (demo, desktop and mobile, de and ar, axe light and dark) and
+  `e2e/fans-real.spec.ts` (`@real`, desktop). Words are `app.fans.*`, `app.fields.signUp.*` and `app.fields.newsletter*`.
 
 ## A new block type: the silent places
 

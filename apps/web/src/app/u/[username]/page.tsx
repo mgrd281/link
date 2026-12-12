@@ -6,10 +6,11 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
+import { FanPrivacy } from "@/features/creator/fan-privacy";
 import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { PausedPage } from "@/features/creator/paused-page";
-import { cardPage, indexable, loadPublicPage, searchTexts } from "@/features/creator/public-page";
+import { cardPage, indexable, loadPublicPage, searchTexts, signUpBlocks } from "@/features/creator/public-page";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
@@ -116,6 +117,10 @@ export default async function CreatorRoute({ params }: Props) {
   });
   // "Media kit for brands" in the footer while the kit is public (ADR 0095): server HTML, no script.
   const kit = await kitFooterLink({ page, base: `/${name}`, locale });
+  // The fan list takes sign-ups here (ADR 0122): sign-up blocks are only left on the page while it is switched on and
+  // the legal notice is complete (loadPublicPage). Their forms then post for real and name the page's own notice.
+  const fanName = page.profile.displayName.trim() || name;
+  const fans = signUpBlocks(page).length > 0 ? { page: name, name: fanName, privacy: "#fan-privacy" } : null;
   return (
     <>
       <style>{rootBackground(page.profile, theme)}</style>
@@ -131,6 +136,7 @@ export default async function CreatorRoute({ params }: Props) {
         // The media kit, the imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with
         // this page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
         footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit })}
+        fans={fans}
       />
       {/* On computers, a QR code of this page (ADR 0101): drawn here on the server with no script, beside the page where
           there is room, else at its end. It stays right after the renderer; the imprint stays the page's last part.
@@ -144,7 +150,13 @@ export default async function CreatorRoute({ params }: Props) {
           fit={desktopQrFit(theme.layout, { photo: hasImage(page.profile.hero ?? page.profile.avatar), project: false })}
         />
       ) : null}
-      <CreatorLegal legal={legal} theme={theme} locale={locale} />
+      <CreatorLegal
+        legal={legal}
+        theme={theme}
+        locale={locale}
+        // The fan list's own notice (ADR 0122), where the sign-up form's privacy link leads, right above the imprint.
+        before={fans ? <FanPrivacy name={fanName} theme={theme} locale={locale} privacyHref={`${site}/${locale}/datenschutz#fan-list`} /> : null}
+      />
     </>
   );
 }

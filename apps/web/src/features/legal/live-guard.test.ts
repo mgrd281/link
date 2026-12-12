@@ -108,7 +108,7 @@ describe("launch gate (LAUNCH=1)", () => {
 
   it("checks the tour dates section too, whether or not the Ticketmaster key is set (ADR 0104)", () => {
     const [, privacy, terms] = legalDocs();
-    expect(privacy).toEqual(datenschutz({ statistics: true, publishing: true, tourDates: true }));
+    expect(privacy).toEqual(datenschutz({ statistics: true, publishing: true, tourDates: true, fans: true }));
     expect(privacy?.some((block) => block.kind === "h2" && block.id === "ticketmaster")).toBe(true);
     expect(JSON.stringify(privacy)).toContain("spätestens zwei Tage nach dem Termin");
     expect(JSON.stringify(terms)).toContain("soweit gesetzlich zulässig");
@@ -116,6 +116,13 @@ describe("launch gate (LAUNCH=1)", () => {
     expect(reviewMarkers(legalDocs())).toContain(REVIEW.provider);
     expect(launchMarkers()).toContain(REVIEW.provider);
     expect(() => assertLiveReady({ payments: undefined, legalReady: true, reviewed: "1", emailTransport: undefined, launch: "1", markers: [REVIEW.provider] })).toThrow(launchMessage);
+  });
+
+  it("checks the fan list's section and the AGB's annex on processing too, whether or not the fan list runs (ADR 0122)", () => {
+    const [, privacy, terms] = legalDocs();
+    expect(privacy?.some((block) => block.kind === "h2" && block.id === "fan-list")).toBe(true);
+    expect(terms?.some((block) => block.kind === "h2" && block.id === "avv")).toBe(true);
+    expect(JSON.stringify(privacy)).toContain("Linkyo führt die Liste in seinem Auftrag");
   });
 
   it("finds every bracketed text in headings, paragraphs, lists and lines, once each", () => {

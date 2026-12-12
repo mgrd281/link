@@ -1,15 +1,16 @@
 "use client";
 
 import { CommandPalette, icons, Kbd, type PaletteCommand } from "@linkyo/ui";
-import { ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FileUser, FolderKanban, Gift, History, House, Keyboard, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
+import { ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FileUser, FolderKanban, Gift, HeartHandshake, History, House, Keyboard, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
-import { accountStore } from "@/features/account/store";
 import { blockIcon } from "@/features/directions/editor/ui";
 import { useRouter } from "@/i18n/navigation";
 
 import { addMenu, entryKey, searchText, type AddEntry } from "./add-search";
+import { useFanListAvailable } from "./fans/availability";
+import { FANS_HREF } from "./fans/href";
 import { shortcutKeys, SHORTCUTS, useApplePlatform, type ShortcutId } from "./keys";
 import { isPortfolioKind, type CreatorKind } from "./kinds";
 import { helpLink, INVITE_HREF, MEDIA_KIT_HREF, SETTINGS_HREF, SETTINGS_PANES, TAB_HREF, WORK_HREF, type SettingsPane } from "./routes";
@@ -82,6 +83,8 @@ export function DashboardPalette({
   const router = useRouter();
   const { doc, site, edit, label } = useSite();
   const fine = useFinePointer();
+  // The fan list (ADR 0122): its screen and the sign-up block once creator pages take sign-ups (the demo always).
+  const fans = useFanListAvailable() === true;
   useReturnFocus(open);
 
   const commands = useMemo<PaletteCommand[]>(() => {
@@ -96,6 +99,7 @@ export function DashboardPalette({
       ...(work ? [place("go-work", tApp("nav.work"), WORK_HREF, FolderKanban)] : []),
       place("go-design", tApp("nav.design"), TAB_HREF.design, Palette, [t("words.design")]),
       place("go-analytics", tApp("nav.analytics"), TAB_HREF.analytics, ChartNoAxesColumn, [t("words.analytics")]),
+      ...(fans ? [place("go-fans", tApp("nav.fans"), FANS_HREF, HeartHandshake, [t("words.fans")])] : []),
       place("go-media-kit", tApp("nav.mediaKit"), MEDIA_KIT_HREF, FileUser, [t("words.mediaKit")]),
       place("go-invite", tApp("nav.invite"), INVITE_HREF, Gift),
       place("go-settings", tApp("nav.settings"), SETTINGS_HREF, Settings),
@@ -104,7 +108,7 @@ export function DashboardPalette({
     ];
 
     const adding = t("groups.add");
-    for (const group of addMenu(site.kind, accountStore.demo)) {
+    for (const group of addMenu(site.kind, fans)) {
       for (const entry of group.entries) {
         const key = entryKey(entry);
         const name = entry.type ? tTypes(entry.type) : tAdd(`presets.${entry.preset}`);
@@ -132,7 +136,7 @@ export function DashboardPalette({
     // Touch-only devices have no keyboard to press them with: no list there.
     if (fine) list.push({ id: "shortcuts", label: t("shortcuts"), group: help, icon: Keyboard, hint: "?", onSelect: onShortcuts });
     return list;
-  }, [doc.blocks, edit, fine, label, locale, onAdd, onShortcuts, router, site.kind, t, tAdd, tApp, tTypes]);
+  }, [doc.blocks, edit, fans, fine, label, locale, onAdd, onShortcuts, router, site.kind, t, tAdd, tApp, tTypes]);
 
   return (
     <CommandPalette

@@ -9,7 +9,6 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Fragment, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import { accountStore } from "@/features/account/store";
 import { useAiQuota } from "@/features/ai/quota";
 import { post } from "@/features/app-mode/bridge";
 import { SortableBlocks, blockIcon, useSortableRow } from "@/features/directions/editor/ui";
@@ -36,6 +35,7 @@ import { releaseBadge } from "./release-badge";
 import { NAV_ANCHORS } from "./routes";
 import { Screen, UndoRedo, useShellChrome } from "./screen";
 import { ProfileAvatar } from "./shell";
+import { useSignUpsShown, type SignUpsState } from "./fans/sign-up-state";
 import { headersOffPage, showsState } from "./shows";
 import { useSite } from "./site-context";
 import { useFlip } from "./use-flip";
@@ -126,9 +126,11 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
   const hasProjects = doc.blocks.some((block) => block.type === "project");
   // Past events leave the page by themselves (ADR 0097). Read at every render, so a show that ends while the list is
   // open is marked on the next change or reload. Section titles visitors do not get right now (everything under them
-  // has ended): a real account's page leaves newsletters out first, as the public page does, so the mark matches it.
+  // has ended): a real account's page leaves sign-up blocks out first unless they take sign-ups (the fan list on and
+  // the legal notice complete, ADR 0122), as the public page does, so the mark matches it.
   const now = new Date();
-  const offPage = headersOffPage(doc.blocks, now, { dropNewsletters: !accountStore.demo });
+  const signUps = useSignUpsShown();
+  const offPage = headersOffPage(doc.blocks, now, { dropNewsletters: signUps !== "shown" });
   // "Suggest an order": the kind's order of sections, one step that one Undo takes back.
   const suggest = () => {
     const blocks = suggestBlockOrder(doc.blocks, site.kind as CreatorKind | undefined);
@@ -324,6 +326,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
                   capped={place > FEATURED_PROJECTS}
                   now={now}
                   offPage={offPage.has(block.id)}
+                  signUps={signUps}
                   onMove={(delta) => moveBy(block.id, delta)}
                 />
               );
@@ -464,6 +467,7 @@ function BlockRow({
   capped = false,
   now,
   offPage,
+  signUps,
   onMove,
 }: {
   block: Block;
@@ -488,6 +492,8 @@ function BlockRow({
   now: Date;
   /** A section title visitors do not get right now: every show under it has ended. */
   offPage: boolean;
+  /** Whether sign-up blocks reach visitors (ADR 0122): else the row says why not. */
+  signUps: SignUpsState;
   onMove: (delta: number) => void;
 }) {
   const t = useTranslations("app.editor");
@@ -718,8 +724,8 @@ function BlockRow({
           {!block.visible ? <Badge size="sm">{t("hidden")}</Badge> : null}
           {/* Shows whose day is over everywhere are not on the page (ADR 0097); they stay saved here. */}
           {shows ? <ShowsMark>{shows.all ? tShows("showsAllPast") : tShows("showsPast", { count: shows.ended })}</ShowsMark> : null}
-          {/* Real accounts have no e-mail list yet: public pages leave the block out (D-07). */}
-          {block.type === "newsletter" && !accountStore.demo ? <Badge size="sm">{t("newsletterHidden")}</Badge> : null}
+          {/* A sign-up block visitors do not get (ADR 0122): the fan list is not on yet, or the legal notice is missing. */}
+          {block.type === "newsletter" && signUps !== "shown" ? <Badge size="sm">{t(signUps === "legal" ? "newsletterLegal" : "newsletterHidden")}</Badge> : null}
           {feedMark ? (
             <Badge size="sm" tone={feedMark.problem ? "warning" : "neutral"}>
               {feedMark.problem ? null : <Icon icon={icons.refresh} size="sm" />}

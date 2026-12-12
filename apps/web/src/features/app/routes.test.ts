@@ -58,6 +58,16 @@ describe("dashboard routes", () => {
     for (const path of ["/app", "/app/invite", "/app/analytics"]) expect(isGrownPath(path), path).toBe(false);
   });
 
+  it("pushes the fan list over the tab it came from, under the Page place (ADR 0122)", () => {
+    expect(routeInfo("/app/fans")).toEqual({ title: "nav.fans", tab: null, parent: "origin", section: "page" });
+    expect(routeInfo("/app/fans/")).toEqual(routeInfo("/app/fans"));
+    expect(markedTab("/app/fans")).toBeNull();
+    expect(isReturnPath("/app/fans")).toBe(true);
+    // Page has no section panel, so no part of another screen is listed beside the list.
+    expect(hasSectionPanel("page", true)).toBe(false);
+    for (const locale of [de, en, ar]) expect(locale.app.nav.fans.length).toBeGreaterThan(0);
+  });
+
   it("pushes the Visibility pane over Settings, titled by its own message", () => {
     expect(routeInfo("/app/settings/visibility")).toEqual({ title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" });
     expect(markedTab("/app/settings/visibility")).toBeNull();

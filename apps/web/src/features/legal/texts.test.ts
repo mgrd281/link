@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import { feedShowSchema } from "@linkyo/blocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +16,25 @@ import { agb, ALLOWED_PLACEHOLDERS, datenschutz, impressum, LEGAL_TEXT_LOCALES, 
 /** Tour dates' switch (ADR 0104), set per test: `eventFeedsEnabled()` reads the key and real accounts. */
 const feeds = vi.hoisted(() => ({ on: false }));
 vi.mock("@/features/event-feeds/server/config", () => ({ eventFeedsEnabled: () => feeds.on }));
+/** The fan list's switch (ADR 0122), set per test: `fanListEnabled()` reads LINKYO_FANS, the mail transport and real accounts. */
+const fans = vi.hoisted(() => ({ on: false }));
+vi.mock("@/features/fans/server/config", () => ({ fanListEnabled: () => fans.on }));
+
+/** The columns of public.fan_subscribers, from the newest migration that creates the table (file name order). */
+function fanColumns(): string[] {
+  const dir = path.resolve(import.meta.dirname, "../../../../../supabase/migrations");
+  const sql = readdirSync(dir)
+    .filter((file) => file.endsWith(".sql"))
+    .sort()
+    .map((file) => readFileSync(path.join(dir, file), "utf8"))
+    .filter((text) => /^create table public\.fan_subscribers \(/m.test(text))
+    .at(-1);
+  const body = sql?.split(/^create table public\.fan_subscribers \(\n/m)[1]?.split(/^\);/m)[0] ?? "";
+  return body
+    .split("\n")
+    .map((line) => /^ {2}([a-z_]+) (?:uuid|text|timestamptz|integer|boolean)\b/.exec(line)?.[1])
+    .filter((column): column is string => column !== undefined);
+}
 
 /** Anlage 2 zu Art. 246a § 1 Abs. 2 Satz 1 Nr. 1 EGBGB, as quoted in the legal report (r3 §4.5). */
 const MUSTER_VERBATIM = [
@@ -165,24 +187,29 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     feeds.on = false;
+    fans.on = false;
   });
 
-  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled()", () => {
+  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled(), the fan list with fanListEnabled()", () => {
     vi.stubEnv("LINKYO_ANALYTICS", undefined);
-    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false });
+    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false, fans: false });
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false, fans: false });
     feeds.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: false });
+    fans.on = true;
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true });
   });
 
   it("render the Datenschutz and the AGB as before: no options is every switch off", () => {
-    expect(datenschutz({ statistics: false, publishing: false, tourDates: false })).toEqual(datenschutz());
-    expect(agb({ publishing: false, tourDates: false })).toEqual(agb());
+    expect(datenschutz({ statistics: false, publishing: false, tourDates: false, fans: false })).toEqual(datenschutz());
+    expect(agb({ publishing: false, tourDates: false, fans: false })).toEqual(agb());
     vi.stubEnv("LINKYO_ANALYTICS", "on");
     expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled }));
     feeds.on = true;
     expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled, tourDates: true }));
+    fans.on = true;
+    expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, fans: true }));
   });
 
   it("name the published copy, its retention and when visitors see a proposal only while manual publishing ships (ADR 0098)", () => {
@@ -319,10 +346,111 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     expect(agb(legalOptions())).toEqual(agb({ publishing: manualPublishingEnabled }));
   });
 
+  it("name every stored part of a fan's sign-up in the fan list's Datenschutz (ADR 0122)", () => {
+    // Each column of public.fan_subscribers, as the notice names it. Not named: the row's own key, the creator's account
+    // (the section says whose list it is) and the status (pending, confirmed, unsubscribed: what the section describes).
+    const words: Record<string, string> = {
+      email: "Ihre E-Mail-Adresse",
+      source_block: "über welches Formular der Seite Sie sich eingetragen haben",
+      locale: "die Sprache der Seite",
+      consent_version: "welche Fassung des Einwilligungstexts Sie gesehen haben (Versionsangabe",
+      consent_hash: "und Prüfwert)",
+      consented_at: "den Zeitpunkt der Anmeldung",
+      created_at: "den Zeitpunkt der Anmeldung",
+      mailed_at: "des Versands der Bestätigungs-E-Mail",
+      confirmed_at: "und der Bestätigung",
+      confirm_hash: "Für die Links in den E-Mails speichern wir nur Prüfwerte, nie die Links selbst.",
+      unsubscribe_hash: "Für die Links in den E-Mails speichern wir nur Prüfwerte, nie die Links selbst.",
+      confirm_until: "sobald der Link nach 7 Tagen abgelaufen ist",
+      unsubscribed_at: "nur die Angabe, dass sich jemand abgemeldet hat, bleibt ohne Adresse 30 Tage",
+    };
+    const unnamed = ["id", "profile_id", "status"];
+    const columns = fanColumns();
+    expect(columns).toContain("email");
+    expect(columns.filter((column) => !unnamed.includes(column)).sort()).toEqual(Object.keys(words).sort());
+    const on = textOf(datenschutz({ fans: true }));
+    for (const [column, needle] of Object.entries(words)) expect(on, column).toContain(needle);
+  });
+
+  it("describe the fan list in the Datenschutz only while it runs, with its anchor, legal basis and retention (ADR 0122)", () => {
+    const anchor = (doc: LegalDoc) => doc.findIndex((block) => block.kind === "h2" && block.id === "fan-list");
+    const retention =
+      "Fan-Listen: unbestätigte Anmeldungen bis zum Ablauf des Bestätigungslinks nach 7 Tagen; bestätigte Adressen, bis der Fan sich abmeldet, der Creator sie löscht oder sein Konto löscht; nach einer Abmeldung die Angabe ohne Adresse 30 Tage.";
+    for (const options of [{}, { statistics: true, publishing: true, tourDates: true }, { fans: false }]) {
+      const off = datenschutz(options);
+      expect(anchor(off), JSON.stringify(options)).toBe(-1);
+      expect(textOf(off)).not.toContain("Fan-Liste");
+    }
+    const doc = datenschutz({ fans: true });
+    const on = textOf(doc);
+    expect(doc[anchor(doc)]).toEqual({ kind: "h2", text: "Fan-Listen auf Creator-Seiten", id: "fan-list" });
+    for (const needle of [
+      "Verantwortlich für eine Fan-Liste ist der Creator",
+      `Linkyo führt die Liste in seinem Auftrag und nach seinen Weisungen (Art. 28 DSGVO). ${REVIEW.check}`,
+      "Ihre IP-Adresse verarbeiten wir nur kurz im Arbeitsspeicher des Servers",
+      "Das Formular setzt kein Cookie, speichert nichts auf Ihrem Gerät und lädt nichts von Dritten.",
+      "E-Mail-Dienstleister mit Sitz in der EU",
+      "(Double-Opt-in)",
+      "Erst wenn Sie ihn öffnen und bestätigen, steht Ihre Adresse in der Fan-Liste, und erst dann sieht der Creator sie.",
+      "Melden Sie sich ab, löschen wir Ihre Adresse sofort",
+      "mit seinem Konto löschen wir seine ganze Liste",
+      "Ihre Adresse geben wir nicht an den KI-Anbieter und nicht in die Zählung der Besuche.",
+      "Unser Team sieht nur die Zahl der Adressen einer Liste, nie die Adressen.",
+      "Art. 6 Abs. 1 lit. a DSGVO",
+      "Art. 7 Abs. 3 DSGVO",
+      retention,
+    ]) {
+      expect(on, needle).toContain(needle);
+    }
+    // Five paragraphs and a heading, one retention line; nothing else changes.
+    expect(doc.length).toBe(datenschutz().length + 6);
+    // After the creator pages and the tour dates, before the AI; its retention line last before "Alles Übrige".
+    const full = datenschutz({ statistics: true, publishing: true, tourDates: true, fans: true });
+    const heading = (text: string) => full.findIndex((block) => block.kind === "h2" && (block.id === text || block.text === text));
+    expect(heading("ticketmaster")).toBeLessThan(heading("fan-list"));
+    expect(heading("fan-list")).toBeLessThan(heading("KI-Funktionen"));
+    expect(full[heading("fan-list") + 6]).toEqual({ kind: "h2", text: "KI-Funktionen" });
+    const list = full.find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
+    const items = list?.kind === "list" ? list.items : [];
+    expect(items.at(-2)).toBe(retention);
+    expect(items.at(-3)).toMatch(/^Tourdaten von Ticketmaster/);
+    for (const bracket of textOf(full).match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
+  });
+
+  it("keep the AGB's annex on processing for the fan list in every build, last, marked for the lawyer (ADR 0122)", () => {
+    for (const options of [undefined, {}, { fans: false }, { fans: true }, { statistics: true, publishing: true, tourDates: true, fans: true }]) {
+      const doc = agb(options);
+      const at = doc.findIndex((block) => block.kind === "h2" && block.id === "avv");
+      expect(at, JSON.stringify(options)).toBeGreaterThan(-1);
+      expect(doc[at]).toEqual({ kind: "h2", text: "Anlage: Auftragsverarbeitung für die Fan-Liste (Art. 28 DSGVO)", id: "avv" });
+      // After § 10, and the AGB's last part.
+      expect(doc.findIndex((block) => block.kind === "h2" && block.text === "§ 10 Schlussbestimmungen")).toBeLessThan(at);
+      expect(doc.slice(at + 1).some((block) => block.kind === "h2")).toBe(false);
+      const annex = textOf(doc.slice(at));
+      for (const needle of [
+        "Für die Fan-Liste sind Sie Verantwortlicher im Sinne der DSGVO, wir verarbeiten die Daten Ihrer Fans in Ihrem Auftrag.",
+        REVIEW.check,
+        REVIEW.transfer,
+        "Gegenstand und Dauer",
+        "Weisungen",
+        "Unterauftragsverarbeiter",
+        "nicht an den KI-Anbieter",
+        "Unbestätigte Anmeldungen löschen wir nach 7 Tagen, Adressen nach einer Abmeldung sofort, die ganze Liste mit Ihrem Konto.",
+      ]) {
+        expect(annex, needle).toContain(needle);
+      }
+    }
+    // The switch never changes the contract terms.
+    expect(agb({ fans: true })).toEqual(agb());
+    fans.on = true;
+    expect(agb(legalOptions())).toEqual(agb({ publishing: manualPublishingEnabled }));
+  });
+
   it("give the contract e-mails the AGB the site shows with the same options (§ 312f BGB)", () => {
     const t = emailTranslator("de", de);
     feeds.on = true;
-    for (const options of [{}, { statistics: true }, { publishing: true }, { tourDates: true }, legalOptions()]) {
+    fans.on = true;
+    for (const options of [{}, { statistics: true }, { publishing: true }, { tourDates: true }, { fans: true }, legalOptions()]) {
       const blocks = contractTexts(t, "de", SITE, options);
       expect(blocks.filter((block) => block.kind === "legal").at(-1)).toEqual({ kind: "legal", doc: agb(options) });
     }

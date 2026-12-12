@@ -153,16 +153,57 @@ function tourdaten(): LegalBlock[] {
 }
 
 /**
+ * The fan list (ADR 0122), as the code does it: the sign-up form on creator pages, the double opt-in mail, what is kept
+ * and for how long. The creator is the controller, Linkyo the processor (the AGB's annex, #avv); this section says what
+ * Linkyo does for them, so a visitor can read it before signing up (the creator page links here). Part of the privacy
+ * statement only while the fan list runs (`fanListEnabled()`). Facts to keep in step with features/fans (limits.ts:
+ * FAN_CONFIRM_DAYS, FAN_UNSUBSCRIBED_DAYS; server/subscribe.ts) and 20261212110000_fan_list.sql (the fan_subscribers
+ * columns; fans_sweep deletes expired sign-ups and, 30 days after a fan left, the row without an address).
+ */
+function fanListe(): LegalBlock[] {
+  return [
+    h2("Fan-Listen auf Creator-Seiten", "fan-list"),
+    p(
+      "Creator können auf ihrer Seite ein Formular zeigen, über das Besucher ihre E-Mail-Adresse in die Fan-Liste des Creators eintragen, um Neuigkeiten des Creators per E-Mail zu bekommen. " +
+        "Verantwortlich für eine Fan-Liste ist der Creator; sein Name steht am Formular, seine Angaben stehen im Impressum seiner Seite. " +
+        `Linkyo führt die Liste in seinem Auftrag und nach seinen Weisungen (Art. 28 DSGVO). ${REVIEW.check}`,
+    ),
+    p(
+      "Tragen Sie sich ein, speichern wir Ihre E-Mail-Adresse, den Zeitpunkt der Anmeldung, des Versands der Bestätigungs-E-Mail und der Bestätigung, über welches Formular der Seite Sie sich eingetragen haben, die Sprache der Seite " +
+        "und welche Fassung des Einwilligungstexts Sie gesehen haben (Versionsangabe und Prüfwert). Für die Links in den E-Mails speichern wir nur Prüfwerte, nie die Links selbst. " +
+        "Ihre IP-Adresse verarbeiten wir nur kurz im Arbeitsspeicher des Servers, um Missbrauch zu begrenzen, als Prüfwert für höchstens eine Stunde; gespeichert wird sie nicht. " +
+        "Das Formular setzt kein Cookie, speichert nichts auf Ihrem Gerät und lädt nichts von Dritten.",
+    ),
+    p(
+      "Danach schicken wir Ihnen über unseren E-Mail-Dienstleister mit Sitz in der EU eine E-Mail mit einem Bestätigungslink (Double-Opt-in). " +
+        "Erst wenn Sie ihn öffnen und bestätigen, steht Ihre Adresse in der Fan-Liste, und erst dann sieht der Creator sie. " +
+        "Bestätigen Sie nicht, löschen wir die Adresse, sobald der Link nach 7 Tagen abgelaufen ist.",
+    ),
+    p(
+      "Jede E-Mail und die Bestätigungsseite tragen einen Link zum Abmelden, der ohne Anmeldung wirkt. Melden Sie sich ab, löschen wir Ihre Adresse sofort; " +
+        "nur die Angabe, dass sich jemand abgemeldet hat, bleibt ohne Adresse 30 Tage, damit der Creator die Zahl sieht. " +
+        "Der Creator kann einzelne Adressen jederzeit löschen; mit seinem Konto löschen wir seine ganze Liste.",
+    ),
+    p(
+      "Ihre Adresse geben wir nicht an den KI-Anbieter und nicht in die Zählung der Besuche. Unser Team sieht nur die Zahl der Adressen einer Liste, nie die Adressen. " +
+        `Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die Sie jederzeit mit Wirkung für die Zukunft widerrufen können (Art. 7 Abs. 3 DSGVO). ${REVIEW.check}`,
+    ),
+  ];
+}
+
+/**
  * Datenschutzerklärung (Art. 13 DSGVO), including creator pages, the AI provider and the paid service.
  * `statistics`: the cookie-free counting of creator-page visits runs (the server switch), so the text
  * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
  * the text names the published copy it keeps, and for how long. `tourDates`: tour dates from Ticketmaster
- * run, so the text describes them (#ticketmaster, after the creator pages) and how long they are kept.
+ * run, so the text describes them (#ticketmaster, after the creator pages) and how long they are kept. `fans`: the fan
+ * list runs, so the text describes it (#fan-list, after the tour dates) and how long sign-ups are kept.
  */
 export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
   const publishing = options.publishing === true;
   const tourDates = options.tourDates === true;
+  const fans = options.fans === true;
   return [
     h2("Verantwortlicher"),
     lines(COMPANY.name, COMPANY.address, `E-Mail: ${COMPANY.email}`),
@@ -211,6 +252,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
     p("Rechtswidrige Inhalte auf einer Creator-Seite können Sie uns über den im Impressum beschriebenen Weg melden."),
     ...(counting ? statistik() : []),
     ...(tourDates ? tourdaten() : []),
+    ...(fans ? fanListe() : []),
 
     h2("KI-Funktionen"),
     p(
@@ -257,6 +299,11 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
             "Tourdaten von Ticketmaster: kommende Termine und wann wir sie zuerst abgerufen haben bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage.",
           ]
         : []),
+      ...(fans
+        ? [
+            "Fan-Listen: unbestätigte Anmeldungen bis zum Ablauf des Bestätigungslinks nach 7 Tagen; bestätigte Adressen, bis der Fan sich abmeldet, der Creator sie löscht oder sein Konto löscht; nach einer Abmeldung die Angabe ohne Adresse 30 Tage.",
+          ]
+        : []),
       "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),
 
@@ -271,7 +318,8 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
 }
 
 /**
- * Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. `publishing`: manual publishing ships,
+ * Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output, and the annex on processing for the fan
+ * list (#avv, in every build). `publishing`: manual publishing ships,
  * so the "Übernahme" says that visitors see an applied proposal only once it is published. § 3's paragraph on dates
  * from connected services (ADR 0104) stands in every build, whatever `tourDates` says: contract terms are mailed with
  * every order and must not change for existing customers the day the Ticketmaster key is set.
@@ -359,6 +407,34 @@ export function agb(options: LegalOptions = {}): LegalDoc {
 
     h2("§ 10 Schlussbestimmungen"),
     p(`Es gilt deutsches Recht. Zwingende Verbraucherschutzvorschriften des Staates, in dem Sie Ihren gewöhnlichen Aufenthalt haben, bleiben unberührt. ${REVIEW.check}`),
+
+    ...auftragsverarbeitung(),
+  ];
+}
+
+/**
+ * The AGB's annex on processing for the fan list (ADR 0122, Art. 28 DSGVO): the creator is the controller of their fan
+ * list, Linkyo the processor. In every build, like § 3's paragraph on connected services: contract terms are mailed with
+ * every order and must not change for existing customers the day the fan list is switched on. A draft for the lawyer;
+ * the facts (what is stored, the EU mail provider, the deletion times) follow features/fans and its migration.
+ */
+function auftragsverarbeitung(): LegalBlock[] {
+  return [
+    h2("Anlage: Auftragsverarbeitung für die Fan-Liste (Art. 28 DSGVO)", "avv"),
+    p(
+      "Diese Anlage gilt, soweit Sie auf Ihrer Seite ein Formular für Ihre Fan-Liste zeigen. Für die Fan-Liste sind Sie Verantwortlicher im Sinne der DSGVO, wir verarbeiten die Daten Ihrer Fans in Ihrem Auftrag. " +
+        REVIEW.check,
+    ),
+    list(
+      "Gegenstand und Dauer: Wir nehmen Anmeldungen über das Formular entgegen, schicken die Bestätigungs-E-Mail (Double-Opt-in), speichern die Liste und stellen sie Ihnen zur Ansicht, zum Löschen und zum Export bereit, solange Ihr Konto besteht.",
+      "Art der Daten und betroffene Personen: E-Mail-Adressen der Besucher, die sich eintragen, mit Zeitpunkt der Anmeldung, des Versands und der Bestätigung, dem Formular, der Sprache der Seite und der Fassung des Einwilligungstexts.",
+      "Weisungen: Wir verarbeiten die Daten nur, um die Fan-Liste wie in Linkyo beschrieben zu führen, und nach Ihren Weisungen; Ihre Einstellungen und Aktionen in Linkyo sind Ihre Weisungen. Wir nutzen die Daten nicht für eigene Zwecke, nicht für Werbung und geben sie nicht an den KI-Anbieter.",
+      "Vertraulichkeit und Sicherheit: Wer bei uns Zugriff hat, ist zur Vertraulichkeit verpflichtet. Wir übertragen die Daten nur verschlüsselt und speichern sie in der EU (Region Frankfurt am Main); unser Team sieht nur die Zahl der Adressen einer Liste.",
+      `Unterauftragsverarbeiter: die Supabase Inc. (Datenbank, Region Frankfurt am Main), die Vercel Inc. (Hosting, Region Frankfurt am Main) und unser E-Mail-Dienstleister mit Sitz in der EU. Über einen Wechsel informieren wir Sie vorab; Sie können widersprechen. ${REVIEW.transfer}`,
+      "Unterstützung: Wir helfen Ihnen bei Anfragen Ihrer Fans (Auskunft, Löschung, Widerruf), bei Meldungen von Datenschutzverletzungen und Nachweisen; jede E-Mail trägt einen Link zum Abmelden, der sofort wirkt.",
+      "Löschung: Unbestätigte Anmeldungen löschen wir nach 7 Tagen, Adressen nach einer Abmeldung sofort, die ganze Liste mit Ihrem Konto. Vorher können Sie sie jederzeit exportieren.",
+      "Kontrollen: Wir stellen Ihnen die Informationen zur Verfügung, die Sie für den Nachweis der Pflichten aus Art. 28 DSGVO brauchen.",
+    ),
   ];
 }
 

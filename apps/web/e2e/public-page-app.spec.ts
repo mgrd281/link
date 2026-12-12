@@ -16,6 +16,11 @@ import { addTeamMember, createRealAccount, expect, realEnabled, seedMedia, seedP
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+/**
+ * The fan list (ADR 0122) takes sign-ups in this run: LINKYO_FANS on (playwright.config.ts) and e-mail that goes out
+ * (EMAIL_TRANSPORT=capture, as the real-mode runs set it). Mirrors `fanListEnabled()`.
+ */
+const FANS = (process.env.LINKYO_FANS ?? "on") === "on" && ["capture", "tem"].includes((process.env.EMAIL_TRANSPORT ?? "").trim());
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
 // The local stack's publishable key (public by design) unless the run names another.
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
@@ -61,6 +66,7 @@ test.describe("public creator page @real", () => {
         link("b-visible", "Visible link text"),
         link("b-hidden", "Hidden link text", { visible: false }),
         link("b-later", "Scheduled link text", { schedule: { from: later } }),
+        // Never shown here: the seeded legal notice is incomplete, so not even a running fan list shows it (ADR 0122).
         { id: "b-news", type: "newsletter", title: "Newsletter signup text", visible: true, highlight: false },
       ]);
       const response = await page.goto(`/${username}`);
@@ -169,7 +175,7 @@ test.describe("public creator page @real", () => {
     expect(await picture.getAttribute("src")).toContain(optimized(src));
   });
 
-  test("real-mode Analytics shows the empty state and Add offers no newsletter @real", async ({ page }) => {
+  test("real-mode Analytics shows the empty state and Add offers the newsletter only while the fan list runs @real", async ({ page }) => {
     const { email } = await publicAccount("pub-honest", "en");
     await signIn(page, email, "/en/app/analytics");
     await page.waitForURL("**/en/app/analytics");
@@ -181,7 +187,8 @@ test.describe("public creator page @real", () => {
     await page.getByRole("button", { name: "Add", exact: true }).first().click();
     const sheet = page.getByRole("dialog", { name: "Add to your page" });
     await expect(sheet.getByRole("button", { name: /Link/ }).first()).toBeVisible();
-    await expect(sheet.getByRole("button", { name: /Newsletter/ })).toHaveCount(0);
+    // ADR 0122: offered once the fan list takes sign-ups (GET /api/fans/status), never before.
+    await expect(sheet.getByRole("button", { name: /Newsletter/ })).toHaveCount(FANS ? 1 : 0);
   });
 
   test("real-mode Home shows no sample numbers @real", async ({ page }) => {

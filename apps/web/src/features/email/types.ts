@@ -18,7 +18,9 @@ export type EmailTag =
   | "report-receipt"
   | "report-decision"
   | "statement-of-reasons"
-  | "report-digest";
+  | "report-digest"
+  // Fan lists (ADR 0122; features/fans): the double opt-in e-mail a visitor of a creator page gets.
+  | "fan-confirm";
 
 export interface EmailMessage {
   to: string;
@@ -27,6 +29,11 @@ export interface EmailMessage {
   html: string;
   locale: "de" | "en" | "ar";
   tag: EmailTag;
+  /**
+   * The sender's display name, when not Linkyo's own ("Mila Sommer via Linkyo" for a fan list's e-mail): the address
+   * stays Linkyo's (EMAIL_FROM). Plain text, at most 64 characters (`senderName`).
+   */
+  fromName?: string;
 }
 
 export interface EmailSender {

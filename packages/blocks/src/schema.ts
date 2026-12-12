@@ -353,7 +353,10 @@ export const blockSchema = z.discriminatedUnion("type", [
   base.extend({
     type: z.literal("newsletter"),
     title: z.string().min(1).max(80),
+    /** A short promise under the title ("New songs first, once a month"). */
     description: z.string().max(200).optional(),
+    /** The button's own words (ADR 0122); without them the page's language says "Subscribe". */
+    button: z.string().max(30).optional(),
   }),
   base.extend({
     type: z.literal("brands"),

@@ -2132,6 +2132,7 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     eq: (column: string, value: unknown) => ListQuery;
     order: () => ListQuery;
     limit: () => ListQuery;
+    range: (from: number, to: number) => ListQuery;
     maybeSingle: () => Promise<Answer>;
   }
 
@@ -2163,6 +2164,7 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
   async function exporting(db: FakeDb, tables: Record<string, Answer>) {
     const asked: Record<string, string> = {};
     const scoped: Record<string, [string, unknown][]> = {};
+    const ranges: [string, number, number][] = [];
     const list = (table: string): ListQuery => {
       const answer = tables[table] ?? { data: [], error: null };
       const filters: [string, unknown][] = [];
@@ -2184,6 +2186,10 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
         },
         order: () => query,
         limit: () => query,
+        range: (from, to) => {
+          ranges.push([table, from, to]);
+          return query;
+        },
         maybeSingle: () => {
           const { data, error } = read();
           const first: unknown = Array.isArray(data) ? data[0] : data;
@@ -2205,14 +2211,51 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     await vi.advanceTimersByTimeAsync(0);
     interface Exported {
       eventFeeds: { id: string; name: string; seenShows: unknown[] }[];
+      fanList: unknown[];
       site: unknown;
       invoices: unknown;
       subscription: unknown;
       signIns: { id: string }[];
       versions: { keptAt: string; savedAt: string | null; snapshot: unknown }[];
     }
-    return { exported: JSON.parse(await exported) as Exported, asked, scoped };
+    return { exported: JSON.parse(await exported) as Exported, asked, scoped, ranges };
   }
+
+  it("lists the confirmed fan list (address, form, language, times) of this account only, read in pages (ADR 0122)", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const db = new FakeDb();
+    const fan = (profile: string, email: string, status = "confirmed") => ({
+      profile_id: profile,
+      id: `f-${email}`,
+      email,
+      status,
+      source_block: "news",
+      locale: "de",
+      consented_at: "2026-12-10T09:00:00+00:00",
+      confirmed_at: status === "confirmed" ? "2026-12-10T09:05:00+00:00" : null,
+      confirm_hash: "a".repeat(64),
+    });
+    const { exported, asked, scoped, ranges } = await exporting(db, {
+      fan_subscribers: { data: [fan(ID, "lena@example.com"), fan(OTHER, "someone@example.com"), fan(ID, "late@example.com", "pending")], error: null },
+    });
+    expect(exported.fanList).toEqual([
+      { email: "lena@example.com", source: "news", locale: "de", signedUpAt: "2026-12-10T09:00:00+00:00", confirmedAt: "2026-12-10T09:05:00+00:00" },
+    ]);
+    // Scoped in the query, confirmed only, never a link's hash; the first page of 1,000 rows.
+    expect(scoped.fan_subscribers).toEqual([
+      ["profile_id", ID],
+      ["status", "confirmed"],
+    ]);
+    expect(asked.fan_subscribers).toBe("id, email, source_block, locale, consented_at, confirmed_at");
+    expect(asked.fan_subscribers).not.toMatch(/hash/);
+    expect(ranges).toEqual([["fan_subscribers", 0, 999]]);
+  });
+
+  it("lists no fans while the database has no fan list yet", async () => {
+    const db = new FakeDb();
+    const { exported } = await exporting(db, { fan_subscribers: { data: null, error: { code: "42P01", message: "relation does not exist" } } });
+    expect(exported.fanList).toEqual([]);
+  });
 
   it("lists the connection (provider, artist, name, address, times) and never the provider's shows", async () => {
     const db = new FakeDb();

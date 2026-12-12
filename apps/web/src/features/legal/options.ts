@@ -1,4 +1,5 @@
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
+import { fanListEnabled } from "@/features/fans/server/config";
 import { analyticsEnabled, manualPublishingEnabled } from "@/lib/flags";
 
 /**
@@ -20,6 +21,12 @@ export interface LegalOptions {
    * on dates from connected services does not follow it: contract terms stay the same the day the key is set.
    */
   tourDates?: boolean;
+  /**
+   * The fan list runs (ADR 0122: `LINKYO_FANS=on` with real accounts and a working mail transport, `fanListEnabled()`):
+   * the Datenschutz describes the sign-up form on creator pages, the double opt-in mail and what is kept (#fan-list). The
+   * AGB's annex on processing for the fan list (#avv) does not follow it: contract terms stay the same the day it is on.
+   */
+  fans?: boolean;
 }
 
 /**
@@ -28,5 +35,10 @@ export interface LegalOptions {
  * (§ 312f BGB). Server only: some switches are server variables.
  */
 export function legalOptions(): Required<LegalOptions> {
-  return { statistics: analyticsEnabled(), publishing: manualPublishingEnabled, tourDates: eventFeedsEnabled() };
+  return {
+    statistics: analyticsEnabled(),
+    publishing: manualPublishingEnabled,
+    tourDates: eventFeedsEnabled(),
+    fans: fanListEnabled(),
+  };
 }

@@ -609,7 +609,7 @@
     },
     "newsletter": {
       "exampleTitle": "Nur eine Vorschau",
-      "exampleBody": "Newsletter-Anmeldungen gibt es noch nicht: Hier wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
+      "exampleBody": "In dieser Vorschau wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
     },
     "events": {
       "showAll": "Alle {count} Termine zeigen",
@@ -628,6 +628,27 @@
       "title": "Diese Seite auf dem Handy",
       "hint": "Mit der Handykamera scannen",
       "label": "QR-Code zu {address}"
+    },
+    "fans": {
+      "consent": "Deine Adresse geht an <name>{creator}</name>, für Neuigkeiten per E-Mail, sobald du sie über den Link in der Bestätigungs-E-Mail bestätigt hast. Abmelden geht jederzeit.",
+      "privacyLink": "Datenschutz der Fan-Liste",
+      "sentTitle": "Fast geschafft!",
+      "sentBody": "Schau in dein Postfach und bestätige deine Adresse mit dem Link in der E-Mail.",
+      "invalid": "Diese E-Mail-Adresse stimmt so nicht. Prüf die Schreibweise.",
+      "full": "Diese Liste nimmt gerade keine neuen Adressen an.",
+      "busy": "Gerade tragen sich sehr viele ein. Versuch es in einer Stunde noch einmal.",
+      "limited": "Zu viele Versuche von hier. Versuch es in einer Stunde noch einmal.",
+      "unavailable": "Anmeldungen sind auf dieser Seite gerade nicht möglich.",
+      "failed": "Das hat nicht geklappt. Versuch es gleich noch einmal.",
+      "privacy": {
+        "title": "Datenschutz der Fan-Liste",
+        "controller": "Verantwortlich für die Fan-Liste ist <name>{creator}</name> (Impressum unten). Linkyo führt die Liste im Auftrag und speichert sie in der EU.",
+        "stored": "Gespeichert werden deine E-Mail-Adresse, der Zeitpunkt deiner Anmeldung und Bestätigung, das Formular, über das du dich eingetragen hast, die Sprache der Seite und der Einwilligungstext, dem du zugestimmt hast. Keine IP-Adresse, kein Cookie.",
+        "purpose": "Wofür: Neuigkeiten von <name>{creator}</name> per E-Mail, weil du eingewilligt hast (Art. 6 Abs. 1 lit. a DSGVO).",
+        "retention": "Ohne Bestätigung wird deine Adresse nach {days} Tagen gelöscht. Bestätigt bleibt sie, bis du dich abmeldest oder <name>{creator}</name> sie löscht.",
+        "leave": "Abmelden kannst du dich jederzeit über den Link in jeder E-Mail. Deine Adresse wird dann sofort gelöscht.",
+        "more": "Mehr in der Datenschutzerklärung von Linkyo"
+      }
     }
   },
   "mediaKit": {
@@ -1152,6 +1173,7 @@
           "links": "Links und Abschnitte ohne Aufpreis",
           "media": "Musik, Shows, Videos, Shop-Links",
           "tourDates": "Tourdaten von <bdi>Ticketmaster</bdi>, automatisch aktuell",
+          "fans": "Fan-Liste mit Double-Opt-in: bis zu {fanCap} Adressen, Export als CSV",
           "publishing": "Änderungen in Ruhe vorbereiten und selbst veröffentlichen",
           "statistics": "Analytics ohne Cookies",
           "imprint": "Impressum für deine Seite"
@@ -1164,7 +1186,7 @@
           "free": "Alles aus Free",
           "domain": "Eigene Domain",
           "selling": "Produkte und Downloads verkaufen",
-          "list": "E-Mail-Liste",
+          "broadcasts": "E-Mails an deine Fan-Liste senden",
           "credit": "„Mit Linkyo gemacht“ ausblenden"
         }
       },
@@ -1431,7 +1453,7 @@
       "metaDescription": "Die Creator-Seite, die in fünf Minuten nach Premium aussieht: Designs mit Charakter, Portfolios mit Projektseiten, Musik, Shows und Shop. Kostenlos starten, Daten in Frankfurt.",
       "analyticsBadge": "In Arbeit",
       "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Analytics ohne Cookies ist geplant.",
-      "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mail-Liste sind geplant.",
+      "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mails an deine Fan-Liste sind geplant.",
       "trustFree": "Vorlagen und Links kosten nichts. Ohne Kreditkarte, ohne Kündigungsfrist."
     },
     "portfolio": {
@@ -1542,7 +1564,8 @@
       "preview": "Vorschau",
       "build": "Mit KI bauen",
       "order": "Seitenservice",
-      "proposal": "Seitenvorschlag"
+      "proposal": "Seitenvorschlag",
+      "fans": "Fan-Liste"
     },
     "loading": "Dein Dashboard wird geladen …",
     "skip": "Zum Inhalt springen",
@@ -1589,7 +1612,8 @@
       "add": "Hinzufügen",
       "panel": "Seitenleiste",
       "work": "Arbeiten",
-      "mediaKit": "Media-Kit"
+      "mediaKit": "Media-Kit",
+      "fans": "Fan-Liste"
     },
     "navPanel": {
       "sources": "Herkunft"
@@ -1721,7 +1745,6 @@
       "price": "Preis",
       "currency": "Währung",
       "shopUrl": "Shop-Link",
-      "newsletterHint": "Anmeldungen werden mit Double-Opt-in gesammelt, sobald es echte Konten gibt. In der Demo ist das Formular sichtbar, sendet aber nichts.",
       "newsletterDefault": "Hol dir meinen Newsletter",
       "columns": "Anordnung",
       "columns3": "3 pro Reihe (nur Logos)",
@@ -1821,7 +1844,19 @@
         "skill": "Skill (mit SKILL.md)",
         "repo": "Repository"
       },
-      "moreOptions": "Mehr Optionen"
+      "moreOptions": "Mehr Optionen",
+      "newsletterPromise": "Kurzes Versprechen (optional)",
+      "newsletterPromiseHint": "Zum Beispiel: Neue Songs zuerst, einmal im Monat.",
+      "newsletterButton": "Text auf dem Button (optional)",
+      "newsletterButtonHint": "Leer lassen für „Abonnieren“.",
+      "signUp": {
+        "demo": "In der Demo ist das Formular eine Vorschau und sendet nichts. Mit einem echten Konto bestätigen Fans ihre Adresse per E-Mail (Double-Opt-in) und stehen dann in deiner Fan-Liste.",
+        "on": "Fans bestätigen ihre Adresse per E-Mail (Double-Opt-in). Erst dann stehen sie in deiner Fan-Liste.",
+        "legal": "Deine Seite zeigt das Formular erst mit vollständigem Impressum: Fans müssen sehen, wer ihre Adresse bekommt.",
+        "off": "Noch nicht sichtbar: Fan-Listen starten, sobald Linkyo E-Mails verschicken kann. Bis dahin lässt deine Seite diesen Block weg.",
+        "openList": "Fan-Liste öffnen",
+        "completeLegal": "Impressum ergänzen"
+      }
     },
     "edit": {
       "addTitle": "{type} hinzufügen",
@@ -2014,7 +2049,8 @@
       "aiTag": "Von KI entworfen",
       "newsletterHidden": "Noch nicht sichtbar",
       "feedBadge": "{provider}",
-      "feedProblem": "<bdi>{provider}</bdi> prüfen"
+      "feedProblem": "<bdi>{provider}</bdi> prüfen",
+      "newsletterLegal": "Braucht Impressum"
     },
     "profile": {
       "title": "Profil",
@@ -2614,6 +2650,7 @@
         "includes": {
           "page": "Deine Seite mit allen Designs",
           "blocks": "Links, Videos, Musik, Termine und Projekte",
+          "fans": "Fan-Liste: bis zu {cap} bestätigte Adressen, Export als CSV",
           "freeDrafts": "{count, plural, one {# KI-Entwurf} other {# KI-Entwürfe}} kostenlos, einmal pro Konto",
           "everything": "Alles aus „Kostenlos“",
           "proDrafts": "Bis zu {count} KI-Entwürfe im Monat",
@@ -3886,7 +3923,8 @@
         "legal": "Impressum Anschrift",
         "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy Fußzeile Hinweis Mit Linkyo gemacht ausblenden",
         "help": "Anleitung Fragen FAQ",
-        "versions": "Verlauf früher Stand wiederherstellen zurück Version Sicherung"
+        "versions": "Verlauf früher Stand wiederherstellen zurück Version Sicherung",
+        "fans": "Fans Newsletter E-Mail Abonnenten Liste Export CSV"
       }
     },
     "shortcuts": {
@@ -4100,6 +4138,75 @@
         "restored": "Version wiederhergestellt",
         "failed": "Die Version konnte nicht wiederhergestellt werden. Deine Seite ist unverändert."
       }
+    },
+    "fans": {
+      "title": "Fan-Liste",
+      "lead": "Fans, die sich auf deiner Seite eingetragen und ihre Adresse per E-Mail bestätigt haben.",
+      "open": "Fan-Liste",
+      "sample": {
+        "title": "Beispieldaten",
+        "body": "Im Demo-Modus zeigt die Fan-Liste Beispiele. Echte Adressen werden hier nie gespeichert.",
+        "footer": "Beispiele, keine echten Adressen."
+      },
+      "counts": {
+        "confirmed": "Bestätigt",
+        "pending": "Wartet auf Bestätigung",
+        "left": "Abgemeldet",
+        "cap": "{count} von {cap} Plätzen",
+        "pendingNote": "Ohne Bestätigung nach {days} Tagen gelöscht",
+        "leftNote": "In den letzten {days} Tagen"
+      },
+      "list": {
+        "title": "Bestätigte Fans",
+        "row": "{date} · {source}",
+        "more": "{count} weitere zeigen"
+      },
+      "sourceGone": "Block entfernt",
+      "delete": {
+        "label": "{email} löschen",
+        "title": "Adresse löschen?",
+        "body": "<bdi>{email}</bdi> wird sofort und endgültig aus deiner Fan-Liste gelöscht.",
+        "confirm": "Löschen",
+        "cancel": "Abbrechen",
+        "done": "Adresse gelöscht",
+        "failed": "Löschen hat nicht geklappt. Versuch es noch einmal."
+      },
+      "csv": {
+        "action": "Als CSV exportieren",
+        "email": "E-Mail",
+        "confirmed": "Bestätigt am",
+        "source": "Formular",
+        "file": "linkyo-fans-{date}.csv",
+        "fileSample": "linkyo-fans-beispiel.csv"
+      },
+      "empty": {
+        "title": "Noch keine Fans",
+        "body": "Füge deiner Seite den Block „Newsletter“ hinzu. Wer sich dort einträgt und die Adresse bestätigt, steht dann hier.",
+        "bodyBlock": "Sobald sich jemand über deine Seite einträgt und die Adresse bestätigt, steht sie hier.",
+        "action": "Anmelde-Block hinzufügen"
+      },
+      "off": {
+        "title": "Noch nicht eingeschaltet",
+        "body": "Fan-Listen starten, sobald Linkyo E-Mails verschicken kann. Bis dahin zeigt deine Seite kein Anmelde-Formular."
+      },
+      "legal": {
+        "title": "Impressum fehlt",
+        "body": "Deine Seite zeigt das Anmelde-Formular erst mit vollständigem Impressum: Fans müssen sehen, wer ihre Adresse bekommt.",
+        "action": "Impressum ergänzen"
+      },
+      "error": {
+        "title": "Die Liste konnte nicht geladen werden",
+        "body": "Versuch es gleich noch einmal.",
+        "retry": "Nochmal versuchen"
+      },
+      "optIn": {
+        "title": "So kommt eine Adresse auf die Liste",
+        "form": "Ein Fan trägt sich über den Anmelde-Block deiner Seite ein.",
+        "mail": "Linkyo schickt in deinem Namen eine E-Mail mit einem Bestätigungslink (Double-Opt-in).",
+        "confirm": "Erst nach dem Klick steht die Adresse hier. Unbestätigte Adressen werden nach {days} Tagen gelöscht.",
+        "leave": "Jede E-Mail enthält einen Abmeldelink. Wer sich abmeldet, wird sofort gelöscht."
+      },
+      "privacy": "Du bist für deine Fan-Liste verantwortlich, Linkyo verarbeitet sie in deinem Auftrag (AGB, Anlage Auftragsverarbeitung). Schreib den Fans nur, wofür sie sich eingetragen haben."
     }
   },
   "preview": {
@@ -4982,7 +5089,7 @@
       "mrrTitle": "Wiederkehrender Umsatz pro Monat",
       "plans": "Pläne",
       "freeHint": "Alles, was eine Seite braucht – dauerhaft",
-      "proHint": "Eigene Domain, Verkauf, E-Mail-Liste, erweiterte Analysen",
+      "proHint": "Eigene Domain, Verkauf, E-Mails an die Fan-Liste, erweiterte Analysen",
       "proForLife": "Pro für immer (Belohnungen): {count} · kein Umsatz",
       "month": "Monat",
       "conversion": "Free → Pro",
@@ -5911,6 +6018,18 @@
       "overdue": "{count, plural, one {Eine davon ist} other {# davon sind}} über unserem Ziel.",
       "oldest": "Die älteste kam am {date}.",
       "action": "Meldungen öffnen"
+    },
+    "fans": {
+      "subject": "Bitte bestätigen: Neuigkeiten von {name}",
+      "fromName": "{name} über Linkyo",
+      "hello": "Hallo,",
+      "asked": "jemand, hoffentlich du, hat diese Adresse auf {page} eingetragen, um Neuigkeiten von {name} per E-Mail zu bekommen.",
+      "confirm": "Anmeldung bestätigen",
+      "expires": "Der Link gilt {days} Tage. Ohne deine Bestätigung wird die Adresse danach gelöscht, und du bekommst nichts.",
+      "notYou": "Warst du das nicht? Dann musst du nichts tun.",
+      "behalf": "Verantwortlich für die Fan-Liste ist {name}. Linkyo verschickt diese E-Mail im Auftrag.",
+      "leave": "Keine E-Mails mehr von dieser Liste?",
+      "unsubscribe": "Abmelden"
     }
   },
   "portfolioLanding": {
@@ -6588,8 +6707,8 @@
         "title": "Daten exportieren und Konto löschen",
         "summary": "In den Einstellungen lädst du deine Daten als JSON-Datei und löschst dein Konto.",
         "body": [
-          "„Meine Daten exportieren“ lädt eine JSON-Datei mit deinem Konto, deiner Seite und deinen letzten Anmeldungen, dazu, falls vorhanden, Abo, Rechnungen und Einladungen.",
-          "„Konto löschen“ findest du unter „Einstellungen“ › „Konto“. Zur Bestätigung gibst du den Namen aus deiner Seitenadresse ein. Gelöscht werden dein Konto, deine Seite, deine hochgeladenen Bilder und deine Statistik; das lässt sich nicht rückgängig machen.",
+          "„Meine Daten exportieren“ lädt eine JSON-Datei mit deinem Konto, deiner Seite und deinen letzten Anmeldungen, dazu, falls vorhanden, Abo, Rechnungen, Einladungen und deine Fan-Liste.",
+          "„Konto löschen“ findest du unter „Einstellungen“ › „Konto“. Zur Bestätigung gibst du den Namen aus deiner Seitenadresse ein. Gelöscht werden dein Konto, deine Seite, deine hochgeladenen Bilder, deine Statistik und deine Fan-Liste; das lässt sich nicht rückgängig machen.",
           "Danach ist deine Adresse nicht mehr erreichbar."
         ]
       }
@@ -6727,6 +6846,90 @@
       "anonymous": "Du hast keine E-Mail-Adresse angegeben, darum bekommst du keine Antwort von uns.",
       "duplicate": "Diese Meldung hattest du uns heute schon geschickt. Wir prüfen sie einmal.",
       "another": "Noch etwas melden"
+    }
+  },
+  "fans": {
+    "meta": {
+      "title": "Fan-Liste"
+    },
+    "home": "Linkyo-Startseite",
+    "back": "Zurück zur Seite",
+    "toPage": "Zur Seite von <name>{creator}</name>",
+    "unsubscribeLink": "Abmelden",
+    "wait": "Von hier kamen gerade zu viele Versuche. Bitte versuch es {minutes, plural, one {in einer Minute} other {in # Minuten}} noch einmal.",
+    "sent": {
+      "sent": {
+        "title": "Fast geschafft!",
+        "body": "Wir haben dir eine E-Mail geschickt. Klick auf den Link darin, dann stehst du auf der Liste. Der Link gilt {days} Tage."
+      },
+      "sample": {
+        "title": "Nur eine Vorschau",
+        "body": "In dieser Vorschau wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
+      },
+      "invalid": {
+        "title": "Diese Adresse stimmt nicht",
+        "body": "Prüf die Schreibweise deiner E-Mail-Adresse und versuch es noch einmal."
+      },
+      "full": {
+        "title": "Die Liste ist voll",
+        "body": "Diese Liste nimmt gerade keine neuen Adressen an."
+      },
+      "busy": {
+        "title": "Gerade ist viel los",
+        "body": "Auf dieser Seite haben sich in der letzten Stunde sehr viele eingetragen. Versuch es später noch einmal."
+      },
+      "limited": {
+        "title": "Zu viele Versuche",
+        "body": "Von hier kamen in kurzer Zeit zu viele Anmeldungen. Versuch es in einer Stunde noch einmal."
+      },
+      "unavailable": {
+        "title": "Anmeldung nicht möglich",
+        "body": "Diese Seite nimmt gerade keine Anmeldungen an."
+      },
+      "failed": {
+        "title": "Das hat nicht geklappt",
+        "body": "Bei uns ist etwas schiefgegangen. Versuch es gleich noch einmal."
+      }
+    },
+    "confirm": {
+      "pending": {
+        "title": "Anmeldung bestätigen",
+        "body": "Du möchtest Neuigkeiten von <name>{creator}</name> per E-Mail bekommen. Bestätige das mit einem Klick.",
+        "action": "Ja, Anmeldung bestätigen",
+        "notYou": "Warst du das nicht? Dann schließ diese Seite einfach: Ohne Bestätigung wird die Adresse bald gelöscht.",
+        "remove": "Adresse jetzt löschen"
+      },
+      "confirmed": {
+        "title": "Du bist dabei",
+        "body": "Ab jetzt bekommst du Neuigkeiten von <name>{creator}</name>. Abmelden kannst du dich jederzeit, hier oder über den Link in jeder E-Mail."
+      },
+      "expired": {
+        "title": "Dieser Link ist abgelaufen",
+        "body": "Bestätigungslinks gelten {days} Tage. Trag dich auf der Seite von <name>{creator}</name> einfach noch einmal ein."
+      },
+      "unknown": {
+        "title": "Dieser Link funktioniert nicht",
+        "body": "Vielleicht wurde er durch einen neueren ersetzt, oder die Adresse ist schon gelöscht. Trag dich auf der Seite noch einmal ein."
+      }
+    },
+    "unsubscribe": {
+      "listed": {
+        "title": "Abmelden?",
+        "body": "Du bekommst dann keine Neuigkeiten von <name>{creator}</name> mehr, und deine Adresse wird sofort gelöscht.",
+        "action": "Ja, abmelden"
+      },
+      "done": {
+        "title": "Du bist abgemeldet",
+        "body": "Deine Adresse ist gelöscht. Von der Liste von <name>{creator}</name> bekommst du keine E-Mails mehr."
+      },
+      "unknown": {
+        "title": "Dieser Link funktioniert nicht",
+        "body": "Vielleicht bist du schon abgemeldet. Dann ist deine Adresse bereits gelöscht."
+      }
+    },
+    "unavailable": {
+      "title": "Gerade nicht verfügbar",
+      "body": "Fan-Listen sind gerade nicht erreichbar. Versuch es später noch einmal."
     }
   }
 }

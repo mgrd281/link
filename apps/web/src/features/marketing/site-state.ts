@@ -1,4 +1,5 @@
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
+import { fanListEnabled } from "@/features/fans/server/config";
 import { analyticsEnabled, manualPublishingEnabled, paymentsEnabled } from "@/lib/flags";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
@@ -10,8 +11,10 @@ import type { SiteState } from "./pricing";
  * accounts with the cookie-free counter on), whether manual publishing ships (the demo always;
  * real accounts with its build flag, set once its migration is on the database), and whether tour dates
  * from Ticketmaster run (real accounts with TICKETMASTER_API_KEY; the demo's sample artists never count,
- * so the live demo says "planned"). Server only: the counter's switch and the key are server variables.
- * Static pages read them while they are built (both are build variables in turbo.json).
+ * so the live demo says "planned"), and whether creator pages take sign-ups to a fan list (`fanListEnabled()`:
+ * real accounts, LINKYO_FANS=on and e-mail that goes out; the demo's forms are samples, so it says "planned",
+ * ADR 0122). Server only: the counter's switch, the key and the fan list's switch are server variables.
+ * Static pages read them while they are built (each is a build variable in turbo.json, with EMAIL_TRANSPORT).
  */
 export function siteState(): SiteState {
   return {
@@ -19,5 +22,6 @@ export function siteState(): SiteState {
     statistics: !supabaseEnabled || analyticsEnabled(),
     publishing: manualPublishingEnabled,
     tourDates: supabaseEnabled && eventFeedsEnabled(),
+    fans: fanListEnabled(),
   };
 }

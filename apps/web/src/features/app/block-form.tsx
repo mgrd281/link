@@ -36,6 +36,7 @@ import { platformName } from "@/features/directions/shared/creator-kit";
 import { STORE_NAMES } from "@/features/directions/shared/stores";
 
 import { ChipsInput } from "./chips-input";
+import { SignUpNote } from "./fans/sign-up-note";
 import { feedLabel } from "./event-feeds/feed-messages";
 import { FeedPanelLazy } from "./event-feeds/feed-panel-lazy";
 import { FormSection, ImageInput, Repeater, SelectField, SwitchRow, TextArea, TextInput, UrlInput } from "./form";
@@ -437,11 +438,13 @@ export function BlockForm({
       );
       break;
     case "newsletter":
+      // The sign-up block (ADR 0122): its title, a short promise, the button's own words, and where the addresses go.
       fields = (
         <>
           <TextInput label={t("title")} value={block.title} onValue={(title) => set(block, { title })} maxLength={80} error={err("title")} />
-          <TextArea label={t("description")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={200} />
-          <p className="rounded-md bg-canvas-muted p-3 text-small text-fg-secondary">{t("newsletterHint")}</p>
+          <TextArea label={t("newsletterPromise")} hint={t("newsletterPromiseHint")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={200} />
+          <TextInput label={t("newsletterButton")} hint={t("newsletterButtonHint")} value={block.button ?? ""} onValue={(button) => set(block, { button: button || undefined })} maxLength={30} />
+          <SignUpNote />
         </>
       );
       break;

@@ -10,7 +10,7 @@ import { siYoutubeshorts } from "simple-icons";
 import { linkStyleClasses } from "@/features/creator/link-button";
 
 import { LinkGlyph, MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
-import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { ClickToLoad, NewsletterForm, type FanForm } from "../shared/islands";
 import { HeroMotion } from "../shared/motion";
 import { deskRow, deskSizes } from "../shared/platforms";
 import { RailButtons } from "../shared/rail-buttons";
@@ -24,6 +24,9 @@ import { LiveNextRow } from "./live";
 import { platformLabel, releaseStatus, type ReleaseStatus, type Say } from "./release";
 import { linkDestination, RAIL_THRESHOLD, type RowBlock } from "./sections";
 import { cardHover, deskZoom, displayStyle, pageSide, pressable, railFrame, railTrack, type HeadingTag } from "./styles";
+
+/** A creator page whose fan list takes sign-ups (ADR 0122): what every sign-up block's form needs but its own id. */
+export type FanPage = Omit<FanForm, "block">;
 
 /** Paid or commission links are labelled as advertising (DE: "Anzeige"). */
 export function AdLabel({ className }: { className?: string }) {
@@ -814,7 +817,26 @@ export function FeaturedCard({
   );
 }
 
-export function NewsletterCard({ block, surface, heading: Heading }: { block: BlockOf<"newsletter">; surface: string; heading: HeadingTag }) {
+/**
+ * A sign-up block (ADR 0122). With `fans` (a creator page whose fan list is on, `/u/<username>`) its form takes real
+ * sign-ups; everywhere else it is a sample that sends nothing.
+ */
+export function NewsletterCard({
+  block,
+  surface,
+  heading: Heading,
+  locale,
+  back,
+  fans,
+}: {
+  block: BlockOf<"newsletter">;
+  surface: string;
+  heading: HeadingTag;
+  locale?: string | undefined;
+  /** The page's own path (the way back from the answer's page). */
+  back?: string | undefined;
+  fans?: FanPage | null | undefined;
+}) {
   return (
     <section aria-label={block.title} className={cn("grid gap-5 rounded-creator-card p-5 @prose:p-6", surface)}>
       <div className="flex items-start gap-4">
@@ -828,7 +850,7 @@ export function NewsletterCard({ block, surface, heading: Heading }: { block: Bl
           {block.description ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{ltrIslands(block.description)}</p> : null}
         </div>
       </div>
-      <NewsletterForm />
+      <NewsletterForm label={block.button} locale={locale} back={back} fan={fans ? { ...fans, block: block.id } : null} />
     </section>
   );
 }
