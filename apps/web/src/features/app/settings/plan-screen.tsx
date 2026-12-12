@@ -244,14 +244,23 @@ function PlanGroup({ view }: { view: PlanView }) {
 /** What the plan holds. Only what is true today: the AI line only while drafts can be made. */
 function IncludesGroup({ view, quota }: { view: PlanView; quota: AiQuotaView }) {
   const t = useTranslations("app.settings.plan");
-  const items: string[] =
+  // Pro hides "Mit Linkyo gemacht" (ADR 0121); its Arabic wraps the name in <bdi>.
+  const items: [string, ReactNode][] =
     view.plan === "pro"
-      ? [t("includes.everything"), t("includes.proDrafts", { count: quota.quota?.plan === "pro" ? quota.quota.allowance : PRO_DRAFTS })]
-      : [t("includes.page"), t("includes.blocks"), ...(quota.quota?.period === "life" ? [t("includes.freeDrafts", { count: quota.quota.allowance })] : [])];
+      ? [
+          ["everything", t("includes.everything")],
+          ["proDrafts", t("includes.proDrafts", { count: quota.quota?.plan === "pro" ? quota.quota.allowance : PRO_DRAFTS })],
+          ["proCredit", t.rich("includes.proCredit", { bdi: (chunks) => <bdi>{chunks}</bdi> })],
+        ]
+      : [
+          ["page", t("includes.page")],
+          ["blocks", t("includes.blocks")],
+          ...(quota.quota?.period === "life" ? [["freeDrafts", t("includes.freeDrafts", { count: quota.quota.allowance })] as [string, ReactNode]] : []),
+        ];
   return (
     <ListGroup title={t("groups.includes")}>
-      {items.map((item) => (
-        <ListRow key={item} icon={Check} title={item} />
+      {items.map(([key, item]) => (
+        <ListRow key={key} icon={Check} title={item} />
       ))}
     </ListGroup>
   );

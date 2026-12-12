@@ -1288,7 +1288,7 @@ export class SupabaseAccountStore implements AccountStore {
     // Every table read here is scoped to this account in the query itself, never by row-level security alone: a team
     // member's role also reads other customers' sign-ins, subscriptions, invoices and connected artists (the security,
     // billing and customer read policies), and none of that is theirs to export (GDPR Art. 15 and 20 cover one's own data).
-    const [signIns, subscription, invoices, program, requests, feeds, seen] = await Promise.all([
+    const [signIns, subscription, invoices, program, requests, feeds, seen, versions] = await Promise.all([
       this.signIns(),
       supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").eq("profile_id", account.id).maybeSingle(),
       supabase.from("invoices").select("id, at, amount_cents, status").eq("profile_id", account.id).order("at", { ascending: false }),
@@ -1304,6 +1304,8 @@ export class SupabaseAccountStore implements AccountStore {
         .select("show_id, show_date, first_seen_at, at_connect, event_feeds!inner(provider, external_id)")
         .eq("event_feeds.profile_id", account.id)
         .order("show_date"),
+      // Earlier versions of the page (ADR 0120), newest first, as Settings › Versionen lists them.
+      supabase.from("site_versions").select("created_at, saved_at, snapshot").eq("profile_id", account.id).order("created_at", { ascending: false }).order("id", { ascending: false }),
     ]);
     const seenShows = new Map<string, { id: string; date: string; firstSeenAt: string; atConnect: boolean }[]>();
     for (const row of seen.error ? [] : seen.data) {
@@ -1322,7 +1324,7 @@ export class SupabaseAccountStore implements AccountStore {
           invited: overview.invited.map(({ status, at }) => ({ status, at })),
         }
       : null;
-    // Everything kept about the account, its connected artists included (GDPR Art. 15 and 20).
+    // Everything kept about the account, its connected artists and earlier versions of its page included (GDPR Art. 15 and 20).
     return JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
@@ -1341,6 +1343,7 @@ export class SupabaseAccountStore implements AccountStore {
           syncedAt: feed.synced_at,
           seenShows: seenShows.get(`${feed.provider}:${feed.external_id}`) ?? [],
         })),
+        versions: (versions.error ? [] : versions.data).map((version) => ({ keptAt: version.created_at, savedAt: version.saved_at, snapshot: version.snapshot })),
       },
       null,
       2,

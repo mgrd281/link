@@ -12,6 +12,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import type { Json } from "@/lib/supabase/database.types";
 import { fromJson } from "@/lib/supabase/json";
 
+import { demoTeamCustomer, demoTeamQueue } from "./demo-team";
 import type { CustomerReferrals, DeclineReason, ReferralQueue, RewardKind } from "./types";
 
 /*
@@ -102,7 +103,7 @@ function useLiveQueue(enabled = true): { status: LoadStatus; queue: ReferralQueu
 
 function useDemoQueue(_enabled = true): { status: LoadStatus; queue: ReferralQueue; reload(): void } {
   const raw = useDemoRaw();
-  const queue = useMemo(() => (raw && demoStore ? demoStore.teamQueue() : EMPTY_QUEUE), [raw]);
+  const queue = useMemo(() => (raw && demoStore ? demoTeamQueue(raw) : EMPTY_QUEUE), [raw]);
   return { status: "ready", queue, reload: noop };
 }
 
@@ -116,7 +117,7 @@ function useLiveCustomer(customerId: string): { status: LoadStatus; data: Custom
 
 function useDemoCustomer(customerId: string): { status: LoadStatus; data: CustomerReferrals | null; reload(): void } {
   const raw = useDemoRaw();
-  const data = useMemo(() => (raw && demoStore ? demoStore.teamCustomer(customerId) : null), [raw, customerId]);
+  const data = useMemo(() => (raw && demoStore ? demoTeamCustomer(raw, customerId) : null), [raw, customerId]);
   return { status: "ready", data, reload: noop };
 }
 

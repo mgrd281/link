@@ -49,6 +49,7 @@ export type RouteTitle =
   | "settings.panes.legal"
   | "settings.panes.plan"
   | "settings.panes.visibility"
+  | "settings.panes.versions"
   | "invite.title";
 
 export interface RouteInfo {
@@ -76,6 +77,8 @@ const ROUTES: Record<string, RouteInfo> = {
   "/app/settings/plan": { title: "settings.panes.plan", tab: null, parent: SETTINGS_HREF, section: "settings" },
   // Pause, search engines, search title and description (Stage 4, WP4.5, D-09).
   "/app/settings/visibility": { title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" },
+  // Earlier versions of the page, one restored into the working copy (ADR 0120).
+  "/app/settings/versions": { title: "settings.panes.versions", tab: null, parent: SETTINGS_HREF, section: "settings" },
   // Phones reach Invite from a Settings row (always there), so back leads to Settings, like the
   // legal notice opened from Home. Wide screens reach it from the rail and show no back link.
   "/app/invite": { title: "invite.title", tab: null, parent: SETTINGS_HREF, section: "invite" },
@@ -146,6 +149,7 @@ const GROWN_PATHS: ReadonlySet<string> = new Set([
   "/app/settings/address",
   "/app/settings/legal",
   "/app/settings/visibility",
+  "/app/settings/versions",
   "/app/media-kit",
 ]);
 
@@ -192,7 +196,7 @@ export const NAV_ANCHORS = {
 } as const;
 
 /** The Settings panes in the order the section panel and the palette list them. */
-export const SETTINGS_PANES = ["plan", "account", "address", "legal", "visibility"] as const;
+export const SETTINGS_PANES = ["plan", "account", "address", "legal", "visibility", "versions"] as const;
 export type SettingsPane = (typeof SETTINGS_PANES)[number];
 
 /** The help article that belongs to a screen (the rail's "?" and the screen's own help link); none: the help page's start. */

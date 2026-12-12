@@ -180,6 +180,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Wenn Sie ein Konto anlegen, speichern wir Ihre E-Mail-Adresse, Ihre Seitenadresse, die Inhalte Ihrer Seite, Ihre Bilder und Ihre Einstellungen. " +
         (publishing ? `Nutzen Sie „Manuell veröffentlichen“, speichern wir zusätzlich die zuletzt veröffentlichte Fassung Ihrer Seite; Besucher sehen nur diese. ${REVIEW.check} ` : "") +
         "Die Datenbank und der Dateispeicher laufen bei der Supabase Inc. in der Region Frankfurt am Main. " +
+        `Damit Sie zu einem früheren Stand Ihrer Seite zurückkehren können, behalten wir frühere Fassungen ihrer Inhalte und ihres Designs (höchstens 30, mit dem Zeitpunkt, zu dem sie gespeichert wurden); Besucher sehen sie nie. ${REVIEW.check} ` +
         "Zur Sicherheit Ihres Kontos speichern wir Anmeldungen (Zeitpunkt, IP-Adresse, ungefährer Ort, Gerät) 30 Tage. " +
         "Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO), für die Anmeldeprotokolle unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).",
     ),
@@ -246,6 +247,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Bestell- und Rechnungsdaten: 10 Jahre (§ 147 Abgabenordnung).",
       "KI-Entwürfe: 7 Tage; Protokoll der KI-Läufe ohne Inhalte: 30 Tage.",
       "Anmeldeprotokolle: 30 Tage.",
+      "Frühere Fassungen Ihrer Seite: die letzten 30; ältere löschen wir, sobald eine neue hinzukommt, alle beim Löschen Ihres Kontos.",
       ...(counting
         ? ["Zählung der Creator-Seiten: Prüfwerte und Tagesschlüssel bis zum Ende des jeweiligen Tages (Europe/Berlin); Tageszahlen je Seite, solange das Konto besteht."]
         : []),
@@ -300,6 +302,7 @@ export function agb(options: LegalOptions = {}): LegalDoc {
     h2("§ 4 Linkyo Pro"),
     list(
       "Linkyo Pro kostet 8 € pro Monat inklusive Umsatzsteuer und enthält bis zu 5 KI-Entwürfe pro Kalendermonat (Zeitzone Europe/Berlin).",
+      `Mit Linkyo Pro können Sie den Hinweis „Mit Linkyo gemacht“ am Ende Ihrer Seite ausblenden. Impressum, Datenschutzhinweis und „Melden“ bleiben immer auf Ihrer Seite. Endet Pro, zeigt Ihre Seite den Hinweis wieder. ${REVIEW.check}`,
       "Der Vertrag läuft einen Monat und verlängert sich jeweils um einen weiteren Monat, wenn Sie nicht kündigen.",
       "Sie können jederzeit kündigen, auch über die Schaltfläche „Verträge hier kündigen“. Die Kündigung wirkt zum Ende des bezahlten Monats.",
       "Das Recht zur außerordentlichen Kündigung aus wichtigem Grund bleibt unberührt.",

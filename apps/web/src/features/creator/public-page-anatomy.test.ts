@@ -46,6 +46,7 @@ const ANATOMY: readonly { feature: string; since: string; markers: readonly stri
   { feature: "reports: the team's unpublish and hide_block", since: "20261128100000_reports.sql", markers: ["d.action = 'unpublish'", "d.block_id = e.block ->> 'id'"] },
   { feature: "media kit (ADR 0095): the kit only while it is public", since: "20261201100000_media_kit.sql", markers: ["'{profile,mediaKit,on}'", "d.block_id = 'profile.mediaKit'"] },
   { feature: "drafts (ADR 0098): visitors see the published copy", since: "20261204100000_manual_publishing.sql", markers: ["shown_page(", "site_releases"] },
+  { feature: "hide credit (ADR 0121): only Pro, decided at the read", since: "20261212100100_hide_credit.sql", markers: ["public.has_pro(p.id)", "hideCredit"] },
 ];
 
 describe("the newest public_page() keeps every landed feature (PLAN I-2)", () => {

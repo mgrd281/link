@@ -93,6 +93,12 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   `e2e/analytics-real.spec.ts` (`@real`, also with `LINKYO_ANALYTICS=off`). A spec that measures a creator page's
   end at desktop widths meets the box's band on `work` and `full` pages, and the 1440 baseline captures of the three
   `/p` pages include the box.
+- **Versions (ADR 0120):** `e2e/versions-app.spec.ts` (demo build, desktop and mobile, de and ar; it seeds versions
+  into `linkyo.demo.v1`): the list, the sheet's preview, the question and restore, Undo, axe on the screen, the sheet
+  and the alertdialog. Real accounts: `supabase/tests/version_history.test.sql` and the store's unit tests.
+- **Hiding the credit (ADR 0121):** the "Footer on Free" block of `e2e/visibility-app.spec.ts` (demo: always Free, the
+  switch locked) and the credit case in `e2e/stub-app.spec.ts`'s "public creator pages (stub)" (`E2E_STUB=1`: Pro
+  with the switch off has no credit and keeps Datenschutz and "Melden"); `supabase/tests/hide_credit.test.sql`.
 - **Tour dates (ADR 0104):** `e2e/event-feeds-app.spec.ts` (demo, desktop and mobile) with the extra cases in
   `icons-rtl-app` and `console-theme-app`: every state of the events sheet's panel with axe in en and ar, light and
   dark, nothing sideways at 390 px, and no request to any host but the app's. `e2e/event-feeds-real.spec.ts`

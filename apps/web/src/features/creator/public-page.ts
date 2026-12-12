@@ -38,6 +38,12 @@ export interface PublicPage {
    * built elsewhere, as in tests) means not paused.
    */
   paused?: boolean | undefined;
+  /**
+   * false: the footer leaves out "Made with Linkyo" (ADR 0121). Only public_page() decides it (`hideCredit`: the owner's
+   * switch is off and the account has Pro at the read); the page's own `visibility.credit` is never read for visitors,
+   * so a Free account that stored it keeps the credit. Absent means shown.
+   */
+  credit?: false | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -191,7 +197,15 @@ export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readon
   if (!page) return null;
   const paused = page.profile.visibility?.paused === true;
   const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(withFeeds(page, feeds, now), now));
-  return { page: withoutThirdParties(shown), theme: parseTheme(raw.theme), legal: parseLegal(raw.legal), updatedAt: text(raw.updatedAt), paused };
+  return {
+    page: withoutThirdParties(shown),
+    theme: parseTheme(raw.theme),
+    legal: parseLegal(raw.legal),
+    updatedAt: text(raw.updatedAt),
+    paused,
+    // Only a plain true hides it; a database without the migration never answers the key, so its pages keep the credit.
+    ...(raw.hideCredit === true ? { credit: false as const } : {}),
+  };
 }
 
 /**

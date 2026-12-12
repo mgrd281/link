@@ -1,7 +1,7 @@
 "use client";
 
 import { CommandPalette, icons, Kbd, type PaletteCommand } from "@linkyo/ui";
-import { ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FileUser, FolderKanban, Gift, House, Keyboard, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
+import { ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FileUser, FolderKanban, Gift, History, House, Keyboard, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
@@ -16,7 +16,7 @@ import { helpLink, INVITE_HREF, MEDIA_KIT_HREF, SETTINGS_HREF, SETTINGS_PANES, T
 import { Sheet } from "./sheet";
 import { useSite } from "./site-context";
 
-const PANE_ICONS: Record<SettingsPane, typeof Settings> = { plan: CreditCard, account: UserRound, address: Link2, legal: Scale, visibility: View };
+const PANE_ICONS: Record<SettingsPane, typeof Settings> = { plan: CreditCard, account: UserRound, address: Link2, legal: Scale, visibility: View, versions: History };
 
 /** Whether this device has a fine pointer (a mouse or a trackpad): touch-only devices get no shortcut list. */
 const subscribeNever = () => () => undefined;

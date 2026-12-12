@@ -274,6 +274,40 @@ test.describe("public creator pages (stub)", () => {
     expect((await page.goto(`/${who.username}`))?.status()).toBe(404);
   });
 
+  test("“Mit Linkyo gemacht”: a Pro page that switched it off has none, a Free page with the same switch keeps it, and the privacy links stay on both (ADR 0121)", async ({ page }) => {
+    const off = (prefix: string) => account(prefix, "de", { profile: profilePage("x", "de", "Mila Berg", { visibility: { credit: false } }), blocks: [] });
+    const pro = await off("pro");
+    const free = await off("free");
+    const on = await account("pro-on");
+    for (const [who, product] of [
+      [pro, "pro"],
+      [on, "pro"],
+    ] as const) {
+      await seed({ entitlements: { [randomUUID()]: { profile_id: who.id, product, source: "stripe", status: "active", current_period_end: FAR } } });
+    }
+    const footerOf = async (who: Account) => {
+      expect((await page.goto(`/${who.username}`))?.status()).toBe(200);
+      return page.locator("footer").last();
+    };
+
+    let footer = await footerOf(pro);
+    await expect(footer.getByRole("link", { name: de.creator.madeWith })).toHaveCount(0);
+    await expect(page.locator("[data-credit]")).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: de.creator.privacy })).toBeVisible();
+    await expect(footer.getByRole("link", { name: de.creator.report })).toBeVisible();
+    await expectAccessible(page);
+
+    // Free: the server ignores the stored switch.
+    footer = await footerOf(free);
+    await expect(footer.getByRole("link", { name: de.creator.madeWith })).toBeVisible();
+    await expect(footer.getByRole("link", { name: de.creator.privacy })).toBeVisible();
+    await expect(footer.getByRole("link", { name: de.creator.report })).toBeVisible();
+
+    // Pro that keeps the switch on: the credit stays.
+    footer = await footerOf(on);
+    await expect(footer.getByRole("link", { name: de.creator.madeWith })).toBeVisible();
+  });
+
   test("after a change of address the old one stops and the new one works at once", async ({ page, context, baseURL }) => {
     const who = await account("move");
     const next = `${who.username}-neu`;

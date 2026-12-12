@@ -12,6 +12,7 @@ import { themeStyle } from "@/features/creator/theme";
 import { targetFacts, type DocumentsView } from "@/features/documents/offer";
 
 import { CreatorFooter, type CreatorFooterLinks } from "../shared/creator-footer";
+import { creditShown } from "../shared/footer-links";
 import { MediaImage, mediaSizes } from "../shared/creator-kit";
 import { PrivacyNotice } from "../shared/privacy-notice";
 import { Unblur } from "../shared/unblur";
@@ -114,6 +115,7 @@ export function PosterRenderer({
   onOpenProject,
   documents = null,
   verifiedExample = false,
+  credit = true,
   now: nowProp,
 }: {
   page: Page;
@@ -140,6 +142,12 @@ export function PosterRenderer({
    * named "Verified mark (example)", not "Verified creator", until the team verifies the creator.
    */
   verifiedExample?: boolean | undefined;
+  /**
+   * "Made with Linkyo" in the footer (ADR 0121). Public pages pass the server's decision (`PublicPage.credit`: false
+   * only while the owner has Pro and switched it off); everywhere else it stays. A preview follows the owner's own
+   * switch instead (`visibility.credit`), so the dashboard shows the page as its Pro owner set it.
+   */
+  credit?: boolean | undefined;
   /**
    * The instant the page is drawn for (ADR 0097): a route passes the one it gave its loader, so the sample's rolled
    * dates and the trimming agree. Default: the current time.
@@ -168,6 +176,7 @@ export function PosterRenderer({
         preview={preview}
         overlay={overlay}
         dock={dock}
+        credit={credit}
       />
     );
   }
@@ -418,12 +427,13 @@ export function PosterRenderer({
       />
     );
   const itemProps = { linkStyle, surface, gallery: layout.gallery, featured, preview };
-  // With a Linkyo bar at the bottom, the footer drops its own Linkyo credit (one is enough). On a
-  // signposted page with a contact block it closes the ink Kontakt band, in the band's tone.
+  // With a Linkyo bar at the bottom, the footer drops its own Linkyo credit (one is enough); so does a Pro page whose
+  // owner switched it off (ADR 0121). On a signposted page with a contact block it closes the ink Kontakt band, in the
+  // band's tone.
   const footer = (
     <CreatorFooter
       className={cn("px-creator-gutter", dock ? "pb-24" : undefined)}
-      credit={!dock}
+      credit={creditShown({ credit, dock, preview, profile })}
       privacy={providers.length > 0}
       trademarks={featured !== undefined}
       links={footerLinks}

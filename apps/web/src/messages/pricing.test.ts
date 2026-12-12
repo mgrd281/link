@@ -72,6 +72,11 @@ describe("the pricing comparison", () => {
     const pro = plans.find((plan) => plan.id === "pro");
     expect(pro?.lines.filter((line) => line.when === "planned").map((line) => line.key)).toEqual(["pricing.pro.lines.domain", "pricing.pro.lines.selling", "pricing.pro.lines.list"]);
     expect(pro?.lines.filter((line) => line.when !== "planned").every((line) => line.when === "launch")).toBe(true);
+    // Hiding "Mit Linkyo gemacht" (ADR 0121) is decided by the server from the entitlement: it comes with Pro itself.
+    expect(pro?.lines.find((line) => line.key === "pricing.pro.lines.credit")?.when).toBe("launch");
+    expect(pricingPlans({ payments: true, ...FULL }).find((plan) => plan.id === "pro")?.lines.find((line) => line.key === "pricing.pro.lines.credit")?.when).toBe("now");
+    // Free never claims it.
+    expect(plans[0]?.lines.map((line) => line.key)).not.toContain("pricing.pro.lines.credit");
     // Nothing of Free is "coming": every Free line is there today.
     expect(plans[0]?.lines.every((line) => line.when === "now")).toBe(true);
   });

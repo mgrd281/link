@@ -160,6 +160,9 @@ repeat (`emailIdentity`; the demo keeps the mailbox on the invite, also after th
 is deleted). The device and network checks can't apply. `LocalAccountStore` keeps codes,
 referrals, rewards and verification requests next to the accounts and offers the team methods the
 demo console uses (`teamQueue`, `teamCustomer`, `teamReview`, `teamSetReferral`, `teamSetReward`).
+(Note 2026-12-12: the two reads `teamQueue` and `teamCustomer` moved out of the store into
+`features/referrals/demo-team.ts` (`demoTeamQueue`, `demoTeamCustomer`), so the dashboard's first load does not carry
+them; [0120](0120-version-history.md), "Budgets".)
 The Invite screen's `demoNote` says all this.
 
 ### 7. An invited account deleted after it counted still counts
@@ -248,6 +251,8 @@ The program terms shown in the app (`app.invite.terms.*`) are drafts for legal r
   - **Note (2026-12-01).** A `creditHref` now exists without the code ([0094](0094-creator-page-conversion.md),
     "Trust and the footer"): the credit leads to the sign-up on Linkyo's own site with `kind`, `from` and a
     registered `look`, passed through the footer's links. The code still does not ride on it.
+  - **Note (2026-12-12).** Pro creators can now switch the credit off ([0121](0121-hide-credit.md)); the code still
+    does not ride on it.
 - **The FAQ block** (it repeats the rules, the sheet lead and the terms), **"New" badges** on
   milestones, **a Rewards pane** in the console.
 - **A "Start review" / `in_review` claim step.** The team is small; add it if two reviewers collide.

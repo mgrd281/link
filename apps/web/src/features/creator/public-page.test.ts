@@ -60,6 +60,15 @@ describe("what visitors see", () => {
     expect(found?.updatedAt).toBe("2026-11-22T10:00:00Z");
   });
 
+  it("hides the credit only when the server says so (hideCredit, ADR 0121: Pro and the owner's switch)", () => {
+    const answer = { page: { profile: { username: "mila", displayName: "Mila", bio: "Hi", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" }, blocks: [link("a")] } };
+    expect(toPublicPage(answer, NOW)).not.toHaveProperty("credit");
+    expect(toPublicPage({ ...answer, hideCredit: true }, NOW)?.credit).toBe(false);
+    // Anything but true keeps it: a Free page whose stored switch is off gets no hideCredit at all.
+    expect(toPublicPage({ ...answer, hideCredit: "true" }, NOW)).not.toHaveProperty("credit");
+    expect(toPublicPage({ ...answer, page: { ...answer.page, profile: { ...answer.page.profile, visibility: { credit: false } } } }, NOW)).not.toHaveProperty("credit");
+  });
+
   it("knows no page without a profile it can show", () => {
     expect(toPublicPage(null)).toBeNull();
     expect(toPublicPage({ page: { profile: { username: "x" }, blocks: [] } })).toBeNull();

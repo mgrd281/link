@@ -1452,6 +1452,7 @@ export type Database = {
           created_at: string;
           id: number;
           profile_id: string;
+          saved_at: string | null;
           snapshot: NonNullable<Json>;
         };
         ComputedFields: never;
@@ -1459,12 +1460,14 @@ export type Database = {
           created_at?: string;
           id?: never;
           profile_id: string;
+          saved_at?: string | null;
           snapshot: NonNullable<Json>;
         };
         Update: {
           created_at?: string;
           id?: never;
           profile_id?: string;
+          saved_at?: string | null;
           snapshot?: NonNullable<Json>;
         };
         Relationships: [
@@ -1989,6 +1992,7 @@ export type Database = {
       has_pro: { Args: { account: string }; Returns: boolean };
       is_active: { Args: { account: string }; Returns: boolean };
       is_ip_blocked: { Args: { address: unknown }; Returns: boolean };
+      keep_my_page_version: { Args: Record<PropertyKey, never>; Returns: string };
       legal_is_complete: { Args: { legal: Json }; Returns: boolean };
       make_owner: { Args: { owner_email: string }; Returns: undefined };
       mark_confirmation_sent: { Args: { target: string }; Returns: undefined };

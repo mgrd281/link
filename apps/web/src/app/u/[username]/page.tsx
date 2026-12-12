@@ -126,6 +126,8 @@ export default async function CreatorRoute({ params }: Props) {
         // Cards of projects with a page of their own lead to /<username>/<slug>.
         projectBase={`/${page.profile.username}`}
         documents={documents}
+        // "Made with Linkyo" as the server decided (ADR 0121): gone only for a Pro page whose owner switched it off.
+        credit={found.credit !== false}
         // The media kit, the imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with
         // this page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
         footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit })}

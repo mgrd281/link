@@ -1164,7 +1164,8 @@
           "free": "Alles aus Free",
           "domain": "Eigene Domain",
           "selling": "Produkte und Downloads verkaufen",
-          "list": "E-Mail-Liste"
+          "list": "E-Mail-Liste",
+          "credit": "„Mit Linkyo gemacht“ ausblenden"
         }
       },
       "leadPaid": "Free kostet nichts. Ohne Kreditkarte, ohne Kündigungsfrist.",
@@ -2540,7 +2541,8 @@
         "terms": "AGB",
         "visibility": "Sichtbarkeit",
         "help": "Hilfe",
-        "helpSubtitle": "Anleitungen zu deiner Seite, zum Teilen und zu deinem Konto"
+        "helpSubtitle": "Anleitungen zu deiner Seite, zum Teilen und zu deinem Konto",
+        "versions": "Versionen"
       },
       "footers": {
         "pageLanguage": "Für Besucher: Knöpfe, Daten und Hinweise auf deiner Seite erscheinen in dieser Sprache.",
@@ -2558,7 +2560,8 @@
         "address": "Seitenadresse",
         "legal": "Impressum",
         "plan": "Plan",
-        "visibility": "Sichtbarkeit"
+        "visibility": "Sichtbarkeit",
+        "versions": "Versionen"
       },
       "emailConfirmTitle": "E-Mail ändern?",
       "emailConfirmBody": "Wir schicken einen Bestätigungslink an {new}. Bis du ihn öffnest, meldest du dich weiter mit {old} an.",
@@ -2613,7 +2616,8 @@
           "blocks": "Links, Videos, Musik, Termine und Projekte",
           "freeDrafts": "{count, plural, one {# KI-Entwurf} other {# KI-Entwürfe}} kostenlos, einmal pro Konto",
           "everything": "Alles aus „Kostenlos“",
-          "proDrafts": "Bis zu {count} KI-Entwürfe im Monat"
+          "proDrafts": "Bis zu {count} KI-Entwürfe im Monat",
+          "proCredit": "„Mit Linkyo gemacht“ ausblenden"
         },
         "ai": {
           "left": "Noch {left} von {allowance}",
@@ -3880,8 +3884,9 @@
         "account": "E-Mail Anmeldung löschen",
         "address": "URL Link Name",
         "legal": "Impressum Anschrift",
-        "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy",
-        "help": "Anleitung Fragen FAQ"
+        "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy Fußzeile Hinweis Mit Linkyo gemacht ausblenden",
+        "help": "Anleitung Fragen FAQ",
+        "versions": "Verlauf früher Stand wiederherstellen zurück Version Sicherung"
       }
     },
     "shortcuts": {
@@ -3904,7 +3909,8 @@
       "groups": {
         "page": "Deine Seite",
         "texts": "Suchergebnis und Link-Karte",
-        "computers": "Auf Computern"
+        "computers": "Auf Computern",
+        "footer": "Fußzeile"
       },
       "pause": "Seite pausieren",
       "pauseHint": "Besucher sehen nur deinen Namen, dein Foto und „Diese Seite ist gerade pausiert.“",
@@ -3947,7 +3953,13 @@
       },
       "previewDesktopQr": "So zeigt deine Seite den Code auf Computern",
       "previewDesktopQrOff": "Aus: Deine Seite zeigt keinen Code.",
-      "previewDesktopQrPaused": "Pausiert: Deine Seite zeigt keinen Code."
+      "previewDesktopQrPaused": "Pausiert: Deine Seite zeigt keinen Code.",
+      "credit": "„Mit Linkyo gemacht“ zeigen",
+      "creditHint": "Der kleine Hinweis am Ende deiner Seite. Impressum, Datenschutz und „Melden“ bleiben dort immer.",
+      "creditNote": {
+        "free": "Ausblenden ist in Pro enthalten. Bis dahin zeigt deine Seite den Hinweis.",
+        "failed": "Dein Plan konnte gerade nicht gelesen werden. Versuch es gleich noch einmal."
+      }
     },
     "limits": {
       "galleryTooMany": "Eine Galerie fasst höchstens {max} Fotos. Entferne einige oder verteil sie auf eine zweite Galerie.",
@@ -3985,7 +3997,7 @@
         "profile": "Name, Foto oder Text oben geändert",
         "theme": "Design geändert",
         "none": "Alles ist veröffentlicht.",
-        "always": "Pause, Suchmaschinen, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke gelten immer sofort.",
+        "always": "Pause, Suchmaschinen, QR-Code auf Computern, „Mit Linkyo gemacht“, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke gelten immer sofort.",
         "preview": "Vorschau ansehen",
         "discard": "Änderungen verwerfen",
         "confirm": "Veröffentlichen"
@@ -4036,7 +4048,7 @@
         "onPending": "Besucher sehen die Version vom {date}. Deine neueren Änderungen sind noch privat.",
         "off": "Gespeicherte Änderungen sind nach spätestens einer Minute öffentlich.",
         "demo": "Demo: Es gibt keine öffentliche Seite. „Live“ in der Ansicht deiner Seite zeigt, was Besucher sehen würden.",
-        "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
+        "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, „Mit Linkyo gemacht“, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
         "offTitle": "Manuell veröffentlichen ausschalten?",
         "offBody": "Deine Änderungen, die noch privat sind, werden dabei veröffentlicht. Möchtest du sie nicht, verwirf sie vorher.",
         "offConfirm": "Veröffentlichen und ausschalten"
@@ -4053,6 +4065,41 @@
       "badgeShort": "{days, plural, =0 {Heute} =1 {Morgen} other {In {count} Tagen}}",
       "badge": "{days, plural, =0 {Erscheint heute} =1 {Erscheint morgen} other {Erscheint in {count} Tagen}}",
       "badgeLater": "Erscheint am {date}"
+    },
+    "versions": {
+      "title": "Versionen",
+      "lead": "Frühere Stände deiner Seite. Während du bearbeitest, behält Linkyo höchstens alle 10 Minuten einen, die letzten 30.",
+      "groups": {
+        "list": "Gespeicherte Versionen"
+      },
+      "footer": "Eine Version enthält deine Seite und ihr Design. Impressum, Sichtbarkeit, dein Media-Kit und „Gerade live“ bleiben beim Wiederherstellen, wie sie jetzt sind.",
+      "empty": "Noch keine Versionen. Sobald du deine Seite änderst, behält Linkyo hier frühere Stände.",
+      "loading": "Versionen werden geladen …",
+      "failed": "Die Versionen konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "restore": "Wiederherstellen",
+      "close": "Schließen",
+      "busy": "Version wird wiederhergestellt …",
+      "undo": "Rückgängig",
+      "sheet": {
+        "title": "Version vom {date}",
+        "description": "So sah deine Seite damals aus. Es ändert sich nichts, bis du sie wiederherstellst.",
+        "region": "Vorschau der Version vom {date}",
+        "same": "Deine Seite sieht gerade genau so aus.",
+        "failed": "Diese Version konnte nicht geladen werden.",
+        "unreadable": "Diese Version lässt sich nicht mehr anzeigen."
+      },
+      "confirm": {
+        "title": "Diese Version wiederherstellen?",
+        "body": "Deine Seite und ihr Design werden wieder wie am {date}. Deine Seite, wie sie jetzt ist, bleibt hier als Version, und du kannst es rückgängig machen.",
+        "live": "Besucher sehen es sofort.",
+        "manual": "Besucher sehen es erst, wenn du veröffentlichst.",
+        "cancel": "Abbrechen"
+      },
+      "toast": {
+        "restored": "Version wiederhergestellt",
+        "failed": "Die Version konnte nicht wiederhergestellt werden. Deine Seite ist unverändert."
+      }
     }
   },
   "preview": {
@@ -5684,7 +5731,7 @@
       "line": "Linkyo Pro · monatlich",
       "price": "{price} pro Monat ({vat}) · erste Abbuchung heute, dann monatlich am {day}.{short, select, yes { (in kürzeren Monaten am Monatsletzten)} other {}}",
       "term": "Laufzeit: 1 Monat, verlängert sich jeweils um 1 Monat. Kündigen jederzeit zum Ende des bezahlten Monats, auch ohne Anmeldung unter „Verträge hier kündigen“.",
-      "includes": "Enthält: KI-Entwürfe für deine Seite, bis zu {count} im Monat."
+      "includes": "Enthält: KI-Entwürfe für deine Seite, bis zu {count} im Monat. „Mit Linkyo gemacht“ kannst du ausblenden."
     },
     "features": "Das ist enthalten",
     "total": "Gesamtpreis",
@@ -6484,7 +6531,7 @@
         "body": [
           "Unter „Einstellungen“ › „Sichtbarkeit“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
           "Unter „Meine Seite ansehen“ wechselst du zwischen „Mit Änderungen“ und „Live“. „Änderungen veröffentlichen“ zeigt Besuchern die neue Version sofort; „Änderungen verwerfen“ holt die veröffentlichte zurück.",
-          "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
+          "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, der Hinweis „Mit Linkyo gemacht“, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
         ]
       },
       "sprachen": {
@@ -6589,6 +6636,9 @@
     },
     "settings": {
       "legal": "Rechtliches"
+    },
+    "visibility": {
+      "creditFree": "Ausblenden ist für dieses Konto nicht verfügbar."
     }
   },
   "documents": {

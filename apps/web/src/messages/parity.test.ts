@@ -222,6 +222,17 @@ describe("manual publishing's words (ADR 0098)", () => {
     }
   });
 
+  it("name “Mit Linkyo gemacht” wherever they list what always applies at once: Pro's switch for it is a live setting (ADR 0121)", () => {
+    const credit = { de: /„Mit Linkyo gemacht“/, en: /“Made with Linkyo”/, ar: /«صُنعت باستخدام (<bdi>)?Linkyo(<\/bdi>)?»/ } as const;
+    for (const locale of LOCALES) {
+      const help = flat[locale].get("help.articles.veroeffentlichen.body");
+      const lists = [flat[locale].get("app.publishing.sheet.always"), flat[locale].get("app.publishing.setting.always"), Array.isArray(help) ? help[2] : undefined];
+      for (const [index, list] of lists.entries()) expect(String(list), `${locale} ${String(index)}`).toMatch(credit[locale]);
+      // The pane's footer group says it under manual publishing too, with the QR code's sentence.
+      expect(typeof flat[locale].get("app.visibility.creditHint"), locale).toBe("string");
+    }
+  });
+
   it("give every Arabic plural all six forms", () => {
     const plurals = keys.filter((key) => /\{\s*\w+\s*,\s*plural\b/.test(String(flat.ar.get(key))));
     expect(plurals.length).toBeGreaterThanOrEqual(3);

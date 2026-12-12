@@ -1164,7 +1164,8 @@
           "free": "Everything in Free",
           "domain": "Your own domain",
           "selling": "Sell products and downloads",
-          "list": "Email list"
+          "list": "Email list",
+          "credit": "Hide “Made with Linkyo”"
         }
       },
       "leadPaid": "Free costs nothing. No card, no notice period.",
@@ -2540,7 +2541,8 @@
         "terms": "Terms",
         "visibility": "Visibility",
         "help": "Help",
-        "helpSubtitle": "Guides to your page, sharing and your account"
+        "helpSubtitle": "Guides to your page, sharing and your account",
+        "versions": "Versions"
       },
       "footers": {
         "pageLanguage": "For visitors: buttons, dates and notices on your page appear in this language.",
@@ -2558,7 +2560,8 @@
         "address": "Page address",
         "legal": "Legal notice",
         "plan": "Plan",
-        "visibility": "Visibility"
+        "visibility": "Visibility",
+        "versions": "Versions"
       },
       "emailConfirmTitle": "Change your email?",
       "emailConfirmBody": "We'll send a confirmation link to {new}. Until you open it, you keep signing in with {old}.",
@@ -2613,7 +2616,8 @@
           "blocks": "Links, videos, music, shows and projects",
           "freeDrafts": "{count, plural, one {# AI draft} other {# AI drafts}} free, once per account",
           "everything": "Everything in Free",
-          "proDrafts": "Up to {count} AI drafts a month"
+          "proDrafts": "Up to {count} AI drafts a month",
+          "proCredit": "Hide “Made with Linkyo”"
         },
         "ai": {
           "left": "{left} of {allowance} left",
@@ -3880,8 +3884,9 @@
         "account": "email sign-in delete",
         "address": "url link name username",
         "legal": "imprint legal notice address",
-        "visibility": "pause search engines seo offline hide qr code computer desktop phone",
-        "help": "guide questions faq"
+        "visibility": "pause search engines seo offline hide qr code computer desktop phone footer credit made with linkyo hide",
+        "help": "guide questions faq",
+        "versions": "history earlier restore back version revert backup"
       }
     },
     "shortcuts": {
@@ -3904,7 +3909,8 @@
       "groups": {
         "page": "Your page",
         "texts": "Search result and link card",
-        "computers": "On computers"
+        "computers": "On computers",
+        "footer": "Footer"
       },
       "pause": "Pause page",
       "pauseHint": "Visitors see only your name, your photo and “This page is paused right now.”",
@@ -3947,7 +3953,13 @@
       },
       "previewDesktopQr": "How your page shows the code on computers",
       "previewDesktopQrOff": "Off: your page shows no code.",
-      "previewDesktopQrPaused": "Paused: your page shows no code."
+      "previewDesktopQrPaused": "Paused: your page shows no code.",
+      "credit": "Show “Made with Linkyo”",
+      "creditHint": "The small note at the end of your page. Imprint, privacy and “Report” always stay there.",
+      "creditNote": {
+        "free": "Hiding it is part of Pro. Until then your page shows the note.",
+        "failed": "Your plan couldn't be read just now. Try again in a moment."
+      }
     },
     "limits": {
       "galleryTooMany": "A gallery holds at most {max} photos. Remove some or spread them over a second gallery.",
@@ -3985,7 +3997,7 @@
         "profile": "Name, photo or intro changed",
         "theme": "Design changed",
         "none": "Everything is published.",
-        "always": "Pause, search engines, QR code on computers, legal notice, media kit, “Live now” and hidden blocks always apply at once.",
+        "always": "Pause, search engines, QR code on computers, “Made with Linkyo”, legal notice, media kit, “Live now” and hidden blocks always apply at once.",
         "preview": "See the preview",
         "discard": "Discard changes",
         "confirm": "Publish"
@@ -4036,7 +4048,7 @@
         "onPending": "Visitors see the version from {date}. Your newer changes are still private.",
         "off": "Saved changes are public within a minute.",
         "demo": "Demo: there is no public page. “Live” in your page view shows what visitors would see.",
-        "always": "Always applied at once: pause, search engines, search texts, QR code on computers, legal notice, media kit, “Live now” and hidden blocks.",
+        "always": "Always applied at once: pause, search engines, search texts, QR code on computers, “Made with Linkyo”, legal notice, media kit, “Live now” and hidden blocks.",
         "offTitle": "Turn off manual publishing?",
         "offBody": "Your private changes will be published. If you don't want them, discard them first.",
         "offConfirm": "Publish and turn off"
@@ -4053,6 +4065,41 @@
       "badgeShort": "{days, plural, =0 {Today} =1 {Tomorrow} other {In {count} days}}",
       "badge": "{days, plural, =0 {Out today} =1 {Out tomorrow} other {Out in {count} days}}",
       "badgeLater": "Out on {date}"
+    },
+    "versions": {
+      "title": "Versions",
+      "lead": "Earlier states of your page. While you edit, Linkyo keeps one at most every 10 minutes, the last 30.",
+      "groups": {
+        "list": "Saved versions"
+      },
+      "footer": "A version holds your page and its design. Your legal notice, visibility settings, media kit and “Live now” stay as they are now when you restore one.",
+      "empty": "No versions yet. Once you change your page, Linkyo keeps earlier states here.",
+      "loading": "Loading versions …",
+      "failed": "Versions couldn't be loaded.",
+      "retry": "Try again",
+      "restore": "Restore",
+      "close": "Close",
+      "busy": "Restoring the version …",
+      "undo": "Undo",
+      "sheet": {
+        "title": "Version from {date}",
+        "description": "This is how your page looked then. Nothing changes until you restore it.",
+        "region": "Preview of the version from {date}",
+        "same": "Your page looks exactly like this right now.",
+        "failed": "This version couldn't be loaded.",
+        "unreadable": "This version can no longer be shown."
+      },
+      "confirm": {
+        "title": "Restore this version?",
+        "body": "Your page and its design go back to how they were on {date}. Your page as it is now stays here as a version, and you can undo this.",
+        "live": "Visitors see it right away.",
+        "manual": "Visitors see it once you publish.",
+        "cancel": "Cancel"
+      },
+      "toast": {
+        "restored": "Version restored",
+        "failed": "The version couldn't be restored. Your page is unchanged."
+      }
     }
   },
   "preview": {
@@ -5684,7 +5731,7 @@
       "line": "Linkyo Pro · monthly",
       "price": "{price} a month ({vat}) · first charge today, then monthly on day {day}{short, select, yes { (on the last day in shorter months)} other {}}",
       "term": "Term: 1 month, renewing by 1 month each time. Cancel any time; Pro ends at the end of the paid month. This also works without signing in, under \"Cancel contracts here\".",
-      "includes": "Includes: AI drafts for your page, up to {count} a month."
+      "includes": "Includes: AI drafts for your page, up to {count} a month. You can hide “Made with Linkyo”."
     },
     "features": "What's included",
     "total": "Total price",
@@ -6484,7 +6531,7 @@
         "body": [
           "Under “Settings” › “Visibility” you turn “Publish manually” on or off. While it is off, every saved change is public within a minute. While it is on, everything you change is saved but stays private.",
           "In “View my page” you switch between “With changes” and “Live”. “Publish changes” shows visitors the new version at once; “Discard changes” brings back the published one.",
-          "Always applied at once: pause, search engines, search texts, the QR code on computers, legal notice, your media kit, “Live now” and blocks you hide. Publishing is part of every plan."
+          "Always applied at once: pause, search engines, search texts, the QR code on computers, the “Made with Linkyo” note, legal notice, your media kit, “Live now” and blocks you hide. Publishing is part of every plan."
         ]
       },
       "sprachen": {
@@ -6589,6 +6636,9 @@
     },
     "settings": {
       "legal": "Legal"
+    },
+    "visibility": {
+      "creditFree": "Hiding it isn't available for this account."
     }
   },
   "documents": {

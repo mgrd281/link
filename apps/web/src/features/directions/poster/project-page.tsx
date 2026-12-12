@@ -27,6 +27,7 @@ import { jsonLd } from "@/lib/json-ld";
 
 import { CopyButton } from "../shared/copy-button";
 import { CreatorFooter, type CreatorFooterLinks } from "../shared/creator-footer";
+import { creditShown } from "../shared/footer-links";
 import { MediaImage, mediaSizes, useCreatorFormat } from "../shared/creator-kit";
 import { LinkIconGlyph } from "../shared/link-icons";
 import { ltrIslands } from "../shared/ltr-islands";
@@ -143,6 +144,7 @@ export function ProjectPage({
   preview = false,
   overlay,
   dock,
+  credit = true,
 }: {
   page: Page;
   theme: ResolvedCreatorTheme;
@@ -162,6 +164,8 @@ export function ProjectPage({
   /** Linkyo's own chrome on example and sample pages: the "Example" badge and the dock. */
   overlay?: ReactNode;
   dock?: ReactNode;
+  /** "Made with Linkyo" (ADR 0121): the route's server decision; a preview follows the owner's switch. */
+  credit?: boolean | undefined;
 }): ReactNode {
   const t = useTranslations("creator");
   const { profile } = page;
@@ -228,7 +232,7 @@ export function ProjectPage({
           ) : null}
         </Main>
         {/* With a Linkyo bar at the bottom, the footer drops its own Linkyo credit (one is enough). */}
-        <CreatorFooter className={cn("px-creator-gutter", dock ? "pb-24" : undefined)} credit={!dock} links={footerLinks} />
+        <CreatorFooter className={cn("px-creator-gutter", dock ? "pb-24" : undefined)} credit={creditShown({ credit, dock, preview, profile })} links={footerLinks} />
       </div>
       {/* The viewer waits for a press on a picture and only then loads (shared/picture-viewer.tsx). */}
       {pictures.length > 0 ? <PictureViewer /> : null}

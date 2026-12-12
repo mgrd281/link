@@ -192,6 +192,59 @@ test.describe("Settings › Visibility (D-09)", () => {
   }
 });
 
+/**
+ * "Mit Linkyo gemacht" (ADR 0121): a switch everyone sees and only Pro can change. The demo has no plans, so every demo
+ * account is Free: the switch stays on and says why, with its own link to the plan, and a press changes nothing. Pro's
+ * side (a page without the credit) is the stub's: e2e/stub-app.spec.ts.
+ */
+test.describe("Settings › Visibility › Footer on Free (ADR 0121)", () => {
+  test.skip(stubEnabled, "Runs on the demo build: it signs in with the demo code.");
+
+  for (const locale of ["de", "ar"] as const) {
+    test(`${locale}: the credit switch is on and locked, names Pro, leads to the plan, and nothing is stored`, async ({ page }) => {
+      const m = await signedIn(page, locale);
+      const v = m.app.visibility;
+      await page.goto(`/${locale}/app/settings/visibility`);
+      await expect(heading(page)).toHaveText(v.title);
+      await expect(page.locator("#visibility-footer")).toHaveText(v.groups.footer);
+
+      const credit = page.locator("#visibility-credit");
+      await expect(credit).toHaveAttribute("role", "switch");
+      await expect(credit).toBeChecked();
+      await expect(credit).toHaveAttribute("aria-disabled", "true");
+      // Still in the tab order, with the reason read with it.
+      await expect(page.locator("#visibility-credit-description")).toHaveText(v.creditHint);
+      await credit.focus();
+      await expect(credit).toBeFocused();
+      await page.keyboard.press("Space");
+      // Playwright waits for an enabled control; aria-disabled is the point here, so the press is forced.
+      await credit.click({ force: true });
+      await expect(credit).toBeChecked();
+      expect(await stored(page)).toBeNull();
+
+      const group = page.locator('section[aria-labelledby="visibility-footer"]');
+      await expect(group).toContainText("Pro");
+      const plan = group.getByRole("link", { name: m.app.settings.plan.open });
+      await expect(plan).toHaveAttribute("href", `/${locale}/app/settings/plan`);
+      // A 44 px target, never underlined.
+      const box = await plan.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(await plan.evaluate((link) => getComputedStyle(link).textDecorationLine)).toBe("none");
+
+      await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+        expect(await axe(page), `${locale} ${scheme}`).toEqual([]);
+      }
+      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+      await shot(page, `visibility-credit-${locale}`);
+
+      await plan.click();
+      await page.waitForURL(`**/${locale}/app/settings/plan`);
+    });
+  }
+});
+
 test.describe("help in the dashboard (W-04)", () => {
   test.skip(stubEnabled, "Runs on the demo build: it signs in with the demo code.");
 

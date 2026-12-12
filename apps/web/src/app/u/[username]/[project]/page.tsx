@@ -96,6 +96,8 @@ export default async function CreatorProjectRoute({ params }: Props) {
         project={lookup.project}
         base={`/${username}`}
         backHref={`/${username}#${lookup.project.slug}`}
+        // "Made with Linkyo" as the server decided for the page (ADR 0121).
+        credit={found.credit !== false}
         // The creator's imprint lives on their page; the report form names this project's page (DSA
         // Art. 16: the exact address).
         footerLinks={creatorFooterLinks({

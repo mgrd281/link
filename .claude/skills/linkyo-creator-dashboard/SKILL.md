@@ -96,6 +96,21 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   and `desktop-qr-inner.tsx` nests the provider; `desktop-qr-preview.test.ts` fails on any MISSING_MESSAGE. Their
   codes carry no `?src=qr` (`previewQrValue`; the demo's leads to Linkyo's start page). The address helpers live in
   `lib/desktop-qr-url.ts`, not `page-url.ts`, which is in the dashboard's first load.
+- **"Mit Linkyo gemacht" (ADR 0121):** `profile.visibility.credit` (`false` = hidden, only `false` stored; a live
+  setting). Its group "Fußzeile" (`CreditGroup`, `visibility-footer`) is the last one: everyone sees the switch
+  `visibility-credit`; `creditSwitch(plan, stored)` locks it on Free (`SwitchListRow locked`: `aria-disabled`, still
+  focusable, a press does nothing) with a note that names Pro and a standalone link to `/app/settings/plan` (in app
+  mode the note and link say nothing about Pro, `appMode.visibility.creditFree`). Visitors: `public_page()` adds
+  `hideCredit` only while `has_pro()`; renderers take a `credit` prop and `creditShown()` (`shared/footer-links.ts`)
+  drops only the credit, never Impressum, Datenschutz or "Melden". The dashboard's previews follow the stored switch.
+- **Settings › Versionen (ADR 0120):** `/app/settings/versions` (`features/app/versions/`, a route of its own, so
+  nothing of it joins the first load; a Settings pane in `SETTINGS_PANES`, a row after Sichtbarkeit, the palette's
+  `versions`). Lists the page's earlier versions (real: `site_versions` through RLS, newest 30; demo:
+  `linkyo.demo.v1`'s `versions`, read and written by `versions.ts`, never by the first-load store beyond its save),
+  opens one in a sheet with the dashboard's renderer (inert), and restores it after a `ConfirmDialog` into the working
+  copy: `flush()`, the page as it is now kept as a version (`keep_my_page_version()` / `keepDemoVersion`), then one
+  `replace` (`restoredDoc`: settings, address, verified and live status stay as now), so it is one undo step, autosaved
+  and waits for "Veröffentlichen" under manual publishing.
 - **Help:** link to articles with `helpLink(locale, slug)` (`routes.ts`, from `helpHref`), same tab. `helpFor`
   maps a screen to its article (the rail's "?"); `HelpLink` / `HelpGroup` (`help-link.tsx`) on the screens.
 - **⌘K palette** (`command-palette.tsx`, lazy, kit `CommandPalette`): screens, the Add entries (`openAdd({ pick })`

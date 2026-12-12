@@ -2203,7 +2203,14 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     await vi.advanceTimersByTimeAsync(0);
     const exported = store.exportData();
     await vi.advanceTimersByTimeAsync(0);
-    interface Exported { eventFeeds: { id: string; name: string; seenShows: unknown[] }[]; site: unknown; invoices: unknown; subscription: unknown; signIns: { id: string }[] }
+    interface Exported {
+      eventFeeds: { id: string; name: string; seenShows: unknown[] }[];
+      site: unknown;
+      invoices: unknown;
+      subscription: unknown;
+      signIns: { id: string }[];
+      versions: { keptAt: string; savedAt: string | null; snapshot: unknown }[];
+    }
     return { exported: JSON.parse(await exported) as Exported, asked, scoped };
   }
 
@@ -2247,6 +2254,21 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     expect(exported.invoices).toEqual([{ id: "in_own", at: "2026-11-01T00:00:00+00:00", amount_cents: 900, status: "paid" }]);
     expect(exported.eventFeeds.map((artist) => artist.name)).toEqual(["Nachtfalter"]);
     expect(JSON.stringify(exported)).not.toMatch(/in_other|si_other|Fremde Band|business/);
+  });
+
+  it("lists the earlier versions of the page (ADR 0120), only this account's, with when each was kept and saved", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const version = (profile: string, bio: string, savedAt: string | null) => ({ id: 1, profile_id: profile, created_at: "2026-12-10T09:00:00+00:00", saved_at: savedAt, snapshot: { page: { profile: { bio } }, theme: {}, legal: {} } });
+    const { exported, asked, scoped } = await exporting(new FakeDb(), {
+      site_versions: { data: [version(OTHER, "Fremd", null), version(ID, "Früher", "2026-12-10T08:50:00+00:00")], error: null },
+    });
+    expect(scoped.site_versions).toEqual([["profile_id", ID]]);
+    expect(asked.site_versions).toBe("created_at, saved_at, snapshot");
+    expect(exported.versions).toEqual([{ keptAt: "2026-12-10T09:00:00+00:00", savedAt: "2026-12-10T08:50:00+00:00", snapshot: { page: { profile: { bio: "Früher" } }, theme: {}, legal: {} } }]);
+    expect(JSON.stringify(exported)).not.toContain("Fremd");
+    // A failed read lists none, and the export goes through.
+    const failed = await exporting(new FakeDb(), { site_versions: { data: null, error: { code: "42501", message: "permission denied" } } });
+    expect(failed.exported.versions).toEqual([]);
   });
 
   it("lists none while the hosted database has no such table yet, and the export still goes through", async () => {

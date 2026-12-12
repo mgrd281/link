@@ -26,7 +26,14 @@ export function parseImport(text: string): ImportedSite | null {
   } catch {
     return null;
   }
-  const site = isRecord(data) && isRecord(data.site) ? data.site : data;
+  return parseSite(isRecord(data) && isRecord(data.site) ? data.site : data);
+}
+
+/**
+ * A stored `{ page, theme, legal }` (an export's `site`, a page version's snapshot, ADR 0120), checked as
+ * `parseImport` checks a file: the page by the API's schema, only known theme keys. Null when it is not a page.
+ */
+export function parseSite(site: unknown): ImportedSite | null {
   if (!isRecord(site)) return null;
   const page = pageSchema.safeParse(site.page);
   if (!page.success) return null;

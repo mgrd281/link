@@ -9,6 +9,7 @@ import {
   FileText,
   FileX,
   Gift,
+  History,
   Languages,
   Link2,
   LockKeyhole,
@@ -330,6 +331,8 @@ export function SettingsScreen() {
             href="/app/settings/legal"
           />
           <ListRow icon={View} title={t("rows.visibility")} value={<VisibilityValue />} href="/app/settings/visibility" />
+          {/* Earlier versions of the page, one restored as an edit (ADR 0120). */}
+          <ListRow icon={History} title={t("rows.versions")} href="/app/settings/versions" />
           {/* The media kit belongs to the page; on phones this row and Home's are its doors (ADR 0095). */}
           <KitDoor place="settings" />
           <PickerRow

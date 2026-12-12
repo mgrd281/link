@@ -162,7 +162,14 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
       <OwnerPreview bar={!app}>
         {/* The page's share button shares its public address, not this screen's (share-island.tsx). */}
         <div data-share-url={pageUrl(account.username)} className="contents">
-          <PosterRenderer page={page} theme={theme} openProject={opened ? { id: opened, onBack: () => setOpened(null) } : undefined} onOpenProject={setOpened} />
+          {/* "Made with Linkyo" as the owner switched it (ADR 0121; a live setting, so in both views): only Pro can switch it off. */}
+          <PosterRenderer
+            page={page}
+            theme={theme}
+            credit={doc.profile.visibility?.credit !== false}
+            openProject={opened ? { id: opened, onBack: () => setOpened(null) } : undefined}
+            onOpenProject={setOpened}
+          />
         </div>
         {/* After the page, as on the public page, and before the owner bar's spacer (OwnerPreview's last child), so the
             band at a page's end is never under the bar. Its own landmark (an aside), in the page's colours. */}

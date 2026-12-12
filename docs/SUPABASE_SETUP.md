@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, `feed_show_zones` and `event_feed_seen` are local only: they wait for the founder's go-ahead, in the go-live order below. |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, `feed_show_zones`, `event_feed_seen`, `version_history` and `hide_credit` are local only: they wait for the founder's go-ahead, in the go-live order below. |
 | 4. Auth e-mails | **Blocked.** Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain**, which the founder has not chosen yet. |
 | 2. Keys into Vercel | **Not done, on purpose.** Connecting the project switches the live deployment from demo to real accounts; without working sign-in e-mails nobody could sign up. It waits for step 4. |
 | 5–6. First owner, deploy | Wait for step 2. |
@@ -109,6 +109,17 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     server older than Postgres 16.
     Rollback: run the three functions from `20261207100000_event_feeds.sql` again (same revoke and grant), then
     `drop table public.event_feed_seen;`.
+22. `20261212100000_version_history.sql` (earlier versions of a page the creator can restore, ADR 0120: the column
+    `site_versions.saved_at`, `sites_history()` replaced with its whole body plus that column (same rule: ten minutes,
+    30 versions), the new `keep_my_page_version()` for the signed-in caller, and visitors lose `select` on
+    `site_versions`; `public_page()` unchanged) — local only. Rollback: `drop function public.keep_my_page_version();`,
+    `sites_history()` again as `20261119100000_core.sql` has it, `alter table public.site_versions drop column
+    saved_at;` and `grant select on public.site_versions to anon;`.
+23. `20261212100100_hide_credit.sql` (Pro can hide "Mit Linkyo gemacht", ADR 0121: `public_page()` replaced with the
+    whole body of `20261204100000_manual_publishing.sql` plus `"hideCredit": true` while the page's switch is off and
+    `has_pro()` is true) — local only. It refuses to run without migration 17 or `has_pro`. Rollback: create
+    `public_page()` again as `20261204100000_manual_publishing.sql` has it (same grant); every page shows the credit
+    again.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -137,6 +148,8 @@ check fails stops the order.
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
 | 9 | `20261210100000_feed_show_zones.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md), "a show's own time zone"); it refuses to run before step 7 and may come before step 8 (without it the refresh drops no page for a synced show; pages are still correct after their next render) | `select to_regprocedure('public.feed_show_end(text,text)') is not null;`, `select prosrc like '%feeds_turn_between(%' from pg_proc where oid = 'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure;` and `select public.feed_show_end('2026-12-05', 'Europe/Berlin') = '2026-12-05 23:00+00' and public.feed_show_end('2026-12-05', 'Pacific/Kiritimati') = '2026-12-05 10:00+00';`; then record the zone data (below the table) |
 | 10 | `20261211100000_event_feed_seen.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md), "new shows"); it refuses to run before step 7 or on a server older than Postgres 16 (`event_feed_store` guards its date casts with `pg_input_is_valid`), does not need step 9 and may come before step 8 (the app reads a missing table as "nothing new"; the dashboard then marks no show "Neu") | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regclass('public.event_feed_seen') is not null;`, `select prosrc like '%event_feed_seen%' from pg_proc where oid = 'public.event_feed_connect(uuid,text,text,text,jsonb,text,integer,integer,integer,integer,text)'::regprocedure;` and the same for `'public.event_feed_store(uuid,uuid,jsonb,text,integer,integer)'::regprocedure` (there also `prosrc like '%upstream_total, 0) > 100%'`: a list cut at the provider's 100) and `'public.event_feeds_sweep()'::regprocedure`; while step 8 is not done, also `select not exists (select 1 from public.event_feed_seen where not at_connect);` (the backfill marks every show it wrote as seen at connect, and without the key nothing reads) |
+| 11 | `20261212100000_version_history.sql` ([ADR 0120](DECISIONS/0120-version-history.md)); needs none of steps 1 to 10 (it changes only the core migration's history). Until it runs, the dashboard's Versionen screen cannot read its list (`saved_at` is missing: it shows its error with "Erneut versuchen" and restores nothing) and the data export lists no versions, so it goes before real accounts open | `select to_regprocedure('public.keep_my_page_version()') is not null;`, `select prosrc like '%saved_at%' from pg_proc where oid = 'public.sites_history()'::regprocedure;` and `select not has_table_privilege('anon', 'public.site_versions', 'select');` |
+| 12 | `20261212100100_hide_credit.sql` ([ADR 0121](DECISIONS/0121-hide-credit.md)); it refuses to run before step 4. Until it runs every page shows the credit, whatever Pro creators switched (the switch is stored and does nothing yet) | `select prosrc like '%hideCredit%' and prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
 
 **Step 9 also records the hosted zone data** (a note, not a check: no answer stops the order). Run
 `select public.feed_show_end('2026-12-05', 'America/Winnipeg');` and write the answer, with the date and the server

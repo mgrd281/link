@@ -1,5 +1,7 @@
 import { NO_IMAGE } from "@linkyo/blocks";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { demoTeamCustomer, demoTeamQueue } from "@/features/referrals/demo-team";
 
 import { LocalAccountStore, sixDigits, STORAGE_KEY, type StorageLike } from "./local-store";
 import { registerPendingEdits } from "./pending-edits";
@@ -446,7 +448,7 @@ describe("LocalAccountStore: the invite program (demo)", () => {
     expect(await store.requestVerification({ links: ["https://a.example/1", "https://a.example/2", "https://a.example/3", "https://a.example/4"] })).toEqual({ ok: false, error: "invalidLinks" });
     expect(await store.requestVerification({ links, note: "My only account" })).toEqual({ ok: true });
     expect(await store.requestVerification({ links })).toEqual({ ok: false, error: "alreadyOpen" });
-    const request = store.teamQueue().verifications[0];
+    const request = demoTeamQueue(storage.getItem(STORAGE_KEY)).verifications[0];
     expect(request).toMatchObject({ customerId: ana, username: "ana-lund", links, note: "My only account", state: "requested", invites: 3 });
     // Someone else on the team decides (here a friend's account stands in for a team member).
     await signInAs(store, "f1@example.com");
@@ -465,7 +467,7 @@ describe("LocalAccountStore: the invite program (demo)", () => {
     for (let n = 1; n <= 3; n += 1) await join(store, `f${String(n)}@example.com`, `friend-${String(n)}`, stored(storage).referralCodes?.[ana]);
     await signInAs(store, "ana@example.com");
     expect(await store.requestVerification({ links: ["https://instagram.com/ana"] })).toEqual({ ok: true });
-    const request = store.teamQueue().verifications[0];
+    const request = demoTeamQueue(storage.getItem(STORAGE_KEY)).verifications[0];
     await signInAs(store, "f1@example.com");
     expect(store.teamReview(request?.id ?? "", "approve")).toBe(true);
     await signInAs(store, "ana@example.com");
@@ -473,7 +475,7 @@ describe("LocalAccountStore: the invite program (demo)", () => {
     expect(snapshot.status === "signedIn" && snapshot.site.page.profile.verified).toBe(true);
     expect(store.teamReview(request?.id ?? "", "approve")).toBe(false);
     expect(await store.requestVerification({ links: ["https://instagram.com/ana"] })).toEqual({ ok: false, error: "alreadyVerified" });
-    expect(store.teamCustomer(ana)?.verifications).toEqual([expect.objectContaining({ state: "approved" })]);
+    expect(demoTeamCustomer(storage.getItem(STORAGE_KEY), ana)?.verifications).toEqual([expect.objectContaining({ state: "approved" })]);
   });
 
   it("never lets the signed-in account review its own request (as SQL's linkyo:notYourself)", async () => {
@@ -482,10 +484,10 @@ describe("LocalAccountStore: the invite program (demo)", () => {
     for (let n = 1; n <= 3; n += 1) await join(store, `f${String(n)}@example.com`, `friend-${String(n)}`, stored(storage).referralCodes?.[ana]);
     await signInAs(store, "ana@example.com");
     expect(await store.requestVerification({ links: ["https://instagram.com/ana"] })).toEqual({ ok: true });
-    const request = store.teamQueue().verifications[0]?.id ?? "";
+    const request = demoTeamQueue(storage.getItem(STORAGE_KEY)).verifications[0]?.id ?? "";
     expect(store.teamReview(request, "approve")).toBe(false);
     expect(store.teamReview(request, "decline", "other")).toBe(false);
-    expect(store.teamQueue().verifications).toEqual([expect.objectContaining({ id: request, state: "requested" })]);
+    expect(demoTeamQueue(storage.getItem(STORAGE_KEY)).verifications).toEqual([expect.objectContaining({ id: request, state: "requested" })]);
     const snapshot = store.getSnapshot();
     expect(snapshot.status === "signedIn" && snapshot.site.page.profile.verified).toBe(false);
     // Another account can.
@@ -505,17 +507,17 @@ describe("LocalAccountStore: the invite program (demo)", () => {
       expect.objectContaining({ inviteeId: null, state: "qualified" }),
       expect.objectContaining({ inviterId: ana, state: "rejected", reason: "repeat" }),
     ]);
-    expect(store.teamCustomer(ana)?.counted).toBe(1);
-    expect(store.teamCustomer(ana)?.invited).toEqual(
+    expect(demoTeamCustomer(storage.getItem(STORAGE_KEY), ana)?.counted).toBe(1);
+    expect(demoTeamCustomer(storage.getItem(STORAGE_KEY), ana)?.invited).toEqual(
       expect.arrayContaining([expect.objectContaining({ state: "rejected", reason: "repeat" }), expect.objectContaining({ state: "qualified", inviteeId: null })]),
     );
     // While an earlier account of that mailbox still exists, another alias is a repeat as well.
     await join(store, "bea.friend+third@gmail.com", "bea-three", code);
-    expect(store.teamCustomer(ana)?.counted).toBe(1);
+    expect(demoTeamCustomer(storage.getItem(STORAGE_KEY), ana)?.counted).toBe(1);
     // Per inviter: someone else's link still counts that mailbox.
     const cid = await join(store, "cid@example.com", "cid-lund");
     await join(store, "b.e.a.friend@gmail.com", "bea-four", stored(storage).referralCodes?.[cid]);
-    expect(store.teamCustomer(cid)).toMatchObject({ counted: 1, invited: [{ state: "qualified", reason: null }] });
+    expect(demoTeamCustomer(storage.getItem(STORAGE_KEY), cid)).toMatchObject({ counted: 1, invited: [{ state: "qualified", reason: null }] });
   });
 
   it("lets the demo team remove and restore an invite or a reward; a removed reward is not given again", async () => {
@@ -523,18 +525,18 @@ describe("LocalAccountStore: the invite program (demo)", () => {
     const ana = await join(store, "ana@example.com", "ana-lund");
     const code = stored(storage).referralCodes?.[ana];
     for (let n = 1; n <= 3; n += 1) await join(store, `f${String(n)}@example.com`, `friend-${String(n)}`, code);
-    const invite = store.teamCustomer(ana)?.invited[0]?.id ?? "";
+    const invite = demoTeamCustomer(storage.getItem(STORAGE_KEY), ana)?.invited[0]?.id ?? "";
     expect(store.teamSetReferral(invite, "revoked")).toBe("qualified");
-    expect(store.teamCustomer(ana)).toMatchObject({ counted: 2, rewards: { verification_review: { source: "referrals", revokedAt: null } } });
+    expect(demoTeamCustomer(storage.getItem(STORAGE_KEY), ana)).toMatchObject({ counted: 2, rewards: { verification_review: { source: "referrals", revokedAt: null } } });
     expect(store.teamSetReferral(invite, "qualified")).toBe("revoked");
     expect(store.teamSetReward(ana, "verification_review", false, "abuse")).toBe(true);
     expect(store.teamSetReward(ana, "verification_review", false)).toBe(false);
     await join(store, "f4@example.com", "friend-4", code);
-    expect(store.teamCustomer(ana)?.rewards.verification_review).toMatchObject({ reason: "abuse", revokedAt: expect.any(String) as string });
-    expect(store.teamQueue().rewards).toEqual([expect.objectContaining({ customerId: ana, kind: "verification_review", counted: 4 })]);
+    expect(demoTeamCustomer(storage.getItem(STORAGE_KEY), ana)?.rewards.verification_review).toMatchObject({ reason: "abuse", revokedAt: expect.any(String) as string });
+    expect(demoTeamQueue(storage.getItem(STORAGE_KEY)).rewards).toEqual([expect.objectContaining({ customerId: ana, kind: "verification_review", counted: 4 })]);
     expect(store.teamSetReward(ana, "verification_review", true)).toBe(true);
-    expect(store.teamCustomer(ana)?.rewards.verification_review?.revokedAt).toBeNull();
-    expect(store.teamCustomer("nobody")).toBeNull();
+    expect(demoTeamCustomer(storage.getItem(STORAGE_KEY), ana)?.rewards.verification_review?.revokedAt).toBeNull();
+    expect(demoTeamCustomer(storage.getItem(STORAGE_KEY), "nobody")).toBeNull();
   });
 
   it("tells the sign-up page who invited: the page name once it is set up, nothing for an unknown code", async () => {
@@ -599,6 +601,97 @@ describe("LocalAccountStore: connected artists (tour dates, ADR 0104)", () => {
     expect(broken.eventFeeds()).toEqual([]);
     expect(() => broken.setEventFeeds([feed])).not.toThrow();
     expect(new LocalAccountStore(() => null).eventFeeds()).toEqual([]);
+  });
+});
+
+describe("LocalAccountStore: earlier versions of the page (ADR 0120), by the trigger's rule", () => {
+  interface Stored {
+    versions?: Record<string, { id: number; createdAt: string; savedAt: string; snapshot: { page: { profile: { bio: string } }; theme: unknown } }[]>;
+  }
+  const versionsIn = (storage: ReturnType<typeof memory>) => Object.values((JSON.parse(storage.data.get(STORAGE_KEY) ?? "{}") as Stored).versions ?? {})[0] ?? [];
+  const bio = (store: LocalAccountStore, text: string) => store.updateSite((site) => ({ ...site, page: { ...site.page, profile: { ...site.page.profile, bio: text } } }));
+  const MINUTE = 60_000;
+
+  async function setUp(storage = memory()) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T10:00:00Z"));
+    const store = new LocalAccountStore(() => storage);
+    await withCode(store, signUp);
+    return { storage, store };
+  }
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps the page as it was before a save, then nothing for ten minutes, then the next", async () => {
+    const { storage, store } = await setUp();
+    bio(store, "one");
+    const first = versionsIn(storage);
+    expect(first.map((version) => [version.createdAt, version.snapshot.page.profile.bio])).toEqual([["2026-12-11T10:00:00.000Z", ""]]);
+    vi.setSystemTime(new Date(Date.now() + 9 * MINUTE));
+    bio(store, "two");
+    expect(versionsIn(storage)).toHaveLength(1);
+    vi.setSystemTime(new Date(Date.now() + 2 * MINUTE));
+    bio(store, "three");
+    const kept = versionsIn(storage);
+    expect(kept.map((version) => version.snapshot.page.profile.bio)).toEqual(["two", ""]);
+    // Dated by when the kept state was saved.
+    expect(kept[0]?.savedAt).toBe("2026-12-11T10:09:00.000Z");
+    // Ids are unique, newest first.
+    expect((kept[0]?.id ?? 0) > (kept[1]?.id ?? 0)).toBe(true);
+  });
+
+  it("keeps nothing for a change outside the page and its look, nor for a save that changes nothing", async () => {
+    const { storage, store } = await setUp();
+    store.updateSite((site) => ({ ...site, legal: { ...site.legal, name: "Mila Berg" } }));
+    store.updateSite((site) => ({ ...site, onboarded: true }));
+    store.updateSite((site) => ({ ...site, page: { ...site.page } }));
+    expect(versionsIn(storage)).toEqual([]);
+  });
+
+  it("keeps the newest 30", async () => {
+    const { storage, store } = await setUp();
+    for (let n = 0; n < 32; n += 1) {
+      vi.setSystemTime(new Date(Date.now() + 11 * MINUTE));
+      bio(store, `bio ${String(n)}`);
+    }
+    const kept = versionsIn(storage);
+    expect(kept).toHaveLength(30);
+    expect(kept[0]?.snapshot.page.profile.bio).toBe("bio 30");
+    expect(kept.at(-1)?.snapshot.page.profile.bio).toBe("bio 1");
+  });
+
+  it("lists them in the export and deletes them with the account", async () => {
+    const { storage, store } = await setUp();
+    bio(store, "one");
+    expect((JSON.parse(await store.exportData()) as { versions: unknown[] }).versions).toHaveLength(1);
+    await store.deleteAccount();
+    expect((JSON.parse(storage.data.get(STORAGE_KEY) ?? "{}") as Stored).versions).toEqual({});
+  });
+
+  it("gives up the oldest versions when the storage is full, before the save itself fails", async () => {
+    let limit = Infinity;
+    const storage = memory();
+    const set = storage.setItem.bind(storage);
+    storage.setItem = (key, value) => {
+      if (value.length > limit) throw new DOMException("full", "QuotaExceededError");
+      set(key, value);
+    };
+    const { store } = await setUp(storage);
+    for (let n = 0; n < 8; n += 1) {
+      vi.setSystemTime(new Date(Date.now() + 11 * MINUTE));
+      bio(store, `bio ${String(n)} ${"x".repeat(200)}`);
+    }
+    expect(versionsIn(storage)).toHaveLength(8);
+    limit = (storage.data.get(STORAGE_KEY) ?? "").length;
+    vi.setSystemTime(new Date(Date.now() + 11 * MINUTE));
+    expect(bio(store, `bio 8 ${"x".repeat(200)}`)).toEqual({ ok: true });
+    const kept = versionsIn(storage);
+    expect(kept.length).toBeLessThan(8);
+    expect(kept[0]?.snapshot.page.profile.bio).toMatch(/^bio 7 /);
+    // With none left to give up, the save fails as before.
+    limit = 10;
+    expect(bio(store, "too much")).toEqual({ ok: false, error: "storageFull" });
   });
 });
 

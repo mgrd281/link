@@ -14,6 +14,8 @@ import { Tile } from "../list";
  * switches belong to the same kind of list. A module of its own, so none of them has to load another's screen.
  * `id` names the switch, so a message elsewhere can lead to it. `busy`: what the switch started is still on its way
  * (manual publishing); it says so (`aria-disabled`, never `disabled`, so focus stays) and a press does nothing.
+ * `locked`: the account cannot change it (a Pro setting on Free, ADR 0121), said the same way, so the switch stays in the
+ * tab order and its description (which says why) is read with it.
  */
 export function SwitchListRow({
   icon,
@@ -23,17 +25,20 @@ export function SwitchListRow({
   onChecked,
   id: given,
   busy = false,
+  locked = false,
 }: {
   icon: LucideIcon;
-  label: string;
+  label: ReactNode;
   description: ReactNode;
   checked: boolean;
   onChecked: (checked: boolean) => void;
   id?: string | undefined;
   busy?: boolean | undefined;
+  locked?: boolean | undefined;
 }) {
   const auto = useId();
   const id = given ?? auto;
+  const inert = busy || locked;
   return (
     <li className="relative flex items-start gap-4 px-4 py-3 not-first:before:absolute not-first:before:start-16 not-first:before:end-0 not-first:before:top-0 not-first:before:border-t not-first:before:border-line">
       <Tile icon={icon} />
@@ -46,11 +51,11 @@ export function SwitchListRow({
       <Switch
         id={id}
         aria-describedby={`${id}-description`}
-        aria-disabled={busy ? true : undefined}
-        className={busy ? "opacity-disabled" : undefined}
+        aria-disabled={inert ? true : undefined}
+        className={inert ? "opacity-disabled" : undefined}
         checked={checked}
         onCheckedChange={(value) => {
-          if (busy) return;
+          if (inert) return;
           haptic();
           onChecked(value);
         }}

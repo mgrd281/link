@@ -96,6 +96,8 @@ export default async function CreatorKitRoute({ params }: Props) {
         base={`/${username}`}
         printAddress={printAddress}
         updatedAt={found.updatedAt}
+        // "Made with Linkyo" as the server decided for the page (ADR 0121).
+        credit={found.credit !== false}
         // The creator's imprint lives on their page; the report form names the kit's own address (DSA Art. 16).
         footerLinks={creatorFooterLinks({ site, locale, address: kitUrl(username), imprint: hasCreatorLegal(legal) ? `/${username}#imprint` : undefined, from: username })}
         paper={paperStyle(found.theme, locale, printAddress)}

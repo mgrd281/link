@@ -76,3 +76,26 @@ export function creatorFooterLinks({
     ...(kit ? { kit } : {}),
   };
 }
+
+/**
+ * Whether the footer shows "Made with Linkyo" (ADR 0121):
+ * - never under a Linkyo bar (`dock`: the bar carries Linkyo already, one is enough);
+ * - on a public page, as the route was told (`credit`: false only when public_page() answered `hideCredit`, which it does
+ *   only while the owner's switch is off and the account has Pro at the read);
+ * - in a preview (the dashboard), as the owner switched it (`profile.visibility.credit`): the dashboard does not hold the
+ *   plan there, and only a Pro owner can switch it off. A public page never reads that switch itself.
+ */
+export function creditShown({
+  credit,
+  dock,
+  preview,
+  profile,
+}: {
+  credit: boolean;
+  dock?: unknown;
+  preview?: boolean | undefined;
+  profile: { visibility?: { credit?: boolean | undefined } | undefined };
+}): boolean {
+  if (dock || !credit) return false;
+  return !(preview === true && profile.visibility?.credit === false);
+}

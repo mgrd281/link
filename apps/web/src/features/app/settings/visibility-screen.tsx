@@ -4,16 +4,18 @@ import { hasImage } from "@linkyo/blocks/rules";
 import { SEARCH_DESCRIPTION_MAX, SEARCH_TITLE_MAX, type Visibility } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Avatar, Icon, icons } from "@linkyo/ui";
-import { CirclePause, Search } from "lucide-react";
+import { ChevronRight, CirclePause, PanelBottom, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { accountStore } from "@/features/account/store";
+import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { desktopQrFit, type DesktopQrFit } from "@/features/creator/desktop-qr";
 import { refreshPublicPage } from "@/features/creator/refresh";
 import { searchTexts } from "@/features/creator/visibility";
 import { themeStyle } from "@/features/creator/theme";
 import { plainImageSrc } from "@/features/directions/shared/media";
+import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 
@@ -28,6 +30,7 @@ import { SETTINGS_HREF } from "../routes";
 import { ColumnGroups, Screen } from "../screen";
 import { useSite } from "../site-context";
 
+import { usePlan, type PlanState } from "./plan-screen";
 import { SwitchListRow } from "./switch-list-row";
 
 /**
@@ -44,8 +47,21 @@ export function storedVisibility(value: Visibility): Visibility | undefined {
     ...(title ? { title } : {}),
     ...(description ? { description } : {}),
     ...(value.desktopQr === false ? { desktopQr: false } : {}),
+    ...(value.credit === false ? { credit: false } : {}),
   };
   return Object.keys(kept).length > 0 ? kept : undefined;
+}
+
+/**
+ * The footer's "Mit Linkyo gemacht" switch (ADR 0121): what it shows, whether the account may change it, and the note
+ * under it. Pro: the owner's own switch (`stored`, only false is kept). Free: locked and on, because visitors see the
+ * credit whatever is stored (the server decides, public_page's `hideCredit`), with the note that hiding it belongs to
+ * Pro. While the plan is not known (loading, a read that failed): locked, showing what is stored, and a failed read
+ * says so. The demo has no plans: every demo account is Free (`usePlan`).
+ */
+export function creditSwitch(plan: PlanState, stored: boolean | undefined): { checked: boolean; locked: boolean; note: "free" | "failed" | null } {
+  if (plan.status === "ready") return plan.view.plan === "pro" ? { checked: stored !== false, locked: false, note: null } : { checked: true, locked: true, note: "free" };
+  return { checked: stored !== false, locked: true, note: plan.status === "failed" ? "failed" : null };
 }
 
 /** What the Settings row says about the page: paused, kept out of search engines, or public. */
@@ -133,12 +149,18 @@ function PreviewFrame({ title, notes = [], children }: { title: string; notes?: 
  * its preview draws the box in the page's look and language (`qrMessages`, from the route in every language), loaded
  * lazily with the encoder (desktop-qr-lazy.tsx). The preview's code is never marked, so the owner's own scans are not
  * counted.
+ *
+ * "Fußzeile" (ADR 0121, `CreditGroup`) holds "Mit Linkyo gemacht" (`visibility.credit`, only `false` stored), a live
+ * setting too. Everyone sees the switch; only Pro can turn the note off (`creditSwitch`). Free sees it on and locked,
+ * with a note and a link to the plan; `public_page()` decides for visitors, so a page whose Pro ended shows the note
+ * again. Impressum, Datenschutz and "Melden" are not part of it and always stay.
  */
 export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages }) {
   const t = useTranslations("app.visibility");
   const tApp = useTranslations("app");
   const dashboardLocale = useLocale() as Locale;
   const { doc, dispatch, account } = useSite();
+  const { state: plan } = usePlan(account.id);
   const publishing = usePublishing();
   const manual = publishing?.manual === true;
   const visibility = useMemo(() => doc.profile.visibility ?? {}, [doc.profile.visibility]);
@@ -315,8 +337,64 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
             </div>
           ) : null}
         </PreviewFrame>
+
+        <CreditGroup plan={plan} stored={visibility.credit} manual={manual} onChecked={(next) => set({ credit: next })} />
       </ColumnGroups>
     </Screen>
+  );
+}
+
+/**
+ * "Fußzeile" (ADR 0121): the switch for "Mit Linkyo gemacht", with the footer's other links named as always there. On
+ * Free the switch is locked and the note says that hiding it belongs to Pro, with a link of its own (bold, a chevron,
+ * never inside the sentence) to the plan. In the iPhone app the note names no plan (the "Pro" rule, ADR 0087).
+ */
+export function CreditGroup({ plan, stored, manual, onChecked }: { plan: PlanState; stored: boolean | undefined; manual: boolean; onChecked: (next: boolean) => void }) {
+  const t = useTranslations("app.visibility");
+  const tApp = useTranslations("app");
+  const tAppMode = useTranslations("appMode");
+  const app = useAppMode();
+  const credit = creditSwitch(plan, stored);
+  const bdi = { bdi: (chunks: ReactNode) => <bdi>{chunks}</bdi> };
+  const notes = [
+    credit.note === "free" ? (app ? tAppMode("visibility.creditFree") : t.rich("creditNote.free", bdi)) : null,
+    credit.note === "failed" ? t("creditNote.failed") : null,
+    // A live setting like the QR code: it never waits for "Veröffentlichen" (ADR 0098).
+    manual && !credit.locked ? t("desktopQrNote.manual") : null,
+  ].filter((note) => note !== null);
+  return (
+    <ListGroup
+      title={t("groups.footer")}
+      titleId="visibility-footer"
+      footer={
+        notes.length > 0 || credit.note === "free" ? (
+          <span className="grid justify-items-start gap-1">
+            {notes.map((note, index) => (
+              <span key={index}>{note}</span>
+            ))}
+            {credit.note === "free" ? (
+              <Link
+                href="/app/settings/plan"
+                className="inline-flex min-h-touch-target items-center gap-1 rounded-sm font-semibold text-link transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
+              >
+                {app ? tAppMode("ai.plan") : tApp("settings.plan.open")}
+                <Icon icon={ChevronRight} size="sm" className="shrink-0" />
+              </Link>
+            ) : null}
+          </span>
+        ) : undefined
+      }
+    >
+      <SwitchListRow
+        id="visibility-credit"
+        icon={PanelBottom}
+        label={t.rich("credit", bdi)}
+        description={t("creditHint")}
+        checked={credit.checked}
+        locked={credit.locked}
+        onChecked={onChecked}
+      />
+    </ListGroup>
   );
 }
 

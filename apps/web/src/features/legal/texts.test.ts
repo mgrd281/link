@@ -211,6 +211,20 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     expect(agb({ publishing: true }).length).toBe(agb().length);
   });
 
+  it("name the earlier versions of a page and how long they are kept, in every build (ADR 0120)", () => {
+    for (const options of [undefined, { publishing: true }, { publishing: true, tourDates: true, statistics: true }]) {
+      const privacy = textOf(datenschutz(options));
+      expect(privacy).toContain(`behalten wir frühere Fassungen ihrer Inhalte und ihres Designs (höchstens 30, mit dem Zeitpunkt, zu dem sie gespeichert wurden); Besucher sehen sie nie. ${REVIEW.check}`);
+      expect(privacy).toContain("Frühere Fassungen Ihrer Seite: die letzten 30; ältere löschen wir, sobald eine neue hinzukommt, alle beim Löschen Ihres Kontos.");
+    }
+  });
+
+  it("say in the AGB's § 4 what Pro adds to the page, and that the privacy links stay (ADR 0121)", () => {
+    const terms = textOf(agb());
+    expect(terms).toContain("Mit Linkyo Pro können Sie den Hinweis „Mit Linkyo gemacht“ am Ende Ihrer Seite ausblenden.");
+    expect(terms).toContain("Impressum, Datenschutzhinweis und „Melden“ bleiben immer auf Ihrer Seite.");
+  });
+
   it("name every part of a stored show in the tour dates' Datenschutz (ADR 0104)", () => {
     // Each field a provider's show is stored with (public.event_feeds.items), as the notice names it. Not named: the
     // provider's own key of the show, and `status`, which is "on sale" for every stored show; the provider's own word

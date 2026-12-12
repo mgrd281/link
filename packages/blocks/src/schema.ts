@@ -580,6 +580,12 @@ export const visibilitySchema = z.object({
    * the AI never writes it and applying a draft, a proposal or an imported page keeps the page's own (`withSettings`).
    */
   desktopQr: z.boolean().optional().catch(undefined),
+  /**
+   * false: the page's footer leaves out "Made with Linkyo" (ADR 0121). Absent means shown. A live setting like
+   * `desktopQr`, and only the owner's wish: visitors miss the credit only while the account has Pro, which
+   * public_page() decides on the server (`hideCredit`), never this field alone.
+   */
+  credit: z.boolean().optional().catch(undefined),
 });
 export type Visibility = z.infer<typeof visibilitySchema>;
 

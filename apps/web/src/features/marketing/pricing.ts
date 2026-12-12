@@ -50,8 +50,8 @@ export interface Plan {
 
 /**
  * Free, Pro and the page service side by side, each line marked "now", "launch" or "planned". Free
- * is there today. Pro (ADR 0066: AI drafts; its own domain, selling and the e-mail list are planned)
- * and the page service come with the start while payments are off. The cookie-free statistics are a
+ * is there today. Pro (ADR 0066: AI drafts; hiding "Mit Linkyo gemacht", ADR 0121; its own domain, selling and the
+ * e-mail list are planned) and the page service come with the start while payments are off. The cookie-free statistics are a
  * Free line that is there today wherever pages are counted; where they are not, the line says it is
  * planned instead of claiming it. Manual publishing and tour dates from Ticketmaster are Free lines the
  * same way (ADR 0098, ADR 0104; no plan gate): there today where the build has them, planned where not.
@@ -79,6 +79,8 @@ export function pricingPlans(state: SiteState): Plan[] {
       when: sold,
       lines: [
         { key: "pricing.pro.lines.drafts", when: sold },
+        // Hiding "Mit Linkyo gemacht" (ADR 0121): public_page() decides it from the entitlement, so it comes with Pro itself.
+        { key: "pricing.pro.lines.credit", when: sold },
         { key: "pricing.pro.lines.free", when: sold },
         { key: "pricing.pro.lines.domain", when: "planned" },
         { key: "pricing.pro.lines.selling", when: "planned" },

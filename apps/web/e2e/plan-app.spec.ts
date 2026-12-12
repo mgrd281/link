@@ -36,6 +36,16 @@ const MOCK_STRIPE = `http://127.0.0.1:${process.env.MOCK_STRIPE_PORT ?? "54398"}
 const SHOTS = process.env.PLAN_SHOTS ?? "";
 
 async function axe(page: Page): Promise<string[]> {
+  // A pushed screen fades in on phones (animate-page-in, from opacity 0) and a sheet's step slides in: measured mid-fade,
+  // text reads as too faint. Wait for the animations that end (a scroll-driven one in a preview never does).
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Infinity))
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   return results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`);
 }

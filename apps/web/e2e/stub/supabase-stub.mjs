@@ -88,7 +88,23 @@ function publicPage(handle) {
   const profile = Object.values(state.profiles).find((row) => row.username === String(handle).trim().toLowerCase());
   const site = profile ? state.sites[profile.id] : null;
   if (!profile || !site || profile.status !== "active" || !site.onboarded) return null;
-  return { page: site.page, theme: site.theme ?? {}, legal: site.legal ?? {}, updatedAt: site.updated_at };
+  // "Mit Linkyo gemacht" (ADR 0121): hidden only when the owner switched it off and has Pro, as public_page() decides.
+  const hideCredit = site.page?.profile?.visibility?.credit === false && hasPro(profile.id);
+  return { page: site.page, theme: site.theme ?? {}, legal: site.legal ?? {}, updatedAt: site.updated_at, ...(hideCredit ? { hideCredit: true } : {}) };
+}
+
+/**
+ * public.has_pro(), for the stub's seeded entitlements: a running Pro (active or past due) inside its period. The
+ * invite program's Pro for life and the team's `subscriptions` are not part of the stub.
+ */
+function hasPro(id) {
+  return Object.values(state.entitlements).some(
+    (row) =>
+      row.profile_id === id &&
+      row.product === "pro" &&
+      (row.status === "active" || row.status === "past_due") &&
+      (!row.current_period_end || Date.parse(row.current_period_end) > Date.now()),
+  );
 }
 
 /**

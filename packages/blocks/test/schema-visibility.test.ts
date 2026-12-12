@@ -64,3 +64,27 @@ describe("the desktop QR switch", () => {
     expect(parsed.data?.displayName).toBe("Mila");
   });
 });
+
+/** ADR 0121: "Made with Linkyo" shows unless the creator switched it off (and only Pro hides it, decided by the server). */
+describe("the credit switch", () => {
+  it("keeps credit: false, alone and next to the other settings, so the iPhone app's writes never drop it", () => {
+    expect(profileSchema.parse({ ...profile, visibility: { credit: false } }).visibility).toEqual({ credit: false });
+    const all = { paused: false, desktopQr: false, credit: false };
+    expect(pageSchema.parse({ profile: { ...profile, visibility: all }, blocks: [] }).profile.visibility).toEqual(all);
+  });
+
+  it("stays absent when it was never set (the credit shows)", () => {
+    const parsed = visibilitySchema.parse({ desktopQr: false });
+    expect("credit" in parsed).toBe(false);
+  });
+
+  it.each([
+    ["the word false", "false"],
+    ["a zero", 0],
+    ["null", null],
+  ])("drops %s on its own, and the profile still parses", (_name, value) => {
+    const parsed = profileSchema.safeParse({ ...profile, visibility: { search: false, credit: value } });
+    expect(parsed.success).toBe(true);
+    expect(JSON.stringify(parsed.data?.visibility)).toBe('{"search":false}');
+  });
+});

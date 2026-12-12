@@ -62,8 +62,16 @@ describe("dashboard routes", () => {
     expect(routeInfo("/app/settings/visibility")).toEqual({ title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" });
     expect(markedTab("/app/settings/visibility")).toBeNull();
     expect(isReturnPath("/app/settings/visibility")).toBe(true);
-    expect(SETTINGS_PANES).toEqual(["plan", "account", "address", "legal", "visibility"]);
+    expect(SETTINGS_PANES).toEqual(["plan", "account", "address", "legal", "visibility", "versions"]);
     for (const locale of [de, en, ar]) for (const pane of SETTINGS_PANES) expect(locale.app.settings.panes[pane].length, pane).toBeGreaterThan(0);
+  });
+
+  it("pushes the Versions pane over Settings, titled by its own message, with the room of the other panes (ADR 0120)", () => {
+    expect(routeInfo("/app/settings/versions")).toEqual({ title: "settings.panes.versions", tab: null, parent: SETTINGS_HREF, section: "settings" });
+    expect(markedTab("/app/settings/versions")).toBeNull();
+    expect(isReturnPath("/app/settings/versions")).toBe(true);
+    expect(isGrownPath("/app/settings/versions")).toBe(true);
+    for (const locale of [de, en, ar]) expect(locale.app.settings.panes.versions.length).toBeGreaterThan(0);
   });
 
   it("pushes the Plan pane over Settings, titled by its own message", () => {
