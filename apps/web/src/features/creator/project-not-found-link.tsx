@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { creatorKeyPath } from "@/lib/creator-key";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
 
 /** What the people index (`/api/people/<locale>`) says about a page: its owner's name and its address. */
@@ -42,7 +43,7 @@ function useExampleOwner(locale: string | undefined, slug: string | undefined): 
 /**
  * The way back from a project address that answers "not found": to the page it sits under. A
  * `not-found.tsx` receives no params, so this small island reads them: `/<username>` on public
- * pages (the button names the address, left to right), `/<locale>/p/<slug>` on example pages
+ * pages (or `/<locale>/<username>` at a language's address; the button names the address, left to right), `/<locale>/p/<slug>` on example pages
  * ("Back to Ronja Feldkamp", in the example's own language).
  */
 export function ProjectNotFoundLink() {
@@ -50,7 +51,9 @@ export function ProjectNotFoundLink() {
   const params = useParams<{ username?: string; locale?: string; slug?: string }>();
   const example = params.username ? null : params.locale && params.slug ? { locale: params.locale, slug: params.slug } : null;
   const owner = useExampleOwner(example?.locale, example?.slug);
-  const href = params.username ? `/${params.username}` : example ? (owner?.href ?? `/${example.locale}/p/${example.slug}`) : null;
+  // The route's key names the page and the language its address asked for (ADR 0124): "mila~en" leads back to "/en/mila".
+  const page = params.username ? creatorKeyPath(params.username) : null;
+  const href = page ?? (example ? (owner?.href ?? `/${example.locale}/p/${example.slug}`) : null);
   if (!href) return null;
   return (
     <a
@@ -61,9 +64,9 @@ export function ProjectNotFoundLink() {
       {/* "Back to Ronja Feldkamp" points back; "To the page linkyo.app/mila" points on. */}
       {example ? <Icon icon={ArrowLeft} size="md" className="shrink-0 duration-micro transition-transform group-hover:-translate-x-0.5 rtl:group-hover:translate-x-0.5" /> : null}
       <span dir="auto" className="min-w-0 truncate">
-        {params.username ? (
+        {page ? (
           <>
-            {t("creator.portfolio.toPage")} <bdi dir="ltr">{`${CREATOR_DOMAIN}/${params.username}`}</bdi>
+            {t("creator.portfolio.toPage")} <bdi dir="ltr">{`${CREATOR_DOMAIN}${page}`}</bdi>
           </>
         ) : owner ? (
           // The owner's name is isolated: a Latin name inside Arabic words keeps its own direction.

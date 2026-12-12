@@ -2,6 +2,7 @@ import { isUsernameFormat } from "@linkyo/blocks/rules";
 import { revalidatePath } from "next/cache";
 
 import { missingFunction } from "@/features/admin/billing";
+import { creatorKeys } from "@/lib/creator-language";
 import { maintenanceAllowed } from "@/lib/server/maintenance";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { serviceSupabase } from "@/lib/supabase/server";
@@ -64,7 +65,8 @@ async function refresh(request: Request): Promise<Response> {
       const names = (Array.isArray(data) ? data : []).map((row) => row.username);
       for (const name of names) {
         if (typeof name !== "string" || !isUsernameFormat(name)) continue;
-        revalidatePath(`/u/${name}`);
+        // Each key the proxy makes of the name (ADR 0124): the plain page and the page in each language and ranking.
+        for (const key of creatorKeys(name)) revalidatePath(`/u/${key}`);
         pages += 1;
       }
       const last = names.at(-1);

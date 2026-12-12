@@ -52,8 +52,8 @@ const STATES: SiteState[] = [false, true].flatMap((payments) =>
 );
 /** A build with everything Free names: pages counted, manual publishing on, tour dates from Ticketmaster on, the fan list on. */
 const FULL = { statistics: true, publishing: true, tourDates: true, fans: true } as const;
-/** Free's lines in the program's order (PLAN I-13), the fan list beside tour dates (ADR 0122). */
-const FREE_ORDER = ["templates", "links", "media", "tourDates", "fans", "publishing", "statistics", "imprint"];
+/** Free's lines in the program's order (PLAN I-13), the page's languages after media (ADR 0124), the fan list beside tour dates (ADR 0122). */
+const FREE_ORDER = ["templates", "links", "media", "languages", "tourDates", "fans", "publishing", "statistics", "imprint"];
 
 /** Every sentence the home page's pricing, FAQ and trust card show in a state. */
 function sentences(locale: Locale, state: SiteState): string[] {
@@ -141,6 +141,14 @@ describe("the pricing comparison", () => {
     }
     // The live demo has no key (and its artists are samples): it says "planned", never "now" (spec §14 D12).
     expect(line({ payments: false, statistics: true, publishing: true, tourDates: false, fans: false })).toBe("planned");
+  });
+
+  it("lists the page's languages on Free in every state, there today on every build, never sold (ADR 0124)", () => {
+    for (const state of STATES) {
+      const plans = pricingPlans(state);
+      expect(plans[0]?.lines.find((entry) => entry.key === "pricing.free.lines.languages")?.when, JSON.stringify(state)).toBe("now");
+      expect(plans.slice(1).flatMap((plan) => plan.lines.map((entry) => entry.key))).not.toContain("pricing.free.lines.languages");
+    }
   });
 
   it("lists the fan list on Free right after tour dates, there today only where creator pages take sign-ups (ADR 0122)", () => {

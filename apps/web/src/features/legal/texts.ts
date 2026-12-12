@@ -393,6 +393,10 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         `Auf Computern kann eine Creator-Seite einen QR-Code mit ihrer eigenen Adresse zeigen; unser Server zeichnet ihn mit der Seite, er lädt nichts nach und speichert nichts auf Ihrem Gerät. ${REVIEW.check} ` +
         (counting ? "Wie wir Besuche ohne Cookies zählen, steht im nächsten Abschnitt." : "Wir zählen derzeit keine Besuche."),
     ),
+    p(
+      "Bietet eine Creator-Seite mehrere Sprachen an, zeigen wir unter ihrer Adresse die Sprache, die Ihr Browser als bevorzugt mitsendet (Accept-Language); " +
+        "jede Sprache hat zudem eine eigene Adresse. Diese Angabe speichern wir nicht.",
+    ),
     p("Rechtswidrige Inhalte auf einer Creator-Seite können Sie uns über den im Impressum beschriebenen Weg melden."),
     ...(counting ? statistik() : []),
     ...(tourDates ? tourdaten() : []),
@@ -402,13 +406,14 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
 
     h2("KI-Funktionen"),
     p(
-      "Auf Ihren Wunsch entwirft eine KI eine Seite für Sie. Dafür nutzen wir die Claude-Modelle der Anthropic, PBC (San Francisco, USA). " +
+      "Auf Ihren Wunsch entwirft eine KI eine Seite für Sie oder schlägt Übersetzungen Ihrer Seitentexte vor. Dafür nutzen wir die Claude-Modelle der Anthropic, PBC (San Francisco, USA). " +
         "Anthropic verarbeitet die Daten in den USA; es handelt sich um eine Übermittlung in ein Drittland.",
     ),
     p("An Anthropic gehen:"),
     list(
       "Ihre Eingaben (der Satz über Sie, Ihre Links, die gewünschte Sprache),",
       "die Texte und Links, die wir auf den von Ihnen genannten Seiten finden,",
+      "bei einer Übersetzung die Texte Ihrer Seite, die in der gewählten Sprache noch fehlen, und die beiden Sprachen (der Vorschlag wird erst gespeichert, wenn Sie ihn übernehmen),",
       "bei einer Bestellung des Seitenservice „Start“ die Links und Wünsche aus Ihrem Briefing.",
     ),
     p("Fotos senden wir nie an Anthropic; Farben aus Ihrem Profilbild berechnet Ihr Browser. E-Mail-Adressen und Telefonnummern entfernen wir vor dem Senden aus den Texten."),

@@ -619,3 +619,48 @@ describe("tour dates from a connected artist", () => {
     });
   });
 });
+
+describe("the page's other languages (ADR 0124)", () => {
+  const answer = (translations: unknown, paused = false) => ({
+    page: {
+      profile: {
+        username: "mila",
+        displayName: "Mila",
+        bio: "Lieder und Konzerte",
+        avatar: { src: "none:", alt: "" },
+        verified: false,
+        locale: "de",
+        translations,
+        ...(paused ? { visibility: { paused: true } } : {}),
+      },
+      blocks: [link("Tickets"), link("Geheim", { visible: false })],
+    },
+    theme: {},
+    legal: {},
+    updatedAt: "2026-11-22T10:00:00Z",
+  });
+
+  it("keep only translations of texts visitors get: a hidden block's, an old text's and a broken entry go", async () => {
+    const { textKey } = await import("@linkyo/blocks/translations");
+    const found = toPublicPage(
+      answer({
+        en: {
+          profile: { [textKey("Lieder und Konzerte")]: "Songs and shows", [textKey("Alter Text")]: "Old text" },
+          blocks: { Tickets: { [textKey("Tickets")]: "Tickets!" }, Geheim: { [textKey("Geheim")]: "Secret" } },
+        },
+        fr: { profile: { x: "Bonjour" } },
+        ar: "broken",
+      }),
+      NOW,
+    );
+    expect(found?.page.profile.translations).toEqual({
+      en: { profile: { [textKey("Lieder und Konzerte")]: "Songs and shows" }, blocks: { Tickets: { [textKey("Tickets")]: "Tickets!" } } },
+    });
+  });
+
+  it("are gone on a paused page and on a page without any", () => {
+    expect(toPublicPage(answer({ en: { profile: { abc: "Songs" } } }, true), NOW)?.page.profile.translations).toBeUndefined();
+    expect(toPublicPage(answer(undefined), NOW)?.page.profile).not.toHaveProperty("translations");
+    expect(toPublicPage(answer({ en: { profile: { abc: "Not a text of the page" } } }), NOW)?.page.profile).not.toHaveProperty("translations");
+  });
+});

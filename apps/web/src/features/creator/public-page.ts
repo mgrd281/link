@@ -1,6 +1,7 @@
 import { blockSchema, NO_IMAGE, profileSchema, type Block, type BlockOf, type Page } from "@linkyo/blocks";
 import { withEventFeeds, withoutStoredSources, type EventFeed } from "@linkyo/blocks/event-feeds";
 import { blocksShownNow } from "@linkyo/blocks/events";
+import { prunedTranslations } from "@linkyo/blocks/translations";
 import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { cache } from "react";
 
@@ -205,10 +206,25 @@ function withFeeds(page: Page, feeds: readonly EventFeed[], now: Date): Page {
 }
 
 /**
+ * The page's other languages (ADR 0124), only for what visitors get: each translation read tolerantly (a broken entry
+ * drops alone) and kept only for a text the shown page still has, in a block it still shows. `public_page()` already
+ * leaves out the translations of hidden blocks; this also drops those of ended shows and left-out sign-ups, and is the
+ * second line of defence for an answer from elsewhere.
+ */
+function withShownTranslations(page: Page): Page {
+  if (!Object.hasOwn(page.profile, "translations")) return page;
+  const { translations: _stored, ...profile } = page.profile;
+  // A language added but not translated yet says nothing to visitors.
+  const kept = Object.entries(prunedTranslations(page) ?? {}).filter(([, entry]) => entry.profile !== undefined || entry.blocks !== undefined);
+  return { ...page, profile: kept.length > 0 ? { ...profile, translations: Object.fromEntries(kept) } : profile };
+}
+
+/**
  * The answer of `public_page()` as a page visitors may see, or null, with `feeds` (the answer of
  * `public_event_feeds()`, parsed) merged into its events blocks before the rest of the filtering. A paused page
  * keeps only its name and photo (`pausedPage`) and is never merged: SQL hands it no feeds either. Sign-up blocks stay
- * only with `options.fans` and a complete legal notice (ADR 0122).
+ * only with `options.fans` and a complete legal notice (ADR 0122). Its translations stay for what is shown
+ * (`withShownTranslations`, ADR 0124); the routes put the one a visit asks for in place (page-language.ts).
  */
 export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readonly EventFeed[] = [], options: PublicOptions = {}): PublicPage | null {
   if (!isRecord(raw)) return null;
@@ -217,7 +233,7 @@ export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readon
   const legal = parseLegal(raw.legal);
   const fans = options.fans === true && legalStatus(legal) === "complete";
   const paused = page.profile.visibility?.paused === true;
-  const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(withFeeds(page, feeds, now), now, { fans }));
+  const shown = paused ? pausedPage(page) : withShownTranslations(withoutOffKit(filterPublic(withFeeds(page, feeds, now), now, { fans })));
   return {
     page: withoutThirdParties(shown),
     theme: parseTheme(raw.theme),

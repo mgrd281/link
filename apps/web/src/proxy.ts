@@ -2,9 +2,10 @@ import createMiddleware from "next-intl/middleware";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { createDomainLookup, type DomainAnswer } from "./features/custom-domains/lookup";
-import { classifyHost, domainRoute, forwardUrl, hostConfig, hostRouting, requestHost } from "./features/custom-domains/routing";
+import { classifyHost, domainRoute, forwardUrl, hostConfig, hostRouting, linkyoPath, requestHost } from "./features/custom-domains/routing";
 import { PREVIEW_ALIASES } from "./features/previews/aliases";
 import { routing } from "./i18n/routing";
+import { CREATOR_VARY, creatorTarget, localizedCreatorPath } from "./lib/creator-language";
 import { creatorRedirect, creatorRewrite, isPreparedDocument } from "./lib/creator-path";
 import { creatorOrigin } from "./lib/page-url";
 import { siteUrl } from "./lib/site-url";
@@ -48,10 +49,18 @@ function onCreatorHost(request: NextRequest, username: string, action: "serve" |
   if (route.kind === "notFound") return notFound();
   if (route.kind === "site") return NextResponse.redirect(forwardUrl(siteUrl().origin, route.path, request.nextUrl.search), 307);
   const url = request.nextUrl.clone();
-  url.pathname = route.path;
-  if (route.kind === "redirect") return NextResponse.redirect(url, 308);
-  if (action === "forward") return NextResponse.redirect(forwardUrl(creatorOrigin(), route.path, request.nextUrl.search), 307);
-  return NextResponse.rewrite(url);
+  if (route.kind === "redirect") {
+    url.pathname = route.path;
+    return NextResponse.redirect(url, 308);
+  }
+  if (action === "forward") return NextResponse.redirect(forwardUrl(creatorOrigin(), linkyoPath(route), request.nextUrl.search), 307);
+  // In the language the address names, else the visitor's, with the same internal keys and Vary as on linkyo.app (ADR 0124).
+  const target = creatorTarget(route.path, route.language ?? null, request.headers.get("accept-language"));
+  if (!target) return notFound();
+  url.pathname = target.path;
+  const response = NextResponse.rewrite(url);
+  if (target.vary) response.headers.set("Vary", CREATOR_VARY);
+  return response;
 }
 
 /** A host domain_page() is asked about; before the migration (`missing`) everything stays as it was. */
@@ -84,15 +93,23 @@ function ownHost(request: NextRequest): NextResponse {
   // (no language prefix, no cookie), so a visitor's browser gets nothing but the page.
   if (pathname.startsWith("/u/")) return NextResponse.next();
   if (supabaseEnabled) {
+    // A page in one of its languages, "/en/mila", is "/mila" read with that language (ADR 0124).
+    const localized = localizedCreatorPath(pathname);
+    const path = localized?.path ?? pathname;
     // "/Mila" → "/mila", then "/mila" is served by /u/mila while the address bar keeps "/mila".
-    const lower = creatorRedirect(pathname);
+    const lower = creatorRedirect(path);
     if (lower) {
       const url = request.nextUrl.clone();
-      url.pathname = lower;
+      url.pathname = localized ? `/${localized.language}${lower}` : lower;
       return NextResponse.redirect(url, 308);
     }
-    const creator = creatorRewrite(pathname, supabaseEnabled);
-    if (creator) return NextResponse.rewrite(new URL(creator, request.url));
+    const creator = creatorRewrite(path, supabaseEnabled);
+    const target = creator ? creatorTarget(creator, localized?.language ?? null, request.headers.get("accept-language")) : null;
+    if (target) {
+      const response = NextResponse.rewrite(new URL(target.path, request.url));
+      if (target.vary) response.headers.set("Vary", CREATOR_VARY);
+      return response;
+    }
   }
   // Earlier preview links: a permanent redirect to the short one, before the (static) route is reached.
   const match = /^\/(de|en|ar)\/p\/([a-z0-9-]+)\/?$/.exec(pathname);

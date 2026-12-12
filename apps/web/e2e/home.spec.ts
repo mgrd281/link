@@ -415,9 +415,10 @@ test.describe("marketing home", () => {
     // publishing is a Free line since ADR 0098, there today in the demo (templates, links, media, publishing,
     // statistics, imprint). Tour dates from Ticketmaster (ADR 0104) need real accounts and the key, the fan list
     // (ADR 0122) real accounts and e-mail that goes out: the demo lists both under "Planned", never as there today.
+    // A page in several languages (ADR 0124) needs no key: there today in every state.
     const free = pricing.locator('[data-plan="free"]');
-    await expect(free.getByRole("listitem")).toHaveCount(8);
-    await expect(free.locator('li[data-when="now"]')).toHaveCount(6);
+    await expect(free.getByRole("listitem")).toHaveCount(9);
+    await expect(free.locator('li[data-when="now"]')).toHaveCount(7);
     await expect(free.locator('li[data-when="planned"]')).toHaveText([
       "Tour dates from Ticketmaster, kept current",
       "A fan list with double opt-in: up to 10,000 addresses, CSV export",

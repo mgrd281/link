@@ -416,6 +416,9 @@
     "shareFailed": "The link couldn't be copied.",
     "socialLabel": "{platform}",
     "menu": "More",
+    "languages": {
+      "label": "Language"
+    },
     "upcoming": "Upcoming",
     "follow": "Follow",
     "offline": "Offline",
@@ -1172,6 +1175,7 @@
           "templates": "All templates",
           "links": "Links and sections at no extra cost",
           "media": "Music, shows, videos, shop links",
+          "languages": "Your page in German, English and Arabic at once",
           "tourDates": "Tour dates from <bdi>Ticketmaster</bdi>, kept current",
           "fans": "A fan list with double opt-in: up to {fanCap} addresses, CSV export",
           "publishing": "Prepare changes and publish them when you choose",
@@ -1567,6 +1571,7 @@
       "order": "Page service",
       "proposal": "Page proposal",
       "fans": "Fan list",
+      "languages": "Languages of your page",
       "connect": "Connect an assistant",
       "suggestion": "Review suggestion"
     },
@@ -1616,7 +1621,8 @@
       "panel": "Sidebar",
       "work": "Work",
       "mediaKit": "Media kit",
-      "fans": "Fan list"
+      "fans": "Fan list",
+      "languages": "Languages"
     },
     "navPanel": {
       "sources": "Sources"
@@ -2570,6 +2576,7 @@
         "address": "Page address",
         "legal": "Legal notice",
         "pageLanguage": "Page language",
+        "pageLanguages": "More languages",
         "account": "Account",
         "appLanguage": "App language",
         "orders": "My orders",
@@ -2584,6 +2591,7 @@
         "versions": "Versions",
         "assistants": "AI assistants"
       },
+      "pageLanguagesValue": "{count, plural, =0 {None yet} one {# more} other {# more}}",
       "footers": {
         "pageLanguage": "For visitors: buttons, dates and notices on your page appear in this language.",
         "app": "Just for you, in this browser.",
@@ -3987,6 +3995,7 @@
         "versions": "history earlier restore back version revert backup",
         "fans": "fans newsletter email subscribers list export csv",
         "domain": "domain url address dns own web address www",
+        "languages": "languages translation translate english german arabic multilingual hreflang",
         "assistants": "AI assistant assistants ChatGPT Claude MCP connector connect suggestions"
       }
     },
@@ -4371,6 +4380,121 @@
         "leave": "Every email has an unsubscribe link. Anyone who unsubscribes is deleted right away."
       },
       "privacy": "You're responsible for your fan list; Linkyo processes it on your behalf (Terms, data processing annex). Only write to fans about what they signed up for."
+    },
+    "languages": {
+      "lead": "Show your page in more than one language. Visitors get the one their browser asks for and can switch at the bottom of your page. Names stay as they are.",
+      "names": {
+        "de": "German",
+        "en": "English",
+        "ar": "Arabic"
+      },
+      "list": {
+        "title": "Languages of your page",
+        "main": "Main language",
+        "progress": "{done} of {total} translated",
+        "waiting": "{done} of {total} translated · not shown yet",
+        "noTexts": "No texts to translate yet",
+        "remove": "Remove {language}",
+        "add": "Add {language}",
+        "footer": "A language appears on your page once one text is translated. Whatever is not translated shows in the main language. You change the main language in Settings under Page language."
+      },
+      "added": "{language} added",
+      "removeDialog": {
+        "title": "Remove {language}?",
+        "body": "Your page will no longer be shown in {language}, and its {count, plural, =0 {texts are} one {translated text is} other {# translated texts are}} removed. You can undo this right after.",
+        "confirm": "Remove",
+        "cancel": "Cancel",
+        "done": "{language} removed"
+      },
+      "editor": {
+        "title": "Texts in {language}",
+        "chooser": "Language to translate",
+        "progress": "Translated ({language})",
+        "progressValue": "{done} of {total}",
+        "address": "Address in {language}",
+        "notLive": "Visitors see {language} once you have translated at least one text.",
+        "profile": "Profile",
+        "original": "Original in {language}",
+        "fieldIn": "{field} in {language}",
+        "numbered": "{field} {number}",
+        "none": "Add a language above. Then you translate your texts here, one by one, with the original beside each one."
+      },
+      "empty": {
+        "title": "Nothing to translate yet",
+        "body": "Your page has no texts yet. Add a bio or a block first, then translate them here, with the original beside each one.",
+        "action": "Edit page"
+      },
+      "fields": {
+        "tagline": "Tagline",
+        "bio": "Bio",
+        "location": "Location",
+        "stat": "Figure",
+        "pauseTitle": "Pause title",
+        "pauseText": "Pause note",
+        "title": "Title",
+        "subtitle": "Subtitle",
+        "badge": "Badge",
+        "barLabel": "Bar label",
+        "description": "Description",
+        "button": "Button",
+        "text": "Text",
+        "itemTitle": "Title",
+        "event": "Event",
+        "city": "City",
+        "role": "Role",
+        "category": "Category",
+        "summary": "Summary",
+        "tag": "Tag",
+        "result": "Result",
+        "storyAbout": "About",
+        "storyProblem": "Problem",
+        "storySolution": "Solution",
+        "storyResult": "Result",
+        "caption": "Caption",
+        "linkLabel": "Link text",
+        "factLabel": "Fact",
+        "factValue": "Value",
+        "item": "Entry",
+        "note": "Note",
+        "quote": "Quote",
+        "status": "Status",
+        "step": "Step"
+      },
+      "ai": {
+        "title": "Translate with AI",
+        "body": "The AI suggests texts for the fields that are still empty. You check each one: nothing is saved or published until you take it.",
+        "action": "Translate with AI",
+        "count": "Counts as one AI draft.",
+        "privacy": "We send the texts to our AI provider, Anthropic (USA). Never photos; email addresses and phone numbers are removed first.",
+        "nothingEmpty": "Every text is translated. Empty a field to get a suggestion for it.",
+        "off": "AI translation is switched off right now. You can translate the texts yourself.",
+        "demo": "The demo asks no AI and sends nothing anywhere. A sample shows how a suggestion looks.",
+        "sampleAction": "Show a sample",
+        "noneLeft": "You have no AI drafts left right now. You can translate the texts yourself.",
+        "done": "{count, plural, =0 {No suggestions} one {# suggestion} other {# suggestions}} ready. Check them below.",
+        "errors": {
+          "empty": "The answer held no usable text. Nothing was used up. Please try again.",
+          "quota": "You have no AI drafts left right now. Nothing was used up."
+        }
+      },
+      "suggestions": {
+        "title": "{count, plural, one {# suggestion} other {# suggestions}} from the AI",
+        "sampleTitle": "Sample: no AI was asked",
+        "body": "Take what fits; you can still change it afterwards. Your page marks texts written by AI.",
+        "sampleBody": "In the demo the samples are your own texts, copied. With a real account the AI writes them in {language}.",
+        "label": "Suggestion",
+        "sampleLabel": "Sample",
+        "take": "Take",
+        "takeLabel": "Take the suggestion for {field}",
+        "takeAll": "Take all",
+        "discard": "Discard",
+        "taken": "{count, plural, one {# suggestion taken} other {# suggestions taken}}"
+      },
+      "preview": {
+        "label": "Preview",
+        "chooser": "Language shown in the preview",
+        "region": "Your page in {language}"
+      }
     },
     "assistants": {
       "title": "AI assistants",
@@ -6955,9 +7079,12 @@
       },
       "sprachen": {
         "title": "Languages: German, English, Arabic",
-        "summary": "The dashboard and your page come in German, English and Arabic.",
+        "summary": "The dashboard and your page come in German, English and Arabic, and your page can speak several of them at once.",
         "body": [
           "“Page language” in Settings decides the language of the buttons, dates and notes on your page. You write your own texts in any language you like.",
+          "Under “More languages” in Settings you show your page in one or both of the other languages too. You translate each text next to its original; names stay as they are. Whatever is not translated shows in the main language.",
+          "Visitors get the language their browser asks for and switch at the bottom of your page. Each language has its own address, such as linkyo.app/en/yourname. No cookies are set.",
+          "“Translate with AI” suggests texts for the empty fields where the AI is switched on; you check them before anything is saved, and it counts as one AI draft. The texts go to our AI provider, never photos, and we remove email addresses and phone numbers first.",
           "In Arabic the page reads right to left, with an Arabic typeface that fits its template.",
           "“App language” applies only to you, in this browser."
         ]

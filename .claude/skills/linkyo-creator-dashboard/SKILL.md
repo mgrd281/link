@@ -534,6 +534,29 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
 - **Tests:** `e2e/fans-app.spec.ts` (demo, desktop and mobile, de and ar, axe light and dark) and
   `e2e/fans-real.spec.ts` (`@real`, desktop). Words are `app.fans.*`, `app.fields.signUp.*` and `app.fields.newsletter*`.
 
+## Page languages (`/app/languages`, ADR 0124)
+
+- **Its own route** (`app/[locale]/app/(shell)/languages/page.tsx`, `features/app/languages/*`): pushed over its origin
+  (`ROUTES`: `parent: "origin"`, `section: "page"`, in `GROWN_PATHS`). Ways in: Settings › "Weitere Sprachen" (with
+  the count) and ⌘K (`go-languages`). `LANGUAGES_HREF` lives in `languages/href.ts` so the palette and Settings import
+  nothing else. Nothing of it is on `/app`'s first load; keep `@linkyo/blocks/translations` out of first-load modules.
+- **Data:** `profile.translations` through `@linkyo/blocks/translations` only (`withLanguage`, `withoutLanguage`,
+  `withTranslation(s)`, `translationProgress`, `blockTexts`/`profileTexts`). A text is keyed by the fingerprint of its
+  original, so changing an original empties its translation on purpose. Every change goes through
+  `dispatch({ type: "profile", patch })`: one undo step. Adding a translatable field to a block means a line in
+  `TRANSLATABLE` (with the field's maximum) and its word in `FIELD_WORDS` (`languages/texts.ts`, a test checks both).
+- **The screen:** the language list (main language with its address, added ones with "12 von 18 übersetzt", add rows),
+  removing behind a `ConfirmDialog` with a toast and Undo, the editor grouped by block with each original beside its
+  field (`TranslationField`: `lang` and `dir` of the target, commit on blur or Enter), the language's address in
+  `<bdi dir="ltr">`, and a preview that can switch language (`language-preview.tsx`, the renderer loaded lazily with
+  every locale's `creator` messages). A page with no text yet gets one empty state (`NoTexts`: add a bio or a block
+  first, a link to the editor) and never a progress bar, "0 of 0" or the AI panel (`languageStatus`).
+- **AI:** `AiPanel` reads `useAiQuota`; demo → "Beispiel zeigen" (`sampleSuggestions`, the own texts copied, labelled,
+  never marked `ai`); off → the honest note; on → `POST /api/ai/translate` with only the empty fields. Suggestions are
+  never stored; taking one (`withTaken`) fills only fields that are still empty and marks the language `ai`.
+- **Tests:** `features/app/languages/texts.test.tsx`, `e2e/languages-app.spec.ts` (demo, de and ar, desktop and
+  mobile, `LANG_SHOTS`) and `e2e/languages-real.spec.ts` (`@real`). Words are `app.languages.*`.
+
 ## A new block type: the silent places
 
 `blockIcon` (`features/directions/editor/ui.tsx`), `blockTitle` (`features/directions/editor/use-editor.ts`),

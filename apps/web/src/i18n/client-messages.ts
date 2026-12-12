@@ -34,6 +34,8 @@ const CREATOR_ISLANDS = [
   // server and handed to the form's island as text, so only a page with a real sign-up form carries them. Samples
   // (examples, previews) read none of them.
   "!creator.fans",
+  // The footer's language links (ADR 0124) arrive with their name for the list, drawn on the server: no island reads it.
+  "!creator.languages",
 ] as const;
 
 /**

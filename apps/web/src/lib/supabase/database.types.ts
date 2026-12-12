@@ -2677,6 +2677,7 @@ export type Database = {
       settle_referral: { Args: { invitee: string; ref?: string }; Returns: string };
       settle_withdrawal: { Args: { target: string }; Returns: undefined };
       shown_page: { Args: { release: Json; working: Json }; Returns: Json };
+      shown_translations: { Args: { page: Json }; Returns: Json };
       start_manual_publishing: { Args: Record<PropertyKey, never>; Returns: Json };
       stop_manual_publishing: { Args: { expected: string }; Returns: Json };
       story_handed_to_me: { Args: { path: string }; Returns: boolean };

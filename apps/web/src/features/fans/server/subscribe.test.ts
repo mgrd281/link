@@ -1,4 +1,5 @@
 import type { Block } from "@linkyo/blocks";
+import { textKey } from "@linkyo/blocks/translations";
 import { describe, expect, it } from "vitest";
 
 import { emailTranslator, type EmailLocale } from "@/features/email/templates/render";
@@ -93,6 +94,22 @@ describe("a sign-up (ADR 0122)", () => {
     expect(calls[0]?.fan_locale).toBe("ar");
     expect(mails[0]?.locale).toBe("ar");
     expect(mails[0]?.text).toContain("https://linkyo.test/ar/fans/confirm?t=");
+  });
+
+  it("answers in the language the form was read in when the page offers it (ADR 0124), else in the page's", async () => {
+    const translated = shown("de");
+    translated.page.profile.translations = { en: { blocks: { news: { [textKey("Neuigkeiten")]: "News" } } } };
+    const { value, mails, calls } = deps({ loadPage: () => Promise.resolve(translated) });
+    await expect(subscribe(input({ locale: "en" }), value)).resolves.toEqual({ state: "sent", locale: "en" });
+    const t = await translator("en");
+    // The consent the visitor saw: the English sentence, with the page's name (names are never translated).
+    expect(calls[0]?.fan_locale).toBe("en");
+    expect(calls[0]?.fan_consent_hash).toBe(consentRecord("en", consentSentence(t, "Mila Hart")).hash);
+    expect(mails[0]?.locale).toBe("en");
+    // A language the page does not offer: its main language, as before.
+    const other = deps({ loadPage: () => Promise.resolve(translated) });
+    await expect(subscribe(input({ locale: "ar" }), other.value)).resolves.toEqual({ state: "sent", locale: "de" });
+    expect(other.calls[0]?.fan_locale).toBe("de");
   });
 
   it("says 'sent' for an address already waiting or listed, without an e-mail (no enumeration)", async () => {

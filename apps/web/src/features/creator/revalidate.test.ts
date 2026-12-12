@@ -6,6 +6,7 @@ import { POST as deleteCustomer } from "@/app/api/admin/customers/[id]/delete/ro
 import { POST as setStatus } from "@/app/api/admin/customers/[id]/status/route";
 
 import type * as Flags from "@/lib/flags";
+import { creatorKeys } from "@/lib/creator-language";
 import type { Db } from "@/lib/supabase/server";
 
 import { creatorPaths, projectSlugs, projectSlugsOf, revalidateCreatorPages } from "./revalidate";
@@ -117,14 +118,22 @@ const post = (body?: unknown, token = "good-token") =>
   new Request("http://localhost/api", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const forCustomer = { params: Promise.resolve({ id: CUSTOMER }) };
 const dropped = () => state.log.filter((entry) => entry.startsWith("revalidate "));
-/** The page and its link preview, the media kit and its link preview (ADR 0095). */
-const own = (name: string) => [`revalidate /u/${name}`, `revalidate /u/${name}/opengraph-image`, `revalidate /u/${name}/media-kit`, `revalidate /u/${name}/media-kit/opengraph-image`];
+/**
+ * The page and its link preview, the media kit and its link preview (ADR 0095), then each project page with its link
+ * preview: under every key the proxy makes of the name (ADR 0124), the plain one first.
+ */
+const paths = (name: string, slugs: readonly string[] = []) =>
+  creatorKeys(name).flatMap((key) => [
+    `revalidate /u/${key}`,
+    `revalidate /u/${key}/opengraph-image`,
+    `revalidate /u/${key}/media-kit`,
+    `revalidate /u/${key}/media-kit/opengraph-image`,
+    ...slugs.flatMap((slug) => [`revalidate /u/${key}/${slug}`, `revalidate /u/${key}/${slug}/opengraph-image`]),
+  ]);
+const own = (name: string) => paths(name);
 const PAGE = own("mila");
 /** The page, its link preview, its media kit with its link preview, and every project page with its link preview. */
-const under = (name: string) => [
-  ...own(name),
-  ...["tidewatch", "tide-old", "harbour"].flatMap((slug) => [`revalidate /u/${name}/${slug}`, `revalidate /u/${name}/${slug}/opengraph-image`]),
-];
+const under = (name: string, more: readonly string[] = []) => paths(name, ["tidewatch", "tide-old", "harbour", ...more]);
 
 beforeEach(() => {
   state.log = [];
@@ -140,8 +149,15 @@ beforeEach(() => {
 describe("dropping a creator page from the cache", () => {
   it("names the internal page and its link preview, the media kit and its link preview, then each project page and its link preview", () => {
     const kit = ["/u/mila/media-kit", "/u/mila/media-kit/opengraph-image"];
-    expect(creatorPaths("mila")).toEqual(["/u/mila", "/u/mila/opengraph-image", ...kit]);
-    expect(creatorPaths("mila", ["tidewatch"])).toEqual(["/u/mila", "/u/mila/opengraph-image", ...kit, "/u/mila/tidewatch", "/u/mila/tidewatch/opengraph-image"]);
+    expect(creatorPaths("mila").slice(0, 4)).toEqual(["/u/mila", "/u/mila/opengraph-image", ...kit]);
+    expect(creatorPaths("mila", ["tidewatch"]).slice(0, 6)).toEqual(["/u/mila", "/u/mila/opengraph-image", ...kit, "/u/mila/tidewatch", "/u/mila/tidewatch/opengraph-image"]);
+  });
+
+  it("names them under every key of the name: each language's own and each ranking of the visitor's (ADR 0124)", () => {
+    const all = creatorPaths("mila", ["tidewatch"]);
+    expect(all).toHaveLength(creatorKeys("mila").length * 6);
+    expect(new Set(all).size).toBe(all.length);
+    for (const path of ["/u/mila~en", "/u/mila~ar/opengraph-image", "/u/mila~de/media-kit", "/u/mila~~ar-en/tidewatch", "/u/mila~~en/media-kit/opengraph-image"]) expect(all).toContain(path);
   });
 
   it("drops each address once and skips what is not an address", () => {
@@ -151,14 +167,7 @@ describe("dropping a creator page from the cache", () => {
 
   it("drops each project page under each address once, and skips slugs that are not a project address", () => {
     expect(revalidateCreatorPages(["mila", "mila-aurel"], ["tidewatch", "tidewatch", "../x", "kontakt", "A"])).toEqual(["mila", "mila-aurel"]);
-    expect(dropped()).toEqual([
-      ...PAGE,
-      "revalidate /u/mila/tidewatch",
-      "revalidate /u/mila/tidewatch/opengraph-image",
-      ...own("mila-aurel"),
-      "revalidate /u/mila-aurel/tidewatch",
-      "revalidate /u/mila-aurel/tidewatch/opengraph-image",
-    ]);
+    expect(dropped()).toEqual([...paths("mila", ["tidewatch"]), ...paths("mila-aurel", ["tidewatch"])]);
   });
 
   it("reads every project address of a stored page, hidden ones and earlier ones included", () => {
@@ -206,7 +215,7 @@ describe("the project addresses of both copies (manual publishing, ADR 0098)", (
   it("drops the project pages of both copies when the account is deleted", async () => {
     state.release = RELEASED;
     expect((await deleteAccount(post())).status).toBe(200);
-    expect(dropped()).toEqual([...under("mila"), ...["night-ferry", "ferry"].flatMap((slug) => [`revalidate /u/mila/${slug}`, `revalidate /u/mila/${slug}/opengraph-image`])]);
+    expect(dropped()).toEqual(under("mila", ["night-ferry", "ferry"]));
   });
 });
 

@@ -1,6 +1,8 @@
+import { NEXT_ROUTER_PREFETCH_HEADER, NEXT_ROUTER_SEGMENT_PREFETCH_HEADER, NEXT_ROUTER_STATE_TREE_HEADER, RSC_HEADER } from "next/dist/client/components/app-router-headers";
 import { NextRequest, type NextResponse } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { CREATOR_VARY } from "./lib/creator-language";
 import { isPreparedDocument } from "./lib/creator-path";
 import proxy from "./proxy";
 
@@ -225,7 +227,7 @@ describe("creators' own domains (ADR 0125)", () => {
 
   it("never serves the dashboard, sign-in, the site or another creator on a creator's domain", async () => {
     const { at } = await deployed();
-    for (const path of ["/de/app", "/de/app/settings", "/de/login", "/de/preise", "/u/ben", "/u/mila", "/ben/hafenlicht", "/a/b/c", "/checkout/pro", "/de/admin"]) {
+    for (const path of ["/de/app/settings", "/de/app/settings/domain", "/de/fans/confirm", "/u/ben", "/u/mila", "/ben/hafenlicht", "/en/ben/hafenlicht", "/a/b/c", "/checkout/pro", "/de/admin", "/de/admin/customers"]) {
       const response = await at(`https://www.mila-musik.de${path}`);
       expect(response.status, path).toBe(404);
       expect(response.headers.get("x-middleware-rewrite"), path).toBeNull();
@@ -234,6 +236,123 @@ describe("creators' own domains (ADR 0125)", () => {
     }
     // One word is the creator's own namespace, as linkyo.app/mila/<word> is: a project of theirs or their 404, never a route of ours.
     expect((await at("https://www.mila-musik.de/app")).headers.get("x-middleware-rewrite")).toBe("https://www.mila-musik.de/u/mila/app");
+    // Under a language likewise (ADR 0124): the creator's namespace in that language, never the dashboard or sign-in.
+    for (const word of ["app", "login", "preise"]) {
+      const response = await at(`https://www.mila-musik.de/de/${word}`);
+      expect(response.headers.get("x-middleware-rewrite"), word).toBe(`https://www.mila-musik.de/u/mila~de/${word}`);
+      expect(response.headers.get("set-cookie"), word).toBeNull();
+    }
+  });
+
+  describe("the page in its languages there (ADR 0124)", () => {
+    const rewrite = (response: NextResponse) => response.headers.get("x-middleware-rewrite");
+
+    it("serves /<locale> and /<locale>/<part> in that language, the same for every visitor", async () => {
+      const { at } = await deployed();
+      for (const [path, target] of [
+        ["/en", "/u/mila~en"],
+        ["/ar", "/u/mila~ar"],
+        ["/en/hafenlicht?src=qr", "/u/mila~en/hafenlicht?src=qr"],
+        ["/de/media-kit", "/u/mila~de/media-kit"],
+      ] as const) {
+        const response = await at(`https://www.mila-musik.de${path}`, { "accept-language": "ar-EG,ar;q=0.9" });
+        expect(rewrite(response), path).toBe(`https://www.mila-musik.de${target}`);
+        expect(response.headers.get("vary"), path).toBeNull();
+        expect(response.headers.get("set-cookie"), path).toBeNull();
+      }
+    });
+
+    it("serves / and /<part> by the visitor's languages, exactly as the plain address on linkyo.app", async () => {
+      const { at } = await deployed();
+      for (const [path, plain, language] of [
+        ["/", "/mila", "en-GB,en;q=0.9,de;q=0.5"],
+        ["/hafenlicht", "/mila/hafenlicht", "ar"],
+        ["/media-kit", "/mila/media-kit", "fr-FR,de;q=0.8"],
+        ["/", "/mila", ""],
+      ] as const) {
+        const headers = language ? { "accept-language": language } : {};
+        const there = await at(`https://www.mila-musik.de${path}`, headers);
+        const here = await at(`https://linkyo.app${plain}`, headers);
+        expect(rewrite(there)?.replace("https://www.mila-musik.de", ""), path).toBe(rewrite(here)?.replace("https://linkyo.app", ""));
+        expect(there.headers.get("vary"), path).toBe(CREATOR_VARY);
+        expect(here.headers.get("vary"), path).toBe(CREATOR_VARY);
+      }
+      expect(rewrite(await at("https://www.mila-musik.de/", { "accept-language": "en-GB,en;q=0.9,de;q=0.5" }))).toBe("https://www.mila-musik.de/u/mila~~en-de");
+      // The PDFs are one document in the main language: no key, no Vary, as on linkyo.app.
+      const cv = await at("https://www.mila-musik.de/cv", { "accept-language": "en" });
+      expect(rewrite(cv)).toBe("https://www.mila-musik.de/u/mila/cv");
+      expect(cv.headers.get("vary")).toBeNull();
+    });
+
+    it("leads the page's own language links (/en/<name>…) to the short form on the host, capital letters and kit words too", async () => {
+      const { at } = await deployed();
+      for (const [path, to] of [
+        ["/en/mila", "/en"],
+        ["/en/Mila", "/en"],
+        ["/ar/mila/hafenlicht", "/ar/hafenlicht"],
+        ["/en/Mila/Hafenlicht", "/en/hafenlicht"],
+        ["/en/Hafenlicht", "/en/hafenlicht"],
+        ["/de/mila/kit", "/de/media-kit"],
+        ["/de/presse", "/de/media-kit"],
+      ] as const) {
+        const response = await at(`https://www.mila-musik.de${path}`);
+        expect(response.status, path).toBe(308);
+        expect(response.headers.get("location"), path).toBe(`https://www.mila-musik.de${to}`);
+      }
+    });
+
+    it("leads a language the page does not offer to the plain address on the host: the route's /<name>, then /", async () => {
+      // The proxy cannot know a page's languages: /en is served as English, and the route answers a page without English
+      // with a relative redirect to /<name> (as on linkyo.app), which the host leads on to /.
+      const { at } = await deployed();
+      expect(rewrite(await at("https://www.mila-musik.de/en"))).toBe("https://www.mila-musik.de/u/mila~en");
+      const plain = await at("https://www.mila-musik.de/mila");
+      expect(plain.status).toBe(308);
+      expect(plain.headers.get("location")).toBe("https://www.mila-musik.de/");
+      const project = await at("https://www.mila-musik.de/mila/hafenlicht");
+      expect(project.headers.get("location")).toBe("https://www.mila-musik.de/hafenlicht");
+    });
+
+    it("still leads the fan list's result to the site in every language; the PDFs and other paths under a language are not found", async () => {
+      const { at } = await deployed();
+      for (const locale of ["de", "en", "ar"]) {
+        const response = await at(`https://www.mila-musik.de/${locale}/fans/sent?state=sent`);
+        expect(response.status, locale).toBe(307);
+        expect(response.headers.get("location"), locale).toBe(`https://linkyo.app/${locale}/fans/sent?state=sent`);
+      }
+      for (const path of ["/en/cv", "/en/mila/cv", "/en/en", "/en/fans/confirm", "/en/u/mila", "/EN"]) {
+        const response = await at(`https://www.mila-musik.de${path}`);
+        expect(response.status, path).toBe(404);
+        expect(rewrite(response), path).toBeNull();
+      }
+    });
+
+    it("forwards a language's address to the same one on linkyo.app while the owner has no Pro", async () => {
+      const { at } = await deployed();
+      const english = await at("https://ben-musik.de/en/hafenlicht?src=qr");
+      expect(english.status).toBe(307);
+      expect(english.headers.get("location")).toBe("https://linkyo.app/en/ben/hafenlicht?src=qr");
+      expect((await at("https://ben-musik.de/ar")).headers.get("location")).toBe("https://linkyo.app/ar/ben");
+      // The plain address picks the visitor's language there.
+      expect((await at("https://ben-musik.de/", { "accept-language": "en" })).headers.get("location")).toBe("https://linkyo.app/ben");
+    });
+
+    it("serves the languages on a Linkyo subdomain too", async () => {
+      const { at } = await deployed({ ...SWITCHED_ON, LINKYO_SUBDOMAINS: "on" });
+      expect(rewrite(await at("https://mila.linkyo.app/en/hafenlicht"))).toBe("https://mila.linkyo.app/u/mila~en/hafenlicht");
+      expect(rewrite(await at("https://mila.linkyo.app/", { "accept-language": "ar" }))).toBe("https://mila.linkyo.app/u/mila~~ar");
+    });
+
+    it("switched off, answers language addresses on any host exactly as linkyo.app, Vary included, and asks nothing", async () => {
+      const { at, calls } = await deployed({});
+      for (const path of ["/en/mila", "/en/Mila", "/ar/mila/hafenlicht", "/de/mila/kit", "/en", "/mila", "/en/mila/cv"]) {
+        const there = await at(`https://www.mila-musik.de${path}`, { "accept-language": "en" });
+        const here = await at(`https://linkyo.app${path}`, { "accept-language": "en" });
+        expect(said(there, "www.mila-musik.de"), path).toEqual(said(here, "linkyo.app"));
+        expect(there.headers.get("vary"), path).toBe(here.headers.get("vary"));
+      }
+      expect(calls).toEqual([]);
+    });
   });
 
   it("leads a fan's sign-up result without JavaScript (the form's relative 303) on to the site", async () => {
@@ -276,7 +395,9 @@ describe("creators' own domains (ADR 0125)", () => {
   it("serves <username>.linkyo.app with LINKYO_SUBDOMAINS=on, without a database read", async () => {
     const { at, calls } = await deployed({ ...SWITCHED_ON, LINKYO_SUBDOMAINS: "on" });
     expect((await at("https://mila.linkyo.app/")).headers.get("x-middleware-rewrite")).toBe("https://mila.linkyo.app/u/mila");
-    expect((await at("https://mila.linkyo.app/de/app")).status).toBe(404);
+    expect((await at("https://mila.linkyo.app/de/app/settings")).status).toBe(404);
+    // "/de/app" is the creator's namespace in German there (ADR 0124), as "/app" is: never the dashboard.
+    expect((await at("https://mila.linkyo.app/de/app")).headers.get("x-middleware-rewrite")).toBe("https://mila.linkyo.app/u/mila~de/app");
     // Product names are no creator's: unknown.
     expect((await at("https://app.linkyo.app/")).status).toBe(404);
     expect(calls).toEqual([]);
@@ -312,5 +433,72 @@ describe("creators' own domains (ADR 0125)", () => {
       expect(response.status, host).not.toBe(404);
     }
     expect(calls).toEqual([]);
+  });
+});
+
+describe("a page in its languages (ADR 0124)", () => {
+  const withAccounts = async () => {
+    vi.resetModules();
+    vi.doMock("./lib/supabase/config", () => ({ supabaseEnabled: true, SUPABASE_URL: "https://x.supabase.co", SUPABASE_PUBLISHABLE_KEY: "key" }));
+    const { default: live } = await import("./proxy");
+    vi.doUnmock("./lib/supabase/config");
+    return (path: string, language?: string) =>
+      live(new NextRequest(`http://localhost${path}`, language ? { headers: { "accept-language": language } } : undefined)) as NextResponse;
+  };
+
+  it("serves /<language>/<name> from the language's own route, the same for every visitor", async () => {
+    const live = await withAccounts();
+    for (const [path, target] of [
+      ["/en/mila", "/u/mila~en"],
+      ["/ar/mila/hafenlicht", "/u/mila~ar/hafenlicht"],
+      ["/de/mila/media-kit", "/u/mila~de/media-kit"],
+    ] as const) {
+      const response = live(path, "ar-EG,ar;q=0.9");
+      expect(response.headers.get("x-middleware-rewrite"), path).toBe(`http://localhost${target}`);
+      expect(response.headers.get("vary"), path).toBeNull();
+      expect(response.headers.get("set-cookie"), path).toBeNull();
+    }
+  });
+
+  it("serves the plain address by the visitor's first two languages, and says the answer depends on them", async () => {
+    const live = await withAccounts();
+    const ranked = live("/mila", "ar-EG,ar;q=0.9,en;q=0.8,de;q=0.7");
+    expect(ranked.headers.get("x-middleware-rewrite")).toBe("http://localhost/u/mila~~ar-en");
+    expect(ranked.headers.get("vary")).toBe(CREATOR_VARY);
+    // Accept-Language last, after every request header Next.js varies a page by (nothing of its own goes missing).
+    expect(CREATOR_VARY.split(", ").at(-1)).toBe("Accept-Language");
+    expect(CREATOR_VARY.toLowerCase()).toContain([RSC_HEADER, NEXT_ROUTER_STATE_TREE_HEADER, NEXT_ROUTER_PREFETCH_HEADER, NEXT_ROUTER_SEGMENT_PREFETCH_HEADER].join(", "));
+    expect(live("/mila/hafenlicht", "en-GB").headers.get("x-middleware-rewrite")).toBe("http://localhost/u/mila~~en/hafenlicht");
+    const none = live("/mila", "fr-FR");
+    expect(none.headers.get("x-middleware-rewrite")).toBe("http://localhost/u/mila");
+    expect(none.headers.get("vary")).toBe(CREATOR_VARY);
+    expect(none.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("lowers capital letters and media-kit words under a language too", async () => {
+    const live = await withAccounts();
+    for (const [path, location] of [
+      ["/en/Mila", "/en/mila"],
+      ["/ar/Mila/Hafenlicht", "/ar/mila/hafenlicht"],
+      ["/de/mila/kit", "/de/mila/media-kit"],
+    ] as const) {
+      const response = live(path);
+      expect(response.status, path).toBe(308);
+      expect(response.headers.get("location"), path).toBe(`http://localhost${location}`);
+    }
+  });
+
+  it("leaves the site's own routes, the PDFs under a language and the home card to next-intl", async () => {
+    const live = await withAccounts();
+    for (const path of ["/en/hilfe", "/de/templates", "/ar/p/mila", "/en/mila/cv", "/en/opengraph-image", "/fr/mila"]) {
+      expect(live(path, "en").headers.get("x-middleware-rewrite"), path).toBeNull();
+    }
+    expect(live("/mila/cv", "en").headers.get("x-middleware-rewrite")).toBe("http://localhost/u/mila/cv");
+    expect(live("/mila/cv", "en").headers.get("vary")).toBeNull();
+  });
+
+  it("answers nothing of the kind in a demo build", () => {
+    expect(answer("/en/mila").headers.get("x-middleware-rewrite")).toBeNull();
+    expect(answer("/mila").headers.get("vary")).toBeNull();
   });
 });

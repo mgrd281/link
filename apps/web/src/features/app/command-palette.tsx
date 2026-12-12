@@ -1,7 +1,7 @@
 "use client";
 
 import { CommandPalette, icons, Kbd, type PaletteCommand } from "@linkyo/ui";
-import { Bot, ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FileUser, FolderKanban, Gift, Globe, HeartHandshake, History, House, Keyboard, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
+import { Bot, ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FileUser, FolderKanban, Gift, Globe, HeartHandshake, History, House, Keyboard, Languages, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
@@ -12,6 +12,7 @@ import { addMenu, entryKey, searchText, type AddEntry } from "./add-search";
 import { useFanListAvailable } from "./fans/availability";
 import { FANS_HREF } from "./fans/href";
 import { shortcutKeys, SHORTCUTS, useApplePlatform, type ShortcutId } from "./keys";
+import { LANGUAGES_HREF } from "./languages/href";
 import { isPortfolioKind, type CreatorKind } from "./kinds";
 import { helpLink, INVITE_HREF, MEDIA_KIT_HREF, SETTINGS_HREF, SETTINGS_PANES, TAB_HREF, WORK_HREF, type SettingsPane } from "./routes";
 import { Sheet } from "./sheet";
@@ -110,6 +111,7 @@ export function DashboardPalette({
       place("go-analytics", tApp("nav.analytics"), TAB_HREF.analytics, ChartNoAxesColumn, [t("words.analytics")]),
       ...(fans ? [place("go-fans", tApp("nav.fans"), FANS_HREF, HeartHandshake, [t("words.fans")])] : []),
       place("go-media-kit", tApp("nav.mediaKit"), MEDIA_KIT_HREF, FileUser, [t("words.mediaKit")]),
+      place("go-languages", tApp("nav.languages"), LANGUAGES_HREF, Languages, [t("words.languages")]),
       place("go-invite", tApp("nav.invite"), INVITE_HREF, Gift),
       place("go-settings", tApp("nav.settings"), SETTINGS_HREF, Settings),
       ...SETTINGS_PANES.map((pane) => place(`go-${pane}`, tApp(`settings.panes.${pane}`), `${SETTINGS_HREF}/${pane}`, PANE_ICONS[pane], [tApp("nav.settings"), t(`words.${pane}`)])),

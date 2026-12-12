@@ -37,7 +37,8 @@ templates: Leuchttisch, Grundriss, Logbuch).
   slug in `was` and the route redirects. Example projects choose their slug by hand (`h.project(..., { slug })`).
 - **Reserved project addresses** (`RESERVED_PROJECT_SLUGS`, `rules.ts`): the documents (`cv`, `letter`,
   `application`, ADR 0089) and the media kit's `media-kit` with the six words people type for it (`MEDIA_KIT_ALIASES`:
-  kit, mediakit, press-kit, presskit, presse, pressemappe; ADR 0095). The schema refuses a project there, `slugProblem`
+  kit, mediakit, press-kit, presskit, presse, pressemappe; ADR 0095), and the page's languages `de`, `en`, `ar` (ADR
+  0124: `/en` is the page in English on a creator's own domain, ADR 0125). The schema refuses a project there, `slugProblem`
   says why in the editor, and `creatorRedirect` sends `/<name>/<word>` to `/<name>/media-kit` (308, any case). A new
   second part of a creator address (`isSecondPart`, `lib/creator-path.ts`) needs its words reserved here and the live
   query of ADR 0089/0095 run before release.

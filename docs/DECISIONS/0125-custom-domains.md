@@ -82,7 +82,8 @@ request's host only while a switch is on (decision 5). Builds on [0008](0008-pub
    links) 308 to `/` and `/…`; `/<locale>/fans/sent` (where a sign-up without JavaScript lands: the fan list's form
    answers with a relative 303, [ADR 0122](0122-fan-list.md)) 307s to the same address on the site; every other path
    the proxy sees (the dashboard, the marketing site, sign-in, `/u/*`, three segments and more) is a bare 404 with no
-   Linkyo route named. The demo never looks a host up.
+   Linkyo route named. The demo never looks a host up. A page's languages on its host (`/en`, `/en/<project>`, `/` by Accept-Language, the
+   switcher's `/en/<name>…` 308 to `/en…`, hreflang on the domain): [ADR 0124](0124-page-languages.md), decision 2.
 5a. **The API on a creator's domain: the original matcher.** The matcher stays as it was (`/api`, `/_next`, `/_vercel`
    and files skipped), so `/api/*` on a creator's domain answers as on linkyo.app, and the fan list's form (which
    posts to `/api/fans/subscribe` from the page) works there. The risk looked at: the API's routes act on a bearer

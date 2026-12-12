@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { creatorKeys } from "@/lib/creator-language";
+
 /**
  * /api/maintenance/refresh-pages (ADR 0097): MAINTENANCE_SECRET or CRON_SECRET, or a 404; the
  * fictional routes are always dropped; with real accounts, `/u/<name>` for each name
@@ -136,11 +138,16 @@ describe("refresh-pages: the work", () => {
     expect(state.revalidated).toEqual(FICTIONAL);
   });
 
-  it("drops exactly one /u/<name> per valid name, and nothing for a name that is not an address", async () => {
+  it("drops the page of each valid name, under every key of it (ADR 0124), and nothing for a name that is not an address", async () => {
     state.answers = [page([{ username: "anna" }, { username: "Bad Name" }, { username: "bert" }, { username: "ab" }, { username: "../etc" }, { username: "-zed" }, { username: "zora" }])];
     expect(await run("GET", "cron-secret")).toMatchObject({ status: 200, body: { ok: true, pages: 3, capped: false } });
-    // The page only: no link preview, media kit or project paths (they draw no shows).
-    expect(state.revalidated).toEqual([...FICTIONAL, { path: "/u/anna", type: undefined }, { path: "/u/bert", type: undefined }, { path: "/u/zora", type: undefined }]);
+    // The page only: no link preview, media kit or project paths (they draw no shows). Once in each language and
+    // ranking the proxy asks for: the plain key, "anna~en", "anna~~ar-de" and the rest.
+    const keyed = (name: string) => creatorKeys(name).map((key) => ({ path: `/u/${key}`, type: undefined }));
+    expect(state.revalidated).toEqual([...FICTIONAL, ...keyed("anna"), ...keyed("bert"), ...keyed("zora")]);
+    expect(keyed("anna")[0]?.path).toBe("/u/anna");
+    expect(keyed("anna")).toContainEqual({ path: "/u/anna~en", type: undefined });
+    expect(keyed("anna")).toContainEqual({ path: "/u/anna~~ar-de", type: undefined });
   });
 
   it("reads the next 1000 names after the last name of a full page, and stops at a short page", async () => {
@@ -149,8 +156,8 @@ describe("refresh-pages: the work", () => {
     expect(await run("GET", "cron-secret")).toMatchObject({ status: 200, body: { ok: true, pages: 1003, capped: false } });
     expect(state.calls).toHaveLength(2);
     expect(state.calls[1]?.args).toEqual({ since: "2026-12-05T10:01:00.000Z", until: "2026-12-06T12:01:00.000Z", after: "a0999" });
-    expect(userPaths()).toHaveLength(1003);
-    expect(new Set(userPaths().map((entry) => entry.path)).size).toBe(1003);
+    expect(userPaths()).toHaveLength(1003 * creatorKeys("a").length);
+    expect(new Set(userPaths().map((entry) => entry.path)).size).toBe(1003 * creatorKeys("a").length);
   });
 
   it("keeps the cursor on the database's last name even when that name is skipped", async () => {

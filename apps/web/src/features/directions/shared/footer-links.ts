@@ -5,7 +5,8 @@ import { isKind } from "@linkyo/blocks/kinds";
  * creator pages, the report form (DSA Art. 16) with the page's address filled in, the creator's own
  * imprint on the page (only once they filled it in), and "Made with Linkyo", which starts a page of
  * one's own on Linkyo's site. Every one is a real destination: no footer link is an in-page "#…" that
- * leads nowhere. A page whose media kit is public also leads to it, first (ADR 0095).
+ * leads nowhere. A page whose media kit is public also leads to it, first (ADR 0095); a page in several languages
+ * leads to each of them (ADR 0124).
  */
 export interface CreatorFooterLinks {
   imprint?: string | undefined;
@@ -19,6 +20,26 @@ export interface CreatorFooterLinks {
    * reaches a client bundle.
    */
   kit?: CreatorFooterLink | undefined;
+  /**
+   * The page's languages (ADR 0124), only for a page with a second one (`languageLinks`, features/creator/page-language.ts):
+   * plain links to each language's own address, drawn on the server with their words, so no script and no message
+   * reaches the page for them.
+   */
+  languages?: CreatorLanguageLinks | undefined;
+}
+
+/** The footer's language links: the list's name, and each language by its own name ("English", "العربية"). */
+export interface CreatorLanguageLinks {
+  label: string;
+  items: readonly CreatorLanguageLink[];
+}
+
+export interface CreatorLanguageLink {
+  language: "de" | "en" | "ar";
+  href: string;
+  name: string;
+  /** The language shown: "page" at its own address, "true" at the plain address (the same text, another address). */
+  current?: "page" | "true" | undefined;
 }
 
 /** A footer link with its own words. */
@@ -58,6 +79,7 @@ export function creatorFooterLinks({
   kind,
   look,
   kit,
+  languages,
 }: {
   site?: string | undefined;
   locale: string;
@@ -67,6 +89,7 @@ export function creatorFooterLinks({
   kind?: string | undefined;
   look?: string | undefined;
   kit?: CreatorFooterLink | undefined;
+  languages?: CreatorLanguageLinks | undefined;
 }): CreatorFooterLinks {
   return {
     ...(imprint ? { imprint } : {}),
@@ -74,6 +97,7 @@ export function creatorFooterLinks({
     report: `${site}/${locale}/melden${address ? `?url=${encodeURIComponent(address)}` : ""}`,
     credit: creditHref({ site, locale, from, kind, look }),
     ...(kit ? { kit } : {}),
+    ...(languages ? { languages } : {}),
   };
 }
 

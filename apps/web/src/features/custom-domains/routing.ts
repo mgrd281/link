@@ -1,5 +1,7 @@
 import { isDocumentSegment, isMediaKitSegment, isProjectSlug, isUsernameFormat, MEDIA_KIT_ALIASES, MEDIA_KIT_SEGMENT, RESERVED_USERNAMES } from "@linkyo/blocks/rules";
 
+import { routing, type Locale } from "@/i18n/routing";
+
 import { HOSTNAME_PATTERN, isUnder } from "./hostname";
 import { domainsSwitchedOn } from "./switch";
 
@@ -120,13 +122,18 @@ export function classifyHost(host: string, config: HostConfig): HostKind {
 }
 
 export type DomainRoute =
-  | { kind: "rewrite"; path: string }
+  /** `language`: the address names one of the page's languages (ADR 0124); without it the visitor's picks. */
+  | { kind: "rewrite"; path: string; language?: Locale }
   | { kind: "redirect"; path: string }
   | { kind: "site"; path: string }
   | { kind: "notFound" };
 
 /** Where a fan's sign-up without JavaScript lands (ADR 0122: the form's 303 is relative): a page of the site. */
 const FAN_RESULT = /^\/(?:de|en|ar)\/fans\/sent\/?$/;
+
+/** The site's languages, which a page can be shown in (ADR 0124): "/en" leads the rest of a path on a host. */
+const LANGUAGES: readonly string[] = routing.locales;
+const isLanguage = (segment: string): segment is Locale => LANGUAGES.includes(segment);
 
 /** What may follow the page on its host: a project's address, one of its PDFs (cv, letter, application) or its media kit. */
 const isPagePart = (segment: string): boolean => isProjectSlug(segment) || isDocumentSegment(segment) || isMediaKitSegment(segment);
@@ -139,19 +146,8 @@ function partRoute(segment: string, username: string): DomainRoute {
   return lower === segment ? { kind: "rewrite", path: `/u/${username}/${lower}` } : { kind: "redirect", path: `/${lower}` };
 }
 
-/**
- * What a path on `username`'s own host answers:
- * - `/` → the page (`/u/<username>`), `/<part>` → `/u/<username>/<part>` (rewrites: the address bar keeps the short
- *   form);
- * - `/<username>` → `/`, `/<username>/<part>` → `/<part>` (redirects: the page's own links, as on linkyo.app), capital
- *   letters and the media kit's other words as on linkyo.app;
- * - `/<locale>/fans/sent` → the same address on the site (`site`: a fan's sign-up without JavaScript lands there);
- * - everything else is not found. A project whose address is the username itself cannot be reached on the host
- *   (`/<username>` is the page there); it still is on linkyo.app.
- */
-export function domainRoute(pathname: string, username: string): DomainRoute {
-  if (FAN_RESULT.test(pathname)) return { kind: "site", path: pathname };
-  const segments = pathname.split("/").filter((segment) => segment !== "");
+/** The page and its parts without a language: `segments` of the path, at most two. */
+function plainRoute(segments: readonly string[], username: string): DomainRoute {
   if (segments.length === 0) return { kind: "rewrite", path: `/u/${username}` };
   const [first = "", second] = segments;
   if (segments.length > 2) return { kind: "notFound" };
@@ -164,6 +160,46 @@ export function domainRoute(pathname: string, username: string): DomainRoute {
   if (own) return { kind: "redirect", path: "/" };
   return partRoute(first, username);
 }
+
+/**
+ * The same route under a language's address (ADR 0124): "/en" before it. The PDFs are one document in the page's main
+ * language with no language address, as on linkyo.app (`creatorTarget`): under a language they are not found.
+ */
+function inLanguage(route: DomainRoute, language: Locale): DomainRoute {
+  if (route.kind !== "rewrite" && route.kind !== "redirect") return route;
+  const part = route.path.split("/").at(-1) ?? "";
+  if (isDocumentSegment(part)) return { kind: "notFound" };
+  if (route.kind === "rewrite") return { ...route, language };
+  return { kind: "redirect", path: route.path === "/" ? `/${language}` : `/${language}${route.path}` };
+}
+
+/**
+ * What a path on `username`'s own host answers:
+ * - `/` → the page (`/u/<username>`), `/<part>` → `/u/<username>/<part>` (rewrites: the address bar keeps the short
+ *   form), in the visitor's language among the page's (the proxy adds their ranking, as on linkyo.app);
+ * - `/<locale>` and `/<locale>/<part>` → the same in that language (ADR 0124: `language`, the proxy's `/u/<username>~<locale>…`;
+ *   a language the page does not offer leads, from the route, to the plain address); the PDFs have no language address;
+ * - `/<username>` → `/`, `/<username>/<part>` → `/<part>` (redirects: the page's own links, as on linkyo.app), capital
+ *   letters and the media kit's other words as on linkyo.app; under a language likewise (`/en/<username>/<part>` →
+ *   `/en/<part>`: the footer's language links);
+ * - `/<locale>/fans/sent` → the same address on the site (`site`: a fan's sign-up without JavaScript lands there);
+ * - everything else is not found. A project whose address is the username itself cannot be reached on the host
+ *   (`/<username>` is the page there); it still is on linkyo.app. No project is at a language's address: `de`, `en`
+ *   and `ar` are reserved project addresses (RESERVED_PROJECT_SLUGS), and here the language comes first anyway.
+ */
+export function domainRoute(pathname: string, username: string): DomainRoute {
+  if (FAN_RESULT.test(pathname)) return { kind: "site", path: pathname };
+  const segments = pathname.split("/").filter((segment) => segment !== "");
+  const [first = ""] = segments;
+  return isLanguage(first) ? inLanguage(plainRoute(segments.slice(1), username), first) : plainRoute(segments, username);
+}
+
+/**
+ * A rewrite's address on linkyo.app, for forwarding (`forwardUrl`): its internal path with its language in front
+ * ("/en/mila/hafenlicht"), or the internal path as it is.
+ */
+export const linkyoPath = (route: { path: string; language?: Locale }): string =>
+  route.language ? `/${route.language}${route.path.replace(/^\/u(?=\/)/, "")}` : route.path;
 
 /**
  * Where a request on a domain whose owner no longer has Pro goes (ADR 0125: forwarded, 307): the same part of the

@@ -1,8 +1,9 @@
 import { hasAiContent } from "@linkyo/blocks";
 import { hasImage } from "@linkyo/blocks/rules";
+import { translatedByAi } from "@linkyo/blocks/translations";
 import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
@@ -10,24 +11,21 @@ import { FanPrivacy } from "@/features/creator/fan-privacy";
 import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { PausedPage } from "@/features/creator/paused-page";
-import { cardPage, indexable, loadPublicPage, searchTexts, signUpBlocks } from "@/features/creator/public-page";
+import { cardKey, creatorAlternates, creatorBase, languageLinks, loadCreatorView, OG_LOCALES, ogAlternateLocales, reportAddress } from "@/features/creator/page-language";
+import { cardPage, indexable, searchTexts, signUpBlocks } from "@/features/creator/public-page";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { documentsView } from "@/features/documents/view";
 import { kitFooterLink } from "@/features/media-kit/entry";
-import { canonicalPageUrl, shownPageAddress } from "@/features/custom-domains/page-address";
+import { shownPageAddress } from "@/features/custom-domains/page-address";
 import { creatorCardImage } from "@/features/share/og-meta";
 import { desktopQrUrl } from "@/lib/desktop-qr-url";
-import { pageUrl } from "@/lib/page-url";
 import { siteUrl } from "@/lib/site-url";
 
 interface Props {
   params: Promise<{ username: string }>;
 }
-
-/** The page's language as Open Graph names it (language_TERRITORY). */
-const OG_LOCALES: Record<string, string> = { de: "de_DE", en: "en_US", ar: "ar_AR" };
 
 // Rendered on the first visit, then served from the cache and refreshed at most once a minute:
 // saves go from the browser straight to the database, so a change shows up about a minute later
@@ -39,9 +37,10 @@ export function generateStaticParams(): { username: string }[] {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { username } = await params;
-  const found = await loadPublicPage(username);
-  if (!found) return { robots: { index: false, follow: false } };
+  // The key the proxy made (ADR 0124): the name, and the language asked for. Everything below is in the language shown.
+  const view = await loadCreatorView((await params).username);
+  if (!view || view.moved) return { robots: { index: false, follow: false } };
+  const { found } = view;
   const { profile } = found.page;
   // The owner's search title and description (Settings › Sichtbarkeit), else the name and their own
   // line (tagline, else bio), at most 160 characters. A paused page says only its name.
@@ -51,27 +50,40 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const index = indexable(found);
   // The card (./opengraph-image.tsx) with a text alternative of its own: what it shows, "{name}, {line}"
   // (the owner's search texts in their place, as on the card; audit item 42).
-  const images = [creatorCardImage(`/u/${username}/opengraph-image`, cardPage(found).profile)];
+  // One card per language: the main language's at its plain key, a translation's with its language ("mila~en").
+  const images = [creatorCardImage(`/u/${cardKey(view)}/opengraph-image`, cardPage(found).profile)];
+  // Its own address as canonical, on its own domain while that is its address (ADR 0125), else on linkyo.app: one
+  // canonical for both hosts. A page in several languages names each one's address and the plain one as x-default.
+  const alternates = creatorAlternates(view);
+  const alternateLocale = ogAlternateLocales(view);
   return {
     metadataBase: siteUrl(),
     title,
     ...said,
     icons: { icon: "/favicon.svg" },
-    // Its own domain while that is its address (ADR 0125), else linkyo.app/<username>: one canonical for both hosts.
-    alternates: { canonical: canonicalPageUrl(username, found.domain) },
-    openGraph: { title, ...said, type: "profile", siteName: "Linkyo", url: canonicalPageUrl(username, found.domain), locale: OG_LOCALES[profile.locale] ?? "de_DE", images },
+    alternates,
+    openGraph: {
+      title,
+      ...said,
+      type: "profile",
+      siteName: "Linkyo",
+      url: alternates.canonical,
+      locale: OG_LOCALES[view.language] ?? "de_DE",
+      ...(alternateLocale.length > 0 ? { alternateLocale } : {}),
+      images,
+    },
     twitter: { card: "summary_large_image", title, ...said, images },
     robots: { index, follow: index },
     formatDetection: { telephone: false, email: false, address: false },
     // Machine-readable marking of AI-written content (AI Act Art. 50(2)): an AI block, or a name,
     // tagline or bio an AI draft wrote. The blocks and texts themselves carry data-ai-generated.
-    ...(hasAiContent(found.page) ? { other: { "ai-generated": "partial" } } : {}),
+    // A language whose texts an AI translation suggested (ADR 0124) counts too: the owner reviewed them, an AI wrote them.
+    ...(hasAiContent(found.page) || translatedByAi(view.source.page.profile, view.language) ? { other: { "ai-generated": "partial" } } : {}),
   };
 }
 
 export async function generateViewport({ params }: Props): Promise<Viewport> {
-  const { username } = await params;
-  const found = await loadPublicPage(username);
+  const found = (await loadCreatorView((await params).username))?.found;
   const base: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
   if (!found) return base;
   const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
@@ -82,11 +94,14 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
 /**
  * A creator's public page at `/<username>`: what they published, in their template and language.
  * Nothing on it sets a cookie or loads from another origin (pictures come through our optimizer).
+ * A page in several languages (ADR 0124) is shown in the one its address names (`/en/<username>`), or at the plain
+ * address in the visitor's language among its own; a language it does not offer leads to the plain address.
  */
 export default async function CreatorRoute({ params }: Props) {
-  const { username } = await params;
-  const found = await loadPublicPage(username);
-  if (!found) notFound();
+  const view = await loadCreatorView((await params).username);
+  if (!view) notFound();
+  if (view.moved) redirect(`/${view.username}`);
+  const { found } = view;
   const { page, legal } = found;
   const locale = page.profile.locale;
   setRequestLocale(locale);
@@ -110,7 +125,8 @@ export default async function CreatorRoute({ params }: Props) {
   // An application page (Laufbahn) offers its Lebenslauf and Anschreiben as PDFs at /<username>/cv and
   // /<username>/letter (features/documents): their addresses, page counts and miniatures.
   const { username: name } = page.profile;
-  const documents = await documentsView(page, {
+  // The PDFs are one document in the page's main language (ADR 0124): their miniatures show the page they are made of.
+  const documents = await documentsView(view.source.page, {
     base: `/${name}`,
     signposted: theme.layout.headings === "signpost",
     now,
@@ -118,7 +134,11 @@ export default async function CreatorRoute({ params }: Props) {
     publicAddress: shownPageAddress(name, found.domain),
   });
   // "Media kit for brands" in the footer while the kit is public (ADR 0095): server HTML, no script.
-  const kit = await kitFooterLink({ page, base: `/${name}`, locale });
+  // The page's own links stay in the language of its address ("/en/mila/hafenlicht"); at the plain address they stay plain.
+  const base = creatorBase(view);
+  const kit = await kitFooterLink({ page, base, locale });
+  // The report form takes the address on linkyo.app, in the language shown (ADR 0125: Linkyo's own links stay there).
+  const address = reportAddress(view);
   // The fan list takes sign-ups here (ADR 0122): sign-up blocks are only left on the page while it is switched on and
   // the legal notice is complete (loadPublicPage). Their forms then post for real and name the page's own notice.
   const fanName = page.profile.displayName.trim() || name;
@@ -131,13 +151,22 @@ export default async function CreatorRoute({ params }: Props) {
         theme={theme}
         now={now}
         // Cards of projects with a page of their own lead to /<username>/<slug>.
-        projectBase={`/${page.profile.username}`}
+        projectBase={base}
         documents={documents}
         // "Made with Linkyo" as the server decided (ADR 0121): gone only for a Pro page whose owner switched it off.
         credit={found.credit !== false}
         // The media kit, the imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with
         // this page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
-        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit })}
+        // The page's languages (ADR 0124), each at its own address, the one shown marked.
+        footerLinks={creatorFooterLinks({
+          site,
+          locale,
+          address,
+          imprint: hasCreatorLegal(legal) ? "#imprint" : undefined,
+          from: name,
+          kit,
+          languages: await languageLinks(view),
+        })}
         fans={fans}
       />
       {/* On computers, a QR code of this page (ADR 0101): drawn here on the server with no script, beside the page where

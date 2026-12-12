@@ -416,6 +416,9 @@
     "shareFailed": "Der Link konnte nicht kopiert werden.",
     "socialLabel": "{platform}",
     "menu": "Mehr",
+    "languages": {
+      "label": "Sprache"
+    },
     "upcoming": "Demnächst",
     "follow": "Folgen",
     "offline": "Offline",
@@ -1172,6 +1175,7 @@
           "templates": "Alle Vorlagen",
           "links": "Links und Abschnitte ohne Aufpreis",
           "media": "Musik, Shows, Videos, Shop-Links",
+          "languages": "Deine Seite auf Deutsch, Englisch und Arabisch zugleich",
           "tourDates": "Tourdaten von <bdi>Ticketmaster</bdi>, automatisch aktuell",
           "fans": "Fan-Liste mit Double-Opt-in: bis zu {fanCap} Adressen, Export als CSV",
           "publishing": "Änderungen in Ruhe vorbereiten und selbst veröffentlichen",
@@ -1567,6 +1571,7 @@
       "order": "Seitenservice",
       "proposal": "Seitenvorschlag",
       "fans": "Fan-Liste",
+      "languages": "Sprachen deiner Seite",
       "connect": "Assistent verbinden",
       "suggestion": "Vorschlag prüfen"
     },
@@ -1616,7 +1621,8 @@
       "panel": "Seitenleiste",
       "work": "Arbeiten",
       "mediaKit": "Media-Kit",
-      "fans": "Fan-Liste"
+      "fans": "Fan-Liste",
+      "languages": "Sprachen"
     },
     "navPanel": {
       "sources": "Herkunft"
@@ -2570,6 +2576,7 @@
         "address": "Seitenadresse",
         "legal": "Impressum deiner Seite",
         "pageLanguage": "Sprache der Seite",
+        "pageLanguages": "Weitere Sprachen",
         "account": "Konto",
         "appLanguage": "Sprache der App",
         "orders": "Meine Bestellungen",
@@ -2584,6 +2591,7 @@
         "versions": "Versionen",
         "assistants": "KI-Assistenten"
       },
+      "pageLanguagesValue": "{count, plural, =0 {Noch keine} one {# weitere} other {# weitere}}",
       "footers": {
         "pageLanguage": "Für Besucher: Knöpfe, Daten und Hinweise auf deiner Seite erscheinen in dieser Sprache.",
         "app": "Gilt nur für dich, in diesem Browser.",
@@ -3987,6 +3995,7 @@
         "versions": "Verlauf früher Stand wiederherstellen zurück Version Sicherung",
         "fans": "Fans Newsletter E-Mail Abonnenten Liste Export CSV",
         "domain": "Domain URL Adresse DNS eigene Webadresse www",
+        "languages": "sprachen übersetzung übersetzen englisch deutsch arabisch mehrsprachig languages",
         "assistants": "KI Assistent Assistenten ChatGPT Claude MCP Connector verbinden Vorschläge"
       }
     },
@@ -4371,6 +4380,121 @@
         "leave": "Jede E-Mail enthält einen Abmeldelink. Wer sich abmeldet, wird sofort gelöscht."
       },
       "privacy": "Du bist für deine Fan-Liste verantwortlich, Linkyo verarbeitet sie in deinem Auftrag (AGB, Anlage Auftragsverarbeitung). Schreib den Fans nur, wofür sie sich eingetragen haben."
+    },
+    "languages": {
+      "lead": "Zeig deine Seite in mehr als einer Sprache. Besucher bekommen die, nach der ihr Browser fragt, und können unten auf deiner Seite wechseln. Namen bleiben, wie sie sind.",
+      "names": {
+        "de": "Deutsch",
+        "en": "Englisch",
+        "ar": "Arabisch"
+      },
+      "list": {
+        "title": "Sprachen deiner Seite",
+        "main": "Hauptsprache",
+        "progress": "{done} von {total} übersetzt",
+        "waiting": "{done} von {total} übersetzt · noch nicht sichtbar",
+        "noTexts": "Noch keine Texte zum Übersetzen",
+        "remove": "{language} entfernen",
+        "add": "{language} hinzufügen",
+        "footer": "Eine Sprache erscheint auf deiner Seite, sobald ein Text übersetzt ist. Was nicht übersetzt ist, steht in der Hauptsprache da. Die Hauptsprache änderst du in den Einstellungen unter „Sprache der Seite“."
+      },
+      "added": "{language} hinzugefügt",
+      "removeDialog": {
+        "title": "{language} entfernen?",
+        "body": "Deine Seite wird nicht mehr auf {language} gezeigt, und {count, plural, =0 {ihre Texte werden} one {ihr übersetzter Text wird} other {ihre # übersetzten Texte werden}} entfernt. Du kannst das gleich danach rückgängig machen.",
+        "confirm": "Entfernen",
+        "cancel": "Abbrechen",
+        "done": "{language} entfernt"
+      },
+      "editor": {
+        "title": "Texte auf {language}",
+        "chooser": "Sprache zum Übersetzen",
+        "progress": "Übersetzt ({language})",
+        "progressValue": "{done} von {total}",
+        "address": "Adresse auf {language}",
+        "notLive": "Besucher sehen {language}, sobald du mindestens einen Text übersetzt hast.",
+        "profile": "Profil",
+        "original": "Original auf {language}",
+        "fieldIn": "{field} auf {language}",
+        "numbered": "{field} {number}",
+        "none": "Füg oben eine Sprache hinzu. Dann übersetzt du hier deine Texte, einen nach dem anderen, mit dem Original daneben."
+      },
+      "empty": {
+        "title": "Noch nichts zu übersetzen",
+        "body": "Deine Seite hat noch keine Texte. Füg zuerst eine Bio oder einen Block hinzu, dann übersetzt du sie hier, mit dem Original daneben.",
+        "action": "Seite bearbeiten"
+      },
+      "fields": {
+        "tagline": "Untertitel",
+        "bio": "Bio",
+        "location": "Ort",
+        "stat": "Kennzahl",
+        "pauseTitle": "Pausen-Titel",
+        "pauseText": "Pausen-Hinweis",
+        "title": "Titel",
+        "subtitle": "Untertitel",
+        "badge": "Hinweis",
+        "barLabel": "Leisten-Text",
+        "description": "Beschreibung",
+        "button": "Knopf",
+        "text": "Text",
+        "itemTitle": "Titel",
+        "event": "Termin",
+        "city": "Stadt",
+        "role": "Rolle",
+        "category": "Kategorie",
+        "summary": "Kurzfassung",
+        "tag": "Schlagwort",
+        "result": "Ergebnis",
+        "storyAbout": "Worum es ging",
+        "storyProblem": "Aufgabe",
+        "storySolution": "Lösung",
+        "storyResult": "Ergebnis",
+        "caption": "Bildtext",
+        "linkLabel": "Link-Text",
+        "factLabel": "Angabe",
+        "factValue": "Wert",
+        "item": "Eintrag",
+        "note": "Notiz",
+        "quote": "Zitat",
+        "status": "Status",
+        "step": "Schritt"
+      },
+      "ai": {
+        "title": "Mit KI übersetzen",
+        "body": "Die KI schlägt Texte für die Felder vor, die noch leer sind. Du prüfst jeden: Gespeichert oder veröffentlicht wird nichts, bevor du es übernimmst.",
+        "action": "Mit KI übersetzen",
+        "count": "Zählt als ein KI-Entwurf.",
+        "privacy": "Wir schicken die Texte an unseren KI-Anbieter Anthropic (USA). Nie Fotos; E-Mail-Adressen und Telefonnummern entfernen wir vorher.",
+        "nothingEmpty": "Alle Texte sind übersetzt. Leere ein Feld, um dafür einen Vorschlag zu bekommen.",
+        "off": "Die KI-Übersetzung ist gerade ausgeschaltet. Du kannst die Texte selbst übersetzen.",
+        "demo": "Die Demo fragt keine KI und schickt nichts weg. Ein Beispiel zeigt, wie ein Vorschlag aussieht.",
+        "sampleAction": "Beispiel zeigen",
+        "noneLeft": "Du hast gerade keine KI-Entwürfe mehr. Du kannst die Texte selbst übersetzen.",
+        "done": "{count, plural, =0 {Keine Vorschläge} one {# Vorschlag} other {# Vorschläge}} bereit. Prüf sie unten.",
+        "errors": {
+          "empty": "Die Antwort enthielt keinen brauchbaren Text. Es wurde nichts abgezogen. Versuch es noch mal.",
+          "quota": "Du hast gerade keine KI-Entwürfe mehr. Es wurde nichts abgezogen."
+        }
+      },
+      "suggestions": {
+        "title": "{count, plural, one {# Vorschlag} other {# Vorschläge}} der KI",
+        "sampleTitle": "Beispiel: Es wurde keine KI gefragt",
+        "body": "Übernimm, was passt; ändern kannst du es danach immer noch. Deine Seite kennzeichnet Texte, die eine KI geschrieben hat.",
+        "sampleBody": "In der Demo sind die Beispiele deine eigenen Texte, kopiert. Mit einem echten Konto schreibt die KI sie auf {language}.",
+        "label": "Vorschlag",
+        "sampleLabel": "Beispiel",
+        "take": "Übernehmen",
+        "takeLabel": "Vorschlag für {field} übernehmen",
+        "takeAll": "Alle übernehmen",
+        "discard": "Verwerfen",
+        "taken": "{count, plural, one {# Vorschlag übernommen} other {# Vorschläge übernommen}}"
+      },
+      "preview": {
+        "label": "Vorschau",
+        "chooser": "Sprache in der Vorschau",
+        "region": "Deine Seite auf {language}"
+      }
     },
     "assistants": {
       "title": "KI-Assistenten",
@@ -6955,9 +7079,12 @@
       },
       "sprachen": {
         "title": "Sprachen: Deutsch, Englisch, Arabisch",
-        "summary": "Das Dashboard und deine Seite gibt es auf Deutsch, Englisch und Arabisch.",
+        "summary": "Das Dashboard und deine Seite gibt es auf Deutsch, Englisch und Arabisch, deine Seite auch in mehreren davon zugleich.",
         "body": [
           "„Sprache der Seite“ in den Einstellungen bestimmt, in welcher Sprache Knöpfe, Daten und Hinweise auf deiner Seite erscheinen. Deine eigenen Texte schreibst du in der Sprache, die du willst.",
+          "Unter „Weitere Sprachen“ in den Einstellungen zeigst du deine Seite zusätzlich in einer oder beiden anderen Sprachen. Du übersetzt jeden Text neben seinem Original; Namen bleiben, wie sie sind. Was nicht übersetzt ist, erscheint in der Hauptsprache.",
+          "Besucher bekommen die Sprache, nach der ihr Browser fragt, und wechseln unten auf deiner Seite. Jede Sprache hat ihre eigene Adresse, etwa linkyo.app/en/deinname. Cookies setzt das keine.",
+          "„Mit KI übersetzen“ schlägt Texte für die leeren Felder vor, wo die KI eingeschaltet ist; du prüfst sie, bevor etwas gespeichert wird, und es zählt als ein KI-Entwurf. Die Texte gehen an unseren KI-Anbieter, nie Fotos, und E-Mail-Adressen und Telefonnummern entfernen wir vorher.",
           "Auf Arabisch liest sich die Seite von rechts nach links, mit einer arabischen Schrift, die zu ihrer Vorlage passt.",
           "„Sprache der App“ gilt nur für dich, in diesem Browser."
         ]

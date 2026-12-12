@@ -11,7 +11,8 @@
  * second is one). A tab only switches what a block shows (the month tabs of a date list, `role="tab"`,
  * ADR 0096), so it is not a tap. A view carries the referring site's host name only, never
  * its address; a step inside the page (from the page or one of its project pages, the same host and
- * the page's own first path segment) is marked `s:"page"` and adds no source, and `?src=qr` marks a QR
+ * the page's own first path segment, or its second after a language: "/en/mila", ADR 0124) is marked `s:"page"` and
+ * adds no source, and `?src=qr` marks a QR
  * code. It reads and writes nothing on the visitor's device (no cookie, no storage, no fingerprint),
  * and a browser that sends Global Privacy Control or Do Not Track sends nothing at all. Neither does a
  * page its owner paused (the offline page carries `data-paused`, features/creator/paused-page.tsx) nor
@@ -33,7 +34,7 @@ function view(){
 if(seen||doc.visibilityState!=="visible"||doc.prerendering)return;
 seen=true;
 var from="",step=false;
-try{if(doc.referrer){var before=new URL(doc.referrer);from=before.hostname;step=before.host===location.host&&before.pathname.split(/\\//)[1]===page}}catch(e){}
+try{if(doc.referrer){var before=new URL(doc.referrer),parts=before.pathname.split(/\\//);from=before.hostname;step=before.host===location.host&&(parts[1]===page||/^(?:de|en|ar)$/.test(parts[1])&&parts[2]===page)}}catch(e){}
 var event={t:"v",r:from};
 if(step)event.s="page";
 try{if(new URLSearchParams(location.search).get("src")==="qr")event.s="qr"}catch(e){}

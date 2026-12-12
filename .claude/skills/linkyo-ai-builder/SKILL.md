@@ -29,6 +29,7 @@ present.
 | Plan → page (pure) | `features/ai/plan-to-page.ts`, `content-rules.ts`; scanner `features/ai/scanner.ts` |
 | Reserve/settle client | `features/ai/server/limits-client.ts`; config and base-URL guard `config.ts` |
 | Team input | `features/ai/server/team-input.ts` (`route: "team"`) |
+| Translation suggestion (ADR 0124) | `app/api/ai/translate/route.ts` (POST, JSON, 404 while off), `features/ai/server/translate.ts` (`translatePage`: redact, `F1…Fn` ids, reserve with `route: "dashboard"`, one call, restore contacts, settle with `draft: null`, counted only with a usable suggestion), `translate-prompt.ts` (`TRANSLATE_PROMPT_VERSION` `translate-v1`, `TRANSLATIONS_SCHEMA_VERSION` `translations-v1`, `readTranslateAnswer`), `claude.ts` (`translateRequest`), the request's bounds `features/ai/translate-request.ts`; the screen's panel `features/app/languages/languages-screen.tsx` (`AiPanel`) |
 | Build screen (console palette) | `features/ai/build-screen.tsx`, `run-view.tsx`, `run-reducer.ts`, `use-ai-run.ts`, `sse-client.ts`, `review.tsx`, `announce.ts` |
 | Honest per-source lines | `features/ai/source-lines.ts` (uses the server's `classifySource`) |
 | Recordings and replay | `features/ai/recordings/`, `features/ai/replay.ts` |
@@ -110,7 +111,8 @@ Any thrown error settles `failed` or `refused`, uncounted. `ai_record_progress` 
 turn by `[[fixture:<name>#<tag>]]` (default `de-music`) in 13-byte chunks with the fixture's delays.
 `GET /__calls?tag=<tag>` counts calls per tag (there is no global reset: each test uses its own tag,
 `test` from `e2e/real.ts` provides one). Fixtures: `de-music`, `ar-coach`, `en-sparse`, `refusal`,
-`invalid-then-repair`, `max-tokens`, `fallback`, `slow`. Vitest uses the same fixture files
+`invalid-then-repair`, `max-tokens`, `fallback`, `slow`, and `translate-en` (a translation answer with ids `F1…F5`
+and an `[E-Mail]` placeholder, ADR 0124). Vitest uses the same fixture files
 (`pipeline.test.ts`, `claude.test.ts`, `scanner.test.ts`, `run-reducer.test.ts`).
 
 ## Add a source

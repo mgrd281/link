@@ -73,7 +73,8 @@ export interface Plan {
  * planned instead of claiming it. Manual publishing, tour dates from Ticketmaster and the fan list are Free lines
  * the same way (ADR 0098, ADR 0104, ADR 0122; no plan gate): there today where the build has them, planned where
  * not. Free's lines keep the program's order (PLAN I-13), the fan list beside tour dates (both come from the page's
- * blocks): templates, links, media, tourDates, fans, publishing, statistics, imprint.
+ * blocks): templates, links, media, languages (ADR 0124: on every build and plan), tourDates, fans, publishing,
+ * statistics, imprint.
  */
 export function pricingPlans(state: SiteState): Plan[] {
   const sold: "now" | "launch" = state.payments ? "now" : "launch";
@@ -85,6 +86,8 @@ export function pricingPlans(state: SiteState): Plan[] {
         { key: "pricing.free.lines.templates", when: "now" },
         { key: "pricing.free.lines.links", when: "now" },
         { key: "pricing.free.lines.media", when: "now" },
+        // One page in several languages (ADR 0124): every build, every plan, no switch.
+        { key: "pricing.free.lines.languages", when: "now" },
         { key: "pricing.free.lines.tourDates", when: state.tourDates ? "now" : "planned" },
         { key: "pricing.free.lines.fans", when: state.fans ? "now" : "planned" },
         { key: "pricing.free.lines.publishing", when: state.publishing ? "now" : "planned" },

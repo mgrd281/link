@@ -68,6 +68,15 @@ describe("dashboard routes", () => {
     for (const locale of [de, en, ar]) expect(locale.app.nav.fans.length).toBeGreaterThan(0);
   });
 
+  it("pushes the page's languages over the tab they came from, under the Page place, at the content width (ADR 0124)", () => {
+    expect(routeInfo("/app/languages")).toEqual({ title: "nav.languages", tab: null, parent: "origin", section: "page" });
+    expect(routeInfo("/app/languages/")).toEqual(routeInfo("/app/languages"));
+    expect(markedTab("/app/languages")).toBeNull();
+    expect(isReturnPath("/app/languages")).toBe(true);
+    expect(isGrownPath("/app/languages")).toBe(true);
+    for (const locale of [de, en, ar]) expect(locale.app.nav.languages.length).toBeGreaterThan(0);
+  });
+
   it("pushes the Visibility pane over Settings, titled by its own message", () => {
     expect(routeInfo("/app/settings/visibility")).toEqual({ title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" });
     expect(markedTab("/app/settings/visibility")).toBeNull();

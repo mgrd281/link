@@ -102,6 +102,8 @@ export const RESERVED_PROJECT_SLUGS = new Set([
   "letter", "application", "lebenslauf", "anschreiben", "bewerbung", "unterlagen",
   // The media kit (`MEDIA_KIT_SEGMENT`, ADR 0095) and the words people type for it (`MEDIA_KIT_ALIASES`).
   "media-kit", "kit", "mediakit", "press-kit", "presskit", "presse", "pressemappe",
+  // The page's languages (ADR 0124): on a creator's own domain "/en" is the page in English (ADR 0125), never a project.
+  "de", "en", "ar",
 ]);
 export const isProjectSlug = (value: string): boolean =>
   value.length >= PROJECT_SLUG_MIN && value.length <= PROJECT_SLUG_MAX && PROJECT_SLUG.test(value) && !RESERVED_PROJECT_SLUGS.has(value);

@@ -21,6 +21,7 @@ labelled "Example · {category}" and is `noindex`. See ADR 0019, 0021, 0022 and 
 | Credits | `src/assets/examples/CREDITS.md` (one row per photo or clip) |
 | Categories | `CATEGORIES` in `looks.ts` plus `examples.categories.*` in `src/messages/{de,en,ar}.json` |
 | Category icon | `CATEGORY_ICONS` in `features/examples/gallery-card.tsx` (one lucide icon per category; TypeScript fails without it) |
+| A second language (ADR 0124) | `EXAMPLE_TRANSLATIONS[slug]` in `features/previews/translated-examples.ts`: per language a map from each original text to its translation (only texts `TRANSLATABLE` names; names of people and works stay). The `/p` page then has `/en/p/<slug>` and `/ar/p/<slug>` and the footer's language switcher; the template the gallery copies stays without translations. `translated-examples.test.ts` checks every original exists and each translation fits its field |
 | Gallery UI | `gallery.tsx` (search, chips, grid, preview: a pull-to-close sheet on phones), `gallery-card.tsx` (card face, tilt). The hero shows `marketing/page-wall.tsx`, the sign-in screen's tilted wall of page captures, standing still (ADR 0057; the pages are `WALL` in `marketing/examples.ts`). See ADR 0029 |
 
 ## Rules

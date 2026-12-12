@@ -44,6 +44,7 @@ export type RouteTitle =
   | "nav.work"
   | "nav.mediaKit"
   | "nav.fans"
+  | "nav.languages"
   | "nav.settings"
   | "settings.panes.account"
   | "settings.panes.address"
@@ -94,6 +95,8 @@ const ROUTES: Record<string, RouteInfo> = {
   // The fan list (ADR 0122), pushed over the tab it was opened from (Stats, the sign-up block's form, ⌘K). Its addresses
   // come from the page's sign-up blocks: the rail keeps Page marked.
   "/app/fans": { title: "nav.fans", tab: null, parent: "origin", section: "page" },
+  // The page's languages (ADR 0124), pushed over the tab it was opened from (Settings › Your page, ⌘K).
+  "/app/languages": { title: "nav.languages", tab: null, parent: "origin", section: "page" },
 };
 
 /** Session storage: the last dashboard path ("Fertig" on the own page returns there). */
@@ -162,6 +165,7 @@ const GROWN_PATHS: ReadonlySet<string> = new Set([
   "/app/settings/domain",
   "/app/settings/assistants",
   "/app/media-kit",
+  "/app/languages",
 ]);
 
 export const isGrownPath = (pathname: string): boolean => GROWN_PATHS.has(pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname);

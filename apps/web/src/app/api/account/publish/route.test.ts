@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { creatorKeys } from "@/lib/creator-language";
 import type * as Flags from "@/lib/flags";
 
 /**
@@ -142,14 +143,18 @@ const call = (body: unknown, { token = "session", raw, from }: { token?: string 
   );
 
 const rpcs = () => state.log.filter((entry) => entry.startsWith("rpc "));
-/** The page, its link preview, its media kit and the kit's link preview, then each project page and its link preview. */
-const dropped = (...slugs: string[]) => [
-  "/u/mira",
-  "/u/mira/opengraph-image",
-  "/u/mira/media-kit",
-  "/u/mira/media-kit/opengraph-image",
-  ...slugs.flatMap((slug) => [`/u/mira/${slug}`, `/u/mira/${slug}/opengraph-image`]),
-];
+/**
+ * The page, its link preview, its media kit and the kit's link preview, then each project page and its link preview:
+ * under every key the proxy makes of the name (ADR 0124, the plain one first).
+ */
+const dropped = (...slugs: string[]) =>
+  creatorKeys("mira").flatMap((key) => [
+    `/u/${key}`,
+    `/u/${key}/opengraph-image`,
+    `/u/${key}/media-kit`,
+    `/u/${key}/media-kit/opengraph-image`,
+    ...slugs.flatMap((slug) => [`/u/${key}/${slug}`, `/u/${key}/${slug}/opengraph-image`]),
+  ]);
 const fail = (code: string, message: string) => ({ error: { code, message } });
 
 let run = 0;

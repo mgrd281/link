@@ -4,7 +4,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { beaconScript } from "@/features/analytics/beacon-script";
-import { loadPublicPage } from "@/features/creator/public-page";
+import { loadCreatorView } from "@/features/creator/page-language";
 import { fontVariables } from "@/fonts";
 import { clientMessages } from "@/i18n/client-messages";
 import { isRtl } from "@/i18n/routing";
@@ -21,8 +21,9 @@ export function generateMetadata(): Metadata {
 
 /**
  * The root layout of public creator pages (`/<username>`, rewritten here by proxy.ts). A second root
- * beside `[locale]`: the whole document speaks the page's own language — `lang`, `dir`, the privacy
- * notice, the footer and the 404 — whatever language the visitor's browser prefers. No theme script,
+ * beside `[locale]`: the whole document speaks the language the page is shown in — `lang`, `dir`, the privacy
+ * notice, the footer and the 404: the page's own, or one of its translations at that language's address or picked
+ * from the visitor's browser languages at the plain one (ADR 0124, features/creator/page-language.ts). No theme script,
  * no third party, no cookie. The only counting is our own and cookie-free (features/analytics), and
  * only while the server switch is on: otherwise the page carries no counting code at all.
  *
@@ -33,8 +34,9 @@ export function generateMetadata(): Metadata {
  */
 export default async function CreatorLayout({ children, params }: { children: ReactNode; params: Promise<{ username: string }> }) {
   const { username } = await params;
-  const found = await loadPublicPage(username);
-  const locale = found?.page.profile.locale ?? "de";
+  // The key the proxy made: the name and the language asked for (ADR 0124). The document speaks the language shown.
+  const view = await loadCreatorView(username);
+  const locale = view?.language ?? "de";
   setRequestLocale(locale);
   const messages = clientMessages(await getMessages({ locale }), "creator");
 
@@ -45,7 +47,7 @@ export default async function CreatorLayout({ children, params }: { children: Re
           {children}
         </NextIntlClientProvider>
         {/* The cookie-free counter, only while the switch is on: inline, so with it off no byte of it ships. */}
-        {found && analyticsEnabled() ? <script data-beacon dangerouslySetInnerHTML={{ __html: beaconScript(found.page.profile.username) }} /> : null}
+        {view && analyticsEnabled() ? <script data-beacon dangerouslySetInnerHTML={{ __html: beaconScript(view.username) }} /> : null}
       </body>
     </html>
   );

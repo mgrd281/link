@@ -2,7 +2,7 @@ import { isKitOn } from "@linkyo/blocks/media-kit";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { notFound } from "next/navigation";
 
-import { loadPublicPage } from "@/features/creator/public-page";
+import { loadCreatorView } from "@/features/creator/page-language";
 import { kitCard } from "@/features/media-kit/card";
 import { OG_SIZE } from "@/features/share/og-meta";
 import { shownKitAddress } from "@/features/custom-domains/page-address";
@@ -19,8 +19,9 @@ export const alt = "Linkyo";
 export const revalidate = 60;
 
 export default async function Image({ params }: { params: Promise<{ username: string }> }) {
-  const { username } = await params;
-  const found = await loadPublicPage(username);
+  // The kit's card in the language its key names (ADR 0124).
+  const view = await loadCreatorView((await params).username);
+  const found = view && !view.moved ? view.found : null;
   if (!found || found.paused || !isKitOn(found.page.profile)) notFound();
   const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
   return kitCard({ page: found.page, theme, address: shownKitAddress(found.page.profile.username, found.domain), updatedAt: found.updatedAt });

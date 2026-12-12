@@ -31,6 +31,7 @@ import {
   USERNAME_PATTERN,
   VAT_NOTES,
 } from "./rules";
+import type { Translations } from "./translations";
 
 /**
  * Block schemas — shared by the editor, the renderer and the API (and mirrored in Swift).
@@ -791,6 +792,12 @@ export const profileSchema = z.object({
   barAction: z.string().trim().min(1).max(BAR_ACTION_MAX).optional().catch(undefined),
   /** The media kit for brands (ADR 0095): settings and the creator's own figures. Dropped on its own when it does not parse. */
   mediaKit: mediaKitSchema.optional().catch(undefined),
+  /**
+   * The page's texts in its other languages (ADR 0124). Kept as stored, never checked here (no parse can fail the
+   * profile over it, and the schema adds nothing to whoever loads it): every reader goes through `translationsOf` in
+   * `@linkyo/blocks/translations`, which keeps only what is sound and drops a bad entry alone.
+   */
+  translations: z.custom<Translations>().optional(),
 });
 export type Profile = z.infer<typeof profileSchema>;
 

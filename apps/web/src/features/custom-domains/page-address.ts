@@ -1,4 +1,6 @@
-import { kitAddress, kitUrl, pageAddress, pageUrl, projectUrl } from "@/lib/page-url";
+import type { Locale } from "@/i18n/routing";
+import { creatorPath } from "@/lib/creator-language";
+import { creatorOrigin, kitAddress, kitUrl, pageAddress, pageUrl, projectUrl } from "@/lib/page-url";
 
 /**
  * Custom domains (ADR 0125): a creator page's addresses once it has its own domain. `domain` is public_domain()'s
@@ -16,6 +18,16 @@ export const canonicalProjectUrl = (username: string, slug: string, domain?: str
 
 /** The media kit (MEDIA_KIT_SEGMENT, written out as in page-url.ts): "https://www.mila-musik.de/media-kit". */
 export const canonicalKitUrl = (username: string, domain?: string | null): string => (domain ? `https://${domain}/media-kit` : kitUrl(username));
+
+/**
+ * An address of the page in one of its languages (ADR 0124; `language` null: the plain address, which picks the
+ * visitor's), on the origin its canonical names: "https://www.mila-musik.de/en" and
+ * "https://www.mila-musik.de/en/hafenlicht" while the domain is its address, else "https://linkyo.app/en/mila" and
+ * "https://linkyo.app/en/mila/hafenlicht". `suffix`: what follows the page ("/hafenlicht", "/media-kit"). The plain
+ * address is the one canonicalPageUrl, canonicalProjectUrl and canonicalKitUrl name.
+ */
+export const canonicalLanguageUrl = (username: string, language: Locale | null, suffix = "", domain?: string | null): string =>
+  domain ? `https://${domain}${language ? `/${language}` : ""}${suffix}` : `${creatorOrigin()}${creatorPath(username, language)}${suffix}`;
 
 /** Shown to people and printed: "www.mila-musik.de", else "linkyo.app/mila". */
 export const shownPageAddress = (username: string, domain?: string | null): string => domain ?? pageAddress(username);

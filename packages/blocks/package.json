@@ -15,7 +15,8 @@
     "./media-kit": "./src/media-kit.ts",
     "./project": "./src/project.ts",
     "./release": "./src/release.ts",
-    "./rules": "./src/rules.ts"
+    "./rules": "./src/rules.ts",
+    "./translations": "./src/translations.ts"
   },
   "scripts": {
     "test": "vitest run",

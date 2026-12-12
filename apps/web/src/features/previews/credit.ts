@@ -1,4 +1,4 @@
-import { creatorFooterLinks, type CreatorFooterLink, type CreatorFooterLinks } from "@/features/directions/shared/footer-links";
+import { creatorFooterLinks, type CreatorFooterLink, type CreatorFooterLinks, type CreatorLanguageLinks } from "@/features/directions/shared/footer-links";
 import { findLook } from "@/features/examples/looks";
 import { siteUrl } from "@/lib/site-url";
 
@@ -22,7 +22,8 @@ export function previewCredit(slug: string, preview: Pick<Preview, "sample">): {
  * creator's own page at /u (app/u/[username]/page.tsx), on Linkyo's own site, with this page's address
  * (`path`: a project page's "/<project>") for the report form. No imprint: a prepared page has none
  * until its creator gives their legal details at the handover. `kit`: the page's media kit, as
- * `kitFooterLink` found it (never on a concept page, which has no kit).
+ * `kitFooterLink` found it (never on a concept page, which has no kit). `languages`: the switcher of an example in
+ * several languages (ADR 0124).
  */
 export function previewFooterLinks({
   slug,
@@ -30,13 +31,15 @@ export function previewFooterLinks({
   locale,
   path = "",
   kit,
+  languages,
 }: {
   slug: string;
   preview: Pick<Preview, "sample">;
   locale: string;
   path?: string | undefined;
   kit?: CreatorFooterLink | undefined;
+  languages?: CreatorLanguageLinks | undefined;
 }): CreatorFooterLinks {
   const site = siteUrl().origin;
-  return creatorFooterLinks({ site, locale, address: `${site}/${locale}/p/${slug}${path}`, from: slug, ...previewCredit(slug, preview), kit });
+  return creatorFooterLinks({ site, locale, address: `${site}/${locale}/p/${slug}${path}`, from: slug, ...previewCredit(slug, preview), kit, languages });
 }

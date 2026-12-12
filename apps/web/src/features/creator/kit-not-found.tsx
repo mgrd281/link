@@ -5,6 +5,8 @@ import { ArrowRight } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useLocale } from "next-intl";
 
+import { creatorKeyPath } from "@/lib/creator-key";
+
 /** The page's two lines in one language. */
 export interface KitNotFoundWords {
   title: string;
@@ -25,7 +27,8 @@ export function KitNotFound({ words, fallback }: { words: Readonly<Record<string
   const params = useParams<{ username?: string; locale?: string; slug?: string }>();
   const provided = useLocale();
   const said = words[params.locale ?? provided] ?? words[fallback];
-  const href = params.username ? `/${params.username}` : params.locale && params.slug ? `/${params.locale}/p/${params.slug}` : null;
+  // The route's key (ADR 0124): "mila~en" leads to "/en/mila", a visitor's ranking to the plain "/mila".
+  const href = params.username ? creatorKeyPath(params.username) : params.locale && params.slug ? `/${params.locale}/p/${params.slug}` : null;
   if (!said) return null;
   return (
     <main className="bg-canvas text-fg grid min-h-dvh place-items-center px-4 py-16">

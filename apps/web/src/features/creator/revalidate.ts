@@ -2,6 +2,7 @@ import { isProjectSlug, isUsernameFormat, MEDIA_KIT_SEGMENT } from "@linkyo/bloc
 import { revalidatePath } from "next/cache";
 
 import { readRelease } from "@/features/publishing/server";
+import { creatorKeys } from "@/lib/creator-language";
 import type { Db } from "@/lib/supabase/server";
 
 /**
@@ -20,16 +21,18 @@ import type { Db } from "@/lib/supabase/server";
 /**
  * The internal paths of a creator address (proxy.ts rewrites `/<name>` to `/u/<name>`): the page and
  * its link preview, its media kit and the kit's link preview (always: a kit switched off must not stay
- * cached, ADR 0095), then each project page with its link preview.
+ * cached, ADR 0095), then each project page with its link preview. Each of them once for every key the
+ * proxy makes of the name (ADR 0124, `creatorKeys`: the plain one first, then each language's own and
+ * each ranking of the visitor's languages), since each is cached on its own.
  */
 export function creatorPaths(username: string, slugs: readonly string[] = []): string[] {
-  return [
-    `/u/${username}`,
-    `/u/${username}/opengraph-image`,
-    `/u/${username}/${MEDIA_KIT_SEGMENT}`,
-    `/u/${username}/${MEDIA_KIT_SEGMENT}/opengraph-image`,
-    ...slugs.flatMap((slug) => [`/u/${username}/${slug}`, `/u/${username}/${slug}/opengraph-image`]),
-  ];
+  return creatorKeys(username).flatMap((key) => [
+    `/u/${key}`,
+    `/u/${key}/opengraph-image`,
+    `/u/${key}/${MEDIA_KIT_SEGMENT}`,
+    `/u/${key}/${MEDIA_KIT_SEGMENT}/opengraph-image`,
+    ...slugs.flatMap((slug) => [`/u/${key}/${slug}`, `/u/${key}/${slug}/opengraph-image`]),
+  ]);
 }
 
 /**

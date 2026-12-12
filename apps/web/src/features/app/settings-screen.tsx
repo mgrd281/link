@@ -1,5 +1,6 @@
 "use client";
 
+import { addedLanguages } from "@linkyo/blocks/translations";
 import { ConfirmDialog, Icon, icons, toast } from "@linkyo/ui";
 import {
   Bot,
@@ -46,6 +47,7 @@ import { importedKit, parseImport, type ImportedSite } from "./import";
 import { InstallRow } from "./install/install-row";
 import { legalStatus } from "./legal";
 import { ListGroup, ListRow, PickerRow, SegmentedRow } from "./list";
+import { LANGUAGES_HREF } from "./languages/href";
 import { KitDoor } from "./media-kit/kit-door";
 import { ProfileSheet } from "./profile-form";
 import { usePublishing } from "./publishing/publishing-context";
@@ -348,6 +350,8 @@ export function SettingsScreen() {
             options={LANGUAGES}
             onValue={(next) => dispatch({ type: "profile", patch: { locale: next } })}
           />
+          {/* The page in more languages (ADR 0124): its own screen. */}
+          <ListRow icon={Globe} title={t("rows.pageLanguages")} value={t("pageLanguagesValue", { count: addedLanguages(doc.profile).length })} href={LANGUAGES_HREF} />
         </ListGroup>
 
         <ListGroup>

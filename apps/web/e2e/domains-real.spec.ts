@@ -3,6 +3,7 @@ import { request as httpRequest } from "node:http";
 import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
+import { textKey } from "@linkyo/blocks/translations";
 import type { Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
@@ -31,6 +32,9 @@ import { createRealAccount, expect, grantPro, realEnabled, seedPage, service, si
  * 2. A domain whose owner has no Pro (a lapsed plan): its host forwards to the Linkyo address (307), and the pane says
  *    it forwards and lists no records (they are set). A host nobody connected answers 404.
  * 3. A Free account sees the note and the row to the plan, and the API refuses to connect (403 notPro).
+ * 4. A page in German and English on its active domain (ADR 0124): `/en` in English with its canonical, hreflang and
+ *    og:url on the domain, `/` in English for `Accept-Language: en` and in German for German, the footer's
+ *    `/en/<name>` led to `/en` (308), a language the page does not offer led to `/`, the fan result still to the site.
  */
 
 const MOCK = `http://127.0.0.1:${process.env.MOCK_VERCEL_PORT ?? "54395"}`;
@@ -46,10 +50,16 @@ async function account(prefix: string): Promise<RealAccount> {
 }
 
 /** A GET to the app with another Host header, as a visitor of a creator's domain sends it (no redirects followed). */
-function hostGet(baseURL: string, host: string, pathname: string, ip: string): Promise<{ status: number; location: string; cookies: string[]; body: string }> {
+function hostGet(
+  baseURL: string,
+  host: string,
+  pathname: string,
+  ip: string,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; location: string; cookies: string[]; body: string }> {
   const base = new URL(baseURL);
   return new Promise((resolve, reject) => {
-    const outgoing = httpRequest({ hostname: base.hostname, port: base.port, path: pathname, method: "GET", headers: { host, "x-forwarded-for": ip, accept: "text/html" } }, (response) => {
+    const outgoing = httpRequest({ hostname: base.hostname, port: base.port, path: pathname, method: "GET", headers: { host, "x-forwarded-for": ip, accept: "text/html", ...headers } }, (response) => {
       const chunks: Buffer[] = [];
       response.on("data", (chunk: Buffer) => chunks.push(chunk));
       response.on("end", () =>
@@ -221,5 +231,68 @@ test.describe("custom domains with real accounts @real", () => {
     expect(answer.status()).toBe(403);
     expect(await answer.json()).toMatchObject({ ok: false, error: "notPro" });
     expect(await domainRow(owner.id)).toBeNull();
+  });
+
+  test("4. a page in several languages on its domain: /en, Accept-Language on /, its own links led to /en (ADR 0124) @real", async ({ tag, ip, baseURL }) => {
+    // A German page with an English bio, on an active domain of a Pro account (written as the check leaves it).
+    const { username, email } = uniqueName("domlang");
+    const bio = "Neue Songs jeden Monat.";
+    const bioEn = "New songs every month.";
+    const seeded = seedPage(username, "de", { displayName: "Mira Okafor", bio });
+    seeded.profile.translations = { en: { profile: { [textKey(bio)]: bioEn } } };
+    const owner = await createRealAccount({ email, username, locale: "de", onboarded: true, page: seeded });
+    await grantPro(owner.id);
+    const host = `lang.${tag}.example.test`;
+    const now = new Date().toISOString();
+    const { error } = await service().from("custom_domains").insert({ profile_id: owner.id, hostname: host, status: "active", verified_at: now, active_at: now, last_checked_at: now });
+    if (error) throw new Error(error.message);
+    const base = baseURL ?? "http://localhost:3100";
+    const origin = `https://${host}`.replaceAll(".", "\\.");
+    const langOf = (html: string) => /<html[^>]*\slang="([a-z]{2})"/.exec(html)?.[1] ?? null;
+
+    // /en: the page in English, its canonical and hreflang on the domain, x-default the domain's plain address.
+    const english = await hostGet(base, host, "/en", ip, { "accept-language": "de" });
+    expect(english.status).toBe(200);
+    expect(langOf(english.body)).toBe("en");
+    expect(english.body).toContain(bioEn);
+    expect(english.body).toMatch(new RegExp(`<link rel="canonical" href="${origin}/en"`, "i"));
+    for (const [hreflang, href] of [
+      ["de", `${origin}/de`],
+      ["en", `${origin}/en`],
+      ["x-default", origin],
+    ] as const) {
+      expect(english.body).toMatch(new RegExp(`<link rel="alternate" hreflang="${hreflang}" href="${href}"`, "i"));
+    }
+    expect(english.body).toMatch(new RegExp(`<meta property="og:url" content="${origin}/en"`, "i"));
+    // The footer's switcher links the page's own Linkyo-style addresses (one cached copy for both hosts).
+    expect(english.body).toContain(`href="/de/${username}"`);
+    expect(english.cookies).toEqual([]);
+
+    // The plain address picks the visitor's language, as on linkyo.app.
+    const picked = await hostGet(base, host, "/", ip, { "accept-language": "en-GB,en;q=0.9,de;q=0.5" });
+    expect(picked.status).toBe(200);
+    expect(langOf(picked.body)).toBe("en");
+    expect(picked.body).toContain(bioEn);
+    expect(picked.body).toMatch(new RegExp(`<link rel="canonical" href="${origin}/?"`, "i"));
+    const german = await hostGet(base, host, "/", ip, { "accept-language": "de-DE" });
+    expect(langOf(german.body)).toBe("de");
+    expect(german.body).toContain(bio);
+    expect(german.body).not.toContain(bioEn);
+
+    // The switcher's /en/<name> leads to /en on the host, capital letters too.
+    for (const path of [`/en/${username}`, `/en/${username.toUpperCase()}`]) {
+      const led = await hostGet(base, host, path, ip);
+      expect(led.status, path).toBe(308);
+      expect(led.location, path).toMatch(/^(https?:\/\/[^/]+)?\/en$/);
+    }
+    // A language the page does not offer ends at the plain address on the host: the route's /<name>, then /.
+    const arabic = await hostGet(base, host, "/ar", ip);
+    expect([307, 308]).toContain(arabic.status);
+    expect(arabic.location).toMatch(new RegExp(`^(https?://[^/]+)?/${username}$`));
+    const plain = await hostGet(base, host, new URL(arabic.location, `https://${host}`).pathname, ip);
+    expect(plain.status).toBe(308);
+    expect(plain.location).toMatch(/^(https?:\/\/[^/]+)?\/$/);
+    // The fan list's result still goes to the site in a language.
+    expect((await hostGet(base, host, "/en/fans/sent", ip)).status).toBe(307);
   });
 });

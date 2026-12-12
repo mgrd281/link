@@ -30,6 +30,15 @@ export function creatorCardImage(url: string, profile: Parameters<typeof ogImage
 }
 
 /**
+ * A project page's card as its metadata names it: the address of the project route's own `opengraph-image` under the
+ * page's card key (ADR 0124: the main language's plain key, a translation's `<name>~<lang>`, never a visitor's ranking),
+ * and the project's title as its alt.
+ */
+export function projectCardImage(url: string, alt: string) {
+  return { url, ...OG_SIZE, type: "image/jpeg", alt };
+}
+
+/**
  * A media kit's card as its metadata names it (ADR 0095): the card's address (the kit route's own
  * `opengraph-image`), its size and type, and the alt the kit's words give it ("Elijah Buchan's media kit",
  * `mediaKit.meta.imageAlt`).

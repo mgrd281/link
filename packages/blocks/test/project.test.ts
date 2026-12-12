@@ -104,6 +104,9 @@ describe("slugFor", () => {
     expect(slugFor("Tidewatch", [], "project", "tw")).toBe("tidewatch");
     expect(slugFor("أداة", ["tw"], "project", "tw")).toBe("tw-2");
     expect(slugFor("أداة", [], "project", "api")).toBe("project-1");
+    // A language's address is no project's (ADR 0124): a project called "AR" gets the fallback word.
+    expect(slugFor("AR", [], "project")).toBe("project-1");
+    expect(slugFor("EN", [], "projekt")).toBe("projekt-1");
     expect(FALLBACK_SLUG.test("project-12")).toBe(true);
     expect(FALLBACK_SLUG.test("projekt-1")).toBe(true);
     expect(FALLBACK_SLUG.test("project-one")).toBe(false);

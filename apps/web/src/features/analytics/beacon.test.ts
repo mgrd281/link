@@ -117,8 +117,11 @@ describe("the counter in the page", () => {
     expect(run({ referrer: "https://linkyo.app/mila/hafenlicht?x=1" }).sent).toEqual([{ t: "v", r: "linkyo.app", s: "page", p: "mila" }]);
     // From the page's media kit (ADR 0095): a brand that reads the kit, then the page, is one visit.
     expect(run({ referrer: "https://linkyo.app/mila/media-kit" }).sent).toEqual([{ t: "v", r: "linkyo.app", s: "page", p: "mila" }]);
+    // From the page in another of its languages (ADR 0124): "/en/mila", "/ar/mila/hafenlicht".
+    expect(run({ referrer: "https://linkyo.app/en/mila" }).sent).toEqual([{ t: "v", r: "linkyo.app", s: "page", p: "mila" }]);
+    expect(run({ referrer: "https://linkyo.app/ar/mila/hafenlicht" }).sent).toEqual([{ t: "v", r: "linkyo.app", s: "page", p: "mila" }]);
     // Another creator's page, the dashboard, a page whose name starts the same: a source of its own.
-    for (const referrer of ["https://linkyo.app/other-creator", "https://linkyo.app/app/home", "https://linkyo.app/milan", "https://example.com/mila"])
+    for (const referrer of ["https://linkyo.app/other-creator", "https://linkyo.app/app/home", "https://linkyo.app/milan", "https://example.com/mila", "https://linkyo.app/de/p/mila", "https://linkyo.app/fr/mila"])
       expect(run({ referrer }).sent[0]?.s, referrer).toBeUndefined();
   });
 
@@ -238,7 +241,8 @@ describe("the counter's text", () => {
 
   it("is written into creator pages only while the server switch is on", () => {
     const layout = readFileSync(path.join(WEB, "src/app/u/[username]/layout.tsx"), "utf8");
-    expect(layout).toMatch(/\{found && analyticsEnabled\(\) \? <script data-beacon dangerouslySetInnerHTML=\{\{ __html: beaconScript\(found\.page\.profile\.username\) \}\} \/> : null\}/);
+    // The page's name, whatever language it is shown in (ADR 0124): one page, one count.
+    expect(layout).toMatch(/\{view && analyticsEnabled\(\) \? <script data-beacon dangerouslySetInnerHTML=\{\{ __html: beaconScript\(view\.username\) \}\} \/> : null\}/);
     expect(layout.match(/beaconScript\(/g)).toHaveLength(1);
   });
 });

@@ -1,4 +1,5 @@
 import type { Page } from "@linkyo/blocks";
+import { pageLanguages, shownPage, type PageLanguage } from "@linkyo/blocks/translations";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 import { pageSchema } from "@linkyo/blocks";
@@ -18,6 +19,7 @@ import { nizarAr, nizarDe } from "./nizar";
 import { PREPARED } from "./prepared";
 import { emailHash, privatePreviewDetails } from "./private";
 import { SEVAG_SLUG, sevagContact, sevagDe } from "./sevag";
+import { EXAMPLE_TRANSLATIONS, withExampleTranslations } from "./translated-examples";
 
 /**
  * Private previews: a page prepared for one creator to see before they sign up. Reached only by an
@@ -30,6 +32,12 @@ export interface Preview {
   username: string;
   theme: CreatorThemeConfig;
   pages: Partial<Record<"de" | "en" | "ar", Page>>;
+  /**
+   * One page in several languages (ADR 0124): its main language first, then the others, each in `pages` as visitors
+   * see it there. The page's footer offers them (the language switcher). Pages written apart per language (Elijah's,
+   * the journalist's) leave it out.
+   */
+  languages?: readonly PageLanguage[];
   /** Fills in what depends on the day (e.g. tonight's live), run per request. */
   prepare?: (page: Page, now: Date) => Page;
   /**
@@ -228,7 +236,14 @@ const HAND_MADE: Record<string, Preview> = {
       if (!isLook(slug)) return [];
       const look: Look = LOOKS[slug];
       const sample = { kind: look.kind, category: look.category, look: slug, ...(look.credit ? { credit: look.credit } : {}), ...("drawings" in look ? { drawings: true } : {}) };
-      return [[slug, { name: { [look.locale]: page.profile.displayName }, username: slug, theme: look.theme, pages: { [look.locale]: page }, sample }]];
+      // An example in several languages (ADR 0124): the main page with its translations, and each other language as
+      // visitors see it at its own address.
+      const translations = Object.hasOwn(EXAMPLE_TRANSLATIONS, slug) ? EXAMPLE_TRANSLATIONS[slug] : undefined;
+      const main = translations ? withExampleTranslations(page, translations) : page;
+      const languages = translations ? pageLanguages(main) : [look.locale];
+      const pages = Object.fromEntries(languages.map((language) => [language, language === look.locale ? main : shownPage(main, language)]));
+      const name = Object.fromEntries(languages.map((language) => [language, page.profile.displayName]));
+      return [[slug, { name, username: slug, theme: look.theme, pages, sample, ...(languages.length > 1 ? { languages } : {}) }]];
     }),
   ),
 };

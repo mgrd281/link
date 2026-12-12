@@ -14,7 +14,8 @@ export type { CreatorFooterLinks };
  * address for the report form, the sign-up "Made with Linkyo" starts); without them (the dashboard's
  * previews, the samples) the footer leads to the same pages on the origin it is served from.
  * A page whose media kit is public leads to it first, above "Made with Linkyo" (`links.kit`, ADR 0095):
- * its words arrive with the link, drawn on the server, so no kit message reaches a client bundle.
+ * its words arrive with the link, drawn on the server, so no kit message reaches a client bundle. A page in several
+ * languages names them above the legal links (`links.languages`, ADR 0124), the same way.
  * `tone="inverse"` (Laufbahn's closing Kontakt band, ADR 0069 round 6): on ink, the words in the
  * secondary white, white under the pointer, and the white focus ring.
  *
@@ -64,6 +65,16 @@ export function CreatorFooter({
       {t("madeWith")}
     </a>
   ) : null;
+  const legal = (
+    <nav aria-label={t("menu")} className="flex flex-wrap justify-center gap-x-1">
+      {targets.map(({ key, href }) => (
+        <a key={key} href={href} className={link}>
+          {t(key)}
+        </a>
+      ))}
+      {privacy ? <PrivacySettingsLink className={link} /> : null}
+    </nav>
+  );
   return (
     <footer
       className={cn(
@@ -92,14 +103,31 @@ export function CreatorFooter({
       ) : (
         creditLink
       )}
-      <nav aria-label={t("menu")} className="flex flex-wrap justify-center gap-x-1">
-        {targets.map(({ key, href }) => (
-          <a key={key} href={href} className={link}>
-            {t(key)}
-          </a>
-        ))}
-        {privacy ? <PrivacySettingsLink className={link} /> : null}
-      </nav>
+      {/* The page's languages (ADR 0124): plain links, each in its own language, the one shown marked by weight and
+          aria-current. Only on a page with a second language; their words come with the links (server HTML). They share
+          the legal links' slot, as the kit shares the credit's: a page in one language renders exactly as before. */}
+      {to.languages ? (
+        <>
+          <nav aria-label={to.languages.label} data-languages="" className="flex flex-wrap justify-center gap-x-1">
+            {to.languages.items.map((item) => (
+              <a
+                key={item.language}
+                href={item.href}
+                lang={item.language}
+                hrefLang={item.language}
+                dir={item.language === "ar" ? "rtl" : "ltr"}
+                aria-current={item.current}
+                className={cn(link, "text-small", item.current ? (inverse ? "font-semibold text-white" : "text-creator-fg font-semibold") : undefined)}
+              >
+                {item.name}
+              </a>
+            ))}
+          </nav>
+          {legal}
+        </>
+      ) : (
+        legal
+      )}
       {trademarks ? <p className="max-w-prose text-center text-pretty">{t("trademarks")}</p> : null}
     </footer>
   );

@@ -1,4 +1,5 @@
 import { hasImage } from "@linkyo/blocks/rules";
+import { LANGUAGE_NAMES } from "@linkyo/blocks/translations";
 import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -125,6 +126,14 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   // "Media kit for brands" in the footer while the page's kit is on (ADR 0095); a concept (a real public figure)
   // never has a kit, so it never leads to one.
   const kit = found.preview.concept ? undefined : await kitFooterLink({ page, base: `/${locale}/p/${slug}`, locale });
+  // An example in several languages (ADR 0124): the same switcher as a creator's page, between its /p addresses.
+  const languages = found.preview.languages && found.preview.languages.length > 1 ? found.preview.languages : null;
+  const languageLinks = languages
+    ? {
+        label: (await getTranslations({ locale, namespace: "creator.languages" }))("label"),
+        items: languages.map((language) => ({ language, href: `/${language}/p/${slug}`, name: LANGUAGE_NAMES[language], ...(language === locale ? { current: "page" as const } : {}) })),
+      }
+    : undefined;
   return (
     <>
       {/* The bleed hero's label lies over the picture (labelInFlow), so its colour is the top's. */}
@@ -139,7 +148,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         projectBase={`/${locale}/p/${slug}`}
         documents={documents}
         // The same real footer links as a creator's own page (audit item 44); no imprint until the handover.
-        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale, kit })}
+        footerLinks={previewFooterLinks({ slug, preview: found.preview, locale, kit, languages: languageLinks })}
         // The verified look on a preview is an example until the team verifies the creator (audit item 46).
         verifiedExample={found.preview.verified !== true}
       />

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Page } from "@linkyo/blocks";
+import { pageLanguages } from "@linkyo/blocks/translations";
 
 import { fanConfirm } from "@/features/email/templates/fan-confirm";
 import type { EmailLocale, EmailT } from "@/features/email/templates/render";
@@ -116,7 +117,9 @@ export async function subscribe(input: SignUpInput, deps: SubscribeDeps): Promis
   const block = shown && !shown.paused ? shown.page.blocks.find((candidate) => candidate.type === "newsletter" && candidate.id === input.block) : undefined;
   if (!shown || !block) return { state: "unavailable", locale: input.locale };
   const { profile } = shown.page;
-  const locale = profile.locale;
+  // The language the visitor read the form in (ADR 0124): the consent sentence they saw, and the e-mail, are in it. Only
+  // one of the page's own languages; anything else is the page's main language.
+  const locale = input.locale !== profile.locale && pageLanguages(shown.page).includes(input.locale) ? input.locale : profile.locale;
   const name = profile.displayName.trim() || profile.username;
 
   const t = await deps.translator(locale);

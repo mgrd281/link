@@ -77,11 +77,20 @@ const MARKER = /\[\[fixture:[a-z0-9-]{1,40}(?:#[a-z0-9_-]{1,64})?\]\]/gi;
  * "+49 (0) 151 – 234 567 89"; `replacePhones` in content-rules.ts). Dates (2026-11-22, 22.11.2026),
  * opening hours, year ranges and prices (24,99) stay.
  */
-export function redactContacts(text: string): string {
+export function redactContacts(text: string, found?: { emails: string[]; phones: string[] }): string {
   // Markers are set aside (as private-use characters around an index) and put back after.
   const kept: string[] = [];
   const keep = (match: string) => `\ue000${String(kept.push(match) - 1)}\ue001`;
-  const out = replacePhones(text.replace(/[\ue000\ue001]/g, "").replace(MARKER, keep).replace(EMAIL, "[E-Mail]"), () => "[Telefon]");
+  // `found` collects what was replaced, in order (the AI translation puts it back into the answer, ADR 0124).
+  const email = (match: string) => {
+    found?.emails.push(match);
+    return "[E-Mail]";
+  };
+  const phone = (match: string) => {
+    found?.phones.push(match);
+    return "[Telefon]";
+  };
+  const out = replacePhones(text.replace(/[\ue000\ue001]/g, "").replace(MARKER, keep).replace(EMAIL, email), phone);
   return out.replace(/\ue000(\d+)\ue001/g, (_, index: string) => kept[Number(index)] ?? "");
 }
 
