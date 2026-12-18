@@ -93,6 +93,8 @@ async function pictureData(src: string): Promise<string | null> {
   const candidates = [
     ...[".jpg", ".png"].flatMap((ext) => [join("examples", key + ext), join("samples", key + ext)]),
     ...(key.startsWith("star-") ? [join("stars", `${key.slice("star-".length)}.jpg`)] : []),
+    // A prepared page's own photos (features/previews/preview-media.ts): "pv-<name>" is previews/<name>.jpg.
+    ...(key.startsWith("pv-") ? [join("previews", `${key.slice("pv-".length)}.jpg`)] : []),
   ].map((path) => join(process.cwd(), "src/assets", path));
   const file = candidates.find((path) => existsSync(path));
   if (!file) return null;
