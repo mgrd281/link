@@ -10,6 +10,7 @@ import { isLook, LOOKS, type Look } from "@/features/examples/looks";
 import { rollShows } from "@/features/examples/rolling-dates";
 
 import { applicationSample } from "./application-sample";
+import { CHILI_THEME, chiliAr, chiliDe, chiliEn } from "./chili";
 import { ELIJAH_THEME, elijahAr, elijahDe, elijahEn } from "./elijah";
 import { journalistAr, journalistDe, journalistEn } from "./journalist";
 import { starPage } from "./stars";
@@ -182,6 +183,16 @@ const HAND_MADE: Record<string, Preview> = {
     examples: true,
     // The founder's choice for this client: no "Claim it" bar; the team hands the page over.
     noClaim: true,
+  },
+  // Built from Chili Massage's own public listings (./chili.ts): his booking profile on yipi, his Google Maps listing
+  // and his two Instagram handles. No invite yet: add the e-mail he gives you with prepare-page.
+  chilimassage: {
+    name: { de: "Chili Massage", en: "Chili Massage", ar: "Chili Massage" },
+    username: "chilimassage",
+    // The canvas desktop layout (ADR 0093), as on Elijah's page: from layout.work his words and the booking beside the
+    // photo, his studio's pictures in a grid. On the registry entry only, like Elijah's.
+    theme: { ...CHILI_THEME, desktop: "canvas" },
+    pages: { de: chiliDe, en: chiliEn, ar: chiliAr },
   },
   // An application page from the letter Sevag gave the team; a placeholder warehouse picture until he sends his own.
   // Laufbahn in navy, the blue of the picture's pallet racks.
