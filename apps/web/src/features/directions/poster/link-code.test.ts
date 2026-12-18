@@ -134,7 +134,12 @@ describe("a link's second line", () => {
 
   it("sets the title in lines of even length, still two at most", () => {
     const a = anchor(render([link()]), "https://shop.example.com/club");
-    expect(a).toMatch(/line-clamp-2 text-body-lg leading-snug font-semibold text-balance">10% off your first order</);
+    expect(a).toMatch(/line-clamp-2 text-body-lg leading-snug font-semibold text-balance rtl:leading-normal">10% off your first order</);
+  });
+
+  it("gives an Arabic title room for the dots below its last line (clamped, the box would cut them off)", () => {
+    const a = anchor(render([link({ title: "مساج لومي لومي" })]), "https://shop.example.com/club");
+    expect(a).toMatch(/line-clamp-2[^"]* rtl:leading-normal">مساج لومي لومي</);
   });
 });
 

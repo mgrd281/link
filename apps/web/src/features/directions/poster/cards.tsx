@@ -64,7 +64,7 @@ export function MediaRow({
         <MediaImage src={image.src} focal={image.focal} alt={image.alt} sizes={mediaSizes.cover} />
       </span>
       <span className="grid min-w-0 flex-1 gap-0.5 px-4 py-3">
-        <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold")}>{title}</span>
+        <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold rtl:leading-normal")}>{title}</span>
         {subtitle || ad ? (
           <span className="flex min-w-0 items-center gap-2 text-body text-creator-fg-muted">
             {subtitle ? <span dir="auto" className={cn(pageSide, "line-clamp-2")}>{typeof subtitle === "string" ? ltrIslands(subtitle) : subtitle}</span> : null}
@@ -173,7 +173,7 @@ function ReleaseRow({ block, surface, now }: { block: BlockOf<"music">; surface:
           <MediaImage src={block.cover.src} focal={block.cover.focal} alt={block.cover.alt} sizes={mediaSizes.cover} />
         </span>
         <span className="grid min-w-0 flex-1 gap-0.5 px-4 py-3">
-          <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold")}>{block.title}</span>
+          <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold rtl:leading-normal")}>{block.title}</span>
           <span dir="auto" className={cn(pageSide, "truncate text-body text-creator-fg-muted")}>
             {block.artist} · {t(`kind.${block.kind}`)}
           </span>
@@ -672,7 +672,7 @@ export function TextLink({ block, style }: { block: BlockOf<"link">; style: Crea
       </span>
       <span className="grid min-w-0 flex-1 gap-0.5 text-start">
         {/* Two lines before an ellipsis: headlines and long titles stay readable, in lines of even length. */}
-        <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold text-balance")}>{block.title}</span>
+        <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold text-balance rtl:leading-normal")}>{block.title}</span>
         <span className={cn("flex min-w-0 items-center gap-2 text-small", !onColor && "text-creator-fg-muted")}>
           {/* The creator's own line takes two lines before an ellipsis, so its last words (a code, a price)
               are not cut on a phone (ADR 0094); the address Linkyo writes in its place keeps to one. */}
