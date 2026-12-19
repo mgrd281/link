@@ -14,6 +14,7 @@ import { HeroMotion } from "../shared/motion";
 import { ltrIslands } from "../shared/ltr-islands";
 import { BarActionGlyph } from "./bar-action-glyph";
 import { BarRevealIsland, BarTopIsland } from "./bar-island";
+import { phoneTop } from "./browser-top";
 import { HeroLive } from "./live";
 import { plateFrame, plateRatio } from "./projects";
 import { ShareButton } from "./share";
@@ -688,6 +689,10 @@ export function PosterHero({
     );
   }
 
+  // Below layout.prose a portrait photo opens the page edge to edge. Where it carries the colour along its top edge
+  // (`hero.top`, ADR 0094), its frame paints that colour itself, so the box at the page's top edge is the photo's top
+  // colour and Safari 26 tints its bars from it (./browser-top.ts). It sits behind the opaque photo and fades with it.
+  const stripTop = treatment === "portrait" ? phoneTop(profile, theme) : null;
   const media =
     treatment === "monogram" ? (
       // No photo yet: a large monogram on the accent color, so a new page still feels finished.
@@ -757,7 +762,11 @@ export function PosterHero({
           // and never taller than the screen less the room above and below it (it crops around its focal point).
           desk &&
             "@work:col-span-6 @work:col-start-7 @work:row-span-3 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
+          // The photo's top colour behind the photo, below layout.prose (where the browser's top area takes it too).
+          stripTop && "max-sm:bg-(--hero-top)",
         )}
+        // The photo's measured top colour is page data: it reaches the frame as a custom property, as the theme's colours do.
+        {...(stripTop ? { style: { "--hero-top": stripTop } as CSSProperties } : {})}
       >
         <MediaImage
           src={photo.src} focal={photo.focal}

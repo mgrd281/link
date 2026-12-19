@@ -880,3 +880,33 @@ platform's player, so the privacy notice does not count it. A row whose shorts a
 lettering, and served from `/media/motion/buchan-*.mp4` like every sample clip; their first frames are sample pictures
 (`sample:ex-clip-buchan-*`), credited in `src/assets/examples/CREDITS.md`. Follow-up: the dashboard's shorts editor
 has no field for an own clip yet (a creator's upload would go to Storage, as the hero's clip will).
+
+## The browser's top over a portrait photo (`hero.top`, 2026-12-19)
+
+A hero picture may carry the colour along its top edge (`hero.top`, #RRGGBB, `packages/blocks` schema). Below
+layout.prose a portrait hero's photo opens the page edge to edge, so the browser's own top area (the status bar, Safari's
+floating address bar) should take that colour and the photo run on into it, as on a dark page. Not for the toned heroes
+(mono, duotone), and from layout.prose the photo stands in the column on the page's ground, so the top keeps the page
+colour (`features/directions/poster/browser-top.ts`: `phoneTop`, `browserThemeColor`, `rootBackground`).
+
+- **Chrome and older Safari** read the page's `theme-color` (`#…` under `(max-width: 639.98px)`, the page colour from
+  640 px) and the document's background (html, body under the same query). Both stay.
+- **Safari 26 ignores `theme-color` and samples what is painted at the page's top edge.** The page's root
+  (`.poster-scope`, `bg-creator-bg`) covers the body, so it took the root's colour: on the owner's iPhone Chili
+  Massage's strip was the page's cream (measured 249, 244, 239) over a photo whose backdrop is #EFE8E2 (238, 233, 228),
+  a visible seam; Elijah's near-white strip sat over his dark photo top (#21231F) the same way. Laufbahn was right
+  because its head, the element at the top edge, paints ink itself (ADR 0069).
+- **So the portrait photo's frame paints `hero.top` itself** below layout.prose (`PosterHero`: the colour as a custom
+  property, `--hero-top`, as the theme's colours reach the page, and `max-sm:bg-(--hero-top)`, the same breakpoint as
+  the `theme-color` query). Bottom to top at the edge the chain is the root, two wrappers and `<main>`, the hero's `<header>`, the frame and the photo; none of the wrappers
+  paints a background, so the frame is the topmost painted box: measured in Chromium at 390 × 844 with
+  `document.elementsFromPoint` at y = 1 (x = 5, 195, 385), the frame is rgb(239, 232, 226) on Chili's page and
+  rgb(33, 35, 31) on Elijah's, in German and Arabic, with reduced motion too; at 640 px and wider it stays transparent.
+  Nobody sees it: the photo is opaque and covers the frame, and the frame's mask (`mask-b-from-45% mask-b-to-90%`)
+  fades the colour with the photo, so screenshots of the first view (phone de and ar, desktop de) are identical to the
+  pixel before and after. A moving picture (`profile.motion`) plays over the photo and changes nothing; the preview's
+  label sits 8 px below the edge (`top-2`) and paints nothing at it. While the photo loads, the frame shows the photo's
+  top colour instead of the page's, which is the colour the photo then brings.
+- Tests: `strip-top.test.ts` (the frame carries the colour only for the portrait hero with `hero.top`, de, en and ar,
+  with a moving picture; never for mono and duotone), and the markup golden changed for exactly
+  `preview/chilimassage` and `preview/elijahbuchan` in the three languages.
