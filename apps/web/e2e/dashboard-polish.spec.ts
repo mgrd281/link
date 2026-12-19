@@ -696,3 +696,59 @@ test.describe("D6: the toast on a phone", () => {
     expect(place.toastBottom, `the toast ends at ${String(place.toastBottom)}, the sheet starts at ${String(place.sheetTop)}`).toBeLessThanOrEqual(place.sheetTop);
   });
 });
+
+// ─── Programme G.3: nothing scrolls sideways at 320 px ─────────────────────────────────────────
+
+/**
+ * Every dashboard address of the demo at 320 px (WCAG 1.4.10 Reflow), in de and ar: the page is never wider than the
+ * window (`scrollWidth - innerWidth === 0`). The order and proposal pages (`/app/orders/<id>`, `/app/proposals/<id>`)
+ * are 404 without payments and are not in the list.
+ *
+ * KNOWN: the addresses that scroll sideways today, with the phase that empties the list. The test fails on any other
+ * address and on a KNOWN address that no longer scrolls, so the list only shrinks.
+ */
+const APP_ROUTES = [
+  "",
+  "/editor",
+  "/work",
+  "/design",
+  "/analytics",
+  "/media-kit",
+  "/invite",
+  "/settings",
+  "/settings/account",
+  "/settings/address",
+  "/settings/legal",
+  "/settings/plan",
+  "/settings/visibility",
+  "/welcome",
+  "/build",
+  "/preview",
+  "/preview/media-kit",
+] as const;
+const REFLOW_KNOWN: Readonly<Record<"de" | "ar", readonly string[]>> = {
+  // features/app/list.tsx and form.tsx (grids without `grid-cols-1`, inputs without `min-w-0`): D1.8.
+  de: ["/settings/visibility"],
+  ar: ["/settings/visibility"],
+};
+
+for (const locale of ["de", "ar"] as const) {
+  test(`G.3: every /app address at 320 px in ${locale} fits the window`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await signedIn(page, locale);
+    await seed(page, { projects: 2, links: 3 });
+    await page.setViewportSize({ width: 320, height: 568 });
+    const overflowing: string[] = [];
+    const measured: string[] = [];
+    for (const route of APP_ROUTES) {
+      await page.goto(`/${locale}/app${route}`);
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+      const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      measured.push(`${route || "/"} ${String(extra)} px`);
+      if (extra !== 0) overflowing.push(route);
+    }
+    test.info().annotations.push({ type: "reflow-320", description: measured.join(", ") });
+    expect(overflowing, measured.join(", ")).toEqual(REFLOW_KNOWN[locale]);
+  });
+}
