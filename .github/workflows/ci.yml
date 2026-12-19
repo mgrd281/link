@@ -95,6 +95,24 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
+  production-shape-forced:
+    name: Production shape catches a forced flag (every row fails with payments and manual publishing on)
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@linkyo/web^..." build
+      - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
+      # Builds the production shape with NEXT_PUBLIC_PAYMENTS=test, NEXT_PUBLIC_MANUAL_PUBLISHING=1 and Supabase
+      # variables, runs e2e/production-shape.spec.ts and fails if any row but the build check still passes (G.7).
+      - run: node apps/web/scripts/check-production-shape-forced.mjs
+
   database:
     name: Database (migrations · pgTAP · plpgsql_check · generated types)
     needs: quality
