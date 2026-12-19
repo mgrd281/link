@@ -345,6 +345,9 @@ this lane started from, [0099](0099-release-countdown.md)):
 
 ### The lane gate: +2,941 B to +942 B, and the +1 KB decision
 
+The lane rules that grew out of this gate (integration branch, the lock for the local stack, ports per lane) are
+written down for every later lane in [LANES.md](../LANES.md) (2026-12-19, programme phase G.9).
+
 PLAN §3.3: a lane over its allowance moves code into a lazy chunk before it merges. Measured on compile builds of the
 demo (`next build --experimental-build-mode=compile`, the same `/app` numbers as a full build: 334,368 B at
 `3635fd7`) and then with `check-route-budgets.mjs` on a full build: **`/[locale]/app` 335,310 B (page 199,057 B),

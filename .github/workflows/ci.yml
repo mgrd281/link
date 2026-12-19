@@ -68,6 +68,33 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
+  production-shape:
+    name: Production shape (nothing that needs a missing backend shows)
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The workspace packages first (turbo's ^build), then the app the way production builds it, into
+      # .next-production: no NEXT_PUBLIC_* flag, no Supabase variable, VERCEL_ENV=production (programme G.7, SA-7).
+      - run: pnpm --filter "@linkyo/web^..." build
+      - run: node apps/web/scripts/build-production-shape.mjs
+      - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @linkyo/web exec playwright test --project production-shape
+        env:
+          E2E_PRODUCTION_SHAPE: 1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-production-shape
+          path: apps/web/playwright-report
+          retention-days: 7
+
   database:
     name: Database (migrations · pgTAP · plpgsql_check · generated types)
     needs: quality
@@ -205,7 +232,7 @@ jobs:
           retention-days: 7
 
   lighthouse:
-    name: Lighthouse (creator pages)
+    name: Lighthouse (creator pages, home)
     needs: quality
     runs-on: ubuntu-latest
     steps:
@@ -218,6 +245,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @linkyo/web... build
       - run: pnpm --filter @linkyo/web exec lhci autorun
+      # The home page with the desktop preset (programme G.4): a warning until H1.
+      - run: pnpm --filter @linkyo/web exec lhci autorun --config=lighthouserc.desktop.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

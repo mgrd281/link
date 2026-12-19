@@ -37,7 +37,7 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 - **`unset ANTHROPIC_BASE_URL`** before building, starting or testing: agent containers set it for
   their own use, and the app refuses any base URL that is not Anthropic's host or a local mock
   (`features/ai/server/config.ts`). Real-mode runs set it to the mock explicitly.
-- Clean up afterwards: `rm -rf apps/web/.next apps/web/test-results apps/web/.mail`.
+- Clean up afterwards: `rm -rf apps/web/.next apps/web/.next-production apps/web/test-results apps/web/.mail`.
 
 - **Packages:**
   - `pnpm --filter @linkyo/blocks test`;
@@ -115,6 +115,48 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   for CI. The local Supabase stack is one per machine: wrap every `pnpm db:*` command and every `@real`/`@global` run
   in `flock /tmp/linkyo-db.lock -c '<command>'`. A Playwright filter is a regular expression over file paths, so
   `app.spec` also matches every `*-app.spec.ts`; name a single file as `e2e/app.spec.ts`.
+
+## Programme gates (phase G of docs/PROGRAMME.md)
+
+- **Route budgets and ratchets.** `node scripts/check-route-budgets.mjs` also holds first-load ratchets for
+  `/[locale]/app/editor`, `/design`, `/settings`, `/media-kit` and `/[locale]/signup` (`FIRST_LOAD_RATCHETS`, the size
+  on 2026-12-19 plus 2 %) and prints, per route, its first load and the dynamic chunks that first load can still fetch
+  through `import()`. Lower a ratchet when a route gets lighter; never raise one without an ADR.
+  `e2e/home-speed-app.spec.ts` ratchets the JavaScript `/de` fetches in its first 5 s (prefetches included) and runs
+  the interaction probe of `e2e/perf.ts` (an INP proxy from Event Timing), which later phases reuse.
+- **The screen matrix.** `e2e/matrix.ts` is the one helper for SA-2 to SA-4: widths 320 to 1920, de/en/ar, light and
+  dark, motion both ways, forced colours and the 360 × 640 "keyboard open" cell; captures go to
+  `test-results/matrix/<phase>/`. `e2e/a11y.spec.ts` runs through it: the reduced-motion pass and the motion pass,
+  which scrolls each section into the lower third and runs axe once the animations have settled.
+- **KNOWN lists** name today's failures and the phase that empties them: the motion pass of `a11y.spec.ts` (D1), the
+  320 px reflow test in `dashboard-polish.spec.ts` (D1), the logo line in `header-alignment.spec.ts` (D3) and the
+  client-closure import guard `features/directions/poster/client-imports.test.ts` (L). A KNOWN entry that starts
+  passing fails its test (axe's motion pass excepted: its KNOWN pages fail in some runs only, so it records what axe
+  finds as an annotation), so the lists only shrink.
+- **Production shape (SA-7).** A build made the way production is made today (no `NEXT_PUBLIC_*` flag, no Supabase
+  variable, `VERCEL_ENV=production`) goes into its own folder, `.next-production`, so the e2e build in `.next` stays:
+
+  ```bash
+  cd apps/web && unset ANTHROPIC_BASE_URL PW_REUSE_SERVER
+  node scripts/build-production-shape.mjs                       # NEXT_DIST_DIR=.next-production, restores next-env.d.ts
+  E2E_PRODUCTION_SHAPE=1 PW_CHROMIUM_PATH=/opt/pw-browsers/chromium \
+    npx playwright test --project production-shape --trace off --reporter=line
+  NEXT_DIST_DIR=.next-production node scripts/check-route-budgets.mjs   # the same budgets on it, if wanted
+  ```
+
+  The project exists only with `E2E_PRODUCTION_SHAPE=1`, which also serves `.next-production` with
+  `VERCEL_ENV=production`; the desktop project leaves the spec out. To see it catch a flag, force one on:
+  `FORCE="NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=x,NEXT_PUBLIC_PAYMENTS=test" node scripts/build-production-shape.mjs`
+  and the run fails. Every phase that ships something behind a flag adds its rows to the spec's tables. Clean up
+  with `rm -rf apps/web/.next-production`.
+- **Lighthouse.** `lighthouserc.json` (mobile) also measures `/de/p/taylor-swift` (a concept page: errors on
+  accessibility and best practices at 1.0 and on performance at 0.75, its value on 2026-12-19: 0.76, 0.91 and 0.85 in
+  three local runs; raise it as the page gets faster) and `/de/p/jonas-brandt` (Laufbahn, a warning until phase L:
+  0.70–0.77 performance, 1.0 accessibility); `lighthouserc.desktop.json` measures `/de` with the desktop preset (a
+  warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
+  --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
+- **Lanes.** The rules for parallel lanes (integration branch, `flock` for the local stack, ports) are in
+  `docs/LANES.md`.
 
 ## Picture baselines (existing pages never change)
 
