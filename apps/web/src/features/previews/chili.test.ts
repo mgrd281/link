@@ -1,8 +1,17 @@
-import { pageSchema, type Block, type Page } from "@linkyo/blocks";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { pageSchema, profileSchema, type Block, type Page } from "@linkyo/blocks";
 import { auditPalette, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
 
+import { edgeColumns, lumaBlocks, NEAR_BLACK } from "@/features/creator/jpeg-luma";
+import { documentEligibility, documentLinks, splitFigure } from "@/features/documents/offer";
+import { servePreviewDocument } from "@/features/documents/serve";
+import { exampleMedia } from "@/features/examples/media";
+
 import { CHILI_THEME } from "./chili";
+import { forClaim } from "./claim";
 import { previewMedia } from "./preview-media";
 import { PREVIEWS, previewPage } from "./registry";
 
@@ -86,19 +95,49 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("shows only his own photos and the map we drew, served by Linkyo, and none in which a client can be recognised", () => {
+  it("shows only his own photo, the map we drew and our drawn clip, served by Linkyo, and none in which a client can be recognised", () => {
     for (const page of Object.values(pages)) {
-      const sources = page ? pictures(page) : [];
-      // Avatar and About: his portrait; the hero: his studio; and the map.
-      expect(sources).toHaveLength(4);
-      for (const src of sources) expect(Object.hasOwn(previewMedia, src), src).toBe(true);
+      // His avatar (square) and About portrait (4:5), both his own photo; the head's plate: the drawn clip's still; the map.
+      expect(page ? pictures(page) : []).toEqual(["sample:pv-chili-avatar", "sample:ex-clip-chili-massage", "sample:pv-chili-portrait", "sample:pv-chili-map"]);
+      expect(page?.profile.avatar).toMatchObject({ w: 512, h: 512 });
+      const about = page?.blocks.find((block) => block.type === "about");
+      expect(about?.type === "about" && about.portrait).toMatchObject({ src: "sample:pv-chili-portrait", focal: [0.45, 0.28], w: 960, h: 1200 });
     }
-    // The photos with his client wait for her consent (KUG § 22): none of them is shipped.
+    for (const src of ["sample:pv-chili-avatar", "sample:pv-chili-portrait", "sample:pv-chili-map"]) expect(Object.hasOwn(previewMedia, src), src).toBe(true);
+    // The drawing is a Linkyo illustration, not his photo: it lives with the example pictures, never with his own.
+    expect(Object.hasOwn(exampleMedia, "sample:ex-clip-chili-massage")).toBe(true);
+    expect(Object.hasOwn(previewMedia, "sample:ex-clip-chili-massage")).toBe(false);
+    // The photos with his client wait for her consent (KUG § 22): none of them is shipped, and the calf photo is gone.
     expect(Object.keys(previewMedia).filter((key) => key.startsWith("sample:pv-chili-")).sort()).toEqual([
-      "sample:pv-chili-calf",
+      "sample:pv-chili-avatar",
       "sample:pv-chili-map",
       "sample:pv-chili-portrait",
     ]);
+  });
+
+  it("plays the drawn massage clip in the head's plate, its first frame the still, served by Linkyo", () => {
+    for (const page of Object.values(pages)) {
+      expect(page?.profile.motion).toEqual({ src: "sample:motion-chili-massage" });
+      // No focal point: the clip is centred, so the still is too and nothing jumps when it starts.
+      expect(page?.profile.hero).toMatchObject({ src: "sample:ex-clip-chili-massage", w: 1080, h: 1350 });
+      expect(page?.profile.hero?.focal).toBeUndefined();
+    }
+    expect(pages.de?.profile.hero?.alt).toMatch(/^Illustration: /u);
+    expect(pages.en?.profile.hero?.alt).toMatch(/^Illustration: /u);
+    expect(pages.ar?.profile.hero?.alt).toMatch(/^رسم توضيحي: /u);
+    expect(existsSync(join(process.cwd(), "public", "media", "motion", "chili-massage.mp4"))).toBe(true);
+    const still = readFileSync(join(process.cwd(), "src", "assets", "examples", "ex-clip-chili-massage.jpg"));
+    // Its real size, from the first SOF0/SOF2 marker (height, then width).
+    const at = still.findIndex((byte, i) => byte === 0xff && (still[i + 1] === 0xc0 || still[i + 1] === 0xc2));
+    expect(at).toBeGreaterThan(0);
+    expect([still.readUInt16BE(at + 7), still.readUInt16BE(at + 5)]).toEqual([1080, 1350]);
+    // Drawn to both edges: no band of pure black in the outer 2 % on either side (a phone shows the plate edge to edge).
+    const blocks = lumaBlocks(still);
+    for (const side of ["left", "right"] as const) {
+      const columns = edgeColumns(blocks, side, 0.02);
+      expect(columns.length, side).toBeGreaterThan(0);
+      for (const luma of columns) expect(luma, `${side} edge`).toBeGreaterThan(NEAR_BLACK);
+    }
   });
 
   it("credits OpenStreetMap under the map, in words a phone can read (ODbL)", () => {
@@ -149,10 +188,60 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("keeps a readable palette in his studio's colours", () => {
+  it("is set like Sevag's page (Laufbahn) and keeps a readable palette", () => {
+    expect(PREVIEWS.chilimassage?.theme).toBe(CHILI_THEME);
+    expect(CHILI_THEME).toMatchObject({ template: "laufbahn", mode: "light" });
+    // Laufbahn draws its own wide canvas: the canvas desktop layout is not asked for.
+    expect(CHILI_THEME.desktop).toBeUndefined();
     for (const locale of LOCALES) {
       const theme = resolveCreatorTheme(CHILI_THEME, { rtlScript: locale === "ar" });
+      expect(theme.layout.headings, locale).toBe("signpost");
       expect(auditPalette(theme.palette).filter((issue) => !issue.pass), locale).toEqual([]);
+    }
+  });
+
+  it("sets each of his three figures as a number, so the row stands level in every language", () => {
+    const figures = Object.fromEntries(LOCALES.map((locale) => [locale, (pages[locale]?.profile.stats ?? []).map((stat) => splitFigure(stat.value))]));
+    for (const locale of LOCALES) {
+      expect(figures[locale], locale).toHaveLength(3);
+      for (const parts of figures[locale] ?? []) expect(parts.kind, locale).toBe("number");
+      // The figures are not links on Laufbahn: none carries an address.
+      for (const stat of pages[locale]?.profile.stats ?? []) expect(stat.url, locale).toBeUndefined();
+    }
+    const shown = (locale: (typeof LOCALES)[number]) => (figures[locale] ?? []).map((parts) => (parts.kind === "number" ? [parts.qualifier, parts.number, parts.unit] : [parts.text]));
+    expect(shown("de")).toEqual([["ab", "39", "€"], ["bis", "20", "km"], ["", "6", ""]]);
+    expect(shown("en")).toEqual([["from", "€39", ""], ["up to", "20", "km"], ["", "6", ""]]);
+    expect(shown("ar")).toEqual([["من", "39", "يورو"], ["حتى", "20", "كم"], ["", "6", ""]]);
+  });
+
+  it("leads About with his motto, on its own", () => {
+    const leads = { de: "„Den Menschen zu dienen ist die höchste Belohnung.“", en: "“Serving people is the highest reward.”", ar: "«خدمة الناس هي أعظم مكافأة.»" };
+    for (const locale of LOCALES) {
+      const about = pages[locale]?.blocks.find((block) => block.type === "about");
+      expect(about?.type === "about" ? about.text.split("\n\n")[0] : "", locale).toBe(leads[locale]);
+    }
+  });
+
+  it("is a studio, not an application: no generated Lebenslauf or Anschreiben, on the preview or once he claims it, and its PDF addresses answer 404", async () => {
+    const at = { signposted: true, now: new Date() };
+    for (const locale of LOCALES) expect(pages[locale]?.profile.documents, locale).toBe(false);
+    for (const locale of ["de", "en"] as const) {
+      const page = pages[locale];
+      if (!page) throw new Error(locale);
+      // Without the flag his German and English pages would offer a CV (Laufbahn with an about block): the flag is what stops it.
+      const { documents: _documents, ...profile } = page.profile;
+      expect(documentEligibility({ ...page, profile }, at).cv, locale).toBe(true);
+      expect(documentLinks(page, "/de/p/chilimassage", at), locale).toBeNull();
+      // The flag is the page's own, so it goes with the page into his account when he claims it (features/previews/claim.ts)
+      // and survives being read back as a public page (profileSchema).
+      const claimed = forClaim(page);
+      expect(claimed.profile.documents, locale).toBe(false);
+      expect(documentLinks(claimed, "/chilimassage", at), locale).toBeNull();
+      expect(profileSchema.parse(claimed.profile).documents, locale).toBe(false);
+      for (const kind of ["cv", "letter", "application"] as const) {
+        const response = await servePreviewDocument(kind, locale, "chilimassage", { photo: () => Promise.resolve(null) });
+        expect(response.status, `${locale}/${kind}`).toBe(404);
+      }
     }
   });
 });

@@ -18,6 +18,12 @@ const published = (page: Page = jonasDe(), template = "laufbahn"): PublicPage =>
   updatedAt: "2026-11-20T09:00:00.000Z",
 });
 
+/** Jonas's page, which offers both documents, marked a business page: it offers neither. */
+const business = (): Page => {
+  const page = jonasDe();
+  return { ...page, profile: { ...page.profile, documents: false } };
+};
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -52,6 +58,14 @@ describe("a prepared page's documents (/p)", () => {
       await servePreviewDocument("cv", "fr", "jonas-brandt", base),
       await servePreviewDocument("letter", "de", "jonas-brandt", { ...base, find: () => ({ page: noLetter(), preview: { theme: { template: "laufbahn" } } }) }),
       await servePreviewDocument("application", "de", "jonas-brandt", { ...base, find: () => ({ page: noLetter(), preview: { theme: { template: "laufbahn" } } }) }),
+      // A business page on Laufbahn (its profile's `documents: false`): none of its documents, though the page would offer them.
+      ...(await Promise.all(
+        (["cv", "letter", "application"] as const).map((kind) =>
+          servePreviewDocument(kind, "de", "jonas-brandt", { ...base, find: () => ({ page: business(), preview: { theme: { template: "laufbahn" } } }) }),
+        ),
+      )),
+      // Chili Massage's studio page, the registry's business page on Laufbahn, in both languages that would print one.
+      ...(await Promise.all((["de", "en"] as const).flatMap((locale) => (["cv", "letter", "application"] as const).map((kind) => servePreviewDocument(kind, locale, "chilimassage", base))))),
     ];
     for (const response of missing) {
       expect(response.status).toBe(404);
@@ -118,6 +132,12 @@ describe("a public page's documents (/u)", () => {
   it("answers 404 for an unknown page or another template", async () => {
     expect((await servePublicDocument("cv", "nobody", request(), { ...base, load: () => Promise.resolve(null) })).status).toBe(404);
     expect((await servePublicDocument("cv", "jonasbrandt", request(), { ...base, load: () => Promise.resolve(published(jonasDe(), "nocturne")) })).status).toBe(404);
+  });
+
+  it("answers 404 for every document of a business page (its profile's `documents: false`), as on its preview", async () => {
+    for (const kind of ["cv", "letter", "application"] as const) {
+      expect((await servePublicDocument(kind, "jonasbrandt", request(), { ...base, load: () => Promise.resolve(published(business())) })).status, kind).toBe(404);
+    }
   });
 });
 

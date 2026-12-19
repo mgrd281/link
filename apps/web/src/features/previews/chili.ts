@@ -25,14 +25,30 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   streets and buildings around Wexstraße 36; the walk to the S-Bahn station Stadthausbrücke's entrance on
  *   Michaelisstraße (323 m on the street network, about 4 minutes at 80 m a minute); Großneumarkt about 100 m away;
  *   the Michel (Hauptkirche St. Michaelis) about 340 m in a straight line. The map is a picture of ours, drawn from
- *   that data in the page's colours (src/assets/previews/chili-map.png), so no map service is loaded; the credit,
- *   the licence and its address stand in words under it. The directions links ask Google Maps and Apple Maps for
- *   the way to the address his listings give.
+ *   that data in his studio's colours, dark green and candlelight (src/assets/previews/chili-map.png), so no map
+ *   service is loaded; the credit, the licence and its address stand in words under it. The map and "Route planen"
+ *   ask Google Maps for the way to the address his listings give, "In Apple Karten öffnen" Apple Maps.
  *
- * Photos: his own, from his yipi profile, and only those in which nobody can be recognised but him (his portrait, and
- * a calf massage in his studio that shows a client's leg and nothing that identifies her), copied into
- * src/assets/previews/chili-*.jpg without their metadata, so the page loads nothing from elsewhere. Four more of his photos show a client whose back tattoo makes
- * her recognisable; they wait for her consent (KUG § 22), and so does the certificate photo with other people.
+ * Design: Laufbahn, like Sevag's page (CHILI_THEME below): his name, his line and his figures on the ink head, the
+ * booking as its first button, then the signposted sections and the closing band with the booking, the steps and his
+ * phone. A business page, never an application: the page offers no generated Lebenslauf or Anschreiben (the
+ * profile's `documents: false`, packages/blocks: it stays with the page when he claims it).
+ * - The head's plate plays a Linkyo original drawing (no stock, no real footage, no face): a hot-stone massage by
+ *   candlelight, one of his treatments (warm stones laid along a client's back, one of them glided over the shoulder,
+ *   two re-warmed in the copper bowl), in his studio's dark green with a chili plant on the shelf, a 12 s loop
+ *   (public/media/motion/chili-massage.mp4, drawn in
+ *   .claude/skills/linkyo-media-assets/scripts/massage-scene.html; its first frame src/assets/examples/
+ *   ex-clip-chili-massage.jpg, credited in that folder's CREDITS.md). Its alt text names it a drawing and names no
+ *   role. Visitors who prefer less motion keep the still.
+ *
+ * Photos: his own portrait from his yipi profile, the one photo of his in which nobody but him can be seen, copied
+ * without its metadata so the page loads nothing from elsewhere, and prepared twice: the backdrop evened (the wall's
+ * shadow and compression blocks replaced by an even light grey; he himself is untouched but for slightly calmer
+ * colour), then cropped 4:5 at its own size (src/assets/previews/chili-portrait.jpg, 960 × 1200, beside his facts in
+ * About) and square (chili-avatar.jpg, 512 × 512, his avatar). The calf massage photo of the first versions is no
+ * longer shown (on Laufbahn's wide canvas it stood as a soft picture a screen high) and no longer shipped. Four more
+ * of his photos show a client whose back tattoo makes her recognisable; they wait for her consent (KUG § 22), and so
+ * does the certificate photo with other people.
  *
  * Left out on purpose: his surname (yipi names him "Perfiliev", its address says "quandt": not settled), the
  * reviews' words and their writers' names (quotes need the writers' consent, which the page cannot have), any
@@ -46,32 +62,27 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *
  * Isolates (U+2066 … U+2069) keep a price, an address or a number left to right inside Arabic text; a line that
  * opens with one starts with U+200F, because `dir="auto"` takes the first strong letter even inside an isolate.
- * U+00A0 keeps a number with its unit, and a home-visit price in one piece.
+ * U+00A0 keeps a number with its unit, and a home-visit price in one piece. The head's figures need no isolate: each
+ * is a qualifier, a number and a unit (documents/offer.ts `splitFigure`), in Arabic with the unit in words ("من 39
+ * يورو"), so the three stand level in every language.
  */
 
 /**
- * Chili Massage's page is his studio by candlelight. The founder asked for "a much higher level and better colours"
- * after the first version; ten looks were drawn and judged side by side (brand, booking, accessibility), and this
- * one led.
- * - Nocturne: the page is dark and opens on his candlelit calf massage, so the first view says "massage, calm"
- *   before a word is read. His portrait moves to About, where a visitor decides whom to trust.
- * - Neutral `cedar`, fully tinted: a green-teal near-black, the colour of his studio walls in the shade (#2B4038 on
- *   that photo), so the photo runs on into the page.
- * - Accent `caramel` (#D4A373): the candles' glow and the skin tones, for the booking button, the map's pin and route,
- *   the links' icons and the closing band's step numbers. Brass gold read as a bar's; red would make "chili" a restaurant.
- * - Instrument Serif and Inter (`editorial`): a quiet serif for his name; soft, rounded links leave the booking button
- *   the page's one strong shape.
+ * Chili Massage's page is set like Sevag's (Laufbahn): type first on an ink head, the facts in figures, and a drawn
+ * clip in the head's plate, then calm signposted sections on a light grey ground. The founder asked for the design of
+ * Sevag's page with a drawn video for Chili's.
+ * - Laufbahn, light, tint 0: Sevag's untinted greys, near-black text and black buttons with white text, so the
+ *   booking button is the page's one strong shape. The accent is `pine`, his studio's dark-green walls (the colour of
+ *   the map and the drawing), and shows only in the soft icon squares beside the prices, the map and Instagram: it
+ *   tells his page from Sevag's without changing the design. Pine, not the lighter cedar, for its margin (icon on its
+ *   soft square about 4.4:1, cedar about 3.7:1) and its distance from Linkyo Teal. Sand and caramel fail on the light
+ *   ground and stay in the drawing and the map. Laufbahn draws its own wide canvas, so the registry entry no longer
+ *   asks for the canvas desktop layout.
+ * - The head's plate plays a Linkyo original drawing of a hot-stone massage by candlelight (public/media/motion/chili-massage.mp4,
+ *   its first frame the still), page-only like Elijah's clips, not in the motion library.
+ * - His own photo stands beside his facts in About, and is his avatar.
  */
-export const CHILI_THEME: CreatorThemeConfig = {
-  template: "nocturne",
-  mode: "dark",
-  accent: creatorTokens.swatches.caramel,
-  neutral: creatorTokens.swatches.cedar,
-  tint: 1,
-  pairing: "editorial",
-  buttonStyle: "soft",
-  buttonShape: "rounded",
-};
+export const CHILI_THEME: CreatorThemeConfig = { template: "laufbahn", mode: "light", accent: creatorTokens.swatches.pine, tint: 0 };
 
 type Locale = "de" | "en" | "ar";
 
@@ -83,9 +94,8 @@ const MAPS = "https://maps.app.goo.gl/C9MPUHa6MuaKneYc9";
 const DIRECTIONS = "https://www.google.com/maps/dir/?api=1&destination=Wexstra%C3%9Fe%2036%2C%2020355%20Hamburg";
 /** The same way in Apple Maps, for iPhones. */
 const APPLE_MAPS = "https://maps.apple.com/?daddr=Wexstra%C3%9Fe%2036%2C%2020355%20Hamburg";
-/** Spaces written %20, so the closing band prints the number as the opening row shows it (as application-sample does). */
+/** Spaces written %20, so the closing band prints the number in its groups, "+49 176 41412161" (as application-sample does). */
 const PHONE = "tel:+49%20176%2041412161";
-const PHONE_SHOWN = "+49 176 41412161";
 const INSTAGRAM = "https://www.instagram.com/chilimassage/";
 const INSTAGRAM_DE = "https://www.instagram.com/chilimassage.de/";
 
@@ -111,12 +121,18 @@ interface Copy {
   tagline: string;
   bio: string;
   location: string;
+  /** Laufbahn's figures: each value a qualifier, a number and a unit (documents/offer.ts `splitFigure`), so the row is even. */
   stats: [[string, string], [string, string], [string, string]];
   portraitAlt: string;
-  call: { title: string; subtitle: string };
-  route: { title: string; subtitle: string };
+  /**
+   * The phone link's own name. Laufbahn's closing band labels its phone row itself ("Telefon"), so this page never
+   * shows it; it names the link wherever the page is set in another template (the dashboard's switch).
+   */
+  call: string;
+  /** The Anfahrt section's action: the way there in Google Maps. */
+  route: string;
   treatments: { title: string; action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment]; note: string };
-  /** His studio photo, the hero. */
+  /** The drawn clip's still in the head's plate, named as a drawing. */
   heroAlt: string;
   about: { title: string; text: string; facts: [string, string][] };
   /** The way there: the drawn map (to the route), then his Google Maps listing and the way in Apple Maps, each named. */
@@ -137,8 +153,8 @@ const COPY: Record<Locale, Copy> = {
       ["6", "Sprachen"],
     ],
     portraitAlt: "Vitalii im schwarzen T-Shirt, mit verschränkten Armen, lächelnd",
-    call: { title: "Anrufen", subtitle: PHONE_SHOWN },
-    route: { title: "Route planen", subtitle: "Wexstraße 36 · Großneumarkt" },
+    call: "Anrufen",
+    route: "Route planen",
     treatments: {
       title: "Massagen & Preise",
       action: "Freie Termine ansehen",
@@ -152,10 +168,10 @@ const COPY: Record<Locale, Copy> = {
       ],
       note: "Beide Lymphmassagen sind reine Wellnessbehandlungen und ersetzen keine medizinische Lymphdrainage oder ärztliche Behandlung. Alle Preise sind Endpreise.",
     },
-    heroAlt: "Massage der Wade bei Kerzenlicht im Studio",
+    heroAlt: "Illustration: Bei Kerzenlicht legen Hände warme Steine auf einen Rücken – Hot-Stone-Massage im Studio",
     about: {
       title: "Über Vitalii",
-      text: "„Den Menschen zu dienen ist die höchste Belohnung.“ Ich habe in Polen Physiotherapie studiert, in Thailand einen Massagekurs gemacht und in anderen Ländern verschiedene kurze Kurse besucht. Vor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab. Ich spreche Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch.",
+      text: "„Den Menschen zu dienen ist die höchste Belohnung.“\n\nIch habe in Polen Physiotherapie studiert, in Thailand einen Massagekurs gemacht und in anderen Ländern verschiedene kurze Kurse besucht. Vor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab. Ich spreche Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch.",
       facts: [
         ["Studium", "Physiotherapie in Polen"],
         ["Massagekurse", "Thailand und weitere Länder"],
@@ -191,8 +207,8 @@ const COPY: Record<Locale, Copy> = {
       ["6", "languages"],
     ],
     portraitAlt: "Vitalii in a black T-shirt, arms crossed, smiling",
-    call: { title: "Call", subtitle: PHONE_SHOWN },
-    route: { title: "Get directions", subtitle: "Wexstraße 36 · Großneumarkt" },
+    call: "Call",
+    route: "Get directions",
     treatments: {
       title: "Massages & prices",
       action: "See available times",
@@ -206,10 +222,10 @@ const COPY: Record<Locale, Copy> = {
       ],
       note: "Both lymphatic massages are wellness treatments only and do not replace medical lymphatic drainage or medical treatment. All prices are final prices.",
     },
-    heroAlt: "A calf massage by candlelight in the studio",
+    heroAlt: "Illustration: by candlelight, hands lay warm stones along a client’s back – a hot stone massage in the studio",
     about: {
       title: "About Vitalii",
-      text: "“Serving people is the highest reward.” I studied physiotherapy in Poland, took a massage course in Thailand and various short courses in other countries. Before each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you. I speak German, English, Ukrainian, Russian, Polish and Spanish.",
+      text: "“Serving people is the highest reward.”\n\nI studied physiotherapy in Poland, took a massage course in Thailand and various short courses in other countries. Before each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you. I speak German, English, Ukrainian, Russian, Polish and Spanish.",
       facts: [
         ["Education", "Physiotherapy in Poland"],
         ["Massage courses", "Thailand and other countries"],
@@ -238,14 +254,15 @@ const COPY: Record<Locale, Copy> = {
     tagline: "مساج في هامبورغ · مع فيتالي",
     bio: "في الاستوديو أو في منزلك.",
     location: "هامبورغ، ألمانيا",
+    // Words for the units ("يورو", "كم"), so each figure splits into qualifier, number and unit like the German ones.
     stats: [
-      [`من ${ltr(`39${NB}€`)}`, "للجلسة"],
+      [`من 39${NB}يورو`, "للجلسة"],
       [`حتى 20${NB}كم`, "زيارات منزلية"],
       ["6", "لغات"],
     ],
     portraitAlt: "فيتالي بقميص أسود، عاقدًا ذراعيه ومبتسمًا",
-    call: { title: "اتصال", subtitle: rtlLine(ltr(PHONE_SHOWN)) },
-    route: { title: "الاتجاهات", subtitle: rtlLine(`${ltr("Wexstraße 36")} · ${ltr("Großneumarkt")}`) },
+    call: "اتصال",
+    route: "الاتجاهات",
     treatments: {
       title: "أنواع المساج والأسعار",
       action: "عرض المواعيد المتاحة",
@@ -259,10 +276,10 @@ const COPY: Record<Locale, Copy> = {
       ],
       note: "المساج اللمفاوي بنوعيه جلسة استرخاء وعناية بالجسم فقط، ولا يغني عن التصريف اللمفاوي الطبي أو أي علاج طبي. جميع الأسعار نهائية.",
     },
-    heroAlt: "تدليك ربلة الساق على ضوء الشموع في الاستوديو",
+    heroAlt: "رسم توضيحي: على ضوء الشموع تضع يدان أحجارًا دافئة على ظهر أحد العملاء – مساج بالأحجار الساخنة في الاستوديو",
     about: {
       title: "عن فيتالي",
-      text: "«خدمة الناس هي أعظم مكافأة.» درستُ العلاج الطبيعي في بولندا، وتعلّمتُ المساج في دورة بتايلاند وفي دورات قصيرة متنوعة في بلدان أخرى. قبل الجلسة نتفق على مناطق الجسم التي تريد التركيز عليها، وأضبط الضغط والشدة بما يناسبك. أتحدث الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية.",
+      text: "«خدمة الناس هي أعظم مكافأة.»\n\nدرستُ العلاج الطبيعي في بولندا، وتعلّمتُ المساج في دورة بتايلاند وفي دورات قصيرة متنوعة في بلدان أخرى. قبل الجلسة نتفق على مناطق الجسم التي تريد التركيز عليها، وأضبط الضغط والشدة بما يناسبك. أتحدث الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية.",
       facts: [
         ["الدراسة", "العلاج الطبيعي في بولندا"],
         ["دورات المساج", "تايلاند وبلدان أخرى"],
@@ -291,13 +308,18 @@ const COPY: Record<Locale, Copy> = {
   },
 };
 
-/** His own photos from his booking profile (both 1,200 px square). */
-const PHOTO = { w: 1200, h: 1200 } as const;
-const PORTRAIT = { src: "sample:pv-chili-portrait", focal: [0.5, 0.3] } as const;
-/** The hero: centred a little right of the middle, so a phone keeps both his hands and the candles on the shelf. */
-// eslint-disable-next-line linkyo/no-raw-design-values -- data: the colour measured along the photo's top edge, not a style
-const CALF = { src: "sample:pv-chili-calf", focal: [0.6, 0.5], top: "#6D6C5C" } as const;
-/** The neighbourhood drawn from OpenStreetMap in the page's colours (src/assets/previews/chili-map.png). */
+/**
+ * His own photo from his booking profile, prepared twice (backdrop evened, cropped): the portrait 4:5 at its own size
+ * (960 × 1200, his eyes at about y 340, so the focal point sits on his face), and the avatar square (512 × 512).
+ */
+const PORTRAIT = { src: "sample:pv-chili-portrait", focal: [0.45, 0.28], w: 960, h: 1200 } as const;
+const AVATAR = { src: "sample:pv-chili-avatar", w: 512, h: 512 } as const;
+/**
+ * The head's plate: the first frame of the drawn clip (1080 × 1350, 4:5), and the clip. No focal point: the clip is
+ * centred, so the still is too and nothing jumps when the clip starts.
+ */
+const CLIP = { still: "sample:ex-clip-chili-massage", motion: "sample:motion-chili-massage", w: 1080, h: 1350 } as const;
+/** The neighbourhood drawn from OpenStreetMap in his studio's colours, dark green and candlelight (src/assets/previews/chili-map.png). */
 const MAP = { src: "sample:pv-chili-map", focal: [0.5, 0.5], w: 1600, h: 900 } as const;
 
 /** A handle as the page shows it: in an Arabic page, isolated and opened right to left. */
@@ -307,17 +329,19 @@ function chiliPage(locale: Locale): Page {
   const copy = COPY[locale];
   const blocks: Block[] = [
     { id: "socials", type: "socials", visible: true, highlight: false, items: [{ platform: "instagram", url: INSTAGRAM }] },
-    // The page's opening links (ADR 0094): under the booking button in the first view, the call and the way there.
-    { id: "call", type: "link", visible: true, highlight: false, title: copy.call.title, subtitle: copy.call.subtitle, url: PHONE, icon: "phone" },
-    { id: "route", type: "link", visible: true, highlight: false, title: copy.route.title, subtitle: copy.route.subtitle, url: DIRECTIONS, icon: "map" },
-    // 01 Massages & prices: each treatment as his booking profile lists it, every row to the booking; the section's
-    // action is the same booking ("free times"), drawn as a button where the list ends.
+    // No opening links before the first section: Laufbahn's head already holds the booking (and Share), an untitled
+    // group under it would stand without a signpost on the wide canvas, and both had a home further down: the call is
+    // the closing band's phone row, the way there the Anfahrt section's action.
+    // Massages & prices: each treatment as his booking profile lists it, every row to the booking; the section's
+    // action is the same booking ("free times"), drawn as a button where the list ends. The short note under the
+    // prices is Laufbahn's callout, its icon the caring hands the section's title calls for (laufbahn-content.ts).
     { id: "treatments", type: "header", visible: true, highlight: false, title: copy.treatments.title, action: { label: copy.treatments.action, url: BOOKING } },
     ...copy.treatments.items.map(
       (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: BOOKING, icon: "calendar" }),
     ),
     { id: "treatments-note", type: "text", visible: true, highlight: false, text: copy.treatments.note },
-    // 02 About: his motto and his own words about his training, with his portrait.
+    // About: his motto leads on its own (its own paragraph), then his portrait beside the facts and his own words
+    // about his training.
     {
       id: "about",
       type: "about",
@@ -325,13 +349,13 @@ function chiliPage(locale: Locale): Page {
       highlight: false,
       title: copy.about.title,
       text: copy.about.text,
-      portrait: { src: PORTRAIT.src, alt: copy.portraitAlt, tone: "light", focal: [...PORTRAIT.focal], ...PHOTO },
+      portrait: { src: PORTRAIT.src, alt: copy.portraitAlt, tone: "light", focal: [...PORTRAIT.focal], w: PORTRAIT.w, h: PORTRAIT.h },
       facts: copy.about.facts.map(([label, value]) => ({ label, value })),
     },
-    // 03 The way there: the neighbourhood drawn from OpenStreetMap in the page's colours (a picture of ours, so the
-    // page still loads nothing from elsewhere) with the walk from the S-Bahn, opening the way there in Google Maps, as
-    // "Route planen" does. Under it his Google Maps listing and the way in Apple Maps, each named.
-    { id: "directions", type: "header", visible: true, highlight: false, title: copy.directions.title },
+    // The way there: the neighbourhood drawn from OpenStreetMap (a picture of ours, so the page still loads nothing
+    // from elsewhere) with the walk from the S-Bahn, opening the way there in Google Maps. Under it his Google Maps
+    // listing and the way in Apple Maps, each named; "Route planen" is the section's action where it ends.
+    { id: "directions", type: "header", visible: true, highlight: false, title: copy.directions.title, action: { label: copy.route, url: DIRECTIONS } },
     {
       id: "map",
       type: "card",
@@ -344,12 +368,12 @@ function chiliPage(locale: Locale): Page {
     },
     { id: "google-maps", type: "link", visible: true, highlight: false, title: copy.directions.google.title, subtitle: copy.directions.google.subtitle, url: MAPS, icon: "map" },
     { id: "apple-maps", type: "link", visible: true, highlight: false, title: copy.directions.apple.title, subtitle: copy.directions.apple.subtitle, url: APPLE_MAPS, icon: "map" },
-    // 04 Instagram: both of his accounts, each by its handle.
+    // Instagram: both of his accounts, each by its handle.
     { id: "instagram", type: "header", visible: true, highlight: false, title: copy.instagram.title },
     { id: "instagram-main", type: "link", visible: true, highlight: false, title: handle(locale, "@chilimassage"), subtitle: copy.instagram.subtitle, url: INSTAGRAM },
     { id: "instagram-de", type: "link", visible: true, highlight: false, title: handle(locale, "@chilimassage.de"), subtitle: copy.instagram.subtitle, url: INSTAGRAM_DE },
-    // The closing band, and the page's one primary action: in the hero, in the compact bar and here. Calling stays
-    // one tap away at the end of the page too.
+    // The closing band, and the page's one primary action: in the head, in the compact bar and here. Calling is the
+    // band's phone row.
     {
       id: "contact",
       type: "contact",
@@ -359,7 +383,7 @@ function chiliPage(locale: Locale): Page {
       text: copy.contact.text,
       status: copy.contact.status,
       primary: { label: copy.contact.primary, url: BOOKING, icon: "calendar" },
-      links: [{ kind: "phone", label: copy.call.title, url: PHONE }],
+      links: [{ kind: "phone", label: copy.call, url: PHONE }],
       steps: copy.contact.steps,
     },
   ];
@@ -370,15 +394,15 @@ function chiliPage(locale: Locale): Page {
       tagline: copy.tagline,
       bio: copy.bio,
       location: copy.location,
-      avatar: { src: PORTRAIT.src, alt: "Vitalii, Chili Massage", tone: "light", focal: [...PORTRAIT.focal], ...PHOTO },
-      // `top`: the colour along the photo's top edge (measured on 18 Dec 2026), so a phone's top bar runs on from it.
-      hero: { src: CALF.src, alt: copy.heroAlt, tone: "dark", focal: [...CALF.focal], top: CALF.top, ...PHOTO },
-      // The lowest price links to the booking; the radius of his home visits and his languages stand alone.
-      stats: [
-        { value: copy.stats[0][0], label: copy.stats[0][1], url: BOOKING },
-        { value: copy.stats[1][0], label: copy.stats[1][1] },
-        { value: copy.stats[2][0], label: copy.stats[2][1] },
-      ],
+      // A studio, not an application: no generated Lebenslauf or Anschreiben, though Laufbahn with an about block
+      // would offer one in German and English (documents/offer.ts). Carried with the page through the claim.
+      documents: false,
+      avatar: { src: AVATAR.src, alt: "Vitalii, Chili Massage", tone: "light", w: AVATAR.w, h: AVATAR.h },
+      // The drawn massage by candlelight in the head's plate, its first frame the still (no focal: see CLIP).
+      hero: { src: CLIP.still, alt: copy.heroAlt, w: CLIP.w, h: CLIP.h },
+      motion: { src: CLIP.motion },
+      // Laufbahn's figures are not links, so none carries one: the booking is the head's first button.
+      stats: copy.stats.map(([value, label]) => ({ value, label })),
       verified: false,
       locale,
     },

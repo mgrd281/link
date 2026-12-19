@@ -78,6 +78,14 @@ to every edge of the frame: header plates run edge to edge, so a dark foreground
 side (the forklift scenes' `#fore`) shows as a black stripe; keep one only if it sweeps through the
 frame, never resting at an edge (the reach-truck scene dropped its own in round 6).
 
+A clip drawn for one page only stays out of the motion library: `scripts/massage-scene.html` (a
+hot-stone massage by candlelight for Chili Massage's preview, 12 s, about 0.55 MB, faces never
+drawn) plays only there, as `sample:motion-chili-massage` with its first frame as
+`sample:ex-clip-chili-massage` (like Elijah's `buchan-*` clips). Keep the action inside the phone
+band (x 135–945, y 315–1035 of the 1080 × 1350 frame: phones show only a 3:2 strip of it), and
+round any scale to 5 decimals, not 2: a 0.01 step makes a breathing body jump several pixels in one
+frame.
+
 ## The motion library: clips every creator can choose
 
 Original loops that fit more than one person go into Linkyo's motion library

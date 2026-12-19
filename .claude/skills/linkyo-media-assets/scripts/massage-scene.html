@@ -1,0 +1,694 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  Linkyo original motion graphic "Hot stones by candlelight" for Chili Massage (a one-man studio in Hamburg).
+  What it shows: a medium view across a hot-stone massage. The client lies face down on the table, the head
+  sunk in the face cradle (only hair and a caramel hair tie show), the near arm resting along the side, a
+  cream towel with caramel stripes from the lower back down. Behind the table the therapist (fair skin, short
+  dark-brown hair, head bowed, no facial features; cream shirt with rolled sleeves and an espresso apron)
+  works with open, flat hands: four smooth basalt stones lie along the spine, his left hand glides a warm
+  stone in two long ovals over the shoulder blade, leaving a short warm trail on the skin, while his right
+  hand rests on the towel; then the right hand lifts the lower pair, re-warms it in the copper bowl and lays
+  it back. Around them: a wooden shelf with three candles, a chili plant with red pods and rolled towels, a
+  wall sconce, a framed print, a hanging plant, a lantern on a small oak stool, steam from the bowl and warm
+  dust motes. A slow camera drift (zoom 1.05-1.08) with the wall on a slower parallax layer. Calm motion: the
+  hands move at most about 165 px/s (scene units), two slow breaths a loop, small flame flicker.
+  Palette: deep green-teal walls (#2b4038, #22332d to #192822 in the shade), candle glow #ffc77a-#ffe2b8,
+  cream linens #ece6dc-#f4efe6 falling off to taupe away from the candles, warm wood #6b4a34-#8a6446, caramel
+  accent #D4A373, copper #b8693a, client skin #c48f6f / #b98262 lit #d29d7c, therapist skin #e3b391 /
+  #c58d6b with a #a8734f contour, chili red #c8402a, basalt #2b2b2e. Never black: the darkest pixel stays above
+  25 in every channel, and the outer 2 % columns average a luma of about 45 (left) and 55 (right).
+  Loop: 12 s. render(t) is a pure function of time (no randomness, no clock, no CSS animation); every
+  periodic motion is a whole multiple of the loop and every keyframe track starts and ends equal, so
+  render(12) equals render(0) pixel for pixel. START puts frame 0 on the hero moment (four stones laid, the
+  left hand mid-glide with its warm trail, the right hand resting).
+  No text, no logos, no brands, no faces, no shadows (glows are radial gradients; the light falls off by
+  steps in the fill). Phone-safe: every piece of action sits inside x 135-945, y 315-1035 of the frame, so
+  the phone's 3:2 band (y 315-1035, full width) and the desktop's 2:3 crop (x 90-990) both show the story.
+-->
+<style>
+  html, body { margin: 0; background: #0a0a0b; }
+  svg { display: block; width: 1080px; height: 1350px; }
+</style>
+</head>
+<body>
+<svg id="scene" viewBox="0 0 1080 1350" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="wallG" cx="520" cy="560" r="860" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2b4038"/><stop offset="0.45" stop-color="#22332d"/><stop offset="1" stop-color="#192822"/>
+    </radialGradient>
+    <radialGradient id="warm" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffc77a" stop-opacity="0.5"/><stop offset="0.45" stop-color="#ffb366" stop-opacity="0.16"/><stop offset="1" stop-color="#ffb366" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe2b8" stop-opacity="0.95"/><stop offset="0.22" stop-color="#ffc77a" stop-opacity="0.5"/><stop offset="0.6" stop-color="#ffb366" stop-opacity="0.12"/><stop offset="1" stop-color="#ffb366" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lglow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffc77a" stop-opacity="1"/><stop offset="0.35" stop-color="#ffc77a" stop-opacity="0.4"/><stop offset="1" stop-color="#ffb366" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pool" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffc77a" stop-opacity="1"/><stop offset="0.55" stop-color="#ffc77a" stop-opacity="0.45"/><stop offset="1" stop-color="#ffc77a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="heat" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd9b0" stop-opacity="0.9"/><stop offset="0.6" stop-color="#f3b183" stop-opacity="0.35"/><stop offset="1" stop-color="#f3b183" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blade" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#d6a080" stop-opacity="0.75"/><stop offset="1" stop-color="#d6a080" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="copper" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6e3a1f"/><stop offset="0.28" stop-color="#b8693a"/><stop offset="0.4" stop-color="#e0a070"/><stop offset="0.55" stop-color="#b56c3c"/><stop offset="1" stop-color="#5e311a"/>
+    </linearGradient>
+    <linearGradient id="candleG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fbf5ea"/><stop offset="0.6" stop-color="#efe6d6"/><stop offset="1" stop-color="#d9cdb9"/>
+    </linearGradient>
+    <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a291d"/><stop offset="1" stop-color="#261b12"/>
+    </linearGradient>
+    <!-- Linens: bright where the candles reach, a step darker towards the right edge (light fall-off, no shadow). -->
+    <linearGradient id="sheetG" x1="300" y1="0" x2="1080" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ece5d9"/><stop offset="0.5" stop-color="#e3dbce"/><stop offset="0.82" stop-color="#c2b6a4"/><stop offset="1" stop-color="#8e7f6c"/>
+    </linearGradient>
+    <linearGradient id="sideG" x1="300" y1="0" x2="1080" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d6cdbf"/><stop offset="0.6" stop-color="#cbc1b2"/><stop offset="1" stop-color="#8a7b68"/>
+    </linearGradient>
+    <linearGradient id="towelG" x1="760" y1="0" x2="1080" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f4efe6"/><stop offset="0.3" stop-color="#ebe4d8"/><stop offset="0.5" stop-color="#d4c8b6"/><stop offset="0.68" stop-color="#b2a490"/><stop offset="1" stop-color="#937f6a"/>
+    </linearGradient>
+    <linearGradient id="drapeG" x1="760" y1="0" x2="1080" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e6dfd2"/><stop offset="0.35" stop-color="#d9d0c2"/><stop offset="0.62" stop-color="#b6a896"/><stop offset="1" stop-color="#8b7b67"/>
+    </linearGradient>
+    <linearGradient id="backG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d29d7c"/><stop offset="0.35" stop-color="#c48f6f"/><stop offset="1" stop-color="#b98262"/>
+    </linearGradient>
+    <linearGradient id="armG" x1="390" y1="0" x2="770" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b07a5a"/><stop offset="0.45" stop-color="#b07a5a"/><stop offset="0.6" stop-color="#a87252"/><stop offset="1" stop-color="#a87252"/>
+    </linearGradient>
+    <linearGradient id="steamG" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#fff4e4" stop-opacity="0"/><stop offset="0.22" stop-color="#fff4e4" stop-opacity="1"/><stop offset="0.7" stop-color="#fff4e4" stop-opacity="0.6"/><stop offset="1" stop-color="#fff4e4" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="vig" cx="480" cy="630" r="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0.5" stop-color="#0b120f" stop-opacity="0"/><stop offset="1" stop-color="#0b120f" stop-opacity="0.34"/>
+    </radialGradient>
+    <!-- Away from the candles the light falls off: a soft darkening over the towel's far end (right, middle). -->
+    <radialGradient id="vigR" cx="1140" cy="810" r="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0b120f" stop-opacity="0.44"/><stop offset="0.55" stop-color="#0b120f" stop-opacity="0.22"/><stop offset="1" stop-color="#0b120f" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="blur10" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <clipPath id="frame"><rect width="1080" height="1350"/></clipPath>
+    <!-- The client's back, reused as a clip so glows and trails stay on the skin. -->
+    <clipPath id="onBack"><use href="#back"/></clipPath>
+    <!-- A towel roll seen end on (origin: centre), r 26. -->
+    <g id="roll">
+      <circle r="26" fill="#ece6dc"/>
+      <path d="M-26 0 A26 26 0 0 0 26 0" fill="#d9cfbf" opacity="0.5"/>
+      <path d="M0 -26 A26 26 0 0 1 26 0" stroke="#f8f4ec" stroke-width="3.5" fill="none"/>
+      <path d="M2 0 A5 5 0 0 1 -7 2 A9.5 9.5 0 0 1 3.5 -10.5 A15 15 0 0 1 14 7 A19 19 0 0 1 -10.5 18" stroke="#c8bba6" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    </g>
+    <!-- A heart-shaped leaf (origin: stem end, pointing +y). -->
+    <path id="leaf" d="M0 0 C-14 4 -20 18 -12 30 C-8 36 -2 38 0 42 C2 38 8 36 12 30 C20 18 14 4 0 0 Z"/>
+    <!-- A narrow, pointed chili leaf (origin: stem end, pointing -y). -->
+    <path id="cleaf" d="M0 0 C8 -10 9 -26 0 -44 C-9 -26 -8 -10 0 0 Z"/>
+    <!-- A chili pod pointing up (origin: calyx), glossy red with a green calyx. -->
+    <g id="pod">
+      <path d="M-7 0 C-10 -15 -6 -29 1 -40 C3 -43 6 -42 6 -38 C5 -27 8 -13 7 0 Z" fill="#c8402a"/>
+      <path d="M-3.5 -7 C-5 -17 -2.5 -27 1 -33" stroke="#e86a4a" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+      <path d="M-9 1 Q0 -6 9 1 Q0 6 -9 1 Z" fill="#2f6b3e"/>
+      <path d="M0 2 L0 8" stroke="#2f6b3e" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+  </defs>
+
+  <g clip-path="url(#frame)">
+   <g id="cam">
+    <!-- The wall and everything on it: a slower parallax layer. -->
+    <g id="far">
+      <rect x="-300" y="-300" width="1680" height="1950" fill="url(#wallG)"/>
+      <ellipse id="wallGlow" cx="330" cy="480" rx="480" ry="420" fill="url(#warm)"/>
+      <ellipse id="wallGlow2" cx="884" cy="232" rx="250" ry="230" fill="url(#warm)" opacity="0.7"/>
+      <!-- A hanging plant on cords from the ceiling (top left). -->
+      <g id="hang">
+        <g stroke="#b9a68a" stroke-width="2.5" fill="none"><path d="M196 -40 L150 150"/><path d="M196 -40 L196 156"/><path d="M196 -40 L242 150"/></g>
+        <g id="vines" fill="#3f6b3a"></g>
+        <path d="M144 146 L248 146 Q244 196 196 198 Q148 196 144 146 Z" fill="#d8cbb6"/>
+        <rect x="140" y="140" width="112" height="10" rx="5" fill="#e6dccb"/>
+      </g>
+      <!-- A wall sconce with a candle in a glass (top right). -->
+      <g id="sconce">
+        <rect x="874" y="250" width="22" height="64" rx="4" fill="#3e2b1f"/>
+        <path d="M858 292 L912 292 L906 300 L864 300 Z" fill="#4a3628"/>
+        <rect x="868" y="244" width="34" height="48" rx="6" fill="#ffe7c2" opacity="0.22"/>
+        <rect x="874" y="262" width="22" height="30" rx="3" fill="#efe6d6"/>
+        <circle id="sHalo" cx="885" cy="250" r="90" fill="url(#halo)"/>
+        <path id="sFlame" d="M0 -22 C6 -13 8 -5 0 0 C-8 -5 -6 -13 0 -22 Z" fill="#ffe9c4"/>
+      </g>
+      <!-- A framed print above the therapist (only the tall desktop frame shows it). -->
+      <g id="print">
+        <rect x="486" y="112" width="168" height="196" rx="4" fill="#6b4a34"/>
+        <rect x="496" y="122" width="148" height="176" fill="#efe7da"/>
+        <rect x="514" y="140" width="112" height="140" fill="#e4d8c4"/>
+        <path d="M530 280 L530 214 A40 40 0 0 1 610 214 L610 280 Z" fill="#D4A373"/>
+        <ellipse cx="570" cy="270" rx="30" ry="10" fill="#3a3a3e"/>
+        <ellipse cx="570" cy="252" rx="22" ry="8" fill="#2f2f33"/>
+        <ellipse cx="570" cy="237" rx="14" ry="6" fill="#3a3a3e"/>
+      </g>
+      <!-- The wooden shelf with candles, a chili plant and rolled towels. -->
+      <rect x="-300" y="554" width="1680" height="18" fill="#6b4a34"/>
+      <rect x="-300" y="548" width="1680" height="8" fill="#8a6446"/>
+      <g id="chili" transform="translate(40 14)">
+        <g transform="translate(178 488) scale(0.8) translate(-178 -488)"><g id="chiliLeaves"></g><g id="chiliPods"></g></g>
+        <path d="M150 490 L206 490 L200 534 L156 534 Z" fill="#b5652f"/>
+        <path d="M150 490 L206 490 L205 499 L151 499 Z" fill="#9a5428"/>
+        <rect x="145" y="482" width="66" height="11" rx="4" fill="#c97a45"/>
+        <path d="M161 502 L163 530" stroke="#d08a55" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+      </g>
+      <g id="candles"></g>
+      <g id="rolls"><use href="#roll" x="858" y="522"/><use href="#roll" x="910" y="522"/><use href="#roll" x="884" y="477"/></g>
+    </g>
+
+    <g id="world">
+      <!-- Floor and rug (seen on the tall desktop frame). -->
+      <rect x="-300" y="1236" width="1680" height="420" fill="url(#floorG)"/>
+      <rect x="-300" y="1236" width="1680" height="4" fill="#4a3626"/>
+      <ellipse cx="640" cy="1300" rx="600" ry="66" fill="#4c3527"/>
+      <ellipse cx="640" cy="1300" rx="560" ry="54" fill="none" stroke="#8a6446" stroke-width="5" opacity="0.6"/>
+      <ellipse id="floorPool" cx="224" cy="1250" rx="190" ry="40" fill="url(#lglow)" opacity="0.16"/>
+      <!-- A small oak stool at the head end with a lantern and a candle on it. -->
+      <g id="stool" transform="translate(24 0)">
+        <g fill="#5a3f2d"><rect x="166" y="1010" width="11" height="232"/><rect x="223" y="1010" width="11" height="232"/></g>
+        <rect x="170" y="1150" width="60" height="8" fill="#5a3f2d"/>
+        <g fill="#6f4f37"><rect x="150" y="1010" width="12" height="232" rx="2"/><rect x="238" y="1010" width="12" height="232" rx="2"/></g>
+        <rect x="140" y="998" width="120" height="14" rx="4" fill="#8a6446"/>
+        <rect x="140" y="998" width="120" height="4" rx="2" fill="#a47a58"/>
+      </g>
+      <g id="lantern" transform="translate(24 0)">
+        <circle id="lHalo" cx="200" cy="944" r="150" fill="url(#lglow)" opacity="0.25"/>
+        <path d="M186 904 A14 14 0 0 1 214 904" stroke="#4a3628" stroke-width="4" fill="none"/>
+        <path d="M166 918 L234 918 L224 904 L176 904 Z" fill="#6b4a34"/>
+        <rect x="172" y="918" width="56" height="70" fill="#ffe2b8" opacity="0.2"/>
+        <rect x="184" y="950" width="32" height="38" rx="3" fill="#efe6d6"/>
+        <ellipse cx="200" cy="951" rx="15" ry="3" fill="#f9f2e4"/>
+        <rect x="198.6" y="942" width="2.8" height="9" rx="1" fill="#3a2c24"/>
+        <path id="lFlame" d="M0 -20 C6 -12 7 -4 0 0 C-7 -4 -6 -12 0 -20 Z" fill="#ffe0ad"/>
+        <g fill="#7a573d"><rect x="168" y="918" width="7" height="72"/><rect x="225" y="918" width="7" height="72"/></g>
+        <rect x="172" y="952" width="56" height="3" fill="#7a573d" opacity="0.7"/>
+        <rect x="162" y="988" width="76" height="11" rx="3" fill="#6b4a34"/>
+      </g>
+      <!-- Under the table: far legs, the lower shelf with towel rolls and a basket, near legs. -->
+      <g fill="#4d3626"><rect x="372" y="950" width="22" height="232"/><rect x="1060" y="950" width="22" height="232"/></g>
+      <rect x="320" y="1190" width="900" height="14" fill="#6b4a34"/>
+      <rect x="320" y="1186" width="900" height="6" fill="#8a6446"/>
+      <use href="#roll" x="420" y="1160"/><use href="#roll" x="474" y="1160"/><use href="#roll" x="528" y="1160"/>
+      <use href="#roll" x="447" y="1115"/><use href="#roll" x="501" y="1115"/>
+      <g id="basket">
+        <path d="M656 1120 C700 1106 790 1106 836 1120 L824 1186 L668 1186 Z" fill="#D4A373"/>
+        <path d="M646 1128 L846 1128 L830 1186 L662 1186 Z" fill="#8a6446"/>
+        <g stroke="#6b4a34" stroke-width="3"><path d="M650 1144 L842 1144"/><path d="M656 1162 L836 1162"/><path d="M660 1178 L832 1178"/></g>
+      </g>
+      <g fill="#6f4f37"><rect x="330" y="958" width="28" height="282" rx="4"/><rect x="1018" y="958" width="28" height="282" rx="4"/></g>
+      <g fill="#87644a"><rect x="330" y="958" width="8" height="282"/><rect x="1018" y="958" width="8" height="282" opacity="0.6"/></g>
+
+      <!-- The therapist, behind the table: cream shirt, espresso apron, a bowed head without a face. -->
+      <g id="therapist">
+        <path id="neck" d="M548 470 L592 470 L594 512 Q570 520 546 512 Z" fill="#c58d6b"/>
+        <path id="torso" d="M442 548 C440 510 460 494 494 490 L646 490 C680 494 700 510 698 548 L710 700 L430 700 Z" fill="#ddd1bd"/>
+        <path d="M650 496 C682 500 698 518 698 548 L710 700 L664 700 C668 640 664 560 650 496 Z" fill="#cfc2ac" opacity="0.8"/>
+        <path d="M530 492 C548 512 592 512 610 492" fill="#c58d6b"/>
+        <path d="M488 494 C516 518 552 516 566 512 M574 512 C588 516 624 518 652 494" stroke="#ebe3d4" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <g stroke="#c9bba4" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.6"><path d="M462 560 C474 580 482 600 486 626"/><path d="M678 560 C666 580 658 600 654 626"/></g>
+        <path d="M498 566 L642 566 L656 700 L484 700 Z" fill="#3a2a21"/>
+        <path d="M630 566 L642 566 L656 700 L640 700 Z" fill="#2f221b"/>
+        <path d="M512 598 L628 598" stroke="#4a372b" stroke-width="2" opacity="0.6"/>
+        <rect x="498" y="562" width="144" height="10" rx="3" fill="#4d392c"/>
+        <g stroke="#6b4a34" stroke-width="7" stroke-linecap="round"><path d="M508 566 L540 506"/><path d="M632 566 L600 506"/></g>
+        <g id="head">
+          <g transform="translate(0 4) rotate(-10 570 500)">
+            <ellipse cx="522" cy="468" rx="8" ry="12" fill="#d9a684"/>
+            <ellipse cx="618" cy="468" rx="8" ry="12" fill="#c58d6b"/>
+            <ellipse cx="570" cy="462" rx="47" ry="51" fill="#e3b391"/>
+            <path d="M604 440 C618 458 616 488 596 508 C588 512 580 514 572 513 C592 498 604 474 604 440 Z" fill="#c58d6b" opacity="0.55"/>
+            <ellipse cx="550" cy="490" rx="13" ry="16" fill="#f2cfae" opacity="0.45"/>
+            <path d="M519 480 C510 434 532 400 570 398 C610 398 632 434 621 480 C618 471 612 463 604 459 C588 463 570 466 554 459 C542 464 529 470 519 480 Z" fill="#3a2a20"/>
+            <path d="M523 462 C524 432 542 410 566 404" stroke="#7a5238" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.7"/>
+            <g stroke="#4c382b" stroke-width="3.5" fill="none" stroke-linecap="round"><path d="M604 420 C590 430 572 440 556 452"/><path d="M614 438 C604 446 592 452 580 458"/></g>
+          </g>
+        </g>
+      </g>
+
+      <!-- The copper bowl on its stand behind the table: back half, water and stones inside. -->
+      <g id="bowlBack">
+        <rect x="770" y="640" width="150" height="16" rx="4" fill="#6b4a34"/>
+        <ellipse cx="846" cy="604" rx="70" ry="19" fill="#d99a62"/>
+        <ellipse cx="846" cy="605" rx="64" ry="15" fill="#4a2a18"/>
+        <ellipse cx="846" cy="609" rx="59" ry="11" fill="#2e241f"/>
+        <g id="bowlStones">
+          <ellipse cx="814" cy="608" rx="20" ry="8" fill="#2f2f33"/><ellipse cx="810" cy="605" rx="11" ry="3.5" fill="#55545a"/>
+          <ellipse cx="852" cy="612" rx="22" ry="8" fill="#2a2a2e"/><ellipse cx="847" cy="609" rx="12" ry="3.5" fill="#515056"/>
+          <ellipse cx="884" cy="606" rx="16" ry="7" fill="#323236"/><ellipse cx="881" cy="603" rx="8" ry="3" fill="#5a595f"/>
+          <ellipse cx="834" cy="600" rx="14" ry="5" fill="#2c2c30"/>
+        </g>
+        <path d="M788 608 Q846 594 904 608" stroke="#fff0dc" stroke-width="2" fill="none" opacity="0.25"/>
+      </g>
+
+      <!-- The massage table: sheet, its side, frame and the face cradle at the head end. -->
+      <g id="table">
+        <path d="M312 940 L280 872 L236 852" stroke="#6f4f37" stroke-width="16" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="300" y="655" width="1100" height="252" rx="24" fill="url(#sheetG)"/>
+        <rect x="300" y="905" width="1100" height="40" fill="url(#sideG)"/>
+        <rect x="300" y="936" width="1100" height="4" fill="#c4b9a9" opacity="0.8"/>
+        <rect x="312" y="944" width="1100" height="20" fill="#6f4f37"/>
+        <rect x="312" y="944" width="1100" height="4" fill="#87644a"/>
+        <!-- The face cradle: a padded horseshoe; its front lip passes over the bottom of the hair. -->
+        <path d="M162 820 C162 792 196 778 238 778 C280 778 314 792 314 820 C314 848 280 864 238 864 C196 864 162 848 162 820 Z" fill="#d6ccbc"/>
+        <path d="M162 814 C162 788 196 774 238 774 C280 774 314 788 314 814 C314 840 280 854 238 854 C196 854 162 840 162 814 Z" fill="#ebe5da"/>
+        <path d="M176 812 C180 796 206 788 238 788 C270 788 296 796 300 812" stroke="#cfc3b0" stroke-width="3" fill="none" opacity="0.7"/>
+      </g>
+
+      <!-- The client, face down: hair only, the back, the near arm along the side, a towel from the lower back down. -->
+      <g id="client">
+        <path d="M280 752 C296 748 314 746 332 746 L336 800 C318 804 302 806 286 808 Z" fill="#b98262"/>
+        <path d="M282 754 C298 750 314 748 330 748" stroke="#cf9a78" stroke-width="3" fill="none" opacity="0.6" stroke-linecap="round"/>
+        <g id="headC">
+          <ellipse cx="244" cy="798" rx="58" ry="50" fill="#3a2a20"/>
+          <ellipse cx="236" cy="786" rx="40" ry="30" fill="#45332a" opacity="0.7"/>
+          <g stroke="#5a4334" stroke-width="4.5" fill="none" stroke-linecap="round" opacity="0.9"><path d="M206 780 C222 762 254 756 282 768"/><path d="M200 802 C214 788 240 782 262 786"/></g>
+          <path d="M196 770 C206 760 222 754 236 754" stroke="#7a5238" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0.6"/>
+          <circle cx="206" cy="764" r="17" fill="#3a2a20"/>
+          <path d="M198 754 C204 760 214 770 222 774" stroke="#D4A373" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M194 758 C198 752 206 750 212 752" stroke="#5a4334" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.8"/>
+        </g>
+        <!-- The cradle's front lip, over the bottom of the hair. -->
+        <path d="M172 826 C204 846 272 848 306 826 C308 836 308 846 304 852 C270 874 202 872 170 850 C166 842 168 832 172 826 Z" fill="#ece6dc"/>
+        <path d="M176 832 C208 850 270 852 302 832" stroke="#cfc3b0" stroke-width="2.5" fill="none" opacity="0.8"/>
+        <g id="breath">
+          <path id="back" d="M322 752 C328 724 344 700 368 690 C392 682 420 680 444 682 C500 682 580 688 660 696 C700 699 730 700 790 700 L790 846 C730 846 700 846 660 848 C580 852 500 860 446 864 C420 870 392 870 370 860 C346 848 330 822 322 794 Z" fill="url(#backG)"/>
+          <g clip-path="url(#onBack)">
+            <ellipse cx="446" cy="726" rx="74" ry="30" fill="url(#blade)" filter="url(#blur6)"/>
+            <path d="M370 864 C392 874 420 874 446 868 C500 864 580 856 660 852 C700 850 730 850 790 850" stroke="#a87352" stroke-width="26" fill="none" opacity="0.6"/>
+            <ellipse id="poolLight" cx="610" cy="770" rx="300" ry="150" fill="url(#pool)" opacity="0.15"/>
+          </g>
+          <path d="M444 682 C500 682 580 688 660 696 C700 699 730 700 790 700" stroke="#e4b493" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.7"/>
+          <path d="M368 690 C392 682 420 680 444 682" stroke="#e4b493" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.6"/>
+          <path d="M330 772 C460 776 600 774 790 770" stroke="#a9755a" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0.3"/>
+          <g id="trail" clip-path="url(#onBack)"><g id="trailSegs" filter="url(#blur6)"></g></g>
+          <g id="glows"></g>
+          <g id="placed"></g>
+        </g>
+        <!-- The near arm, resting along the side; the hand slips under the towel's edge. -->
+        <path id="armC" fill="url(#armG)"/>
+        <path id="armCTop" stroke="#9c6a4f" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path id="armCLit" stroke="#cf9d7c" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0.45"/>
+        <path d="M566 884 C571 890 573 897 571 905" stroke="#956347" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.45"/>
+        <!-- The towel: a folded hem with a caramel stripe, draped over the near edge. -->
+        <path d="M764 905 L1400 905 L1400 990 L760 980 Q752 940 764 905 Z" fill="url(#drapeG)"/>
+        <path d="M762 962 L1400 968" stroke="#D4A373" stroke-width="6"/>
+        <g stroke="#d3cabb" stroke-width="3" fill="none" opacity="0.8"><path d="M850 910 Q846 946 852 982"/></g>
+        <path id="towel" d="M772 694 C826 678 916 672 1016 686 L1400 694 L1400 908 L768 908 C756 860 752 780 772 694 Z" fill="url(#towelG)"/>
+        <path d="M772 694 C756 780 756 860 768 908" stroke="#fbf8f2" stroke-width="16" fill="none"/>
+        <path d="M788 696 C774 780 774 860 784 906" stroke="#D4A373" stroke-width="5" fill="none"/>
+        <path d="M802 697 C788 780 788 860 798 906" stroke="#D4A373" stroke-width="2" fill="none" opacity="0.8"/>
+        <g stroke="#d9d0c2" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.8"><path d="M866 700 C892 760 894 830 880 902"/></g>
+      </g>
+
+      <g id="bowlFrontU"></g>
+      <g id="armL"></g>
+      <g id="armR"></g>
+      <g id="bowlFrontO"></g>
+      <g id="steam" filter="url(#blur6)"></g>
+      <g id="motes" fill="#ffe2b8"></g>
+    </g>
+   </g>
+   <rect id="vigR" width="1080" height="1350" fill="url(#vigR)"/>
+   <rect id="vigRect" width="1080" height="1350" fill="url(#vig)"/>
+  </g>
+</svg>
+<script>
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const T = 12, TAU = Math.PI * 2;
+const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
+const lerp = (a, b, e) => a + (b - a) * e;
+const sine = (x) => (1 - Math.cos(Math.PI * clamp(x))) / 2;
+const wrap = (u) => ((u % T) + T) % T;
+const rad = (d) => (d * Math.PI) / 180;
+const rot = (x, y, deg) => { const r = rad(deg), c = Math.cos(r), s = Math.sin(r); return { x: x * c - y * s, y: x * s + y * c }; };
+const add = (parent, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const set = (el, attrs) => { for (const k in attrs) el.setAttribute(k, attrs[k]); };
+const f2 = (v) => Math.round(v * 100) / 100;
+const f5 = (v) => Math.round(v * 1e5) / 1e5; // scales need finer steps than positions
+/** Ease with a sine ramp in and out and a steady middle: keeps the peak speed low on long moves. */
+function cruise(x, ramp) {
+  x = clamp(x);
+  const r = ramp, v = 1 / (1 - r); // steady speed so that the whole move covers 1
+  if (x < r) return v * (x / 2 - (r / TAU) * Math.sin((Math.PI * x) / r));
+  if (x > 1 - r) return 1 - cruise(1 - x, ramp);
+  return v * (r / 2 + (x - r));
+}
+
+// The therapist: fair skin, short dark-brown hair (like the studio's own photo).
+const SKIN_T = "#e3b391", SKIN_T_DARK = "#c58d6b", SKIN_T_LINE = "#a8734f", SKIN_T_LIT = "#f2cfae";
+const SLEEVE = "#e9e0d0", SLEEVE_EDGE = "#cfc3b0", CUFF = "#d9cfbf", SLEEVE_FOLD = "#c4b59d";
+
+// ---- Stones on the back (world coordinates), two on each side of the spine.
+const S = [
+  { x: 690, y: 794, a: -2, rx: 35, ry: 19 }, // 0 lower near: re-warmed with 1
+  { x: 686, y: 745, a: -5, rx: 33, ry: 18 }, // 1 lower far
+  { x: 600, y: 793, a: -3, rx: 34, ry: 19 }, // 2 upper near: stays all loop
+  { x: 596, y: 743, a: -7, rx: 32, ry: 18 }, // 3 upper far: stays all loop
+];
+/** A held stone sits under the flat fingers, 46 px past the palm centre; a second one tucks in behind it. */
+const HOLD = { x: 0, y: 46 }, HOLD_BACK = { x: 9, y: 33 };
+const palmFor = (s, r) => { const o = rot(HOLD.x, HOLD.y, r); return { x: s.x - o.x, y: s.y - o.y }; };
+const RR = 12; // the right hand's angle while it lays or lifts a stone
+const P = S.map((s) => palmFor(s, RR));
+const B_DN = { x: 846, y: 600 }, B_UP = { x: 846, y: 548 }, REST_R = { x: 796, y: 708 }, R_REST = 28;
+const SHOULDER_L = { x: 458, y: 516 }, SHOULDER_R = { x: 682, y: 516 };
+
+/** The right hand: [time, x, y, angle, lift of the arc to the next key]; the first and last keys are equal.
+ *  One calm errand a loop: it rests on the towel, lifts the lower pair off the back, re-warms it in the
+ *  copper bowl and lays it back. */
+const K = (t, p, r, lift = 0) => [t, p.x, p.y, r, lift];
+const TRACK_R = [
+  K(0.0, B_DN, -4), K(0.5, B_UP, -4, 14),
+  K(2.95, P[0], RR), K(3.1, P[0], RR), K(3.6, P[1], RR), K(3.75, P[1], RR, 20),
+  K(4.9, REST_R, R_REST), K(7.0, REST_R, R_REST, 20),
+  K(8.15, P[1], RR), K(8.3, P[1], RR), K(8.8, P[0], RR), K(8.95, P[0], RR, 14),
+  K(11.35, B_UP, -4), K(11.85, B_DN, -4), K(12.0, B_DN, -4),
+];
+const LONG = 1.6; // moves longer than this cruise instead of a plain sine
+function track(keys, u) {
+  let i = 0;
+  while (i < keys.length - 2 && u >= keys[i + 1][0]) i++;
+  const [t0, x0, y0, r0, l0] = keys[i], [t1, x1, y1, r1] = keys[i + 1];
+  const f = clamp((u - t0) / (t1 - t0)), e = t1 - t0 > LONG ? cruise(f, 0.3) : sine(f);
+  return { x: lerp(x0, x1, e), y: lerp(y0, y1, e) - l0 * Math.sin(Math.PI * e), r: lerp(r0, r1, e) };
+}
+/** The left hand glides the warm stone: it rests on the far shoulder blade (kneading in small circles),
+ *  then glides twice round a long oval over the shoulder blade and comes back to rest. */
+const OVAL = { x: 434, y: 772, rx: 66, ry: 32 }, TH_REST = 3.5, GLIDE_A = 3.2, GLIDE_B = 9.2;
+// Arc length round the oval, so the stone glides at an even speed (no surge where the oval is flat).
+const ELL = (() => {
+  const n = 720, cum = [0];
+  for (let i = 1; i <= n; i++) {
+    const t0 = (TAU * (i - 1)) / n, t1 = (TAU * i) / n;
+    cum.push(cum[i - 1] + Math.hypot(OVAL.rx * (Math.cos(t1) - Math.cos(t0)), OVAL.ry * (Math.sin(t1) - Math.sin(t0))));
+  }
+  return { n, cum, total: cum[n] };
+})();
+function arcTheta(s) {
+  const laps = Math.floor(s / ELL.total), r = s - laps * ELL.total;
+  let lo = 0, hi = ELL.n;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ELL.cum[m] <= r) lo = m; else hi = m; }
+  const f = (r - ELL.cum[lo]) / (ELL.cum[lo + 1] - ELL.cum[lo] || 1);
+  return TAU * laps + (TAU * (lo + f)) / ELL.n;
+}
+const S_REST = (() => { const i = (TH_REST / TAU) * ELL.n, j = Math.floor(i); return ELL.cum[j] + (i - j) * (ELL.cum[j + 1] - ELL.cum[j]); })();
+function glideStone(u) {
+  const g = cruise((u - GLIDE_A) / (GLIDE_B - GLIDE_A), 0.22);
+  const th = g <= 0 || g >= 1 ? TH_REST : arcTheta(S_REST + 2 * ELL.total * g);
+  const s = { x: OVAL.x + OVAL.rx * Math.cos(th), y: OVAL.y + OVAL.ry * Math.sin(th), th };
+  const knead = u < 6 ? 1 - clamp((u - 2.9) / 0.3) : clamp((u - GLIDE_B) / 0.3);
+  s.x += 4 * Math.cos((TAU * u) / 3) * knead; s.y += 2.5 * Math.sin((TAU * u) / 3) * knead;
+  return s;
+}
+/** The flat left hand lies over the stone, fingers to the client's head, the palm centred on the stone. */
+const GLIDE_HOLD = { x: -4, y: 44 };
+function leftHand(u) {
+  const stone = glideStone(u);
+  const r = 62 + 10 * Math.sin(stone.th - 0.6);
+  const o = rot(GLIDE_HOLD.x, GLIDE_HOLD.y, r);
+  return { x: stone.x - o.x, y: stone.y - o.y, r, stone };
+}
+/** Stone state: on the back, or in the right hand (slot 1 front, 0 tucked behind). */
+function stoneState(k, u) {
+  const sh = (a, b) => sine((u - a) / (b - a));
+  if (k >= 2) return { m: "back" };
+  if (k === 0) return u >= 2.95 && u < 8.95 ? { m: "back" } : { m: "hand", slot: 1 };
+  if (u >= 3.6 && u < 8.3) return { m: "back" };
+  if (u >= 2.95 && u < 3.6) return { m: "hand", slot: sh(3.1, 3.6) };
+  if (u >= 8.3 && u < 8.95) return { m: "hand", slot: 1 - sh(8.3, 8.8) };
+  return { m: "hand", slot: 0 };
+}
+/** When each stone lands on the back and leaves it (its warm glow on the skin follows). */
+const ON = [[2.95, 8.95], [3.6, 8.3], null, null];
+
+// ---- Static build.
+function makeStone(parent, rx, ry, rim) {
+  const g = add(parent, "g", {});
+  add(g, "ellipse", { rx, ry, fill: "#2b2b2e" });
+  add(g, "path", { d: `M${-rx} 0 A${rx} ${ry} 0 0 0 ${rx} 0 A${rx} ${ry * 0.55} 0 0 1 ${-rx} 0 Z`, fill: "#1f1e21" });
+  add(g, "ellipse", { cx: -rx * 0.22, cy: -ry * 0.34, rx: rx * 0.58, ry: ry * 0.36, fill: "#46454b" });
+  add(g, "ellipse", { cx: -rx * 0.36, cy: -ry * 0.46, rx: rx * 0.2, ry: ry * 0.14, fill: "#8e8c92", opacity: 0.7 });
+  add(g, "path", { d: `M${rx * 0.2} ${ry * 0.92} A${rx} ${ry} 0 0 0 ${rx * 0.92} ${ry * 0.3}`, stroke: "#9a6a4a", "stroke-width": 2.2, fill: "none", "stroke-linecap": "round", opacity: 0.8 });
+  if (rim) g.rim = add(g, "path", { d: `M${-rx * 0.95} ${ry * 0.3} A${rx} ${ry} 0 0 1 ${-rx * 0.2} ${-ry * 0.98}`, stroke: "#ffd9a8", "stroke-width": 3, fill: "none", "stroke-linecap": "round" });
+  return g;
+}
+// The back of a flat hand, palm down: wrist at (0,-40), fingers together towards +y, thumb on +x.
+const PALM_D = "M-15 -40 C-19 -26 -24 -10 -23 6 C-23 18 -22 30 -22 38 C-22 46 -14 50 -11 42 C-11 52 -1 58 0 49 C1 58 11 61 11 50 C12 58 21 57 21 46 C21 32 22 18 21 6 C21 -8 19 -26 15 -40 Z";
+const THUMB_D = "M12 -34 C23 -28 31 -16 32 -2 C33 7 30 13 25 12 C21 11 20 4 19 -3 C17 -13 13 -20 8 -24 Z";
+function makeHand(parent, thumb, outline) {
+  const g = add(parent, "g", {});
+  const h = add(g, "g", { transform: `scale(${thumb} 1)` });
+  if (outline) {
+    for (const d of [THUMB_D, PALM_D]) add(h, "path", { d, fill: SKIN_T_LINE, stroke: SKIN_T_LINE, "stroke-width": 4, "stroke-linejoin": "round" });
+    return g;
+  }
+  add(h, "path", { d: THUMB_D, fill: SKIN_T_DARK });
+  add(h, "path", { d: "M14 -30 C22 -24 28 -14 29 -2", stroke: SKIN_T, "stroke-width": 4, fill: "none", "stroke-linecap": "round" });
+  add(h, "path", { d: PALM_D, fill: SKIN_T });
+  add(h, "path", { d: "M19 -36 C18 -30 18 -24 17 -20", stroke: SKIN_T_LINE, "stroke-width": 2, fill: "none", "stroke-linecap": "round", opacity: 0.6 });
+  add(h, "path", { d: "M-11 42 L-11 18 M0 49 L0 20 M11 50 L11 18", stroke: SKIN_T_LINE, "stroke-width": 2, opacity: 0.5, "stroke-linecap": "round", fill: "none" });
+  add(h, "path", { d: "M-17 4 Q0 -2 18 4", stroke: SKIN_T_LIT, "stroke-width": 3, fill: "none", opacity: 0.6, "stroke-linecap": "round" });
+  add(h, "ellipse", { cx: -3, cy: -16, rx: 9, ry: 14, fill: SKIN_T_LIT, opacity: 0.45 });
+  return g;
+}
+const ARM = {};
+function buildArm(side) {
+  const root = $(side === "L" ? "armL" : "armR");
+  const thumb = side === "L" ? 1 : -1;
+  const o = { root };
+  o.upperEdge = add(root, "path", { stroke: SLEEVE_EDGE, "stroke-width": 53, "stroke-linecap": "round", fill: "none" });
+  o.upper = add(root, "path", { stroke: SLEEVE, "stroke-width": 48, "stroke-linecap": "round", fill: "none" });
+  o.stones = add(root, "g", {});
+  // Outline layer (a 2 px contour round forearm, wrist and hand), then the fills on top.
+  o.foreO = add(root, "path", { fill: SKIN_T_LINE, stroke: SKIN_T_LINE, "stroke-width": 4, "stroke-linejoin": "round" });
+  o.wristO = add(root, "circle", { r: 17.5, fill: SKIN_T_LINE });
+  o.handO = makeHand(root, thumb, true);
+  o.fore = add(root, "path", { fill: SKIN_T });
+  o.foreLit = add(root, "path", { stroke: SKIN_T_LIT, "stroke-width": 3, fill: "none", "stroke-linecap": "round", opacity: 0.55 });
+  o.wrist = add(root, "circle", { r: 15.5, fill: SKIN_T });
+  o.hand = makeHand(root, thumb, false);
+  o.cuff = add(root, "path", { fill: CUFF, stroke: SLEEVE_EDGE, "stroke-width": 2 });
+  o.cuffLine = add(root, "path", { stroke: SLEEVE_FOLD, "stroke-width": 3, fill: "none", "stroke-linecap": "round" });
+  ARM[side] = o;
+}
+const BACK = [], HELD = [], GLOWS = [];
+let GLIDE_STONE;
+(() => {
+  // Candles on the shelf: x, width, height.
+  const C = [[266, 46, 84], [328, 56, 100], [392, 44, 62]];
+  const cg = $("candles");
+  C.forEach(([x, w, h], i) => {
+    const top = 548 - h;
+    add(cg, "circle", { id: "halo" + i, cx: x, cy: top - 22, r: 120 + h * 0.3, fill: "url(#halo)" });
+    add(cg, "rect", { x: x - w / 2, y: top, width: w, height: h, rx: 6, fill: "url(#candleG)" });
+    add(cg, "ellipse", { cx: x, cy: top + 2, rx: w / 2 - 1, ry: 5, fill: "#f9f2e4" });
+    add(cg, "ellipse", { cx: x, cy: top + 3, rx: w / 2 - 7, ry: 3, fill: "#e8dcc6" });
+    add(cg, "rect", { x: x - 1.5, y: top - 9, width: 3, height: 11, rx: 1, fill: "#3a2c24" });
+    const f = add(cg, "g", { id: "flame" + i });
+    add(f, "path", { d: "M0 -36 C9 -22 12 -9 0 0 C-12 -9 -9 -22 0 -36 Z", fill: "#ffc77a" });
+    add(f, "path", { d: "M0 -24 C5 -15 7 -6 0 0 C-7 -6 -5 -15 0 -24 Z", fill: "#fff3dc" });
+    f.dataset.x = x; f.dataset.y = top - 6;
+  });
+  // The chili plant: stems, narrow leaves and upright red pods.
+  const lv = $("chiliLeaves");
+  add(lv, "path", { d: "M178 486 C176 460 170 440 160 418 M178 470 C188 450 200 434 212 420 M177 460 C178 440 180 420 182 398 M176 478 C164 470 152 462 140 456", stroke: "#2f6b3e", "stroke-width": 4, fill: "none", "stroke-linecap": "round" });
+  const LEAVES = [[160, 420, -28, 1.0, 0], [212, 422, 32, 1.0, 1], [182, 400, 4, 1.05, 2], [140, 458, -70, 0.9, 1], [204, 448, 64, 0.85, 0], [170, 446, -40, 0.85, 2], [190, 432, 22, 0.8, 0], [150, 440, -52, 0.8, 2], [222, 438, 52, 0.75, 1], [176, 470, -16, 0.7, 1]];
+  const LC = ["#5f9149", "#4b7d3f", "#3c6a37"];
+  LEAVES.forEach(([x, y, r, sc, c]) => add(lv, "use", { href: "#cleaf", transform: `translate(${x} ${y}) rotate(${r}) scale(${sc})`, fill: LC[c] }));
+  const pd = $("chiliPods");
+  [[166, 434, -18, 1.2], [198, 430, 16, 1.25], [150, 456, -40, 1.05], [214, 450, 36, 1.1], [182, 414, 2, 1.1], [136, 474, -60, 0.9]].forEach(([x, y, r, sc]) => add(pd, "use", { href: "#pod", transform: `translate(${x} ${y}) rotate(${r}) scale(${sc})` }));
+  // The hanging plant's vines.
+  const vn = $("vines");
+  [[164, 190, 3, 18], [200, 196, 4, 2], [236, 190, 3, -16]].forEach(([x, y, n, lean]) => {
+    for (let j = 0; j < n; j++) {
+      const yy = y + 10 + j * 34, xx = x + Math.sin(j * 1.7 + x) * 10 + lean * j * 0.3;
+      add(vn, "path", { d: `M${x} ${y} Q${xx - 6} ${yy - 10} ${xx} ${yy}`, stroke: "#35552f", "stroke-width": 3, fill: "none" });
+      add(vn, "use", { href: "#leaf", transform: `translate(${xx} ${yy}) rotate(${(j % 2 ? 28 : -28) + lean}) scale(${0.95 - j * 0.08})`, fill: j % 2 ? "#4a7a3e" : "#3c6536" });
+    }
+  });
+  // The client's near arm: one smooth C-curve, a tapered outline from the shoulder to the hidden hand.
+  const A0 = [392, 856], A1 = [470, 890], A2 = [640, 892], A3 = [778, 876];
+  const bez = (t) => { const m = 1 - t; return [0, 1].map((k) => m * m * m * A0[k] + 3 * m * m * t * A1[k] + 3 * m * t * t * A2[k] + t * t * t * A3[k]); };
+  const top = [], bot = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40, p = bez(t), q = bez(Math.min(1, t + 0.01)), q0 = bez(Math.max(0, t - 0.01));
+    const dx = q[0] - q0[0], dy = q[1] - q0[1], l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
+    const w = (42 - 8 * sine((t - 0.35) / 0.4)) / 2;
+    top.push([p[0] - nx * w, p[1] - ny * w]); bot.push([p[0] + nx * w, p[1] + ny * w]);
+  }
+  const pts = (a) => a.map(([x, y]) => `${f2(x)} ${f2(y)}`).join(" L");
+  $("armC").setAttribute("d", `M${pts(top)} L${pts(bot.slice().reverse())} Z`);
+  $("armCTop").setAttribute("d", `M${pts(top.slice(4, 30))}`);
+  $("armCLit").setAttribute("d", `M${pts(top.slice(5, 34).map(([x, y]) => [x, y + 4.5]))}`);
+  // Placed stones (each with a warm glow on the skin) and the stones in the hands.
+  S.forEach((s, k) => {
+    GLOWS[k] = add($("glows"), "ellipse", { cx: s.x, cy: s.y, rx: s.rx * 1.7, ry: s.ry * 1.9, fill: "url(#heat)", opacity: 0 });
+    const b = makeStone($("placed"), s.rx, s.ry); set(b, { transform: `translate(${s.x} ${s.y}) rotate(${s.a})` }); BACK[k] = b;
+  });
+  buildArm("L"); buildArm("R");
+  GLIDE_STONE = makeStone(ARM.L.stones, 36, 20, true);
+  // In the right hand the tucked-behind stone is drawn first (lower far before lower near).
+  for (const k of [1, 0]) HELD[k] = makeStone(ARM.R.stones, S[k].rx, S[k].ry);
+  // The warm trail the glide stone leaves on the skin: short blurred segments that fade with age.
+  for (let i = 0; i < 14; i++) add($("trailSegs"), "path", { stroke: "#ffd6b0", "stroke-width": 18, fill: "none", "stroke-linecap": "round" });
+  // The bowl's front half: drawn under the arm, and again over it while the hand is in the bowl.
+  for (const id of ["bowlFrontU", "bowlFrontO"]) {
+    const g = $(id);
+    add(g, "path", { d: "M776 604 C778 640 810 658 846 658 C882 658 914 640 916 604 A70 19 0 0 1 776 604 Z", fill: "url(#copper)" });
+    add(g, "path", { d: "M776 604 A70 19 0 0 0 916 604", stroke: "#e0a070", "stroke-width": 5, fill: "none" });
+    add(g, "path", { d: "M800 636 Q846 650 892 636", stroke: "#f0b47c", "stroke-width": 3, fill: "none", opacity: 0.35, "stroke-linecap": "round" });
+  }
+  // Steam wisps and warm motes.
+  for (let i = 0; i < 3; i++) add($("steam"), "path", { fill: "url(#steamG)" });
+  for (let i = 0; i < 22; i++) { const m = add($("motes"), "circle", { r: 1.3 + (i % 3) * 0.7 }); m.dataset.x = 160 + ((i * 263) % 800); m.dataset.y = 380 + ((i * 131) % 300); }
+})();
+
+/** One arm from shoulder Sh to palm p (angle p.r). The elbow bends to the side `pref` favours; the
+ *  bend fades to a straight arm where the sides swap, so it never jumps. Close reaches bend more. */
+function drawArm(o, Sh, p, pref) {
+  const w = rot(0, -40, p.r), W = { x: p.x + w.x, y: p.y + w.y };
+  const dx = W.x - Sh.x, dy = W.y - Sh.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+  const px = -uy, py = ux;
+  const bend = clamp(100 - 0.32 * d, 12, 75) * Math.tanh((px * pref[0] + py * pref[1]) / 0.25);
+  const E = { x: Sh.x + dx * 0.48 + px * bend, y: Sh.y + dy * 0.48 + py * bend };
+  set(o.upperEdge, { d: `M${f2(Sh.x)} ${f2(Sh.y)} L${f2(E.x)} ${f2(E.y)}` });
+  set(o.upper, { d: `M${f2(Sh.x)} ${f2(Sh.y)} L${f2(E.x)} ${f2(E.y)}` });
+  const fx = W.x - E.x, fy = W.y - E.y, fl = Math.hypot(fx, fy), tx = fx / fl, ty = fy / fl, nx = -ty, ny = tx;
+  const fore = `M${f2(E.x + nx * 20)} ${f2(E.y + ny * 20)} L${f2(W.x + nx * 15)} ${f2(W.y + ny * 15)} L${f2(W.x - nx * 15)} ${f2(W.y - ny * 15)} L${f2(E.x - nx * 20)} ${f2(E.y - ny * 20)} Z`;
+  set(o.foreO, { d: fore }); set(o.fore, { d: fore });
+  // The lit edge of the forearm faces the candles (left).
+  const sgn = nx < 0 ? 1 : -1;
+  set(o.foreLit, { d: `M${f2(E.x + tx * 30 + sgn * nx * 15)} ${f2(E.y + ty * 30 + sgn * ny * 15)} L${f2(W.x - tx * 8 + sgn * nx * 11)} ${f2(W.y - ty * 8 + sgn * ny * 11)}` });
+  set(o.wristO, { cx: f2(W.x), cy: f2(W.y) }); set(o.wrist, { cx: f2(W.x), cy: f2(W.y) });
+  // The rolled cuff: a short band just below the elbow, with a fold line.
+  const a0 = 2, a1 = 26, hw = 27;
+  const q = (s, n) => `${f2(E.x + tx * s + nx * n)} ${f2(E.y + ty * s + ny * n)}`;
+  set(o.cuff, { d: `M${q(a0, hw - 4)} Q${q(a0 - 4, hw)} ${q(a0, hw)} L${q(a1, hw - 2)} Q${q(a1 + 3, 0)} ${q(a1, -hw + 2)} L${q(a0, -hw)} Q${q(a0 - 4, -hw)} ${q(a0, -hw + 4)} Z` });
+  set(o.cuffLine, { d: `M${q(14, hw - 3)} L${q(14, -hw + 3)}` });
+  const tr = `translate(${f2(p.x)} ${f2(p.y)}) rotate(${f2(p.r)})`;
+  set(o.hand, { transform: tr }); set(o.handO, { transform: tr });
+}
+
+function render(t) {
+  const u = wrap(wrap(t) + START);
+  const a = (u / T) * TAU;
+
+  // Hands.
+  const hR = track(TRACK_R, u), hL = leftHand(u);
+  // The therapist leans a little towards the working hands, and breathes (two slow breaths a loop).
+  const lean = clamp((hR.x - REST_R.x) * 0.04 + (hL.x - 432) * 0.03, -9, 9);
+  const breathe = Math.sin(2 * a);
+  $("therapist").setAttribute("transform", `translate(${f2(lean)} ${f2(1.5 * breathe)})`);
+  $("head").setAttribute("transform", `translate(${f2(lean * 0.3)} 0) rotate(${f2(1.2 * Math.sin(2 * a + 0.8))} 570 505)`);
+  drawArm(ARM.L, { x: SHOULDER_L.x + lean, y: SHOULDER_L.y + 1.5 * breathe }, hL, [0.9, 0.2]);
+  drawArm(ARM.R, { x: SHOULDER_R.x + lean, y: SHOULDER_R.y + 1.5 * breathe }, hR, [0.25, 1]);
+  // The client breathes slowly (two breaths a loop).
+  const br = (Math.sin(2 * a + 1) + 1) / 2;
+  $("breath").setAttribute("transform", `translate(0 ${f2(-868 * 0.01 * br)}) scale(1 ${f5(1 + 0.01 * br)})`);
+
+  // Stones.
+  S.forEach((s, k) => {
+    const st = stoneState(k, u);
+    BACK[k].setAttribute("opacity", st.m === "back" ? 1 : 0);
+    if (HELD[k]) {
+      if (st.m === "hand") {
+        const o = rot(lerp(HOLD_BACK.x, HOLD.x, st.slot), lerp(HOLD_BACK.y, HOLD.y, st.slot), hR.r);
+        HELD[k].setAttribute("transform", `translate(${f2(hR.x + o.x)} ${f2(hR.y + o.y)}) rotate(${s.a})`);
+        HELD[k].setAttribute("opacity", 1);
+      } else HELD[k].setAttribute("opacity", 0);
+    }
+    let g = 1;
+    if (ON[k]) {
+      const [on, off] = ON[k];
+      g = u >= on && u < off ? sine((u - on) / 1.0) : 1 - clamp(wrap(u - off) / 0.6);
+    }
+    GLOWS[k].setAttribute("opacity", f2(0.55 * g));
+  });
+  // The glide stone, its leading-edge glint and the warm trail behind it.
+  const gs = hL.stone, ahead = glideStone(wrap(u + 0.06));
+  const vx = ahead.x - gs.x, vy = ahead.y - gs.y, speed = Math.hypot(vx, vy) / 0.06;
+  const moving = clamp((speed - 15) / 60);
+  GLIDE_STONE.setAttribute("transform", `translate(${f2(gs.x)} ${f2(gs.y)}) rotate(${f2(hL.r - 50)})`);
+  GLIDE_STONE.rim.setAttribute("opacity", f2(0.35 + 0.6 * moving));
+  const segs = $("trailSegs").children;
+  let prev = gs;
+  for (let i = 0; i < segs.length; i++) {
+    const p = glideStone(wrap(u - (i + 1) * 0.08));
+    segs[i].setAttribute("d", `M${f2(prev.x)} ${f2(prev.y + 3)} L${f2(p.x)} ${f2(p.y + 3)}`);
+    segs[i].setAttribute("opacity", f2(0.5 * (1 - i / segs.length)));
+    prev = p;
+  }
+  // While the hand is in the bowl (from above the rim, down into the water and back up), the bowl's front
+  // half covers its fingers; it switches only while the held stones are clear above the rim.
+  $("bowlFrontO").setAttribute("opacity", u >= 11.35 || u < 0.5 ? 1 : 0);
+
+  // Candles flicker, halos breathe (gently: large areas of light stay calm).
+  for (let i = 0; i < 3; i++) {
+    const f = $("flame" + i), fx = Number(f.dataset.x), fy = Number(f.dataset.y);
+    const s = 1 + 0.07 * Math.sin(9 * a + i * 2.1) + 0.04 * Math.sin(17 * a + i * 1.3);
+    const sway = 2 * Math.sin(7 * a + i * 1.7) + 0.8 * Math.sin(13 * a + i);
+    f.setAttribute("transform", `translate(${fx} ${fy}) rotate(${f2(sway)}) scale(${f5(1 / Math.sqrt(s))} ${f5(s)})`);
+    $("halo" + i).setAttribute("opacity", f2(0.78 + 0.07 * Math.sin(9 * a + i * 2.1) + 0.03 * Math.sin(4 * a + i)));
+  }
+  const ss = 1 + 0.06 * Math.sin(11 * a + 0.4);
+  $("sFlame").setAttribute("transform", `translate(885 260) rotate(${f2(2 * Math.sin(8 * a))}) scale(${f5(1 / Math.sqrt(ss))} ${f5(ss)})`);
+  $("sHalo").setAttribute("opacity", f2(0.75 + 0.05 * Math.sin(11 * a + 0.4)));
+  const ls = 1 + 0.06 * Math.sin(9 * a + 2.2);
+  $("lFlame").setAttribute("transform", `translate(200 942) rotate(${f2(2 * Math.sin(7 * a + 1))}) scale(${f5(1 / Math.sqrt(ls))} ${f5(ls)})`);
+  $("lHalo").setAttribute("opacity", f2(0.25 + 0.05 * Math.sin(9 * a + 2.2)));
+  $("floorPool").setAttribute("opacity", f2(0.16 + 0.03 * Math.sin(9 * a + 2.2)));
+  $("wallGlow").setAttribute("opacity", f2(0.9 + 0.03 * Math.sin(9 * a) + 0.04 * Math.sin(2 * a)));
+  $("poolLight").setAttribute("opacity", f2(0.15 + 0.03 * Math.sin(2 * a + 0.5)));
+
+  // Steam: three soft S-curved wisps rise from the bowl, one every 4/3 s (period 4 s, three per loop).
+  const wisps = $("steam").children;
+  for (let i = 0; i < wisps.length; i++) {
+    const p = (((u / 4 + i / 3) % 1) + 1) % 1, x0 = 808 + i * 16, y0 = 598 - p * 36, h = 90 + 30 * p;
+    const sw = 27, ph = TAU * p + i * 2.1, L = [], R = [];
+    for (let j = 0; j <= 14; j++) {
+      const s = j / 14, y = y0 - h * s, x = x0 + sw * Math.sin(ph + 1.7 * Math.PI * s) * (0.3 + 0.7 * s) - 12 * s;
+      const w = (22 - 11 * s) / 2;
+      L.push(`${f2(x - w)} ${f2(y)}`); R.push(`${f2(x + w)} ${f2(y)}`);
+    }
+    wisps[i].setAttribute("d", `M${L.join(" L")} L${R.reverse().join(" L")} Z`);
+    wisps[i].setAttribute("opacity", f2(0.3 * Math.pow(Math.sin(Math.PI * p), 1.3)));
+  }
+  $("hang").setAttribute("transform", `translate(34 0) rotate(${f2(0.8 * Math.sin(a))} 196 -40)`);
+
+  // Camera: a slow, periodic drift (zoom 1.05-1.08) with the wall on a slower parallax layer.
+  const zoom = 1.065 + 0.015 * Math.sin(a - 0.6);
+  const cx = 548 + 10 * Math.sin(a), cy = 690 + 5 * Math.cos(a);
+  $("cam").setAttribute("transform", `translate(${f2(540 - cx * zoom)} ${f2(675 - cy * zoom)}) scale(${zoom.toFixed(5)})`);
+  $("far").setAttribute("transform", `translate(${f2((cx - 548) * 0.35)} ${f2((cy - 690) * 0.2)})`);
+  const motes = $("motes").children;
+  for (let i = 0; i < motes.length; i++) {
+    const m = motes[i], ph = i * 2.399;
+    m.setAttribute("cx", f2(Number(m.dataset.x) + Math.sin(a + ph) * 18));
+    m.setAttribute("cy", f2(Number(m.dataset.y) + Math.cos(a * (i % 2 ? 1 : 2) + ph) * 24));
+    m.setAttribute("opacity", f2(0.08 + 0.2 * (Math.sin(a * 2 + ph) + 1) / 2));
+  }
+  // Re-append the full-frame vignette (it is already the last child, so the DOM does not change): this
+  // repaints the whole frame on every render, so the first capture rasterises exactly like later ones
+  // and render(12) matches render(0) pixel for pixel even on a fresh page.
+  const vr = $("vigRect"); vr.parentNode.appendChild(vr);
+}
+// Frame 0 is the hero still: four stones along the spine, the warm stone mid-glide, the right hand resting.
+const START = 6.2;
+window.render = render;
+render(0);
+</script>
+</body>
+</html>

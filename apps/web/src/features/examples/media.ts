@@ -10,6 +10,7 @@ import exCare from "@/assets/examples/ex-care.jpg";
 import exClipBuchanFleece from "@/assets/examples/ex-clip-buchan-fleece.jpg";
 import exClipBuchanPuffer from "@/assets/examples/ex-clip-buchan-puffer.jpg";
 import exClipBuchanRain from "@/assets/examples/ex-clip-buchan-rain.jpg";
+import exClipChiliMassage from "@/assets/examples/ex-clip-chili-massage.jpg";
 import exComedian from "@/assets/examples/ex-comedian.jpg";
 import exCouncillor from "@/assets/examples/ex-councillor.jpg";
 import exDentist from "@/assets/examples/ex-dentist.jpg";
@@ -280,6 +281,9 @@ export const exampleMedia = {
   "sample:ex-clip-buchan-fleece": exClipBuchanFleece,
   "sample:ex-clip-buchan-puffer": exClipBuchanPuffer,
   "sample:ex-clip-buchan-rain": exClipBuchanRain,
+  // The first frame of the drawn header clip on Chili Massage's preview (/media/motion/chili-massage.mp4): a Linkyo
+  // original illustration, his page only (not in the motion library).
+  "sample:ex-clip-chili-massage": exClipChiliMassage,
   "sample:ex-comedian": exComedian,
   "sample:ex-councillor": exCouncillor,
   "sample:ex-dentist": exDentist,

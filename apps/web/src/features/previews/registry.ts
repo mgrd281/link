@@ -189,9 +189,11 @@ const HAND_MADE: Record<string, Preview> = {
   chilimassage: {
     name: { de: "Chili Massage", en: "Chili Massage", ar: "Chili Massage" },
     username: "chilimassage",
-    // The canvas desktop layout (ADR 0093), as on Elijah's page: from layout.work his words and the booking beside the
-    // photo, his studio's pictures in a grid. On the registry entry only, like Elijah's.
-    theme: { ...CHILI_THEME, desktop: "canvas" },
+    // Laufbahn like Sevag's page (./chili.ts). No `desktop: "canvas"` any more: Laufbahn draws its own wide canvas
+    // (twelve columns, the signposts beside the content) and ignores the canvas desktop layout.
+    theme: CHILI_THEME,
+    // A studio, not an application: his pages' profile says `documents: false` (./chili.ts), so no generated
+    // Lebenslauf or Anschreiben here, under its address, or on his own page once he claims it.
     pages: { de: chiliDe, en: chiliEn, ar: chiliAr },
   },
   // An application page from the letter Sevag gave the team; a placeholder warehouse picture until he sends his own.
