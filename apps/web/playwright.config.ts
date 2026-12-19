@@ -1,6 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.PORT ?? 3100);
+/**
+ * The production-shape run (programme phase G.7): `E2E_PRODUCTION_SHAPE=1` serves the build in `.next-production`
+ * (scripts/build-production-shape.mjs) the way production runs it, and adds the `production-shape` project; every
+ * other run serves `.next` and leaves e2e/production-shape.spec.ts out.
+ */
+const PRODUCTION_SHAPE = process.env.E2E_PRODUCTION_SHAPE === "1";
 
 /**
  * E2E + accessibility + visual review. Runs against the production build (`next start`).
@@ -19,9 +25,12 @@ export default defineConfig({
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: /review\.spec/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: /(review|production-shape)\.spec/ },
+    // The mobile project runs the specs whose name ends in one of these (`*-app.spec.ts` for a new spec that needs a
+    // phone); the rest run once, in desktop, with the viewport each test sets.
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /(a11y|app|admin|templates|stars|search|try-phone|referral-signup)\.spec/ },
     { name: "review", testMatch: /review\.spec/, use: { ...devices["Desktop Chrome"] } },
+    ...(PRODUCTION_SHAPE ? [{ name: "production-shape", testMatch: /production-shape\.spec/, use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }] : []),
   ],
   webServer: [
     {
@@ -32,7 +41,11 @@ export default defineConfig({
       timeout: 120_000,
       // Cookie-free analytics is on in tests (lib/flags.ts); production leaves it unset, so it is off.
       // A run that checks the off state sets LINKYO_ANALYTICS=off itself.
-      env: { LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on" },
+      // The production-shape run serves its own build with production's environment: analytics on (as production has
+      // had since 2026-11-25, ADR 0081) and VERCEL_ENV=production.
+      env: PRODUCTION_SHAPE
+        ? { LINKYO_ANALYTICS: "on", NEXT_DIST_DIR: ".next-production", VERCEL_ENV: "production" }
+        : { LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on" },
     },
     // Real-mode runs (E2E_MOCKS=1) also start the local mock APIs (e2e/mocks/server.mjs).
     ...(process.env.E2E_MOCKS === "1"

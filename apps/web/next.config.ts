@@ -80,6 +80,9 @@ function storagePattern(): { pattern: RemotePattern; local: boolean } | null {
 const storage = storagePattern();
 
 const config: NextConfig = {
+  // The production-shape build (scripts/build-production-shape.mjs, e2e/production-shape.spec.ts) writes to its own
+  // folder so the e2e build in `.next` stays as it is; every other build leaves NEXT_DIST_DIR unset.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ["@linkyo/ui", "@linkyo/tokens", "@linkyo/blocks"],

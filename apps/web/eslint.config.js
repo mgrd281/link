@@ -13,5 +13,5 @@ export default [
       ],
     },
   },
-  { ignores: ["public/**", ".next/**"] },
+  { ignores: ["public/**", ".next/**", ".next-production/**"] },
 ];
