@@ -17,7 +17,9 @@ reports unknown classes.
   so these classes do not even exist; the lint rule and Stylelint reject them too (`shadow-none` and
   `box-shadow: none` stay allowed). A surface stands apart in one of three ways:
   - a hairline border: `border border-line` (cards, chips, menus, popovers, dialogs, sheets);
-  - a stronger border: `border-line-strong` / `border-line-input` (fields, secondary buttons);
+  - a stronger border: `border-line-strong` / `border-line-input` (fields, secondary buttons). A field's frame at
+    rest is `border-line-input` (3:1, WCAG 1.4.11, ADR 0007; `line-strong` measures about 1.5:1), filled fields too
+    (TextField `variant="filled"`, the claim form); `e2e/field-contrast-app.spec.ts` measures it in light and dark;
   - a step in the fill: a `bg-surface` tile on a `bg-canvas-muted` panel. A chosen tab or segment in a
     muted track is `bg-surface-elevated` + `border-line`; give every item `border border-transparent`
     so nothing jumps.

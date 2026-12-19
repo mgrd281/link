@@ -41,7 +41,14 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
       <label htmlFor={id} className="sr-only">
         {t("label")}
       </label>
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-transparent bg-canvas-muted p-2 transition-colors duration-micro has-[input:focus-visible]:border-focus has-[input:focus-visible]:focus-field sm:flex-row sm:items-center">
+      {/* Framed at rest (WCAG 1.4.11; ADR 0007): in the fields' border on the page, as the sign-up field is; in the
+          button's white on a teal band, where the fields' grey and the box's own fill are under 3:1 in dark. */}
+      <div
+        className={cn(
+          "flex min-w-0 flex-col gap-2 rounded-xl border bg-canvas-muted p-2 transition-colors duration-micro has-[input:focus-visible]:border-focus has-[input:focus-visible]:focus-field sm:flex-row sm:items-center",
+          tone === "brand" ? "border-primary-fg" : "border-line-input",
+        )}
+      >
         <div dir="ltr" className="flex min-w-0 flex-1 items-center ps-3">
           <span className="shrink-0 text-body-lg text-fg-tertiary">{t("prefix")}</span>
           <input

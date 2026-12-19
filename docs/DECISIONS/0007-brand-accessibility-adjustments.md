@@ -14,3 +14,9 @@ dark surfaces). Measured contrast forced these **role** decisions:
 
 Also derived (no brand value given): gray 25/75 steps, a cool `night` scale matching §4.2's dark surfaces, dark-mode
 shadows, `selected-fg`, `hover-inverse`. All verified in `packages/tokens/test/tokens.test.ts`.
+
+**Update, 19 Dec 2026 (programme D1.6).** The filled fields (TextField `variant="filled"` on sign-up and sign-in, the
+homepage's claim form) had no frame: their fill stood at 1.08:1 against the page in light and 1.03:1 in dark. They are
+now framed in `line-input` at rest too (3.57:1 light, 3.51:1 dark; `line-strong` would give about 1.5:1); on the teal
+closing band the claim box takes the button's white instead (10.74:1 light, 8.41:1 dark). `e2e/field-contrast-app.spec.ts`
+measures every field frame (TextField outline and filled, Select, the claim form) in light and dark, de and ar.

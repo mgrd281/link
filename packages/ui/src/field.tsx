@@ -30,7 +30,10 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
    * 16 px text so iOS does not zoom into the field.
    */
   size?: "md" | "lg" | "xl" | "auto";
-  /** "filled": a soft teal-50 box without a frame (sign-up and sign-in); "outline": dashboard, welcome and admin. */
+  /**
+   * "filled": a soft teal-50 box (sign-up and sign-in); "outline": dashboard, welcome and admin. Both are framed at rest
+   * in the fields' border (`line-input`, at least 3:1 against the page in light and dark, WCAG 1.4.11; ADR 0007).
+   */
   variant?: "outline" | "filled";
   /**
    * Keep the message container mounted even with no hint or error, so an error that appears later is
@@ -73,7 +76,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
             ? "border-danger-strong bg-danger-subtle focus-within:border-danger-strong [--color-focus:var(--color-danger-strong)]"
             : variant === "outline"
               ? "border-line-input bg-surface-elevated hover:border-fg-tertiary focus-within:border-focus"
-              : "border-transparent bg-canvas-muted hover:border-line-input focus-within:border-focus focus-within:bg-surface-elevated",
+              : "border-line-input bg-canvas-muted hover:border-fg-tertiary focus-within:border-focus focus-within:bg-surface-elevated",
           "focus-within:focus-field",
           size === "md" && "h-control-md px-3",
           size === "lg" && "h-control-lg px-4",
