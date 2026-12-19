@@ -470,12 +470,12 @@ export function PosterHero({
   const layout = theme.layout.hero;
   const plain = theme.layout.socials === "plain";
   const enter = theme.layout.motion === "reveal";
-  // Each line of the hero rises in after the one before (newer templates only).
+  // Each line of the hero's words rises in after the one before (newer templates only), all of it within 400 ms. What
+  // can be tapped (the actions, the opening links, Share, the profiles) never rises: it is there from the first paint
+  // (programme D1.5).
   const rise = (index: number) => (enter ? { className: "poster-rise", style: { "--poster-i": index } as CSSProperties } : { className: undefined, style: undefined });
-  const actions = (align: "start" | "center", index: number, status = true, extra?: ReactNode) =>
-    contact && primary ? (
-      <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align={align} status={status} className={rise(index).className} style={rise(index).style} {...(desk ? { desk } : {})} {...(extra ? { extra } : {})} />
-    ) : null;
+  const actions = (align: "start" | "center", status = true, extra?: ReactNode) =>
+    contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align={align} status={status} {...(desk ? { desk } : {})} {...(extra ? { extra } : {})} /> : null;
 
   if (layout === "plate") {
     // The owner's own hero picture is the plate (it leads nowhere); else the first project's cover.
@@ -531,7 +531,7 @@ export function PosterHero({
               {ltrIslands(profile.bio)}
             </p>
           ) : null}
-          {actions("start", 0)}
+          {actions("start")}
           <HeroShare title={profile.displayName} />
           {/* Numbers follow the action here: the work, the sentence and the button come first. */}
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
@@ -579,11 +579,9 @@ export function PosterHero({
           {profile.stats?.length ? <Stats stats={profile.stats} start /> : null}
           {/* Share closes the action's last line, beside the CV link when there is one, so the first project still
               shows on a phone's first screen (Tiefdruck at 390 × 844); with no action it stands on its own line. */}
-          {actions("start", 4, false, <HeroShare title={profile.displayName} className="w-auto flex-1" />) ?? (
-            <HeroShare title={profile.displayName} className={rise(4).className} style={rise(4).style} />
-          )}
+          {actions("start", false, <HeroShare title={profile.displayName} className="w-auto flex-1" />) ?? <HeroShare title={profile.displayName} />}
           {socials ? (
-            <div className={rise(5).className} style={rise(5).style}>
+            <div>
               <Socials block={socials} plain={plain} start solid balance />
             </div>
           ) : null}
@@ -620,12 +618,12 @@ export function PosterHero({
           {ltrIslands(profile.bio)}
         </p>
       ) : null}
-      <div data-hero-links className={cn("mt-6 grid w-full min-w-0 gap-3 text-start", rise(3).className)} style={rise(3).style}>
+      <div data-hero-links className="mt-6 grid w-full min-w-0 gap-3 text-start">
         {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" {...(desk ? { desk } : {})} /> : null}
         {links}
       </div>
       {socials || profile.stats?.length ? (
-        <div className={cn("mt-6 grid w-full min-w-0 justify-items-center gap-3", desk && "@work:justify-items-start", rise(4).className)} style={rise(4).style}>
+        <div className={cn("mt-6 grid w-full min-w-0 justify-items-center gap-3", desk && "@work:justify-items-start")}>
           {socials ? <Socials block={socials} plain={plain} solid balance desk={desk} /> : null}
           {profile.stats?.length ? <Stats stats={profile.stats} desk={desk} /> : null}
         </div>
@@ -655,9 +653,9 @@ export function PosterHero({
           {ltrIslands(profile.bio)}
         </p>
       ) : null}
-      {actions(start ? "start" : "center", 3)}
+      {actions(start ? "start" : "center")}
       {socials ? (
-        <div className={cn("pt-2", rise(3).className)} style={rise(3).style}>
+        <div className="pt-2">
           <Socials block={socials} plain={plain} start={start} solid balance desk={desk} />
         </div>
       ) : null}

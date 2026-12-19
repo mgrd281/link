@@ -285,14 +285,14 @@
 
 /*
  * Poster: scroll-driven hero (progressive enhancement, zero JavaScript). The hero names a view
- * timeline; its photo softens and fades as it leaves the screen. Browsers without scroll-driven
- * animations keep the static layout. Reduced motion: opacity only, no movement or blur. The compact
- * bar is not tied to the scroll (poster-bar, below).
+ * timeline; its photo fades and sinks a little as it leaves the screen. Browsers without scroll-driven
+ * animations keep the static layout. Reduced motion: opacity only, no movement. No blur (programme D1.3): a
+ * filter on the hero's picture, its largest paint, made it re-raster on every frame and painted it late. The
+ * compact bar is not tied to the scroll (poster-bar, below).
  */
 @keyframes poster-hero-leave {
   to {
     opacity: 0;
-    filter: blur(var(--blur-glass));
     translate: 0 15%;
   }
 }
@@ -377,6 +377,11 @@
  * marks lock onto the picture, the arch rises, the folio picture uncovers. Sections rise in as they
  * scroll into view (scroll-driven, no JavaScript). With prefers-reduced-motion nothing moves; browsers
  * without scroll-driven animations show the sections as they are.
+ *
+ * Readable at rest (programme D1): what is tied to the scroll only moves (poster-reveal), so wherever the page stops
+ * its words are whole; the hero's entrance (poster-rise) is over within 400 ms and never holds the actions back; the
+ * ambient motion makes one pass and rests (the aurora, the grid; the halo two turns; the caret four blinks, under
+ * five seconds), as ADR 0036 asks of decorative motion (WCAG 2.2.2).
  */
 @keyframes poster-settle {
   from {
@@ -387,6 +392,13 @@
 @keyframes poster-rise {
   from {
     opacity: 0;
+    translate: 0 var(--spacing-6);
+  }
+}
+
+/* A section as it scrolls in: it only moves, never fades, so it is never caught half there. */
+@keyframes poster-reveal {
+  from {
     translate: 0 var(--spacing-6);
   }
 }
@@ -443,11 +455,14 @@
   }
 }
 
-/* Load entrance for the hero's name and lines; --poster-i staggers them. */
+/*
+ * Load entrance for the hero's name and lines; --poster-i staggers them in at most three steps, 40 ms apart, so the
+ * whole entrance is over within 400 ms (programme D1.5). The actions never take part: they are there from the start.
+ */
 @utility poster-rise {
   @media (prefers-reduced-motion: no-preference) {
-    animation: poster-rise var(--duration-reveal) var(--ease-emphasized) both;
-    animation-delay: calc(var(--duration-micro) * (2 + var(--poster-i, 0)));
+    animation: poster-rise var(--duration-slow) var(--ease-emphasized) both;
+    animation-delay: calc(min(var(--poster-i, 0), 2) * var(--duration-micro) / 3);
   }
 }
 
@@ -463,18 +478,18 @@
   }
 }
 
-/* Sections rise in once, as they enter the screen. */
+/* Sections rise in once, as they enter the screen: moving only, fully opaque all the way (programme D1.2). */
 @utility poster-reveal {
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
-      animation: poster-rise linear both;
+      animation: poster-reveal linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 50%;
     }
   }
 }
 
-/* Aura: soft color fields along the page, each drifting on its own slow path. */
+/* Aura: soft color fields along the page, each drifting once along its own slow path, then resting. */
 @utility poster-glow {
   position: absolute;
   aspect-ratio: 1;
@@ -482,7 +497,7 @@
   pointer-events: none;
 
   @media (prefers-reduced-motion: no-preference) {
-    animation: poster-drift var(--duration-marquee) ease-in-out calc(var(--duration-marquee) * var(--poster-phase, 0)) infinite;
+    animation: poster-drift var(--duration-marquee) ease-in-out calc(var(--duration-marquee) * var(--poster-phase, 0)) 1;
   }
 }
 
@@ -519,17 +534,17 @@
   background: radial-gradient(closest-side, color-mix(in srgb, var(--creator-accent) 28%, transparent), transparent);
 }
 
-/* Aura: the halo ring turns slowly around the portrait. */
+/* Aura: the halo ring turns slowly around the portrait, twice, then rests. */
 @utility poster-halo {
   background: conic-gradient(from 0turn, var(--creator-accent), var(--creator-glow-1), var(--creator-glow-2), var(--creator-accent));
   border-radius: var(--radius-full);
 
   @media (prefers-reduced-motion: no-preference) {
-    animation: poster-turn var(--duration-showcase) linear infinite;
+    animation: poster-turn var(--duration-showcase) linear 2;
   }
 }
 
-/* Signal: a fine grid in the page's line color, panning very slowly. */
+/* Signal: a fine grid in the page's line color, panning very slowly, once. */
 @utility poster-grid {
   background-image:
     linear-gradient(to right, var(--creator-line) var(--border-width-hairline), transparent var(--border-width-hairline)),
@@ -537,7 +552,7 @@
   background-size: var(--spacing-8) var(--spacing-8);
 
   @media (prefers-reduced-motion: no-preference) {
-    animation: poster-pan var(--duration-marquee) linear infinite;
+    animation: poster-pan var(--duration-marquee) linear 1;
   }
 }
 
@@ -594,11 +609,23 @@
   border-inline-end-width: var(--border-width-focus);
 }
 
-/* Signal: a cursor after the line under the name. */
+/* Signal: a cursor after the line under the name. It blinks four times (about four seconds), then stays solid. */
 @utility poster-caret {
   @media (prefers-reduced-motion: no-preference) {
-    animation: poster-blink var(--duration-carousel) steps(1) infinite;
-    animation-duration: calc(var(--duration-reveal) * 1.5);
+    animation: poster-blink calc(var(--duration-reveal) * 1.5) steps(1) 4;
+  }
+}
+
+/* A live dot (a stream that is on now): it pulses three times as the page opens (under five seconds), then stays lit. */
+@keyframes poster-pulse {
+  50% {
+    opacity: var(--opacity-secondary);
+  }
+}
+
+@utility poster-pulse {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-pulse calc(var(--duration-reveal) * 2) var(--ease-standard) 3;
   }
 }
 
@@ -897,9 +924,11 @@
 }
 
 /*
- * Marketing site motion (tokens only). One orchestrated hero entrance, ambient loops that never
- * compete with reading, and scroll-linked storytelling via view timelines. Everything stops for
- * prefers-reduced-motion; browsers without scroll-driven animations show the final state.
+ * Marketing site motion (tokens only). One orchestrated hero entrance and scroll-linked storytelling
+ * via view timelines; no endless loop (ADR 0036: decorative motion makes one pass and rests). What the
+ * scroll drives only moves or grows, never fades or blurs, so text is whole wherever the page stops
+ * (programme D1). Everything stops for prefers-reduced-motion; browsers without scroll-driven
+ * animations show the final state.
  */
 @property --mk-n {
   syntax: "<integer>";
@@ -907,17 +936,26 @@
   initial-value: 0;
 }
 
+/* A load entrance (mk-rise): it fades and rises, over within a moment. Never blurred (programme D1.1). */
 @keyframes mk-rise {
   from {
     opacity: 0;
     translate: 0 var(--spacing-6);
-    filter: blur(var(--spacing-1));
   }
 
   to {
     opacity: 1;
     translate: 0 0;
-    filter: blur(0);
+  }
+}
+
+/*
+ * A section as it scrolls into view (mk-reveal): it only rises, never fades or blurs, so wherever the page stops its
+ * words are whole and at full contrast (programme D1.1, WCAG 1.4.3).
+ */
+@keyframes mk-reveal {
+  from {
+    translate: 0 var(--spacing-6);
   }
 }
 
@@ -931,47 +969,6 @@
   to {
     opacity: 0;
     scale: 1.6;
-  }
-}
-
-@keyframes mk-float {
-  50% {
-    translate: 0 calc(var(--spacing-3) * -1);
-  }
-}
-
-@keyframes mk-glow {
-  50% {
-    opacity: 0.9;
-    scale: 1.12;
-  }
-}
-
-@keyframes mk-cycle {
-  0% {
-    opacity: 0;
-  }
-
-  3%,
-  20% {
-    opacity: 1;
-  }
-
-  23%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes mk-cycle-label {
-  0%,
-  20% {
-    visibility: visible;
-  }
-
-  20.01%,
-  100% {
-    visibility: hidden;
   }
 }
 
@@ -1060,9 +1057,9 @@
   }
 }
 
+/* Tied to the scroll: it moves and grows, but never fades, so a card is readable wherever the page stops. */
 @keyframes mk-pop {
   from {
-    opacity: 0;
     translate: 0 var(--spacing-8);
     scale: 0.94;
   }
@@ -1144,51 +1141,6 @@
 
 @utility mk-tap {
   animation: mk-tap var(--duration-slow) var(--ease-standard) both;
-}
-
-@utility mk-float {
-  animation: mk-float var(--duration-ambient) ease-in-out infinite;
-  animation-delay: calc(var(--i, 0) * var(--duration-ambient) / -3);
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@utility mk-glow {
-  animation: mk-glow var(--duration-ambient) ease-in-out infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@utility mk-cycle-item {
-  opacity: 0;
-  animation: mk-cycle var(--duration-showcase) linear infinite;
-  animation-delay: calc(var(--i, 0) * var(--duration-showcase) / 5);
-
-  &:first-child {
-    opacity: 1;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@utility mk-cycle-label {
-  visibility: hidden;
-  animation: mk-cycle-label var(--duration-showcase) step-end infinite;
-  animation-delay: calc(var(--i, 0) * var(--duration-showcase) / 5);
-
-  &:first-child {
-    visibility: visible;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
 }
 
 /*
@@ -1483,6 +1435,8 @@
 /*
  * The example strip moves with the page: scrolling down slides it along. It has no motion of its
  * own, so there is nothing to pause. Wide screens only; phones get a plain swipeable row.
+ * Keyboard focus inside it stops the slide, and its scroller (sections.tsx) becomes a row that
+ * scrolls, so the focused card is always in view (programme D1.7, WCAG 2.4.7 and 2.4.11).
  */
 @keyframes mk-drift {
   from {
@@ -1505,6 +1459,10 @@
 
   &:is([dir="rtl"] *) {
     --drift-to: 36%;
+  }
+
+  &:focus-within {
+    animation: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1856,11 +1814,12 @@
   }
 }
 
+/* Done once its first 160 px (2 × spacing-20) are in view, not three quarters of the block: a tall card settles early. */
 @utility mk-reveal {
   @supports (animation-timeline: view()) {
-    animation: mk-rise linear both;
+    animation: mk-reveal linear both;
     animation-timeline: view();
-    animation-range: entry 0% entry 75%;
+    animation-range: entry 0% entry calc(var(--spacing-20) * 2);
 
     @media (prefers-reduced-motion: reduce) {
       animation: none;

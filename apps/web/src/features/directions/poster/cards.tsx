@@ -728,7 +728,7 @@ export function LiveRow({ block, surface }: { block: BlockOf<"live">; surface: s
         <span className="truncate text-small">{block.viewers ? `${platform} · ${t("watching", { count: f.compact(block.viewers) })}` : platform}</span>
       </span>
       <span className="inline-flex h-control-sm shrink-0 items-center gap-2 rounded-full bg-danger-fill px-3 text-caption font-bold tracking-wide text-danger-fill-fg uppercase">
-        <span aria-hidden className="size-dot rounded-full bg-current motion-safe:animate-pulse" />
+        <span aria-hidden className="size-dot rounded-full bg-current poster-pulse" />
         {t("liveNow")}
       </span>
     </a>

@@ -51,7 +51,7 @@ export function HeroLive({ block }: { block: Live }) {
         data-block={block.id}
         className="inline-flex h-control-md items-center gap-2 rounded-full bg-danger-fill px-4 text-small font-bold tracking-wide text-danger-fill-fg uppercase transition-transform duration-micro hover:scale-lift focus-visible:focus-ring motion-reduce:hover:scale-none"
       >
-        <span aria-hidden className="size-dot rounded-full bg-current motion-safe:animate-pulse" />
+        <span aria-hidden className="size-dot rounded-full bg-current poster-pulse" />
         {t("liveOn", { platform })}
       </a>
     );

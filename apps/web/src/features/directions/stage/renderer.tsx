@@ -134,7 +134,7 @@ function StageBlock({ block, theme, now }: { block: Block; theme: ResolvedCreato
           className="group flex items-center gap-3 rounded-creator-button border border-creator-line bg-creator-surface p-2 pe-4 transition-colors duration-micro hover:border-creator-line-strong focus-visible:focus-ring"
         >
           <span className="inline-flex h-control-sm items-center gap-2 rounded-creator-button bg-creator-accent px-3 text-caption font-bold tracking-wide text-creator-accent-fg uppercase">
-            <span aria-hidden className="size-dot rounded-full bg-current motion-safe:animate-pulse" />
+            <span aria-hidden className="size-dot rounded-full bg-current poster-pulse" />
             {t("liveNow")}
           </span>
           <span className="min-w-0 flex-1 truncate text-small">

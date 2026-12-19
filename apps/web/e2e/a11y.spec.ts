@@ -18,15 +18,9 @@ import { LOCALES, ROUTES } from "./routes";
  * axe finds on them is attached to the test as an annotation; every other page fails on any violation. Remove an
  * entry when its phase lands; never add one without naming that phase.
  */
-const KNOWN_ROUTES_WITH_MOTION: ReadonlyMap<string, string> = new Map([
-  // The website's reveals: `mk-rise` with its blur, `mk-reveal` at `entry 75%`, `mk-zoom`, `mk-pop` (D1.1).
-  ["", "D1"],
-  ["/funktionen", "D1"],
-  ["/ueber-uns", "D1"],
-  // Creator templates whose entrances start transparent (`poster-reveal` on `poster-rise`) or loop (D1.2, D1.4).
-  ...["aura", "signal", "bloom", "folio", "studio", "tiefdruck"].map((template) => [`/directions/poster?chrome=0&template=${template}`, "D1"] as const),
-  ["/directions/poster?chrome=0&template=tiefdruck&page=portfolio", "D1"],
-]);
+// Emptied by D1 (2026-12-19): the website's reveals only move (no blur, no fade), the templates' sections rise without
+// fading and their loops end. Add an entry only with the phase that will empty it.
+const KNOWN_ROUTES_WITH_MOTION: ReadonlyMap<string, string> = new Map<string, string>([]);
 
 const CELLS: Cell[] = [
   ...matrix({ locales: LOCALES, schemes: ["light", "dark"], motions: ["reduce"] }),

@@ -128,11 +128,18 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   dark, motion both ways, forced colours and the 360 × 640 "keyboard open" cell; captures go to
   `test-results/matrix/<phase>/`. `e2e/a11y.spec.ts` runs through it: the reduced-motion pass and the motion pass,
   which scrolls each section into the lower third and runs axe once the animations have settled.
-- **KNOWN lists** name today's failures and the phase that empties them: the motion pass of `a11y.spec.ts` (D1), the
-  320 px reflow test in `dashboard-polish.spec.ts` (D1), the logo line in `header-alignment.spec.ts` (D3) and the
-  client-closure import guard `features/directions/poster/client-imports.test.ts` (L). A KNOWN entry that starts
-  passing fails its test (axe's motion pass excepted: its KNOWN pages fail in some runs only, so it records what axe
-  finds as an annotation), so the lists only shrink.
+- **KNOWN lists** name today's failures and the phase that empties them: the logo line in `header-alignment.spec.ts`
+  (D3) and the client-closure import guard `features/directions/poster/client-imports.test.ts` (L). D1 emptied the
+  motion pass of `a11y.spec.ts` and the 320 px reflow test in `dashboard-polish.spec.ts`. A KNOWN entry that starts
+  passing fails its test (axe's motion pass excepted: a KNOWN page there would fail in some runs only, so it records
+  what axe finds as an annotation), so the lists only shrink.
+- **Readable at rest (phase D1).** `src/app/motion-at-rest.test.ts` reads `globals.css` and the creator renderers: no
+  `infinite` and no endless utility (`animate-pulse`, `-spin`, `-ping`, `-bounce`) on creator pages; the templates'
+  loops end (aurora and grid once, halo twice, caret 4 blinks and live dot 3 pulses within 5 s); nothing the scroll
+  drives into view fades (only a hero's `exit`), no keyframes animate a `filter`, and the hero's entrance is over
+  within 400 ms. `e2e/field-contrast-app.spec.ts` measures every field frame (TextField outline and filled, Select,
+  the claim form) at 3:1 or more in light and dark; `e2e/focus-in-view.spec.ts` tabs through `/de` and `/ar` at 1024
+  and 1440 px with motion on and fails on a focused element outside the window or cut by a scroller.
 - **Production shape (SA-7).** A build made the way production is made today (no `NEXT_PUBLIC_*` flag, no Supabase
   variable, `VERCEL_ENV=production`) goes into its own folder, `.next-production`, so the e2e build in `.next` stays:
 

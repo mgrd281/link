@@ -365,6 +365,7 @@ export function DossierHero({
   const isRtl = profile.locale === "ar";
   const picture = hasImage(profile.hero) ? profile.hero : hasImage(profile.avatar) ? profile.avatar : null;
   const enter = theme.layout.motion === "reveal";
+  // The words rise in within 400 ms; the actions and the profiles never do: they are there from the first paint (D1.5).
   const rise = (index: number) => (enter ? { className: "poster-rise", style: { "--poster-i": index } as CSSProperties } : { className: undefined, style: undefined });
   const action = contact && primary ? { contact, primary } : null;
   const status = contact ? contactStatus(contact, now) : null;
@@ -445,11 +446,10 @@ export function DossierHero({
             lead={lead}
             documents={documents}
             ownCv={ownCv}
-            className={cn("w-full", rise(4).className)}
-            style={rise(4).style}
+            className="w-full"
           />
           {socials ? (
-            <div className={cn("mt-6", rise(4).className)} style={rise(4).style}>
+            <div className="mt-6">
               <Socials block={socials} plain={theme.layout.socials === "plain"} start inverse />
             </div>
           ) : null}
