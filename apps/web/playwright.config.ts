@@ -34,18 +34,19 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `pnpm exec next start -p ${PORT}`,
+      // The production-shape run serves its own build through a script that gives the server the build's environment
+      // (scripts/serve-production-shape.mjs): Playwright merges this runner's environment into the server's, test
+      // switches included, and the script takes them out again.
+      command: PRODUCTION_SHAPE ? `node scripts/serve-production-shape.mjs ${String(PORT)}` : `pnpm exec next start -p ${String(PORT)}`,
       url: `http://localhost:${PORT}/en`,
       // Never test a server another worktree started: reuse only when a developer asks for it.
       reuseExistingServer: process.env.PW_REUSE_SERVER === "1",
       timeout: 120_000,
       // Cookie-free analytics is on in tests (lib/flags.ts); production leaves it unset, so it is off.
       // A run that checks the off state sets LINKYO_ANALYTICS=off itself.
-      // The production-shape run serves its own build with production's environment: analytics on (as production has
-      // had since 2026-11-25, ADR 0081) and VERCEL_ENV=production.
-      env: PRODUCTION_SHAPE
-        ? { LINKYO_ANALYTICS: "on", NEXT_DIST_DIR: ".next-production", VERCEL_ENV: "production" }
-        : { LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on" },
+      // The production-shape server's environment is the script's own (analytics on, as production has had since
+      // 2026-11-25, ADR 0081; VERCEL=1 and VERCEL_ENV=production; the dummy secrets).
+      env: PRODUCTION_SHAPE ? {} : { LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on" },
     },
     // Real-mode runs (E2E_MOCKS=1) also start the local mock APIs (e2e/mocks/server.mjs).
     ...(process.env.E2E_MOCKS === "1"

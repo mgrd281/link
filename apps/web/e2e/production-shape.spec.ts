@@ -3,6 +3,10 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
+
 /**
  * Production shape (programme phase G.7, SA-7): on a build made the way production is made today (no `NEXT_PUBLIC_*`
  * feature flag, no Supabase variable, `VERCEL_ENV=production`; scripts/build-production-shape.mjs), nothing that needs
@@ -14,8 +18,12 @@ import { expect, test } from "@playwright/test";
  * Three tables: addresses that must answer 404, API calls that must be refused (with the route's own answer for a
  * missing backend), and pages that must carry none of the listed words and no link to the listed addresses. They start with today's off features
  * (payments, manual publishing with real accounts); every later phase adds the rows of what it ships behind a flag
- * (bookings: `NEXT_PUBLIC_BOOKINGS`). A build with a test flag forced on (for example `FORCE=NEXT_PUBLIC_PAYMENTS=test`
- * with Supabase variables) fails here.
+ * (bookings: `NEXT_PUBLIC_BOOKINGS`). A build with a test flag forced on fails every row but the first one
+ * (scripts/check-production-shape-forced.mjs proves it: payments and manual publishing with Supabase variables).
+ *
+ * Each row must be able to fail on its own: the server has a (dummy) service key, so the publish route answers
+ * `unavailable` only because the build has no accounts or no flag (with both, it asks for a sign-in: 401); the words
+ * are the messages the pages render only with payments on, in each page's own language.
  */
 
 const DIST = ".next-production";
@@ -45,17 +53,40 @@ const MUST_REFUSE: readonly { path: string; body: unknown; status: number; error
   { path: "/api/account/publish", body: { action: "publish" }, status: 409, error: "unavailable", why: "manual publishing with real accounts (ADR 0098)" },
 ];
 
-/** Pages that must show none of these words and link to none of these addresses. */
-const MUST_NOT_SHOW: readonly { path: string; words: readonly RegExp[]; links: readonly RegExp[] }[] = [
-  ...["de", "en", "ar"].flatMap((locale) =>
-    ["", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
-      path: `/${locale}${page}`,
-      // The payments test-mode banner and checkout words (messages: `testMode`).
-      words: [/Testmodus/i, /Test mode/i, /TEST MODE/],
-      links: [/\/checkout\//, /\/service$/, /\/kuendigen$/, /\/widerruf$/],
-    })),
-  ),
+const MESSAGES = { de, en, ar } as const;
+type Locale = keyof typeof MESSAGES;
+
+/** A message's words as a page shows them: tags (`<bdi>`) out, and the longest run between its `{placeholders}`. */
+function shown(locale: Locale, key: string): string {
+  let value: unknown = MESSAGES[locale];
+  for (const part of key.split(".")) value = (value as Record<string, unknown> | undefined)?.[part];
+  if (typeof value !== "string") throw new Error(`no message ${key} in ${locale}`);
+  const runs = value.replace(/<\/?[a-z]+>/g, "").split(/\{[^}]*\}/).map((run) => run.trim());
+  return runs.reduce((longest, run) => (run.length > longest.length ? run : longest), "").replace(/\s+/g, " ");
+}
+
+/**
+ * What the pages below show only while payments are on (sections.tsx `Pricing`, pricing.ts `billingQuestions`), and
+ * the test-mode note of a payments test build (`legal.testMode`, TestBanner).
+ */
+const PAYMENTS_WORDS = [
+  "legal.testMode",
+  "marketing.pricing.leadPaid",
+  "marketing.pricing.proLive.cta",
+  "marketing.pricing.proLive.terms",
+  "marketing.pricing.service.cta",
+  "marketing.pricing.billing.items.pay.q",
+  "marketing.pricing.billing.items.ends.q",
 ];
+
+/** Pages that must show none of these words and link to none of these addresses. */
+const MUST_NOT_SHOW: readonly { path: string; words: readonly string[]; links: readonly RegExp[] }[] = (["de", "en", "ar"] as const).flatMap((locale) =>
+  ["", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
+    path: `/${locale}${page}`,
+    words: PAYMENTS_WORDS.map((key) => shown(locale, key)),
+    links: [/\/checkout\//, /\/service$/, /\/kuendigen$/, /\/widerruf$/, /\/widerrufsbelehrung$/],
+  })),
+);
 
 test.describe.configure({ mode: "parallel" });
 
@@ -86,8 +117,16 @@ for (const row of MUST_NOT_SHOW) {
   test(`nothing of it on ${row.path || "/"}`, async ({ page }) => {
     const response = await page.goto(row.path);
     expect(response?.status()).toBe(200);
-    const text = await page.locator("body").innerText();
-    for (const word of row.words) expect(text, String(word)).not.toMatch(word);
+    // Everything the page holds as text, folded parts included (an FAQ answer), but not its scripts' data.
+    const text = await page.evaluate(() => {
+      const body = document.body.cloneNode(true) as HTMLElement;
+      for (const element of body.querySelectorAll("script, style, template")) element.remove();
+      return body.textContent.replace(/\s+/g, " ");
+    });
+    for (const word of row.words) {
+      expect(word.length, "a word to look for").toBeGreaterThan(3);
+      expect(text, word).not.toContain(word);
+    }
     const hrefs = await page.locator("a[href]").evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
     for (const link of row.links) expect(hrefs.filter((href) => link.test(href)), String(link)).toEqual([]);
   });
