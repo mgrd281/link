@@ -1,0 +1,190 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+
+/**
+ * The screen matrix of the 2027 programme (docs/PROGRAMME.md, phase G.8): one helper for its standard acceptance
+ * SA-2 (screenshots), SA-3 (axe with motion both ways) and SA-4 (forced colours). A spec builds the cells it needs with
+ * `matrix()`, applies one with `applyCell()` before its first navigation, and uses `capture()`, `axe()` and
+ * `scrollAndSettle()` on it.
+ *
+ * - Widths: 320, 360, 390, 768, 1024, 1440 and 1920 px (1920 for the dashboard and the team console). A cell without a
+ *   width keeps the Playwright project's viewport (desktop 1440 × 900, mobile Pixel 7), as `e2e/a11y.spec.ts` does.
+ * - Locales de, en and ar; colour schemes light and dark; motion `reduce` and `no-preference`.
+ * - `forcedColors: true` adds a forced-colours cell per width, locale and scheme (SA-4), with motion reduced.
+ * - `keyboard: true` adds the phone-with-fields variant: 360 × 640, and `keyboardOpen()` shrinks it to 360 × 380, the
+ *   room an on-screen keyboard leaves. Chromium's emulation has no separate visual viewport, so the layout viewport
+ *   shrinks with it (what `interactive-widget=resizes-content` does on a phone); a field that stays in view and a
+ *   bar that stays reachable there stay so under a real keyboard too.
+ * - Captures go to `test-results/matrix/<phase>/<name>--<cell>.png`.
+ */
+
+export const MATRIX_WIDTHS = [320, 360, 390, 768, 1024, 1440, 1920] as const;
+export const MATRIX_LOCALES = ["de", "en", "ar"] as const;
+export const MATRIX_SCHEMES = ["light", "dark"] as const;
+export const MATRIX_MOTIONS = ["reduce", "no-preference"] as const;
+/** The tags SA-3 runs: WCAG 2.2 AA. */
+export const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+export type MatrixLocale = (typeof MATRIX_LOCALES)[number];
+export type MatrixScheme = (typeof MATRIX_SCHEMES)[number];
+export type MatrixMotion = (typeof MATRIX_MOTIONS)[number];
+
+export interface Cell {
+  /** Viewport width; undefined keeps the project's viewport. */
+  width?: number;
+  height?: number;
+  locale: MatrixLocale;
+  scheme: MatrixScheme;
+  motion: MatrixMotion;
+  forcedColors?: boolean;
+  /** The 360 × 640 cell whose spec calls `keyboardOpen()` once a field has focus. */
+  keyboard?: boolean;
+}
+
+export interface MatrixOptions {
+  /** Widths to run; `[undefined]` (the default) keeps the project's viewport. */
+  widths?: readonly (number | undefined)[];
+  locales?: readonly MatrixLocale[];
+  schemes?: readonly MatrixScheme[];
+  motions?: readonly MatrixMotion[];
+  /** Adds forced-colours cells (SA-4): one per width, locale and scheme, motion reduced. */
+  forcedColors?: boolean;
+  /** Adds the 360 × 640 "keyboard open" cell per locale and scheme, motion reduced. */
+  keyboard?: boolean;
+}
+
+/** A phone is as tall as the common phones of its width; tablets and desktops as their usual screens. */
+export function heightFor(width: number): number {
+  if (width <= 320) return 568;
+  if (width <= 360) return 740;
+  if (width <= 390) return 844;
+  if (width <= 768) return 1024;
+  if (width <= 1024) return 768;
+  if (width <= 1440) return 900;
+  return 1080;
+}
+
+/** Every cell of the options, in a stable order (width, locale, scheme, motion), then forced colours, then keyboard. */
+export function matrix(options: MatrixOptions = {}): Cell[] {
+  const widths = options.widths ?? [undefined];
+  const locales = options.locales ?? MATRIX_LOCALES;
+  const schemes = options.schemes ?? MATRIX_SCHEMES;
+  const motions = options.motions ?? MATRIX_MOTIONS;
+  const sized = (width: number | undefined) => (width === undefined ? {} : { width, height: heightFor(width) });
+  const cells: Cell[] = [];
+  for (const width of widths) for (const locale of locales) for (const scheme of schemes) for (const motion of motions) cells.push({ ...sized(width), locale, scheme, motion });
+  if (options.forcedColors) {
+    for (const width of widths) for (const locale of locales) for (const scheme of schemes) cells.push({ ...sized(width), locale, scheme, motion: "reduce", forcedColors: true });
+  }
+  if (options.keyboard) {
+    for (const locale of locales) for (const scheme of schemes) cells.push({ width: 360, height: 640, locale, scheme, motion: "reduce", keyboard: true });
+  }
+  return cells;
+}
+
+/** A cell's name for test titles and file names: "ar-390-dark-motion", "de-light", "en-360-light-keyboard". */
+export function cellName(cell: Cell): string {
+  return [
+    cell.locale,
+    cell.width === undefined ? null : String(cell.width),
+    cell.scheme,
+    cell.motion === "no-preference" ? "motion" : null,
+    cell.forcedColors ? "forced" : null,
+    cell.keyboard ? "keyboard" : null,
+  ]
+    .filter((part) => part !== null)
+    .join("-");
+}
+
+/** Applies a cell's media and viewport. Call before the first navigation (or again before a reload). */
+export async function applyCell(page: Page, cell: Cell): Promise<void> {
+  await page.emulateMedia({ colorScheme: cell.scheme, reducedMotion: cell.motion, forcedColors: cell.forcedColors ? "active" : "none" });
+  if (cell.width !== undefined) await page.setViewportSize({ width: cell.width, height: cell.height ?? heightFor(cell.width) });
+}
+
+/** The "keyboard open" state of a keyboard cell: 360 × 380 (see the header). */
+export async function keyboardOpen(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 360, height: 380 });
+}
+
+/** Writes a full-page (or viewport) capture of the cell to `test-results/matrix/<phase>/<name>--<cell>.png`. */
+export async function capture(page: Page, phase: string, name: string, cell: Cell, options: { fullPage?: boolean } = {}): Promise<string> {
+  const dir = path.join(import.meta.dirname, "..", "test-results", "matrix", phase);
+  mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${name.replace(/[^\w.-]+/g, "_")}--${cellName(cell)}.png`);
+  await page.screenshot({ path: file, fullPage: options.fullPage ?? true, animations: cell.motion === "reduce" ? "disabled" : "allow" });
+  return file;
+}
+
+/** axe (SA-3 tags) on the page or on one part of it; each violation as one line. */
+export async function axe(page: Page, include?: string): Promise<string[]> {
+  let builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
+  if (include) builder = builder.include(include);
+  const results = await builder.analyze();
+  return results.violations.map((v) => `${v.id} (${v.impact ?? "?"}): ${String(v.nodes.length)}× — ${v.nodes[0]?.target.join(" ") ?? ""}`);
+}
+
+/**
+ * Waits until the page's animations are at rest: every one finished, paused or idle, an endless loop (its look at any
+ * moment is what a reader meets), or scroll-driven (it moves only with the scroll, which has stopped). Two frames first,
+ * so a scroll that just happened has reached the scroll timelines. Never a fixed wait; gives up after `timeout` and lets
+ * the caller check the page as it is then (a reveal that never ends is a finding, not a reason to hang).
+ */
+export async function settle(page: Page, timeout = 5_000): Promise<boolean> {
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  return page
+    .waitForFunction(
+      () =>
+        document.getAnimations().every((animation) => {
+          if (animation.playState !== "running") return true;
+          if (animation.effect?.getComputedTiming().iterations === Infinity) return true;
+          return !(animation.timeline instanceof DocumentTimeline);
+        }),
+      null,
+      { timeout, polling: "raf" },
+    )
+    .then(() => true)
+    .catch(() => false);
+}
+
+/**
+ * The page's sections, as CSS selectors in document order: the outermost `section` elements inside `main` (or the
+ * body when there is no `main`), else `main`'s children; only those with a box. Each gets a `data-matrix-section`
+ * index so the selector stays valid while the page reveals.
+ */
+export async function sections(page: Page, limit = 40): Promise<string[]> {
+  const count = await page.evaluate((max) => {
+    const root = document.querySelector("main") ?? document.body;
+    const outermost = [...root.querySelectorAll("section")].filter((element) => {
+      const outer = element.parentElement?.closest("section");
+      return !outer || !root.contains(outer);
+    });
+    const list = (outermost.length > 0 ? outermost : [...root.children]).filter((element) => element.getBoundingClientRect().height > 0).slice(0, max);
+    list.forEach((element, index) => element.setAttribute("data-matrix-section", String(index)));
+    return list.length;
+  }, limit);
+  return Array.from({ length: count }, (_, index) => `[data-matrix-section="${String(index)}"]`);
+}
+
+/**
+ * SA-3's motion pass: scrolls each section so its top stands in the lower third of the viewport (where a reveal is
+ * still under way when it is tied to the scroll), settles, and runs `check` on it. Returns every line `check` returns,
+ * prefixed with the section.
+ */
+export async function scrollAndSettle(page: Page, check: (section: string) => Promise<string[]>): Promise<string[]> {
+  const found: string[] = [];
+  for (const section of await sections(page)) {
+    await page.evaluate((selector) => {
+      const element = document.querySelector(selector);
+      if (!element) return;
+      const top = element.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: Math.max(0, top - (window.innerHeight * 2) / 3), behavior: "instant" });
+    }, section);
+    await settle(page);
+    for (const line of await check(section)) found.push(`${section}: ${line}`);
+  }
+  return found;
+}
