@@ -53,7 +53,8 @@ flow, and not only as its hero.
   The button keeps the hero's 32 px disc with a 44 px hit area on touch, at the inline end (it mirrors in
   Arabic). With an address the picture stays one link: the still and the clip inside it (the clip lets
   every tap through), the button after it as a control of its own, so there is no button inside a link.
-  On a canvas page (ADR 0093) the block keeps the creator column, so a 4:5 clip stands 560 × 700 px.
+  On a canvas page (ADR 0093) the block keeps the creator column (a 4:5 clip stands 560 × 700 px), unless
+  items of the column follow it: then it leads its section as a feature (`deskRuns`, ADR 0093).
 - **Privacy.** Public pages keep a block's clip, an image block's or a short's, only when it is one of
   ours (`sample:motion-<key>`, a key of lowercase letters, digits and dashes); any other clip is left
   out and the picture still shows, as with the hero clip. `resolveMotion` makes no address for any other

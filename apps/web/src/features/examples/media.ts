@@ -7,17 +7,14 @@ import exBakery from "@/assets/examples/ex-bakery.jpg";
 import exBank from "@/assets/examples/ex-bank.jpg";
 import exBarber from "@/assets/examples/ex-barber.jpg";
 import exCare from "@/assets/examples/ex-care.jpg";
-import exChiliScene from "@/assets/examples/ex-chili-scene.jpg";
 import exClipBuchanFleece from "@/assets/examples/ex-clip-buchan-fleece.jpg";
 import exClipBuchanPuffer from "@/assets/examples/ex-clip-buchan-puffer.jpg";
 import exClipBuchanRain from "@/assets/examples/ex-clip-buchan-rain.jpg";
-import exClipChiliBowl from "@/assets/examples/ex-clip-chili-bowl.jpg";
-import exClipChiliCandles from "@/assets/examples/ex-clip-chili-candles.jpg";
-import exClipChiliStones from "@/assets/examples/ex-clip-chili-stones.jpg";
 import exComedian from "@/assets/examples/ex-comedian.jpg";
 import exCouncillor from "@/assets/examples/ex-councillor.jpg";
 import exDentist from "@/assets/examples/ex-dentist.jpg";
 import exEngineer from "@/assets/examples/ex-engineer.jpg";
+import exFilmChili from "@/assets/examples/ex-film-chili.jpg";
 import exFitness from "@/assets/examples/ex-fitness.jpg";
 import exFoodCreator from "@/assets/examples/ex-food-creator.jpg";
 import exFootballClub from "@/assets/examples/ex-football-club.jpg";
@@ -280,22 +277,17 @@ export const exampleMedia = {
   "sample:ex-bank": exBank,
   "sample:ex-barber": exBarber,
   "sample:ex-care": exCare,
-  // The drawn hot-stone scene at its frame 0 (a 16:9 band of it, 1920 × 1080), the picture of the feature card that
-  // opens Chili Massage's "Massagen & Preise": a Linkyo original illustration, his page only.
-  "sample:ex-chili-scene": exChiliScene,
   // The first frames of BUCHAN's own shop clips on Elijah Buchan's preview (/media/motion/buchan-*.mp4).
   "sample:ex-clip-buchan-fleece": exClipBuchanFleece,
   "sample:ex-clip-buchan-puffer": exClipBuchanPuffer,
   "sample:ex-clip-buchan-rain": exClipBuchanRain,
-  // The first frames of the three drawn clips in Chili Massage's "Massagen & Preise" (/media/motion/chili-*.mp4, 9:16):
-  // Linkyo original illustrations, his page only (not in the motion library).
-  "sample:ex-clip-chili-bowl": exClipChiliBowl,
-  "sample:ex-clip-chili-candles": exClipChiliCandles,
-  "sample:ex-clip-chili-stones": exClipChiliStones,
   "sample:ex-comedian": exComedian,
   "sample:ex-councillor": exCouncillor,
   "sample:ex-dentist": exDentist,
   "sample:ex-engineer": exEngineer,
+  // Frame 0 of the film that opens Chili Massage's "Massagen & Preise" (/media/motion/chili-film.mp4, 4:5, 1080 × 1350):
+  // licensed Mixkit footage cut for his page only (not in the motion library), shown with its "Symbolvideo" label.
+  "sample:ex-film-chili": exFilmChili,
   "sample:ex-fitness": exFitness,
   "sample:ex-food-creator": exFoodCreator,
   "sample:ex-football-club": exFootballClub,

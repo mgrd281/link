@@ -28,7 +28,9 @@
   steps in the fill). Phone-safe: every piece of action sits inside x 135-945, y 315-1035 of the frame, so
   the phone's 3:2 band (y 315-1035, full width) and the desktop's 2:3 crop (x 90-990) both show the story.
 
-  Three 9:16 clips for Chili Massage's page are cut from it (CLIPS at the end): open the scene as
+  Three 9:16 clips were cut from it for Chili Massage's preview (CLIPS at the end). His page no longer shows
+  them (a licensed real-footage film took their place, see SKILL.md) and the rendered files left the
+  repository; the scene stays as the worked example of the drawn method. To render a crop, open the scene as
   massage-scene.html#stones, #candles or #bowl and it draws a 1080 x 1920 frame of one crop (viewBox in the
   scene's 1080 x 1350 frame coordinates), shifted in time by the clip's offset; the scene is 12 s periodic, so
   every clip still loops seamlessly. render-scene.cjs sizes its viewport to the frame, so
@@ -704,7 +706,8 @@ function render(t) {
 }
 // Frame 0 is the hero still: four stones along the spine, the warm stone mid-glide, the right hand resting.
 const START = 6.2;
-// The 9:16 clips of Chili Massage's page (see the header): massage-scene.html#<key> draws one of them.
+// The 9:16 clips drawn for Chili Massage's preview, which no longer shows them (see the header):
+// massage-scene.html#<key> draws one of them.
 const CLIPS = {
   stones: { box: "287 286 451 801.778", offset: 2.05, cam: "translate(-43.62 -59.85) scale(1.065)" },
   candles: { box: "50 316 410 728.889", offset: 0 },

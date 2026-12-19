@@ -72,8 +72,8 @@ portfolio's division.
 4. **Sections** run across the canvas (`PosterSection` on the wide canvas, `ruled`). A titled section
    opens under a hairline, with its number (01, 02 …) shown from `@work` only. A section holding media
    (`deskSpan`: runs of videos or products, shorts, the highlighted card, galleries, brands, quotes,
-   contact, an about with a portrait or facts) takes all twelve columns, and words or links inside it keep
-   the creator column. So do projects: their grid is drawn for the column the template sets, so a run of
+   contact, an about with a portrait or facts, or a feature, below) takes all twelve columns, and words or
+   links inside it keep the creator column. So do projects: their grid is drawn for the column the template sets, so a run of
    them stays one at the reading start. Any other section has its title in the first four columns and its
    content beside it, in the reading column: the milestones and the "More" links. A page that holds only
    its opening links has no body under the hero.
@@ -89,7 +89,11 @@ portfolio's division.
    - six shorts stand whole in one row (a longer row shows six and a half, with back and forward buttons).
      Up to six the row is a scroll region only while it scrolls, so from `@work` no screen reader hears of
      a scrollable row;
-   - brand tiles stand four or six to a row.
+   - brand tiles stand four or six to a row;
+   - a moving picture (an image block with a clip, ADR 0024) with words or links after it is a feature
+     (`deskRuns`): the film and the text right after it (its line) in the first five columns, the column's items
+     that follow (up to the next media) beside them in the other seven, both from the top, so a price list
+     stands beside its film (Chili Massage's Massagen & Preise). A film with nothing after it keeps the column.
 
    A grid that does not scroll is no scroll region (`ScrollRegion`). Product and card pictures lean in (1.03)
    under the pointer, never with reduced motion. `sizes` gain a leading `(min-width: 1120px)` clause

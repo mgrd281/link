@@ -1,0 +1,266 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+/**
+ * Chili Massage's prepared page (features/previews/chili.ts) on Atelier, like Elijah Buchan's: his portrait opens the
+ * page edge to edge on a phone and the booking is its first action. "Massagen & Preise" opens with a film (licensed
+ * stock footage, an image block with a moving picture, ADR 0024) without an address, labelled "Symbolvideo" right
+ * under it, then the six treatments; no generated documents are offered (a studio, not an application). On a computer
+ * the canvas desktop layout (ADR 0093) sets the words beside his photo; Massagen & Preise runs across the canvas under
+ * its title, its booking at the end of the title's row, the film and its line in the first five columns and the prices
+ * beside them.
+ * Every check opens its own context (a phone, or 1440 × 900), so the project's device does not matter; the file's
+ * name ends in "-app.spec", so both the desktop and the mobile project run it.
+ */
+
+type Locale = "de" | "en" | "ar";
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const LOCALES = ["de", "en", "ar"] as const satisfies readonly Locale[];
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+const BOOKING = "https://yipi.life/p/vitaliiquandt";
+const FILM = "/media/motion/chili-film.mp4";
+const WORDS: Record<Locale, { section: string; alt: string; caption: RegExp; play: string; pause: string }> = {
+  de: {
+    section: "Massagen & Preise",
+    alt: "Kerzen leuchten im Dunkeln, Hände massieren einen geölten Rücken, gerollte Handtücher liegen in einem Holzregal, eine Flamme brennt in einem Glas.",
+    caption: /^Symbolvideo: /u,
+    play: "Bewegtes Bild abspielen",
+    pause: "Bewegtes Bild anhalten",
+  },
+  en: {
+    section: "Massages & prices",
+    alt: "Candles glow in the dark, hands massage an oiled back, rolled towels rest in a wooden rack, and a flame burns in a glass.",
+    caption: /^Stock footage: /u,
+    play: "Play the moving picture",
+    pause: "Pause the moving picture",
+  },
+  ar: {
+    section: "أنواع المساج والأسعار",
+    alt: "شموع مضاءة في العتمة، ويدان تدلّكان ظهراً مدهوناً بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
+    caption: /^فيديو توضيحي: /u,
+    play: "تشغيل الصورة المتحركة",
+    pause: "إيقاف الصورة المتحركة",
+  },
+};
+
+async function phone(browser: Browser, reducedMotion: "reduce" | "no-preference" = "reduce"): Promise<Page> {
+  const context = await browser.newContext({ ...PHONE, reducedMotion });
+  await context.addInitScript(() => window.localStorage.setItem("linkyo.privacy.v1", "essential"));
+  return context.newPage();
+}
+
+const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`);
+
+/** The hero's photo (its frame) and the h1, as the page lays them out. */
+const heroBoxes = (page: Page) =>
+  page.evaluate(() => {
+    const rect = (element: Element | null | undefined) => (element ? element.getBoundingClientRect().toJSON() : null) as DOMRect | null;
+    const photo = document.querySelector("[data-desk-hero] header > div");
+    return { photo: rect(photo), src: photo?.querySelector("img")?.getAttribute("src") ?? null, name: rect(document.querySelector("h1")) };
+  });
+
+/** The film's frame, its line and the first price row, as the page lays them out (their blocks' wrappers are `contents`). */
+const filmBoxes = (page: Page) =>
+  page.evaluate(() => {
+    const rect = (selector: string) => (document.querySelector(selector)?.getBoundingClientRect().toJSON() ?? null) as DOMRect | null;
+    return {
+      film: rect('[data-block="film"] [data-picture-clip]'),
+      caption: rect('[data-block="film-caption"] p'),
+      first: rect('[data-block="treatment-classic"] a'),
+      last: rect('[data-block="treatment-lymph"] a'),
+      note: rect('[data-block="treatments-note"] p'),
+      action: rect('[data-section-action="head"][data-block="treatments"]'),
+    };
+  });
+
+/** The film's video: whether it plays, what it may load, and how much of it shows over its still. */
+const filmVideo = (page: Page) =>
+  page.locator('[data-block="film"] video').evaluate((video: HTMLVideoElement) => ({
+    paused: video.paused,
+    preload: video.getAttribute("preload"),
+    muted: video.muted,
+    loop: video.loop,
+    opacity: getComputedStyle(video).opacity,
+  }));
+
+test.describe("Chili Massage's prepared page", () => {
+  for (const locale of LOCALES) {
+    test(`phones (${locale}): his photo at the top edge to edge, the booking first, the film labelled as stock footage and still with reduced motion, no Lebenslauf, nothing sideways, axe finds nothing`, async ({ browser }) => {
+      const page = await phone(browser);
+      const hosts = new Set<string>();
+      const clips: string[] = [];
+      page.on("request", (request) => {
+        const url = new URL(request.url());
+        hosts.add(url.host);
+        if (url.pathname.startsWith("/media/motion/")) clips.push(url.pathname);
+      });
+      await page.goto(`/${locale}/p/chilimassage`);
+      await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chili Massage");
+
+      // His portrait opens the page: from the top edge, the phone's whole width, above the name.
+      const hero = await heroBoxes(page);
+      expect(hero.photo?.x).toBe(0);
+      expect(hero.photo?.y).toBe(0);
+      expect(hero.photo?.width).toBe(390);
+      expect(hero.src).toMatch(/chili-portrait/u);
+      expect(hero.photo && hero.name && hero.photo.top < hero.name.top).toBe(true);
+
+      // The booking is the page's first action under his words, filled, then calling him and the way there.
+      const actions = page.locator("[data-hero-links] a");
+      await expect(actions.first()).toHaveAttribute("href", BOOKING);
+      await expect(actions.nth(1)).toHaveAttribute("href", /^tel:\+49/u);
+      await expect(actions.nth(2)).toHaveAttribute("href", /google\.com\/maps\/dir/u);
+      const booking = await actions.first().boundingBox();
+      expect(booking && booking.y + booking.height).toBeLessThanOrEqual(844);
+
+      // Massagen & Preise opens with the film: its still described, its clip from our own server, never fetched
+      // before it plays. It is no link (the booking stands in the hero, the bar and every row), and its button is a
+      // control of its own, named in the page's language.
+      const film = page.locator('[data-block="film"]');
+      await expect(film.locator("img")).toHaveAttribute("alt", WORDS[locale].alt);
+      await expect(film.locator("img")).toHaveAttribute("src", /ex-film-chili/u);
+      await expect(film.locator("video")).toHaveAttribute("src", FILM);
+      await expect(film.locator("video")).toHaveAttribute("preload", "none");
+      await expect(film.locator("a")).toHaveCount(0);
+      const button = film.getByRole("button", { name: WORDS[locale].play, exact: true });
+      await expect(button).toHaveCount(1);
+      expect(await button.evaluate((element) => element.closest("a") === null)).toBe(true);
+      // No drawn card and no row of drawn clips any more.
+      await expect(page.locator('[data-block="hot-stone-feature"], [data-own-clip]')).toHaveCount(0);
+
+      // Its line right under it, labelled as stock footage, before the first price row.
+      const caption = page.locator('[data-block="film-caption"] p');
+      await expect(caption).toHaveText(WORDS[locale].caption);
+      const boxes = await filmBoxes(page);
+      expect(boxes.film && boxes.caption && boxes.caption.top - boxes.film.bottom).toBeGreaterThanOrEqual(0);
+      expect(boxes.film && boxes.caption && boxes.caption.top - boxes.film.bottom).toBeLessThanOrEqual(16);
+      expect(boxes.caption && boxes.first && boxes.first.top > boxes.caption.bottom).toBe(true);
+      // The film takes the column's width, inside the phone's.
+      expect(boxes.film && boxes.film.left >= 0 && boxes.film.right <= 390).toBe(true);
+      expect(boxes.film && Math.round(boxes.film.height / boxes.film.width * 100)).toBe(125);
+
+      // In view, with reduced motion it never starts: the still shows and the clip is never asked for.
+      await film.locator("[data-picture-clip]").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(800);
+      expect(await filmVideo(page)).toMatchObject({ paused: true, preload: "none", opacity: "0" });
+      await expect(film.locator("img")).toBeVisible();
+      await expect(button).toBeVisible();
+
+      // No icon row under the actions: Instagram is linked twice, each account by its handle in Kontakt & mehr.
+      await expect(page.locator('main a[href^="https://www.instagram.com/"]')).toHaveCount(2);
+      // The map's credit stands in words under the map's links, not in the map's own link.
+      await expect(page.locator('[data-block="map-credit"]')).toContainText("OpenStreetMap");
+      await expect(page.locator('[data-block="map"] a')).not.toContainText("OpenStreetMap");
+      // A studio, not an application: no generated Lebenslauf or Anschreiben anywhere on the page.
+      await expect(page.locator('a[href$="/cv"], a[href$="/letter"], a[href$="/application"]')).toHaveCount(0);
+      // His face opens the page and is not repeated in About.
+      await expect(page.locator("main img[src*='chili-portrait']")).toHaveCount(1);
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      await page.waitForLoadState("networkidle");
+      // Nothing from a third party (GDPR): every request goes to the app itself; the film was never loaded.
+      expect([...hosts]).toEqual([new URL(page.url()).host]);
+      expect(clips).toEqual([]);
+      expect(await axe(page)).toEqual([]);
+      await page.context().close();
+    });
+
+    test(`phones (${locale}): the film waits until it is in view, then plays silently from our own server, and its button pauses it`, async ({ browser }) => {
+      const page = await phone(browser, "no-preference");
+      const clips: string[] = [];
+      const hosts = new Set<string>();
+      page.on("request", (request) => {
+        const url = new URL(request.url());
+        hosts.add(url.host);
+        if (url.pathname.startsWith("/media/motion/")) clips.push(url.pathname);
+      });
+      await page.goto(`/${locale}/p/chilimassage`);
+      await page.waitForLoadState("networkidle");
+      // Below the first view it waits: nothing loads, nothing plays.
+      expect(await filmVideo(page)).toMatchObject({ paused: true, preload: "none" });
+      expect(clips).toEqual([]);
+
+      const film = page.locator('[data-block="film"]');
+      await film.locator("[data-picture-clip]").scrollIntoViewIfNeeded();
+      await expect.poll(async () => (await filmVideo(page)).paused, { timeout: 15_000 }).toBe(false);
+      // Over its still, which it fades into on its first frame.
+      await expect.poll(async () => (await filmVideo(page)).opacity).toBe("1");
+      expect(await filmVideo(page)).toMatchObject({ muted: true, loop: true });
+      expect(clips[0]).toBe(FILM);
+      expect([...hosts]).toEqual([new URL(page.url()).host]);
+
+      // WCAG 2.2.2: the visitor can stop it, and start it again.
+      await film.getByRole("button", { name: WORDS[locale].pause, exact: true }).click();
+      await expect.poll(async () => (await filmVideo(page)).paused).toBe(true);
+      await film.getByRole("button", { name: WORDS[locale].play, exact: true }).click();
+      await expect.poll(async () => (await filmVideo(page)).paused).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      await page.context().close();
+    });
+  }
+
+  test("the canvas on a computer (de and ar): his photo beside the words, the booking among them, the film with its line under it beside the prices across the canvas, axe finds nothing", async ({ browser }) => {
+    for (const locale of ["de", "ar"] as const) {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+      await context.addInitScript(() => window.localStorage.setItem("linkyo.privacy.v1", "essential"));
+      const page = await context.newPage();
+      await page.goto(`/${locale}/p/chilimassage`);
+      const hero = await heroBoxes(page);
+      expect(hero.src).toMatch(/chili-portrait/u);
+      // Side by side: the photo level with the name, at the far side of it (the end side, mirrored in Arabic).
+      expect(hero.photo && hero.name && hero.photo.top < hero.name.bottom && hero.photo.bottom > hero.name.top).toBe(true);
+      if (locale === "ar") expect(hero.photo && hero.name && hero.photo.right <= hero.name.left).toBe(true);
+      else expect(hero.photo && hero.name && hero.photo.left >= hero.name.right).toBe(true);
+      // The whole photo and the booking in the first view.
+      expect(hero.photo?.bottom ?? Infinity).toBeLessThanOrEqual(900);
+      const booking = await page.locator("[data-hero-links] a").first().boundingBox();
+      expect(booking && booking.y + booking.height).toBeLessThanOrEqual(900);
+
+      // Massagen & Preise runs across the canvas under its title (1120 px, x 160-1280), its booking at the end of the
+      // title's row; under them the film (4:5) and its line in the first five columns (at the reading start, mirrored
+      // in Arabic), and beside them, from the film's top, the six prices in one column over the other seven, the note
+      // under them.
+      const title = await page.getByRole("heading", { level: 2, name: WORDS[locale].section }).boundingBox();
+      const boxes = await filmBoxes(page);
+      if (!title || !boxes.film || !boxes.caption || !boxes.first || !boxes.last || !boxes.note || !boxes.action) throw new Error(locale);
+      const [start, end] = locale === "ar" ? [1280, 160] : [160, 1280];
+      const near = (value: number, target: number) => Math.abs(value - target) <= 1;
+      expect(Math.abs(boxes.action.top + boxes.action.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(8);
+      expect(near(locale === "ar" ? boxes.action.left : boxes.action.right, end)).toBe(true);
+      await expect(page.locator('[data-section-action="foot"][data-block="treatments"]')).toBeHidden();
+      expect(boxes.film.top).toBeGreaterThan(title.y + title.height);
+      expect(near(locale === "ar" ? boxes.film.right : boxes.film.left, start)).toBe(true);
+      expect(Math.round(boxes.film.width)).toBe(453);
+      expect(Math.round((boxes.film.height / boxes.film.width) * 100)).toBe(125);
+      expect(boxes.caption.top - boxes.film.bottom).toBeGreaterThanOrEqual(0);
+      expect(boxes.caption.top - boxes.film.bottom).toBeLessThanOrEqual(16);
+      expect(Math.abs(boxes.caption.left - boxes.film.left) <= 1 || Math.abs(boxes.caption.right - boxes.film.right) <= 1).toBe(true);
+      expect(boxes.caption.width).toBeLessThanOrEqual(boxes.film.width + 1);
+      // Beside the film, level with its top, as far as the canvas's end.
+      expect(near(boxes.first.top, boxes.film.top)).toBe(true);
+      if (locale === "ar") expect(boxes.first.right).toBeLessThanOrEqual(boxes.film.left - 23);
+      else expect(boxes.first.left).toBeGreaterThanOrEqual(boxes.film.right + 23);
+      expect(near(locale === "ar" ? boxes.first.left : boxes.first.right, end)).toBe(true);
+      expect(near(boxes.last.left, boxes.first.left) && near(boxes.last.width, boxes.first.width)).toBe(true);
+      expect(boxes.note.top).toBeGreaterThan(boxes.last.bottom);
+      // The column beside the film is no taller than the film and its line by more than a row's height.
+      expect(boxes.note.bottom - boxes.caption.bottom).toBeLessThanOrEqual(80);
+      await expect(page.locator('[data-block="film-caption"] p')).toHaveText(WORDS[locale].caption);
+      await expect(page.locator('[data-block="film"] a')).toHaveCount(0);
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+      await page.waitForLoadState("networkidle");
+      expect(await axe(page)).toEqual([]);
+      await context.close();
+    }
+  });
+
+  test("its document addresses answer 404, in German and English", async ({ request }) => {
+    for (const locale of ["de", "en"] as const) {
+      for (const kind of ["cv", "letter", "application"] as const) {
+        expect((await request.get(`/${locale}/p/chilimassage/${kind}`)).status(), `${locale}/${kind}`).toBe(404);
+      }
+    }
+  });
+});

@@ -186,4 +186,25 @@ describe("an image block's moving picture on a canvas page (ADR 0093)", () => {
     expect(section).toContain("@work:col-span-8 @work:col-start-5 @work:max-w-creator");
     expect(blockOf(markup, "film")).toMatch(/<div data-picture-clip="true" class="relative"><a href="https:\/\/example\.com\/book" [^>]*><span class="relative block aspect-portrait /);
   });
+
+  it("leads its section as a feature when links follow it: across the canvas, the film and its line in five columns, the links beside them", () => {
+    const found = previewPage("elijahbuchan", "en", NOW);
+    if (!found) throw new Error("no page");
+    const link = (id: string): Page["blocks"][number] => ({ id, type: "link", visible: true, highlight: false, title: id, url: `https://example.com/${id}` });
+    const blocks: Page["blocks"] = [
+      ...found.page.blocks,
+      { id: "film-title", type: "header", visible: true, highlight: false, title: "The film", action: { label: "Book", url: "https://example.com/book" } },
+      film(),
+      { id: "film-line", type: "text", visible: true, highlight: false, text: "Stock footage: candles." },
+      link("one"),
+      link("two"),
+    ];
+    const markup = html(createElement(PosterRenderer, { page: { ...found.page, blocks }, theme: theme("en", config), projectBase: "/en/p/elijahbuchan" }), "en");
+    const section = /<section aria-labelledby="[^"]*"[^>]*>(?:(?!<section)[\s\S])*?data-block="film"(?:(?!<\/section>)[\s\S])*<\/section>/.exec(markup)?.[0] ?? "";
+    expect(section).toContain("The film");
+    // Under its title (its action at the end of the title's row), not beside it.
+    expect(section).not.toContain("@work:col-span-8 @work:col-start-5");
+    expect(section).toContain('data-section-action="head"');
+    expect(section).toMatch(/<div data-film-feature="true" class="grid min-w-0 gap-3 @work:grid-cols-12 @work:items-start @work:gap-x-6"><div class="grid min-w-0 gap-3 @work:col-span-5">(?:(?!@work:col-span-7)[\s\S])*data-block="film"(?:(?!@work:col-span-7)[\s\S])*data-block="film-line"[\s\S]*?<div class="grid min-w-0 gap-3 @work:col-span-7">(?:(?!<\/section>)[\s\S])*data-block="one"[\s\S]*data-block="two"/);
+  });
 });

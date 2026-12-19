@@ -2,10 +2,11 @@ import { isBlockActive } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
 
+import { chiliDe } from "@/features/previews/chili";
 import { elijahEn } from "@/features/previews/elijah";
 
-import { brandColumns, canvasDesktop, deskSpan, galleryDesk, HERO_LINKS, isCanvasMedia, opensWithActions, productColumns, profileLinks, videoDesk } from "./desk";
-import { groupSections } from "./sections";
+import { brandColumns, canvasDesktop, deskRuns, deskSpan, galleryDesk, HERO_LINKS, isCanvasMedia, opensWithActions, productColumns, profileLinks, videoDesk } from "./desk";
+import { groupSections, type PosterItem } from "./sections";
 
 const NOW = new Date("2026-11-30T12:00:00Z");
 const link = (id: string) => ({ id, type: "link" as const, title: id, url: `https://example.com/${id}`, visible: true, highlight: false });
@@ -56,6 +57,45 @@ describe("canvas desktop (ADR 0093)", () => {
     expect(lone.map(deskSpan)).toEqual(["text"]);
     // Projects are drawn for the creator column (ProjectsGroup reads the template's canvas): they stay one.
     expect(isCanvasMedia({ kind: "projects", blocks: [] })).toBe(false);
+  });
+
+  it("runs a section that opens with a moving picture across the canvas, the film and its line beside what follows", () => {
+    const sections = groupSections(chiliDe.blocks.filter((block) => isBlockActive(block, NOW)));
+    const treatments = sections.find((section) => section.id === "treatments");
+    if (!treatments) throw new Error("treatments");
+    // Across the canvas under its title (so its booking stands at the end of the title's row), not beside it.
+    expect(deskSpan(treatments)).toBe("wide");
+    const ids = (items: readonly PosterItem[]) => items.map((item) => (item.kind === "block" ? item.block.id : item.kind));
+    const runs = deskRuns(treatments.items, (item) => !isCanvasMedia(item));
+    // One feature: the film and its line lead, the six prices and the note stand beside them.
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.lead).toBe(2);
+    expect(ids(runs[0]?.items.slice(0, 2) ?? [])).toEqual(["film", "film-caption"]);
+    expect(ids(runs[0]?.items.slice(2) ?? [])).toHaveLength(7);
+
+    const image = { id: "f", type: "image" as const, visible: true, highlight: false, image: { src: "/f.jpg", alt: "F" } };
+    const text = (id: string) => ({ id, type: "text" as const, text: id, visible: true, highlight: false });
+    const item = (block: Parameters<typeof groupSections>[0][number]): PosterItem => ({ kind: "block", block });
+    const film = item({ ...image, motion: { src: "sample:motion-x" } });
+    const plan = (items: PosterItem[]) => deskRuns(items, (one) => !isCanvasMedia(one)).map((run) => `${run.lead === undefined ? (run.column ? "column" : "media") : `feature/${String(run.lead)}`}:${ids(run.items).join(",")}`);
+    // A still picture is no feature: it keeps the creator column with the words around it.
+    expect(isCanvasMedia(item(image))).toBe(false);
+    expect(isCanvasMedia(film)).toBe(false);
+    expect(plan([item(image), item(text("a")), item(link("b"))])).toEqual(["column:f,a,b"]);
+    // Only the text right after the film is its line; a link right after it stands beside it.
+    expect(plan([film, item(link("b")), item(text("a"))])).toEqual(["feature/1:f,b,a"]);
+    // With nothing beside it (its line at most) a film stays in the column, with the words around it.
+    expect(plan([item(link("b")), film, item(text("a"))])).toEqual(["column:b,f,a"]);
+    // Media, or a second film, end a feature.
+    const gallery = item({ id: "g", type: "gallery", visible: true, highlight: false, images: [] });
+    expect(plan([item(link("b")), film, item(text("a")), item(link("c")), gallery, item(link("d"))])).toEqual(["column:b", "feature/2:f,a,c", "media:g", "column:d"]);
+    const second = item({ ...image, id: "f2", motion: { src: "sample:motion-y" } });
+    expect(plan([film, item(link("b")), second, item(link("c"))])).toEqual(["feature/1:f,b", "feature/1:f2,c"]);
+    // A section that holds a feature runs across the canvas; a lone film keeps its title beside it.
+    const header = { id: "h", type: "header" as const, title: "Film", visible: true, highlight: false };
+    const filmBlock = { ...image, motion: { src: "sample:motion-x" } };
+    expect(groupSections([header, filmBlock, link("b")]).map(deskSpan)).toEqual(["wide"]);
+    expect(groupSections([header, filmBlock, text("a")]).map(deskSpan)).toEqual(["text"]);
   });
 
   it("lays galleries out as grids a mouse sees whole, a bento for five and nine", () => {

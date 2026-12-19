@@ -35,7 +35,7 @@ import {
 } from "./cards";
 import { AppFeature, AppList, RepoCard } from "./apps";
 import { EventTabs } from "./events";
-import { canvasDesktop, deskSpan, isCanvasMedia, linkList, opensWithActions, profileLinks } from "./desk";
+import { canvasDesktop, deskRuns, deskSpan, isCanvasMedia, linkList, opensWithActions, profileLinks, type DeskRun } from "./desk";
 import { PosterBar, PosterHero } from "./hero";
 import { JustifiedRows, ratioOf, WIDE_ROW } from "./justified";
 // Laufbahn's index, its contents and the blocks it reads in its own way load with its pages only: these
@@ -266,15 +266,10 @@ export function PosterRenderer({
   const inColumn = (section: Section, item: PosterItem) =>
     spanOf(section) === "wide" && ((full && !isPictureItem(item)) || (desk && !isCanvasMedia(item)));
   // A section's items in runs: each item on its own, except that a canvas page (`desk`) keeps consecutive items of
-  // the creator column together, so they share one column (and its rhythm) under the canvas's media.
-  const columnRuns = (section: Section): { column: boolean; items: PosterItem[] }[] =>
-    section.items.reduce<{ column: boolean; items: PosterItem[] }[]>((runs, item) => {
-      const column = inColumn(section, item);
-      const last = runs.at(-1);
-      if (desk && column && last?.column) last.items.push(item);
-      else runs.push({ column, items: [item] });
-      return runs;
-    }, []);
+  // the creator column together, so they share one column (and its rhythm) under the canvas's media, and sets what
+  // follows a moving picture beside it (`deskRuns`).
+  const columnRuns = (section: Section): DeskRun[] =>
+    desk ? deskRuns(section.items, (item) => inColumn(section, item)) : section.items.map((item) => ({ column: inColumn(section, item), items: [item] }));
   // Numbered titles count the titled sections: 01, 02 …
   const titled = sections.filter((section) => section.title !== null);
   // Their cover letter: the bleed hero's first action may lead to it, and its text reads as a letter.
@@ -337,6 +332,17 @@ export function PosterRenderer({
           />
         ));
         const [first] = run.items;
+        // A moving picture on a canvas page (`deskRuns`): from layout.work the film and its line in the canvas's first
+        // five columns, what follows it (a price list, a note) beside them in the other seven, both from the top.
+        // Phones and tablets keep one column in the same order.
+        if (run.lead !== undefined && first) {
+          return (
+            <div key={itemKey(first)} data-film-feature className="grid min-w-0 gap-3 @work:grid-cols-12 @work:items-start @work:gap-x-6">
+              <div className="grid min-w-0 gap-3 @work:col-span-5">{views.slice(0, run.lead)}</div>
+              <div className="grid min-w-0 gap-3 @work:col-span-7">{views.slice(run.lead)}</div>
+            </div>
+          );
+        }
         // One flat list of children (flatMap), so a page without a run keeps the tree, and every id in it, as it was.
         if (!run.column || !first) return views;
         // A long list of links in such a run (four or more in a row, like a price list) takes the canvas's width in
@@ -1066,7 +1072,8 @@ function PosterBlock({
         // A moving picture (ADR 0024): the clip loops over the picture, its first frame, once it is in view (still for
         // reduced motion and data saver), with a button that pauses it. A picture with an address stays one link, the
         // clip inside it and the button after it (`BlockMotion`), in the corner of the box around both. On a canvas page
-        // the block keeps the creator column: a 4 : 5 clip stands 560 by 700 px there, as large as the column allows.
+        // it keeps the creator column, or, with words or links after it, leads its section as a feature: in the
+        // canvas's first five columns with what follows it beside it (`deskRuns`).
         return block.url ? (
           <div data-picture-clip className="relative">
             <BlockMotion src={block.motion.src} focal={block.image.focal} link={{ href: block.url, className: cn("block rounded-creator-card", pressable), frame, children: still }} />

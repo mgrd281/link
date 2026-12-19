@@ -45,10 +45,14 @@ export function profileLinks(sections: readonly PosterSection[]): PosterSection 
 /** Blocks a canvas page lets run across the canvas, beyond the wide canvas's own (`groupSections`' span). */
 const CANVAS_MEDIA: ReadonlySet<Block["type"]> = new Set<Block["type"]>(["card", "shorts", "gallery", "brands", "quotes", "contact"]);
 
+/** A moving picture: an image block that carries a clip (ADR 0024). On a canvas page it may lead a feature (`deskRuns`). */
+export const isFilm = (item: PosterItem | undefined): boolean => item?.kind === "block" && item.block.type === "image" && item.block.motion !== undefined;
+
 /**
  * Media: what takes the canvas's width on a canvas page. A run of one video or product is drawn alone
  * (a player, a row), so it keeps the reading column. So do projects: their grid is drawn for the
  * creator column (ProjectsGroup reads the template's canvas), so it stays one at the reading start.
+ * A moving picture is a picture of the column; with words or links after it, it leads a feature (`deskRuns`).
  */
 export const isCanvasMedia = (item: PosterItem): boolean => {
   if (item.kind === "videos" || item.kind === "products") return item.blocks.length > 1;
@@ -57,11 +61,53 @@ export const isCanvasMedia = (item: PosterItem): boolean => {
 };
 
 /**
- * A section on a canvas page: across the canvas when it holds media (its words, links and text then keep
- * the creator column, at the reading start), else its title in the first four columns and its content in
- * the reading column beside it, as on the wide canvas.
+ * A section's items on a canvas page, in runs: media each on their own, and consecutive items of the creator column
+ * together, so they share one column (and its rhythm) under the canvas's media. A moving picture with items of the
+ * column after it leads a feature: its `lead` items (the film, and the text right after it, its line) stand in the
+ * canvas's first five columns, the column's items that follow (up to the next media or film) beside them in the other
+ * seven, as a price list beside its film. A film with nothing after it stays in the column. Phones and tablets keep
+ * one column in the same order.
  */
-export const deskSpan = (section: PosterSection): PosterSection["span"] => (section.items.some(isCanvasMedia) ? "wide" : section.span);
+export interface DeskRun {
+  column: boolean;
+  items: PosterItem[];
+  /** A feature: how many of its items lead (the film, and its line). */
+  lead?: number;
+}
+
+export function deskRuns(items: readonly PosterItem[], inColumn: (item: PosterItem) => boolean): DeskRun[] {
+  const runs: DeskRun[] = [];
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    if (!item) continue;
+    if (isFilm(item)) {
+      const line = items[index + 1];
+      const lead = line?.kind === "block" && line.block.type === "text" && inColumn(line) ? 2 : 1;
+      let end = index + lead;
+      for (let next = items[end]; next && inColumn(next) && !isFilm(next); next = items[end]) end++;
+      if (end > index + lead) {
+        runs.push({ column: false, items: items.slice(index, end), lead });
+        index = end - 1;
+        continue;
+      }
+    }
+    const column = inColumn(item);
+    const last = runs.at(-1);
+    if (column && last?.column) last.items.push(item);
+    else runs.push({ column, items: [item] });
+  }
+  return runs;
+}
+
+/** Whether a section holds a feature (`deskRuns`), its items read as a section across the canvas would read them. */
+const leadsFeature = (section: PosterSection): boolean => deskRuns(section.items, (item) => !isCanvasMedia(item)).some((run) => run.lead !== undefined);
+
+/**
+ * A section on a canvas page: across the canvas when it holds media or a feature (its words, links and text then keep
+ * the creator column, at the reading start), else its title in the first four columns and its content in the reading
+ * column beside it, as on the wide canvas.
+ */
+export const deskSpan = (section: PosterSection): PosterSection["span"] => (section.items.some(isCanvasMedia) || leadsFeature(section) ? "wide" : section.span);
 
 /** At least this many links in a row make a list that takes the canvas in two columns (`linkList`). */
 export const LIST_LINKS = 4;

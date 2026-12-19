@@ -20,7 +20,8 @@ competitor's page or a brand's assets.
 - **Rules for people photos:** adults, no visible brand logos (check caps and shoes), no
   celebrities on fictional pages, and a face in view after cropping.
 - **Mixkit clips** for moving pictures: the "Stock Video Free License" only, checked on each clip
-  page. Cutting rules are in `linkyo-example-page`.
+  page by its visible badge, never its metadata (see "A licensed real-footage film for one page").
+  Cutting rules are in `linkyo-example-page`.
 - **Pexels videos** for real footage when Mixkit's free clips have nothing (Mixkit's scanning and most
   warehouse clips are "Restricted"). Pexels License: free to use and to modify, no attribution
   required; not allowed: selling unaltered copies, implying endorsement by people or brands shown,
@@ -78,16 +79,17 @@ to every edge of the frame: header plates run edge to edge, so a dark foreground
 side (the forklift scenes' `#fore`) shows as a black stripe; keep one only if it sweeps through the
 frame, never resting at an edge (the reach-truck scene dropped its own in round 6).
 
-A clip drawn for one page only stays out of the motion library: `scripts/massage-scene.html` (a
-hot-stone massage by candlelight for Chili Massage's preview, 12 s, faces never drawn) is the
-source of his page's pictures. A 16:9 band of its frame 0 (y 297–904.5 of the 1080 × 1350 frame,
-screenshot at device scale 2 and saved 1920 × 1080: a card without a product shows its picture
-16:9) is the feature card that opens "Massagen & Preise" (`sample:ex-chili-scene`), and three 9:16
-crops are the clips under it, each played as
-`sample:motion-<key>` with its first frame as `sample:ex-clip-<key>` (540 × 960, like Elijah's
-`buchan-*` clips). The scene draws a crop itself when opened as `massage-scene.html#stones`,
-`#candles` or `#bowl` (its `CLIPS` table: viewBox in the scene's frame coordinates, a time offset,
-and for the stones a camera held at its mean pose so nothing drifts across the crop's edges):
+A clip drawn for one page only stays out of the motion library. `scripts/massage-scene.html` (a
+hot-stone massage by candlelight, drawn for Chili Massage's preview, 12 s, faces never drawn) is the
+worked example of drawing a page's own pictures from one scene: a 16:9 band of its frame 0 (y 297–904.5
+of the 1080 × 1350 frame, screenshot at device scale 2 and saved 1920 × 1080: a card without a product
+shows its picture 16:9) for a feature card, and 9:16 crops played as `sample:motion-<key>` with their
+first frame as `sample:ex-clip-<key>` (540 × 960, like Elijah's `buchan-*` clips). His page no longer
+shows them: a licensed real-footage film took their place (next section), and the rendered files left
+the repository; the scene and this recipe stay, to render them again. The scene draws a crop itself when
+opened as `massage-scene.html#stones`, `#candles` or `#bowl` (its `CLIPS` table: viewBox in the scene's
+frame coordinates, a time offset, and for the stones a camera held at its mean pose so nothing drifts
+across the crop's edges):
 
 | key | crop (x y, w × h) | offset | subject |
 | --- | --- | --- | --- |
@@ -110,6 +112,51 @@ with frame 0 as the picture (it carries the description). Every direction plays 
 pause button (4:5 on Poster, Gallery and Stage, a square crop at the picture's focal point on Mosaic); with a `url`
 the picture stays the link and the button sits beside it. On a canvas page it keeps the creator column (560 × 700 px).
 Public pages keep a block's clip only as `sample:motion-<key>` with a key of `[a-z0-9-]+`, as the hero's.
+
+## A licensed real-footage film for one page
+
+When a page needs the real atmosphere of its trade that no drawing gives (Chili Massage's prices open
+with candlelight, oiled hands and rolled towels), cut one film from licensed clips for that page only,
+outside the motion library. The worked example is `scripts/film_chili.sh <sources> <work> <out>` with
+`scripts/film_chili.py` (every shot, crop, push-in and grade value in its `SHOTS`, `ORDER` and `LOOK`;
+about 10 minutes, 4 GB of work files): `apps/web/public/media/motion/chili-film.mp4` and its still.
+
+- **Licence: read the badge, not the metadata.** Mixkit's clip pages carry a JSON-LD `license` of
+  `…/license/#videoFree` even on restricted clips. Only the visible badge says which it is:
+  `data-license="videoFree"` (Mixkit Stock Video Free License) is usable, `"videoRestricted"` is not.
+  Space the page requests (20–30 s apart, longer after a refusal): Mixkit's Cloudflare answers 429, or a
+  "Just a moment" page, to quick runs. A clip's file is `https://assets.mixkit.co/videos/<id>/<id>-<height>.mp4`
+  (2160 or 1080; the script lists each clip page and file and fetches them with `FETCH=1`). Re-read every
+  badge on the day the film ships.
+- **What it may show.** No identifiable face for the whole shot (crop to hands, a back, the head only from
+  behind), nobody who could be taken for the creator or a client, no logo, no lettering, nothing
+  clinical (white coats, gloves, strip light, devices). Check every shot on a sheet of its frames
+  (`film_chili.py faces`), not only its middle.
+- **Look.** 4:5 at 1080 × 1350, 24 fps, about 15 s from four to six shots, each a 4:5 crop of the full-
+  resolution source with a slow push-in (3 %); a per-shot balance under one shared grade in the page's
+  light (warm, dark, cream-amber highlights, a soft vignette and halation); 1 s eased cross-dissolves in
+  a closed ring, so the last shot dissolves into the first and the loop has no seam; a soft luma grain
+  that also dithers the 8-bit output.
+- **Encode.** H.264 High, yuv420p, no sound (`-an`), `-movflags +faststart`, no metadata, `-g 48`
+  (a keyframe at least every 2 s), CRF from 25 up in steps of 0.5 only while the file is over 2.5 MB.
+- **Checks** (`film_chili.py check`, which stops on a failed gate and writes `check.json`): edge luma above
+  8 on both 2 % side bands in every frame (the page shows the film to its edges), a loop seam (last
+  frame to first) no harsher than the film's own harshest frame-to-frame step (SSIM), faststart, at most
+  2.5 MB, no keyframe gap over 2 s, no audio track. Then watch it and look at the 1 fps frames yourself.
+- **Deliver.** `<key>.mp4` into `apps/web/public/media/motion/`, its frame 0 (from the encoded film, JPEG
+  quality 85) as `ex-film-<page>.jpg` into `apps/web/src/assets/examples/`, registered in
+  `features/examples/media.ts`. In CREDITS.md one row per source clip, each under the still's file name
+  (the clip id, what was cropped, the clip page, the licence), and name the film in the header paragraph
+  on Mixkit clips.
+- **Placement.** An image block with a moving picture (above), with no `url`:
+  `{ id: "film", type: "image", image: { src: "sample:ex-film-<page>", alt, tone: "dark", w: 1080, h: 1350 }, motion: { src: "sample:motion-<key>" } }`.
+  The alt describes the whole film. A linked picture would be named by that description, not by where it
+  leads (WCAG 2.4.4): the page's action stands elsewhere (its hero, its bar, its rows).
+- **Label it as stock footage, visibly.** An image block has no caption: a text block right under it
+  is one (12 px under the film on a phone and on the canvas). It opens "Symbolvideo" (en "Stock footage",
+  ar "فيديو توضيحي"), then a few words naming only what is shown (candlelight, warm oil, hands, towels):
+  no role, no place ("bei Vitalii", "im Studio"), no "your massage", no health claim. Nobody may take
+  strangers' hands for the creator's or the footage for the creator's own rooms.
 
 ## The motion library: clips every creator can choose
 

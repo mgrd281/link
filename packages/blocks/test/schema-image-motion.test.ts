@@ -43,7 +43,7 @@ describe("an image block's moving picture", () => {
   });
 
   it("is checked on every page write, like a short's own clip", () => {
-    const shorts = { ...base, id: "clips", type: "shorts" as const, items: [{ title: "Hot stones", url: "https://example.com/book", poster: picture, motion: { src: "sample:motion-chili-stones" } }] };
+    const shorts = { ...base, id: "clips", type: "shorts" as const, items: [{ title: "Rain jacket", url: "https://example.com/shop", poster: picture, motion: { src: "sample:motion-buchan-rain" } }] };
     expect(pageSchema.safeParse({ profile, blocks: [{ ...image, motion: { src: "sample:motion-lina" } }, shorts] }).success).toBe(true);
     expect(pageSchema.safeParse({ profile, blocks: [{ ...image, motion: { src: "" } }] }).success).toBe(false);
   });

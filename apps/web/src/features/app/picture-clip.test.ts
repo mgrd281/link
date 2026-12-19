@@ -27,7 +27,7 @@ import { siteReducer, type SiteDoc } from "./site-context";
 const STILL = { src: "sample:ex-motion-lina", alt: "Video: Lina", w: 720, h: 900 };
 const UPLOAD = { src: "https://abcd1234.supabase.co/storage/v1/object/public/media/u/2026/a.webp", alt: "Video: Lina", w: 1080, h: 1350 };
 const film: BlockOf<"image"> = { id: "film", type: "image", visible: true, highlight: false, image: STILL, url: "https://example.com/book", motion: { src: "sample:motion-lina" } };
-const short: BlockOf<"shorts">["items"][number] = { title: "Hot stones", url: "https://example.com/book", poster: { src: "sample:ex-clip-chili-stones", alt: "" }, motion: { src: "sample:motion-chili-stones" } };
+const short: BlockOf<"shorts">["items"][number] = { title: "Rain jacket", url: "https://example.com/shop", poster: { src: "sample:ex-clip-buchan-rain", alt: "" }, motion: { src: "sample:motion-buchan-rain" } };
 
 describe("an image block's clip in the editor", () => {
   it("stays when the picture's description changes", () => {
@@ -48,7 +48,7 @@ describe("an image block's clip in the editor", () => {
 
   it("a short's own clip follows the same rule", () => {
     expect(shortWithPoster(short, short.poster)).toEqual(short);
-    expect(shortWithPoster(short, UPLOAD)).toEqual({ title: "Hot stones", url: "https://example.com/book", poster: UPLOAD });
+    expect(shortWithPoster(short, UPLOAD)).toEqual({ title: "Rain jacket", url: "https://example.com/shop", poster: UPLOAD });
   });
 });
 

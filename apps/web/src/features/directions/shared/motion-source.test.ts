@@ -8,7 +8,7 @@ import { resolveMotion } from "./motion-source";
 describe("resolveMotion", () => {
   it("plays our sample clips from /media/motion by their key", () => {
     expect(resolveMotion("sample:motion-lina")).toBe("/media/motion/lina.mp4");
-    expect(resolveMotion("sample:motion-chili-stones")).toBe("/media/motion/chili-stones.mp4");
+    expect(resolveMotion("sample:motion-chili-film")).toBe("/media/motion/chili-film.mp4");
     expect(resolveMotion("sample:motion-2026-film")).toBe("/media/motion/2026-film.mp4");
   });
 

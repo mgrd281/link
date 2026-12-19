@@ -461,7 +461,7 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
       {block.items.map((item, index) => (
         // Two fifths of the row at every phone width, so the next card always shows (about half of it at 360 to
         // 430 px; audit item 12): a row that looks whole hides that it goes on. Keyed by place too: a creator's own
-        // clips may all lead to the same address (Chili Massage's three drawings each lead to his booking).
+        // clips may all lead to the same address (each to one booking page, say).
         <li
           key={`${String(index)}:${item.url}`}
           className={cn(
