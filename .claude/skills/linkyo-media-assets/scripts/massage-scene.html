@@ -27,6 +27,19 @@
   No text, no logos, no brands, no faces, no shadows (glows are radial gradients; the light falls off by
   steps in the fill). Phone-safe: every piece of action sits inside x 135-945, y 315-1035 of the frame, so
   the phone's 3:2 band (y 315-1035, full width) and the desktop's 2:3 crop (x 90-990) both show the story.
+
+  Three 9:16 clips for Chili Massage's page are cut from it (CLIPS at the end): open the scene as
+  massage-scene.html#stones, #candles or #bowl and it draws a 1080 x 1920 frame of one crop (viewBox in the
+  scene's 1080 x 1350 frame coordinates), shifted in time by the clip's offset; the scene is 12 s periodic, so
+  every clip still loops seamlessly. render-scene.cjs sizes its viewport to the frame, so
+    node render-scene.cjs <frames_dir> 30 12 massage-scene.html#stones
+  renders the 360 frames, scaled to 540 x 960 when encoded. stones: x 287 y 286, 451 x 801.778, offset 2.05 s,
+  the camera held at its mean pose (zoom 1.065, centre 548/690, wall unshifted) so nothing drifts across the
+  crop's edges; candles: x 50 y 316, 410 x 728.889, offset 0 (the scene's own frame 0, camera drift kept);
+  bowl: x 743 y 298, 268 x 476.444, offset 5.5 s (the hand dipping the stones). One fix serves the whole
+  scene: while the right hand is in the bowl, its arm is clipped out of the area just below the bowl
+  (#aboveBowl), so fingertips and held stones never show through underneath it. Frame 0 of the whole scene is
+  unchanged by it (the hand is in the bowl only from 11.35 s to 0.5 s of the scene's own time).
 -->
 <style>
   html, body { margin: 0; background: #0a0a0b; }
@@ -98,6 +111,8 @@
     <filter id="blur3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
     <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
     <filter id="blur10" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <!-- While the right hand is in the bowl, nothing of the right arm shows below the bowl (world space). -->
+    <clipPath id="aboveBowl"><path clip-rule="evenodd" d="M-400 -400 H1500 V1500 H-400 Z M776 604 C778 640 810 658 846 658 C882 658 914 640 916 604 L916 720 L776 720 Z"/></clipPath>
     <clipPath id="frame"><rect width="1080" height="1350"/></clipPath>
     <!-- The client's back, reused as a clip so glows and trails stay on the skin. -->
     <clipPath id="onBack"><use href="#back"/></clipPath>
@@ -634,6 +649,8 @@ function render(t) {
   // While the hand is in the bowl (from above the rim, down into the water and back up), the bowl's front
   // half covers its fingers; it switches only while the held stones are clear above the rim.
   $("bowlFrontO").setAttribute("opacity", u >= 11.35 || u < 0.5 ? 1 : 0);
+  const inBowl = u >= 11.35 || u < 0.5 ? "url(#aboveBowl)" : "none";
+  ARM.R.root.setAttribute("clip-path", inBowl);
 
   // Candles flicker, halos breathe (gently: large areas of light stay calm).
   for (let i = 0; i < 3; i++) {
@@ -687,8 +704,29 @@ function render(t) {
 }
 // Frame 0 is the hero still: four stones along the spine, the warm stone mid-glide, the right hand resting.
 const START = 6.2;
-window.render = render;
-render(0);
+// The 9:16 clips of Chili Massage's page (see the header): massage-scene.html#<key> draws one of them.
+const CLIPS = {
+  stones: { box: "287 286 451 801.778", offset: 2.05, cam: "translate(-43.62 -59.85) scale(1.065)" },
+  candles: { box: "50 316 410 728.889", offset: 0 },
+  bowl: { box: "743 298 268 476.444", offset: 5.5 },
+};
+const CLIP = CLIPS[location.hash.slice(1)];
+if (CLIP) {
+  $("scene").setAttribute("viewBox", CLIP.box);
+  $("scene").style.height = "1920px";
+}
+// render is a global function, so window.render is the same binding: keep the scene's own render first.
+const renderScene = render;
+window.render = CLIP
+  ? (t) => {
+      renderScene(t + CLIP.offset);
+      if (CLIP.cam) {
+        $("cam").setAttribute("transform", CLIP.cam);
+        $("far").setAttribute("transform", "translate(0 0)");
+      }
+    }
+  : render;
+window.render(0);
 </script>
 </body>
 </html>

@@ -458,11 +458,12 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
       {...(desk ? (pages ? { "data-rail-track": "", "aria-label": label } : { "data-scroll-track": "" }) : {})}
       className={desk ? cn("flex gap-3", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1", columns && "@work:gap-6") : cn("flex gap-3", railTrack)}
     >
-      {block.items.map((item) => (
+      {block.items.map((item, index) => (
         // Two fifths of the row at every phone width, so the next card always shows (about half of it at 360 to
-        // 430 px; audit item 12): a row that looks whole hides that it goes on.
+        // 430 px; audit item 12): a row that looks whole hides that it goes on. Keyed by place too: a creator's own
+        // clips may all lead to the same address (Chili Massage's three drawings each lead to his booking).
         <li
-          key={item.url}
+          key={`${String(index)}:${item.url}`}
           className={cn(
             "grid w-2/5 shrink-0 snap-start content-start gap-2",
             desk &&

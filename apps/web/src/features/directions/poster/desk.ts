@@ -63,6 +63,26 @@ export const isCanvasMedia = (item: PosterItem): boolean => {
  */
 export const deskSpan = (section: PosterSection): PosterSection["span"] => (section.items.some(isCanvasMedia) ? "wide" : section.span);
 
+/** At least this many links in a row make a list that takes the canvas in two columns (`linkList`). */
+export const LIST_LINKS = 4;
+
+/**
+ * A long list of links among the items a canvas page keeps in its creator column (a price list under a row of
+ * clips): the first run of `LIST_LINKS` or more plain links in a row, with what stands before and after it. Beside
+ * the canvas's media such a list stands in two columns across it, where the column would leave its far half empty.
+ */
+export function linkList(items: readonly PosterItem[]): { before: PosterItem[]; links: PosterItem[]; after: PosterItem[] } | undefined {
+  const isLink = (item: PosterItem | undefined) => item?.kind === "block" && item.block.type === "link";
+  for (let start = 0; start < items.length; start++) {
+    if (!isLink(items[start])) continue;
+    let end = start;
+    while (isLink(items[end])) end++;
+    if (end - start >= LIST_LINKS) return { before: items.slice(0, start), links: items.slice(start, end), after: items.slice(end) };
+    start = end;
+  }
+  return undefined;
+}
+
 /** How a gallery stands on a canvas page: a grid (optionally a bento, its first picture leading), or the rail. */
 export type GalleryPlan = { kind: "grid"; columns: 2 | 3 | 4; lead: boolean } | { kind: "rail" };
 

@@ -79,12 +79,30 @@ side (the forklift scenes' `#fore`) shows as a black stripe; keep one only if it
 frame, never resting at an edge (the reach-truck scene dropped its own in round 6).
 
 A clip drawn for one page only stays out of the motion library: `scripts/massage-scene.html` (a
-hot-stone massage by candlelight for Chili Massage's preview, 12 s, about 0.55 MB, faces never
-drawn) plays only there, as `sample:motion-chili-massage` with its first frame as
-`sample:ex-clip-chili-massage` (like Elijah's `buchan-*` clips). Keep the action inside the phone
-band (x 135–945, y 315–1035 of the 1080 × 1350 frame: phones show only a 3:2 strip of it), and
-round any scale to 5 decimals, not 2: a 0.01 step makes a breathing body jump several pixels in one
-frame.
+hot-stone massage by candlelight for Chili Massage's preview, 12 s, faces never drawn) is the
+source of his page's pictures. A 16:9 band of its frame 0 (y 297–904.5 of the 1080 × 1350 frame,
+screenshot at device scale 2 and saved 1920 × 1080: a card without a product shows its picture
+16:9) is the feature card that opens "Massagen & Preise" (`sample:ex-chili-scene`), and three 9:16
+crops are the clips under it, each played as
+`sample:motion-<key>` with its first frame as `sample:ex-clip-<key>` (540 × 960, like Elijah's
+`buchan-*` clips). The scene draws a crop itself when opened as `massage-scene.html#stones`,
+`#candles` or `#bowl` (its `CLIPS` table: viewBox in the scene's frame coordinates, a time offset,
+and for the stones a camera held at its mean pose so nothing drifts across the crop's edges):
+
+| key | crop (x y, w × h) | offset | subject |
+| --- | --- | --- | --- |
+| `chili-stones` | 287 286, 451 × 801.778 | 2.05 s | the stones on the back, one gliding |
+| `chili-candles` | 50 316, 410 × 728.889 | 0 s | the candles and chili plant over the head in the cradle |
+| `chili-bowl` | 743 298, 268 × 476.444 | 5.5 s | the hand dipping the stones into the copper bowl |
+
+`render-scene.cjs` sizes its viewport to the scene's frame (1080 × 1920 for a crop), so
+`node scripts/render-scene.cjs <frames_dir> 30 12 scripts/massage-scene.html#stones` renders the
+360 frames, and
+`ffmpeg -nostdin -framerate 30 -i <frames_dir>/%04d.png -vf scale=540:960:flags=lanczos -c:v libx264 -preset veryslow -crf 26 -g 360 -pix_fmt yuv420p -movflags +faststart -an chili-stones.mp4`
+encodes it (about 0.26–0.31 MB). `-g 360` keeps one keyframe per loop: x264's default (250) puts
+a second one mid-loop, where the picture visibly steps. Frame each crop around its own subject,
+drawn to every edge, and round any scale to 5 decimals, not 2: a 0.01 step makes a breathing body
+jump several pixels in one frame.
 
 ## The motion library: clips every creator can choose
 

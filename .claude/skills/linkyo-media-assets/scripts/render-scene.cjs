@@ -6,6 +6,11 @@ const fs = require('fs');
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1080, height: 1350 } });
   await p.goto('file://' + require('path').resolve(process.argv[5] ?? __dirname + '/forklift-scene.html'));
+  // The viewport follows the scene's own frame: 1080 × 1350, or 1080 × 1920 for a 9:16 clip (massage-scene.html#stones).
+  await p.setViewportSize(await p.evaluate(() => {
+    const box = document.getElementById('scene').getBoundingClientRect();
+    return { width: Math.round(box.width), height: Math.round(box.height) };
+  }));
   // Text in a scene (the pallet scene's EAN digits) waits for its font, so no frame shows a fallback.
   await p.evaluate(async () => { await document.fonts.load('15px "DM Mono"'); await document.fonts.ready; });
   const n = Number(fps) * Number(seconds);
