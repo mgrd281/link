@@ -66,12 +66,19 @@ for good. The rules of this ADR now hold for the whole site and every creator pa
 - **The hero's entrance is over within 400 ms.** `poster-rise` takes `duration-slow` with at most three 40 ms steps.
   What can be tapped (the actions, the opening links, Share, the profiles) never rises: it is there from the first
   paint, on every template and on Laufbahn.
-- **Decorative motion on creator pages makes one pass, as the walls do.** Aura's aurora drifts once (60 s), its halo
-  turns twice (30 s), Signal's grid pans once (60 s), the caret blinks four times (4.2 s) and a live dot pulses three
-  times (4.2 s), then they rest. The site's unused endless loops (`mk-float`, `mk-glow`, `mk-cycle`) are gone, so no
-  rule in `globals.css` says `infinite`.
-- **The example strip lets keyboard focus in.** From `md`, focus inside the row stops its slide, unmasks it and lets it
-  scroll, so the focused card is always in view (WCAG 2.4.7, 2.4.11).
+- **Decorative motion on creator pages is over within five seconds.** Creator pages have no pause control and, unlike
+  the walls, nothing there holds on hover or focus, so what moves by itself stops before WCAG 2.2.2 would ask for one:
+  Studio's still settles, Aura's aurora drifts and its halo turns once, Signal's grid pans one cell (each 4.2 s, six
+  `duration-reveal`), the caret blinks four times (4.2 s) and a live dot pulses three times (4.2 s), then they rest
+  (first draft of this update: 60 s, two 15 s turns and 60 s, which a review found still failed 2.2.2). The site's
+  unused endless loops (`mk-float`, `mk-glow`, `mk-cycle`) are gone, so no rule in `globals.css` says `infinite`.
+- **The hero's words never fade.** Only the hero's picture fades as it leaves (`poster-hero-fade`): on Studio the still
+  and its shade, behind the logo treatment's h1 the blurred photo; the name, lines, bio, actions and profiles keep
+  full contrast (`features/directions/poster/hero-fade.test.ts` renders every template and treatment).
+- **The example strip lets keyboard focus in.** From `md`, keyboard focus inside the row (`:has(:focus-visible)`, so a
+  mouse press, which focuses a link on mousedown, never stops the slide under the pointer) stops its slide, unmasks it
+  and lets it scroll, so the focused card is always in view (WCAG 2.4.7, 2.4.11). Once focus has left, the row scrolls
+  back to its start (`features/marketing/drift-scroller.tsx`), so the slide never adds to an offset the walk left.
 - **Unchanged:** the hero deck keeps this ADR's two rounds without a pause toggle (programme D1.9 waits for the
   founder, with ADR 0046).
 

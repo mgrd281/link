@@ -380,8 +380,9 @@
  *
  * Readable at rest (programme D1): what is tied to the scroll only moves (poster-reveal), so wherever the page stops
  * its words are whole; the hero's entrance (poster-rise) is over within 400 ms and never holds the actions back; the
- * ambient motion makes one pass and rests (the aurora, the grid; the halo two turns; the caret four blinks, under
- * five seconds), as ADR 0036 asks of decorative motion (WCAG 2.2.2).
+ * ambient motion makes one pass and rests within five seconds (the still's settle, the aurora, the halo's turn and the
+ * grid in 4.2 s; the caret's four blinks; the live dot's three pulses): creator pages have no pause control, so what
+ * moves by itself stops before WCAG 2.2.2 asks for one (ADR 0036).
  */
 @keyframes poster-settle {
   from {
@@ -451,7 +452,7 @@
 
 @utility poster-settle {
   @media (prefers-reduced-motion: no-preference) {
-    animation: poster-settle var(--duration-ambient) var(--ease-emphasized) both;
+    animation: poster-settle calc(var(--duration-reveal) * 6) var(--ease-emphasized) both;
   }
 }
 
@@ -489,7 +490,8 @@
   }
 }
 
-/* Aura: soft color fields along the page, each drifting once along its own slow path, then resting. */
+/* Aura: soft color fields along the page, each drifting once along its own path, then resting: within five seconds,
+   as everything on a creator page that moves by itself (WCAG 2.2.2; creator pages have no pause control). */
 @utility poster-glow {
   position: absolute;
   aspect-ratio: 1;
@@ -497,7 +499,7 @@
   pointer-events: none;
 
   @media (prefers-reduced-motion: no-preference) {
-    animation: poster-drift var(--duration-marquee) ease-in-out calc(var(--duration-marquee) * var(--poster-phase, 0)) 1;
+    animation: poster-drift calc(var(--duration-reveal) * 6) ease-in-out calc(var(--duration-reveal) * 6 * var(--poster-phase, 0)) 1;
   }
 }
 
@@ -534,17 +536,17 @@
   background: radial-gradient(closest-side, color-mix(in srgb, var(--creator-accent) 28%, transparent), transparent);
 }
 
-/* Aura: the halo ring turns slowly around the portrait, twice, then rests. */
+/* Aura: the halo ring turns once around the portrait as the page opens (within five seconds), then rests. */
 @utility poster-halo {
   background: conic-gradient(from 0turn, var(--creator-accent), var(--creator-glow-1), var(--creator-glow-2), var(--creator-accent));
   border-radius: var(--radius-full);
 
   @media (prefers-reduced-motion: no-preference) {
-    animation: poster-turn var(--duration-showcase) linear 2;
+    animation: poster-turn calc(var(--duration-reveal) * 6) var(--ease-standard) 1;
   }
 }
 
-/* Signal: a fine grid in the page's line color, panning very slowly, once. */
+/* Signal: a fine grid in the page's line color, panning one cell, once, within five seconds. */
 @utility poster-grid {
   background-image:
     linear-gradient(to right, var(--creator-line) var(--border-width-hairline), transparent var(--border-width-hairline)),
@@ -552,7 +554,7 @@
   background-size: var(--spacing-8) var(--spacing-8);
 
   @media (prefers-reduced-motion: no-preference) {
-    animation: poster-pan var(--duration-marquee) linear 1;
+    animation: poster-pan calc(var(--duration-reveal) * 6) var(--ease-standard) 1;
   }
 }
 

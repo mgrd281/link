@@ -677,9 +677,12 @@ export function PosterHero({
   if (treatment === "cinema") {
     return (
       <header className="poster-hero-timeline relative grid">
-        <div className="poster-hero-fade relative grid aspect-short max-h-dvh w-full content-end overflow-hidden @prose:rounded-t-creator-card">
-          <Photo profile={profile} preview={preview} className="absolute! inset-0" imageClass="poster-settle" />
-          <div aria-hidden className="absolute inset-0 bg-linear-to-t from-creator-bg from-10% to-transparent to-65%" />
+        <div className="relative grid aspect-short max-h-dvh w-full content-end overflow-hidden @prose:rounded-t-creator-card">
+          {/* Only the still and its shade fade as the hero leaves; the name and lines over them keep full contrast. */}
+          <div className="poster-hero-fade absolute inset-0">
+            <Photo profile={profile} preview={preview} className="absolute! inset-0" imageClass="poster-settle" />
+            <div aria-hidden className="absolute inset-0 bg-linear-to-t from-creator-bg from-10% to-transparent to-65%" />
+          </div>
           <div className="relative grid justify-items-start gap-3 px-creator-gutter pb-8 text-start">{lines}</div>
         </div>
         {corner}
@@ -701,9 +704,12 @@ export function PosterHero({
         </span>
       </div>
     ) : treatment === "logo" && profile.logo ? (
-      <div className="poster-hero-fade relative grid aspect-square w-full place-items-center overflow-hidden mask-b-from-55% mask-b-to-100% @prose:rounded-t-creator-card">
-        <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.column} priority={!preview} className="scale-lift blur-glass" />
-        <div aria-hidden className="absolute inset-0 bg-creator-bg opacity-secondary" />
+      <div className="relative grid aspect-square w-full place-items-center overflow-hidden mask-b-from-55% mask-b-to-100% @prose:rounded-t-creator-card">
+        {/* The blurred photo behind the logo fades as the hero leaves; the logo, the page's h1, stays whole. */}
+        <div className="poster-hero-fade absolute inset-0">
+          <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.column} priority={!preview} className="scale-lift blur-glass" />
+          <div aria-hidden className="absolute inset-0 bg-creator-bg opacity-secondary" />
+        </div>
         <h1 className="relative w-3/5">
           <span className="relative block aspect-square">
             <MediaImage src={profile.logo.src} alt={profile.displayName} sizes={mediaSizes.half} className="object-contain" />
