@@ -1,0 +1,2084 @@
+# 0110 — Appointments ("Buchungen")
+
+**Status.** Proposed (2026-12-19) — waiting for the founder's and the build lead's review. This is the third draft: it
+replaces the first draft of the same day after an engineering review and a design review, and the second draft after
+both critics checked it again; every point is answered in the text itself, and the two "Change log" sections at the end
+map each one to the place that answers it (or say, with evidence, why a point does not hold). The drafts and the reviews
+were working papers and are not in the repository. "Plan" below ("plan phase D1", "plan B1", "plan owner decision 18")
+means the programme that builds this ADR, [`docs/PROGRAMME.md`](../PROGRAMME.md) (phases B1–B9); "build plan I-20" is
+the wave-1 build plan that ADR 0098 cites.
+Number 0110 is the one ADR 0098's dated note on bookings and payments already points to
+(`docs/DECISIONS/0098-manual-publishing.md:306`, build plan I-20). Nothing of it is built. It is built in eight slices
+after five prerequisites ("Build slices"), each proven locally in demo mode and in real mode against the local Supabase
+stack with the capture mailbox, behind `NEXT_PUBLIC_BOOKINGS`, which is **off by default in every build** and set on
+production only by the owner's go-live steps (§26). Google and Microsoft two-way sync is designed here (§13, wave 2)
+and built only once the owner has registered and verified both OAuth apps; until then no control for it exists
+anywhere. Builds on [0008](0008-public-page-rendering.md) (budgets), [0030](0030-supabase-accounts.md) (demo and real
+accounts), [0061](0061-dashboard-restructure.md) (the dashboard's places, tab bar and motion rule),
+[0062](0062-black-and-grey-dashboard.md) (the dashboard's palette), [0066](0066-selling-in-germany.md) (§ 312j wording),
+[0067](0067-going-live.md) (ISR on `/u`, blocks filtered twice), [0074](0074-dead-ends-and-launch-gate.md) (no dead
+ends), [0081](0081-cookie-free-analytics.md) (counting), [0088](0088-app-sync.md) (the app and the save guard),
+[0090](0090-csp-and-limits.md) (CSP and limits), [0092](0092-notice-and-action.md) (moderation),
+[0095](0095-media-kit.md) (reserved words, sub-routes, pseudo-targets), [0098](0098-manual-publishing.md) (live data
+versus content) and [0104](0104-event-feeds.md) (feeds as data, read through `public_page()`, scheduler OD-8); and on
+ADR 0124 (page languages, the `~lang` key) and ADR 0125 (custom domains), which are on the branch
+`claude/ecstatic-bohr-7ontfa` and not yet on this one.
+
+**Context.**
+
+- Coaches, lawyers, salons, studios and consultants are a target group. The welcome flow's `business`, `lawyer`,
+  `marketing` and `coach` kinds ask for a booking address (`features/app/kinds.ts:41`, `:67`, `:73`, `:81-82`); `shop`
+  asks for address, phone and hours but not for booking (`:68`). Today every "book" action leaves Linkyo: a pasted
+  calendly.com or cal.com address only gets a calendar icon (`features/directions/shared/link-icons.tsx:170`).
+- Linkyo's own pages show what the model must express:
+  - Chili Massage's preview (`features/previews/chili.ts`) lists six treatments, each with its durations, prices and
+    places: "60 Min. 69 € · 90 Min. 89 € · Hausbesuch ab 99 €", "Hot-Stone-Massage 99 € · nur im Studio", "99 € ·
+    Hausbesuch 120 €" (`:221-226`; the file header still says "ten treatments", `:11`). Its action reads "Termin online
+    buchen · Studio oder Hausbesuch" (`:210`) and goes to an outside booking profile (`:129`); home visits reach 20 km
+    from 99 € (`:205`, `:237`); the studio is open Mon–Sat 9–13 and 14–20 (`:12-13`).
+  - Moritz Albrecht, lawyer (`features/examples/catalog-e.ts:80`): "Erstberatung buchen · 30 Min. per Video · 90 €
+    pauschal" (`:97`) beside free-text hours "Mo bis Fr, 9 bis 18 Uhr" (`:98`). Mira Sol: "Book a 1:1 session · 50 min ·
+    online or in Lisbon" (`catalog-f.ts:64`). Coach Yara: "Book a 1:1 coaching call" (`catalog-b.ts:79`). Sarah
+    Neumann: "Kennenlerngespräch buchen · 30 Min. · kostenlos · per Video" (`catalog-c.ts:295`). Example links go to
+    example.com (`features/examples/build.ts:123`).
+  - No example is a therapist or other health profession, and no page kind is one (`packages/blocks/src/kinds.ts:8-32`).
+- The owner asked for booking inside Linkyo: live free times, service, duration and place, book, change and cancel, no
+  double bookings, confirmation and reminders, Google, Outlook and Apple calendars, time zones, working hours and
+  holidays, one place for all appointments, and three steps for the visitor.
+- What makes it hard:
+  - creator pages are ISR (60 s on `/u`, 300 s on `/p`), set no cookie, load nothing from third parties, and
+    `/[locale]/p/[slug]` has 774 B of its 35 KB page-code budget left (ADR 0008);
+  - the page is one world-readable JSON document the editor autosaves; a server job that writes it is refused by the
+    save guard (ADR 0088);
+  - two visitors can press "Book" in the same second on two serverless instances; the in-memory limiter is per instance
+    (`lib/rate-limit.ts:8-12`);
+  - production is Vercel Hobby, built from the default branch: crons at most daily (`lib/server/vercel-crons.test.ts:17`),
+    no `CRON_SECRET`, no delivering e-mail transport (console), and the hosted Supabase project has only migrations
+    1–13; later ones wait for the founder;
+  - `EmailMessage` has no from-name, Reply-To, attachment or header (`features/email/types.ts:23-30`); the TEM sender
+    has no timeout, always sends from one address and does not tell a bad address from an outage
+    (`features/email/tem-sender.ts:31-45`); every e-mail time is printed in Europe/Berlin (`templates/render.ts:32`);
+  - the CSP ships as report-only (`lib/csp.ts:33`);
+  - "Termine" already means tour dates in the product (`messages/de.json:1899` "Termine & Tickets", `:1966`, `:1011`);
+  - the creator root layout renders the page's own language, has no theme script and, like every root layout, gets no
+    search parameters (`app/u/[username]/layout.tsx:22-38`, `:25`);
+  - `packages/ui/src` has no Tabs, TextArea, Sheet, Calendar, Combobox or RadioCard, and its components resolve only
+    the product palette, while creator pages are coloured by the creator roles (`packages/tokens/scripts/build.mjs:228-229`);
+  - the team console has no MFA; `apps/ios` holds 14 Swift files (app shell, widget and share stubs, the design-system
+    package) and no block mirror.
+- What can be built and tested now, fully: the local Supabase stack through Docker (in cloud sessions `dockerd &` first,
+  then `pnpm db:start`, `pnpm db:reset`, `pnpm db:test` for pgTAP, `pnpm db:lint`, `pnpm db:types`; a Postgres 16
+  server is also installed for quick checks), real mode with `EMAIL_TRANSPORT=capture` and `readCapturedMail`
+  (`e2e/real.ts:181`), and demo mode.
+- All of this is original work. Booking products were looked at for what exists, as with ADR 0104; nothing is taken from
+  them: no wording, layout or flow.
+
+## Decisions
+
+### The fourteen the build rests on
+
+1. **Words.** The dashboard place is "Buchungen" / "Bookings" / "الحجوزات"; one appointment is "Termin" /
+   "appointment" / "حجز"; the visitor's action is "Termin buchen" / "Book an appointment" (bar: "Book") / "احجز موعدًا".
+   "Termine" alone keeps meaning tour dates. §1's table fixes every other word. In code, data and URLs the word is
+   `booking`; the address segment is `termin` in every language.
+2. **Appointments are live data, never page content (I-20), and the page's action is derived.** Services, places,
+   hours, closures, rules and bookings live in tables and apply at once. The page document holds only the optional
+   `booking` block. Linkyo never writes a link block into a page: the "Termin buchen" action is computed at render from
+   the live offer, so nothing dead remains when bookings stop.
+3. **Postgres guarantees no double booking.** An exclusion constraint with `btree_gist`, every write through functions
+   that lock the account's settings row and judge time with `clock_timestamp()` after the lock, and an idempotency key
+   with a request hash per attempt.
+4. **One slot engine, checked at commit.** A pure TypeScript engine lists times; `booking_slot_allowed()` re-checks the
+   same rules in SQL with integer minutes; one fixture file drives both suites; holidays are computed from the region on
+   both sides at slot time.
+5. **A service is a set of options: duration × place × price.** Places are the account's own (studio, home visit with
+   area and travel time, video, phone). Chili's list, Mira's "online or in Lisbon" and Moritz's "30 Min. per Video ·
+   90 €" are one service each.
+6. **The creator page stays static.** The `booking` block is server HTML (+0 B of JavaScript) and never prints a free
+   time into cached HTML.
+7. **The flow lives on its own dynamic route in the creator's look and the visitor's language.** `/<username>/termin`,
+   always three steps, no account, no cookie, no storage, nothing third-party, an enforced CSP, working without
+   JavaScript; the language is the page's unless the visitor picks de, en or ar (`?lang=`).
+8. **Visitors never become users.** A booking is owned through a manage token in the URL fragment, with a short manage
+   code printed in every e-mail for browsers and mail gateways that lose the fragment.
+9. **Every e-mail goes through an outbox with claims.** Rows are written in the booking's transaction; first sends are
+   claimed for the inline `after()` send, and the job takes only rows whose lease has ended. pg_cron wakes the job
+   through `worker_call(job)`, which accepts a fixed list of jobs only.
+10. **Calendars without credentials first.** Invites, add-to-calendar links, a private feed and busy times from the
+    creator's secret iCal address. Google and Microsoft sync is designed and waits for the owner's verified apps.
+11. **The creator is the controller; privacy by default.** Bookings need a complete legal notice and an accepted AVV;
+    the visitor reads a notice in the creator's name; the creator's own address is never shown unless they choose it;
+    "Diskrete E-Mails" keep services off lock screens; health services wait for the lawyer.
+12. **Off until live.** `NEXT_PUBLIC_BOOKINGS` is off by default in demo and real builds; local, CI and preview builds set
+    it; production only after the owner's go-live steps; build guards refuse a real build that cannot really send.
+13. **Free on every plan**, with the same caps for everyone, as tour dates and manual publishing (an owner decision).
+14. **Design prerequisites come first.** The live WCAG defects (plan phase D1) and the kit pieces with a creator tone
+    (D2 items 1–2, with B1's kit list merged in) land before any booking screen; team MFA, the client error beacon and
+    the System card land before the flag goes on.
+
+### 1. Words, addresses and reserved names
+
+| Meaning | de | en | ar |
+|---|---|---|---|
+| Dashboard place and list | Buchungen | Bookings | الحجوزات |
+| One appointment | Termin | appointment | حجز (where the time itself is meant: موعد محجوز) |
+| The visitor's action (links, block, hero) | Termin buchen | Book an appointment | احجز موعدًا |
+| The compact bar's label | Buchen | Book | احجز |
+| The block (Add sheet, editor) | Terminbuchung | Appointment booking | حجز المواعيد |
+| A request (approval mode) | Anfrage | request | طلب حجز |
+| A service / the services | Leistung / Leistungen | service / Services | خدمة / الخدمات |
+| The four panes (§14) | Übersicht · Leistungen · Zeiten · Optionen | Overview · Services · Hours · Options | نظرة عامة · الخدمات · الأوقات · الخيارات |
+| The three steps (§8) | Leistung · Zeit · Angaben | Service · Time · Details | الخدمة · الوقت · بياناتك |
+| Statuses | Code offen · Anfrage · Bestätigt · Abgesagt · Abgelehnt · Abgelaufen · Erledigt · Nicht erschienen | Code pending · Request · Confirmed · Cancelled · Declined · Expired · Done · No-show | بانتظار الرمز · طلب حجز · مؤكد · ملغى · مرفوض · منتهي · تم · لم يحضر |
+| Time off (table `booking_time_off`) | Abwesenheit; button "Abwesenheit eintragen" | Time off; button "Add time off" | إجازة; button "أضف إجازة" |
+| The person who booked (headings only) | Gebucht von | Booked by | حجز بواسطة |
+
+- **One spelling, one meaning.**
+  - Sentences name the person who booked by their name ("Mila wird per E-Mail informiert"), never by a role noun:
+    "Kund:in" is wrong for a lawyer's Mandant:in or a coach's client.
+  - English: "Book an appointment" is the long form everywhere; `creator.portfolio.contactCalendar` ("Book a time",
+    `messages/en.json`) is reworded to it in slice 6; `app.welcome.blocks.booking` already reads so.
+    `app.fields.icons.calendar` ("Booking" / "Termin" / "حجز موعد") keeps meaning an outside booking link.
+  - Arabic: the tour dates' feeds use "موعد/مواعيد" throughout `app.feeds.*` (upcoming, count, connected, capped). Slice
+    6 rewords them to "عرض/عروض قادمة" (shows), so "موعد" only ever means a booked time, and an Arabic add-search test
+    joins the German one below.
+  - Arabic tanween: one spelling, "ًا" (706 uses in `ar.json` today) and never "اً" (113 uses, among them
+    `app.welcome.blocks.booking` "احجز موعداً"); slice 6 converts the 113 with a codemod and a messages test rejects
+    "اً".
+  - No booking string equals a checkout string in any language (a messages test; see §8's § 312j table).
+- **Words that already exist, kept apart.**
+  - "Termine" is the tour dates' word: the events block "Termine & Tickets" (`messages/de.json:1899`), its add-search
+    keywords "Termine Konzerte Tour Tickets…" (`:1966`), the home lead (`:1011`) and the event feeds (from `:3751`). Two
+    template descriptions already use it for appointments ("Leistungen, Termine, Kontakt", `:2771`; "Kanzlei, Beratung,
+    Termine", `:2807`); slice 6 rewords both to "Terminbuchung". The booking block's add-search keywords are
+    "Terminbuchung Termin buchen Buchung Sprechstunde Kalender Leistungen"; a test proves that typing "Termine" finds
+    both blocks with their distinct labels ("Termine & Tickets", "Terminbuchung").
+  - "Bookings" / "الحجوزات" also appear in the media kit's "Bookings via {agency}" / "الحجوزات عبر {agency}"
+    (`messages/en.json:695`, `ar.json:695`), and the welcome flow's `booking` field and the contact block's "Buchungslink"
+    (`de.json:3054`) mean an outside booking address. All keep their meaning: they are a sentence with an agency name on
+    the media kit and field labels, never a place. The palette's bookings words leave out "agency"/"Agentur"; a palette
+    test proves "buchung" opens Buchungen and "agentur" does not.
+- **Addresses.**
+
+| What | Address | Served by |
+|---|---|---|
+| Visitor flow | `/<username>/termin` (on a custom domain, ADR 0125: `/termin`) | `proxy.ts` → `app/b/[key]/page.tsx` |
+| The flow in a chosen language | `/<username>/termin?lang=en` | `proxy.ts` → `/b/<username>~en` (§2) |
+| Deep link | `…/termin?service=<id>&place=<id>&minutes=<n>` | same |
+| Example flow | `/<locale>/p/<slug>/termin` | `app/[locale]/p/[slug]/termin/page.tsx` |
+| Manage page | `/<locale>/termin#<token>`; without a fragment the code form (§9) | `app/[locale]/termin/page.tsx` |
+| Dashboard | `/<locale>/app/bookings` (the shell's folders are English: `analytics`, `design`, `editor`, `media-kit`, `settings`, `work`) | `app/[locale]/app/(shell)/bookings/**` |
+| Team | `/<locale>/admin/bookings` | `app/[locale]/admin/(shell)/bookings/**` |
+| APIs | `/api/bookings/**`, `/api/maintenance/bookings`, `/api/maintenance/booking-calendars` | route handlers (§4, §12) |
+
+- **The rewrite.** `creatorRewrite` (`lib/creator-path.ts:57`) maps `termin` and `termine` explicitly, before
+  `isSecondPart` (`:36`), to `/b/<key>`, not to `/u/<username>/termin`, whatever the flag says (see "The old project
+  address" below). `proxy.ts` rewrites with `new URL(creator, request.url)`
+  (`:25`), which drops the query, so the booking mapping copies `request.nextUrl.search` (minus `lang`, which goes into
+  the key) explicitly; `/b/` passes through as `/u/` does (`:15`). `b` can never be a username (`USERNAME_MIN` 3,
+  `packages/blocks/src/rules.ts:9`). The manage link always uses Linkyo's own origin (`siteUrl()`), never a custom
+  domain, so a domain change never breaks it.
+- **Reserved usernames.** `termin`, `termine`, `appointments`, `booking` and `bookings` join `RESERVED_USERNAMES`
+  (`rules.ts:19-29`, whose comment at `:23` says every first-level route belongs there) and `public.reserved_usernames`
+  (`supabase/migrations/20261119100000_core.sql:14`, mirrored by a test, `:13`), so nobody can own a look-alike of the
+  manage page at `linkyo/termin`. The bookings migration's precondition counts profiles with these names first and
+  raises with the count if any exists; the owner then decides (Owner decisions, 15). Locally the count is zero.
+- **Reserved project slugs.** `termin` and `termine` join `RESERVED_PROJECT_SLUGS` (`rules.ts:94-101`). Before reserving,
+  the same migration counts projects with those slugs in `sites.page` and `site_releases.page` (printed with
+  `raise notice`) and renames each to `<slug>-2`, keeping the old slug in `was` (at most 3), in both copies. "book",
+  "booking" and "buchen" stay free as project slugs (a writer's "book" project is likely).
+- **Order.** SQL first (locally `pnpm db:reset`; on the hosted project the owner's go-live step), then the web code with
+  the new sets. Until the rename has run, `schema.ts:818` would refuse every save of a page that still holds such a
+  slug; slice 1 therefore records the owner's read-only count on the hosted project, and the reserve reaches the default
+  branch only when that count is zero or the migration has run there.
+- **The old project address.** Once `termin` and `termine` are reserved project slugs, `isSecondPart`
+  (`lib/creator-path.ts:36`) rejects them, so `creatorRewrite` would return null and `/<username>/termin` would 404,
+  never reaching `u/[username]/[project]`, where the `was` redirect lives (`app/u/[username]/[project]/page.tsx:74-82`).
+  So the mapping does not depend on the flag: whenever real accounts are on (`creatorRewrite` runs only then,
+  `proxy.ts:16-24`), `termin` and `termine` map to `/b/<key>`, and only that handler reads the flag:
+  1. it first looks for a project of the account whose `was` lists the segment (one helper shared with
+     `page.tsx:74-82`);
+  2. **flag off:** a hit answers 308 to that project, no hit the creator page's 404;
+  3. **flag on:** `termine` behaves as with the flag off; for `termin` a hit answers 308 only while the account has no
+     offer, otherwise the flow wins, and the dashboard tells the creator that the old project address now opens their
+     bookings.
+
+  The rename runs with the bookings migration and the flag goes on much later (§26), maybe never, so every renamed
+  project keeps its old address in between. A proxy test: flag off, a project renamed from `termin`, answer 308.
+
+### 2. The visitor's language
+
+- **Why a root of its own.** `app/u/[username]/layout.tsx:22-38` is a root layout (there is no `app/layout.tsx`): it
+  sets `lang` and `dir` from the page's language and is shared with ISR pages that must not read request headers. Root
+  layouts receive no search parameters, so a `?lang=` can never reach it. The flow gets its own root,
+  `app/b/[key]/layout.tsx`, which reads only its key (no data, so it cannot fail).
+- **The key.** `<username>` or `<username>~<lang>`: the grammar ADR 0124 uses for `/u` (`/u/mila~en`). One parser
+  (`lib/creator-language.ts`): whichever of ADR 0124 and slice 3 lands first adds it, the other reuses it, and a test
+  feeds both routes the same keys.
+- **Default.** The language the creator page is shown in. A page rendered in another of its languages (ADR 0124) adds
+  `?lang=` to its booking links, so the visitor stays in the language they were reading.
+- **The switch.** "Deutsch · English · العربية" in the top bar of steps 1–3, each the same address with `lang` changed
+  and every choice kept. No cookie, no storage and no `Accept-Language` negotiation (one address is one language;
+  next-intl's `localeCookie: false` rule holds, `i18n/routing.ts`).
+  - **Layout.** From 640 px the three names sit in the top bar; below 640 px a `<details>` shows the current code
+    ("DE ▾") and opens the three links, so avatar, name and switch fit one row at 320 px. Every item carries `lang` and
+    `hreflang` (WCAG 3.1.2).
+  - **Step 3** keeps what was typed: there the switch is a set of submit buttons of the step's own form
+    (`name=intent value=lang:en`), POSTed to the flow's server action, which re-renders step 3 in that language with the
+    fields filled. Never a GET: name, e-mail and address must not enter an address or a log.
+  - **Hidden** on the code screen and the success view, whose language is fixed by `visitor_locale` (the e-mails
+    already left in it).
+- **The dated note.** Slice 3 adds a dated note to ADR 0067 (`docs/DECISIONS/0067-going-live.md:20` fixes `<html lang
+  dir>` on creator routes to the page's own language): "`/b` booking flow: the visitor may choose de, en or ar, ADR 0110
+  §2". Owner decision 5 points to it.
+- **What it sets.** `lang` and `dir`, every interface text including the § 312j button (§8), `visitor_locale`, every
+  e-mail to the visitor, the manage link's locale (`/<lang>/termin`) and the invite's text. The creator's own texts
+  (service titles, descriptions, terms) stay as written; the flow translates nothing the creator wrote.
+- **Legal texts.** Linkyo's own legal pages exist in German only (`LEGAL_TEXT_LOCALES = ["de"]`,
+  `features/legal/texts.ts:15`). The booking notice in the creator's name (§17) is interface text in all three
+  languages; its link to Linkyo's Datenschutz says "(auf Deutsch)" / "(in German)" / "(بالألمانية)".
+- **Examples** live under the `[locale]` root (`/<locale>/p/<slug>/termin`); the address's locale is the language, and
+  the switch swaps the prefix.
+
+### 3. Data model
+
+Four migrations, each sorting after the newest one at its merge (this branch ends with
+`20261207100000_event_feeds.sql`; `claude/ecstatic-bohr-7ontfa` adds migrations up to `20261212150000_page_languages.sql`):
+`<ts>_bookings.sql` (slice 1), `<ts>_booking_scheduler.sql` (slice 5), `<ts>_booking_calendars.sql` (slice 7) and
+`<ts>_booking_team.sql` (slice 8). Each:
+
+- starts with a rollback header, as `page_stats.sql:16`, `reports.sql:17` and `event_feeds.sql:35` do (`cron.unschedule`
+  for its jobs, then its functions, then its tables; extensions stay);
+- has a precondition block that raises unless `public_page`, `shown_page`, `site_releases` and `legal_is_complete`
+  exist (and, for the first, unless the reserved-name count of §1 is zero);
+- enables what it needs in schema `extensions` (`btree_gist` in slice 1, `pg_net` in slice 5);
+- turns RLS on in the same statement group as each table; every column is `not null` unless marked "null"; every
+  function is `security definer` with `set search_path = ''`, `revoke … from public, anon` (and `authenticated` where
+  not meant for owners), an explicit grant, and errors as P0001 `linkyo:<code>`.
+
+**`booking_settings`** (one row per account; the lock target of every booking write)
+
+| Column | Type and rule |
+|---|---|
+| `profile_id` | uuid pk, references `profiles(id)` on delete cascade |
+| `enabled` | boolean default false (bookable only while true and §17's gate holds) |
+| `time_zone` | text; a canonical IANA name (§6), checked by the save function against `pg_timezone_names` |
+| `holiday_region` | text null; one of the 16 `DE-xx` codes in wave 1 |
+| `min_notice_minutes` | int 0–10080, default 120 |
+| `max_days_ahead` | int 1–365, default 60 |
+| `slot_step_minutes` | int null in (5, 10, 15, 20, 30, 60); null = the chosen duration |
+| `daily_cap` | int null 1–50 |
+| `approval` | text `auto` \| `manual`, default `auto` |
+| `cancel_until_minutes` | int 0–10080, default 1440 (the visitor's cut-off) |
+| `reschedule_max` | smallint 0–5, default 3 |
+| `reminder_minutes` | int[] default `{1440}`; 0–2 distinct values, each 30–10080 |
+| `phone_field` | text `off` \| `optional` \| `required`, default `off` |
+| `note_field` | boolean default false |
+| `discreet_emails` | boolean; set at setup, true for the `lawyer` and `business` kinds, else false (§11) |
+| `notify_email` | citext null; used only once `notify_email_verified_at` (timestamptz null) is set, else the account's e-mail |
+| `notify_code_hash` | text null; `notify_code_tries` smallint default 0 (at most 5); `notify_code_expires_at` timestamptz null (10 minutes): the code that proves `notify_email` (`booking_notify_email_start`/`_confirm`), the same rules as the booking code |
+| `owner_locale` | text `de` \| `en` \| `ar`, default `de`; the dashboard's interface language, set at setup and on every settings save from the dashboard; the language of every e-mail to the creator (§11) |
+| `reply_to_visible` | boolean default **false** (privacy by default, Art. 25(2) GDPR) |
+| `policy` | text ≤ 500, default '' (cancellation terms in the creator's words) |
+| `payment_note` | text ≤ 200, default '' ("Bar oder Karte im Studio", "Rechnung nach dem Termin") |
+| `page_action` | boolean default true (the derived action of §7) |
+| `hours_are_opening` | boolean default false ("Sind deine Buchungszeiten deine Öffnungszeiten?", §7) |
+| `busy_stale` | text `open` \| `closed`, default `open` (§13) |
+| `retention_days` | int in (30, 90, 365), default 90 |
+| `dpa_version` | text null, references `booking_dpa_versions(version)`; `dpa_accepted_at` timestamptz null |
+| `health_answer` | text null `no` \| `yes`; `health_answered_at` timestamptz null (§17) |
+| `feed_token_hash` | text null unique; `feed_includes_names` boolean default false |
+| `revision` | int default 0 (bumped by every configuration save; the dashboard's conflict check) |
+| `created_at`, `updated_at` | timestamptz |
+
+**`booking_places`** (at most 6 per account)
+
+| Column | Type and rule |
+|---|---|
+| `id` | uuid pk default `gen_random_uuid()` |
+| `profile_id` | uuid references `profiles` on delete cascade |
+| `kind` | text `studio` \| `visit` \| `video` \| `phone` |
+| `label` | text 1–60 ("Studio Neustadt", "Hausbesuch", "Video", "Telefon") |
+| `detail` | text ≤ 200 null: a studio's address and a visit's area ("bis 20 km um Hamburg-Neustadt") are public and required; a video link is private (only in the confirmation; checked by §10's rule), and null means "Link schicke ich selbst" (the flow and the e-mails then say "<Name> schickt dir den Link"); phone: null |
+| `travel_before`, `travel_after` | int 0–240, default 0; non-zero only for `visit` |
+| `approval` | text null `auto` \| `manual` (null = the service's, then the settings'); set to `manual` when a `visit` place is created, because the area is text that nothing checks and a visitor 80 km away must not get a confirmed booking; the place sheet shows it as "Hausbesuche erst bestätigen (empfohlen)" |
+| `position` | int; `created_at`, `updated_at` |
+
+**`booking_services`** (at most `MAX_SERVICES` = 20 per account)
+
+| Column | Type and rule |
+|---|---|
+| `id` | uuid pk |
+| `profile_id` | uuid references `profiles` on delete cascade |
+| `title` | text 1–80; `description` text ≤ 300 |
+| `currency` | text in `CURRENCIES` (the blocks' list), default `EUR` |
+| `buffer_before`, `buffer_after` | int 0–240, default 0 |
+| `min_notice_minutes`, `max_days_ahead` | int null (null = the settings') |
+| `approval` | text null (null = the settings'); the place's own `approval` wins over it |
+| `active` | boolean default true; `position` int; `created_at`, `updated_at` |
+
+**`booking_service_options`** (1–8 per service)
+
+| Column | Type and rule |
+|---|---|
+| `id` | uuid pk |
+| `service_id` | uuid references `booking_services` on delete cascade; `profile_id` uuid |
+| `minutes` | int 5–480 |
+| `place_id` | uuid references `booking_places` on delete cascade |
+| `price_mode` | text `fixed` \| `from` \| `free` \| `on_request` |
+| `price_cents` | int null 0–1,000,000; required for `fixed` and `from`, null otherwise (check) |
+| `position` | int; `unique (service_id, minutes, place_id)` |
+
+Chili's six treatments are six services with thirteen options (classic: 60 Studio 69 €, 90 Studio 89 €, 60 Hausbesuch
+ab 99 €; back: 30 Studio 39 €, 60 Studio 69 €, 60 Hausbesuch 99 €; hot stone: Studio 99 €; lomi-lomi: 60 and 90 Studio;
+Brazilian lymph: Studio 99 €, Hausbesuch 120 €; lymph drainage: Studio 99 € and 90 Min. 109 €); the durations his page
+does not state are asked for at import (§14). Mira is one service with two options (50 Video, 50 Studio Lisboa), Moritz
+one (30 Video, 90 € fixed), Sarah one (30 Video, free). All stay far below `MAX_SERVICES` and the block's 12 rows.
+
+**`booking_hours`** (the weekly pattern; gaps are breaks): `profile_id`, `weekday` smallint 1–7 (ISO, Monday = 1),
+`start_minute` 0–1439, `end_minute` 1–1440, `check (start_minute < end_minute)`, at most 6 ranges per day, and
+`exclude using gist (profile_id with =, weekday with =, int4range(start_minute, end_minute) with &&)`. Chili's
+"Mo–Sa 9–13 und 14–20" is twelve rows.
+
+**`booking_day_overrides`** (other hours on one date; any row for a date replaces that weekday's hours): `profile_id`,
+`day` date, `start_minute`, `end_minute`, the same checks and an exclusion on `(profile_id, day, int4range)`. A closed
+date is time off, not an override without rows.
+
+**`booking_time_off`**: `id`, `profile_id`, exactly one of `days daterange` (all-day, the creator's local dates, so a
+daylight-saving change never shifts it) or `span tstzrange`, `label` text ≤ 80 null. GiST on `span`, btree on
+`(profile_id, lower(days))`. Holidays are not rows here (§6).
+
+**`booking_holiday_overrides`**: `profile_id`, `day` date, `open` boolean, primary key `(profile_id, day)`. `open = true`
+opens a computed holiday; `open = false` closes a partial one (§6).
+
+**`bookings`**
+
+| Column | Type and rule |
+|---|---|
+| `id` | uuid pk |
+| `reference` | text unique (`bookings_reference_key`), `LY-` + 6 characters of Crockford base32 (30 bits); printed in every e-mail |
+| `profile_id` | uuid references `profiles` on delete cascade |
+| `service_id`, `option_id` | uuid null, on delete set null |
+| snapshot | `service_title`, `minutes`, `price_mode`, `price_cents` null, `currency`, `place_kind`, `place_label`, `place_detail` null, `buffer_before`, `buffer_after`, `travel_before`, `travel_after`: copied at commit, so renaming or repricing never rewrites a booking |
+| `starts_at`, `ends_at` | timestamptz, `check (ends_at > starts_at)` |
+| `slot` | tstzrange generated always as `tstzrange(starts_at, ends_at, '[)')` stored |
+| `status` | text: `pending_code`, `requested`, `confirmed`, `cancelled_visitor`, `cancelled_owner`, `declined`, `expired`, `completed`, `no_show` |
+| `source` | text `visitor` \| `owner` |
+| visitor | `visitor_name` text 1–80 null, `visitor_email` citext null, `visitor_phone` text ≤ 32 null, `visitor_address` text ≤ 200 null (`check (visitor_address is null or place_kind = 'visit')`), `visitor_note` text ≤ 500 null, `visitor_locale` (`de` \| `en` \| `ar`), `visitor_time_zone` text null (canonical, validated, §6) |
+| `email_hmac` | text null (HMAC of the normalised address under the account's key, §10; purged with the personal fields) |
+| `token_version` | smallint default 1 (the manage token and code are derived from it and never stored, §9) |
+| `hold_code_hash` | text null; `hold_code_tries` smallint default 0 (at most 5 across all sends); `hold_code_sends` smallint default 0 (at most 4); `extensions` smallint default 0 (at most 1): the 6-digit code of a `pending_code` hold, named so it is never confused with the 10-character manage code |
+| `expires_at` | timestamptz null (`pending_code`: +10 minutes; `requested`: §5) |
+| `email_corrected` | boolean default false (§8) |
+| `sequence` | int default 0 (the iCalendar SEQUENCE; +1 on every move or cancel, the owner's and the visitor's) |
+| `reschedules` | smallint default 0 (the visitor's moves only; checked against `reschedule_max`; owner moves never use it up) |
+| `idempotency_key` | uuid; `request_hash` text (SHA-256 of the normalised request); `unique (profile_id, idempotency_key)` |
+| `cancel_reason` | text null ≤ 300 |
+| `flagged` | boolean default false (outside the hours after a later change of hours) |
+| `created_at`, `updated_at`, `confirmed_at` null, `cancelled_at` null | timestamptz |
+
+No IP hash on the booking: the hash is salted per Berlin day (`lib/server/ip-hash.ts:5-9`) and is useless after that
+day, so it lives only in `booking_limits`, which is purged daily.
+
+```sql
+alter table public.bookings add constraint bookings_no_overlap
+  exclude using gist (profile_id with =, slot with &&)
+  where (status in ('pending_code', 'requested', 'confirmed'));
+```
+
+Indexes: `(profile_id, starts_at)`, `(status, expires_at) where expires_at is not null`, `(profile_id, email_hmac)`, and
+the unique ones above.
+
+**`booking_events`** (the status history; no personal data)
+
+| Column | Type and rule |
+|---|---|
+| `id` | bigint generated always as identity |
+| `booking_id` | uuid references `bookings` on delete cascade; `profile_id` uuid |
+| `at` | timestamptz default `clock_timestamp()` |
+| `actor` | text `owner` \| `visitor` \| `system` \| `team` |
+| `action` | text `created`, `code_confirmed`, `accepted`, `declined`, `expired`, `moved`, `cancelled`, `no_show`, `completed`, `email_corrected`, `forgotten`, `resent` |
+| `old_starts_at`, `new_starts_at` | timestamptz null |
+| `idempotency_key` | uuid null; `request_hash` text null; `unique (booking_id, idempotency_key)` |
+
+**`booking_notifications`** (the outbox)
+
+| Column | Type and rule |
+|---|---|
+| `id` | uuid pk |
+| `booking_id` | uuid null references `bookings` on delete set null; `profile_id` uuid (no foreign key, so it outlives the account) |
+| `kind` | text `confirmation`, `request_received`, `code`, `updated`, `cancelled`, `declined`, `reminder`, `link_resend`, `owner_new`, `owner_request`, `owner_changed`, `owner_cancelled`, `notify_email_code` (the code proving the notification address), `calendar_stale` (a busy calendar unread for 6 hours, slice 7) |
+| `recipient` | text `visitor` \| `owner` |
+| `sequence` | int (the booking's sequence when written; a `cancelled` row from the deletion trigger carries `sequence + 1`, §17) |
+| `nth` | smallint default 0 (which reminder of `reminder_minutes`; which send of a code) |
+| `dedupe_key` | text null unique; set only on rows without a booking (`link_resend`, `notify_email_code`, `calendar_stale`), from the `booking_limits` row that admitted the send (`<scope>:<key hash>:<Berlin day>:<n>`) |
+| `due_at`, `expires_at` | timestamptz (§12) |
+| `state` | text `queued`, `sent`, `failed`, `expired`, `superseded` |
+| `delivery` | text null `accepted`, `delivered`, `undeliverable` (from TEM, §12); `provider_id` text null |
+| `attempts` | smallint default 0; `last_error` text null (a code, never an address); `permanent` boolean default false |
+| `claim` | uuid null; `claimed_until` timestamptz null |
+| `snapshot` | jsonb: what the mail needs if the booking or account is gone; emptied to `{}` once the row is sent, failed or expired |
+| `sent_at` | timestamptz null; `created_at` timestamptz |
+
+`unique (booking_id, kind, recipient, sequence, nth)`: two reminders differ in `nth`, each code send has its own `nth`,
+and every write that would repeat a key resets the existing row instead of inserting a second one:
+
+- the owner's and the team's resend (§12);
+- "Korrigieren" (§8): the existing `confirmation` (or `request_received`) row goes back to `queued` with attempts 0, a
+  new claim and its snapshot rebuilt for the new address;
+- rows without a booking (`booking_id` null) never collide on this key, because Postgres treats nulls as distinct;
+  `dedupe_key` makes a retried send of the same limit row a no-op instead.
+
+pgTAP covers each: a correction raises no 23505 and leaves one confirmation row; the second and third link resends of a
+day insert two rows; the deletion trigger's row carries `sequence + 1` in the row and its snapshot.
+
+**`booking_dpa_versions`** (`version` text pk, `published_at` timestamptz): one row per AVV text, written by the
+migration that ships that text (the bookings migration writes the first). §17's grace reads it.
+
+**Service-only tables** (RLS on, no policy): `booking_limits` (`key` text, `profile_id` uuid null, `scope`, `at`; purged
+daily) and `booking_heartbeat` (`job` text pk, `last_run_at`, `last_ok_at`).
+
+**Slice 7:** `public.connections` (ARCHITECTURE §4; `provider` `ics` now, `google` and `microsoft` in wave 2; `label`,
+`vault_secret_id`, `state` `ok` \| `stale` \| `broken`, `last_read_at`, `last_ok_at`, `last_error` code, `etag`, at most
+3 `ics` rows per account) and `booking_busy` (`profile_id`, `connection_id` on delete cascade, `span` tstzrange,
+`synced_at`; start and end only, never a title).
+
+**RLS.** Owners `select` their own rows of settings, places, services, options, hours, overrides, time off, holiday
+overrides, bookings and booking events (`profile_id = auth.uid()`). Notifications and connections are read through
+owner functions only (`my_booking_notifications`, `my_booking_calendars`), which never return a snapshot or a Vault id.
+No client insert, update or delete anywhere. Column grants keep code hashes out of the owner's reads: `authenticated`
+may not select `booking_settings.notify_code_*` or `bookings.hold_code_*` (a 6-digit code's hash is guessed in
+milliseconds). The team reads through `admin_*` functions only (§15). Anonymous visitors read nothing directly.
+
+### 4. Functions
+
+| Caller | Function | What it does |
+|---|---|---|
+| anon | `public_page_extras(handle, stale_days)` | One statement: resolves `profile_id` from `profiles.username = lower(trim(handle))` and calls `public_page(handle)` once (`public_page()` returns only `{page, theme, legal, updatedAt}`, no profile id, `20261204100000_manual_publishing.sql:247-276`). Null page → `{ feeds: null, offer: null, hours: null }`. Otherwise the event feeds exactly as `public_event_feeds` returns them (pause read from the shown page, `event_feeds.sql:161-180`), the offer from `booking_offer_for(profile_id, page)`, and `hours` (below). Called by `loadPublicPage` (`features/creator/public-page.ts:234-237`) **only while the flag is on**; with the flag off it calls `public_event_feeds` as today. When the call answers PGRST202 (a database that has migration 19, `event_feeds`, but not the bookings migration: exactly the state after go-live step O.6), it falls back to `public_event_feeds` and no offer, because `readFeeds` turns every error into no feeds (`:216-227`) and would otherwise silently drop every tour date. Two RPCs per render, as today. |
+| anon | `booking_offer(handle)` | The flow's read: the same resolution and `public_page()` call and `booking_offer_for`, without feeds. |
+| internal | `booking_offer_for(profile_id uuid, shown jsonb)` | Never granted. Null when `shown` is null (an unpublished, unconfirmed, un-onboarded, suspended or unpublished-by-the-team page, `manual_publishing.sql:290-296`), and null unless: the shown page is not paused; no active `hide_block` on the target `profile.bookings` (§15); `enabled`; `legal_is_complete` on the live legal notice; an accepted AVV (§17's rule over `booking_dpa_versions`); `health_answer = 'no'`; at least one active service with an option at an existing place. Otherwise: display name, avatar key, time zone, services with options, places (never a video link; whether the creator sends it), rules (notice, window, cut-off, policy, payment note), fields, approval per option (place, then service, then settings), `page_action`, `hours`, and the legal notice's name, address and e-mail for §17's notice. pgTAP: a handle whose `public_page()` is null gets no offer even with `enabled = true` and everything else in place. |
+| (in both reads) | `hours` | The weekly hours merged into ranges in the account's zone, without date overrides ("Mo–Sa 9–13 und 14–20"): not personal and not live. Returned beside the offer, also when the offer is null for a reason of the account's own (switched off, AVV lapsed, legal notice incomplete, health "Ja"), so a booking block with `hours: true` keeps showing the hours (§7). Null when the page is not public or the `profile.bookings` target is hidden. |
+| service | `booking_availability(handle, from_day, to_day, except_booking)` | For the engine: hours, overrides, time off, holiday region and overrides, active bookings with their buffers and travel times (minus `except_booking`), busy spans, counts per local day; at most 31 days. |
+| service | `booking_create(input jsonb)` | §5. Returns `{ id, reference, status, token_version, claim, notifications }`; the route derives the manage token from id and version and returns it in the JSON body only. |
+| service | `booking_status(handle, key)` | `{ status, mail }` for the account named by `handle` and the booking with that idempotency key; `mail` is `queued`, `accepted` or `failed` for the visitor's first-send row (confirmation, request or code), never an address or a provider id; no receipt (§8). |
+| service | `booking_code(booking_id, action, hold_code_hash)` | `confirm` (5 tries in total; moves the hold on as §5 says), `resend` (at most 3), `extend` (once, +10 minutes). |
+| service | `booking_id_by_reference(reference)`, `booking_token_version(id)` | `{ id, token_version }` and `token_version` only, for the code form and the token check; the route derives the expected manage code or mac itself and compares in constant time (§9). |
+| service | `booking_for_manage(booking_id, token_version)` | The visitor's own booking for the manage page (no HMAC, no limits data), called only after the route verified the token or code; a version that moved on answers nothing. |
+| service | `booking_visitor_cancel(booking_id, token_version, reason, key)`, `booking_visitor_reschedule(booking_id, token_version, starts_at, option_id, key, request_hash)`, `booking_visitor_forget(booking_id, token_version)`, `booking_email_correct(booking_id, token_version, new_email, email_hmac, global_hmac)`, `booking_link_resend(handle, email_hmac)` | §8, §9. The correction takes both HMACs of the new address, computed in the route (the subkeys live only in Vercel), replaces `email_hmac`, and runs the global per-address cap and the per-account limits on the new address; pgTAP: after a correction the link resend for the old address's HMAC finds nothing. |
+| authenticated | `booking_settings_save(patch, expected_revision)`, `booking_places_save(list, …)`, `booking_services_save(list, …)` (with options), `booking_hours_save(week, …)`, `booking_overrides_save(day, ranges)`, `booking_time_off_save(row)`, `booking_time_off_delete(id)`, `booking_holiday_override_save(day, open)`, `booking_dpa_accept(version)`, `booking_health_answer(answer)`, `booking_notify_email_confirm(code)`, `booking_feed_rotate()` | Owner writes that send nothing; each checks `auth.uid()` and `is_active()`, validates, bumps `revision` and returns it. |
+| authenticated, through `POST /api/bookings/owner` | `booking_owner_add(…, email_hmac, global_hmac, override)`, `booking_owner_move(id, starts_at, option_id, key, override)`, `booking_owner_cancel(id, message)`, `booking_owner_decide(id, accept, message)`, `booking_owner_resend(notification_id)`, `booking_notify_email_start(email)` | Owner writes that send mail. The dashboard calls them only through the route, which forwards the user's JWT (`requireUser`, as `app/api/account/publish/route.ts` does), so they run as the account. They insert their first-send rows **unclaimed** and return the row ids; the route claims those ids through the service-only `booking_notifications_claim_ids(ids, lease_seconds)` and sends them in `after()`. A direct browser call gets nothing it can send; its rows leave with the next job run. `booking_owner_add` refuses an e-mail without both HMACs, which only the route can compute. |
+| authenticated | `booking_owner_no_show`, `booking_owner_forget(id, all_of_visitor)`, `my_bookings_state()`, `my_bookings(filter, query, from, to, cursor)`, `my_booking(id)` (with its events), `my_booking_notifications(id)`, `my_booking_stats(from, to)`, `my_booking_export()` | §14. |
+| authenticated | `booking_calendar_add(url, label)`, `booking_calendar_remove(id)`, `my_booking_calendars()` | Slice 7 (§13). |
+| service | `booking_notifications_claim(max, lease_seconds, reminders_on)`, `booking_notifications_claim_ids(ids, lease_seconds)`, `booking_notification_done(id, claim, outcome, provider_id, error_code, permanent)`, `booking_notification_delivery(provider_id, delivery)`, `booking_heartbeat_beat(job, ok)` | §12. |
+| cron | `bookings_tick()`, `booking_purge()`, `worker_call(job)` | §12, §17. `worker_call` is executable by its owner only. |
+| service | `booking_cancel_all_future(profile_id, reason)` | Team decisions (§15) and the deletion trigger (§17); rows unclaimed, sent by the job. |
+| team | `admin_bookings_summary(days)`, `admin_booking(ref)`, `admin_booking_contact(ref, reason)`, `admin_booking_resend(ref, notification_id)`, `admin_booking_cancel(ref, reason)`, `admin_booking_find(email)` | §15; contact, cancel and find need a fresh second factor. Resend and cancel are called through `POST /api/admin/bookings` with the user's JWT (so aal2 stays checked in SQL) and are sent like the owner's. `admin_booking_find` compares `visitor_email = lower(trim($1))` (citext; the address is stored in clear, and `email_hmac`'s per-account subkey exists only in Vercel, so no cross-account HMAC search is possible) and returns references with masked data, audited. |
+
+**Locks never queue for long.** Every function that locks `booking_settings` declares `set lock_timeout = '3s'`. A
+burst on one popular account then fails fast with 55P03 instead of holding PostgREST and pooler connections until
+every RPC of the site stalls, `public_page` renders included; the route answers 503 `busy_retry` with `Retry-After: 2`
+(§5's map), and the island retries with the same idempotency key.
+
+### 5. No double booking
+
+`booking_create` does, in order, in one transaction:
+
+1. Resolves `profile_id` from `profiles.username = lower(trim(handle))` and runs `select … from booking_settings where
+   profile_id = … for update` (serialises every booking write of one account, as `event_feed_connect` locks the profile
+   row, `event_feeds.sql:212`), under `lock_timeout = '3s'` (§4).
+2. `t := clock_timestamp()`. `now()` is the transaction's start, read before the lock wait; every check below uses `t`,
+   so a request that queued behind another is never judged on an earlier time.
+3. **Idempotency.** A row with `(profile_id, idempotency_key)` and the same `request_hash` is returned as it is (same
+   status, same answer, no new e-mail). The same key with another hash raises `key_reuse`.
+4. Expires the account's `pending_code` and `requested` rows whose `expires_at < t` (events written; a lapsed request
+   gets its `declined` mail).
+5. **The gate:** `booking_offer_for(profile_id, public_page(handle))` is not null, with the `profile_id` of the row
+   locked in step 1.
+6. **The option:** the service is active, the option belongs to it and its place exists; duration, place and price
+   come from the rows, never from the client.
+7. **`booking_slot_allowed(profile, option, starts_at, t, except_booking)`:** inside the hours or the date's override
+   (§6's integer rule); not in time off, a computed holiday (minus opened ones, plus closed partial ones) or a busy span;
+   `t + notice ≤ starts_at ≤ t + window`; the local day's cap; and the buffers. With `before(X) = buffer_before +
+   travel_before` and `after(X) = buffer_after + travel_after`, two bookings A and B are valid only when
+   `B.starts_at ≥ A.ends_at + greatest(after(A), before(B))` or the same with A and B swapped. A busy span from the
+   creator's calendar counts as a booking with no buffers of its own, so the new booking's buffers and travel time apply
+   against it.
+8. **Limits** (§10): the answer is `ok`, `escalate` or a refusal (only the global per-address cap, the open holds per IP
+   key and the open holds per account).
+9. **Status:** `escalate`, or a form filled faster than the soft signal allows (§10), gives `pending_code` (expires
+   `t + 10 min`). Otherwise the option's approval (its place's, else its service's, else the settings') decides:
+   `manual` gives `requested`, expiring at `least(t + 24 h, starts_at − 30 min)`; when that is less than 15 minutes
+   after `t` the request is refused with `notice`. Otherwise `confirmed`.
+10. **Insert** with a reference retry: up to five attempts when the unique violation names `bookings_reference_key`;
+    any other 23505 re-raises; 23P01 maps to `taken` (under the lock step 7 answers first; pgTAP proves the constraint
+    by inserting directly, §25).
+11. Writes the `created` event and the outbox rows. First sends are inserted already claimed (`claim`,
+    `claimed_until = t + 2 min`) and returned. Reminder rows are written only for a `confirmed` booking (§12).
+
+**A hold's code confirmed.** `booking_code(id, 'confirm', …)` locks the settings row as step 1 does, takes
+`t := clock_timestamp()` and moves the `pending_code` booking on by the option's approval at that moment: `auto` →
+`confirmed` (confirmation and owner rows, reminder rows); `manual` → `requested` with `expires_at = least(t + 24 h,
+starts_at − 30 min)` computed now (request and owner-request rows), or, when that is under 15 minutes after `t`,
+`expired` with the answer `notice` (the visitor sees step 2 with "Diese Zeit ist zu kurzfristig" and every choice kept).
+pgTAP covers all three.
+
+**Moves.** `booking_visitor_reschedule` and `booking_owner_move` run the same steps with `except_booking` = the booking
+itself, so a move of 15 minutes is never refused for overlapping its own old time. A move to the same `starts_at` and
+option is a no-op (no event, no e-mail, the current state returned). The key is stored in `booking_events` with its
+request hash: a retry after a lost answer returns the first result; a reused key with another payload raises
+`key_reuse`. Every real move bumps `sequence`, supersedes the old reminders and writes new ones; only the visitor's
+moves count in `reschedules` (against `reschedule_max`), so the creator's moves never lock the visitor out (pgTAP: three
+owner moves leave the visitor's three).
+
+**The owner's own entries.** A creator who takes a phone booking for in 30 minutes, outside their online hours or
+beyond the window must be able to record it. For `source = 'owner'` (`booking_owner_add`, and `booking_owner_move` on
+any booking) only the overlap constraint and the buffers are hard. Notice, window, the daily cap, outside the hours or
+overrides, time off, holidays and busy spans come back as warnings (`warnings: ['notice', 'hours', …]`) unless the call
+carries `override = true`; the sheet shows them ("Außerhalb deiner Zeiten · trotzdem eintragen") and resends with
+`override`. A booking saved outside the hours gets `flagged = true`. pgTAP: an owner add 30 minutes ahead outside the
+hours answers the warnings, then succeeds with `override`; an overlap still raises `taken`.
+
+**The tick and the owner's decision cannot both win.** `bookings_tick()` takes `requested` rows past `expires_at` with
+`for update skip locked`; `booking_owner_decide` updates `where id = $1 and status = 'requested' and expires_at >
+clock_timestamp()` and checks the row count. Zero rows answer the owner "Die Anfrage ist inzwischen abgelaufen", and
+the visitor gets exactly one e-mail. pgTAP runs in one session and one transaction, so it proves only the two orders
+in sequence (tick first: decide changes 0 rows; decide first: the tick skips the row). The race itself is a Node
+`@real` test on the local stack with two direct database connections: each opens a transaction, one runs the tick and
+the other the decision, each holds its transaction open with `pg_sleep(2)` before commit, in both orders; afterwards
+exactly one status change, one `booking_events` row and one visitor notification exist (§25).
+
+**Answers** (one map for the flow, the manage page and the owner's move):
+
+| SQL code | HTTP | The visitor sees |
+|---|---|---|
+| `taken`, `busy`, `closed`, `cap` | 409 with the code | Step 2 with every choice kept: "Diese Zeit ist nicht mehr frei" and the three nearest free times |
+| `notice` | 409 | The same, worded "Diese Zeit ist zu kurzfristig" |
+| `window` | 409 | The same, worded "So weit im Voraus ist noch nichts buchbar" |
+| `service`, `option` | 410 | Step 1 (or step 2) with "Diese Leistung gibt es so nicht mehr" |
+| `unavailable` | 423 | "Buchungen sind gerade nicht möglich", the creator's contact ways and the way back to the page |
+| page not public | 404 | The creator not-found page |
+| `limit` | 429 with `Retry-After` | A localised wait, "Bestätige zuerst deinen Code" for open holds per IP key, or "Gerade sind viele Reservierungen offen · versuch es in ein paar Minuten noch einmal" for the account's open holds |
+| `key_reuse` | 422 | "Bitte sende das Formular noch einmal": the island makes a new key; a form POST without JavaScript re-renders step 3 with the submitted fields and a fresh key, so Back, an edit and a resubmit never loop (a no-JS e2e) |
+| 55P03 (`lock_timeout`) | 503 `busy_retry` with `Retry-After: 2` | Nothing new: the island waits and retries with the same key; without JavaScript, step 3 again with the fields kept and "Bitte noch einmal senden" |
+| result unknown (network) | — | The island retries with the same key, then asks `POST /api/bookings/<username>/status` (the key in the JSON body, never in an address, so it reaches no request log) before saying anything |
+
+Group bookings (several seats per time) are not in this ADR: they need a session model and change the constraint.
+
+### 6. Slots, time zones and holidays
+
+- **The engine.** `features/bookings/slots.ts` is pure (no I/O): input = the offer, the availability rows, an option,
+  the account's zone, `now`, a date range and an optional `except_booking`; output = UTC instants per creator-local day,
+  grouped morning (before 12:00), afternoon (12–17) and evening (from 17). Step: `slot_step_minutes`, else the duration.
+- **Wall time to instant** only in TypeScript (`lib/time/zoned.ts`, plan B1 item 1; Intl, two offset passes, no
+  library). A candidate that does not format back to the same wall time lies in a spring-forward gap and is dropped; on
+  the fall-back day both instants exist and each is labelled with its offset.
+- **The SQL check uses integers.** From `starts_at` it takes the local date and the minute of the day in the account's
+  zone (`(starts_at at time zone tz)::date`, `extract(hour) * 60 + extract(minute)`), and computes
+  `end_minute := start_minute + extract(epoch from ends_at − starts_at) / 60` instead of reading the end's wall clock.
+  It requires `end_minute ≤ 1440` and a range of that date with `range.start ≤ start_minute` and
+  `end_minute ≤ range.end`. A 23:30 start of 60 minutes gives 1470 and fails against hours that end at 24:00; a slot
+  ending exactly at 24:00 gives 1440 and passes. Reading the end's wall clock would refuse valid slots on the fall-back
+  day: Europe/Berlin 2027-10-31 02:30 CEST + 60 minutes ends at 02:30 CET (150 against 150), and 02:00 CEST + 60 at
+  02:00 CET (120 against 120). The TypeScript engine computes exactly the same (start wall minute plus elapsed
+  minutes), and both fall-back cases are fixtures. Gap detection never happens in SQL: an instant cannot lie in a
+  gap.
+- **Stored zone names are canonical.** Node 22's ICU still answers legacy ids for some zones (checked with Node 22.23,
+  ICU 78.3, tzdata 2026e: `Europe/Kiev`, `Asia/Calcutta`, `America/Godthab`, `Pacific/Enderbury` for `Europe/Kyiv`,
+  `Asia/Kolkata`, `America/Nuuk`, `Pacific/Kanton`). `features/bookings/zones.ts` maps them to the IANA primary names
+  before anything is saved; the save function checks `pg_timezone_names`; comparisons always use offsets, never names.
+- **Runtime parity.** Node's tzdata (Vercel) and Postgres's (Supabase) can differ for zones whose rules changed lately
+  (Mexico 2022, Greenland 2023, Kazakhstan and Paraguay 2024). `booking_zone_offsets(zone, from, days)` lists a zone's
+  transitions in SQL; `scripts/check-zone-parity.mjs` compares them with Node's for every offered zone over the next
+  400 days. It runs in CI against the local stack, in the launch check against the hosted project (read-only), and
+  daily inside the bookings job for the zones in use; a mismatch turns the team's System card red (§15).
+- **The visitor's zone** is read in the browser and sent with the booking. The server validates it
+  (`Intl.DateTimeFormat` inside try/catch, then `pg_timezone_names`) and canonicalises it; an unknown zone becomes null
+  and the visitor's e-mails use the creator's zone and name it. No outbox row can fail on a zone.
+- **Zone labels.** Never abbreviations (Arabic renders `GMT+1` as "غرينتش+1"): `timeZoneName: "longGeneric"` plus the
+  offset, "Mitteleuropäische Zeit (UTC+1)", "توقيت الخليج (UTC+4)". Intl has no display names for zones, so
+  `features/bookings/zone-names.ts` holds about 80 common zones with de, en and ar city names and the country code
+  (`Asia/Dubai`: Dubai / Dubai / دبي). The zone Combobox searches city, country, long name and id through the command
+  palette's `normalizeQuery` and `filterCommands` (`features/app/command-palette.tsx:38`, `:50`, moved into the kit
+  with the Combobox in P4) with Arabic folding; other zones are found by id and long name.
+- **The zone line in step 2** appears only when it says something: when the visitor's browser zone differs from the
+  account's, or the option is video or phone (where people book across zones). It names the zone, never a city as if
+  it were the creator's ("Zeiten in Mitteleuropäischer Zeit (UTC+1)"; a Hamburg salon must not tell Hamburg visitors
+  "Zeiten in Berlin"). Most bookings are local, and they see no line. When the visitor's zone differs, the chosen time
+  also shows "= 03:00 in New York (UTC−5)", and phone and video options offer "In meiner Zeitzone anzeigen"
+  (`&tz=visitor`); the creator's zone stays the default, as the owner asked. Without JavaScript the browser zone is
+  unknown, so the line shows for video and phone only.
+- **Formatters are pinned.** Every formatter uses `<lang>-u-ca-gregory-nu-latn` (Node 22 resolves `ar-SA` to the
+  Gregorian calendar, browsers have answered `islamic-umalqura`; the pin settles it). Hour cycle: `h23` for de and ar;
+  for en by the visitor's region (the island reads `navigator.language`; without JavaScript the dynamic route reads the
+  region from `Accept-Language`): `en-US` gets `h12`, every other region `h23`.
+- **Week start** comes from `Intl.Locale#getWeekInfo()` (or `weekInfo`), with a small region table where an engine has
+  neither: Monday for de, Saturday for ar-EG, Monday for ar-AE (whose weekend is Saturday and Sunday). It orders both
+  the strip and the month grid.
+- **Holidays are computed, never inserted.** `features/bookings/holidays.ts` and the immutable SQL function
+  `booking_holidays(region, from_day, to_day)` compute each German state's public holidays from fixed dates and the
+  Easter computus, for any year, at slot time. Next year's holidays therefore appear by themselves. Statewide holidays
+  are closed by default and can be opened per date (`booking_holiday_overrides.open = true`). Holidays that apply only
+  in parts of a state (Fronleichnam in parts of Saxony and Thuringia, Mariä Himmelfahrt in Bavaria's Catholic-majority
+  municipalities, Augsburg's Hohes Friedensfest) are not closed by default; Zeiten lists each one for the coming 12
+  months with "Hier geschlossen?". Regions outside Germany have no computed holidays in wave 1 (Austria and Switzerland
+  later); time off covers them. When the account's country is not Germany (the country of its zone in `zone-names.ts`,
+  else the legal notice's), Zeiten and the setup hide the Bundesland field and say "Feiertage für <Land> berechnen wir
+  noch nicht · freie Tage unter Abwesenheit eintragen" with a link to time off; screenshot in ar (Asia/Dubai) and en
+  (Africa/Cairo). A fixture of 2026–2035 for all 16 states, generated by the TypeScript side, is checked
+  against the SQL side in pgTAP.
+- **The default week** is asked on the first hours screen with presets "Mo–Fr", "Mo–Sa", "So–Do" and "Eigene",
+  preselected from the creator's region: the weekend of `navigator.language`'s region, else the country of the browser's
+  zone in `zone-names.ts`, else Mo–Fr; times 9–17.
+- **Changing the zone or the hours never moves or cancels a booking.** Bookings outside the new hours get
+  `flagged = true` and the badge "Außerhalb deiner Zeiten".
+- **Fixtures** (`features/bookings/__fixtures__/zones.json` and `holidays.json`, read by vitest and turned into pgTAP
+  rows by `scripts/bookings-fixtures.mjs`): Europe/Berlin on 2027-03-28 and 2027-10-31 (02:00 CEST + 60 minutes: start 120,
+  end 180, allowed against hours 0–24 and 2–3; 02:30 CEST + 60: 150 and 210, allowed against 0–24, refused against
+  2–3), Africa/Cairo (midnight change),
+  Asia/Kolkata (+05:30), Australia/Lord_Howe (30-minute DST), America/Sao_Paulo (no DST since 2019), America/Nuuk and
+  Asia/Almaty (recent rule changes), Europe/Kyiv under both names, 29 Feb 2028, the year boundary, a slot ending at
+  24:00, a slot crossing midnight, holidays in the following year, and a visitor in America/New_York.
+
+### 7. On the creator page: the block and the derived action
+
+- **The block** (`packages/blocks/src/schema.ts`): `{ type: "booking", title?: string ≤ 80, services?: uuid[] ≤ 12
+  (absent = all active), hours?: boolean }`. It is content and waits for "Veröffentlichen" under manual publishing.
+- **Rows** use the EventRow anatomy (`poster/events.tsx:27-61`; Poster's files are under
+  `features/directions/poster/`): a duration chip in the display face where the date chip stands, the title
+  (line-clamp-2), a muted line built from the options ("ab 39 € · Studio oder Hausbesuch") on its own line, and the
+  accent circle with `icons.booking` labelled "Termin wählen". The row links to `?service=<id>`; a service with one
+  option links straight to step 2 with the option set. Surfaces come from the template (`surface`,
+  `rounded-creator-card`); canvas templates lay rows in two columns and `booking` joins `CANVAS_MEDIA`
+  (`poster/desk.ts:46`). Gallery, Stage and Mosaic draw it through their generic row fallback; Laufbahn draws it after
+  its server-component move (prerequisite P5).
+- **Hours, without a new dependency.** With `hours: true` the block draws the week from §4's `hours` ("Mo–Sa 9–13 und
+  14–20", ranges merged, in the creator's zone). Bookable hours are not always opening hours (Moritz books 30-minute
+  video calls inside "Mo bis Fr, 9 bis 18 Uhr", `catalog-e.ts:98`), so the free-text hours block stays (the `hours`
+  starter becomes a header and text block, `features/app/kinds.ts:333-334`). Setup and Zeiten ask "Sind deine
+  Buchungszeiten deine Öffnungszeiten?" (default "Nein" for every kind, `shop` included); only a "Ja" offers to replace
+  the free-text block, and it records the answer (`booking_settings.hours_are_opening`, boolean default false).
+  When the offer is null for a reason of the account's own (switched off, AVV lapsed, legal notice incomplete, health
+  "Ja"), §4 still returns `hours`, and a booking block with `hours: true` renders as a plain hours list without rows or
+  action, so a salon that replaced its text never loses its opening hours (e2e: offer null, hours still visible). Plan
+  item D4.3's status pill uses these hours only when `hours_are_opening` is true and the account has a studio place, and
+  it computes "Jetzt geöffnet" in the browser, never in cached HTML (today the pill is always green,
+  `poster/laufbahn-hero.tsx:133-140`).
+- **Nothing live in cached HTML**: no "next free: today 14:00" (cached pages would lie for up to 60 s and at the day
+  turn). The section rises without `poster-reveal`'s opacity keyframes.
+- **Never** on concept pages (real people), project pages or the media kit.
+- **The derived action** (`withBookingOffer(page, offer, ctx)`, pure, in `@linkyo/blocks/booking`, a subpath export with
+  no Zod value import), applied in `loadPublicPage` after `public_page_extras`:
+  - **No offer** (off, paused, gate open, hidden, page not public): booking blocks are dropped, except that one with
+    `hours: true` keeps its hours list while `hours` is not null (above); links whose address is
+    the account's own booking route (`/<username>/termin` on Linkyo or a custom domain, absolute or relative, any query)
+    are dropped; a `barAction` that named a dropped link is unset, so the bar falls back as it does when unset
+    (`packages/blocks/src/project.ts:397-411`); a contact block whose primary `calendar` kind points there falls back to
+    its next kind. A page without any of these comes out byte-equal (test).
+  - **An offer, `page_action` on, and no own link to the booking route:** a transient link "Termin buchen" (key
+    `booking-action`, `icons.booking`, bar label "Buchen") is put first among the top section's links when that section
+    holds fewer than `HERO_LINKS` (3, `poster/desk.ts:30`) links; with a full section it is only the bar action. An
+    unset `barAction` becomes it. Nothing is written to the document.
+  - **The creator sees what visitors see.** The editor preview, `PhonePreview` and the Design preview draw the page
+    through the same `withBookingOffer` with the account's offer (a test compares the preview's links with the public
+    render's). Switching bookings on shows a one-time notice: "Auf deiner Seite erscheint „Termin buchen" oben und in
+    der Leiste · Ändern", whose link opens the "Auf meiner Seite zeigen" switch (`page_action`); without it the bar of
+    every creator with an unset `barAction` would change silently.
+  - **One booking entry per kind on a page:** the hero action (derived or the creator's own link) or the block's foot
+    action "Alle freien Termine", never both; the block's rows; the compact bar.
+- **Under manual publishing** the derived action is live data: it appears and disappears with the offer, without
+  "Veröffentlichen". So both lists of what applies at once name it: "Buchungsbutton" / "booking button" / "زر الحجز"
+  joins `app.publishing.setting.always` and `app.publishing.sheet.always` (`messages/de.json` "Sofort gelten immer:
+  Pause, Suchmaschinen, …") in de, en and ar. The block is content: the switch row says "Der Buchungsblock erscheint
+  nach dem Veröffentlichen" and offers "Jetzt veröffentlichen" while the published copy lacks it.
+- **Freshness.** Every save that changes the offer (switch, pause, services, gate) calls the creator revalidation
+  (`features/creator/revalidate.ts:41`), so the action follows within one request instead of the ISR minute; a visitor
+  who still taps a stale action reaches §8's unavailable state, which offers the creator's contact ways and the way
+  back.
+
+### 8. The visitor flow
+
+**The route** `/b/[key]` (reached as `/<username>/termin`): dynamic, `noindex`, `Cache-Control: private, no-store`, an
+enforced CSP (§17), no cookie, no `localStorage`/`sessionStorage`, nothing third-party, no beacon (`data-uncounted`, as
+the media kit). It is drawn in the creator's look: the page wrapper takes the creator's `themeStyle` (the layout reads no
+data). A top bar holds the creator's avatar and name (back to the page) and the language switch (§2); the foot holds the
+creator's legal notice link, "Datenschutz" and "Melden" (ADR 0092). **None of the creator page's foot bars render here:
+no dock, no privacy bar, no desktop QR panel.** State lives in the address (`?service=&place=&minutes=&day=&start=
+&lang=`), one history entry per step, so Back keeps choices.
+
+**Progress** is always an `<ol>` of three steps with `aria-current="step"`, labels only: "Leistung · Zeit · Angaben" /
+"Service · Time · Details" / "الخدمة · الوقت · بياناتك" (§1). The chosen service is a separate summary line under the
+progress (title, line-clamp-2, then "Ändern"), never inside the `<ol>`: titles run to 80 characters ("Brasilianische
+Lymphdrainage …"), and three labels plus a title plus "Ändern" would wrap to four lines at 360 px and mix directions in
+Arabic. When step 1 is skipped (one service, or `?service=`), step 1 shows as done; the steps are never renumbered.
+
+1. **Leistung.** A list of link cards (kit `Card` with `interactive`, creator tone), one tap each: title, durations as
+   text ("30 oder 60 Min."), price ("ab 39 €", "kostenlos", "Preis auf Anfrage"), the places as icon plus word. Each
+   card links to `?service=<id>` (and, with one option, straight on with `place` and `minutes`), with and without
+   JavaScript; back on step 1 the chosen card carries `aria-current="true"` and a check glyph. No radio group: a radio
+   group would need a "Weiter", and a link needs none. No control inside a card.
+2. **Zeit.**
+   - At the top, only when needed: "Wo?" and "Dauer", each a compact one-line row in the look of kit `Segmented`, built
+     from links (`?place=`, `?minutes=`, the current one with `aria-current="true"` and a check glyph), so they work
+     without JavaScript and keep the first times high on a phone. A visit shows its area and "Anfahrt wird eingeplant",
+     and, under manual approval, "<Name> bestätigt Hausbesuche nach deiner Anfrage". Changing either keeps the day.
+     Acceptance: with Chili's fixture (Wo plus Dauer) the first time is visible at 360×640 without scrolling.
+   - **One date control per width.** Below 360 px: a row with the week arrows and the month label, then five day
+     columns. From 360 px: the same row above seven columns with 0–2 px gaps (at 360 the 328 px between 16 px gutters
+     hold seven 45 px columns with 2 px gaps), each at least 44 px tall. Weekdays use `weekday: "short"` in de and en
+     ("Mo", "Mon") and `"narrow"` in ar: Intl's Arabic short weekday is the full name ("الاثنين", checked with Node 22),
+     which does not fit 45 px; narrow gives "ن". Both widths have "Datum wählen": with JavaScript it opens the kit
+     `Calendar` in a sheet, without it it is a link to `?view=month`. A date six weeks out is three taps (open, next
+     month, day). From `md`: the month grid beside the times, and no strip.
+   - **Day controls are links** with and without JavaScript (the island intercepts the click and keeps the address),
+     named like "Montag, 21. Dezember, 6 freie Zeiten"; the chosen day carries `aria-current="date"`. A day without
+     times stays visible in `creator-fg-muted` with its date number struck through and an en dash below it (a glyph,
+     not colour alone); the word ("ausgebucht", "geschlossen") is in its accessible name, and one legend line under the
+     strip says "– ausgebucht oder geschlossen". No word fits under a 45 px day ("محجوز بالكامل" does not). "Nächster
+     freier Termin" jumps ahead. The arrows mirror in Arabic.
+   - **The month view** (`?view=month`, and from `md`) is a plain `<table>` of the same day links without JavaScript;
+     only after hydration does the island add `role=grid` and the roving tabindex of §18.
+   - **Times** are a radio group (kit `TimeSlotGroup`, 44 px targets, tabular figures) grouped Vormittag, Nachmittag,
+     Abend, with §6's zone line when it applies.
+   - **The step-2 bar.** With JavaScript, once a time is chosen, a bar at the bottom "Mi 21. · 10:30 · Weiter" appears in
+     place (no slide; §19) on a solid background. Its height is a size token, plus `padding-bottom: env(safe-area-inset-
+     bottom)` so it clears the iPhone home indicator, and the step sets `scroll-padding-bottom` to the bar's height so
+     the last evening times and every focused time scroll clear of it (WCAG 2.4.11). Without JavaScript the times are a
+     GET form with an inline "Weiter".
+   - **Nothing free in the whole window:** "Bis 18. Februar ist nichts frei" and the creator's contact ways (call and
+     e-mail from the page's contact block or legal notice) instead of a strip of grey days.
+   - **The island's slot request fails:** "Zeiten konnten nicht geladen werden · Erneut versuchen" in place; the day
+     links keep working without the island.
+   - A fixed-height skeleton (creator tone, no pulse under reduced motion) keeps CLS at 0.
+3. **Angaben.**
+   - The summary directly above the fields: service, place (studio address or visit area), date, time with zone,
+     duration, price, the payment line "Bezahlt wird direkt bei <Name>, nicht über Linkyo" plus the creator's
+     `payment_note`, and the cancellation terms (policy and cut-off). No "zahlbar vor Ort" for video and phone.
+   - Fields: name (`autocomplete=name`, `dir=auto`), e-mail (`type=email`, `autocomplete=email`, `dir=ltr`), phone when
+     switched on (`type=tel`, `autocomplete=tel`, `dir=ltr`), the visit address for a home visit (`autocomplete=
+     street-address`, `dir=auto`, "Adresse für den Hausbesuch"), the note when switched on ("Bitte keine
+     Gesundheitsangaben"). Hidden: honeypot, signed form start, idempotency key.
+   - §17's notice in the creator's name.
+   - **The button sits inline after the fields**; step 3 has no sticky bar, so nothing covers a field while the
+     keyboard is open (WCAG 2.4.11). Its words follow § 312j(3) BGB (ADR 0066, whose English pattern is checkout's
+     "Order with obligation to pay") and the approval mode, all marked `[vom Anwalt zu prüfen]` and counted by the
+     launch guard:
+
+| | `approval = auto` | `approval = manual` |
+|---|---|---|
+| Free | "Termin buchen" / "Book" / "احجز موعدًا" | "Anfrage senden" / "Send request" / "أرسل طلب الحجز" |
+| Priced (`fixed`, `from`, `on_request`) | "Zahlungspflichtig buchen" / "Book with obligation to pay" / "احجز مع الالتزام بالدفع" | "Zahlungspflichtig anfragen" / "Request with obligation to pay" / "أرسل طلب الحجز مع الالتزام بالدفع عند التأكيد" |
+
+   - The Arabic request words never start with the order verb: "اطلب مع الالتزام بالدفع" is checkout's
+     `checkout.submit` ("Order with obligation to pay"), and "طلب" alone is the product's order (`app.orders.number`
+     "الطلب {number}"), so an Arabic visitor would read a binding order. "Payment due" is not used either: it is
+     `app.settings.plan.status.pastDue`. A messages test proves no booking string equals a checkout string.
+   - Field errors sit beside their field (`aria-describedby`); on submit an error summary takes focus.
+   - **A stale `?start=`** (Back, a reload, a shared address) is re-checked on render with `booking_slot_allowed`
+     (read-only); a time no longer free sends the visitor to step 2 with "Diese Zeit ist nicht mehr frei".
+
+**The code screen** (`pending_code`, §10): "Wir haben dir einen Code an <full address> geschickt", a field with
+`autocomplete=one-time-code`, `inputmode=numeric`, paste allowed (WCAG 3.3.8), and the validity as a clock time
+("gültig bis 14:32"), never a running countdown. "Mehr Zeit" (+10 minutes, once) keeps focus on itself and announces
+the new time politely, then disappears; "Code erneut senden" (at most three times; the 5 tries are kept across sends);
+"Andere E-Mail-Adresse" returns to step 3 with the fields kept and releases the hold.
+
+**Success.**
+
+- **Confirmed:** "Gebucht", what, when (the creator's zone, and the visitor's when it differs), where (the studio
+  address; for video "Den Videolink findest du in der Bestätigung", or "<Name> schickt dir den Link" when the place has
+  none, §3); add to calendar (§13); "Termin ändern oder absagen".
+- **The e-mail line** shows the **full address**: "Bestätigung wird an mila.mustermann@gmail.com gesendet". The island
+  then asks `POST /api/bookings/<username>/status` (the idempotency key in the body) for up to 30 seconds; its answer
+  `{ status, mail }` (§4) changes the line to "… gesendet" once TEM (or locally the capture transport) has accepted the
+  mail, or to "konnte nicht gesendet werden" with "Adresse korrigieren". Without JavaScript the view reads the same
+  state once when it is rendered, and "Aktualisieren" renders it again. After 2 minutes (`full_until`) a reload shows
+  "m•••@g•••".
+- **"Falsche Adresse? Korrigieren"**, within 15 minutes and once (`email_corrected`), authorised only by the **manage
+  token**, never by anything in an address: the island holds it from its POST answer (JSON body); without JavaScript the
+  success view is the answer of the step-3 POST itself (below), and its correction form carries the token in a hidden
+  field. The route computes both HMACs of the new address and calls `booking_email_correct` (§4), which runs the global
+  per-address cap and the per-account limits on the new address. The new address replaces the old, `email_hmac` follows,
+  `token_version` rises (the old link is dead), the existing confirmation row is reset and goes to the new address
+  (§3), and the event `email_corrected` is written. e2e: the success address alone, opened in another browser, cannot
+  correct.
+- **Requested** (approval mode): "Anfrage gesendet, noch nicht bestätigt" and "<Name> antwortet bis <time>"; **no
+  calendar links** (they come with the acceptance e-mail).
+- **The receipt is for display only.** With JavaScript the island replaces the address with the success view's, which
+  carries `?receipt=` (HMAC under the `receipt` subkey over id, expiry 1 hour and `full_until`): it authorises nothing
+  and only lets a reload show the status and, until `full_until`, the full address. The manage token never enters an
+  address; the status lookup never returns a receipt; the receipt comes only from the create answer. The success view
+  sends `Referrer-Policy: no-referrer`.
+- "Weiteren Termin buchen" leads back to step 1.
+
+**Without JavaScript** every step works: step 1, the place and duration rows and the days are links, the month is a
+table of links, times are a GET form, and step 3 POSTs to the flow's own server action (`app/b/[key]`, the same create
+code as `POST /api/bookings/<username>`). It answers the success view itself (200, `no-store`) instead of a 303, so the
+manage token can sit in hidden fields ("Termin ändern oder absagen" and "Korrigieren" are forms that POST it) without
+entering any address, browser history or request log; a reload re-POSTs with the same idempotency key and gets the same
+booking and no second e-mail. A 422 `key_reuse` re-renders step 3 with the submitted fields and a fresh key; a 503
+`busy_retry` re-renders step 3 with "Bitte noch einmal senden". **With JavaScript** an island (≤ 12 KB gzip, Intl
+only, no Zod, no `@linkyo/blocks` root import) posts the same fields as JSON to `POST /api/bookings/<username>`, fetches
+`GET /api/bookings/<username>/slots?option=&from=&days=7` (`no-store`, p95 ≤ 300 ms in fra1) for week changes, moves
+focus to each step's `h1`, announces "Schritt 2 von 3" and the slot count politely, and keeps the skeleton's height.
+
+**Taps** are counted as taps excluding text entry (focusing a field and typing count as text entry). Budgets at 390×844
+from the creator page's action: at most 6 for a service with one option (the action, a day when the first is not
+wanted, a time, "Weiter", the button), at most 8 for Chili's Hausbesuch with 90 minutes (plus the service card, "Hausbesuch" and
+"90 Min."). The e2e counts each path separately (§25).
+
+**Other states.** `app/b/[key]/error.tsx` catches a failed render (a database outage) in the default creator tone with
+"Erneut versuchen" and the way back to the creator page, where the contact ways are; the product's global error is never
+reached. The unavailable state (offer null on a public page) answers 200 with "Buchungen sind gerade nicht möglich", the
+creator's contact ways and the way back; the API answers 423. "Schon gebucht? Link erneut senden" in the foot opens a
+form with one e-mail field (§9).
+
+**Abuse without captchas** (creator pages load nothing third-party, and WCAG 3.3.8 rules out puzzles): §10.
+
+### 9. The manage page
+
+- `app/[locale]/termin/page.tsx`: a product page (teal), `noindex`, `Referrer-Policy: no-referrer`,
+  `Cache-Control: no-store`, an enforced CSP, no cookie, no storage.
+- **Chrome:** the checkout's header with only the logo (`app/[locale]/checkout/layout.tsx`), plus the creator's avatar
+  and name; the avatar's ring takes the creator's accent (a creator role from their theme, contrast-checked by
+  `packages/tokens/src/creator/palette.ts:259-261`). No marketing navigation, no people search and no ThemeSwitch (it
+  writes `localStorage`). Dark mode follows the system through the product tokens' `prefers-color-scheme` rule, which
+  applies whenever no `data-theme` is set (`packages/tokens/dist/tailwind/theme.css:460-468`).
+- **Token: self-locating, never stored.** `<id>.<mac>`: the booking id (22 characters, base64url of the UUID's 16
+  bytes) and `mac` = base64url(HMAC-SHA256(the `manage` subkey of `BOOKING_TOKEN_SECRET`, `id:token_version`)), 43
+  characters. The route reads the booking's `token_version` by id (the service-only
+  `booking_token_version(id)`), recomputes the mac under the current secret and, while `BOOKING_TOKEN_SECRET_PREVIOUS` is set, the
+  previous one, and compares both in constant time; then it calls `booking_for_manage(id, token_version)`. Nothing is
+  hashed into the table, so a rotated secret changes nothing stored: links in old e-mails verify under the previous
+  secret for its 30 days, and every later e-mail (reminder, update) carries a link under the new one that verifies at
+  once. (A stored hash could hold only one of the two; a lookup by hash would 404 every new link after a rotation.)
+  Raising `token_version` revokes every link of that booking. The page script reads `location.hash` and POSTs it in a
+  JSON body (`/api/bookings/manage`). **No GET changes anything** (mail gateways open every link). A wrong token gets a
+  generic 404 with equal timing (an unknown id still computes and compares a mac) and an IP-key limit. A unit test
+  rotates the secret and opens a link made before and one made after, both for 30 days, and neither after.
+- **Without JavaScript, or when a mail gateway loses the fragment** (Defender Safe Links, Proofpoint and Mimecast
+  rewrite links; some drop or encode fragments): the page shows a form "Buchungsnummer und Code aus der E-Mail". Every
+  e-mail prints the reference (`LY-…`) and a 10-character manage code (Crockford base32 of the `code` subkey's HMAC
+  over `id:token_version`, 50 bits). The manage code is never stored (it is not the 6-digit hold code, whose hash is
+  `bookings.hold_code_hash`): the route resolves the reference through the service-only `booking_id_by_reference`,
+  derives the expected code under the current and the previous secret, compares in constant time and then calls
+  `booking_for_manage`. The POST renders the manage view, whose every action is a form carrying both in hidden fields.
+  Five wrong codes per reference and IP key in an hour lock it for an hour (`booking_limits`).
+- **Language:** the address's locale; the switch keeps the fragment through the island, and without JavaScript leads to
+  the code form.
+- **Until `cancel_until_minutes` before the start:**
+  - **Verschieben** reuses step 2's pieces (product tone) with the current booking pinned above ("Dein Termin: Mi 21.
+    Dez., 10:30"), only live times (excluding itself), at most `reschedule_max` of the visitor's own moves (§5); same id
+    and UID, `sequence + 1`, reminders rewritten; an idempotency key per attempt.
+  - **Absagen** with an optional reason; afterwards "Abgesagt" and "Neuen Termin buchen" (`/<username>/termin`, same
+    language).
+  - A request can be withdrawn ("Anfrage zurückziehen").
+- **After the cut-off:** the creator's contact from their legal notice, no buttons. **After the end:** read-only, valid
+  until 30 days after the end.
+- **"Meine Angaben löschen"** (`booking_visitor_forget`) for a cancelled or past booking: name, e-mail, phone, address,
+  note, `cancel_reason`, HMAC and zone set to null, outbox snapshots emptied.
+- **"Link erneut senden"** lives in the flow's foot, scoped to that creator (`POST /api/bookings/<username>/link`): one
+  e-mail field and always the same answer ("Wenn es Buchungen mit dieser Adresse gibt, kommt gleich eine E-Mail"). It
+  sends one e-mail listing that address's upcoming and recent bookings with this creator, each with its manage link and
+  code (rebuilt from the derivation). Limits in §10. The manage page's code form links to it ("Link verloren?").
+- **`.ics` download** on the success view and the manage page: a form that POSTs the manage token in its body to
+  `POST /api/bookings/ics`, which answers the visitor's copy as an attachment (`no-store`). No GET address, so the file,
+  whose DESCRIPTION holds the manage link and the reference, is never behind a URL that lands in logs or history, and
+  nothing expires under a visitor who keeps a page open. E-mails carry no `.ics` link: the invite is attached (§13).
+
+### 10. Limits and abuse (values in `features/bookings/limits.ts`, mirror-tested against SQL)
+
+| Where | Limit | Beyond it |
+|---|---|---|
+| Route, per instance (burst brake) | 20 slot reads a minute per address; 10 booking POSTs per address in 10 minutes | 429 |
+| Vercel Firewall (ADR 0090's list) | twice the route limits on `/api/bookings/*` | 429 |
+| SQL, per IP key and account | 5 bookings a day | `pending_code` |
+| SQL, per IP key across Linkyo | 15 bookings a day | `pending_code` |
+| SQL, per e-mail and account | 3 upcoming bookings | `pending_code` |
+| SQL, per account | 100 bookings a day | `pending_code` |
+| SQL, open holds per IP key and account | 3 `pending_code` | 429 "Bestätige zuerst deinen Code" |
+| SQL, open holds per account | 5 `pending_code` at once (`MAX_OPEN_HOLDS`) | 429 "Gerade sind viele Reservierungen offen · versuch es in ein paar Minuten noch einmal" |
+| SQL, per e-mail across Linkyo | 10 booking e-mails a day | refused (429): protects other people's inboxes |
+| Owner-added bookings with an e-mail | 20 e-mails a day per account; 5 for accounts younger than 7 days | added without an e-mail, said so |
+| Link resend | 3 per e-mail and account a day; 10 per IP key an hour | the same generic answer, nothing sent |
+| Manage code | 5 tries per reference and IP key an hour | locked for an hour |
+| Booking (hold) code | 6 digits, 10 minutes, 5 tries in total, 1 send + 3 resends, once 10 minutes more | `expired` |
+| Notification-address code | 6 digits, 10 minutes, 5 tries, 3 sends a day | the address stays unverified |
+
+- **Escalation, not refusal.** Above the per-IP, per-address and per-account thresholds a booking becomes
+  `pending_code`: the visitor proves the mailbox. This keeps people behind one carrier-grade NAT bookable and makes a
+  squatter confirm a real mailbox for every held time; unconfirmed holds end after 10 minutes (20 with the one "Mehr
+  Zeit"). Only the global per-address cap and the open holds refuse.
+- **Squatting is capped per account.** Escalation alone does not stop inventory squatting: a `pending_code` hold
+  still blocks its time under the exclusion constraint, and a /48 holds 65,536 /64 keys, so rotating keys and
+  throwaway addresses could keep every time of a creator held. At most 5 `pending_code` holds per account exist at
+  once; beyond them a new booking that would escalate is refused with 429 (a booking that does not escalate still
+  confirms), and "Mehr Zeit" works once. An attacker can then hold at most 5 times for at most 20 minutes each, and
+  only while proving a mailbox for none of them. pgTAP: the sixth concurrent escalated booking answers `limit`, an
+  unescalated one still confirms, and a second "Mehr Zeit" is refused.
+- **The IP key** is `addressKey()` (`lib/rate-limit.ts:131-141`: IPv4 whole, IPv6 by /64) hashed with the daily Berlin
+  salt (`lib/server/ip-hash.ts`), so rotating addresses inside one /64 does not escape the limit.
+- **The e-mail key** normalises the address first: lower case, trimmed, `+tag` removed; for gmail.com and
+  googlemail.com dots removed and the domain unified. Then an HMAC under the account's subkey (per-account limits and
+  the no-show hint) or the global subkey (the global cap).
+- **The form start** (signed, at least 3 seconds) is a soft signal: too fast or missing leads to `pending_code`, never a
+  refusal, so autofill users with one service are not turned away.
+- **Other checks:** a honeypot field, same-origin checks (`Sec-Fetch-Site`, `Origin`) as `/api/collect`, the blocked-IP
+  list (`isBlocked`, `features/account/server/auth.ts:56-60`), a 4 KB body cap.
+- **No relay for phishing.** In every e-mail to a visitor:
+  - the creator's texts (service title and description, place label and public detail, policy, payment note, the
+    message with a cancel or decline, the display name) are plain text with every URL and bare domain replaced by
+    "[Link entfernt]" (`features/bookings/strip-links.ts`, tested with schemes, `www.`, bare domains, punycode and
+    full-width dots);
+  - the only creator address in a visitor e-mail is a video place's link, checked by a rule of its own
+    (`features/bookings/video-link.ts`): https only, no user info, no IP-literal host, no port, at most 200 characters,
+    not a Linkyo host; printed as "Videolink: meet.example.com" with the full address as the target. Linkyo has no
+    link-safety module to reuse: blocks check only the protocol (`packages/blocks/src/schema.ts:96`), and `isBlocked`
+    checks the requester's IP, not a link;
+  - the From name is "<display name> über Linkyo" with `@ < > " ' \``, CR, LF and other control characters removed,
+    spaces collapsed, at most 40 characters; a name containing Linkyo, Support, Admin, Team, Sicherheit or Security
+    (any case, de, en and ar lists) falls back to the username;
+  - visitor-typed text never goes into a visitor e-mail, except the visitor's own name with URLs removed.
+
+### 11. E-mails
+
+- **`EmailMessage`** (`features/email/types.ts:23-30`) gains `fromName?`, `replyTo?`, `attachments?: { name; type;
+  content: Uint8Array }[]` and `headers?` (`Auto-Submitted: auto-generated`). `TemEmailSender` maps them, aborts after
+  8 seconds (`AbortSignal.timeout(8000)`), returns TEM's message id, and classifies a failure: 4xx other than 408 and
+  429 is permanent; 5xx, 408, 429 and timeouts are transient. The capture sender writes attachments as files so e2e can
+  parse them.
+- **The real-send check (plan B1)**, recorded in this ADR when done: one send through TEM on a test domain must carry the
+  invite as `Content-Type: text/calendar; method=REQUEST; charset=UTF-8` (Outlook ignores a plain `.ics` attachment for
+  updates and cancellations), and keep the from name and Reply-To. If TEM cannot set the method parameter, the invite
+  stays attached as a plain `.ics` file (which Apple and Google read) beside the add-to-calendar links, Outlook users
+  are told that a moved appointment must be added again, and that is written here. No e-mail carries an `.ics` link
+  (§9).
+- **Zones:** `longDate`, `clockTime` and `deadline` (`templates/render.ts`) take a `timeZone` (default Europe/Berlin, so
+  existing templates render identically; snapshot tests). Visitor e-mails print the validated visitor zone, named as in
+  §6; creator e-mails the creator's; the invite is in UTC.
+- **Languages:** visitor e-mails in `visitor_locale`; every e-mail to the creator (`owner_*`, `notify_email_code`,
+  `calendar_stale`) in `owner_locale`, the dashboard's interface language (§3), not the page's: an Arabic-speaking
+  creator with a German page gets Arabic e-mails. A template test renders an `owner_new` e-mail in ar (`dir=rtl`).
+- **Tags:** `booking-confirmation`, `booking-request`, `booking-code`, `booking-updated`, `booking-cancelled`,
+  `booking-declined`, `booking-reminder`, `booking-link`, `booking-owner-new`, `booking-owner-request`,
+  `booking-owner-changed`, `booking-owner-cancelled`, `booking-notify-code`, `booking-calendar-stale` (slice 7). The AVV
+  grace (§17) is announced in the dashboard only, so it needs no kind. Templates `features/email/templates/booking-*.ts`, keys
+  `email.booking.*` in de, en and ar (HTML `dir=rtl` for ar), text and HTML, no remote content, no tracking, **no
+  promotional line or link** (§ 7 UWG; BGH VI ZR 134/15); links bold and coloured, never underlined (ADR 0041).
+- **Dark mail clients.** The shared shell (`templates/render.ts:189-190`) gains `<meta name="color-scheme" content="light
+  dark">` and `<meta name="supported-color-schemes" content="light dark">`, a `prefers-color-scheme: dark` block with the
+  tokens' dark values, and colours that survive a client's forced inversion: no text in pictures, the logo as text,
+  buttons as a border plus fill that keeps 4.5:1 either way.
+- **Sender:** `BOOKING_EMAIL_FROM` (e.g. `termine@mail.<domain>`) on a booking subdomain verified in TEM with SPF, DKIM
+  and DMARC, apart from sign-in codes. The mailbox exists and auto-replies "Diese Adresse wird nicht gelesen. Schreib
+  <Name> direkt: …", because it is the ORGANIZER of every invite (§13) and calendar replies land there.
+- **Reply-To:** `notify_email` only when `reply_to_visible` is on and the address is verified; otherwise none, and the
+  e-mail names the creator's contact as their legal notice gives it.
+- **"Diskrete E-Mails"** (default on for `lawyer` and `business`): subjects and preheaders without the service ("Dein
+  Termin am Mi, 21. Dez."; "Neue Buchung am …"), so nothing private shows on a lock screen; the body names it.
+- **Visitor body:** what, when, where (the studio address; the visit address they gave; the video link, or "<Name>
+  schickt dir den Link" when the place has none; for phone who calls whom), duration, price with the payment line, the creator's name and contact, the cancellation terms, the manage
+  link with the reference and the manage code, and §17's short notice.
+- **Creator body:** the same with the visitor's name, e-mail, phone, address and note, and the dashboard link; never
+  the manage link.
+- Logs carry no address, token, code or name (`deliver()` already logs without the address).
+
+### 12. Outbox, reminders and the scheduler
+
+- **First sends never race the job.** Every visitor-facing service function (create, code, move, cancel, correct, link
+  resend) inserts its first-send rows already claimed (`claim`, `claimed_until = clock_timestamp() + 2 min`) and
+  returns the claims; the owner's and the team's mailing functions insert them unclaimed and their routes claim them by
+  id (`booking_notifications_claim_ids`, §4), which takes only rows that are `queued` with no live lease. The route
+  sends them in `after()` and calls `booking_notification_done(id, claim, …)`; a `done` with a claim that no longer
+  matches changes nothing. The job claims only rows with `state = 'queued'`, `due_at ≤ now()`, `expires_at > now()` and
+  no live lease (`claimed_until` null or past). The 2-minute lease outlasts the 8-second TEM timeout, so the inline
+  send and the job never send one row twice. The guarantee lives in SQL, so SQL proves it: pgTAP shows that a claimed
+  first-send row is never returned by `booking_notifications_claim` or `_claim_ids` before `claimed_until`, and that a
+  `done` with a stale claim changes nothing; an `@real` test fires the create route's inline send and a direct job
+  call at once and finds exactly one captured mail.
+- **The job:** `GET|POST /api/maintenance/bookings` checks `MAINTENANCE_SECRET` (`maintenanceAllowed()`,
+  `lib/server/maintenance.ts:22`) and, refused, answers 404 as if it did not exist (`maintenance.ts:15-16`, ADR 0097;
+  it joins the existing 404-on-wrong-secret tests); allowed, it **answers 202 at once** and works in `after()`
+  (`maxDuration = 60`): it claims
+  batches of 5 with a 60-second lease (`for update skip locked`), stops claiming after 45 seconds, polls TEM for the
+  delivery state of up to 50 rows accepted in the last 48 hours, runs the daily zone parity check once a day, and writes
+  `booking_heartbeat`.
+- **Reminders** are written when a booking becomes `confirmed` (at `booking_create` for auto bookings, at the code
+  confirmation, at the owner's acceptance) and rewritten on every move: one row per `reminder_minutes` value (`nth` 0
+  or 1) whose `due_at` is at least 5 minutes ahead. A reminder is sent only while the booking is `confirmed`, its
+  `sequence` is unchanged, `now() < starts_at − 15 min` **and reminders are switched on**; otherwise it becomes
+  `superseded` or `expired`. The switch is `LINKYO_BOOKING_REMINDERS=on`, a Vercel variable that SQL cannot read, so the
+  job passes it: `booking_notifications_claim(max, lease_seconds, reminders_on)`. While it is off, every due reminder
+  row is set to `superseded` (`last_error = 'reminders_off'`) instead of being returned, so no reminder leaves before
+  O.7i switches them on, none is left queued to burst out later, and unsetting the variable stops them at the next run.
+  Outbox tests (pgTAP and `@real`): switch off → no reminder captured and the row `superseded`; switch on → sent.
+- **Each kind has its own expiry:**
+
+| Kind | `expires_at` |
+|---|---|
+| `code` | the booking's `expires_at` |
+| `confirmation`, `request_received`, `updated`, `owner_new`, `owner_request`, `owner_changed` | `starts_at` |
+| `reminder` | `starts_at − 15 min` |
+| `cancelled`, `declined`, `owner_cancelled` | `ends_at` |
+| `link_resend` | 1 hour after it was written |
+| `notify_email_code` | `notify_code_expires_at` (10 minutes) |
+| `calendar_stale` | 24 hours after it was written |
+
+  A row past its expiry is `expired` and never sent; the dashboard says "Nicht gesendet (zu spät)".
+- **Failures:** a permanent error fails the row at once ("Nicht zustellbar · Adresse prüfen"); a transient one backs
+  off 1, 5, 15 and 60 minutes, at most 6 tries, never past `expires_at`.
+- **What "sent" means.** The owner sees per e-mail: "Wartet", "Angenommen" (TEM took it), "Zugestellt" (TEM reports it
+  handed to the receiving server), "Nicht zustellbar" (TEM reports a failure or bounce), "Nicht gesendet (zu spät)".
+  Nothing reads "zugestellt" before TEM says so. If plan B1 finds a TEM webhook for delivery events, it replaces the
+  polling.
+- **Resend** (the owner's "Erneut senden", `admin_booking_resend`) and the visitor's "Korrigieren" (§8) reset the
+  existing row: state `queued`, attempts 0, `due_at` now, snapshot rebuilt from the booking, a new claim for an inline
+  send. Neither inserts a second row (§3).
+- **Retention:** rows stay with `sent_at` and an emptied snapshot until the booking's personal fields are purged
+  (`retention_days` after its end), then go with the purge; rows whose booking or account is gone are deleted 7 days
+  after they were sent, failed or expired. The owner reads them through `my_booking_notifications(booking_id)` (kind,
+  recipient, state, delivery, time, error code; never the snapshot).
+- **Waking the job on every plan.** pg_cron jobs, all run as `postgres`:
+  - `linkyo-booking-tick` every minute: pure SQL (`bookings_tick()`): `pending_code` past expiry → `expired`;
+    `requested` past expiry → `declined` with its e-mail (rows taken `for update skip locked`); `confirmed` past
+    `ends_at` → `completed`;
+  - `linkyo-booking-purge` daily at 03:57 (§17);
+  - `linkyo-booking-notify` every 5 minutes → `worker_call('bookings')` (slice 5);
+  - `linkyo-booking-calendars` every 15 minutes → `worker_call('booking-calendars')` (slice 7).
+  No Vercel cron and no `CRON_SECRET` are needed for bookings.
+- **`worker_call(job public.worker_job)`** takes an enum, never a path: `bookings` → `/api/maintenance/bookings`,
+  `booking-calendars` → `/api/maintenance/booking-calendars`, a constant map inside the function. It reads the origin and
+  `MAINTENANCE_SECRET` from Supabase Vault, checks the origin against `^https://[a-z0-9.-]+$`, and calls `net.http_post` with
+  `timeout_milliseconds := 5000`; the route has answered 202 long before. Execute is revoked from `public`, `anon`,
+  `authenticated` and `service_role`; only the cron jobs, as its owner, call it. The migration also revokes `usage` on
+  schema `net` and `execute` on its functions from `anon` and `authenticated` (no migration in this repository uses
+  pg_net today), because `net.http_request_queue` and `net._http_response` hold the Authorization header and
+  `net.http_post` would be an open request forwarder; pgTAP proves both.
+- **The local stack, told apart in SQL.** `http://(localhost|127.0.0.1|host.docker.internal)(:port)?` is accepted only
+  when the Vault entry `worker_env` is `local`, which only the local script writes and no go-live step does. A hosted
+  Vault origin set by mistake to `http://localhost:…` is therefore refused (it would make pg_net post the bearer secret
+  to a service inside Supabase's own network); pgTAP covers both cases.
+- **The two maintenance routes that never run on Hobby.** `app/api/maintenance/storage-purge/route.ts` and
+  `report-digest/route.ts` are POST only, answer 404 to a wrong or missing secret (their own `sameSecret` check, the
+  same answer as `maintenanceAllowed()`), and do their work synchronously (`drainStoragePurge(100)`, the digest e-mails)
+  before answering, so a pg_net call with a 5 s timeout would record timeouts on a full queue. They get the bookings
+  route's shape in their own change: 202 at once, the work in `after()`, GET added beside POST, and their enum values
+  `storage-purge` and `report-digest` plus their cron jobs in a separate migration `<ts>_maintenance_jobs.sql`, not in the
+  bookings migrations, so that turning them on is its own owner decision (plan owner decision 24) and a bookings
+  rollback never stops Storage deletion. Their existing 404 tests stay.
+- **`supabase/tests/ai.test.sql:298-301`** asserts the exact list of `linkyo-%` cron jobs. Slices 1, 5 and 7 each update
+  that array in the same change that schedules a job.
+- **Honest reminders.** The dashboard offers reminder settings, and help, pricing and the flow mention reminders, only
+  while the `bookings` heartbeat is under 15 minutes old and the build has `LINKYO_BOOKING_REMINDERS=on`; the job sends
+  them only then (above), so what the site says and what the outbox does follow the same switch. Without them the first
+  e-mails still leave inline, and the invite's `VALARM` (1 hour before) lets the visitor's device remind.
+- **Locally**, a script of slice 5 writes the origin (`http://host.docker.internal:<port>`), `worker_env = local` and
+  `local-maint` into the local Vault; tests also call the route directly with `MAINTENANCE_SECRET=local-maint`. Whether
+  `host.docker.internal` resolves from the database container is not guaranteed under a hand-started `dockerd` in a
+  cloud session, so slice 5 checks it first (a `net.http_get` to the dev server, its row in `net._http_response`). If it
+  fails, the documented fallback is a local timer (`scripts/local-booking-timer.mjs`) that calls
+  `/api/maintenance/bookings` with `local-maint` every minute, and the pg_cron → host path is then proven on a machine
+  where it resolves.
+
+### 13. Calendars
+
+**Wave 1, no credentials (slices 5 and 7):**
+
+1. **The invite** (`lib/ics.ts`, plan B1; also behind `remind()` in `poster/live-time.ts:45-74`):
+   - `UID` = the booking's UUID, without a host (RFC 7986 §5.3 recommends a UUID; nothing comes from `siteUrl()`, so a
+     domain change can never duplicate events);
+   - `METHOD:REQUEST` on create and every change, `METHOD:CANCEL` on cancel; `SEQUENCE` = `bookings.sequence`;
+     `DTSTAMP`; `DTSTART`/`DTEND` in UTC; `STATUS`;
+   - `ORGANIZER;CN="<Name> über Linkyo":mailto:<BOOKING_EMAIL_FROM>`, the same domain as the DKIM-signed From. Each copy
+     names only its own recipient as `ATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE`: the visitor in the visitor's copy, the
+     creator's notification address in the creator's. Nobody receives a REQUEST in which they are the organizer, a
+     CANCEL always has its ORGANIZER, and the creator's address never appears in the visitor's file;
+   - `LOCATION`: the studio address, the visit address, "Video" or "Telefon"; `DESCRIPTION`: in the visitor's copy the
+     manage link and reference, in the creator's copy the dashboard link and never the manage link;
+   - `VALARM` DISPLAY −PT1H; CRLF; 75-octet folding that never splits a multi-byte character; `\`, `;`, `,` and newlines
+     escaped; every other control character stripped (a name holding `\r\nATTENDEE:` yields no extra property).
+2. **Add to calendar** on the success view, the manage page and the confirmation (kit `AddToCalendar`, text names,
+   neutral glyphs, no third-party logos), plain navigations that load nothing before the tap: Google
+   (`calendar.google.com/calendar/render?action=TEMPLATE…`), Outlook.com (`outlook.live.com/calendar/0/action/compose?…`),
+   Microsoft 365 (`outlook.office.com/calendar/0/action/compose?…`). These addresses carry title, time and place, never
+   the manage link or reference (it would hand the token to the provider in a query string). For Apple and others: on
+   the pages, the `.ics` form of §9 (POST, the token in the body); in e-mails, the attached invite and no `.ics` link,
+   because a link there would either expire or put the file behind a GET. In the iPhone app the owner's "Zu meinem
+   Kalender" goes through the bridge's `download`, as `remind()` does. Never for a request that is not accepted.
+3. **The creator's private feed:** `webcal://<host>/api/bookings/feed/<token>` (`text/calendar`, upcoming plus the
+   last 30 days, `REFRESH-INTERVAL;VALUE=DURATION:PT1H`, `X-PUBLISHED-TTL:PT1H`, ETag and 304,
+   `Cache-Control: private, max-age=300`, rate limited). The token is stored hashed and rotates in one tap. The feed
+   carries service and first name only with `feed_includes_names`; never an e-mail, phone, address or manage link (the
+   calendar provider, often in the US, receives it). The dashboard says plainly that Google refreshes subscribed
+   calendars on its own schedule, often hours later, so the feed is for viewing, never for conflict checks.
+4. **Busy times from the creator's own calendars (slice 7):** the creator pastes the secret iCal address of a Google,
+   Outlook or iCloud calendar (iCloud with a warning that its link is public); at most three. The address is a secret
+   in Vault (`public.connections`, `provider = 'ics'`); the dashboard shows only its label and host.
+   - **Fetch:** through `features/ai/server/safe-fetch.ts` (https only, public addresses) with `accept: text/calendar`.
+     That already works: the content type's parameters are cut off before the check (`:346-347`), so
+     `text/calendar; charset=UTF-8` passes (`:233-236`); slice 7 adds the test. The 1 MiB default (`:108`) is too small
+     for a busy calendar with years of history: this caller passes `maxBytes` 8 MiB (the per-call option robots uses,
+     `:458`) and its own 15-second budget; conditional requests with ETag and Last-Modified.
+   - **Parse:** safe-fetch returns the body as one string (`:396`); at 8 MiB that is bounded, so the parser is one
+     linear pass over lines (no streaming parser) that keeps only VEVENTs that can touch the booking window, expands
+     RRULE, EXDATE and RECURRENCE-ID over it, treats `TRANSP:TRANSPARENT` and `STATUS:CANCELLED` as free and all-day
+     events as busy (a setting), maps Windows zone names through a table, and drops every event whose UID is one of the
+     account's booking ids (so the creator's own Linkyo invites never block their own moves).
+   - **Store:** start and end only in `booking_busy`, replaced per read.
+   - **Schedule:** the `booking-calendars` job reads each calendar every 15 minutes. A slot request never fetches: when
+     the copy is older than 15 minutes the slot route schedules a refresh in `after()` and serves the last copy, so the
+     300 ms p95 holds.
+   - **Buffers** apply against busy spans (§5).
+   - **A stale calendar** (older than 30 minutes) shows "Kalender seit … nicht gelesen"; after 6 hours the creator gets
+     an e-mail through the outbox (kind `calendar_stale`, `dedupe_key` per connection and Berlin day, so at most once a
+     day while it lasts). What happens to bookings is the creator's choice (`busy_stale`):
+     `open` (default) keeps using the last copy; `closed` makes that calendar's days unbookable until it reads again. A
+     provider's hiccup never takes the page offline unless the creator chose so.
+
+**Wave 2, designed now, built only after the owner registers and verifies both apps (plan B9):** Google Calendar API and
+Microsoft Graph through server-side OAuth (PKCE, a state row of 10 minutes), refresh tokens in Vault (`connections`
+with `provider` `google` or `microsoft`), the narrowest scopes each provider offers (free/busy read, events written to a
+calendar Linkyo creates). Free/busy is checked when listing (cached 60 seconds) and again by the route just before
+`booking_create` with a 1-second timeout; events are written on create, patched on move and deleted on cancel through
+the outbox; `invalid_grant` marks the connection broken and e-mails the creator (an outbox kind `calendar_broken`, added
+with wave 2's migration); disconnecting revokes at the provider
+and deletes the Vault secret. `calendarProviders()` returns a provider only when its client id, secret and
+`*_VERIFIED=1` are set and the migration is present; **an unconfigured provider renders no control at all**, not even a
+disabled one, and the Datenschutz section "Kalenderverbindungen" (with Google's Limited Use sentence) appears only then.
+Wave 1 already covers the owner's Google, Outlook and Apple requirement; a button before verification would be a dummy
+(warning screen, 100-user cap, 7-day tokens).
+
+### 14. Dashboard: "Buchungen"
+
+- **The place** `bookings` ("Buchungen" / "Bookings" / "الحجوزات"): `SectionKey`, `SECTION_HREF` and `ROUTES` in
+  `features/app/routes.ts` (with `routes.test.ts` and `isGrownPath`), `PLACES` in `nav.tsx`, `SPLASH_NAV` in `gate.tsx`,
+  `app.nav.*`, `app.meta.*`, `helpFor`. Black and grey (ADR 0062): no palette or `tint-*` classes; links body-coloured,
+  bold, with an icon, `hover:text-link-hover`.
+- **Reachable on a phone** without a new tab (the tab bar stays as ADR 0061 has it; freeing a tab is the plan's D5
+  owner decision): Home's card and task (below), a PWA shortcut "Buchungen" placed second while the flag is on
+  (`features/pwa/manifest.ts:102-108` lists editor, add, analytics and share), and the palette words
+  `app.palette.words.bookings` ("buchung, buchungen, termin buchen, terminbuchung, anfrage, kalender, booking, bookings,
+  appointment, حجز, حجوزات, موعد"). There is no avatar menu to add an entry to: ADR 0061 removed the account dropdown
+  ("One door per place", `0061-dashboard-restructure.md:70-78`) and the phone bar's avatar is a plain Settings button
+  (`features/app/shell.tsx:33`, `:343`, `:573`). A "Buchungen" row in Settings › Deine Seite would be a second door to
+  a place under that rule, so it is **[owner: ADR 0061]** and not built until answered (plan owner decision 18); if the
+  owner allows it, it is a status row ("Buchungen: an · 3 diese Woche") that opens the place.
+- **Four panes** (`hasSectionPanel`), named so no breadcrumb reads "Buchungen › Buchungen" and no second
+  "Einstellungen" competes with the place of that name (`app.nav.settings`): **Übersicht · Leistungen · Zeiten ·
+  Optionen** / Overview · Services · Hours · Options / نظرة عامة · الخدمات · الأوقات · الخيارات (§1).
+  1. **Übersicht.** An agenda grouped Heute, Morgen, Diese Woche, Später (kit `DataList`) with a filter Anstehend ·
+     Anfragen · Vergangen · Abgesagt (kit `Segmented`, `packages/ui/src/segmented.tsx:37`; "Anfragen" with its count only
+     while approval is on or requests wait), a service filter, a search by visitor name, e-mail or reference (the query
+     travels in the RPC body, never in an address or a log), and "Gehe zu Datum" (kit `Calendar` in a sheet). A week view
+     (`TimeGrid`, 15-minute rows, read-only) from `md` in landscape and from `lg`; it tells hours, breaks, time off,
+     holidays, busy spans and bookings apart by a fill step, a hatch utility built from tokens for closed time, and words
+     in each cell, never by tint. Status chips are a `Badge` with a glyph and a word (§1's statuses, plus "Nicht
+     zustellbar"). From `lg` the detail is a pane; on phones and tablets in portrait a sheet.
+     - **Detail:** reference, service, option, place, the time in the creator's zone with the visitor's zone line,
+       "Gebucht von" with the visitor's name, e-mail, phone, address and note (tap to copy), the status history from
+       `booking_events` (who, what, when), the state of each e-mail with "Erneut senden" where it failed or expired, "1×
+       nicht erschienen" when the visitor's `email_hmac` has a past no-show, and the actions: **Verschieben**,
+       **Absagen** (`ConfirmDialog`, optional message; the toast names the person and says what really happens:
+       "<Name> wird per E-Mail informiert", or "Ohne E-Mail · bitte selbst informieren" when the booking has no address
+       or it was purged or forgotten; no Undo because the e-mail is gone), **Annehmen / Ablehnen**, **Nicht erschienen**
+       (after the start), **Zu meinem Kalender** (`.ics`), **Angaben löschen** (`booking_owner_forget`: this booking, or
+       all of this visitor's bookings with the creator).
+     - **Verschieben is a pushed view inside the same detail sheet** (or pane), with "‹ Zurück" to the detail: step 2's
+       `TimeSlotGroup` and strip in the console tone, live times excluding itself, the visitor's zone line. On phones
+       "Datum wählen" inside it expands the `Calendar` inline instead of opening a second sheet: ADR 0061 already names
+       the sheet-stack risk ("This is risky with the current sheet stack", `0061-dashboard-restructure.md:139`). The owner's own rules apply
+       (§5): times outside the hours are offered behind "Auch außerhalb meiner Zeiten" and saved after the warning. An
+       e2e walks detail → Verschieben → Datum → Back at each level, on a phone and from `lg`.
+     - **Mail through a route.** Every owner action that sends mail (add, move, cancel, decide, resend, the notification
+       address's code) goes through `POST /api/bookings/owner` (§4), which sends in `after()`; an e2e proves that an
+       owner cancel puts the visitor's e-mail into the capture mailbox within 10 seconds.
+     - **Fresh:** `my_bookings_state()` is read on focus and every 2 minutes while the page is visible; new bookings are
+       announced politely and marked "Neu".
+     - **Buchung eintragen** (a phone or walk-in booking; only the overlap and the buffers are hard, the rest are
+       warnings, §5; a visitor e-mail is optional and capped by §10) and **Abwesenheit eintragen** (a time-off row;
+       §1's word in the pane, the button and the `TimeGrid` legend).
+     - **CSV export** of the account's bookings (Art. 15 and 20) through one formula-safe `csvCell`: the two copies
+       (`features/app/stats.ts:173`, `features/admin/customers/stats.ts:185`) merge into `lib/csv.ts` in this slice.
+  2. **Leistungen.** Services (reorder, at most 20) and places (at most 6). The service sheet shows title, then rows of
+     Dauer, Ort and Preis (the options), and the description; buffers, notice, window, approval and "aktiv" sit under
+     "Mehr Optionen". The place sheet: kind, label, the place details of the setup (below), travel times for a visit, and
+     for a visit "Hausbesuche erst bestätigen (empfohlen)" (`booking_places.approval`, on by default).
+  3. **Zeiten.** The time zone (Combobox with city names, §6), the week (switch rows with ranges, the presets of §6),
+     "Sind deine Buchungszeiten deine Öffnungszeiten?" (§7), date overrides, Abwesenheit, and holidays: in Germany the
+     Bundesland, the computed list for the next 12 months with "geöffnet" per date, and the partial holidays with "Hier
+     geschlossen?"; elsewhere §6's note with the link to Abwesenheit and no Bundesland field.
+  4. **Optionen.** The switch "Buchungen annehmen" with the gate's reasons, each with its action ("Seite noch nicht
+     veröffentlicht" → "Jetzt veröffentlichen"; "Impressum unvollständig" → the fields; "AVV nicht akzeptiert"; "Für
+     Gesundheitsleistungen noch nicht verfügbar"); rules (notice, window, step, cap, cut-off, reschedules, approval);
+     fields (phone, note); texts (cancellation terms, payment note); messages (reminders, only while the scheduler is
+     seen; the notification address with its code check; "Antworten an mich weiterleiten", off by default; "Diskrete
+     E-Mails"); calendars (feed, busy import, `busy_stale`; Google and Microsoft only when configured); legal (legal
+     notice state, the AVV with version and grace banner, the health question); retention; "Auf meiner Seite zeigen"
+     (`page_action`).
+- **Setup is one sheet** ("Buchungen einrichten", opened from Home's task, the place's empty state or the welcome flow):
+  1. **Leistung:** title, duration (15, 30, 45, 60, 90 or own), price (kostenlos, Preis, ab, auf Anfrage), place
+     (Studio, Hausbesuch, Video, Telefon). "Aus deiner Seite übernehmen" lists services parsed from the page's link rows
+     and subtitles (`features/bookings/import-rows.ts`, tested on Chili's six rows, Moritz's "30 Min. per Video · 90 €
+     pauschal", Mira's "50 min · online or in Lisbon" and Sarah's "30 Min. · kostenlos · per Video"); missing durations
+     are asked. With Chili's "Massagen & Preise" rows, it also offers to let the booking block take their place.
+  2. **Ort, in detail** (a sub-step after a kind is chosen; without it the confirmation would be a dead end, ADR 0074):
+     - **Studio:** the address visitors need, prefilled from the legal notice, with the line "öffentlich auf deiner
+       Buchungsseite" (the creator chooses it here; §11 and §17 show no address the creator has not chosen);
+     - **Video:** a link (checked by `video-link.ts`) or "Link schicke ich selbst" (the success view and the e-mails
+       then say "<Name> schickt dir den Link");
+     - **Hausbesuch:** the area ("bis 20 km um Hamburg-Neustadt") and the travel time before and after; approval stays
+       manual for visits unless switched off (§3);
+     - **Telefon:** nothing more.
+  3. **Zeiten:** the zone from the browser, the week preset of §6, 9–17, and the Bundesland when German (§6's note
+     elsewhere); "Sind deine Buchungszeiten deine Öffnungszeiten?" (default "Nein"); only "Ja" offers to replace an
+     existing free-text hours block (§7).
+  4. **Rechtliches**, only what is missing: the legal notice's missing fields inline (name, address, e-mail;
+     `missingLegalFields`, `features/app/legal.ts:31`), saved to the legal notice; the AVV as a summary in the creator's
+     language with "(Vertragstext auf Deutsch)" / "(contract text in German)" / "(نص العقد بالألمانية)" and the full
+     German text one tap away (`LEGAL_TEXT_LOCALES = ["de"]`, `features/legal/texts.ts:15`), then "Akzeptieren"; the
+     health question (§17).
+  Finish, by state:
+  - **Ready:** "Buchungen einschalten", then the one-time notice of §7; under manual publishing with a new block,
+    "Jetzt veröffentlichen".
+  - **Page not public yet** (a new real account whose page is not published or whose e-mail is not confirmed: the offer
+    is null): "Buchungen einschalten" still saves the switch, and the finish names the reason with its action
+    ("Seite noch nicht veröffentlicht · Jetzt veröffentlichen", or "E-Mail-Adresse noch nicht bestätigt"); the NextStep
+    task stays until a time is bookable.
+  - **Health "Ja":** a finish screen of its own: "Für Gesundheitsleistungen ist die Buchung über Linkyo noch nicht
+    verfügbar", why (one sentence on health data and the pending legal review), and the existing outside-link field
+    ("Dein Buchungslink", as today) so the creator leaves with a working booking button. The NextStep task changes to
+    "Für Gesundheitsleistungen noch nicht verfügbar" with the action "Buchungslink eintragen".
+  "Später" keeps everything with bookings off. An e2e scripts three kinds from the welcome flow's booking answer to the
+  first bookable time on the creator page (a coach with video, a lawyer with video, Chili with studio plus home visit)
+  and asserts each at most 15 taps; the maximum is reported, never a median.
+- **Welcome flow:** for `business`, `lawyer`, `marketing` and `coach`, the booking question offers "Buchungen über
+  Linkyo annehmen" (the setup sheet opens after the welcome) or "Ich nutze schon ein Buchungstool" (the link, as today).
+  `shop` gets the same optional question after its hours field; its free-text hours stay (§7).
+- **Home:** NextStep (`features/app/home-screen.tsx`) gets one task "Buchungen einrichten" that opens the setup sheet
+  and stays until bookings are on: no second checklist. The card "Nächste Buchungen" (today's and the next booking with
+  Verschieben and Absagen, the number of open requests, a link to the place) shows only when a booking starts within 7
+  days or a request waits. **Until plan phase D5 lands, the order is:** ProposalCard > the prepared banner >
+  PublishPanel > "Nächste Buchungen" > NextStep. D5.1 replaces it with its one notice slot, in which a request that
+  lapses within 2 hours ranks after ProposalCard and before PublishPanel. Slice 6 asserts at 390×844 that NextStep's
+  button stays above y = 400 with the card shown, so the card is compact (two rows and the link).
+- **Editor:** the booking block in the Add sheet (`add-search.ts`, `add-sheet.tsx`, keywords of §1), its sheet
+  (heading, services, hours on or off), and the preview drawing it, and the derived action, as the page will (§7).
+- **States:** a skeleton the height of the content (no pulse under reduced motion), an error with retry, an offline
+  note, empty states per list ("Noch keine Buchungen · Teile deinen Buchungslink").
+- **Motion:** none beyond what the dashboard already does; panes change as `features/app/tabs.tsx:20-26` fades them,
+  and nothing is added under ADR 0061's rule that motion explains a change only (`0061-dashboard-restructure.md:126-132`).
+- **Performance:** every Buchungen screen is a lazy route chunk importing no first-load module; Home reads only
+  `my_bookings_state()`. `/app` first load grows by at most 0.6 KB; `/app/bookings` has its own budget (§24).
+
+### 15. Team console and moderation
+
+- **Permissions** `bookings.view` (owner, admin, viewer: aggregates and metadata with the visitor masked, "J••• ·
+  j•••@g•••") and `bookings.manage` (owner, admin: resend, cancel on behalf with a reason, reveal a visitor's contact
+  with a typed reason, find a visitor's bookings by e-mail). Editors get neither. The `<ts>_booking_team.sql` migration
+  adds the `role_permissions` rows with pgTAP counts; `customers.test.ts`; `admin.permissions.bookings_view` /
+  `bookings_manage` in de, en and ar.
+- `app/[locale]/admin/(shell)/bookings/page.tsx` + `features/admin/bookings/**`, a nav item in `GROUPS.business`
+  requiring `bookings.view` (`NavItem.requires`, `features/admin/shell.tsx:26`, `:35-48`). KPI tiles (created,
+  cancelled, no-show rate, creators with bookings on, calendars connected); health (failed and undeliverable sends,
+  heartbeat per job, calendars erroring, zone parity; never a token); lookup by reference with the status history and
+  the e-mail log (kinds and states, never addresses). The customer detail gets a "Buchungen" tab (services, connection
+  state, counts; no visitor list).
+- **Second factor first.** `admin_booking_contact`, `admin_booking_cancel` and `admin_booking_find` require
+  `auth.jwt()->>'aal' = 'aal2'` and a TOTP verification within the last 10 minutes (from `amr`), in SQL. Team MFA does not
+  exist yet; plan item H2.1 builds it and is a go-live step (§26). Until then these functions refuse, and the console
+  shows "Erfordert Zwei-Faktor-Anmeldung" as text where their buttons would be.
+- `admin_booking_contact` audits `booking.contact_viewed` with the reference only; visitor addresses never enter
+  `audit_log`. New `ActivityEvent` actions: `booking.cancel`, `booking.resend`, `booking.contact_viewed`,
+  `booking.find`, `calendar.disconnect`.
+- **Find by address.** `admin_booking_find(email)` looks up `visitor_email = lower(trim($1))` (citext) across accounts,
+  with aal2, the step-up and the audit log (`booking.find`, the count only), and returns references, creator and masked
+  visitor data. It uses no HMAC: `email_hmac` is keyed per account under a subkey only Vercel holds, so neither SQL nor
+  one route call could search across accounts with it, and the address is stored in clear anyway.
+- **Mail from the console.** `admin_booking_resend` and `admin_booking_cancel` are called through
+  `POST /api/admin/bookings`, which forwards the team member's JWT (aal2 stays checked in SQL) and sends the rows in
+  `after()`, as the owner's route does (§4).
+- **Moderation.** Services, places and their texts are public content outside the page document, so bookings get a
+  pseudo-target `profile.bookings`, following the media kit's `MEDIA_KIT_TARGET = "profile.mediaKit"`
+  (`features/moderation/types.ts:42`): block ids are any non-empty string (`id: z.string().min(1)`,
+  `packages/blocks/src/schema.ts:172`), so a plain `bookings` could be a real block's id, and a `hide_block` on it would
+  close bookings too; `pageSchema` refuses every id that starts with `profile.` (`schema.ts:808-809`). `admin_moderate`'s
+  special case for `profile.mediaKit` and the team's target list (`20261201100000_media_kit.sql:77-107`) are extended
+  the same way. The flow's "Melden" files reports against it. Of the actions (`reports.sql:81`): `hide_block` on
+  `profile.bookings` hides the offer
+  (the flow becomes unavailable, the derived action and the block disappear); `unpublish` makes `public_page()` null
+  and with it the offer; `suspend` makes the account inactive and the offer null. Every decision dialog that stops
+  bookings (`admin_moderate`'s hide, unpublish and suspend, `reports.sql:366`, `:417`, `:430`; `admin_set_status`'s
+  suspend, `:503`) offers "Künftige Buchungen absagen": on by default for suspend, off for hide and unpublish (the
+  visitor's appointment with a real business may still stand; the team decides). It calls `booking_cancel_all_future`
+  with a neutral statement; its rows are unclaimed and leave with the next job run (at most 5 minutes), which the dialog
+  says.
+
+### 16. Demo, examples, flag and missing configuration
+
+- **Demo store** (`linkyo.demo.v1`, a `db.bookings` part): a `BookingsClient` interface
+  (`features/app/bookings/client.ts`) with a demo implementation in the browser and a real one over the owner
+  functions, loaded lazily as event feeds' clients are. The demo uses the same `slots.ts`, has sample services and
+  bookings marked "Beispieldaten", and nothing leaves the browser. The demo's sample legal notice satisfies the gate.
+- **Example flows** (`/<locale>/p/<slug>/termin`) on the examples that already have a booking action: Moritz Albrecht,
+  Coach Yara, Mira Sol and Sarah Neumann. They run the real three steps on fictional hours computed from `now`, and say
+  so on every step, not only at the end: a "Beispiel" banner (kit `Banner`, creator tone) above the progress ("Beispiel ·
+  Hier wird nichts gebucht"); step 3's fields come prefilled with fictional data ("Mila Mustermann",
+  `mila@example.com`), and the button reads "Beispiel-Buchung ansehen" instead of a § 312j word, so nobody types a real
+  address into a button that does nothing. The last screen says "Beispiel: Es wurde nichts gebucht und keine E-Mail
+  verschickt"; no POST leaves the browser (the island books locally; without JavaScript the form posts to a static
+  explanation). The B4 e2e asserts the banner on every step and the button's words. Chili's preview keeps its outside
+  booking link until he switches himself; his offer (six services, thirteen options) is a fixture of the tests and the
+  demo.
+- **The flag.** `NEXT_PUBLIC_BOOKINGS`, read as `readBookings(value) = value === "1"` in demo and real mode alike —
+  unlike manual publishing, which is always on in the demo (`lib/flags.ts:28`) — because production today is a demo
+  deployment where everything account-dependent stays off (`lib/flags.ts:5`) and must show nothing of bookings before
+  their backend is live. In `.env.example`, `turbo.json` `tasks.build.env` and `flags.test.ts`; local, CI and preview
+  builds set it.
+- **Live means real accounts.** Production is a demo deployment today: `supabaseEnabled` needs
+  `NEXT_PUBLIC_SUPABASE_URL` and its key, which `docs/SUPABASE_SETUP.md` step 2 keeps out of Vercel on purpose, and
+  without them `creatorRewrite` never runs and no creator page exists. So `siteState().bookings`, which every site line
+  (pricing, help, `/funktionen`, the gallery category, the home section) reads, is true only with `supabaseEnabled`,
+  the flag and the bookings migration present (`missingInDatabase()`); a demo build with the flag on shows the example
+  flows and the dashboard's demo, never a claim that bookings are live. Go-live has its own step for the keys and the
+  service-role key (§26 step 5).
+- **Flag off:** no booking block in the Add sheet, no place, no shortcut, no palette word; `/<username>/termin` and
+  `/<username>/termine` still map to `/b/<key>`, which only redirects a renamed project (308) and otherwise answers the
+  creator page's 404 (§1); the example flows 404; no derived action; `loadPublicPage` calls `public_event_feeds` as today
+  (§4); pricing and help say nothing.
+- **Missing migration:** owner functions answer `available: false`, visitor routes 503 `unavailable`, the job
+  `{ ok: true, skipped: "migration" }` (`missingInDatabase()`, `lib/supabase/missing.ts:10`), and the block is not
+  drawn.
+- **Missing scheduler** (a stale heartbeat): reminders are not offered (§12).
+- **Build guard** `features/bookings/build-guard.ts`, appended to `BUILD_GUARDS` (`next.config.ts:19-33`): with real
+  accounts and the flag on, the build fails unless `BOOKING_TOKEN_SECRET` (≥ 32 bytes; subkeys by HKDF for `manage`,
+  `code`, `receipt`, `form`, `email`), `MAINTENANCE_SECRET`, `AI_IP_SALT_SECRET`, `BOOKING_EMAIL_FROM`, the service-role
+  key and a transport are set; the transport must be `tem` with `SCW_SECRET_KEY`, `SCW_PROJECT_ID` and `SCW_REGION` for
+  a production build (`VERCEL_ENV=production`), and may be `capture` elsewhere; `console` is always refused. A
+  production build with the flag on and **without** real accounts fails too ("Buchungen brauchen echte Konten"), so the
+  flag can never go on over the demo deployment. Every variable the guard reads is declared in `turbo.json`
+  (`features/legal/build-env.test.ts`). A rotation of `BOOKING_TOKEN_SECRET` keeps `BOOKING_TOKEN_SECRET_PREVIOUS`
+  valid for checking for 30 days; because tokens and codes are verified, never looked up by a stored hash (§9), links
+  made under either secret open during those days.
+
+### 17. Privacy and law
+
+- **Roles.** The creator decides why and how visitors book: controller. Linkyo stores and sends for them: processor
+  (Art. 28 GDPR). `app/[locale]/(legal)/avv/page.tsx` holds the AVV (TOMs; sub-processors Supabase Frankfurt, Vercel
+  fra1, Scaleway TEM in the EU, and Google or Microsoft only if the creator connects them; a confidentiality clause for
+  professions under § 203 StGB and § 43e BRAO). Accepting stores `dpa_version` and `dpa_accepted_at`.
+- **The gate.** An offer exists only with a complete live legal notice and an accepted AVV. A new AVV version starts a
+  30-day grace period: the previous acceptance counts, the dashboard shows a banner with "Lesen und akzeptieren", and
+  only after the 30 days does the offer close until the new version is accepted. A version bump never switches every
+  creator off at once. In SQL, over `booking_dpa_versions` (§3), whose rows the migration that ships each AVV text
+  writes: `dpa_version` must be the newest version, or the one before it while `now() < newest.published_at + 30
+  days`. pgTAP sets a newest version published 29 days and 23 hours ago (the previous acceptance still opens the offer)
+  and 30 days and 1 minute ago (it no longer does).
+- **The notice in the creator's name** (Art. 13), in step 3 in the visitor's language, generated from the live legal
+  notice: "Deine Angaben gehen an <Name>, <Anschrift>, um diesen Termin zu vereinbaren. Linkyo speichert und versendet
+  sie in deren Auftrag." A disclosure (`<details>`, no JavaScript) gives the rest: controller and contact, processor,
+  purpose, legal basis Art. 6(1)(b) (abuse limits: Art. 6(1)(f)), recipients, retention (`retention_days` after the
+  appointment), the rights (access, rectification, erasure, restriction, objection to the abuse checks, complaint to a
+  supervisory authority), links to the creator's legal notice and to Linkyo's Datenschutz. No checkbox.
+- **Health data.** Under CJEU C-21/23 (Lindenapotheke, 4 October 2024) data entered to book a treatment with a named
+  practitioner can be health data (Art. 9), for which Art. 6(1)(b) alone does not suffice. Wave 1 takes no health
+  services: setup asks "Bietest du Behandlungen an, bei denen Gesundheitsdaten anfallen (Therapie, Heilpraxis,
+  Physiotherapie, ärztliche Leistungen)?"; "Ja" keeps the offer closed with an explanation until the lawyer decides
+  (a later migration and AVV change lift it). A narrow word list in service titles (`features/bookings/health-words.ts`:
+  Therapie, Psychotherapie, Physiotherapie, Heilpraktiker, Lymphdrainage, Diagnose, Arzt, Ärztin and their en and ar
+  equivalents) asks the question again; it never blocks by itself. Chili's wellness lymph massages answer "Nein"
+  (his page says they replace no medical treatment, `chili.ts:227`).
+- **Minimal data.** Name and e-mail required; phone and note off by default; an address only for a home visit. The
+  visitor's zone is read in the browser and sent with the booking (strictly necessary, § 25(2) Nr. 2 TDDDG); nothing is
+  stored on the device.
+- **Privacy by default** (Art. 25(2)): `reply_to_visible` off; `notify_email` used only after a code proves it; the
+  creator's address never in an invite; feed names off.
+- **Retention.** Personal fields (name, e-mail, phone, address, note, `cancel_reason`, `email_hmac`,
+  `visitor_time_zone`) cleared `retention_days` (30, 90 default, 365) after `ends_at`. `cancel_reason` is the visitor's
+  free text (up to 300 characters, which can hold health or other private details), so it is personal and goes with
+  every purge and forget path (pgTAP for each). Rows that expired without ever leaving `pending_code` (unverified, and
+  the address may be a third party's typed by a squatter) are deleted after 1 day; cancelled, declined and other expired
+  rows after 30 days;
+  `booking_limits` after one day; outbox snapshots emptied once sent, failed or expired, rows deleted as §12 says;
+  `booking_events` hold no personal data and go with their booking; busy spans replaced on each read. pg_cron
+  `linkyo-booking-purge` daily at 03:57.
+- **Erasure.** The visitor: "Meine Angaben löschen" (§9). The creator, as controller, on a visitor's request before the
+  retention ends: `booking_owner_forget` (one booking, or every booking of that address with them), which also empties
+  matching outbox snapshots and clears `cancel_reason`. Linkyo's privacy contact: `admin_booking_find` (a lookup of
+  `visitor_email` by the address in clear, §15; `bookings.manage` with a fresh second factor, audited).
+- **Account deletion.** A `before delete` trigger on `profiles` enqueues a cancellation for every future booking, with a
+  full snapshot, so every deletion path (`delete_my_account`, a team deletion) is covered. RFC 5546 wants a CANCEL with
+  a higher SEQUENCE, and a booking being deleted cannot be updated, so the trigger writes `sequence + 1` into the
+  outbox row and into its snapshot's invite (pgTAP and the parsed captured invite check it). `/api/account/delete`
+  (`app/api/account/delete/route.ts:17-32`) sends nothing synchronously; it only wakes the job in `after()`. Snapshots
+  are emptied once sent and the rows deleted 7 days later. "Meine Daten exportieren" includes bookings.
+- **No cookies, no storage, nothing third-party** on `/termin`, the manage page, the example flow and the creator page;
+  `creator-privacy-app.spec.ts` covers all four. Calendar links are navigations the visitor starts.
+- **An enforced CSP from day one.** The site's policy ships report-only (`lib/csp.ts:33`) and its `connect-src` names the
+  Supabase project (`:78`). The new routes have no legacy to break, so `next.config.ts`'s per-source headers (`:46-53`)
+  give `/:username/termin`, `/:locale/termin`, `/:locale/p/:slug/termin` and `/b/:path*` an enforcing
+  `Content-Security-Policy` from `contentSecurityPolicy({ …, enforce: true, connectSelfOnly: true })`: `connect-src
+  'self'` only, `frame-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`, `base-uri 'none'`, `object-src
+  'none'`; `script-src` keeps `'unsafe-inline'`, which Next's inline payload needs (`lib/csp.ts`).
+- **Texts.** `datenschutz(options)` (`features/legal/texts.ts:158`) gains a `bookings` option with the section
+  "Terminbuchung auf Creator-Seiten" (roles, categories, purposes, bases, recipients, retention, rights, no cookies)
+  and a Speicherdauer line; `calendarSync` adds "Kalenderverbindungen" only while a provider is configured. The AGB
+  (`:271`) gain a bookings paragraph (Linkyo is not a party to the appointment; the creator gives price, terms and any
+  withdrawal information; no special categories in wave 1). The notice template of this section, the AVV and every new
+  passage carry `[vom Anwalt zu prüfen]`.
+- **Paid bookings are out of scope.** Visitors pay the creator directly ("Bezahlt wird direkt bei <Name>, nicht über
+  Linkyo"). Deposits would need Stripe Connect (Linkyo must never hold creators' money), their own legal review and their
+  own ADR; Stripe.js stays on `/checkout/*` only.
+
+### 18. Accessibility
+
+- Every step is a page section with an `h1` that takes focus on change; the progress is an `<ol>` with
+  `aria-current="step"`, always three items (§8).
+- Services, places and durations are links whose current item carries `aria-current="true"` and a check glyph; times
+  are a radio group. Every accessible name carries duration, price, place and zone. Day controls in the strip are links
+  with and without JavaScript (`aria-current="date"`). The month view is a `<table>` of the same links without
+  JavaScript; after hydration the island turns it into the APG date grid (`role=grid`, roving tabindex, arrows mirrored
+  in Arabic, PageUp/PageDown for months, Home/End within the week, `aria-disabled` on full days, the month change
+  announced). That is the one place where the semantics change with JavaScript, because a grid's keyboard model cannot
+  exist without it.
+- **The creator tone.** `Card` (interactive), `TimeSlotGroup`, `Calendar`, `Stepper`, `Banner` and the fields take a
+  `tone="creator"` that maps to the creator roles (`creator-fg`, `creator-fg-muted`, `creator-line-strong`,
+  `creator-accent`, `creator-accent-fg`). `palette.ts:259-262` guarantees AA text on the accent, and 3:1 for the accent
+  against the page, for `line-strong` against the page and against the surface, but not for the accent against the
+  surface, where booking rows, step cards and times sit (`rounded-creator-card`). P4 adds
+  `checks.push(["accent/surface", p.accent, p.surface, AA_UI])` to the guarantee and runs it for the 17 templates in
+  light, dark and vivid modes; a template that fails draws the selected state's 2 px border in `creator-fg` instead of
+  the accent. Unavailable days are `creator-fg-muted` plus a glyph and a struck number (§8), never `fg-disabled`. Flat:
+  no shadows (ADR 0037).
+- **Never colour alone:** the chosen time carries a check glyph and a 2 px border, today a dot. Under forced colours
+  (Windows high contrast) the accent fill vanishes, so the glyph and the border carry the state; the picker e2e runs
+  with `forcedColors: 'active'`.
+- 44 px targets (§8's strip arithmetic); fields with a 3:1 boundary; errors in a summary plus inline; no timed step
+  except the optional code hold, which states its end as a clock time and can be extended.
+- Arabic: mirrored layout, Latin digits and the Gregorian calendar pinned (§6), times and ranges inside
+  `<bdi dir="ltr">` via `ltrIslands`, `formatRange` so start reads before end, `dir=ltr` on e-mail and phone fields and
+  `dir=auto` on name and address; the week chevrons join `icons-rtl-app.spec.ts`. Plan B1 fixes the Arabic face first.
+- Gates: axe (wcag2a/aa/21a/21aa/22aa) on every booking screen in de, en and ar, light and dark, at 320, 360×640 with
+  the on-screen keyboard open, 390, 768, 1024 and 1440, with `reducedMotion` both ways, and on the booking block in all
+  17 templates; a keyboard-only booking, reschedule and cancel; `focus-not-obscured-app.spec.ts` with the step-2 bar;
+  reflow at 320 px.
+
+### 19. Motion
+
+- **One transition for the flow, with and without JavaScript:** the opacity cross-fade at `--duration-standard` that
+  `app/creator-motion.css` already gives creator documents under `prefers-reduced-motion: no-preference`. The island
+  does the same fade on its in-place step changes; no `--step` slide, nothing animates `filter`.
+- The step-2 bar appears in place, at most with that fade; it never slides (it would move under the keyboard).
+- The slot skeleton pulses only under `motion-safe` (the kit's `Skeleton` already does, `packages/ui/src/skeleton.tsx:7`).
+- The dashboard adds no motion (§14). Plan item D2's "React ViewTransition for dashboard pushed screens and tab changes"
+  is outside this ADR; bookings' panes do not use it (Owner decisions, 20).
+
+### 20. Dark mode
+
+- **The flow** looks exactly like the creator's page, which has no theme script (`app/u/[username]/layout.tsx:25`): a
+  dark template is dark, a light one light, whatever the visitor's system says. When the plan's opt-in auto mode for
+  creator pages (D4, its own ADR) lands, `/b` follows it with the same CSS rule and no script. Acceptance now: screenshots
+  with `colorScheme: 'dark'` equal the page's own look in every template; after the auto mode, dark in a dark scheme with
+  axe 0 in both.
+- **The manage page** follows the system through the product tokens (§9), without a ThemeSwitch or storage; acceptance
+  in both schemes.
+- **E-mails** as §11, checked in Apple Mail dark, Gmail Android dark (forced inversion) and Outlook.com dark in slice 5's
+  client matrix, and by a unit test for the shell's meta tags.
+- **The dashboard's TimeGrid** separates its kinds without tint (§14), in the console palette's light and dark.
+
+### 21. Counting
+
+- The beacon keeps counting taps on the booking block and the derived action through `data-block` (ADR 0081); no new
+  beacon kind, nothing personal. `/b` renders no beacon.
+- Conversions come from the bookings table: `my_booking_stats(from, to)` per creator-local day (requested, confirmed,
+  cancelled, no-show, completed), shown in Buchungen and as one line in Stats beside "Taps auf Termin buchen".
+
+### 22. Plans
+
+- Wave 1 is free on every plan, with §10's caps for everyone (the precedent of ADR 0098 and ADR 0104); recorded as an
+  owner decision. Pricing's Free plan gets `pricing.free.lines.bookings`, which says "now" only when
+  `siteState().bookings` is true, else nothing; the reminder and calendar lines follow their own switches.
+- Any Pro gate (Google and Microsoft sync, more than three services, removing "über Linkyo" from the sender) is the
+  founder's; every cap is read from `features/bookings/limits.ts`, and a gate would use `has_pro()` in SQL, never a
+  client check.
+
+### 23. iOS
+
+- The dashboard's Buchungen screens run in the app's web view (ADR 0088); `.ics` downloads go through the bridge's
+  `download` message, as `remind()` does. Creators learn of new bookings by e-mail.
+- There is no Swift block mirror to extend (`apps/ios` holds the app shell, widget and share stubs and the design-system
+  package only); the app shows creator pages through the web, so the `booking` block needs nothing native.
+- Later, in their own slices: `GET /api/app/bookings/next` (bearer, ADR 0088's answer table: 401, 503, 429, 405 with
+  `Allow`) for a widget, and APNs for "Neue Buchung" (the unused `APNS_*` variables).
+
+### 24. Budgets
+
+| Surface | Budget |
+|---|---|
+| Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked |
+| `/b/[key]` and `/[locale]/p/[slug]/termin` page code | ≤ 35 KB (ADR 0008's creator budget); the island ≤ 12 KB gzip; no `zod`, no `@linkyo/blocks` root value import, no date library (an import-graph test that follows dynamic `import()`) |
+| `/[locale]/termin` (manage) first load | ≤ the checkout pages' budget; a new entry in `scripts/check-route-budgets.mjs` |
+| `/app` first load | ≤ +0.6 KB |
+| `/app/bookings` first load | ≤ 420 KB gzip, a new entry in `scripts/check-route-budgets.mjs` |
+| Slot API | p95 ≤ 300 ms in fra1 for 7 days |
+| `/termin` LCP | ≤ 1.8 s on Lighthouse mobile; CLS 0 |
+
+### 25. Tests
+
+- **Unit (vitest):**
+  - `slots.ts` with the zone fixtures; the integer hours rule (a slot ending at 24:00, a slot crossing midnight);
+    `except_booking` (a 15-minute move onto its own time); buffers and travel times against bookings and busy spans;
+  - holidays 2026–2035 per state, next year's included; partial holidays not closed by default;
+  - zone aliases (Kiev and Kyiv), an invalid visitor zone falling back, Node offsets against the fixture;
+  - `zone-names.ts` search: "دبي" finds Asia/Dubai, "Mitteleuropäische Zeit" finds Europe/Berlin;
+  - pinned formatters (Gregorian, Latin digits, hour cycle by language and region), week start by locale;
+  - `lib/ics.ts` (folding, escaping, injection, REQUEST/CANCEL, SEQUENCE, UID without a host, ORGANIZER the sender,
+    one ATTENDEE per copy, the creator's copy without a manage link, Arabic over 75 octets, a round trip through a
+    test-only parser); the feed builder never adds a manage link, e-mail, phone or address;
+  - add-to-calendar addresses (no manage link in any of them); token, code and receipt derivation; the self-locating
+    token verified under the current and the previous secret (a rotation: links made before and after both open for 30
+    days, neither after); the § 312j label by price mode and approval in three languages, and no booking string equal
+    to a checkout string; the limits mirror; e-mail normalisation; the IP key for IPv6 /64;
+  - `strip-links.ts` (an e-mail whose owner text holds a URL comes out without it), `video-link.ts`, From-name
+    sanitising;
+  - e-mail templates (three languages, RTL, no remote content, only the allowed links, discreet subjects, the shell's
+    color-scheme meta); `EmailMessage` attachments, from name and headers in the capture and TEM senders; the TEM
+    timeout and the permanent/transient split;
+  - the outbox sender's TypeScript side with a fake clock: backoff; two reminders; superseded reminders; no reminder
+    after the start when the job resumes late; none for a booking that is not confirmed; the `reminders_on` switch
+    passed through. (That an inline send and a job run never both send is a property of SQL, proven in pgTAP and
+    `@real` below, not here.);
+  - `withBookingOffer`: byte-equal without an offer-related part; links, bar action and contact primary dropped when the
+    offer is null; one derived action at most;
+  - `import-rows.ts` on Chili, Moritz, Mira and Sarah; the merged `csvCell`; the add-search "Termine" test; the palette
+    words; the build guard.
+- **Database (pgTAP, `supabase/tests/bookings.test.sql`, `bookings_scheduler.test.sql`, `bookings_calendars.test.sql`,
+  `bookings_team.test.sql`):**
+  - RLS as visitor, customer, other customer, owner and each team role;
+  - an overlapping second booking **inserted directly** raises 23P01 (the constraint's proof, bypassing the function);
+  - the integer hours check, buffers, travel, notice, window, cap, closed day, time off, computed holidays in the
+    following year, opened and closed holiday overrides; checks under the session zones UTC and America/Los_Angeles;
+  - idempotency (same key and hash: one row; same key, other hash: `key_reuse`); a reschedule retried with the same key
+    moves once; a move to the same time is a no-op; a 15-minute move onto its own time is allowed;
+  - the reference retry (a forced collision);
+  - the tick against the owner's decision in both sequential orders (tick first: decide changes 0 rows; decide first:
+    the tick skips the row); the race itself is `@real` below;
+  - a hold's code confirmed under auto approval (`confirmed`), under manual (`requested` with its expiry computed then)
+    and under manual less than 15 minutes ahead (`expired`, `notice`);
+  - owner moves leave `reschedules` unchanged; an owner add outside the hours answers warnings, then succeeds with
+    `override`; an overlap still raises `taken`;
+  - the offer is null for an unpublished, unconfirmed, un-onboarded, suspended or paused page, for a handle whose
+    `public_page()` is null while `booking_settings.enabled` is true, and for a hidden `profile.bookings` target; a
+    health answer "yes" closes it and `hours` stays; the AVV grace on both sides of the 30-day boundary;
+  - limits: escalation to `pending_code`, the IPv6 /64 key, the global cap, the account's open-hold cap (the sixth
+    escalated booking refused, an unescalated one confirmed), code resends (3) with tries kept, one extension, owner-added
+    e-mail caps (20 and 5); `lock_timeout` raises 55P03 when the settings row stays locked;
+  - the outbox key with two reminders and code resends; resend and correction reset the row (no 23505); two link
+    resends of a day insert two rows; the deletion trigger's `cancelled` row and snapshot carry `sequence + 1`;
+    per-kind expiry; after a correction the link resend for the old HMAC finds nothing;
+  - claims: a claimed first-send row is never returned by `booking_notifications_claim` or `_claim_ids` before
+    `claimed_until`; a `done` with a stale claim changes nothing; with `reminders_on = false` a due reminder becomes
+    `superseded` and is not returned;
+  - code hashes not selectable by `authenticated`; the notification-address code's 5 tries and 10 minutes;
+  - `worker_call`: only the enum, the origin check (http refused unless Vault's `worker_env` is `local`), no execute
+    for `public`, `anon`, `authenticated` or `service_role`; `anon` and `authenticated` can select neither `net.http_request_queue` nor `net._http_response`
+    and cannot execute `net.http_post`;
+  - purge with a fixed clock, including `email_hmac`, `cancel_reason` and outbox snapshots, and never-confirmed
+    `pending_code` rows gone after 1 day; `booking_owner_forget` and `booking_visitor_forget` clearing `cancel_reason`;
+    the deletion trigger;
+    `booking_cancel_all_future`; masked team reads; aal1 refused for contact, cancel and find;
+  - `ai.test.sql`'s cron list updated; holiday and zone fixtures equal to the TypeScript side; zone offsets for the
+    parity script.
+- **Concurrency (`@real`, Node, local stack):**
+  - 20 parallel `POST /api/bookings/<name>` on one time, each with its own `x-forwarded-for` (the per-test pattern of
+    `e2e/real.ts:59`), give exactly one 201 and nineteen 409 `taken` from `booking_slot_allowed`; the same idempotency
+    key twice gives one booking and one captured e-mail;
+  - the tick against the owner's decision over two direct database connections, each holding its transaction with
+    `pg_sleep(2)`, in both orders: one status change, one event, one visitor notification (§5);
+  - the create route's inline send and a direct job call fired at once: exactly one captured mail (§12);
+  - with `LINKYO_BOOKING_REMINDERS` unset, a due reminder is not captured and its row is `superseded`.
+- **e2e (Playwright, demo and `@real` with `readCapturedMail`):**
+  - book in at most 3 screens at 390×844 from the creator page, counting taps excluding text entry (§8): at most 6 for
+    a one-option service, at most 8 for Chili's fixture (Hausbesuch, then 90 minutes, with the address field); with
+    Chili's fixture the first time is visible at 360×640; the derived action appears with the offer and disappears
+    when bookings are switched off (no dead button), under manual publishing too; with the offer null a block with
+    `hours: true` still shows the hours;
+  - no-JS booking, including Back to step 3, an edit and a resubmit (a fresh key, no 422 loop), the month view as a
+    table of links and "Datum wählen" as a link; keyboard-only booking, reschedule and cancel; the code screen (paste,
+    one "Mehr Zeit", resend);
+  - the language switch: below 640 px a `<details>` with `lang` and `hreflang` on each link; on step 3 the typed fields
+    survive a switch and never appear in an address; hidden on the code and success screens;
+  - the language switch: an Arabic visitor of a German page books in Arabic and receives Arabic e-mails and an Arabic
+    manage link;
+  - reschedule (same UID, SEQUENCE 1) and cancel (METHOD:CANCEL, SEQUENCE 2) proven by parsing captured invites; the
+    creator's invite has no manage link;
+  - success: the full address, "wird gesendet" then "gesendet" from the POSTed status, "Korrigieren" within 15 minutes
+    once with the manage token; the success address alone, opened elsewhere, cannot correct; approval mode: "Anfrage
+    senden", no calendar links; the `.ics` comes only from a POST;
+  - the manage page by link and by code form; after the cut-off no buttons and the API refuses; GET on every manage
+    address changes nothing; "Link erneut senden" answers the same for known and unknown addresses;
+  - error states: a taken time, a stale `?start=`, a failing slot request, an empty window, a database outage
+    (`error.tsx`);
+  - server logs of the run contain no token, code or address; time zones Europe/Berlin, America/New_York and
+    Asia/Dubai;
+  - the setup sheet (no legal notice → its fields inline; the place details; the health "Ja" finish; the unpublished
+    page's gate reason), at most 15 taps for each of three scripted kinds (coach video, lawyer video, Chili studio plus
+    home visit), the maximum reported; example flows record no `/api/bookings` request and show the "Beispiel" banner
+    on every step and "Beispiel-Buchung ansehen" as the button;
+  - the dashboard: an owner cancel puts the visitor's e-mail into the capture mailbox within 10 seconds; detail →
+    Verschieben → Datum and Back at each level; the toast names the person or says there is no e-mail; NextStep's
+    button above y = 400 at 390×844 with "Nächste Buchungen" shown;
+  - `creator-privacy-app.spec.ts` on `/termin`, the manage page and the example flow; `security-headers-app.spec.ts`
+    proves the enforcing CSP on the new routes;
+  - the step-2 bar clears the safe area and never covers the focused or the last time (`focus-not-obscured`);
+  - widths 320, 360×640 with the keyboard open, 390, 768, 1024 and 1440 for the flow; the dashboard at 320, 390, 768 in
+    both orientations, 1024, 1440 and 1920; forced colours; dark mode as §20; `console-theme-app.spec.ts` (no tint, no
+    palette class) on Buchungen; touch targets; axe as §18.
+- **Client matrix (slice 5, by hand, recorded):** Gmail web and Android (light and dark), Apple Mail macOS and iOS
+  (light and dark), Outlook.com and Outlook desktop (invite accepted, moved and cancelled), one corporate link rewriter
+  (the manage code works).
+- **Lighthouse CI:** `/de/p/<lawyer example>/termin` mobile and desktop as errors at 0.9 performance and 1.0
+  accessibility.
+
+### 26. Rollout and go-live
+
+- **Built and proven locally.** Every slice passes in demo mode and in real mode against the local stack (`dockerd &`
+  in cloud sessions, `pnpm db:start`, `pnpm db:reset`, `pnpm db:test`, `pnpm db:lint`, `pnpm db:types`) with
+  `EMAIL_TRANSPORT=capture`, `MAINTENANCE_SECRET=local-maint` and `NEXT_PUBLIC_BOOKINGS=1`, plus the `linkyo-qa-release`
+  gates (`pnpm lint`, `pnpm typecheck`, `pnpm test`, a production build, Playwright with axe, phone and desktop
+  screenshots). CI does the same.
+- **Production shows nothing** until the owner's go-live steps, in this order, each with a read-only check written in
+  `docs/SUPABASE_SETUP.md`:
+  1. the read-only counts of reserved usernames and project slugs on the hosted project (§1);
+  2. **every pending migration, in timestamp order**, as `docs/SUPABASE_SETUP.md` lists them by name (14–19, the
+     booking migrations, `<ts>_client_errors.sql` and `<ts>_system_state.sql` of plan H3.1 and H3.3,
+     `<ts>_team_mfa.sql` of H2.1, and whatever else is pending), one at a time with its check. One step, because
+     `supabase db push` refuses a migration timestamped before the last applied one unless `--include-all` is given,
+     and applying some now and an older one later would need exactly that. Nothing in a migration waits for a person:
+     team MFA is enforced by a setting (step 10), not by a later migration;
+  3. backups on the hosted project (Owner decisions, 14);
+  4. the sending domain in TEM with SPF, DKIM and DMARC; the booking sender mailbox with its auto-reply; one real send
+     confirming the `text/calendar; method=REQUEST` part;
+  5. **real accounts on production**: `docs/SUPABASE_SETUP.md` step 2 (`NEXT_PUBLIC_SUPABASE_URL`, the publishable key
+     and the service-role key into Vercel), which that document holds back on purpose until sign-in e-mails work (its
+     step 4, here step 4 and the transport of step 6). This switches the live site from the demo to real accounts, and
+     it is the owner's decision with its own check (a sign-up on production receives its code; `/<username>` of a test
+     account renders). Without it `siteState().bookings` stays false and the launch check refuses (§16);
+  6. Vercel variables: `EMAIL_TRANSPORT=tem`, `SCW_*`, `EMAIL_FROM`, `BOOKING_EMAIL_FROM`, `BOOKING_TOKEN_SECRET`,
+     `MAINTENANCE_SECRET`, `AI_IP_SALT_SECRET`;
+  7. Vault: the origin and the maintenance secret (never `worker_env`); one fresh heartbeat per job;
+  8. the zone parity check against the hosted project;
+  9. the lawyer's review of the AVV, the notice, the Datenschutz and AGB passages and the § 312j words (the launch guard
+     counts the markers);
+  10. team MFA: every team member enrols, then the owner switches enforcement on with the one-line SQL snippet in
+      `docs/SUPABASE_SETUP.md` (`team_settings.mfa_required = true`); the client error beacon (H3.1) and the System card
+      with the booking heartbeat (H3.3) live;
+  11. `node scripts/check-bookings-live.mjs` prints "ready": migrations, heartbeats, Vault, parity, legal markers, and a
+      production build with real accounts (it fails on a demo build);
+  12. `NEXT_PUBLIC_BOOKINGS=1`, a redeploy, and a smoke test on a test account (book, receive, move, cancel);
+  13. `LINKYO_BOOKING_REMINDERS=on` after a day of green heartbeats; until then the job supersedes every due reminder
+      (§12).
+- **Switching off:** unset the flag and redeploy, or a creator's own switch. Bookings stay in the database; derived
+  actions vanish at once; booking blocks stop drawing.
+
+## Rejected
+
+- **An embedded third-party scheduler** (iframe or script): breaks "nothing third-party on creator pages" and the CSP,
+  and hands visitor data to another controller.
+- **Free times in the cached creator page, or an island on it:** wrong for up to 60 s, and `/p` has no budget for one.
+- **A link block that Linkyo writes into the page on switch-on:** it waits for "Veröffentlichen" while the route is
+  live, and stays as a dead primary action after switch-off; the derived action has neither problem.
+- **One service per duration or place:** Chili's list would double and hit the service and row caps; options do it.
+- **`public_booking_offer` with a gate of its own:** it drifted from `public_page()`'s conditions on day one.
+- **Holidays inserted as rows once:** next year's holidays would be bookable.
+- **A free-form `worker_call(path)`:** a crafted path moves the secret to another host.
+- **`METHOD:PUBLISH` when the creator's address is hidden:** moves and cancellations would never update the visitor's
+  calendar.
+- **A language cookie or `Accept-Language` negotiation for the flow:** a cookie breaks the creator pages' promise; a
+  negotiated language makes one address mean several pages.
+- **Holding a time while the visitor types** (a countdown in step 3): a timed step for everyone (WCAG 2.2.1) to solve a
+  race the constraint already solves; holds exist only for the code and approval paths.
+- **Checking availability only in the app:** races across instances.
+- **Visitor accounts or the sign-in code for visitors:** `handle_new_user` would give every visitor a profile and a page.
+- **Booking data in the page document:** world-readable, and jobs would collide with the save guard.
+- **Daily Vercel Cron for reminders, or a Vercel Pro dependency:** too coarse, or ties a core promise to a plan.
+- **OAuth first:** weeks of verification, and buttons that cannot work until then.
+- **A date library in the browser** (luxon about 70 KB, date-fns-tz about 20 KB): Intl covers what is needed.
+- **A streaming iCal parser:** at the 8 MiB cap a linear pass over the returned string is bounded and simpler.
+- **A consent checkbox:** the basis is the contract; a checkbox would suggest consent and could be withdrawn.
+
+## Consequences
+
+- Two RPCs per creator-page render, as today: `public_page()` and, with the flag on, `public_page_extras()` (feeds,
+  offer and hours) instead of `public_event_feeds()`, falling back to it on a database without the bookings migration.
+- Two new extensions (`btree_gist`, `pg_net`), Vault in use, four migrations, sixteen tables (fourteen in slice 1, two
+  in slice 7), four pg_cron jobs, two maintenance routes, two owner and team mail routes (`/api/bookings/owner`,
+  `/api/admin/bookings`), one new secret (`BOOKING_TOKEN_SECRET`, with a 30-day previous-secret window on rotation that
+  works because tokens are verified, not looked up by hash), a new internal root (`app/b`).
+- Production must run real accounts before bookings can go live (§26 step 5): a change of the whole site, not only of
+  bookings.
+- A new block type every renderer draws (Poster's 17 templates; Gallery, Stage and Mosaic through a generic row
+  fallback), `blocksShownNow` (`packages/blocks/src/events.ts:93`), the Add sheet and the help centre. No Swift work.
+- The kit gains a creator tone used by bookings first and open to other creator-page interactions.
+- A new skill `linkyo-bookings` (map, invariants, the checklist for a new calendar provider and a new holiday region).
+- Follow-ups: group bookings with seats, team members as resources, deposits (Stripe Connect), CalDAV, an iOS widget,
+  Austrian and Swiss holidays, health services once the lawyer allows them.
+
+## Change log (first draft → second draft)
+
+Engineering review: E0 is its verdict, EG its gaps, EW its "wrong" items, in their order. Design review: D0, DG, DW.
+
+| ID | Point | Answer |
+|---|---|---|
+| E0 | Sound core, not buildable as written; fix the "wrong" items before the SQL, add the gaps to acceptance | Every EW item is fixed in the text; every EG item is in the text and in "Build slices" acceptance. |
+| EG1 | No status history | `booking_events` (§3), read in the detail (§14) and by the team (§15). |
+| EG2 | Reschedule idempotency has no storage | Key and request hash in `booking_events`, unique per booking; same time is a no-op (§5). |
+| EG3 | Moves must leave the booking out of its own checks | `except_booking` in `booking_slot_allowed`, availability and the engine (§4, §5, §6). |
+| EG4 | Key reused with another payload | `request_hash`; 422 `key_reuse` (§3, §5). |
+| EG5 | Error mapping incomplete | One answer map for every code, all time codes to step 2 with near times (§5). |
+| EG6 | Status lookup not scoped | Scoped to the handle (§4). Third draft: `POST` with the key in the body, `{status, mail}`, no receipt (§4, §5, §8). |
+| EG7 | Tick races the owner's decision | `for update skip locked` in the tick; guarded update with row count in decide (§5). |
+| EG8 | No caps on code resends and "Mehr Zeit" | 3 resends with tries kept (§3, §10). Third draft: "Mehr Zeit" once, and a per-account cap on open holds (§10). |
+| EG9 | Phishing relay through owner text | Owner-added e-mail caps (20, 5 for new accounts), links stripped, From sanitised, video link rule; the critique's "existing link-safety checks" do not exist (only `schema.ts:96`'s protocol rule and the IP block list, `auth.ts:56-60`), so the rule is new (§10). |
+| EG10 | Moderation coverage | Pseudo-target `bookings`; which actions stop bookings; "Künftige Buchungen absagen" in every stopping dialog (§15). |
+| EG11 | Inventory squatting, CGNAT | Thresholds escalate to `pending_code`; e-mail normalisation for the HMACs (§10). |
+| EG12 | Form start time as a hard refusal | Soft signal leading to `pending_code` (§10). |
+| EG13a | No from name | `fromName` on `EmailMessage`, mapped by TEM (§11). |
+| EG13b | No fetch timeout | `AbortSignal.timeout(8000)`; the 2-minute lease outlasts it (§11, §12). |
+| EG13c | No permanent/transient split | 4xx (not 408/429) permanent, failed at once; others back off (§11, §12). |
+| EG13d | "Accepted" is not "delivered"; no bounce handling | Delivery states from TEM polling (webhook if B1 finds one); owner sees Angenommen, Zugestellt, Nicht zustellbar (§12). |
+| EG13e | B1's TEM check must confirm `text/calendar; method=REQUEST` | The real-send check names that exact part, with the fallback recorded (§11; prerequisite P3). |
+| EG14 | tzdata drift; canonical names | Parity script over 400 days (CI, launch, daily); canonical names via the alias map (§6). |
+| EG15 | Validate `visitor_time_zone` | Server validation and canonicalisation; invalid → creator's zone (§6). |
+| EG16a | 1 MiB cap too small; parse as a stream | Cap raised to 8 MiB for this caller (`safe-fetch.ts:108`, `:458`). Streaming rejected: safe-fetch returns one string (`:396`) and a linear pass is bounded at that size (§13, Rejected). |
+| EG16b | Fail closed after 6 h takes pages offline | `busy_stale` is the creator's choice (default open) with an e-mail alert (§3, §13). |
+| EG16c | A refresh inside a slot request breaks p95 | Refresh scheduled in `after()`, last copy served (§13). |
+| EG16d | safe-fetch must allow text/calendar | Already true: parameters are cut before the check (`safe-fetch.ts:346-347`) and an exact type match passes (`:233-236`); a test is added, no change needed (§13). |
+| EG16e | Buffers against busy blocks? | Yes: busy spans count as bookings without own buffers (§5, §13). |
+| EG17 | Manage page needs JS; link rewriters | Code form with reference and manage code; rewriters in the client matrix (§9, §25). |
+| EG18a | No creator-side erasure | `booking_owner_forget` (§4, §14, §17). |
+| EG18b | Art. 13 notice in the creator's name | Generated per creator in the visitor's language (§17). |
+| EG18c | `email_hmac` retention | Purged with the personal fields (§3, §17). |
+| EG18d | Health data (C-21/23) | No health services in wave 1: setup question, word list, closed offer until the lawyer decides (§17). |
+| EG19 | Account deletion sends synchronously | Deletion trigger enqueues; the route only wakes the job in `after()` (§17). |
+| EG20 | `reference` collisions | Retry loop on `bookings_reference_key` (§5). |
+| EG21 | CSV holds visitor text; two `csvCell` copies | One formula-safe `csvCell` in `lib/csv.ts`, merged in slice 6 (§14). |
+| EG22 | `now()` read before the lock | `clock_timestamp()` after the lock (§5). |
+| EG23 | Sixteen tests to add | All in §25: two reminders, code resend, retried reschedule, 15-minute self-move, tick vs decide, after() vs job, no late reminder, null offer for unpublished/unconfirmed/un-onboarded, IPv6 /64, invalid zone, owner mail cap, `worker_call` and grants, owner `.ics` without manage link, offset parity, next year's holidays, owner text with a URL. |
+| EW1 | Outbox key collides (two reminders, code resend, admin resend) | Key adds `nth`; resend resets the row (§3, §12). |
+| EW2 | Inline `after()` races the job | First sends inserted claimed; the job takes expired leases only (§5, §12). |
+| EW3 | `worker_call(path)` leaks the secret; pg_net grants | Enum of jobs, origin check, execute revoked from everyone but the owner, `net` usage revoked and tested (§12, §25). |
+| EW4 | `public_booking_offer` skips `public_page()`'s gate | The offer is computed only from `public_page()`'s result; pause read from the shown page (§4). |
+| EW5 | SQL hours check passes slots past midnight | Local date plus integer minutes for start and end; gap detection only in TS (§6). |
+| EW6 | The concurrency test cannot pass | Distinct `x-forwarded-for` per request; constraint proven by a direct pgTAP insert (§25). |
+| EW7 | `ai.test.sql`'s cron array; rollback header | Updated in each slice that schedules; rollback headers in every migration (§3, §12). |
+| EW8 | Renamed `termin` projects would not redirect | The booking route falls back to the `was` lookup; SQL first, then web (§1). |
+| EW9 | `termin` etc. not reserved as usernames | Five usernames reserved after a count (§1). |
+| EW10 | IP limits by full IPv6 address | `addressKey` /64 hashed (§10). |
+| EW11 | `requested` expiry ignores the start | `least(t + 24 h, starts_at − 30 min)`; refused under 15 minutes (§5). |
+| EW12 | Reminder rule incomplete | Only `confirmed`, same sequence, before `starts_at − 15 min`; per-kind expiry; rows written at confirmation (§12). |
+| EW13 | Manage link in the creator's invite | Creator copy carries the dashboard link; the feed never a manage link (§13). |
+| EW14 | ORGANIZER = the creator; PUBLISH when hidden | ORGANIZER = the booking sender, always REQUEST/CANCEL. Partly not taken: "visitor and creator as ATTENDEE" in one file would print the creator's address into the visitor's invite, so each copy names only its own recipient (§13). |
+| EW15 | UID host from an open domain | UID is the bare booking UUID (§13). |
+| EW16 | Holidays as rows | Computed from `holiday_region` in TS and SQL; per-date overrides; partial holidays offered (§6). |
+| EW17 | Auto-created link block | Removed; the action is derived at render and filtered when the offer is null (§7). |
+| EW18 | pg_net 10 s vs a 45 s job | Route answers 202 and works in `after()`; pg_net timeout 5 s (§12). |
+| EW19 | "Gesendet" before the send | "wird gesendet", then the real state from the status (§8). |
+| EW20 | CSP is report-only | Enforcing CSP on every new route from day one (§17). |
+| EW21 | Creator address visible by default; unverified `notify_email` | `reply_to_visible` default false; code verification (§3, §11, §17). |
+| EW22 | `ip_hash` kept on the booking | Removed from `bookings`; only in `booking_limits` (§3). |
+| EW23 | Snapshots keep PII | Emptied on send, fail or expiry and by every forget path (§12, §17). |
+| EW24 | AVV bump switches everyone off | 30-day grace with a banner (§17). |
+| EW25 | Outbox rows deleted when sent, unreadable | Kept with `sent_at` and an empty snapshot; `my_booking_notifications` (§12). |
+| D0 | Not ready as ordered: order, theming, data model, the word "Termine" | Decision 14 and "Build slices" (order); §18 (creator tone); §3 (options and places); §1 (Buchungen). |
+| DG1 | Visitor language undefined | §2: page language by default, `?lang=` switch through a new root, no cookie. |
+| DG2a | No free time in the window | "Bis <date> ist nichts frei" with contact ways (§8). |
+| DG2b | Slot request fails | Inline retry; day links keep working (§8). |
+| DG2c | Stale `?start=` | Re-checked on render, back to step 2 (§8). |
+| DG2d | Wording for notice, window, closed, cap, limit | The answer map (§5). |
+| DG2e | No `error.tsx` under `app/u` | `app/b/[key]/error.tsx` (the flow moved to its own root; §8). |
+| DG2f | Lost e-mail, no way back | "Link erneut senden", scoped, generic, limited (§9, §10). |
+| DG2g | Code screen unspecified | §8: one-time-code field, paste, clock-time validity, "Mehr Zeit" without moving focus. |
+| DG3 | Dark mode for flow, e-mails, manage page, TimeGrid | §20, §11, §9, §14. |
+| DG4 | Zone naming unworkable | longGeneric plus offset; ~80-zone city table in three languages fed to `normalizeQuery`; vitest (§6, §25). |
+| DG5 | Picker accessibility gaps | Forced colours (§18), Gregorian pin (§6; Node 22 already resolves `ar-SA` to Gregorian, browsers have not, so the pin stays), hour cycle (§6), RTL chevrons (§18), `dir` on fields (§8), one day semantics (§8), week start from the locale (§6). |
+| DG6 | 360 px and tablets missing; sticky bar over fields; foot bars | Gates at 360×640 with keyboard and 768 (§18, §25); step 3 button inline (§8); no dock, privacy bar or QR panel on `/termin` (§8). |
+| DG7 | Setup effort underestimated | One setup sheet with legal inline, import from the page, "Mehr Optionen", ≤ 15 taps measured (§14). |
+| DG8 | Duplicated content | Hours from one source with `hours: true` (§7); the block can replace Chili's rows (§14); `shop`'s booking question (§14). |
+| DG9 | Home priority undefined | One NextStep task; "Nächste Buchungen" placed relative to the notice slot (§14). |
+| DG10 | Hard to reach on phones | PWA shortcut, Home's task and card, palette words (§14). Third draft: the avatar menu does not exist (ADR 0061) and the Settings row is an owner question. |
+| DG11 | Missing dashboard pieces | Search, "Gehe zu Datum", TimeGrid from `md` landscape, "Verschieben" with the visitor's pieces and zone line, polling on focus (§14). |
+| DG12 | Manage page UX | Checkout-style header with the creator's avatar and accent; step 2 reused with the booking pinned; "Neuen Termin buchen" after a cancel (§9). |
+| DG13 | Motion defined twice | One cross-fade for both; the bar appears in place; skeleton still under reduced motion (§19). |
+| DG14 | Laufbahn move hidden in B4 | Its own prerequisite P5 with a pixel diff ("Build slices"). |
+| DW1 | D1 waits behind the booking phases | D1 is prerequisite P2, before any booking slice (Decision 14, "Build slices"). |
+| DW2 | Booking screens on a kit that does not exist | B1's kit list merged into D2 items 1–2, landed as P4 before slices 4 and 6. |
+| DW3 | Kit pieces cannot take creator themes | `tone="creator"` on the creator roles; unavailable days `creator-fg-muted` plus a word; axe over 17 templates (§18). |
+| DW4 | Model cannot express Chili, Mira, Moritz | Options {minutes, place, price}, places as a set, place chosen in step 2, visit address and travel time, payment line (§3, §8). Partly inaccurate: Chili's page lists six treatments, not ten (`chili.ts:221-226`; the header comment at `:11` says ten), so duplication would give 13 option-services, still the wrong model. |
+| DW5 | "Termine" already taken | Place "Buchungen"; add-search keywords split with a test (§1). Two additions: `de.json:2771` and `:2807` already use "Termine" for appointments (reworded in slice 6), and "Bookings"/"الحجوزات" also occur in the media kit (`en.json:695`, `ar.json:695`), kept apart by context and a palette test (§1). |
+| DW6 | Three-step promise breaks | Always three steps, step 1 shown done; "Wo?" and "Dauer" radio groups in step 2; `place` and `minutes` on the deep link (§1, §8). |
+| DW7 | 7-day strip does not fit 360 px | Arrows and month above; 7 columns with 0–2 px gaps from 360, 5 below; "Datum wählen"; one date control per width (§8). |
+| DW8 | Auto-created hero button: dead ends, duplicates | Derived action filtered with the offer; switch row explains publishing; at most one action per kind (§7). |
+| DW9 | Approval mode wrong in the flow | "Anfrage senden" and its § 312j variant; "Anfrage gesendet, noch nicht bestätigt" without calendar links (§8). |
+| DW10 | Masked e-mail on the success view | Full address in the first render, masked after 2 minutes on reload, "Korrigieren" within 15 minutes (§8). |
+| DW11 | Bookings launch before team MFA | aal2 required in SQL; H2.1, H3.1 and H3.3 are go-live steps before the flag (§15, §26). |
+| DW12 | Holidays as rows; Mon–Fri default wrong for Arabic weeks | Computed holidays (§6); default week and week start from region and locale, asked on the first hours screen (§6, §14). |
+| DW13 | No health-like kinds | "Diskrete E-Mails" setting, default on for `lawyer` and `business` (§3, §11); real coach examples (Coach Yara `catalog-b.ts:61`, Sarah Neumann `catalog-c.ts:280`) in the example flows (§16). Partly inaccurate: Chili's preview has no kind (`features/previews/registry.ts:189-197`); the conclusion stands. |
+| DW14 | D2's dashboard tab motion conflicts with ADR 0061 | Bookings add no tab motion (§14, §19); limiting D2's ViewTransition to pushed screens or amending 0061 is a plan decision for the owner (Owner decisions, 20). |
+| DW15 | Seven panes | Four: Buchungen (with an "Anfragen" filter), Leistungen, Zeiten, Einstellungen (§14). Third draft: Übersicht · Leistungen · Zeiten · Optionen (§1, §14). |
+
+**Found while revising** (not in either review): the first draft promised a Swift block mirror that does not exist
+(`apps/ios` has no block code; §23); `proxy.ts` drops the query on rewrite (`:25`), so the mapping copies it (§1); a
+root layout cannot read `?lang=` (§2); the no-JavaScript success view cannot show a manage link without putting the
+token into a GET address, so it points to the e-mail (§8). Third draft: step 3 without JavaScript now answers 200 with
+the success view itself, the token only in hidden form fields, so "Korrigieren" works there too (§8).
+
+## Change log (second draft → third draft)
+
+Both critics' second pass, in their order. Every point was checked against the code; none was rejected.
+
+| Point | Answer |
+|---|---|
+| EW4: the offer cannot be computed from `public_page()` alone | `booking_offer_for(profile_id, shown)`; `public_page_extras` resolves `profile_id` itself, because `public_page()` returns `{page, theme, legal, updatedAt}` only (`20261204100000_manual_publishing.sql:247-276`) (§4, §5). |
+| EW8: `termin` falls through to `isSecondPart` with the flag off | Mapped explicitly, `termin` and `termine`, whatever the flag says; the old-project rules and a proxy test (§1, slice 3). |
+| EW19 + EG6: the status lookup leaks through GET and cannot report the mail | `POST …/status` returning `{status, mail}` (§4, §5, §8). |
+| EW1: the outbox key collides on correction and link resend | A correction and a resend reset the row; `link_resend` and the other bookingless kinds carry a null `booking_id` and a `dedupe_key`; the deletion trigger writes `sequence + 1` (§3, §12, §17). |
+| EW12: reminders written while the switch is off | `booking_notifications_claim(max, lease, reminders_on)`; due reminders become `superseded` while off; tests (§4, §12, §25). |
+| EG11: holds squat times; "Mehr Zeit" repeats | At most 5 open holds per account (`MAX_OPEN_HOLDS`), "Mehr Zeit" once for 10 minutes (§5, §8, §10). |
+| EW24: the AVV grace has no version history | `booking_dpa_versions`; the grace in SQL with pgTAP at 29 d 23 h and 30 d 1 min (§3, §17). |
+| EG7: tick versus decide cannot be proven with `pg_sleep` inside the function | A sequential pgTAP case plus an `@real` test over two connections, each holding its transaction (§5, §25). |
+| EW2: inline send versus the job proven only in units | pgTAP on the claims and an `@real` test firing both (§12, §25, slice 5). |
+| The receipt lets anyone with the address correct the e-mail | "Korrigieren" needs the manage token only; the receipt is display-only; an e2e proves the address alone cannot correct (§8, §9). |
+| `booking_email_correct` lacks the HMACs | It takes `email_hmac` and `global_hmac` (§4). |
+| `admin_booking_find` compares a hash the team cannot compute | It compares `visitor_email` in clear, team-only with aal2 (§4, §15, §17). |
+| Rotating the token secret breaks every link | Self-locating tokens `<id>.<mac>`, checked under the current and the previous secret; `token_version`; a rotation unit test (§3, §9, §16, §25). |
+| `booking_by_code` and `code_hash` mean two things | The hold code is `hold_code_hash/tries/sends`; the manage code is never stored, the route checks it through `booking_id_by_reference` (§3, §4, §9). |
+| `public_page_extras` breaks tour dates on a database without the bookings migration | Called only with the flag on; on PGRST202 it falls back to `public_event_feeds` (§4, §16). |
+| Owner actions that send mail have no route to send from | `POST /api/bookings/owner` with the account's JWT (the `app/api/account/publish/route.ts` precedent), unclaimed rows claimed by `booking_notifications_claim_ids`; team actions through `/api/admin/bookings` (§4, §14, §15). |
+| B3's acceptance needs a code from a mail nothing sends yet | Code confirmation moved to slice 5 with `readCapturedMail` (Build slices 3 and 5). |
+| Production runs the demo, so "live" means nothing | Real accounts first (`docs/SUPABASE_SETUP.md` step 2, now "Not done, on purpose"); `siteState().bookings` needs them; a production build with the flag and no real accounts fails (§16, §26, owner decision 26). |
+| Hosted migrations out of order; MFA as a late migration blocks every later one | One step applies all pending migrations in timestamp order; MFA enforcement is a setting, `team_settings.mfa_required` (§26, owner decision 30). |
+| A wrong secret answers 401 | 404, as every maintenance route (`lib/server/maintenance.ts`, ADR 0097) (§12, slice 5). |
+| storage-purge and report-digest would time out under pg_net | 202 at once with `after()`, in their own migration `<ts>_maintenance_jobs.sql` (§12, owner decision 29). |
+| The origin regex accepts http on the hosted project | http only with Vault `worker_env = local` (§12, §25). |
+| `cancel_reason` outlives the booking; expired holds stay | Retention clears `cancel_reason`; expired `pending_code` rows go after 1 day (§9, §17). |
+| Mails without an outbox kind | `notify_email_code` and `calendar_stale`, with `notify_code_hash/tries/expires_at` on `booking_settings` (§3, §11, §13). |
+| `.ics` by GET leaks the token into logs | `POST /api/bookings/ics`; no `.ics` link in any e-mail (the file is attached) (§9, §13). |
+| An escalated hold skips manual approval | A hold's confirmed code goes to `requested` under manual approval (§5). |
+| Owner moves use up the visitor's reschedules | Only the visitor's moves count (§3, §5, §9). |
+| The hours rule breaks on the fall-back day | Start wall minute plus elapsed minutes, with fixtures (§6). |
+| A block named `bookings` would be moderated | Target `profile.bookings`; the schema refuses block ids starting with `profile.` (`packages/blocks/src/schema.ts:808-809`), as `profile.mediaKit` (§15, slice 8). |
+| Locks can queue a request for 60 s | `lock_timeout` 3 s, 55P03 → 503 `busy_retry` with Retry-After 2 (§4, §5). |
+| Opening hours vanish and the D4.3 pill is cached stale | `hours` returned beside the offer; the pill rendered on the client only (§4, §7). |
+| A no-JS resubmit with a used key dead-ends | `key_reuse` re-renders the step with a fresh key (§5, §8). |
+| G10: an avatar menu that does not exist | No avatar menu (ADR 0061:70-78, `shell.tsx`); the Settings row is [owner: ADR 0061] (§14, owner decision 21). |
+| W5: words drift across de, en, ar | §1's word table and "One spelling, one meaning": Arabic feeds renamed to عروض, one tanween spelling with a codemod and a lint, no string shared with checkout (§1, slice 6). |
+| W6: step 1 as radios; no tap budget | Link cards; taps counted and budgeted (§8, §18, slice 4). |
+| G7: setup misses place details, health, the unpublished gate, the AVV | A place-details sub-step, the health "Ja" finish, the gate reason with its action, the AVV summary; at most 15 taps for each of three kinds, the maximum reported (§14). |
+| G8: free-text hours replaced, hours gone while the offer is null | Free text kept, the opening-hours question asked, hours shown while the offer is null (§7, §14). |
+| G4 + G1: zone line and language switch crowd the bar | Zone line only when it helps; the switch a `<details>` below 640 px; a POST on step 3; hidden on code and success (§2, §6, §8). |
+| G5 + G6 + W7: unavailable days by colour only; Arabic weekdays too wide; the month view needs JS | Struck date with an en dash and a legend; `narrow` weekdays in Arabic; a `<table>` without JS and `?view=month`; three taps to another month's date; compact Segmented rows (§8, §18). |
+| W3: accent on surface unchecked | `accent/surface` added to the palette guarantee, with a creator-fg border fallback (§18, P4). |
+| W8: previews and "always" strings forget the derived action | Previews draw it; "Buchungsbutton" in both "always" strings; a one-time notice (§7, slice 6). |
+| G9: Home order before D5 | ProposalCard › prepared banner › PublishPanel › Nächste Buchungen › NextStep, NextStep above y = 400 (§14, slice 6). |
+| W15: pane names | Übersicht · Leistungen · Zeiten · Optionen (§1, §14). |
+| Arabic request word | "طلب حجز" (§1, §8). |
+| English § 312j wording | "Book with obligation to pay" / "Request with obligation to pay" (§8, owner decision 22). |
+| Owner add and move refused by visitor rules | Only overlap and buffers are hard; the rest are warnings with `override` (§5, §14, owner decision 28). |
+| D4.3 pill | Client-only, only with `hours_are_opening` and a studio place (§7). |
+| Example flows look real | "Beispiel" banner on every step, prefilled data, "Beispiel-Buchung ansehen" (§16). |
+| Progress bar crowded | Labels only, a separate summary line (§8). |
+| Home visits confirm unseen addresses | `booking_places.approval`, manual by default for visits (§3, §5, owner decision 27). |
+| The toast says "Kund:in" | It names the person, or says no e-mail goes (§14). |
+| Verschieben inside a sheet stack | A pushed view, with a Back e2e (§14, citing ADR 0061:139). |
+| Holidays outside Germany | Asked and handled (§6, §14). |
+| The owner's e-mails in the page's language | `owner_locale` (§3, §11). |
+| "Zeit blockieren" | "Abwesenheit" / "Time off" / "إجازة" (§1, §14). |
+| ADR 0067 contradicts the switch | A dated note in slice 3 (§2, owner decision 5). |
+| The step-2 bar covers the last times | Safe-area padding and `scroll-padding` (§8). |
+
+## Owner decisions
+
+Each is decided here with the default the build follows; the owner can overturn any of them.
+
+| # | Decision | Default |
+|---|---|---|
+| 1 | Words | Place "Buchungen" / "Bookings" / "الحجوزات"; action "Termin buchen" / "Book an appointment" / "احجز موعدًا" (bar: "Buchen" / "Book" / "احجز"); request "Anfrage" / "request" / "طلب حجز"; segment `termin` in every language (§1) |
+| 2 | Service model | Options of duration × place × price; places studio, home visit (area, travel time, visitor address), video, phone |
+| 3 | The page's booking action | Derived at render from the live offer (`page_action` on); Linkyo never writes a link block |
+| 4 | Holidays and week | Computed from the German state at slot time, per-date overrides, partial holidays opt-in; default week from region and locale |
+| 5 | Visitor language | The page's language; `?lang=` switch for de, en, ar; no cookie; a dated note in ADR 0067 (§2) |
+| 6 | Calendar identity | ORGANIZER = the booking sender "<Name> über Linkyo"; UID = the booking UUID; the creator's address never in an invite |
+| 7 | Privacy defaults | Replies to the creator off; notification address verified by code; feed without names |
+| 8 | "Diskrete E-Mails" | On by default for `lawyer` and `business` |
+| 9 | Health services | Not in wave 1; the lawyer decides; setup question and word list |
+| 10 | Success view | Full e-mail for 2 minutes, "Korrigieren" once within 15 minutes, authorised by the manage token only |
+| 11 | Dashboard section | Four panes; one setup sheet with the legal gate inline |
+| 12 | Plans | Free on every plan with equal caps; no Pro gate |
+| 13 | Retention | 90 days after the appointment (30 and 365 selectable) |
+| 14 | Backups | Real bookings only once the hosted project has backups (Supabase Pro) |
+| 15 | Reserved names already taken on the hosted project | The migration stops; projects are renamed with a redirect; an account named `termin` etc. is contacted and renamed by the owner |
+| 16 | Sending identity | `termine@mail.<domain>` on a booking subdomain, a real mailbox with an auto-reply; domain chosen by the owner |
+| 17 | Order of the programme | G → D1 → B1 with D2 items 1–2 (kit with creator tone) → Laufbahn move → bookings slices; H2.1, H3.1, H3.3 before the flag |
+| 18 | Busy calendars that cannot be read | Keep using the last copy and e-mail the creator (`busy_stale = open`) |
+| 19 | AVV changes | 30-day grace with a banner |
+| 20 | D2's dashboard transitions | Limited to pushed screens unless ADR 0061 is amended; bookings use none |
+| 21 | Phone tab bar | Unchanged; Buchungen through Home, the PWA shortcut and the palette; a Settings row only if the owner amends ADR 0061 (plan owner decision 18); the tab question stays the plan's D5 decision |
+| 22 | § 312j words for requests | "Zahlungspflichtig anfragen" / "Request with obligation to pay" / "أرسل طلب الحجز مع الالتزام بالدفع عند التأكيد" for priced requests, `on_request` treated as priced, until the lawyer answers |
+| 23 | Google and Microsoft sync | Designed now; built only after the owner registers and verifies both apps; no control before |
+| 24 | Chili's preview | Keeps its outside booking link until the creator switches |
+| 25 | Moderation default | "Künftige Buchungen absagen" on for suspend, off for hide and unpublish |
+| 26 | Real accounts on production | Bookings go live only after production switches from the demo to real accounts (§26 step 5) |
+| 27 | Home visits | Approval manual by default for visit places (`booking_places.approval`), switchable per place |
+| 28 | Owner's own entries | Only overlap and buffers are hard; the other rules are warnings the creator can override |
+| 29 | The old maintenance jobs | `storage-purge` and `report-digest` scheduled through `worker_call` only in their own migration `<ts>_maintenance_jobs.sql`, after their routes answer 202 (§12) |
+| 30 | Team MFA enforcement | A setting (`team_settings.mfa_required`) switched on after every team member has enrolled, not a late migration (§26) |
+
+## Build slices
+
+Each slice is small enough for one focused team, lands on the integration branch on its own, keeps the flag off on
+production, and is done only when its acceptance passes in demo mode and in real mode on the local stack with the
+`linkyo-qa-release` gates. Plan phases in brackets.
+
+**Prerequisites**
+
+- **P1 Quality gates** [G]: the CI gates later specs rely on (axe settling, budget report).
+- **P2 Readable at rest** [D1]: today's live WCAG defects fixed before new screens.
+- **P3 Booking foundations** [B1 without its kit list]: `lib/time/zoned.ts`; `lib/ics.ts` (and `remind()` on it);
+  `EmailMessage` `fromName`, `replyTo`, `attachments`, `headers`; the TEM timeout, error split and message id; render
+  helpers with `timeZone` and the color-scheme meta; the real TEM send check (§11) recorded here; icon registry entries;
+  the Arabic face; `readBookings` and the build guard skeleton (off).
+- **P4 Kit v3 with a creator tone** [D2 items 1–2, with B1's kit list merged in]: `FieldShell`, `TextArea`, `Sheet`,
+  `Tabs`, `Card` v3 (with `interactive` link cards for step 1), `RadioCard` (for the console's choices; the flow uses
+  links), `TimeSlotGroup`, `Calendar` (a `<table>` of links without JavaScript, the APG grid after hydration),
+  `Stepper` (labels only), `Combobox`, `Banner`, `EmptyState`, `AddToCalendar`, each with `tone="creator"` where it can
+  appear on a creator route; the palette guarantee gains `accent/surface` (§18); shown on `/design` in light, dark,
+  console, Arabic and the creator tone; axe across the 17 templates.
+- **P5 Laufbahn server components** [its own phase]: the move with a pixel diff of every Laufbahn example before and
+  after.
+- **P6 Before the flag, not before the build** [H2.1, H3.1, H3.3]: team MFA, the client error beacon, the System card.
+
+**Slice 1 — SQL and pgTAP** [B2]. Depends on nothing but the migrations before it.
+
+- Files: `supabase/migrations/<ts>_bookings.sql` (tables of §3 without the calendars, the constraint, owner and service
+  functions of §4 without the scheduler, `booking_holidays`, `booking_zone_offsets`, the deletion trigger, the reserved
+  names with counts and renames, `booking_dpa_versions` with the first AVV version, the column grants that hide code
+  hashes, `lock_timeout` on every locking function, tick and purge cron jobs); `supabase/tests/bookings.test.sql`;
+  `supabase/tests/ai.test.sql` (cron list); `packages/blocks/src/rules.ts` (reserved sets) with its mirror test;
+  `apps/web/src/features/bookings/limits.ts`; regenerated database types (`pnpm db:types`).
+- Tests: the database list of §25 except scheduler, calendars and team; the limits mirror; the reserved-name mirror.
+- Acceptance: `pnpm db:reset`, `pnpm db:test` and `pnpm db:lint` green; the direct insert raises 23P01; the offer is
+  null for every non-public page state, including a handle whose `public_page()` is null with `enabled = true`; the
+  tick-versus-decision race passes over two connections; the rollback header runs clean on a copy; the hosted
+  read-only counts of §1 are recorded for the owner.
+
+**Slice 2 — Slot engine, zones and holidays** [B3, first half]. Depends on P3 and slice 1.
+
+- Files: `features/bookings/slots.ts` (start wall minute plus elapsed minutes, §6), `zones.ts`, `zone-names.ts`,
+  `holidays.ts`, `week.ts`, `format.ts` (weekday `narrow` in ar);
+  `__fixtures__/zones.json`, `__fixtures__/holidays.json`; `scripts/bookings-fixtures.mjs`;
+  `scripts/check-zone-parity.mjs`.
+- Tests: the unit list of §25 for slots, zones, names, formatters, week start and holidays; fixture rows asserted in
+  pgTAP; the parity script against the local stack in CI; a property test (random hours and instants: engine and SQL
+  agree).
+- Acceptance: engine and SQL agree on every fixture and on 10,000 random cases; parity green for every offered zone.
+
+**Slice 3 — Routes** [B3, second half]. Depends on slices 1 and 2.
+
+- Files: `proxy.ts` and `lib/creator-path.ts` (the `termin`/`termine` mapping whatever the flag says, query copy,
+  `/b/` pass-through); `lib/creator-language.ts` (if ADR 0124 has not added it); `app/b/[key]/layout.tsx` (lang and dir
+  only); `app/api/bookings/[username]/route.ts` (create, JSON for the island), `…/slots/route.ts`, `…/status/route.ts`
+  (POST, `{status, mail}`), `…/code/route.ts`, `…/link/route.ts`, `…/email/route.ts` (correction with the manage
+  token); `app/api/bookings/manage/route.ts`, `app/api/bookings/ics/route.ts` (POST);
+  `features/bookings/server/{create,availability,tokens,receipt,keys,normalise}.ts` (self-locating tokens, current and
+  previous secret); `features/creator/public-page.ts` (`public_page_extras` with the flag on, `public_event_feeds` with
+  it off and on PGRST202); `lib/flags.ts` (`siteState().bookings` needs real accounts, the flag and the migration);
+  `features/bookings/build-guard.ts`; `next.config.ts` (the enforcing CSP sources) and `lib/csp.ts` (`enforce`,
+  `connectSelfOnly`); the dated note in `docs/DECISIONS/0067-going-live.md` (§2).
+- Tests: route tests for every answer of §5, 503 `busy_retry` included; proxy and rewrite tests (query kept, `~lang`
+  key; flag off and a project renamed from `termin`: 308; flag off and none: 404); flag and guard tests (a production
+  build with the flag on and no real accounts fails); the token rotation unit test; the concurrency `@real` test;
+  `security-headers-app.spec.ts` for the enforcing CSP; logs without token or address; an SA-8 run on a local database
+  migrated only to `event_feeds`: tour dates unchanged, no offer.
+- Acceptance: a booking, a move and a cancel work over HTTP against the local stack (the manage token from the create
+  answer), with outbox rows queued and claimed; nothing is sent before slice 5, so the code confirmation, which needs
+  the code from the mail, is proven in slice 5 with `readCapturedMail`; flag off → every booking address 404s except a
+  renamed project's 308.
+
+**Slice 4 — Visitor flow, block and manage page** [B4]. Depends on slice 3, P4 and P5.
+
+- Files: `app/b/[key]/page.tsx`, `error.tsx`; `features/bookings/visitor/**` (steps, code screen, success, island);
+  `app/[locale]/termin/page.tsx` (manage, code form); `app/[locale]/p/[slug]/termin/page.tsx` and the example offers;
+  `packages/blocks/src/schema.ts` (`booking`), `packages/blocks/src/booking.ts` (`withBookingOffer`, subpath export),
+  `events.ts` (`blocksShownNow`); the Poster row (`poster/booking.tsx`), `poster/desk.ts` (`CANVAS_MEDIA`), the generic
+  row fallback; `features/bookings/strip-links.ts`, `video-link.ts`; messages `booking.*` in de, en and ar.
+- Tests: the e2e list of §25 for the flow, the manage page, examples, privacy, widths, forced colours, dark mode and axe
+  across 17 templates; `withBookingOffer` units; budgets.
+- Acceptance: three screens, at most 6 taps for a one-option service and 8 for Chili's fixture at 390×844 (§8's
+  count); the first time visible at 360×640; no-JS and keyboard-only bookings; an Arabic visitor books in Arabic; the
+  derived action appears and disappears with the offer; the hours stay with the offer null; the example banner on every
+  step; creator page code +0 B; the island ≤ 12 KB; Lighthouse 0.9/1.0 on the lawyer example's flow. Real-mode e-mail
+  assertions run once slice 5 is in.
+
+**Slice 5 — E-mails, outbox and scheduler** [B5]. Depends on slice 1 and P3; runs beside slice 4.
+
+- Files: `supabase/migrations/<ts>_booking_scheduler.sql` (`pg_net`, `worker_job`, `worker_call`, `net` grants, the
+  notify job, heartbeat function) with `supabase/tests/bookings_scheduler.test.sql` and the cron list;
+  `app/api/maintenance/bookings/route.ts`; `features/bookings/server/outbox.ts` (send, claim, done, delivery polling);
+  `features/email/templates/booking-*.ts` and `email.booking.*`; the local Vault script; `siteState().bookingReminders`.
+- Tests: the outbox units with a fake clock; templates (an ar owner e-mail among them); pgTAP for `worker_call`
+  (`worker_env`), `net`, the claims and `reminders_on`; `@real` e2e with `readCapturedMail` (confirmation with a
+  parsable invite, the code confirmation of slice 3, reminder written at confirmation, move and cancel invites, the
+  creator's copy without a manage link, link resend, an owner cancel within 10 seconds, the deletion trigger's CANCEL
+  with SEQUENCE + 1); the client matrix by hand.
+- Acceptance: on the local stack pg_cron wakes the route (or, where `host.docker.internal` does not resolve, the
+  documented local timer) and the heartbeat is under 5 minutes old; a wrong secret gives 404 (ADR 0097) and an old
+  heartbeat, and the route joins the existing 404-on-wrong-secret tests; an inline send and a simultaneous job run
+  deliver one e-mail (pgTAP and `@real`); no reminder after the start when the job resumes late, and none while the
+  switch is off.
+
+**Slice 6 — Dashboard** [B6]. Depends on slices 1–3 and P4.
+
+- Files: `features/app/routes.ts`, `nav.tsx`, `gate.tsx`, palette words; `app/[locale]/app/(shell)/bookings/**`;
+  `features/app/bookings/**` (client with demo and real implementations, agenda, detail, services and places sheets,
+  hours editor, TimeGrid, setup sheet); `features/bookings/import-rows.ts`; `lib/csv.ts` (merged `csvCell`);
+  `features/app/home-screen.tsx` (task and card, the interim order of §14); `features/pwa/manifest.ts`;
+  `app/api/bookings/owner/route.ts` (the mailing owner actions); `features/app/kinds.ts` (shop's question);
+  `add-search.ts`, `add-sheet.tsx`, the block sheet; the editor and Design previews through `withBookingOffer`; the two
+  `de.json` descriptions reworded; §1's word changes (the panes, `creator.portfolio.contactCalendar`, the Arabic feeds'
+  "عروض", the tanween codemod and its messages test, "Buchungsbutton" in both publishing "always" strings); the token
+  hatch utility in `packages/tokens`. No avatar menu (none exists) and no Settings row until the owner amends ADR 0061.
+- Tests: units for import, `csvCell`, the demo client, add-search (German and Arabic) and palette words, the messages
+  tests (no "اً", no booking string equal to a checkout string), the preview's derived action; e2e for the four panes
+  at every width of §25, setup at most 15 taps for each of three kinds (§14), the place details, the health finish,
+  the unpublished-page gate reason, owner move as a pushed view with Back at each level, cancel with the named toast,
+  accept and decline, manual add with warnings and the e-mail cap, holidays outside Germany, CSV;
+  `console-theme-app.spec.ts`; touch targets; budgets (`/app` ≤ +0.6 KB, `/app/bookings` ≤ 420 KB).
+- Acceptance: a new demo creator sets up bookings from the welcome flow and sees a bookable time on their page in at
+  most 15 taps for each scripted kind; the same in real mode against the local stack; NextStep's button above y = 400
+  at 390×844 with "Nächste Buchungen" shown.
+
+**Slice 7 — Calendars** [B7]. Depends on slices 1, 5 and P3.
+
+- Files: `supabase/migrations/<ts>_booking_calendars.sql` (`connections`, `booking_busy`, owner functions, the
+  calendars job) with its pgTAP and the cron list; `app/api/maintenance/booking-calendars/route.ts`;
+  `app/api/bookings/feed/[token]/route.ts`; `features/bookings/server/ical-import.ts` (fetch, parse, expand);
+  Optionen › Kalender; the `calendar_stale` template.
+- Tests: parser units (RRULE, EXDATE, RECURRENCE-ID, transparent, cancelled, all-day, Windows zones, own UIDs dropped,
+  an 8 MiB file); safe-fetch with `text/calendar; charset=UTF-8`; feed units (no manage link, no contact data); e2e:
+  a busy event blocks a time, the feed subscribes, rotation kills the old address, a stale calendar shows its note and
+  follows `busy_stale`; no "Verbinden" for Google or Microsoft anywhere.
+- Acceptance: slot p95 unchanged with three imported calendars; nothing fetched inside a slot request.
+
+**Slice 8 — Team console, legal and launch** [B8]. Depends on all slices and P6 for the flag.
+
+- Files: `supabase/migrations/<ts>_booking_team.sql` (permissions, admin functions with aal2, `admin_booking_find` on
+  `visitor_email`, the `profile.bookings` moderation target in `admin_moderate`'s special case) with its pgTAP;
+  `app/[locale]/admin/(shell)/bookings/**`, `features/admin/bookings/**`, `app/api/admin/bookings/route.ts`; the
+  stopping dialogs;
+  `features/legal/texts.ts` (`bookings` option, AGB), `app/[locale]/(legal)/avv/page.tsx`, the notice template; help
+  and pricing lines; the launch check `scripts/check-bookings-live.mjs` (read-only: migrations, heartbeats, Vault,
+  parity, markers); `docs/SUPABASE_SETUP.md` steps; the skill `linkyo-bookings`; this ADR's status.
+- Tests: pgTAP for permissions, masking and aal1 refusal; e2e for the console (lookup, masked reads, resend; reveal and
+  cancel refused without a second factor), reports on `profile.bookings` (a block named `bookings` is unaffected), the
+  suspend dialog's cancellation; the launch guard counting lawyer markers and refusing a demo build.
+- Acceptance: the launch check passes against the local stack; every go-live step of §26 has its read-only check; the
+  flag stays off on production until the owner has done them.
