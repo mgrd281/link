@@ -16,6 +16,7 @@ function addresses(page: Page): string[] {
     ...page.blocks.flatMap((block: Block): string[] => {
       switch (block.type) {
         case "link":
+        case "card":
           return [block.url];
         case "socials":
           return block.items.map((item) => item.url);
@@ -35,7 +36,13 @@ function pictures(page: Page): string[] {
   return [
     page.profile.avatar.src,
     ...(page.profile.hero ? [page.profile.hero.src] : []),
-    ...page.blocks.flatMap((block) => (block.type === "gallery" ? block.images.map((image) => image.src) : block.type === "about" && block.portrait ? [block.portrait.src] : [])),
+    ...page.blocks.flatMap((block) => {
+      if (block.type === "gallery") return block.images.map((image) => image.src);
+      if (block.type === "image") return [block.image.src];
+      if (block.type === "about" && block.portrait) return [block.portrait.src];
+      if (block.type === "card") return [block.image.src];
+      return [];
+    }),
   ];
 }
 
@@ -59,11 +66,14 @@ describe("Chili Massage's preview", () => {
     for (const page of Object.values(pages)) expect(page?.profile.verified).toBe(false);
   });
 
-  it("links only to his own listings: booking, Google Maps, phone, his two Instagram accounts", () => {
+  it("links only to his own listings, his studio's address and phone, and his two Instagram accounts", () => {
     const allowed = new Set([
       "https://yipi.life/p/vitaliiquandt",
       "https://maps.app.goo.gl/C9MPUHa6MuaKneYc9",
-      "tel:+49-176-41412161",
+      // Directions to the studio's address, the one his booking profile and Google listing give.
+      "https://www.google.com/maps/dir/?api=1&destination=Wexstra%C3%9Fe%2036%2C%2020355%20Hamburg",
+      "https://maps.apple.com/?daddr=Wexstra%C3%9Fe%2036%2C%2020355%20Hamburg",
+      "tel:+49%20176%2041412161",
       "https://www.instagram.com/chilimassage/",
       "https://www.instagram.com/chilimassage.de/",
     ]);
@@ -76,19 +86,26 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("shows only his own photos, served by Linkyo, and none of a client", () => {
+  it("shows only his own photos and the map we drew, served by Linkyo, and none in which a client can be recognised", () => {
     for (const page of Object.values(pages)) {
       const sources = page ? pictures(page) : [];
-      expect(sources).toHaveLength(5);
+      // Avatar and About: his portrait; the hero: his studio; and the map.
+      expect(sources).toHaveLength(4);
       for (const src of sources) expect(Object.hasOwn(previewMedia, src), src).toBe(true);
     }
     // The photos with his client wait for her consent (KUG § 22): none of them is shipped.
     expect(Object.keys(previewMedia).filter((key) => key.startsWith("sample:pv-chili-")).sort()).toEqual([
       "sample:pv-chili-calf",
-      "sample:pv-chili-foot",
+      "sample:pv-chili-map",
       "sample:pv-chili-portrait",
-      "sample:pv-chili-sea",
     ]);
+  });
+
+  it("credits OpenStreetMap under the map, in words a phone can read (ODbL)", () => {
+    for (const page of Object.values(pages)) {
+      const map = page?.blocks.find((block) => block.id === "map");
+      expect(map?.type === "card" && map.description).toMatch(/©\s.*OpenStreetMap.*ODbL.*openstreetmap\.org\/copyright/u);
+    }
   });
 
   it("states his booking profile's prices, the same in every language", () => {
@@ -132,7 +149,7 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("keeps a readable palette in his studio's green", () => {
+  it("keeps a readable palette in his studio's colours", () => {
     for (const locale of LOCALES) {
       const theme = resolveCreatorTheme(CHILI_THEME, { rtlScript: locale === "ar" });
       expect(auditPalette(theme.palette).filter((issue) => !issue.pass), locale).toEqual([]);
