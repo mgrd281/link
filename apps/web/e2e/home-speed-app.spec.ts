@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { installInteractionProbe, interactions, recordScripts, report, scriptsWithin } from "./perf";
+
 /**
  * The home page loads fast on phones (WP4.3b, E-03, ADR 0008): its HTML stays under its budget
  * (scripts/check-route-budgets.mjs), its first screen's largest picture paints with the first screen,
@@ -109,4 +111,43 @@ test("the playground's other panels and the looks' typefaces come when the playg
   await expect(playground.getByRole("radio", { includeHidden: true })).toHaveCount(5);
   await expect(playground.getByRole("textbox", { name: "Paste or type a link", includeHidden: true })).toHaveCount(1);
   await expect.poll(async () => (await fontsFetched(page)).filter((name) => CREATOR_FACES.test(name)).length, { timeout: 15_000 }).toBeGreaterThan(0);
+});
+
+/**
+ * Programme phase G.1: the JavaScript the home page fetches in its first 5 s, prefetches included, gzip, and the
+ * interaction probe (e2e/perf.ts) on the first screen's controls. Both values are reported in the test's annotations.
+ *
+ * The ratchets are the values measured on 2026-12-19 on the demo build at `db37c9a` plus 2 %: desktop 38 scripts,
+ * 568,304 B; mobile 36 scripts, 552,687 B (the same bytes in four runs each). The programme's baseline of 607 KB was
+ * read on production with its own build; phase H1 brings the page to 300 KB and lowers these numbers with it. Lower a
+ * number when a change makes the page lighter; never raise one without an ADR that says why.
+ */
+const HOME_JS_5S = { desktop: 579_700, mobile: 563_800 } as const;
+/** "Good" Interaction to Next Paint (web.dev): the probe measured 48–144 ms on 2026-12-19. */
+const INP_GOOD = 200;
+
+test("/de: the JavaScript of the first 5 s, prefetches included, stays within its ratchet", async ({ page }, info) => {
+  const records = recordScripts(page);
+  await page.goto("/de");
+  // The window is the measure itself: what a visitor's phone fetches while the first screen settles.
+  await page.waitForTimeout(5_000);
+  const within = scriptsWithin(records, 5_000);
+  report(info, "home-js-5s", `${String(within.count)} scripts, ${String(within.gzip)} B gzip`);
+  const ratchet = HOME_JS_5S[info.project.name === "mobile" ? "mobile" : "desktop"];
+  expect(within.gzip, `${String(within.count)} scripts`).toBeLessThanOrEqual(ratchet);
+});
+
+test("/de: the first screen answers a tap within 200 ms (interaction probe)", async ({ page }, info) => {
+  await installInteractionProbe(page);
+  await page.goto("/de");
+  await page.waitForLoadState("load");
+  // The deck's second page by a click, then two presses of Tab: what a visitor does first.
+  const tab = page.locator('[data-deck] [role="tab"]').nth(1);
+  await tab.click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const measured = await interactions(page);
+  report(info, "interactions", `${String(measured.count)}, worst ${measured.worst.toFixed(0)} ms`);
+  expect(measured.count).toBeGreaterThan(0);
+  expect(measured.worst).toBeLessThanOrEqual(INP_GOOD);
 });

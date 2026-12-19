@@ -8,3 +8,9 @@ export declare function gzipSize(buffer: Uint8Array): number;
 
 /** The framework's files as the browser asks for them (`/_next/static/chunks/…`). */
 export declare function frameworkFiles(appDir: string): Set<string>;
+
+/** First-load ratchets in bytes (gzip), by route (programme phase G.1). */
+export declare const FIRST_LOAD_RATCHETS: Readonly<Record<string, number>>;
+
+/** The chunks the given first-load files can load later through dynamic imports, followed to the end (absolute paths). */
+export declare function dynamicChunks(distDir: string, files: string[], textOf: (file: string) => string): string[];

@@ -6,6 +6,7 @@
  * dashboard or the home page heavier.
  *
  *   npx next build && node scripts/check-route-budgets.mjs [--json <file>]
+ *   NEXT_DIST_DIR=.next-production node scripts/check-route-budgets.mjs   # the production-shape build
  *
  * What is counted, the same way before and after a change:
  * - A route's chunks: the JavaScript its HTML loads, read from the build: the client entry files of the
@@ -18,14 +19,22 @@
  * - Page code: the route's chunks minus the framework.
  * - Sizes are gzip at zlib's default level, as `next start` serves them; 1 KB is 1,000 bytes.
  * Chunks a page loads later (a lazily loaded part, such as the picture viewer on its first press or
- * Laufbahn's index on a Laufbahn page) are not in its HTML and not counted here; the e2e check
+ * Laufbahn's index on a Laufbahn page) are not in its HTML and not in its first load; the e2e check
  * (e2e/portfolio-perf-app.spec.ts) measures what a creator page really loads.
+ * - Dynamic chunks (programme phase G.1): the chunks a route's first-load code can load later through its
+ *   dynamic imports (`import()`, `next/dynamic`), followed to the end. Turbopack writes each dynamic import as a
+ *   loader whose chunk list is spelled out (`Promise.all(["static/chunks/…js", …])`), so the list is read from the
+ *   chunks' text; chunks already in the first load are left out. Printed per route with their gzip size, not
+ *   budgeted: it is what a route may still fetch, the ceiling a later budget (H1) works down from.
  *
  * Budgets:
  * - creator pages (`/u/<name>`, `/u/<name>/<project>`, `/<locale>/p/<slug>`, `/<locale>/p/<slug>/<project>`, and the
  *   media kits `/u/<name>/media-kit` and `/<locale>/p/<slug>/media-kit`, ADR 0095): page code at most 35 KB;
  * - the dashboard (`/<locale>/app`): first load (framework and page code) at most 350 KB, and in a demo build
  *   (no `NEXT_PUBLIC_SUPABASE_URL`) no Supabase code in any `/app` chunk;
+ * - the heavy dashboard screens (`/<locale>/app/editor`, `/design`, `/settings`, `/media-kit`) and sign-up
+ *   (`/<locale>/signup`): first load at most their size on 2026-12-19 plus 2 % (a ratchet, programme phase G.1;
+ *   phase H1 brings them down to 420 KB and lowers these numbers with it);
  * - the home page (`/de`): its HTML at most 60 KB;
  * - every prerendered link preview card (`opengraph-image`): at most 300 KB.
  *
@@ -41,6 +50,8 @@ import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
 const KB = 1000;
+/** The build folder: `.next`, or the production-shape build's own (NEXT_DIST_DIR, see next.config.ts). */
+export const DIST = process.env.NEXT_DIST_DIR || ".next";
 
 /** The budgets, in bytes (gzip for code and HTML, the file itself for pictures). */
 export const BUDGETS = Object.freeze({
@@ -60,6 +71,18 @@ export const CREATOR_ROUTES = Object.freeze([
   "/[locale]/p/[slug]/media-kit",
 ]);
 export const APP_ROUTE = "/[locale]/app";
+/**
+ * First-load ratchets (programme phase G.1): each route's first load (framework and page code, gzip) as measured on
+ * 2026-12-19 on the demo build at `db37c9a`, plus 2 %, rounded up to 100 B. Lower a number when a change makes the
+ * route lighter; never raise one without an ADR that says why.
+ */
+export const FIRST_LOAD_RATCHETS = Object.freeze({
+  "/[locale]/app/editor": 526_200, // 515,862 B
+  "/[locale]/app/design": 497_200, // 487,392 B
+  "/[locale]/app/settings": 488_700, // 479,039 B
+  "/[locale]/app/media-kit": 499_600, // 489,706 B
+  "/[locale]/signup": 346_800, // 339,951 B
+});
 /** The prerendered home page whose HTML is budgeted. */
 export const HOME_HTML = "server/app/de.html";
 /** Strings only Supabase's browser libraries carry (their client headers and the auth client's name). */
@@ -113,7 +136,7 @@ function htmlEntryFiles(distDir, appPath) {
  * @param {string} appDir the app's folder (the one holding `.next`)
  */
 export function frameworkFiles(appDir) {
-  const distDir = join(appDir, ".next");
+  const distDir = join(appDir, DIST);
   /** @type {{ rootMainFiles: string[] }} */
   const manifest = JSON.parse(readFileSync(join(distDir, "build-manifest.json"), "utf8"));
   const files = new Set(manifest.rootMainFiles);
@@ -126,12 +149,39 @@ export function frameworkFiles(appDir) {
   return new Set([...files].map((name) => `/_next/${name}`));
 }
 
+/** A chunk named inside another chunk's code: the chunk lists of Turbopack's dynamic-import loaders. */
+const CHUNK_REFERENCE = /static\/chunks\/[\w.~-]+\.js/g;
+
 /**
- * The chunks of every route, split into framework and page code, with raw and gzip sizes.
+ * The chunks the given first-load files can load later through dynamic imports, followed to the end: every chunk a
+ * file names that is not in the first load, and every chunk those name in turn.
+ * @param {string} distDir the build folder (`.next`)
+ * @param {string[]} files the route's first-load files (absolute paths)
+ * @param {(file: string) => string} textOf a file's text (cached by the caller)
+ * @returns {string[]} absolute paths, in the order found
+ */
+export function dynamicChunks(distDir, files, textOf) {
+  const first = new Set(files);
+  const found = new Set();
+  const queue = [...files];
+  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+    for (const match of textOf(file).matchAll(CHUNK_REFERENCE)) {
+      const chunk = join(distDir, match[0]);
+      if (first.has(chunk) || found.has(chunk) || !existsSync(chunk)) continue;
+      found.add(chunk);
+      queue.push(chunk);
+    }
+  }
+  return [...found];
+}
+
+/**
+ * The chunks of every route, split into framework and page code, with raw and gzip sizes, and the dynamic chunks
+ * its first load can load later.
  * @param {string} appDir the app's folder (the one holding `.next`)
  */
 export function readRoutes(appDir) {
-  const distDir = join(appDir, ".next");
+  const distDir = join(appDir, DIST);
   const statsFile = join(distDir, "diagnostics", "route-bundle-stats.json");
   if (!existsSync(statsFile)) throw new Error(`${relative(process.cwd(), statsFile)} is missing: run \`next build\` (Turbopack) first.`);
   /** @type {{ route: string, firstLoadChunkPaths: string[] }[]} */
@@ -151,44 +201,48 @@ export function readRoutes(appDir) {
     // Next's own entries (its built-in not-found page, the router's client parts) load on every route: framework.
     for (const name of files.next) framework.add(join(distDir, name));
   }
-  /** @type {Map<string, { raw: number, gzip: number, supabase: boolean }>} */
+  /** @type {Map<string, { raw: number, gzip: number, supabase: boolean, text: string }>} */
   const sizes = new Map();
   const sizeOf = (file) => {
     let size = sizes.get(file);
     if (!size) {
       const buffer = readFileSync(file);
-      size = { raw: buffer.length, gzip: gzipSize(buffer), supabase: SUPABASE_SIGNATURE.test(buffer.toString("utf8")) };
+      const text = buffer.toString("utf8");
+      size = { raw: buffer.length, gzip: gzipSize(buffer), supabase: SUPABASE_SIGNATURE.test(text), text };
       sizes.set(file, size);
     }
     return size;
   };
+  const textOf = (file) => sizeOf(file).text;
   /** @type {Record<string, ReturnType<typeof summarize>>} */
   const routes = {};
   for (const { route, firstLoadChunkPaths } of stats) {
     // What the HTML loads (route-bundle-stats lists the global not-found page's files too); the stats'
     // own list where a route has no page manifest.
     const files = [...new Set(html.get(route) ?? firstLoadChunkPaths.map((file) => join(appDir, file)))];
-    routes[route] = summarize(files, framework, sizeOf, appDir);
+    routes[route] = summarize(files, framework, sizeOf, appDir, dynamicChunks(distDir, files, textOf));
   }
   return routes;
 }
 
-function summarize(files, framework, sizeOf, appDir) {
+function summarize(files, framework, sizeOf, appDir, dynamic) {
   const part = (list) => list.reduce((sum, file) => ({ raw: sum.raw + sizeOf(file).raw, gzip: sum.gzip + sizeOf(file).gzip }), { raw: 0, gzip: 0 });
   const own = files.filter((file) => !framework.has(file));
+  const entry = (file) => ({ file: relative(appDir, file), raw: sizeOf(file).raw, gzip: sizeOf(file).gzip, supabase: sizeOf(file).supabase });
   return {
     chunks: files.length,
     total: part(files),
     framework: part(files.filter((file) => framework.has(file))),
     page: part(own),
     supabaseChunks: files.filter((file) => sizeOf(file).supabase).map((file) => relative(appDir, file)),
-    pageChunks: own.map((file) => ({ file: relative(appDir, file), ...sizeOf(file) })),
+    pageChunks: own.map(entry),
+    dynamic: { chunks: dynamic.length, ...part(dynamic), list: dynamic.map(entry) },
   };
 }
 
 /** Every prerendered link preview card in the build, with its size and type. */
 export function readCards(appDir) {
-  const root = join(appDir, ".next", "server", "app");
+  const root = join(appDir, DIST, "server", "app");
   /** @type {{ path: string, bytes: number, type: string }[]} */
   const cards = [];
   const walk = (dir) => {
@@ -208,7 +262,7 @@ export function readCards(appDir) {
 
 /** The home page's HTML as prerendered (`/de`), raw and gzip. */
 export function readHome(appDir) {
-  const file = join(appDir, ".next", HOME_HTML);
+  const file = join(appDir, DIST, HOME_HTML);
   if (!existsSync(file)) return null;
   const buffer = readFileSync(file);
   return { raw: buffer.length, gzip: gzipSize(buffer) };
@@ -221,7 +275,7 @@ export function readHome(appDir) {
  */
 export function readTraces(appDir) {
   return DOCUMENT_ROUTES.map((route) => {
-    const file = join(appDir, ".next", "server", "app", `${route}.js.nft.json`);
+    const file = join(appDir, DIST, "server", "app", `${route}.js.nft.json`);
     if (!existsSync(file)) return { route, missing: ["the route's trace"] };
     /** @type {{ files: string[] }} */
     const trace = JSON.parse(readFileSync(file, "utf8"));
@@ -255,6 +309,14 @@ export function checkBudgets(appDir, { demo }) {
       ? { name: `first load ${APP_ROUTE}`, value: app.total.gzip, budget: BUDGETS.appFirstLoad, ok: app.total.gzip <= BUDGETS.appFirstLoad }
       : { name: `first load ${APP_ROUTE}`, value: Number.NaN, budget: BUDGETS.appFirstLoad, ok: false, detail: "route missing from the build" },
   );
+  for (const [route, budget] of Object.entries(FIRST_LOAD_RATCHETS)) {
+    const stats = routes[route];
+    results.push(
+      stats
+        ? { name: `first load ${route} (ratchet)`, value: stats.total.gzip, budget, ok: stats.total.gzip <= budget }
+        : { name: `first load ${route} (ratchet)`, value: Number.NaN, budget, ok: false, detail: "route missing from the build" },
+    );
+  }
   if (demo) {
     const appRoutes = Object.entries(routes).filter(([route]) => route === APP_ROUTE || route.startsWith(`${APP_ROUTE}/`));
     const shipping = appRoutes.filter(([, stats]) => stats.supabaseChunks.length > 0).map(([route]) => route);
@@ -298,6 +360,12 @@ function main() {
   for (const result of report.results) {
     const counted = result.name.startsWith("demo build") || result.count ? String(result.value) : `${kb(result.value)} of ${kb(result.budget)}`;
     console.log(`  ${result.ok ? "ok  " : "FAIL"}  ${result.name}: ${counted}${result.detail ? ` (${result.detail})` : ""}`);
+  }
+  console.log("\nFirst load and dynamic chunks per route (gzip; dynamic: what the first load can still fetch through import()):");
+  const rows = Object.entries(report.routes).sort(([a], [b]) => a.localeCompare(b));
+  const width = Math.max(...rows.map(([route]) => route.length));
+  for (const [route, stats] of rows) {
+    console.log(`  ${route.padEnd(width)}  first load ${String(stats.chunks).padStart(3)} chunks ${kb(stats.total.gzip).padStart(9)}  dynamic ${String(stats.dynamic.chunks).padStart(3)} chunks ${kb(stats.dynamic.gzip).padStart(9)}`);
   }
   const failed = report.results.filter((result) => !result.ok);
   if (failed.length) {
