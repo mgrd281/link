@@ -309,6 +309,45 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
     await baseExpect(page.locator("#manual-publishing")).toHaveAttribute("aria-checked", "true");
   });
 
+  base("details that come after the page was made are in the release once the done step's button is pressed (D1.10)", async ({ page }) => {
+    base.setTimeout(90_000);
+    // The platform answers after ENRICH_WAIT_MS (5 s): the switch-on when the page was made takes the page without
+    // the video's real title; the done step's button must publish it, so visitors get the page the flow finished.
+    const title = "Late Title From The Platform";
+    await page.route("**/api/link-metadata**", async (route) => {
+      await new Promise((done) => setTimeout(done, 7_000));
+      await route.fulfill({ json: { title } });
+    });
+    const name = `pub-${unique()}`;
+    await page.goto(`/en/signup?name=${name}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator("#signup-email").fill(`${name}@example.com`);
+    await page.locator("form button[type=submit]").click();
+    await enterDemoCode(page);
+    await page.waitForURL("**/en/app/welcome");
+    await page.getByText("Music", { exact: true }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel("Your artist name").fill("Mila Aurel");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel(en.app.welcome.kinds.music.links).fill("https://www.youtube.com/watch?v=aqz-KE-bpKQ");
+    await page.getByRole("button", { name: "Create my page" }).click();
+    await baseExpect(page.getByRole("heading", { name: "Your page is ready, Mila Aurel" })).toBeVisible();
+
+    const titles = (blocks: Block[] | undefined) => (blocks ?? []).map((block) => block.title);
+    // On by itself after at most 5 s, without the title; the title reaches the working copy a little later.
+    await baseExpect.poll(async () => Boolean((await stored(page))?.release?.publishedAt), { timeout: 15_000 }).toBe(true);
+    await baseExpect.poll(async () => titles((await stored(page))?.page.blocks), { timeout: 15_000 }).toContain(title);
+    baseExpect(titles((await stored(page))?.release?.page.blocks)).not.toContain(title);
+
+    await page.getByRole("button", { name: en.app.welcome.toDashboard, exact: true }).click();
+    await page.waitForURL("**/en/app");
+    await baseExpect.poll(async () => titles((await stored(page))?.release?.page.blocks), { timeout: 15_000 }).toContain(title);
+    // Nothing is left to publish: Home shows no panel for changes the owner never made.
+    await baseExpect(heading(page)).toBeVisible();
+    await baseExpect(page.getByRole("heading", { name: en.app.publishing.panel.title })).toHaveCount(0);
+  });
+
   base("an edit: the button, the status and Home's panel; View my page with Live; publish by keyboard; no request leaves the origin", async ({ page, isMobile, baseURL }) => {
     base.setTimeout(120_000);
     const foreign = foreignRequests(page, new URL(baseURL ?? "http://localhost").origin);

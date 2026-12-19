@@ -57,6 +57,12 @@ export interface Publishing {
   discard: () => void;
   /** New accounts at the end of the welcome flow (D1): waits for pending link details, then switches on silently. */
   startByDefault: () => void;
+  /**
+   * The welcome flow's last step (its done step's buttons): when `startByDefault()` switched the mode on while the page
+   * was made, the link details that came in after that (the done step cannot edit the page) are published once,
+   * silently, so visitors get the page the flow finished. Does nothing for any other account.
+   */
+  finishDefault: () => void;
   /** The page and theme visitors see now (`shownPage`), for the Live view. Null while off. */
   live: { page: Page; theme: CreatorThemeConfig } | null;
   /** For actions.ts (publish, discard, switch). */
@@ -183,9 +189,24 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   }
   const ops = useMemo<PublishingOps>(() => ({ begin, end, now: () => now.current, closeSheet: () => setSheet(false) }), [begin, end]);
 
+  // The welcome flow's default (ADR 0098, D1), in two steps. `startByDefault()` when the page is made (and again from
+  // the done step's buttons, a no-op then): the release is taken once the link details are in, at most ENRICH_WAIT_MS
+  // after they were asked for. `finishDefault()` from the done step's buttons: details that came later are published
+  // then, once. Only for a switch-on this provider made ("on"), never for an account that had the mode before.
+  const byDefault = useRef<"no" | "starting" | "on">("no");
+  const finishAsked = useRef(false);
+  const publishLateDetails = useCallback(async () => {
+    await whenEnriched();
+    flush();
+    const latest = accountStore.getSnapshot();
+    if (latest.status !== "signedIn" || !latest.site.release || !hasUnpublished(latest.site)) return;
+    await accountStore.publish().catch(failed);
+  }, [flush, whenEnriched]);
+
   const startByDefault = useCallback(() => {
     // Busy from the start: Home, which the flow opens next, must not offer the switch that is about to be on.
     if (!MANUAL_FOR_NEW_ACCOUNTS || !now.current.available || now.current.manual || !begin()) return;
+    byDefault.current = "starting";
     void (async () => {
       // The details the welcome flow is still fetching first (at most ENRICH_WAIT_MS), then the editor's waiting
       // change, so visitors keep the page as it was finished. No toast; a failure leaves the account off, and the
@@ -193,12 +214,26 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
       try {
         await whenEnriched();
         flush();
-        await accountStore.setManualPublishing(true).catch(failed);
+        const result = await accountStore.setManualPublishing(true).catch(failed);
+        byDefault.current = result.ok ? "on" : "no";
+        // The done step was left while this ran: its late details too, before anyone else may publish.
+        if (result.ok && finishAsked.current) await publishLateDetails();
       } finally {
+        finishAsked.current = false;
         end();
       }
     })();
-  }, [begin, end, flush, whenEnriched]);
+  }, [begin, end, flush, publishLateDetails, whenEnriched]);
+
+  const finishDefault = useCallback(() => {
+    if (byDefault.current === "starting") {
+      finishAsked.current = true;
+      return;
+    }
+    if (byDefault.current !== "on" || !begin()) return;
+    byDefault.current = "no";
+    void publishLateDetails().finally(end);
+  }, [begin, end, publishLateDetails]);
 
   const openSheet = useCallback(() => {
     if (now.current.manual) setSheet(true);
@@ -209,8 +244,8 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Publishing>(
-    () => ({ available, manual, unpublished, publishedAt, busy, openSheet, discard, startByDefault, live, ops }),
-    [available, manual, unpublished, publishedAt, busy, openSheet, discard, startByDefault, live, ops],
+    () => ({ available, manual, unpublished, publishedAt, busy, openSheet, discard, startByDefault, finishDefault, live, ops }),
+    [available, manual, unpublished, publishedAt, busy, openSheet, discard, startByDefault, finishDefault, live, ops],
   );
   const question = useMemo<DiscardQuestion>(() => ({ asking: asking && manual, setAsking }), [asking, manual]);
 

@@ -256,8 +256,10 @@ export function WelcomeScreen() {
     router.replace(to);
     // New accounts start with manual publishing on (ADR 0098, D1): once the link details still on their way are in,
     // visitors keep the page as the flow built it. Silent; it runs on in the provider, which outlives this screen.
-    // Last, so it starts after every other save of the welcome flow.
+    // Last, so it starts after every other save of the welcome flow. When the made step already switched it on,
+    // finishDefault() publishes the link details that came in since (they would wait as "unpublished changes").
     publishing?.startByDefault();
+    publishing?.finishDefault();
   };
 
   /** Picking a kind applies its template right away (the phone shows it) and remembers the choice. */
@@ -373,8 +375,8 @@ export function WelcomeScreen() {
       // welcome again, which would put a second work header and more projects on the page.
       accountStore.updateSite((site) => (site.onboarded ? site : { ...site, onboarded: true }));
       // The default of every new account (ADR 0098) starts here too, not only on finish(): an owner who leaves the
-      // done step by any other way (a link, the address bar) still has manual publishing on. finish() calls it again;
-      // the second call does nothing (it is on, or already starting).
+      // done step by any other way (a link, the address bar) still has manual publishing on. finish() calls it again
+      // (a no-op then: it is on, or already starting) and then finishDefault(), which publishes details that came late.
       publishing?.startByDefault();
     }
     const following = steps[index + 1];
