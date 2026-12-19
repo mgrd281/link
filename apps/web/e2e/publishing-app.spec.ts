@@ -281,6 +281,34 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
     await baseExpect.poll(async () => Boolean((await stored(page))?.release)).toBe(true);
   });
 
+  base("the whole welcome flow, then away from its done step by the address bar: manual publishing is on (D1.10)", async ({ page }) => {
+    // Through every step to "Your page is ready", then straight to /en/app (not the step's own buttons): the default
+    // of a new account (ADR 0098) starts when the page is made, not only when the flow is finished by its buttons.
+    const name = `pub-${unique()}`;
+    const words = en.app;
+    await page.goto(`/en/signup?name=${name}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator("#signup-email").fill(`${name}@example.com`);
+    await page.locator("form button[type=submit]").click();
+    await enterDemoCode(page);
+    await page.waitForURL("**/en/app/welcome");
+    await page.getByText("Music", { exact: true }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabel("Your artist name").fill("Mila Aurel");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Create my page" }).click();
+    await baseExpect(page.getByRole("heading", { name: "Your page is ready, Mila Aurel" })).toBeVisible();
+    // It runs on in the background (it waits for the links' details first): on once the copy for visitors is kept.
+    await baseExpect.poll(async () => Boolean((await stored(page))?.release?.publishedAt), { timeout: 15_000 }).toBe(true);
+
+    await page.goto("/en/app");
+    await baseExpect(heading(page)).toBeVisible();
+    await baseExpect(page.getByRole("heading", { name: words.publishing.intro.title })).toHaveCount(0);
+    await page.goto("/en/app/settings/visibility");
+    await baseExpect(page.locator("#manual-publishing")).toHaveAttribute("aria-checked", "true");
+  });
+
   base("an edit: the button, the status and Home's panel; View my page with Live; publish by keyboard; no request leaves the origin", async ({ page, isMobile, baseURL }) => {
     base.setTimeout(120_000);
     const foreign = foreignRequests(page, new URL(baseURL ?? "http://localhost").origin);

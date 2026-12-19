@@ -336,3 +336,8 @@ its price from it. The build plan decided otherwise, and bookings' rule wins (AD
   hydration) that passed in the next run.
 - `lib/flags.test.ts`: the flag is in `.env.example` and in CI's build with real accounts.
   `features/app-mode/adr-contract.test.ts` passes with ADR 0088's new note.
+
+**Update, 19 Dec 2026 (programme D1.10).** The welcome flow starts the default (`publishing.startByDefault()`) as soon
+as it makes the page, as well as on its last buttons, so an owner who leaves the done step another way (a link, the
+address bar) still has manual publishing on and Home shows no intro card. `e2e/publishing-app.spec.ts`: the whole
+flow, then `/en/app` straight from the done step (desktop and mobile).

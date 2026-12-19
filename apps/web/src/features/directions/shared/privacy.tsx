@@ -245,12 +245,21 @@ const OwnerPreviewContext = createContext(false);
  * opens it, so they can see it and make their own choice; visitors keep seeing it as before.
  * `bar`: the owner's floating bar sits at the bottom ("View my page"), so the page ends with room for
  * it: its last line (the footer with that link) can be scrolled clear of the bar, even on a short page.
+ * `background`: the page's own background, which that room takes, so a dark page does not end in a band of the
+ * dashboard's colour under the bar (programme D1.11).
  */
-export function OwnerPreview({ children, bar = false }: { children: ReactNode; bar?: boolean }) {
+export function OwnerPreview({ children, bar = false, background }: { children: ReactNode; bar?: boolean; background?: string | undefined }) {
   return (
     <OwnerPreviewContext value>
       {children}
-      {bar ? <div aria-hidden className="h-[calc(var(--spacing-control-md)+var(--spacing-2)+max(var(--spacing-4),env(safe-area-inset-bottom)))]" /> : null}
+      {bar ? (
+        <div
+          aria-hidden
+          data-owner-bar-room
+          className="h-[calc(var(--spacing-control-md)+var(--spacing-2)+max(var(--spacing-4),env(safe-area-inset-bottom)))]"
+          style={background ? { backgroundColor: background } : undefined}
+        />
+      ) : null}
     </OwnerPreviewContext>
   );
 }

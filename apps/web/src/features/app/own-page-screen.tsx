@@ -159,7 +159,7 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
           <PreviewStrip view={view} onViewChange={show} />
         </div>
       ) : null}
-      <OwnerPreview bar={!app}>
+      <OwnerPreview bar={!app} background={theme.palette.bg}>
         {/* The page's share button shares its public address, not this screen's (share-island.tsx). */}
         <div data-share-url={pageUrl(account.username)} className="contents">
           <PosterRenderer page={page} theme={theme} openProject={opened ? { id: opened, onBack: () => setOpened(null) } : undefined} onOpenProject={setOpened} />

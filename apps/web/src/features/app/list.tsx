@@ -56,7 +56,7 @@ export function ListGroup({ title, titleId, headingLevel = 2, trailing, footer, 
   const headingId = titleId ?? autoId;
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
-    <section aria-labelledby={title ? headingId : undefined} className={cn("grid gap-2", className)}>
+    <section aria-labelledby={title ? headingId : undefined} className={cn("grid grid-cols-1 gap-2", className)}>
       {title || trailing ? (
         <div className="flex items-baseline justify-between gap-3 px-4">
           {title ? (
@@ -253,14 +253,16 @@ export function FieldGroup({
   const autoId = useId();
   const headingId = titleId ?? autoId;
   return (
-    <section id={id} aria-labelledby={title ? headingId : undefined} className="grid gap-2">
+    // One column (`grid-cols-1`): the implicit column would grow to a field's own width and push a 320 px screen
+    // sideways (WCAG 1.4.10, programme D1.8).
+    <section id={id} aria-labelledby={title ? headingId : undefined} className="grid grid-cols-1 gap-2">
       {title ? (
         // With a known id the heading is a jump target of the section panel, so it can take focus (as ListGroup's).
         <h2 id={headingId} tabIndex={titleId ? -1 : undefined} className="px-4 text-small font-semibold text-fg-secondary outline-none">
           {title}
         </h2>
       ) : null}
-      <div className="grid gap-5 rounded-lg bg-group p-4 lg:border lg:border-line lg:p-6">
+      <div className="grid grid-cols-1 gap-5 rounded-lg bg-group p-4 lg:border lg:border-line lg:p-6">
         {description ? <p className="text-small font-regular text-fg-secondary">{description}</p> : null}
         {children}
       </div>

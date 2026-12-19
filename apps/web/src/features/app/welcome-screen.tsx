@@ -372,6 +372,10 @@ export function WelcomeScreen() {
       // The page exists now: an owner who closes the tab on the done step is not sent through the
       // welcome again, which would put a second work header and more projects on the page.
       accountStore.updateSite((site) => (site.onboarded ? site : { ...site, onboarded: true }));
+      // The default of every new account (ADR 0098) starts here too, not only on finish(): an owner who leaves the
+      // done step by any other way (a link, the address bar) still has manual publishing on. finish() calls it again;
+      // the second call does nothing (it is on, or already starting).
+      publishing?.startByDefault();
     }
     const following = steps[index + 1];
     if (following) {

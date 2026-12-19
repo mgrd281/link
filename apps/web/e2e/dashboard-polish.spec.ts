@@ -726,11 +726,8 @@ const APP_ROUTES = [
   "/preview",
   "/preview/media-kit",
 ] as const;
-const REFLOW_KNOWN: Readonly<Record<"de" | "ar", readonly string[]>> = {
-  // features/app/list.tsx and form.tsx (grids without `grid-cols-1`, inputs without `min-w-0`): D1.8.
-  de: ["/settings/visibility"],
-  ar: ["/settings/visibility"],
-};
+// Emptied by D1.8 (list.tsx's groups in one column, form.tsx's fields `w-full min-w-0`): every address fits.
+const REFLOW_KNOWN: Readonly<Record<"de" | "ar", readonly string[]>> = { de: [], ar: [] };
 
 for (const locale of ["de", "ar"] as const) {
   test(`G.3: every /app address at 320 px in ${locale} fits the window`, async ({ page }) => {

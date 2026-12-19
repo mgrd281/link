@@ -135,7 +135,7 @@ export function TextArea({
         spellCheck={mono ? false : undefined}
         className={cn(
           // Outlined like the text fields above it (see TextInput); it grows with its text instead of a resize handle.
-          "resize-none rounded-md border px-4 py-3 text-start text-body text-fg outline-none transition-[border-color,background-color] duration-micro ease-standard lg:pointer-fine:px-3 lg:pointer-fine:py-2",
+          "w-full min-w-0 resize-none rounded-md border px-4 py-3 text-start text-body text-fg outline-none transition-[border-color,background-color] duration-micro ease-standard lg:pointer-fine:px-3 lg:pointer-fine:py-2",
           mono && "font-mono text-small",
           "focus-visible:focus-field placeholder:text-fg-tertiary",
           error
@@ -193,7 +193,7 @@ export function SelectField<T extends string>({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? messageId : undefined}
           className={cn(
-            "h-control-lg min-w-0 appearance-none rounded-md border ps-4 pe-10 text-body text-fg outline-none transition-[border-color,background-color] duration-micro ease-standard focus-visible:focus-field lg:pointer-fine:h-control-md lg:pointer-fine:ps-3",
+            "h-control-lg w-full min-w-0 appearance-none rounded-md border ps-4 pe-10 text-body text-fg outline-none transition-[border-color,background-color] duration-micro ease-standard focus-visible:focus-field lg:pointer-fine:h-control-md lg:pointer-fine:ps-3",
             error
               ? "border-danger-strong bg-danger-subtle focus-visible:border-danger-strong [--color-focus:var(--color-danger-strong)]"
               : "border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus",
