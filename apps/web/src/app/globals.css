@@ -1461,7 +1461,9 @@
     --drift-to: 36%;
   }
 
-  &:focus-within {
+  /* Keyboard focus only (ADR 0036's walls hold for `:focus-visible` too): a mouse press focuses a link on mousedown,
+     and a row that jumped back then would move the card from under the pointer before the click. */
+  &:has(:focus-visible) {
     animation: none;
   }
 

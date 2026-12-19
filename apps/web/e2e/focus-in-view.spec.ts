@@ -73,3 +73,71 @@ for (const locale of ["de", "ar"] as const) {
     });
   }
 }
+
+/** Scrolls the example strip to the middle of the window and waits two frames for its scroll timeline. */
+async function stripInMiddle(page: Page) {
+  await page.evaluate(() => {
+    const strip = document.querySelector("#templates ul");
+    if (!strip) throw new Error("no example strip");
+    const box = strip.getBoundingClientRect();
+    window.scrollBy({ top: box.top + box.height / 2 - window.innerHeight / 2, behavior: "instant" });
+  });
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+}
+
+/** How many of the strip's cards meet the scroller's box (its overflow is hidden from md). */
+const cardsInScroller = (page: Page) =>
+  page.evaluate(() => {
+    const scroller = document.querySelector("[data-drift-scroller]");
+    if (!scroller) throw new Error("no strip scroller");
+    const clip = scroller.getBoundingClientRect();
+    return [...scroller.querySelectorAll("a")].filter((card) => {
+      const box = card.getBoundingClientRect();
+      return Math.min(box.right, clip.right) - Math.max(box.left, clip.left) >= 1;
+    }).length;
+  });
+
+for (const locale of ["de", "ar"] as const) {
+  test(`D1.7: once keyboard focus has left the strip on /${locale}, its cards are back in view`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${locale}`);
+    await page.waitForLoadState("networkidle");
+    // Keyboard first (so the focus that follows is keyboard focus), then the strip's last card, then out of it.
+    await page.keyboard.press("Tab");
+    await page.locator("#templates ul a").last().focus();
+    await expect(page.locator("#templates ul a").last()).toBeFocused();
+    expect(await page.evaluate(() => Math.abs(document.querySelector("[data-drift-scroller]")?.scrollLeft ?? 0))).toBeGreaterThan(0);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#templates ul a:focus")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.querySelector("[data-drift-scroller]")?.scrollLeft ?? -1)).toBe(0);
+    await stripInMiddle(page);
+    expect(await cardsInScroller(page)).toBeGreaterThan(0);
+  });
+}
+
+test("D1.7: a mouse click on a card of the sliding strip opens that card (1440 px, motion on)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/de");
+  await page.waitForLoadState("networkidle");
+  await stripInMiddle(page);
+  // The strip has slid (a translate from its scroll timeline), so a jump back to 0 would move the card away.
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector("#templates ul") ?? document.body).translate)).not.toBe("none");
+  const target = await page.evaluate(() => {
+    const scroller = document.querySelector("[data-drift-scroller]")?.getBoundingClientRect();
+    if (!scroller) throw new Error("no strip scroller");
+    const x = scroller.left + scroller.width / 2;
+    const y = scroller.top + scroller.height / 2;
+    const card = document.elementFromPoint(x, y)?.closest("a");
+    return card ? { x, y, href: new URL(card.href).pathname } : null;
+  });
+  expect(target).not.toBeNull();
+  if (!target) return;
+  await page.mouse.move(target.x, target.y);
+  await page.mouse.down();
+  // Two frames between press and release, as a hand gives: the row must not move in between.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  await page.mouse.up();
+  await page.waitForURL(`**${target.href}`, { timeout: 10_000 });
+});
