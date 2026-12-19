@@ -127,7 +127,11 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 - **The screen matrix.** `e2e/matrix.ts` is the one helper for SA-2 to SA-4: widths 320 to 1920, de/en/ar, light and
   dark, motion both ways, forced colours and the 360 × 640 "keyboard open" cell; captures go to
   `test-results/matrix/<phase>/`. `e2e/a11y.spec.ts` runs through it: the reduced-motion pass and the motion pass,
-  which scrolls each section into the lower third and runs axe once the animations have settled.
+  which scrolls each section into the lower third and runs axe once the animations have settled (`settle()` waits for
+  what ends within 5 s and finishes what cannot, such as the hero deck's 9 s pages, with `animation.finish()`, so axe
+  always meets the same state; what it finished is a "brought to rest" annotation, and one that was fading text fails
+  the test). It also covers the Aura and Signal example pages and `/app`, `/app/editor`, `/app/settings` (de, ar), and
+  with reduced motion asserts that no time-based animation runs once a page has loaded (`runningAnimations()`).
 - **KNOWN lists** name today's failures and the phase that empties them: the logo line in `header-alignment.spec.ts`
   (D3) and the client-closure import guard `features/directions/poster/client-imports.test.ts` (L). D1 emptied the
   motion pass of `a11y.spec.ts` and the 320 px reflow test in `dashboard-polish.spec.ts`. A KNOWN entry that starts
@@ -135,13 +139,17 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   what axe finds as an annotation), so the lists only shrink.
 - **Readable at rest (phase D1).** `src/app/motion-at-rest.test.ts` reads `globals.css` and the creator renderers: no
   `infinite` and no endless utility (`animate-pulse`, `-spin`, `-ping`, `-bounce`) on creator pages; the templates'
-  loops end (aurora and grid once, halo twice, caret 4 blinks and live dot 3 pulses within 5 s); nothing the scroll
+  time-based motion is over within 5 s (duration × iterations + delay: settle, aurora, halo, grid, caret, live dot); nothing the scroll
   drives into view fades (only a hero's `exit`), no keyframes animate a `filter`, and the hero's entrance is over
   within 400 ms. `e2e/field-contrast-app.spec.ts` measures every field frame (TextField outline and filled, Select,
   the claim form) at 3:1 or more in light and dark; `e2e/focus-in-view.spec.ts` tabs through `/de` and `/ar` at 1024
   and 1440 px with motion on and fails on a focused element outside the window or cut by a scroller.
 - **Production shape (SA-7).** A build made the way production is made today (no `NEXT_PUBLIC_*` flag, no Supabase
-  variable, `VERCEL_ENV=production`) goes into its own folder, `.next-production`, so the e2e build in `.next` stays:
+  variable, `VERCEL=1` and `VERCEL_ENV=production`, so the code's production guards hold; dummy values for
+  production's secrets, `PRODUCTION_SECRETS`) goes into its own folder, `.next-production`, so the e2e build in `.next`
+  stays. `scripts/serve-production-shape.mjs` serves it with the same environment (Playwright merges the shell's
+  variables into a web server's; the script takes the test switches out again). Both refuse to run while apps/web holds
+  a `.env*` file (Next would refill dropped variables from it):
 
   ```bash
   cd apps/web && unset ANTHROPIC_BASE_URL PW_REUSE_SERVER
@@ -151,11 +159,13 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   NEXT_DIST_DIR=.next-production node scripts/check-route-budgets.mjs   # the same budgets on it, if wanted
   ```
 
-  The project exists only with `E2E_PRODUCTION_SHAPE=1`, which also serves `.next-production` with
-  `VERCEL_ENV=production`; the desktop project leaves the spec out. To see it catch a flag, force one on:
-  `FORCE="NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=x,NEXT_PUBLIC_PAYMENTS=test" node scripts/build-production-shape.mjs`
-  and the run fails. Every phase that ships something behind a flag adds its rows to the spec's tables. Clean up
-  with `rm -rf apps/web/.next-production`.
+  The project exists only with `E2E_PRODUCTION_SHAPE=1`, which also serves `.next-production` through the script;
+  the desktop project leaves the spec out. Every row must be able to fail: `node scripts/check-production-shape-forced.mjs`
+  (CI job "Production shape catches a forced flag") builds with payments (test), manual publishing and Supabase
+  variables forced on and fails unless every row but the build check fails (19 Dec 2026: 50 of 51). The words column
+  takes its words from the messages, per locale (what the pages render only with payments on). Every phase that
+  ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. The forced run
+  overwrites `.next-production`; clean up with `rm -rf apps/web/.next-production`.
 - **Lighthouse.** `lighthouserc.json` (mobile) also measures `/de/p/taylor-swift` (a concept page: errors on
   accessibility and best practices at 1.0 and on performance at 0.75, its value on 2026-12-19: 0.76, 0.91 and 0.85 in
   three local runs; raise it as the page gets faster) and `/de/p/jonas-brandt` (Laufbahn, a warning until phase L:

@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
 
 /**
  * The screen matrix of the 2027 programme (docs/PROGRAMME.md, phase G.8): one helper for its standard acceptance
@@ -127,27 +127,72 @@ export async function axe(page: Page, include?: string): Promise<string[]> {
   return results.violations.map((v) => `${v.id} (${v.impact ?? "?"}): ${String(v.nodes.length)}× — ${v.nodes[0]?.target.join(" ") ?? ""}`);
 }
 
+/** What `settle()` did: whether the page came to rest by itself, and what it had to bring to rest. */
+export interface Settled {
+  /** Every time-based animation finished by itself (or was a loop, paused, idle or tied to the scroll). */
+  settled: boolean;
+  /** The animations `settle()` finished itself (`name on target`): too long to wait for, or still running at the timeout. */
+  finished: string[];
+  /** Of those, the ones that were changing the opacity of an element with text: words a reader met half faded. */
+  fading: string[];
+}
+
 /**
- * Waits until the page's animations are at rest: every one finished, paused or idle, an endless loop (its look at any
- * moment is what a reader meets), or scroll-driven (it moves only with the scroll, which has stopped). Two frames first,
- * so a scroll that just happened has reached the scroll timelines. Never a fixed wait; gives up after `timeout` and lets
- * the caller check the page as it is then (a reveal that never ends is a finding, not a reason to hang).
+ * Brings the page's animations to rest, deterministically: two frames first (so a scroll that just happened has
+ * reached the scroll timelines), then it waits for every running time-based animation to end by itself (an endless
+ * loop, a paused or idle one and a scroll-driven one count as at rest). One that cannot end within `timeout` (the hero
+ * deck's 9 s pages, a long wall) is finished at once with `animation.finish()`, and so is anything still running at
+ * the timeout, so axe always meets the same state, never wherever a long clock happened to be. Finishing can start the
+ * next one (the deck turns its page on `animationend`): those are finished too, up to 50 times. Never a fixed wait.
+ * Every animation it finished is reported, and those that were fading an element with text are reported apart: the
+ * caller fails on them.
  */
-export async function settle(page: Page, timeout = 5_000): Promise<boolean> {
-  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-  return page
-    .waitForFunction(
-      () =>
-        document.getAnimations().every((animation) => {
-          if (animation.playState !== "running") return true;
-          if (animation.effect?.getComputedTiming().iterations === Infinity) return true;
-          return !(animation.timeline instanceof DocumentTimeline);
-        }),
-      null,
-      { timeout, polling: "raf" },
-    )
-    .then(() => true)
-    .catch(() => false);
+export async function settle(page: Page, timeout = 5_000): Promise<Settled> {
+  return page.evaluate(async (limit) => {
+    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+    await frame();
+    await frame();
+    const finished: string[] = [];
+    const fading: string[] = [];
+    const describe = (animation: Animation) => {
+      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+      const name = animation instanceof CSSAnimation ? animation.animationName : animation instanceof CSSTransition ? `transition ${animation.transitionProperty}` : animation.id || "animation";
+      const where = target ? `${target.tagName.toLowerCase()}${target.id ? `#${target.id}` : ""}${typeof target.className === "string" && target.className ? `.${target.className.trim().split(/\s+/).slice(0, 3).join(".")}` : ""}` : "?";
+      return { label: `${name} on ${where}`, target };
+    };
+    const running = () =>
+      document.getAnimations().filter((animation) => {
+        if (animation.playState !== "running") return false;
+        if (!(animation.timeline instanceof DocumentTimeline)) return false;
+        return animation.effect?.getComputedTiming().iterations !== Infinity;
+      });
+    const bringToRest = (animation: Animation) => {
+      const { label, target } = describe(animation);
+      finished.push(label);
+      const opacity = animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some((keyframe) => "opacity" in keyframe);
+      if (opacity && target instanceof HTMLElement && target.innerText.trim() !== "") fading.push(label);
+      animation.finish();
+    };
+    const deadline = performance.now() + limit;
+    let rounds = 0;
+    for (;;) {
+      const now = running();
+      if (now.length === 0) return { settled: true, finished, fading };
+      const late = performance.now() >= deadline;
+      const long = now.filter((animation) => {
+        const timing = animation.effect?.getComputedTiming();
+        const end = Number(timing?.endTime ?? 0);
+        const at = Number(timing?.localTime ?? 0);
+        return late || end - at > deadline - performance.now();
+      });
+      if (long.length > 0) {
+        if (++rounds > 50) return { settled: false, finished, fading };
+        long.forEach(bringToRest);
+      }
+      await frame();
+      if (late && running().length === 0) return { settled: false, finished, fading };
+    }
+  }, timeout);
 }
 
 /**
@@ -172,7 +217,8 @@ export async function sections(page: Page, limit = 40): Promise<string[]> {
 /**
  * SA-3's motion pass: scrolls each section so its top stands in the lower third of the viewport (where a reveal is
  * still under way when it is tied to the scroll), settles, and runs `check` on it. Returns every line `check` returns,
- * prefixed with the section.
+ * prefixed with the section, and a line for each animation `settle()` found fading text it had to finish; what it
+ * finished is attached to the test as a "brought to rest" annotation.
  */
 export async function scrollAndSettle(page: Page, check: (section: string) => Promise<string[]>): Promise<string[]> {
   const found: string[] = [];
@@ -183,8 +229,29 @@ export async function scrollAndSettle(page: Page, check: (section: string) => Pr
       const top = element.getBoundingClientRect().top + window.scrollY;
       window.scrollTo({ top: Math.max(0, top - (window.innerHeight * 2) / 3), behavior: "instant" });
     }, section);
-    await settle(page);
+    const rest = await settle(page);
+    if (rest.finished.length > 0) test.info().annotations.push({ type: "brought to rest", description: `${section}: ${rest.finished.join(", ")}` });
+    for (const label of rest.fading) found.push(`${section}: text still fading after the wait (${label})`);
     for (const line of await check(section)) found.push(`${section}: ${line}`);
   }
   return found;
+}
+
+/**
+ * The time-based animations running now (`name on target`), endless loops included: with reduced motion this is empty
+ * once the page has loaded (SA-3, D1: nothing moves on its own). Scroll-driven ones are not counted (they move only
+ * with the reader's scroll, and reduced motion takes their movement out in CSS).
+ */
+export async function runningAnimations(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return document
+      .getAnimations()
+      .filter((animation) => animation.playState === "running" && animation.timeline instanceof DocumentTimeline)
+      .map((animation) => {
+        const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+        const name = animation instanceof CSSAnimation ? animation.animationName : animation instanceof CSSTransition ? `transition ${animation.transitionProperty}` : animation.id || "animation";
+        return `${name} on ${target ? target.tagName.toLowerCase() + (typeof target.className === "string" && target.className ? `.${target.className.trim().split(/\s+/).slice(0, 3).join(".")}` : "") : "?"}`;
+      });
+  });
 }
