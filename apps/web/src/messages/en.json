@@ -1626,6 +1626,7 @@
       "titleOptional": "Title (optional)",
       "url": "Link",
       "urlOptional": "Link (optional)",
+      "clipHint": "A short clip plays over this image and starts with it. If you replace the image, the clip is removed.",
       "highlight": "Feature it",
       "highlightHint": "Shown larger, so it's the first thing people tap.",
       "affiliate": "Paid or affiliate link",

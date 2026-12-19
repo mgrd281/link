@@ -1,5 +1,6 @@
 import { cn, Icon } from "@linkyo/ui";
 import { Pause, Play } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { HeroMotionIsland } from "./motion-island";
 import { resolveMotion } from "./motion-source";
@@ -8,6 +9,11 @@ export { resolveMotion };
 
 /** The play/pause button over the clip: glass, in the corner. */
 const BUTTON = "absolute end-3 top-3 grid place-items-center rounded-full border border-creator-line bg-creator-glass text-creator-fg backdrop-blur-glass";
+
+/** The clip over its still: it fills the still's frame and fades in on its first frame. */
+const VIDEO = "absolute inset-0 size-full object-cover transition-opacity duration-slow ease-standard";
+
+const icons = (size: "sm" | "md") => ({ pause: <Icon icon={Pause} size={size} solid />, play: <Icon icon={Play} size={size} solid className="translate-x-px" /> });
 
 /**
  * A moving picture over the hero photo: a short silent clip that loops, with a button that pauses and
@@ -19,18 +25,62 @@ const BUTTON = "absolute end-3 top-3 grid place-items-center rounded-full border
 export function HeroMotion({ src, className, tone = "page" }: { src: string; className?: string | undefined; tone?: "page" | "ink" }) {
   const url = resolveMotion(src);
   if (!url) return null;
-  const base = "absolute inset-0 size-full object-cover transition-opacity duration-slow ease-standard";
   const ink = tone === "ink";
-  const size = ink ? "md" : "sm";
   return (
     <HeroMotionIsland
       url={url}
       classes={{
-        playing: cn(base, "opacity-100", className),
-        paused: cn(base, "opacity-0", className),
+        playing: cn(VIDEO, "opacity-100", className),
+        paused: cn(VIDEO, "opacity-0", className),
         button: cn(BUTTON, ink ? "size-control-lg focus-visible:focus-ring-inverse" : "size-control-sm focus-visible:focus-ring"),
       }}
-      icons={{ pause: <Icon icon={Pause} size={size} solid />, play: <Icon icon={Play} size={size} solid className="translate-x-px" /> }}
+      icons={icons(ink ? "md" : "sm")}
+    />
+  );
+}
+
+/**
+ * An image block's moving picture (ADR 0024): the hero's clip and button over the block's picture, which is the clip's
+ * first frame and carries the description. The clip is cropped where the picture is (`focal`), so nothing jumps as it
+ * fades in on a frame of another shape (Mosaic's square tiles), and the button keeps the hero's 32 px disc with a 44 px
+ * hit area on touch (the extension starts inside its border).
+ *
+ * Without `link` it returns the clip and the button, for the picture's own frame (`relative overflow-hidden`), and
+ * nothing for a clip Linkyo does not serve. With `link` (a picture with an address) it returns the whole picture: the
+ * link with the still and the clip inside it, then the button, a control of its own after the link (no button inside a
+ * link: its own Tab stop and focus ring). The clip lets every tap through to the link. The element around it must be
+ * `relative`, the frame of the button's corner.
+ */
+export function BlockMotion({
+  src,
+  focal,
+  link,
+}: {
+  src: string;
+  focal?: readonly [number, number] | undefined;
+  link?: { href: string; className: string; frame: string; children: ReactNode } | undefined;
+}) {
+  const url = resolveMotion(src);
+  if (!url) {
+    return link ? (
+      <a href={link.href} className={link.className}>
+        <span className={link.frame}>{link.children}</span>
+      </a>
+    ) : null;
+  }
+  // Over a link the clip lets every tap through to it; for reduced motion it appears without a fade once played.
+  const own = cn("motion-reduce:transition-none", link && "pointer-events-none");
+  return (
+    <HeroMotionIsland
+      url={url}
+      classes={{
+        playing: cn(VIDEO, "opacity-100", own),
+        paused: cn(VIDEO, "opacity-0", own),
+        button: cn(BUTTON, "size-control-sm before:absolute before:inset-0 focus-visible:focus-ring pointer-coarse:before:-inset-2"),
+      }}
+      icons={icons("sm")}
+      position={focal ? `${String(focal[0] * 100)}% ${String(focal[1] * 100)}%` : undefined}
+      link={link}
     />
   );
 }

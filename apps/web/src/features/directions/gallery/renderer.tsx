@@ -11,6 +11,7 @@ import { themeStyle } from "@/features/creator/theme";
 import { CreatorFooter } from "../shared/creator-footer";
 import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { BlockMotion } from "../shared/motion";
 import { releaseStatus, type Say } from "../poster/release";
 
 /**
@@ -332,6 +333,8 @@ function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCrea
       return (
         <div className={cn(card, "relative aspect-portrait")}>
           <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={mediaSizes.column} />
+          {/* A moving picture (ADR 0024): the clip loops over its first frame while in view, with a button that pauses it. */}
+          {block.motion ? <BlockMotion src={block.motion.src} focal={block.image.focal} /> : null}
         </div>
       );
     case "gallery":

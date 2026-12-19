@@ -1626,6 +1626,7 @@
       "titleOptional": "Titel (optional)",
       "url": "Link",
       "urlOptional": "Link (optional)",
+      "clipHint": "Über diesem Bild läuft ein kurzer Clip, der mit ihm beginnt. Ersetzt du das Bild, wird der Clip entfernt.",
       "highlight": "Hervorheben",
       "highlightHint": "Wird größer gezeigt, damit es zuerst angetippt wird.",
       "affiliate": "Bezahlter oder Affiliate-Link",

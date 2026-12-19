@@ -1,4 +1,4 @@
-import type { Block, Page } from "@linkyo/blocks";
+import type { Block, BlockOf, Page } from "@linkyo/blocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
@@ -217,6 +217,59 @@ describe("nothing from another origin (GDPR)", () => {
     }
     expect(withoutThirdParties(withMotion("sample:motion-lina")).profile.motion).toEqual({ src: "sample:motion-lina" });
     expect(toPublicPage({ page: withMotion("https://cdn.example.com/loop.mp4") }, NOW)?.page.profile).not.toHaveProperty("motion");
+  });
+
+  // ADR 0024 and 0094: an image block's moving picture and a short's own clip follow the hero clip's rule.
+  describe("the clips blocks play", () => {
+    const profile = { username: "mila", displayName: "Mila", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" as const };
+    const FOREIGN_CLIPS = ["https://cdn.example.com/loop.mp4", "http://cdn.example.com/loop.mp4", "sample:motion-../../x", "sample:motion-Lina", "/media/motion/lina.mp4", "//cdn.example.com/loop.mp4"];
+    const film = (src: string, id = "film"): Block => ({ id, type: "image", visible: true, highlight: false, image: { src: "sample:ex-motion-lina", alt: "Video: Lina" }, url: "https://example.com/book", motion: { src } });
+    const clips = (...srcs: string[]): Block => ({
+      id: "clips",
+      type: "shorts",
+      visible: true,
+      highlight: false,
+      items: srcs.map((src, index) => ({ title: `Clip ${String(index + 1)}`, url: "https://example.com/book", poster: { src: "sample:ex-clip-buchan-rain", alt: "" }, motion: { src } })),
+    });
+    const pageOf = (...blocks: Block[]): Page => ({ profile, blocks });
+
+    it("keep an image block's clip only when it is one of ours, and the picture with its link and words always", () => {
+      const [kept] = withoutThirdParties(pageOf(film("sample:motion-lina"))).blocks;
+      expect(kept).toEqual(film("sample:motion-lina"));
+      for (const src of FOREIGN_CLIPS) {
+        const [block] = withoutThirdParties(pageOf(film(src))).blocks;
+        expect(block, src).not.toHaveProperty("motion");
+        const { motion: _gone, ...still } = film(src) as BlockOf<"image">;
+        expect(block, src).toEqual(still);
+      }
+    });
+
+    it("keep each short's own clip only when it is one of ours, item by item", () => {
+      const [block] = withoutThirdParties(pageOf(clips("sample:motion-buchan-rain", "https://cdn.example.com/loop.mp4", "sample:motion-../../x"))).blocks;
+      const items = block?.type === "shorts" ? block.items : [];
+      expect(items.map((item) => item.motion)).toEqual([{ src: "sample:motion-buchan-rain" }, undefined, undefined]);
+      expect(items.map((item) => "motion" in item)).toEqual([true, false, false]);
+      // The posters, words and links stay.
+      expect(items.map((item) => [item.title, item.url, item.poster.src])).toEqual([1, 2, 3].map((n) => [`Clip ${String(n)}`, "https://example.com/book", "sample:ex-clip-buchan-rain"]));
+    });
+
+    it("are filtered when the answer of public_page() is read, so no foreign clip reaches a visitor", () => {
+      const raw = { page: pageOf(film("https://cdn.example.com/loop.mp4", "foreign"), clips("https://cdn.example.com/short.mp4"), film("sample:motion-lina", "own")) };
+      const [foreign, shorts, own] = toPublicPage(raw, NOW)?.page.blocks ?? [];
+      expect(foreign).not.toHaveProperty("motion");
+      expect(foreign?.type === "image" ? foreign.image.src : null).toBe("sample:ex-motion-lina");
+      expect(shorts?.type === "shorts" ? shorts.items[0] : null).not.toHaveProperty("motion");
+      expect(own?.type === "image" ? own.motion : null).toEqual({ src: "sample:motion-lina" });
+      expect(JSON.stringify(toPublicPage(raw, NOW)?.page)).not.toContain("cdn.example.com");
+    });
+
+    it("change nothing for a block without a clip or of another type", () => {
+      const blocks: Block[] = [
+        { id: "still", type: "image", visible: true, highlight: false, image: { src: "sample:gallery-1", alt: "A still" } },
+        { id: "link", type: "link", visible: true, highlight: false, title: "Book", url: "https://example.com/book" },
+      ];
+      expect(withoutThirdParties(pageOf(...blocks)).blocks).toEqual(blocks);
+    });
   });
 });
 

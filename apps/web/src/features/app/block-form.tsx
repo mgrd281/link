@@ -41,6 +41,7 @@ import { FeedPanelLazy } from "./event-feeds/feed-panel-lazy";
 import { FormSection, ImageInput, Repeater, SelectField, SwitchRow, TextArea, TextInput, UrlInput } from "./form";
 import { GalleryFields } from "./gallery-fields";
 import { fetchLinkMetadata, installCommand } from "./metadata";
+import { imageWithPicture, shortWithPoster } from "./picture-clip";
 import { ProjectForm } from "./project-form";
 import { ReachInput } from "./reach-input";
 import { isReachWay, reachFrom, shapeWay } from "./reach";
@@ -300,7 +301,15 @@ export function BlockForm({
     case "image":
       fields = (
         <>
-          <ImageInput label={t("image")} image={block.image} onImage={(image) => set(block, { image: image ?? noImage })} error={err("image.src")} />
+          {/* A picture with a moving picture over it (ADR 0024): new words keep the clip, a new picture drops it
+              (`imageWithPicture`); the link never touches it. */}
+          <ImageInput
+            label={t("image")}
+            image={block.image}
+            onImage={(image) => onChange(imageWithPicture(block, image ?? noImage))}
+            error={err("image.src")}
+            hint={block.motion ? t("clipHint") : undefined}
+          />
           <UrlInput label={t("urlOptional")} value={block.url ?? ""} onValue={(url) => set(block, { url: url || undefined })} error={err("url")} />
         </>
       );
@@ -352,7 +361,14 @@ export function BlockForm({
               <>
                 <UrlInput label={t("url")} value={item.url} onValue={(url) => update({ ...item, url })} error={err(`items.${index}.url`)} />
                 <TextInput label={t("title")} value={item.title} onValue={(title) => update({ ...item, title })} maxLength={120} />
-                <ImageInput label={t("poster")} image={item.poster} onImage={(poster) => update({ ...item, poster: poster ?? noImage })} withAlt={false} />
+                {/* A short's own clip (ADR 0094) follows an image block's rule: a new cover drops it. */}
+                <ImageInput
+                  label={t("poster")}
+                  image={item.poster}
+                  onImage={(poster) => update(shortWithPoster(item, poster ?? noImage))}
+                  withAlt={false}
+                  hint={item.motion ? t("clipHint") : undefined}
+                />
               </>
             )}
           />

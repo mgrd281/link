@@ -11,6 +11,7 @@ import { themeStyle } from "@/features/creator/theme";
 import { CreatorFooter } from "../shared/creator-footer";
 import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { BlockMotion } from "../shared/motion";
 
 export type TileSize = "s" | "w" | "l";
 
@@ -360,6 +361,9 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
       return (
         <Tile size={size} className="aspect-square">
           <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={mediaSizes.half} />
+          {/* A moving picture (ADR 0024): the clip loops over its first frame while in view, cropped to the square where the
+              picture is, with a button that pauses it. */}
+          {block.motion ? <BlockMotion src={block.motion.src} focal={block.image.focal} /> : null}
         </Tile>
       );
     case "gallery":

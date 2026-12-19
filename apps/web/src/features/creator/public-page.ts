@@ -90,16 +90,34 @@ function ownPicturesOnly<T>(value: T): T {
   return Object.fromEntries(entries) as T;
 }
 
+/** Something that may carry a clip: the profile (its hero clip), an image block, a short (its own clip). */
+interface WithClip {
+  motion?: { src: string } | undefined;
+}
+
+/** `value` with its clip only when the clip is one of ours (`OWN_MOTION`); any other clip is left out, the picture stays. */
+function ownClip<T extends WithClip>(value: T): T {
+  if (value.motion === undefined || OWN_MOTION.test(value.motion.src)) return value;
+  const { motion: _foreign, ...rest } = value;
+  return rest as T;
+}
+
+/** The clips blocks play (ADR 0024 and 0094: an image block's moving picture, a short's own clip) under the profile's rule. */
+function ownBlockClips(block: Block): Block {
+  if (block.type === "image") return ownClip(block);
+  if (block.type === "shorts") return { ...block, items: block.items.map(ownClip) };
+  return block;
+}
+
 /**
  * Creator pages load nothing from third parties (GDPR): the page's content is the creator's own
  * JSON, saved from their browser, so it can name any address. Pictures on a foreign host become "no
- * picture", and a hero clip that is not one of ours is left out (it would start by itself and tell
- * its host about every visitor). Players stay: they load only after the visitor's tap.
+ * picture", and a clip that is not one of ours is left out, the hero's and a block's alike (it would
+ * start by itself and tell its host about every visitor, and a key outside [a-z0-9-] would name a path
+ * outside /media/motion); its picture still shows. Players stay: they load only after the visitor's tap.
  */
 export function withoutThirdParties(page: Page): Page {
-  const { motion, ...profile } = page.profile;
-  const ownMotion = motion && OWN_MOTION.test(motion.src) ? { motion } : {};
-  return { profile: ownPicturesOnly({ ...profile, ...ownMotion }), blocks: ownPicturesOnly(page.blocks) };
+  return { profile: ownPicturesOnly(ownClip(page.profile)), blocks: ownPicturesOnly(page.blocks.map(ownBlockClips)) };
 }
 
 /** Each block on its own: one that does not parse is left out, the rest of the page still shows. */

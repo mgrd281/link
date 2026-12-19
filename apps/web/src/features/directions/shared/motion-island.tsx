@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 /** Visitors who asked for less motion or less data start with the still photo (they can press play). */
 function startsOnItsOwn(): boolean {
@@ -21,16 +21,25 @@ function startsOnItsOwn(): boolean {
  * - A button pauses and plays it (WCAG 2.2.2: moving content can be stopped).
  *
  * Decorative (the photo carries the description), so the video itself is hidden from assistive tech.
+ *
+ * A picture that is a link (an image block with an address, ADR 0024) passes `link`: the island then draws the link
+ * with the picture (`link.children`) and the clip inside it, and the button after it, so no button sits inside a link.
  */
 export function HeroMotionIsland({
   url,
   classes,
   icons,
+  position,
+  link,
 }: {
   url: string;
   /** The video's classes while it plays and while it stands, and the play/pause button's. */
   classes: { playing: string; paused: string; button: string };
   icons: { pause: ReactNode; play: ReactNode };
+  /** Where the clip is cropped (`object-position`), the same as its still's focal point, so nothing jumps as it fades in. */
+  position?: string | undefined;
+  /** The picture is a link: its address and classes, its frame's classes and the still (the clip's first frame). */
+  link?: { href: string; className: string; frame: string; children: ReactNode } | undefined;
 }) {
   const t = useTranslations("creator");
   const video = useRef<HTMLVideoElement>(null);
@@ -99,30 +108,50 @@ export function HeroMotionIsland({
     }
   };
 
+  const player = (
+    <video
+      ref={video}
+      src={url}
+      aria-hidden
+      tabIndex={-1}
+      muted
+      loop
+      playsInline
+      preload="none"
+      disablePictureInPicture
+      onPause={() => setPlaying(false)}
+      onPlaying={() => setPlaying(true)}
+      className={playing ? classes.playing : classes.paused}
+      {...(position ? { style: { objectPosition: position } satisfies CSSProperties } : {})}
+    />
+  );
+  const button = (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={playing ? t("motionPause") : t("motionPlay")}
+      className={classes.button}
+    >
+      <Fragment key={playing ? "pause" : "play"}>{playing ? icons.pause : icons.play}</Fragment>
+    </button>
+  );
+  if (!link) {
+    return (
+      <>
+        {player}
+        {button}
+      </>
+    );
+  }
   return (
     <>
-      <video
-        ref={video}
-        src={url}
-        aria-hidden
-        tabIndex={-1}
-        muted
-        loop
-        playsInline
-        preload="none"
-        disablePictureInPicture
-        onPause={() => setPlaying(false)}
-        onPlaying={() => setPlaying(true)}
-        className={playing ? classes.playing : classes.paused}
-      />
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={playing ? t("motionPause") : t("motionPlay")}
-        className={classes.button}
-      >
-        <Fragment key={playing ? "pause" : "play"}>{playing ? icons.pause : icons.play}</Fragment>
-      </button>
+      <a href={link.href} className={link.className}>
+        <span className={link.frame}>
+          {link.children}
+          {player}
+        </span>
+      </a>
+      {button}
     </>
   );
 }

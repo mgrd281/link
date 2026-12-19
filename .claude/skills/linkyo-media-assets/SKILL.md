@@ -104,6 +104,13 @@ a second one mid-loop, where the picture visibly steps. Frame each crop around i
 drawn to every edge, and round any scale to 5 decimals, not 2: a 0.01 step makes a breathing body
 jump several pixels in one frame.
 
+A page can also show a 4:5 loop large, in its own flow, as an image block with a moving picture (ADR 0024):
+`{ type: "image", image: { src: "sample:ex-motion-<key>", alt, w, h }, url?, motion: { src: "sample:motion-<key>" } }`,
+with frame 0 as the picture (it carries the description). Every direction plays it over the picture with the
+pause button (4:5 on Poster, Gallery and Stage, a square crop at the picture's focal point on Mosaic); with a `url`
+the picture stays the link and the button sits beside it. On a canvas page it keeps the creator column (560 × 700 px).
+Public pages keep a block's clip only as `sample:motion-<key>` with a key of `[a-z0-9-]+`, as the hero's.
+
 ## The motion library: clips every creator can choose
 
 Original loops that fit more than one person go into Linkyo's motion library

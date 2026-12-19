@@ -13,6 +13,7 @@ import { targetFacts, type DocumentsView } from "@/features/documents/offer";
 
 import { CreatorFooter, type CreatorFooterLinks } from "../shared/creator-footer";
 import { MediaImage, mediaSizes } from "../shared/creator-kit";
+import { BlockMotion } from "../shared/motion";
 import { PrivacyNotice } from "../shared/privacy-notice";
 import { Unblur } from "../shared/unblur";
 import { externalProviders } from "../shared/providers";
@@ -1059,11 +1060,25 @@ function PosterBlock({
         </div>
       );
     case "image": {
-      const picture = (
-        <span className="relative block aspect-portrait overflow-hidden rounded-creator-card">
-          <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={mediaSizes.column} />
-        </span>
-      );
+      const frame = "relative block aspect-portrait overflow-hidden rounded-creator-card";
+      const still = <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={mediaSizes.column} />;
+      if (block.motion) {
+        // A moving picture (ADR 0024): the clip loops over the picture, its first frame, once it is in view (still for
+        // reduced motion and data saver), with a button that pauses it. A picture with an address stays one link, the
+        // clip inside it and the button after it (`BlockMotion`), in the corner of the box around both. On a canvas page
+        // the block keeps the creator column: a 4 : 5 clip stands 560 by 700 px there, as large as the column allows.
+        return block.url ? (
+          <div data-picture-clip className="relative">
+            <BlockMotion src={block.motion.src} focal={block.image.focal} link={{ href: block.url, className: cn("block rounded-creator-card", pressable), frame, children: still }} />
+          </div>
+        ) : (
+          <span data-picture-clip className={frame}>
+            {still}
+            <BlockMotion src={block.motion.src} focal={block.image.focal} />
+          </span>
+        );
+      }
+      const picture = <span className={frame}>{still}</span>;
       return block.url ? (
         <a href={block.url} className={cn("block rounded-creator-card", pressable)}>
           {picture}

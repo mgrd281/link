@@ -41,4 +41,26 @@ scroll. He asked for the same feature: "a moving picture with a background".
   crossfades into the start), has no audio, and is H.264 with faststart, 0.4–0.8 MB.
   Credits are in `assets/examples/CREDITS.md`.
 
+**Amendment: a moving picture in an image block.** A page can show a short loop large, in its own
+flow, and not only as its hero.
+
+- **Data.** An image block takes the profile's optional `motion: { src }` (`packages/blocks`, as a
+  short's own clip does, ADR 0094). The block's picture is the clip's first frame: the still before it
+  plays and in its place, and the one that carries the description.
+- **Where it plays.** Every direction that draws an image block lays the clip over the picture with the
+  hero's player and button (`BlockMotion`): muted, looped, only while in view, never on its own for
+  reduced motion or data saver, hidden from assistive technology, cropped at the picture's focal point.
+  The button keeps the hero's 32 px disc with a 44 px hit area on touch, at the inline end (it mirrors in
+  Arabic). With an address the picture stays one link: the still and the clip inside it (the clip lets
+  every tap through), the button after it as a control of its own, so there is no button inside a link.
+  On a canvas page (ADR 0093) the block keeps the creator column, so a 4:5 clip stands 560 × 700 px.
+- **Privacy.** Public pages keep a block's clip, an image block's or a short's, only when it is one of
+  ours (`sample:motion-<key>`, a key of lowercase letters, digits and dashes); any other clip is left
+  out and the picture still shows, as with the hero clip. `resolveMotion` makes no address for any other
+  key, so nothing outside `/media/motion` is ever asked for; the editor's preview still plays an owner's
+  own https link.
+- **Editor.** There is no field for a block's clip (Linkyo places them). A new link or new words keep it;
+  a new picture, or none, drops it, since its first frame would no longer match the still. A short's own
+  clip follows the same rule, and the form says so under the picture.
+
 **Status.** Applied.

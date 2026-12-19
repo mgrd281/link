@@ -251,7 +251,18 @@ export const blockSchema = z.discriminatedUnion("type", [
     type: z.literal("socials"),
     items: z.array(z.object({ platform: platformSchema, url })).max(12),
   }),
-  base.extend({ type: z.literal("image"), image, url: url.optional() }),
+  base.extend({
+    type: z.literal("image"),
+    image,
+    url: url.optional(),
+    /**
+     * A moving picture (ADR 0024): a short silent loop served by Linkyo ("sample:motion-<key>", public/media/motion/<key>.mp4)
+     * that plays over the picture, muted and looped, only while it is in view. The picture is its first frame: the still
+     * for reduced motion and data saver, and the one that carries the description (`image.alt`). A button pauses and plays
+     * it (WCAG 2.2.2). Public pages keep only Linkyo's own clips; a new picture in the editor drops the clip.
+     */
+    motion: z.object({ src: z.string().min(1).max(2048) }).optional(),
+  }),
   base.extend({ type: z.literal("gallery"), title: z.string().max(80).optional(), images: z.array(image).min(1).max(MAX_GALLERY_IMAGES) }),
   base.extend({
     type: z.literal("video"),
