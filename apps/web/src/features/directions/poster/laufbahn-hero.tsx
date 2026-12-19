@@ -302,8 +302,9 @@ function FigureValue({ parts, qualified }: { parts: FigureParts; qualified: bool
       ) : null}
       <dd className={cn(pageSide, "row-start-2 self-end text-white")}>
         {/* "99,6 %" stays left to right on an Arabic page; its digits are Geist's there too (the Arabic
-            companion's unicode-range leaves them to the Latin face after it). */}
-        <bdi dir="ltr" className="inline-flex items-baseline whitespace-nowrap">
+            companion's unicode-range leaves them to the Latin face after it). A unit in Arabic letters reads
+            after its number from the right ("20 كم": the number right, the unit left of it). */}
+        <bdi dir={RTL_LETTERS.test(parts.unit) ? "rtl" : "ltr"} className="inline-flex items-baseline whitespace-nowrap">
           <span className="text-[length:var(--figure-size)] leading-none font-bold tracking-display tabular-nums">{parts.number}</span>
           {/* One form with the paper: "99,6 %" and "12 Jahre" with a no-break space of the unit's size (DIN 5008), "40+" on the number. */}
           {parts.unit ? <span className={cn("text-[length:calc(var(--figure-size)/2)] leading-none font-bold", parts.spaced ? null : "ms-0_5")}>{unitText(parts)}</span> : null}

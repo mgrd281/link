@@ -10,6 +10,7 @@ import {
   Database,
   FileText,
   Forklift,
+  HandHeart,
   Handshake,
   Headset,
   IdCard,
@@ -35,6 +36,7 @@ import {
 } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
+import { chiliAr, chiliDe, chiliEn } from "@/features/previews/chili";
 import { sevagDe } from "@/features/previews/sevag";
 
 import {
@@ -266,6 +268,38 @@ describe("the skills' icon map", () => {
       ["الإنجليزية (جيد)", "ar"],
     ];
     for (const [label, locale] of cases) expect(named(iconFor(label, locale)), label).toBe(named(Languages));
+  });
+
+  it("gives massage and wellness caring hands, never the stethoscope of nursing and medicine", () => {
+    const cases: [string, "de" | "en" | "ar"][] = [
+      ["Massagen & Preise", "de"],
+      ["Klassische Ganzkörpermassage", "de"],
+      ["Massagetherapie", "de"],
+      ["Wellnessmassage", "de"],
+      ["Lymphdrainage-Massage – Wellness", "de"],
+      ["Masseurin", "de"],
+      ["Massages & prices", "en"],
+      ["Massage therapy", "en"],
+      ["Wellness", "en"],
+      ["أنواع المساج والأسعار", "ar"],
+      ["التدليك", "ar"],
+    ];
+    for (const [label, locale] of cases) expect(named(iconFor(label, locale)), label).toBe(named(HandHeart));
+    // Nursing and medicine keep their own icon; a state is no massage.
+    expect(named(iconFor("Krankenpflege", "de"))).toBe(named(Stethoscope));
+    expect(named(iconFor("Physiotherapie", "de"))).toBe(named(Stethoscope));
+    expect(iconFor("Massachusetts", "en")).toBeUndefined();
+  });
+
+  it("finds no medical icon in anything Chili Massage's page titles (his note under his prices: caring hands)", () => {
+    for (const page of [chiliDe, chiliEn, chiliAr]) {
+      const { locale } = page.profile;
+      const titles = page.blocks.flatMap((block) => ("title" in block && typeof block.title === "string" ? [block.title] : []));
+      expect(titles.length, locale).toBeGreaterThan(3);
+      for (const title of titles) expect(named(iconFor(title, locale)), title).not.toBe(named(Stethoscope));
+      const prices = page.blocks.find((block) => block.id === "treatments");
+      expect(prices?.type === "header" ? named(iconFor(prices.title, locale)) : "none", locale).toBe(named(HandHeart));
+    }
   });
 
   it("reads a page's own language and English only (an English lager is beer)", () => {

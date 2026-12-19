@@ -37,17 +37,22 @@ export type FigureParts = { kind: "number"; qualifier: string; number: string; u
 
 /**
  * A qualifier is whole words before the number, a space between them ("seit 2019"); a unit is "%",
- * "+" or "×", a short unit written onto the number ("2.3M", "5km"), or a short word after a space
- * ("12 Jahre"). A digit inside a word is no number: "SAP S/4HANA", "C1", "B2B" and "Win11" are words.
+ * "+", "×" or a currency sign after the number ("39 €"), a short unit written onto the number
+ * ("2.3M", "5km"), or a short word after a space ("12 Jahre"). A currency sign written before the
+ * number is part of it ("€39"). A digit inside a word is no number: "SAP S/4HANA", "C1", "B2B" and
+ * "Win11" are words.
  */
-const FIGURE = /^(?:(?<q>[^\p{Nd}]*[^\p{Nd}\s])\s+)?(?<n>[+\-−]?\p{Nd}[\p{Nd}.,]*)(?:\s*(?<s>%|\+|×)|(?<g>\p{L}[\p{L}.]{0,2})|\s+(?<w>\p{L}[\p{L}.]{0,5}))?$/u;
+const FIGURE = /^(?:(?<q>[^\p{Nd}]*[^\p{Nd}\s])\s+)?(?<n>[+\-−]?\p{Sc}?\p{Nd}[\p{Nd}.,]*)(?:\s*(?<s>%|\+|×|\p{Sc})|(?<g>\p{L}[\p{L}.]{0,2})|\s+(?<w>\p{L}[\p{L}.]{0,5}))?$/u;
 const QUALIFIER_MAX = 12;
+/** A currency sign (€, $, £ …): after the number it follows a no-break space, like "%". */
+const CURRENCY = /^\p{Sc}$/u;
 
 /**
- * "seit 2019" → seit · 2019; "99,6 %" → 99,6 · %; "12 Jahre" → 12 · Jahre; "SAP EWM", "9 → 3" and
- * "C1" stay words. One form on the page and on paper: "%" follows a no-break space (DIN 5008:
- * "99,6 %", also when typed "99,6%"), and so does a word written after a space ("12 Jahre"); "+", "×"
- * and a unit written onto the number ("40+", "2.3M") stay on it.
+ * "seit 2019" → seit · 2019; "99,6 %" → 99,6 · %; "12 Jahre" → 12 · Jahre; "ab 39 €" → ab · 39 · €;
+ * "from €39" → from · €39; "SAP EWM", "9 → 3" and "C1" stay words. One form on the page and on paper:
+ * "%" and a currency sign follow a no-break space (DIN 5008: "99,6 %", "39 €", also when typed
+ * "99,6%" or "39€"), and so does a word written after a space ("12 Jahre"); "+", "×" and a unit
+ * written onto the number ("40+", "2.3M") stay on it, and so does a sign written before it ("€39").
  */
 export function splitFigure(value: string): FigureParts {
   const text = value.trim();
@@ -57,7 +62,7 @@ export function splitFigure(value: string): FigureParts {
   const number = groups?.n;
   if (!groups || number === undefined || qualifier.length > QUALIFIER_MAX) return { kind: "word", text };
   const unit = groups.s ?? groups.g ?? groups.w ?? "";
-  return { kind: "number", qualifier, number, unit, spaced: unit === "%" || groups.w !== undefined };
+  return { kind: "number", qualifier, number, unit, spaced: unit === "%" || CURRENCY.test(unit) || groups.w !== undefined };
 }
 
 /** What a page offers: a generated CV, a generated letter, or the owner's own CV file instead of the generated one. */
@@ -74,7 +79,9 @@ const printableAll = (texts: readonly string[]): boolean => texts.every(isWinAns
  * THE predicate, shared by the page and the routes. A German or English page of a signposted
  * template (Laufbahn) with a printable name offers its CV when it has a career, skills or an about
  * section, and its letter when it has a cover letter, each only when every text that document prints
- * can be printed. An owner's own CV file (a contact link of kind "cv") replaces the generated CV.
+ * can be printed. An owner's own CV file (a contact link of kind "cv") replaces the generated CV. A page
+ * whose profile says `documents: false` (a business on Laufbahn) offers neither generated document,
+ * only that own file.
  */
 export function documentEligibility(page: Page, options: { signposted: boolean; now: Date }): Eligibility {
   const { profile } = page;
@@ -85,6 +92,7 @@ export function documentEligibility(page: Page, options: { signposted: boolean; 
   const contact = blocks.find((block): block is BlockOf<"contact"> => block.type === "contact");
   const own = contact?.links?.find((link) => link.kind === "cv");
   const ownCv = own ? { href: own.url, label: own.label?.trim() ? own.label.trim() : null } : null;
+  if (profile.documents === false) return { cv: false, letter: false, ownCv };
   const career = input.timeline.some((group) => group.items.length > 0) || input.tools.some((group) => group.items.length > 0) || blocks.some((block) => block.type === "about");
   const cv = ownCv === null && career && printableAll(cvTexts(input));
   const letter = letterOf(page, options.now) !== null && input.letter !== null && input.letter.length > 0 && printableAll(letterTexts(input));

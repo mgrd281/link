@@ -17,6 +17,7 @@ import {
   Forklift,
   GraduationCap,
   Hammer,
+  HandHeart,
   Handshake,
   Headset,
   IdCard,
@@ -358,6 +359,14 @@ const RULES: Rule[] = [
     de: ["handwerk*", "*handwerk", "baustelle*", "hochbau", "tiefbau", "trockenbau", "maurer*", "schreiner*", "tischler*", "zimmerei", "zimmermann", "holzbearbeitung"],
     en: ["construction", "carpent*", "joiner*", "joinery", "masonry", "woodwork*", "drywall", "craftsmanship"],
     ar: ["بناء", "نجاره", "نجار"],
+  },
+  {
+    icon: HandHeart,
+    // Massage and wellness, before nursing and medicine: a massage studio's "Massagetherapie" or a
+    // "Wellnessmassage" is hands-on care, never a medical claim (no stethoscope). Never a "Massachusetts".
+    de: ["massag*", "*massage", "*massagen", "masseur*", "masseuse*", "*masseur", "*masseurin", "wellness*", "*wellness"],
+    en: ["massag*", "masseur*", "masseuse*", "wellness"],
+    ar: ["مساج", "تدليك", "مدلك", "مدلكه"],
   },
   {
     icon: Stethoscope,

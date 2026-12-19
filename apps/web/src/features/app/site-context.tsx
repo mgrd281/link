@@ -54,6 +54,8 @@ const step = (state: EditorState<SiteDoc>, present: SiteDoc, selectedId = state.
  * `doc` with the settings of the page it replaces (`current`), whatever `doc` brought: the visibility settings
  * always (none when there were none), and the media kit unless `kit` is "incoming" (ADR 0095: an imported file's
  * kit content, prepared by `importedKit` with the current switch). An AI draft or a proposal never touches either.
+ * Nor the team's `documents: false` (a business on Laufbahn offers no generated Lebenslauf, ADR 0089): the page
+ * keeps it whatever replaces it, and an imported file may bring it, never take it away.
  *
  * `replace` applies it; a caller that compares its document with `latest()` afterwards (the Undo of an applied
  * AI draft or proposal) prepares the document with it first, so the page takes that very object.
@@ -61,10 +63,14 @@ const step = (state: EditorState<SiteDoc>, present: SiteDoc, selectedId = state.
 export function withSettings(doc: SiteDoc, current: Profile, { kit }: { kit?: "incoming" | undefined } = {}): SiteDoc {
   const visibility = current.visibility;
   const mediaKit = kit === "incoming" ? doc.profile.mediaKit : current.mediaKit;
+  const documents = current.documents ?? (kit === "incoming" ? doc.profile.documents : undefined);
   // The same document when it already carries them: callers compare it with `latest()` (an import's Undo).
-  if (doc.profile.visibility === visibility && doc.profile.mediaKit === mediaKit) return doc;
-  const { visibility: _visibility, mediaKit: _mediaKit, ...profile } = doc.profile;
-  return { ...doc, profile: { ...profile, ...(visibility ? { visibility } : {}), ...(mediaKit ? { mediaKit } : {}) } };
+  if (doc.profile.visibility === visibility && doc.profile.mediaKit === mediaKit && doc.profile.documents === documents) return doc;
+  const { visibility: _visibility, mediaKit: _mediaKit, documents: _documents, ...profile } = doc.profile;
+  return {
+    ...doc,
+    profile: { ...profile, ...(visibility ? { visibility } : {}), ...(mediaKit ? { mediaKit } : {}), ...(documents === false ? { documents } : {}) },
+  };
 }
 
 export function siteReducer(state: EditorState<SiteDoc>, action: SiteAction): EditorState<SiteDoc> {

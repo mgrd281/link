@@ -128,6 +128,31 @@ describe("siteReducer and the page's visibility", () => {
   });
 });
 
+// ADR 0089: a business page on Laufbahn (the team's `documents: false`, Chili Massage's once he claims it) offers no
+// generated Lebenslauf. An AI draft or a proposal is built without the flag (plan-to-page's profile): the page keeps it.
+describe("siteReducer and a business page's `documents: false`", () => {
+  const business: SiteDoc = { ...doc([link("a")]), profile: { ...profile, documents: false } };
+  const draft: SiteDoc = { ...doc([link("ai-1", "ai")]), profile: { ...profile, displayName: "Neu" } };
+
+  it("is kept when an AI draft or a proposal replaces the page, and when it is prepared for its Undo", () => {
+    const state = initialEditorState(business);
+    expect(siteReducer(state, { type: "replace", doc: draft }).present.profile.documents).toBe(false);
+    const applied = withSettings(draft, state.present.profile);
+    expect(applied.profile).toMatchObject({ displayName: "Neu", documents: false });
+    const next = siteReducer(state, { type: "replace", doc: applied });
+    expect(next.present).toBe(applied);
+    expect(siteReducer(next, { type: "undo" }).present).toBe(state.present);
+  });
+
+  it("is kept by an import without it, and brought by an import with it; a page without it gets none from a draft", () => {
+    expect(siteReducer(initialEditorState(business), { type: "replace", doc: draft, kit: "incoming" }).present.profile.documents).toBe(false);
+    const plain = initialEditorState(doc([link("a")]));
+    expect(siteReducer(plain, { type: "replace", doc: business, kit: "incoming" }).present.profile.documents).toBe(false);
+    expect(siteReducer(plain, { type: "replace", doc: business }).present.profile).not.toHaveProperty("documents");
+    expect(withSettings(draft, plain.present.profile)).toBe(draft);
+  });
+});
+
 // ADR 0095: the media kit holds the creator's own figures and its switch; only an imported file brings one.
 describe("siteReducer and the media kit", () => {
   const kit: NonNullable<Page["profile"]["mediaKit"]> = { on: true, reachAsOf: "2026-11-29", reach: [{ id: "ig", platform: "instagram", handle: "@lio", metric: "followers", value: 12_000 }] };

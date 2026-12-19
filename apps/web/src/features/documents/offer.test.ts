@@ -83,6 +83,22 @@ describe("splitFigure", () => {
     ["B2B", { kind: "word", text: "B2B" }],
     ["Win11", { kind: "word", text: "Win11" }],
     ["Top 3", { kind: "number", qualifier: "Top", number: "3", unit: "", spaced: false }],
+    // A currency sign is a unit: after the number behind a no-break space (DIN 5008, like "%"), before it part of the number.
+    ["39 €", { kind: "number", qualifier: "", number: "39", unit: "€", spaced: true }],
+    ["39\u00A0€", { kind: "number", qualifier: "", number: "39", unit: "€", spaced: true }],
+    ["39€", { kind: "number", qualifier: "", number: "39", unit: "€", spaced: true }],
+    ["ab 39\u00A0€", { kind: "number", qualifier: "ab", number: "39", unit: "€", spaced: true }],
+    ["ab 1.250,50 €", { kind: "number", qualifier: "ab", number: "1.250,50", unit: "€", spaced: true }],
+    ["€39", { kind: "number", qualifier: "", number: "€39", unit: "", spaced: false }],
+    ["from €39", { kind: "number", qualifier: "from", number: "€39", unit: "", spaced: false }],
+    ["up to $1,200", { kind: "number", qualifier: "up to", number: "$1,200", unit: "", spaced: false }],
+    ["bis 20\u00A0km", { kind: "number", qualifier: "bis", number: "20", unit: "km", spaced: true }],
+    ["up to 20\u00A0km", { kind: "number", qualifier: "up to", number: "20", unit: "km", spaced: true }],
+    ["من 39 يورو", { kind: "number", qualifier: "من", number: "39", unit: "يورو", spaced: true }],
+    ["حتى 20\u00A0كم", { kind: "number", qualifier: "حتى", number: "20", unit: "كم", spaced: true }],
+    // Still words: a sign alone and a price range; "SAP", "C1" and "B2B" (above) stay words too.
+    ["€", { kind: "word", text: "€" }],
+    ["39 € – 99 €", { kind: "word", text: "39 € – 99 €" }],
   ] as const)("%s", (value, parts) => {
     expect(splitFigure(value)).toEqual(parts);
   });
@@ -193,6 +209,16 @@ describe("documentEligibility and documentLinks", () => {
   it("lets the owner's own CV replace the generated one", () => {
     expect(documentEligibility(ownCv(), at)).toEqual({ cv: false, letter: true, ownCv: { href: "https://example.com/jonas-brandt-lebenslauf.pdf", label: "Mein Lebenslauf" } });
     expect(documentLinks(ownCv(), "/x", at)).toEqual({ cv: null, letter: "/x/letter", application: null, ownCv: "https://example.com/jonas-brandt-lebenslauf.pdf" });
+  });
+
+  it("offers neither generated document on a business page (its profile's `documents: false`), only an own CV file", () => {
+    const business = (page: Page): Page => ({ ...page, profile: { ...page.profile, documents: false } });
+    expect(documentEligibility(business(jonasDe()), at)).toEqual({ cv: false, letter: false, ownCv: null });
+    expect(documentEligibility(business(jonasEn()), at)).toEqual({ cv: false, letter: false, ownCv: null });
+    expect(documentLinks(business(jonasDe()), "/x", at)).toBeNull();
+    // The owner's own file is theirs to offer: it stays.
+    expect(documentEligibility(business(ownCv()), at)).toEqual({ cv: false, letter: false, ownCv: { href: "https://example.com/jonas-brandt-lebenslauf.pdf", label: "Mein Lebenslauf" } });
+    expect(documentLinks(business(ownCv()), "/x", at)).toEqual({ cv: null, letter: null, application: null, ownCv: "https://example.com/jonas-brandt-lebenslauf.pdf" });
   });
 
   it("checks only the texts a document prints", () => {

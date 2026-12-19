@@ -32,7 +32,12 @@ installed and none may be added.
    en page of a signposted template (Laufbahn) with a printable name; the CV when it has a career,
    skills or an about section, the letter when it has a cover letter (as the renderer finds it); each
    only when every text that document prints can be printed. An owner's own CV file (a contact link
-   of kind `cv`) replaces the generated CV.
+   of kind `cv`) replaces the generated CV. A business set on Laufbahn (a studio, a shop) is never an
+   application: its profile's `documents: false` (2026-12, Chili Massage) switches both generated
+   documents off, on the page and under its addresses, and only an own CV file stays. The flag is the
+   page's own, so it goes with a prepared page through the claim into the owner's account and their
+   public page, and an applied AI draft or proposal keeps it like the visibility settings (`withSettings`).
+   The team sets it; the dashboard has no switch for it yet.
 4. **Arabic pages get no PDFs.** A hand-made simple-font PDF has no Arabic shaping (joining forms,
    ligatures) and no bidirectional ordering; a CV whose letters fall apart is worse than none. The page
    offers Share instead. A shaped Arabic CV needs a CID font with GSUB and a bidi pass: a project of

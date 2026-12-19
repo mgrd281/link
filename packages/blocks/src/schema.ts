@@ -770,6 +770,15 @@ export const profileSchema = z.object({
   barAction: z.string().trim().min(1).max(BAR_ACTION_MAX).optional().catch(undefined),
   /** The media kit for brands (ADR 0095): settings and the creator's own figures. Dropped on its own when it does not parse. */
   mediaKit: mediaKitSchema.optional().catch(undefined),
+  /**
+   * `false`: the page offers no generated Lebenslauf or Anschreiben (ADR 0089), even on a signposted template. A
+   * business set on Laufbahn (a studio, a shop) is never an application. Set by the team on a page it prepares, and
+   * carried with the page wherever it goes (the preview, the claim, the public page and their PDF addresses all ask
+   * documents/offer.ts `documentEligibility`, which reads it), and an applied AI draft or proposal never removes it
+   * (apps/web features/app/site-context.tsx `withSettings`). An own CV file the owner links in the contact block stays
+   * theirs to offer. Absent means the usual rule. A value that does not parse is dropped on its own.
+   */
+  documents: z.literal(false).optional().catch(undefined),
 });
 export type Profile = z.infer<typeof profileSchema>;
 
