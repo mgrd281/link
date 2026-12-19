@@ -7,13 +7,15 @@ import type { Viewport } from "next";
  * The browser's own top area (the status bar, Safari's and Chrome's bars) over a creator page.
  *
  * Browsers tint it from the page. Chrome and older Safari read `theme-color` (and the document's background, html and
- * body). Safari 26 ignores `theme-color` and samples what is painted at the page's top edge: the topmost box there
- * with a background of its own. On a creator page that is not the body: the page's root (`.poster-scope`,
- * `bg-creator-bg`) covers it, so Safari takes the root's colour unless an element at the top edge paints its own.
- * Most heroes open on the page's own ground, so the page colour is right. Laufbahn (the bleed hero, ADR 0069
- * round 6) opens with its head on ink at every width, with or without a picture, and closes with its Kontakt band on
- * ink: the head paints ink itself, so the top is ink at every width, in every browser. The page between keeps its own
- * ground.
+ * body). Safari 26 ignores `theme-color`; what it takes instead is not documented and has not been checked on a device
+ * here. What is known: on an iPhone it showed the page's cream over Chili Massage's photo although html and body were
+ * the photo's colour, so it does not take the document's background alone. Two readings fit that, and the page answers
+ * both: (1) it takes the box painted at the page's top edge, the topmost one with a background of its own (without one,
+ * the page's root, `.poster-scope`, `bg-creator-bg`, which covers the body); (2) it takes a fixed or sticky box at the
+ * top edge, even one that is away: the compact bar (`PosterBar`, sticky at the top, hidden until the hero has gone by)
+ * painted the page's cream there. Most heroes open on the page's own ground, so the page colour is right either way.
+ * Laufbahn (the bleed hero, ADR 0069 round 6) opens with its head on ink at every width and its own bar is ink as well,
+ * so both readings give ink there; it cannot tell them apart. The page between keeps its own ground.
  */
 
 /** The colour at the top of the page when it is not the page's own, else null. */
@@ -25,12 +27,15 @@ export function heroTop(_profile: Pick<Page["profile"], "hero" | "avatar">, them
  * Below layout.prose a portrait hero's photo opens the page edge to edge (its column is the screen). Where the photo
  * carries the colour along its top edge (`hero.top`, ADR 0094, the founder's choice), the browser's top area takes
  * that colour on a phone, so the photo runs on into it as on a dark page. `theme-color` and the document's background
- * say so for Chrome and older Safari; for Safari 26 the photo's frame, the box at the page's top edge, paints the
- * colour itself (`max-sm:bg-(--hero-top)` in `PosterHero`, the same query as `PHONE`). The frame is masked into the
- * page with the photo and the opaque photo covers it, so nobody sees it: only the browser's sampling does (the
- * Chili Massage and Elijah Buchan previews had a cream and a near-white strip over their photos on an iPhone).
- * From layout.prose the photo stands in the column on the page's own ground, and so does the top. Not for the toned
- * heroes (mono, duotone): their photo is no longer the colour it was measured in.
+ * say so for Chrome and older Safari. For Safari 26 both boxes it may read at the top edge paint the colour below
+ * layout.prose (`max-sm`, the same query as `PHONE`): the photo's frame (`max-sm:bg-(color:--hero-top)` in
+ * `PosterHero`), behind the opaque photo and masked into the page with it, and the compact bar while it is away
+ * (`PosterBar`; shown, it is the page's colour again, which is then what is under it). Nobody sees either once the
+ * photo is there: only the browser's sampling may. Before it is there (a remote picture has no blurred placeholder; a
+ * sample picture's covers the frame), or if it cannot load, the frame's colour shows only as a short fade at its top
+ * edge: the page's own colour lies over it from a tenth of the way down (ADR 0094). From layout.prose the photo stands in the column on the
+ * page's own ground, and so does the top. Not for the toned heroes (mono, duotone): their photo is no longer the
+ * colour it was measured in.
  */
 // layout.prose (640 px), where the photo stops opening the page edge to edge; below it to the hundredth of a pixel.
 const PHONE = `(max-width: ${String(tokens.layout.prose - 0.02)}px)`;
@@ -50,8 +55,8 @@ export function browserThemeColor(profile: Pick<Page["profile"], "hero" | "avata
 /**
  * The document's background (html and body) behind the page: what Chrome and older Safari tint their bars from and
  * what shows in the safe areas and when the page is pulled past its top or its foot. The page's root paints its
- * own colour over it, so a phone's photo-coloured ground shows only above the page and past its ends; Safari 26 samples
- * the root (or the box at the top edge that paints its own colour, as the portrait photo's frame does), not this.
+ * own colour over it, so a phone's photo-coloured ground shows only above the page and past its ends. Safari 26 did not
+ * take it alone on an iPhone (above).
  */
 export function rootBackground(profile: Pick<Page["profile"], "hero" | "avatar">, theme: ResolvedCreatorTheme): string {
   const base = `html,body{background-color:${heroTop(profile, theme) ?? theme.palette.bg}}`;

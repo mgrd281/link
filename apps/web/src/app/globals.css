@@ -342,7 +342,12 @@
   transition:
     opacity var(--duration-standard) var(--ease-standard),
     translate var(--duration-standard) var(--ease-standard),
-    visibility 0s linear var(--duration-standard);
+    visibility 0s linear var(--duration-standard),
+    background-color 0s linear var(--duration-standard);
+
+  /* A phone's bar over a portrait photo with its top colour paints that colour while away (PosterBar, ./browser-top.ts):
+     it changes with `visibility`, once the bar has faded out, and back at once when it comes, so its fill never changes
+     while it can be seen. */
 
   /* Its own controls sit inside the band the page keeps clear for it (its scroll padding), where the
      browser would scroll the page to "reveal" them on every focus, in vain: a negative scroll margin as

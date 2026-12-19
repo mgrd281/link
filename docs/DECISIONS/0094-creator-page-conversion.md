@@ -891,22 +891,48 @@ colour (`features/directions/poster/browser-top.ts`: `phoneTop`, `browserThemeCo
 
 - **Chrome and older Safari** read the page's `theme-color` (`#…` under `(max-width: 639.98px)`, the page colour from
   640 px) and the document's background (html, body under the same query). Both stay.
-- **Safari 26 ignores `theme-color` and samples what is painted at the page's top edge.** The page's root
-  (`.poster-scope`, `bg-creator-bg`) covers the body, so it took the root's colour: on the owner's iPhone Chili
-  Massage's strip was the page's cream (measured 249, 244, 239) over a photo whose backdrop is #EFE8E2 (238, 233, 228),
-  a visible seam; Elijah's near-white strip sat over his dark photo top (#21231F) the same way. Laufbahn was right
-  because its head, the element at the top edge, paints ink itself (ADR 0069).
-- **So the portrait photo's frame paints `hero.top` itself** below layout.prose (`PosterHero`: the colour as a custom
-  property, `--hero-top`, as the theme's colours reach the page, and `max-sm:bg-(--hero-top)`, the same breakpoint as
-  the `theme-color` query). Bottom to top at the edge the chain is the root, two wrappers and `<main>`, the hero's `<header>`, the frame and the photo; none of the wrappers
-  paints a background, so the frame is the topmost painted box: measured in Chromium at 390 × 844 with
-  `document.elementsFromPoint` at y = 1 (x = 5, 195, 385), the frame is rgb(239, 232, 226) on Chili's page and
-  rgb(33, 35, 31) on Elijah's, in German and Arabic, with reduced motion too; at 640 px and wider it stays transparent.
-  Nobody sees it: the photo is opaque and covers the frame, and the frame's mask (`mask-b-from-45% mask-b-to-90%`)
-  fades the colour with the photo, so screenshots of the first view (phone de and ar, desktop de) are identical to the
-  pixel before and after. A moving picture (`profile.motion`) plays over the photo and changes nothing; the preview's
-  label sits 8 px below the edge (`top-2`) and paints nothing at it. While the photo loads, the frame shows the photo's
-  top colour instead of the page's, which is the colour the photo then brings.
-- Tests: `strip-top.test.ts` (the frame carries the colour only for the portrait hero with `hero.top`, de, en and ar,
-  with a moving picture; never for mono and duotone), and the markup golden changed for exactly
-  `preview/chilimassage` and `preview/elijahbuchan` in the three languages.
+- **Safari 26 ignores `theme-color`; what it takes instead is not documented, and nothing here has been checked on
+  iOS 26.** What is known: on the owner's iPhone Chili Massage's strip was the page's cream (measured 249, 244, 239)
+  over a photo whose backdrop is #EFE8E2 (238, 233, 228), a visible seam, although html and body were #EFE8E2 under the
+  phone query; Elijah's near-white strip sat over his dark photo top (#21231F) the same way. So Safari 26 did not take
+  the document's background alone. Two readings fit, and Chromium (`document.elementsFromPoint`) cannot tell which:
+  1. it takes the box painted at the page's top edge, the topmost one with a background of its own: the page's root
+     (`.poster-scope`, `bg-creator-bg`, cream), which covers the body, as no box above it paints one;
+  2. it takes a fixed or sticky box at the top edge, even one that is away: the compact bar (`PosterBar`, `sticky top-0`,
+     hidden until the hero has gone by, `poster-bar`) painted `bg-creator-bg` there while hidden, the same cream.
+
+  Laufbahn was right on the iPhone under both readings: its head, at the top edge, and its own sticky bar are ink
+  (ADR 0069), so it cannot tell them apart either.
+- **So both boxes paint `hero.top` below layout.prose**, the colour reaching each as a custom property (`--hero-top`,
+  page data, as the theme's colours reach the page) under `max-sm`, the same breakpoint as the `theme-color` query:
+  - **the portrait photo's frame** (`PosterHero`, `max-sm:bg-(color:--hero-top)`, and over it, as a background image,
+    the page's own colour from a tenth of the way down: `max-sm:bg-linear-to-b max-sm:from-transparent
+    max-sm:to-creator-bg max-sm:to-10%`). Its background colour is the photo's, and so is its top edge. Bottom to top at the edge the chain is
+    the root, two wrappers and `<main>`, the hero's `<header>`, the frame and the photo; none of the wrappers paints a
+    background, so the frame is the topmost painted box: measured in Chromium at 390 × 844 with
+    `document.elementsFromPoint` at y = 1 (x = 5, 195, 385), the frame is rgb(239, 232, 226) on Chili's page and
+    rgb(33, 35, 31) on Elijah's, in German and Arabic, with reduced motion too; at 640 px and wider it stays
+    transparent. The photo is opaque and covers the frame, and the frame's mask (`mask-b-from-45% mask-b-to-90%`) fades
+    the colour with the photo. A moving picture (`profile.motion`) plays over the photo and changes nothing; the
+    preview's label sits 8 px below the edge (`top-2`) and paints nothing at it.
+  - **the compact bar while it is away** (`PosterBar`, `max-sm:not-data-bar-shown:not-focus-within:bg-(--hero-top)`).
+    Away it is hidden and transparent, so its fill is never seen; shown, or holding focus, it is the page's colour
+    again at once, which is then the colour under the browser's top. Going away it keeps the page's colour until it
+    has faded out (`poster-bar` changes the fill with `visibility`); with reduced motion it simply goes.
+- **Once the photo is there, nothing a visitor sees changes**: screenshots of the first view (phone de and ar, desktop
+  de) are identical to the pixel before and after. Before it is there, on a phone: Chili's photo is a sample picture
+  (a static import), whose blurred placeholder covers the frame. Elijah's is a remote picture through the optimizer,
+  with no placeholder; with the colour alone his frame showed a #21231F block fading into the near-white page while the
+  photo loaded (and for good if it could not load), so the page's colour lies over it from a tenth of the way down:
+  what shows then is a short fade from the photo's top colour at the top edge into the page, where the page used to
+  show its near-white. That is accepted: it is the colour the photo then brings to the top edge, and the colour the
+  browser's top already takes (theme-color) in Chrome.
+- **Open:** check on iOS 26 Safari (a device or the iOS 26 Simulator) that the strip now takes #EFE8E2 on
+  `/de/p/chilimassage` and #21231F on `/de/p/elijahbuchan`. If it does, a build without the bar's fill (or without the
+  frame's) tells which reading is Safari's, and the other box can go back to transparent.
+- Tests: `strip-top.test.ts` (the frame and the away bar carry the colour only for the portrait hero with `hero.top`,
+  de, en and ar, with a moving picture; never for mono and duotone, and the bar keeps the page's colour without
+  `hero.top`), `e2e/browser-top-app.spec.ts` (in the build: the first painted box at y = 1, the away bar's fill, the
+  bar's fill while it can be seen coming and going, from 1024 px the page's colour, and while the photo loads Chili's
+  blurred placeholder over the frame and only the short fade on Elijah's), and the markup golden changed for exactly `preview/chilimassage` and
+  `preview/elijahbuchan` in the three languages.

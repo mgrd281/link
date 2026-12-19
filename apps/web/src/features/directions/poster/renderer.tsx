@@ -36,6 +36,7 @@ import {
 import { AppFeature, AppList, RepoCard } from "./apps";
 import { EventTabs } from "./events";
 import { canvasDesktop, deskRuns, deskSpan, isCanvasMedia, linkList, opensWithActions, profileLinks, type DeskRun } from "./desk";
+import { phoneTop } from "./browser-top";
 import { PosterBar, PosterHero } from "./hero";
 import { JustifiedRows, ratioOf, WIDE_ROW } from "./justified";
 // Laufbahn's index, its contents and the blocks it reads in its own way load with its pages only: these
@@ -494,7 +495,7 @@ export function PosterRenderer({
         {/* The compact bar, across the window (ADR 0094, audit item 21): out of the column, so its hairline runs from
             edge to edge; its row keeps to the page's column. Laufbahn draws its own (SignpostedBody). */}
         {signposted ? null : (
-          <PosterBar profile={profile} link={barAction} primary={primary} primaryBlock={contact?.id} wide={canvas || desk} page={!preview} />
+          <PosterBar profile={profile} link={barAction} primary={primary} primaryBlock={contact?.id} wide={canvas || desk} page={!preview} top={phoneTop(profile, theme)} />
         )}
       </>
       {/* Aura: the page's colors drift slowly along the page, behind frosted cards. Decorative. */}

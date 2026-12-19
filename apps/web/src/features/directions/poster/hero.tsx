@@ -690,8 +690,9 @@ export function PosterHero({
   }
 
   // Below layout.prose a portrait photo opens the page edge to edge. Where it carries the colour along its top edge
-  // (`hero.top`, ADR 0094), its frame paints that colour itself, so the box at the page's top edge is the photo's top
-  // colour and Safari 26 tints its bars from it (./browser-top.ts). It sits behind the opaque photo and fades with it.
+  // (`hero.top`, ADR 0094), its frame paints that colour itself, so the box painted at the page's top edge is the photo's
+  // top colour, one of the two boxes Safari 26 may tint its bars from (./browser-top.ts; the compact bar is the other).
+  // It sits behind the opaque photo and fades with it.
   const stripTop = treatment === "portrait" ? phoneTop(profile, theme) : null;
   const media =
     treatment === "monogram" ? (
@@ -762,8 +763,11 @@ export function PosterHero({
           // and never taller than the screen less the room above and below it (it crops around its focal point).
           desk &&
             "@work:col-span-6 @work:col-start-7 @work:row-span-3 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
-          // The photo's top colour behind the photo, below layout.prose (where the browser's top area takes it too).
-          stripTop && "max-sm:bg-(--hero-top)",
+          // The photo's top colour behind the photo, below layout.prose (where the browser's top area takes it too). Over
+          // it, the page's own colour from a tenth of the way down: before the photo is there (a remote picture has no
+          // blurred placeholder) or if it cannot load, the colour shows only as a short fade at the top edge, never as a
+          // block where the photo will be. The photo covers both.
+          stripTop && "max-sm:bg-(color:--hero-top) max-sm:bg-linear-to-b max-sm:from-transparent max-sm:to-creator-bg max-sm:to-10%",
         )}
         // The photo's measured top colour is page data: it reaches the frame as a custom property, as the theme's colours do.
         {...(stripTop ? { style: { "--hero-top": stripTop } as CSSProperties } : {})}
@@ -886,6 +890,7 @@ export function PosterBar({
   primaryBlock,
   wide = false,
   page = true,
+  top = null,
 }: {
   profile: Profile;
   /** The link the profile names for the bar (`barLink`); it wins over the contact block's action. */
@@ -897,11 +902,29 @@ export function PosterBar({
   wide?: boolean | undefined;
   /** A page in the window (not the dashboard's preview): the document keeps the bar's band clear for focus. */
   page?: boolean | undefined;
+  /**
+   * The colour along a portrait photo's top edge where the browser's top takes it on a phone (`phoneTop`,
+   * ./browser-top.ts), else null. While the bar is away it paints that colour below layout.prose, not the page's.
+   */
+  top?: string | null | undefined;
 }) {
   const t = useTranslations("creator");
   return (
     <div className="pointer-events-none sticky top-0 layer-sticky h-0">
-      <section aria-label={t("quickAccess")} data-poster-bar={page ? "" : undefined} className="poster-bar pointer-events-auto relative border-b border-creator-line bg-creator-bg">
+      <section
+        aria-label={t("quickAccess")}
+        data-poster-bar={page ? "" : undefined}
+        className={cn(
+          "poster-bar pointer-events-auto relative border-b border-creator-line bg-creator-bg",
+          // The bar sticks at the page's top edge, where Safari 26 may take its colour for the browser's top even while
+          // the bar is away (./browser-top.ts). Away (hidden, transparent) on a phone it paints the photo's top colour
+          // there, so nobody sees it; shown, or holding focus, it is the page's own colour again (`poster-bar` keeps
+          // the page's colour until the bar has faded out).
+          top && "max-sm:not-data-bar-shown:not-focus-within:bg-(color:--hero-top)",
+        )}
+        // The photo's measured top colour is page data: it reaches the bar as a custom property, as it reaches the frame.
+        {...(top ? { style: { "--hero-top": top } as CSSProperties } : {})}
+      >
         <div className={cn("mx-auto flex h-control-xl max-w-creator items-center gap-3 ps-creator-gutter pe-2", wide && "@work:box-content @work:max-w-work @work:px-creator-gutter")}>
           <BarTopIsland
             label={t("backToTop", { name: profile.displayName })}
