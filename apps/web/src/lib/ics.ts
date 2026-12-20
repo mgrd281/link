@@ -5,7 +5,8 @@
  * - Every line ends with CRLF and is folded at 75 octets; a fold never splits a UTF-8 character.
  * - Text values escape `\`, `;`, `,` and line breaks; every other control character is stripped, so a name holding
  *   `\r\nATTENDEE:` stays text and never becomes a property. Parameter values (a `CN`) lose their line breaks and
- *   double quotes and are always quoted. Addresses are checked, never repaired.
+ *   double quotes and are always quoted. Addresses are checked, never repaired: one holding a control character is
+ *   refused.
  * - `parseCalendar` reads a file back (unfolding, parameters, nesting), for tests and for reading creators' own
  *   calendars later.
  */
@@ -55,7 +56,9 @@ const MAX_OCTETS = 75;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 const DURATION = /^[+-]?P(?:\d+W|(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?)$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL = /^[^\s@<>"(),;:\\[\]]+@[^\s@<>"(),;:\\[\]]+\.[^\s@<>"(),;:\\[\]]+$/;
+// No whitespace, no character an address cannot hold unquoted, and no control character (C0, DEL, C1).
+// eslint-disable-next-line no-control-regex -- refusing control characters is the point.
+const EMAIL = /^[^\s@<>"(),;:\\[\]\u0000-\u001f\u007f-\u009f]+@[^\s@<>"(),;:\\[\]\u0000-\u001f\u007f-\u009f]+\.[^\s@<>"(),;:\\[\]\u0000-\u001f\u007f-\u009f]+$/;
 
 /** A TEXT value (RFC 5545 §3.3.11): backslash, semicolon, comma and line breaks escaped, other control characters gone. */
 export function escapeText(text: string): string {

@@ -67,16 +67,29 @@ describe("folding (RFC 5545 §3.1)", () => {
   });
 
   it("never splits a UTF-8 character: Arabic and emoji over 75 octets", () => {
-    const summary = `${"موعد استشارة مع ميلا سول في الاستوديو ".repeat(4)}🎉🎉🎉`;
-    const text = invite({ summary, attendee: { name: "رنا العلي", email: "rana@example.com" } });
     const decoder = new TextDecoder("utf-8", { fatal: true });
-    for (const bytes of physicalLines(text)) {
-      expect(bytes.length).toBeLessThanOrEqual(75);
-      expect(() => decoder.decode(bytes)).not.toThrow();
+    const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    let emojiOnFold = 0;
+    // 0 to 3 ASCII characters in front move the emoji across the 75-octet boundary.
+    for (let pad = 0; pad < 4; pad++) {
+      const summary = `${"x".repeat(pad)}${"موعد استشارة مع ميلا سول في الاستوديو ".repeat(4)}${"🎉".repeat(24)}`;
+      const text = invite({ summary, attendee: { name: "رنا العلي", email: "rana@example.com" } });
+      // Each physical line is a whole string: no half of a surrogate pair at a fold (TextEncoder would hide one as U+FFFD).
+      const strings = text.split("\r\n");
+      for (const line of strings) expect(LONE_SURROGATE.test(line), JSON.stringify(line)).toBe(false);
+      for (const [index, line] of strings.entries()) if (line.endsWith("🎉") && strings[index + 1]?.startsWith(" 🎉")) emojiOnFold++;
+      for (const bytes of physicalLines(text)) {
+        expect(bytes.length).toBeLessThanOrEqual(75);
+        expect(() => decoder.decode(bytes)).not.toThrow();
+        // No replacement character (EF BF BD) anywhere: nothing was mangled on the way to bytes.
+        expect(Buffer.from(bytes).includes(Buffer.from([0xef, 0xbf, 0xbd]))).toBe(false);
+      }
+      const parsed = event(parseCalendar(text));
+      expect(unescapeText(one(parsed, "SUMMARY").value)).toBe(summary);
+      expect(one(parsed, "ATTENDEE").params.CN).toBe("رنا العلي");
     }
-    const parsed = event(parseCalendar(text));
-    expect(unescapeText(one(parsed, "SUMMARY").value)).toBe(summary);
-    expect(one(parsed, "ATTENDEE").params.CN).toBe("رنا العلي");
+    // The fixture does put an emoji right at a fold.
+    expect(emojiOnFold).toBeGreaterThan(0);
   });
 });
 
@@ -106,6 +119,15 @@ describe("text values", () => {
     for (const email of ["rita@example.com\r\nX:1", "rita example.com", "rita@exa mple.com", "", "<rita@example.com>"]) {
       expect(() => invite({ attendee: { name: "Rita", email } }), JSON.stringify(email)).toThrow();
     }
+  });
+
+  it("refuses an address holding a control character (C0, DEL or C1), for the attendee and the organizer", () => {
+    for (const email of ["v@x.com\u0000", "v\u0001@x.com", "v@x\u001f.com", "v@x.com\u007f", "v@x.com\u0085", "v@x\u009f.com"]) {
+      expect(() => invite({ attendee: { name: "Rita", email } }), JSON.stringify(email)).toThrow(/ics: the attendee needs an e-mail address/);
+      expect(() => invite({ organizer: { name: "Mila", email } }), JSON.stringify(email)).toThrow(/ics: the organizer needs an e-mail address/);
+    }
+    // eslint-disable-next-line no-control-regex -- the file holds no control character but the CRLF line ends.
+    expect(invite()).not.toMatch(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f-\u009f]/);
   });
 });
 

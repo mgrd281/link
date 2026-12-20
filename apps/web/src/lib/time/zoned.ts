@@ -37,13 +37,19 @@ export interface ZonedInstant {
   later: Date;
 }
 
-const ZONE_NAME = /^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+)*$/;
+/**
+ * A bare UTC offset ("+01:00", "-0500"): newer engines take it as a `timeZone`, but it is no zone (it knows no summer
+ * time), so it is refused. Every other name is the platform's to judge, legacy links included (EST5EDT, W-SU, GB-Eire,
+ * which a device can report as its own zone).
+ */
+const OFFSET = /^\s*[+-]/;
 const clockFormatters = new Map<string, Intl.DateTimeFormat>();
 
 function clockFormatter(zone: string): Intl.DateTimeFormat {
   let formatter = clockFormatters.get(zone);
   if (!formatter) {
-    if (!ZONE_NAME.test(zone)) throw new RangeError(`Not an IANA time zone: ${zone}`);
+    if (zone.trim() === "" || OFFSET.test(zone)) throw new RangeError(`Not an IANA time zone: ${zone}`);
+    // Intl throws a RangeError for a name it does not know: that is the answer.
     formatter = new Intl.DateTimeFormat("en-US", {
       timeZone: zone,
       calendar: "gregory",
@@ -192,10 +198,14 @@ export function formatRangeIn(locale: string, zone: string, start: Date, end: Da
 export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 /**
- * Regions whose first day of the week we pin, so the Calendar does not move with a platform's data: Germany starts on
- * Monday, Egypt on Saturday, the Emirates on Monday (their week moved in 2022).
+ * Regions whose first day of the week we pin, so the Calendar does not move with a platform's data and the server
+ * and every browser draw the same week (a client component renders it on both: a different answer is a hydration
+ * mismatch). Every language Linkyo serves lands here through its likeliest region (de → DE, en → US, ar → EG), and so
+ * do the regions its visitors most often name: Germany, Austria and Switzerland start on Monday, the US on Sunday,
+ * Britain and Ireland on Monday, Egypt on Saturday, Saudi Arabia on Sunday, the Emirates on Monday (their week moved
+ * in 2022). Only a region outside the table asks the platform (`Intl.Locale` week info), else Monday.
  */
-const WEEK_START: Readonly<Record<string, IsoWeekday>> = { DE: 1, EG: 6, AE: 1 };
+const WEEK_START: Readonly<Record<string, IsoWeekday>> = { DE: 1, AT: 1, CH: 1, US: 7, GB: 1, IE: 1, EG: 6, SA: 7, AE: 1 };
 
 interface WeekInfoLocale {
   getWeekInfo?: () => { firstDay: number };

@@ -102,8 +102,16 @@ describe("wall clock to instant (two candidate offsets, gaps and overlaps)", () 
 describe("zones", () => {
   it("knows an IANA zone from anything else", () => {
     for (const zone of ["Europe/Berlin", "Africa/Cairo", "Asia/Kolkata", "Australia/Lord_Howe", "America/Sao_Paulo", "UTC"]) expect(isTimeZone(zone), zone).toBe(true);
-    for (const zone of ["", "Europe/Nowhere", "Berlin", "+01:00", "../etc"]) expect(isTimeZone(zone), zone).toBe(false);
+    for (const zone of ["", " ", "Europe/Nowhere", "Berlin", "+01:00", "-0500", " +01:00", "../etc"]) expect(isTimeZone(zone), zone).toBe(false);
     expect(() => dayIn("Europe/Nowhere", new Date())).toThrow(RangeError);
+  });
+
+  it("takes the legacy names a device can report as its own zone (a digit or a hyphen in the first part)", () => {
+    for (const zone of ["EST5EDT", "CST6CDT", "PST8PDT", "W-SU", "GB-Eire", "NZ-CHAT", "Etc/GMT+5"]) expect(isTimeZone(zone), zone).toBe(true);
+    // EST5EDT keeps summer time: 10 March 2027 08:00 UTC is 03:00 there (EST), 1 July 12:00 UTC is 08:00 (EDT).
+    expect(wallClock("EST5EDT", new Date("2027-03-10T08:00:00Z")).hour).toBe(3);
+    expect(wallClock("EST5EDT", new Date("2027-07-01T12:00:00Z")).hour).toBe(8);
+    expect(wallClock("W-SU", new Date("2027-07-01T12:00:00Z")).hour).toBe(15);
   });
 });
 
@@ -164,10 +172,31 @@ describe("the first day of the week (the Calendar's columns)", () => {
     expect(weekStart("ar-AE")).toBe(1);
   });
 
-  it("asks the platform elsewhere (ISO numbers: 1 Monday … 7 Sunday)", () => {
+  it("pins every language Linkyo serves and the regions it meets most (ISO numbers: 1 Monday … 7 Sunday)", () => {
+    expect(weekStart("en")).toBe(7);
     expect(weekStart("en-US")).toBe(7);
     expect(weekStart("en-GB")).toBe(1);
+    expect(weekStart("de-AT")).toBe(1);
+    expect(weekStart("de-CH")).toBe(1);
     expect(weekStart("ar")).toBe(6);
+    expect(weekStart("ar-SA")).toBe(7);
     expect(weekStart("not a locale")).toBe(1);
+  });
+
+  it("gives the same answers on an engine without Intl.Locale week info (server and browser agree)", () => {
+    const proto = Intl.Locale.prototype as unknown as Record<string, unknown>;
+    const saved = ["getWeekInfo", "weekInfo"].map((key) => [key, Object.getOwnPropertyDescriptor(proto, key)] as const);
+    const locales = ["de", "en", "ar", "de-DE", "de-AT", "de-CH", "en-US", "en-GB", "en-IE", "ar-EG", "ar-SA", "ar-AE"];
+    const withInfo = locales.map((locale) => weekStart(locale));
+    try {
+      for (const [key] of saved) Object.defineProperty(proto, key, { value: undefined, configurable: true, writable: true });
+      expect(locales.map((locale) => weekStart(locale))).toEqual(withInfo);
+    } finally {
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(proto, key, descriptor);
+        else Reflect.deleteProperty(proto, key);
+      }
+    }
+    expect(weekStart("en")).toBe(7);
   });
 });
