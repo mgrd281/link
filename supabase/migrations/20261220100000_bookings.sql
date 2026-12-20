@@ -513,6 +513,9 @@ grant select (id, reference, profile_id, service_id, option_id, service_title, m
     visitor_time_zone, email_hmac, token_version, extensions, expires_at, email_corrected, sequence, reschedules,
     idempotency_key, request_hash, cancel_reason, flagged, created_at, updated_at, confirmed_at, cancelled_at)
   on public.bookings to authenticated;
+-- Nor the identity sequences behind booking_events and booking_limits (Supabase's default privileges grant every new
+-- sequence to the client roles; billing.sql revokes order_number_seq the same way).
+revoke all on sequence public.booking_events_id_seq, public.booking_limits_id_seq from anon, authenticated;
 
 -- ── Helpers: the clock, the numbers, codes and references ───────────────────────────────────
 /**
