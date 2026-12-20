@@ -51,6 +51,8 @@ async function openGallery(page: Page, cell: Cell): Promise<Locator> {
   await applyCell(page, cell);
   await page.goto(`/${cell.locale}/design#creatorTone`);
   const section = page.locator("#creatorTone");
+  // The gallery is drawn once its place comes near the window.
+  await section.scrollIntoViewIfNeeded();
   await expect(section.locator("[data-creator-look]")).toHaveCount(LOOKS, { timeout: 20_000 });
   await page.waitForLoadState("networkidle");
   await settle(page);

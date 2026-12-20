@@ -144,10 +144,12 @@ const BOOKING_PICKER_WORDS = ["design.kitV3.calendar.legend", "design.kitV3.time
 
 for (const locale of ["de", "en", "ar"] as const) {
   test(`no booking picker on /${locale}/design`, async ({ page }) => {
-    const response = await page.goto(`/${locale}/design`);
+    // At the gallery's anchor, which it draws only near the window.
+    const response = await page.goto(`/${locale}/design#creatorTone`);
     expect(response?.status()).toBe(200);
     // Both islands have rendered (the kit and the creator tone gallery), so an absence means something.
     await expect(page.locator('#kitV3 [data-kit-piece="combobox"]')).toBeVisible({ timeout: 20_000 });
+    await page.locator("#creatorTone").scrollIntoViewIfNeeded();
     await expect(page.locator("#creatorTone [data-creator-look]").first()).toBeAttached({ timeout: 20_000 });
     await expect(page.locator('[data-kit-piece="calendar"], [data-kit-piece="times"], [data-kit-piece="stepper"], [data-kit-piece="add-to-calendar"]')).toHaveCount(0);
     await expect(page.locator("main table[role=grid], main ol[aria-label] [aria-current=step]")).toHaveCount(0);
