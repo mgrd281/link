@@ -25,7 +25,8 @@ import en from "../src/messages/en.json" with { type: "json" };
  * guard asks for with real accounts), but no row below checks bookings yet, because nothing of them renders today:
  * programme B1 built only foundations (lib/time/zoned.ts, lib/ics.ts, the e-mail fields, icons, the flag and its
  * guard), no screen, route or line. The phases that add booking screens (B4, B6, B8) add their 404s, refusals and words
- * here, and the forced run then proves each of them fails.
+ * here, and the forced run then proves each of them fails. D2.2's booking pickers (calendar, times, stepper, add to
+ * calendar) render on /design only with the flag: the last test below checks that /design shows none of them.
  *
  * Each row must be able to fail on its own: the server has a (dummy) service key, so the publish route answers
  * `unavailable` only because the build has no accounts or no flag (with both, it asks for a sign-in: 401); the words
@@ -135,5 +136,26 @@ for (const row of MUST_NOT_SHOW) {
     }
     const hrefs = await page.locator("a[href]").evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
     for (const link of row.links) expect(hrefs.filter((href) => link.test(href)), String(link)).toEqual([]);
+  });
+}
+
+/** The booking pickers' words on /design (ADR 0127, D2.2): the calendar's legend, the times' zone, the menu's button. */
+const BOOKING_PICKER_WORDS = ["design.kitV3.calendar.legend", "design.kitV3.times.zone", "design.kitV3.addToCalendar.label"];
+
+for (const locale of ["de", "en", "ar"] as const) {
+  test(`no booking picker on /${locale}/design`, async ({ page }) => {
+    const response = await page.goto(`/${locale}/design`);
+    expect(response?.status()).toBe(200);
+    // Both islands have rendered (the kit and the creator tone gallery), so an absence means something.
+    await expect(page.locator('#kitV3 [data-kit-piece="combobox"]')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("#creatorTone [data-creator-look]").first()).toBeAttached({ timeout: 20_000 });
+    await expect(page.locator('[data-kit-piece="calendar"], [data-kit-piece="times"], [data-kit-piece="stepper"], [data-kit-piece="add-to-calendar"]')).toHaveCount(0);
+    await expect(page.locator("main table[role=grid], main ol[aria-label] [aria-current=step]")).toHaveCount(0);
+    const text = await page.evaluate(() => {
+      const body = document.body.cloneNode(true) as HTMLElement;
+      for (const element of body.querySelectorAll("script, style, template")) element.remove();
+      return body.textContent.replace(/\s+/g, " ");
+    });
+    for (const word of BOOKING_PICKER_WORDS.map((key) => shown(locale, key))) expect(text, word).not.toContain(word);
   });
 }

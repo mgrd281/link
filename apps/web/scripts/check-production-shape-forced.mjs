@@ -21,8 +21,8 @@ import { fileURLToPath } from "node:url";
 /**
  * The flags production does not have today, forced on, with real accounts (a local stack's address, nothing runs there).
  * Bookings (ADR 0110) are forced on too, with the transport their build guard asks for once accounts are real
- * (features/bookings/build-guard.ts): no row of the spec checks them yet, because no booking screen exists (programme B1
- * built only foundations); the phases that add booking screens add their rows, and this run then proves those rows fail.
+ * (features/bookings/build-guard.ts). The spec's first booking rows are D2.2's pickers on /design (ADR 0127); the
+ * phases that add booking screens add theirs, and this run proves each of them fails.
  */
 export const FORCED = [
   "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321",
