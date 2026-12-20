@@ -19,6 +19,11 @@ export interface SiteState {
    * (its sample artists are not the real thing).
    */
   tourDates: boolean;
+  /**
+   * Bookings are live (ADR 0110 §16): real accounts, NEXT_PUBLIC_BOOKINGS and the bookings migration on the database.
+   * Every booking line of the site (pricing, help, /funktionen, the gallery category, the home section) follows it.
+   */
+  bookings: boolean;
 }
 
 /** One switch of `SiteState`: what a help article may follow (`HelpArticle.requires`). */

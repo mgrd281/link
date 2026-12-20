@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   // The default for pages without their own (sign-in, the legal pages): it names the cookie-free
   // statistics only where pages are counted (the demo's sample numbers, or real accounts with the
   // counter on), like the home page and the pricing (siteState(), ADR 0084).
-  const description = siteState().statistics ? t("description") : (await getTranslations({ locale, namespace: "marketing.real" }))("metaDescription");
+  const description = (await siteState()).statistics ? t("description") : (await getTranslations({ locale, namespace: "marketing.real" }))("metaDescription");
   return {
     metadataBase: siteUrl(),
     title: { default: t("title"), template: `%s · Linkyo` },

@@ -48,7 +48,7 @@ function Marker() {
 export async function SecurityPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "sitePages.security" });
   const common = await getTranslations({ locale, namespace: "sitePages.common" });
-  const state = siteState();
+  const state = await siteState();
   const list = sections({ ai: aiConfigured(), payments: state.payments });
   return (
     <SitePage

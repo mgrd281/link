@@ -16,10 +16,11 @@ import { bdi, term } from "./text";
  */
 export async function ChangelogPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "sitePages.changelog" });
+  const state = await siteState();
   return (
     <SitePage icon={icons.activity} eyebrow={t("eyebrow")} title={t("title")} lead={t("lead")}>
       <ol className="mx-auto grid w-full max-w-content gap-4 px-5 md:px-10">
-        {changelogEntries(siteState()).map((entry) => {
+        {changelogEntries(state).map((entry) => {
           const items = (t.raw(`entries.${entry.key}.items`) as unknown[]).map((_, index) => `entries.${entry.key}.items.${String(index)}`);
           return (
             <li key={entry.key} data-changelog={entry.key} className="grid gap-4 rounded-xl bg-canvas-muted p-6 md:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] lg:gap-10">

@@ -31,7 +31,7 @@ export async function AboutPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "sitePages.about" });
   const common = await getTranslations({ locale, namespace: "sitePages.common" });
   const why = (t.raw("why.body") as unknown[]).map((_, index) => `why.body.${String(index)}`);
-  const { statistics } = siteState();
+  const { statistics } = await siteState();
   return (
     <SitePage icon={icons.info} eyebrow={t("eyebrow")} title={t("title")} lead={t.rich("lead", { bdi })}>
       <SiteSection id="warum" title={t("why.title")}>

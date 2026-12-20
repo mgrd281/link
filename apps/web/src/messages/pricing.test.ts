@@ -44,11 +44,11 @@ const plain = (locale: Locale) => {
 /** Every combination of the build's switches. */
 const STATES: SiteState[] = [false, true].flatMap((payments) =>
   [true, false].flatMap((statistics) =>
-    [true, false].flatMap((publishing) => [true, false].map((tourDates) => ({ payments, statistics, publishing, tourDates }))),
+    [true, false].flatMap((publishing) => [true, false].map((tourDates) => ({ payments, statistics, publishing, tourDates, bookings: false }))),
   ),
 );
 /** A build with everything Free names: pages counted, manual publishing on, tour dates from Ticketmaster on. */
-const FULL = { statistics: true, publishing: true, tourDates: true } as const;
+const FULL = { statistics: true, publishing: true, tourDates: true, bookings: false } as const;
 /** Free's lines in the program's order (PLAN I-13). */
 const FREE_ORDER = ["templates", "links", "media", "tourDates", "publishing", "statistics", "imprint"];
 
@@ -109,7 +109,7 @@ describe("the pricing comparison", () => {
       expect(pricingPlans(state).slice(1).flatMap((plan) => plan.lines.map((entry) => entry.key))).not.toContain("pricing.free.lines.tourDates");
     }
     // The live demo has no key (and its artists are samples): it says "planned", never "now" (spec §14 D12).
-    expect(line({ payments: false, statistics: true, publishing: true, tourDates: false })).toBe("planned");
+    expect(line({ payments: false, statistics: true, publishing: true, tourDates: false, bookings: false })).toBe("planned");
   });
 
   it("asks different questions before and after the start, and never promises Pro's checkout before it", () => {

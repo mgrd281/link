@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { analyticsEnabled, readBookings, readManualPublishing } from "./flags";
+import { analyticsEnabled, readBookings, readBookingsLive, readManualPublishing } from "./flags";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
 
@@ -58,6 +58,20 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(readFileSync(path.join(ROOT, ".env.example"), "utf8")).toMatch(/^NEXT_PUBLIC_BOOKINGS=\s/m);
     const turbo = JSON.parse(readFileSync(path.join(ROOT, "turbo.json"), "utf8")) as { tasks: { build: { env: string[] } } };
     expect(turbo.tasks.build.env).toContain("NEXT_PUBLIC_BOOKINGS");
+  });
+});
+
+describe("bookings live (siteState().bookings, ADR 0110 §16)", () => {
+  it("needs real accounts, the flag and the bookings migration, all three", () => {
+    expect(readBookingsLive(true, true, true)).toBe(true);
+    for (const [accounts, flag, migrated] of [
+      [false, true, true],
+      [true, false, true],
+      [true, true, false],
+      [false, false, false],
+    ] as const) {
+      expect(readBookingsLive(accounts, flag, migrated), JSON.stringify({ accounts, flag, migrated })).toBe(false);
+    }
   });
 });
 

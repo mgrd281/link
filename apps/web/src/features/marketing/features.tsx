@@ -15,9 +15,9 @@ import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { phoneSizes } from "./assets";
 import { CountUp } from "./count-up";
 import { Playground, TryEyebrow, type LookOption } from "./playground";
+import type { SiteState } from "./pricing";
 import { SECTION_TITLE } from "./headings";
 import { Picture } from "./picture";
-import { siteState } from "./site-state";
 import { StoryPicture, type StoryArt } from "./story-picture";
 import { CARD_VARS, FACE_VARS, pickVars } from "./theme-vars";
 import { tryAiTab } from "./try-ai";
@@ -327,7 +327,7 @@ const READABLE = [SW.lemon, SW.flamingo, SW.aqua, SW.grape];
  * Everything else a page has, as tiles of different sizes (a bento): sharing and analytics large,
  * languages and readable colors small. Each shows the thing itself rather than describing it.
  */
-export function Features() {
+export function Features({ state }: { state: SiteState }) {
   const t = useTranslations("marketing");
   const swatches = READABLE.map((accent) => resolveCreatorTheme({ accent, mode: "vivid" }).cssVars);
   const points = t.raw("analytics.points") as string[];
@@ -358,7 +358,7 @@ export function Features() {
           // Where real accounts are not counted (the counter switched off), the title says it is being
           // built; where pages are counted (or in the demo, with its sample numbers) there is no badge.
           badge={
-            !siteState().statistics ? (
+            !state.statistics ? (
               <Badge tone="outline" size="sm">
                 {t("real.analyticsBadge")}
               </Badge>

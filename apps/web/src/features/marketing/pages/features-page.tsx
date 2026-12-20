@@ -52,7 +52,7 @@ function Phone({ shot, alt }: { shot: StaticImageData; alt: string }) {
  */
 export async function FeaturesPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "sitePages.features" });
-  const state = siteState();
+  const state = await siteState();
   const project = PROJECT_SHOTS["ronja-feldkamp"];
   const pictures: Record<FeatureGroup, ReactNode> = {
     page: <Phone shot={EXAMPLE_SHOTS["juno-kade"]} alt={t("groups.page.picture")} />,

@@ -46,6 +46,16 @@ export function readBookings(value: string | undefined): boolean {
 export const bookingsEnabled: boolean = readBookings(process.env.NEXT_PUBLIC_BOOKINGS);
 
 /**
+ * Bookings are live (`siteState().bookings`, ADR 0110 §16): real accounts, the flag and the bookings migration on the
+ * database, all three. A demo build with the flag shows the example flows and the dashboard's demo, never a site line
+ * that says bookings are there; nor does a real build whose database runs behind the code (the hosted state before the
+ * owner's bookings step). `migrated` is the probe's answer (features/bookings/server/migration.ts).
+ */
+export function readBookingsLive(accounts: boolean, flag: boolean, migrated: boolean): boolean {
+  return accounts && flag && migrated;
+}
+
+/**
  * Cookie-free page analytics (Stage 3): a server switch, read on each request. Only the exact value
  * "on" turns it on; production has had it on since 2026-11-25 (ADR 0081, "Update"). Unset means
  * creator pages render no beacon island, /api/collect answers 204 and stores nothing, and real-mode

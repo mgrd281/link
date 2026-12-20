@@ -35,7 +35,7 @@ const RELATED: Record<HelpRelated, { label: string; inApp: boolean }> = {
  */
 export async function HelpPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale });
-  const state = siteState();
+  const state = await siteState();
   // The numbers the articles name come from the code that sets them (./numbers.ts).
   const rich = (key: string) => t.rich(key, { ...SITE_NUMBERS, bdi });
   const plain = (key: string) => t.markup(key, { ...SITE_NUMBERS, ...plainTags });

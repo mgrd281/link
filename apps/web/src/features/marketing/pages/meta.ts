@@ -18,7 +18,7 @@ export async function sitePageMetadata(locale: string, page: SitePageKey): Promi
   const t = await getTranslations({ locale });
   return {
     title: { absolute: t(`sitePages.${page}.meta.title`) },
-    description: t(pageDescription(path, siteState()), SITE_COUNTS),
+    description: t(pageDescription(path, await siteState()), SITE_COUNTS),
     alternates: localeAlternates(path, locale),
   };
 }

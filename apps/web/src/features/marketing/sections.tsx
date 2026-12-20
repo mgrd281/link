@@ -18,7 +18,6 @@ import { bdi } from "./pages/text";
 import { Picture } from "./picture";
 import { source } from "./picture-source";
 import { billingQuestions, faqQuestions, freeTrustBody, pricingPlans, pricingValues, type Plan, type PlanLine, type SiteState } from "./pricing";
-import { siteState } from "./site-state";
 
 function SectionHeader({ id, title, lead, center = false }: { id: string; title: string; lead?: string; center?: boolean }) {
   return (
@@ -42,11 +41,11 @@ function Shell({ id, labelledBy, className, children }: { id?: string; labelledB
 const TRUST_ICONS = [Server, ShieldCheck, Gift] as const;
 
 /** Three plain promises on soft cards, each with its icon in Linkyo Teal. */
-export function Trust() {
+export function Trust({ state }: { state: SiteState }) {
   const t = useTranslations("marketing.trust");
   const marketing = useTranslations("marketing");
   // Where pages are not counted, the "free for good" promise names no analytics.
-  const third = freeTrustBody(siteState());
+  const third = freeTrustBody(state);
   const items = (t.raw("items") as { title: string; body: string }[]).map((item, index) => (index === 2 ? { ...item, body: marketing(third.key) } : item));
   return (
     <Shell labelledBy="trust-title" className="w-full pb-12 md:pb-24">
@@ -270,10 +269,9 @@ function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
  * "comes with the start" and lead nowhere: there is nothing to buy yet. Under the cards, the questions
  * about paying and cancelling, answered with what the code does.
  */
-export function Pricing() {
+export function Pricing({ state }: { state: SiteState }) {
   const t = useTranslations("marketing");
   const locale = useLocale() as "de" | "en" | "ar";
-  const state = siteState();
   const plans = pricingPlans(state);
   const questions = billingQuestions(state, locale);
   return (
@@ -307,9 +305,9 @@ export function Pricing() {
  * The first answer follows the build (`faqQuestions`): it names the cookie-free statistics only where
  * pages are counted, and what Pro holds once it can be bought. Under the title, the way to the help pages.
  */
-export function Faq() {
+export function Faq({ state }: { state: SiteState }) {
   const t = useTranslations("marketing");
-  const items = faqQuestions(siteState(), (t.raw("faq.items") as unknown[]).length);
+  const items = faqQuestions(state, (t.raw("faq.items") as unknown[]).length);
   return (
     <Shell id="faq" labelledBy="faq-title" className="grid grid-cols-1 gap-8 py-12 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
       <header className="mk-reveal grid content-start justify-items-start gap-3 lg:sticky lg:top-24 lg:self-start">

@@ -6,7 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { SITE_COUNTS } from "@/features/examples/looks";
 import { MarketingHome } from "@/features/marketing/home";
 import { plainTags } from "@/features/marketing/pages/text";
-import { billingQuestions, faqQuestions, type MessageRef } from "@/features/marketing/pricing";
+import { billingQuestions, faqQuestions, type MessageRef, type SiteState } from "@/features/marketing/pricing";
 import { siteState } from "@/features/marketing/site-state";
 import { homeStructuredData } from "@/features/marketing/structured-data";
 import { routing, type Locale } from "@/i18n/routing";
@@ -21,7 +21,7 @@ import { siteUrl } from "@/lib/site-url";
  */
 async function description(locale: string): Promise<string> {
   const t = await getTranslations({ locale });
-  return t(pageDescription("", siteState()), SITE_COUNTS);
+  return t(pageDescription("", await siteState()), SITE_COUNTS);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -31,9 +31,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /** The home page's structured data (lib tests parse it): the same FAQ and offers the page shows. */
-async function structuredData(locale: Locale): Promise<{ type: string; json: string }[]> {
+async function structuredData(locale: Locale, state: SiteState): Promise<{ type: string; json: string }[]> {
   const t = await getTranslations({ locale, namespace: "marketing" });
-  const state = siteState();
   const plain = ({ key, values }: MessageRef) => t.markup(key, { ...values, ...plainTags });
   const questions = [...faqQuestions(state, (t.raw("faq.items") as unknown[]).length), ...billingQuestions(state, locale)];
   const blocks = homeStructuredData({
@@ -54,9 +53,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // the prices below must not be formatted for a "language" like "mila-3f2a" (Intl throws).
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  const blocks = await structuredData(locale);
+  const state = await siteState();
+  const blocks = await structuredData(locale, state);
   return (
     <MarketingHome
+      state={state}
       structuredData={blocks.map(({ type, json }) => (
         // The JSON is serialised by jsonLd(): nothing in it can end the script element.
         <script key={type} type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />
