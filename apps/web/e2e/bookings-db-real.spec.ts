@@ -1,0 +1,249 @@
+import { createHash, randomUUID } from "node:crypto";
+
+import { field, literal, session, sleeping } from "./db";
+import { expect, realEnabled, test } from "./real";
+
+/**
+ * The booking database where two connections meet (ADR 0110 §5, plan phase B2, critique point EG7). No page and no
+ * browser: each session is a `psql` process on the local stack (e2e/db.ts), and each test seeds an account of its own
+ * in SQL, as the pgTAP file does, and deletes it again. supabase/tests/bookings.test.sql covers everything that one
+ * connection can show.
+ *
+ * 1. The tick first: it declines a lapsed request and keeps the row locked; the owner's "Annehmen" waits for the lock
+ *    (less than the 3 s lock_timeout) and answers {decided: false, expired: true}. The visitor gets one e-mail: the
+ *    decline.
+ * 2. The decision first: "Annehmen" holds the row past its expiry; the tick skips the row (`skip locked`) without
+ *    waiting. The booking is confirmed, and the visitor gets one e-mail: the confirmation.
+ * 3. A held settings row: a booking waits 3 s (lock_timeout), fails with 55P03 and writes nothing; the same request
+ *    books once the lock is gone.
+ */
+
+test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
+
+interface Account {
+  id: string;
+  username: string;
+  /** The one option: 60 minutes, studio, free, approval by hand. */
+  option: string;
+}
+
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** An account whose page is public and whose bookings are open around the clock, every request decided by hand. */
+async function seedAccount(): Promise<Account> {
+  const id = randomUUID();
+  const username = `eg7-${id.slice(0, 8)}`;
+  const user = literal(id);
+  const seeded = await session(`
+begin;
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at,
+    email_confirmed_at)
+  values (${user}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', ${literal(`${username}@example.com`)},
+    jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now());
+insert into public.sites (profile_id, onboarded, theme, page, legal)
+  values (${user}, true, '{}', jsonb_build_object(
+      'profile', jsonb_build_object('displayName', 'EG7 Studio', 'visibility', jsonb_build_object('paused', false)),
+      'blocks', jsonb_build_array(jsonb_build_object('id', 'web', 'type', 'link', 'title', 'Web', 'url', 'https://example.com/eg7'))),
+    jsonb_build_object('name', 'EG7 Muster', 'address', 'Musterstraße 1, 10115 Berlin', 'email', ${literal(`${username}@example.com`)}));
+insert into public.booking_settings (profile_id, enabled, approval, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes)
+  values (${user}, true, 'manual', (select v.version from public.booking_dpa_versions v where v.published_at <= now()
+    order by v.published_at desc, v.version desc limit 1), now(), 'no', 0);
+insert into public.booking_places (profile_id, kind, label, detail) values (${user}, 'studio', 'Studio', 'Hauptstraße 2, 80331 München');
+insert into public.booking_services (profile_id, title) values (${user}, 'Termin');
+insert into public.booking_service_options (service_id, profile_id, minutes, place_id, price_mode)
+  select v.id, v.profile_id, 60, p.id, 'free' from public.booking_services v join public.booking_places p on p.profile_id = v.profile_id
+  where v.profile_id = ${user};
+insert into public.booking_hours (profile_id, weekday, start_minute, end_minute) select ${user}, d, 0, 1440 from generate_series(1, 7) d;
+commit;
+select 'option', so.id from public.booking_service_options so where so.profile_id = ${user};
+select 'offer', public.booking_offer(${literal(username)}) -> 'offer' is not null;
+`);
+  expect(seeded.code, seeded.messages).toBe(0);
+  expect(field(seeded, "offer"), "the seeded offer is open").toBe("t");
+  return { id, username, option: field(seeded, "option") };
+}
+
+/** Deletes the account (the deletion trigger cancels its bookings) and the rows that outlive it. */
+async function removeAccount(account: Account) {
+  const user = literal(account.id);
+  const removed = await session(`
+delete from auth.users where id = ${user};
+delete from public.booking_notifications where profile_id = ${user};
+delete from public.booking_limits where profile_id = ${user};
+`);
+  expect(removed.code, removed.messages).toBe(0);
+}
+
+/** A visitor's request as the create route makes it (both HMACs, an IP key, the key and its hash), 3 days ahead. */
+function request(account: Account, key: string): string {
+  const email = `besuch-${key.slice(0, 8)}@example.org`;
+  return `public.booking_create(jsonb_build_object('handle', ${literal(account.username)}, 'option_id', ${literal(account.option)},
+  'starts_at', date_trunc('hour', clock_timestamp()) + interval '3 days', 'name', 'Vera Besucherin', 'email', ${literal(email)},
+  'email_hmac', ${literal(sha256(`account:${email}`))}, 'global_hmac', ${literal(sha256(`global:${email}`))},
+  'ip_key', ${literal(`eg7-${key}`)}, 'locale', 'de', 'time_zone', 'Europe/Berlin', 'idempotency_key', ${literal(key)},
+  'request_hash', ${literal(sha256(key))}))`;
+}
+
+/** A new request of the account: its id (status 'requested', expiring in 24 hours). */
+async function requested(account: Account): Promise<string> {
+  const made = await session(`select 'made', ${request(account, randomUUID())}::text;`);
+  expect(made.code, made.messages).toBe(0);
+  const answer = JSON.parse(field(made, "made")) as { id: string; status: string };
+  expect(answer.status).toBe("requested");
+  return answer.id;
+}
+
+/** The statements that make the rest of a transaction the signed-in owner. */
+const asOwner = (account: Account) =>
+  `set local role authenticated;
+select set_config('request.jwt.claims', ${literal(JSON.stringify({ sub: account.id, role: "authenticated" }))}, true);`;
+
+/** The booking's status, its history and the visitor's decision e-mails (confirmation or decline) in the outbox. */
+async function outcome(id: string) {
+  const booking = literal(id);
+  const read = await session(`
+select 'status', status from public.bookings where id = ${booking};
+select 'events', string_agg(actor || ':' || action, ',' order by at, id) from public.booking_events where booking_id = ${booking};
+select 'mails', string_agg(kind || ':' || state, ',' order by created_at, kind) from public.booking_notifications
+  where booking_id = ${booking} and recipient = 'visitor' and kind in ('confirmation', 'declined');
+`);
+  expect(read.code, read.messages).toBe(0);
+  return { status: field(read, "status"), events: field(read, "events"), mails: field(read, "mails") };
+}
+
+const seconds = (value: string) => Number(value);
+
+test("@real the tick declines a lapsed request first; Annehmen waits for the row and answers expired (EG7)", async () => {
+  const account = await seedAccount();
+  try {
+    const id = await requested(account);
+    const marker = `eg7-tick-${randomUUID()}`;
+    // The tick's session: the request lapses inside its own transaction (no other session ever sees it lapsed and
+    // unlocked), the tick declines it, and the lock stays held for 2 s.
+    const tick = session(`
+begin;
+update public.bookings set expires_at = clock_timestamp() - interval '1 second' where id = ${literal(id)};
+select 'tick', public.bookings_tick() is not null;
+select 'status', status from public.bookings where id = ${literal(id)};
+select 'slept', pg_sleep(2), ${literal(marker)};
+commit;
+`);
+    await sleeping(marker);
+    const decide = await session(`
+begin;
+${asOwner(account)}
+select 'before', extract(epoch from clock_timestamp());
+select 'decide', public.booking_owner_decide(${literal(id)}, true, 'Bis bald!');
+select 'after', extract(epoch from clock_timestamp());
+commit;
+`);
+    const ticked = await tick;
+    expect(ticked.code, ticked.messages).toBe(0);
+    expect(field(ticked, "status")).toBe("declined");
+    expect(decide.code, decide.messages).toBe(0);
+    expect(JSON.parse(field(decide, "decide"))).toMatchObject({
+      decided: false,
+      expired: true,
+      status: "declined",
+      notifications: [],
+    });
+    // It waited for the tick's lock, and less than the 3 s after which it would have given up.
+    const waited = seconds(field(decide, "after")) - seconds(field(decide, "before"));
+    expect(waited).toBeGreaterThan(0.5);
+    expect(waited).toBeLessThan(3);
+    expect(await outcome(id)).toEqual({
+      status: "declined",
+      events: "visitor:created,system:declined",
+      mails: "declined:queued",
+    });
+  } finally {
+    await removeAccount(account);
+  }
+});
+
+test("@real Annehmen holds a request past its expiry; the tick skips the row without waiting, and the booking is confirmed (EG7)", async () => {
+  const account = await seedAccount();
+  try {
+    const id = await requested(account);
+    const lapse = await session(
+      `update public.bookings set expires_at = clock_timestamp() + interval '3 seconds' where id = ${literal(id)};`,
+    );
+    expect(lapse.code, lapse.messages).toBe(0);
+    const marker = `eg7-decide-${randomUUID()}`;
+    // The owner accepts well before the expiry and keeps the transaction (and the row's lock) open for 6 s.
+    const decide = session(`
+begin;
+${asOwner(account)}
+select 'decide', public.booking_owner_decide(${literal(id)}, true, 'Bis bald!');
+select 'slept', pg_sleep(6), ${literal(marker)};
+commit;
+`);
+    await sleeping(marker);
+    // Every other session still reads the committed row: requested, and now past its expiry.
+    const lapsed = `select 'lapsed', count(*) from public.bookings
+  where id = ${literal(id)} and status = 'requested' and expires_at < clock_timestamp();`;
+    await expect
+      .poll(async () => field(await session(lapsed), "lapsed"), { timeout: 6_000, intervals: [100] })
+      .toBe("1");
+    const tick = await session(`
+select 'before', extract(epoch from clock_timestamp());
+select 'tick', public.bookings_tick() is not null;
+select 'after', extract(epoch from clock_timestamp());
+`);
+    const decided = await decide;
+    expect(tick.code, tick.messages).toBe(0);
+    // No wait: the row was skipped, and the tick was over long before the owner's transaction.
+    expect(seconds(field(tick, "after")) - seconds(field(tick, "before"))).toBeLessThan(0.5);
+    expect(tick.ended).toBeLessThan(decided.ended);
+    expect(decided.code, decided.messages).toBe(0);
+    expect(JSON.parse(field(decided, "decide"))).toMatchObject({
+      decided: true,
+      status: "confirmed",
+      notifications: [{ kind: "confirmation", recipient: "visitor" }],
+    });
+    // A tick after the commit finds nothing to do with it either.
+    const again = await session(`select 'tick', public.bookings_tick() is not null;`);
+    expect(again.code, again.messages).toBe(0);
+    expect(await outcome(id)).toEqual({
+      status: "confirmed",
+      events: "visitor:created,owner:accepted",
+      mails: "confirmation:queued",
+    });
+  } finally {
+    await removeAccount(account);
+  }
+});
+
+test("@real a held settings row: a booking gives up after 3 s with 55P03 and writes nothing; once free, it books", async () => {
+  const account = await seedAccount();
+  try {
+    const marker = `eg7-lock-${randomUUID()}`;
+    const holder = session(`
+begin;
+select 'held', profile_id from public.booking_settings where profile_id = ${literal(account.id)} for update;
+select 'slept', pg_sleep(5), ${literal(marker)};
+commit;
+`);
+    await sleeping(marker);
+    const key = randomUUID();
+    const blocked = await session(`select 'made', ${request(account, key)}::text;`);
+    expect(blocked.code, "psql stops on the error").toBe(3);
+    expect(blocked.messages).toContain("55P03");
+    expect(blocked.messages).toContain("canceling statement due to lock timeout");
+    const took = blocked.ended - blocked.started;
+    expect(took).toBeGreaterThanOrEqual(2_900);
+    expect(took).toBeLessThan(4_500);
+    const made = await session(
+      `select 'made', count(*) from public.bookings where profile_id = ${literal(account.id)};`,
+    );
+    expect(field(made, "made"), "nothing was written").toBe("0");
+    const held = await holder;
+    expect(held.code, held.messages).toBe(0);
+    expect(held.ended, "the lock was still held when the booking gave up").toBeGreaterThan(blocked.ended);
+    const retried = await session(`select 'made', ${request(account, key)} ->> 'status';`);
+    expect(retried.code, retried.messages).toBe(0);
+    expect(field(retried, "made")).toBe("requested");
+  } finally {
+    await removeAccount(account);
+  }
+});
