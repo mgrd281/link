@@ -426,7 +426,7 @@ export function BuildScreen() {
         ) : phase === "input" ? (
           <div className="mx-auto grid w-full max-w-prose grid-cols-1 content-start gap-8 px-4 pt-6 pb-12 md:px-8 md:pt-10">
             <div className="grid grid-cols-1 gap-2">
-              <h2 className="text-h1 tracking-tight rtl:tracking-normal">{t("entry.title")}</h2>
+              <h2 className="text-h1 tracking-tight">{t("entry.title")}</h2>
               <p className="text-body text-fg-secondary">{t("entry.lead")}</p>
               {quota?.used === 0 ? <p className="text-small text-fg-secondary">{t("intro")}</p> : null}
             </div>

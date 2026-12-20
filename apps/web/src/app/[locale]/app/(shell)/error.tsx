@@ -16,7 +16,7 @@ export default function ShellError({ reset }: { error: Error & { digest?: string
         <Icon icon={CircleAlert} size="lg" />
       </span>
       <div className="grid gap-1">
-        <h1 className="text-title text-balance rtl:tracking-normal">{t("title")}</h1>
+        <h1 className="text-title text-balance">{t("title")}</h1>
         <p className="text-small font-regular text-fg-secondary">{t("body")}</p>
       </div>
       <Button variant="primary" onClick={reset}>

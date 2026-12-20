@@ -135,7 +135,7 @@ export function LaufbahnContact({
         <div className="grid min-w-0 justify-items-start gap-6 @work:col-span-7">
           {status ? <StatusPill text={status} /> : null}
           <div className="grid min-w-0 gap-3">
-            <h2 id={id} dir="auto" className={cn(pageSide, "font-creator-display text-h1 leading-tight font-bold tracking-display text-balance break-words rtl:leading-snug rtl:tracking-normal @work:text-display")}>
+            <h2 id={id} dir="auto" className={cn(pageSide, "font-creator-display text-h1 leading-tight font-bold tracking-display text-balance break-words rtl:leading-snug @work:text-display")}>
               {contact.title}
             </h2>
             {contact.text ? (

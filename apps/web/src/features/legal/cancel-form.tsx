@@ -173,7 +173,7 @@ export function CancelForm() {
         live
       />
       <div className="grid gap-2">
-        <label htmlFor={contractId} className="text-small text-fg">
+        <label htmlFor={contractId} className="text-small font-medium text-fg">
           {t("cancel.contract")}
         </label>
         <select id={contractId} defaultValue="pro-monthly" className="h-control-lg rounded-md border border-line-input bg-surface-elevated px-3 text-body text-fg focus-visible:focus-field">

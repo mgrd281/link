@@ -19,7 +19,7 @@ export function GlobalErrorScreen({ copy, locale, retry, app }: { copy: Copy; lo
       <div className="grid w-full max-w-prose justify-items-center gap-8 text-center">
         <Logo className="h-8" />
         <div className="grid gap-3">
-          <h1 className="text-h2 font-semibold text-balance rtl:tracking-normal">{copy.title}</h1>
+          <h1 className="text-h2 font-semibold text-balance">{copy.title}</h1>
           <p className="text-body text-pretty text-fg-secondary">{copy.body}</p>
         </div>
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:justify-center">

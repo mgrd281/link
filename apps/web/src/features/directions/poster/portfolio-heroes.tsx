@@ -120,7 +120,7 @@ export function StripHero(props: HeroProps & { strip?: ReactNode }): ReactNode {
 function TitleRow({ label, children }: { label: string; children: ReactNode }): ReactNode {
   return (
     <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,5fr)] items-baseline gap-x-4 border-b border-creator-line-strong px-4 py-3 @prose:px-5">
-      <dt className="min-w-0 text-caption font-semibold tracking-wide break-words text-creator-fg-muted uppercase rtl:tracking-normal rtl:normal-case">{label}</dt>
+      <dt className="min-w-0 text-caption font-semibold tracking-wide break-words text-creator-fg-muted uppercase-latin">{label}</dt>
       <dd className="min-w-0 text-small font-medium break-words">{children}</dd>
     </div>
   );

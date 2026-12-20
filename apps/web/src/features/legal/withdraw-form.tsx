@@ -173,7 +173,7 @@ export function WithdrawForm() {
       />
       {options.length > 0 ? (
         <div className="grid gap-2">
-          <label htmlFor={contractId} className="text-small text-fg">
+          <label htmlFor={contractId} className="text-small font-medium text-fg">
             {t("withdraw.contract")}
           </label>
           <select

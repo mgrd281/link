@@ -217,7 +217,7 @@ function Notice({ icon, title, body, children }: { icon: typeof icons.analytics;
           <Icon icon={icon} size="lg" />
         </span>
         <div className="grid grid-cols-1 gap-1">
-          <h2 className="text-title rtl:tracking-normal">{title}</h2>
+          <h2 className="text-title">{title}</h2>
           <p className="max-w-prose text-small font-regular text-fg-secondary">{body}</p>
         </div>
         {children}

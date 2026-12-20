@@ -73,7 +73,7 @@ export function NextStep({ tasks }: { tasks: readonly HomeTask[] }) {
           <Icon icon={step.icon} size="md" />
         </span>
         <div className="grid min-w-0 flex-1 gap-1">
-          <h2 className="text-title rtl:tracking-normal">
+          <h2 className="text-title">
             {t(`checklist.items.${step.key}.title`)}
           </h2>
           <p className="text-small font-regular text-fg-secondary">{step.hint ?? t(`checklist.items.${step.key}.hint`)}</p>

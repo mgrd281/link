@@ -186,7 +186,7 @@ export function BriefingForm({ orderId, accountId, pkg, onSent }: { orderId: str
       />
 
       <div className="grid gap-2">
-        <label htmlFor={languageId} className="text-small text-fg">
+        <label htmlFor={languageId} className="text-small font-medium text-fg">
           {t("language")}
         </label>
         <select

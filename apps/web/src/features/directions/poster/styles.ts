@@ -64,7 +64,7 @@ export const cardHover = cn(
 export function sectionTitle(style: HeadingStyle): { className: string; style?: CSSProperties } {
   if (style === "display") return { className: "font-creator-display text-h2 leading-tight", style: displayStyle };
   if (style === "numbered" || style === "rule" || style === "mono") {
-    return { className: "flex items-center gap-3 font-creator-body text-small leading-tight font-bold tracking-wide uppercase rtl:tracking-normal rtl:normal-case" };
+    return { className: "flex items-center gap-3 font-creator-body text-small leading-tight font-bold tracking-wide uppercase-latin" };
   }
   if (style === "marker") return { className: "flex min-w-0 items-baseline gap-3 font-creator-body text-small leading-snug font-semibold" };
   if (style === "headline") {

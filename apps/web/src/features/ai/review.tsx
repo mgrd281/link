@@ -160,7 +160,7 @@ export function DraftReview({
         data-review-title={kind}
         className={cn("grid grid-cols-1 gap-2", kind === "proposal" && (summary ? "max-lg:has-[[data-review-summary]:empty]:sr-only" : "max-lg:sr-only"))}
       >
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={cn("text-h2 tracking-tight outline-none rtl:tracking-normal", kind === "proposal" && "max-lg:sr-only")}>
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={cn("text-h2 tracking-tight outline-none", kind === "proposal" && "max-lg:sr-only")}>
           {kind === "ai" ? t("title") : tProposal("title")}
         </h2>
         {summary ? (
@@ -172,7 +172,7 @@ export function DraftReview({
 
       {notes && notes.length > 0 ? (
         <section className="grid grid-cols-1 gap-3">
-          <h3 className="text-title rtl:tracking-normal">{t("notes")}</h3>
+          <h3 className="text-title">{t("notes")}</h3>
           <div className="rounded-lg border border-line bg-surface p-4">
             <NotesList notes={notes} />
           </div>
@@ -181,7 +181,7 @@ export function DraftReview({
 
       <fieldset className="grid min-w-0 grid-cols-1 gap-3">
         <legend className="mb-1 grid gap-0.5">
-          <span className="text-title rtl:tracking-normal">{t("blocks")}</span>
+          <span className="text-title">{t("blocks")}</span>
           <span className="text-small text-fg-secondary">{t("blocksHint")}</span>
         </legend>
         <ul className="grid divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
@@ -195,7 +195,7 @@ export function DraftReview({
 
       {sources && sources.length > 0 ? (
         <section className="grid grid-cols-1 gap-3">
-          <h3 className="text-title rtl:tracking-normal">{t("read")}</h3>
+          <h3 className="text-title">{t("read")}</h3>
           <SourceList sources={sources} />
         </section>
       ) : null}

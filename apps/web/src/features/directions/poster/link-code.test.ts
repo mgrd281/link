@@ -81,7 +81,9 @@ describe("a link's code", () => {
     const arabic = chip(render([link({ code: "WELCOME10" })], "ar"));
     expect(arabic).toContain('aria-label="انسخ الرمز WELCOME10"');
     expect(arabic).toContain(">الرمز</span>");
-    expect(arabic).toContain("rtl:tracking-normal rtl:normal-case");
+    // Capitals only in German and English (uppercase-latin); the tracking scale is 0 in Arabic (the token build).
+    expect(arabic).toContain("tracking-wide uppercase-latin");
+    expect(arabic).not.toMatch(/rtl:tracking|rtl:normal-case/);
   });
 
   it("is at least 44 px high, part and button, in the spot under its label with a strong edge, and the button goes without JavaScript", () => {

@@ -95,7 +95,7 @@ function Slider({ id, label, value, onValue, ltr = false }: { id: string; label:
   return (
     <div className="grid grid-cols-1 gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-small text-fg">
+        <label htmlFor={id} className="text-small font-medium text-fg">
           {label}
         </label>
         <span aria-hidden className="text-caption text-fg-secondary tabular-nums">

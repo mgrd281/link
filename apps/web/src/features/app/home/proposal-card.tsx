@@ -48,7 +48,7 @@ export function ProposalCard() {
           <Icon icon={proposal.aiAssisted ? Sparkles : PenTool} size="md" />
         </span>
         <div className="grid min-w-0 flex-1 gap-1">
-          <h2 id="proposal-title" className="text-title rtl:tracking-normal">
+          <h2 id="proposal-title" className="text-title">
             {t("title")}
           </h2>
           <p className="text-small font-regular text-fg-secondary">{proposal.aiAssisted ? t("bodyAi") : t("bodyTeam")}</p>

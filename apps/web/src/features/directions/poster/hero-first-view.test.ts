@@ -96,7 +96,7 @@ describe("a hero that opens with actions (audit item 1)", () => {
       // The spacing: the words set their own (name, role 2, line 3, actions 6, profiles 6), the actions 3 apart; from
       // layout.prose without the gutter, as the sections below, so the opening links are the column's width.
       expect(hero).toMatch(/class="relative grid px-creator-gutter justify-items-center -mt-16 w-full gap-0 @prose:px-0"/);
-      expect(hero).toMatch(/<p dir="auto" class="[^"]* mt-2 text-small font-semibold tracking-wide text-balance uppercase rtl:tracking-normal rtl:normal-case"/);
+      expect(hero).toMatch(/<p dir="auto" class="[^"]* mt-2 text-small font-semibold tracking-wide text-balance uppercase-latin"/);
       expect(hero).toMatch(/<p dir="auto" class="[^"]* mt-3 max-w-prose text-body-lg/);
       expect(hero).toContain('data-hero-links="true" class="mt-6 grid w-full min-w-0 gap-3 text-start"');
       expect(hero).toContain('class="mt-6 grid w-full min-w-0 justify-items-center gap-3"');

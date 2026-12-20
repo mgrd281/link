@@ -39,7 +39,7 @@ function ErrorFrame({ area, children }: { area: ErrorArea; children: ReactNode }
 function Message({ title, body, children }: { title: string; body: ReactNode; children?: ReactNode }) {
   return (
     <div className="grid gap-3">
-      <h1 className="text-h2 font-semibold text-balance rtl:tracking-normal">{title}</h1>
+      <h1 className="text-h2 font-semibold text-balance">{title}</h1>
       <p className="text-body text-pretty text-fg-secondary">{body}</p>
       {children}
     </div>

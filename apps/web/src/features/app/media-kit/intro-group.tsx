@@ -63,7 +63,7 @@ function LanguagesField({ values, onValues, onFocus }: { values: readonly string
   return (
     <div className="grid grid-cols-1 gap-3">
       <div className="grid grid-cols-1 gap-2">
-        <label htmlFor={id} className="text-small text-fg">
+        <label htmlFor={id} className="text-small font-medium text-fg">
           {t("label")}
         </label>
         {/* The system's own list, framed like a field. */}

@@ -131,7 +131,7 @@ function VerificationCard({
     <article aria-labelledby={headingId} className="grid min-w-0 grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4 lg:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
-          <h2 id={headingId} className="text-title break-words rtl:tracking-normal">
+          <h2 id={headingId} className="text-title break-words">
             <bdi>{request.name}</bdi>
           </h2>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">

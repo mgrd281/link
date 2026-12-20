@@ -20,7 +20,7 @@ function ShellMessage({ icon, title, body, children }: { icon: LucideIcon; title
         <Icon icon={icon} size="lg" />
       </span>
       <div className="grid gap-1">
-        <h1 className="text-title text-balance rtl:tracking-normal">{title}</h1>
+        <h1 className="text-title text-balance">{title}</h1>
         <p className="text-small font-regular text-pretty text-fg-secondary">{body}</p>
       </div>
       {children}

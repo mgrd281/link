@@ -300,7 +300,7 @@ export function WorkScreen() {
       <PageViews current="work" />
       {projects.length === 0 ? (
         <section aria-labelledby="work-empty-title" className="grid justify-items-center gap-2 rounded-lg border border-dashed border-line-strong p-8 text-center">
-          <h2 id="work-empty-title" className="text-title rtl:tracking-normal">
+          <h2 id="work-empty-title" className="text-title">
             {t("empty.title")}
           </h2>
           <p className="max-w-prose text-small font-regular text-fg-secondary">{t("empty.body")}</p>

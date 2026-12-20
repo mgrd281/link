@@ -41,7 +41,7 @@ export function LinkCard({ username, ready }: { username: string; ready: boolean
         </p>
         {ready ? (
           <>
-            <h2 id={titleId} className="text-title rtl:tracking-normal">
+            <h2 id={titleId} className="text-title">
               {t("link.readyTitle")}
             </h2>
             <p className="text-small font-regular text-fg-secondary">{t("link.readyBody")}</p>

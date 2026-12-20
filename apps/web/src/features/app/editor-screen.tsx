@@ -246,7 +246,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
       <section aria-labelledby="blocks-title" className="grid grid-cols-1 gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {/* Focus lands here when the last row is deleted, so it is never lost to the top of the page. */}
-          <h2 id={NAV_ANCHORS.pageContent} tabIndex={-1} className="flex-1 text-title outline-none rtl:tracking-normal">
+          <h2 id={NAV_ANCHORS.pageContent} tabIndex={-1} className="flex-1 text-title outline-none">
             {t("blocks")}
           </h2>
           {empty ? null : <p className="text-small text-fg-secondary">{t("count", { count: doc.blocks.length })}</p>}
@@ -272,7 +272,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
           // A portfolio's first step is its work: the three ways to add a project, right here.
           <>
             <div className="grid justify-items-center gap-1 rounded-lg border border-dashed border-line-strong p-8 text-center">
-              <p className="text-title rtl:tracking-normal">{tWork("empty.title")}</p>
+              <p className="text-title">{tWork("empty.title")}</p>
               <p className="max-w-prose text-small font-regular text-fg-secondary">{tWork("empty.body")}</p>
             </div>
             <AddWorkWays />
@@ -284,7 +284,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
             </span>
             <div className="grid grid-cols-1 gap-1">
               {/* Its one button adds a link, so the words ask for one (a portfolio outside the dashboard too). */}
-              <p className="text-title rtl:tracking-normal">{t("emptyTitle")}</p>
+              <p className="text-title">{t("emptyTitle")}</p>
               <p className="max-w-prose text-small font-regular text-fg-secondary">{t("emptyBody")}</p>
             </div>
             {/* In a card, so rounded like every in-card button; the pill is for flow footers only. */}

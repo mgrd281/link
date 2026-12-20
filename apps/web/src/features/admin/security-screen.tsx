@@ -382,7 +382,7 @@ function PrivacyNote() {
   const [open, setOpen] = useState(false);
   return (
     <section aria-labelledby="privacy-title" className="grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-line bg-surface px-4 py-2 lg:gap-4 lg:p-6">
-      <h2 id="privacy-title" className="text-title rtl:tracking-normal">
+      <h2 id="privacy-title" className="text-title">
         <button
           type="button"
           aria-expanded={open}

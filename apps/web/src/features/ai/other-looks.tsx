@@ -65,7 +65,7 @@ export function OtherLooks({
   return (
     <fieldset className="grid min-w-0 grid-cols-1 gap-3">
       <legend className="mb-1 grid gap-0.5">
-        <span className="text-title rtl:tracking-normal">{t("looks")}</span>
+        <span className="text-title">{t("looks")}</span>
         <span className="text-small text-fg-secondary">{t("looksHint")}</span>
       </legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

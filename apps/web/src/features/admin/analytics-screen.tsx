@@ -51,7 +51,7 @@ export function AdminAnalyticsScreen() {
       {ready && !withheld(role) ? (
         <>
           <section aria-labelledby="a-pages-title" className="grid grid-cols-1 gap-3">
-            <h2 id="a-pages-title" className="text-title rtl:tracking-normal">
+            <h2 id="a-pages-title" className="text-title">
               {t("pages")}
             </h2>
             {/* Never a 0 where nothing was measured: a dash and the words why. */}

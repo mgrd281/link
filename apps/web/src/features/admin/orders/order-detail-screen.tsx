@@ -327,7 +327,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
           {t("title")}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-h2 tracking-tight tabular-nums rtl:tracking-normal">
+          <h1 className="text-h2 tracking-tight tabular-nums">
             <bdi>{order.number}</bdi>
           </h1>
           <PackageBadge value={order.package} />

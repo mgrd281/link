@@ -145,7 +145,7 @@ function KitAside({ kit, stories }: { kit: Kit | null; stories: string[] }) {
   return (
     <section data-kit className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4">
       <div className="grid gap-1">
-        <h3 className="text-title rtl:tracking-normal">{t("title")}</h3>
+        <h3 className="text-title">{t("title")}</h3>
         <p className="text-small text-fg-secondary">{t("lead")}</p>
       </div>
       {bios.map((bio) => (

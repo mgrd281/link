@@ -34,7 +34,7 @@ export function AiHomeCard({ ready }: { ready: boolean }) {
           <Icon icon={Sparkles} size="md" />
         </span>
         <div className="grid min-w-0 flex-1 gap-1">
-          <h2 id="ai-home-title" className="text-title rtl:tracking-normal">
+          <h2 id="ai-home-title" className="text-title">
             {t("title")}
           </h2>
           <p className="text-small font-regular text-fg-secondary">{t("body")}</p>

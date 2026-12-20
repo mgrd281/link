@@ -110,7 +110,7 @@ export function TextArea({
   return (
     <div className="grid grid-cols-1 gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-small text-fg">
+        <label htmlFor={id} className="text-small font-medium text-fg">
           {label}
         </label>
         {/* The count only shows near the limit; the limit itself is read out below. */}
@@ -181,7 +181,7 @@ export function SelectField<T extends string>({
   const messageId = `${id}-message`;
   return (
     <div className={cn("grid grid-cols-1 gap-2", className)}>
-      <label htmlFor={id} className="text-small text-fg">
+      <label htmlFor={id} className="text-small font-medium text-fg">
         {label}
       </label>
       {/* The real select (the system's own list on iOS and macOS), framed like a text field, with our chevron. */}

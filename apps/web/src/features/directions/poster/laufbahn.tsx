@@ -105,7 +105,7 @@ export function SignpostSection({
         dir="auto"
         className={cn(
           pageSide,
-          "min-w-0 font-creator-display text-h2 leading-tight font-bold tracking-tight text-balance break-words rtl:leading-snug rtl:tracking-normal",
+          "min-w-0 font-creator-display text-h2 leading-tight font-bold tracking-tight text-balance break-words rtl:leading-snug",
           "@work:sticky @work:top-24 @work:col-span-3 @work:self-start",
         )}
         {...(ai ? { "data-ai-generated": "true" } : {})}
@@ -139,7 +139,7 @@ function IconSquare({ icon }: { icon: Parameters<typeof Icon>[0]["icon"] }): Rea
 /** The lead of "About": a size up from the body, larger on the wide canvas, the measure kept. */
 const aboutLead = cn(
   pageSide,
-  "max-w-prose text-h3 leading-snug font-medium text-pretty whitespace-pre-line text-creator-fg rtl:leading-normal rtl:tracking-normal @work:text-h2",
+  "max-w-prose text-h3 leading-snug font-medium text-pretty whitespace-pre-line text-creator-fg rtl:leading-normal @work:text-h2",
 );
 
 /** The rest of "About" as body, in its paragraphs. */
@@ -366,7 +366,7 @@ export function LaufbahnTimeline({ block, locale }: { block: BlockOf<"timeline">
               data-lb-entry
               className={cn("col-start-2 row-start-2 grid min-w-0 content-start justify-items-start gap-1 ps-5 @prose:col-start-3 @prose:row-start-1 @work:ps-8", !last && "pb-8")}
             >
-              <p dir="auto" className={cn(pageSide, "text-title font-semibold text-balance rtl:tracking-normal @work:text-h3")}>
+              <p dir="auto" className={cn(pageSide, "text-title font-semibold text-balance @work:text-h3")}>
                 {item.role}
               </p>
               {item.org ? (

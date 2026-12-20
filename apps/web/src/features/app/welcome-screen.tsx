@@ -530,7 +530,7 @@ export function WelcomeScreen() {
             // Step 0: with AI from the owner's links, or the five steps by hand.
             <fieldset className="grid min-w-0 grid-cols-1 gap-6">
               <legend className="sr-only">{t("start.label")}</legend>
-              <h1 id="welcome-step" tabIndex={-1} className="text-h1 tracking-tight outline-none rtl:tracking-normal">
+              <h1 id="welcome-step" tabIndex={-1} className="text-h1 tracking-tight outline-none">
                 {t("start.title")}
               </h1>
               <div className="grid grid-cols-1 gap-3">

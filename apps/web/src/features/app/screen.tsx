@@ -185,7 +185,7 @@ function ShellScreen({ title, lead, actions, children, preview = false, wide = f
             <h1
               ref={heading}
               tabIndex={-1}
-              className="min-w-0 flex-1 text-h2 tracking-tight text-balance outline-none max-lg:line-clamp-2 rtl:tracking-normal lg:truncate lg:text-h3"
+              className="min-w-0 flex-1 text-h2 tracking-tight text-balance outline-none max-lg:line-clamp-2 lg:truncate lg:text-h3"
             >
               {title}
             </h1>
@@ -279,7 +279,7 @@ export function Panel({ children, className, title, action, id }: { children: Re
       {title ? (
         <div className="flex items-center justify-between gap-3">
           {/* With an id it is a jump target of the section panel: focusable by script, no ring of its own. */}
-          <h2 id={id} tabIndex={id ? -1 : undefined} className={cn("text-title rtl:tracking-normal", id && "outline-none")}>
+          <h2 id={id} tabIndex={id ? -1 : undefined} className={cn("text-title", id && "outline-none")}>
             {title}
           </h2>
           {action}

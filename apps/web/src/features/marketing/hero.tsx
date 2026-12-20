@@ -79,7 +79,7 @@ export function Hero() {
             </span>
             <span className="truncate">{t("hero.eyebrow")}</span>
           </p>
-          <h1 id="hero-title" className="max-w-full text-h2 tracking-display text-balance md:text-display lg:text-display-sm xl:text-display 2xl:text-display-xl">
+          <h1 id="hero-title" className="max-w-full text-h1 tracking-display text-balance md:text-display lg:text-display-sm xl:text-display 2xl:text-display-xl">
             <span className="mk-rise block" style={order(1)}>
               {t("hero.title1")}
             </span>

@@ -598,7 +598,7 @@ export function PosterHero({
   const wideInset = treatment === "inset" && theme.layout.canvas !== "column";
 
   // The role line in small capitals; Arabic has no capitals and takes no letter-spacing.
-  const role = "text-small font-semibold tracking-wide text-balance uppercase rtl:tracking-normal rtl:normal-case";
+  const role = "text-small font-semibold tracking-wide text-balance uppercase-latin";
   const lines = opening ? (
     // Opens with the page's actions (ADR 0094, audit item 1): the name, the role (spacing 2), the line about the
     // work (3), then the contact action and the opening links (6, 3 between them; on the canvas the Share row

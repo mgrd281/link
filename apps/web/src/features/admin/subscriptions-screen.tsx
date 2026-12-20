@@ -136,7 +136,7 @@ export function SubscriptionsScreen() {
 
           <section aria-labelledby="list-title" className="grid grid-cols-1 gap-4">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 id="list-title" className="text-title rtl:tracking-normal">
+              <h2 id="list-title" className="text-title">
                 {t.markup("list", { bdi: isolate })}
               </h2>
               <span className="text-small text-fg-secondary">{t("count", { count: paid.length })}</span>

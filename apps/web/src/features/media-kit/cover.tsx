@@ -66,7 +66,7 @@ export function KitCover({
           <span className="relative size-avatar-lg shrink-0 overflow-hidden rounded-full bg-creator-surface-2 @prose:size-avatar-xl @work:hidden print:size-avatar-lg">
             {hasImage(profile.avatar) ? <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={px(tokens.size.avatarXl)} /> : <Monogram name={profile.displayName} className="text-h3" />}
           </span>
-          <p className="min-w-0 text-caption font-semibold tracking-wide text-creator-fg-muted uppercase rtl:tracking-normal rtl:normal-case">
+          <p className="min-w-0 text-caption font-semibold tracking-wide text-creator-fg-muted uppercase-latin">
             {date ? t("kicker", { date }) : t("label")}
             {printAddress ? (
               <span className="hidden print:inline">
@@ -84,7 +84,7 @@ export function KitCover({
             <Name profile={profile} isRtl={rtl} theme={theme} desk example={verifiedExample} />
           </div>
           {profile.tagline?.trim() ? (
-            <p dir="auto" className={cn(pageSide, "text-small font-semibold tracking-wide text-balance uppercase rtl:tracking-normal rtl:normal-case")}>
+            <p dir="auto" className={cn(pageSide, "text-small font-semibold tracking-wide text-balance uppercase-latin")}>
               {ltrIslands(profile.tagline)}
             </p>
           ) : null}

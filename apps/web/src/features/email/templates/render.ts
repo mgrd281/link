@@ -79,16 +79,18 @@ export type EmailBlock =
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
-// Inline styles from the design tokens (e-mail clients read no stylesheet and no CSS variables).
+// Inline styles from the design tokens (e-mail clients read no stylesheet and no CSS variables). Body text
+// reads at leading.normal (1.55): the product's text-body tightened to 1.5 for interface rows in v3 (ADR
+// 0127), and an e-mail is reading text, so every template stays byte-identical.
 const color = tokens.color;
 const px = (value: number) => `${String(value)}px`;
 const STYLE = {
   body: `margin:0;padding:${px(tokens.spacing[6])} ${px(tokens.spacing[4])};background:${color.white};color:${color.ink}`,
   column: `max-width:${px(tokens.layout.prose)};margin:0 auto`,
   heading: `margin:${px(tokens.spacing[6])} 0 ${px(tokens.spacing[2])};font-size:${px(tokens.text.h3.fontSize)};line-height:${String(tokens.text.h3.lineHeight)};font-weight:${String(tokens.text.h3.fontWeight)}`,
-  text: `margin:0 0 ${px(tokens.spacing[3])};font-size:${px(tokens.text.body.fontSize)};line-height:${String(tokens.text.body.lineHeight)}`,
+  text: `margin:0 0 ${px(tokens.spacing[3])};font-size:${px(tokens.text.body.fontSize)};line-height:${String(tokens.leading.normal)}`,
   small: `margin:0 0 ${px(tokens.spacing[2])};font-size:${px(tokens.text.small.fontSize)};line-height:${String(tokens.text.small.lineHeight)};color:${color.gray["600"]}`,
-  quote: `margin:0 0 ${px(tokens.spacing[3])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[4])};border:${px(tokens.borderWidth.hairline)} solid ${color.gray["200"]};border-radius:${px(tokens.radius.md)};font-size:${px(tokens.text.body.fontSize)};line-height:${String(tokens.text.body.lineHeight)}`,
+  quote: `margin:0 0 ${px(tokens.spacing[3])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[4])};border:${px(tokens.borderWidth.hairline)} solid ${color.gray["200"]};border-radius:${px(tokens.radius.md)};font-size:${px(tokens.text.body.fontSize)};line-height:${String(tokens.leading.normal)}`,
   note: `margin:0 0 ${px(tokens.spacing[4])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[4])};background:${color.teal["50"]};border-radius:${px(tokens.radius.md)};font-weight:${String(tokens.font.weight.semibold)}`,
   button: `display:inline-block;margin:${px(tokens.spacing[2])} 0 ${px(tokens.spacing[4])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[5])};background:${color.teal["700"]};color:${color.white};border-radius:${px(tokens.radius.full)};font-weight:${String(tokens.font.weight.semibold)};text-decoration:none`,
   footer: `margin:${px(tokens.spacing[8])} 0 0;padding-top:${px(tokens.spacing[4])};border-top:${px(tokens.borderWidth.hairline)} solid ${color.gray["200"]};font-size:${px(tokens.text.small.fontSize)};color:${color.gray["600"]}`,
