@@ -11,6 +11,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { settle } from "./matrix";
 import { createRealAccount, realEnabled, service, signIn as realSignIn, test as realTest, uniqueName } from "./real";
 
 /**
@@ -35,7 +36,13 @@ const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
 const MOCK_STRIPE = `http://127.0.0.1:${process.env.MOCK_STRIPE_PORT ?? "54398"}`;
 const SHOTS = process.env.PLAN_SHOTS ?? "";
 
+/**
+ * axe on the screen at rest (e2e/matrix.ts `settle`): a pushed pane slides in from opacity 0 (`animate-page-in`) and a
+ * toast a sheet closes fades out (`animate-fade-out`), and axe that met either half-way measured the contrast of words
+ * on their way in or out (#plan-current; the closing toast's title), now and then.
+ */
 async function axe(page: Page): Promise<string[]> {
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   return results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`);
 }
