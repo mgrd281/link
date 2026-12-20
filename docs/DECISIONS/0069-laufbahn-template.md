@@ -640,3 +640,31 @@ motion both ways: axe clean, no hydration warning; with `laufbahn.spec.ts` 41 of
 `laufbahn-dossier-app`, `creator-polish-app` and `icons-rtl-app` 103 passed (33 skipped by project).
 
 **Status.** Accepted.
+
+## Update, 20 Dec 2026: review of phase L
+
+- **The picture set is kept.** The 120 Laufbahn pictures are stored in `/root/linkyo-lb-baseline` (README and
+  `SHA256SUMS`; `sha256sum -c`: 120 OK), written from `c55667c` (the tree before phase L's code: the carry-over
+  commits on top of the run's start `5532a27`) on the demo build. Compare against a copy of it, never the folder:
+  `PORT=<port> V8_BASELINE_DIR=<copy> npx playwright test e2e/laufbahn-baseline.review.spec.ts --project review`.
+- **A jump made while the page loads.** Next builds the router's first state from the address before hydration and
+  writes it to the history when hydration commits, without the fragment. A reader who followed an index link in
+  between (a keyboard jump right after the load event) lost the hash, and the index marked the section under the
+  reading line ("Neu für mich: das Tönen") instead of the one jumped to ("Werdegang"); this was the flake of
+  `laufbahn.spec.ts:136`. `useCurrentSection` (`laufbahn-index.tsx`) now treats a page that mounts without a hash and
+  stands with a section's top at the scroll padding plus the section's own margin (within a pixel) as a jump to that
+  section: it marks it and puts the hash back with `history.replaceState`, which the router adopts. A load at the top
+  changes nothing. `laufbahn.spec.ts` waits for the index's island before the keyboard jump, and a new test clicks the
+  link just before the router's first history write: without the fix the index marks "Neu für mich: das Tönen" and the
+  address has no hash (3 of 3 runs), with it "Werdegang" and `#section-path`.
+- **SA-8 rerun** (the s3 set from `eada1ac`, now in `/root/linkyo-s4m-baseline`; ADR 0127, "SA-8 rerun"): 48 of 102
+  captures byte-equal at `c4739ff`. Phase L changes none of them: the German Laufbahn captures are byte-equal to
+  `eada1ac`, and the Arabic ones differ from the earlier run only by the figures' tracking (2847ff6) and the link
+  buttons' gap in Arabic (4b8ad37).
+
+**Verified** (20 Dec 2026, demo build at `c4739ff`, Chromium): the picture set 120 of 120 byte-equal against a copy of
+`/root/linkyo-lb-baseline`; `laufbahn.spec.ts`, `laufbahn-islands-app` and `laufbahn-dossier-app`, with
+`dashboard-polish` and `admin-phone-app`, on desktop and mobile: 158 passed, 41 skipped by project or mode, 0 failed;
+`/de/p/jonas-brandt` 14 scripts, 172.8 KB gzip (172.7 at phase L); every route budget passes and no ratchet moved.
+
+**Status.** Accepted.

@@ -107,6 +107,15 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     the active services with their duration, buffers plus travel, notice and window, which the slot engine
     `features/bookings/slots.ts` judges a start by; nothing else changes) — local only. Needs migration 20. Rollback:
     run the definition of `booking_availability` from migration 20 again.
+22. `20261220120000_booking_review.sql` (the fixes of the B2 and B3 review, ADR 0110 "Merge notes": the six owner
+    writes that send mail, `booking_owner_add`, `_move`, `_cancel`, `_decide`, `_resend` and
+    `booking_notify_email_start`, take the account first and are granted to the service role only; `bookings` gains
+    `email_global_hmac` and the partial index `bookings_visitor_created`, owners no longer select `idempotency_key` and
+    `request_hash`; the per-address cap counts every owner mail, a booking's mails are resent at most 3 times a day;
+    the visitor's move runs the offer gate and keeps its option; erasure zeroes the request hash; every writer takes the
+    profile row before the settings row; the request margin of manual options in `booking_slot_allowed` and
+    `booking_availability`) — local only. Needs migrations 20 and 21. Rollback: the header of the file lists it, in
+    order.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -135,6 +144,7 @@ check fails stops the order.
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
 | 9 | `20261220100000_bookings.sql` ([ADR 0110](DECISIONS/0110-appointments.md)), only in O.7b's order (after phase B8, with every pending migration before it, in timestamp order); it refuses to run before steps 4 and 7 or while an account holds one of the five names. O.7a's counts (below) come first | Before it: O.7a's query answers `accounts = 0`. After it: `select to_regclass('public.bookings') is not null;`, `select to_regprocedure('public.booking_create(jsonb)') is not null;`, `select count(*) = 2 from cron.job where jobname in ('linkyo-booking-tick', 'linkyo-booking-purge');`, `select count(*) = 5 from public.reserved_usernames where username in ('termin', 'termine', 'appointments', 'booking', 'bookings');` and `select count(*) = 1 from pg_trigger where tgname = 'bookings_cancel_on_account_delete' and tgrelid = 'public.profiles'::regclass;`; O.7a's query then answers 0 for both kinds of projects |
 | 10 | `20261220110000_booking_engine.sql` (ADR 0110 §6), right after step 9 in the same O.7b window | `select prosrc like '%''options''%' from pg_proc where oid = 'public.booking_availability(text,date,date,uuid)'::regprocedure;` |
+| 11 | `20261220120000_booking_review.sql` (ADR 0110, the B2 and B3 review), right after step 10 in the same O.7b window; pending (phase O) | `select to_regprocedure('public.booking_owner_add(uuid,jsonb)') is not null;`, `select to_regprocedure('public.booking_owner_add(jsonb)') is null;`, `select not has_function_privilege('authenticated', 'public.booking_owner_add(uuid,jsonb)', 'execute');`, `select to_regclass('public.bookings_visitor_created') is not null;` and `select not has_column_privilege('authenticated', 'public.bookings', 'request_hash', 'select');` |
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims

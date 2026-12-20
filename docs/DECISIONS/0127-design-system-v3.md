@@ -482,3 +482,38 @@ Five defects that earlier phases left open, each reproduced first:
 - Once each: `event-feeds-app`, `icons-rtl-app`, `console-theme-app`, `dashboard-polish` (G.3 reflow at 320
   included), `admin-polish-app`: 93 passed, 16 skipped; `kit-v3-app` and `a11y`: 897 passed, 1 skipped.
 - Production shape (`build-production-shape.mjs`, `VERCEL_ENV=production`): build passes, 54 of 54 rows pass.
+
+## SA-8 rerun (2026-12-20, review of B2 and B3)
+
+The carry-over fixes left SA-8 unrun after 4b8ad37 (the Arabic link gap), and phase L (4bf4700, Laufbahn as server
+components) and B2's 691112d (the portfolio sample's booking project at `/terminbuchung`) came after it. Rerun on
+`claude/blissful-maxwell-on7tl4` at `c4739ff`, demo build (no Supabase variables, no flag), the same machine and
+Chromium (`/opt/pw-browsers/chromium`), against a copy of the s3 set written from `eada1ac`:
+
+    PORT=3100 BASELINE_SET=s3 V8_BASELINE_DIR=<copy of /root/linkyo-s4m-baseline> \
+      PW_CHROMIUM_PATH=/opt/pw-browsers/chromium \
+      npx playwright test e2e/portfolio-baseline.review.spec.ts --project review --trace off
+
+- **48 of 102 byte-equal**, the same 48 as before: every German template capture (17 poster and 7 portfolio
+  templates, 390 and 1440). The 54 that differ are the 54 named above.
+- **Against the run recorded above**, 38 of the 54 changed, each named:
+  - **Arabic link-button gap** (4b8ad37): 36 captures, the 17 Arabic poster templates on the music sample and
+    `ar-p-karim-almansour`, 390 and 1440, are 4 px shorter: two link buttons with a second line, 2 px each. Rows above
+    the first such button keep their place, rows below it move up by 2 px and rows below the second by 4 px. In some,
+    bands above the first button (a video's caption, the short videos' badges) differ by 1 or 2 of 255 in place. The
+    proof: the same head built without `rtl:gap-0` gives all 54 differing captures byte-equal to a run made after
+    2847ff6, those bands included.
+  - **Laufbahn's figures** (2847ff6, a carry-over fix after the recorded run): `portfolio-laufbahn-ar` 390 and 1440
+    differ from it only in the figures row ("3", "40+", "9" keep the display tracking; 1,058 and 1,742 pixels).
+- **Unchanged since the recorded run:**
+  - **D2.1's role values:** `de-p-messi` and `de-p-fc-kiezkicker` (390, 1440) are byte-equal to it; against `eada1ac`
+    only the concept bar's two icons differ (`text-fg-secondary` at 68 %, at most 9 of 255).
+  - **`/terminbuchung`** (691112d) changes no capture: the booking project of the portfolio sample is in every
+    `portfolio-*` capture, but its address is only the link's target. `portfolio-*-de` are byte-equal to `eada1ac`,
+    and `portfolio-*-ar` are byte-equal to the recorded run except Laufbahn's figures.
+  - **Laufbahn as server components** (4bf4700) changes no capture: `poster-laufbahn-de` and `portfolio-laufbahn-de`
+    are byte-equal to `eada1ac`, and the Arabic Laufbahn captures changed only by the two causes above. Laufbahn's own
+    set of 120 is byte-equal too (ADR 0069).
+- **The set is stored.** `/root/linkyo-s4m-baseline` holds this s3 set from `eada1ac` (102 PNGs, README and
+  `SHA256SUMS`; `sha256sum -c`: 102 OK). The folder the programme names for SA-8 was not on this machine, so the
+  earlier run compared against a scratch copy. Compare against a copy, never the folder.

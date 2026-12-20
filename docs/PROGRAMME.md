@@ -818,9 +818,14 @@ B4.
    reason and its action, "Seite noch nicht veröffentlicht" → "Jetzt veröffentlichen" among them; rules, fields, texts,
    messages, calendars, legal, retention, "Auf meiner Seite zeigen").
 2a. `app/api/bookings/owner/route.ts`: every owner action that sends mail (add, move, cancel, decide, resend, the
-   notification address's code) runs with the account's JWT (the `app/api/account/publish/route.ts` precedent), claims
-   the rows it wrote through `booking_notifications_claim_ids` and sends them in `after()`; the e-mails go in
-   `owner_locale`, the dashboard's interface language.
+   notification address's code) checks the user (`requireUser`, as `app/api/account/publish/route.ts` does) and calls
+   the service-role function with the account's id first (`booking_owner_add(account, input)`, `_move`, `_cancel`,
+   `_decide`, `_resend`, `booking_notify_email_start(account, email, global_hmac)`; granted to the service role only
+   since `20261220120000_booking_review.sql`); it computes both HMACs of an address (the account's subkey and the
+   global one), claims the rows it wrote through `booking_notifications_claim_ids` and sends them in `after()`; the
+   e-mails go in `owner_locale`, the dashboard's interface language. Over the address's global cap a move, cancel or
+   decision stands without its mail (`mailed: false`) and a resend or code answers `linkyo:limit` (`email`); a
+   booking's e-mails are resent at most 3 times a Berlin day (`resend`).
 3. The setup sheet "Buchungen einrichten" (ADR §14): Leistung (with "Aus deiner Seite übernehmen",
    `features/bookings/import-rows.ts`); **Ort, in detail** (studio address prefilled from the legal notice and marked
    "öffentlich auf deiner Buchungsseite"; video link or "Link schicke ich selbst"; visit area and travel times, approval

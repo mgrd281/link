@@ -118,9 +118,12 @@ and motion as layout options).
   (`creator.laufbahn.openSections`, `.sections`, `.close`, `.documentsGroup`); an island that reads another adds it
   to `CREATOR_ISLANDS` in `i18n/client-messages.ts`.
 - Measured by `node scripts/check-route-budgets.mjs` after a build: `/de/p/jonas-brandt` at most 200 KB of scripts
-  (172.7 KB on 2026-12-20) and no chunk with zod, the `@linkyo/blocks` barrel or the tokens. A change to Laufbahn's
+  (172.8 KB on 2026-12-20) and no chunk with zod, the `@linkyo/blocks` barrel or the tokens. A change to Laufbahn's
   look is checked against the Laufbahn picture set (`e2e/laufbahn-baseline.review.spec.ts`: twelve pages, five
-  widths, at the top and past the name) as well as the portfolio baseline.
+  widths, at the top and past the name, 120 pictures) as well as the portfolio baseline. The set lives in
+  `/root/linkyo-lb-baseline` (README, `SHA256SUMS`), written on the demo build from `c55667c`, the tree before phase
+  L's code (ADR 0069). Check it with `sha256sum -c SHA256SUMS`, then compare against a copy:
+  `PORT=<port> V8_BASELINE_DIR=<copy> npx playwright test e2e/laufbahn-baseline.review.spec.ts --project review`.
 
 ## Cards and rows to swipe (ADR 0094)
 

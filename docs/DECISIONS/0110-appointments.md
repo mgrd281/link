@@ -466,7 +466,7 @@ milliseconds). The team reads through `admin_*` functions only (§15). Anonymous
 | service | `booking_for_manage(booking_id, token_version)` | The visitor's own booking for the manage page (no HMAC, no limits data), called only after the route verified the token or code; a version that moved on answers nothing. |
 | service | `booking_visitor_cancel(booking_id, token_version, reason, key)`, `booking_visitor_reschedule(booking_id, token_version, starts_at, option_id, key, request_hash)`, `booking_visitor_forget(booking_id, token_version)`, `booking_email_correct(booking_id, token_version, new_email, email_hmac, global_hmac)`, `booking_link_resend(handle, email_hmac)` | §8, §9. The correction takes both HMACs of the new address, computed in the route (the subkeys live only in Vercel), replaces `email_hmac`, and runs the global per-address cap and the per-account limits on the new address; pgTAP: after a correction the link resend for the old address's HMAC finds nothing. |
 | authenticated | `booking_settings_save(patch, expected_revision)`, `booking_places_save(list, …)`, `booking_services_save(list, …)` (with options), `booking_hours_save(week, …)`, `booking_overrides_save(day, ranges)`, `booking_time_off_save(row)`, `booking_time_off_delete(id)`, `booking_holiday_override_save(day, open)`, `booking_dpa_accept(version)`, `booking_health_answer(answer)`, `booking_notify_email_confirm(code)`, `booking_feed_rotate()` | Owner writes that send nothing; each checks `auth.uid()` and `is_active()`, validates, bumps `revision` and returns it. |
-| authenticated, through `POST /api/bookings/owner` | `booking_owner_add(…, email_hmac, global_hmac, override)`, `booking_owner_move(id, starts_at, option_id, key, override)`, `booking_owner_cancel(id, message)`, `booking_owner_decide(id, accept, message)`, `booking_owner_resend(notification_id)`, `booking_notify_email_start(email)` | Owner writes that send mail. The dashboard calls them only through the route, which forwards the user's JWT (`requireUser`, as `app/api/account/publish/route.ts` does), so they run as the account. They insert their first-send rows **unclaimed** and return the row ids; the route claims those ids through the service-only `booking_notifications_claim_ids(ids, lease_seconds)` and sends them in `after()`. A direct browser call gets nothing it can send; its rows leave with the next job run. `booking_owner_add` refuses an e-mail without both HMACs, which only the route can compute. |
+| service, through `POST /api/bookings/owner` | `booking_owner_add(account, input)` (the input carries `email_hmac`, `global_hmac` and `override`), `booking_owner_move(account, booking, starts_at, option_id, key, override, hash)`, `booking_owner_cancel(account, booking, message)`, `booking_owner_decide(account, booking, accept, message)`, `booking_owner_resend(account, notification_id)`, `booking_notify_email_start(account, email, global_hmac)` | Owner writes that send mail, granted to the service role only (review of B2 and B3, `20261220120000_booking_review.sql`; they were granted to `authenticated` before, so a signed-in account could call them from the browser with an HMAC of its choosing). The dashboard calls them only through the route, which checks the user (`requireUser`), passes the account's id first and computes both HMACs of an address; `booking_owner_of(account)` refuses an account that is not active (`linkyo:forbidden`). They insert their first-send rows **unclaimed** and return the row ids; the route claims those ids through the service-only `booking_notifications_claim_ids(ids, lease_seconds)` and sends them in `after()`. `booking_owner_add` refuses an e-mail without both HMACs and keeps the global one on the booking (`bookings.email_global_hmac`, never granted to a client, purged with the personal fields), so every mail of the owner to a visitor (add, move, cancel, decide, resend) and every notification-address code counts against the address's cap across Linkyo (`email_global_day`): over it a move, cancel or decision stands without its mail (`mailed: false`), a resend or a code is refused (`linkyo:limit`, detail `email`). A booking's e-mails are resent at most 3 times a Berlin day (`owner_resends_booking_day`, detail `resend`). |
 | authenticated | `booking_owner_no_show`, `booking_owner_forget(id, all_of_visitor)`, `my_bookings_state()`, `my_bookings(filter, query, from, to, cursor)`, `my_booking(id)` (with its events), `my_booking_notifications(id)`, `my_booking_stats(from, to)`, `my_booking_export()` | §14. |
 | authenticated | `booking_calendar_add(url, label)`, `booking_calendar_remove(id)`, `my_booking_calendars()` | Slice 7 (§13). |
 | service | `booking_notifications_claim(max, lease_seconds, reminders_on)`, `booking_notifications_claim_ids(ids, lease_seconds)`, `booking_notification_done(id, claim, outcome, provider_id, error_code, permanent)`, `booking_notification_delivery(provider_id, delivery)`, `booking_heartbeat_beat(job, ok)` | §12. |
@@ -2257,6 +2257,41 @@ page reads `public_event_feeds()` as before.
     row); a set-based trigger would keep a slower host under the second;
   - `cron.job_run_details` is still not purged (B2's note).
 
+**Review of B2 and B3 (fourteen findings), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` (`abc00e3` to
+`a4fe9e0` and the documentation commit). With `NEXT_PUBLIC_BOOKINGS` unset nothing new is reachable.
+
+- **A third migration**, `20261220120000_booking_review.sql` (B2's and slice 2's are not edited; hosted:
+  `docs/SUPABASE_SETUP.md` entry 22 and go-live step 11, in O.7b's window, pending):
+  - the six owner writes that send mail take the account first and run for the service role only (§4's row): they
+    were granted to `authenticated`, so a signed-in account could call them from the browser with an HMAC of its
+    choosing and mail any address past the per-address cap. Every owner mail to a visitor and every
+    notification-address code now counts against the address's cap across Linkyo (`bookings.email_global_hmac`), and
+    a booking's mails are resent at most 3 times a Berlin day (`owner_resends_booking_day`, `ownerResendsBookingDay`);
+  - `booking_visitor_reschedule` runs the offer gate as `booking_create` does (`linkyo:unavailable`) and keeps the
+    booking's option: another one, or one deleted since, is `linkyo:option`, so a confirmed booking can no longer move
+    onto an option that asks for approval;
+  - `booking_forget` and `booking_purge` zero `request_hash` (SHA-256 over the visitor's details) and clear the global
+    HMAC; `authenticated` no longer selects `idempotency_key` and `request_hash`;
+  - every writer takes the profile row `for key share` before `booking_settings`, the order an account's deletion
+    takes; before, a writer holding the settings row and an account's deletion deadlocked (40P01, two sessions). The
+    routes answer a deadlock as a lock wait that ran out: 503 `busy_retry`;
+  - `booking_create` looks the visitor's zone up before the settings lock, and the day's visitor bookings of an
+    account are counted through the partial index `bookings_visitor_created`;
+  - `booking_availability`'s options carry their approval, and `booking_slot_allowed` applies the request margin of
+    options that ask for approval, as `booking_create` does; the engine (`slots.ts`) too: a start of such an option
+    whose `min(now + 24 h, start − 30 min)` lies under 15 minutes ahead is `notice`, so no listed time is refused.
+- **Routes:** a move of a booking whose option the creator deleted answers 410 `option` (it threw, 502);
+  `server/view.ts` types `service_id` and `option_id` as `string | null`; the create route stores the visitor's zone by
+  its primary name (`canonicalZone`: `Europe/Kiev` → `Europe/Kyiv`, `europe/berlin` → `Europe/Berlin`, `Factory` and
+  offsets → none); before, the name went to Postgres as sent, which stored `Europe/Kiev` and `Factory` and dropped
+  `europe/lisbon`.
+- **Beside the bookings:** a Laufbahn jump made while the page loads keeps its section and address (ADR 0069); Home's
+  title with a 30-letter username has a reflow test at 320, 360 and 390 px in de and ar (`dashboard-polish.spec.ts`);
+  SA-8 was rerun after phase L and the Arabic link gap (ADR 0127, "SA-8 rerun"); the picture sets are stored in
+  `/root/linkyo-lb-baseline` (from `c55667c`) and `/root/linkyo-s4m-baseline` (the s3 set from `eada1ac`).
+- **For B6:** the owner route (plan B6 item 2a) checks the user, passes the account's id and computes both HMACs of an
+  address; a direct browser call of the six functions is refused.
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -2458,3 +2493,38 @@ the plan's B3 are built, so B3 is complete. Nothing here touched the hosted proj
 - **Not run:** the stub suite (`E2E_STUB=1`, its own build; the loader's path without the flag is the one the real
   suite above ran), anything against the hosted project (phase O), and the code confirmation from a captured e-mail
   (B5).
+
+**Review of B2 and B3 (fourteen findings), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` (`abc00e3` to
+`a4fe9e0`), local stack only.
+
+- **Database:** `pnpm db:reset` passes; `pnpm db:test` PASS, 16 files, 2,034 tests; `pnpm db:lint` finds no schema
+  error. The new edges catch their mutations: `booking_slot_problems`' notice `<` made `<=` fails test 207, the window's
+  `>` made `>=` fails test 208.
+- **Lock order:** `bookings-db-real.spec.ts`'s deletion against a held settings row passes; with B2's
+  `booking_settings_lock` put back it fails with 40P01 in the write.
+- **Engine against SQL** (`slots-sql.test.ts`, `LINKYO_LOCAL_DB=1`, approval drawn at random): three seeds, 10,000
+  random cases each (3,850, 3,786 and 3,708 bookable) plus 524, 520 and 564 edges (notice and window, and for manual
+  options the request margin, one minute either side): 0 differ. The engine mutated (seed 1347250486): notice `<=`
+  87 differ, window `>=` 110, no request rule 49; each run fails.
+- **Unit:** `pnpm test` exit 0: web 4,521 passed and 6 skipped (363 files and 1 skipped), config 95, ui 130, blocks 597
+  and tokens 100. The new tests fail on the code before the fixes: the move with a deleted option (502), 6 of 8 zone
+  cases, the manual option's starts, the 40P01 answer. `pnpm lint` 7 of 7 with the token guard clean (14 Swift files,
+  6 packages); `pnpm typecheck` 6 of 6.
+- **Builds:** the demo, real accounts with the flag and without, the production shape and the forced shape.
+  `BOOKING_TOKEN_SECRET` is in no file of the flag build's `static` (0), nor the service key; no key pattern in any
+  `static`. Route budgets pass on the demo build (18 checks), both real builds (17 each) and the production shape
+  (18); no ratchet moved; `/b/[key]` first load 8 chunks, 140.8 KB.
+- **Over HTTP with the flag** (`e2e/bookings-` `@real`, desktop): 23 tests, 19 passed and 4 skipped (the two flag-off
+  tests, SA-8 without `E2E_SA8`) in 19.2 s. The two new cases fail on the route and create code before `4a11565`: the
+  move answers 502, and the zones are stored as `Europe/Kiev`, none and `Factory`.
+- **Without the flag** (real accounts, `--grep @real --grep-invert @global`, desktop and mobile, local mocks): 254
+  tests, 236 passed and 18 skipped in 9.4 min (the new deletion test runs, the new move test needs the flag);
+  `@global` 2 passed.
+- **Production shape:** 66 of 66 rows pass. Forced: the guard stops a flag build without accounts (exit 1), then 65 of
+  66 rows fail as they should.
+- **Demo build:** `laufbahn`, `laufbahn-islands-app`, `laufbahn-dossier-app`, `dashboard-polish` and `admin-phone-app`
+  on desktop and mobile: 158 passed, 41 skipped, 0 failed; `creator-polish-app` and `icons-rtl-app` 32 passed. The new
+  reflow test fails with the title's `wrap-anywhere` removed (at 320 px the title runs 148 px past its box in de, 157
+  in ar); the new Laufbahn test fails without its fix. SA-8: 48 of 102 byte-equal, every difference named (ADR 0127,
+  "SA-8 rerun"); Laufbahn's set 120 of 120 (ADR 0069).
+- **Not run:** anything against the hosted project; the migration waits for O.7b (`docs/SUPABASE_SETUP.md`, step 11).
