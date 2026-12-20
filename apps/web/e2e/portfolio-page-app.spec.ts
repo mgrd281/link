@@ -16,7 +16,7 @@ const LAYOUTS = ["bento", "list", "rail"] as const;
 type Template = (typeof TEMPLATES)[number] | "folio";
 
 /** The sample's projects, in page order. */
-const SLUGS = ["hafenlicht", "stadtbad", "termine", "rasterblick", "werkhalle", "schneiderinnen"] as const;
+const SLUGS = ["hafenlicht", "stadtbad", "terminbuchung", "rasterblick", "werkhalle", "schneiderinnen"] as const;
 const PRIMARY = { de: "Projekt anfragen", en: "Ask about a project", ar: "اسأل عن مشروع" } as const;
 
 const url = (locale: string, template: Template, extra = "", sample = "portfolio") => `/${locale}/directions/poster?chrome=0&template=${template}&page=${sample}${extra}`;
@@ -297,11 +297,11 @@ test.describe("without script", () => {
         expect(texts.map((card) => card.href)).toEqual([
           `${base}/hafenlicht?chrome=0&template=${template}`,
           `${base}/stadtbad?chrome=0&template=${template}`,
-          `${base}/termine?chrome=0&template=${template}`,
+          `${base}/terminbuchung?chrome=0&template=${template}`,
           `${base}/rasterblick?chrome=0&template=${template}`,
           `${base}/werkhalle?chrome=0&template=${template}`,
           "https://example.com/schneiderinnen",
-          `${base}/termine-2?chrome=0&template=${template}`,
+          `${base}/terminbuchung-2?chrome=0&template=${template}`,
           `${base}/rasterblick-2?chrome=0&template=${template}`,
         ]);
         // "Show all" is a native details element: it opens without script.

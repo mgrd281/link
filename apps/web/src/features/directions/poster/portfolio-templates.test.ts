@@ -142,7 +142,7 @@ describe("Leuchttisch", () => {
     expect(ids(hero(markup), "li")).toEqual(["hafenlicht", "stadtbad"]);
     expect(hero(markup)).toContain("01/06");
     // The run goes on with the third project, as rows that break per width (aria-hidden breaks and a filler).
-    expect(ids(body(markup), "div")).toEqual(["termine", "rasterblick", "werkhalle", "schneiderinnen"]);
+    expect(ids(body(markup), "div")).toEqual(["terminbuchung", "rasterblick", "werkhalle", "schneiderinnen"]);
     expect(body(markup)).toContain('aria-hidden="true" class="h-0 basis-full @work:hidden"');
     expect(body(markup)).toContain("03/06");
     // The full canvas: up to layout.wall, the about section in the creator column (not the wide about).
@@ -194,7 +194,7 @@ describe("Grundriss", () => {
     for (const label of [ar.creator.titleblock.discipline, ar.creator.titleblock.place, ar.creator.titleblock.status]) expect(hero(markup)).toContain(label);
     // The lead project's cover with its drawing label; the run goes on with the second project.
     expect(hero(markup)).toContain('id="hafenlicht" data-block="harbour"');
-    expect(ids(body(markup), "li")).toEqual(["stadtbad", "termine", "rasterblick", "werkhalle", "schneiderinnen"]);
+    expect(ids(body(markup), "li")).toEqual(["stadtbad", "terminbuchung", "rasterblick", "werkhalle", "schneiderinnen"]);
     // Twelve guides, gone with more contrast.
     expect(markup.match(/<span class="border-s border-creator-line last:border-e"><\/span>/g)).toHaveLength(12);
     expect(markup).toContain("contrast-more:hidden");
@@ -215,7 +215,7 @@ describe("Logbuch", () => {
     // The log: the latest year first, every project once, each list named by its year.
     const years = [...body(markup).matchAll(/<bdi class="tabular-nums">(\d{4})<\/bdi>/g)].map((match) => Number(match[1]));
     expect(years).toEqual([2025, 2024, 2023]);
-    expect(ids(body(markup), "li").sort()).toEqual(["hafenlicht", "rasterblick", "schneiderinnen", "stadtbad", "termine", "werkhalle"]);
+    expect(ids(body(markup), "li").sort()).toEqual(["hafenlicht", "rasterblick", "schneiderinnen", "stadtbad", "terminbuchung", "werkhalle"]);
     expect(body(markup).match(/<ol aria-labelledby=/g)).toHaveLength(3);
     // rasterblick runs until now: "ongoing"; the others are "done". The dot is decoration.
     expect(body(markup).split(en.creator.portfolio.logRunning)).toHaveLength(2);

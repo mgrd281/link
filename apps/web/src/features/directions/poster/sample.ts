@@ -666,7 +666,7 @@ export function portfolioSample(locale: string): Page {
       story: { problem: copy.bath.problem, solution: copy.bath.solution, result: copy.bath.result },
       pictures: copy.bath.shots.map(([key, alt]) => ({ image: shot(key, alt) })),
     }),
-    project("booking", "termine", {
+    project("booking", "terminbuchung", {
       title: copy.booking.title,
       summary: copy.booking.summary,
       client: copy.booking.client,

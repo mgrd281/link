@@ -127,7 +127,7 @@ const code: Project = {
   code: { text: 'const a = "b"; // eins\n\n/* zwei\n   drei */\nrun(a);', lang: "ts", file: "orders.ts" },
 };
 
-const figureOnly: Project = { ...base, id: "termine", type: "project", slug: "termine", title: "Termine", summary: "Online buchen.", results: [{ value: "3", label: "Klicks" }], story: { solution: "Ein Formular." } };
+const figureOnly: Project = { ...base, id: "terminbuchung", type: "project", slug: "terminbuchung", title: "Termine", summary: "Online buchen.", results: [{ value: "3", label: "Klicks" }], story: { solution: "Ein Formular." } };
 
 const contact: Block = { ...base, id: "contact", type: "contact", title: "Ein Projekt im Kopf?", primary: { label: "Schreib mir", url: "mailto:mats@example.com" } };
 
@@ -375,7 +375,7 @@ describe("the bar, Linkyo's chrome and the way on", () => {
     const thin: Project = { ...base, id: "thin", type: "project", slug: "thin", title: "Dünn", summary: "Nur ein Link.", links: [{ url: "https://example.com" }] };
     const blocks = [figureOnly, thin, full()];
     const nav = (tree: El) => all(tree, (element) => element.tag === "nav" && element.attrs["aria-label"] === "Nächstes Projekt");
-    expect(one(nav(render("de", full(), blocks))[0]!, tagged("a"), "next").attrs.href).toBe("/mats/termine");
+    expect(one(nav(render("de", full(), blocks))[0]!, tagged("a"), "next").attrs.href).toBe("/mats/terminbuchung");
     expect(one(nav(render("de", figureOnly, blocks))[0]!, tagged("a"), "next").attrs.href).toBe("/mats/hafenlicht");
     expect(nav(render("de", full(), [full(), thin]))).toEqual([]);
   });
