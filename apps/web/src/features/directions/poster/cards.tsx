@@ -671,7 +671,10 @@ export function TextLink({ block, style }: { block: BlockOf<"link">; style: Crea
         <span aria-hidden className="absolute inset-0 rounded-[inherit] bg-current opacity-pressed" />
         <LinkGlyph glyph={glyph} size="md" />
       </span>
-      <span className="grid min-w-0 flex-1 gap-0.5 text-start">
+      {/* In Arabic the title's taller line (leading-normal, for the dots below its last line) already holds the 2 px
+          the gap adds in Latin, so the gap goes: the two lines stand as far apart as in Latin, and an Arabic Shop under
+          a capped hero photo still ends in a 360 × 640 first view (ADR 0094, audit item 1). */}
+      <span className="grid min-w-0 flex-1 gap-0.5 text-start rtl:gap-0">
         {/* Two lines before an ellipsis: headlines and long titles stay readable, in lines of even length. */}
         <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold text-balance rtl:leading-normal")}>{block.title}</span>
         <span className={cn("flex min-w-0 items-center gap-2 text-small", !onColor && "text-creator-fg-muted")}>
