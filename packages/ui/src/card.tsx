@@ -37,7 +37,7 @@ export const cardVariants = cva("border", {
     { interactive: true, tone: "surface", class: "hover:border-line-strong" },
     { interactive: true, tone: "muted", class: "hover:border-line-strong" },
     // The focus ring in the creator's own text colour; the frame firms to the creator's control boundary.
-    { interactive: true, tone: "creator", class: "[--color-focus:var(--color-creator-fg)] hover:border-creator-line-strong" },
+    { interactive: true, tone: "creator", class: "[--color-focus:var(--creator-fg)] hover:border-creator-line-strong" },
   ],
   defaultVariants: { tone: "surface", size: "md", interactive: false },
 });

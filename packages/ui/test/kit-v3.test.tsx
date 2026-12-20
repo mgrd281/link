@@ -320,10 +320,13 @@ describe("RadioCard (promoted from the console's report decision)", () => {
     expect(html.match(/<input/g)).toHaveLength(1);
   });
 
-  it("looks as the console's choice did: the system's radio, a frame and a fill, a semibold name", () => {
+  it("chooses with a 2 px primary frame, the fill and the system's radio in the primary role (no browser blue)", () => {
     const chosen = card({ checked: true });
-    expect(chosen).toContain("border-line-input bg-selected font-semibold");
-    expect(chosen).toContain("mt-1 size-icon-sm shrink-0 focus-visible:focus-ring");
+    expect(chosen).toContain("border-emphasis border-primary bg-selected font-semibold");
+    // The radio's dot is drawn in a token (it resolves to the console's palette in the dashboard), never the UA's blue.
+    expect(chosen).toContain("mt-1 size-icon-sm shrink-0 accent-primary focus-visible:focus-ring");
+    expect(card()).toContain("accent-primary");
+    expect(card()).not.toContain("border-emphasis");
     expect(card()).toContain("border-line hover:bg-hover");
     expect(card({ disabled: true })).toContain("cursor-not-allowed opacity-secondary");
   });

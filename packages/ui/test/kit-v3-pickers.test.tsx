@@ -125,6 +125,26 @@ describe("the date grid's keyboard model (APG), in German and in Arabic", () => 
     expect(move("2027-03-14", "End", de)).toBe("2027-03-14");
   });
 
+  it("Home and End stay in the month: a first or last row that starts or ends in blanks ends at the 1st or the last day", () => {
+    // ar, March 2027 (Saturday first): the first row is [–, –, 1, 2, 3, 4, 5], the last [27, 28, 29, 30, 31, –, –].
+    expect(move("2027-03-03", "Home", ar)).toBe("2027-03-01");
+    expect(move("2027-03-05", "End", ar)).toBe("2027-03-05");
+    expect(move("2027-03-31", "End", ar)).toBe("2027-03-31");
+    expect(move("2027-03-29", "Home", ar)).toBe("2027-03-27");
+    // de, March 2027 (Monday first): the last row is [29, 30, 31, –, –, –, –]; April starts on a Thursday.
+    expect(move("2027-03-30", "End", de)).toBe("2027-03-31");
+    expect(move("2027-03-30", "Home", de)).toBe("2027-03-29");
+    expect(move("2027-04-02", "Home", de)).toBe("2027-04-01");
+    expect(move("2027-04-02", "End", de)).toBe("2027-04-04");
+    // Every day of a year: Home and End never leave the day's month.
+    for (const options of [de, ar]) {
+      for (let day = "2027-01-01"; day < "2028-01-01"; day = move(day, "ArrowRight", de)) {
+        expect(move(day, "Home", options).slice(0, 7), `${day} Home`).toBe(day.slice(0, 7));
+        expect(move(day, "End", options).slice(0, 7), `${day} End`).toBe(day.slice(0, 7));
+      }
+    }
+  });
+
   it("PageUp and PageDown move a month (the month's last day when it is shorter), with Shift a year", () => {
     for (const options of [de, ar]) {
       expect(move("2027-03-31", "PageUp", options)).toBe("2027-02-28");
@@ -207,9 +227,15 @@ describe("Calendar", () => {
     expect(html).toMatch(/<p class="[^"]*"><span aria-hidden="true">–<\/span>ausgebucht oder geschlossen<\/p>/);
   });
 
-  it("marks today with a frame and a bold number, not colour alone, and leaves days before the first quiet", () => {
+  it("marks today with a dot and a bold number, no frame (frames are the choice's alone), and leaves days before the first quiet", () => {
     const html = renderToStaticMarkup(<Calendar {...calendarProps("de")} />);
-    expect(/<a data-day="2027-03-08"[^>]*>/.exec(html)?.[0]).toMatch(/class="[^"]*\bborder\b[^"]*\bfont-bold\b/);
+    const today = /<a data-day="2027-03-08"[^>]*>.*?<\/a>/.exec(html)?.[0] ?? "";
+    expect(today).toMatch(/class="[^"]*\bfont-bold\b/);
+    expect(today).not.toMatch(/class="[^"]*(?:^|[ "])border(?:-emphasis)?(?:[ "]|$)/);
+    expect(today).toMatch(/<span aria-hidden="true" data-today="true"[^>]*>•<\/span>/);
+    // Only today has the dot; the chosen day has its check and its frame.
+    expect([...html.matchAll(/data-today/g)]).toHaveLength(1);
+    expect(/<a data-day="2027-03-10"[^>]*>/.exec(html)?.[0]).toMatch(/\bborder-emphasis\b/);
     expect(/<a data-day="2027-03-08"[^>]*>/.exec(html)?.[0]).toContain('aria-label="2027-03-08, heute"');
     expect(html).not.toContain('data-day="2027-03-05"');
     expect(html).toContain(">5</span>");
@@ -279,17 +305,30 @@ describe("TimeSlotGroup", () => {
     for (const label of html.match(/<label class="[^"]*"/g) ?? []) expect(label).toMatch(/\bmin-h-touch-target\b[^"]*\btabular-nums\b/);
   });
 
-  it("draws the chosen time with a check glyph and a 2 px frame; the others have 1 px and no glyph", () => {
+  it("draws the chosen time with a check glyph and a 2 px frame, from the radio's own state; the others have 1 px and no glyph", () => {
     const html = renderToStaticMarkup(<TimeSlotGroup name="start" legend="Uhrzeit" periods={PERIODS} value="2027-03-10T09:30:00Z" onChange={() => undefined} />);
-    const labels = [...html.matchAll(/<label class="([^"]*)">(.*?)<\/label>/g)];
-    const chosen = labels.filter(([, , inner]) => inner?.includes("checked"));
-    expect(chosen).toHaveLength(1);
-    expect(chosen[0]?.[1]).toMatch(/\bborder-emphasis\b/);
-    expect(chosen[0]?.[2]).toContain("<svg");
-    for (const [, classes, inner] of labels.filter(([, , inner]) => !inner?.includes("checked"))) {
+    const labels = [...html.matchAll(/<label class="([^"]*)">(.*?)<\/label>/g)].filter(([, , inner]) => !inner?.includes("disabled"));
+    expect(labels.filter(([, , inner]) => inner?.includes(` checked=""`))).toHaveLength(1);
+    for (const [, classes, inner] of labels) {
+      // 1 px at rest, 2 px and the fill only while its radio is checked: the browser's choice, not the prop.
       expect(classes).toMatch(/(?:^| )border(?: |$)/);
-      expect(inner).not.toContain("<svg");
+      expect(classes).toMatch(/\bhas-checked:border-emphasis\b/);
+      expect(classes).toMatch(/\bhas-checked:bg-selected\b/);
+      expect(classes).not.toMatch(/(?:^| )(?:border-emphasis|bg-selected|border-primary)(?: |$)/);
+      // Every time carries the check; it shows only inside a checked label.
+      expect(inner).toMatch(/<svg [^>]*class="[^"]*\bhidden\b[^"]*\bgroup-has-checked\/slot:block\b/);
     }
+  });
+
+  it("without onChange (a GET form without JavaScript) draws every time alike: what the visitor taps is what looks chosen", () => {
+    const at = (value: string | undefined) =>
+      [...renderToStaticMarkup(<TimeSlotGroup name="start" legend="Uhrzeit" periods={PERIODS} value={value} />).matchAll(/<label class="([^"]*)">(.*?)<\/label>/g)].map(([, classes, inner]) => [
+        classes,
+        inner?.replace(/ checked=""/, ""),
+      ]);
+    // The labels' classes and glyphs do not depend on which time is chosen first: only the radio's `checked` does.
+    expect(at("2027-03-10T08:00:00Z")).toEqual(at("2027-03-10T09:30:00Z"));
+    expect(at("2027-03-10T08:00:00Z")).toEqual(at(undefined));
   });
 
   it("says why a time cannot be chosen, in words, struck through", () => {
@@ -305,7 +344,7 @@ describe("TimeSlotGroup", () => {
 
   it('in tone="creator" chooses with the accent, the edge and the creator radius', () => {
     const html = renderToStaticMarkup(<TimeSlotGroup tone="creator" name="start" legend="Uhrzeit" periods={PERIODS} value="2027-03-10T08:00:00Z" onChange={() => undefined} />);
-    expect(html).toContain("border-creator-accent-edge bg-creator-accent text-creator-accent-fg");
+    expect(html).toContain("has-checked:border-creator-accent-edge has-checked:bg-creator-accent has-checked:text-creator-accent-fg");
     expect(html).toContain("rounded-creator-button");
     expect(html).toContain("border-creator-line text-creator-fg-muted");
     expect(html).not.toMatch(/\b(?:bg|text|border)-(?:primary|selected|fg|line|line-input|surface-elevated)\b/);

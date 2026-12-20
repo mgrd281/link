@@ -58,7 +58,7 @@ export function Menu({ trigger, items, align = "end", tone = "default" }: MenuPr
       {items.map((item, index) => {
         const row = cn(
           "flex h-control-sm pointer-coarse:h-control-lg cursor-default select-none items-center gap-2 pointer-coarse:gap-3 px-2 pointer-coarse:px-3 text-small pointer-coarse:text-body outline-none",
-          creator ? "rounded-creator-button [--color-focus:var(--color-creator-fg)]" : "rounded-sm",
+          creator ? "rounded-creator-button [--color-focus:var(--creator-fg)]" : "rounded-sm",
           "focus-visible:focus-field",
           item.destructive
             ? creator

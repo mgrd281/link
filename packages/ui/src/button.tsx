@@ -95,7 +95,7 @@ const creatorButtonVariants = cva(BASE, {
   defaultVariants: { variant: "secondary", size: "md" },
 });
 const CREATOR_BASE =
-  "rounded-creator-button [--color-focus:var(--color-creator-fg)] after:pointer-events-none after:absolute after:inset-0 after:rounded-creator-button after:bg-current after:opacity-0 hover:after:opacity-hover active:after:opacity-pressed after:transition-opacity after:duration-micro motion-reduce:after:transition-none";
+  "rounded-creator-button [--color-focus:var(--creator-fg)] after:pointer-events-none after:absolute after:inset-0 after:rounded-creator-button after:bg-current after:opacity-0 hover:after:opacity-hover active:after:opacity-pressed after:transition-opacity after:duration-micro motion-reduce:after:transition-none";
 
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {

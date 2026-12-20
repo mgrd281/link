@@ -35,8 +35,9 @@ export interface RadioCardProps extends Omit<InputHTMLAttributes<HTMLInputElemen
  * through the group, and a screen reader hears "radio button, 2 of 4". It holds no other control: a card is one
  * target. A choice that leads straight on, with no "Weiter", is a `Card` link instead (ADR 0110 §8).
  *
- * The chosen card carries a frame and a fill, never colour alone: in the product the system's own radio shows its dot
- * beside a semibold name; in `tone="creator"` the radio is hidden and the chosen card shows a check glyph with a 2 px
+ * The chosen card carries a frame and a fill, never colour alone: in the product a 2 px frame in `primary` (1 px for
+ * the others) and the system's own radio, its dot in `primary` too (`accent-primary`, the console's black and grey in
+ * the dashboard), beside a semibold name; in `tone="creator"` the radio is hidden and the chosen card shows a check glyph with a 2 px
  * frame in `creator-accent-edge` (the creator's foreground where the accent is too faint against the surface) on the
  * accent fill. An unavailable card is quiet (`creator-fg-muted` in a creator's tone, never the product's disabled grey) and says why
  * in words. Forced colours keep the radio's dot or the check glyph and the frame.
@@ -58,7 +59,7 @@ export const RadioCard = forwardRef<HTMLInputElement, RadioCardProps>(function R
     return (
       <label
         className={cn(
-          "flex min-h-touch-target items-start gap-3 rounded-creator-card border-emphasis px-3 py-3 [--color-focus:var(--color-creator-fg)] has-focus-visible:focus-ring",
+          "flex min-h-touch-target items-start gap-3 rounded-creator-card border-emphasis px-3 py-3 [--color-focus:var(--creator-fg)] has-focus-visible:focus-ring",
           "transition-colors duration-micro motion-reduce:transition-none",
           checked
             ? "border-creator-accent-edge bg-creator-accent font-semibold text-creator-accent-fg"
@@ -80,12 +81,13 @@ export const RadioCard = forwardRef<HTMLInputElement, RadioCardProps>(function R
     <label
       className={cn(
         "flex min-h-touch-target cursor-pointer items-start gap-3 rounded-md border px-3 py-3 transition-colors duration-micro motion-reduce:transition-none",
-        checked ? "border-line-input bg-selected font-semibold" : "border-line hover:bg-hover",
+        // Chosen: a 2 px frame in the primary role and the fill (the dot alone is 16 px); the others 1 px.
+        checked ? "border-emphasis border-primary bg-selected font-semibold" : "border-line hover:bg-hover",
         unavailable && "cursor-not-allowed opacity-secondary",
         className,
       )}
     >
-      <input ref={ref} type="radio" name={name} value={value} checked={checked} onChange={onChange} disabled={unavailable} className="mt-1 size-icon-sm shrink-0 focus-visible:focus-ring" {...props} />
+      <input ref={ref} type="radio" name={name} value={value} checked={checked} onChange={onChange} disabled={unavailable} className="mt-1 size-icon-sm shrink-0 accent-primary focus-visible:focus-ring" {...props} />
       {icon ? <Icon icon={icon} size="sm" className="mt-0.5 shrink-0 text-fg-secondary" /> : null}
       {words}
     </label>

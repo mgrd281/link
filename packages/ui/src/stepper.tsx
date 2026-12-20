@@ -93,7 +93,7 @@ export function SelectionSummary({ label, value, action, tone = "default", class
   const creator = tone === "creator";
   const actionClass = cn(
     "inline-flex min-h-touch-target shrink-0 items-center gap-1 rounded-sm px-1 text-small font-semibold transition-colors duration-micro motion-reduce:transition-none focus-visible:focus-ring",
-    creator ? "text-creator-accent-text hover:text-creator-fg [--color-focus:var(--color-creator-fg)]" : "text-link hover:text-link-hover",
+    creator ? "text-creator-accent-text hover:text-creator-fg [--color-focus:var(--creator-fg)]" : "text-link hover:text-link-hover",
   );
   const content = (
     <>

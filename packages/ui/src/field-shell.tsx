@@ -122,7 +122,7 @@ export function fieldFrame({ tone = "default", error, within }: { tone?: FieldTo
   const focus = within ? "focus-within:border-focus" : "focus-visible:border-focus";
   if (tone === "creator") {
     return cn(
-      "rounded-creator-button bg-creator-surface text-creator-fg [--color-focus:var(--color-creator-fg)]",
+      "rounded-creator-button bg-creator-surface text-creator-fg [--color-focus:var(--creator-fg)]",
       error ? "border-creator-fg" : "border-creator-line-strong hover:border-creator-fg-muted",
       focus,
     );

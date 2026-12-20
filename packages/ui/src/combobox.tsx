@@ -178,7 +178,7 @@ export function Combobox({ label, hint, error, options, value, onValueChange, pl
                 }}
                 className={cn(
                   "flex min-h-control-md cursor-default items-center gap-2 px-3 py-2 text-small pointer-coarse:min-h-touch-target pointer-coarse:text-body",
-                  creator ? "rounded-creator-button [--color-focus:var(--color-creator-fg)]" : "rounded-sm",
+                  creator ? "rounded-creator-button [--color-focus:var(--creator-fg)]" : "rounded-sm",
                   // The active row: a fill and a 2 px frame inside its edge (an outline, so the rows at rest have none,
                   // also in forced colours, where even a transparent border is drawn).
                   isActive && (creator ? "bg-creator-accent text-creator-accent-fg focus-field" : "bg-selected text-selected-fg focus-field"),

@@ -123,8 +123,9 @@ export interface CalendarMoveOptions {
  * The keyboard model of the date grid: the day a key moves the focus to (APG date grid).
  *
  * - The left and right arrows move one day along the line, so they swap in Arabic: there ← is the next day.
- * - Up and down move one week; Home and End go to the first and last day of the focused week (its row, whichever
- *   side of the screen that is).
+ * - Up and down move one week; Home and End go to the first and last day of the focused week's row (whichever side
+ *   of the screen that is), held to the day's month: a row that starts or ends in blank cells ends at the 1st or the
+ *   month's last day, so Home and End never turn the month.
  * - PageUp and PageDown move a month (the same date, or the month's last day), with Shift a year.
  */
 export function calendarMove(day: CalendarDay, key: CalendarKey, { rtl, weekStart, shiftKey = false }: CalendarMoveOptions): CalendarDay {
@@ -137,10 +138,16 @@ export function calendarMove(day: CalendarDay, key: CalendarKey, { rtl, weekStar
       return shiftDay(day, 7);
     case "ArrowUp":
       return shiftDay(day, -7);
-    case "Home":
-      return startOfWeek(day, weekStart);
-    case "End":
-      return shiftDay(startOfWeek(day, weekStart), 6);
+    case "Home": {
+      const first = `${monthOfDay(day)}-01`;
+      const start = startOfWeek(day, weekStart);
+      return start < first ? first : start;
+    }
+    case "End": {
+      const last = `${monthOfDay(day)}-${pad(daysInMonth(monthOfDay(day)))}`;
+      const end = shiftDay(startOfWeek(day, weekStart), 6);
+      return end > last ? last : end;
+    }
     case "PageUp":
       return shiftDayByMonths(day, shiftKey ? -12 : -1);
     case "PageDown":

@@ -81,20 +81,24 @@ export function TimeSlotGroup({ name, legend, hideLegend = false, note, periods,
             ) : null}
             <div className="grid grid-cols-3 gap-2 @preview-compact:grid-cols-4 @prose:grid-cols-6">
               {period.slots.map((slot) => {
-                const checked = slot.value === value;
                 const unavailable = slot.unavailableLabel !== undefined;
                 return (
                   <label
                     key={slot.value}
+                    // The chosen look follows the radio itself (`has-checked`), never the `value` prop: without
+                    // JavaScript the browser moves the choice, and the frame, the fill and the check move with it.
                     className={cn(
-                      "relative flex min-h-touch-target flex-col items-center justify-center px-2 py-1 text-small tabular-nums has-focus-visible:focus-ring",
+                      "group/slot relative flex min-h-touch-target flex-col items-center justify-center px-2 py-1 text-small tabular-nums has-focus-visible:focus-ring",
                       "transition-colors duration-micro motion-reduce:transition-none",
-                      creator ? "rounded-creator-button [--color-focus:var(--color-creator-fg)]" : "rounded-md",
-                      checked
-                        ? cn("border-emphasis font-semibold", creator ? "border-creator-accent-edge bg-creator-accent text-creator-accent-fg" : "border-primary bg-selected text-selected-fg")
-                        : unavailable
-                          ? cn("cursor-not-allowed border", creator ? "border-creator-line text-creator-fg-muted" : "border-line text-fg-secondary")
-                          : cn("cursor-pointer border font-medium", creator ? "border-creator-line-strong bg-creator-surface hover:bg-creator-surface-2" : "border-line-input bg-surface-elevated hover:bg-hover"),
+                      creator ? "rounded-creator-button [--color-focus:var(--creator-fg)]" : "rounded-md",
+                      unavailable
+                        ? cn("cursor-not-allowed border", creator ? "border-creator-line text-creator-fg-muted" : "border-line text-fg-secondary")
+                        : cn(
+                            "cursor-pointer border font-medium has-checked:border-emphasis has-checked:font-semibold",
+                            creator
+                              ? "border-creator-line-strong bg-creator-surface not-has-checked:hover:bg-creator-surface-2 has-checked:border-creator-accent-edge has-checked:bg-creator-accent has-checked:text-creator-accent-fg"
+                              : "border-line-input bg-surface-elevated not-has-checked:hover:bg-hover has-checked:border-primary has-checked:bg-selected has-checked:text-selected-fg",
+                          ),
                     )}
                   >
                     <input
@@ -104,11 +108,12 @@ export function TimeSlotGroup({ name, legend, hideLegend = false, note, periods,
                       disabled={unavailable}
                       aria-label={slot.accessibleLabel}
                       aria-describedby={unavailable ? wordId(slot.value) : undefined}
-                      {...(onChange ? { checked, onChange: () => onChange(slot.value) } : { defaultChecked: checked })}
+                      {...(onChange ? { checked: slot.value === value, onChange: () => onChange(slot.value) } : { defaultChecked: slot.value === value })}
                       className="sr-only"
                     />
                     <span className="flex items-center gap-1">
-                      {checked ? <Icon icon={icons.confirm} size="sm" strong className="shrink-0" /> : null}
+                      {/* Every time carries the check; only the chosen one shows it. */}
+                      {unavailable ? null : <Icon icon={icons.confirm} size="sm" strong className="hidden shrink-0 group-has-checked/slot:block" />}
                       <span className={cn(unavailable && "line-through")}>{slot.label}</span>
                     </span>
                     {unavailable ? (

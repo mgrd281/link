@@ -46,7 +46,7 @@ export interface CalendarProps {
   unavailable?: ((day: CalendarDay) => string | undefined) | undefined;
   /** The chosen day: `aria-current="date"`, a check glyph and a 2 px frame on the fill. */
   selected?: CalendarDay | undefined;
-  /** Today, in the zone the caller means: a frame and a bold number (its word is in `dayLabel`). */
+  /** Today, in the zone the caller means: a bold number and a dot under it, no frame (its word is in `dayLabel`). */
   today?: CalendarDay | undefined;
   /** The first and last day that can be reached; days outside are drawn as plain numbers. */
   min?: CalendarDay | undefined;
@@ -91,7 +91,8 @@ function useHydrated(): boolean {
  *
  * A day that cannot be chosen stays visible, quiet, with its number struck through and an en dash below it (a glyph,
  * not colour alone) and its word in the accessible name; it is `aria-disabled` and reachable by the keys, as APG asks.
- * The chosen day is the accent fill with a 2 px frame and a check glyph; today has a 1 px frame and a bold number.
+ * The chosen day is the accent fill with a 2 px frame and a check glyph; today has a bold number and a dot under it
+ * (ADR 0110 §18), never a frame, so only the choice is framed.
  * In the creator tone it takes the creator's roles: the accent and its text, `creator-accent-edge` for the frame
  * (the creator's text colour where the accent is faint on the surface), `creator-fg-muted` for unavailable days.
  * Forced colours keep the frames, the strike, the dash and the check.
@@ -184,7 +185,7 @@ export function CalendarView({
     const icon = step < 0 ? icons.previous : icons.next;
     const frame = cn(
       "relative inline-flex size-control-md shrink-0 items-center justify-center",
-      creator ? "rounded-creator-button text-creator-fg [--color-focus:var(--color-creator-fg)]" : "rounded-md text-fg",
+      creator ? "rounded-creator-button text-creator-fg [--color-focus:var(--creator-fg)]" : "rounded-md text-fg",
       // 44 px on touch: the box plus an invisible extension.
       "before:absolute before:-inset-0.5 pointer-coarse:before:-inset-1",
     );
@@ -255,17 +256,22 @@ export function CalendarView({
                 const state: CalendarDayState = { unavailable: word, today: isToday, selected: isSelected };
                 const shape = cn(
                   "relative flex min-h-touch-target w-full flex-col items-center justify-center gap-0.5 py-1 text-small tabular-nums",
-                  creator ? "rounded-creator-card [--color-focus:var(--color-creator-fg)]" : "rounded-md",
+                  creator ? "rounded-creator-card [--color-focus:var(--creator-fg)]" : "rounded-md",
                 );
-                // Today: a 1 px frame and a bold number (its word is in the name), after the weight of a plain day.
-                const todayMark = isToday && !isSelected && cn("border font-bold", creator ? "border-creator-fg" : "border-fg");
+                // Today: a bold number and a dot under it (its word is in the name), no frame: frames are the choice's alone.
+                const todayMark = isToday && !isSelected && "font-bold";
                 const number = <span className={reachable && word !== undefined ? "line-through" : undefined}>{dayNumber(day)}</span>;
-                // One slot under the number: the check of the chosen day, or the en dash of a day that cannot be chosen.
+                // One slot under the number: the check of the chosen day, the en dash of a day that cannot be chosen, or
+                // today's dot (a glyph, so forced colours keep it).
                 const mark = isSelected ? (
                   <Icon icon={icons.confirm} size="xs" strong />
                 ) : word !== undefined ? (
                   <span aria-hidden className="text-caption leading-none">
                     –
+                  </span>
+                ) : isToday ? (
+                  <span aria-hidden data-today className="h-icon-xs text-caption leading-none font-bold">
+                    •
                   </span>
                 ) : (
                   <span aria-hidden className="h-icon-xs" />
