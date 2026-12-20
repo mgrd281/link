@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ipHash } from "@/lib/server/ip-hash";
 
-import { bookingIpKey } from "./keys";
+import { bookingIpKey, emailKeys, emailKeysUnder } from "./keys";
 
 const MORNING = new Date("2027-03-01T08:00:00Z");
 
@@ -35,5 +35,35 @@ describe("the IP key of bookings (ADR 0110 §10, EW10)", () => {
 
   it("is never the IP hash other features keep for the same address", () => {
     expect(bookingIpKey("203.0.113.7", MORNING)).not.toBe(ipHash("203.0.113.7", MORNING));
+  });
+});
+
+describe("the e-mail keys of bookings (ADR 0110 §10)", () => {
+  const secrets = { current: "a-new-booking-secret-of-forty-bytes-00002", previous: null };
+  const MILA = "6a1f3c7e-2b4d-4e8f-9a0b-1c2d3e4f5a6b";
+  const CHILI = "7b2e4d8f-3c5e-4f90-8b1c-2d3e4f5a6b7c";
+
+  it("gives two 64-hex HMACs, the same for every spelling of one mailbox", () => {
+    const keys = emailKeys(secrets, MILA, "mila.mustermann@gmail.com");
+    expect(keys?.account).toMatch(/^[0-9a-f]{64}$/);
+    expect(keys?.global).toMatch(/^[0-9a-f]{64}$/);
+    expect(keys?.account).not.toBe(keys?.global);
+    expect(emailKeys(secrets, MILA, " Mila.Mustermann+termin@GoogleMail.com")).toEqual(keys);
+    expect(emailKeys(secrets, MILA, "mila.mustermann@example.com")).not.toEqual(keys);
+  });
+
+  it("keys an address per account, and the same across accounts only for the global cap", () => {
+    const mila = emailKeys(secrets, MILA, "kim@example.com");
+    const chili = emailKeys(secrets, CHILI, "kim@example.com");
+    expect(chili?.account).not.toBe(mila?.account);
+    expect(chili?.global).toBe(mila?.global);
+    expect(emailKeys(secrets, MILA.toUpperCase(), "kim@example.com")).toEqual(mila);
+  });
+
+  it("changes with the secret, answers the previous secret's on request, and has none for no address", () => {
+    const old = "an-old-booking-secret-of-forty-bytes-0001";
+    expect(emailKeysUnder(old, MILA, "kim@example.com")).not.toEqual(emailKeys(secrets, MILA, "kim@example.com"));
+    expect(emailKeys({ current: old, previous: null }, MILA, "kim@example.com")).toEqual(emailKeysUnder(old, MILA, "kim@example.com"));
+    expect(emailKeys(secrets, MILA, "kim")).toBeNull();
   });
 });

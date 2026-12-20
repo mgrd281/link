@@ -1,0 +1,266 @@
+import "server-only";
+
+import { createHash } from "node:crypto";
+
+import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "@linkyo/blocks/rules";
+import { z } from "zod";
+
+import type { Db } from "@/lib/supabase/server";
+
+import { withNearest } from "./availability";
+import { bookingIpKey, emailKeys } from "./keys";
+import { normaliseEmail } from "./normalise";
+import { makeReceipt } from "./receipt";
+import { databaseRefusal, isTimeRefusal, refusal, type Refusal } from "./respond";
+import { formStartHuman, manageToken, type BookingSecrets } from "./tokens";
+
+/**
+ * A visitor's booking (ADR 0110 §5, §8, §10): the one create code behind `POST /api/bookings/<username>` (JSON, the
+ * island) and B4's server action (the form without JavaScript). The body is checked and normalised here, the e-mail
+ * keyed (keys.ts), the IP keyed (`bookingIpKey`), the form start read as a soft signal, and `booking_create` decides
+ * everything else in one transaction: the gate, the option, the time, the limits and the status.
+ *
+ * - A honeypot that holds anything is refused before the database is asked (400 `invalid`).
+ * - A missing, foreign or too fast form start never refuses: it asks `booking_create` to escalate, so the booking
+ *   becomes a `pending_code` hold the e-mailed code confirms (§10).
+ * - The request hash is the SHA-256 of the normalised booking fields (never the key, the form start or the honeypot),
+ *   so a retry with the same key and the same fields answers the first booking, and the same key with other fields
+ *   `key_reuse` (422).
+ * - The answer carries the booking's public state, the manage token (in the JSON body only, never in an address) and
+ *   the display-only receipt. The first-send rows come back claimed by this request; until B5 nothing sends them and
+ *   the lease lapses (plan B3 item 8).
+ * - Nothing here logs the visitor's name, address, e-mail or any token.
+ */
+
+/** A booking POST's body is small: at most 4 KB (§10). */
+export const BOOKING_BODY_MAX = 4096;
+/** The honeypot's field name: hidden from people and assistive technology, never filled by autofill. */
+export const HONEYPOT = "homepage";
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const id = z.string().regex(GUID);
+
+/** The JSON the island sends (B4's no-JavaScript form posts the same names). */
+export const bookingBody = z.strictObject({
+  optionId: id,
+  serviceId: id.optional(),
+  startsAt: z.string().max(40),
+  name: z.string().max(400),
+  email: z.string().max(400),
+  phone: z.string().max(200).optional(),
+  address: z.string().max(800).optional(),
+  note: z.string().max(2000).optional(),
+  locale: z.enum(["de", "en", "ar"]).optional(),
+  timeZone: z.string().max(64).optional(),
+  idempotencyKey: id,
+  formStart: z.string().max(80).optional(),
+  [HONEYPOT]: z.string().max(400).optional(),
+});
+export type BookingBody = z.infer<typeof bookingBody>;
+
+/** The fields a booking keeps, as booking_create checks them (its limits, ADR §3). */
+export const FIELD_MAX = { name: 80, phone: 32, address: 200, note: 500 } as const;
+
+// eslint-disable-next-line no-control-regex -- control characters are what is removed.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]+/g;
+// eslint-disable-next-line no-control-regex -- the same, keeping line breaks.
+const CONTROL_BUT_LINES = /[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f-\u009f]+/g;
+
+const oneLine = (value: string | undefined) => (value ?? "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
+const lines = (value: string | undefined) => (value ?? "").replace(/\r\n?/g, "\n").replace(CONTROL_BUT_LINES, " ").trim();
+
+export interface BookingRequest {
+  optionId: string;
+  serviceId: string | null;
+  /** ISO, whole minutes. */
+  startsAt: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  address: string | null;
+  note: string | null;
+  locale: "de" | "en" | "ar";
+  timeZone: string | null;
+  idempotencyKey: string;
+  formStart: string | null;
+}
+
+/** A username as a route segment names it, or null (then the route answers 404). */
+export function routeUsername(value: string): string | null {
+  const name = value.trim().toLowerCase();
+  return name.length >= USERNAME_MIN && name.length <= USERNAME_MAX && USERNAME_PATTERN.test(name) ? name : null;
+}
+
+const invalid = (field: string): Refusal => refusal(400, "invalid", { field });
+
+/** The body checked and normalised, or the refusal (400 `invalid` with the field; the honeypot without one). */
+export function readBookingBody(raw: unknown): BookingRequest | Refusal {
+  const parsed = bookingBody.safeParse(raw);
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    return invalid(typeof field === "string" ? field : "input");
+  }
+  const body = parsed.data;
+  if ((body[HONEYPOT] ?? "").trim() !== "") return refusal(400, "invalid");
+  const start = new Date(body.startsAt);
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(body.startsAt) || Number.isNaN(start.getTime()) || start.getTime() % 60_000 !== 0) return invalid("startsAt");
+  const name = oneLine(body.name);
+  if (name === "" || name.length > FIELD_MAX.name) return invalid("name");
+  const email = body.email.trim().toLowerCase();
+  if (normaliseEmail(email) === null || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return invalid("email");
+  const phone = oneLine(body.phone);
+  if (phone.length > FIELD_MAX.phone) return invalid("phone");
+  const address = oneLine(body.address);
+  if (address.length > FIELD_MAX.address) return invalid("address");
+  const note = lines(body.note);
+  if (note.length > FIELD_MAX.note) return invalid("note");
+  return {
+    optionId: body.optionId.toLowerCase(),
+    serviceId: body.serviceId?.toLowerCase() ?? null,
+    startsAt: start.toISOString(),
+    name,
+    email,
+    phone: phone || null,
+    address: address || null,
+    note: note || null,
+    locale: body.locale ?? "de",
+    timeZone: body.timeZone === undefined || body.timeZone.trim() === "" ? null : body.timeZone.trim(),
+    idempotencyKey: body.idempotencyKey.toLowerCase(),
+    formStart: body.formStart ?? null,
+  };
+}
+
+/** SHA-256 of the booking's own fields: what makes a retry with the same key the same request. */
+export function requestHash(request: BookingRequest): string {
+  const fields = [
+    request.optionId,
+    request.serviceId,
+    request.startsAt,
+    request.name,
+    request.email,
+    request.phone,
+    request.address,
+    request.note,
+    request.locale,
+    request.timeZone,
+  ];
+  return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+}
+
+/** What booking_create answers (`booking_answer`). */
+interface BookingAnswer {
+  id: string;
+  reference: string;
+  status: string;
+  token_version: number;
+  starts_at: string;
+  ends_at: string;
+  expires_at: string | null;
+  sequence: number;
+  claim: string | null;
+  notifications: readonly { id: string; kind: string; recipient: string }[];
+}
+
+const isAnswer = (value: unknown): value is BookingAnswer =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as BookingAnswer).id === "string" &&
+  typeof (value as BookingAnswer).reference === "string" &&
+  typeof (value as BookingAnswer).token_version === "number";
+
+/** The booking's state the visitor may see. */
+export interface VisitorBooking {
+  reference: string;
+  status: string;
+  startsAt: string;
+  endsAt: string;
+  expiresAt: string | null;
+}
+
+export const visitorBooking = (row: Pick<BookingAnswer, "reference" | "status" | "starts_at" | "ends_at" | "expires_at">): VisitorBooking => ({
+  reference: row.reference,
+  status: row.status,
+  startsAt: new Date(row.starts_at).toISOString(),
+  endsAt: new Date(row.ends_at).toISOString(),
+  expiresAt: row.expires_at === null ? null : new Date(row.expires_at).toISOString(),
+});
+
+export interface Created {
+  ok: true;
+  /** 201 for a new booking, 200 for a retry that found the first one. */
+  status: 200 | 201;
+  booking: VisitorBooking;
+  manageToken: string;
+  receipt: string;
+  /** This request's claim on the first-send rows (B5 sends them in `after()`); never sent to the browser. */
+  claim: string | null;
+  notifications: readonly string[];
+}
+
+export interface CreateInput {
+  client: Db;
+  secrets: BookingSecrets;
+  username: string;
+  body: unknown;
+  /** The client address (`requestPlace(headers).ip`). */
+  ip: string;
+  now?: Date | undefined;
+}
+
+/** The account's id by its username: the e-mail keys are per account, and a username can change. */
+async function accountOf(client: Db, username: string): Promise<{ id: string } | null | Refusal> {
+  const { data, error } = await client.from("profiles").select("id").eq("username", username).maybeSingle();
+  if (error) return databaseRefusal(error);
+  return data === null ? null : { id: data.id };
+}
+
+export async function createBooking({ client, secrets, username: segment, body, ip, now = new Date() }: CreateInput): Promise<Created | Refusal> {
+  const username = routeUsername(segment);
+  if (username === null) return refusal(404, "notFound");
+  const request = readBookingBody(body);
+  if ("ok" in request) return request;
+  const account = await accountOf(client, username);
+  if (account === null) return refusal(404, "notFound");
+  if ("ok" in account) return account;
+  const keys = emailKeys(secrets, account.id, request.email);
+  if (keys === null) return invalid("email");
+
+  const { data, error } = await client.rpc("booking_create", {
+    input: {
+      handle: username,
+      option_id: request.optionId,
+      ...(request.serviceId ? { service_id: request.serviceId } : {}),
+      starts_at: request.startsAt,
+      name: request.name,
+      email: request.email,
+      phone: request.phone,
+      address: request.address,
+      note: request.note,
+      locale: request.locale,
+      time_zone: request.timeZone,
+      email_hmac: keys.account,
+      global_hmac: keys.global,
+      ip_key: bookingIpKey(ip, now),
+      escalate: !formStartHuman(secrets, request.formStart, username, now),
+      idempotency_key: request.idempotencyKey,
+      request_hash: requestHash(request),
+    },
+  });
+  if (error) {
+    const outcome = databaseRefusal(error, now);
+    return isTimeRefusal(outcome.error) ? withNearest(outcome, { client, username, optionId: request.optionId, start: new Date(request.startsAt), now }) : outcome;
+  }
+  if (!isAnswer(data)) return refusal(502, "failed");
+  return {
+    ok: true,
+    status: data.claim === null ? 200 : 201,
+    booking: visitorBooking(data),
+    manageToken: manageToken(secrets, data.id, data.token_version),
+    receipt: makeReceipt(secrets, data.id, now),
+    claim: data.claim,
+    notifications: data.notifications.map((note) => note.id),
+  };
+}
+
+/** The create answer as the island receives it: the claim and the notification ids stay on the server. */
+export const createdBody = (created: Created) => ({ ok: true, booking: created.booking, manageToken: created.manageToken, receipt: created.receipt });
