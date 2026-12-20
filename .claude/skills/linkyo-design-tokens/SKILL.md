@@ -267,7 +267,18 @@ D2.2): `FieldShell` (label, hint, error with a glyph, one polite live region; `T
 `useDragToDismiss` (the app passes `onDragClose={haptic}`), `Tabs` (Segmented's track, one panel fade),
 `Card` (`size` sm/md/lg, `tone` surface/muted/creator, `interactive`), `RadioCard` (the whole card is the
 target; unavailable said in words), `Banner` (info/success/warning/danger, `announce`), `EmptyState`.
-`tone="creator"` on `Button`, the fields, `RadioCard`, `Banner`, `EmptyState` and `Skeleton` maps to the
+The pickers (D2.2, second half): `TimeSlotGroup` (radio group per period, 44 px, tabular figures; the
+caller formats the times with `lib/time/zoned.ts`), `Calendar` (a `<table>` of links from `hrefFor(day)`
+on the server and without JavaScript; the APG grid with a roving tab stop after hydration; arrows
+mirrored in Arabic, PageUp/PageDown months, Home/End the week; week start from `weekStart(locale)`;
+unavailable days struck through with a dash and a word), `Stepper` (an `<ol>` of labels,
+`aria-current="step"`) with `SelectionSummary` beside it (the choice and "Ändern", never inside the
+`<ol>`), `Combobox` (APG combobox + listbox, filtered by `filterCommands`, whose `normalizeQuery` folds
+Arabic letters and digits), `AddToCalendar` (a `Menu` of text names and neutral glyphs; no third-party
+logos), and `Menu` items with `href`. Day arithmetic is in `lib/days.ts` (`calendarMove`, `monthWeeks`,
+`shiftMonth`; UTC, `YYYY-MM-DD`). Booking pickers stay off screens until `bookingsEnabled`.
+`tone="creator"` on `Button`, the fields, `RadioCard`, `Banner`, `EmptyState`, `Skeleton`,
+`TimeSlotGroup`, `Calendar`, `Stepper`, `SelectionSummary`, `AddToCalendar` and `Menu` maps to the
 creator roles only (a chosen item is `border-emphasis border-creator-accent-edge bg-creator-accent
 text-creator-accent-fg` with a check glyph; quiet items `creator-fg-muted` plus a word). Floating surfaces
 (menu, tooltip, popover, dialog, command palette) are framed with `border-line-strong`. They take all

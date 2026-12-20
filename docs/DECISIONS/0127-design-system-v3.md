@@ -1,7 +1,7 @@
 # 0127 — Design system v3: tokens and kit
 
 **Status.** Accepted (2026-12-20) for D2.1 (tokens v3) and B1.6 (Arabic product type) of
-[the programme](../PROGRAMME.md); the D2.2 section records the kit's first half; its second half (the booking pickers) follows. D2.1.7 (the dark
+[the programme](../PROGRAMME.md); the D2.2 sections record the kit's first half and its second half (the pickers and the creator tone gallery). D2.1.7 (the dark
 primary) is **pending [owner: ADR 0032, 0007]** and not built: today's dark primary stays. Builds on
 [0007](0007-brand-accessibility-adjustments.md) (contrast), [0032](0032-brand-teal.md) (the teal),
 [0037](0037-no-shadows.md) (flat), [0041](0041-no-underlines.md), [0061](0061-dashboard-restructure.md) (motion in the
@@ -160,10 +160,9 @@ page-in motion and maximum height. Nothing else: screenshots of `/de/app` (home)
 sheet open) at 390 and 1440 before and after differ only in the demo account's random name and the report's clock
 time; the decision sheet with its radio cards is pixel-identical.
 
-**Pending (second half of D2.2).** `TimeSlotGroup`, `Calendar`, `Stepper`, `Combobox`, `AddToCalendar` and their
-creator tone; the "Creator tone" section across all 17 templates (and the axe run across them); SA-2 at every matrix
-width. The native radio of the default `RadioCard` keeps the browser's accent colour, as the console's `Choice` did;
-a token accent for it is left to D2.3, because it would change the console's report sheet.
+**Left for D2.3.** The native radio of the default `RadioCard` keeps the browser's accent colour, as the console's
+`Choice` did; a token accent for it is left to D2.3, because it would change the console's report sheet. (The pickers,
+the creator tone across all 17 templates and SA-2 at every matrix width followed in the second half, below.)
 
 **Verified (D2.2, first half).**
 
@@ -211,6 +210,121 @@ before the change (`c06e90a`):
   sheet of `/de/admin/customers` after, at 390 and 1440; the /design section in de light, ar dark, the console (de dark,
   ar light at 390) and at 390. Looking at them found the creator `TextArea` drawn as a pill in Laufbahn (fixed: card
   radius) and the framed icon button's 42 px touch area (fixed).
+
+## D2.2 — Kit components (second half: the pickers)
+
+Built on `claude/blissful-maxwell-on7tl4` on 2026-12-20, on the same rules as the first half (words as props, tokens
+only, flat, no underline, no `data-console`, exported from `packages/ui/src/index.ts`, 44 px targets, focus ring,
+reduced motion means no motion, states that survive forced colours).
+
+**Pieces.**
+
+1. **`lib/days.ts`**: calendar days as `YYYY-MM-DD` strings in UTC arithmetic (no time zone can move a day):
+   `shiftDay`, `isoWeekday`, `shiftMonth`, `shiftDayByMonths` (clamped to the month's end), `weekdayOrder`,
+   `startOfWeek`, `monthWeeks` (rows of seven, padded) and the APG key model `calendarMove(day, key, { rtl,
+   weekStart })`: ← → a day (mirrored in Arabic), ↑ ↓ a week, Home/End the week's ends, PageUp/PageDown a month
+   (Shift: a year), and `clampDay`.
+2. **`TimeSlotGroup`**: a `fieldset` of radios per period (`role="group"`, labelled by the period's name), 44 px, tabular
+   figures, three columns, four from 320 px of its own width, six from 640. The caller formats the times
+   (`lib/time/zoned.ts`, pinned to the creator's zone) and can give each a spoken range. The chosen time has a check
+   glyph and a 2 px frame (others 1 px); an unavailable one is disabled, struck through and says why in a visible word
+   it is described by. Without `onChange` the value is only a default, so it works in a form without JavaScript.
+3. **`Calendar`**: on the server and without JavaScript a plain `<table>` of links (`hrefFor(day)`), with the month's
+   arrows as links too; after hydration (`useSyncExternalStore`) the APG date grid: `role="grid"`, one day in the tab
+   order (the focused, else the chosen, else today, else the first day that can be chosen), the keys of `calendarMove`,
+   Enter and Space choose, crossing a month asks `onMonthChange`. The week starts from B1's `weekStart(locale)`
+   (Monday in de and en, Saturday in ar). Weekday heads are short in de and en, narrow in ar, with the full names
+   for screen readers. A day that cannot be chosen is struck through with an en dash below and its word in the name,
+   `aria-disabled` and still reachable by the keys; days before `min` or after `max` are quiet text, not struck. The
+   chosen day: `aria-current="date"`, `aria-selected`, a check and a 2 px frame on the selected fill; today: a 1 px frame
+   and a bold number, and its word in the name. A month arrow that cannot be used keeps its place. The month's name is a
+   polite live region.
+4. **`Stepper`** (an `<ol>` of labels, `aria-current="step"`, done steps with a filled check and their done word (de "erledigt") for
+   screen readers, the current one a 2 px ring) and **`SelectionSummary`** beside it, never inside the `<ol>`: the
+   choice so far (two lines at most) and one "Ändern" action, a link or a button.
+5. **`Combobox`**: the APG combobox with a listbox, on `FieldShell` (label, hint, error, live count of results).
+   ↓/↑ open and move, Enter takes, Escape closes then clears, a hidden input carries the value for forms. It filters with
+   `filterCommands`; `normalizeQuery` now also folds Arabic (alef forms, alef maqsura, ta marbuta, tatweel, harakat
+   through NFD) and Arabic-Indic and Persian digits to Latin, so "الاسكندريه" finds "الإسكندرية" and "munchen" finds "München". The
+   active row is an outline (`focus-field`), so forced colours keep it.
+6. **`AddToCalendar`**: a `Menu` of text names with neutral glyphs (no third-party logo), each item a link (`href`,
+   opens in a new tab) or an action (`onSelect`, the `.ics` download). `Menu` gained `href` items and `tone`.
+7. **`tone="creator"`** on `TimeSlotGroup`, `Calendar`, `Stepper`, `SelectionSummary`, `AddToCalendar` and `Menu`,
+   with the mapping of D2.1.6 (a creator menu is not portalled, so it keeps the theme's variables).
+
+**/design.** "Bausteine v3" gains the combobox (twelve cities, in every build) and, only with `NEXT_PUBLIC_BOOKINGS=1`
+(`bookingsEnabled`, as B1 gates the booking icons), a booking walk with sample data: the stepper and its summary, March
+2027 (Sundays closed, four days sold out, today the 8th, the 10th chosen; the URL carries the day and month without
+JavaScript), the times of the chosen day in Berlin, and an add-to-calendar menu (Google, Outlook.com, Microsoft 365,
+an `.ics` file built by B1's `lib/ics.ts`). On phones the calendar and the times run edge to edge. A new last section, 13
+"Creator-Ton in allen Looks" (after the AI run, which stays 12), renders each creator-capable piece in all 17 templates × light, dark, vivid (51 looks,
+`data-creator-look`), the booking pieces again only with the flag; it is a client-only island (`next/dynamic`, no SSR),
+drawn only once its place comes within a screen of the window, so neither its HTML nor its code is in `/design`'s
+first load and a visit that never scrolls there pays nothing for it. Words in `design.kitV3.*` and `design.creatorTone.*`, de,
+en and ar. `UI_COMPONENT_MODULES` 30 → 35.
+
+**Production shape.** `e2e/production-shape.spec.ts` has three new rows: `/de`, `/en` and `/ar/design` show no booking
+picker (no piece, no grid, none of three of their words) once both islands have rendered. The forced run
+(`check-production-shape-forced.mjs`) proves all three fail with the flag on: 53 of 54 rows fail, as they should.
+
+**Found while verifying.**
+
+- **The /design kit island is invisible without JavaScript** (from the first half). Its `next/dynamic` island with SSR
+  sits inside the section's `<Suspense>`, so Next streams it as a hidden segment (`<div hidden id="S:0">`) that only a
+  script moves into place. The calendar's markup is in the HTML (the e2e test reads it there and counts its links with
+  JavaScript off), but a reader without JavaScript does not see the section. A booking page must render the calendar
+  in the page's own tree (B4); /design is a showcase, so it stays.
+- **The gallery first sat before the AI run** and pushed it down once it rendered (51 looks): a `#ai-run` link
+  landed elsewhere and the run, which plays once in view, never started (`ai-specimen-a11y.spec.ts` caught it). It is
+  the page's last section now, so it only grows the page's end.
+- **The site header runs 4 px past a 320 px window** (the language switcher). Not the kit's; the new spec measures
+  its own section against the page's box.
+- The Google sign-in guard (`no-google-sign-in.test.ts`) now allows "Google Calendar / Kalender / تقويم Google".
+- Without the flag the booking specimens' code is still in `/design`'s lazy chunk (the flag is a module constant,
+  which Turbopack does not drop across modules), and their words in the page's messages, as for every message; nothing
+  of them renders (the production-shape rows above).
+
+**Verified (D2.2, second half).**
+
+Measured on `claude/blissful-maxwell-on7tl4` on 2026-12-20, demo build, against the head before the change
+(`f392a93`):
+
+- **Gates.** `pnpm lint` (token guard included) and `pnpm typecheck` pass. `pnpm test`: config 88, tokens 100, blocks
+  596, ui 128 (35 new in `packages/ui/test/kit-v3-pickers.test.tsx`: the rules, the day arithmetic, the key model in de
+  and ar, the calendar's server markup and its grid after hydration, the times, the stepper and summary, the combobox
+  and the Arabic folding, the add-to-calendar menu) and web 4,171 passed (5 skipped), 0 failed.
+- **Production build.** `next build` passes with and without the flag; no secret in `.next/static`.
+- **Route budgets.** `check-route-budgets.mjs` passes; no ratchet moved. No new piece is in any first load; `/design`'s
+  first load 542.1 → 542.1 KB, its lazy chunks 155.6 → 173.9 KB (the pickers and the gallery). `Menu` (link items, tone)
+  and the palette's folding grew the shared chunks: median +0.3 KB over 72 routes; `/app/design` 489.5 → 489.8 of
+  497.2, editor 517.9 → 518.2 of 526.2, settings 480.2 → 480.6 of 488.7, media kit 492.0 → 493.2 of 499.6, the team
+  console's routes +0.9 to +1.1.
+- **Playwright, `e2e/kit-v3-pickers-app.spec.ts`** (flag on, desktop and mobile): 142 passed, 2 skipped (the touch
+  measure runs on mobile only, the review pictures on desktop only). It covers axe (WCAG 2.2 AA) on the section at 320,
+  360, 390, 768, 1024 and 1440 in de, en and ar, light and dark, with no element of it outside the page; motion both
+  ways; the console palette in de and ar; the open listbox and the open menu; the creator tone gallery (51 looks, axe in
+  de, en, ar with motion both ways, the Laufbahn dark edge in the text colour); the page in dark; forced colours in de
+  and ar, light and dark (Segmented, the combobox's active row, the calendar's chosen, plain, sold-out and today days,
+  the times' 2 px and check, the stepper's rings, the focus outline); the APG walk in de and ar (mirrored arrows,
+  clamping at `min`, a sold-out day reached but not chosen, Home/End, PageDown/PageUp with the heading, Enter and
+  Space, the URL unchanged, the month arrow); the times, combobox and menu by keyboard (the Google link's UTC times);
+  the server HTML and JavaScript off; reduced motion (nothing moves) and with motion (only the menu pops in); a
+  44 × 44 px hit area for every control on a touch phone, at 412 and 320.
+- **Playwright, without the flag** (`kit-v3-pickers-app`, `kit-v3-app`, `design-system-v2-app`, `a11y`,
+  `ai-specimen-a11y`, `home`, `icons-rtl-app`, `palette-app`, `security-headers-app`): mobile 568 passed, 16 skipped,
+  0 failed; desktop 597 passed, 13 skipped, 3 failed, all three `ai-specimen-a11y.spec.ts:84` (the AI run did not
+  start within 40 s). That test is flaky before this change too: run alone three times per locale it failed 1 of 9 at
+  `f392a93` and 2 of 9 with this change; the rerun of the four /design specs together after the last change passed
+  123 of 123 (7 skipped), the AI run test included. Opened in a plain browser the run starts every time (9 of 9);
+  what holds it in the test is not found yet.
+- **Production shape**: 54 of 54 rows pass on the production-shape build (twice); with the flags forced on, 53 of 54
+  fail (run before the rows scrolled to the gallery; the rows' piece count fails the same way).
+- **Screenshots** of every piece at 390 and 1440 in de and ar, light and dark, the console calendar, the section, and
+  four creator looks (Daylight light, Laufbahn dark, Nocturne dark, Marquee vivid) in de and ar, looked at. Looking found
+  the times' note pulled into their legend (a negative margin; fixed), four slots per period breaking 3 + 1 on a phone
+  (four columns from 320 px of the group's own width now, and the specimen edge to edge), days before `min` struck
+  through as if closed (fixed), the combobox wider than the fields above it (now one column of their grid), and the
+  site header crossing the gallery's pictures (a capture artefact; the spec hides it).
 
 ## Verified (D2.1 and B1.6)
 
