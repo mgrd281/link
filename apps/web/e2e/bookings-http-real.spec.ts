@@ -22,8 +22,9 @@ import { expect, realEnabled, test } from "./real";
  * The route tests (src/app/api/bookings/routes.test.ts) prove every answer of §5's map with a stubbed database; these
  * prove the same routes with the real one: a booking, a move and a cancel with the manage token from the create answer,
  * with their outbox rows queued and claimed (B5 sends them); `booking_code` with a code from the test's own fixture
- * hash; twenty visitors on one time; one booking for a key sent twice; an unknown zone stored as null (EG15); status
- * and ics as POST only; and the creator address of the flow.
+ * hash; twenty visitors on one time; one booking for a key sent twice; an unknown zone stored as null and a known one
+ * by its primary name (EG15); a move after the option was deleted (410); status and ics as POST only; and the creator
+ * address of the flow.
  *
  * With the flag off (the CI job that builds real accounts without it), every booking address is a 404 except a renamed
  * project's 308, and the creator page asks `public_event_feeds()` only. Each test seeds an account of its own in SQL
@@ -231,12 +232,24 @@ test.describe("bookings on: the visitor routes over HTTP @real", () => {
     expect(((await reused.json()) as CreateAnswer).error).toBe("key_reuse");
   });
 
-  test("an unknown visitor zone is stored as null and the mail's snapshot keeps the creator's zone (EG15) @real", async ({ request, baseURL }) => {
+  test("an unknown visitor zone is stored as null and the mail's snapshot keeps the creator's zone; a known one is stored by its IANA primary name (EG15) @real", async ({ request, baseURL }) => {
     const created = await request.post(`/api/bookings/${account.username}`, { headers: ownPage(baseURL, nextAddress()), data: bookingRequest(account, { timeZone: "Mars/Olympus_Mons" }) });
     expect(created.status()).toBe(201);
     const { reference } = ((await created.json()) as CreateAnswer).booking ?? { reference: "" };
     const booking = await bookingByReference(reference);
     expect(booking.zone).toBe("");
+    // Postgres knows legacy links and "Factory" too, and compares names case-sensitively: the route stores the name it
+    // checked (review finding 9).
+    const stored: string[] = [];
+    for (const [hour, timeZone] of [[11, "Europe/Kiev"], [13, "europe/lisbon"], [15, "Factory"]] as const) {
+      const made = await request.post(`/api/bookings/${account.username}`, {
+        headers: ownPage(baseURL, nextAddress()),
+        data: bookingRequest(account, { timeZone, startsAt: hourIn(3, hour) }),
+      });
+      expect(made.status(), timeZone).toBe(201);
+      stored.push((await bookingByReference(((await made.json()) as CreateAnswer).booking?.reference ?? "")).zone);
+    }
+    expect(stored).toEqual(["Europe/Kyiv", "Europe/Lisbon", ""]);
     const snapshot = await session(`
 select 'visitor', coalesce(snapshot -> 'visitor' ->> 'timeZone', 'null') from public.booking_notifications
   where booking_id = ${literal(booking.id)} and recipient = 'visitor' and kind = 'confirmation';
@@ -245,6 +258,27 @@ select 'owner', snapshot -> 'owner' ->> 'timeZone' from public.booking_notificat
 `);
     expect(field(snapshot, "visitor")).toBe("null");
     expect(field(snapshot, "owner")).toBe("Europe/Berlin");
+  });
+
+  test("a move of a booking whose option the creator deleted answers 410 option, and the booking still shows (review 6) @real", async ({ request, baseURL }) => {
+    const headers = ownPage(baseURL, nextAddress());
+    const created = await request.post(`/api/bookings/${account.username}`, { headers, data: bookingRequest(account) });
+    expect(created.status()).toBe(201);
+    const answer = (await created.json()) as CreateAnswer;
+    const token = answer.manageToken ?? "";
+    const deleted = await session(`
+delete from public.booking_service_options where id = ${literal(account.option)};
+select 'option', coalesce(option_id::text, 'null') from public.bookings where reference = ${literal(answer.booking?.reference ?? "")};
+`);
+    expect(deleted.code, deleted.messages).toBe(0);
+    expect(field(deleted, "option")).toBe("null");
+    const moved = await request.post("/api/bookings/manage", { headers, data: { token, action: "reschedule", startsAt: hourIn(4, 13), idempotencyKey: randomUUID() } });
+    expect(moved.status()).toBe(410);
+    expect(await moved.json()).toEqual({ ok: false, error: "option" });
+    expect((await bookingByReference(answer.booking?.reference ?? "")).startsAt).toBe(hourIn(3).replace(".000Z", "Z"));
+    const view = await request.post("/api/bookings/manage", { headers, data: { token, action: "view" } });
+    expect(view.status()).toBe(200);
+    expect(((await view.json()) as { booking: { optionId: string | null; serviceTitle: string } }).booking).toMatchObject({ optionId: null, serviceTitle: "Beratung" });
   });
 
   test("status: a POST with the key answers {status, mail} for this creator only, never a receipt; a GET answers 405 (EW19) @real", async ({ request, baseURL }) => {
