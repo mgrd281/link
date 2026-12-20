@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { contentSecurityPolicy, CSP_HEADER, reportedPlace, violation } from "./csp";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { contentSecurityPolicy, CSP_ENFORCED_HEADER, CSP_HEADER, cspHeaderName, reportedPlace, violation } from "./csp";
 
 /** The policy as directive → sources. */
 const parse = (policy: string): Record<string, string[] | undefined> =>
@@ -48,6 +51,42 @@ describe("contentSecurityPolicy", () => {
     expect(policy["img-src"]).toEqual(["'self'", "data:", "blob:", "https://abc.supabase.co"]);
     expect(contentSecurityPolicy({ supabaseUrl: "javascript:alert(1)" })).toBe(contentSecurityPolicy());
     expect(contentSecurityPolicy({ supabaseUrl: "not a url" })).toBe(contentSecurityPolicy());
+  });
+});
+
+describe("the booking routes' enforced policy (ADR 0110 §17, EW20)", () => {
+  const booking = (supabaseUrl?: string) => parse(contentSecurityPolicy({ supabaseUrl, enforce: true, connectSelfOnly: true }));
+
+  it("is sent as the enforcing header; every other policy stays report-only", () => {
+    expect(CSP_ENFORCED_HEADER).toBe("Content-Security-Policy");
+    expect(cspHeaderName({ enforce: true })).toBe("Content-Security-Policy");
+    expect(cspHeaderName({ enforce: false })).toBe(CSP_HEADER);
+    expect(cspHeaderName()).toBe(CSP_HEADER);
+  });
+
+  it("connects to this origin only, frames nothing and is framed by nothing, takes no base and posts forms only here", () => {
+    for (const policy of [booking(), booking("https://abc.supabase.co")]) {
+      expect(policy["connect-src"]).toEqual(["'self'"]);
+      expect(policy["frame-src"]).toEqual(["'none'"]);
+      expect(policy["frame-ancestors"]).toEqual(["'none'"]);
+      expect(policy["form-action"]).toEqual(["'self'"]);
+      expect(policy["base-uri"]).toEqual(["'none'"]);
+      expect(policy["object-src"]).toEqual(["'none'"]);
+      expect(policy["default-src"]).toEqual(["'self'"]);
+      // Next's inline payload needs it, as everywhere (no nonce with static headers).
+      expect(policy["script-src"]).toEqual(["'self'", "'unsafe-inline'"]);
+      expect(policy["report-uri"]).toEqual(["/api/csp-report"]);
+    }
+    expect(JSON.stringify(booking("https://abc.supabase.co")["connect-src"])).not.toContain("supabase");
+    // An enforced policy is never framable, whatever else is asked.
+    expect(parse(contentSecurityPolicy({ enforce: true, framable: true }))["frame-ancestors"]).toEqual(["'none'"]);
+  });
+
+  it("is what next.config.ts sends on the four booking sources, beside the site's report-only policy", () => {
+    const config = readFileSync(path.resolve(import.meta.dirname, "../../next.config.ts"), "utf8");
+    expect(config).toContain('const BOOKING_CSP_SOURCES: readonly string[] = ["/:username/termin", `/${languages}/termin`, `/${languages}/p/:slug/termin`, "/b/:path*"];');
+    expect(config).toContain("const bookingPolicy = { enforce: true, connectSelfOnly: true } as const;");
+    expect(config).toContain("...BOOKING_CSP_SOURCES.map((source) => ({ source, headers: [{ key: cspHeaderName(bookingPolicy), value: contentSecurityPolicy({ ...cspOptions, ...bookingPolicy }) }] })),");
   });
 });
 

@@ -5,7 +5,28 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["LAUNCH", "LEGAL_REVIEWED", "EMAIL_TRANSPORT", "NEXT_PUBLIC_BOOKINGS", "VERCEL", "VERCEL_ENV", "LINKYO_ANALYTICS", "TICKETMASTER_API_KEY", "TICKETMASTER_API_BASE", "NEXT_DIST_DIR"],
+      "env": [
+        "LAUNCH",
+        "LEGAL_REVIEWED",
+        "EMAIL_TRANSPORT",
+        "NEXT_PUBLIC_BOOKINGS",
+        "VERCEL",
+        "VERCEL_ENV",
+        "LINKYO_ANALYTICS",
+        "TICKETMASTER_API_KEY",
+        "TICKETMASTER_API_BASE",
+        "NEXT_DIST_DIR",
+        "SUPABASE_SECRET_KEY",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "BOOKING_TOKEN_SECRET",
+        "BOOKING_TOKEN_SECRET_PREVIOUS",
+        "MAINTENANCE_SECRET",
+        "AI_IP_SALT_SECRET",
+        "BOOKING_EMAIL_FROM",
+        "SCW_SECRET_KEY",
+        "SCW_PROJECT_ID",
+        "SCW_REGION"
+      ],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.test.*", "!e2e/**"],
       "outputs": ["dist/**", "src/generated/**", ".next/**", "!.next/cache/**"]
     },

@@ -28,9 +28,18 @@
  *   (`/<locale>/p/…`); nothing else may be framed.
  * - Checkout pages (`/<locale>/checkout/…`) only: Stripe.js and its frames (the payment form), its API,
  *   and its pictures (card brands), as Stripe documents for the Payment Element.
+ *
+ * The booking routes enforce their policy from day one (ADR 0110 §17, EW20): they have no legacy to
+ * break, so next.config.ts sends `contentSecurityPolicy({ enforce: true, connectSelfOnly: true })` as
+ * `Content-Security-Policy` (`cspHeaderName`) on `/:username/termin`, `/:locale/termin`,
+ * `/:locale/p/:slug/termin` and `/b/:path*`: `connect-src 'self'` only (the flow talks to its own routes,
+ * never to Supabase), no frames in either direction (`frame-src 'none'`, `frame-ancestors 'none'`) and
+ * `base-uri 'none'`. `script-src` keeps `'unsafe-inline'` there too, for the reason above.
  */
 
 export const CSP_HEADER = "Content-Security-Policy-Report-Only";
+/** The enforcing header, for the routes whose policy is enforced (`enforce`). */
+export const CSP_ENFORCED_HEADER = "Content-Security-Policy";
 
 /** Where browsers send reports (`report-uri`, and `report-to` through `Reporting-Endpoints`). */
 export const CSP_REPORT_PATH = "/api/csp-report";
@@ -52,6 +61,18 @@ export interface CspOptions {
   checkout?: boolean;
   /** A page another of our pages shows in a frame (the gallery's example pages). */
   framable?: boolean;
+  /**
+   * An enforced policy (the booking routes): sent as `Content-Security-Policy` (`cspHeaderName`), with no frames in
+   * either direction and `base-uri 'none'`; `framable` does not apply.
+   */
+  enforce?: boolean;
+  /** `connect-src 'self'` only: pages whose browser code talks to our own routes and nothing else. */
+  connectSelfOnly?: boolean;
+}
+
+/** The header that carries the policy: enforcing for `enforce`, report-only otherwise. */
+export function cspHeaderName({ enforce = false }: Pick<CspOptions, "enforce"> = {}): string {
+  return enforce ? CSP_ENFORCED_HEADER : CSP_HEADER;
 }
 
 /** The origin of an http(s) address, or null. */
@@ -66,7 +87,7 @@ function originOf(url: string | undefined): string | null {
 }
 
 /** The policy as one header value: directives in a fixed order, sources once each. */
-export function contentSecurityPolicy({ supabaseUrl, checkout = false, framable = false }: CspOptions = {}): string {
+export function contentSecurityPolicy({ supabaseUrl, checkout = false, framable = false, enforce = false, connectSelfOnly = false }: CspOptions = {}): string {
   const supabase = originOf(supabaseUrl);
   const own = supabase ? [supabase] : [];
   const directives: [string, string[]][] = [
@@ -75,15 +96,15 @@ export function contentSecurityPolicy({ supabaseUrl, checkout = false, framable 
     ["style-src", ["'self'", "'unsafe-inline'"]],
     ["img-src", ["'self'", "data:", "blob:", ...own, ...(checkout ? STRIPE.img : [])]],
     ["font-src", ["'self'"]],
-    ["connect-src", ["'self'", ...own, ...(checkout ? STRIPE.connect : [])]],
+    ["connect-src", connectSelfOnly ? ["'self'"] : ["'self'", ...own, ...(checkout ? STRIPE.connect : [])]],
     ["media-src", ["'self'"]],
-    ["frame-src", ["'self'", YOUTUBE_FRAME, ...(checkout ? STRIPE.frame : [])]],
+    ["frame-src", enforce ? ["'none'"] : ["'self'", YOUTUBE_FRAME, ...(checkout ? STRIPE.frame : [])]],
     ["worker-src", ["'self'"]],
     ["manifest-src", ["'self'"]],
     ["object-src", ["'none'"]],
-    ["base-uri", ["'self'"]],
+    ["base-uri", [enforce ? "'none'" : "'self'"]],
     ["form-action", ["'self'"]],
-    ["frame-ancestors", [framable ? "'self'" : "'none'"]],
+    ["frame-ancestors", [framable && !enforce ? "'self'" : "'none'"]],
     ["report-uri", [CSP_REPORT_PATH]],
     ["report-to", [CSP_REPORT_GROUP]],
   ];

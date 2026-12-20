@@ -22,6 +22,10 @@ must leave the demo deployment exactly as it is until the founder switches it.
   prefix), lower-cases a mixed-case name (308) and rewrites a bare `/<username>` to `/u/<username>`
   when real accounts are on (`lib/creator-path.ts`). The canonical URL stays `/<username>`. Demo
   builds behave as before.
+  - **Note (2026-12-20).** `/b` booking flow: the visitor may choose de, en or ar, [ADR 0110](0110-appointments.md)
+    §2. `/<username>/termin` reaches its own root layout, `app/b/[key]/layout.tsx`, whose key is `<username>` or
+    `<username>~<lang>` (`lib/creator-language.ts`); `<html lang dir>` there is the language the visitor chose, which
+    starts as the creator page's own. The creator page itself keeps its own language as above.
 - The page is ISR with `revalidate = 60`; `generateMetadata` gives title, description, canonical
   `pageUrl()`, Open Graph `profile`, and the AI marking ([ADR 0065](0065-ai-page-builder.md)). The
   Open Graph image uses the same card as the dashboard's share kit.

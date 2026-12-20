@@ -7,7 +7,7 @@ import { renamedExampleRedirects } from "./src/features/examples/renamed";
 import { legalReady } from "./src/features/legal/company";
 import { assertLiveReady } from "./src/features/legal/live-guard";
 import { routing } from "./src/i18n/routing";
-import { CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy } from "./src/lib/csp";
+import { CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy, cspHeaderName } from "./src/lib/csp";
 import { supabaseEnabled } from "./src/lib/supabase/config";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
@@ -32,7 +32,8 @@ const BUILD_GUARDS: readonly (() => void)[] = [
     });
   },
   // Bookings never go on over the demo deployment in production, and with real accounts they need a transport that
-  // sends their e-mails ("capture" only off Vercel) (features/bookings/build-guard.ts; phase B3 adds the booking secrets).
+  // sends their e-mails ("capture" only off Vercel), the service-role key and the booking secrets
+  // (features/bookings/build-guard.ts; it names what is missing, never a value).
   () => {
     assertBookingsReady({
       bookings: process.env.NEXT_PUBLIC_BOOKINGS,
@@ -41,6 +42,13 @@ const BUILD_GUARDS: readonly (() => void)[] = [
       vercel: process.env.VERCEL,
       vercelEnv: process.env.VERCEL_ENV,
       launch: process.env.LAUNCH,
+      serviceKey: process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY,
+      tokenSecret: process.env.BOOKING_TOKEN_SECRET,
+      previousTokenSecret: process.env.BOOKING_TOKEN_SECRET_PREVIOUS,
+      maintenanceSecret: process.env.MAINTENANCE_SECRET,
+      ipSalt: process.env.AI_IP_SALT_SECRET,
+      emailFrom: process.env.BOOKING_EMAIL_FROM,
+      scw: { secretKey: process.env.SCW_SECRET_KEY, projectId: process.env.SCW_PROJECT_ID, region: process.env.SCW_REGION },
     });
   },
 ];
@@ -61,10 +69,19 @@ const securityHeaders = [
   { key: "Reporting-Endpoints", value: `${CSP_REPORT_GROUP}="${CSP_REPORT_PATH}"` },
 ];
 
+/**
+ * The booking routes enforce their policy from day one (ADR 0110 §17, EW20): the flow on a creator's address, the
+ * manage page, the example flows and the flow's root behind the proxy. `connect-src 'self'` only, no frames either way,
+ * `base-uri 'none'` (lib/csp.ts). The site's report-only policy stays beside it.
+ */
+const BOOKING_CSP_SOURCES: readonly string[] = ["/:username/termin", `/${languages}/termin`, `/${languages}/p/:slug/termin`, "/b/:path*"];
+const bookingPolicy = { enforce: true, connectSelfOnly: true } as const;
+
 const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   { source: "/:path*", headers: securityHeaders },
   { source: `/${languages}/p/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, framable: true }) }] },
   { source: `/${languages}/checkout/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, checkout: true }) }] },
+  ...BOOKING_CSP_SOURCES.map((source) => ({ source, headers: [{ key: cspHeaderName(bookingPolicy), value: contentSecurityPolicy({ ...cspOptions, ...bookingPolicy }) }] })),
 ];
 
 /**

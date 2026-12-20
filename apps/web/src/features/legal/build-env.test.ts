@@ -26,10 +26,26 @@ describe("variables read while building", () => {
     expect(read.filter((name) => !declared.has(name))).toEqual([]);
   });
 
-  it("include the bookings flag and the transport its guard reads, each declared, the flag too (ADR 0110 §16)", () => {
+  it("include the bookings flag, the transport and the secrets its guard reads, each declared, the flag too (ADR 0110 §16)", () => {
     const turbo = JSON.parse(source("../../turbo.json")) as { tasks: { build: { env?: string[] } } };
     const read = new Set(BUILD_TIME_FILES.flatMap((file) => envReads(source(file))));
-    for (const name of ["NEXT_PUBLIC_BOOKINGS", "EMAIL_TRANSPORT", "VERCEL", "VERCEL_ENV", "LAUNCH"]) {
+    for (const name of [
+      "NEXT_PUBLIC_BOOKINGS",
+      "EMAIL_TRANSPORT",
+      "VERCEL",
+      "VERCEL_ENV",
+      "LAUNCH",
+      "SUPABASE_SECRET_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "BOOKING_TOKEN_SECRET",
+      "BOOKING_TOKEN_SECRET_PREVIOUS",
+      "MAINTENANCE_SECRET",
+      "AI_IP_SALT_SECRET",
+      "BOOKING_EMAIL_FROM",
+      "SCW_SECRET_KEY",
+      "SCW_PROJECT_ID",
+      "SCW_REGION",
+    ]) {
       expect(read.has(name), name).toBe(true);
       expect(turbo.tasks.build.env ?? [], name).toContain(name);
     }
