@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DOCUMENT_SEGMENTS, isMediaKitSegment, MAX_PROJECTS, MEDIA_KIT_ALIASES, MEDIA_KIT_SEGMENT, PROJECT_SLUG_MAX, RESERVED_PROJECT_SLUGS, isProjectSlug } from "../src/rules";
+import { BOOKING_SEGMENTS, DOCUMENT_SEGMENTS, isMediaKitSegment, MAX_PROJECTS, MEDIA_KIT_ALIASES, MEDIA_KIT_SEGMENT, PROJECT_SLUG_MAX, RESERVED_PROJECT_SLUGS, isProjectSlug } from "../src/rules";
 import { blockSchema, CODE_LANGS, pageSchema } from "../src/schema";
 
 const profile = { username: "mats", displayName: "Mats Brandt", bio: "", avatar: { src: "none:", alt: "" }, locale: "de" as const };
@@ -199,6 +199,19 @@ describe("page rules", () => {
     expect(isProjectSlug("tidewatch")).toBe(true);
     expect(isProjectSlug("t")).toBe(false);
     expect(isProjectSlug("Tidewatch")).toBe(false);
+  });
+
+  it("keep the booking flow's addresses free of projects, and a renamed project's old one in was (ADR 0110 §1)", () => {
+    expect([...BOOKING_SEGMENTS]).toEqual(["termin", "termine"]);
+    for (const slug of BOOKING_SEGMENTS) {
+      expect(RESERVED_PROJECT_SLUGS.has(slug), slug).toBe(true);
+      expect(isProjectSlug(slug), slug).toBe(false);
+      expect(pageOk([project({ slug })]), slug).toBe(false);
+      // What the bookings migration leaves: the project at <slug>-2, its old address first in was.
+      expect(pageOk([project({ slug: `${slug}-2`, was: [slug, "tides"] })]), slug).toBe(true);
+    }
+    // A writer's "book" stays a project address.
+    for (const slug of ["book", "booking", "buchen"]) expect(isProjectSlug(slug), slug).toBe(true);
   });
 
   it("a page stored before portfolios still parses: no new field, brands with logos", () => {

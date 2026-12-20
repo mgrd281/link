@@ -27,6 +27,8 @@ export const RESERVED_USERNAMES = new Set([
   // The portfolio section, the help and trust pages that follow it, and words of the claim and report flows.
   "arbeiten", "changelog", "claim", "contact", "features", "funktionen", "hilfe", "melden", "plan", "portfolio",
   "portfolios", "sicherheit", "ueber-uns",
+  // Bookings (ADR 0110 §1): the manage page is /<locale>/termin, so nobody may own a look-alike such as linkyo/termin.
+  "appointments", "booking", "bookings", "termin", "termine",
 ]);
 
 /**
@@ -99,6 +101,8 @@ export const RESERVED_PROJECT_SLUGS = new Set([
   "letter", "application", "lebenslauf", "anschreiben", "bewerbung", "unterlagen",
   // The media kit (`MEDIA_KIT_SEGMENT`, ADR 0095) and the words people type for it (`MEDIA_KIT_ALIASES`).
   "media-kit", "kit", "mediakit", "press-kit", "presskit", "presse", "pressemappe",
+  // The booking flow (`BOOKING_SEGMENTS`, ADR 0110 §1). "book", "booking" and "buchen" stay free: a writer's "book".
+  "termin", "termine",
 ]);
 export const isProjectSlug = (value: string): boolean =>
   value.length >= PROJECT_SLUG_MIN && value.length <= PROJECT_SLUG_MAX && PROJECT_SLUG.test(value) && !RESERVED_PROJECT_SLUGS.has(value);
@@ -157,6 +161,16 @@ export const hasFeedBlock = (blocks: readonly { type: string; feed?: unknown }[]
 export const DOCUMENT_SEGMENTS = { cv: "cv", letter: "letter", application: "application" } as const;
 export type DocumentSegment = (typeof DOCUMENT_SEGMENTS)[keyof typeof DOCUMENT_SEGMENTS];
 export const isDocumentSegment = (value: string): value is DocumentSegment => (Object.values(DOCUMENT_SEGMENTS) as string[]).includes(value);
+
+// ─── Bookings (ADR 0110) ──────────────────────────────────────────────────────────────────────
+
+/**
+ * The booking flow's address parts under a creator: /<username>/termin and /<username>/termine (ADR 0110 §1). Each is
+ * a reserved project address (above): the bookings migration (supabase/migrations/20261220100000_bookings.sql) moved
+ * every project that held one to `<slug>-2` with the old address first in `was`, and
+ * apps/web/src/features/bookings/reserved-slugs.test.ts compares this list with the migration's.
+ */
+export const BOOKING_SEGMENTS = ["termin", "termine"] as const;
 
 // ─── The media kit (ADR 0095) ─────────────────────────────────────────────────────────────────
 
