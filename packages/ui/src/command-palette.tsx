@@ -34,20 +34,36 @@ export interface CommandPaletteProps {
   resultsLabel: (count: number) => string;
 }
 
-/** Lower case without accents, so "uber" finds "Über" and "Ubersicht". */
+/**
+ * Arabic letters that are written several ways for one word (ADR 0127, D2.2): alef wasla to alef, alef maksura to ya,
+ * ta marbuta to ha, and the tatweel (a stretch, not a letter) dropped. The hamza and madda forms of alef, waw and ya
+ * decompose under NFD into the plain letter and a mark, which the mark removal already folds.
+ */
+const ARABIC_FOLDS: Readonly<Record<string, string>> = { "\u0671": "\u0627", "\u0649": "\u064A", "\u0629": "\u0647", "\u0640": "" };
+
+/**
+ * Lower case without accents, so "uber" finds "Über" and "Ubersicht"; in Arabic without harakat, hamza and madda,
+ * with one alef, ya and ha, and with Latin digits for Arabic-Indic and Persian ones ("مدرسة" finds "مَدْرَسَه",
+ * "٢٠٢٧" finds "2027").
+ */
 export const normalizeQuery = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
+    .replace(/[\u0671\u0649\u0629\u0640]/g, (letter) => ARABIC_FOLDS[letter] ?? letter)
+    .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => String((digit.codePointAt(0) ?? 0) & 0xf))
     .toLocaleLowerCase()
     .trim();
+
+/** What `filterCommands` reads of an item: its label, more words it is found by, and its group. */
+export type Searchable = Pick<PaletteCommand, "label" | "keywords" | "group">;
 
 /**
  * The commands that match a query, best first: a label that starts with it, then a word of the label,
  * then any other match (keywords, group). Every word of the query must match. An empty query lists
  * every command in its own order.
  */
-export function filterCommands<C extends PaletteCommand>(commands: readonly C[], query: string): C[] {
+export function filterCommands<C extends Searchable>(commands: readonly C[], query: string): C[] {
   const words = normalizeQuery(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...commands];
   const scored: { command: C; score: number; index: number }[] = [];
