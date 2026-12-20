@@ -27,15 +27,18 @@ function countLeaves(node: unknown): number {
   return Object.values(record).reduce<number>((sum, child) => sum + countLeaves(child), 0);
 }
 
-// "kitV3" and "creatorTone" (ADR 0127, D2.2) are numbered with the rest; their specimens load as islands of their own.
-const SECTIONS = ["brand", "color", "type", "layout", "motion", "icons", "buttons", "controls", "states", "creator", "kitV3", "creatorTone"] as const;
+// "kitV3" (ADR 0127, D2.2) is numbered with the rest; its specimens load as an island of their own.
+const SECTIONS = ["brand", "color", "type", "layout", "motion", "icons", "buttons", "controls", "states", "creator", "kitV3"] as const;
 
 export default function DesignPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = use(params);
   setRequestLocale(locale);
   const t = useTranslations("design");
-  // The AI run (the "Try it" AI tab with test data) comes after the numbered sections.
+  // The AI run (the "Try it" AI tab with test data) comes after the numbered sections. The creator tone gallery comes
+  // last: it renders only in the browser and grows the page by 51 looks, so nothing below it may move (an #ai-run link,
+  // the AI run that plays once in view).
   const aiIndex = String(SECTIONS.length + 1).padStart(2, "0");
+  const toneIndex = String(SECTIONS.length + 2).padStart(2, "0");
   const stats = [
     { value: countLeaves(tokens).toLocaleString(locale), label: t("stats.tokens") },
     { value: String(UI_COMPONENT_MODULES), label: t("stats.components") },
@@ -66,6 +69,13 @@ export default function DesignPage({ params }: { params: Promise<{ locale: strin
               <span className="font-mono text-caption text-fg-tertiary">{aiIndex}</span>
               {t("aiRun.title")}
             </a>
+            <a
+              href="#creatorTone"
+              className="flex items-center gap-3 rounded-sm px-2 py-1 text-small text-fg-secondary transition-colors duration-micro hover:bg-hover hover:text-fg focus-visible:focus-ring"
+            >
+              <span className="font-mono text-caption text-fg-tertiary">{toneIndex}</span>
+              {t("creatorTone.title")}
+            </a>
           </nav>
         </aside>
         <main id="main" className="min-w-0 flex-1 pb-24">
@@ -93,8 +103,8 @@ export default function DesignPage({ params }: { params: Promise<{ locale: strin
           <StatesSection />
           <CreatorThemesSection />
           <KitV3Section index={String(SECTIONS.indexOf("kitV3") + 1).padStart(2, "0")} />
-          <CreatorToneSection index={String(SECTIONS.indexOf("creatorTone") + 1).padStart(2, "0")} />
           <AiRunSection index={aiIndex} />
+          <CreatorToneSection index={toneIndex} />
         </main>
       </div>
     </>
