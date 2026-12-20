@@ -305,7 +305,13 @@ function FigureValue({ parts, qualified }: { parts: FigureParts; qualified: bool
             companion's unicode-range leaves them to the Latin face after it). A unit in Arabic letters reads
             after its number from the right ("20 كم": the number right, the unit left of it). */}
         <bdi dir={RTL_LETTERS.test(parts.unit) ? "rtl" : "ltr"} className="inline-flex items-baseline whitespace-nowrap">
-          <span className="text-[length:var(--figure-size)] leading-none font-bold tracking-display tabular-nums">{parts.number}</span>
+          {/* The display tracking in every language: the number is Latin digits and signs only, so the Arabic rule that
+              sets the tracking scale to 0 (spacing pulls joined letters apart, ADR 0127) has nothing to protect here,
+              and the column's fit (DossierFigures) counts on the tight digits: at 0 "99.6 %" ran 4 px past its column
+              at 320 px. */}
+          <span className="text-[length:var(--figure-size)] leading-none font-bold tabular-nums" style={{ letterSpacing: tokens.tracking.display }}>
+            {parts.number}
+          </span>
           {/* One form with the paper: "99,6 %" and "12 Jahre" with a no-break space of the unit's size (DIN 5008), "40+" on the number. */}
           {parts.unit ? <span className={cn("text-[length:calc(var(--figure-size)/2)] leading-none font-bold", parts.spaced ? null : "ms-0_5")}>{unitText(parts)}</span> : null}
         </bdi>
