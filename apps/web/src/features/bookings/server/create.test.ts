@@ -100,6 +100,19 @@ describe("the booking body (ADR 0110 §8, §10)", () => {
     expect(readBookingBody("not an object")).toMatchObject({ extra: { field: "input" } });
   });
 
+  it.each([
+    ["Europe/Kiev", "Europe/Kyiv"],
+    ["Asia/Calcutta", "Asia/Kolkata"],
+    ["europe/berlin", "Europe/Berlin"],
+    [" Europe/Lisbon ", "Europe/Lisbon"],
+    ["Factory", null],
+    ["Mars/Olympus_Mons", null],
+    ["+01:00", null],
+    ["", null],
+  ])("stores the visitor's zone %j as its IANA primary name: %j (EG15)", (zone, stored) => {
+    expect((readBookingBody(body({ timeZone: zone })) as BookingRequest).timeZone).toBe(stored);
+  });
+
   it("is refused without a field when the honeypot holds anything", () => {
     expect(readBookingBody(body({ [HONEYPOT]: "https://spam.example" }))).toEqual({ ok: false, status: 400, error: "invalid" });
     expect(readBookingBody(body({ [HONEYPOT]: "" }))).not.toHaveProperty("error");

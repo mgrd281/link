@@ -12,8 +12,9 @@ export interface ManageRow {
   starts_at: string;
   ends_at: string;
   minutes: number;
-  service_id: string;
-  option_id: string;
+  /** Null once the creator deleted the service or the option (the booking keeps its title, place and price). */
+  service_id: string | null;
+  option_id: string | null;
   service_title: string;
   price_mode: string;
   price_cents: number | null;

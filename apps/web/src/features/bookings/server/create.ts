@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "@linkyo/blocks/rules";
 import { z } from "zod";
 
+import { canonicalZone } from "@/features/bookings/zones";
 import type { Db } from "@/lib/supabase/server";
 
 import { withNearest } from "./availability";
@@ -124,7 +125,9 @@ export function readBookingBody(raw: unknown): BookingRequest | Refusal {
     address: address || null,
     note: note || null,
     locale: body.locale ?? "de",
-    timeZone: body.timeZone === undefined || body.timeZone.trim() === "" ? null : body.timeZone.trim(),
+    // The IANA primary name, or null for anything that is no zone here (EG15): Postgres knows legacy links
+    // ("Europe/Kiev") and "Factory" as well, and compares names case-sensitively, so the route stores what it checked.
+    timeZone: canonicalZone(body.timeZone),
     idempotencyKey: body.idempotencyKey.toLowerCase(),
     formStart: body.formStart ?? null,
   };

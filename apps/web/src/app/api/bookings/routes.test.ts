@@ -519,6 +519,26 @@ describe("POST /api/bookings/manage (ADR 0110 §9)", () => {
     expect((await manage.POST(post("/api/bookings/manage", { token: TOKEN(), action: "forget" }))).status).toBe(409);
   });
 
+  it("answers 410 option for a move once the creator deleted the booking's option, and still shows the booking", async () => {
+    db.rpcs.set("booking_for_manage", () => ({ data: manageRow({ option_id: null, service_id: null }), error: null }));
+    const gone = await manage.POST(post("/api/bookings/manage", { token: TOKEN(), action: "reschedule", startsAt: "2027-03-02T10:00:00Z", idempotencyKey: KEY }));
+    expect(gone.status).toBe(410);
+    expect(await gone.json()).toEqual({ ok: false, error: "option" });
+    expect(calledWith("booking_visitor_reschedule")).toEqual([]);
+    const shown = await manage.POST(post("/api/bookings/manage", { token: TOKEN(), action: "view" }));
+    expect(shown.status).toBe(200);
+    expect(await shown.json()).toMatchObject({ ok: true, booking: { serviceId: null, optionId: null, serviceTitle: "Massage" } });
+    // Another option than the booking's is the database's refusal (booking_visitor_reschedule), passed on as 410.
+    db.rpcs.set("booking_for_manage", () => ({ data: manageRow(), error: null }));
+    db.rpcs.set("booking_visitor_reschedule", () => raise("option"));
+    const other = await manage.POST(
+      post("/api/bookings/manage", { token: TOKEN(), action: "reschedule", startsAt: "2027-03-02T10:00:00Z", optionId: BOOKING, idempotencyKey: KEY }),
+    );
+    expect(other.status).toBe(410);
+    expect(await other.json()).toEqual({ ok: false, error: "option" });
+    expect(calledWith("booking_visitor_reschedule")[0]).toMatchObject({ move_option: BOOKING });
+  });
+
   it("closes 30 days after the end, and a GET changes nothing (405)", async () => {
     vi.setSystemTime(new Date("2027-04-02T10:00:01Z"));
     expect((await manage.POST(post("/api/bookings/manage", { token: TOKEN(), action: "view" }))).status).toBe(404);

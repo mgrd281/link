@@ -36,7 +36,8 @@ const body = z.strictObject({
  *
  * A wrong token or code is a generic 404 (manage.ts counts and locks wrong tries: 429 `limit`); a booking ended more
  * than 30 days ago is a 404 too. Moves answer ADR §5's map (409 with the three nearest free times, the booking itself
- * left out), plus 409 `state` | `cutoff` | `moves`; 422 `key_reuse`; 503 `busy_retry` with Retry-After: 2.
+ * left out), plus 409 `state` | `cutoff` | `moves`; 410 `option` when the booking's option is gone or another one is
+ * asked for; 422 `key_reuse`; 503 `busy_retry` with Retry-After: 2.
  */
 export async function POST(request: Request) {
   const call = await visitorPost(request, "manage");
@@ -74,7 +75,11 @@ export async function POST(request: Request) {
     const start = new Date(input.startsAt ?? "");
     if (Number.isNaN(start.getTime()) || start.getTime() % 60_000 !== 0) return refuse(refusal(400, "invalid", { field: "startsAt" }));
     if (input.idempotencyKey === undefined) return refuse(refusal(400, "invalid", { field: "idempotencyKey" }));
-    const optionId = (input.optionId ?? row.option_id).toLowerCase();
+    // A move keeps the booking's option (booking_visitor_reschedule refuses another with 410 `option`); an option the
+    // creator deleted since leaves the booking without one (option_id null), and nothing to move it to.
+    const chosen = input.optionId ?? row.option_id;
+    if (chosen === null) return refuse(refusal(410, "option"));
+    const optionId = chosen.toLowerCase();
     const moveHash = createHash("sha256").update(JSON.stringify([start.toISOString(), optionId])).digest("hex");
     const moved = await call.client.rpc("booking_visitor_reschedule", {
       manage_id: booking.id,
