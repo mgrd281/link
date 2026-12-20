@@ -2,7 +2,7 @@
 
 import { hasAiContent, isKind, type Page } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Button, cn, Icon, IconButton, Skeleton, toast } from "@linkyo/ui";
+import { Button, cn, Icon, IconButton, Sheet, Skeleton, toast } from "@linkyo/ui";
 import { Copy, Download, PenTool, Sparkles, X } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -19,10 +19,10 @@ import { copyText } from "@/lib/clipboard";
 import { accessToken } from "@/lib/supabase/access-token";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { isStale, useSignedUrls } from "@/lib/supabase/signed";
+import { haptic } from "@/lib/haptics";
 
 import { TextArea } from "../form";
 import { usePublishing } from "../publishing/publishing-context";
-import { Sheet } from "../sheet";
 import { useSite, withSettings, type SiteDoc } from "../site-context";
 import { useScrolled } from "../use-scrolled";
 
@@ -451,7 +451,7 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
           }
         />
       </main>
-      <Sheet
+      <Sheet onDragClose={haptic}
         open={reviseOpen}
         onOpenChange={setReviseOpen}
         title={t("revise")}

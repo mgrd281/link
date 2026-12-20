@@ -8,6 +8,8 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import type * as UiKit from "@linkyo/ui";
+
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
@@ -25,7 +27,8 @@ vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ push: () => undefined, replace: () => undefined }),
   usePathname: () => "/app/build",
 }));
-vi.mock("@/features/app/sheet", () => ({
+vi.mock("@linkyo/ui", async (original) => ({
+  ...(await original<typeof UiKit>()),
   Sheet: ({ open, title, closeLabel, children, footer }: { open: boolean; title: string; closeLabel: string; children?: ReactNode; footer?: ReactNode }) =>
     open ? createElement("section", { "aria-label": closeLabel }, createElement("h2", null, title), children, footer) : null,
 }));

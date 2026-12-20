@@ -2,7 +2,7 @@
 
 import type { MediaKitReach } from "@linkyo/blocks";
 import { defaultMetric, MEDIA_KIT_EXTRAS, MEDIA_KIT_LIMITS, MEDIA_KIT_METRICS, MEDIA_KIT_PLATFORMS, type MediaKitPlatform } from "@linkyo/blocks/rules";
-import { Button, ConfirmDialog, Segmented } from "@linkyo/ui";
+import { Button, ConfirmDialog, Segmented, Sheet } from "@linkyo/ui";
 import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -10,10 +10,10 @@ import { useEffect, useMemo, useState } from "react";
 import { berlinDay } from "@/features/analytics/days";
 import { platformName } from "@/features/directions/shared/platforms";
 import { compact } from "@/features/media-kit/format";
+import { haptic } from "@/lib/haptics";
 
 import { Disclosure, focusFirstInvalid } from "../disclosure";
 import { SelectField, TextInput, UrlInput } from "../form";
-import { Sheet } from "../sheet";
 import { useSite } from "../site-context";
 import type { FieldErrors } from "../validate";
 
@@ -116,7 +116,7 @@ export function ReachSheet({ editing, onDone }: { editing: ReachEditing; onDone:
 
   return (
     <>
-      <Sheet
+      <Sheet onDragClose={haptic}
         open
         onOpenChange={(open) => {
           if (!open) close();

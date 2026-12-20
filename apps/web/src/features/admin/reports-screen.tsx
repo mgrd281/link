@@ -1,12 +1,11 @@
 "use client";
 
-import { Badge, Button, cn, ConfirmDialog, Icon, icons, Segmented, Select, Spinner, toast } from "@linkyo/ui";
+import { Badge, Button, cn, ConfirmDialog, Icon, icons, RadioCard, Segmented, Select, Sheet, Spinner, toast } from "@linkyo/ui";
 import { ArrowRight, Clock, EyeOff, Flag, Gavel, UserX } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { TextArea } from "@/features/app/form";
-import { Sheet } from "@/features/app/sheet";
 import { Panel, Screen } from "@/features/app/screen";
 import { useNow } from "@/features/directions/poster/live";
 import { moderationTeam, useModerationTarget, useReports, useYearCounts } from "@/features/moderation/team";
@@ -15,6 +14,7 @@ import { Link } from "@/i18n/navigation";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { touchSegmented } from "@/lib/touch";
+import { haptic } from "@/lib/haptics";
 
 import { bdi, isolate } from "./bidi";
 import { count, dateTime, timeAgo } from "./format";
@@ -36,25 +36,6 @@ function Empty({ text }: { text: string }) {
       <Icon icon={Flag} size="lg" className="text-fg-tertiary" />
       <p className="text-body text-fg-secondary">{text}</p>
     </div>
-  );
-}
-
-/** One radio choice drawn as a row: its name and one line on what it does. The chosen one carries a border and a fill, never colour alone. */
-function Choice({ name, value, checked, onChange, label, hint, disabled = false }: { name: string; value: string; checked: boolean; onChange: () => void; label: string; hint?: string; disabled?: boolean }) {
-  return (
-    <label
-      className={cn(
-        "flex min-h-touch-target cursor-pointer items-start gap-3 rounded-md border px-3 py-3 transition-colors duration-micro motion-reduce:transition-none",
-        checked ? "border-line-input bg-selected font-semibold" : "border-line hover:bg-hover",
-        disabled && "cursor-not-allowed opacity-secondary",
-      )}
-    >
-      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} disabled={disabled} className="mt-1 size-icon-sm shrink-0 focus-visible:focus-ring" />
-      <span className="grid min-w-0 gap-0.5">
-        <span className="text-small">{label}</span>
-        {hint ? <span className="text-caption font-regular text-fg-secondary">{hint}</span> : null}
-      </span>
-    </label>
   );
 }
 
@@ -107,7 +88,7 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
   };
 
   return (
-    <Sheet
+    <Sheet onDragClose={haptic}
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -130,7 +111,7 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
         <fieldset className="grid grid-cols-1 gap-2">
           <legend className="pb-2 text-small font-semibold text-fg">{t("dialog.action")}</legend>
           {options.map((option) => (
-            <Choice
+            <RadioCard
               key={option}
               name={name}
               value={option}
@@ -165,7 +146,7 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
                       ? label
                       : t("dialog.blockOff", { label });
                 return (
-                  <Choice
+                  <RadioCard
                     key={item.id}
                     name={blockName}
                     value={item.id}

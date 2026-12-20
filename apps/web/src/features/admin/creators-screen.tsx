@@ -1,7 +1,7 @@
 "use client";
 
 import { hasImage, profileSchema, RESERVED_USERNAMES } from "@linkyo/blocks";
-import { Avatar, Badge, Button, Icon, icons, Segmented, Skeleton, TextField } from "@linkyo/ui";
+import { Avatar, Badge, Button, Icon, icons, Segmented, Sheet, Skeleton, TextField } from "@linkyo/ui";
 import { BadgeCheck, ChevronRight, Mail, Plus, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type SubmitEvent } from "react";
@@ -9,12 +9,12 @@ import { z } from "zod";
 
 import { SelectField } from "@/features/app/form";
 import { Screen } from "@/features/app/screen";
-import { Sheet } from "@/features/app/sheet";
 import { useNow } from "@/features/directions/poster/live";
 import { resolveMedia } from "@/features/directions/shared/media";
 import { Link, useRouter } from "@/i18n/navigation";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { touchSegmented } from "@/lib/touch";
+import { haptic } from "@/lib/haptics";
 
 import { useCreatorRows, usePublished, type CreatorRow } from "./data";
 import { isolate } from "./bidi";
@@ -233,7 +233,7 @@ function NewPageSheet({ open, onOpenChange, taken, defaultLocale }: { open: bool
   };
 
   return (
-    <Sheet
+    <Sheet onDragClose={haptic}
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next);

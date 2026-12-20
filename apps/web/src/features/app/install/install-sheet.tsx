@@ -1,11 +1,11 @@
 "use client";
 
-import { Button, Icon, icons } from "@linkyo/ui";
+import { Button, Icon, icons, Sheet } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
-import { Sheet } from "../sheet";
 import { installApp, useInstallVariant } from "./install-store";
+import { haptic } from "@/lib/haptics";
 
 /** Latin names in the Arabic texts (Linkyo, Safari, Mac, Dock, Chrome, Edge) sit in <bdi>. */
 const bdi = { bdi: (chunks: ReactNode) => <bdi>{chunks}</bdi> };
@@ -99,7 +99,7 @@ export function InstallSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={installed ? t.rich("installed.title", bdi) : t.rich("title", bdi)} description={installed ? undefined : t("lead")} closeLabel={t("close")}>
+    <Sheet onDragClose={haptic} open={open} onOpenChange={onOpenChange} title={installed ? t.rich("installed.title", bdi) : t.rich("title", bdi)} description={installed ? undefined : t("lead")} closeLabel={t("close")}>
       <div data-install-variant={variant}>{body}</div>
     </Sheet>
   );

@@ -1,15 +1,15 @@
 "use client";
 
 import type { MediaKit } from "@linkyo/blocks";
-import { Button, ConfirmDialog } from "@linkyo/ui";
+import { Button, ConfirmDialog, Sheet } from "@linkyo/ui";
 import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { Sheet } from "../sheet";
 import { useSite } from "../site-context";
 
 import { KitPreviewButton } from "./kit-preview";
+import { haptic } from "@/lib/haptics";
 
 /**
  * A `Segmented` in a kit sheet: on phones its segments share the row (as Design's and Stats' do, 48 px tall on touch)
@@ -56,7 +56,7 @@ export function KitSheet({
   };
   return (
     <>
-      <Sheet
+      <Sheet onDragClose={haptic}
         open
         onOpenChange={(open) => {
           if (!open) close();

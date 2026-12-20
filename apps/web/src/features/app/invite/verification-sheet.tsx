@@ -1,7 +1,7 @@
 "use client";
 
 import { normalizeUrl } from "@linkyo/blocks";
-import { Button, toast } from "@linkyo/ui";
+import { Button, Sheet, toast } from "@linkyo/ui";
 import { Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
@@ -11,9 +11,9 @@ import { FormError } from "@/features/account/auth/fields";
 import { REFERRAL_RULES } from "@/features/referrals/rules";
 import { isRtl } from "@/i18n/routing";
 import type { VerificationResult } from "@/features/referrals/types";
+import { haptic } from "@/lib/haptics";
 
 import { TextArea, UrlInput } from "../form";
-import { Sheet } from "../sheet";
 
 /** At most this many official profiles per request (as SQL request_verification() allows). */
 const MAX_LINKS = 3;
@@ -105,7 +105,7 @@ export function VerificationSheet({
   const banner = error && error !== "invalidLinks" ? message(error) : null;
 
   return (
-    <Sheet
+    <Sheet onDragClose={haptic}
       open={open}
       onOpenChange={(next) => {
         if (!busy) onOpenChange(next);

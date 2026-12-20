@@ -2,7 +2,7 @@
 
 import { hasImage } from "@linkyo/blocks/rules";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Button, cn, Segmented, toast } from "@linkyo/ui";
+import { Button, cn, Segmented, Sheet, toast } from "@linkyo/ui";
 import { Download, ImagePlus, Share } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -15,7 +15,6 @@ import { drawShareArt, initials, loadFaces, SHARE_SIZES, type ShareFormat } from
 import { haptic } from "@/lib/haptics";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 
-import { Sheet } from "./sheet";
 import { useSite } from "./site-context";
 
 const loadImage = (src: string) =>
@@ -132,7 +131,7 @@ export function ShareImageSheet({ open, onOpenChange, onAddPhoto }: { open: bool
   const photoless = !hasImage(profile.avatar) && !hasImage(profile.hero);
 
   return (
-    <Sheet
+    <Sheet onDragClose={haptic}
       open={open}
       onOpenChange={onOpenChange}
       title={t("title")}

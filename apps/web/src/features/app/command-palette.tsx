@@ -1,6 +1,6 @@
 "use client";
 
-import { CommandPalette, icons, Kbd, type PaletteCommand } from "@linkyo/ui";
+import { CommandPalette, icons, Kbd, type PaletteCommand, Sheet } from "@linkyo/ui";
 import { ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FileUser, FolderKanban, Gift, House, Keyboard, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
@@ -8,12 +8,12 @@ import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { accountStore } from "@/features/account/store";
 import { blockIcon } from "@/features/directions/editor/ui";
 import { useRouter } from "@/i18n/navigation";
+import { haptic } from "@/lib/haptics";
 
 import { addMenu, entryKey, searchText, type AddEntry } from "./add-search";
 import { shortcutKeys, SHORTCUTS, useApplePlatform, type ShortcutId } from "./keys";
 import { isPortfolioKind, type CreatorKind } from "./kinds";
 import { helpLink, INVITE_HREF, MEDIA_KIT_HREF, SETTINGS_HREF, SETTINGS_PANES, TAB_HREF, WORK_HREF, type SettingsPane } from "./routes";
-import { Sheet } from "./sheet";
 import { useSite } from "./site-context";
 
 const PANE_ICONS: Record<SettingsPane, typeof Settings> = { plan: CreditCard, account: UserRound, address: Link2, legal: Scale, visibility: View };
@@ -167,7 +167,7 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const t = useTranslations("app.shortcuts");
   const apple = useApplePlatform();
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={t("title")} description={t("lead")} closeLabel={t("close")}>
+    <Sheet onDragClose={haptic} open={open} onOpenChange={onOpenChange} title={t("title")} description={t("lead")} closeLabel={t("close")}>
       <dl className="grid grid-cols-1">
         {SHORTCUTS.map((id) => (
           <div key={id} className="flex min-h-control-lg items-center justify-between gap-4 border-b border-line py-2 last:border-b-0">

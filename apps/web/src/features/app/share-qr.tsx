@@ -1,7 +1,7 @@
 "use client";
 
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Button } from "@linkyo/ui";
+import { Button, Sheet } from "@linkyo/ui";
 import { Download, Share } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useRef, type ReactNode } from "react";
@@ -12,7 +12,6 @@ import { appDownload, appShare } from "@/features/app-mode/bridge-files";
 import { haptic } from "@/lib/haptics";
 import { QR_BORDER, qrInk, qrModules } from "@/lib/qr";
 
-import { Sheet } from "./sheet";
 
 /** The canvas as a PNG file (null where the browser cannot make one). */
 const pngOf = (canvas: HTMLCanvasElement) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
@@ -153,7 +152,7 @@ export function QrSheet({ open, onOpenChange, canShare, target }: { open: boolea
   };
 
   return (
-    <Sheet
+    <Sheet onDragClose={haptic}
       open={open}
       onOpenChange={onOpenChange}
       title={t("qrTitle")}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Avatar, Button, ConfirmDialog, Icon, IconButton, Select, TextField, toast } from "@linkyo/ui";
+import { Avatar, Button, ConfirmDialog, Icon, IconButton, Select, Sheet, TextField, toast } from "@linkyo/ui";
 import { Check, Mail, Minus, Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState, type SubmitEvent } from "react";
@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { SelectField } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
-import { Sheet } from "@/features/app/sheet";
+import { haptic } from "@/lib/haptics";
 
 import { useConsoleActions } from "./actions";
 import { bdi, isolate } from "./bidi";
@@ -233,7 +233,7 @@ function AddMemberSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (
   };
 
   return (
-    <Sheet
+    <Sheet onDragClose={haptic}
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
       title={t("title")}

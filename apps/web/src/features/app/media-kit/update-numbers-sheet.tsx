@@ -1,15 +1,15 @@
 "use client";
 
-import { Button, ConfirmDialog, toast } from "@linkyo/ui";
+import { Button, ConfirmDialog, Sheet, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
 import { berlinDay } from "@/features/analytics/days";
 import { PlatformGlyph, platformName } from "@/features/directions/shared/platforms";
 import { compact } from "@/features/media-kit/format";
+import { haptic } from "@/lib/haptics";
 
 import { TextInput, UrlInput } from "../form";
-import { Sheet } from "../sheet";
 import { useSite } from "../site-context";
 
 import { KitPreviewButton, PageWords } from "./kit-preview";
@@ -66,7 +66,7 @@ export function UpdateNumbersSheet({ onDone }: { onDone: () => void }) {
 
   return (
     <>
-      <Sheet
+      <Sheet onDragClose={haptic}
         open
         onOpenChange={(open) => {
           if (!open) close();

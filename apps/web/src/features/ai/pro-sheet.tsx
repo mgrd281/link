@@ -1,14 +1,14 @@
 "use client";
 
-import { Button, Icon } from "@linkyo/ui";
+import { Button, Icon, Sheet } from "@linkyo/ui";
 import { ArrowRight, ChevronRight, Sparkles } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { useAppMode } from "@/features/app-mode/use-app-mode";
-import { Sheet } from "@/features/app/sheet";
 import { formatEuro, PRICES, PRO_DRAFTS } from "@/features/payments/prices";
 import { Link } from "@/i18n/navigation";
 import { paymentsEnabled } from "@/lib/flags";
+import { haptic } from "@/lib/haptics";
 
 /**
  * Free accounts with their one draft used: more drafts are part of Pro (opened only on Free; Pro at
@@ -29,7 +29,7 @@ export function ProSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
   const app = useAppMode();
   const close = app ? tApp("close") : t("later");
   return (
-    <Sheet
+    <Sheet onDragClose={haptic}
       open={open}
       onOpenChange={onOpenChange}
       title={app ? tApp("title") : t("title")}

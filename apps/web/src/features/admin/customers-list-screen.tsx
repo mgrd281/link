@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { Screen } from "@/features/app/screen";
 import { useMediaQuery } from "@/features/app/use-media-query";
 import { Link } from "@/i18n/navigation";
+import { haptic } from "@/lib/haptics";
 
 import { useConsoleActions } from "./actions";
 import { bdi, isolate } from "./bidi";
@@ -204,6 +205,7 @@ function CustomersList() {
             doneLabel={t("showResults", { count: filtered.length })}
             closeLabel={ui("filter.close")}
             onReset={clear}
+            onDragClose={haptic}
             // As tall as the search field beside it (48 px, 40 with a mouse on a laptop).
             className="h-control-lg shrink-0 lg:pointer-fine:h-control-md"
           >

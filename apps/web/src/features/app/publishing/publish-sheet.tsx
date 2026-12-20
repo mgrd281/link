@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, ConfirmDialog, icons } from "@linkyo/ui";
+import { Button, ConfirmDialog, icons, Sheet } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -8,9 +8,9 @@ import { useEffect, useId, useMemo, useRef } from "react";
 
 import { useSignedIn } from "@/features/account/store";
 import { diffCount, releaseDiff } from "@/features/publishing/diff";
+import { haptic } from "@/lib/haptics";
 
 import { ListGroup, ListRow } from "../list";
-import { Sheet } from "../sheet";
 import { usePublishActions } from "./actions";
 import { previewSearch } from "./preview-view";
 import { publishReturnTarget, useDiscardQuestion, usePublishedDate, usePublishing } from "./publishing-context";
@@ -96,7 +96,7 @@ export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChan
 
   return (
     <>
-      <Sheet
+      <Sheet onDragClose={haptic}
         console
         open={open}
         onOpenChange={onOpenChange}

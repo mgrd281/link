@@ -1,7 +1,7 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { Button, cn, Icon, IconButton, Kbd, Segmented, Spinner, TooltipProvider } from "@linkyo/ui";
+import { Button, cn, Icon, IconButton, Kbd, Segmented, Spinner, TooltipProvider, useDragToDismiss } from "@linkyo/ui";
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Globe, LayoutGrid, Pause, Play, Search, SearchX, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
@@ -21,7 +21,6 @@ import {
 
 import { ScrollRow } from "@/components/scroll-row";
 import { Link } from "@/i18n/navigation";
-import { useDragToDismiss } from "@/features/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { touchSegmented } from "@/lib/touch";
 
@@ -484,7 +483,7 @@ export function ExampleGallery({ items, intro, wall }: { items: GalleryItem[]; i
   // The previewed page scrolls down by itself once it has loaded (see useAutoScroll).
   useAutoScroll(frame, open !== null && loaded === open.slug ? open.slug : null, paused, setPaused, ended);
   // The preview on phones: pull it down (its top bar or its action panel) to close it, as with every sheet.
-  const { content: previewSheet, overlay: previewScrim, handle: previewHandle } = useDragToDismiss(close);
+  const { content: previewSheet, overlay: previewScrim, handle: previewHandle } = useDragToDismiss(close, haptic);
   const searchProps = {
     value: query,
     onChange: (next: string) => {

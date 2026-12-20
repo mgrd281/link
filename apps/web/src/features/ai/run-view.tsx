@@ -2,14 +2,13 @@
 
 import { NO_IMAGE, type Page, type Profile } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Button, cn, Icon } from "@linkyo/ui";
+import { Button, cn, Icon, Tabs } from "@linkyo/ui";
 import { CirclePlay, FlaskConical, Sparkles } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import { tokens } from "@linkyo/tokens";
 
-import { Tabs } from "@/features/app/tabs";
 import { useMediaQuery } from "@/features/app/use-media-query";
 
 import { DRAFT_PHONE_HEIGHT, DraftChip, DraftColumns, DraftPhone } from "./draft-phone";

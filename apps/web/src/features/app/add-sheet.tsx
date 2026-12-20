@@ -3,7 +3,7 @@
 import { detectLink, detectMany, normalizeUrl, slugWord, type Block, type BlockOf, type BlockType, type CreatorKind, type Detection, type Platform } from "@linkyo/blocks";
 import { ticketmasterArtist } from "@linkyo/blocks/event-feeds";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
-import { Badge, Button, cn, ConfirmDialog, Icon, toast } from "@linkyo/ui";
+import { Badge, Button, cn, ConfirmDialog, Icon, Sheet, toast } from "@linkyo/ui";
 import { Building2, CircleAlert, ClipboardPaste, FolderKanban, ImagePlus, Images, Link2, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -14,6 +14,7 @@ import { blockIcon } from "@/features/directions/editor/ui";
 import { canReadClipboard, readText } from "@/lib/clipboard";
 import { linkOnlyPlatform } from "@/lib/link-metadata";
 import { supabaseEnabled } from "@/lib/supabase/config";
+import { haptic } from "@/lib/haptics";
 
 import { BlockEditorFields, useBlockEditor } from "./block-editor";
 import { addMenu, entryKey, filterMenu, type AddEntry } from "./add-search";
@@ -40,7 +41,6 @@ import { fetchLinkMetadata } from "./metadata";
 import { PreviewButton } from "./preview";
 import { projectFromLink, projectFromPictures, projectFromRepository, startedBlock } from "./project-form";
 import { useShellChrome } from "./screen";
-import { Sheet } from "./sheet";
 import { useSite } from "./site-context";
 import { inPage } from "./validate";
 
@@ -507,7 +507,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
   const type = step ? tTypes(step.block.type) : "";
   return (
     <>
-      <Sheet
+      <Sheet onDragClose={haptic}
         open={addOpen}
         onOpenChange={(open) => (open ? setAddOpen(true, addIndex) : requestClose())}
         step={step ? "form" : "pick"}

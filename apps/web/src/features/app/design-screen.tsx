@@ -2,7 +2,7 @@
 
 import { creatorTokens, tokens, type CreatorButtonShape, type CreatorButtonStyle, type CreatorTemplateId } from "@linkyo/tokens";
 import { BUTTON_SHAPES, BUTTON_STYLES, PAIRING_IDS, resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Button, cn, Icon, Segmented, toast } from "@linkyo/ui";
+import { Button, cn, Icon, Segmented, Tabs, toast } from "@linkyo/ui";
 import { Check, Moon, PaintBucket, RotateCcw, Sun, SwatchBook } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -18,7 +18,6 @@ import { PhonePreview, PreviewButton, type PreviewFocus } from "./preview";
 import { DESIGN_TABS, designTabFrom, NAV_ANCHORS, type DesignTab } from "./routes";
 import { Panel, Screen, UndoRedo, useShellChrome } from "./screen";
 import { useSite } from "./site-context";
-import { Tabs } from "./tabs";
 import { useMediaQuery } from "./use-media-query";
 import { WorkLayoutControl } from "./work-screen";
 

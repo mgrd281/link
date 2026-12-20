@@ -1,18 +1,18 @@
 "use client";
 
 import { hasImage, NO_IMAGE, normalizeUrl, profileSchema, type Page } from "@linkyo/blocks";
-import { Button, ConfirmDialog } from "@linkyo/ui";
+import { Button, ConfirmDialog, Sheet } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { libraryClip } from "@/features/creator/motion-library";
+import { haptic } from "@/lib/haptics";
 
 import { Disclosure, focusFirstInvalid } from "./disclosure";
 import { ImageInput, SelectField, TextArea, TextInput } from "./form";
 import { MotionPicker } from "./motion-picker";
 import { PreviewButton } from "./preview";
 import { useShellChrome } from "./screen";
-import { Sheet } from "./sheet";
 import { useSite } from "./site-context";
 
 type Profile = Page["profile"];
@@ -206,7 +206,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   };
   return (
     <>
-      <Sheet
+      <Sheet onDragClose={haptic}
         open={open}
         onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}
         title={t("title")}

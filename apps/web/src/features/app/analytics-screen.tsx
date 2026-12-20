@@ -131,7 +131,7 @@ function ViewsChart({ days, label, visitors }: { days: StatsDay[]; label: string
           {current && active !== null ? (
             <div
               aria-hidden
-              className="pointer-events-none absolute start-(--x) top-0 layer-popover grid min-w-32 -translate-x-1/2 gap-1 rounded-md border border-line bg-surface-elevated p-2 text-small rtl:translate-x-1/2"
+              className="pointer-events-none absolute start-(--x) top-0 layer-popover grid min-w-32 -translate-x-1/2 gap-1 rounded-md border border-line-strong bg-surface-elevated p-2 text-small rtl:translate-x-1/2"
               style={{ "--x": `${((active + 0.5) / days.length) * 100}%` } as CSSProperties}
             >
               <span className="text-caption text-fg-secondary">{date(current.date, true)}</span>

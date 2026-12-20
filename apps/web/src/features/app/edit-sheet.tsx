@@ -3,18 +3,18 @@
 import type { Block, BlockOf } from "@linkyo/blocks";
 import { isBlankShow, withoutBlankShows } from "@linkyo/blocks/event-feeds";
 import { upcomingShows } from "@linkyo/blocks/events";
-import { Button, ConfirmDialog, toast } from "@linkyo/ui";
+import { Button, ConfirmDialog, Sheet, toast } from "@linkyo/ui";
 import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { isShowDate } from "@/features/directions/editor/state";
+import { haptic } from "@/lib/haptics";
 
 import { BlockEditorFields, useBlockEditor, type BlockEditor } from "./block-editor";
 import { PreviewButton } from "./preview";
 import { releasedAddresses } from "./project-form";
 import { useShellChrome } from "./screen";
-import { Sheet } from "./sheet";
 import { useSite } from "./site-context";
 import { validateBlock, type FieldErrors } from "./validate";
 
@@ -149,7 +149,7 @@ function EditForm({ source, creating, index, onDone }: { source: Block; creating
 
   return (
     <>
-      <Sheet
+      <Sheet onDragClose={haptic}
         open
         onOpenChange={(open) => {
           if (!open) close();
