@@ -70,6 +70,7 @@ Claude Code loads these skills automatically in this repository. They come in tw
 | `security-best-practices` | [openai/skills](https://github.com/openai/skills) `49f948f`, `skills/.curated/security-best-practices` (trimmed to the Next.js, React and frontend references) | Apache-2.0 (LICENSE.txt) | A security review of Next.js and React code, on request |
 | `gdpr-dsgvo` | [waldo-van-der-code/deutsches-recht-mit-claude](https://github.com/waldo-van-der-code/deutsches-recht-mit-claude) `814b0d1`, `skills/gdpr-dsgvo` | MIT (LICENSE) | German privacy audit (DSGVO, TDDDG, Impressum), with a Playwright check for third-party requests. Orientation, not legal advice |
 | `documentation-and-adrs` | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) `8c99fa3`, `skills/documentation-and-adrs` | MIT (LICENSE, copied from the repo root) | ADRs and docs in Linkyo's own format (`docs/DECISIONS/NNNN-title.md`) |
+| `find-skills` | [vercel-labs/skills](https://github.com/vercel-labs/skills) `97dc068`, `skills/find-skills` (added 20 December 2026 at the user's request; read in full once) | MIT (LICENSE, copied from the repo root) | Finding and installing more skills with `npx skills find` and `npx skills add`; project install, read before adding |
 
 Every change to these files is marked `<!-- Linkyo change: … -->` (Apache-2.0 asks for that too). What changed, in short:
 
