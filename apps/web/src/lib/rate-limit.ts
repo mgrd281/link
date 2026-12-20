@@ -124,21 +124,27 @@ function ipv6Groups(address: string): string[] | null {
 }
 
 /**
- * The key for a client address as the route already derives it (`requestPlace(headers).ip`), or
- * null when there is none to key on: no address, or the loopback address (local development and the
- * e2e run, where every request comes from the machine itself).
+ * The part of a client address that limits count (`requestPlace(headers).ip`), or null when there is
+ * none to key on: no address, or the loopback address (local development and the e2e run, where every
+ * request comes from the machine itself).
  *
- * An IPv6 address is keyed by its /64: one connection usually holds a whole /64, so keying single
- * addresses would give a client 2^64 fresh keys. An IPv4 address is keyed as it is.
+ * An IPv6 address counts by its /64 ("2001:db8:0:1::/64"): one connection usually holds a whole /64,
+ * so keying single addresses would give a client 2^64 fresh keys. An IPv4 address counts as it is.
  *
  * The address is trusted only because Vercel overwrites `x-forwarded-for` with the client's address
  * (vercel.json makes Vercel the only deployment target); behind anything else a client could choose it.
  */
-export function addressKey(ip: string): string | null {
+export function addressPart(ip: string): string | null {
   const address = ip.trim().replace(/^::ffff:(?=\d+\.)/i, "");
   if (address === "" || LOOPBACK.test(address)) return null;
   const groups = ipv6Groups(address);
-  return valueKey("address", groups ? `${groups.slice(0, 4).join(":")}::/64` : address.toLowerCase());
+  return groups ? `${groups.slice(0, 4).join(":")}::/64` : address.toLowerCase();
+}
+
+/** The key for a client address in this instance's limits: its `addressPart` under this instance's secret. */
+export function addressKey(ip: string): string | null {
+  const part = addressPart(ip);
+  return part === null ? null : valueKey("address", part);
 }
 
 /** The headers of a 429: when to try again (RFC 9110 `Retry-After`, seconds) and never from a cache. */
