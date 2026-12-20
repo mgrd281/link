@@ -2,11 +2,13 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 import { PROXIED_IMAGE_FOLDERS, PROXIED_IMAGE_HOSTS, STORAGE_MEDIA_PATH } from "./src/features/directions/shared/remote-images";
+import { assertBookingsReady } from "./src/features/bookings/build-guard";
 import { renamedExampleRedirects } from "./src/features/examples/renamed";
 import { legalReady } from "./src/features/legal/company";
 import { assertLiveReady } from "./src/features/legal/live-guard";
 import { routing } from "./src/i18n/routing";
 import { CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy } from "./src/lib/csp";
+import { supabaseEnabled } from "./src/lib/supabase/config";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -28,6 +30,11 @@ const BUILD_GUARDS: readonly (() => void)[] = [
       emailTransport: process.env.EMAIL_TRANSPORT,
       launch: process.env.LAUNCH,
     });
+  },
+  // Bookings with real accounts need a transport that sends their e-mails (features/bookings/build-guard.ts; phase B3
+  // adds the booking secrets).
+  () => {
+    assertBookingsReady({ bookings: process.env.NEXT_PUBLIC_BOOKINGS, accounts: supabaseEnabled, emailTransport: process.env.EMAIL_TRANSPORT });
   },
 ];
 for (const guard of BUILD_GUARDS) guard();

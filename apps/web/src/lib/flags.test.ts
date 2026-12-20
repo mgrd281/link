@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { analyticsEnabled, readManualPublishing } from "./flags";
+import { analyticsEnabled, readBookings, readManualPublishing } from "./flags";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
 
@@ -22,6 +22,25 @@ describe("the manual publishing flag", () => {
     const ci = readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
     const realBuild = ci.slice(ci.indexOf("name: Build with real accounts"), ci.indexOf("name: Route budgets (real accounts)"));
     expect(realBuild).toMatch(/NEXT_PUBLIC_MANUAL_PUBLISHING: "1"/);
+  });
+});
+
+describe("the bookings flag (ADR 0110 §16)", () => {
+  it("is on only for exactly \"1\"", () => {
+    expect(readBookings("1")).toBe(true);
+    for (const value of [undefined, "", "0", "true", "on", "yes", " 1", "1 ", "01"]) expect(readBookings(value), JSON.stringify(value)).toBe(false);
+  });
+
+  it("reads the same in demo and real mode: it takes no accounts argument, so the demo deployment never turns it on by itself", () => {
+    expect(readBookings.length).toBe(1);
+    const flags = readFileSync(path.join(ROOT, "apps/web/src/lib/flags.ts"), "utf8");
+    expect(flags).toContain("export const bookingsEnabled: boolean = readBookings(process.env.NEXT_PUBLIC_BOOKINGS);");
+  });
+
+  it("is listed in .env.example and declared for the build task in turbo.json", () => {
+    expect(readFileSync(path.join(ROOT, ".env.example"), "utf8")).toMatch(/^NEXT_PUBLIC_BOOKINGS=\s/m);
+    const turbo = JSON.parse(readFileSync(path.join(ROOT, "turbo.json"), "utf8")) as { tasks: { build: { env: string[] } } };
+    expect(turbo.tasks.build.env).toContain("NEXT_PUBLIC_BOOKINGS");
   });
 });
 

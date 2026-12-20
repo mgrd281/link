@@ -21,6 +21,12 @@ import en from "../src/messages/en.json" with { type: "json" };
  * (bookings: `NEXT_PUBLIC_BOOKINGS`). A build with a test flag forced on fails every row but the first one
  * (scripts/check-production-shape-forced.mjs proves it: payments and manual publishing with Supabase variables).
  *
+ * Bookings: the forced run sets `NEXT_PUBLIC_BOOKINGS=1` as well (with `EMAIL_TRANSPORT=tem`, which the bookings build
+ * guard asks for with real accounts), but no row below checks bookings yet, because nothing of them renders today:
+ * programme B1 built only foundations (lib/time/zoned.ts, lib/ics.ts, the e-mail fields, icons, the flag and its
+ * guard), no screen, route or line. The phases that add booking screens (B4, B6, B8) add their 404s, refusals and words
+ * here, and the forced run then proves each of them fails.
+ *
  * Each row must be able to fail on its own: the server has a (dummy) service key, so the publish route answers
  * `unavailable` only because the build has no accounts or no flag (with both, it asks for a sign-in: 401); the words
  * are the messages the pages render only with payments on, in each page's own language.

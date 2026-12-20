@@ -26,6 +26,15 @@ describe("variables read while building", () => {
     expect(read.filter((name) => !declared.has(name))).toEqual([]);
   });
 
+  it("include the bookings flag and the transport its guard reads, each declared, the flag too (ADR 0110 §16)", () => {
+    const turbo = JSON.parse(source("../../turbo.json")) as { tasks: { build: { env?: string[] } } };
+    const read = new Set(BUILD_TIME_FILES.flatMap((file) => envReads(source(file))));
+    for (const name of ["NEXT_PUBLIC_BOOKINGS", "EMAIL_TRANSPORT"]) {
+      expect(read.has(name), name).toBe(true);
+      expect(turbo.tasks.build.env ?? [], name).toContain(name);
+    }
+  });
+
   it("are checked by the build guards, all called from one list in next.config.ts (PLAN I-16)", () => {
     const config = source("next.config.ts");
     const start = config.indexOf("const BUILD_GUARDS");

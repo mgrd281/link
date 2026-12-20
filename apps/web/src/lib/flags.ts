@@ -33,6 +33,19 @@ export function readManualPublishing(value: string | undefined, accounts: boolea
 export const manualPublishingEnabled: boolean = readManualPublishing(process.env.NEXT_PUBLIC_MANUAL_PUBLISHING, supabaseEnabled);
 
 /**
+ * Bookings (ADR 0110 §16): only for exactly "1", in demo and real mode alike, unlike manual publishing (always on in
+ * the demo): production is a demo deployment today and must show nothing of bookings before their backend is live.
+ * Local, CI and preview builds set it once booking screens exist; production gets it only through the owner's go-live
+ * steps. The build guard (features/bookings/build-guard.ts) refuses a build that sets it without a way to send mail.
+ */
+export function readBookings(value: string | undefined): boolean {
+  return value === "1";
+}
+
+/** The booking block, the visitor's steps, "Buchungen" in the dashboard and every line that mentions them. */
+export const bookingsEnabled: boolean = readBookings(process.env.NEXT_PUBLIC_BOOKINGS);
+
+/**
  * Cookie-free page analytics (Stage 3): a server switch, read on each request. Only the exact value
  * "on" turns it on; production has had it on since 2026-11-25 (ADR 0081, "Update"). Unset means
  * creator pages render no beacon island, /api/collect answers 204 and stores nothing, and real-mode

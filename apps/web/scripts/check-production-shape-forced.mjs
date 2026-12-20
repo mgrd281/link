@@ -2,7 +2,7 @@
 /* eslint-disable no-console -- a command-line tool prints what it does. */
 /**
  * The production-shape suite must fail when a test flag is forced on (programme phase G.7's acceptance): this builds
- * the production shape with payments (test mode) and manual publishing on, and with Supabase variables (real
+ * the production shape with payments (test mode), manual publishing and bookings on, and with Supabase variables (real
  * accounts), runs e2e/production-shape.spec.ts against it and checks that every row fails except the one that only
  * checks the server runs the build. A row that passes here guards nothing.
  *
@@ -18,12 +18,19 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The flags production does not have today, forced on, with real accounts (a local stack's address, nothing runs there). */
+/**
+ * The flags production does not have today, forced on, with real accounts (a local stack's address, nothing runs there).
+ * Bookings (ADR 0110) are forced on too, with the transport their build guard asks for once accounts are real
+ * (features/bookings/build-guard.ts): no row of the spec checks them yet, because no booking screen exists (programme B1
+ * built only foundations); the phases that add booking screens add their rows, and this run then proves those rows fail.
+ */
 export const FORCED = [
   "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321",
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=production-shape-forced",
   "NEXT_PUBLIC_PAYMENTS=test",
   "NEXT_PUBLIC_MANUAL_PUBLISHING=1",
+  "NEXT_PUBLIC_BOOKINGS=1",
+  "EMAIL_TRANSPORT=tem",
 ].join(",");
 
 /** The one test that passes on any production-shape build: it only checks the server runs it. */
