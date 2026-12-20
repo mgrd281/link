@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CaptureEmailSender } from "./capture-sender";
 import { ConsoleEmailSender } from "./console-sender";
 import { getEmailSender, readEmailTransport } from "./send";
-import { TemEmailSender, parseSender } from "./tem-sender";
-import type { EmailMessage } from "./types";
+import { TEM_TIMEOUT_MS, TemEmailSender, parseSender } from "./tem-sender";
+import { assertSafeMessage, EmailSendError, failureOfStatus, type EmailMessage } from "./types";
 
 const message: EmailMessage = {
   to: "Mila@Example.com",
@@ -129,3 +129,130 @@ describe("e-mail senders", () => {
     expect(() => getEmailSender()).toThrow(/needs EMAIL_TRANSPORT=tem/);
   });
 });
+
+const invite = new TextEncoder().encode("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n");
+const booking: EmailMessage = {
+  ...message,
+  tag: "order-confirmation",
+  fromName: "Mila Sol über Linkyo",
+  replyTo: "mila@example.com",
+  attachments: [{ name: "termin.ics", type: "text/calendar; method=REQUEST; charset=UTF-8", content: invite }],
+  headers: { "Auto-Submitted": "auto-generated" },
+};
+const temConfig = { secretKey: "scw-secret", projectId: "project-1", region: "fr-par", from: "Linkyo <termine@example.com>" };
+const answer = (status: number, body: unknown = {}) => () => Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+describe("e-mail senders: from name, Reply-To, attachments and headers (ADR 0110 §11)", () => {
+  let dir = "";
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "linkyo-mail-"));
+  });
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("TEM maps them: the from name over the address, Reply-To and the headers as additional headers, attachments in base64", async () => {
+    const fetcher = vi.fn<typeof fetch>(answer(200, { emails: [{ id: "tem-2", message_id: "<abc@scw-tem.cloud>" }] }));
+    await expect(new TemEmailSender(temConfig, fetcher).send(booking)).resolves.toEqual({ id: "tem-2", messageId: "<abc@scw-tem.cloud>" });
+    const body = JSON.parse(fetcher.mock.calls[0]?.[1]?.body as string) as Record<string, unknown>;
+    expect(body).toEqual({
+      from: { email: "termine@example.com", name: "Mila Sol über Linkyo" },
+      to: [{ email: "Mila@Example.com" }],
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      project_id: "project-1",
+      attachments: [{ name: "termin.ics", type: "text/calendar; method=REQUEST; charset=UTF-8", content: Buffer.from(invite).toString("base64") }],
+      additional_headers: [
+        { key: "Reply-To", value: "mila@example.com" },
+        { key: "Auto-Submitted", value: "auto-generated" },
+      ],
+    });
+  });
+
+  it("TEM gives up after 8 seconds (AbortSignal.timeout(8000)), and a timeout is transient", async () => {
+    expect(TEM_TIMEOUT_MS).toBe(8000);
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    const fetcher = vi.fn<typeof fetch>((_url, init) => {
+      const signal = init?.signal;
+      return new Promise((_resolve, reject) => signal?.addEventListener("abort", () => reject(new DOMException("The operation timed out.", "TimeoutError"))));
+    });
+    const sending = new TemEmailSender(temConfig, fetcher).send(message);
+    expect(timeout).toHaveBeenCalledWith(8000);
+    expect(fetcher.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
+    controller.abort();
+    const error = await sending.catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(EmailSendError);
+    expect(error).toMatchObject({ failure: "transient", message: expect.stringMatching(/timed out after 8000 ms/) as unknown });
+  });
+
+  it("TEM tells permanent from transient failures", async () => {
+    for (const status of [400, 401, 403, 404, 409, 413, 422]) {
+      const error = await new TemEmailSender(temConfig, vi.fn<typeof fetch>(answer(status))).send(message).catch((caught: unknown) => caught);
+      expect(error, String(status)).toMatchObject({ failure: "permanent", status });
+      expect(failureOfStatus(status)).toBe("permanent");
+    }
+    for (const status of [408, 429, 500, 502, 503, 504]) {
+      const error = await new TemEmailSender(temConfig, vi.fn<typeof fetch>(answer(status))).send(message).catch((caught: unknown) => caught);
+      expect(error, String(status)).toMatchObject({ failure: "transient", status });
+    }
+    const offline = await new TemEmailSender(temConfig, vi.fn<typeof fetch>(() => Promise.reject(new TypeError("fetch failed")))).send(message).catch((caught: unknown) => caught);
+    expect(offline).toMatchObject({ failure: "transient" });
+    // Answered, but without an id: it may have gone out, so it is not tried again.
+    const noId = await new TemEmailSender(temConfig, vi.fn<typeof fetch>(answer(200, { emails: [] }))).send(message).catch((caught: unknown) => caught);
+    expect(noId).toMatchObject({ failure: "permanent" });
+  });
+
+  it("every sender refuses a line break in the from name, the Reply-To or a header value (nothing is sent or written)", async () => {
+    const evil: EmailMessage[] = [
+      { ...message, fromName: "Mila\r\nBcc: everyone@example.com" },
+      { ...message, fromName: "Mila\nSol" },
+      { ...message, replyTo: "mila@example.com\r\nBcc: everyone@example.com" },
+      { ...message, replyTo: "mila@example.com, eve@example.com" },
+      { ...message, headers: { "Auto-Submitted": "auto-generated\r\nBcc: everyone@example.com" } },
+      { ...message, headers: { "X-Note": "a\rb" } },
+      { ...message, headers: { "Bad Name": "x" } },
+      { ...message, headers: { Bcc: "everyone@example.com" } },
+      { ...message, attachments: [{ name: "a\r\n.ics", type: "text/calendar", content: invite }] },
+    ];
+    vi.stubEnv("VERCEL", "");
+    const log = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetcher = vi.fn<typeof fetch>(answer(200, { emails: [{ id: "x" }] }));
+    for (const bad of evil) {
+      expect(() => assertSafeMessage(bad)).toThrow(EmailSendError);
+      await expect(new TemEmailSender(temConfig, fetcher).send(bad)).rejects.toMatchObject({ failure: "permanent" });
+      await expect(new CaptureEmailSender(dir).send(bad)).rejects.toThrow(/refused/);
+      await expect(new ConsoleEmailSender().send(bad)).rejects.toThrow(/refused/);
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
+    expect(await readdir(dir)).toEqual([]);
+    expect(() => assertSafeMessage(booking)).not.toThrow();
+  });
+
+  it("capture writes attachments as files beside the JSON, which lists them", async () => {
+    vi.stubEnv("VERCEL", "");
+    const { id } = await new CaptureEmailSender(dir).send(booking);
+    const files = (await readdir(dir)).sort();
+    expect(files).toHaveLength(2);
+    const json = files.find((file) => file.endsWith(".json")) ?? "";
+    const folder = files.find((file) => file.endsWith(".files")) ?? "";
+    expect(folder).toBe(json.replace(/\.json$/, ".files"));
+    const record = JSON.parse(await readFile(path.join(dir, json), "utf8")) as Record<string, unknown>;
+    const { attachments: _attachments, ...rest } = booking;
+    expect(record).toEqual({ id, ...rest, attachments: [{ name: "termin.ics", type: "text/calendar; method=REQUEST; charset=UTF-8", file: path.join(folder, "1-termin.ics"), size: invite.byteLength }] });
+    expect(new Uint8Array(await readFile(path.join(dir, folder, "1-termin.ics")))).toEqual(invite);
+  });
+
+  it("console logs only that the new fields were there: no name, no address, no file content", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await new ConsoleEmailSender().send(booking);
+    const line = String(log.mock.calls[0]?.[0]);
+    expect(JSON.parse(line)).toEqual({ evt: "email", tag: "order-confirmation", toDomain: "example.com", fromName: true, replyTo: true, attachments: ["text/calendar"], headers: ["Auto-Submitted"] });
+    expect(line).not.toMatch(/Mila|mila@|VCALENDAR/);
+  });
+});
+

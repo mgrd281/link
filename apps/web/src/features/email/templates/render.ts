@@ -8,7 +8,8 @@ import type { EmailMessage, EmailTag } from "../types";
 
 /**
  * What every Linkyo e-mail is made of: a list of blocks, rendered twice, as plain text and as simple
- * HTML (inline layout only: no images, no tracking pixels, no remote fonts, no stylesheet). Templates
+ * HTML (inline layout only: no images, no tracking pixels, no remote fonts; one stylesheet in the head, the dark block,
+ * which only recolours). Templates
  * are pure `(data, t) => EmailMessage`; `t` comes from next-intl's `createTranslator` for the
  * e-mail's locale (contract e-mails: the order's locale, German in phase 1).
  *
@@ -29,30 +30,31 @@ export function emailTranslator(locale: EmailLocale, messages: Record<string, un
   return createTranslator({ locale, messages }) as unknown as EmailT;
 }
 
+/** The zone every date is shown in unless a caller names another (contract e-mails: Berlin). */
 export const TIME_ZONE = "Europe/Berlin";
 
-/** Western digits in every locale (Arabic included), Berlin time. */
-const options = (extra: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions => ({ timeZone: TIME_ZONE, numberingSystem: "latn", ...extra });
+/** Western digits in every locale (Arabic included), in `timeZone` (Berlin unless given). */
+const options = (extra: Intl.DateTimeFormatOptions, timeZone: string): Intl.DateTimeFormatOptions => ({ timeZone, numberingSystem: "latn", ...extra });
 
 /** "Montag, 30. November 2026" — a due date. */
-export function longDate(at: Date, locale: EmailLocale): string {
-  return new Intl.DateTimeFormat(locale, options({ weekday: "long", day: "numeric", month: "long", year: "numeric" })).format(at);
+export function longDate(at: Date, locale: EmailLocale, timeZone: string = TIME_ZONE): string {
+  return new Intl.DateTimeFormat(locale, options({ weekday: "long", day: "numeric", month: "long", year: "numeric" }, timeZone)).format(at);
 }
 
 /** "22.11.2026" — when a declaration arrived (receipts and subjects). */
-export function shortDate(at: Date, locale: EmailLocale): string {
-  return new Intl.DateTimeFormat(locale, options({ day: "2-digit", month: "2-digit", year: "numeric" })).format(at);
+export function shortDate(at: Date, locale: EmailLocale, timeZone: string = TIME_ZONE): string {
+  return new Intl.DateTimeFormat(locale, options({ day: "2-digit", month: "2-digit", year: "numeric" }, timeZone)).format(at);
 }
 
 /** "18:00" — always 24 hours. */
-export function clockTime(at: Date, locale: EmailLocale): string {
-  return new Intl.DateTimeFormat(locale, options({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" })).format(at);
+export function clockTime(at: Date, locale: EmailLocale, timeZone: string = TIME_ZONE): string {
+  return new Intl.DateTimeFormat(locale, options({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, timeZone)).format(at);
 }
 
 /** "Freitag, 27. November, 12:00 Uhr" — a deadline inside a sentence (the briefing). */
-export function deadline(at: Date, locale: EmailLocale): string {
-  const day = new Intl.DateTimeFormat(locale, options({ weekday: "long", day: "numeric", month: "long" })).format(at);
-  return `${day}, ${clockTime(at, locale)}${locale === "de" ? " Uhr" : ""}`;
+export function deadline(at: Date, locale: EmailLocale, timeZone: string = TIME_ZONE): string {
+  const day = new Intl.DateTimeFormat(locale, options({ weekday: "long", day: "numeric", month: "long" }, timeZone)).format(at);
+  return `${day}, ${clockTime(at, locale, timeZone)}${locale === "de" ? " Uhr" : ""}`;
 }
 
 /** A date given as a calendar day (YYYY-MM-DD, e.g. "cancel as of"), shown as that day. */
@@ -90,6 +92,29 @@ const STYLE = {
   note: `margin:0 0 ${px(tokens.spacing[4])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[4])};background:${color.teal["50"]};border-radius:${px(tokens.radius.md)};font-weight:${String(tokens.font.weight.semibold)}`,
   button: `display:inline-block;margin:${px(tokens.spacing[2])} 0 ${px(tokens.spacing[4])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[5])};background:${color.teal["700"]};color:${color.white};border-radius:${px(tokens.radius.full)};font-weight:${String(tokens.font.weight.semibold)};text-decoration:none`,
   footer: `margin:${px(tokens.spacing[8])} 0 0;padding-top:${px(tokens.spacing[4])};border-top:${px(tokens.borderWidth.hairline)} solid ${color.gray["200"]};font-size:${px(tokens.text.small.fontSize)};color:${color.gray["600"]}`,
+} as const;
+
+/**
+ * The shell's dark block (ADR 0110 §11): mail clients that honour `prefers-color-scheme` get the tokens' dark colours,
+ * so the e-mail is never light text on a light fill or the reverse. Inline styles win over a stylesheet, hence
+ * `!important`; the elements carry no classes, so the rules find them by element and by their inline style: the
+ * secondary text (small print, footer) is the only paragraph with its own colour, the note the only one with a fill.
+ * The button keeps its white on teal, which holds 4.5:1 on either background.
+ */
+const DARK = [
+  "@media (prefers-color-scheme: dark){",
+  `body{background:${color.night["0"]}!important;color:${color.paper}!important}`,
+  `p[style*="color:"]{color:${color.gray["300"]}!important}`,
+  `p[style*="border-top"],blockquote{border-color:${color.night["400"]}!important}`,
+  `p[style*="background"]{background:${color.teal["950"]}!important;color:${color.paper}!important}`,
+  "}",
+].join("");
+
+/** What the shell adds to every e-mail's head: both colour schemes are supported, and the dark block. */
+export const SHELL_HEAD_ADDITIONS = {
+  colorScheme: '<meta name="color-scheme" content="light dark">',
+  supportedColorSchemes: '<meta name="supported-color-schemes" content="light dark">',
+  darkBlock: `<style>${DARK}</style>`,
 } as const;
 
 function legalText(doc: LegalDoc): string[] {
@@ -187,7 +212,7 @@ export function renderEmail(input: { to: string; subject: string; locale: EmailL
   const html = [
     "<!doctype html>",
     `<html lang="${input.locale}" dir="${dir}">`,
-    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(input.subject)}</title></head>`,
+    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${SHELL_HEAD_ADDITIONS.colorScheme}${SHELL_HEAD_ADDITIONS.supportedColorSchemes}<title>${escape(input.subject)}</title>${SHELL_HEAD_ADDITIONS.darkBlock}</head>`,
     `<body style="${STYLE.body}">`,
     `<div style="${STYLE.column}">`,
     ...blocks.map(blockHtml),

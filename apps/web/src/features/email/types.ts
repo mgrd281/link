@@ -20,6 +20,15 @@ export type EmailTag =
   | "statement-of-reasons"
   | "report-digest";
 
+/** A file sent with an e-mail (a booking's calendar invite). */
+export interface EmailAttachment {
+  /** The file name the recipient sees, e.g. "termin.ics". */
+  name: string;
+  /** Its media type, with parameters, e.g. "text/calendar; method=REQUEST; charset=UTF-8". */
+  type: string;
+  content: Uint8Array;
+}
+
 export interface EmailMessage {
   to: string;
   subject: string;
@@ -27,8 +36,72 @@ export interface EmailMessage {
   html: string;
   locale: "de" | "en" | "ar";
   tag: EmailTag;
+  /** The sender's display name for this e-mail ("Mila Sol über Linkyo"); the address stays the transport's. */
+  fromName?: string | undefined;
+  /** Where replies go (a creator's verified address), as a bare address. */
+  replyTo?: string | undefined;
+  attachments?: readonly EmailAttachment[] | undefined;
+  /** Extra header fields, e.g. `{ "Auto-Submitted": "auto-generated" }`. */
+  headers?: Readonly<Record<string, string>> | undefined;
+}
+
+export interface EmailSendResult {
+  /** The transport's id of the e-mail. */
+  id: string;
+  /** The Message-ID the transport gave it, when it says. */
+  messageId?: string;
+}
+
+/**
+ * Why an e-mail did not go out. "permanent": sending it again changes nothing (a refused message, a 4xx answer other
+ * than 408 and 429); "transient": try again later (5xx, 408, 429, a timeout, no connection).
+ */
+export type EmailFailure = "permanent" | "transient";
+
+export class EmailSendError extends Error {
+  constructor(
+    message: string,
+    readonly failure: EmailFailure,
+    readonly status?: number,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "EmailSendError";
+  }
+}
+
+/** A transport's HTTP answer as a failure: 4xx other than 408 and 429 is permanent, everything else transient. */
+export function failureOfStatus(status: number): EmailFailure {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429 ? "permanent" : "transient";
+}
+
+// eslint-disable-next-line no-control-regex -- a header line must not hold a control character.
+const CONTROL = /[\u0000-\u001f\u007f]/;
+const HEADER_NAME = /^[!-9;-~]+$/;
+/** Fields the message's own properties set: a header may not set them a second time. */
+const RESERVED_HEADERS = new Set(["from", "to", "cc", "bcc", "subject", "reply-to", "sender", "date", "message-id", "mime-version", "content-type", "content-transfer-encoding", "return-path"]);
+
+/**
+ * Refuses a message whose header fields could break out of their line: a CR, LF or other control character in the from
+ * name, the reply address or a header value, a header name that is no field name, or a header that would set a field
+ * the message sets itself. Every sender calls it before anything else (header injection, ADR 0110 §11).
+ */
+export function assertSafeMessage(message: EmailMessage): void {
+  const refuse = (what: string) => {
+    throw new EmailSendError(`E-mail refused: ${what}`, "permanent");
+  };
+  if (message.fromName !== undefined && (CONTROL.test(message.fromName) || message.fromName.trim() === "")) refuse("the from name holds a line break or is empty");
+  if (message.replyTo !== undefined && (CONTROL.test(message.replyTo) || !/^[^\s@<>]+@[^\s@<>]+$/.test(message.replyTo))) refuse("the reply address is not one address");
+  for (const [name, value] of Object.entries(message.headers ?? {})) {
+    if (!HEADER_NAME.test(name)) refuse("a header name is not a field name");
+    if (RESERVED_HEADERS.has(name.toLowerCase())) refuse(`the header ${name} is set by the message itself`);
+    if (CONTROL.test(value)) refuse(`the header ${name} holds a line break`);
+  }
+  for (const attachment of message.attachments ?? []) {
+    if (CONTROL.test(attachment.name) || CONTROL.test(attachment.type) || attachment.name.trim() === "") refuse("an attachment's name or type holds a line break");
+  }
 }
 
 export interface EmailSender {
-  send(message: EmailMessage): Promise<{ id: string }>;
+  send(message: EmailMessage): Promise<EmailSendResult>;
 }

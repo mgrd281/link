@@ -167,6 +167,15 @@ export async function mockCalls(tag: string): Promise<number> {
   return count;
 }
 
+/** An attachment the capture sender wrote beside the message (features/email/capture-sender.ts), with its bytes. */
+export interface CapturedMailAttachment {
+  name: string;
+  type: string;
+  file: string;
+  size: number;
+  content: Buffer;
+}
+
 export interface CapturedMail {
   to: string;
   subject: string;
@@ -174,10 +183,14 @@ export interface CapturedMail {
   html: string;
   locale: "de" | "en" | "ar";
   tag: string;
+  fromName?: string;
+  replyTo?: string;
+  headers?: Record<string, string>;
+  attachments: CapturedMailAttachment[];
   file: string;
 }
 
-/** E-mails the capture sender wrote (EMAIL_CAPTURE_DIR), oldest first, filtered by recipient and tag. */
+/** E-mails the capture sender wrote (EMAIL_CAPTURE_DIR), oldest first, filtered by recipient and tag; attachments with their bytes. */
 export async function readCapturedMail({ to, tag }: { to?: string | undefined; tag?: string | undefined } = {}): Promise<CapturedMail[]> {
   const dir = process.env.EMAIL_CAPTURE_DIR ?? join(process.cwd(), ".mail");
   const files = await readdir(dir).catch(() => [] as string[]);
@@ -185,7 +198,11 @@ export async function readCapturedMail({ to, tag }: { to?: string | undefined; t
     files
       .filter((file) => file.endsWith(".json"))
       .sort()
-      .map(async (file) => ({ ...(JSON.parse(await readFile(join(dir, file), "utf8")) as Omit<CapturedMail, "file">), file })),
+      .map(async (file) => {
+        const record = JSON.parse(await readFile(join(dir, file), "utf8")) as Omit<CapturedMail, "file" | "attachments"> & { attachments?: Omit<CapturedMailAttachment, "content">[] };
+        const attachments = await Promise.all((record.attachments ?? []).map(async (attachment) => ({ ...attachment, content: await readFile(join(dir, attachment.file)) })));
+        return { ...record, attachments, file };
+      }),
   );
   return mails.filter((mail) => (to === undefined || mail.to.toLowerCase() === to.toLowerCase()) && (tag === undefined || mail.tag === tag));
 }

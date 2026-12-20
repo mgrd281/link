@@ -1,3 +1,4 @@
+import { tokens } from "@linkyo/tokens";
 import { describe, expect, it } from "vitest";
 
 import ar from "@/messages/ar.json";
@@ -13,7 +14,7 @@ import { orderConfirmation } from "./order-confirmation";
 import { proConfirmation } from "./pro-confirmation";
 import { proposalDelivered } from "./proposal-delivered";
 import { refundIssued } from "./refund-issued";
-import { emailTranslator, type EmailLocale, type EmailT } from "./render";
+import { clockTime, deadline, emailTranslator, longDate, renderEmail, SHELL_HEAD_ADDITIONS, shortDate, TIME_ZONE, type EmailLocale, type EmailT } from "./render";
 import { reportDecision, reportReceipt } from "./report-notices";
 import { revisionReceived } from "./revision-received";
 import { statementOfReasons } from "./statement-of-reasons";
@@ -175,3 +176,67 @@ describe("every e-mail template (snapshot)", () => {
     }
   }
 });
+
+describe("the date helpers take a time zone (ADR 0110 §11)", () => {
+  const at = new Date("2027-03-28T00:30:00Z"); // 01:30 in Berlin, 06:00 in Kolkata, 21:30 the day before in São Paulo
+
+  it("default to Berlin, so every existing e-mail reads as before", () => {
+    expect(TIME_ZONE).toBe("Europe/Berlin");
+    for (const locale of ["de", "en", "ar"] as const) {
+      expect(longDate(at, locale)).toBe(longDate(at, locale, "Europe/Berlin"));
+      expect(shortDate(at, locale)).toBe(shortDate(at, locale, "Europe/Berlin"));
+      expect(clockTime(at, locale)).toBe(clockTime(at, locale, "Europe/Berlin"));
+      expect(deadline(at, locale)).toBe(deadline(at, locale, "Europe/Berlin"));
+    }
+    expect(clockTime(at, "de")).toBe("01:30");
+  });
+
+  it("show the given zone's day and clock", () => {
+    expect(clockTime(at, "de", "Asia/Kolkata")).toBe("06:00");
+    expect(shortDate(at, "de", "America/Sao_Paulo")).toBe("27.03.2027");
+    expect(longDate(at, "de", "America/Sao_Paulo")).toBe("Samstag, 27. März 2027");
+    expect(deadline(at, "de", "Asia/Kolkata")).toBe("Sonntag, 28. März, 06:00 Uhr");
+    expect(clockTime(at, "ar", "Asia/Kolkata")).toBe("06:00");
+  });
+});
+
+describe("the shell's head (ADR 0110 §11, dark mail clients)", () => {
+  const mail = renderEmail({ to: "a@example.com", subject: "Betreff", locale: "de", tag: "report-digest", blocks: [{ kind: "text", text: "Hallo" }], t: emailTranslator("de", de) });
+
+  it("names both colour schemes and carries the dark block, once each, inside the head", () => {
+    const head = mail.html.slice(mail.html.indexOf("<head>"), mail.html.indexOf("</head>"));
+    expect(SHELL_HEAD_ADDITIONS.colorScheme).toBe('<meta name="color-scheme" content="light dark">');
+    expect(SHELL_HEAD_ADDITIONS.supportedColorSchemes).toBe('<meta name="supported-color-schemes" content="light dark">');
+    for (const addition of Object.values(SHELL_HEAD_ADDITIONS)) {
+      expect(head.split(addition)).toHaveLength(2);
+      expect(mail.html.split(addition)).toHaveLength(2);
+    }
+    expect(SHELL_HEAD_ADDITIONS.darkBlock).toMatch(/^<style>@media \(prefers-color-scheme: dark\)\{.*\}<\/style>$/);
+    expect(mail.text).not.toContain("color-scheme");
+  });
+
+  /** WCAG relative luminance of a #RRGGBB colour. */
+  const luminance = (hex: string) => {
+    const channel = (at: number) => {
+      const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+      return value <= 0.039_28 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+  };
+  const contrast = (a: string, b: string) => {
+    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+    return (light + 0.05) / (dark + 0.05);
+  };
+
+  it("takes its colours from the tokens, and every text pair holds 4.5:1", () => {
+    const { color } = tokens;
+    const block = SHELL_HEAD_ADDITIONS.darkBlock;
+    for (const value of [color.night["0"], color.paper, color.gray["300"], color.night["400"], color.teal["950"]]) expect(block).toContain(value);
+    expect(block.match(/#[0-9A-F]{6}\b/gi)?.every((hex) => /^#[0-9A-F]{6}$/i.test(hex))).toBe(true);
+    expect(contrast(color.paper, color.night["0"])).toBeGreaterThanOrEqual(4.5); // text on the page
+    expect(contrast(color.gray["300"], color.night["0"])).toBeGreaterThanOrEqual(4.5); // small print, footer
+    expect(contrast(color.paper, color.teal["950"])).toBeGreaterThanOrEqual(4.5); // the note
+    expect(contrast(color.white, color.teal["700"])).toBeGreaterThanOrEqual(4.5); // the button, unchanged in both
+  });
+});
+
