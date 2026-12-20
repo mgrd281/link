@@ -119,7 +119,8 @@
         "states": "Zustände",
         "areas": "Bereiche",
         "content": "Inhalte",
-        "media": "Wiedergabe"
+        "media": "Wiedergabe",
+        "booking": "Termine"
       },
       "directional": "Richtung",
       "directionalNote": "Pfeile, Chevrons, Rückgängig, Senden und Abmelden zeigen in Leserichtung. Auf Arabisch spiegeln sie sich von selbst, genau einmal.",

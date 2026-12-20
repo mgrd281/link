@@ -20,6 +20,8 @@ import {
   siYoutube,
 } from "simple-icons";
 
+import { bookingsEnabled } from "@/lib/flags";
+
 import { Section, SubSection } from "./section";
 
 const DURATIONS = [
@@ -130,6 +132,9 @@ function DirectionRow({ dir, label }: { dir: "ltr" | "rtl"; label: string }) {
   );
 }
 
+/** The registry's groups on this page; the booking glyphs only while bookings are on (nothing of them shows before). */
+const SHOWN_GROUPS = (Object.keys(ICON_GROUPS) as (keyof typeof ICON_GROUPS)[]).filter((group) => group !== "booking" || bookingsEnabled);
+
 export function IconSection() {
   const t = useTranslations("design.icons");
   const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
@@ -137,7 +142,7 @@ export function IconSection() {
     <Section id="icons" index="06" title={t("title")} description={t("description")}>
       <SubSection title={t("registry")} note={t.rich("registryNote", { bdi })}>
         <div className="grid gap-6">
-          {(Object.keys(ICON_GROUPS) as (keyof typeof ICON_GROUPS)[]).map((group) => (
+          {SHOWN_GROUPS.map((group) => (
             <div key={group} className="grid gap-3">
               <h4 className="text-small font-semibold text-fg-secondary">{t(`groups.${group}`)}</h4>
               {/* At most six to a row: the section's column is about 784 px wide, and eight tiles of about 90 px

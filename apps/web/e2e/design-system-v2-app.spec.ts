@@ -36,8 +36,11 @@ test.describe("/design: icons", () => {
       await page.goto(`/${locale}/design#icons`);
       const section = page.locator("#icons");
       await expect(section.getByRole("heading", { level: 2 })).toBeVisible();
-      // Six groups, every meaning a glyph with its code name; playback glyphs are filled.
-      await expect(section.locator("[data-icon-group]")).toHaveCount(6);
+      // Six groups, every meaning a glyph with its code name; playback glyphs are filled. The seventh, the booking
+      // glyphs, shows only in a build with bookings on (NEXT_PUBLIC_BOOKINGS=1; ADR 0110, off until live).
+      const bookings = process.env.NEXT_PUBLIC_BOOKINGS === "1";
+      await expect(section.locator("[data-icon-group]")).toHaveCount(bookings ? 7 : 6);
+      await expect(section.locator('[data-icon-group="booking"]')).toHaveCount(bookings ? 1 : 0);
       const tiles = section.locator("[data-icon-group] li");
       expect(await tiles.count()).toBeGreaterThan(70);
       expect(await section.locator("[data-icon-group] li svg").count()).toBe(await tiles.count());

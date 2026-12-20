@@ -7,9 +7,18 @@ import {
   BadgeCheck,
   Ban,
   Blocks,
+  CalendarCheck2,
+  CalendarClock,
+  CalendarDays,
+  CalendarOff,
+  CalendarPlus,
+  CalendarSync,
+  CalendarX2,
   ChartNoAxesColumn,
   CircleAlert,
+  Clock,
   Contact,
+  Earth,
   Ellipsis,
   File as FileIcon,
   FolderKanban,
@@ -19,17 +28,21 @@ import {
   LayoutDashboard,
   LayoutList,
   LayoutTemplate,
+  MapPin,
   Music,
   Pencil,
+  Phone,
   Rows2,
   Share,
   SquareUser,
   Tag,
+  Timer,
   Trash2,
   TriangleAlert,
   Undo2,
   UsersRound,
   UserStar,
+  Video,
 } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
@@ -80,6 +93,30 @@ describe("icon registry (S-01)", () => {
     expect(icons).toMatchObject({ overview: LayoutDashboard, switchArea: ArrowLeftRight, block: Ban });
     // Both ways at once: the switch between the team area and the dashboard never mirrors.
     expect(DIRECTIONAL.has(icons.switchArea)).toBe(false);
+  });
+
+  it("has the booking meanings of programme B1, never reusing the event glyph", () => {
+    expect(icons).toMatchObject({
+      booking: CalendarClock,
+      time: Clock,
+      duration: Timer,
+      timezone: Earth,
+      addToCalendar: CalendarPlus,
+      reschedule: CalendarSync,
+      cancelBooking: CalendarX2,
+      holiday: CalendarOff,
+      availability: CalendarCheck2,
+      place: MapPin,
+      video: Video,
+      phone: Phone,
+    });
+    expect(icons.event).toBe(CalendarDays);
+    for (const meaning of ICON_GROUPS.booking) {
+      expect(icons[meaning], meaning).not.toBe(icons.event);
+      expect(DIRECTIONAL.has(icons[meaning]), meaning).toBe(false);
+      expect(MEDIA_TRANSPORT.has(icons[meaning]), meaning).toBe(false);
+    }
+    expect(ICON_GROUPS.booking).toEqual(["booking", "time", "duration", "timezone", "addToCalendar", "reschedule", "cancelBooking", "holiday", "availability"]);
   });
 
   it("gives every meaning its own glyph: no glyph means two things", () => {

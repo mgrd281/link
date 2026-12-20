@@ -16,7 +16,13 @@ import {
   Bell,
   Blocks,
   BriefcaseBusiness,
+  CalendarCheck2,
+  CalendarClock,
   CalendarDays,
+  CalendarOff,
+  CalendarPlus,
+  CalendarSync,
+  CalendarX2,
   Camera,
   ChartNoAxesColumn,
   Check,
@@ -34,6 +40,7 @@ import {
   CircleChevronLeft,
   CircleChevronRight,
   CircleHelp,
+  Clock,
   Contact,
   Copy,
   CornerDownLeft,
@@ -42,6 +49,7 @@ import {
   CornerUpRight,
   CreditCard,
   Download,
+  Earth,
   Ellipsis,
   ExternalLink,
   Eye,
@@ -121,6 +129,7 @@ import {
   Tag,
   TextAlignEnd,
   TextAlignStart,
+  Timer,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -252,6 +261,17 @@ export const icons = {
   stop: Square,
   skipForward: SkipForward,
   skipBack: SkipBack,
+  // Bookings (ADR 0110; programme B1): a clock on a calendar is an appointment, never the `event` glyph of shows and
+  // dates. Place, video and phone are the content meanings above, shared with contact rows.
+  booking: CalendarClock,
+  time: Clock,
+  duration: Timer,
+  timezone: Earth,
+  addToCalendar: CalendarPlus,
+  reschedule: CalendarSync,
+  cancelBooking: CalendarX2,
+  holiday: CalendarOff,
+  availability: CalendarCheck2,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconMeaning = keyof typeof icons;
@@ -267,6 +287,8 @@ export const ICON_GROUPS = {
   areas: ["page", "analytics", "design", "templates", "features", "portfolio", "work", "invite", "team", "creators", "customers", "overview", "account", "billing", "plan", "orders", "security", "activity", "ai", "shop", "link", "qrCode", "inbox", "reports"],
   content: ["music", "video", "image", "event", "place", "email", "phone", "website", "photography", "gaming", "document", "section"],
   media: ["play", "pause", "stop", "skipForward", "skipBack"],
+  // Shown on /design only while bookings are on (NEXT_PUBLIC_BOOKINGS): nothing of them is visible before they are live.
+  booking: ["booking", "time", "duration", "timezone", "addToCalendar", "reschedule", "cancelBooking", "holiday", "availability"],
 } as const satisfies Record<string, readonly IconMeaning[]>;
 
 /**

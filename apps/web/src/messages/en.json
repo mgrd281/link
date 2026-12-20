@@ -119,7 +119,8 @@
         "states": "States",
         "areas": "Areas",
         "content": "Content",
-        "media": "Playback"
+        "media": "Playback",
+        "booking": "Bookings"
       },
       "directional": "Direction",
       "directionalNote": "Arrows, chevrons, undo, send and sign out point in the reading direction. In Arabic they mirror by themselves, exactly once.",
