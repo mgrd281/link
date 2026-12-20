@@ -8,7 +8,9 @@ import type { Legal } from "@/features/account/types";
 import { isProxiedImage } from "@/features/directions/shared/remote-images";
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
 import { parseFeeds } from "@/features/event-feeds/rows";
+import { bookingsEnabled } from "@/lib/flags";
 import { supabaseEnabled } from "@/lib/supabase/config";
+import { missingInDatabase } from "@/lib/supabase/missing";
 import { anonServerSupabase, type Db } from "@/lib/supabase/server";
 
 import { pausedPage } from "./visibility";
@@ -38,7 +40,25 @@ export interface PublicPage {
    * built elsewhere, as in tests) means not paused.
    */
   paused?: boolean | undefined;
+  /**
+   * The booking offer and the weekly hours, as `public_page_extras()` hands them out (ADR 0110 §4), read only while
+   * bookings are switched on (`NEXT_PUBLIC_BOOKINGS`); absent with them off, so nothing of bookings is read or drawn.
+   */
+  booking?: PublicBooking | undefined;
 }
+
+/**
+ * What a visitor may know of a page's bookings: `offer` (null while nobody can book: switched off, the gate closed,
+ * paused, hidden by the team, or a database without the bookings migration) and `hours` (the weekly hours, shown even
+ * while the offer is null). Kept as SQL builds them; the booking flow and the block read their parts.
+ */
+export interface PublicBooking {
+  offer: Record<string, unknown> | null;
+  hours: Record<string, unknown> | null;
+}
+
+/** No offer and no hours: bookings switched on, but nothing to show (a database without the bookings migration). */
+export const NO_BOOKING: PublicBooking = { offer: null, hours: null };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -201,15 +221,29 @@ function withFeeds(page: Page, feeds: readonly EventFeed[], now: Date): Page {
 /**
  * The answer of `public_page()` as a page visitors may see, or null, with `feeds` (the answer of
  * `public_event_feeds()`, parsed) merged into its events blocks before the rest of the filtering. A paused page
- * keeps only its name and photo (`pausedPage`) and is never merged: SQL hands it no feeds either.
+ * keeps only its name and photo (`pausedPage`) and is never merged: SQL hands it no feeds either. `booking` (only
+ * while bookings are switched on) is carried as it came.
  */
-export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readonly EventFeed[] = []): PublicPage | null {
+export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readonly EventFeed[] = [], booking?: PublicBooking): PublicPage | null {
   if (!isRecord(raw)) return null;
   const page = parsePage(raw.page);
   if (!page) return null;
   const paused = page.profile.visibility?.paused === true;
   const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(withFeeds(page, feeds, now), now));
-  return { page: withoutThirdParties(shown), theme: parseTheme(raw.theme), legal: parseLegal(raw.legal), updatedAt: text(raw.updatedAt), paused };
+  return {
+    page: withoutThirdParties(shown),
+    theme: parseTheme(raw.theme),
+    legal: parseLegal(raw.legal),
+    updatedAt: text(raw.updatedAt),
+    paused,
+    ...(booking ? { booking } : {}),
+  };
+}
+
+/** The answer of `public_page_extras()`: the feeds as `public_event_feeds()` gives them, the offer and the hours. */
+export function parseExtras(raw: unknown): { feeds: EventFeed[]; booking: PublicBooking } {
+  const extras = isRecord(raw) ? raw : {};
+  return { feeds: parseFeeds(extras.feeds), booking: { offer: isRecord(extras.offer) ? extras.offer : null, hours: isRecord(extras.hours) ? extras.hours : null } };
 }
 
 /**
@@ -227,14 +261,46 @@ async function readFeeds(client: Db, username: string): Promise<EventFeed[]> {
 }
 
 /**
+ * How long the loader goes straight to `public_event_feeds()` after `public_page_extras()` was found missing, so a
+ * render keeps to two reads while the database lacks the bookings migration; then it asks again.
+ */
+const EXTRAS_MISSING_RETRY_MS = 5 * 60_000;
+let extrasMissingUntil = 0;
+
+/**
+ * With bookings switched on, the page's second read (ADR 0110 §4): the feeds, the offer and the hours in one call.
+ * A database migrated to `event_feeds` but not to the bookings (the hosted state before the owner's bookings step)
+ * answers PGRST202: the loader then reads the feeds as with bookings off, and there is no offer. Any other error
+ * gives no feeds and no offer, as `readFeeds` does: the page itself never fails on them.
+ */
+async function readExtras(client: Db, username: string): Promise<{ feeds: EventFeed[]; booking: PublicBooking }> {
+  if (Date.now() < extrasMissingUntil) return { feeds: await readFeeds(client, username), booking: NO_BOOKING };
+  try {
+    const { data, error } = await client.rpc("public_page_extras", { handle: username, stale_days: FEED_STALE_DAYS });
+    if (!error) return parseExtras(data);
+    if (!missingInDatabase(error)) return { feeds: [], booking: NO_BOOKING };
+    extrasMissingUntil = Date.now() + EXTRAS_MISSING_RETRY_MS;
+  } catch {
+    return { feeds: [], booking: NO_BOOKING };
+  }
+  return { feeds: await readFeeds(client, username), booking: NO_BOOKING };
+}
+
+/**
  * One read per request (the layout, the page, its metadata and viewport share it): the page and its feeds side by
- * side, so the page waits only for the slower of the two. A demo build has no database: every name is unknown, so
- * `/u/<anything>` is the 404 page rather than an error.
+ * side, so the page waits only for the slower of the two. Two calls per render: `public_page()`, and beside it
+ * `public_event_feeds()`, or `public_page_extras()` while bookings are switched on (flag off, the call stays as it
+ * was). A demo build has no database: every name is unknown, so `/u/<anything>` is the 404 page rather than an error.
  */
 export const loadPublicPage = cache(async (username: string): Promise<PublicPage | null> => {
   if (!supabaseEnabled) return null;
   const client = anonServerSupabase();
-  const [{ data, error }, feeds] = await Promise.all([client.rpc("public_page", { handle: username }), readFeeds(client, username)]);
+  if (!bookingsEnabled) {
+    const [{ data, error }, feeds] = await Promise.all([client.rpc("public_page", { handle: username }), readFeeds(client, username)]);
+    if (error) throw new Error(`public_page failed: ${error.message}`);
+    return toPublicPage(data, new Date(), feeds);
+  }
+  const [{ data, error }, extras] = await Promise.all([client.rpc("public_page", { handle: username }), readExtras(client, username)]);
   if (error) throw new Error(`public_page failed: ${error.message}`);
-  return toPublicPage(data, new Date(), feeds);
+  return toPublicPage(data, new Date(), extras.feeds, extras.booking);
 });

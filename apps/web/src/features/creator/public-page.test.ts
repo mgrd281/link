@@ -520,5 +520,94 @@ describe("tour dates from a connected artist", () => {
       const { found } = await load({ data: feedsAnswer(), error: null }, { data: null, error: { code: "57014", message: "timeout" } });
       await expect(found).rejects.toThrow("public_page failed: timeout");
     });
+
+    it("never asks for public_page_extras() while bookings are switched off: two calls, as before (ADR 0110 §4)", async () => {
+      const { found, rpc } = await load({ data: feedsAnswer(), error: null });
+      expect((await found)?.booking).toBeUndefined();
+      expect(rpc.mock.calls.map(([name]) => name).sort()).toEqual(["public_event_feeds", "public_page"]);
+    });
+  });
+
+  /**
+   * With bookings switched on (NEXT_PUBLIC_BOOKINGS=1), `public_page_extras()` takes the place of `public_event_feeds()`:
+   * the feeds, the offer and the hours in one call, so a render still makes two. A database migrated to `event_feeds`
+   * but not to the bookings (the hosted state before the owner's bookings step) answers PGRST202: the tour dates must
+   * then show unchanged, from `public_event_feeds()`, and there is no offer (ADR 0110 §4, SA-8).
+   */
+  describe("with bookings switched on", () => {
+    type Answer = { data: unknown; error: unknown } | Error;
+    const OFFER = { displayName: "Mila", services: [{ id: "s1", title: "Beratung", options: [{ id: "o1", minutes: 60 }] }] };
+    const HOURS = { timeZone: "Europe/Berlin", days: [{ weekday: 1, ranges: [[540, 1020]] }] };
+    const missing = { data: null, error: { code: "PGRST202", message: "Could not find the function public.public_page_extras(handle, stale_days) in the schema cache" } };
+
+    async function loader(answers: { extras: Answer; feeds?: Answer }) {
+      const rpc = vi.fn((name: string) => {
+        const reply: Answer =
+          name === "public_page" ? { data: answer([tour("tour", [own("2026-12-01", "Graz")])]), error: null } : name === "public_page_extras" ? answers.extras : (answers.feeds ?? new Error(`unexpected ${name}`));
+        return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply);
+      });
+      vi.resetModules();
+      vi.stubEnv("NEXT_PUBLIC_BOOKINGS", "1");
+      vi.doMock("@/lib/supabase/config", async (importOriginal) => ({ ...(await importOriginal<typeof SupabaseConfig>()), supabaseEnabled: true }));
+      vi.doMock("@/lib/supabase/server", () => ({ anonServerSupabase: () => ({ rpc }) }));
+      const { loadPublicPage: loadFresh } = await import("./public-page");
+      return { loadFresh, rpc };
+    }
+    const names = (rpc: { mock: { calls: unknown[][] } }) => rpc.mock.calls.map(([name]) => name as string);
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      vi.doUnmock("@/lib/supabase/config");
+      vi.doUnmock("@/lib/supabase/server");
+      vi.resetModules();
+    });
+
+    it("reads the feeds, the offer and the hours in public_page_extras(), with the stale window, and never public_event_feeds()", async () => {
+      const { loadFresh, rpc } = await loader({ extras: { data: { feeds: feedsAnswer(), offer: OFFER, hours: HOURS }, error: null } });
+      const page = await loadFresh("mila");
+      expect(cities(eventsOf(page))).toEqual(["Wien", "Graz", "Linz"]);
+      expect(page?.booking).toEqual({ offer: OFFER, hours: HOURS });
+      expect(names(rpc).sort()).toEqual(["public_page", "public_page_extras"]);
+      expect(rpc).toHaveBeenCalledWith("public_page_extras", { handle: "mila", stale_days: FEED_STALE_DAYS });
+    });
+
+    it("carries no offer where SQL gives none (bookings off for the account, the gate closed, a page not public)", async () => {
+      const { loadFresh } = await loader({ extras: { data: { feeds: null, offer: null, hours: null }, error: null } });
+      const page = await loadFresh("mila");
+      expect(page?.booking).toEqual({ offer: null, hours: null });
+      expect(cities(eventsOf(page))).toEqual(["Graz"]);
+    });
+
+    it("falls back to public_event_feeds() on PGRST202: the tour dates show unchanged and there is no offer; the next renders go there directly", async () => {
+      const { loadFresh, rpc } = await loader({ extras: missing, feeds: { data: feedsAnswer(), error: null } });
+      const page = await loadFresh("mila");
+      expect(cities(eventsOf(page))).toEqual(["Wien", "Graz", "Linz"]);
+      expect(page?.booking).toEqual({ offer: null, hours: null });
+      expect(names(rpc)).toEqual(["public_page", "public_page_extras", "public_event_feeds"]);
+      // A later render (a new request: the per-request cache is not shared) keeps to two calls for a while.
+      rpc.mockClear();
+      const { loadPublicPage: again } = await import("./public-page");
+      expect(again).toBe(loadFresh);
+      const next = await loadFresh("anna");
+      expect(next?.page.profile.username).toBe("mila");
+      expect(names(rpc).sort()).toEqual(["public_event_feeds", "public_page"]);
+    });
+
+    it.each([
+      ["any other error", { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }],
+      ["an answer that is no object", { data: [1, 2], error: null }],
+      ["a rejected request", new Error("fetch failed")],
+    ] as const)("still shows the page with its own dates and no offer on %s", async (_case, extras) => {
+      const { loadFresh, rpc } = await loader({ extras });
+      const page = await loadFresh("mila");
+      expect(page?.page.profile.username).toBe("mila");
+      expect(cities(eventsOf(page))).toEqual(["Graz"]);
+      expect(page?.booking).toEqual({ offer: null, hours: null });
+      expect(names(rpc)).not.toContain("public_event_feeds");
+    });
   });
 });
