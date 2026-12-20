@@ -32,7 +32,8 @@ function MiniPage({ theme, name, bio, links }: { theme: ResolvedCreatorTheme; na
     <div
       style={themeStyle(theme)}
       className={cn(
-        "grid gap-5 rounded-xl border border-line p-6 font-creator-body text-creator-fg",
+        // One column that may be narrower than its links' words (grid-cols-1 is minmax(0, 1fr)): a link truncates at 320 px.
+        "grid grid-cols-1 gap-5 rounded-xl border border-line p-6 font-creator-body text-creator-fg",
         theme.background === "gradient" ? "bg-(image:--creator-gradient)" : "bg-creator-bg",
       )}
     >
@@ -59,7 +60,7 @@ function MiniPage({ theme, name, bio, links }: { theme: ResolvedCreatorTheme; na
           ))}
         </div>
       </div>
-      <div className="grid gap-3">
+      <div className="grid grid-cols-1 gap-3">
         {links.map((label, i) => (
           <CreatorLink key={label} label={label} href="#" external={false} variant={theme.buttonStyle} badge={i === 0 ? "New" : undefined} />
         ))}
@@ -197,9 +198,10 @@ export function CreatorThemesSection() {
               </Button>
             </div>
           </div>
-          <div className="grid content-start gap-4">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-4">
             <MiniPage theme={theme} name="Mila Aurel" bio={sample("bio")} links={links} />
-            <div className="grid grid-cols-4 gap-2">
+            {/* Two columns on a phone: four hex values do not fit 320 px (WCAG 1.4.10). */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {swatches.map(([role, value]) => (
                 <figure key={role} className="grid gap-1">
                   <div className="h-10 rounded-sm border border-line" style={{ backgroundColor: value }} />

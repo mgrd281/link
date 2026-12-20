@@ -20,7 +20,8 @@ export function SiteHeader({ active }: { active?: "design" | "directions" }) {
       >
         {t("skip")}
       </a>
-      <div className="mx-auto flex h-16 max-w-content items-center gap-4 px-5">
+      {/* Tighter below 640 px: at 320 the logo and both switches fit the window (WCAG 1.4.10). */}
+      <div className="mx-auto flex h-16 max-w-content items-center gap-2 px-4 sm:gap-4 sm:px-5">
         <Link href="/" className="rounded-xs focus-visible:focus-ring" aria-label={t("home")}>
           <Logo className="h-6" title="Linkyo" />
         </Link>
@@ -42,7 +43,7 @@ export function SiteHeader({ active }: { active?: "design" | "directions" }) {
             </Link>
           ))}
         </nav>
-        <div className="ms-auto flex items-center gap-2 md:ms-2">
+        <div className="ms-auto flex min-w-0 items-center gap-1 sm:gap-2 md:ms-2">
           <ThemeSwitch />
           <LocaleSwitch />
         </div>

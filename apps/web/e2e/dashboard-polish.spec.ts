@@ -749,3 +749,23 @@ for (const locale of ["de", "ar"] as const) {
     expect(overflowing, measured.join(", ")).toEqual(REFLOW_KNOWN[locale]);
   });
 }
+
+/** The site's own pages with the site header (`components/site-header.tsx`) at 320 px: the header's switches fit too. */
+for (const locale of ["de", "ar"] as const) {
+  test(`G.3: /design and /directions at 320 px in ${locale} fit the window, the header included`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    for (const route of ["/design", "/directions"]) {
+      await page.goto(`/${locale}${route}`);
+      await page.waitForLoadState("networkidle");
+      const [extra, header] = await page.evaluate(() => {
+        const row = document.querySelector("header > div");
+        const out = [...(row?.querySelectorAll("*") ?? [])].filter((element) => {
+          const box = element.getBoundingClientRect();
+          return box.width > 0 && (box.left < -0.5 || box.right > window.innerWidth + 0.5);
+        }).length;
+        return [document.documentElement.scrollWidth - window.innerWidth, out];
+      });
+      expect([extra, header], `${locale}${route}`).toEqual([0, 0]);
+    }
+  });
+}
