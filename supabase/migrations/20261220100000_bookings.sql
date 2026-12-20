@@ -3750,7 +3750,7 @@ $$;
 -- free <slug>-N (N >= 2) on its page, in the working copy and the published copy alike, with the old address first in
 -- `was` (at most 3 kept; the creator path's `was` redirect then leads old links to it, ADR §1). A function, not a
 -- one-off block: pgTAP runs it on fixtures, and the owner runs it again after O.7b should a project have taken one of
--- the two addresses between the migration and the deploy of rules.ts. The slug list mirrors BOOKING_PROJECT_SLUGS in
+-- the two addresses between the migration and the deploy of rules.ts. The slug list mirrors BOOKING_SEGMENTS in
 -- packages/blocks/src/rules.ts (features/bookings/reserved-slugs.test.ts reads it).
 /** Renames every project at a booking address; answers {renamed, pages}. Owner-only (postgres). */
 create function public.booking_rename_project_slugs() returns jsonb

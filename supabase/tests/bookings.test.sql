@@ -99,7 +99,9 @@ language sql stable as $$
   select count(*)::int from public.booking_notifications n where n.booking_id = rows_of.booking_id;
 $$;
 
--- The settable clock (ADR §5 step 2): the real one unless `test.clock` is set.
+-- The settable clock (ADR §5 step 2): the real one unless `test.clock` is set. The migration's own body is kept first
+-- (EG22's check reads it).
+create temporary table original_clock as select p.prosrc from pg_proc p where p.oid = 'public.booking_clock()'::regprocedure;
 create or replace function public.booking_clock() returns timestamptz
 language sql volatile set search_path = '' as $$
   select coalesce(nullif(current_setting('test.clock', true), '')::timestamptz, pg_catalog.clock_timestamp());
@@ -499,6 +501,7 @@ select is(public.booking_time_problems(pg_temp.uid('chili'), pg_temp.berlin('202
 
 -- ── A visitor books (ADR §5) ────────────────────────────────────────────────────────────────
 create temporary table answers (name text primary key, answer jsonb);
+grant select, insert, update on pg_temp.answers to authenticated;
 create function pg_temp.keep(answer_name text, answer jsonb) returns void
 language sql as $$
   insert into pg_temp.answers (name, answer) values (answer_name, answer)
@@ -638,6 +641,144 @@ select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili
   'P0001 linkyo:taken', 'the travel time after a home visit keeps the next half hour free');
 select pg_temp.keep('tom', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-03 16:30'), 'tom@example.org', 'ip-tom'));
 select is(pg_temp.answer('tom') ->> 'status', 'confirmed', 'after it the studio is bookable');
+
+-- ── The tick against the owner's decision, in both orders (EG7; the race itself is @real) ──
+-- Tick first: at 13:31 Wim's request (lapsed 09:15) and Ute's (lapsed 13:30) are past their expiry.
+select pg_temp.clock('2027-03-01 13:31');
+select is(public.bookings_tick(), '{"lapsed": 2, "completed": 0}'::jsonb, 'the tick ends the two lapsed requests');
+select is((pg_temp.booking(pg_temp.id('ute'))).status, 'declined', 'a lapsed request is declined');
+set local role authenticated;
+select pg_temp.act_as('chili');
+select pg_temp.keep('ute-late', public.booking_owner_decide(pg_temp.id('ute'), true));
+reset role;
+select is(pg_temp.answer('ute-late') ->> 'decided', 'false', 'deciding after the tick changes 0 rows');
+select is(pg_temp.answer('ute-late') ->> 'expired', 'true', 'and tells the owner the request has expired');
+select is((pg_temp.booking(pg_temp.id('ute'))).status, 'declined', 'the request stays declined');
+select is((select array_agg(e.actor || ':' || e.action order by e.id) from public.booking_events e where e.booking_id = pg_temp.id('ute')),
+  array['visitor:created', 'system:declined'], 'one status change in the history');
+select is((select array_agg(n.kind || ':' || (n.snapshot ->> 'reason')) from public.booking_notifications n
+    where n.booking_id = pg_temp.id('ute') and n.kind in ('confirmation', 'declined')),
+  array['declined:lapsed'], 'and one e-mail for the visitor: the decline');
+-- Decide first: Vic's request (expiring Tuesday 08:00) is accepted; the tick after its old expiry skips it.
+select pg_temp.clock('2027-03-01 13:32');
+set local role authenticated;
+select pg_temp.act_as('chili');
+select pg_temp.keep('vic-yes', public.booking_owner_decide(pg_temp.id('vic'), true, 'Bis Mittwoch!'));
+reset role;
+select is(pg_temp.answer('vic-yes') ->> 'decided', 'true', 'deciding first accepts the request');
+select is(pg_temp.answer('vic-yes') ->> 'status', 'confirmed', 'it is confirmed');
+select is(pg_temp.answer('vic-yes') ->> 'claim', null, 'the owner''s rows are written unclaimed, for the route to claim by id (EW2)');
+select pg_temp.clock('2027-03-02 08:01');
+select is(public.bookings_tick(), '{"lapsed": 0, "completed": 0}'::jsonb, 'the tick after the decision finds nothing to end');
+select is((pg_temp.booking(pg_temp.id('vic'))).status, 'confirmed', 'the booking stays confirmed');
+select is((select array_agg(e.actor || ':' || e.action order by e.id) from public.booking_events e where e.booking_id = pg_temp.id('vic')),
+  array['visitor:created', 'owner:accepted'], 'one status change in the history');
+select is((select array_agg(n.kind || ':' || coalesce(n.snapshot ->> 'message', '')) from public.booking_notifications n
+    where n.booking_id = pg_temp.id('vic') and n.kind in ('confirmation', 'declined')),
+  array['confirmation:Bis Mittwoch!'], 'and one e-mail for the visitor: the confirmation with the owner''s words');
+select is((select array_agg(n.kind || ':' || n.state order by n.kind) from public.booking_notifications n
+    where n.booking_id = pg_temp.id('vic') and n.kind in ('request_received', 'owner_request')),
+  array['owner_request:superseded', 'request_received:superseded'], 'the request mails still queued are superseded');
+select is((select count(*)::int from public.booking_notifications n where n.booking_id = pg_temp.id('vic') and n.kind = 'reminder'),
+  1, 'an accepted request gets its reminder (EW12)');
+-- Declining writes the decline with the owner's words.
+select pg_temp.clock('2027-03-01 08:00');
+select pg_temp.keep('rex', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 90), pg_temp.berlin('2027-03-05 10:00'),
+  'rex@example.org', 'ip-rex', '{"address": "Torstraße 8, 10119 Berlin"}'));
+set local role authenticated;
+select pg_temp.act_as('chili');
+select pg_temp.keep('rex-no', public.booking_owner_decide(pg_temp.id('rex'), false, 'Leider ausgebucht.'));
+reset role;
+select is(pg_temp.answer('rex-no') ->> 'status', 'declined', 'a declined request');
+select is((select n.snapshot ->> 'reason' || ':' || (n.snapshot ->> 'message') from public.booking_notifications n
+    where n.booking_id = pg_temp.id('rex') and n.kind = 'declined'), 'owner:Leider ausgebucht.', 'gets the decline with the owner''s words');
+select is((select count(*)::int from public.booking_notifications n where n.booking_id = pg_temp.id('rex') and n.kind = 'reminder'),
+  0, 'and no reminder');
+
+-- EG22: every check after the lock reads clock_timestamp() through booking_clock(), never the transaction's now().
+select ok((select prosrc ~ 'clock_timestamp\(\)' and prosrc !~ 'now\(\)' from pg_temp.original_clock),
+  'booking_clock() is clock_timestamp(), not now()');
+select is(
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and 'lock_timeout=3s' = any (p.proconfig)
+      and strpos(p.prosrc, 'booking_clock()') > 0
+      and strpos(p.prosrc, 'booking_clock()') < coalesce(nullif(strpos(p.prosrc, 'booking_settings_lock('), 0),
+        nullif(strpos(p.prosrc, 'public.booking_settings x where x.profile_id = account for update'), 0))),
+  null, 'every function that takes the account''s lock reads the clock only after it');
+select is(
+  (select count(*)::int from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and 'lock_timeout=3s' = any (p.proconfig)
+      and strpos(p.prosrc, 'booking_clock()') > 0),
+  22, 'the 22 of them that judge by the time');
+
+-- ── A hold and its code (EG8, ADR §8) ───────────────────────────────────────────────────────
+/** A code that is surely not the hold's. */
+create function pg_temp.wrong_code(booking_id uuid) returns text
+language sql stable as $$
+  select case when pg_temp.code_of(booking_id) = '000000' then '000001' else '000000' end;
+$$;
+select pg_temp.keep('hal', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-04 15:00'),
+  'hal@example.org', 'ip-hal', '{"escalate": true}'));
+select is(pg_temp.answer('hal') ->> 'status', 'pending_code', 'an escalated booking is a hold that waits for its code');
+select is((pg_temp.answer('hal') ->> 'expires_at')::timestamptz, pg_temp.berlin('2027-03-01 08:10'), 'for 10 minutes');
+select is((select array_agg(n.kind || ':' || n.nth || ':' || (n.claim = (pg_temp.answer('hal') ->> 'claim')::uuid)) from public.booking_notifications n
+    where n.booking_id = pg_temp.id('hal')), array['code:0:true'], 'its first send is the code, already claimed');
+select matches(pg_temp.code_of(pg_temp.id('hal')), '^[0-9]{6}$', 'six digits, carried only by the code row''s snapshot');
+select is((pg_temp.booking(pg_temp.id('hal'))).hold_code_hash, public.booking_code_hash(pg_temp.id('hal'), pg_temp.code_of(pg_temp.id('hal'))),
+  'the booking keeps only its hash');
+select is(public.booking_code(pg_temp.id('hal'), 'confirm', pg_temp.wrong_code(pg_temp.id('hal'))) ->> 'tries_left', '4',
+  'a wrong code leaves four tries');
+select is(public.booking_code(pg_temp.id('hal'), 'resend') ->> 'ok', 'true', 'a new code is sent');
+select is(public.booking_code(pg_temp.id('hal'), 'confirm', pg_temp.wrong_code(pg_temp.id('hal'))) ->> 'tries_left', '3',
+  'the tries are kept across sends');
+select is(public.booking_code(pg_temp.id('hal'), 'resend') ->> 'ok', 'true', 'a second resend');
+select is(public.booking_code(pg_temp.id('hal'), 'resend') ->> 'ok', 'true', 'a third resend');
+select is(pg_temp.error_of(format($$ select public.booking_code(%L, 'resend') $$, pg_temp.id('hal'))),
+  'P0001 linkyo:limit code_sends', 'a fourth resend is refused');
+select is((select array_agg(n.nth::text || ':' || n.state order by n.nth) from public.booking_notifications n
+    where n.booking_id = pg_temp.id('hal') and n.kind = 'code'),
+  array['0:superseded', '1:superseded', '2:superseded', '3:queued'], 'four code rows, one per send: no duplicate key (EW1)');
+select is(public.booking_code(pg_temp.id('hal'), 'extend') ->> 'expires_at', to_jsonb(pg_temp.berlin('2027-03-01 08:20')) #>> '{}',
+  '"Mehr Zeit" adds 10 minutes');
+select is((select n.expires_at from public.booking_notifications n where n.booking_id = pg_temp.id('hal') and n.kind = 'code' and n.state = 'queued'),
+  pg_temp.berlin('2027-03-01 08:20'), 'and the code row lives as long');
+select is(pg_temp.error_of(format($$ select public.booking_code(%L, 'extend') $$, pg_temp.id('hal'))),
+  'P0001 linkyo:limit extend', 'once');
+select pg_temp.keep('hal-ok', public.booking_code(pg_temp.id('hal'), 'confirm', pg_temp.code_of(pg_temp.id('hal'))));
+select is(pg_temp.answer('hal-ok') ->> 'status', 'confirmed', 'the right code confirms the hold under automatic approval');
+select is((select array_agg(x ->> 'kind' order by x ->> 'kind') from jsonb_array_elements(pg_temp.answer('hal-ok') -> 'notifications') x),
+  array['confirmation', 'owner_new'], 'with the confirmation and the owner''s mail, claimed');
+select is((pg_temp.booking(pg_temp.id('hal'))).hold_code_hash, null, 'the code''s hash is gone');
+select is((select count(*)::int from public.booking_notifications n where n.booking_id = pg_temp.id('hal') and n.kind = 'reminder'),
+  1, 'and the reminder is written');
+select is((select count(*)::int from public.booking_events e where e.booking_id = pg_temp.id('hal') and e.action = 'code_confirmed'),
+  1, 'the history says the code was confirmed');
+select is(public.booking_code(pg_temp.id('hal'), 'confirm', '123456') ->> 'ok', 'true', 'a confirmed booking answers its state to any code');
+-- Under manual approval the code makes a request, its expiry computed then.
+select pg_temp.keep('hmr', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 90), pg_temp.berlin('2027-03-04 17:00'),
+  'hmr@example.org', 'ip-hmr', '{"escalate": true, "address": "Torstraße 9, 10119 Berlin"}'));
+select pg_temp.clock('2027-03-01 08:05');
+select pg_temp.keep('hmr-ok', public.booking_code(pg_temp.id('hmr'), 'confirm', pg_temp.code_of(pg_temp.id('hmr'))));
+select is(pg_temp.answer('hmr-ok') ->> 'status', 'requested', 'under manual approval the code makes a request');
+select is((pg_temp.answer('hmr-ok') ->> 'expires_at')::timestamptz, pg_temp.berlin('2027-03-02 08:05'), 'expiring 24 hours after the code');
+select is((select array_agg(x ->> 'kind' order by x ->> 'kind') from jsonb_array_elements(pg_temp.answer('hmr-ok') -> 'notifications') x),
+  array['owner_request', 'request_received'], 'with the request mails');
+-- "Andere E-Mail-Adresse": the visitor releases the hold.
+select pg_temp.clock('2027-03-01 08:00');
+select pg_temp.keep('rel', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-04 11:00'),
+  'twin@example.org', 'ip-rel', '{"escalate": true}'));
+select is(public.booking_code(pg_temp.id('rel'), 'release') ->> 'status', 'expired', 'a released hold ends at once');
+select is((select n.state from public.booking_notifications n where n.booking_id = pg_temp.id('rel')), 'superseded', 'with its code row');
+-- Under 15 minutes before the start the request cannot be made: the hold expires with the answer notice.
+update public.booking_settings set min_notice_minutes = 0 where profile_id = pg_temp.uid('chili');
+select pg_temp.clock('2027-03-01 15:50');
+select pg_temp.keep('hnt', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 90), pg_temp.berlin('2027-03-01 16:30'),
+  'twin@example.org', 'ip-hnt', '{"escalate": true, "address": "Torstraße 10, 10119 Berlin"}'));
+select pg_temp.keep('hnt-ok', public.booking_code(pg_temp.id('hnt'), 'confirm', pg_temp.code_of(pg_temp.id('hnt'))));
+select is(pg_temp.answer('hnt-ok') ->> 'status', 'expired', 'a manual hold confirmed 40 minutes before a visit expires');
+select is(pg_temp.answer('hnt-ok') ->> 'answer', 'notice', 'with the answer notice');
+update public.booking_settings set min_notice_minutes = 120 where profile_id = pg_temp.uid('chili');
+select pg_temp.clock('2027-03-01 08:00');
 
 select * from finish();
 rollback;
