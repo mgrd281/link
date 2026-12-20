@@ -277,6 +277,801 @@ export type Database = {
         };
         Relationships: [];
       };
+      booking_day_overrides: {
+        Row: {
+          day: string;
+          end_minute: number;
+          profile_id: string;
+          start_minute: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          day: string;
+          end_minute: number;
+          profile_id: string;
+          start_minute: number;
+        };
+        Update: {
+          day?: string;
+          end_minute?: number;
+          profile_id?: string;
+          start_minute?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_day_overrides_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_dpa_versions: {
+        Row: {
+          published_at: string;
+          version: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          published_at: string;
+          version: string;
+        };
+        Update: {
+          published_at?: string;
+          version?: string;
+        };
+        Relationships: [];
+      };
+      booking_events: {
+        Row: {
+          action: string;
+          actor: string;
+          at: string;
+          booking_id: string;
+          id: number;
+          idempotency_key: string | null;
+          new_starts_at: string | null;
+          old_starts_at: string | null;
+          profile_id: string;
+          request_hash: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor: string;
+          at?: string;
+          booking_id: string;
+          id?: never;
+          idempotency_key?: string | null;
+          new_starts_at?: string | null;
+          old_starts_at?: string | null;
+          profile_id: string;
+          request_hash?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor?: string;
+          at?: string;
+          booking_id?: string;
+          id?: never;
+          idempotency_key?: string | null;
+          new_starts_at?: string | null;
+          old_starts_at?: string | null;
+          profile_id?: string;
+          request_hash?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_events_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_heartbeat: {
+        Row: {
+          job: string;
+          last_ok_at: string | null;
+          last_run_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          job: string;
+          last_ok_at?: string | null;
+          last_run_at?: string | null;
+        };
+        Update: {
+          job?: string;
+          last_ok_at?: string | null;
+          last_run_at?: string | null;
+        };
+        Relationships: [];
+      };
+      booking_holiday_overrides: {
+        Row: {
+          day: string;
+          open: boolean;
+          profile_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          day: string;
+          open: boolean;
+          profile_id: string;
+        };
+        Update: {
+          day?: string;
+          open?: boolean;
+          profile_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_holiday_overrides_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_hours: {
+        Row: {
+          end_minute: number;
+          profile_id: string;
+          start_minute: number;
+          weekday: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          end_minute: number;
+          profile_id: string;
+          start_minute: number;
+          weekday: number;
+        };
+        Update: {
+          end_minute?: number;
+          profile_id?: string;
+          start_minute?: number;
+          weekday?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_hours_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_limits: {
+        Row: {
+          at: string;
+          booking_id: string | null;
+          id: number;
+          key: string;
+          profile_id: string | null;
+          scope: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          at?: string;
+          booking_id?: string | null;
+          id?: never;
+          key: string;
+          profile_id?: string | null;
+          scope: string;
+        };
+        Update: {
+          at?: string;
+          booking_id?: string | null;
+          id?: never;
+          key?: string;
+          profile_id?: string | null;
+          scope?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_limits_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_notifications: {
+        Row: {
+          attempts: number;
+          booking_id: string | null;
+          claim: string | null;
+          claimed_until: string | null;
+          created_at: string;
+          dedupe_key: string | null;
+          delivery: string | null;
+          due_at: string;
+          expires_at: string;
+          finished_at: string | null;
+          id: string;
+          kind: string;
+          last_error: string | null;
+          nth: number;
+          permanent: boolean;
+          profile_id: string;
+          provider_id: string | null;
+          recipient: string;
+          sent_at: string | null;
+          sequence: number;
+          snapshot: NonNullable<Json>;
+          state: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          booking_id?: string | null;
+          claim?: string | null;
+          claimed_until?: string | null;
+          created_at?: string;
+          dedupe_key?: string | null;
+          delivery?: string | null;
+          due_at: string;
+          expires_at: string;
+          finished_at?: string | null;
+          id?: string;
+          kind: string;
+          last_error?: string | null;
+          nth?: number;
+          permanent?: boolean;
+          profile_id: string;
+          provider_id?: string | null;
+          recipient: string;
+          sent_at?: string | null;
+          sequence?: number;
+          snapshot?: NonNullable<Json>;
+          state?: string;
+        };
+        Update: {
+          attempts?: number;
+          booking_id?: string | null;
+          claim?: string | null;
+          claimed_until?: string | null;
+          created_at?: string;
+          dedupe_key?: string | null;
+          delivery?: string | null;
+          due_at?: string;
+          expires_at?: string;
+          finished_at?: string | null;
+          id?: string;
+          kind?: string;
+          last_error?: string | null;
+          nth?: number;
+          permanent?: boolean;
+          profile_id?: string;
+          provider_id?: string | null;
+          recipient?: string;
+          sent_at?: string | null;
+          sequence?: number;
+          snapshot?: NonNullable<Json>;
+          state?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_notifications_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_places: {
+        Row: {
+          approval: string | null;
+          created_at: string;
+          detail: string | null;
+          id: string;
+          kind: string;
+          label: string;
+          position: number;
+          profile_id: string;
+          travel_after: number;
+          travel_before: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approval?: string | null;
+          created_at?: string;
+          detail?: string | null;
+          id?: string;
+          kind: string;
+          label: string;
+          position?: number;
+          profile_id: string;
+          travel_after?: number;
+          travel_before?: number;
+          updated_at?: string;
+        };
+        Update: {
+          approval?: string | null;
+          created_at?: string;
+          detail?: string | null;
+          id?: string;
+          kind?: string;
+          label?: string;
+          position?: number;
+          profile_id?: string;
+          travel_after?: number;
+          travel_before?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_places_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_service_options: {
+        Row: {
+          id: string;
+          minutes: number;
+          place_id: string;
+          position: number;
+          price_cents: number | null;
+          price_mode: string;
+          profile_id: string;
+          service_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          minutes: number;
+          place_id: string;
+          position?: number;
+          price_cents?: number | null;
+          price_mode: string;
+          profile_id: string;
+          service_id: string;
+        };
+        Update: {
+          id?: string;
+          minutes?: number;
+          place_id?: string;
+          position?: number;
+          price_cents?: number | null;
+          price_mode?: string;
+          profile_id?: string;
+          service_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_service_options_place";
+            columns: ["place_id", "profile_id"];
+            isOneToOne: false;
+            referencedRelation: "booking_places";
+            referencedColumns: ["id", "profile_id"];
+          },
+          {
+            foreignKeyName: "booking_service_options_service";
+            columns: ["service_id", "profile_id"];
+            isOneToOne: false;
+            referencedRelation: "booking_services";
+            referencedColumns: ["id", "profile_id"];
+          },
+        ];
+      };
+      booking_services: {
+        Row: {
+          active: boolean;
+          approval: string | null;
+          buffer_after: number;
+          buffer_before: number;
+          created_at: string;
+          currency: string;
+          description: string;
+          id: string;
+          max_days_ahead: number | null;
+          min_notice_minutes: number | null;
+          position: number;
+          profile_id: string;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          approval?: string | null;
+          buffer_after?: number;
+          buffer_before?: number;
+          created_at?: string;
+          currency?: string;
+          description?: string;
+          id?: string;
+          max_days_ahead?: number | null;
+          min_notice_minutes?: number | null;
+          position?: number;
+          profile_id: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          approval?: string | null;
+          buffer_after?: number;
+          buffer_before?: number;
+          created_at?: string;
+          currency?: string;
+          description?: string;
+          id?: string;
+          max_days_ahead?: number | null;
+          min_notice_minutes?: number | null;
+          position?: number;
+          profile_id?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_services_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_settings: {
+        Row: {
+          approval: string;
+          busy_stale: string;
+          cancel_until_minutes: number;
+          created_at: string;
+          daily_cap: number | null;
+          discreet_emails: boolean;
+          dpa_accepted_at: string | null;
+          dpa_version: string | null;
+          enabled: boolean;
+          feed_includes_names: boolean;
+          feed_token_hash: string | null;
+          health_answer: string | null;
+          health_answered_at: string | null;
+          holiday_region: string | null;
+          hours_are_opening: boolean;
+          max_days_ahead: number;
+          min_notice_minutes: number;
+          note_field: boolean;
+          notify_code_expires_at: string | null;
+          notify_code_hash: string | null;
+          notify_code_tries: number;
+          notify_email: string | null;
+          notify_email_verified_at: string | null;
+          owner_locale: string;
+          page_action: boolean;
+          payment_note: string;
+          phone_field: string;
+          policy: string;
+          profile_id: string;
+          reminder_minutes: number[];
+          reply_to_visible: boolean;
+          reschedule_max: number;
+          retention_days: number;
+          revision: number;
+          slot_step_minutes: number | null;
+          time_zone: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approval?: string;
+          busy_stale?: string;
+          cancel_until_minutes?: number;
+          created_at?: string;
+          daily_cap?: number | null;
+          discreet_emails?: boolean;
+          dpa_accepted_at?: string | null;
+          dpa_version?: string | null;
+          enabled?: boolean;
+          feed_includes_names?: boolean;
+          feed_token_hash?: string | null;
+          health_answer?: string | null;
+          health_answered_at?: string | null;
+          holiday_region?: string | null;
+          hours_are_opening?: boolean;
+          max_days_ahead?: number;
+          min_notice_minutes?: number;
+          note_field?: boolean;
+          notify_code_expires_at?: string | null;
+          notify_code_hash?: string | null;
+          notify_code_tries?: number;
+          notify_email?: string | null;
+          notify_email_verified_at?: string | null;
+          owner_locale?: string;
+          page_action?: boolean;
+          payment_note?: string;
+          phone_field?: string;
+          policy?: string;
+          profile_id: string;
+          reminder_minutes?: number[];
+          reply_to_visible?: boolean;
+          reschedule_max?: number;
+          retention_days?: number;
+          revision?: number;
+          slot_step_minutes?: number | null;
+          time_zone?: string;
+          updated_at?: string;
+        };
+        Update: {
+          approval?: string;
+          busy_stale?: string;
+          cancel_until_minutes?: number;
+          created_at?: string;
+          daily_cap?: number | null;
+          discreet_emails?: boolean;
+          dpa_accepted_at?: string | null;
+          dpa_version?: string | null;
+          enabled?: boolean;
+          feed_includes_names?: boolean;
+          feed_token_hash?: string | null;
+          health_answer?: string | null;
+          health_answered_at?: string | null;
+          holiday_region?: string | null;
+          hours_are_opening?: boolean;
+          max_days_ahead?: number;
+          min_notice_minutes?: number;
+          note_field?: boolean;
+          notify_code_expires_at?: string | null;
+          notify_code_hash?: string | null;
+          notify_code_tries?: number;
+          notify_email?: string | null;
+          notify_email_verified_at?: string | null;
+          owner_locale?: string;
+          page_action?: boolean;
+          payment_note?: string;
+          phone_field?: string;
+          policy?: string;
+          profile_id?: string;
+          reminder_minutes?: number[];
+          reply_to_visible?: boolean;
+          reschedule_max?: number;
+          retention_days?: number;
+          revision?: number;
+          slot_step_minutes?: number | null;
+          time_zone?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_settings_dpa_version_fkey";
+            columns: ["dpa_version"];
+            isOneToOne: false;
+            referencedRelation: "booking_dpa_versions";
+            referencedColumns: ["version"];
+          },
+          {
+            foreignKeyName: "booking_settings_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_time_off: {
+        Row: {
+          created_at: string;
+          days: unknown;
+          id: string;
+          label: string | null;
+          profile_id: string;
+          span: unknown;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          days?: unknown;
+          id?: string;
+          label?: string | null;
+          profile_id: string;
+          span?: unknown;
+        };
+        Update: {
+          created_at?: string;
+          days?: unknown;
+          id?: string;
+          label?: string | null;
+          profile_id?: string;
+          span?: unknown;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_time_off_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      bookings: {
+        Row: {
+          buffer_after: number;
+          buffer_before: number;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          confirmed_at: string | null;
+          created_at: string;
+          currency: string;
+          email_corrected: boolean;
+          email_hmac: string | null;
+          ends_at: string;
+          expires_at: string | null;
+          extensions: number;
+          flagged: boolean;
+          hold_code_hash: string | null;
+          hold_code_sends: number;
+          hold_code_tries: number;
+          id: string;
+          idempotency_key: string;
+          minutes: number;
+          option_id: string | null;
+          place_detail: string | null;
+          place_kind: string;
+          place_label: string;
+          price_cents: number | null;
+          price_mode: string;
+          profile_id: string;
+          reference: string;
+          request_hash: string;
+          reschedules: number;
+          sequence: number;
+          service_id: string | null;
+          service_title: string;
+          slot: unknown;
+          source: string;
+          starts_at: string;
+          status: string;
+          token_version: number;
+          travel_after: number;
+          travel_before: number;
+          updated_at: string;
+          visitor_address: string | null;
+          visitor_email: string | null;
+          visitor_locale: string;
+          visitor_name: string | null;
+          visitor_note: string | null;
+          visitor_phone: string | null;
+          visitor_time_zone: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          buffer_after?: number;
+          buffer_before?: number;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          confirmed_at?: string | null;
+          created_at?: string;
+          currency: string;
+          email_corrected?: boolean;
+          email_hmac?: string | null;
+          ends_at: string;
+          expires_at?: string | null;
+          extensions?: number;
+          flagged?: boolean;
+          hold_code_hash?: string | null;
+          hold_code_sends?: number;
+          hold_code_tries?: number;
+          id?: string;
+          idempotency_key: string;
+          minutes: number;
+          option_id?: string | null;
+          place_detail?: string | null;
+          place_kind: string;
+          place_label: string;
+          price_cents?: number | null;
+          price_mode: string;
+          profile_id: string;
+          reference: string;
+          request_hash: string;
+          reschedules?: number;
+          sequence?: number;
+          service_id?: string | null;
+          service_title: string;
+          slot?: never;
+          source: string;
+          starts_at: string;
+          status: string;
+          token_version?: number;
+          travel_after?: number;
+          travel_before?: number;
+          updated_at?: string;
+          visitor_address?: string | null;
+          visitor_email?: string | null;
+          visitor_locale?: string;
+          visitor_name?: string | null;
+          visitor_note?: string | null;
+          visitor_phone?: string | null;
+          visitor_time_zone?: string | null;
+        };
+        Update: {
+          buffer_after?: number;
+          buffer_before?: number;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          confirmed_at?: string | null;
+          created_at?: string;
+          currency?: string;
+          email_corrected?: boolean;
+          email_hmac?: string | null;
+          ends_at?: string;
+          expires_at?: string | null;
+          extensions?: number;
+          flagged?: boolean;
+          hold_code_hash?: string | null;
+          hold_code_sends?: number;
+          hold_code_tries?: number;
+          id?: string;
+          idempotency_key?: string;
+          minutes?: number;
+          option_id?: string | null;
+          place_detail?: string | null;
+          place_kind?: string;
+          place_label?: string;
+          price_cents?: number | null;
+          price_mode?: string;
+          profile_id?: string;
+          reference?: string;
+          request_hash?: string;
+          reschedules?: number;
+          sequence?: number;
+          service_id?: string | null;
+          service_title?: string;
+          slot?: never;
+          source?: string;
+          starts_at?: string;
+          status?: string;
+          token_version?: number;
+          travel_after?: number;
+          travel_before?: number;
+          updated_at?: string;
+          visitor_address?: string | null;
+          visitor_email?: string | null;
+          visitor_locale?: string;
+          visitor_name?: string | null;
+          visitor_note?: string | null;
+          visitor_phone?: string | null;
+          visitor_time_zone?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bookings_option_id_fkey";
+            columns: ["option_id"];
+            isOneToOne: false;
+            referencedRelation: "booking_service_options";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bookings_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bookings_service_id_fkey";
+            columns: ["service_id"];
+            isOneToOne: false;
+            referencedRelation: "booking_services";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       cancellations: {
         Row: {
           account_email: string;
@@ -1881,6 +2676,270 @@ export type Database = {
       block_is_public: { Args: { at: string; block: Json }; Returns: boolean };
       block_label: { Args: { block: Json }; Returns: string };
       block_turns_between: { Args: { block: Json; since: string; until: string }; Returns: boolean };
+      booking_answer: {
+        Args: {
+          b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >;
+          mail_claim: string;
+          notes: Json;
+        };
+        Returns: Json;
+      };
+      booking_availability: {
+        Args: { except_booking?: string; from_day: string; handle: string; to_day: string };
+        Returns: Json;
+      };
+      booking_cancel_all_future: { Args: { account: string; reason: string }; Returns: number };
+      booking_clock: { Args: Record<PropertyKey, never>; Returns: string };
+      booking_code: { Args: { code?: string; code_action: string; hold_id: string }; Returns: Json };
+      booking_code_hash: { Args: { code: string; owner_id: string }; Returns: string };
+      booking_code_new: { Args: Record<PropertyKey, never>; Returns: string };
+      booking_create: { Args: { input: Json }; Returns: Json };
+      booking_day_start: { Args: { moment: string }; Returns: string };
+      booking_dpa_accept: { Args: { accepted_version: string }; Returns: Json };
+      booking_dpa_ok: { Args: { accepted: string; moment: string }; Returns: boolean };
+      booking_easter: { Args: { easter_year: number }; Returns: string };
+      booking_email_correct: {
+        Args: {
+          address_hmac: string;
+          global_hmac: string;
+          manage_id: string;
+          manage_version: number;
+          new_email: string;
+        };
+        Returns: Json;
+      };
+      booking_expire_due: { Args: { account: string; moment: string }; Returns: number };
+      booking_feed_rotate: { Args: Record<PropertyKey, never>; Returns: string };
+      booking_flag_outside: { Args: { account: string; moment: string }; Returns: undefined };
+      booking_for_manage: { Args: { manage_id: string; manage_version: number }; Returns: Json };
+      booking_forget: { Args: { actor: string; ids: string[]; moment: string }; Returns: number };
+      booking_health_answer: { Args: { answer: string }; Returns: Json };
+      booking_hidden: { Args: { account: string }; Returns: boolean };
+      booking_holiday_override_save: {
+        Args: { expected_revision: number; is_open: boolean; override_day: string };
+        Returns: Json;
+      };
+      booking_holidays: {
+        Args: { from_day: string; region: string; to_day: string };
+        Returns: {
+          day: string;
+          name: string;
+          partial: boolean;
+        }[];
+      };
+      booking_hours_for: { Args: { account: string; shown: Json }; Returns: Json };
+      booking_hours_save: { Args: { expected_revision: number; week: Json }; Returns: Json };
+      booking_id_by_reference: { Args: { ref: string }; Returns: Json };
+      booking_limit: { Args: { limit_name: string }; Returns: number };
+      booking_limit_take: {
+        Args: {
+          account: string;
+          limit_key: string;
+          limit_scope: string;
+          max_count: number;
+          window_seconds: number;
+        };
+        Returns: boolean;
+      };
+      booking_link_resend: { Args: { handle: string; hmac: string; ip_key?: string }; Returns: Json };
+      booking_mailed: { Args: { booking: string }; Returns: boolean };
+      booking_notifications_claim: {
+        Args: { lease_seconds: number; max_rows: number; reminders_on: boolean };
+        Returns: {
+          attempts: number;
+          booking_id: string;
+          claim: string;
+          id: string;
+          kind: string;
+          nth: number;
+          profile_id: string;
+          recipient: string;
+          sequence: number;
+          snapshot: Json;
+        }[];
+      };
+      booking_notifications_claim_ids: {
+        Args: { ids: string[]; lease_seconds: number };
+        Returns: {
+          attempts: number;
+          booking_id: string;
+          claim: string;
+          id: string;
+          kind: string;
+          nth: number;
+          profile_id: string;
+          recipient: string;
+          sequence: number;
+          snapshot: Json;
+        }[];
+      };
+      booking_notify: {
+        Args: {
+          b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >;
+          mail_claim: string;
+          mail_due?: string;
+          mail_extra?: Json;
+          mail_kind: string;
+          mail_nth?: number;
+          mail_to: string;
+          moment: string;
+        };
+        Returns: string;
+      };
+      booking_notify_email_confirm: { Args: { code: string }; Returns: Json };
+      booking_notify_email_start: { Args: { email: string }; Returns: Json };
+      booking_offer: { Args: { handle: string }; Returns: Json };
+      booking_offer_for: { Args: { account: string; moment?: string; shown: Json }; Returns: Json };
+      booking_overrides_save: {
+        Args: { expected_revision: number; override_day: string; ranges: Json };
+        Returns: Json;
+      };
+      booking_owner_add: { Args: { input: Json }; Returns: Json };
+      booking_owner_cancel: { Args: { booking: string; message?: string }; Returns: Json };
+      booking_owner_decide: { Args: { accept: boolean; booking: string; message?: string }; Returns: Json };
+      booking_owner_forget: { Args: { all_of_visitor?: boolean; booking: string }; Returns: Json };
+      booking_owner_id: { Args: Record<PropertyKey, never>; Returns: string };
+      booking_owner_move: {
+        Args: {
+          booking: string;
+          move_hash?: string;
+          move_key: string;
+          move_option: string;
+          move_to: string;
+          override?: boolean;
+        };
+        Returns: Json;
+      };
+      booking_owner_no_show: { Args: { booking: string }; Returns: Json };
+      booking_owner_resend: { Args: { notification: string }; Returns: Json };
+      booking_places_save: { Args: { expected_revision: number; places: Json }; Returns: Json };
+      booking_purge: { Args: Record<PropertyKey, never>; Returns: Json };
+      booking_reference_new: { Args: Record<PropertyKey, never>; Returns: string };
+      booking_reminders: {
+        Args: {
+          b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >;
+          moment: string;
+        };
+        Returns: undefined;
+      };
+      booking_rename_project_slugs: { Args: Record<PropertyKey, never>; Returns: Json };
+      booking_rename_slug_in: { Args: { blocks: Json; new_slug: string; old_slug: string }; Returns: Json };
+      booking_revision_bump: { Args: { account: string }; Returns: number };
+      booking_services_save: { Args: { expected_revision: number; services: Json }; Returns: Json };
+      booking_settings_lock: {
+        Args: { account: string };
+        Returns: {
+          approval: string;
+          busy_stale: string;
+          cancel_until_minutes: number;
+          created_at: string;
+          daily_cap: number | null;
+          discreet_emails: boolean;
+          dpa_accepted_at: string | null;
+          dpa_version: string | null;
+          enabled: boolean;
+          feed_includes_names: boolean;
+          feed_token_hash: string | null;
+          health_answer: string | null;
+          health_answered_at: string | null;
+          holiday_region: string | null;
+          hours_are_opening: boolean;
+          max_days_ahead: number;
+          min_notice_minutes: number;
+          note_field: boolean;
+          notify_code_expires_at: string | null;
+          notify_code_hash: string | null;
+          notify_code_tries: number;
+          notify_email: string | null;
+          notify_email_verified_at: string | null;
+          owner_locale: string;
+          page_action: boolean;
+          payment_note: string;
+          phone_field: string;
+          policy: string;
+          profile_id: string;
+          reminder_minutes: number[];
+          reply_to_visible: boolean;
+          reschedule_max: number;
+          retention_days: number;
+          revision: number;
+          slot_step_minutes: number | null;
+          time_zone: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "booking_settings";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      booking_settings_save: { Args: { expected_revision: number; patch: Json }; Returns: Json };
+      booking_slot_allowed: {
+        Args: { except_booking?: string; handle: string; slot_option: string; slot_start: string };
+        Returns: boolean;
+      };
+      booking_slot_problems: {
+        Args: {
+          account: string;
+          except_booking: string;
+          from_at: string;
+          moment: string;
+          slot_option: string;
+        };
+        Returns: string[];
+      };
+      booking_snapshot: {
+        Args: {
+          b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >;
+          mail_kind: string;
+          mail_to: string;
+        };
+        Returns: Json;
+      };
+      booking_status: { Args: { handle: string; request_key: string }; Returns: Json };
+      booking_time_off_delete: { Args: { expected_revision: number; time_off_id: string }; Returns: Json };
+      booking_time_off_save: { Args: { entry: Json; expected_revision: number }; Returns: Json };
+      booking_time_problems: { Args: { account: string; from_at: string; to_at: string }; Returns: string[] };
+      booking_token_version: { Args: { manage_id: string }; Returns: number };
+      booking_visitor_answer: { Args: { problems: string[] }; Returns: string };
+      booking_visitor_cancel: {
+        Args: { manage_id: string; manage_version: number; reason: string; request_key: string };
+        Returns: Json;
+      };
+      booking_visitor_forget: { Args: { manage_id: string; manage_version: number }; Returns: Json };
+      booking_visitor_reschedule: {
+        Args: {
+          manage_id: string;
+          manage_version: number;
+          move_hash: string;
+          move_key: string;
+          move_option: string;
+          move_to: string;
+        };
+        Returns: Json;
+      };
+      booking_zone_offset: { Args: { moment: string; zone: string }; Returns: number };
+      booking_zone_offsets: {
+        Args: { days: number; from_at: string; zone: string };
+        Returns: {
+          offset_minutes: number;
+          valid_from: string;
+        }[];
+      };
+      bookings_tick: { Args: Record<PropertyKey, never>; Returns: Json };
       cancellation_step_allowed: { Args: { current: string; next: string }; Returns: boolean };
       change_username: { Args: { candidate: string }; Returns: string };
       confirm_cancellation: {
@@ -1968,6 +3027,21 @@ export type Database = {
       moderation_digest: { Args: Record<PropertyKey, never>; Returns: Json };
       moderation_purge: { Args: Record<PropertyKey, never>; Returns: number };
       my_ai_quota: { Args: Record<PropertyKey, never>; Returns: Json };
+      my_booking: { Args: { booking: string }; Returns: Json };
+      my_booking_export: { Args: Record<PropertyKey, never>; Returns: Json };
+      my_booking_notifications: { Args: { booking: string }; Returns: Json };
+      my_booking_stats: { Args: { from_day: string; to_day: string }; Returns: Json };
+      my_bookings: {
+        Args: {
+          from_at?: string;
+          list_cursor?: string;
+          list_filter?: string;
+          search?: string;
+          to_at?: string;
+        };
+        Returns: Json;
+      };
+      my_bookings_state: { Args: Record<PropertyKey, never>; Returns: Json };
       my_moderation: { Args: Record<PropertyKey, never>; Returns: Json };
       my_order: { Args: { target: string }; Returns: Json };
       my_orders: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -2015,6 +3089,7 @@ export type Database = {
       proposal_kit_complete: { Args: { extras: Json; story_paths: string[] }; Returns: boolean };
       public_event_feeds: { Args: { handle: string; stale_days?: number }; Returns: Json };
       public_page: { Args: { handle: string }; Returns: Json };
+      public_page_extras: { Args: { handle: string; stale_days?: number }; Returns: Json };
       publish_my_page: { Args: { expected: string }; Returns: Json };
       purge_form_limits: { Args: Record<PropertyKey, never>; Returns: number };
       purge_old_sign_ins: { Args: Record<PropertyKey, never>; Returns: number };
