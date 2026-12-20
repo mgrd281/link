@@ -2190,6 +2190,73 @@ documentation commit). Only the engine and its checks: no route, screen or strin
   - the property test is `src/features/bookings/slots-sql.test.ts`, run only with `LINKYO_LOCAL_DB=1` (CI's database
     job, beside the parity script); `SLOT_PARITY_SEED` repeats a run.
 
+**Plan B3 slice 3 (routes), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` (`4e94601` to `d9754bd` and the
+documentation commit). Items 2 to 8 of the plan's B3: the routes, the loader's extra read, the guard and the flags, the
+enforcing policy, the account deletion's note and the limits. With `NEXT_PUBLIC_BOOKINGS` unset nothing new is
+reachable: every booking address answers 404 (a project renamed from `termin` or `termine` its 308), and the creator
+page reads `public_event_feeds()` as before.
+
+- **Order.** As B2's notes say: B2, slice 2 and this slice reach the default branch together, after O.7a. The flag
+  stays off in production until O.7b (both booking migrations) and O.7c (the secrets); the guard refuses a production
+  build that sets it without real accounts.
+- **The other open branch** (`origin/claude/ecstatic-bohr-7ontfa`) changes nine files this slice changes too, each
+  merged by hand:
+  - `lib/creator-language.ts` (added on both branches): take that branch's file, a superset (`acceptedLanguages`,
+    `shownLanguage`, `withCreatorKey`, `creatorTarget`, `creatorKeys` and more), then add this branch's `languageOf`
+    and keep `readCreatorKey`'s `try`/`catch` around `decodeURIComponent` (a malformed escape answers null here and
+    throws there). `/b/[key]` uses `LanguageAsk`, `creatorKey`, `readCreatorKey` and `languageOf`;
+  - `proxy.ts`: that branch's language handling in `creatorRewrite` stays; this branch's mapping of `termin` and
+    `termine` (`lib/creator-path.ts`) runs before `isSecondPart`, and `/b/` passes through as `/u/` does;
+  - `features/marketing/site-state.ts`: `siteState()` is async here (`bookings` asks the database) and that branch adds
+    `fans`, `domains` and `assistants` to the synchronous one; the merge keeps the async function with every key, and
+    each caller that branch adds needs `await` (`pnpm typecheck` names them);
+  - `features/creator/public-page.ts`: that branch's languages (ADR 0124) beside this branch's extras read.
+    `public_page_extras` calls `public_page(handle)`, so it serves that branch's `20261212150000_page_languages.sql`
+    version as it is, and none of the eight migrations changes `public_event_feeds`, whose feeds part
+    `public_page_extras` repeats;
+  - `next.config.ts` (both sides' sources: that branch's frame denial on `/<lang>/app/connect`, this branch's
+    `BOOKING_CSP_SOURCES`), `app/api/limits.test.ts`, `turbo.json`, `.env.example` and `.github/workflows/ci.yml`: both
+    sides' additions.
+- **Where the build differs from the text above:**
+  - `/<name>/termine` maps to `/b/<key>/termine`, which only redirects a project renamed from `termine` (308) and
+    otherwise answers the 404; only `termin` opens the flow;
+  - a key without a language follows the page's language: for a page in English or Arabic the flow answers one 307 to
+    the same address with `?lang=` (the root layout knows only the key, so the language has to be in the address);
+  - until B4 the flow's root shows its title, the creator's name, the way back and, without an offer, "Buchungen sind
+    gerade nicht möglich." (`main[data-booking-flow=offer|unavailable]`): no step and no control that does nothing;
+  - `siteState()` lives in `features/marketing/site-state.ts` (§16 and the plan say `lib/flags.ts`, which holds the
+    pure `readBookingsLive(accounts, flag, migrated)`); the migration probe (`features/bookings/server/migration.ts`)
+    calls `booking_offer('-')`, keeps a found migration for five minutes and a missing one for one, gives up after
+    3 s, and asks nothing with the flag off or in the demo;
+  - the enforcing policy also sets `default-src 'self'`, `frame-src 'none'` and `report-uri /api/csp-report`, beside
+    the plan's five directives, and the site's report-only policy stays on those addresses;
+  - `bookingSecrets()` ignores a previous secret shorter than 32 bytes or equal to the current one; the guard refuses
+    both;
+  - the honeypot field is `homepage` (a filled one is 400 `invalid` without a field name, before the database is
+    asked);
+  - wrong manage codes and tokens are counted through `booking_limit_take` without an account (`profile_id` null),
+    keyed by a SHA-256 of the reference or the IP key: 5 wrong codes per reference and IP key, or 20 wrong tokens per IP
+    key, lock for the hour (429, `Retry-After: 3600`);
+  - `booking_create` also writes a confirmed booking's default reminder (an unclaimed `visitor` `reminder` row); only
+    the two first sends are written already claimed (item 8);
+  - the forced production-shape build sets dummies for what the guard asks (`BOOKING_TOKEN_SECRET`,
+    `MAINTENANCE_SECRET`, `BOOKING_EMAIL_FROM`, `SCW_*`), `build-production-shape.mjs` drops every `BOOKING_*`
+    variable from the plain shape's build, and `check-production-shape-forced.mjs` first proves that the guard stops a
+    production build with the flag and no accounts;
+  - CI gains `real-e2e-bookings`: a build with the flag against the local stack, a grep of `.next/static` for the
+    secret, and the `@real` booking specs on desktop. `real-e2e` keeps building without the flag, so the same specs
+    prove the addresses absent there.
+- **Open risks:**
+  - `/api/bookings/manage` and `/api/bookings/ics` are static segments beside `/api/bookings/[username]`, and neither
+    `manage` nor `ics` is a reserved name: a creator with one of those names cannot book through the island's JSON
+    route (`POST /api/bookings/<name>` reaches the manage or ics route; `slots`, `status`, `code`, `link` and `email`
+    are not affected). Before B4 ships the island, either reserve both names (counted on the hosted project first, as
+    O.7a; owner) or move the two routes under a segment no name can take;
+  - the deletion's 1 s: with 500 future bookings the route took 449 to 772 ms locally, about 560 ms of it in
+    `booking_profile_deleted`, which handles the bookings one at a time (`booking_mailed` and `booking_notify` per
+    row); a set-based trigger would keep a slower host under the second;
+  - `cron.job_run_details` is still not purged (B2's note).
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -2320,3 +2387,74 @@ The new migration on the hosted project is O.7b (pending); nothing here touched 
   `pnpm test` exit 0: web 4362 passed and 6 skipped (353 files and 1 skipped), config 4, tokens 7, blocks 18 and ui 9
   files passed (from turbo's cache). Not run in this slice: a production build and Playwright, since no route or screen
   imports the engine yet (slice 3 brings both).
+
+**Plan B3 slice 3 (routes), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` (from `112d344`). Items 2 to 8 of
+the plan's B3 are built, so B3 is complete. Nothing here touched the hosted project: O.7a (the read-only counts), O.7b
+(both booking migrations) and O.7c (the booking secrets in Vercel) are pending, and the flag stays off in production.
+
+- **Database** (local stack): `pnpm db:test` 16 files, 2001 tests, PASS (this slice adds no SQL); `pnpm db:lint`: no
+  schema errors; `pnpm db:types` leaves `database.types.ts` unchanged.
+- **Units:** the 22 test files this slice adds or changes, 305 passed and 5 skipped: `routes.test.ts` (38: every answer
+  of §5's map, `taken`, `busy`, `closed` and `cap` 409 with the three nearest times, `notice` and `window` 409 with
+  their words, `service` and `option` 410, `unavailable` 423, a page that is not public 404, `limit` 429 with
+  `Retry-After`, `key_reuse` 422, 55P03 503 `busy_retry` with `Retry-After: 2`; the honeypot; a hurried or missing
+  form start asks for the code; a foreign or missing origin 403; a body over 4 KB 413; status, manage and ics answer
+  a GET with 405; the e-mail correction refused with only the success address), `tokens.test.ts` (a link made under
+  the previous secret verifies after the rotation, one under neither secret and one for another booking id are
+  refused), `limits.test.ts` (every new route), `creator-path.test.ts`, `address.test.ts`, `address-route.test.ts`
+  and `proxy.test.ts` (both words mapped before the project check with the flag off and on, the query kept, `?lang=`
+  into the key, `/b/` passed through, a renamed project's 308, the 404, the flow only at `termin` and only with an
+  offer), `public-page.test.ts` (extras with the flag, the feeds without it, the PGRST202 fallback),
+  `build-guard.test.ts`, `csp.test.ts`, `flags.test.ts` and `site-state.test.ts`.
+- **Gates on the last code commit:** `pnpm lint` 7 of 7 with the token guard clean (14 Swift files, 6 packages);
+  `pnpm typecheck` 6 of 6; `pnpm test` exit 0: web 4509 passed and 6 skipped (363 files and 1 skipped), config 95,
+  ui 130, blocks 597 and tokens 100.
+- **Builds:** the demo (no flag, no accounts) in 1 min 51 s; real accounts with the flag and without; the production
+  shape; the forced shape. Route budgets pass on the demo build and on both real builds (`/b/[key]` first load 8
+  chunks, 140.8 KB). `BOOKING_TOKEN_SECRET`'s value is in no file of the flag build's `static` (0 files) or `server`
+  folder (0); the service key, the maintenance secret and the sender address are not in `static` either.
+- **Over HTTP with the flag** (`e2e/bookings-*-real.spec.ts` on the flag build, desktop): 21 tests, 17 passed and 4
+  skipped (the two flag-off tests, SA-8 without `E2E_SA8`), in 15 s; the HTTP and load specs with `--repeat-each 4
+  --workers 4`: 52 passed and 8 skipped. A booking, a move and a cancel with the create answer's manage token; the two
+  first sends queued and claimed, the reminder queued and unclaimed; the manage code (lower case, with a hyphen) opens
+  and a wrong one is a 404; the e-mail correction takes the manage token only and revokes the old one; `booking_code`
+  confirms with a code from the test's own fixture hash; 20 parallel POSTs on one time from 20 addresses give one 201
+  and nineteen 409 `taken` with the nearest times; one idempotency key twice at once gives one booking; an unknown
+  visitor zone is stored as null; status and ics answer POST and refuse GET (405); `/<name>/termin` opens the flow under
+  its enforced policy without one violation; the creator page asks `public_page_extras()` and never
+  `public_event_feeds()`.
+- **Load:** slots for 7 days with 200 bookings in range: p95 38.1 ms (p50 29.7, max 51.7; 40 calls) on a run alone,
+  34.6 to 64.3 ms over twelve runs (four at once among them), against 300. `/api/account/delete` with 500 future
+  bookings: 574 ms alone, 449 to 783 ms over thirteen runs (under 1 s); afterwards 0 bookings and 500 queued
+  cancellations.
+- **Logs:** a server of its own on port 3101 wrote 6 lines across create, refusals, status, link, both manage paths,
+  a move, ics, a CSP report, the e-mail correction, a cancel, a held time with a wrong and the right code and both
+  pages; none of the 24 values looked for (e-mail addresses, names, the phone number, the note, the reason, tokens,
+  the receipt, codes) appears.
+- **SA-8** (the local database reset to `20261207100000_event_feeds.sql`: `public_page_extras` and `bookings` absent):
+  with the flag, the tour dates unchanged (the synced show and the own date in order, credited), the feeds read
+  instead, and `/<name>/termin` says bookings are not possible: passed; without the flag, a counting stand-in of
+  `public_page_extras` answered over REST but no page render called it while `public_event_feeds` was called: passed.
+  The database was reset to the full set afterwards.
+- **Without the flag** (real accounts, `--grep @real --grep-invert @global`, desktop and mobile, local mocks): 252
+  tests, 235 passed and 17 skipped in 9.3 min (B2: 234, 232 and 2; the 15 new skips are the tests that need the flag
+  and SA-8); `@global` 2 passed. Every booking address answers 404 except a renamed project's 308, and the page asks
+  `public_event_feeds()` only.
+- **Production shape:** 66 passed (12 new booking rows; `/<name>/termin` ends on the 404 page after the language
+  prefix every unknown address gets). Forced: the guard stops a production build with the flag and no accounts (exit
+  1), then 65 of 66 rows fail with the flags forced, every booking row among them.
+- **Security headers** (demo build): `security-headers-app.spec.ts` desktop and mobile, 30 tests, 16 passed and 14
+  skipped (the stub section without `E2E_STUB`, one sweep on desktop only): the eight booking addresses carry the
+  enforced policy exactly, the report-only policy beside it, and `/mira`, `/mira/termine`, `/mira/terminal` and
+  `/de/p/ronja-feldkamp` carry no enforced policy.
+- **The flow's root** (the flag build, a scratch spec not committed): with and without an offer, in de, en and ar, at
+  390 and 1440 px: no axe violation (WCAG 2.2 AA), `lang` and `dir` right (Arabic mirrored), the way back a link of
+  at least 44 px; 12 passed, and the screenshots show the teal link without a line and nothing else to press.
+- **Demo suite** (the demo build, `--project desktop` and `--project mobile`, three shards each, 2 workers): desktop
+  2002 tests, 1698 passed and 304 skipped; mobile 1799 tests, 1476 passed and 323 skipped; none failed (B2's two load
+  probes passed this time). The 18 new booking tests skip in the demo; the pages that read the now async `siteState()`
+  (the home page with its prices, the features, help, about, changelog and security pages, all under the layout that
+  reads it too) are swept in three languages by `a11y.spec.ts` and `security-headers-app.spec.ts` among the passes.
+- **Not run:** the stub suite (`E2E_STUB=1`, its own build; the loader's path without the flag is the one the real
+  suite above ran), anything against the hosted project (phase O), and the code confirmation from a captured e-mail
+  (B5).
