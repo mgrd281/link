@@ -225,7 +225,7 @@ export function Toaster({ closeLabel, regionLabel, console: consoleOn = false }:
             />
           ) : null}
           <div className="min-w-0 flex-1 py-1">
-            <T.Title className="text-small">{item.title}</T.Title>
+            <T.Title className="text-small font-medium">{item.title}</T.Title>
             {item.description ? (
               <T.Description className="text-small opacity-secondary">{item.description}</T.Description>
             ) : null}

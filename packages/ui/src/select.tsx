@@ -49,7 +49,7 @@ function SelectInner<T extends string>(
   const hasMessage = hint !== undefined || error !== undefined;
   return (
     <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <label htmlFor={selectId} className={cn("text-small text-fg", hideLabel && "sr-only")}>
+      <label htmlFor={selectId} className={cn("text-small font-medium text-fg", hideLabel && "sr-only")}>
         {label}
       </label>
       <div className={cn("relative grid", disabled && "opacity-disabled")}>

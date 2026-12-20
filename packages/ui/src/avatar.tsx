@@ -5,7 +5,7 @@ import { cn } from "./lib/cn";
 
 const sizes = {
   sm: "size-avatar-sm text-caption",
-  md: "size-avatar-md text-small",
+  md: "size-avatar-md text-small font-medium",
   lg: "size-avatar-lg text-h3",
   xl: "size-avatar-xl text-h2",
 } as const;

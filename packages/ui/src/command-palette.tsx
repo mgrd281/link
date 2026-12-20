@@ -193,7 +193,7 @@ export function CommandPalette({ open, onOpenChange, commands, label, placeholde
               }}
               onKeyDown={onKeyDown}
               // 16 px text: iOS zooms into a smaller field.
-              className="h-control-xl min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-tertiary"
+              className="h-control-xl w-0 min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-tertiary"
             />
           </div>
           {/* A listbox owns only options and groups: the "nothing found" line sits beside it, and the

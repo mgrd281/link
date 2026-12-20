@@ -61,7 +61,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <label htmlFor={inputId} className={cn("text-small text-fg", hideLabel && "sr-only")}>
+      <label htmlFor={inputId} className={cn("text-small font-medium text-fg", hideLabel && "sr-only")}>
         {label}
       </label>
       <div
@@ -94,7 +94,9 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           dir={textDir}
-          className="h-full min-w-0 flex-1 bg-transparent text-start text-inherit outline-none placeholder:text-fg-tertiary disabled:cursor-not-allowed"
+          // `w-0`: the field takes its width from its row, never from the input's own default width (20 characters
+          // of the first face in the stack, which in Arabic is Plex and wide enough to push a phone sideways).
+          className="h-full w-0 min-w-0 flex-1 bg-transparent text-start text-inherit outline-none placeholder:text-fg-tertiary disabled:cursor-not-allowed"
           {...props}
         />
         {trailing}
