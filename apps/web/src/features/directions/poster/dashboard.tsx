@@ -396,7 +396,7 @@ function PosterRow({
           ) : null}
         </p>
       </div>
-      <span className="hidden shrink-0 font-mono text-small text-fg-secondary md:inline">{t("clicks", { count: sampleClicks(block.id) })}</span>
+      <span className="hidden shrink-0 text-small text-fg-secondary tabular-nums md:inline">{t("clicks", { count: sampleClicks(block.id) })}</span>
       <Switch checked={block.visible} onCheckedChange={onToggle} label={t("toggleVisibility", { title: label })} />
       <RowMenu label={label} first={first} last={last} onMove={onMove} onDuplicate={onDuplicate} onRemove={onRemove} />
     </li>

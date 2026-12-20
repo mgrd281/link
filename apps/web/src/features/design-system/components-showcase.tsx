@@ -60,7 +60,7 @@ export function ButtonSection() {
             <caption className="sr-only">{t("matrix")}</caption>
             <thead>
               <tr className="text-fg-tertiary">
-                <th scope="col" className="px-5 py-3 text-start font-mono text-caption font-regular">
+                <th scope="col" className="px-5 py-3 text-start text-caption font-regular">
                   {t("variant")}
                 </th>
                 {SIZES.map((size) => (
@@ -102,20 +102,20 @@ export function ButtonSection() {
               ].map((state) => (
                 <figure key={state.key} className="grid justify-items-start gap-2">
                   <span className={cn(buttonVariants({ variant }), state.extra, "pointer-events-none")}>{t("publish")}</span>
-                  <figcaption className="font-mono text-caption text-fg-tertiary">{t(`state.${state.key}`)}</figcaption>
+                  <figcaption className="text-caption text-fg-tertiary">{t(`state.${state.key}`)}</figcaption>
                 </figure>
               ))}
               <figure className="grid justify-items-start gap-2">
                 <Button variant={variant} disabled>
                   {t("publish")}
                 </Button>
-                <figcaption className="font-mono text-caption text-fg-tertiary">{t("state.disabled")}</figcaption>
+                <figcaption className="text-caption text-fg-tertiary">{t("state.disabled")}</figcaption>
               </figure>
               <figure className="grid justify-items-start gap-2">
                 <Button variant={variant} loading>
                   {t("publish")}
                 </Button>
-                <figcaption className="font-mono text-caption text-fg-tertiary">{t("state.loading")}</figcaption>
+                <figcaption className="text-caption text-fg-tertiary">{t("state.loading")}</figcaption>
               </figure>
             </div>
           ))}

@@ -41,7 +41,7 @@ export function CodeBox({ code, className }: { code: Code; className?: string | 
   return (
     <figure dir="ltr" data-code-box className={cn("grid min-w-0 grid-cols-1 overflow-hidden rounded-creator-card bg-creator-surface-2", className)}>
       <figcaption className="flex min-h-touch-target min-w-0 items-center justify-between gap-2 border-b border-creator-line ps-4 pe-1">
-        <span className="min-w-0 truncate font-mono text-caption text-creator-fg-muted">{code.file ?? t("portfolio.codeSample")}</span>
+        <span className={cn("min-w-0 truncate text-caption text-creator-fg-muted", code.file && "font-mono")}>{code.file ?? t("portfolio.codeSample")}</span>
         <CopyButton
           value={code.text}
           label={t("portfolio.copyCodeSample")}

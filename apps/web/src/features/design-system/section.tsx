@@ -44,7 +44,7 @@ export function Specimen({ label, children, className }: { label?: string; child
   return (
     <div className={className}>
       <div className="flex min-h-24 flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-5">{children}</div>
-      {label ? <p className="mt-2 font-mono text-caption text-fg-tertiary">{label}</p> : null}
+      {label ? <p className="mt-2 text-caption text-fg-tertiary">{label}</p> : null}
     </div>
   );
 }

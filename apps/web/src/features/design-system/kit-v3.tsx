@@ -341,7 +341,7 @@ function CreatorSample({ config, label }: { config: CreatorThemeConfig; label: s
           <Skeleton tone="creator" className="h-4 w-1/3" />
         </div>
       </div>
-      <figcaption className="font-mono text-caption text-fg-tertiary">{label}</figcaption>
+      <figcaption className="text-caption text-fg-tertiary">{label}</figcaption>
     </figure>
   );
 }

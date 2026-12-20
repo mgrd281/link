@@ -19,6 +19,32 @@ async function axe(page: Page, include?: string) {
 const scales = (page: Page, selector: string) =>
   page.locator(`${selector} svg`).evaluateAll((svgs) => svgs.map((svg) => getComputedStyle(svg).scale));
 
+/**
+ * No Arabic word in the monospace face: Geist Mono has no Arabic letters, and the system monospace face they fall to
+ * draws each letter alone in its cell (the creator-tone captions of the kit once read "(الإطار بلون النص) داكن ،Laufbahn"
+ * letter by letter). Every element on /ar/design whose own text holds an Arabic letter starts its stack with a
+ * proportional face. The kit (section 11) is loaded first, so its captions are counted.
+ */
+test("/ar/design sets no Arabic word in the monospace face", async ({ page }) => {
+  await page.goto("/ar/design#kitV3");
+  await expect(page.locator("#kitV3").getByRole("tablist")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const mono = await page.evaluate(() => {
+    const found: string[] = [];
+    let counted = 0;
+    for (const element of document.querySelectorAll("main *")) {
+      const own = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent ?? "").join("");
+      if (!/[\u0600-\u06FF]/.test(own)) continue;
+      counted++;
+      const first = getComputedStyle(element).fontFamily.split(",")[0]?.trim().toLowerCase() ?? "";
+      if (first.includes("mono") || first === "monospace") found.push(`${element.tagName.toLowerCase()}: ${own.trim().slice(0, 40)}`);
+    }
+    return { found, counted };
+  });
+  expect(mono.counted).toBeGreaterThan(50);
+  expect(mono.found).toEqual([]);
+});
+
 test("/design never scrolls sideways on a 390 px phone (the title fits)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const locale of ["de", "en", "ar"] as const) {

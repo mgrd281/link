@@ -112,7 +112,7 @@ export function StageDashboard({ initial, profile, pageHref, now }: { initial: E
                 <dt className="text-caption text-fg-tertiary">{stat.label}</dt>
                 <dd className="flex items-baseline gap-2">
                   <span className="font-mono text-h3">{stat.value}</span>
-                  <span className="font-mono text-caption text-success-strong">{stat.delta}</span>
+                  <span className="text-caption text-success-strong tabular-nums">{stat.delta}</span>
                 </dd>
               </div>
             ))}

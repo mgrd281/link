@@ -2,6 +2,7 @@
 
 import { creatorTokens, tokens, type CreatorPairingId } from "@linkyo/tokens";
 import {
+  arabicStacks,
   auditPalette,
   BUTTON_SHAPES,
   BUTTON_STYLES,
@@ -14,7 +15,7 @@ import {
 } from "@linkyo/tokens/creator";
 import { Badge, Button, cn, Icon, PlatformIcon, Segmented } from "@linkyo/ui";
 import { Check, Moon, RotateCcw, Shuffle, Sun, X } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import { siInstagram, siSpotify, siTiktok, siYoutube } from "simple-icons";
@@ -72,6 +73,7 @@ function MiniPage({ theme, name, bio, links }: { theme: ResolvedCreatorTheme; na
 export function CreatorThemesSection() {
   const t = useTranslations("design.creator");
   const sample = useTranslations("sample");
+  const locale = useLocale();
   const [config, setConfig] = useState<CreatorThemeConfig>(DEFAULT);
   const theme = useMemo(() => resolveCreatorTheme(config), [config]);
   const audit = useMemo(() => auditPalette(theme.palette), [theme]);
@@ -270,13 +272,17 @@ export function CreatorThemesSection() {
             const pairing = creatorTokens.pairings[id];
             const display = pairing.display as { stack: string; weight: number; tracking: string; uppercase?: boolean };
             const isArabic = id === "arabic";
+            // On an Arabic page the sample words are Arabic: they take the pairing's Arabic companions first, as a
+            // creator page in Arabic sets them, never a Latin face alone (Tech's body is Geist Mono, which has no
+            // Arabic letters and would leave them to a system monospace face that draws them one by one).
+            const companions = locale === "ar" && !isArabic ? arabicStacks(id) : null;
             return (
               <div
                 key={id}
                 lang={isArabic ? "ar" : undefined}
                 dir={isArabic ? "rtl" : undefined}
                 className="grid gap-2 rounded-lg border border-line bg-surface p-5"
-                style={{ "--pairing-display": display.stack, "--pairing-body": pairing.body.stack } as CSSProperties}
+                style={{ "--pairing-display": companions?.display ?? display.stack, "--pairing-body": companions?.body ?? pairing.body.stack } as CSSProperties}
               >
                 <p
                   className="truncate font-(family-name:--pairing-display) text-h2"
@@ -302,7 +308,7 @@ export function CreatorThemesSection() {
             const shaped = resolveCreatorTheme({ ...config, buttonShape: shape });
             return (
               <div key={shape} style={themeStyle(shaped)} className="grid content-start gap-3">
-                <p className="font-mono text-caption text-creator-fg-muted">{t(`shapes.${shape}`)}</p>
+                <p className="text-caption text-creator-fg-muted">{t(`shapes.${shape}`)}</p>
                 {BUTTON_STYLES.map((style) => (
                   <CreatorLink key={style} label={style} href="#" external={false} variant={style} className="capitalize" />
                 ))}
