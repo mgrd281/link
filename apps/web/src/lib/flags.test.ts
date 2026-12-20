@@ -52,6 +52,21 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(bookings).toMatch(/playwright test [^\n]*e2e\/kit-v3-pickers-app\.spec\.ts[^\n]*--project desktop --project mobile/);
     expect(job("e2e")).not.toContain("NEXT_PUBLIC_BOOKINGS");
     expect(job("production-shape")).not.toContain("NEXT_PUBLIC_BOOKINGS");
+    expect(job("real-e2e")).not.toContain("NEXT_PUBLIC_BOOKINGS");
+  });
+
+  it("is on, with real accounts and the guard's secrets, for the job that runs the booking specs against the local stack", () => {
+    const ci = readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    const start = ci.search(/^ {2}real-e2e-bookings:$/m);
+    expect(start).toBeGreaterThan(-1);
+    const next = ci.slice(start + 1).search(/^ {2}[\w-]+:$/m);
+    const job = next === -1 ? ci.slice(start) : ci.slice(start, start + 1 + next);
+    for (const name of ["NEXT_PUBLIC_BOOKINGS", "BOOKING_TOKEN_SECRET", "BOOKING_EMAIL_FROM", "MAINTENANCE_SECRET", "AI_IP_SALT_SECRET", "EMAIL_TRANSPORT"]) {
+      expect(job, name).toMatch(new RegExp(`^ {6}${name}: \\S`, "m"));
+    }
+    expect(job).toMatch(/SUPABASE_SECRET_KEY=\$\(value SECRET_KEY\)/);
+    expect(job).toContain('grep -rlF -- "$BOOKING_TOKEN_SECRET" apps/web/.next/static');
+    expect(job).toMatch(/playwright test e2e\/bookings- --grep @real --project desktop/);
   });
 
   it("is listed in .env.example and declared for the build task in turbo.json", () => {
