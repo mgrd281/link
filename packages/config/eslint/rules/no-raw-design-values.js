@@ -23,6 +23,8 @@ const MESSAGES = {
   attrNumber: "Raw size '{{value}}' for '{{attr}}'. Use a size token (e.g. <Icon size=\"md\" />).",
   shadow: "Shadow utility '{{value}}'. Linkyo is flat (ADR 0037): separate surfaces with a border (border-line) or a surface step, never a shadow.",
   underline: "Underline '{{value}}'. Linkyo links have no line under them (ADR 0041): mark them by color and weight, and change the color on hover.",
+  rtlTypography:
+    "'{{value}}' patches Arabic by hand. Arabic letter-spacing is 0 through the tracking scale (the token build sets --tracking-* to 0em under :lang(ar)), and capitals for German and English only are `uppercase-latin` (ADR 0127).",
   shadowStyle: "'{{prop}}' draws a shadow. Linkyo is flat (ADR 0037): use a border or a surface step instead.",
 };
 

@@ -46,6 +46,14 @@ export const SHADOW_UTILITY = /(?:^|[\s:!"'`])((?:inset-|drop-|text-)?shadow-(?!
  */
 export const UNDERLINE_UTILITY = /(?:^|[\s:!"'`])((?:underline(?:-offset-[\w[\]().-]+)?|decoration-[\w[\]().-]+))(?![\w-])/;
 
+/**
+ * Right-to-left letter-spacing and case hacks: `rtl:tracking-normal`, `md:rtl:tracking-tight`,
+ * `rtl:normal-case`. Arabic takes no letter-spacing from any role or tracking step (the token build sets
+ * the scale to 0em under `:lang(ar)`), and capitals that only German and English get are `uppercase-latin`
+ * (B1.6, ADR 0127).
+ */
+export const RTL_TYPOGRAPHY = /(?:^|[\s:!"'`])((?:[\w@[\]().-]+:)*rtl:(?:[\w@[\]().-]+:)*(?:tracking-[\w[\]().-]+|normal-case))(?![\w-])/;
+
 /** Style properties that draw a shadow. */
 export const SHADOW_PROPERTIES = new Set(["boxShadow", "textShadow"]);
 
@@ -152,7 +160,7 @@ export const SVG_GEOMETRY_ELEMENTS = new Set([
  * Inspect a single text value.
  * @param {string} text
  * @param {{ fragmentContext?: boolean }} [options]
- * @returns {{ kind: "hex" | "colorFn" | "length" | "arbitrary" | "font" | "shadow" | "underline", value: string } | null}
+ * @returns {{ kind: "hex" | "colorFn" | "length" | "arbitrary" | "font" | "shadow" | "underline" | "rtlTypography", value: string } | null}
  */
 export function findRawValue(text, options = {}) {
   if (!text) return null;
@@ -162,6 +170,9 @@ export function findRawValue(text, options = {}) {
 
   const underline = text.match(UNDERLINE_UTILITY);
   if (underline) return { kind: "underline", value: underline[1] ?? underline[0] };
+
+  const rtl = text.match(RTL_TYPOGRAPHY);
+  if (rtl) return { kind: "rtlTypography", value: rtl[1] ?? rtl[0] };
 
   // Tailwind arbitrary values first: they produce the most precise message.
   for (const match of text.matchAll(TAILWIND_ARBITRARY)) {
