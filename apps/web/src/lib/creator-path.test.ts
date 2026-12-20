@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { config } from "../proxy";
 
-import { creatorRedirect, creatorRewrite, twoSegments } from "./creator-path";
+import { bookingRewrite, creatorRedirect, creatorRewrite, isBookingSegment, twoSegments } from "./creator-path";
 
 // Only the matcher is read here; next-intl's middleware does not load outside Next.
 vi.mock("next-intl/middleware", () => ({ default: () => () => undefined }));
@@ -156,6 +156,48 @@ describe("creator page addresses", () => {
     expect(creatorRedirect("/Templates/X")).toBeNull();
     expect(creatorRedirect("/Mats/Lebenslauf")).toBeNull();
     expect(creatorRedirect("/Mats/A/B")).toBeNull();
+  });
+
+  it("maps /<name>/termin and /<name>/termine to the booking flow's root, before the project check (ADR 0110 §1)", () => {
+    // Both are reserved project addresses: as projects they would be refused, and a renamed project's old address
+    // could never answer. The mapping does not depend on the bookings flag (only the route reads it).
+    expect(isBookingSegment("termin")).toBe(true);
+    expect(isBookingSegment("termine")).toBe(true);
+    expect(isBookingSegment("buchen")).toBe(false);
+    expect(creatorRewrite("/mila/termin", true)).toBe("/b/mila");
+    expect(creatorRewrite("/mila/termin/", true)).toBe("/b/mila");
+    expect(creatorRewrite("/mila/termine", true)).toBe("/b/mila/termine");
+    expect(creatorRewrite("/mila-aurel/termin", true, "?service=s1")).toBe("/b/mila-aurel?service=s1");
+    // Only under a name someone could have, and only with real accounts on.
+    for (const path of ["/de/termin", "/templates/termin", "/termin/termin", "/ma/termin", "/mila/termin/x", "/mila/Termin"]) {
+      expect(creatorRewrite(path, true), path).toBeNull();
+    }
+    expect(creatorRewrite("/mila/termin", false)).toBeNull();
+    // Words that merely begin with it are project addresses like any other.
+    expect(creatorRewrite("/mila/terminplan", true)).toBe("/u/mila/terminplan");
+    // "book", "booking" and "buchen" stay free project addresses (a writer's "book").
+    expect(creatorRewrite("/mila/book", true)).toBe("/u/mila/book");
+    expect(creatorRewrite("/mila/buchen", true)).toBe("/u/mila/buchen");
+  });
+
+  it("keeps the booking flow's query, with ?lang= moved into the key (ADR 0110 §2)", () => {
+    expect(bookingRewrite("mila", "termin", "")).toBe("/b/mila");
+    expect(bookingRewrite("mila", "termin", "?lang=en")).toBe("/b/mila~en");
+    expect(bookingRewrite("mila", "termin", "?service=s1&place=p2&minutes=90&lang=ar")).toBe("/b/mila~ar?service=s1&place=p2&minutes=90");
+    expect(bookingRewrite("mila", "termin", "?day=2026-12-21&start=2026-12-21T09%3A30%3A00Z")).toBe("/b/mila?day=2026-12-21&start=2026-12-21T09%3A30%3A00Z");
+    // Only the site's languages go into the key; another value is dropped and the page's language applies.
+    expect(bookingRewrite("mila", "termin", "?lang=fr&service=s1")).toBe("/b/mila?service=s1");
+    expect(bookingRewrite("mila", "termin", "?lang=EN")).toBe("/b/mila");
+    // The first of several decides; none of them stays in the query.
+    expect(bookingRewrite("mila", "termin", "?lang=de&lang=ar")).toBe("/b/mila~de");
+    expect(bookingRewrite("mila", "termine", "?lang=en&x=1")).toBe("/b/mila~en/termine?x=1");
+  });
+
+  it("sends capital letters in a booking address to the lowercase one", () => {
+    expect(creatorRedirect("/Mila/Termin")).toBe("/mila/termin");
+    expect(creatorRedirect("/mila/TERMINE/")).toBe("/mila/termine");
+    expect(creatorRedirect("/mila/termin")).toBeNull();
+    expect(creatorRedirect("/De/Termin")).toBeNull();
   });
 
   it("sends capital letters to the lowercase address", () => {

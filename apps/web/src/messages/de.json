@@ -6935,5 +6935,13 @@
       "duplicate": "Diese Meldung hattest du uns heute schon geschickt. Wir prüfen sie einmal.",
       "another": "Noch etwas melden"
     }
+  },
+  "booking": {
+    "flow": {
+      "title": "Termin buchen",
+      "metaTitle": "Termin buchen · {name}",
+      "unavailable": "Buchungen sind gerade nicht möglich.",
+      "back": "Zur Seite von {name}"
+    }
   }
 }

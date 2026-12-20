@@ -6935,5 +6935,13 @@
       "duplicate": "You already sent us this report today. We review it once.",
       "another": "Report something else"
     }
+  },
+  "booking": {
+    "flow": {
+      "title": "Book an appointment",
+      "metaTitle": "Book an appointment · {name}",
+      "unavailable": "Bookings aren’t possible right now.",
+      "back": "Back to {name}’s page"
+    }
   }
 }

@@ -90,3 +90,48 @@ describe("the media kit's address (ADR 0095)", () => {
     expect(answer("/mila/media-kit").headers.get("x-middleware-rewrite")).toBeNull();
   });
 });
+
+describe("the booking flow's addresses (ADR 0110 §1, §2)", () => {
+  // Real accounts on, and the bookings flag as given: the proxy is loaded again with both.
+  const withAccounts = async (bookings: "1" | undefined) => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_BOOKINGS", bookings);
+    vi.doMock("./lib/supabase/config", () => ({ supabaseEnabled: true, SUPABASE_URL: "https://x.supabase.co", SUPABASE_PUBLISHABLE_KEY: "key" }));
+    const { default: live } = await import("./proxy");
+    vi.doUnmock("./lib/supabase/config");
+    vi.unstubAllEnvs();
+    return (path: string) => live(new NextRequest(`http://localhost${path}`));
+  };
+  const rewrite = (response: Response) => response.headers.get("x-middleware-rewrite");
+
+  it.each([["off", undefined], ["on", "1"]] as const)("maps termin and termine to /b/ with the flag %s, the query kept and ?lang= in the key", async (_flag, bookings) => {
+    const live = await withAccounts(bookings);
+    expect(rewrite(live("/mila/termin"))).toBe("http://localhost/b/mila");
+    expect(rewrite(live("/mila/termine"))).toBe("http://localhost/b/mila/termine");
+    expect(rewrite(live("/mila/termin?service=s1&place=p2&minutes=90"))).toBe("http://localhost/b/mila?service=s1&place=p2&minutes=90");
+    expect(rewrite(live("/mila/termin?lang=en&service=s1"))).toBe("http://localhost/b/mila~en?service=s1");
+    expect(rewrite(live("/mila/termin?lang=ar"))).toBe("http://localhost/b/mila~ar");
+    expect(rewrite(live("/mila/termin?lang=xx&day=2026-12-21"))).toBe("http://localhost/b/mila?day=2026-12-21");
+    // Capital letters first lead to the lowercase address, the query kept.
+    const upper = live("/Mila/Termin?lang=en");
+    expect(upper.status).toBe(308);
+    expect(upper.headers.get("location")).toBe("http://localhost/mila/termin?lang=en");
+  });
+
+  it("lets /b/ pass through as /u/ does: no language prefix, no rewrite, no redirect", async () => {
+    for (const live of [answer, await withAccounts("1")]) {
+      for (const path of ["/b/mila", "/b/mila~en?service=s1", "/b/mila/termine"]) {
+        const response = live(path);
+        expect(response.status, path).toBe(200);
+        expect(rewrite(response), path).toBeNull();
+        expect(response.headers.get("location"), path).toBeNull();
+        expect(response.headers.get("link"), path).toBeNull();
+      }
+    }
+  });
+
+  it("maps nothing in a demo build (no creator pages exist there)", () => {
+    expect(rewrite(answer("/mila/termin"))).toBeNull();
+    expect(rewrite(answer("/mila/termine?lang=en"))).toBeNull();
+  });
+});

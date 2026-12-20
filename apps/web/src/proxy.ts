@@ -10,9 +10,10 @@ const intl = createMiddleware(routing);
 
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  // Creator pages: their own root layout in the page's language. next-intl stays out of the way
-  // (no language prefix, no cookie), so a visitor's browser gets nothing but the page.
-  if (pathname.startsWith("/u/")) return NextResponse.next();
+  // Creator pages and the booking flow (ADR 0110 §2): each their own root layout in the page's (or the chosen)
+  // language. next-intl stays out of the way (no language prefix, no cookie), so a visitor's browser gets nothing but
+  // the page.
+  if (pathname.startsWith("/u/") || pathname.startsWith("/b/")) return NextResponse.next();
   if (supabaseEnabled) {
     // "/Mila" → "/mila", then "/mila" is served by /u/mila while the address bar keeps "/mila".
     const lower = creatorRedirect(pathname);
@@ -21,7 +22,8 @@ export default function proxy(request: NextRequest) {
       url.pathname = lower;
       return NextResponse.redirect(url, 308);
     }
-    const creator = creatorRewrite(pathname, supabaseEnabled);
+    // The booking flow keeps the query (creatorRewrite writes it into the new address); creator pages need none.
+    const creator = creatorRewrite(pathname, supabaseEnabled, request.nextUrl.search);
     if (creator) return NextResponse.rewrite(new URL(creator, request.url));
   }
   // Earlier preview links: a permanent redirect to the short one, before the (static) route is reached.
