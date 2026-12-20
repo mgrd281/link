@@ -71,6 +71,22 @@ reports unknown classes.
 - **Opacity:** `opacity-hover`, `opacity-pressed`, `opacity-secondary` (overlays use `bg-current`
   with these).
 - **Radii:** `rounded-creator-button`, `rounded-creator-card`, `rounded-xl`. Depth: borders and fills only (see the first rule).
+  The v3 roles name the use (ADR 0127): `rounded-control` (md: fields, buttons), `rounded-card` (lg),
+  `rounded-panel` and `rounded-sheet` (xl), `rounded-chip` (full). New code takes the role, not the step.
+- **Type roles (v3, ADR 0127):** `text-small` 14/1.45/400 (it was 500: a label that needs the weight says
+  `font-medium` or uses `text-label`), `text-label` 14/1.3/500, `text-eyebrow` 12/1.3/600 with +0.04em, in capitals
+  only in German and English, `text-body` 16/1.5, `text-prose` 16/1.65 (long reading), `text-title-lg` 24/700.
+  `text-h2` (24–28 px), `text-h1` (28–36 px), `text-display` (40–56 px; `display-sm` 40 and `display-xl` 72 stay fixed) and `text-display-hero` (44–104 px) are fluid
+  (`clamp()`), so check line breaks at 390 and 1440 when you use them on the website. Headings wrap `balance` and
+  paragraphs `pretty` through the base layer (`--wrap-heading`, `--wrap-paragraph`).
+- **Arabic type (B1.6):** `html:lang(ar)` sets `--font-sans` and `--font-display` to the Arabic stacks
+  (`font.family.sans-arabic`, `display-arabic`: IBM Plex Sans Arabic 400/500/600/700 first, declared once in
+  `apps/web/src/fonts.ts`). Letter-spacing runs through `--tracking-*`, which `:lang(ar)` sets to 0em, and a role's
+  capitals come from `uppercase-latin` (capitals under `:lang(de)` and `:lang(en)` only). So **never** write
+  `rtl:tracking-*` or `rtl:normal-case`: the lint rule rejects them. Arabic words on a German or English page (a
+  language name, a greeting) take `font-arabic-island`, the system's Arabic face, so the page downloads no Plex file.
+- **Motion durations (v3):** `duration-page` (200 ms) for a page or panel change, `duration-exit` (160 ms) for
+  something leaving; only where ADR 0061 and the motion rules allow motion at all.
 - **Print (the media kit, ADR 0095):** layout on paper only through `print:` variants, never container queries. The
   `@page` sheet, its margins (`tokens.print.margin`) and the running footer in the bottom margin boxes (address and
   page count at `tokens.print.type.footer`) are written in TypeScript from the tokens (`features/media-kit/paper.ts`),
@@ -211,6 +227,32 @@ to the console palette. Its greys come from the cool `graphite` scale, never the
   3. use `SW.name` (with `const SW = creatorTokens.swatches`). Hex values belong only in `tokens.json`.
 - To try a theme quickly, run a tsx script in `packages/tokens` that calls `resolveCreatorTheme` and
   prints `palette.bg`, `accent` and `accentFg`.
+
+### The creator tone (D2.1.6, ADR 0127)
+
+A piece of UI that appears on a creator page (and, from D2.2, a kit piece with `tone="creator"`) uses the creator
+roles the theme engine emits, never the product ones:
+
+| Kit role | Creator role |
+| --- | --- |
+| text | `text-creator-fg` |
+| quiet text, unavailable items (with a word: "ausgebucht") | `text-creator-fg-muted` (never `fg-disabled`) |
+| boundaries, fields, secondary buttons | `border-creator-line-strong` (hairlines `border-creator-line`) |
+| tiles | `bg-creator-surface` on `bg-creator-bg` (`bg-creator-surface-2` one step more) |
+| selection (chosen day, time, card) | `bg-creator-accent` + `text-creator-accent-fg`, and `border-emphasis border-creator-accent-edge` (2 px) |
+| accent text and links | `text-creator-accent-text`, hover `hover:text-creator-fg` |
+| radii | `rounded-creator-card`, `rounded-creator-button` |
+
+The palette guarantee (`auditPalette`) checks AA text on the accent, 3:1 for the accent against `bg`, for
+`line-strong` against `bg` and `surface`, and since v3 for the accent against `surface`. Where a theme misses that
+last one, `--creator-accent-edge` is `creator-fg` instead of the accent, so a chosen item's 2 px border still stands
+apart (today only Laufbahn dark, 2.79:1); elsewhere it equals the accent. `test/creator-tone.test.ts` runs every
+template in light, dark and vivid. The creator roles are registered in `packages/ui/src/lib/cn.ts`
+(`CREATOR_COLORS`), so `cn("text-creator-fg", "text-creator-accent")` keeps the last one.
+
+Creator pages keep their own type scale: the engine pins `--text-h1` 36 px, `--text-h2` 28 px, `--text-display`
+56 px, body line height 1.55 and `text-small` 500 on every creator root (`creator.text` in `tokens.json`), and plain
+wrapping, so the fluid website roles never move a creator's name.
 
 ## UI kit (packages/ui)
 
