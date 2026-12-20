@@ -23,9 +23,10 @@ import { afterAll, describe, expect, it } from "vitest";
  * `import type` and `export type` are not followed (under `verbatimModuleSyntax` an import whose names are all marked
  * `type` inside the braces still loads its module, so it is followed).
  *
- * KNOWN: Laufbahn's client code (its `laufbahn-*` and `signposted-*` modules) reaches both today; phase L (Laufbahn
- * server components) empties the list. The test fails on any finding outside it and on a KNOWN entry that no longer
- * finds anything, so the list only shrinks.
+ * KNOWN was Laufbahn's client code (its `laufbahn-*` and `signposted-*` modules), which reached both until phase L
+ * (Laufbahn server components) emptied the list: the page is drawn on the server and only its islands
+ * (signposted-bar.tsx → laufbahn-index.tsx) run in the browser. The list stays, empty, so that a finding in Laufbahn
+ * fails like any other.
  */
 
 const SRC = path.resolve(import.meta.dirname, "../../..");
@@ -159,17 +160,8 @@ function findings(entries: readonly string[], tree: Tree): Finding[] {
 /** Laufbahn's client modules: the poster folder's `laufbahn*` and `signposted*` files. */
 const laufbahn = (client: string) => /^features\/directions\/poster\/(?:laufbahn|signposted)[\w-]*\.tsx?$/.test(client);
 
-/**
- * KNOWN until phase L: Laufbahn's client modules whose closure holds zod or the `@linkyo/blocks` root today, as
- * "<client module> <specifier>".
- */
-const KNOWN_UNTIL_L: readonly string[] = [
-  // Measured 2026-12-19: both reach laufbahn.tsx through `next/dynamic`, and it takes values from the package root.
-  "features/directions/poster/signposted-blocks.tsx @linkyo/blocks",
-  "features/directions/poster/signposted-blocks.tsx zod",
-  "features/directions/poster/signposted-lazy.tsx @linkyo/blocks",
-  "features/directions/poster/signposted-lazy.tsx zod",
-];
+/** KNOWN: Laufbahn's client modules whose closure holds zod or the `@linkyo/blocks` root, as "<client module> <specifier>". Empty since phase L. */
+const KNOWN_UNTIL_L: readonly string[] = [];
 
 const TREE: Tree = { src: SRC, packages: workspacePackages(PACKAGES) };
 const RENDERERS = ["direction-renderer.tsx", ...["poster", "gallery", "stage", "mosaic"].map((direction) => `${direction}/renderer.tsx`)].map((file) => path.join(DIRECTIONS, file));
@@ -182,7 +174,7 @@ describe("no client code of a creator page loads zod or the root of @linkyo/bloc
     const parsed = new Map<string, Module>();
     const reached = reach(RENDERERS, TREE, parsed);
     expect(reached.size).toBeGreaterThan(100);
-    // Laufbahn's index comes only through signposted-blocks.tsx's `next/dynamic`: the walk must reach it.
+    // Laufbahn's index comes only through signposted-bar.tsx's `next/dynamic`: the walk must reach it.
     expect(reached.has(path.join(DIRECTIONS, "poster/laufbahn-index.tsx"))).toBe(true);
     expect([...reached.keys()].filter((file) => parsed.get(file)?.client === true).length).toBeGreaterThan(10);
   });
@@ -191,7 +183,7 @@ describe("no client code of a creator page loads zod or the root of @linkyo/bloc
     expect(all.filter((finding) => !laufbahn(finding.client)).map((finding) => `${finding.specifier}: ${finding.chain}`)).toEqual([]);
   });
 
-  it("finds in Laufbahn's client code exactly the KNOWN entries (phase L empties the list)", () => {
+  it("finds in Laufbahn's client code exactly the KNOWN entries (none since phase L)", () => {
     expect([...new Set(all.filter((finding) => laufbahn(finding.client)).map(key))].sort()).toEqual([...KNOWN_UNTIL_L].sort());
   });
 

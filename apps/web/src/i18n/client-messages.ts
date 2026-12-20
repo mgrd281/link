@@ -21,9 +21,13 @@ const CREATOR_ISLANDS = [
   "creator.portfolio.copyCodeSample",
   "creator.portfolio.toPage",
   "creator.portfolio.projectMissing",
-  // Laufbahn's body is a client module (signposted-lazy.tsx), so it reads its words in the browser: the closing
-  // contact band names its steps ("So läuft es ab", laufbahn-contact.tsx), as on Chili Massage's prepared page.
-  "creator.portfolio.steps",
+  // Laufbahn is drawn by server components (programme phase L), its words with it: of its islands
+  // (signposted-bar.tsx) only the app bar's section switcher reads words, the contents sheet's four.
+  "!creator.laufbahn",
+  "creator.laufbahn.openSections",
+  "creator.laufbahn.sections",
+  "creator.laufbahn.close",
+  "creator.laufbahn.documentsGroup",
   // A long date list's fold is drawn on the server, its words with it (ADR 0096): the month tabs' island
   // reads only `creator.allDates` and `creator.filterMonths`.
   "!creator.events",

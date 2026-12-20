@@ -19,10 +19,11 @@ const CONTENT_ID = "page-content";
 const DOCUMENTS_ID = "unterlagen";
 
 /**
- * The theme with its pairing as the tokens' own object. This body is a client module, so the theme it
- * gets from the server is a copy; the name is fitted by finding the theme's pairing among the tokens by
- * identity (`PAIRING_IDS.find(… === theme.pairing)`), which a copy never matches: an Arabic name was
- * fitted as a Latin one and came out smaller.
+ * The theme with its pairing as the tokens' own object. The name is fitted by finding the theme's pairing
+ * among the tokens by identity (`PAIRING_IDS.find(… === theme.pairing)`), which a copy never matches: when
+ * this body was a client module the theme it got from the server was a copy, and an Arabic name was fitted
+ * as a Latin one and came out smaller. A server component gets the object itself; the dashboard's preview
+ * (a client renderer) may still hand it a copy, so the pairing is put back either way.
  */
 function withTokenPairing(theme: ResolvedCreatorTheme): ResolvedCreatorTheme {
   const copy = JSON.stringify(theme.pairing);
@@ -49,9 +50,10 @@ export interface SignpostedHeroProps {
  * the app bar on ink, the head on ink (type first; its first action leads to the contact, the cover
  * letter, the first section or the content), the sections on the page's own ground with their titles
  * hanging beside them on the wide canvas, the documents ("Unterlagen") when the page offers them, and
- * the closing Kontakt band on ink with the page's footer in it. The renderer draws the sections' items
- * and loads this body through `./signposted-lazy.tsx`, so Laufbahn's client code ships with Laufbahn's
- * pages alone and never with the pages of other templates (ADR 0008).
+ * the closing Kontakt band on ink with the page's footer in it. The renderer draws the sections' items.
+ * A server component (programme phase L): on a creator page none of it reaches the browser but its
+ * islands (`./signposted-bar.tsx`: the bar's section switcher and reveal, the app's downloads, the
+ * index), which come with Laufbahn's pages alone and never with the pages of other templates (ADR 0008).
  */
 export default function SignpostedBody({
   profile,

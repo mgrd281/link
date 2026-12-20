@@ -39,12 +39,12 @@ import { canvasDesktop, deskRuns, deskSpan, isCanvasMedia, linkList, opensWithAc
 import { phoneTop } from "./browser-top";
 import { PosterBar, PosterHero } from "./hero";
 import { JustifiedRows, ratioOf, WIDE_ROW } from "./justified";
-// Laufbahn's index, its contents and the blocks it reads in its own way load with its pages only: these
-// client modules split them off (ADR 0008's page budget). Its bleed hero and its words are plain server code.
-import { LaufbahnAbout, LaufbahnSkills, LaufbahnText, LaufbahnTimeline } from "./signposted-blocks";
+// Laufbahn's body and the blocks it reads in its own way are server components (programme phase L, ADR 0069): only
+// their islands (signposted-bar.tsx, client modules behind `next/dynamic`) reach the browser, with its pages only.
+import { LaufbahnAbout, LaufbahnSkills, LaufbahnText, LaufbahnTimeline } from "./laufbahn";
 import { isLetter } from "./laufbahn-content";
 import { DossierHero, type HeadFacts } from "./laufbahn-hero";
-import { SignpostedBody } from "./signposted-lazy";
+import SignpostedBody from "./signposted";
 import { ReadmeHero, StripHero, TitleBlockHero } from "./portfolio-heroes";
 import { AboutSection, BrandNames, ContactBand, QuotesSection, TimelineSection, ToolsSection } from "./portfolio-sections";
 import { ProjectPage } from "./project-page";

@@ -1,4 +1,5 @@
-import { hasImage, type BlockOf, type Profile } from "@linkyo/blocks";
+import type { BlockOf, Profile } from "@linkyo/blocks";
+import { hasImage } from "@linkyo/blocks/rules";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, CircleCheck, Clock, Download, Lightbulb } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -6,10 +7,10 @@ import { useId, type ReactNode } from "react";
 
 import { MediaImage, mediaSizes } from "../shared/creator-kit";
 import { iconFor, readingMinutes, splitLead, textKind } from "./laufbahn-content";
-import { IndexList } from "./laufbahn-index";
 import { textLink } from "./portfolio-sections";
 import { SectionAction } from "./section-action";
 import { linkDestination, paragraphs, type SectionAction as SectionActionData } from "./sections";
+import { IndexList } from "./signposted-bar";
 import { pageSide } from "./styles";
 
 /**
@@ -25,8 +26,9 @@ import { pageSide } from "./styles";
  * single rail with a dot for each step.
  *
  * The section frame takes every kind of block; about, skills, experience and text have their own
- * calm renderers here, everything else keeps the renderer it has in every template. Server HTML with
- * one small script (the index); motion is CSS (globals.css, `lb-*`), and the page is complete without it.
+ * calm renderers here, everything else keeps the renderer it has in every template. Server components
+ * (programme phase L): the browser gets only the index's island (`IndexList`, through `./signposted-bar`);
+ * motion is CSS (globals.css, `lb-*`), and the page is complete without either.
  */
 
 /** A titled section as the contents and its heading know it. */
@@ -61,10 +63,22 @@ export function SignpostIndex({ entries }: { entries: readonly Signpost[] }): Re
   const t = useTranslations("creator");
   return (
     <nav aria-label={t("laufbahn.index")} className="hidden min-w-0 @prose:block @work:hidden">
-      <IndexList entries={entries.map(({ anchor, title }) => ({ anchor, title }))} className="flex flex-wrap gap-2" />
+      <IndexList entries={entries.map(({ anchor, title }) => ({ anchor, title }))} className="flex flex-wrap gap-2" classes={INDEX_LIST} />
     </nav>
   );
 }
+
+/** The index's class lists, joined here so its island carries no class merging (ADR 0008, programme phase L). */
+const INDEX_LIST = {
+  link: cn(
+    "flex min-h-touch-target items-center rounded-creator-button border border-creator-line px-4 text-small font-semibold text-creator-fg-muted",
+    "transition-colors duration-micro hover:border-creator-line-strong hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none",
+    "aria-[current=true]:border-creator-fg aria-[current=true]:bg-creator-fg aria-[current=true]:text-creator-bg",
+    "@work:rounded-xs @work:border-transparent @work:px-3 @work:hover:border-creator-line",
+    "@work:aria-[current=true]:border-transparent @work:aria-[current=true]:bg-creator-surface @work:aria-[current=true]:text-creator-fg",
+  ),
+  title: cn(pageSide, "min-w-0 text-pretty"),
+};
 
 /** A section's content on the wide canvas: nine of the twelve columns, beside its hanging title. */
 const CONTENT = "grid min-w-0 grid-cols-1 gap-6 @work:col-span-9 @work:col-start-4";

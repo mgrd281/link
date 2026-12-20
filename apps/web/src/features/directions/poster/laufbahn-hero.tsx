@@ -1,5 +1,6 @@
-import { hasImage, type BlockOf, type Page } from "@linkyo/blocks";
+import type { BlockOf, Page } from "@linkyo/blocks";
 import { contactStatus } from "@linkyo/blocks/project";
+import { hasImage } from "@linkyo/blocks/rules";
 import { creatorTokens, tokens } from "@linkyo/tokens";
 import { PAIRING_IDS, type ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";

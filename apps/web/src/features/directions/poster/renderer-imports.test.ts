@@ -6,13 +6,14 @@ import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
 
 /**
- * Every creator page renders through renderer.tsx, so whatever it reaches by static imports ships with
- * every page of every template. Laufbahn's own code must not be among it: laufbahn.tsx (a server module,
- * but it imports the client index) and Laufbahn's "use client" modules come only through the
- * signposted-* entry points, client modules whose `next/dynamic` imports split their targets off into
- * chunks of Laufbahn's pages (signposted-blocks.tsx; ADR 0008's page budget, ADR 0069). One static
- * import from a shared module into laufbahn.tsx put Laufbahn's index on every creator page (63.1 KB of
- * 35 KB, round 6 review); this guard walks the imports and fails on such an edge.
+ * Every creator page renders through renderer.tsx, so every client module it reaches by static imports is in
+ * the client entry of every page of every template (a server component's code never leaves the server; a
+ * client module it imports does). Laufbahn is drawn by server components (laufbahn.tsx, signposted.tsx,
+ * laufbahn-bar.tsx and the rest, programme phase L), which the renderer imports directly; only its islands
+ * run in the browser, and they come through the signposted-* entry points: client modules whose
+ * `next/dynamic` imports split their targets off into chunks of Laufbahn's pages (signposted-bar.tsx; ADR
+ * 0008's page budget, ADR 0069). One static import of Laufbahn's client index put it on every creator page
+ * (63.1 KB of 35 KB, round 6 review); this guard walks the imports and fails on such an edge.
  *
  * The walk follows `import … from` and `export … from` (a dynamic `import()` is not followed); only
  * `import type` and `export type` are left out: under `verbatimModuleSyntax` an import whose names are
@@ -94,9 +95,10 @@ function entryPoints(poster: string, src: string): Map<string, Module> {
 }
 
 /**
- * The Laufbahn code a renderer reaches that should have come through a dynamic entry point: laufbahn.tsx,
- * each module an entry point imports dynamically, and every Laufbahn "use client" module (laufbahn-*.tsx
- * in the poster folder). Each as its chain of imports.
+ * The Laufbahn client code a renderer reaches statically, which should have come through a dynamic entry point:
+ * each module an entry point imports dynamically, and every Laufbahn "use client" module (laufbahn-*.tsx in the
+ * poster folder). Laufbahn's server modules (laufbahn.tsx and the rest) may be reached: they stay on the server.
+ * Each as its chain of imports.
  */
 function leaks(entry: string, src: string, poster: string): string[] {
   const { modules, chains } = reach(entry, src);
@@ -107,7 +109,7 @@ function leaks(entry: string, src: string, poster: string): string[] {
     .filter((file) => {
       if (entries.has(file)) return false;
       const laufbahn = path.dirname(file) === poster && /^laufbahn(?:-[\w-]+)?\.tsx$/.test(path.basename(file));
-      return path.basename(file) === "laufbahn.tsx" || lazy.has(file) || (laufbahn && modules.get(file)?.client === true);
+      return lazy.has(file) || (laufbahn && modules.get(file)?.client === true);
     })
     .map((file) => (chains.get(file) ?? []).map(name).join(" → "));
 }
@@ -118,20 +120,31 @@ describe("the creator page's static imports keep Laufbahn's code to Laufbahn's p
   const { modules } = reach(RENDERER, SRC);
   const entries = entryPoints(POSTER, SRC);
 
-  it("walks the real graph: the renderer reaches the hero, Laufbahn's head and its dynamic entry points", () => {
+  it("walks the real graph: the renderer reaches the hero and Laufbahn's server components, which reach its one entry point", () => {
     expect(modules.size).toBeGreaterThan(40);
-    for (const file of ["hero.tsx", "laufbahn-hero.tsx", "laufbahn-content.ts", "signposted-blocks.tsx", "signposted-lazy.tsx"]) {
+    for (const file of ["hero.tsx", "laufbahn.tsx", "laufbahn-hero.tsx", "laufbahn-content.ts", "laufbahn-bar.tsx", "signposted.tsx", "signposted-bar.tsx"]) {
       expect(modules.has(path.join(POSTER, file)), file).toBe(true);
     }
-    // The entry points (signposted-bar.tsx is reached behind signposted-lazy.tsx) are client modules
-    // that load Laufbahn's code dynamically and nothing of the poster folder statically.
-    expect([...entries.keys()].map((file) => path.basename(file)).sort()).toEqual(["signposted-bar.tsx", "signposted-blocks.tsx", "signposted-lazy.tsx"]);
+    // Laufbahn's server components are no client modules: their code stays on the server.
+    for (const file of ["laufbahn.tsx", "laufbahn-hero.tsx", "laufbahn-bar.tsx", "laufbahn-contact.tsx", "laufbahn-documents.tsx", "signposted.tsx"]) {
+      expect(modules.get(path.join(POSTER, file))?.client, file).toBe(false);
+    }
+    // The one entry point is a client module that loads Laufbahn's islands dynamically and nothing of the poster
+    // folder statically.
+    expect([...entries.keys()].map((file) => path.basename(file)).sort()).toEqual(["signposted-bar.tsx"]);
     for (const [file, parsed] of entries) expect(parsed.statics.filter((target) => target.startsWith(POSTER)), file).toEqual([]);
-    expect(new Set([...entries.values()].flatMap((parsed) => parsed.dynamics))).toEqual(new Set(["laufbahn.tsx", "laufbahn-index.tsx", "signposted.tsx"].map((file) => path.join(POSTER, file))));
+    expect(new Set([...entries.values()].flatMap((parsed) => parsed.dynamics))).toEqual(new Set([path.join(POSTER, "laufbahn-index.tsx")]));
   });
 
-  it("reaches neither laufbahn.tsx nor a Laufbahn client module but through the dynamic entry points", () => {
+  it("reaches no Laufbahn client module but through the dynamic entry point", () => {
     expect(leaks(RENDERER, SRC, POSTER)).toEqual([]);
+  });
+
+  it("keeps Laufbahn's islands lean: no class merging, icon kit, tokens or shared styles of their own (their server parents join them)", () => {
+    const text = readFileSync(path.join(POSTER, "laufbahn-index.tsx"), "utf8");
+    const specifiers = [...text.matchAll(/^import\s+(?!type\b)[^;]*?from\s+"([^"]+)";/gmu)].map((match) => match[1]);
+    expect(specifiers.filter((specifier) => specifier !== undefined && /^(?:@linkyo\/(?:ui|tokens|blocks)|lucide-react|\.\/styles)(?:\/|$)/u.test(specifier))).toEqual([]);
+    expect(specifiers.length).toBeGreaterThan(0);
   });
 
   describe("on a seeded tree", () => {
@@ -140,25 +153,29 @@ describe("the creator page's static imports keep Laufbahn's code to Laufbahn's p
     const seed = (file: string, text: string) => writeFileSync(path.join(poster, file), text, "utf8");
     mkdirSync(poster, { recursive: true });
     seed("laufbahn-index.tsx", '"use client";\nexport const IndexList = () => null;\n');
-    seed("laufbahn.tsx", 'import { IndexList } from "./laufbahn-index";\nexport const LatinRuns = IndexList;\nexport const LaufbahnAbout = IndexList;\n');
+    seed("signposted-bar.tsx", '"use client";\nimport dynamic from "next/dynamic";\nexport const IndexList = dynamic(() => import("./laufbahn-index").then((m) => m.IndexList));\n');
+    seed("laufbahn.tsx", 'import { IndexList } from "./signposted-bar";\nexport const LatinRuns = IndexList;\nexport const LaufbahnAbout = IndexList;\n');
+    seed("laufbahn-direct.tsx", 'import { IndexList } from "./laufbahn-index";\nexport const LaufbahnAbout = IndexList;\n');
     seed("laufbahn-content.ts", "export const lineEms = 1;\n");
-    seed("signposted-blocks.tsx", '"use client";\nimport dynamic from "next/dynamic";\nexport const LaufbahnAbout = dynamic(() => import("./laufbahn").then((m) => m.LaufbahnAbout));\n');
     seed("laufbahn-bar.tsx", "export interface DocumentLink { href: string }\n");
-    seed("types-only.tsx", 'import type { LatinRuns } from "./laufbahn";\nimport { type DocumentLink } from "./laufbahn-bar";\nexport type T = typeof LatinRuns | DocumentLink;\n');
-    seed("laufbahn-hero.tsx", 'import { LatinRuns } from "./laufbahn";\nimport { lineEms } from "./laufbahn-content";\nexport const DossierHero = [LatinRuns, lineEms];\n');
+    seed("types-only.tsx", 'import type { IndexList } from "./laufbahn-index";\nimport { type DocumentLink } from "./laufbahn-bar";\nexport type T = typeof IndexList | DocumentLink;\n');
+    seed("laufbahn-hero.tsx", 'import { LaufbahnAbout } from "./laufbahn-direct";\nimport { lineEms } from "./laufbahn-content";\nexport const DossierHero = [LaufbahnAbout, lineEms];\n');
     seed("good-hero.tsx", 'import { lineEms } from "@/features/directions/poster/laufbahn-content";\nexport const DossierHero = lineEms;\n');
-    seed("bad.tsx", 'import { DossierHero } from "./laufbahn-hero";\nimport { LaufbahnAbout } from "./signposted-blocks";\nimport "./types-only";\nexport const R = [DossierHero, LaufbahnAbout];\n');
-    seed("good.tsx", 'import { DossierHero } from "./good-hero";\nimport { LaufbahnAbout } from "./signposted-blocks";\nimport "./types-only";\nexport { lineEms } from "./laufbahn-content";\nexport const R = [DossierHero, LaufbahnAbout];\n');
+    seed("bad.tsx", 'import { DossierHero } from "./laufbahn-hero";\nimport { LaufbahnAbout } from "./laufbahn";\nimport "./types-only";\nexport const R = [DossierHero, LaufbahnAbout];\n');
+    seed("good.tsx", 'import { DossierHero } from "./good-hero";\nimport { LaufbahnAbout } from "./laufbahn";\nimport "./types-only";\nexport { lineEms } from "./laufbahn-content";\nexport const R = [DossierHero, LaufbahnAbout];\n');
     afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-    it("names the chain of a static import into laufbahn.tsx and on to its client index", () => {
-      const chain = ["features/directions/poster/bad.tsx", "features/directions/poster/laufbahn-hero.tsx", "features/directions/poster/laufbahn.tsx"];
-      expect(leaks(path.join(poster, "bad.tsx"), root, poster)).toEqual([chain.join(" → "), [...chain, "features/directions/poster/laufbahn-index.tsx"].join(" → ")]);
+    it("names the chain of a static import that reaches Laufbahn's client index", () => {
+      const chain = ["bad.tsx", "laufbahn-hero.tsx", "laufbahn-direct.tsx", "laufbahn-index.tsx"].map((file) => `features/directions/poster/${file}`);
+      expect(leaks(path.join(poster, "bad.tsx"), root, poster)).toEqual([chain.join(" → ")]);
     });
 
-    it("passes a tree whose Laufbahn code comes only dynamically, through `@/` paths, re-exports and type-only imports", () => {
+    it("passes a tree whose Laufbahn server modules reach the index only dynamically, through `@/` paths, re-exports and type-only imports", () => {
       expect(leaks(path.join(poster, "good.tsx"), root, poster)).toEqual([]);
-      expect(reach(path.join(poster, "good.tsx"), root).modules.has(path.join(poster, "laufbahn-content.ts"))).toBe(true);
+      const reached = reach(path.join(poster, "good.tsx"), root).modules;
+      expect(reached.has(path.join(poster, "laufbahn-content.ts"))).toBe(true);
+      expect(reached.has(path.join(poster, "laufbahn.tsx"))).toBe(true);
+      expect(reached.has(path.join(poster, "laufbahn-index.tsx"))).toBe(false);
     });
   });
 });

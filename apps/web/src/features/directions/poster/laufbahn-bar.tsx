@@ -1,6 +1,6 @@
 import type { BlockOf, Page } from "@linkyo/blocks";
 import { cn, Icon } from "@linkyo/ui";
-import { Check, Download, FileText, Share } from "lucide-react";
+import { Check, ChevronDown, Download, FileText, Share, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -10,9 +10,10 @@ import { initials, LinkGlyph } from "../shared/creator-kit";
 import { linkGlyph } from "../shared/link-icons";
 import { aiText } from "./hero";
 import { keepCounts } from "./laufbahn-content";
-import type { IndexEntry } from "./laufbahn-index";
+import type { IndexEntry, SwitcherClasses, SwitcherIcons } from "./laufbahn-index";
 import { ShareButtonIsland } from "./share-island";
-// Laufbahn's bar parts load with Laufbahn's pages only (a client module that splits them off, ADR 0008).
+// Laufbahn's islands load with Laufbahn's pages only (a client module that splits them off, ADR 0008); the bar
+// itself is a server component (programme phase L).
 import { AppDownloads, BarReveal, SectionSwitcher } from "./signposted-bar";
 import { pageSide } from "./styles";
 
@@ -84,6 +85,30 @@ export function useDocumentLinks(documents: DocumentsView | null, ownCv: { href:
 /** The two documents on their own (the bar's pills, the Kontakt band's rows): both in one file is the contents sheet's and the Unterlagen section's. */
 export const singleDocuments = (links: readonly DocumentLink[]): DocumentLink[] => links.filter((link) => link.kind !== "application");
 
+/** A row of the contents sheet (a section or a document). */
+const SHEET_ROW =
+  "flex min-h-control-xl items-center justify-between gap-3 px-4 text-body text-creator-fg transition-colors duration-micro hover:bg-creator-bg focus-visible:focus-ring motion-reduce:transition-none";
+
+/** The section switcher's class lists, joined here so its island carries no class merging (ADR 0008, programme phase L). */
+const SWITCHER_CLASSES: SwitcherClasses = {
+  name: cn(pageSide, "truncate text-small leading-snug font-semibold text-white"),
+  section: cn(pageSide, "truncate text-caption lb-ink-muted"),
+  sectionRow: cn(SHEET_ROW, "font-medium aria-[current=true]:font-bold"),
+  rowTitle: cn(pageSide, "min-w-0 text-pretty"),
+  documentRow: cn(SHEET_ROW, "font-semibold"),
+};
+
+/** The section switcher's icons, drawn here so its island carries no icon kit (ADR 0008, programme phase L). */
+function switcherIcons(): SwitcherIcons {
+  return {
+    chevron: <Icon icon={ChevronDown} size="sm" className="shrink-0 lb-ink-muted transition-colors duration-micro group-hover:text-white motion-reduce:transition-none" />,
+    close: <Icon icon={X} size="md" />,
+    check: <Icon icon={Check} size="md" className="shrink-0 text-creator-accent-text" />,
+    download: <Icon icon={Download} size="md" className="shrink-0 text-creator-accent-text" />,
+    file: <Icon icon={FileText} size="md" className="shrink-0 text-creator-accent-text" />,
+  };
+}
+
 /** A round control on ink, 44 px. */
 const round = "grid size-touch-target shrink-0 place-items-center rounded-full transition-colors duration-micro focus-visible:focus-ring-inverse motion-reduce:transition-none";
 /** A soft fill on ink, a little lighter under the pointer (an overlay in the text's own colour). */
@@ -131,7 +156,14 @@ export function DossierBar({
             {initials(profile.displayName)}
           </span>
           {sections.length > 1 ? (
-            <SectionSwitcher entries={sections} name={profile.displayName} ai={aiText(profile, "displayName")} documents={documents} />
+            <SectionSwitcher
+              entries={sections}
+              name={profile.displayName}
+              ai={aiText(profile, "displayName")}
+              documents={documents}
+              classes={SWITCHER_CLASSES}
+              icons={switcherIcons()}
+            />
           ) : (
             <p dir="auto" className={cn(pageSide, "min-w-0 flex-1 truncate text-small font-semibold")} {...aiText(profile, "displayName")}>
               {profile.displayName}

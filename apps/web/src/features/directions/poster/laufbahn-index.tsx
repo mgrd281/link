@@ -1,13 +1,16 @@
 "use client";
 
-import { cn, Icon } from "@linkyo/ui";
-import { Check, ChevronDown, Download, FileText, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { bridgeAvailable } from "@/features/app-mode/bridge";
 
-import { pageSide } from "./styles";
+/*
+ * Laufbahn's islands (programme phase L): the only code of a Laufbahn page that runs in the browser, loaded through
+ * `./signposted-bar.tsx`. Like every creator page's island they take their class lists and icons from the server
+ * (`classes`, `icons`), so they carry no class merging, no icon kit and no design tokens into the visitor's browser
+ * (ADR 0008); `./laufbahn-bar.tsx` and `./laufbahn.tsx` join them.
+ */
 
 /** A section as the index lists it. */
 export interface IndexEntry {
@@ -124,24 +127,23 @@ export function useCurrentSection(entries: readonly IndexEntry[], top: "first" |
  * this script (and then mark nothing: a mark that cannot follow the reader would be wrong). Phones
  * have no row of chips: the app bar's title opens the same list as a sheet (SectionSwitcher).
  */
-export function IndexList({ entries, className }: { entries: readonly IndexEntry[]; className: string }): ReactNode {
+export function IndexList({
+  entries,
+  className,
+  classes,
+}: {
+  entries: readonly IndexEntry[];
+  className: string;
+  /** Joined on the server (`indexListClasses` in laufbahn.tsx): a chip's link and its title. */
+  classes: { link: string; title: string };
+}): ReactNode {
   const current = useCurrentSection(entries);
   return (
     <ol className={className}>
       {entries.map((entry, index) => (
         <li key={entry.anchor} className="min-w-0">
-          <a
-            href={`#${entry.anchor}`}
-            aria-current={index === current ? "true" : undefined}
-            className={cn(
-              "flex min-h-touch-target items-center rounded-creator-button border border-creator-line px-4 text-small font-semibold text-creator-fg-muted",
-              "transition-colors duration-micro hover:border-creator-line-strong hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none",
-              "aria-[current=true]:border-creator-fg aria-[current=true]:bg-creator-fg aria-[current=true]:text-creator-bg",
-              "@work:rounded-xs @work:border-transparent @work:px-3 @work:hover:border-creator-line",
-              "@work:aria-[current=true]:border-transparent @work:aria-[current=true]:bg-creator-surface @work:aria-[current=true]:text-creator-fg",
-            )}
-          >
-            <span dir="auto" className={cn(pageSide, "min-w-0 text-pretty")}>
+          <a href={`#${entry.anchor}`} aria-current={index === current ? "true" : undefined} className={classes.link}>
+            <span dir="auto" className={classes.title}>
               {entry.title}
             </span>
           </a>
@@ -188,17 +190,49 @@ export function BarReveal(): ReactNode {
  * button returns. A page that offers its
  * documents lists them as a second group: each row downloads its PDF directly.
  */
+/** The section switcher's class lists, joined on the server (`switcherClasses` in laufbahn-bar.tsx). */
+export interface SwitcherClasses {
+  /** The owner's name in the bar's title. */
+  name: string;
+  /** The section being read, under the name. */
+  section: string;
+  /** A section's row in the sheet. */
+  sectionRow: string;
+  /** A row's words. */
+  rowTitle: string;
+  /** A document's row in the sheet. */
+  documentRow: string;
+}
+
+/** The section switcher's icons, drawn on the server (`switcherIcons` in laufbahn-bar.tsx). */
+export interface SwitcherIcons {
+  /** After the title: the contents open from here. */
+  chevron: ReactNode;
+  /** The sheet's close button. */
+  close: ReactNode;
+  /** The section being read, at the end of its row. */
+  check: ReactNode;
+  /** A PDF's row: a download. */
+  download: ReactNode;
+  /** The owner's own file's row: a link to it. */
+  file: ReactNode;
+}
+
 export function SectionSwitcher({
   entries,
   name,
   ai,
   documents = [],
+  classes,
+  icons,
 }: {
   entries: readonly IndexEntry[];
   name: string;
   ai?: Record<string, string> | undefined;
   /** The documents (the CV, the cover letter, both in one file) as direct downloads: the sheet's second group. */
   documents?: readonly { href: string; filename?: string | undefined; row: string; rowName: string; own?: boolean | undefined }[] | undefined;
+  classes: SwitcherClasses;
+  icons: SwitcherIcons;
 }): ReactNode {
   const t = useTranslations("creator");
   const sheet = useRef<HTMLDialogElement>(null);
@@ -223,8 +257,6 @@ export function SectionSwitcher({
   // The sheet closes before the link does its own work (the page is no longer inert by then): the
   // address changes, so :target, the back button and a shared link all follow.
   const go = () => close();
-  const row =
-    "flex min-h-control-xl items-center justify-between gap-3 px-4 text-body text-creator-fg transition-colors duration-micro hover:bg-creator-bg focus-visible:focus-ring motion-reduce:transition-none";
 
   return (
     <>
@@ -235,16 +267,16 @@ export function SectionSwitcher({
         className="group flex min-h-touch-target min-w-0 flex-1 items-center gap-1 rounded-xs text-start focus-visible:focus-ring-inverse"
       >
         <span className="grid min-w-0">
-          <span dir="auto" className={cn(pageSide, "truncate text-small leading-snug font-semibold text-white")} {...ai}>
+          <span dir="auto" className={classes.name} {...ai}>
             {name}
           </span>
           {section ? (
-            <span dir="auto" className={cn(pageSide, "truncate text-caption lb-ink-muted")}>
+            <span dir="auto" className={classes.section}>
               {section.title}
             </span>
           ) : null}
         </span>
-        <Icon icon={ChevronDown} size="sm" className="shrink-0 lb-ink-muted transition-colors duration-micro group-hover:text-white motion-reduce:transition-none" />
+        {icons.chevron}
         <span className="sr-only">{t("laufbahn.openSections")}</span>
       </button>
       <dialog ref={sheet} aria-labelledby={titleId} className="lb-sheet">
@@ -261,17 +293,17 @@ export function SectionSwitcher({
               aria-label={t("laufbahn.close")}
               className="grid size-touch-target shrink-0 place-items-center rounded-full bg-creator-surface-2 text-creator-fg transition-colors duration-micro hover:bg-creator-line focus-visible:focus-ring motion-reduce:transition-none"
             >
-              <Icon icon={X} size="md" />
+              {icons.close}
             </button>
           </div>
           <ol className="grid overflow-hidden rounded-creator-card bg-creator-surface">
             {entries.map((entry, index) => (
               <li key={entry.anchor} className="min-w-0 not-first:border-t not-first:border-creator-line">
-                <a href={`#${entry.anchor}`} onClick={go} aria-current={index === current ? "true" : undefined} className={cn(row, "font-medium aria-[current=true]:font-bold")}>
-                  <span dir="auto" className={cn(pageSide, "min-w-0 text-pretty")}>
+                <a href={`#${entry.anchor}`} onClick={go} aria-current={index === current ? "true" : undefined} className={classes.sectionRow}>
+                  <span dir="auto" className={classes.rowTitle}>
                     {entry.title}
                   </span>
-                  {index === current ? <Icon icon={Check} size="md" className="shrink-0 text-creator-accent-text" /> : null}
+                  {index === current ? icons.check : null}
                 </a>
               </li>
             ))}
@@ -290,12 +322,12 @@ export function SectionSwitcher({
                       data-app-download={document.own ? undefined : ""}
                       onClick={go}
                       aria-label={document.own ? undefined : document.rowName}
-                      className={cn(row, "font-semibold")}
+                      className={classes.documentRow}
                     >
-                      <span dir="auto" className={cn(pageSide, "min-w-0 text-pretty")}>
+                      <span dir="auto" className={classes.rowTitle}>
                         {document.row}
                       </span>
-                      <Icon icon={document.own ? FileText : Download} size="md" className="shrink-0 text-creator-accent-text" />
+                      {document.own ? icons.file : icons.download}
                     </a>
                   </li>
                 ))}
