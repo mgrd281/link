@@ -161,8 +161,10 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 
   The project exists only with `E2E_PRODUCTION_SHAPE=1`, which also serves `.next-production` through the script;
   the desktop project leaves the spec out. Every row must be able to fail: `node scripts/check-production-shape-forced.mjs`
-  (CI job "Production shape catches a forced flag") builds with payments (test), manual publishing and Supabase
-  variables forced on and fails unless every row but the build check fails (19 Dec 2026: 50 of 51). The words column
+  (CI job "Production shape catches a forced flag") builds with payments (test), manual publishing, bookings
+  (`NEXT_PUBLIC_BOOKINGS=1`, with `EMAIL_TRANSPORT=tem` so its build guard lets the build through) and Supabase
+  variables forced on and fails unless every row but the build check fails (20 Dec 2026: 50 of 51; bookings renders
+  nothing yet, so it adds no row). The words column
   takes its words from the messages, per locale (what the pages render only with payments on). Every phase that
   ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. The forced run
   overwrites `.next-production`; clean up with `rm -rf apps/web/.next-production`.

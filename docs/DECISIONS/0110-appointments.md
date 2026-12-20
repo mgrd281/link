@@ -952,6 +952,21 @@ form with one e-mail field (§9).
   stays attached as a plain `.ics` file (which Apple and Google read) beside the add-to-calendar links, Outlook users
   are told that a moved appointment must be added again, and that is written here. No e-mail carries an `.ics` link
   (§9).
+- **Pending (O.3), 2026-12-20.** Plan B1 did not make the real-send check: it needs the owner's step O.3 (the domain,
+  `mail.<domain>` verified in TEM with SPF, DKIM and DMARC, and a send-only key), which is not done, so no real e-mail
+  was sent or attempted. The code it will exercise is in place (`features/email/tem-sender.ts`: `from.name`,
+  `additional_headers` with `Reply-To` first, `attachments` in base64). **What the check must show**, from one send
+  through `TemEmailSender` to a test mailbox with a `bookingInvite()` attachment typed
+  `text/calendar; method=REQUEST; charset=UTF-8`, a `fromName`, a `replyTo` and `Auto-Submitted: auto-generated`, read
+  in the received message's raw source ("Show original"): (1) the invite's MIME part carries
+  `Content-Type: text/calendar; method=REQUEST; charset=UTF-8` (not `application/octet-stream`, not without
+  `method`); (2) `From: <the from name> <BOOKING_EMAIL_FROM>`; (3) `Reply-To:` the given address; (4)
+  `Auto-Submitted: auto-generated`; (5) SPF, DKIM and DMARC pass; and, recorded beside it, whether TEM offers a
+  delivery-event webhook (bounces, complaints) for slice 5. It is recorded here before B5 merges. **The fallback, ready
+  if TEM drops the method parameter**: the invite stays attached as a plain `.ics` (`text/calendar` without `method`,
+  which Apple and Google read) beside the add-to-calendar links, and the e-mail tells Outlook users that a moved
+  appointment must be added again; **if TEM drops the Reply-To**: no Reply-To, and the e-mail names the creator's
+  contact as their legal notice gives it (as below). Either way no e-mail carries an `.ics` link.
 - **Zones:** `longDate`, `clockTime` and `deadline` (`templates/render.ts`) take a `timeZone` (default Europe/Berlin, so
   existing templates render identically; snapshot tests). Visitor e-mails print the validated visitor zone, named as in
   §6; creator e-mails the creator's; the invite is in UTC.
@@ -2082,3 +2097,52 @@ production, and is done only when its acceptance passes in demo mode and in real
   suspend dialog's cancellation; the launch guard counting lawyer markers and refusing a demo build.
 - Acceptance: the launch check passes against the local stack; every go-live step of §26 has its read-only check; the
   flag stays off on production until the owner has done them.
+
+## Verified
+
+**Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
+and 7 of the plan's B1 are built; item 4 (TEM's real send) waits on owner step O.3 (§11, "Pending (O.3)"); item 6
+(Arabic type) is a later step. Nothing booking-related renders on any existing screen: the flag is off by default and
+in the production shape, and the only visible trace with the flag on is the `booking` icon group on `/design`.
+
+- **Zones** (`lib/time/zoned.ts`, `zoned.test.ts`, 16 tests): Berlin's gap (2027-03-28 02:30 moves to 03:30 CEST) and
+  overlap (2027-10-31 02:30, both instants), Cairo, Kolkata, Lord Howe's 30-minute summer time, São Paulo, 29 Feb 2028,
+  the year end; formatters pinned to the Gregorian calendar, Latin digits and `h23` for de and ar (en by region);
+  `weekStart` Monday for de and ar-AE, Saturday for ar-EG. `features/payments/delivery.ts` uses it; `delivery.test.ts`
+  is unchanged and passes (20 tests).
+- **Calendar files** (`lib/ics.ts`, `ics.test.ts`, 13 tests): folding at 75 octets never splits a UTF-8 character;
+  TEXT escaping and control characters stripped, so a name carrying a line break and `ATTENDEE:`/`X-INJECTED:` lines
+  yields no extra property;
+  `bookingInvite()` REQUEST and CANCEL with `SEQUENCE`, a bare UUID as UID, one ORGANIZER and one ATTENDEE; a parse
+  round trip. The live reminder writes through it (`poster/live-ics.ts`), with the same file name, UID, duration and
+  alarm: `live-time.test.ts` (7 tests) compares it byte for byte with the writer as it was at `eada1ac`. The writer
+  loads on the tap, so `/[locale]/p/[slug]`'s page code went back from 35.3 KB (a static import) to 34.1 KB of 35.0;
+  a chunk that does not load ends the tap without an unhandled rejection.
+- **E-mail:** `EmailMessage` carries `fromName`, `replyTo`, `attachments` and `headers`; `assertSafeMessage` refuses
+  CR/LF and other control characters in them, a Reply-To that is not one address and reserved header names. TEM maps
+  them (`from.name`, `additional_headers`, base64 `attachments`), aborts after 8 s, returns the message id and throws
+  `EmailSendError` with `permanent` or `transient`; capture writes attachments into `<file>.files/` and
+  `readCapturedMail` returns them (`email.test.ts`, 14 tests). `templates/render.ts`'s date helpers take a `timeZone`
+  (default Europe/Berlin). **Byte identity:** every template in de, en and ar was snapshotted first (commit `993f9bb`,
+  75 snapshots); after the change, all 75 are identical once the three named head additions
+  (`<meta name="color-scheme">`, `<meta name="supported-color-schemes">` and the dark `<style>` block) are removed, each
+  found 75 times, and `git diff` of the snapshot file is exactly 75 head lines. The dark block's colours come from the
+  tokens and pass AA (`snapshots.test.ts`, 79 tests).
+- **Icons:** the `booking` group (booking, time, duration, time zone, add to calendar, reschedule, cancel, holiday,
+  availability; `event` is not reused) in `packages/ui/src/icons.ts`, with a test; `/design` shows it only with
+  `NEXT_PUBLIC_BOOKINGS=1` (`design-system-v2-app`: 32 passed, desktop and mobile).
+- **Flag and guard:** `readBookings` / `bookingsEnabled` (`flags.test.ts`), `.env.example`, `turbo.json`;
+  `features/bookings/build-guard.ts` in `BUILD_GUARDS` refuses a real-accounts build with the flag on and a transport
+  other than `tem` or `capture` (4 tests); `build-env.test.ts` sees both variables. The forced production-shape check
+  builds with `NEXT_PUBLIC_BOOKINGS=1` and `EMAIL_TRANSPORT=tem`: 50 of 51 rows fail as they should (bookings adds no
+  row: nothing renders yet).
+- **Gates on the last commit:** `pnpm lint` 7/7 and `pnpm typecheck` 6/6 clean; `pnpm test`: web 4168 passed and 5
+  skipped (340 files), blocks 596, tokens 87, config 84, ui 52; the demo `next build` and the route budgets pass
+  (`/[locale]/p/[slug]` 34.1 KB, `/u/[username]` 32.4 KB of 35.0; `/[locale]/app` first load 336.9 KB of 350.0; HTML
+  `/de` 55.4 KB of 60.0); no key value in `.next/static`. Production shape: 51 passed.
+- **E2E (port 3100, demo build):** the live reminder (`app.spec` "calendar reminder", desktop and mobile, `live.ics`)
+  and `app-mode-app` (22 passed, 16 phone-only skips on desktop; the reminder through the bridge).
+- **Real mode** (local stack after `pnpm db:reset`, a build with the local keys, `NEXT_PUBLIC_PAYMENTS=test`,
+  `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, `EMAIL_TRANSPORT=capture`): every spec that reads captured mail
+  (`contracts-app checkout-app orders-app reports-app admin-money-app team-fixes-app`, `--grep @real --grep-invert
+  @global`, desktop and mobile): 80 passed. The captured HTML carries the three head additions.
