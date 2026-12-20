@@ -72,6 +72,16 @@ public enum LinkyoTokens {
         public static let xl: CGFloat = 28
         /// Pills, avatars.
         public static let full: CGFloat = 9999
+        /// Buttons, fields, segments (a role: md).
+        public static let control: CGFloat = 14
+        /// Cards and tiles (a role: lg).
+        public static let card: CGFloat = 20
+        /// Panels and large media (a role: xl).
+        public static let panel: CGFloat = 28
+        /// Sheets and dialogs (a role: xl).
+        public static let sheet: CGFloat = 28
+        /// Chips, badges and pills (a role: full).
+        public static let chip: CGFloat = 9999
     }
 
     public enum BorderWidth {
@@ -126,17 +136,22 @@ public enum LinkyoTokens {
     }
 
     public enum Typography {
+        public static let displayHero = TextStyle(size: 44, lineHeight: 0.95, weight: 800, tracking: -0.045)
         public static let display2xl = TextStyle(size: 104, lineHeight: 0.95, weight: 800, tracking: -0.045)
         public static let displayXl = TextStyle(size: 72, lineHeight: 1, weight: 800, tracking: -0.03)
-        public static let display = TextStyle(size: 56, lineHeight: 1.05, weight: 800, tracking: -0.03)
+        public static let display = TextStyle(size: 40, lineHeight: 1.05, weight: 800, tracking: -0.03)
         public static let displaySm = TextStyle(size: 40, lineHeight: 1.08, weight: 800, tracking: -0.03)
-        public static let h1 = TextStyle(size: 36, lineHeight: 1.15, weight: 700, tracking: -0.02)
-        public static let h2 = TextStyle(size: 28, lineHeight: 1.2, weight: 700, tracking: -0.02)
+        public static let h1 = TextStyle(size: 28, lineHeight: 1.15, weight: 700, tracking: -0.02)
+        public static let h2 = TextStyle(size: 24, lineHeight: 1.2, weight: 700, tracking: -0.02)
+        public static let titleLg = TextStyle(size: 24, lineHeight: 1.25, weight: 700, tracking: -0.02)
         public static let h3 = TextStyle(size: 22, lineHeight: 1.3, weight: 600, tracking: -0.01)
         public static let title = TextStyle(size: 18, lineHeight: 1.3, weight: 600, tracking: -0.01)
         public static let bodyLg = TextStyle(size: 18, lineHeight: 1.55, weight: 400, tracking: 0)
-        public static let body = TextStyle(size: 16, lineHeight: 1.55, weight: 400, tracking: 0)
-        public static let small = TextStyle(size: 14, lineHeight: 1.45, weight: 500, tracking: 0)
+        public static let body = TextStyle(size: 16, lineHeight: 1.5, weight: 400, tracking: 0)
+        public static let prose = TextStyle(size: 16, lineHeight: 1.65, weight: 400, tracking: 0)
+        public static let label = TextStyle(size: 14, lineHeight: 1.3, weight: 500, tracking: 0)
+        public static let small = TextStyle(size: 14, lineHeight: 1.45, weight: 400, tracking: 0)
+        public static let eyebrow = TextStyle(size: 12, lineHeight: 1.3, weight: 600, tracking: 0.04)
         public static let caption = TextStyle(size: 12, lineHeight: 1.4, weight: 500, tracking: 0.01)
     }
 
@@ -144,6 +159,8 @@ public enum LinkyoTokens {
         public static let micro: Double = 0.12
         public static let standard: Double = 0.2
         public static let slow: Double = 0.32
+        public static let page: Double = 0.2
+        public static let exit: Double = 0.16
         public static let reveal: Double = 0.7
         public static let move: Double = 0.56
         public static let ambient: Double = 9
@@ -184,29 +201,11 @@ public extension Color {
         public static let paletteTeal800 = Color("Palette/Teal800", bundle: .module)
         public static let paletteTeal900 = Color("Palette/Teal900", bundle: .module)
         public static let paletteTeal950 = Color("Palette/Teal950", bundle: .module)
-        public static let paletteViolet50 = Color("Palette/Violet50", bundle: .module)
-        public static let paletteViolet100 = Color("Palette/Violet100", bundle: .module)
-        public static let paletteViolet200 = Color("Palette/Violet200", bundle: .module)
-        public static let paletteViolet300 = Color("Palette/Violet300", bundle: .module)
-        public static let paletteViolet350 = Color("Palette/Violet350", bundle: .module)
-        public static let paletteViolet400 = Color("Palette/Violet400", bundle: .module)
-        public static let paletteViolet500 = Color("Palette/Violet500", bundle: .module)
-        public static let paletteViolet600 = Color("Palette/Violet600", bundle: .module)
-        public static let paletteViolet700 = Color("Palette/Violet700", bundle: .module)
-        public static let paletteViolet800 = Color("Palette/Violet800", bundle: .module)
-        public static let paletteViolet900 = Color("Palette/Violet900", bundle: .module)
-        public static let paletteViolet950 = Color("Palette/Violet950", bundle: .module)
         public static let paletteLime100 = Color("Palette/Lime100", bundle: .module)
         public static let paletteLime200 = Color("Palette/Lime200", bundle: .module)
         public static let paletteLime400 = Color("Palette/Lime400", bundle: .module)
         public static let paletteLime900 = Color("Palette/Lime900", bundle: .module)
         public static let paletteLime950 = Color("Palette/Lime950", bundle: .module)
-        public static let paletteRose100 = Color("Palette/Rose100", bundle: .module)
-        public static let paletteRose900 = Color("Palette/Rose900", bundle: .module)
-        public static let paletteMint100 = Color("Palette/Mint100", bundle: .module)
-        public static let paletteMint900 = Color("Palette/Mint900", bundle: .module)
-        public static let paletteLavender100 = Color("Palette/Lavender100", bundle: .module)
-        public static let paletteLavender900 = Color("Palette/Lavender900", bundle: .module)
         public static let paletteGray25 = Color("Palette/Gray25", bundle: .module)
         public static let paletteGray50 = Color("Palette/Gray50", bundle: .module)
         public static let paletteGray75 = Color("Palette/Gray75", bundle: .module)
@@ -299,10 +298,6 @@ public extension Color {
         public static let dangerFillFg = Color("Semantic/DangerFillFg", bundle: .module)
         public static let scrim = Color("Semantic/Scrim", bundle: .module)
         public static let skeleton = Color("Semantic/Skeleton", bundle: .module)
-        public static let tintRose = Color("Semantic/TintRose", bundle: .module)
-        public static let tintLavender = Color("Semantic/TintLavender", bundle: .module)
-        public static let tintMint = Color("Semantic/TintMint", bundle: .module)
-        public static let tintLime = Color("Semantic/TintLime", bundle: .module)
         public static let tintTeal = Color("Semantic/TintTeal", bundle: .module)
     }
 }
