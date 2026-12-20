@@ -50,7 +50,11 @@ export function describeStart(startsAt: string, now: number | null, locale: stri
  */
 export async function remind(block: Live, summary: string): Promise<void> {
   if (!block.startsAt) return;
-  const { liveIcs, REMINDER_FILE } = await import("./live-ics");
+  // Should the writer's chunk not load (offline, or gone after a deploy), the tap does nothing and a later one tries
+  // again; it never ends in an unhandled rejection.
+  const writer = await import("./live-ics").catch(() => null);
+  if (writer === null) return;
+  const { liveIcs, REMINDER_FILE } = writer;
   const ics = liveIcs(block, summary);
   if (ics === null) return;
   if (bridgeAvailable() && post({ type: "download", name: REMINDER_FILE.name, mime: REMINDER_FILE.mime, base64: base64OfBytes(new TextEncoder().encode(ics)) })) return;

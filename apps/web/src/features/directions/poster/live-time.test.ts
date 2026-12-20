@@ -119,4 +119,20 @@ describe("the live reminder through lib/ics.ts (live-ics.ts, loaded on the tap)"
     expect(blobs[0]?.type).toBe("text/calendar");
     expect(await blobs[0]?.text()).toBe(liveIcs(block(), "Nizar live", NOW));
   });
+
+  it("when the writer's chunk does not load (offline, or gone after a deploy), does nothing and rejects nothing", async () => {
+    vi.doMock("./live-ics", () => {
+      throw new Error("Loading chunk failed");
+    });
+    try {
+      vi.resetModules();
+      const fresh = await import("./live-time");
+      bridge.available = true;
+      await expect(fresh.remind(block(), "Nizar live")).resolves.toBeUndefined();
+      expect(bridge.posted).toEqual([]);
+    } finally {
+      vi.doUnmock("./live-ics");
+      vi.resetModules();
+    }
+  });
 });

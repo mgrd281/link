@@ -52,9 +52,9 @@ afterEach(() => {
 const text = (base64: string) => new TextDecoder().decode(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)));
 
 describe("the live reminder in the app", () => {
-  it("hands the calendar file to the app, its words intact, and downloads nothing", () => {
+  it("hands the calendar file to the app, its words intact, and downloads nothing", async () => {
     const { posted, clicked } = page({ app: true });
-    remind(LIVE, "بث مباشر: Q&A");
+    await remind(LIVE, "بث مباشر: Q&A");
     expect(clicked).toEqual([]);
     expect(posted).toHaveLength(1);
     const [message] = posted as { type: string; name: string; mime: string; base64: string }[];
@@ -66,9 +66,9 @@ describe("the live reminder in the app", () => {
     expect(calendar).toContain("SUMMARY:بث مباشر: Q&A");
   });
 
-  it("is the browser's download outside the app, and posts nothing", () => {
+  it("is the browser's download outside the app, and posts nothing", async () => {
     const { posted, clicked } = page({ app: false });
-    remind(LIVE, "Live: Q&A");
+    await remind(LIVE, "Live: Q&A");
     expect(posted).toEqual([]);
     expect(clicked).toEqual([{ download: "live.ics", href: "blob:calendar" }]);
   });
