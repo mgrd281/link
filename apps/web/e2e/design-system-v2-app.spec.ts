@@ -248,7 +248,9 @@ test.describe("Arabic companions (C-03)", () => {
     const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector: `[data-drawn-probe="${kind}"]` });
     const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
     await session.detach();
-    return fonts.map((font) => font.familyName);
+    // Since B1.6 (ADR 0127) Plex has real 500 and 600 files, whose family names carry the weight
+    // ("IBM Plex Sans Arabic SemiBold"): the face is the same.
+    return [...new Set(fonts.map((font) => font.familyName.replace(/ (?:Medium|SemiBold)$/, "")))];
   };
 
   test("Laufbahn draws its Arabic words and the spaces between them in IBM Plex Sans Arabic only", async ({ page, browserName }) => {

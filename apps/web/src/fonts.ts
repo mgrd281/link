@@ -21,33 +21,25 @@ export const geistMono = localFont({
  * Arabic faces carry a `unicode-range` of Arabic letters plus the word spaces (U+0020, U+00A0), the
  * joiners and marks U+200C–U+200F and the hyphen U+2010: no Latin letter or digit, so a page downloads
  * them only when it has Arabic text to set (a German page never does: Geist and its local fallback draw
- * its spaces first). The spaces stay in: a stack that starts with an Arabic face (every Arabic creator
- * page, the Arabic pairing) draws the gaps between Arabic words in that face, as before the range (the
- * Plex file maps nothing else outside it). next/font needs the value written out in each call.
- */
-export const plexArabic = localFont({
-  src: [
-    { path: "../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2", weight: "400" },
-    { path: "../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2", weight: "700" },
-  ],
-  variable: "--font-face-plex-arabic",
-  display: "swap",
-  preload: false,
-  declarations: [{ prop: "unicode-range", value: "U+0020, U+00A0, U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-2010, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC" }],
-});
-
-/*
- * Arabic companions of the creator pairings (C-03, @linkyo/tokens `creator.pairing.*.arabic`). On an
- * Arabic page each sits before its template's Latin stack; the unicode-range sends Latin letters and
- * digits on to the Latin face and keeps the spaces between Arabic words in the Arabic face (a
- * monospace or wide Latin space would pull an Arabic sentence apart). No metric fallback
- * (`adjustFontFallback: false`): the generated one is local Arial with every Latin glyph, and it would
- * take the Latin text away from the template's face. Vendored OFL files (Arabic subset only), licences
- * next to them in assets/fonts.
+ * its spaces first). The spaces stay in: a stack that starts with an Arabic face (every Arabic page, the
+ * Arabic pairing) draws the gaps between Arabic words in that face, as before the range (the Plex file
+ * maps nothing else outside it). next/font needs the value written out in each call.
+ *
+ * No metric fallback (`adjustFontFallback: false`): the generated one is local Arial with every Latin
+ * glyph and, on Windows, every Arabic one. Before an Arabic face it would draw Arabic in Arial (ADR 0076
+ * §2), and before a template's Latin face it would take the Latin text away from it.
+ *
+ * IBM Plex Sans Arabic is the product's Arabic face (`font.family.sans-arabic`, first in every stack on
+ * Arabic pages, B1.6) and the companion of three creator pairings (C-03): one declaration, four weights,
+ * so 500 (labels, buttons, navigation) and 600 (titles, semibold labels) are drawn as such, not as the
+ * nearest of 400 and 700. Vendored OFL files (Arabic subset only), licences next to them in assets/fonts;
+ * Plex comes from its package.
  */
 export const arabicPlex = localFont({
   src: [
     { path: "../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2", weight: "400" },
+    { path: "../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-500-normal.woff2", weight: "500" },
+    { path: "../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff2", weight: "600" },
     { path: "../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2", weight: "700" },
   ],
   variable: "--font-face-arabic-plex",
@@ -56,6 +48,19 @@ export const arabicPlex = localFont({
   adjustFontFallback: false,
   declarations: [{ prop: "unicode-range", value: "U+0020, U+00A0, U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-2010, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC" }],
 });
+/**
+ * The product UI's name for the same face: until B1.6 a second declaration of the same files (with an
+ * Arial metric fallback) that made Arabic pages download Plex twice. Every token stack now names
+ * `--font-face-arabic-plex`; this alias keeps the old import working.
+ */
+export const plexArabic = arabicPlex;
+
+/*
+ * Arabic companions of the creator pairings (C-03, @linkyo/tokens `creator.pairing.*.arabic`). On an
+ * Arabic page each sits before its template's Latin stack; the unicode-range sends Latin letters and
+ * digits on to the Latin face and keeps the spaces between Arabic words in the Arabic face (a
+ * monospace or wide Latin space would pull an Arabic sentence apart).
+ */
 export const arabicLalezar = localFont({
   src: "./assets/fonts/lalezar/lalezar-arabic-400-normal.woff2",
   variable: "--font-face-arabic-lalezar",
@@ -160,7 +165,6 @@ export const lato = localFont({
 export const fontVariables = [
   geist,
   geistMono,
-  plexArabic,
   inter,
   anton,
   instrumentSerif,

@@ -175,7 +175,8 @@ export function Languages() {
       <p lang="en" className="text-h1 tracking-tight text-fg-secondary">
         Hello
       </p>
-      <p lang="ar" dir="rtl" className="text-h1 text-link">
+      {/* The system's Arabic face on German and English pages (no Arabic file for one word), Plex on Arabic ones. */}
+      <p lang="ar" dir="rtl" className="text-h1 text-link font-arabic-island">
         مرحبا
       </p>
     </div>

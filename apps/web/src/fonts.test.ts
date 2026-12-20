@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { brotliDecompressSync } from "node:zlib";
 
-import { creatorTokens } from "@linkyo/tokens";
+import { creatorTokens, tokens } from "@linkyo/tokens";
 import { arabicFacesOf, PAIRING_IDS, TEMPLATE_IDS } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
 
@@ -20,7 +20,10 @@ interface Face {
   name: string;
   id: string;
   files: string[];
+  weights: string[];
   range: [number, number][] | null;
+  /** next/font generates a local Arial metric fallback unless `adjustFontFallback: false`. */
+  metricFallback: boolean;
 }
 
 const faces: Face[] = [...source.matchAll(/export const (\w+) = localFont\(\{([\s\S]*?)\n\}\);/g)].map(([, name = "", body = ""]) => {
@@ -33,7 +36,9 @@ const faces: Face[] = [...source.matchAll(/export const (\w+) = localFont\(\{([\
         return [parseInt(start, 16), parseInt(end ?? start, 16)];
       })
     : null;
-  return { name, id, files, range };
+  const weights = [...body.matchAll(/weight: "([^"]+)"/g)].map(([, weight = ""]) => weight);
+  const metricFallback = !body.includes("adjustFontFallback: false");
+  return { name, id, files, weights, range, metricFallback };
 });
 const faceById = new Map(faces.map((face) => [face.id, face]));
 
@@ -157,7 +162,7 @@ describe("Arabic faces in fonts.ts", () => {
   const arabic = faces.filter((face) => isArabicFace(face));
 
   it("finds every Arabic face and its files", () => {
-    expect(arabic.map((face) => face.id).sort()).toEqual(["arabic-amiri", "arabic-changa", "arabic-lalezar", "arabic-plex", "arabic-rakkas", "arabic-readex", "plex-arabic"]);
+    expect(arabic.map((face) => face.id).sort()).toEqual(["arabic-amiri", "arabic-changa", "arabic-lalezar", "arabic-plex", "arabic-rakkas", "arabic-readex"]);
     for (const face of arabic) expect(face.files.length, face.id).toBeGreaterThan(0);
   });
 
@@ -175,8 +180,8 @@ describe("Arabic faces in fonts.ts", () => {
   });
 
   it("lets the Arabic pairing's face draw everything its file has (a page in that pairing renders as before the range)", () => {
-    const plex = faceById.get("plex-arabic");
-    if (!plex) throw new Error("plex-arabic missing");
+    const plex = faceById.get("arabic-plex");
+    if (!plex) throw new Error("arabic-plex missing");
     const visible = (cp: number) => cp >= 0x20 && !(cp >= 0x7f && cp <= 0x9f);
     for (const file of plex.files) {
       const missing = [...codePoints(file)].filter((cp) => visible(cp) && !inRange(plex, cp));
@@ -204,5 +209,38 @@ describe("Arabic faces in fonts.ts", () => {
       const covered = new Set(lead.flatMap((face) => [...drawable(face)]));
       expect(COMMON_ARABIC.filter((cp) => !covered.has(cp)).map(hex), name).toEqual([]);
     }
+  });
+});
+
+describe("one declaration per file (B1.6)", () => {
+  it("never serves a woff2 file twice (two families of one file download it twice)", () => {
+    const files = faces.flatMap((face) => face.files);
+    const twice = files.filter((file, index) => files.indexOf(file) !== index).map((file) => path.basename(file));
+    expect(twice).toEqual([]);
+    // The old second name is an alias of the one declaration, not a call of its own.
+    expect(source).toMatch(/export const plexArabic = arabicPlex;/);
+  });
+
+  it("gives the product's Arabic face the weights the UI uses: 400, 500, 600 and 700", () => {
+    const plex = faceById.get("arabic-plex");
+    expect(plex?.weights).toEqual(["400", "500", "600", "700"]);
+    expect(plex?.files.map((file) => path.basename(file))).toEqual([
+      "ibm-plex-sans-arabic-arabic-400-normal.woff2",
+      "ibm-plex-sans-arabic-arabic-500-normal.woff2",
+      "ibm-plex-sans-arabic-arabic-600-normal.woff2",
+      "ibm-plex-sans-arabic-arabic-700-normal.woff2",
+    ]);
+  });
+
+  it("starts the Arabic product stacks with Plex, with no face before it that has a local() fallback and no unicode-range", () => {
+    for (const stack of [tokens.font.family.sansArabic.stack, tokens.font.family.displayArabic.stack]) {
+      const ids = [...stack.matchAll(/var\(--font-face-([a-z0-9-]+)/g)].map(([, id = ""]) => id);
+      expect(ids[0], stack).toBe("arabic-plex");
+      const first = faceById.get(ids[0] ?? "");
+      expect(first?.metricFallback, "Plex has no Arial metric fallback").toBe(false);
+      expect(first?.range).not.toBeNull();
+    }
+    // Every Arabic face is free of the metric fallback, so none can draw Arabic in local Arial.
+    for (const face of faces.filter((each) => isArabicFace(each))) expect(face.metricFallback, face.id).toBe(false);
   });
 });

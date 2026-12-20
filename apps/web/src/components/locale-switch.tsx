@@ -39,6 +39,8 @@ export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "f
             "transition-colors duration-micro hover:text-fg focus-visible:focus-ring",
             full ? "rounded-full px-3 text-small" : "min-w-8 rounded-sm px-2 text-caption",
             code === locale && "border-line bg-surface-elevated text-fg",
+            // Arabic's own name on a German or English page: the system's Arabic face, so the page downloads no Arabic file.
+            full && code === "ar" && "font-arabic-island",
           )}
         >
           {full ? (
@@ -46,7 +48,7 @@ export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "f
           ) : (
             <>
               {names[code]}
-              <span className="sr-only"> – {fullNames[code]}</span>
+              <span className={cn("sr-only", code === "ar" && "font-arabic-island")}> – {fullNames[code]}</span>
             </>
           )}
         </Link>
