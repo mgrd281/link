@@ -25,8 +25,10 @@ import { useId, useMemo, useState } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { isRtl } from "@/i18n/routing";
+import { bookingsEnabled } from "@/lib/flags";
 import { haptic } from "@/lib/haptics";
 
+import { BookingPickersSpecimen, ComboboxSpecimen } from "./kit-v3-pickers";
 import { Specimen, SubSection } from "./section";
 
 /** The length of the sample note (a short message to a creator): long enough to show the count near the end. */
@@ -54,10 +56,14 @@ export function KitV3() {
   return (
     <>
       <FieldsSpecimen />
+      <ComboboxSpecimen />
       <TabsSpecimen />
       <SheetSpecimen />
       <CardsSpecimen />
       <RadioCardsSpecimen />
+      {/* The booking pickers only in a build with bookings on (NEXT_PUBLIC_BOOKINGS=1; ADR 0110, off until live), as
+          the booking glyphs in the icon section: the constant drops them from every other build's chunk. */}
+      {bookingsEnabled ? <BookingPickersSpecimen /> : null}
       <BannersSpecimen />
       <EmptySpecimen />
       <SurfacesSpecimen />

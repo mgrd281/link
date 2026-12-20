@@ -7,9 +7,9 @@ import en from "@/messages/en.json";
 /**
  * Linkyo has no Google sign-in (W-03): sign-up and log-in take an e-mail address only. No text may
  * promise it, also not the team console's hints about prepared pages. Google's other products
- * (Play, Pay, Maps, Drive, the Fonts CDN we do not use) are fine.
+ * (Play, Pay, Maps, Drive, Calendar in the kit's add-to-calendar menu, the Fonts CDN we do not use) are fine.
  */
-const OTHER_PRODUCTS = /Google[ -](Play|Pay|Maps|Drive|Fonts|LLC)|خرائط Google/g;
+const OTHER_PRODUCTS = /Google[ -](Play|Pay|Maps|Drive|Fonts|LLC|Calendar|Kalender)|(خرائط|تقويم) Google/g;
 
 const strings = (value: unknown, path = ""): [string, string][] =>
   typeof value === "string"

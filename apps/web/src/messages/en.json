@@ -463,7 +463,135 @@
           "light": "Daylight, light",
           "edge": "Laufbahn, dark (border in text colour)"
         }
+      },
+      "combobox": {
+        "title": "Search field with a list",
+        "note": "Typing narrows the list, without accents too, and in Arabic without vowel marks. Arrow keys choose, Enter takes it, Escape closes.",
+        "label": "City",
+        "hint": "Type a few letters, in another script too.",
+        "placeholder": "For example Cairo",
+        "empty": "No city found.",
+        "results": "{count, plural, =0 {No matches} one {One match} other {# matches}}",
+        "cities": {
+          "berlin": {
+            "label": "Berlin",
+            "also": "برلين"
+          },
+          "hamburg": {
+            "label": "Hamburg",
+            "also": "هامبورغ"
+          },
+          "munich": {
+            "label": "Munich",
+            "also": "München ميونخ"
+          },
+          "cologne": {
+            "label": "Cologne",
+            "also": "Köln كولونيا"
+          },
+          "vienna": {
+            "label": "Vienna",
+            "also": "Wien فيينا"
+          },
+          "zurich": {
+            "label": "Zurich",
+            "also": "Zürich زيورخ"
+          },
+          "cairo": {
+            "label": "Cairo",
+            "also": "Kairo القاهرة"
+          },
+          "alexandria": {
+            "label": "Alexandria",
+            "also": "الإسكندرية"
+          },
+          "dubai": {
+            "label": "Dubai",
+            "also": "دبي"
+          },
+          "amman": {
+            "label": "Amman",
+            "also": "عمّان"
+          },
+          "beirut": {
+            "label": "Beirut",
+            "also": "بيروت"
+          },
+          "casablanca": {
+            "label": "Casablanca",
+            "also": "الدار البيضاء"
+          }
+        }
+      },
+      "steps": {
+        "title": "Steps",
+        "note": "A list of the steps, names only. Done carries a check, the current one a strong ring. The choice and “Change” sit on their own line below.",
+        "label": "Progress",
+        "done": "done",
+        "step": {
+          "service": "Service",
+          "time": "Time",
+          "details": "Details"
+        },
+        "chosen": "Chosen",
+        "service": "Brazilian lymphatic drainage with foot reflexology, 60 min",
+        "change": "Change",
+        "changeLabel": "Change service",
+        "next": "Next",
+        "restart": "Start over"
+      },
+      "calendar": {
+        "title": "Calendar",
+        "note": "Without JavaScript a table of links, then a grid with arrow keys (mirrored in Arabic), Page Up and Page Down for months, Home and End within the week. Full days stay visible: struck through, with a dash below and a word.",
+        "previous": "Previous month",
+        "next": "Next month",
+        "legend": "fully booked or closed",
+        "closed": "closed",
+        "soldOut": "fully booked",
+        "today": "today",
+        "free": "{count, plural, one {one free time} other {# free times}}",
+        "separator": ", "
+      },
+      "times": {
+        "title": "Times",
+        "note": "One radio group with 44 px tall targets and figures of equal width. The chosen time carries a check and a 2 px border.",
+        "legend": "Time",
+        "zone": "Times in Berlin",
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening",
+        "soldOut": "fully booked"
+      },
+      "addToCalendar": {
+        "title": "Add to calendar",
+        "note": "A menu with names in words and neutral glyphs, no third-party logos. The addresses load nothing before the tap.",
+        "label": "Add to calendar",
+        "google": "Google Calendar",
+        "outlook": "Outlook.com",
+        "office": "Microsoft 365",
+        "ics": "Other calendars (.ics)",
+        "event": "Sample appointment with Mila Aurel",
+        "place": "Atelier Mila, Leipzig"
       }
+    },
+    "creatorTone": {
+      "title": "Creator tone in every look",
+      "description": "Every piece a creator page can show, in all 17 templates, each light, dark and vivid. Chosen means an accent fill with a 2 px border and a check; where the accent is too faint on the surface, the border takes the text colour.",
+      "loading": "Drawing the looks …",
+      "mode": {
+        "light": "light",
+        "dark": "dark",
+        "vivid": "vivid"
+      },
+      "edge": "border in text colour",
+      "subscribe": "Subscribe",
+      "later": "Later",
+      "email": "Your e-mail",
+      "emailHint": "Only for new dates.",
+      "bannerTitle": "Almost sold out",
+      "bannerBody": "Three left in size M.",
+      "emptyTitle": "No posts yet",
+      "emptyBody": "New posts appear here."
     }
   },
   "sampleContent": {

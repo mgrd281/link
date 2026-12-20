@@ -9,6 +9,7 @@ import { AiRunSection } from "@/features/design-system/ai-run-specimen";
 import { ButtonSection, ControlsSection, StatesSection } from "@/features/design-system/components-showcase";
 import { UI_COMPONENT_MODULES } from "@/features/design-system/stats";
 import { CreatorThemesSection } from "@/features/design-system/creator-playground";
+import { CreatorToneSection } from "@/features/design-system/creator-tone-section";
 import { BrandSection, ColorSection, LayoutSection, TypeSection } from "@/features/design-system/foundations";
 import { KitV3Section } from "@/features/design-system/kit-v3-section";
 import { IconSection, MotionSection } from "@/features/design-system/motion-icons";
@@ -26,8 +27,8 @@ function countLeaves(node: unknown): number {
   return Object.values(record).reduce<number>((sum, child) => sum + countLeaves(child), 0);
 }
 
-// "kitV3" (ADR 0127, D2.2) is numbered with the rest; its specimens load as an island of their own.
-const SECTIONS = ["brand", "color", "type", "layout", "motion", "icons", "buttons", "controls", "states", "creator", "kitV3"] as const;
+// "kitV3" and "creatorTone" (ADR 0127, D2.2) are numbered with the rest; their specimens load as islands of their own.
+const SECTIONS = ["brand", "color", "type", "layout", "motion", "icons", "buttons", "controls", "states", "creator", "kitV3", "creatorTone"] as const;
 
 export default function DesignPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = use(params);
@@ -92,6 +93,7 @@ export default function DesignPage({ params }: { params: Promise<{ locale: strin
           <StatesSection />
           <CreatorThemesSection />
           <KitV3Section index={String(SECTIONS.indexOf("kitV3") + 1).padStart(2, "0")} />
+          <CreatorToneSection index={String(SECTIONS.indexOf("creatorTone") + 1).padStart(2, "0")} />
           <AiRunSection index={aiIndex} />
         </main>
       </div>

@@ -463,7 +463,135 @@
           "light": "Daylight, hell",
           "edge": "Laufbahn, dunkel (Rand in Textfarbe)"
         }
+      },
+      "combobox": {
+        "title": "Suchfeld mit Liste",
+        "note": "Tippen grenzt die Liste ein, auch ohne Akzente und auf Arabisch ohne Vokalzeichen. Pfeiltasten wählen, Enter übernimmt, Escape schließt.",
+        "label": "Stadt",
+        "hint": "Tipp ein paar Buchstaben, auch in einer anderen Schrift.",
+        "placeholder": "Zum Beispiel Kairo",
+        "empty": "Keine Stadt gefunden.",
+        "results": "{count, plural, =0 {Keine Treffer} one {Ein Treffer} other {# Treffer}}",
+        "cities": {
+          "berlin": {
+            "label": "Berlin",
+            "also": "برلين"
+          },
+          "hamburg": {
+            "label": "Hamburg",
+            "also": "هامبورغ"
+          },
+          "munich": {
+            "label": "München",
+            "also": "Munich ميونخ"
+          },
+          "cologne": {
+            "label": "Köln",
+            "also": "Cologne كولونيا"
+          },
+          "vienna": {
+            "label": "Wien",
+            "also": "Vienna فيينا"
+          },
+          "zurich": {
+            "label": "Zürich",
+            "also": "Zurich زيورخ"
+          },
+          "cairo": {
+            "label": "Kairo",
+            "also": "Cairo القاهرة"
+          },
+          "alexandria": {
+            "label": "Alexandria",
+            "also": "الإسكندرية"
+          },
+          "dubai": {
+            "label": "Dubai",
+            "also": "دبي"
+          },
+          "amman": {
+            "label": "Amman",
+            "also": "عمّان"
+          },
+          "beirut": {
+            "label": "Beirut",
+            "also": "بيروت"
+          },
+          "casablanca": {
+            "label": "Casablanca",
+            "also": "الدار البيضاء"
+          }
+        }
+      },
+      "steps": {
+        "title": "Schritte",
+        "note": "Eine Liste der Schritte, nur Namen. Erledigt trägt einen Haken, der aktuelle einen kräftigen Ring. Die Wahl und „Ändern“ stehen in einer eigenen Zeile darunter.",
+        "label": "Fortschritt",
+        "done": "erledigt",
+        "step": {
+          "service": "Leistung",
+          "time": "Zeit",
+          "details": "Angaben"
+        },
+        "chosen": "Gewählt",
+        "service": "Brasilianische Lymphdrainage mit Fußreflexzonen, 60 Min.",
+        "change": "Ändern",
+        "changeLabel": "Leistung ändern",
+        "next": "Weiter",
+        "restart": "Von vorn"
+      },
+      "calendar": {
+        "title": "Kalender",
+        "note": "Ohne JavaScript eine Tabelle aus Links, danach ein Raster mit Pfeiltasten (auf Arabisch gespiegelt), Bild auf und ab für Monate, Pos1 und Ende in der Woche. Volle Tage bleiben sichtbar: durchgestrichen, mit Strich darunter und einem Wort.",
+        "previous": "Voriger Monat",
+        "next": "Nächster Monat",
+        "legend": "ausgebucht oder geschlossen",
+        "closed": "geschlossen",
+        "soldOut": "ausgebucht",
+        "today": "heute",
+        "free": "{count, plural, one {eine freie Zeit} other {# freie Zeiten}}",
+        "separator": ", "
+      },
+      "times": {
+        "title": "Uhrzeiten",
+        "note": "Eine Gruppe von Optionsfeldern mit 44 px hohen Zielen und gleich breiten Ziffern. Die gewählte Zeit trägt einen Haken und einen 2-px-Rand.",
+        "legend": "Uhrzeit",
+        "zone": "Zeiten in Berlin",
+        "morning": "Vormittag",
+        "afternoon": "Nachmittag",
+        "evening": "Abend",
+        "soldOut": "ausgebucht"
+      },
+      "addToCalendar": {
+        "title": "Zum Kalender",
+        "note": "Ein Menü mit Namen in Worten und neutralen Symbolen, ohne fremde Logos. Die Adressen laden nichts, bevor man tippt.",
+        "label": "Zum Kalender hinzufügen",
+        "google": "Google Kalender",
+        "outlook": "Outlook.com",
+        "office": "Microsoft 365",
+        "ics": "Andere Kalender (.ics)",
+        "event": "Beispieltermin bei Mila Aurel",
+        "place": "Atelier Mila, Leipzig"
       }
+    },
+    "creatorTone": {
+      "title": "Creator-Ton in allen Looks",
+      "description": "Jeder Baustein, den eine Creator-Seite zeigen kann, in allen 17 Vorlagen, jeweils hell, dunkel und kräftig. Gewählt heißt Akzentfläche mit 2-px-Rand und Haken; wo der Akzent auf der Fläche zu schwach ist, nimmt der Rand die Textfarbe.",
+      "loading": "Looks werden gezeichnet …",
+      "mode": {
+        "light": "hell",
+        "dark": "dunkel",
+        "vivid": "kräftig"
+      },
+      "edge": "Rand in Textfarbe",
+      "subscribe": "Abonnieren",
+      "later": "Später",
+      "email": "Deine E-Mail",
+      "emailHint": "Nur für neue Termine.",
+      "bannerTitle": "Fast ausverkauft",
+      "bannerBody": "Von Größe M sind noch drei da.",
+      "emptyTitle": "Noch keine Beiträge",
+      "emptyBody": "Neue Beiträge erscheinen hier."
     }
   },
   "sampleContent": {
