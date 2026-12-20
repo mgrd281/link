@@ -86,7 +86,11 @@ test.describe("a pasted ticket link", () => {
 
     const form = eventsForm(page, m);
     await expect(form).toBeVisible();
-    await expect(form.getByRole("status")).toHaveText(plural("en", "ticketNotice", 1));
+    // The notice is the one status that speaks. The tour-dates panel (ADR 0104) keeps two live regions of its own, each
+    // empty until its moment (its search's result count; what a connect or an update did), so nothing is said twice.
+    const statuses = form.getByRole("status");
+    await expect(statuses.filter({ hasText: /\S/ })).toHaveText(plural("en", "ticketNotice", 1));
+    await expect(statuses).toHaveCount(3);
     await expect(form.getByLabel(m.app.fields.tickets)).toHaveValue(TICKET);
     const date = form.getByLabel(m.app.fields.date, { exact: true });
     const city = form.getByLabel(m.app.fields.city, { exact: true });

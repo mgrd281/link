@@ -281,8 +281,11 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
     focusNext.current = "synced";
   };
 
+  // A note describes the panel's state and is read where it stands; only a problem interrupts (role alert). What an
+  // action did is said once, by the panel's own status line below: a note that were a live region too would speak
+  // over it after a connect, and over the Add sheet's ticket notice when the panel first shows.
   const note = (icon: "info" | "warning", text: ReactNode, alert = false) => (
-    <p role={alert ? "alert" : "status"} className="flex items-start gap-2 text-small font-regular text-fg">
+    <p role={alert ? "alert" : undefined} className="flex items-start gap-2 text-small font-regular text-fg">
       <Icon icon={icon === "info" ? icons.info : icons.warning} size="sm" className="mt-0.5 shrink-0 text-fg-secondary" />
       <span>{text}</span>
     </p>
