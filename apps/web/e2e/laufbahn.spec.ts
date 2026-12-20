@@ -108,6 +108,9 @@ test.describe("Laufbahn", () => {
     const index = page.getByRole("navigation", { name: "Abschnitte" });
     // Words only: no letters before the titles; the documents close the contents.
     await expect(index.getByRole("link")).toHaveText(["Über mich", "Was ich mitbringe", "Werdegang", "Neu für mich: das Tönen", "Anschreiben", "Unterlagen"]);
+    // The page has hydrated and the index's island runs (it marks where the reader is headed): the keyboard jump below
+    // is the visitor's on a page at rest. A jump while the page still loads is the next test's.
+    await expect(index.getByRole("link", { name: "Über mich" })).toHaveAttribute("aria-current", "true");
     // Tab walks the index in order; Enter follows a link.
     await index.getByRole("link", { name: "Über mich" }).focus();
     await page.keyboard.press("Tab");
@@ -160,6 +163,31 @@ test.describe("Laufbahn", () => {
     // The index list has no mask (it would clip a chip's focus ring); the bar is solid.
     expect(await index.getByRole("list").evaluate((list) => getComputedStyle(list).maskImage)).toBe("none");
     expect(await page.locator(".poster-bar").evaluate((bar) => [getComputedStyle(bar).backdropFilter, getComputedStyle(bar).backgroundColor])).toEqual(["none", expect.not.stringMatching(/rgba?\(.*,\s*0(\.\d+)?\)$/)]);
+  });
+
+  test("a jump made while the page loads names its section and keeps its address, though the router's first history write takes the hash", async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // The visitor follows the index's link to "Werdegang" just as the router writes its first history entry, from the
+    // address it read before the jump (without the hash): the moment a keyboard jump during hydration can hit.
+    await page.addInitScript(() => {
+      const write = window.history.replaceState.bind(window.history);
+      let first = true;
+      window.history.replaceState = (data: unknown, unused: string, url?: string | URL | null) => {
+        if (first && (data as { __NA?: boolean } | null)?.__NA === true) {
+          first = false;
+          document.querySelector<HTMLAnchorElement>("nav[aria-label='Abschnitte'] a[href='#section-path']")?.click();
+        }
+        write(data, unused, url);
+      };
+    });
+    await page.goto(SEVAG);
+    const index = page.getByRole("navigation", { name: "Abschnitte" });
+    await expect(page.getByRole("heading", { level: 2, name: "Werdegang" })).toBeInViewport();
+    // His career is short, so at 1180 px the section after it has passed the reading line too: without the jump the
+    // index would mark that one.
+    await expect(index.locator("[aria-current='true']")).toHaveText("Werdegang");
+    await expect(page).toHaveURL(/#section-path$/);
   });
 
   test("phones: the letter and the Lebenslauf as a PDF on the first screen, side by side at 390 px and stacked at full width at 360 px", async ({ browser }) => {

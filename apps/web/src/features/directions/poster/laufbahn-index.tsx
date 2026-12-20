@@ -35,7 +35,8 @@ const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home
  * "Anschreiben lesen"), the back button or an address with a section's hash, that section is the
  * current one until the visitor scrolls on their own (wheel, touch, a scroll key, the scroll bar). On
  * a tall screen a short section lands at the top with the next one already past the reading line;
- * the bar and the sheet still name the one the visitor chose.
+ * the bar and the sheet still name the one the visitor chose. A jump made while the page was still
+ * loading counts too, though the router's first history write took its hash (`landed` below).
  */
 export function useCurrentSection(entries: readonly IndexEntry[], top: "first" | "none" = "first"): number | null {
   const [current, setCurrent] = useState<number | null>(null);
@@ -84,6 +85,21 @@ export function useCurrentSection(entries: readonly IndexEntry[], top: "first" |
       if (link && !event.defaultPrevented) jumpTo(link.getAttribute("href") ?? "");
     };
     const hashed = () => jumpTo(window.location.hash);
+    // A link followed while the page was still loading (the router has made its first state from the address without a
+    // hash, and has not yet written its first history entry) leaves the page where the jump put it, with the hash gone:
+    // Next's first history write replaces the jump's entry with that address. The section whose top stands at the
+    // document's scroll padding plus its own scroll margin (within a pixel) is the one jumped to: it is marked, and its
+    // hash goes back into the address (a plain replaceState, which the router takes over as its own).
+    const landed = () => {
+      if (window.scrollY <= 0) return;
+      const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      const index = sections.findIndex((section) => Math.abs(section.getBoundingClientRect().top - padding - (parseFloat(getComputedStyle(section).scrollMarginTop) || 0)) <= 1);
+      const section = sections[index];
+      if (!section) return;
+      jumped = index;
+      setCurrent(index);
+      window.history.replaceState(null, "", `#${encodeURIComponent(section.id)}`);
+    };
     document.addEventListener("click", followed);
     window.addEventListener("hashchange", hashed);
     window.addEventListener("wheel", scrolled, { passive: true });
@@ -104,6 +120,7 @@ export function useCurrentSection(entries: readonly IndexEntry[], top: "first" |
     if (end) tail.observe(end);
     // An address with a section's hash (a shared link, a reload) lands there: that section first.
     if (window.location.hash) jumpTo(window.location.hash);
+    else landed();
     decide();
     return () => {
       band.disconnect();
