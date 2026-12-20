@@ -593,4 +593,50 @@ Measured on the demo build (fictional samples only, reduced motion, chrome off),
   nothing can move, and a recruiter reads the letter in one go. `lb-more`, its unfold animation,
   `opensShort`/`LONG_TEXT` and the three button texts are gone.
 
+## Update, 20 Dec 2026: server components (programme phase L)
+
+Laufbahn's page sent its whole body to the browser: `signposted-lazy.tsx` and `signposted-blocks.tsx` were client
+modules, so `/de/p/jonas-brandt` loaded 450 KB of scripts (gzip, without the polyfills modern browsers skip), among
+them zod, the `@linkyo/blocks` barrel and the design tokens, and Lighthouse scored its performance 0.70 to 0.77. The
+page is now drawn on the server, and only what needs the browser runs there:
+
+- **Server components:** `signposted.tsx` (the body), `laufbahn.tsx` (About, Skills, Text, Timeline, the sections and
+  the index's frame), `laufbahn-bar.tsx`, `laufbahn-hero.tsx`, `laufbahn-contact.tsx` and `laufbahn-documents.tsx`.
+  The renderer imports them directly; `signposted-lazy.tsx` and `signposted-blocks.tsx` are gone. They read
+  `@linkyo/blocks` through its subpaths (`/rules`), never its root.
+- **Four islands,** all in `laufbahn-index.tsx` and all behind `next/dynamic` in `signposted-bar.tsx` (a client module
+  that a server module imports directly is part of every creator page's client entry; behind `next/dynamic` it loads
+  with Laufbahn's pages only):
+  - `SectionSwitcher`: the app bar's title, which names the section being read and opens the contents as a sheet;
+  - `BarReveal`: the bar comes in once the name has passed;
+  - `AppDownloads`: in the iPhone app, a document goes to the app as a file instead of a download;
+  - `IndexList`: the tablet index's chips mark the section being read.
+  The shared `ShareButtonIsland` and `ShareActionIsland` (`share-island.tsx`) stay as on every template.
+- **The islands take their looks from the server.** Class lists and icons come as props (`classes`, `icons`), joined
+  with `cn` in `laufbahn-bar.tsx` and `laufbahn.tsx`; the islands import no `@linkyo/ui`, `@linkyo/tokens`,
+  `@linkyo/blocks`, lucide or `./styles`, so their chunk is 2.6 KB. `renderer-imports.test.ts` holds both rules (no
+  Laufbahn client module reached statically, no heavy import in the islands), and the client-closure guard's KNOWN
+  list (`client-imports.test.ts`) is empty.
+- **Words:** the browser gets only the switcher's four (`creator.laufbahn.openSections`, `.sections`, `.close`,
+  `.documentsGroup`, in `CREATOR_ISLANDS`); every other Laufbahn word is rendered on the server.
+- **Measured for good:** `scripts/check-route-budgets.mjs` reads the scripts `/de/p/jonas-brandt`'s HTML names
+  (script tags, preloads and the flight data, polyfills left out) and fails above 200 KB or on any chunk with zod, the
+  blocks barrel or the tokens; Lighthouse's entry for the page is an error at 0.9 performance and 1.0 accessibility and
+  best practices.
+- **Unchanged:** the page looks exactly as before. A Laufbahn picture set (`e2e/laufbahn-baseline.review.spec.ts`:
+  Jonas Brandt de and en, Karim Nasser ar, Sevag's prepared page and the portfolio and application samples, at 320,
+  390, 768, 1024 and 1440 px, at the top and past the name, 120 pictures) was taken before the change and compared
+  after: every picture byte-equal. The markup golden is unchanged. `laufbahn.spec.ts` now follows this ADR where three
+  of its tests had gone stale: a jump names its section until the reader scrolls, and Sevag's About shows his own photo.
+
+**Verified** (20 Dec 2026, demo build, Chromium): `/de/p/jonas-brandt` names 14 scripts, 172.7 KB gzip (450.4 KB
+before, 27 scripts), none with zod, the blocks barrel or the tokens (4 before); `/[locale]/p/[slug]`'s own page code
+33.8 KB (34.1 before), the other budgets and ratchets unchanged. Lighthouse (mobile, three runs): performance 0.91,
+0.93 and 0.94, accessibility 1, best practices 1, total blocking time 93 to 131 ms, largest paint 2.9 to 3.4 s, no
+layout shift. The picture set: 120 of 120 byte-equal. `e2e/laufbahn-islands-app.spec.ts` asserts each island once
+(the bar comes and goes, the switcher names and opens the sections, the tablet index follows a jump, a document goes
+to the app as a PDF without a download) and runs Jonas Brandt de and en and Karim Nasser ar through the matrix with
+motion both ways: axe clean, no hydration warning; with `laufbahn.spec.ts` 41 of 41 on desktop and mobile;
+`laufbahn-dossier-app`, `creator-polish-app` and `icons-rtl-app` 103 passed (33 skipped by project).
+
 **Status.** Accepted.

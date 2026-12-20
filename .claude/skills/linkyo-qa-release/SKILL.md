@@ -121,7 +121,10 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 - **Route budgets and ratchets.** `node scripts/check-route-budgets.mjs` also holds first-load ratchets for
   `/[locale]/app/editor`, `/design`, `/settings`, `/media-kit` and `/[locale]/signup` (`FIRST_LOAD_RATCHETS`, the size
   on 2026-12-19 plus 2 %) and prints, per route, its first load and the dynamic chunks that first load can still fetch
-  through `import()`. Lower a ratchet when a route gets lighter; never raise one without an ADR.
+  through `import()`. Lower a ratchet when a route gets lighter; never raise one without an ADR. Since phase L it also
+  reads the scripts `/de/p/jonas-brandt`'s prerendered HTML names (script tags, preloads, flight data; the `noModule`
+  polyfills left out) and fails above 200 KB gzip or on a chunk carrying zod, the `@linkyo/blocks` barrel or the
+  tokens (`laufbahnPageScripts`, 172.7 KB on 2026-12-20).
   `e2e/home-speed-app.spec.ts` ratchets the JavaScript `/de` fetches in its first 5 s (prefetches included) and runs
   the interaction probe of `e2e/perf.ts` (an INP proxy from Event Timing), which later phases reuse.
 - **The screen matrix.** `e2e/matrix.ts` is the one helper for SA-2 to SA-4: widths 320 to 1920, de/en/ar, light and
@@ -133,8 +136,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   the test). It also covers the Aura and Signal example pages and `/app`, `/app/editor`, `/app/settings` (de, ar), and
   with reduced motion asserts that no time-based animation runs once a page has loaded (`runningAnimations()`).
 - **KNOWN lists** name today's failures and the phase that empties them: the logo line in `header-alignment.spec.ts`
-  (D3) and the client-closure import guard `features/directions/poster/client-imports.test.ts` (L). D1 emptied the
-  motion pass of `a11y.spec.ts` and the 320 px reflow test in `dashboard-polish.spec.ts`. A KNOWN entry that starts
+  (D3). D1 emptied the motion pass of `a11y.spec.ts` and the 320 px reflow test in `dashboard-polish.spec.ts`; L
+  emptied the client-closure import guard `features/directions/poster/client-imports.test.ts` (Laufbahn is server
+  components, its four islands behind `signposted-bar.tsx`). A KNOWN entry that starts
   passing fails its test (axe's motion pass excepted: a KNOWN page there would fail in some runs only, so it records
   what axe finds as an annotation), so the lists only shrink.
 - **Readable at rest (phase D1).** `src/app/motion-at-rest.test.ts` reads `globals.css` and the creator renderers: no
@@ -170,9 +174,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   overwrites `.next-production`; clean up with `rm -rf apps/web/.next-production`.
 - **Lighthouse.** `lighthouserc.json` (mobile) also measures `/de/p/taylor-swift` (a concept page: errors on
   accessibility and best practices at 1.0 and on performance at 0.75, its value on 2026-12-19: 0.76, 0.91 and 0.85 in
-  three local runs; raise it as the page gets faster) and `/de/p/jonas-brandt` (Laufbahn, a warning until phase L:
-  0.70–0.77 performance, 1.0 accessibility); `lighthouserc.desktop.json` measures `/de` with the desktop preset (a
-  warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
+  three local runs; raise it as the page gets faster) and `/de/p/jonas-brandt` (Laufbahn, an error since phase L at
+  0.9 performance and 1.0 accessibility and best practices, 0.91–0.94 on 2026-12-20; a warning at 0.70–0.77
+  before); `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
   --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
 - **Lanes.** The rules for parallel lanes (integration branch, `flock` for the local stack, ports) are in
   `docs/LANES.md`.
@@ -214,6 +218,11 @@ PORT=$PORT BASELINE_SET=s2 V8_BASELINE_DIR="$SCRATCH/s2-copy" PW_CHROMIUM_PATH=/
 - The `s2` and `s3` sets hold IntersectionObserver callbacks once a page is at rest at the top: a full-page
   capture itself made Laufbahn's app bar appear in one of two captures. The `v8` set is captured as it
   was written.
+- **Laufbahn's own set (phase L):** `e2e/laufbahn-baseline.review.spec.ts`, 120 captures: the Jonas Brandt pages (de,
+  en), Karim Nasser (ar), Sevag's prepared page and the Laufbahn portfolio and application samples, at 320, 390, 768,
+  1024 and 1440 px, full page at the top and the window past the name (the app bar's two states), each taken on two
+  loads that must be byte-equal. Same `V8_BASELINE` and `V8_BASELINE_DIR` switches, `review` project; write it into a
+  new folder with a README and `SHA256SUMS` before a change to Laufbahn, compare after.
 
 ## Lighthouse (mobile)
 

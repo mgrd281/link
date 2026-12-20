@@ -100,6 +100,28 @@ and motion as layout options).
   with the bars. On `work` and `full` pages the page's end after the footer holds the QR band, so a route-level sibling
   after the renderer goes after it.
 
+## Laufbahn: server components and four islands (programme phase L, ADR 0069)
+
+- Laufbahn's page is drawn by server components the renderer imports directly: `signposted.tsx` (the body),
+  `laufbahn.tsx` (About, Skills, Text, Timeline, the section frame and the index's frame), `laufbahn-bar.tsx`,
+  `laufbahn-hero.tsx`, `laufbahn-contact.tsx`, `laufbahn-documents.tsx`. None of them is `"use client"`, none has an
+  event handler, and they take values from `@linkyo/blocks` subpaths (`/rules`, `/project`), never from the root.
+- Only four islands run in the browser, all in `laufbahn-index.tsx` and all behind `signposted-bar.tsx`'s
+  `next/dynamic` (a client module a server module imports directly is in the client entry of every creator page):
+  `SectionSwitcher` (the app bar's title and the contents sheet), `BarReveal` (the bar comes in past the name),
+  `AppDownloads` (PDFs to the iPhone app) and `IndexList` (the tablet chips' current section). They take their class
+  lists and icons from the server (`classes`, `icons`, joined with `cn` in `laufbahn-bar.tsx` and `laufbahn.tsx`) and
+  import no `@linkyo/ui`, `@linkyo/tokens`, `@linkyo/blocks`, lucide or `./styles`; `renderer-imports.test.ts` fails
+  otherwise. A new piece that needs a browser API joins them there, with its own e2e assertion in
+  `e2e/laufbahn-islands-app.spec.ts`; everything else stays a server component.
+- Laufbahn's words stay on the server: the creator message group sends only the switcher's four
+  (`creator.laufbahn.openSections`, `.sections`, `.close`, `.documentsGroup`); an island that reads another adds it
+  to `CREATOR_ISLANDS` in `i18n/client-messages.ts`.
+- Measured by `node scripts/check-route-budgets.mjs` after a build: `/de/p/jonas-brandt` at most 200 KB of scripts
+  (172.7 KB on 2026-12-20) and no chunk with zod, the `@linkyo/blocks` barrel or the tokens. A change to Laufbahn's
+  look is checked against the Laufbahn picture set (`e2e/laufbahn-baseline.review.spec.ts`: twelve pages, five
+  widths, at the top and past the name) as well as the portfolio baseline.
+
 ## Cards and rows to swipe (ADR 0094)
 
 - A highlighted card at a product's address on the page sells it (`cardSales` in `poster/sections.ts`): square, on six
