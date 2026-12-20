@@ -123,9 +123,9 @@ test.describe("Laufbahn", () => {
     const bar = await page.locator(".poster-bar").boundingBox();
     const box = await title.boundingBox();
     expect(box && bar && box.y >= bar.y + bar.height).toBe(true);
-    // The index marks the section being read: the last one whose top has passed the reading line, at
-    // 35 % of the screen. His career has two steps, so at 1180 px the section after it ("Neu für mich:
-    // das Tönen") may have passed the line as well; then that one is marked, never an earlier one.
+    // A jump names its section (ADR 0069, round 6 review 5): his career has two steps, so at 1180 px the
+    // section after it ("Neu für mich: das Tönen") has passed the reading line (35 % of the screen) as well,
+    // yet the index marks the section the visitor chose until they scroll on their own.
     const read = await page.evaluate(() => {
       const line = window.innerHeight * 0.35;
       const passed = [...document.querySelectorAll("#page-content > section.lb-section")].filter((section) => section.getBoundingClientRect().top <= line);
@@ -133,7 +133,20 @@ test.describe("Laufbahn", () => {
     });
     expect(["Werdegang", "Neu für mich: das Tönen"]).toContain(read);
     await expect(index.locator("[aria-current]")).toHaveCount(1);
-    await expect(index.locator("[aria-current='true']")).toHaveText(read);
+    await expect(index.locator("[aria-current='true']")).toHaveText("Werdegang");
+    // Scrolled by hand from there, the reading line decides again: the last section whose top has passed it.
+    await page.mouse.move(700, 600);
+    await page.mouse.wheel(0, 1);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const line = window.innerHeight * 0.35;
+          const passed = [...document.querySelectorAll("#page-content > section.lb-section")].filter((section) => section.getBoundingClientRect().top <= line);
+          const marked = document.querySelector("nav[aria-label='Abschnitte'] [aria-current='true']")?.textContent ?? null;
+          return marked === (passed.at(-1)?.querySelector(":scope > h2")?.textContent ?? "");
+        }),
+      )
+      .toBe(true);
     // His page has a cover letter and no contact block: the hero's first action leads to the letter.
     await page.goto(SEVAG);
     await expect(index.getByRole("link", { name: "Über mich" })).toHaveAttribute("aria-current", "true");
@@ -404,14 +417,15 @@ test.describe("Laufbahn", () => {
     }
     // Twelve skills in under 600 px.
     expect(list?.height).toBeLessThan(600);
-    // "Über mich" keeps a picture beside the facts until his own photo comes (the founder, round 6
-    // review 4: a drawn still for now): the portrait on two of five columns at the start, the facts on
-    // the other three, one a row under a hairline. The position and the employer stand in the head's
-    // target line only. A value may wrap between its words, never inside one, and nothing hyphenates.
+    // "Über mich" shows his own photo beside the facts (ADR 0069, round 6, the founder's review: the
+    // portrait he gave the team replaced the drawn still), named by his name: the portrait on two of five
+    // columns at the start, the facts on the other three, one a row under a hairline. The position and the
+    // employer stand in the head's target line only. A value may wrap between its words, never inside one,
+    // and nothing hyphenates.
     const about = page.getByRole("region", { name: "Über mich" });
     const portrait = about.locator("[data-about-portrait]");
     await expect(portrait).toHaveCount(1);
-    await expect(portrait.locator("img").first()).toHaveAttribute("alt", /^Illustration: /);
+    await expect(portrait.locator("img").first()).toHaveAttribute("alt", "Sevag Ghazarian");
     const facts = portrait.locator("dl");
     await expect(facts.locator("dt")).toHaveText(["Stapler", "Farbsehen"]);
     await expect(about).not.toContainText("Bewerbung als");
@@ -504,7 +518,7 @@ test.describe("Laufbahn", () => {
     await context.close();
   });
 
-  test("phones: the picture runs edge to edge under the figures, About shows another still, nothing runs off the side, and his own page has no Linkyo bar", async ({ browser }) => {
+  test("phones: the picture runs edge to edge under the figures, About shows his own photo, nothing runs off the side, and his own page has no Linkyo bar", async ({ browser }) => {
     const page = await phone(browser, { reducedMotion: "reduce" });
     await page.goto(SEVAG);
     const plate = await page.locator("[data-hero-plate]").boundingBox();
@@ -516,13 +530,13 @@ test.describe("Laufbahn", () => {
     const figures = await page.locator("[data-lb-head] dl").boundingBox();
     expect(name && plate && name.y + name.height <= plate.y).toBe(true);
     expect(figures && plate && figures.y + figures.height <= plate.y).toBe(true);
-    // "Über mich" shows a drawn still of its own beside the facts, never the plate's (the rotation swaps
-    // the two when the header plays the portrait's clip): no visit shows one picture twice.
-    const still = async (selector: string) => /ex-motion-[a-z-]+/u.exec((await page.locator(selector).first().getAttribute("src")) ?? "")?.[0] ?? "";
-    const [plateStill, portraitStill] = [await still("[data-hero-plate] img"), await still("[data-about-portrait] img")];
-    expect(plateStill).toMatch(/^ex-motion-/);
-    expect(portraitStill).toMatch(/^ex-motion-/);
-    expect(portraitStill).not.toBe(plateStill);
+    // The plate is a drawn still of the library; "Über mich" shows his own photo beside the facts (ADR 0069,
+    // round 6, the founder's review), never the plate's picture: no visit shows one picture twice.
+    const source = async (selector: string) => decodeURIComponent((await page.locator(selector).first().getAttribute("src")) ?? "");
+    const [plateSource, portraitSource] = [await source("[data-hero-plate] img"), await source("[data-about-portrait] img")];
+    expect(plateSource).toMatch(/ex-motion-[a-z-]+/u);
+    expect(portraitSource).toMatch(/sevag-portrait/u);
+    expect(portraitSource).not.toMatch(/ex-motion-/u);
     // The page never scrolls sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     // Sevag's page is shown as his own (bare): no Linkyo bar comes in.
