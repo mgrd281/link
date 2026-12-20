@@ -129,7 +129,7 @@ const rows: AvailabilityRows = {
   holidays: [],
   bookings: [{ start: "2027-03-02T09:00:00Z", end: "2027-03-02T10:00:00Z", before: 0, after: 0 }],
   counts: [],
-  options: [{ id: OPTION, serviceId: "s", minutes: 60, before: 0, after: 0, minNoticeMinutes: 0, maxDaysAhead: 365 }],
+  options: [{ id: OPTION, serviceId: "s", minutes: 60, before: 0, after: 0, minNoticeMinutes: 0, maxDaysAhead: 365, approval: "auto" }],
 };
 
 const manageRow = (over: Record<string, unknown> = {}) => ({

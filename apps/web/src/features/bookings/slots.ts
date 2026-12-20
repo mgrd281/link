@@ -6,7 +6,10 @@
  * output is UTC instants per creator-local day, grouped morning (before 12:00), afternoon (12–17) and evening (from 17).
  *
  * Every start is judged exactly as public.booking_slot_problems judges it in SQL, problem by problem and in the same
- * order (notice; hours, time_off, holiday; window; cap; taken):
+ * order (notice; hours, time_off, holiday; window; cap; taken), plus booking_create's request rule, which
+ * booking_slot_allowed applies too: an option that asks for approval makes a request that lapses at
+ * least(t + 24 h, start − 30 min), refused as `notice` when that is under 15 minutes away (so never a start sooner
+ * than 45 minutes, BOOKING_LIMITS' request numbers):
  * - the integer hours rule: the local date and the start's wall minute come from the instant in the account's zone,
  *   the end minute is the start minute plus the elapsed minutes (never the end's wall clock), and one range of that
  *   date (the date's other hours if it has any, else its weekday's) must hold both, ending by 24:00;
@@ -25,6 +28,7 @@
  */
 import { addDays, dayIn, offsetMinutes, wallClock, wallToInstant, type Day } from "@/lib/time/zoned";
 
+import { BOOKING_LIMITS } from "./limits";
 import { isoWeekday } from "./week";
 
 /** One option as booking_availability lists it: `before` and `after` are the service's buffer plus the place's travel. */
@@ -36,6 +40,8 @@ export interface EngineOption {
   after: number;
   minNoticeMinutes: number;
   maxDaysAhead: number;
+  /** The place's, else the service's, else the settings' approval: "manual" bookings are requests. */
+  approval: "auto" | "manual";
 }
 
 /** public.booking_availability's answer (jsonb), as it arrives. */
@@ -88,7 +94,16 @@ export interface LocalSpan {
 }
 
 const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
+
+/**
+ * booking_create's request rule for a start `from` at `now` (both ms): a request would lapse at
+ * least(now + 24 h, from − 30 min), and is refused when that is under 15 minutes after `now`.
+ */
+const requestTooSoon = (from: number, now: number) =>
+  Math.min(now + BOOKING_LIMITS.requestHours * HOUR_MS, from - BOOKING_LIMITS.requestMarginMinutes * MINUTE_MS) <
+  now + BOOKING_LIMITS.requestMinMinutes * MINUTE_MS;
 
 /** The local date and minutes of a start of `minutes` minutes in `zone`, as booking_time_problems computes them. */
 export function localSpan(zone: string, start: Date, minutes: number): LocalSpan {
@@ -159,7 +174,8 @@ export function slotEngine(rows: AvailabilityRows, range: { fromDay: Day; toDay:
     const from = start.getTime();
     const to = from + option.minutes * MINUTE_MS;
     const problems: SlotProblem[] = [];
-    if (from < now.getTime() + option.minNoticeMinutes * MINUTE_MS) problems.push("notice");
+    if (from < now.getTime() + option.minNoticeMinutes * MINUTE_MS || (option.approval === "manual" && requestTooSoon(from, now.getTime())))
+      problems.push("notice");
     const fits = span.endMinute <= 1440 && rangesOf(data, span.day).some((range) => range.start <= span.startMinute && span.endMinute <= range.end);
     if (!fits) problems.push("hours");
     if (data.offDays.some((off) => off.from <= span.lastDay && span.day <= off.to) || data.offSpans.some((off) => off.from < to && from < off.to))

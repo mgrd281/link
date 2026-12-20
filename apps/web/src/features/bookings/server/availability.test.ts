@@ -6,7 +6,16 @@ import type { Db } from "@/lib/supabase/server";
 import { daysOf, nearestFree, nearRange, offersOption, readAvailability, readDay, withNearest } from "./availability";
 import { refusal } from "./respond";
 
-const OPTION: EngineOption = { id: "5f0c2f39-8f5e-4d38-9a43-0e7d5b1d2c11", serviceId: "s-1", minutes: 60, before: 0, after: 0, minNoticeMinutes: 0, maxDaysAhead: 365 };
+const OPTION: EngineOption = {
+  id: "5f0c2f39-8f5e-4d38-9a43-0e7d5b1d2c11",
+  serviceId: "s-1",
+  minutes: 60,
+  before: 0,
+  after: 0,
+  minNoticeMinutes: 0,
+  maxDaysAhead: 365,
+  approval: "auto",
+};
 const everyDay = (start: number, end: number) => [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, start, end }));
 const rows = (over: Partial<AvailabilityRows> = {}): AvailabilityRows => ({
   timeZone: "Europe/Berlin",
@@ -43,6 +52,16 @@ describe("the three nearest free times (ADR 0110 §5)", () => {
     const soon = nearestFree(rows({ options: [{ ...OPTION, minNoticeMinutes: 24 * 60 }] }), OPTION.id, new Date("2027-02-26T08:00:00Z"), NOW);
     expect(soon.map((slot) => slot.start)).toEqual(["2027-02-27T08:00:00.000Z", "2027-02-27T09:00:00.000Z", "2027-02-27T10:00:00.000Z"]);
     expect(nearestFree(rows(), "0b1e7a52-63d4-4f0e-8e0b-4d9f1d3c8a77", new Date("2027-03-02T09:00:00Z"), NOW)).toEqual([]);
+  });
+
+  it("follow the request margin of an option that asks for approval: none sooner than 45 minutes (review 8)", () => {
+    // Berlin 09:00–12:00, hour slots; at 08:20 local (07:20 UTC) a request for 09:00 would lapse under 15 minutes.
+    const at = new Date("2027-02-26T07:20:00Z");
+    const manual = nearestFree(rows({ options: [{ ...OPTION, approval: "manual" }] }), OPTION.id, new Date("2027-02-26T08:00:00Z"), at);
+    expect(manual.map((slot) => slot.start)).toEqual(["2027-02-26T09:00:00.000Z", "2027-02-26T10:00:00.000Z", "2027-02-27T08:00:00.000Z"]);
+    // Confirming at once, the same time is free.
+    const auto = nearestFree(rows(), OPTION.id, new Date("2027-02-26T08:00:00Z"), at);
+    expect(auto.map((slot) => slot.start)).toEqual(["2027-02-26T08:00:00.000Z", "2027-02-26T09:00:00.000Z", "2027-02-26T10:00:00.000Z"]);
   });
 
   it("are read over four UTC dates either side, inside one availability read", () => {

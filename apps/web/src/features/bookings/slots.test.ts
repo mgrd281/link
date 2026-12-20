@@ -6,7 +6,7 @@ import zonesFixture from "./__fixtures__/zones.json";
 import { availableSlots, groupSlots, localSpan, slotEngine, type AvailabilityRows, type EngineOption } from "./slots";
 import { isoWeekday } from "./week";
 
-const OPTION: EngineOption = { id: "o-60", serviceId: "s-1", minutes: 60, before: 0, after: 0, minNoticeMinutes: 0, maxDaysAhead: 365 };
+const OPTION: EngineOption = { id: "o-60", serviceId: "s-1", minutes: 60, before: 0, after: 0, minNoticeMinutes: 0, maxDaysAhead: 365, approval: "auto" };
 const LONG_AGO = new Date("2026-12-20T00:00:00Z");
 
 /** Monday to Sunday the same ranges. */
@@ -150,6 +150,21 @@ describe("notice, window, cap, bookings with buffers and travel", () => {
     expect(engine.days(OPTION.id, now)[0]?.slots[0]?.label).toBe("11:30");
     expect(engine.problems(OPTION.id, berlin("2027-03-02 11:00"), now)).toEqual(["notice"]);
     expect(engine.problems(OPTION.id, berlin("2027-03-02 11:30"), now)).toEqual([]);
+  });
+
+  it("an option that asks for approval: no start sooner than 45 minutes, booking_create's request margin (review 8)", () => {
+    const manual = { ...OPTION, approval: "manual" as const };
+    const engine = slotEngine(rows({ slotStepMinutes: 5, options: [manual] }), { fromDay: day, toDay: day });
+    const now = berlin("2027-03-02 09:00");
+    // A request lapses at least(now + 24 h, start − 30 min) and is refused under 15 minutes: 09:44 is refused, 09:45 not.
+    expect(engine.problems(OPTION.id, berlin("2027-03-02 09:44"), now)).toEqual(["notice"]);
+    expect(engine.problems(OPTION.id, berlin("2027-03-02 09:45"), now)).toEqual([]);
+    expect(engine.days(OPTION.id, now)[0]?.slots[0]?.label).toBe("09:45");
+    // The same option confirming at once offers 09:00 already; a longer notice of its own still wins.
+    expect(slotEngine(rows({ slotStepMinutes: 5 }), { fromDay: day, toDay: day }).days(OPTION.id, now)[0]?.slots[0]?.label).toBe("09:00");
+    const longer = slotEngine(rows({ slotStepMinutes: 5, options: [{ ...manual, minNoticeMinutes: 120 }] }), { fromDay: day, toDay: day });
+    expect(longer.problems(OPTION.id, berlin("2027-03-02 10:55"), now)).toEqual(["notice"]);
+    expect(longer.days(OPTION.id, now)[0]?.slots[0]?.label).toBe("11:00");
   });
 
   it("window: nothing later than the option's days ahead", () => {

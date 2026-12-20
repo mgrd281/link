@@ -6,16 +6,20 @@ import { addDays, dayIn, offsetMinutes, startOfDayIn, wallToInstant, type Day } 
 
 import { field, literal, session } from "../../../e2e/db";
 import { HOLIDAY_REGIONS, holidaysBetween } from "./holidays";
-import { slotEngine, type AvailabilityRows, type SlotProblem } from "./slots";
+import { slotEngine, type AvailabilityRows, type EngineOption, type SlotProblem } from "./slots";
 
 /**
  * The engine against SQL (ADR 0110 §6, plan B3 slice 2): random accounts (zones with summer time, half-hour and
  * recently changed rules; hours with breaks and touching ranges; other hours on dates; time off by dates and spans;
- * German holidays opened and closed; buffers, travel, notice, window, step and cap; live and ended bookings; a moved
- * booking left out) are written to the local stack inside a transaction that is rolled back. booking_availability is
- * read once per account, the engine judges random starts (offered slots, grid times and any minute), and
- * booking_slot_allowed and booking_slot_problems judge the same starts at the same fixed clock. Every answer must agree:
- * 40 accounts × 250 starts = 10,000 cases.
+ * German holidays opened and closed; buffers, travel, notice, window, step and cap; approval by place, service or
+ * settings; live and ended bookings; a moved booking left out) are written to the local stack inside a transaction
+ * that is rolled back. booking_availability is read once per account, the engine judges random starts (offered slots,
+ * grid times and any minute), and booking_slot_allowed and booking_slot_problems judge the same starts at the same
+ * fixed clock, the latter with booking_create's request rule for options that ask for approval (as
+ * booking_slot_allowed applies it). Every answer must agree: 40 accounts × 250 starts = 10,000 cases, plus each
+ * option's edges (review finding 12): one minute before and at the clock plus its notice (and plus 45 minutes for an
+ * option that asks for approval), and at and one minute after the clock plus its days ahead × 24 hours, each judged
+ * from a read of its own around its day.
  *
  * Needs the local stack (`pnpm db:start`) and `psql`: LINKYO_LOCAL_DB=1 pnpm --filter @linkyo/web exec vitest run
  * src/features/bookings/slots-sql.test.ts. SLOT_PARITY_SEED repeats a run (each run prints its seed).
@@ -134,27 +138,30 @@ function account(r: Random, index: number): Account {
   'blocks', jsonb_build_array(jsonb_build_object('id', 'web', 'type', 'link', 'title', 'Web', 'url', 'https://example.com/p'))),
   jsonb_build_object('name', 'Parität Muster', 'address', 'Musterstraße 1, 10115 Berlin', 'email', ${literal(`${handle}@example.com`)}));`,
     `insert into public.booking_settings (profile_id, enabled, time_zone, holiday_region, min_notice_minutes, max_days_ahead, slot_step_minutes,
-    daily_cap, dpa_version, dpa_accepted_at, health_answer)
+    daily_cap, dpa_version, dpa_accepted_at, health_answer, approval)
   values (${user}, true, ${literal(zone)}, ${region ? literal(region) : "null"}, ${String(r.pick([0, 0, 30, 120, 1440, r.int(0, 2880)]))},
     ${String(r.int(1, 30))}, ${r.chance(0.5) ? "null" : String(r.pick([5, 10, 15, 20, 30, 60]))}, ${r.chance(0.6) ? "null" : String(r.int(1, 4))},
-    (select v.version from public.booking_dpa_versions v where v.published_at <= now() order by v.published_at desc, v.version desc limit 1), now(), 'no');`,
+    (select v.version from public.booking_dpa_versions v where v.published_at <= now() order by v.published_at desc, v.version desc limit 1), now(), 'no',
+    ${literal(r.pick(["auto", "manual"]))});`,
   ];
+  // Approval: the place's, else the service's, else the settings'.
+  const approval = (p: number) => (r.chance(p) ? "null" : literal(r.pick(["auto", "manual"])));
   // Places, services and options.
   const options: string[] = [];
   const places = Array.from({ length: r.int(1, 2) }, () => {
     const place = r.uuid();
     const visit = r.chance(0.4);
     lines.push(
-      `insert into public.booking_places (id, profile_id, kind, label, detail, travel_before, travel_after) values (${literal(place)}, ${user}, ${visit ? "'visit'" : "'studio'"}, 'Ort', 'Hauptstraße 2', ${visit ? String(r.int(0, 12) * 5) : "0"}, ${visit ? String(r.int(0, 12) * 5) : "0"});`,
+      `insert into public.booking_places (id, profile_id, kind, label, detail, travel_before, travel_after, approval) values (${literal(place)}, ${user}, ${visit ? "'visit'" : "'studio'"}, 'Ort', 'Hauptstraße 2', ${visit ? String(r.int(0, 12) * 5) : "0"}, ${visit ? String(r.int(0, 12) * 5) : "0"}, ${approval(0.7)});`,
     );
     return place;
   });
   for (let service = 0; service < r.int(1, 2); service++) {
     const serviceId = r.uuid();
     lines.push(
-      `insert into public.booking_services (id, profile_id, title, buffer_before, buffer_after, min_notice_minutes, max_days_ahead, position)
+      `insert into public.booking_services (id, profile_id, title, buffer_before, buffer_after, min_notice_minutes, max_days_ahead, position, approval)
   values (${literal(serviceId)}, ${user}, 'Leistung', ${String(r.int(0, 12) * 5)}, ${String(r.int(0, 12) * 5)}, ${r.chance(0.6) ? "null" : String(r.int(0, 1440))},
-    ${r.chance(0.6) ? "null" : String(r.int(1, 20))}, ${String(service)});`,
+    ${r.chance(0.6) ? "null" : String(r.int(1, 20))}, ${String(service)}, ${approval(0.6)});`,
     );
     const used = new Set<string>();
     for (let option = 0; option < r.int(1, 3); option++) {
@@ -224,6 +231,34 @@ interface Case {
   option: string;
   start: Date;
   except: string | null;
+  /** Which edge of the option the start sits on, for a random start null. */
+  edge: string | null;
+}
+
+const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+
+/**
+ * Each option's edges at the account's clock: notice and window (absolute minutes and 24-hour days, as SQL counts
+ * them), and the request margin of an option that asks for approval (booking_create refuses a request that would lapse
+ * under 15 minutes from now, so a start under 45 minutes away).
+ */
+function edgesOf(option: EngineOption, now: Date): { edge: string; start: Date }[] {
+  const at = (ms: number) => new Date(now.getTime() + ms);
+  const notice = option.minNoticeMinutes * MINUTE_MS;
+  const window = option.maxDaysAhead * DAY_MS;
+  return [
+    { edge: "notice − 1 min", start: at(notice - MINUTE_MS) },
+    { edge: "notice", start: at(notice) },
+    { edge: "window", start: at(window) },
+    { edge: "window + 1 min", start: at(window + MINUTE_MS) },
+    ...(option.approval === "manual"
+      ? [
+          { edge: "request − 1 min", start: at(44 * MINUTE_MS) },
+          { edge: "request", start: at(45 * MINUTE_MS) },
+        ]
+      : []),
+  ];
 }
 
 /** The clock every booking function judges by, fixed per call (booking_clock reads `test.clock` in this transaction). */
@@ -233,15 +268,29 @@ language sql volatile set search_path = '' as $$
 $$;
 create function pg_temp.parity(at timestamptz, handle text, slot_option uuid, slot_start timestamptz, except_booking uuid, account uuid)
 returns text language plpgsql as $$
+declare
+  problems text[];
 begin
   perform set_config('test.clock', at::text, true);
-  return public.booking_slot_allowed(handle, slot_option, slot_start, except_booking)::text || '|'
-    || array_to_string(public.booking_slot_problems(account, slot_option, slot_start, at, except_booking), ',');
+  problems := public.booking_slot_problems(account, slot_option, slot_start, at, except_booking);
+  -- booking_create's request rule for an option that asks for approval: 'notice' when the request would lapse under
+  -- 15 minutes from now (booking_slot_allowed applies the same rule).
+  if not 'notice' = any(problems) and exists (select 1 from public.booking_service_options so
+      join public.booking_services v on v.id = so.service_id
+      join public.booking_places p on p.id = so.place_id
+      join public.booking_settings s on s.profile_id = so.profile_id
+      where so.id = slot_option and so.profile_id = account and coalesce(p.approval, v.approval, s.approval) = 'manual')
+    and least(at + make_interval(hours => public.booking_limit('request_hours')),
+      slot_start - make_interval(mins => public.booking_limit('request_margin_minutes')))
+      < at + make_interval(mins => public.booking_limit('request_min_minutes')) then
+    problems := array['notice'] || problems;
+  end if;
+  return public.booking_slot_allowed(handle, slot_option, slot_start, except_booking)::text || '|' || array_to_string(problems, ',');
 end;
 $$;`;
 
 describe.skipIf(!ENABLED)("the slot engine and SQL agree (property test, local stack)", () => {
-  it(`10,000 random starts: the same answer from slots.ts, booking_slot_allowed and booking_slot_problems (seed ${String(SEED)})`, { timeout: 600_000 }, async () => {
+  it(`10,000 random starts and every option's edges: the same answer from slots.ts, booking_slot_allowed and booking_slot_problems (seed ${String(SEED)})`, { timeout: 600_000 }, async () => {
     const r = random(SEED);
     const accounts = Array.from({ length: ACCOUNTS }, (_, index) => account(r, index));
     const exceptOf = new Map(accounts.map((entry) => [entry.id, entry.liveBookings.length > 0 && r.chance(0.3) ? r.pick(entry.liveBookings) : null]));
@@ -296,11 +345,47 @@ rollback;`);
         }
         const problems = engine.problems(option, start, entry.now);
         if (problems.length === 0) offered++;
-        cases.push({ account: entry, option, start, except });
+        cases.push({ account: entry, option, start, except, edge: null });
         expected.push(problems);
       }
     }
     expect(cases).toHaveLength(ACCOUNTS * CASES_PER_ACCOUNT);
+
+    // 2b. Every option's edges, each judged from a read of the three local dates around it (the edges of the window lie
+    // beyond the random range), in another transaction over the same writes.
+    const edges: { entry: Account; option: EngineOption; edge: string; start: Date; day: Day }[] = [];
+    for (const entry of accounts) {
+      const rows = JSON.parse(field(read, `avail-${String(entry.index)}`)) as AvailabilityRows;
+      for (const option of rows.options)
+        for (const { edge, start } of edgesOf(option, entry.now)) edges.push({ entry, option, edge, start, day: dayIn(entry.zone, start) });
+    }
+    const readKey = (entry: Account, day: Day) => `edge-${String(entry.index)}-${day}`;
+    const edgeReads = new Map(edges.map((edge) => [readKey(edge.entry, edge.day), edge]));
+    const edgeRead = await session(`begin;
+${seed}
+${[...edgeReads.entries()]
+  .map(([key, { entry, day }]) => {
+    const except = exceptOf.get(entry.id);
+    return `select ${literal(key)}, public.booking_availability(${literal(entry.handle)}, ${literal(addDays(day, -1))}, ${literal(addDays(day, 1))}, ${except ? literal(except) : "null"});`;
+  })
+  .join("\n")}
+rollback;`);
+    expect(edgeRead.code, edgeRead.messages).toBe(0);
+    const edgeEngines = new Map(
+      [...edgeReads.entries()].map(([key, { day }]) => [key, slotEngine(JSON.parse(field(edgeRead, key)) as AvailabilityRows, { fromDay: addDays(day, -1), toDay: addDays(day, 1) })]),
+    );
+    const edgeKinds = new Map<string, number>();
+    for (const { entry, option, edge, start, day } of edges) {
+      const engine = edgeEngines.get(readKey(entry, day));
+      if (!engine) throw new Error(`no read for ${readKey(entry, day)}`);
+      cases.push({ account: entry, option: option.id, start, except: exceptOf.get(entry.id) ?? null, edge });
+      expected.push(engine.problems(option.id, start, entry.now));
+      edgeKinds.set(edge, (edgeKinds.get(edge) ?? 0) + 1);
+    }
+    // Every option has its four edges, and some options ask for approval.
+    expect(edgeKinds.get("notice"), "notice edges").toBeGreaterThanOrEqual(ACCOUNTS);
+    expect(edgeKinds.get("window + 1 min"), "window edges").toBe(edgeKinds.get("notice"));
+    expect(edgeKinds.get("request") ?? 0, "request edges").toBeGreaterThan(0);
 
     // 3. SQL judges the same starts at the same clock, after the same writes, rolled back again.
     const judged = await session(`begin;
@@ -326,13 +411,22 @@ rollback;`);
       // booking_slot_problems answers 'option' alone for an unknown option, as the engine does.
       if (sql.join(",") !== engine.join(",") || (allowed === "true") !== (engine.length === 0))
         differences.push(
-          `account ${String(entry.account.index)} (${entry.account.zone}, clock ${entry.account.now.toISOString()}) option ${entry.option} at ${entry.start.toISOString()}: engine [${engine.join(",")}], SQL ${allowed} [${sql.join(",")}]`,
+          `account ${String(entry.account.index)} (${entry.account.zone}, clock ${entry.account.now.toISOString()}) option ${entry.option} at ${entry.start.toISOString()}${entry.edge ? ` (${entry.edge})` : ""}: engine [${engine.join(",")}], SQL ${allowed} [${sql.join(",")}]`,
         );
     });
-    process.stdout.write(`slot parity, seed ${String(SEED)}: ${String(cases.length)} cases, ${String(offered)} bookable, ${String(differences.length)} differ\n`);
+    process.stdout.write(
+      `slot parity, seed ${String(SEED)}: ${String(ACCOUNTS * CASES_PER_ACCOUNT)} random cases (${String(offered)} bookable) and ${String(edges.length)} edges, ${String(differences.length)} differ\n`,
+    );
     // Both kinds of answer must be well represented, or the test proves little.
     expect(offered, "bookable starts among the cases").toBeGreaterThan(1000);
     expect(cases.length - offered, "refused starts among the cases").toBeGreaterThan(1000);
     expect(differences.slice(0, 20), `seed ${String(SEED)}: ${String(differences.length)} of ${String(cases.length)} differ`).toEqual([]);
+    // And the edges decide (both sides agree, so either may be asked): a minute before the notice edge is refused for
+    // notice, a minute after the window edge for window, the window edge itself is inside the window.
+    cases.forEach((entry, index) => {
+      if (entry.edge === "notice − 1 min" || entry.edge === "request − 1 min") expect(expected[index], `${entry.edge} of ${entry.option}`).toContain("notice");
+      if (entry.edge === "window + 1 min") expect(expected[index], `${entry.edge} of ${entry.option}`).toContain("window");
+      if (entry.edge === "window") expect(expected[index], `${entry.edge} of ${entry.option}`).not.toContain("window");
+    });
   });
 });
