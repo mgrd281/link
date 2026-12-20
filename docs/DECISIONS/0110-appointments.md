@@ -2155,6 +2155,41 @@ production, and is done only when its acceptance passes in demo mode and in real
   nothing in this repository purges that table yet. Its purge belongs with the scheduler (B5) or the maintenance jobs'
   migration (owner decision 29).
 
+**Plan B3 slice 2 (slot engine), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` (`c67daa2` to `d1a2800` and the
+documentation commit). Only the engine and its checks: no route, screen or string imports it yet, so with
+`NEXT_PUBLIC_BOOKINGS` unset nothing new is reachable.
+
+- **A second migration.** The engine must judge a start exactly as `booking_slot_problems` does, which needs each
+  option's buffers plus travel, notice and window; the public offer (`booking_offer_for`) carries none of them. So
+  `20261220110000_booking_engine.sql` replaces `booking_availability` (whole body copied, same signature, `security
+  definer`, `search_path` and grants; `database.types.ts` unchanged) and adds one key, `options` (`id`, `serviceId`,
+  `minutes`, `before` = buffer before + travel before, `after`, `minNoticeMinutes`, `maxDaysAhead`, the service's
+  values else the settings'). B2's migration is not edited. It sorts after the eight migrations of
+  `origin/claude/ecstatic-bohr-7ontfa` as well. Hosted: `docs/SUPABASE_SETUP.md` entry 21 and go-live step 10 (O.7b).
+- **Where the build differs from the text above:**
+  - the engine's API is `slotEngine(availability, {fromDay, toDay})` with `problems(optionId, start, now)` (the same
+    reasons and order as `booking_slot_problems`: notice; hours, time off, holiday; window, cap, taken; plus `option`
+    for an unknown option) and `days(optionId, now)` (`open`, `full` or `closed` per local day, the bookable slots);
+    `availableSlots` and `groupSlots` wrap it; a start outside the loaded days throws a `RangeError` in `problems` and
+    is left out by `days`;
+  - on the fall-back day the repeated hour's two instants are listed in time order, each with its offset and
+    `repeated: true`; spring-forward wall times that do not exist are never offered;
+  - busy spans from calendars are not judged until slice 7: `booking_availability` sends `busy: []` and
+    `booking_slot_problems` has no busy check yet, so neither side models them;
+  - `zone-names.ts` names 107 zones (the text says about 80), each with de, en and ar city names and a country, and the
+    search keywords (other languages' names, the country in three languages, the long zone name, the id);
+  - `zones.ts` maps 18 legacy ids to their current names, not only the four (Kiev, Calcutta, Godthab, Enderbury): Node's
+    ICU keeps the old ids as canonical (`Intl` answers `Europe/Kiev` for `Europe/Kyiv`), so every alias ICU resolves to
+    for an offered zone is in the table; `zones.test.ts` checks that each legacy id canonicalises to its primary name on
+    this platform, and the parity script compares every primary name with Postgres;
+  - `__fixtures__/holidays.json` (2026 to 2035, all 16 states) is written by `holidays.test.ts` with
+    `UPDATE_BOOKING_FIXTURES=1` and otherwise compared; the scripts live in `apps/web/scripts/`;
+  - `scripts/bookings-fixtures.mjs` writes its pgTAP rows into a marked block of `supabase/tests/bookings.test.sql`
+    (`-- <bookings-fixtures>` … `-- </bookings-fixtures>`), not a file of its own; `--check` and
+    `bookings-fixtures.test.ts` fail when the block and the fixtures drift apart;
+  - the property test is `src/features/bookings/slots-sql.test.ts`, run only with `LINKYO_LOCAL_DB=1` (CI's database
+    job, beside the parity script); `SLOT_PARITY_SEED` repeats a run.
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -2255,3 +2290,33 @@ query). O.7a's hosted counts and O.7b are owner steps and pending; nothing here 
   phone within 5 s; it failed the same way in phase G/D1's full run) passed 3 of 3 alone with `--repeat-each 3`;
   `home-speed-app.spec.ts`'s tap probe on `/de` (worst interaction 312 ms against 200) passed 3 of 3 alone.
   `portfolio-page-app` (the sample project at `/terminbuchung`) is among the passes, 188 of 188 also when run alone.
+
+**Plan B3 slice 2 (slot engine), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` (from `ff3d8d9`). Item 1 of the
+plan's B3 is built (ADR §6, §7, §12; on `lib/time/zoned.ts`); the routes (slice 3) and the rest of B3 are later steps.
+The new migration on the hosted project is O.7b (pending); nothing here touched the hosted project.
+
+- **Database** (local stack, Postgres 17.11): `pnpm db:reset` exit 0 with `20261220110000_booking_engine.sql`;
+  `pnpm db:test` 16 files, 2001 tests, PASS (B2 had 1910): the generated block holds 87 rows (31 slot cases, 32
+  offsets, the 4 named aliases both ways, the 16 states' holidays 2026 to 2035) and 4 hand-written checks of `options`
+  (buffers 10 and 20 with travel, notice 45, window 60, an inactive service absent). `pnpm db:lint`: no schema errors;
+  `pnpm db:types` leaves `database.types.ts` unchanged. `node apps/web/scripts/bookings-fixtures.mjs --check` passes.
+- **Engine against SQL** (`slots-sql.test.ts`, 40 accounts × 250 random starts = 10,000 per run, in 18 zones among
+  them Berlin, Cairo, São Paulo, Nuuk, Kathmandu, Tehran and Lord Howe, ranges often around an offset change in 2027 or
+  2028; random hours, overrides, time off, holiday regions, options with buffers and travel, live bookings and caps;
+  starts drawn from the engine's own slots, from wall times on a 5-minute step (either instant of a repeated hour) and
+  from any minute; each start's `problems` compared with `booking_slot_problems` and `booking_slot_allowed` at the same
+  fixed clock, in a transaction rolled back): 0 differ with a random seed (37.7 s) and with seeds 1, 777
+  and 20261220 (3,589 of the 10,000 bookable). The check can fail: with the taken rule's buffer broken in `slots.ts`
+  (seed 12345) 44 of 10,000 differed; the file was restored and `git diff` was empty.
+- **Zone parity** (`check-zone-parity.mjs`, read-only `psql` against the local stack, 400 days from today): 119 zones
+  (the 107 offered, their aliases and the zones in use; 0 in use locally), 102 offset changes, "Every zone agrees"
+  (Node 22 with tzdata 2026e against `booking_zone_offsets`), about 10 s.
+- **Units** (`src/features/bookings`): 181 passed and 1 skipped (the property test without `LINKYO_LOCAL_DB`) in 13
+  files: slots (the integer hours rule, the gap and the repeated hour, the taken rule both ways, cap, window, notice,
+  overrides, partial holidays), zones and aliases, zone names (every zone in three languages, Arabic search folding),
+  formatters (Gregorian, Latin digits, `h23`/`h12`, `narrow` in ar, offsets with U+2212), week start and weekends,
+  holidays (Easter for nine years from 2000 to 2285, the rule years of each state, partial holidays flagged), the fixture block and the parity helpers.
+- **Gates on the last code commit:** `pnpm lint` 7 of 7 with the token guard clean; `pnpm typecheck` 6 of 6;
+  `pnpm test` exit 0: web 4362 passed and 6 skipped (353 files and 1 skipped), config 4, tokens 7, blocks 18 and ui 9
+  files passed (from turbo's cache). Not run in this slice: a production build and Playwright, since no route or screen
+  imports the engine yet (slice 3 brings both).
