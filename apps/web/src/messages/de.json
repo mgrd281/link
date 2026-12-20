@@ -321,6 +321,149 @@
         "invite": "Teammitglied einladen"
       },
       "ran": "Ausgeführt: {command}"
+    },
+    "kitV3": {
+      "title": "Bausteine v3",
+      "description": "Felder mit einer gemeinsamen Hülle, Reiter auf der Spur der Umschalter, das Blatt, Karten, Auswahlkarten, Hinweise, leere Zustände und der Creator-Ton. Mit Beispieldaten.",
+      "fields": {
+        "title": "Felder",
+        "note": "Bezeichnung, Hinweis, Fehler und Ansage teilen sich eine Hülle. Der Fehler steht mit Symbol und Worten da, nicht nur in Farbe.",
+        "name": "Name",
+        "nameHint": "So steht es auf deiner Seite.",
+        "namePlaceholder": "Mila Aurel",
+        "size": "Größe",
+        "choose": "Wähl eine Größe",
+        "sizeError": "Wähl eine Größe.",
+        "sizes": {
+          "s": "S",
+          "m": "M",
+          "l": "L"
+        },
+        "message": "Nachricht",
+        "messageHint": "Kurz und freundlich reicht.",
+        "noteSample": "Hallo Mila, ich mag deine neue Platte sehr. Spielst du im Herbst auch in Leipzig?",
+        "limit": "Höchstlänge erreicht."
+      },
+      "tabs": {
+        "title": "Reiter",
+        "note": "Dieselbe Spur wie die Umschalter. Pfeiltasten wechseln den Reiter, auf Arabisch gespiegelt; das Feld blendet einmal ein.",
+        "label": "Bereiche der Seite",
+        "tab": {
+          "about": "Über mich",
+          "links": "Links",
+          "contact": "Kontakt"
+        },
+        "panel": {
+          "about": "Ein paar Sätze über dich und das, was du machst.",
+          "links": "Deine Links, in der Reihenfolge, in der Gäste sie sehen.",
+          "contact": "Wie Gäste dich erreichen: Mail, Telefon oder ein Formular."
+        }
+      },
+      "sheet": {
+        "title": "Blatt",
+        "note": "Kommt von unten, schließt per Ziehen, mit Escape oder über das Kreuz. Der Fokus kehrt zum Knopf zurück.",
+        "open": "Profil bearbeiten",
+        "sheetTitle": "Profil bearbeiten",
+        "sheetDescription": "Ein Beispiel mit einem Feld.",
+        "field": "Name",
+        "close": "Schließen",
+        "save": "Speichern",
+        "cancel": "Abbrechen",
+        "saved": "Gespeichert"
+      },
+      "cards": {
+        "title": "Karten",
+        "note": "Drei Größen, zwei Töne. Eine Karte, die zu etwas führt, bekommt beim Zeigen einen kräftigeren Rand.",
+        "size": {
+          "sm": "Klein",
+          "md": "Mittel",
+          "lg": "Groß"
+        },
+        "sizeBody": "Haarlinie, Fläche und Innenabstand aus den Tokens.",
+        "muted": "Gedämpft",
+        "mutedBody": "Eine Stufe in der Fläche statt eines Rands.",
+        "link": "Karte als Link",
+        "linkBody": "Ganz anklickbar, mit Fokusring."
+      },
+      "radio": {
+        "title": "Auswahlkarten",
+        "note": "Eine Wahl aus wenigen, die ganze Karte ist das Ziel. Nicht verfügbar steht in Worten da.",
+        "legend": "Größe des Shirts",
+        "soldOut": "Ausverkauft",
+        "option": {
+          "s": {
+            "label": "S",
+            "hint": "Brustweite 48 cm"
+          },
+          "m": {
+            "label": "M",
+            "hint": "Brustweite 52 cm"
+          },
+          "l": {
+            "label": "L",
+            "hint": "Brustweite 56 cm"
+          }
+        }
+      },
+      "banner": {
+        "title": "Hinweise",
+        "note": "Vier Lagen, jede mit eigenem Symbol und einer Stufe in der Fläche. Wichtiges wird angesagt.",
+        "info": {
+          "title": "Neue Vorlagen",
+          "body": "Drei neue Looks warten in der Galerie."
+        },
+        "success": {
+          "title": "Gespeichert",
+          "body": "Deine Änderungen sind live."
+        },
+        "warning": {
+          "title": "Speicher fast voll",
+          "body": "Noch 40 MB frei. Lösch alte Bilder, um Platz zu schaffen.",
+          "action": "Aufräumen"
+        },
+        "danger": {
+          "title": "Nicht gesendet",
+          "body": "Die Verbindung ist weg. Versuch es gleich noch einmal."
+        }
+      },
+      "empty": {
+        "title": "Leerer Zustand",
+        "note": "Sagt, was hier hinkommt, und bietet den ersten Schritt an.",
+        "heading": "Noch keine Links",
+        "body": "Füg deinen ersten Link hinzu, dann erscheint er hier.",
+        "action": "Link hinzufügen"
+      },
+      "surfaces": {
+        "title": "Flächen beim Zeigen",
+        "note": "Zweitrangige Knöpfe füllen sich beim Zeigen. Schwebende Flächen wie Menü und Tooltip haben einen kräftigen Rand statt eines Schattens.",
+        "copy": "Kopieren",
+        "share": "Teilen",
+        "more": "Mehr",
+        "menu": {
+          "edit": "Bearbeiten",
+          "copy": "Kopieren",
+          "delete": "Löschen"
+        }
+      },
+      "creator": {
+        "title": "Creator-Ton",
+        "note": "Dieselben Bausteine auf einer Creator-Seite, in den Farben ihres Looks. Gewählt heißt Akzentfläche mit 2-px-Rand und Haken.",
+        "subscribe": "Abonnieren",
+        "later": "Später",
+        "question": "Frage stellen",
+        "name": "Dein Name",
+        "nameHint": "Nur für die Antwort.",
+        "message": "Deine Frage",
+        "limit": "Höchstlänge erreicht.",
+        "bannerTitle": "Fast ausverkauft",
+        "bannerBody": "Von Größe M sind noch drei Shirts da.",
+        "emptyTitle": "Noch keine Beiträge",
+        "emptyBody": "Neue Beiträge erscheinen hier.",
+        "theme": {
+          "light": "Daylight, hell",
+          "edge": "Laufbahn, dunkel (Rand in Textfarbe)"
+        }
+      }
     }
   },
   "sampleContent": {

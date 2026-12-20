@@ -321,6 +321,149 @@
         "invite": "Invite a team member"
       },
       "ran": "Done: {command}"
+    },
+    "kitV3": {
+      "title": "Kit v3",
+      "description": "Fields on one shared shell, tabs on the segmented track, the sheet, cards, radio cards, banners, empty states and the creator tone. With sample data.",
+      "fields": {
+        "title": "Fields",
+        "note": "Label, hint, error and announcement share one shell. An error shows an icon and words, not colour alone.",
+        "name": "Name",
+        "nameHint": "As it appears on your page.",
+        "namePlaceholder": "Mila Aurel",
+        "size": "Size",
+        "choose": "Choose a size",
+        "sizeError": "Choose a size.",
+        "sizes": {
+          "s": "S",
+          "m": "M",
+          "l": "L"
+        },
+        "message": "Message",
+        "messageHint": "Short and friendly is enough.",
+        "noteSample": "Hi Mila, I really like your new record. Are you playing Leipzig this autumn too?",
+        "limit": "Maximum length reached."
+      },
+      "tabs": {
+        "title": "Tabs",
+        "note": "The same track as the segmented control. Arrow keys move between tabs, mirrored in Arabic; the panel fades in once.",
+        "label": "Page sections",
+        "tab": {
+          "about": "About",
+          "links": "Links",
+          "contact": "Contact"
+        },
+        "panel": {
+          "about": "A few sentences about you and what you do.",
+          "links": "Your links, in the order visitors see them.",
+          "contact": "How visitors reach you: e-mail, phone or a form."
+        }
+      },
+      "sheet": {
+        "title": "Sheet",
+        "note": "Comes up from the bottom and closes by pulling down, with Escape or the cross. Focus returns to the button.",
+        "open": "Edit profile",
+        "sheetTitle": "Edit profile",
+        "sheetDescription": "An example with one field.",
+        "field": "Name",
+        "close": "Close",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saved": "Saved"
+      },
+      "cards": {
+        "title": "Cards",
+        "note": "Three sizes, two tones. A card that leads somewhere gets a stronger border on hover.",
+        "size": {
+          "sm": "Small",
+          "md": "Medium",
+          "lg": "Large"
+        },
+        "sizeBody": "Hairline, surface and padding from the tokens.",
+        "muted": "Muted",
+        "mutedBody": "A step in the fill instead of a border.",
+        "link": "Card as a link",
+        "linkBody": "Clickable as a whole, with a focus ring."
+      },
+      "radio": {
+        "title": "Radio cards",
+        "note": "One choice out of a few; the whole card is the target. Unavailable is said in words.",
+        "legend": "Shirt size",
+        "soldOut": "Sold out",
+        "option": {
+          "s": {
+            "label": "S",
+            "hint": "Chest 48 cm"
+          },
+          "m": {
+            "label": "M",
+            "hint": "Chest 52 cm"
+          },
+          "l": {
+            "label": "L",
+            "hint": "Chest 56 cm"
+          }
+        }
+      },
+      "banner": {
+        "title": "Banners",
+        "note": "Four states, each with its own icon and a step in the fill. Important ones are announced.",
+        "info": {
+          "title": "New templates",
+          "body": "Three new looks are waiting in the gallery."
+        },
+        "success": {
+          "title": "Saved",
+          "body": "Your changes are live."
+        },
+        "warning": {
+          "title": "Storage almost full",
+          "body": "40 MB left. Delete old pictures to make room.",
+          "action": "Clean up"
+        },
+        "danger": {
+          "title": "Not sent",
+          "body": "The connection dropped. Try again in a moment."
+        }
+      },
+      "empty": {
+        "title": "Empty state",
+        "note": "Says what goes here and offers the first step.",
+        "heading": "No links yet",
+        "body": "Add your first link and it shows up here.",
+        "action": "Add link"
+      },
+      "surfaces": {
+        "title": "Surfaces on hover",
+        "note": "Secondary buttons fill on hover. Floating surfaces such as the menu and tooltip have a strong border instead of a shadow.",
+        "copy": "Copy",
+        "share": "Share",
+        "more": "More",
+        "menu": {
+          "edit": "Edit",
+          "copy": "Copy",
+          "delete": "Delete"
+        }
+      },
+      "creator": {
+        "title": "Creator tone",
+        "note": "The same pieces on a creator page, in the colours of its look. Chosen means an accent fill with a 2 px border and a check.",
+        "subscribe": "Subscribe",
+        "later": "Later",
+        "question": "Ask a question",
+        "name": "Your name",
+        "nameHint": "Only used for the reply.",
+        "message": "Your question",
+        "limit": "Maximum length reached.",
+        "bannerTitle": "Almost sold out",
+        "bannerBody": "Three shirts left in size M.",
+        "emptyTitle": "No posts yet",
+        "emptyBody": "New posts appear here.",
+        "theme": {
+          "light": "Daylight, light",
+          "edge": "Laufbahn, dark (border in text colour)"
+        }
+      }
     }
   },
   "sampleContent": {

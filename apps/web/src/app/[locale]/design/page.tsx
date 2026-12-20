@@ -10,6 +10,7 @@ import { ButtonSection, ControlsSection, StatesSection } from "@/features/design
 import { UI_COMPONENT_MODULES } from "@/features/design-system/stats";
 import { CreatorThemesSection } from "@/features/design-system/creator-playground";
 import { BrandSection, ColorSection, LayoutSection, TypeSection } from "@/features/design-system/foundations";
+import { KitV3Section } from "@/features/design-system/kit-v3-section";
 import { IconSection, MotionSection } from "@/features/design-system/motion-icons";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -25,7 +26,8 @@ function countLeaves(node: unknown): number {
   return Object.values(record).reduce<number>((sum, child) => sum + countLeaves(child), 0);
 }
 
-const SECTIONS = ["brand", "color", "type", "layout", "motion", "icons", "buttons", "controls", "states", "creator"] as const;
+// "kitV3" (ADR 0127, D2.2) is numbered with the rest; its specimens load as an island of their own.
+const SECTIONS = ["brand", "color", "type", "layout", "motion", "icons", "buttons", "controls", "states", "creator", "kitV3"] as const;
 
 export default function DesignPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = use(params);
@@ -89,6 +91,7 @@ export default function DesignPage({ params }: { params: Promise<{ locale: strin
           <ControlsSection />
           <StatesSection />
           <CreatorThemesSection />
+          <KitV3Section index={String(SECTIONS.indexOf("kitV3") + 1).padStart(2, "0")} />
           <AiRunSection index={aiIndex} />
         </main>
       </div>
