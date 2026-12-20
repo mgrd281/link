@@ -185,7 +185,9 @@ function ShellScreen({ title, lead, actions, children, preview = false, wide = f
             <h1
               ref={heading}
               tabIndex={-1}
-              className="min-w-0 flex-1 text-h2 tracking-tight text-balance outline-none max-lg:line-clamp-2 lg:truncate lg:text-h3"
+              // wrap-anywhere: a long unbroken name in a greeting ("Hallo {name}") breaks into the second line
+              // instead of being cut at the edge without its ellipsis.
+              className="min-w-0 flex-1 text-h2 tracking-tight text-balance wrap-anywhere outline-none max-lg:line-clamp-2 lg:truncate lg:text-h3"
             >
               {title}
             </h1>
@@ -233,8 +235,10 @@ function PlainScreen({ title, lead, actions, children, preview = false, wide = f
               />
             ) : null}
             <div className="flex flex-wrap items-end gap-3">
+              {/* A greeting names someone, and a username may be 30 letters without a break: the words break
+                  anywhere rather than widen the page or run under the actions beside them (WCAG 1.4.10). */}
               <div className="grid min-w-0 flex-1 gap-1">
-                <h1 className="text-h2 tracking-tight">{title}</h1>
+                <h1 className="text-h2 tracking-tight wrap-anywhere">{title}</h1>
                 {lead ? <div className="text-small text-fg-secondary">{lead}</div> : null}
               </div>
               {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

@@ -138,7 +138,8 @@ export function ActivityList({ events, now }: { events: ActivityEvent[]; now: nu
             <Icon icon={iconFor(event.action)} size="sm" />
           </span>
           <span className="grid min-w-0 flex-1 gap-0.5">
-            <span className="text-small">{describe(event)}</span>
+            {/* A member's name may be a 30-letter username without a break: it wraps, never widens the page. */}
+            <span className="text-small wrap-anywhere">{describe(event)}</span>
             <time dateTime={event.at} className="text-caption text-fg-tertiary">
               {now === null ? "" : timeAgo(event.at, now, locale)}
             </time>

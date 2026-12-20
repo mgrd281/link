@@ -25,9 +25,8 @@ const PHONE = { width: 390, height: 844 };
 let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-/** Signs up and opens the team area with the team code: the account becomes the owner. */
-async function owner(page: Page, locale: "de" | "en" | "ar" = "de") {
-  const name = `team-${unique()}`;
+/** Signs up and opens the team area with the team code: the account becomes the owner (named after its username). */
+async function owner(page: Page, locale: "de" | "en" | "ar" = "de", name = `team-${unique()}`) {
   await page.goto(`/${locale}/signup?name=${name}`);
   await page.waitForLoadState("networkidle");
   await page.locator("#signup-email").fill(`${name}@example.com`);
@@ -236,6 +235,50 @@ test.describe("team console: icons, trends, Arabic", () => {
     expect(one).toBeLessThan(dash);
   });
 });
+
+/**
+ * WCAG 1.4.10 Reflow on the Overview's header: the greeting names the owner by their first name, which by default is
+ * the username, and a username may be 30 letters without a break. From 320 to 390 px, in German and Arabic, the
+ * greeting wraps inside its own box (nothing reaches past the screen, nothing runs under "Neue Seite"), and the lead
+ * under it starts below the greeting and beside or above nothing it would cover.
+ */
+for (const locale of ["de", "ar"] as const) {
+  test(`reflow: a 30-letter username in the Overview's greeting, 320 to 390 px, ${locale}`, async ({ page }) => {
+    const name = `longname${unique()}`.padEnd(30, "x").slice(0, 30);
+    await owner(page, locale, name);
+    const messages = locale === "de" ? de : ar;
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const at = `${locale} ${String(width)} px`;
+      const box = await page.evaluate((label) => {
+        const h1 = document.querySelector("main h1");
+        const header = h1?.closest("header");
+        const button = [...(header?.querySelectorAll("a") ?? [])].find((link) => link.textContent.trim() === label);
+        const lead = h1?.nextElementSibling;
+        const rect = (element: Element | null | undefined) => element?.getBoundingClientRect().toJSON() as DOMRect | undefined;
+        return {
+          h1: rect(h1),
+          lead: rect(lead),
+          button: rect(button),
+          // The words fit their own box: no line is wider than the heading.
+          spill: h1 ? h1.scrollWidth - h1.clientWidth : -1,
+          leadSpill: lead ? lead.scrollWidth - lead.clientWidth : -1,
+          width: document.documentElement.clientWidth,
+        };
+      }, messages.admin.overview.newPage);
+      expect(await overflow(page), at).toEqual([]);
+      expect([box.spill, box.leadSpill], at).toEqual([0, 0]);
+      if (!box.h1 || !box.lead || !box.button) throw new Error(`${at}: no greeting, lead or "${messages.admin.overview.newPage}"`);
+      const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+      expect(overlaps(box.h1, box.button), `${at}: the greeting runs under the button`).toBe(false);
+      expect(overlaps(box.lead, box.button), `${at}: the lead runs under the button`).toBe(false);
+      expect(box.h1.right <= box.width && box.h1.left >= 0, at).toBe(true);
+      // The whole name is said and shown: wrapped, never cut.
+      await expect(page.locator("main h1")).toContainText(name);
+    }
+  });
+}
 
 /** The console's routes for axe: 15 screens and states. */
 async function routes(page: Page, locale: "en" | "ar"): Promise<string[]> {
