@@ -780,5 +780,175 @@ select is(pg_temp.answer('hnt-ok') ->> 'answer', 'notice', 'with the answer noti
 update public.booking_settings set min_notice_minutes = 120 where profile_id = pg_temp.uid('chili');
 select pg_temp.clock('2027-03-01 08:00');
 
+-- ── Limits (EG11, EW10, ADR §10) ────────────────────────────────────────────────────────────
+-- Per IP key and account: five bookings a day, then a code. The route keys an IPv6 address by its /64
+-- (features/bookings/server/keys.ts), so five addresses of one /64 arrive here as one key.
+select set_config('test.net_a', pg_temp.hex('2001:db8:0:1::/64'), true);
+select pg_temp.keep('flood-' || h, pg_temp.book('mira-b2', pg_temp.opt('mira', 'Termin', 60),
+    pg_temp.berlin('2027-03-03 ' || lpad(h::text, 2, '0') || ':00'), 'flood' || h || '@example.org', current_setting('test.net_a')))
+  from generate_series(8, 12) h;
+select is((select array_agg(distinct a.answer ->> 'status') from pg_temp.answers a where a.name like 'flood-%'),
+  array['confirmed'], 'five bookings from one network in a day are confirmed');
+select pg_temp.keep('flood-13', pg_temp.book('mira-b2', pg_temp.opt('mira', 'Termin', 60), pg_temp.berlin('2027-03-03 13:00'),
+  'flood13@example.org', current_setting('test.net_a')));
+select is(pg_temp.answer('flood-13') ->> 'status', 'pending_code', 'the sixth from the same /64 needs a code (EW10)');
+select pg_temp.keep('net-b', pg_temp.book('mira-b2', pg_temp.opt('mira', 'Termin', 60), pg_temp.berlin('2027-03-03 14:00'),
+  'netb@example.org', pg_temp.hex('2001:db8:0:2::/64')));
+select is(pg_temp.answer('net-b') ->> 'status', 'confirmed', 'the next /64 is another key');
+-- Per IP key across accounts: 15 a day.
+insert into public.booking_limits (key, profile_id, scope, at)
+  select 'ip-global', pg_temp.uid('luis'), 'booking_ip', public.booking_clock() from generate_series(1, 15);
+select pg_temp.keep('global-ip', pg_temp.book('nova-b2', pg_temp.opt('nova', 'Termin', 60), pg_temp.berlin('2027-03-04 07:00'),
+  'globalip@example.org', 'ip-global'));
+select is(pg_temp.answer('global-ip') ->> 'status', 'pending_code', 'a network with 15 bookings elsewhere today needs a code');
+-- Per address and account: three upcoming, then a code.
+select pg_temp.keep('ema-' || h, pg_temp.book('nova-b2', pg_temp.opt('nova', 'Termin', 60),
+    pg_temp.berlin('2027-03-04 ' || lpad(h::text, 2, '0') || ':00'), 'ema@example.org', 'ip-ema-' || h))
+  from generate_series(8, 10) h;
+select pg_temp.keep('ema-11', pg_temp.book('nova-b2', pg_temp.opt('nova', 'Termin', 60), pg_temp.berlin('2027-03-04 11:00'),
+  'ema@example.org', 'ip-ema-11'));
+select is(pg_temp.answer('ema-11') ->> 'status', 'pending_code', 'a fourth upcoming booking of one address needs a code');
+-- Per account: 100 bookings a day, then a code for everyone.
+insert into public.bookings (reference, profile_id, service_title, minutes, price_mode, currency, place_kind, place_label,
+    starts_at, ends_at, status, source, idempotency_key, request_hash, created_at, cancelled_at)
+  select 'LY-1' || lpad(i::text, 5, '0'), pg_temp.uid('luis'), 'Termin', 60, 'free', 'EUR', 'studio', 'Studio',
+    pg_temp.berlin('2027-03-10 10:00'), pg_temp.berlin('2027-03-10 11:00'), 'cancelled_visitor', 'visitor', gen_random_uuid(),
+    repeat('1', 64), public.booking_clock(), public.booking_clock()
+  from generate_series(1, 100) i;
+select pg_temp.keep('busy-day', pg_temp.book('luis-b2', pg_temp.opt('luis', 'Termin', 60), pg_temp.berlin('2027-03-04 10:00'),
+  'busyday@example.org', 'ip-busy'));
+select is(pg_temp.answer('busy-day') ->> 'status', 'pending_code', 'after 100 bookings in a day an account asks every visitor for a code');
+-- Open holds: three per IP key and account, five per account; an unescalated booking is still confirmed.
+select pg_temp.keep('hold-' || h, pg_temp.book('nova-b2', pg_temp.opt('nova', 'Termin', 60),
+    pg_temp.berlin('2027-03-05 ' || lpad(h::text, 2, '0') || ':00'), 'hold' || h || '@example.org', 'ip-holds', '{"escalate": true}'))
+  from generate_series(8, 10) h;
+select is((select count(*)::int from public.bookings b where b.profile_id = pg_temp.uid('nova') and b.status = 'pending_code'),
+  5, 'Nova has five open holds');
+select is(pg_temp.error_of($$ select pg_temp.book('nova-b2', pg_temp.opt('nova', 'Termin', 60), pg_temp.berlin('2027-03-05 11:00'),
+    'hold11@example.org', 'ip-holds', '{"escalate": true}') $$),
+  'P0001 linkyo:limit ip_holds', 'a fourth open hold from one network is refused');
+select is(pg_temp.error_of($$ select pg_temp.book('nova-b2', pg_temp.opt('nova', 'Termin', 60), pg_temp.berlin('2027-03-05 12:00'),
+    'hold12@example.org', 'ip-six', '{"escalate": true}') $$),
+  'P0001 linkyo:limit account_holds', 'a sixth open hold of the account is refused (429)');
+select pg_temp.keep('calm', pg_temp.book('nova-b2', pg_temp.opt('nova', 'Termin', 60), pg_temp.berlin('2027-03-05 13:00'),
+  'calm@example.org', 'ip-calm'));
+select is(pg_temp.answer('calm') ->> 'status', 'confirmed', 'an unescalated booking is still confirmed');
+-- The global cap per address: 10 bookings a day across all accounts, then refused.
+insert into public.booking_limits (key, profile_id, scope, at)
+  select pg_temp.hex('global:capped@example.org'), pg_temp.uid('luis'), 'booking_email', public.booking_clock() from generate_series(1, 10);
+select is(pg_temp.error_of($$ select pg_temp.book('nova-b2', pg_temp.opt('nova', 'Termin', 60), pg_temp.berlin('2027-03-05 14:00'),
+    'capped@example.org', 'ip-capped') $$),
+  'P0001 linkyo:limit email', 'the eleventh booking of one address in a day is refused');
+
+-- ── The owner's entries: e-mail caps (EG9), warnings and override (ADR §5) ──────────────────
+/** The owner's "Buchung eintragen", with a fresh key. */
+create function pg_temp.owner_add(option_id uuid, starts timestamptz, email text default null, extra jsonb default '{}'::jsonb)
+returns jsonb
+language sql as $$
+  select public.booking_owner_add(jsonb_build_object('option_id', option_id, 'starts_at', starts, 'name', 'Telefon Kundin',
+    'idempotency_key', gen_random_uuid(), 'locale', 'de')
+    || case when email is null then '{}'::jsonb else jsonb_build_object('email', email,
+      'email_hmac', pg_temp.hex('account:' || email), 'global_hmac', pg_temp.hex('global:' || email)) end
+    || extra);
+$$;
+insert into public.booking_limits (key, profile_id, scope, at)
+  select pg_temp.uid('chili')::text, pg_temp.uid('chili'), 'owner_email', public.booking_clock() from generate_series(1, 19);
+set local role authenticated;
+select pg_temp.act_as('chili');
+select pg_temp.keep('own-20', pg_temp.owner_add(pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-06 10:00'), 'own20@example.org'));
+select pg_temp.keep('own-21', pg_temp.owner_add(pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-06 11:00'), 'own21@example.org'));
+reset role;
+select is(pg_temp.answer('own-20') ->> 'mailed', 'true', 'the 20th owner-added e-mail of the day goes out');
+select is((select count(*)::int from public.booking_notifications n where n.booking_id = pg_temp.id('own-20') and n.kind = 'confirmation' and n.claim is null),
+  1, 'as an unclaimed confirmation (EW2)');
+select is(pg_temp.answer('own-21') ->> 'saved', 'true', 'the 21st entry is saved');
+select is(pg_temp.answer('own-21') ->> 'mailed', 'false', 'without an e-mail (EG9)');
+select is(pg_temp.rows_of(pg_temp.id('own-21')), 0, 'no row at all, not even a reminder');
+update public.profiles set created_at = public.booking_clock() - interval '2 days' where id = pg_temp.uid('nova');
+insert into public.booking_limits (key, profile_id, scope, at)
+  select pg_temp.uid('nova')::text, pg_temp.uid('nova'), 'owner_email', public.booking_clock() from generate_series(1, 4);
+set local role authenticated;
+select pg_temp.act_as('nova');
+select pg_temp.keep('new-5', pg_temp.owner_add(pg_temp.opt('nova', 'Termin', 60), pg_temp.berlin('2027-03-06 10:00'), 'new5@example.org'));
+select pg_temp.keep('new-6', pg_temp.owner_add(pg_temp.opt('nova', 'Termin', 60), pg_temp.berlin('2027-03-06 11:00'), 'new6@example.org'));
+reset role;
+select is(pg_temp.answer('new-5') ->> 'mailed', 'true', 'an account two days old mails its fifth entry of the day');
+select is(pg_temp.answer('new-6') ->> 'mailed', 'false', 'but not the sixth (5 for accounts younger than 7 days)');
+-- 30 minutes ahead and before the hours: warnings first, then saved with override and flagged; overlap stays hard.
+set local role authenticated;
+select pg_temp.act_as('chili');
+select set_config('test.walk_in', gen_random_uuid()::text, true);
+select pg_temp.keep('walk-in', public.booking_owner_add(jsonb_build_object('option_id', pg_temp.opt('chili', 'Massage', 60),
+  'starts_at', pg_temp.berlin('2027-03-01 08:30'), 'name', 'Laufkundschaft', 'idempotency_key', current_setting('test.walk_in'))));
+select pg_temp.keep('walk-in-ok', public.booking_owner_add(jsonb_build_object('option_id', pg_temp.opt('chili', 'Massage', 60),
+  'starts_at', pg_temp.berlin('2027-03-01 08:30'), 'name', 'Laufkundschaft', 'idempotency_key', current_setting('test.walk_in'),
+  'override', true)));
+select is(pg_temp.error_of($$ select pg_temp.owner_add(pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 10:30')) $$),
+  'P0001 linkyo:taken', 'an owner entry over another booking is taken');
+select is(pg_temp.error_of($$ select pg_temp.owner_add(pg_temp.opt('chili', 'Sportmassage', 45), pg_temp.berlin('2027-03-02 11:00'),
+    null, '{"override": true}') $$),
+  'P0001 linkyo:taken', 'and the buffers stay hard, override or not');
+reset role;
+select is(pg_temp.answer('walk-in'), '{"saved": false, "warnings": ["notice", "hours"]}'::jsonb,
+  'an entry 30 minutes ahead before the hours answers its warnings and writes nothing');
+select is((select count(*)::int from public.bookings where idempotency_key = current_setting('test.walk_in')::uuid
+    and (pg_temp.answer('walk-in-ok') ->> 'saved')::boolean), 1, 'sent again with override it is saved');
+select is((pg_temp.booking(pg_temp.id('walk-in-ok'))).flagged, true, 'flagged as outside the hours');
+select is((pg_temp.booking(pg_temp.id('walk-in-ok'))).source || ':' || (pg_temp.booking(pg_temp.id('walk-in-ok'))).status,
+  'owner:confirmed', 'an owner entry, confirmed');
+
+-- ── Moves (EG2, EG3; ADR §5 "Moves") ───────────────────────────────────────────────────────
+select pg_temp.keep('mo', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-04 09:00'),
+  'mo@example.org', 'ip-mo'));
+set local role authenticated;
+select pg_temp.act_as('chili');
+select pg_temp.keep('mo-owner-' || n, public.booking_owner_move(pg_temp.id('mo'), pg_temp.berlin('2027-03-04 ' || t), null, gen_random_uuid()))
+  from (values (1, '10:00'), (2, '12:00'), (3, '09:00')) as m (n, t);
+select pg_temp.keep('mo-late', public.booking_owner_move(pg_temp.id('mo'), pg_temp.berlin('2027-03-04 21:00'), null, gen_random_uuid()));
+select is(pg_temp.error_of(format($$ select public.booking_owner_move(%L, pg_temp.berlin('2027-03-04 15:00'), null, gen_random_uuid(), true) $$,
+    pg_temp.id('mo'))), 'P0001 linkyo:taken', 'the owner cannot move it onto another booking, even with override');
+reset role;
+select is((pg_temp.booking(pg_temp.id('mo'))).sequence, 3, 'three owner moves raise the sequence three times');
+select is((pg_temp.booking(pg_temp.id('mo'))).reschedules::int, 0, 'and leave the visitor''s moves untouched');
+select is((public.booking_for_manage(pg_temp.id('mo'), 1::smallint) ->> 'reschedule_max')::int
+    - (public.booking_for_manage(pg_temp.id('mo'), 1::smallint) ->> 'reschedules')::int, 3, 'the visitor still has all three');
+select is(pg_temp.answer('mo-late'), '{"saved": false, "warnings": ["hours"]}'::jsonb, 'an owner move after the hours answers a warning');
+select is((select count(*)::int from public.booking_notifications n where n.booking_id = pg_temp.id('mo') and n.kind = 'updated' and n.claim is null),
+  3, 'each owner move writes the visitor''s update unclaimed');
+-- The visitor moves 15 minutes onto the booking's own time; a retry with the same key moves once.
+select set_config('test.move_key', gen_random_uuid()::text, true);
+select pg_temp.keep('mo-v1', public.booking_visitor_reschedule(pg_temp.id('mo'), 1::smallint, pg_temp.berlin('2027-03-04 09:15'), null,
+  current_setting('test.move_key')::uuid, pg_temp.hex('move-1')));
+select is((pg_temp.booking(pg_temp.id('mo'))).starts_at, pg_temp.berlin('2027-03-04 09:15'),
+  'a 15-minute move onto its own time is allowed (EG3)');
+select pg_temp.keep('mo-v1-again', public.booking_visitor_reschedule(pg_temp.id('mo'), 1::smallint, pg_temp.berlin('2027-03-04 09:15'), null,
+  current_setting('test.move_key')::uuid, pg_temp.hex('move-1')));
+select is(pg_temp.answer('mo-v1-again') - 'claim' - 'notifications', pg_temp.answer('mo-v1') - 'claim' - 'notifications',
+  'a retry with the same key answers the first result (EG2)');
+select is((pg_temp.booking(pg_temp.id('mo'))).reschedules::int, 1, 'and moved once');
+select is((select count(*)::int from public.booking_events e where e.booking_id = pg_temp.id('mo') and e.actor = 'visitor' and e.action = 'moved'),
+  1, 'one move in the history');
+select is(pg_temp.error_of(format($$ select public.booking_visitor_reschedule(%L, 1::smallint, pg_temp.berlin('2027-03-04 10:00'), null, %L, pg_temp.hex('move-2')) $$,
+    pg_temp.id('mo'), current_setting('test.move_key'))), 'P0001 linkyo:key_reuse', 'the same key with another time is key_reuse');
+select set_config('test.rows_before', pg_temp.rows_of(pg_temp.id('mo'))::text, true);
+select pg_temp.keep('mo-same', public.booking_visitor_reschedule(pg_temp.id('mo'), 1::smallint, pg_temp.berlin('2027-03-04 09:15'), null,
+  gen_random_uuid(), pg_temp.hex('move-same')));
+select is(((pg_temp.booking(pg_temp.id('mo'))).sequence, (pg_temp.booking(pg_temp.id('mo'))).reschedules::int, pg_temp.rows_of(pg_temp.id('mo'))),
+  (4, 1, current_setting('test.rows_before')::int), 'a move to the same time is a no-op: no sequence, no count, no e-mail');
+-- reschedule_max 2: the visitor's third move is refused.
+update public.booking_settings set reschedule_max = 2 where profile_id = pg_temp.uid('chili');
+select pg_temp.keep('mo-v2', public.booking_visitor_reschedule(pg_temp.id('mo'), 1::smallint, pg_temp.berlin('2027-03-04 09:30'), null,
+  gen_random_uuid(), pg_temp.hex('move-3')));
+select is((pg_temp.booking(pg_temp.id('mo'))).reschedules::int, 2, 'a second visitor move');
+select is(pg_temp.error_of(format($$ select public.booking_visitor_reschedule(%L, 1::smallint, pg_temp.berlin('2027-03-04 09:45'), null,
+    gen_random_uuid(), pg_temp.hex('move-4')) $$, pg_temp.id('mo'))), 'P0001 linkyo:moves', 'the visitor''s third move is refused');
+update public.booking_settings set reschedule_max = 3 where profile_id = pg_temp.uid('chili');
+select is((select array_agg(n.kind || ':' || n.sequence order by n.sequence, n.kind) from public.booking_notifications n
+    where n.booking_id = pg_temp.id('mo') and n.state = 'queued' and n.kind <> 'reminder'),
+  array['owner_changed:5', 'updated:5'], 'only the newest move''s mails are still queued');
+select is((select array_agg(n.sequence || ':' || n.nth || ':' || n.due_at order by n.nth) from public.booking_notifications n
+    where n.booking_id = pg_temp.id('mo') and n.state = 'queued' and n.kind = 'reminder'),
+  array['5:0:' || pg_temp.berlin('2027-03-03 09:30')], 'and one reminder for the new time');
+
 select * from finish();
 rollback;
