@@ -6942,6 +6942,13 @@
       "metaTitle": "احجز موعدًا · {name}",
       "unavailable": "الحجز غير متاح حاليًا.",
       "back": "العودة إلى صفحة {name}"
+    },
+    "ics": {
+      "organizer": "{name} عبر Linkyo",
+      "manage": "تغيير الموعد أو إلغاؤه: {link}",
+      "reference": "رقم الحجز: {reference}",
+      "video": "فيديو",
+      "phone": "هاتف"
     }
   }
 }

@@ -141,3 +141,16 @@ export function databaseRefusal(error: DatabaseError, now: Date = new Date()): R
       return refusal(502, "failed");
   }
 }
+
+/**
+ * Runs a route's work and answers 502 `failed` when it throws, logging the route and the error's name only (never its
+ * message, which may hold a name or an address from the request).
+ */
+export async function failSafe(route: string, work: () => Promise<Response>): Promise<Response> {
+  try {
+    return await work();
+  } catch (error) {
+    console.error(`bookings: ${route} failed`, error instanceof Error ? error.name : "unknown");
+    return refuse(refusal(502, "failed"));
+  }
+}

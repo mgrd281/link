@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Auth from "@/features/account/server/auth";
+import type * as Flags from "@/lib/flags";
 
 /**
  * The in-route limits (lib/rate-limit.ts, ADR 0090-csp-and-limits): each public route that costs
@@ -19,6 +20,9 @@ vi.mock("@/lib/link-metadata", () => ({
   lookupLinkMetadata: () => Promise.resolve({ title: "A song" }),
 }));
 vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true }));
+// The booking routes (ADR 0110 §10) exist only with the flag; their database is the stub below (it has no tables, so
+// their work fails after the brake has counted: a 502, never a 429 of their own).
+vi.mock("@/lib/flags", async (importOriginal) => ({ ...(await importOriginal<typeof Flags>()), bookingsEnabled: true }));
 vi.mock("@/lib/supabase/server", () => ({
   anonServerSupabase: () => ({
     auth: {
@@ -49,6 +53,14 @@ const authVerify = await import("./auth/verify/route");
 const authPassword = await import("./auth/password/route");
 const feedLookup = await import("./event-feeds/lookup/route");
 const feedConnect = await import("./event-feeds/route");
+const bookingCreate = await import("./bookings/[username]/route");
+const bookingSlots = await import("./bookings/[username]/slots/route");
+const bookingStatus = await import("./bookings/[username]/status/route");
+const bookingCode = await import("./bookings/[username]/code/route");
+const bookingLink = await import("./bookings/[username]/link/route");
+const bookingEmail = await import("./bookings/[username]/email/route");
+const bookingManage = await import("./bookings/manage/route");
+const bookingIcs = await import("./bookings/ics/route");
 
 const post = (path: string, body: unknown, from: string | null) =>
   new Request(`http://localhost${path}`, {
@@ -64,6 +76,21 @@ const signedIn = (method: "GET" | "POST", path: string, account: string, from: s
     headers: { "content-type": "application/json", authorization: `Bearer ${account}`, ...(from === null ? {} : { "x-forwarded-for": from }) },
     ...(method === "POST" ? { body: JSON.stringify({ provider: "ticketmaster", id: "K8vZ9Tf0001" }) } : {}),
   });
+
+/** A POST from the booking flow's own page (the booking routes refuse every other origin first). */
+const ownPage = (path: string, body: unknown, from: string | null) =>
+  new Request(`http://localhost${path}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "http://localhost",
+      "sec-fetch-site": "same-origin",
+      ...(from === null ? {} : { "x-forwarded-for": from }),
+    },
+    body: JSON.stringify(body),
+  });
+const mila = { params: Promise.resolve({ username: "mila" }) };
+const BOOKING_KEY = "0b1e7a52-63d4-4f0e-8e0b-4d9f1d3c8a77";
 
 interface Case {
   name: string;
@@ -174,10 +201,72 @@ const CASES: Case[] = [
     send: (from, n) => feedConnect.POST(signedIn("POST", "/api/event-feeds", "connect-account", from === null ? null : `${from}-${String(n)}`)),
     refusal: { ok: false, error: "rateLimited" },
   },
+  // Bookings (ADR 0110 §10): the burst brakes per address and instance; the real limits are the database's.
+  {
+    name: "/api/bookings/<username> (a booking)",
+    max: 10,
+    window: 600,
+    send: (from) =>
+      bookingCreate.POST(
+        ownPage("/api/bookings/mila", { optionId: BOOKING_KEY, startsAt: "2027-03-02T09:00:00Z", name: "Mira", email: "mira@example.com", idempotencyKey: BOOKING_KEY }, from),
+        mila,
+      ),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/bookings/<username>/slots",
+    max: 20,
+    window: 60,
+    send: (from) =>
+      bookingSlots.GET(new Request(`http://localhost/api/bookings/mila/slots?option=${BOOKING_KEY}&from=2027-03-01`, { headers: from === null ? {} : { "x-forwarded-for": from } }), mila),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/bookings/<username>/status",
+    max: 60,
+    window: 60,
+    send: (from) => bookingStatus.POST(ownPage("/api/bookings/mila/status", { key: BOOKING_KEY }, from), mila),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/bookings/<username>/code",
+    max: 20,
+    window: 600,
+    send: (from) => bookingCode.POST(ownPage("/api/bookings/mila/code", { token: "x", action: "confirm", code: "123456" }, from), mila),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/bookings/<username>/link",
+    max: 10,
+    window: 600,
+    send: (from) => bookingLink.POST(ownPage("/api/bookings/mila/link", { email: "mira@example.com" }, from), mila),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/bookings/<username>/email (the correction)",
+    max: 10,
+    window: 600,
+    send: (from) => bookingEmail.POST(ownPage("/api/bookings/mila/email", { token: "x", email: "mira@example.com" }, from), mila),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/bookings/manage",
+    max: 30,
+    window: 600,
+    send: (from) => bookingManage.POST(ownPage("/api/bookings/manage", { token: "x", action: "view" }, from)),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/bookings/ics",
+    max: 20,
+    window: 600,
+    send: (from) => bookingIcs.POST(ownPage("/api/bookings/ics", { token: "x" }, from)),
+    refusal: { ok: false, error: "rateLimited" },
+  },
 ];
 
 /** A limit per e-mail address or per account holds for every client, wherever the request comes from. */
-const perValue = (name: string) => name.includes("e-mail") || name.includes("account");
+const perValue = (name: string) => name.includes("e-mail address") || name.includes("per account");
 
 let run = 0;
 beforeEach(() => {
@@ -188,6 +277,8 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   // The tour-date routes answer 503 after counting: no key, so no provider and no request to Ticketmaster.
   vi.stubEnv("TICKETMASTER_API_KEY", "");
+  // The booking routes answer 503 without their secret before the brake would count; a dummy of the right length.
+  vi.stubEnv("BOOKING_TOKEN_SECRET", "limits-test-booking-secret-of-forty-bytes");
   vi.stubGlobal("fetch", () => {
     throw new Error("a limits test reached the global fetch");
   });

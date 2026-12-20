@@ -13,6 +13,11 @@ const noStore = { "Cache-Control": "no-store" };
  * address is a 404, not the old page once more) and every file of the account leaves Storage (page pictures, order photos,
  * delivered story pictures). A file that cannot be removed now waits in the deletion queue; the
  * account is gone either way.
+ *
+ * Bookings (ADR 0110 §12, EG19): the route sends nothing itself, however many future bookings the account has. The
+ * database trigger `booking_profile_deleted` has already queued each visitor's cancellation in the outbox (with its
+ * own snapshot, since the account's rows go with the deletion); the scheduler sends them. Once the outbox job exists
+ * (phase B5), the route only wakes it in `after()`.
  */
 export async function POST(request: Request) {
   const signedIn = await requireUser(request);

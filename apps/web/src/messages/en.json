@@ -6942,6 +6942,13 @@
       "metaTitle": "Book an appointment · {name}",
       "unavailable": "Bookings aren’t possible right now.",
       "back": "Back to {name}’s page"
+    },
+    "ics": {
+      "organizer": "{name} via Linkyo",
+      "manage": "Change or cancel the appointment: {link}",
+      "reference": "Booking number: {reference}",
+      "video": "Video",
+      "phone": "Phone"
     }
   }
 }
