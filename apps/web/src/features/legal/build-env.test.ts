@@ -29,7 +29,7 @@ describe("variables read while building", () => {
   it("include the bookings flag and the transport its guard reads, each declared, the flag too (ADR 0110 §16)", () => {
     const turbo = JSON.parse(source("../../turbo.json")) as { tasks: { build: { env?: string[] } } };
     const read = new Set(BUILD_TIME_FILES.flatMap((file) => envReads(source(file))));
-    for (const name of ["NEXT_PUBLIC_BOOKINGS", "EMAIL_TRANSPORT"]) {
+    for (const name of ["NEXT_PUBLIC_BOOKINGS", "EMAIL_TRANSPORT", "VERCEL", "VERCEL_ENV", "LAUNCH"]) {
       expect(read.has(name), name).toBe(true);
       expect(turbo.tasks.build.env ?? [], name).toContain(name);
     }

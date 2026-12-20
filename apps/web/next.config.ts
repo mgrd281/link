@@ -31,10 +31,17 @@ const BUILD_GUARDS: readonly (() => void)[] = [
       launch: process.env.LAUNCH,
     });
   },
-  // Bookings with real accounts need a transport that sends their e-mails (features/bookings/build-guard.ts; phase B3
-  // adds the booking secrets).
+  // Bookings never go on over the demo deployment in production, and with real accounts they need a transport that
+  // sends their e-mails ("capture" only off Vercel) (features/bookings/build-guard.ts; phase B3 adds the booking secrets).
   () => {
-    assertBookingsReady({ bookings: process.env.NEXT_PUBLIC_BOOKINGS, accounts: supabaseEnabled, emailTransport: process.env.EMAIL_TRANSPORT });
+    assertBookingsReady({
+      bookings: process.env.NEXT_PUBLIC_BOOKINGS,
+      accounts: supabaseEnabled,
+      emailTransport: process.env.EMAIL_TRANSPORT,
+      vercel: process.env.VERCEL,
+      vercelEnv: process.env.VERCEL_ENV,
+      launch: process.env.LAUNCH,
+    });
   },
 ];
 for (const guard of BUILD_GUARDS) guard();
