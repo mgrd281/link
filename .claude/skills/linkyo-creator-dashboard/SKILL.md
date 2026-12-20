@@ -32,8 +32,10 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   the shell: an iOS large title on phones, a sticky 64 px toolbar on wide screens. Outside the shell
   (the team area) it is `PlainScreen`.
 - Surfaces: `Panel` (a card; grouped fill, outlined only on wide screens), `ListGroup` + `ListRow`
-  (iOS grouped lists: tile, title, subtitle, value, chevron), `Sheet` (`features/app/sheet.tsx`) with
+  (iOS grouped lists: tile, title, subtitle, value, chevron), `Sheet` (`@linkyo/ui`, moved from
+  `features/app/sheet.tsx` in ADR 0127 D2.2; pass `onDragClose={haptic}` from `@/lib/haptics`) with
   Abbrechen/Speichern (Cancel/Save) in its footer and a short confirm in the navigation row on phones.
+  `Tabs` comes from `@linkyo/ui` too (Segmented's track, one panel fade).
 - No shadows, no underlines, tokens only (skill `linkyo-design-tokens`).
 
 ## Navigation

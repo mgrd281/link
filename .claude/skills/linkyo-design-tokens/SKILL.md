@@ -261,7 +261,16 @@ field; never an unstyled `<select>`), `Segmented` (one line, scrolls sideways, o
 `FilterSheet` + `FilterGroup` + `FilterChip` + `ActiveFilters` (a long list's filters behind one
 button), `DataList` (card rows on phones, aligned columns from md), `KpiTile` (inside a `<dl>`;
 change as arrow + signed text + words, optional sparkline), `ChartTable` (the numbers behind a
-chart; replaces `<details>`), `CommandPalette` (⌘K; `useCommandPaletteShortcut`). They take all
+chart; replaces `<details>`), `CommandPalette` (⌘K; `useCommandPaletteShortcut`). Kit v3 (ADR 0127
+D2.2): `FieldShell` (label, hint, error with a glyph, one polite live region; `TextField`, `Select` and
+`TextArea` stand on it), `TextArea` (grows to `maxRows`, a count near the limit), `Sheet` +
+`useDragToDismiss` (the app passes `onDragClose={haptic}`), `Tabs` (Segmented's track, one panel fade),
+`Card` (`size` sm/md/lg, `tone` surface/muted/creator, `interactive`), `RadioCard` (the whole card is the
+target; unavailable said in words), `Banner` (info/success/warning/danger, `announce`), `EmptyState`.
+`tone="creator"` on `Button`, the fields, `RadioCard`, `Banner`, `EmptyState` and `Skeleton` maps to the
+creator roles only (a chosen item is `border-emphasis border-creator-accent-edge bg-creator-accent
+text-creator-accent-fg` with a check glyph; quiet items `creator-fg-muted` plus a word). Floating surfaces
+(menu, tooltip, popover, dialog, command palette) are framed with `border-line-strong`. They take all
 their words as props; the shared wording is in the `ui.*` messages. None of them may carry
 `data-console` (the team area stays teal: `features/design-system/team-area-guard.test.ts`). The one
 opt-in is `consoleSurface()` (ADR 0098): `ConfirmDialog`, the `Toaster` and the dashboard's `Sheet` take
