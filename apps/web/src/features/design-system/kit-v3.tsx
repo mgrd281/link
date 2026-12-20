@@ -21,7 +21,7 @@ import {
   type BannerStatus,
 } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { isRtl } from "@/i18n/routing";
@@ -53,6 +53,7 @@ const CREATOR_THEMES: readonly { key: "light" | "edge"; config: CreatorThemeConf
  * does not grow with them. Every word comes from `design.kitV3`; the pieces take them as props.
  */
 export function KitV3() {
+  useFragmentAfterReveal();
   return (
     <>
       <FieldsSpecimen />
@@ -70,6 +71,25 @@ export function KitV3() {
       <CreatorToneSpecimen />
     </>
   );
+}
+
+/**
+ * The island comes after the page's first paint: on a page this long React streams it as a segment of its own (a
+ * finished Suspense boundary of more than 500 bytes is sent apart once the shell is past 12.8 KB) and shows it a moment
+ * later. By then the browser has gone to a link's #fragment further down (#ai-run, #creatorTone), and the 4,000 px the
+ * kit adds above push that place off the screen. Once the island has hydrated, a fragment below it that has been pushed
+ * below the screen is brought back, at once (no smooth scroll over the whole kit). One the reader has already scrolled
+ * past (above the screen) stays where they left it.
+ */
+function useFragmentAfterReveal() {
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    const kit = document.getElementById("kitV3");
+    const target = id ? document.getElementById(id) : null;
+    if (!kit || !target || kit.contains(target) || !(kit.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+    if (target.getBoundingClientRect().top < window.innerHeight) return;
+    target.scrollIntoView({ block: "start", behavior: "instant" });
+  }, []);
 }
 
 function FieldsSpecimen() {

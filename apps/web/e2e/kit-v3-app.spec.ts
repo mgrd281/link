@@ -236,3 +236,25 @@ test("kit v3: every control has a 44 × 44 px hit area on a touch phone", async 
   });
   expect(small).toEqual([]);
 });
+
+test("kit v3: a link to a section below the kit lands there, though the kit is shown after the first paint", async ({ page }) => {
+  // React streams the kit as a segment of its own and shows it a moment after the page (a finished boundary this far
+  // into a long page is sent apart): 4,000 px arrive above #ai-run and #creatorTone after the browser went there.
+  for (const locale of ["de", "en", "ar"] as const) {
+    for (const id of ["ai-run", "creatorTone"]) {
+      await page.goto("about:blank");
+      await page.goto(`/${locale}/design#${id}`);
+      await expect(page.locator('#kitV3 [data-kit-piece="combobox"]')).toBeAttached();
+      await page.waitForLoadState("networkidle");
+      // The section's top is on the upper half of the screen (its scroll margin keeps it under the header).
+      const onScreen = () => page.locator(`#${id}`).evaluate((section) => {
+        const { top } = section.getBoundingClientRect();
+        return top >= 0 && top < window.innerHeight / 2 ? "on screen" : `top at ${String(Math.round(top))} px`;
+      });
+      await expect.poll(onScreen, { message: `${locale} #${id}`, timeout: 10_000 }).toBe("on screen");
+      // … and stays there.
+      await page.waitForTimeout(1_000);
+      expect(await onScreen(), `${locale} #${id}`).toBe("on screen");
+    }
+  }
+});

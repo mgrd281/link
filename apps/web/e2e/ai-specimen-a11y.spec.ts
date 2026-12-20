@@ -75,6 +75,9 @@ const replayMoments = (page: Page, from = 0) => page.evaluate((start) => (window
 
 async function openSpecimen(page: Page, locale: (typeof LOCALES)[number]) {
   await page.goto(`/${locale}/design#ai-run`);
+  // The kit above is streamed in a moment after the page (4,000 px): scroll only once it is there, or it pushes the
+  // stage off the screen again.
+  await expect(page.locator('#kitV3 [data-kit-piece="combobox"]')).toBeAttached();
   const section = page.locator("#ai-run");
   await section.locator("[data-ai-replay]").scrollIntoViewIfNeeded();
   return section;
