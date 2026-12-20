@@ -177,7 +177,12 @@ export interface ResolvedCreatorTheme {
   buttonShape: CreatorButtonShape;
   background: BackgroundKind;
   /** CSS custom properties to put on the creator page root (`style` attribute). */
-  cssVars: Record<`--creator-${string}`, string>;
+  /**
+   * Set on the creator root (`themeStyle`): the page's roles (`--creator-*`), its fixed type scale where the
+   * product's roles changed in v3 (`--text-*`, `creatorTokens.text`) and plain wrapping (`--wrap-*`), so a
+   * creator page changes only with its theme (ADR 0127).
+   */
+  cssVars: Record<`--creator-${string}` | `--text-${string}` | `--wrap-${string}`, string>;
 }
 
 export const PRESET_IDS = Object.keys(creatorTokens.presets) as CreatorPresetId[];
@@ -197,6 +202,9 @@ export const PAIRING_IDS = Object.keys(creatorTokens.pairings) as CreatorPairing
 export const BUTTON_STYLES = creatorTokens.buttonStyles;
 export const BUTTON_SHAPES = Object.keys(creatorTokens.buttonShapes) as CreatorButtonShape[];
 export const DEFAULT_PRESET: CreatorPresetId = "paper";
+
+/** A length in px as rem (1rem = 16px, as the token build writes them). */
+const rem = (value: number): string => `${String(+(value / 16).toFixed(4))}rem`;
 
 const isPreset = (id: string | undefined): id is CreatorPresetId => !!id && id in creatorTokens.presets;
 export const isTemplate = (id: string | undefined): id is CreatorTemplateId => !!id && id in creatorTokens.templates;
@@ -406,6 +414,7 @@ export function resolveCreatorTheme(config: CreatorThemeConfig = {}, options: { 
     ...(palette.spot && palette.spotFg ? { "--creator-spot": palette.spot, "--creator-spot-fg": palette.spotFg } : {}),
     "--creator-line": palette.line,
     "--creator-line-strong": palette.lineStrong,
+    "--creator-accent-edge": palette.accentEdge,
     "--creator-glass": `color-mix(in oklab, ${palette.surface} ${Math.round(tokens.opacity.glass * 100)}%, transparent)`,
     "--creator-gradient": `linear-gradient(160deg, ${palette.gradient[0]} 0%, ${palette.gradient[1]} 55%, ${palette.gradient[2]} 100%)`,
     // The gradient's two hue-shifted neighbours of the page color (safe under text): the aurora's colors.
@@ -418,6 +427,14 @@ export function resolveCreatorTheme(config: CreatorThemeConfig = {}, options: { 
     "--creator-display-transform": uppercase ? "uppercase" : "none",
     "--creator-radius-button": `${creatorTokens.buttonShapes[buttonShape]}px`,
     "--creator-radius-card": `${creatorTokens.cardShapes[buttonShape]}px`,
+    // The creator page type scale (ADR 0127): names and headings fit the page's own column, never the window.
+    "--text-h1": rem(creatorTokens.text.h1),
+    "--text-h2": rem(creatorTokens.text.h2),
+    "--text-display": rem(creatorTokens.text.display),
+    "--text-body--line-height": String(creatorTokens.text.bodyLineHeight),
+    "--text-small--font-weight": String(creatorTokens.text.smallWeight),
+    "--wrap-heading": "wrap",
+    "--wrap-paragraph": "wrap",
   };
 
   return { preset: presetId, template: templateId, layout, palette, pairing, buttonStyle, buttonShape, background, cssVars };

@@ -182,10 +182,10 @@ function webModel(dictionary) {
   for (const t of byPath(dictionary, ["text"])) {
     const v = t.$value;
     const key = `--text-${t.path[1]}`;
-    light.push([key, rem(v.fontSize)]);
+    light.push([key, textSize(t)]);
     light.push([`${key}--line-height`, String(v.lineHeight)]);
     light.push([`${key}--font-weight`, String(v.fontWeight)]);
-    light.push([`${key}--letter-spacing`, v.letterSpacing]);
+    light.push([`${key}--letter-spacing`, textTracking(t)]);
   }
   for (const t of byPath(dictionary, ["tracking"])) light.push([`--tracking-${t.path[1]}`, t.$value]);
   for (const t of byPath(dictionary, ["leading"])) light.push([`--leading-${t.path[1]}`, String(t.$value)]);
@@ -226,7 +226,8 @@ function webModel(dictionary) {
   light.push(["--icon-stroke", String(dictionary.tokens.icon.stroke.$value)]);
 
   // Creator page roles: values are injected per page by the theme engine (src/creator).
-  const creatorColors = ["bg", "surface", "surface-2", "fg", "fg-muted", "accent", "accent-fg", "accent-text", "line", "line-strong", "glass", "glow-1", "glow-2"];
+  // accent-edge: the 2 px edge of a chosen accent fill, the accent or fg (ADR 0110 §18, `accentEdge`).
+  const creatorColors = ["bg", "surface", "surface-2", "fg", "fg-muted", "accent", "accent-fg", "accent-text", "accent-edge", "line", "line-strong", "glass", "glow-1", "glow-2"];
   const creator = [
     ...creatorColors.map((role) => [`--color-creator-${role}`, `var(--creator-${role})`]),
     // The optional second colour (ADR 0094): a fill under its label only. The engine sets the pair only
@@ -242,7 +243,79 @@ function webModel(dictionary) {
 
   const darkNames = new Set(dark.map(([name]) => name));
   const lightSemantic = light.filter(([name]) => darkNames.has(name));
-  return { light, dark, contrast, contrastDark, creator, lightSemantic, consoleLight, consoleDark };
+  return { light, dark, contrast, contrastDark, creator, lightSemantic, consoleLight, consoleDark, ...languageModel(dictionary) };
+}
+
+/**
+ * What the page's language changes (B1.6, ADR 0127):
+ * - `fonts`: on Arabic pages the stacks that start with IBM Plex Sans Arabic replace the Latin ones
+ *   (`font.family.*-arabic`, `replaces`), so no metric fallback of Geist (local Arial) draws an Arabic
+ *   letter before Plex;
+ * - `trackingArabic` / `trackingLatin`: Arabic sets every step of the tracking scale to 0em and declares
+ *   each text role's letter-spacing again, so it resolves where the language is set (a lang="ar" island
+ *   too); an element in another language inside an Arabic page takes the scale back;
+ * - `uppercase`: the text roles that are uppercase only in the languages they list (the eyebrow).
+ */
+function languageModel(dictionary) {
+  /** @type {[string, string][]} */ const fonts = [];
+  for (const t of byPath(dictionary, ["font", "family"])) {
+    const e = ext(t);
+    if (e.lang === "ar" && e.replaces) fonts.push([`--font-${e.replaces}`, `var(--font-${t.path[2]})`]);
+  }
+  const tracking = byPath(dictionary, ["tracking"]);
+  const roles = byPath(dictionary, ["text"]).map((t) => [`--text-${t.path[1]}--letter-spacing`, textTracking(t)]);
+  /** @type {[string, string][]} */ const trackingArabic = [...tracking.map((t) => [`--tracking-${t.path[1]}`, "0em"]), ...roles];
+  /** @type {[string, string][]} */ const trackingLatin = [...tracking.map((t) => [`--tracking-${t.path[1]}`, t.$value]), ...roles];
+  const uppercase = byPath(dictionary, ["text"])
+    .filter((t) => Array.isArray(ext(t).uppercase))
+    .map((t) => ({ role: t.path[1], langs: /** @type {string[]} */ (ext(t).uppercase) }));
+  return { fonts, trackingArabic, trackingLatin, uppercase };
+}
+
+/** A text role's size: rem, or a clamp from its fluid minimum to its fontSize. */
+function textSize(t) {
+  const fluid = ext(t).fluid;
+  if (!fluid) return rem(t.$value.fontSize);
+  if (px(fluid.min) >= px(t.$value.fontSize)) throw new Error(`text.${t.path[1]}: the fluid minimum must be smaller than fontSize.`);
+  return `clamp(${rem(fluid.min)}, ${fluid.preferred}, ${rem(t.$value.fontSize)})`;
+}
+
+/** A text role's letter-spacing: the tracking step it refers to, as a variable (Arabic sets the steps to 0em). */
+function textTracking(t) {
+  const original = t.original?.$value?.letterSpacing;
+  const step = typeof original === "string" ? /^\{tracking\.([\w-]+)\}$/.exec(original)?.[1] : undefined;
+  if (!step) throw new Error(`text.${t.path[1]}: letterSpacing must refer to a tracking step ({tracking.<step>}), so Arabic can set it to 0.`);
+  return `var(--tracking-${step})`;
+}
+
+/** The language blocks of the base layer (Arabic fonts and tracking, Latin-only uppercase), indented by `indent`. */
+function languageBlocks(m, indent = "") {
+  const inner = `${indent}  `;
+  const upper = m.uppercase
+    .map(
+      ({ role, langs }) => `${indent}.text-${role}:is(${langs.map((lang) => `:lang(${lang})`).join(", ")}) {
+${inner}text-transform: uppercase;
+${indent}}`,
+    )
+    .join("\n\n");
+  return `${indent}/* Arabic pages: the stacks that start with IBM Plex Sans Arabic (B1.6). */
+${indent}html:lang(ar) {
+${decls(m.fonts, inner)}
+${indent}}
+
+${indent}/* Arabic: no letter-spacing on any role (spacing pulls joined letters apart, ADR 0076). Declared where a
+${indent}   language is set, so an Arabic island in another page resolves it too, and a Latin island in an Arabic
+${indent}   page takes the scale back. */
+${indent}[lang]:lang(ar) {
+${decls(m.trackingArabic, inner)}
+${indent}}
+
+${indent}[lang]:not(:lang(ar)) {
+${decls(m.trackingLatin, inner)}
+${indent}}
+
+${indent}/* Uppercase only in the languages a role lists: Arabic has no case, and a Latin word in an Arabic line stays as written. */
+${upper}`;
 }
 
 const decls = (/** @type {[string, string][]} */ list, indent = "  ") => list.map(([k, v]) => `${indent}${k}: ${v};`).join("\n");
@@ -275,13 +348,24 @@ ${decls(m.dark, "    ")}
 ${consoleBlocks(m)}
 
 @media (prefers-contrast: more) {
-  :root {
+  :root,
+  :root [data-theme="light"] {
 ${decls(m.contrast, "    ")}
   }
-  :root[data-theme="dark"] {
+  :root[data-theme="dark"],
+  [data-theme="dark"] {
 ${decls(m.contrastDark, "    ")}
   }
 }
+
+/* High contrast in a dark system without a chosen theme: the dark high-contrast values, not the light ones. */
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+${decls(m.contrastDark, "    ")}
+  }
+}
+
+${languageBlocks(m)}
 `;
   },
 });
@@ -420,6 +504,20 @@ ${decls(m.creator)}
 @utility border-emphasis {
   border-width: var(--border-width-focus);
 }
+/* Uppercase in German and English only: Arabic has no case, and a Latin word in an Arabic line stays as
+   written (replaces "uppercase rtl:normal-case"). */
+@utility uppercase-latin {
+  &:is(:lang(de), :lang(en)) {
+    text-transform: uppercase;
+  }
+}
+/* An Arabic word on a page in another language (a language's own name, a greeting): the system's Arabic
+   face there, so German and English pages download no Arabic file; Plex, as everywhere, on Arabic pages. */
+@utility font-arabic-island {
+  :root:not(:lang(ar)) & {
+    font-family: var(--font-arabic-system);
+  }
+}
 
 /* Dark mode follows the system unless the user picked a theme (data-theme on <html>). */
 @custom-variant dark {
@@ -462,12 +560,32 @@ ${decls(m.lightSemantic, "    ")}
 ${consoleBlocks(m, "  ")}
 
   @media (prefers-contrast: more) {
-    :root {
+    :root,
+    :root [data-theme="light"] {
 ${decls(m.contrast, "      ")}
     }
     [data-theme="dark"] {
 ${decls(m.contrastDark, "      ")}
     }
+  }
+
+  /* High contrast in a dark system without a chosen theme: the dark high-contrast values, not the light ones. */
+  @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+${decls(m.contrastDark, "      ")}
+    }
+  }
+
+${languageBlocks(m, "  ")}
+
+  /* Headings balance their lines, paragraphs avoid a lone last word (v3 base, ADR 0127). Creator pages keep
+     the browser's plain wrapping: the theme engine sets both variables to "wrap" on every creator root. */
+  :where(h1, h2, h3) {
+    text-wrap: var(--wrap-heading, balance);
+  }
+
+  :where(p) {
+    text-wrap: var(--wrap-paragraph, pretty);
   }
 }
 /* z-index scale: ${z.map((t) => `${t.path[1]}=${t.$value}`).join(", ")} */
@@ -507,7 +625,8 @@ StyleDictionary.registerFormat({
       } else if (t.$type === "fontFamily") {
         set(out, keys, { stack: fontStack(t.$value, e.faces), families: t.$value });
       } else if (t.$type === "typography") {
-        set(out, keys, { ...t.$value, fontSize: px(t.$value.fontSize) });
+        const fluid = e.fluid ? { fluid: { min: px(e.fluid.min), preferred: e.fluid.preferred } } : {};
+        set(out, keys, { ...t.$value, fontSize: px(t.$value.fontSize), ...fluid });
       } else {
         set(out, keys, t.$value);
       }
@@ -553,6 +672,9 @@ StyleDictionary.registerFormat({
     const buttonStyles = byPath(dictionary, ["creator", "button", "style"]).map((t) => t.$value);
     const swatches = {};
     for (const t of byPath(dictionary, ["creator", "swatch"])) swatches[t.path[2]] = t.original.$value;
+    // The creator page type scale (ADR 0127): fixed where the product's roles changed in v3.
+    const creatorText = {};
+    for (const t of byPath(dictionary, ["creator", "text"])) creatorText[camel(t.path[2])] = t.$type === "dimension" ? px(t.$value) : t.$value;
 
     const json = (v) => JSON.stringify(v, null, 2);
     return `// ${HEADER}
@@ -569,6 +691,7 @@ export const creatorTokens = {
   presets: ${json(presets)},
   templates: ${json(templates)},
   swatches: ${json(swatches)},
+  text: ${json(creatorText)},
 } as const;
 
 export type Tokens = typeof tokens;
@@ -603,10 +726,12 @@ StyleDictionary.registerFormat({
         })
         .join("\n")}\n    }`;
 
+    // A fluid role takes its phone size on iOS (the web's clamp starts there; Dynamic Type scales it).
     const textStyles = byPath(dictionary, ["text"])
       .map((t) => {
         const v = t.$value;
-        return `        public static let ${camel(t.path[1])} = TextStyle(size: ${px(v.fontSize)}, lineHeight: ${v.lineHeight}, weight: ${v.fontWeight}, tracking: ${Number.parseFloat(v.letterSpacing)})`;
+        const size = ext(t).fluid ? px(ext(t).fluid.min) : px(v.fontSize);
+        return `        public static let ${camel(t.path[1])} = TextStyle(size: ${size}, lineHeight: ${v.lineHeight}, weight: ${v.fontWeight}, tracking: ${Number.parseFloat(v.letterSpacing)})`;
       })
       .join("\n");
 

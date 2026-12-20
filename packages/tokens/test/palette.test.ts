@@ -190,11 +190,12 @@ describe("the spot, a second colour under text only (ADR 0094)", () => {
     const theme = resolveCreatorTheme({ template: "atelier", accent: SW.umber, neutral: SW.umber, tint: 0.3, spot: lime });
     expect(theme.cssVars["--creator-spot"]).toBe("#D9F523");
     expect(theme.cssVars["--creator-spot-fg"]).toBe("#473A33");
-    expect(Object.keys(theme.cssVars)).toHaveLength(23);
-    // Without a spot nothing changes: the palette has no spot keys and the page keeps its 21 variables.
+    expect(Object.keys(theme.cssVars)).toHaveLength(31);
+    // Without a spot nothing changes: the palette has no spot keys and the page keeps its 29 variables
+    // (21 roles, the accent's edge and v3's fixed creator type scale and wrapping, ADR 0127).
     const plain = resolveCreatorTheme({ template: "atelier" });
     expect("spot" in plain.palette).toBe(false);
-    expect(Object.keys(plain.cssVars)).toHaveLength(21);
+    expect(Object.keys(plain.cssVars)).toHaveLength(29);
     const css = readFileSync(path.join(import.meta.dirname, "../dist/tailwind/theme.css"), "utf8");
     expect(css).toContain("--color-creator-spot: var(--creator-spot, var(--creator-surface-2));");
     expect(css).toContain("--color-creator-spot-fg: var(--creator-spot-fg, var(--creator-fg));");
@@ -229,7 +230,7 @@ describe("presets", () => {
     for (const preset of PRESET_IDS) {
       const theme = resolveCreatorTheme({ preset });
       expect(auditPalette(theme.palette).every((c) => c.pass), preset).toBe(true);
-      expect(Object.keys(theme.cssVars)).toHaveLength(21);
+      expect(Object.keys(theme.cssVars)).toHaveLength(29);
     }
     const random = rng(42);
     for (let i = 0; i < 200; i++) {

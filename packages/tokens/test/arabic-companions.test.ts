@@ -5,7 +5,7 @@ import { creatorTokens } from "../src/generated/tokens";
 
 const vars = (template: (typeof TEMPLATE_IDS)[number], rtlScript = true) => resolveCreatorTheme({ template }, { rtlScript }).cssVars;
 /** The Arabic pairing's own display stack, written out: a page that chooses it keeps it by the character. */
-const ARABIC_PAIRING_DISPLAY = 'var(--font-face-plex-arabic, "IBM Plex Sans Arabic"), "Geeza Pro", sans-serif';
+const ARABIC_PAIRING_DISPLAY = 'var(--font-face-arabic-plex, "IBM Plex Sans Arabic"), "Geeza Pro", sans-serif';
 
 describe("Arabic companions (C-03)", () => {
   it("gives every pairing but the Arabic one a display and a body companion with a self-hosted face", () => {

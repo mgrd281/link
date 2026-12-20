@@ -7,7 +7,8 @@ import { contrastRatio, hexToOklch, oklchToHex, parseHex, toHex, type Oklch } fr
  * Every text/background pair is guaranteed to pass WCAG 2.x AA by construction:
  *   - fg, fgMuted, accentText on bg/surface/surface2 ≥ 4.5:1
  *   - accentFg on accent ≥ 4.5:1
- *   - accent vs bg and lineStrong vs bg ≥ 3:1 (non-text UI, large text, icons)
+ *   - accent vs bg and lineStrong vs bg and surface ≥ 3:1 (non-text UI, large text, icons)
+ *   - accent vs surface ≥ 3:1, or a 2 px fg edge around a chosen accent fill (accentEdge, ADR 0110 §18)
  * If a seed cannot satisfy a rule, lightness is adjusted (never hue): the creator never sees a
  * broken combination.
  */
@@ -50,6 +51,12 @@ export interface CreatorPalette {
   line: string;
   /** Boundaries that identify controls (≥ 3:1 vs bg). */
   lineStrong: string;
+  /**
+   * The edge of a chosen accent fill on a surface (a chosen day, time or card, ADR 0110 §18): the accent
+   * itself where it reaches 3:1 against `surface`, else `fg`, drawn 2 px wide, so a selection never rests
+   * on a fill that barely stands off its tile. `accentPassesOnSurface` says which.
+   */
+  accentEdge: string;
   /** Soft background gradient (3 stops), all safe for fg/fgMuted. */
   gradient: readonly [string, string, string];
   /**
@@ -128,9 +135,18 @@ export function guardSpot(seed: string | undefined, labels: { accent: string; ne
   return spotFg ? { spot, spotFg } : undefined;
 }
 
+/** Whether the accent stands off `surface` by 3:1 on its own; otherwise its edge is `fg` (`accentEdge`). */
+export function accentPassesOnSurface(p: Pick<CreatorPalette, "accent" | "surface">): boolean {
+  return contrastRatio(p.accent, p.surface) >= AA_UI;
+}
+
 export function generatePalette(input: PaletteInput): CreatorPalette {
-  if (input.mode === "vivid") return generateVividPalette(input);
-  const mode = input.mode;
+  const palette = input.mode === "vivid" ? generateVividPalette(input) : generateNeutralPalette(input);
+  return { ...palette, accentEdge: accentPassesOnSurface(palette) ? palette.accent : palette.fg };
+}
+
+function generateNeutralPalette(input: PaletteInput): Omit<CreatorPalette, "accentEdge"> {
+  const mode = input.mode === "dark" ? "dark" : "light";
   const tint = clamp(input.tint ?? 0.35, 0, 1);
   const accentSeed = hexToOklch(input.accent);
   const neutralSeed = input.neutral ? hexToOklch(input.neutral) : accentSeed;
@@ -192,7 +208,7 @@ const VIVID = { surfaceStep: 0.04, surface2Step: 0.08, lineStep: 0.13, minChroma
  * The page is the creator's color. Finds the lightest background in the seed's hue where white text
  * still reaches 7:1 on every surface, then derives light buttons with a dark label in the same hue.
  */
-function generateVividPalette(input: PaletteInput): CreatorPalette {
+function generateVividPalette(input: PaletteInput): Omit<CreatorPalette, "accentEdge"> {
   const seed = hexToOklch(input.accent);
   const h = seed.h;
   const c = seed.c < MONOCHROME_CHROMA ? seed.c : clamp(seed.c, VIVID.minChroma, VIVID.maxChroma);
@@ -238,6 +254,8 @@ export interface ContrastCheck {
   ratio: number;
   min: number;
   pass: boolean;
+  /** How the pair passes without reaching `min` on its own: the accent's 2 px `fg` edge (`accentEdge`). */
+  fallback?: "fg-edge";
 }
 
 /** Audit every relevant pair. Used by tests, the dashboard (badge) and the /design page. */
@@ -260,10 +278,18 @@ export function auditPalette(p: CreatorPalette): ContrastCheck[] {
   checks.push(["accent/bg", p.accent, p.bg, AA_UI]);
   checks.push(["lineStrong/bg", p.lineStrong, p.bg, AA_UI]);
   checks.push(["lineStrong/surface", p.lineStrong, p.surface, AA_UI]);
+  // A chosen day, time or card is an accent fill on a surface tile (ADR 0110 §18): 3:1 on its own, or
+  // the 2 px fg edge the kit draws around it (accentEdge), which reaches 3:1 because fg reaches 4.5:1.
+  checks.push(["accent/surface", p.accent, p.surface, AA_UI]);
   // The spot is only ever a fill under its label (ADR 0094): the label is the one pair to hold.
   if (p.spot && p.spotFg) checks.push(["spotFg/spot", p.spotFg, p.spot, AA_TEXT]);
   return checks.map(([pair, a, b, min]) => {
     const ratio = contrastRatio(a, b);
-    return { pair, ratio: Math.round(ratio * 100) / 100, min, pass: ratio >= min };
+    const rounded = Math.round(ratio * 100) / 100;
+    if (pair === "accent/surface" && ratio < min) {
+      const edge = contrastRatio(p.accentEdge, p.surface) >= min && p.accentEdge !== p.accent;
+      return { pair, ratio: rounded, min, pass: edge, ...(edge ? { fallback: "fg-edge" as const } : {}) };
+    }
+    return { pair, ratio: rounded, min, pass: ratio >= min };
   });
 }

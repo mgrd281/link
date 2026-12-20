@@ -57,11 +57,9 @@ describe("product UI semantic colors (brand §4, WCAG 2.2 AA)", () => {
       expect(contrastRatio(s.selectedFg[mode], selected)).toBeGreaterThanOrEqual(4.5);
     });
 
-    it(`${mode}: text on the tinted panels reaches 4.5:1`, () => {
-      for (const tint of [s.tintRose[mode], s.tintLavender[mode], s.tintMint[mode], s.tintLime[mode], s.tintTeal[mode]]) {
-        for (const role of ["fg", "fgSecondary"] as const) {
-          expect(ratio(s[role][mode], tint), `${role} on ${tint}`).toBeGreaterThanOrEqual(4.5);
-        }
+    it(`${mode}: text on the tinted panel reaches 4.5:1`, () => {
+      for (const role of ["fg", "fgSecondary"] as const) {
+        expect(ratio(s[role][mode], s.tintTeal[mode]), `${role} on ${s.tintTeal[mode]}`).toBeGreaterThanOrEqual(4.5);
       }
     });
 
@@ -83,10 +81,6 @@ describe("product UI semantic colors (brand §4, WCAG 2.2 AA)", () => {
     expect(s.canvasMuted.light).toBe("#EFF8F8");
     expect(tokens.color.ink).toBe("#0A0A0B");
     expect(tokens.color.paper).toBe("#F7F6F2");
-    expect(tokens.color.violet["500"]).toBe("#9500E9");
-    expect(tokens.color.violet["600"]).toBe("#7E00C7");
-    expect(tokens.color.violet["100"]).toBe("#F2E8FF");
-    expect(tokens.color.violet["400"]).toBe("#B35EFF");
     expect(tokens.color.lime["400"]).toBe("#D4FF3A");
     expect(tokens.color.success["500"]).toBe("#12B76A");
     expect(tokens.color.warning["500"]).toBe("#E0A800");
@@ -244,7 +238,7 @@ describe("generated outputs", () => {
   it("CSS variables mirror the Tailwind theme", () => {
     const css = read("dist/css/tokens.css");
     expect(css).toContain("--color-primary: #00454c;");
-    expect(css).toContain("--font-sans: var(--font-face-geist, Geist), var(--font-face-plex-arabic, \"IBM Plex Sans Arabic\")");
+    expect(css).toContain("--font-sans: var(--font-face-geist, Geist), var(--font-face-arabic-plex, \"IBM Plex Sans Arabic\")");
   });
 
   /** The three console blocks: light, chosen dark, system dark (ADR 0062). */
@@ -300,5 +294,142 @@ describe("generated outputs", () => {
       readFileSync(path.join(ios, "Colors.xcassets/Semantic/LineInput.colorset/Contents.json"), "utf8"),
     ) as { colors: unknown[] };
     expect(lineInput.colors).toHaveLength(4); // light, dark, high contrast, high contrast dark
+  });
+});
+
+describe("tokens v3 (D2.1, B1.6, ADR 0127)", () => {
+  const root = path.resolve(import.meta.dirname, "..");
+  const read = (file: string): string => readFileSync(path.join(root, file), "utf8");
+  const alpha = (hex: string) => Number.parseInt(hex.slice(7, 9), 16) / 255;
+  /** The declarations of the first block whose selector list is exactly `selector`, after `from`. */
+  const block = (css: string, selector: string, from = 0): string => {
+    const at = css.indexOf(`${selector} {`, from);
+    if (at < 0) throw new Error(`no block ${selector}`);
+    return css.slice(at, css.indexOf("}", at));
+  };
+
+  it("the text ramp: secondary at 68 %, tertiary 4.5:1 on teal 50 and a step below secondary", () => {
+    for (const mode of modes) {
+      expect(Math.round(alpha(s.fgSecondary[mode]) * 100), mode).toBe(68);
+      expect(alpha(s.fgTertiary[mode]), mode).toBeLessThan(alpha(s.fgSecondary[mode]) - 0.08);
+    }
+    const teal50 = tokens.color.teal["50"];
+    expect(ratio(s.fgTertiary.light, teal50)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(s.fgSecondary.light, teal50)).toBeGreaterThanOrEqual(6.7);
+    // The step is visible: secondary reads at least 1.4 times the contrast of tertiary on teal 50.
+    expect(ratio(s.fgSecondary.light, teal50) / ratio(s.fgTertiary.light, teal50)).toBeGreaterThanOrEqual(1.4);
+  });
+
+  it("high contrast: every text and boundary role meets its ratio, light and dark", () => {
+    const grounds = { light: [s.canvas.light, s.canvasMuted.light, s.surface.light, s.tintTeal.light], dark: [s.canvas.dark, s.canvasMuted.dark, s.surface.dark, s.surfaceElevated.dark] };
+    for (const [role, min] of [["fgSecondary", 7], ["fgTertiary", 4.5], ["lineInput", 3]] as const) {
+      const r = s[role] as { highContrast: string; highContrastDark: string };
+      for (const bg of grounds.light) expect(ratio(r.highContrast, bg), `${role} hc on ${bg}`).toBeGreaterThanOrEqual(min);
+      for (const bg of grounds.dark) expect(ratio(r.highContrastDark, bg), `${role} hc dark on ${bg}`).toBeGreaterThanOrEqual(min);
+    }
+  });
+
+  it("high contrast reaches the system-dark path, in both outputs", () => {
+    const hc = Object.entries(s).filter(([, role]) => "highContrastDark" in role) as [string, { highContrastDark: string }][];
+    expect(hc.length).toBeGreaterThanOrEqual(5);
+    for (const file of ["dist/tailwind/theme.css", "dist/css/tokens.css"]) {
+      const css = read(file);
+      const media = css.indexOf("@media (prefers-contrast: more) and (prefers-color-scheme: dark)");
+      expect(media, file).toBeGreaterThan(0);
+      // After the plain system-dark block, so it wins over it.
+      expect(media, file).toBeGreaterThan(css.indexOf("@media (prefers-color-scheme: dark)"));
+      const decls = block(css, ':root:not([data-theme="light"])', media);
+      for (const [name, role] of hc) {
+        const variable = `--color-${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+        expect(decls, `${file} ${variable}`).toContain(`${variable}: ${role.highContrastDark.toLowerCase()};`);
+      }
+    }
+  });
+
+  it("type roles: the v3 values", () => {
+    const t = tokens.text;
+    expect(t.small).toMatchObject({ fontSize: 14, lineHeight: 1.45, fontWeight: 400 });
+    expect(t.label).toMatchObject({ fontSize: 14, lineHeight: 1.3, fontWeight: 500 });
+    expect(t.eyebrow).toMatchObject({ fontSize: 12, lineHeight: 1.3, fontWeight: 600, letterSpacing: "0.04em" });
+    expect(t.body).toMatchObject({ fontSize: 16, lineHeight: 1.5 });
+    expect(t.prose).toMatchObject({ fontSize: 16, lineHeight: 1.65 });
+    expect(t.titleLg).toMatchObject({ fontSize: 24, fontWeight: 700 });
+    expect(t.h2.fluid).toEqual({ min: 24, preferred: "1.3rem + 0.6vw" });
+    expect(t.h1.fluid).toEqual({ min: 28, preferred: "1.4rem + 1.2vw" });
+    expect(t.display.fluid).toEqual({ min: 40, preferred: "1.5rem + 4vw" });
+    expect(t.displayHero.fluid).toEqual({ min: 44, preferred: "1.4rem + 5vw" });
+    const css = read("dist/tailwind/theme.css");
+    expect(css).toContain("--text-h2: clamp(1.5rem, 1.3rem + 0.6vw, 1.75rem);");
+    expect(css).toContain("--text-h1: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);");
+    expect(css).toContain("--text-display: clamp(2.5rem, 1.5rem + 4vw, 3.5rem);");
+    expect(css).toContain("--text-display-hero: clamp(2.75rem, 1.4rem + 5vw, 6.5rem);");
+    // Headings balance, paragraphs avoid orphans; creator roots switch both off (theme engine).
+    expect(css).toContain("text-wrap: var(--wrap-heading, balance);");
+    expect(css).toContain("text-wrap: var(--wrap-paragraph, pretty);");
+  });
+
+  it("letter-spacing comes from the tracking scale, and Arabic sets the whole scale to 0", () => {
+    const css = read("dist/tailwind/theme.css");
+    const spacing = [...css.matchAll(/--text-[\w-]+--letter-spacing: ([^;]+);/g)].map(([, value]) => value);
+    expect(spacing.length).toBeGreaterThan(20);
+    for (const value of spacing) expect(value).toMatch(/^var\(--tracking-[\w-]+\)$/);
+    const arabic = block(css, "[lang]:lang(ar)");
+    for (const step of Object.keys(tokens.tracking)) {
+      expect(arabic).toContain(`--tracking-${step.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: 0em;`);
+    }
+    expect(arabic).toContain("--text-h1--letter-spacing: var(--tracking-tight);");
+    const latin = block(css, "[lang]:not(:lang(ar))");
+    expect(latin).toContain("--tracking-tight: -0.02em;");
+    // The eyebrow is uppercase in German and English only.
+    expect(css).toMatch(/\.text-eyebrow:is\(:lang\(de\), :lang\(en\)\) \{\s*text-transform: uppercase;/);
+    expect(css).toMatch(/@utility uppercase-latin \{\s*&:is\(:lang\(de\), :lang\(en\)\) \{\s*text-transform: uppercase;/);
+  });
+
+  it("Arabic pages start their stacks with IBM Plex Sans Arabic, then Geist", () => {
+    const families = tokens.font.family;
+    expect(families.sansArabic.families.slice(0, 2)).toEqual(["IBM Plex Sans Arabic", "Geist"]);
+    expect(families.displayArabic.families.slice(0, 2)).toEqual(["IBM Plex Sans Arabic", "Geist"]);
+    expect(families.sansArabic.stack.startsWith('var(--font-face-arabic-plex, "IBM Plex Sans Arabic"), var(--font-face-geist, Geist)')).toBe(true);
+    // Every stack names the one Plex face (fonts.ts declares it once).
+    for (const [name, family] of Object.entries(families)) expect(family.stack, name).not.toContain("--font-face-plex-arabic");
+    for (const file of ["dist/tailwind/theme.css", "dist/css/tokens.css"]) {
+      const arabic = block(read(file), "html:lang(ar)");
+      expect(arabic, file).toContain("--font-sans: var(--font-sans-arabic);");
+      expect(arabic, file).toContain("--font-display: var(--font-display-arabic);");
+    }
+    // A German page's Arabic island takes the system face, never a download.
+    expect(families.arabicSystem.stack).not.toContain("var(--font-face");
+    expect(read("dist/tailwind/theme.css")).toMatch(/@utility font-arabic-island \{\s*:root:not\(:lang\(ar\)\) & \{\s*font-family: var\(--font-arabic-system\);/);
+  });
+
+  it("radius roles and the two new durations", () => {
+    expect(tokens.radius).toMatchObject({ control: tokens.radius.md, card: tokens.radius.lg, panel: tokens.radius.xl, sheet: tokens.radius.xl, chip: tokens.radius.full });
+    expect(tokens.motion.duration).toMatchObject({ page: 200, exit: 160 });
+    expect(tokens.motion.duration.exit).toBeLessThan(tokens.motion.duration.standard);
+  });
+
+  it("no dead colours: violet and the unused tints are gone, everywhere", () => {
+    const palette = tokens.color as Record<string, unknown>;
+    for (const name of ["violet", "rose", "mint", "lavender"]) expect(palette, name).not.toHaveProperty(name);
+    for (const name of ["tintRose", "tintLavender", "tintMint", "tintLime"]) expect(s, name).not.toHaveProperty(name);
+    expect(s).toHaveProperty("tintTeal");
+    expect(s).toHaveProperty("fgDisabled");
+    const css = read("dist/tailwind/theme.css");
+    expect(css).not.toMatch(/violet|--color-tint-(rose|lavender|mint|lime)|--color-(rose|mint|lavender)-/);
+    const ios = path.resolve(root, "../../apps/ios/Packages/LinkyoDesignSystem/Sources/LinkyoDesignSystem/Generated");
+    const swift = readFileSync(path.join(ios, "DesignTokens.swift"), "utf8");
+    expect(swift).not.toMatch(/violet|tintRose|tintLavender|tintMint|tintLime/i);
+    expect(existsSync(path.join(ios, "Colors.xcassets/Palette/Violet500.colorset"))).toBe(false);
+    expect(existsSync(path.join(ios, "Colors.xcassets/Semantic/TintRose.colorset"))).toBe(false);
+  });
+
+  it("iOS takes the phone end of each fluid role and every new role", () => {
+    const ios = path.resolve(root, "../../apps/ios/Packages/LinkyoDesignSystem/Sources/LinkyoDesignSystem/Generated");
+    const swift = readFileSync(path.join(ios, "DesignTokens.swift"), "utf8");
+    expect(swift).toContain("public static let h1 = TextStyle(size: 28, lineHeight: 1.15, weight: 700, tracking: -0.02)");
+    expect(swift).toContain("public static let display = TextStyle(size: 40, lineHeight: 1.05, weight: 800, tracking: -0.03)");
+    for (const role of ["displayHero", "titleLg", "prose", "label", "eyebrow"]) expect(swift).toContain(`public static let ${role} = TextStyle(`);
+    expect(swift).toContain("public static let exit: Double = 0.16");
+    expect(swift).toContain("public static let control: CGFloat = 14");
   });
 });
