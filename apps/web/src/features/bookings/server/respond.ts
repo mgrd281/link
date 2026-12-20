@@ -104,10 +104,11 @@ export function sqlCode(error: DatabaseError): string | null {
 
 /**
  * A database refusal on the visitor's side (ADR 0110 §5's map); time refusals come back without their nearest times,
- * which the caller adds (`withNearest`). 55P03 is a lock wait that ran out: 503 `busy_retry` with `Retry-After: 2`.
+ * which the caller adds (`withNearest`). 55P03 is a lock wait that ran out, 40P01 a transaction Postgres chose to end
+ * in a deadlock (rolled back, nothing written): both are 503 `busy_retry` with `Retry-After: 2`.
  */
 export function databaseRefusal(error: DatabaseError, now: Date = new Date()): Refusal {
-  if (error.code === "55P03") return busyRetry();
+  if (error.code === "55P03" || error.code === "40P01") return busyRetry();
   if (missingInDatabase(error)) return refusal(503, "unavailable");
   const code = sqlCode(error);
   if (code === null) return refusal(502, "failed");

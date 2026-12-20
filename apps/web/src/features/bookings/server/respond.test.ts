@@ -43,6 +43,15 @@ describe("ADR 0110 §5's answers", () => {
     });
   });
 
+  it("answers a deadlock (40P01, the transaction was rolled back) with 503 busy_retry too, never 502", () => {
+    expect(databaseRefusal({ code: "40P01", message: "deadlock detected" }, NOW)).toEqual({
+      ok: false,
+      status: 503,
+      error: "busy_retry",
+      headers: { "Retry-After": "2" },
+    });
+  });
+
   it("answers a missing migration with 503 unavailable and anything else with 502, never the message", async () => {
     expect(databaseRefusal({ code: "PGRST202", message: "Could not find the function public.booking_create" }, NOW)).toMatchObject({ status: 503, error: "unavailable" });
     expect(databaseRefusal({ code: "23505", message: "duplicate key mila@example.com" }, NOW)).toEqual({ ok: false, status: 502, error: "failed" });
