@@ -1,0 +1,643 @@
+-- Appointment booking, slice 1 (20261220100000_bookings.sql, ADR 0110 §1, §3–§6, §10, §12, §17; plan phase B2).
+-- Each block names the line of the phase's acceptance list it proves (EW*/EG* are the critique's points).
+-- The clock: public.booking_clock() is replaced inside this transaction so `test.clock` fixes the time every write and
+-- job judges by; booking_reference_new() is replaced the same way to force a collision. Two things need two
+-- connections and live in apps/web/e2e/bookings-db-real.spec.ts (@real): the race of the tick against the owner's
+-- decision (EG7) and the 55P03 of a held settings row.
+-- Run: pnpm db:test. Everything happens in one transaction and is rolled back.
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+
+-- ── Helpers for this file ───────────────────────────────────────────────────────────────────
+create function pg_temp.uid(handle text) returns uuid
+language sql immutable as $$
+  select (case handle
+    when 'chili' then 'b2000000-0000-4000-8000-000000000001'
+    when 'mira' then 'b2000000-0000-4000-8000-000000000002'
+    when 'nova' then 'b2000000-0000-4000-8000-000000000003'
+    when 'vera' then 'b2000000-0000-4000-8000-000000000004'
+    when 'luis' then 'b2000000-0000-4000-8000-000000000005'
+    when 'pia' then 'b2000000-0000-4000-8000-000000000006'
+  end)::uuid;
+$$;
+
+/** The next statements run as this account (after `set local role authenticated`). */
+create function pg_temp.act_as(handle text) returns void
+language sql as $$
+  select set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.uid(handle), 'role', 'authenticated')::text, true);
+$$;
+
+/** A Berlin wall-clock time ('2027-03-02 10:00') as an instant. */
+create function pg_temp.berlin(local text) returns timestamptz
+language sql immutable as $$
+  select local::timestamp at time zone 'Europe/Berlin';
+$$;
+
+/** Fixes the clock of every booking write and job (null: the real clock again). */
+create function pg_temp.clock(local text) returns void
+language sql as $$
+  select set_config('test.clock', coalesce(pg_temp.berlin(local)::text, ''), true);
+$$;
+
+create function pg_temp.hex(seed text) returns text
+language sql immutable as $$
+  select encode(extensions.digest(seed, 'sha256'), 'hex');
+$$;
+
+/** sqlstate, message and detail of a statement's error, or 'ok' (the statement's writes are undone either way on error). */
+create function pg_temp.error_of(statement text) returns text
+language plpgsql as $$
+declare
+  state text;
+  message text;
+  detail text;
+begin
+  execute statement;
+  return 'ok';
+exception when others then
+  get stacked diagnostics state = returned_sqlstate, message = message_text, detail = pg_exception_detail;
+  return state || ' ' || message || coalesce(' ' || nullif(detail, ''), '');
+end;
+$$;
+
+create function pg_temp.place(handle text, place_label text) returns uuid
+language sql stable as $$
+  select p.id from public.booking_places p where p.profile_id = pg_temp.uid(handle) and p.label = place_label;
+$$;
+
+create function pg_temp.opt(handle text, service_title text, option_minutes integer) returns uuid
+language sql stable as $$
+  select so.id from public.booking_service_options so join public.booking_services v on v.id = so.service_id
+  where v.profile_id = pg_temp.uid(handle) and v.title = service_title and so.minutes = option_minutes;
+$$;
+
+/** A visitor books as the create route would: both HMACs, the IP key, a fresh key and hash unless given. */
+create function pg_temp.book(handle text, option_id uuid, starts timestamptz, email text default 'vera@example.org',
+  ip text default 'ip-a', extra jsonb default '{}'::jsonb) returns jsonb
+language sql as $$
+  select public.booking_create(jsonb_build_object('handle', handle, 'option_id', option_id, 'starts_at', starts,
+    'name', 'Vera Besucherin', 'email', email, 'email_hmac', pg_temp.hex('account:' || email),
+    'global_hmac', pg_temp.hex('global:' || email), 'ip_key', ip, 'locale', 'de', 'time_zone', 'Europe/Berlin',
+    'idempotency_key', gen_random_uuid(), 'request_hash', pg_temp.hex(gen_random_uuid()::text)) || extra);
+$$;
+
+create function pg_temp.booking(booking_id uuid) returns public.bookings
+language sql stable as $$
+  select * from public.bookings where id = booking_id;
+$$;
+
+/** The code of a hold's newest queued code row (the mail's snapshot holds it until the row is sent). */
+create function pg_temp.code_of(booking_id uuid) returns text
+language sql stable as $$
+  select n.snapshot ->> 'code' from public.booking_notifications n
+  where n.booking_id = code_of.booking_id and n.kind = 'code' and n.state = 'queued' order by n.nth desc limit 1;
+$$;
+
+create function pg_temp.rows_of(booking_id uuid) returns integer
+language sql stable as $$
+  select count(*)::int from public.booking_notifications n where n.booking_id = rows_of.booking_id;
+$$;
+
+-- The settable clock (ADR §5 step 2): the real one unless `test.clock` is set.
+create or replace function public.booking_clock() returns timestamptz
+language sql volatile set search_path = '' as $$
+  select coalesce(nullif(current_setting('test.clock', true), '')::timestamptz, pg_catalog.clock_timestamp());
+$$;
+
+-- References come from this queue first (EG20's forced collision), then from the random source. Each draw takes the
+-- next number of a sequence, which a failed insert does not roll back (a queue table's delete would be undone with it).
+create temporary sequence reference_draws;
+create temporary table reference_queue (n bigint primary key, ref text not null);
+create or replace function public.booking_reference_new() returns text
+language plpgsql volatile set search_path = '' as $$
+declare
+  draw bigint := nextval('pg_temp.reference_draws');
+  next_ref text;
+begin
+  select q.ref into next_ref from pg_temp.reference_queue q where q.n = draw;
+  if next_ref is not null then
+    return next_ref;
+  end if;
+  return (select 'LY-' || string_agg(substr('0123456789ABCDEFGHJKMNPQRSTVWXYZ', (get_byte(r.b, i) % 32) + 1, 1), '' order by i)
+    from (select extensions.gen_random_bytes(6) as b) r cross join generate_series(0, 5) as i);
+end;
+$$;
+/** Queues references for the next draws, in order. */
+create function pg_temp.queue_refs(refs text[]) returns void
+language sql as $$
+  insert into pg_temp.reference_queue (n, ref)
+    select (select case when is_called then last_value else 0 end from pg_temp.reference_draws) + r.n, r.ref
+    from unnest(refs) with ordinality as r (ref, n);
+$$;
+
+-- ── People and pages ────────────────────────────────────────────────────────────────────────
+-- Chili offers massages (studio, home visits, video); Mira has bookings of her own (the other customer); Nova's
+-- account is two days old (the owner e-mail cap of 5); Vera books nothing (the customer); Luis deletes his account;
+-- Pia has projects at the addresses the bookings take.
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at, email_confirmed_at) values
+  (pg_temp.uid('chili'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'chili@example.com', '{"username":"chili-b2","locale":"de"}', '{}', now(), now(), now()),
+  (pg_temp.uid('mira'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'mira@example.com', '{"username":"mira-b2","locale":"en"}', '{}', now(), now(), now()),
+  (pg_temp.uid('nova'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'nova@example.com', '{"username":"nova-b2","locale":"ar"}', '{}', now(), now(), now()),
+  (pg_temp.uid('vera'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'vera@example.com', '{"username":"vera-b2","locale":"de"}', '{}', now(), now(), now()),
+  (pg_temp.uid('luis'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'luis@example.com', '{"username":"luis-b2","locale":"de"}', '{}', now(), now(), now()),
+  (pg_temp.uid('pia'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'pia@example.com', '{"username":"pia-b2","locale":"de"}', '{}', now(), now(), now());
+
+insert into public.sites (profile_id, onboarded, theme, page, legal)
+select pg_temp.uid(h), true, '{}', jsonb_build_object(
+    'profile', jsonb_build_object('displayName', initcap(h) || ' Studio', 'visibility', jsonb_build_object('paused', false)),
+    'blocks', jsonb_build_array(jsonb_build_object('id', 'web', 'type', 'link', 'title', 'Web', 'url', 'https://example.com/' || h))),
+  jsonb_build_object('name', initcap(h) || ' Muster', 'address', 'Musterstraße 1, 10115 Berlin', 'email', h || '@example.com')
+from unnest(array['chili', 'mira', 'nova', 'vera', 'luis']) as t (h);
+
+-- Chili's page names a tour feed too (public_page_extras returns it exactly as public_event_feeds does).
+update public.sites set page = jsonb_set(page, '{blocks}', page -> 'blocks' || jsonb_build_array(jsonb_build_object(
+    'id', 'tour', 'type', 'events', 'items', '[]'::jsonb,
+    'feed', jsonb_build_object('provider', 'ticketmaster', 'id', 'K1', 'name', 'Artist K1'))))
+  where profile_id = pg_temp.uid('chili');
+insert into public.event_feeds (profile_id, provider, external_id, name, url, items, items_hash, upstream_total, synced_at,
+    attempted_at, next_sync_at, connected_at)
+  values (pg_temp.uid('chili'), 'ticketmaster', 'K1', 'Artist K1', 'https://www.ticketmaster.de/artist/K1',
+    jsonb_build_array(jsonb_build_object('id', 'k1-a', 'date', to_char(now() + interval '10 days', 'YYYY-MM-DD'))),
+    repeat('a', 64), 1, now(), now(), now() + interval '1 day', now());
+
+-- Every write below runs at Monday 1 March 2027, 08:00 in Berlin, unless a block moves the clock.
+select pg_temp.clock('2027-03-01 08:00');
+
+-- ── Schema (EW22, EW21, ADR §3) ─────────────────────────────────────────────────────────────
+select has_extension('btree_gist', 'btree_gist is installed (for the exclusion constraints)');
+select is((select n.nspname::text from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'btree_gist'),
+  'extensions', 'in schema extensions');
+select tables_are('public', array(
+  select t from unnest(array['booking_dpa_versions', 'booking_settings', 'booking_places', 'booking_services',
+    'booking_service_options', 'booking_hours', 'booking_day_overrides', 'booking_time_off', 'booking_holiday_overrides',
+    'bookings', 'booking_events', 'booking_notifications', 'booking_limits', 'booking_heartbeat']) t
+  union select c.relname::text from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+    and c.relname::text not like 'booking%'), 'the fourteen booking tables exist beside the others');
+select is((select count(*)::int from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+    and (c.relname like 'booking%') and not c.relrowsecurity), 0, 'row level security is on for every booking table');
+select hasnt_column('public', 'bookings', 'ip_hash', 'bookings hold no IP hash (EW22)');
+select hasnt_column('public', 'bookings', 'manage_token_hash', 'nor a manage token hash (derived, never stored)');
+select has_column('public', 'bookings', 'token_version', 'raising token_version revokes every link');
+select has_column('public', 'bookings', 'hold_code_hash', 'a hold keeps its code as a hash');
+select has_column('public', 'bookings', 'reschedules', 'the visitor''s moves are counted');
+select has_column('public', 'booking_settings', 'notify_code_hash', 'the notification address has its code');
+select has_column('public', 'booking_settings', 'owner_locale', 'owner e-mails have their language');
+select has_column('public', 'booking_settings', 'hours_are_opening', 'the hours can be the opening hours');
+select has_column('public', 'booking_places', 'approval', 'a place can ask for approval');
+select col_default_is('public', 'booking_settings', 'reply_to_visible', 'false', 'replies are not forwarded by default (EW21)');
+select is((select array_agg(conname::text order by conname) from pg_constraint
+    where conrelid in ('public.bookings'::regclass, 'public.booking_hours'::regclass, 'public.booking_day_overrides'::regclass)
+      and contype = 'x'),
+  array['booking_day_overrides_no_overlap', 'booking_hours_no_overlap', 'bookings_no_overlap'],
+  'bookings, hours and date overrides have their exclusion constraints');
+select is((select pg_get_constraintdef(oid) from pg_constraint where conname = 'booking_notifications_once'),
+  'UNIQUE (booking_id, kind, recipient, sequence, nth)', 'the outbox key is (booking_id, kind, recipient, sequence, nth)');
+select is((select version from public.booking_dpa_versions), '2026-12-20', 'the first AVV version is there');
+
+-- ── Grants: who may call what, and the hidden columns ──────────────────────────────────────
+select is(
+  (select array_agg(f order by f) from unnest(array[
+    'booking_availability(text,date,date,uuid)', 'booking_slot_allowed(text,uuid,timestamp with time zone,uuid)',
+    'booking_create(jsonb)', 'booking_status(text,uuid)', 'booking_code(uuid,text,text)', 'booking_id_by_reference(text)',
+    'booking_token_version(uuid)', 'booking_for_manage(uuid,smallint)', 'booking_visitor_cancel(uuid,smallint,text,uuid)',
+    'booking_visitor_reschedule(uuid,smallint,timestamp with time zone,uuid,uuid,text)', 'booking_visitor_forget(uuid,smallint)',
+    'booking_email_correct(uuid,smallint,text,text,text)', 'booking_link_resend(text,text,text)',
+    'booking_limit_take(text,text,uuid,integer,integer)', 'booking_notifications_claim(integer,integer,boolean)',
+    'booking_notifications_claim_ids(uuid[],integer)', 'booking_cancel_all_future(uuid,text)',
+    'booking_holidays(text,date,date)', 'booking_zone_offsets(text,timestamp with time zone,integer)']) f
+    where has_function_privilege('service_role', 'public.' || f, 'execute')
+      and not has_function_privilege('anon', 'public.' || f, 'execute')
+      and not has_function_privilege('authenticated', 'public.' || f, 'execute')),
+  (select array_agg(f order by f) from unnest(array[
+    'booking_availability(text,date,date,uuid)', 'booking_slot_allowed(text,uuid,timestamp with time zone,uuid)',
+    'booking_create(jsonb)', 'booking_status(text,uuid)', 'booking_code(uuid,text,text)', 'booking_id_by_reference(text)',
+    'booking_token_version(uuid)', 'booking_for_manage(uuid,smallint)', 'booking_visitor_cancel(uuid,smallint,text,uuid)',
+    'booking_visitor_reschedule(uuid,smallint,timestamp with time zone,uuid,uuid,text)', 'booking_visitor_forget(uuid,smallint)',
+    'booking_email_correct(uuid,smallint,text,text,text)', 'booking_link_resend(text,text,text)',
+    'booking_limit_take(text,text,uuid,integer,integer)', 'booking_notifications_claim(integer,integer,boolean)',
+    'booking_notifications_claim_ids(uuid[],integer)', 'booking_cancel_all_future(uuid,text)',
+    'booking_holidays(text,date,date)', 'booking_zone_offsets(text,timestamp with time zone,integer)']) f),
+  'the server''s functions run for the service role only');
+select is(
+  (select count(*)::int from unnest(array['booking_settings_save(jsonb,integer)', 'booking_places_save(jsonb,integer)',
+    'booking_services_save(jsonb,integer)', 'booking_hours_save(jsonb,integer)', 'booking_overrides_save(date,jsonb,integer)',
+    'booking_time_off_save(jsonb,integer)', 'booking_time_off_delete(uuid,integer)',
+    'booking_holiday_override_save(date,boolean,integer)', 'booking_dpa_accept(text)', 'booking_health_answer(text)',
+    'booking_notify_email_start(text)', 'booking_notify_email_confirm(text)', 'booking_feed_rotate()', 'booking_owner_add(jsonb)',
+    'booking_owner_move(uuid,timestamp with time zone,uuid,uuid,boolean,text)', 'booking_owner_cancel(uuid,text)',
+    'booking_owner_decide(uuid,boolean,text)', 'booking_owner_resend(uuid)', 'booking_owner_no_show(uuid)',
+    'booking_owner_forget(uuid,boolean)', 'my_bookings_state()', 'my_bookings(text,text,timestamp with time zone,timestamp with time zone,text)',
+    'my_booking(uuid)', 'my_booking_notifications(uuid)', 'my_booking_stats(date,date)', 'my_booking_export()']) f
+    where has_function_privilege('authenticated', 'public.' || f, 'execute')
+      and not has_function_privilege('anon', 'public.' || f, 'execute')),
+  26, 'the owner''s 26 functions run for signed-in people only');
+select ok(has_function_privilege('anon', 'public.public_page_extras(text,integer)', 'execute')
+    and has_function_privilege('anon', 'public.booking_offer(text)', 'execute'),
+  'visitors read the page extras and the offer');
+select is(
+  (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and p.proname in ('booking_clock', 'booking_limit', 'booking_offer_for', 'booking_hours_for', 'booking_slot_problems',
+      'booking_time_problems', 'booking_notify', 'booking_snapshot', 'booking_forget', 'booking_settings_lock',
+      'booking_expire_due', 'bookings_tick', 'booking_purge', 'booking_profile_deleted', 'booking_rename_project_slugs')
+    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
+  0, 'the internal functions and the jobs run for nobody from outside');
+select is(
+  (select array_agg(p.proname::text order by p.proname) from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and p.proname <> 'booking_settings_lock'
+      and (p.prosrc ~ 'booking_settings_lock\(' or p.prosrc ~ 'booking_settings x where x\.profile_id = \w+ for update')
+      and not coalesce('lock_timeout=3s' = any (p.proconfig), false)),
+  null, 'every function that locks booking_settings declares lock_timeout = 3s');
+select is(
+  (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and (p.prosrc ~ 'booking_settings_lock\(' or p.prosrc ~ 'booking_settings x where x\.profile_id = \w+ for update')
+    and 'lock_timeout=3s' = any (p.proconfig)), 27,
+  'the 27 of them: 7 for the server, 13 for the owner''s settings and 7 for the owner''s mailing writes');
+
+set local role authenticated;
+select pg_temp.act_as('chili');
+select throws_ok($$ select hold_code_hash from public.bookings $$, '42501', null,
+  'a signed-in owner cannot select bookings.hold_code_hash');
+select throws_ok($$ select notify_code_hash from public.booking_settings $$, '42501', null,
+  'nor booking_settings.notify_code_hash');
+select throws_ok($$ select feed_token_hash from public.booking_settings $$, '42501', null, 'nor the feed token''s hash');
+select throws_ok($$ select * from public.booking_notifications $$, '42501', null, 'nor the outbox (only my_booking_notifications)');
+reset role;
+
+-- ── Configuration as the owner: revisions, merges, the visit place's approval ──────────────
+set local role authenticated;
+select pg_temp.act_as('chili');
+select is((public.booking_settings_save('{"enabled": true, "holiday_region": "DE-BE"}', 0) ->> 'revision')::int, 1,
+  'the first save creates the settings and bumps the revision');
+select throws_ok($$ select public.booking_settings_save('{"enabled": false}', 0) $$, 'P0001', 'linkyo:conflict',
+  'a save on an old revision is refused');
+select is(pg_temp.error_of($$ select public.booking_settings_save('{"colour": "red"}', 1) $$),
+  'P0001 linkyo:invalid colour', 'an unknown setting is named');
+select is(pg_temp.error_of($$ select public.booking_settings_save('{"time_zone": "Mars/Olympus"}', 1) $$),
+  'P0001 linkyo:invalid time_zone', 'a zone Postgres does not know is refused');
+select is(pg_temp.error_of($$ select public.booking_settings_save('{"reminder_minutes": [10]}', 1) $$),
+  'P0001 linkyo:invalid settings', 'a reminder under 30 minutes is refused');
+select is((public.booking_places_save(jsonb_build_array(
+    jsonb_build_object('kind', 'studio', 'label', 'Studio', 'detail', 'Musterstraße 1, 10115 Berlin'),
+    jsonb_build_object('kind', 'visit', 'label', 'Hausbesuch', 'detail', 'Berlin Mitte', 'travel_before', 30, 'travel_after', 30),
+    jsonb_build_object('kind', 'video', 'label', 'Video', 'detail', 'https://meet.example.com/chili')), 1) ->> 'revision')::int,
+  2, 'three places are saved');
+select is((select approval from public.booking_places where label = 'Hausbesuch'), 'manual',
+  'a home visit asks for approval by default');
+select is((select approval from public.booking_places where label = 'Studio'), null, 'a studio takes the service''s');
+select is(pg_temp.error_of($$ select public.booking_places_save(jsonb_build_array(
+    jsonb_build_object('kind', 'phone', 'label', 'a'), jsonb_build_object('kind', 'phone', 'label', 'b'),
+    jsonb_build_object('kind', 'phone', 'label', 'c'), jsonb_build_object('kind', 'phone', 'label', 'd'),
+    jsonb_build_object('kind', 'phone', 'label', 'e'), jsonb_build_object('kind', 'phone', 'label', 'f'),
+    jsonb_build_object('kind', 'phone', 'label', 'g')), 2) $$),
+  'P0001 linkyo:invalid places', 'a seventh place is refused');
+reset role;
+select set_config('test.services', jsonb_build_array(
+    jsonb_build_object('title', 'Massage', 'options', jsonb_build_array(
+      jsonb_build_object('minutes', 60, 'place_id', pg_temp.place('chili', 'Studio'), 'price_mode', 'fixed', 'price_cents', 6000),
+      jsonb_build_object('minutes', 90, 'place_id', pg_temp.place('chili', 'Hausbesuch'), 'price_mode', 'fixed', 'price_cents', 12000),
+      jsonb_build_object('minutes', 120, 'place_id', pg_temp.place('chili', 'Studio'), 'price_mode', 'from', 'price_cents', 11000))),
+    jsonb_build_object('title', 'Beratung', 'options', jsonb_build_array(
+      jsonb_build_object('minutes', 30, 'place_id', pg_temp.place('chili', 'Video'), 'price_mode', 'free'))),
+    jsonb_build_object('title', 'Sportmassage', 'buffer_before', 15, 'buffer_after', 15, 'options', jsonb_build_array(
+      jsonb_build_object('minutes', 45, 'place_id', pg_temp.place('chili', 'Studio'), 'price_mode', 'fixed', 'price_cents', 5000))))::text,
+  true);
+set local role authenticated;
+select pg_temp.act_as('chili');
+select is((public.booking_services_save(current_setting('test.services')::jsonb, 2) ->> 'revision')::int, 3,
+  'three services with their options are saved');
+-- Monday to Saturday 9–13 and 14–20; Monday's ranges are sent overlapping and touching and come back merged.
+select is((public.booking_hours_save((
+    select jsonb_agg(r) from (
+      select jsonb_build_object('weekday', d, 'start', 540, 'end', 780) as r from generate_series(1, 6) d
+      union all select jsonb_build_object('weekday', d, 'start', 840, 'end', 1200) from generate_series(1, 6) d
+      union all select jsonb_build_object('weekday', 1, 'start', 600, 'end', 700)
+      union all select jsonb_build_object('weekday', 1, 'start', 780, 'end', 800)) x), 3) ->> 'revision')::int,
+  4, 'the week is saved');
+reset role;
+select is((select array_agg(int4range(start_minute, end_minute) order by start_minute)::text from public.booking_hours
+    where profile_id = pg_temp.uid('chili') and weekday = 1),
+  '{"[540,800)","[840,1200)"}', 'overlapping and touching ranges are merged');
+set local role authenticated;
+select pg_temp.act_as('chili');
+select is(pg_temp.error_of($$ select public.booking_hours_save('[{"weekday": 8, "start": 0, "end": 60}]', 4) $$),
+  'P0001 linkyo:invalid week', 'a weekday 8 is refused');
+select is((public.booking_hours_save((
+    select jsonb_agg(r) from (
+      select jsonb_build_object('weekday', d, 'start', 540, 'end', 780) as r from generate_series(1, 6) d
+      union all select jsonb_build_object('weekday', d, 'start', 840, 'end', 1200) from generate_series(1, 6) d) x), 4)
+    ->> 'revision')::int, 5, 'and saved again without the extra Monday ranges');
+select throws_ok($$ select public.booking_dpa_accept('2026-01-01') $$, 'P0001', 'linkyo:invalid', 'only the newest AVV can be accepted');
+select is((public.booking_dpa_accept('2026-12-20') ->> 'revision')::int, 6, 'the AVV is accepted');
+reset role;
+
+-- ── The offer and the page extras (EW4, EW24, EG18d) ───────────────────────────────────────
+select is(public.booking_offer('chili-b2') ->> 'offer', null, 'without the health answer there is no offer');
+set local role authenticated;
+select pg_temp.act_as('chili');
+select is((public.booking_health_answer('no') ->> 'revision')::int, 7, 'Chili answers the health question "no"');
+reset role;
+select isnt(public.booking_offer('chili-b2') -> 'offer', null, 'now Chili''s offer is open');
+select is(jsonb_array_length(public.booking_offer('chili-b2') #> '{offer,services}'), 3, 'with three services');
+select is((select p ->> 'detail' from jsonb_array_elements(public.booking_offer('chili-b2') #> '{offer,places}') p where p ->> 'kind' = 'video'),
+  null, 'the video link is never in the offer');
+select is((select o ->> 'approval' from jsonb_array_elements(public.booking_offer('chili-b2') #> '{offer,services}') s,
+    jsonb_array_elements(s -> 'options') o where (o ->> 'minutes')::int = 90), 'manual',
+  'the visit option asks for approval (place, then service, then settings)');
+select is(public.booking_offer('chili-b2') #> '{hours,days,0,ranges}', '[[540, 780], [840, 1200]]'::jsonb,
+  'the hours come beside the offer');
+select is(public.public_page_extras('chili-b2') -> 'feeds', public.public_event_feeds('chili-b2'),
+  'public_page_extras returns the tour dates exactly as public_event_feeds does');
+select is(public.public_page_extras('chili-b2') -> 'offer', public.booking_offer('chili-b2') -> 'offer',
+  'and the same offer as booking_offer');
+select is(public.public_page_extras('nobody-b2'), '{"feeds": null, "offer": null, "hours": null}'::jsonb,
+  'an unknown handle gets nulls');
+set local role anon;
+select isnt(public.public_page_extras('chili-b2') -> 'offer', null, 'a visitor reads it without an account');
+reset role;
+
+-- Every reason the offer is null; `hours` stays when the reason is the account's own (EW4, EW24).
+update auth.users set email_confirmed_at = null where id = pg_temp.uid('chili');
+select is(public.booking_offer('chili-b2'), null, 'an unconfirmed account has no offer (public_page() is null) though enabled is true');
+select is(public.public_page_extras('chili-b2'), '{"feeds": null, "offer": null, "hours": null}'::jsonb, 'and no extras at all');
+update auth.users set email_confirmed_at = now() where id = pg_temp.uid('chili');
+update public.sites set onboarded = false where profile_id = pg_temp.uid('chili');
+select is(public.booking_offer('chili-b2'), null, 'an un-onboarded page has none');
+update public.sites set onboarded = true where profile_id = pg_temp.uid('chili');
+update public.profiles set status = 'suspended' where id = pg_temp.uid('chili');
+select is(public.booking_offer('chili-b2'), null, 'a suspended account has none');
+update public.profiles set status = 'active' where id = pg_temp.uid('chili');
+insert into public.moderation_decisions (profile_id, username, action, ground, reason)
+  values (pg_temp.uid('chili'), 'chili-b2', 'unpublish', 'terms', 'Fixture: the team unpublished this page.');
+select is(public.booking_offer('chili-b2'), null, 'a page the team unpublished has none');
+update public.moderation_decisions set lifted_at = now() where profile_id = pg_temp.uid('chili') and action = 'unpublish';
+update public.sites set page = jsonb_set(page, '{profile,visibility,paused}', 'true') where profile_id = pg_temp.uid('chili');
+select is(public.booking_offer('chili-b2') -> 'offer', 'null'::jsonb, 'a paused page has none');
+update public.sites set page = jsonb_set(page, '{profile,visibility,paused}', 'false') where profile_id = pg_temp.uid('chili');
+insert into public.moderation_decisions (profile_id, username, action, block_id, ground, reason)
+  values (pg_temp.uid('chili'), 'chili-b2', 'hide_block', 'profile.bookings', 'terms', 'Fixture: the team hid the bookings.');
+select is(public.booking_offer('chili-b2'), '{"offer": null, "hours": null}'::jsonb,
+  'a hidden profile.bookings target has neither offer nor hours');
+update public.moderation_decisions set lifted_at = now() where profile_id = pg_temp.uid('chili') and block_id = 'profile.bookings';
+update public.booking_settings set health_answer = 'yes' where profile_id = pg_temp.uid('chili');
+select is(public.booking_offer('chili-b2') -> 'offer', 'null'::jsonb, 'a health answer "yes" closes it');
+select isnt(public.booking_offer('chili-b2') -> 'hours', 'null'::jsonb, 'and the hours stay');
+select isnt(public.public_page_extras('chili-b2') -> 'hours', 'null'::jsonb, 'on the page as well');
+update public.booking_settings set health_answer = 'no', enabled = false where profile_id = pg_temp.uid('chili');
+select is(public.booking_offer('chili-b2') -> 'offer', 'null'::jsonb, 'switched off, there is none');
+update public.booking_settings set enabled = true where profile_id = pg_temp.uid('chili');
+update public.sites set legal = legal - 'address' where profile_id = pg_temp.uid('chili');
+select is(public.booking_offer('chili-b2') -> 'offer', 'null'::jsonb, 'an incomplete legal notice closes it');
+update public.sites set legal = legal || '{"address": "Musterstraße 1, 10115 Berlin"}' where profile_id = pg_temp.uid('chili');
+select isnt(public.booking_offer('chili-b2') -> 'offer', 'null'::jsonb, 'and everything back in place opens it again');
+
+-- The AVV grace (EG18d): a newer version published 29 d 23 h ago keeps the previous acceptance; 30 d 1 min drops it.
+insert into public.booking_dpa_versions (version, published_at) values ('2027-02-01', '2027-02-01 00:00:00+00');
+select ok(public.booking_offer_for(pg_temp.uid('chili'), public.public_page('chili-b2'),
+    '2027-02-01 00:00:00+00'::timestamptz + interval '29 days 23 hours') is not null,
+  'the previous AVV still opens the offer 29 days and 23 hours after a new one');
+select ok(public.booking_offer_for(pg_temp.uid('chili'), public.public_page('chili-b2'),
+    '2027-02-01 00:00:00+00'::timestamptz + interval '30 days 1 minute') is null,
+  'and no longer 30 days and 1 minute after');
+select ok(not public.booking_dpa_ok('2026-01-01', '2027-02-02 00:00:00+00'), 'a version older than the previous never counts');
+delete from public.booking_dpa_versions where version = '2027-02-01';
+
+-- ── Mira's and Nova's offers (written directly) ─────────────────────────────────────────────
+insert into public.booking_settings (profile_id, enabled, holiday_region, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes)
+  values (pg_temp.uid('mira'), true, 'DE-BY', '2026-12-20', now(), 'no', 0),
+    (pg_temp.uid('nova'), true, null, '2026-12-20', now(), 'no', 0),
+    (pg_temp.uid('luis'), true, null, '2026-12-20', now(), 'no', 0);
+insert into public.booking_places (profile_id, kind, label, detail)
+  select pg_temp.uid(h), 'studio', 'Studio', 'Hauptstraße 2, 80331 München' from unnest(array['mira', 'nova', 'luis']) h;
+insert into public.booking_services (profile_id, title) select pg_temp.uid(h), 'Termin' from unnest(array['mira', 'nova', 'luis']) h;
+insert into public.booking_service_options (service_id, profile_id, minutes, place_id, price_mode)
+  select v.id, v.profile_id, 60, p.id, 'free' from public.booking_services v join public.booking_places p on p.profile_id = v.profile_id
+  where v.profile_id in (pg_temp.uid('mira'), pg_temp.uid('nova'), pg_temp.uid('luis'));
+insert into public.booking_hours (profile_id, weekday, start_minute, end_minute)
+  select pg_temp.uid(h), d, 0, 1440 from unnest(array['mira', 'nova', 'luis']) h, generate_series(1, 7) d;
+select isnt(public.booking_offer('mira-b2') -> 'offer', 'null'::jsonb, 'Mira''s offer is open too');
+
+-- ── The integer hours rule under three session zones (EW5) and the fall-back day (ADR §6) ──
+create function pg_temp.mira_hours(day_of_week integer, from_minute integer, to_minute integer) returns void
+language sql as $$
+  delete from public.booking_hours where profile_id = pg_temp.uid('mira');
+  insert into public.booking_hours (profile_id, weekday, start_minute, end_minute)
+    values (pg_temp.uid('mira'), day_of_week, from_minute, to_minute);
+$$;
+/** The calendar's reasons for a span of Mira's starting at an instant. */
+create function pg_temp.mira_problems(from_at timestamptz, minutes integer) returns text[]
+language sql stable as $$
+  select public.booking_time_problems(pg_temp.uid('mira'), from_at, from_at + make_interval(mins => minutes));
+$$;
+select set_config('test.zone', current_setting('timezone'), true);
+select pg_temp.mira_hours(2, 0, 1440);
+select is(pg_temp.mira_problems(pg_temp.berlin('2027-03-02 23:30'), 60), '{hours}',
+  'session zone ' || current_setting('timezone') || ': a 23:30 start of 60 minutes fails against hours ending at 24:00');
+select is(pg_temp.mira_problems(pg_temp.berlin('2027-03-02 23:00'), 60), '{}',
+  'a slot ending exactly at 24:00 passes');
+set local timezone = 'UTC';
+select is(pg_temp.mira_problems(pg_temp.berlin('2027-03-02 23:30'), 60), '{hours}', 'session zone UTC: 23:30 + 60 fails');
+select is(pg_temp.mira_problems(pg_temp.berlin('2027-03-02 23:00'), 60), '{}', 'session zone UTC: 23:00 + 60 passes');
+set local timezone = 'America/Los_Angeles';
+select is(pg_temp.mira_problems(pg_temp.berlin('2027-03-02 23:30'), 60), '{hours}', 'session zone America/Los_Angeles: 23:30 + 60 fails');
+select is(pg_temp.mira_problems(pg_temp.berlin('2027-03-02 23:00'), 60), '{}', 'session zone America/Los_Angeles: 23:00 + 60 passes');
+-- Sunday 31 October 2027, Europe/Berlin: 03:00 CEST becomes 02:00 CET. 02:00 CEST is 00:00 UTC, 02:30 CEST 00:30 UTC.
+select pg_temp.mira_hours(7, 0, 1440);
+select is(pg_temp.mira_problems('2027-10-31 00:00:00+00', 60), '{}', 'fall-back day: 02:00 CEST + 60 (120 to 180) is allowed against 0–24');
+select is(pg_temp.mira_problems('2027-10-31 00:30:00+00', 60), '{}', '02:30 CEST + 60 (150 to 210) is allowed against 0–24');
+select pg_temp.mira_hours(7, 120, 180);
+select is(pg_temp.mira_problems('2027-10-31 00:00:00+00', 60), '{}', '02:00 CEST + 60 is allowed against 2–3');
+select is(pg_temp.mira_problems('2027-10-31 00:30:00+00', 60), '{hours}', '02:30 CEST + 60 is refused against 2–3');
+set local timezone = 'UTC';
+select is(pg_temp.mira_problems('2027-10-31 00:30:00+00', 60), '{hours}', 'the same under session zone UTC');
+select is(pg_temp.mira_problems('2027-10-31 00:00:00+00', 60), '{}', 'and its partner');
+select set_config('timezone', current_setting('test.zone'), true);
+insert into public.booking_hours (profile_id, weekday, start_minute, end_minute)
+  select pg_temp.uid('mira'), d, 0, 1440 from generate_series(1, 6) d;
+update public.booking_hours set start_minute = 0, end_minute = 1440 where profile_id = pg_temp.uid('mira') and weekday = 7;
+
+-- ── Holidays, computed (EW16) ───────────────────────────────────────────────────────────────
+select is((select array_agg(day::text || ' ' || name order by day) from public.booking_holidays('DE-BE', '2027-01-01', '2027-12-31')),
+  array['2027-01-01 neujahr', '2027-03-08 frauentag', '2027-03-26 karfreitag', '2027-03-29 ostermontag',
+    '2027-05-01 tag_der_arbeit', '2027-05-06 christi_himmelfahrt', '2027-05-17 pfingstmontag',
+    '2027-10-03 tag_der_deutschen_einheit', '2027-12-25 erster_weihnachtstag', '2027-12-26 zweiter_weihnachtstag'],
+  'Berlin''s ten holidays of 2027 come from the computus and the fixed dates, with no row inserted');
+select is((select count(*)::int from public.booking_holidays('DE-BY', '2027-01-01', '2027-12-31') where partial), 2,
+  'Bavaria has two partial ones (the Augsburg peace festival and the Assumption)');
+select is((select count(*)::int from public.booking_holidays('XX', '2027-01-01', '2027-12-31')), 0, 'other regions have none');
+select ok('holiday' = any (public.booking_time_problems(pg_temp.uid('chili'), pg_temp.berlin('2027-01-01 10:00'), pg_temp.berlin('2027-01-01 11:00'))),
+  'next year''s Neujahr is closed (a Friday inside the hours)');
+select ok('holiday' = any (public.booking_time_problems(pg_temp.uid('chili'), pg_temp.berlin('2027-12-25 10:00'), pg_temp.berlin('2027-12-25 11:00'))),
+  'and Christmas (a Saturday inside the hours)');
+set local role authenticated;
+select pg_temp.act_as('chili');
+select is((public.booking_holiday_override_save('2027-12-25', true, 7) ->> 'revision')::int, 8, 'Chili opens Christmas Day');
+reset role;
+select is(public.booking_time_problems(pg_temp.uid('chili'), pg_temp.berlin('2027-12-25 10:00'), pg_temp.berlin('2027-12-25 11:00')),
+  '{}', 'an opened holiday is bookable');
+select is(pg_temp.mira_problems(pg_temp.berlin('2027-08-15 10:00'), 60), '{}', 'a partial holiday is open by default (Assumption in Bavaria)');
+insert into public.booking_holiday_overrides (profile_id, day, open) values (pg_temp.uid('mira'), '2027-08-15', false);
+select is(pg_temp.mira_problems(pg_temp.berlin('2027-08-15 10:00'), 60), '{holiday}', 'and closed once the creator closes it');
+select is(pg_temp.mira_problems(pg_temp.berlin('2027-11-01 10:00'), 60), '{holiday}', 'a statewide one is closed (All Saints in Bavaria)');
+
+-- Other hours on a date and time off, through the owner's functions.
+set local role authenticated;
+select pg_temp.act_as('chili');
+select is((public.booking_overrides_save('2027-03-13', '[{"start": 600, "end": 660}, {"start": 660, "end": 720}]', 8) ->> 'revision')::int, 9,
+  'Chili works 10–12 on Saturday 13 March');
+select is((public.booking_time_off_save('{"from_day": "2027-03-12", "to_day": "2027-03-12", "label": "Fortbildung"}', 9) ->> 'revision')::int, 10,
+  'and takes Friday 12 March off');
+reset role;
+select is((select array_agg(int4range(start_minute, end_minute))::text from public.booking_day_overrides where profile_id = pg_temp.uid('chili')),
+  '{"[600,720)"}', 'the date''s touching ranges are merged');
+select is(public.booking_time_problems(pg_temp.uid('chili'), pg_temp.berlin('2027-03-13 09:00'), pg_temp.berlin('2027-03-13 10:00')),
+  '{hours}', 'the date''s ranges replace the weekday''s');
+select is(public.booking_time_problems(pg_temp.uid('chili'), pg_temp.berlin('2027-03-13 10:00'), pg_temp.berlin('2027-03-13 11:00')),
+  '{}', 'inside them it is open');
+select is(public.booking_time_problems(pg_temp.uid('chili'), pg_temp.berlin('2027-03-12 10:00'), pg_temp.berlin('2027-03-12 11:00')),
+  '{time_off}', 'time off closes the whole local date');
+
+-- ── A visitor books (ADR §5) ────────────────────────────────────────────────────────────────
+create temporary table answers (name text primary key, answer jsonb);
+create function pg_temp.keep(answer_name text, answer jsonb) returns void
+language sql as $$
+  insert into pg_temp.answers (name, answer) values (answer_name, answer)
+    on conflict (name) do update set answer = excluded.answer;
+$$;
+create function pg_temp.id(answer_name text) returns uuid
+language sql stable as $$
+  select (a.answer ->> 'id')::uuid from pg_temp.answers a where a.name = answer_name;
+$$;
+create function pg_temp.answer(answer_name text) returns jsonb
+language sql stable as $$
+  select a.answer from pg_temp.answers a where a.name = answer_name;
+$$;
+
+select pg_temp.keep('anna', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 10:00'),
+  'anna@example.org', 'ip-anna'));
+select is(pg_temp.answer('anna') ->> 'status', 'confirmed', 'an automatic booking is confirmed at once');
+select matches(pg_temp.answer('anna') ->> 'reference', '^LY-[0-9A-HJKMNP-TV-Z]{6}$', 'it has a reference');
+select is((select array_agg(n.kind order by n.kind) from public.booking_notifications n where n.booking_id = pg_temp.id('anna') and n.kind <> 'reminder'),
+  array['confirmation', 'owner_new'], 'its first sends are the confirmation and the owner''s mail');
+select is((select count(*)::int from public.booking_notifications n where n.booking_id = pg_temp.id('anna') and n.kind <> 'reminder'
+    and n.claim = (pg_temp.answer('anna') ->> 'claim')::uuid and n.claimed_until = pg_temp.berlin('2027-03-01 08:02')),
+  2, 'both already claimed by the visitor''s request for two minutes (EW2)');
+select is(jsonb_array_length(pg_temp.answer('anna') -> 'notifications'), 2, 'and returned with the answer');
+select is((select n.due_at from public.booking_notifications n where n.booking_id = pg_temp.id('anna') and n.kind = 'reminder'),
+  pg_temp.berlin('2027-03-01 10:00'), 'a reminder is due 24 hours before');
+select is((select n.claim from public.booking_notifications n where n.booking_id = pg_temp.id('anna') and n.kind = 'reminder'),
+  null, 'unclaimed, for the job');
+select is((select array_agg(l.scope order by l.scope) from public.booking_limits l where l.booking_id = pg_temp.id('anna')),
+  array['booking_email', 'booking_ip'], 'the limits count the IP key and the address');
+select is((select count(*)::int from public.booking_events e where e.booking_id = pg_temp.id('anna') and e.action = 'created' and e.actor = 'visitor'),
+  1, 'the history starts with "created"');
+
+-- An overlapping booking inserted directly, around every function (EW6).
+create function pg_temp.raw_booking(handle text, starts timestamptz, minutes integer, raw_status text default 'confirmed',
+  ref text default null) returns uuid
+language sql as $$
+  insert into public.bookings (reference, profile_id, service_title, minutes, price_mode, currency, place_kind, place_label,
+      starts_at, ends_at, status, source, visitor_name, visitor_email, idempotency_key, request_hash)
+    values (coalesce(ref, 'LY-' || upper(substr(md5(random()::text), 1, 6))), pg_temp.uid(handle), 'Direkt', minutes, 'free',
+      'EUR', 'studio', 'Studio', starts, starts + make_interval(mins => minutes), raw_status, 'owner', 'Direkt Eintrag',
+      'direkt@example.org', gen_random_uuid(), repeat('0', 64))
+  returning id;
+$$;
+select throws_ok($$ select pg_temp.raw_booking('chili', pg_temp.berlin('2027-03-02 10:30'), 30, 'confirmed', 'LY-00000A') $$, '23P01', null,
+  'an overlapping booking inserted directly raises 23P01: Postgres itself refuses a double booking (EW6)');
+select throws_ok($$ select pg_temp.raw_booking('chili', pg_temp.berlin('2027-03-02 10:59'), 30, 'pending_code', 'LY-00000B') $$, '23P01', null,
+  'a hold overlaps as well');
+select lives_ok($$ select pg_temp.raw_booking('chili', pg_temp.berlin('2027-03-02 10:30'), 30, 'cancelled_owner', 'LY-00000C') $$,
+  'a cancelled one does not hold the time');
+select lives_ok($$ select pg_temp.raw_booking('mira', pg_temp.berlin('2027-03-02 10:30'), 30, 'confirmed', 'LY-00000D') $$,
+  'nor does another account''s');
+
+-- Idempotency (EG4).
+select set_config('test.key', gen_random_uuid()::text, true);
+select pg_temp.keep('ida', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 15:00'),
+  'ida@example.org', 'ip-ida', jsonb_build_object('idempotency_key', current_setting('test.key'), 'request_hash', pg_temp.hex('ida-1'))));
+select pg_temp.keep('ida-again', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 15:00'),
+  'ida@example.org', 'ip-ida', jsonb_build_object('idempotency_key', current_setting('test.key'), 'request_hash', pg_temp.hex('ida-1'))));
+select is(pg_temp.answer('ida-again') - 'claim' - 'notifications', pg_temp.answer('ida') - 'claim' - 'notifications',
+  'the same key and hash give the same answer');
+select is((select count(*)::int from public.bookings where idempotency_key = current_setting('test.key')::uuid), 1, 'and one row');
+select is(pg_temp.rows_of(pg_temp.id('ida')), 3, 'and no second set of e-mails');
+select is(pg_temp.error_of(format($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 16:00'),
+    'ida@example.org', 'ip-ida', jsonb_build_object('idempotency_key', %L, 'request_hash', pg_temp.hex('ida-2'))) $$, current_setting('test.key'))),
+  'P0001 linkyo:key_reuse', 'the same key with another payload is key_reuse');
+
+-- A forced reference collision is retried (EG20).
+select pg_temp.queue_refs(array['LY-AAAAAA']);
+select pg_temp.keep('ref-1', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 17:00'), 'ref1@example.org', 'ip-ref'));
+select pg_temp.queue_refs(array['LY-AAAAAA', 'LY-BBBBBB']);
+select pg_temp.keep('ref-2', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 18:00'), 'ref2@example.org', 'ip-ref'));
+select is(pg_temp.answer('ref-1') ->> 'reference', 'LY-AAAAAA', 'the first booking takes LY-AAAAAA');
+select is(pg_temp.answer('ref-2') ->> 'reference', 'LY-BBBBBB', 'the second collides on it and is retried with the next reference');
+select is((select last_value from pg_temp.reference_draws), (select max(n) from pg_temp.reference_queue),
+  'both queued references were drawn, the colliding one and the retry');
+
+-- Every answer of ADR §5's map.
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-01 09:00')) $$),
+  'P0001 linkyo:notice', 'an hour ahead is too soon (notice 120 minutes)');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-05-03 10:00')) $$),
+  'P0001 linkyo:window', 'beyond 60 days is outside the window');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-08 10:00')) $$),
+  'P0001 linkyo:closed', 'Women''s Day in Berlin is closed');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-07 10:00')) $$),
+  'P0001 linkyo:closed', 'a Sunday without hours is closed');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 10:30')) $$),
+  'P0001 linkyo:taken', 'an overlap is taken');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Sportmassage', 45), pg_temp.berlin('2027-03-02 11:00')) $$),
+  'P0001 linkyo:taken', 'a 15-minute buffer before keeps 11:00 free after a booking ending at 11:00');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', gen_random_uuid(), pg_temp.berlin('2027-03-02 12:00')) $$),
+  'P0001 linkyo:option', 'an unknown option is gone');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 12:00'),
+    extra => jsonb_build_object('service_id', gen_random_uuid())) $$),
+  'P0001 linkyo:service', 'an option under another service names the service');
+select is(pg_temp.error_of($$ select pg_temp.book('nobody-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 12:00')) $$),
+  'P0001 linkyo:notPublic', 'an unknown page is not public');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 12:00'),
+    extra => '{"name": ""}') $$), 'P0001 linkyo:invalid name', 'a name is required');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 12:00'),
+    extra => '{"email": "not-an-address"}') $$), 'P0001 linkyo:invalid email', 'an e-mail address is required');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 12:00'),
+    extra => '{"email_hmac": null}') $$), 'P0001 linkyo:invalid hmac', 'both HMACs are required');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 90), pg_temp.berlin('2027-03-03 10:00')) $$),
+  'P0001 linkyo:invalid address', 'a home visit needs the address');
+update public.booking_settings set daily_cap = 1 where profile_id = pg_temp.uid('chili');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 12:00')) $$),
+  'P0001 linkyo:cap', 'a full day is capped');
+update public.booking_settings set daily_cap = null, enabled = false where profile_id = pg_temp.uid('chili');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-02 12:00')) $$),
+  'P0001 linkyo:unavailable', 'switched off, the page is up but bookings are not possible');
+update public.booking_settings set enabled = true where profile_id = pg_temp.uid('chili');
+
+-- Requests (EW11): approval from the place; expiry least(t + 24 h, starts_at − 30 min); under 15 minutes refused.
+select pg_temp.keep('vic', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 90), pg_temp.berlin('2027-03-03 14:30'),
+  'vic@example.org', 'ip-vic', '{"address": "Torstraße 5, 10119 Berlin"}'));
+select is(pg_temp.answer('vic') ->> 'status', 'requested', 'a home visit is a request (the place asks for approval)');
+select is((pg_temp.answer('vic') ->> 'expires_at')::timestamptz, pg_temp.berlin('2027-03-02 08:00'), 'two days ahead it expires after 24 hours');
+select is((select array_agg(n.kind order by n.kind) from public.booking_notifications n where n.booking_id = pg_temp.id('vic')),
+  array['owner_request', 'request_received'], 'with the request mails and no reminder (EW12)');
+select pg_temp.keep('ute', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 90), pg_temp.berlin('2027-03-01 14:00'),
+  'ute@example.org', 'ip-ute', '{"address": "Torstraße 6, 10119 Berlin"}'));
+select is((pg_temp.answer('ute') ->> 'expires_at')::timestamptz, pg_temp.berlin('2027-03-01 13:30'),
+  'six hours ahead it expires 30 minutes before the start');
+update public.booking_settings set min_notice_minutes = 0 where profile_id = pg_temp.uid('chili');
+select pg_temp.clock('2027-03-01 09:00');
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 90), pg_temp.berlin('2027-03-01 09:40'),
+    'wim@example.org', 'ip-wim', '{"address": "Torstraße 7, 10119 Berlin"}') $$),
+  'P0001 linkyo:notice', 'a request that would expire in under 15 minutes is refused with notice, even without a notice rule');
+select pg_temp.keep('wim', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 90), pg_temp.berlin('2027-03-01 09:45'),
+  'wim@example.org', 'ip-wim', '{"address": "Torstraße 7, 10119 Berlin"}'));
+select is((pg_temp.answer('wim') ->> 'expires_at')::timestamptz, pg_temp.berlin('2027-03-01 09:15'), 'exactly 15 minutes is enough');
+update public.booking_settings set min_notice_minutes = 120 where profile_id = pg_temp.uid('chili');
+select pg_temp.clock('2027-03-01 08:00');
+-- Travel times count like buffers: the visit on Wednesday 14:30–16:00 has 30 minutes after it.
+select is(pg_temp.error_of($$ select pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-03 16:00')) $$),
+  'P0001 linkyo:taken', 'the travel time after a home visit keeps the next half hour free');
+select pg_temp.keep('tom', pg_temp.book('chili-b2', pg_temp.opt('chili', 'Massage', 60), pg_temp.berlin('2027-03-03 16:30'), 'tom@example.org', 'ip-tom'));
+select is(pg_temp.answer('tom') ->> 'status', 'confirmed', 'after it the studio is bookable');
+
+select * from finish();
+rollback;
