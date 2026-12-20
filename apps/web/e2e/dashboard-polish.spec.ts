@@ -29,8 +29,7 @@ const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 const heading = (page: Page) => page.locator("#main h1").first();
 
-async function signedIn(page: Page, locale: "de" | "en" | "ar" = "en") {
-  const name = `dp-${unique()}`;
+async function signedIn(page: Page, locale: "de" | "en" | "ar" = "en", name = `dp-${unique()}`) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`/${locale}/signup?name=${name}`);
   await page.waitForLoadState("networkidle");
@@ -747,6 +746,36 @@ for (const locale of ["de", "ar"] as const) {
     }
     test.info().annotations.push({ type: "reflow-320", description: measured.join(", ") });
     expect(overflowing, measured.join(", ")).toEqual(REFLOW_KNOWN[locale]);
+  });
+}
+
+/**
+ * Home's title with a 30-letter username (WCAG 1.4.10; review of the carry-over fix that gave the shell's screen title
+ * `wrap-anywhere`): "Hallo <name>" has no break of its own, so on a phone the shell's two-line clamp cut the name at
+ * the heading's edge. From 320 to 390 px, in de and ar, the name breaks inside the heading: its lines fit its box
+ * (scrollWidth = clientWidth), the clamp's second line shows the rest, and nothing reaches past the window.
+ */
+for (const locale of ["de", "ar"] as const) {
+  test(`reflow: a 30-letter username in Home's title, 320 to 390 px, ${locale}`, async ({ page }) => {
+    const name = `langername${unique()}`.padEnd(30, "x").slice(0, 30);
+    await signedIn(page, locale, name);
+    // Home greets by the first name, which is the username with a capital until the creator names themselves.
+    await expect(heading(page)).toContainText(name, { ignoreCase: true });
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
+      const measured = await heading(page).evaluate((h1) => ({
+        spill: h1.scrollWidth - h1.clientWidth,
+        right: h1.getBoundingClientRect().right,
+        left: h1.getBoundingClientRect().left,
+        page: document.documentElement.scrollWidth - window.innerWidth,
+        width: window.innerWidth,
+      }));
+      const at = `${locale} ${String(width)} px: ${JSON.stringify(measured)}`;
+      expect(measured.spill, at).toBe(0);
+      expect(measured.page, at).toBe(0);
+      expect(measured.left >= 0 && measured.right <= measured.width, at).toBe(true);
+    }
   });
 }
 
