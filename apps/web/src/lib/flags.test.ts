@@ -37,6 +37,23 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(flags).toContain("export const bookingsEnabled: boolean = readBookings(process.env.NEXT_PUBLIC_BOOKINGS);");
   });
 
+  it("is on for one CI job's build and its Playwright run of the pickers, desktop and mobile; the main e2e job leaves it off", () => {
+    const ci = readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    const job = (name: string) => {
+      const start = ci.search(new RegExp(`^  ${name}:$`, "m"));
+      expect(start, name).toBeGreaterThan(-1);
+      const next = ci.slice(start + 1).search(/^ {2}[\w-]+:$/m);
+      return next === -1 ? ci.slice(start) : ci.slice(start, start + 1 + next);
+    };
+    const bookings = job("e2e-bookings");
+    // At the job's level, so the build and the runner (the spec reads it too) both see it.
+    expect(bookings).toMatch(/^ {4}env:\n {6}NEXT_PUBLIC_BOOKINGS: "1"$/m);
+    expect(bookings).toMatch(/pnpm --filter @linkyo\/web\.\.\. build/);
+    expect(bookings).toMatch(/playwright test [^\n]*e2e\/kit-v3-pickers-app\.spec\.ts[^\n]*--project desktop --project mobile/);
+    expect(job("e2e")).not.toContain("NEXT_PUBLIC_BOOKINGS");
+    expect(job("production-shape")).not.toContain("NEXT_PUBLIC_BOOKINGS");
+  });
+
   it("is listed in .env.example and declared for the build task in turbo.json", () => {
     expect(readFileSync(path.join(ROOT, ".env.example"), "utf8")).toMatch(/^NEXT_PUBLIC_BOOKINGS=\s/m);
     const turbo = JSON.parse(readFileSync(path.join(ROOT, "turbo.json"), "utf8")) as { tasks: { build: { env: string[] } } };

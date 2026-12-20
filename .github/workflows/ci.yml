@@ -68,6 +68,35 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
+  e2e-bookings:
+    # The main e2e job builds without NEXT_PUBLIC_BOOKINGS and proves the booking pieces are absent (off until live);
+    # this one builds with it, as local and preview builds do (ADR 0110 §16), and re-proves the pickers: the
+    # calendar's keyboard walk in de and ar, forced colours, no JavaScript, axe and the 44 px targets (ADR 0127, D2.2).
+    name: E2E with bookings on (the booking pickers, axe, keys, forced colours)
+    needs: quality
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_BOOKINGS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build with bookings on
+        run: pnpm --filter @linkyo/web... build
+      - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
+      - name: The booking pickers and the design system page, desktop and mobile
+        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts --project desktop --project mobile
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-bookings
+          path: apps/web/playwright-report
+          retention-days: 7
+
   production-shape:
     name: Production shape (nothing that needs a missing backend shows)
     needs: quality
