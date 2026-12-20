@@ -24,9 +24,9 @@ import en from "../src/messages/en.json" with { type: "json" };
  *
  * Bookings: the forced run sets `NEXT_PUBLIC_BOOKINGS=1` as well, with what the bookings build guard asks for once
  * accounts are real (`EMAIL_TRANSPORT=tem` and dummy secrets, scripts/check-production-shape-forced.mjs). Phase B3's
- * addresses and routes are rows of `BOOKINGS_ABSENT`: the flow's address on a creator's name and its root behind the
- * proxy answer 404, and every booking route answers 404 with no body (`absent()` in features/bookings/server/
- * respond.ts), as a route that does not exist. The phases that add booking screens (B4, B6, B8) add their 404s,
+ * addresses and routes are rows of `BOOKINGS_ABSENT`: the flow's address on a creator's name ends on the 404 page
+ * (after the language prefix every unknown address gets) and its root behind the proxy answers 404, and every booking
+ * route answers 404 with no body (`absent()` in features/bookings/server/respond.ts), as a route that does not exist. The phases that add booking screens (B4, B6, B8) add their 404s,
  * refusals and words here, and the forced run then proves each of them fails. D2.2's booking pickers (calendar,
  * times, stepper, add to calendar) render on /design only with the flag: the last test below checks that /design
  * shows none of them.
@@ -145,8 +145,13 @@ for (const row of MUST_REFUSE) {
 
 for (const row of BOOKINGS_ABSENT) {
   test(`no booking address: ${row.method} ${row.path}`, async ({ request, baseURL }) => {
+    // A page follows redirects: without real accounts no creator address exists, so `/mira/termin` first gets the
+    // language prefix every unknown address gets (307 to /de/mira/termin, as /mira does) and then the 404 page. A
+    // route answers at once.
     const response =
-      row.method === "GET" ? await request.get(row.path, { maxRedirects: 0 }) : await request.post(row.path, { data: row.body, headers: { origin: baseURL ?? "" }, maxRedirects: 0 });
+      row.method === "GET"
+        ? await request.get(row.path, { maxRedirects: row.page === true ? 3 : 0 })
+        : await request.post(row.path, { data: row.body, headers: { origin: baseURL ?? "" }, maxRedirects: 0 });
     expect(response.status(), "bookings need real accounts and NEXT_PUBLIC_BOOKINGS").toBe(404);
     // A route that does not exist says nothing; a page is the site's 404 page.
     if (row.page !== true) expect(await response.text(), "no body").toBe("");
