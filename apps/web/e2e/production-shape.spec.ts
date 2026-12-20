@@ -15,18 +15,21 @@ import en from "../src/messages/en.json" with { type: "json" };
  *   node scripts/build-production-shape.mjs
  *   E2E_PRODUCTION_SHAPE=1 npx playwright test --project production-shape
  *
- * Three tables: addresses that must answer 404, API calls that must be refused (with the route's own answer for a
- * missing backend), and pages that must carry none of the listed words and no link to the listed addresses. They start with today's off features
- * (payments, manual publishing with real accounts); every later phase adds the rows of what it ships behind a flag
- * (bookings: `NEXT_PUBLIC_BOOKINGS`). A build with a test flag forced on fails every row but the first one
- * (scripts/check-production-shape-forced.mjs proves it: payments and manual publishing with Supabase variables).
+ * Four tables: addresses that must answer 404, API calls that must be refused (with the route's own answer for a
+ * missing backend), the booking addresses and routes (404), and pages that must carry none of the listed words and no
+ * link to the listed addresses. They start with today's off features (payments, manual publishing with real
+ * accounts); every later phase adds the rows of what it ships behind a flag (bookings: `NEXT_PUBLIC_BOOKINGS`). A
+ * build with a test flag forced on fails every row but the first one (scripts/check-production-shape-forced.mjs proves
+ * it: payments, manual publishing and bookings with Supabase variables).
  *
- * Bookings: the forced run sets `NEXT_PUBLIC_BOOKINGS=1` as well (with `EMAIL_TRANSPORT=tem`, which the bookings build
- * guard asks for with real accounts), but no row below checks bookings yet, because nothing of them renders today:
- * programme B1 built only foundations (lib/time/zoned.ts, lib/ics.ts, the e-mail fields, icons, the flag and its
- * guard), no screen, route or line. The phases that add booking screens (B4, B6, B8) add their 404s, refusals and words
- * here, and the forced run then proves each of them fails. D2.2's booking pickers (calendar, times, stepper, add to
- * calendar) render on /design only with the flag: the last test below checks that /design shows none of them.
+ * Bookings: the forced run sets `NEXT_PUBLIC_BOOKINGS=1` as well, with what the bookings build guard asks for once
+ * accounts are real (`EMAIL_TRANSPORT=tem` and dummy secrets, scripts/check-production-shape-forced.mjs). Phase B3's
+ * addresses and routes are rows of `BOOKINGS_ABSENT`: the flow's address on a creator's name and its root behind the
+ * proxy answer 404, and every booking route answers 404 with no body (`absent()` in features/bookings/server/
+ * respond.ts), as a route that does not exist. The phases that add booking screens (B4, B6, B8) add their 404s,
+ * refusals and words here, and the forced run then proves each of them fails. D2.2's booking pickers (calendar,
+ * times, stepper, add to calendar) render on /design only with the flag: the last test below checks that /design
+ * shows none of them.
  *
  * Each row must be able to fail on its own: the server has a (dummy) service key, so the publish route answers
  * `unavailable` only because the build has no accounts or no flag (with both, it asks for a sign-in: 401); the words
@@ -58,6 +61,26 @@ const MUST_REFUSE: readonly { path: string; body: unknown; status: number; error
   { path: "/api/checkout/plan", body: { product: "service-start", earlyStart: false }, status: 404, error: "notFound", why: "no payments" },
   { path: "/api/billing/portal", body: { locale: "de" }, status: 404, error: "notFound", why: "no payments" },
   { path: "/api/account/publish", body: { action: "publish" }, status: 409, error: "unavailable", why: "manual publishing with real accounts (ADR 0098)" },
+];
+
+/**
+ * The booking flow's addresses and routes (ADR 0110, phase B3), which exist only with real accounts and the flag. With
+ * both forced on, the pages read a database (none answers the dummy key: 500) and the routes answer their own refusals
+ * (400 for these bodies, 403 for a foreign origin), so each row fails there.
+ */
+const BOOKINGS_ABSENT: readonly { method: "GET" | "POST"; path: string; body?: unknown; page?: boolean }[] = [
+  { method: "GET", path: "/mira/termin", page: true },
+  { method: "GET", path: "/mira/termin?lang=en", page: true },
+  { method: "GET", path: "/b/mira", page: true },
+  { method: "GET", path: "/b/mira~ar", page: true },
+  { method: "POST", path: "/api/bookings/mira", body: {} },
+  { method: "GET", path: "/api/bookings/mira/slots?option=00000000-0000-4000-8000-000000000000&from=2027-01-04" },
+  { method: "POST", path: "/api/bookings/mira/status", body: {} },
+  { method: "POST", path: "/api/bookings/mira/code", body: {} },
+  { method: "POST", path: "/api/bookings/mira/link", body: {} },
+  { method: "POST", path: "/api/bookings/mira/email", body: {} },
+  { method: "POST", path: "/api/bookings/manage", body: {} },
+  { method: "POST", path: "/api/bookings/ics", body: {} },
 ];
 
 const MESSAGES = { de, en, ar } as const;
@@ -117,6 +140,16 @@ for (const row of MUST_REFUSE) {
     const response = await request.post(row.path, { data: row.body, headers: { origin: baseURL ?? "" } });
     const answer = (await response.json().catch(() => ({}))) as { error?: string };
     expect({ status: response.status(), error: answer.error }, row.why).toEqual({ status: row.status, error: row.error });
+  });
+}
+
+for (const row of BOOKINGS_ABSENT) {
+  test(`no booking address: ${row.method} ${row.path}`, async ({ request, baseURL }) => {
+    const response =
+      row.method === "GET" ? await request.get(row.path, { maxRedirects: 0 }) : await request.post(row.path, { data: row.body, headers: { origin: baseURL ?? "" }, maxRedirects: 0 });
+    expect(response.status(), "bookings need real accounts and NEXT_PUBLIC_BOOKINGS").toBe(404);
+    // A route that does not exist says nothing; a page is the site's 404 page.
+    if (row.page !== true) expect(await response.text(), "no body").toBe("");
   });
 }
 

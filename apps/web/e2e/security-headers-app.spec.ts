@@ -9,9 +9,12 @@ import { LOCALES, ROUTES } from "./routes";
  * The Content-Security-Policy (E-05, ADR 0090-csp-and-limits), report-only for now: present on every
  * kind of page, Stripe's hosts only on checkout pages, framing only for the example pages the gallery
  * frames, and not one violation on the site's routes, the example pages and the dashboard's and the
- * team area's journeys. Every violation the browser reports (`securitypolicyviolation`, which fires in
- * report-only mode too) is printed in the run's output before the test fails on it. The server's own
- * log of the reports (/api/csp-report, one `csp-report …` line each) shows in the output as well.
+ * team area's journeys. The booking addresses enforce a stricter policy of their own from day one
+ * (ADR 0110 §17): `connect-src 'self'` only, no frames, `base-uri 'none'`; the flow's page itself is
+ * checked for violations under it by e2e/bookings-http-real.spec.ts (it renders only with real accounts).
+ * Every violation the browser reports (`securitypolicyviolation`, which fires in report-only mode too)
+ * is printed in the run's output before the test fails on it. The server's own log of the reports
+ * (/api/csp-report, one `csp-report …` line each) shows in the output as well.
  *
  * Also: the old password pages answer 308 to sign-in, and the iPhone app's routes answer a method they
  * do not take with 405 and no-store.
@@ -83,6 +86,31 @@ test.describe("the policy header", () => {
       // Only the example pages may be framed (by the templates gallery, on our own origin).
       expect(policy, path).toContain(path.startsWith("/de/p/") ? "frame-ancestors 'self'" : "frame-ancestors 'none'");
       expect(policy, path).toContain("frame-src 'self' https://www.youtube-nocookie.com");
+    }
+  });
+
+  test("the booking addresses enforce their own policy: our own routes only, no frames, no base (ADR 0110 §17); the report-only policy stays beside it", async ({ request }) => {
+    // The flow on a creator's address, the manage page, an example's flow and the flow's root behind the proxy, whatever
+    // they answer in this build (the flow exists only with real accounts and the flag; the headers come with the address).
+    for (const path of ["/mira/termin", "/mira/termin?lang=en", "/de/termin", "/en/termin", "/ar/termin", "/de/p/ronja-feldkamp/termin", "/b/mira", "/b/mira~en"]) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      const enforced = response.headers()["content-security-policy"] ?? "";
+      const directives = new Map(enforced.split("; ").map((directive) => [directive.split(" ")[0] ?? "", directive]));
+      expect(directives.get("default-src"), path).toBe("default-src 'self'");
+      expect(directives.get("connect-src"), path).toBe("connect-src 'self'");
+      expect(directives.get("frame-src"), path).toBe("frame-src 'none'");
+      expect(directives.get("frame-ancestors"), path).toBe("frame-ancestors 'none'");
+      expect(directives.get("base-uri"), path).toBe("base-uri 'none'");
+      expect(directives.get("object-src"), path).toBe("object-src 'none'");
+      expect(directives.get("form-action"), path).toBe("form-action 'self'");
+      expect(directives.get("report-uri"), path).toBe("report-uri /api/csp-report");
+      expect(enforced.includes("stripe"), path).toBe(false);
+      expect(response.headers()[REPORT_ONLY] ?? "", path).toContain("default-src 'self'");
+    }
+    // A creator's page, its projects and the word's plural keep the site's report-only policy alone.
+    for (const path of ["/mira", "/mira/termine", "/mira/terminal", "/de/p/ronja-feldkamp"]) {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.headers()["content-security-policy"], path).toBeUndefined();
     }
   });
 

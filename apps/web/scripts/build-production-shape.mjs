@@ -42,6 +42,8 @@ export const DROPPED = [
   /^E2E_/,
   /^MAINTENANCE_SECRET$/,
   /^CRON_SECRET$/,
+  // The booking secrets (ADR 0110 §16): production gets them with the owner's bookings step, not before.
+  /^BOOKING_/,
   /^LAUNCH$/,
   /^LEGAL_REVIEWED$/,
 ];
