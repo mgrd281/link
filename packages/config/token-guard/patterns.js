@@ -48,11 +48,14 @@ export const UNDERLINE_UTILITY = /(?:^|[\s:!"'`])((?:underline(?:-offset-[\w[\](
 
 /**
  * Right-to-left letter-spacing and case hacks: `rtl:tracking-normal`, `md:rtl:tracking-tight`,
- * `rtl:normal-case`. Arabic takes no letter-spacing from any role or tracking step (the token build sets
+ * `rtl:normal-case`, with the important mark before or after the utility (`rtl:!tracking-normal`,
+ * `rtl:tracking-normal!`) and the same variant spelled as an attribute (`[dir=rtl]:`, `[dir="rtl"]:`,
+ * `in-[[dir=rtl]]:`). Arabic takes no letter-spacing from any role or tracking step (the token build sets
  * the scale to 0em under `:lang(ar)`), and capitals that only German and English get are `uppercase-latin`
  * (B1.6, ADR 0127).
  */
-export const RTL_TYPOGRAPHY = /(?:^|[\s:!"'`])((?:[\w@[\]().-]+:)*rtl:(?:[\w@[\]().-]+:)*(?:tracking-[\w[\]().-]+|normal-case))(?![\w-])/;
+export const RTL_TYPOGRAPHY =
+  /(?:^|[\s:!"'`])((?:[\w@[\]().=-]+:)*(?:rtl|\[dir=["']?rtl["']?\]|in-\[\[dir=["']?rtl["']?\]\]):(?:[\w@[\]().=-]+:)*!?(?:tracking-[\w[\]().-]+|normal-case)!?)(?![\w-])/;
 
 /** Style properties that draw a shadow. */
 export const SHADOW_PROPERTIES = new Set(["boxShadow", "textShadow"]);
