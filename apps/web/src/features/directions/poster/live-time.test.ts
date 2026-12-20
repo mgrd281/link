@@ -12,7 +12,8 @@ vi.mock("@/features/app-mode/bridge", () => ({
   base64OfBytes: (bytes: Uint8Array) => Buffer.from(bytes).toString("base64"),
 }));
 
-const { liveIcs, remind, REMINDER_FILE } = await import("./live-time");
+const { remind } = await import("./live-time");
+const { liveIcs, REMINDER_FILE } = await import("./live-ics");
 
 type Block = Parameters<typeof remind>[0];
 const block = (overrides: Partial<Block> = {}): Block => ({
@@ -60,7 +61,7 @@ const CASES: { name: string; live: Block; summary: string }[] = [
   { name: "a long Arabic title (folded at 75 octets)", live: block({ startsAt: "2027-10-31T02:30:00+02:00" }), summary: "بث مباشر مع نزار: أسئلة وأجوبة عن الموسيقى والجولة القادمة في أوروبا" },
 ];
 
-describe("the live reminder through lib/ics.ts", () => {
+describe("the live reminder through lib/ics.ts (live-ics.ts, loaded on the tap)", () => {
   afterEach(() => {
     bridge.available = false;
     bridge.posted = [];
@@ -89,16 +90,16 @@ describe("the live reminder through lib/ics.ts", () => {
     expect(event?.components[0]?.properties.map((property) => `${property.name}:${property.value}`)).toEqual(["TRIGGER:-PT10M", "ACTION:DISPLAY", "DESCRIPTION:Live"]);
   });
 
-  it("no start, no file", () => {
+  it("no start, no file", async () => {
     expect(liveIcs(block({ startsAt: undefined }), "Live", NOW)).toBeNull();
-    remind(block({ startsAt: undefined }), "Live");
+    await remind(block({ startsAt: undefined }), "Live");
     expect(bridge.posted).toEqual([]);
   });
 
-  it("in the iPhone app, hands live.ics to the app", () => {
+  it("in the iPhone app, hands live.ics to the app", async () => {
     vi.useFakeTimers({ now: NOW });
     bridge.available = true;
-    remind(block(), "Nizar live");
+    await remind(block(), "Nizar live");
     expect(bridge.posted).toHaveLength(1);
     const message = bridge.posted[0] as { type: string; name: string; mime: string; base64: string };
     expect(message).toMatchObject({ type: "download", name: "live.ics", mime: "text/calendar" });
@@ -111,7 +112,7 @@ describe("the live reminder through lib/ics.ts", () => {
     const blobs: Blob[] = [];
     vi.stubGlobal("document", { createElement: (tag: string) => (tag === "a" ? link : null) });
     vi.stubGlobal("URL", { createObjectURL: (blob: Blob) => (blobs.push(blob), "blob:live"), revokeObjectURL: vi.fn() });
-    remind(block(), "Nizar live");
+    await remind(block(), "Nizar live");
     expect(link.click).toHaveBeenCalledTimes(1);
     expect(link.download).toBe(REMINDER_FILE.name);
     expect(REMINDER_FILE).toEqual({ name: "live.ics", mime: "text/calendar" });

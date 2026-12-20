@@ -1,7 +1,6 @@
 import type { BlockOf } from "@linkyo/blocks";
 
 import { base64OfBytes, bridgeAvailable, post } from "@/features/app-mode/bridge";
-import { buildCalendar } from "@/lib/ics";
 
 /**
  * When a live starts, said for the visitor (pure: no React, so the page's server code, the island
@@ -43,41 +42,15 @@ export function describeStart(startsAt: string, now: number | null, locale: stri
   return { day, time, label: `${dayLabel}${comma(locale)}${time}`, relative, state };
 }
 
-/** The file the reminder hands over, and what it is. */
-export const REMINDER_FILE = { name: "live.ics", mime: "text/calendar" } as const;
-
 /**
- * The reminder's calendar file (`lib/ics.ts`): the live as a one-hour event with a display alarm ten minutes before.
- * Its UID stays the one earlier reminders carried (the block and the start), so a calendar that already holds it
- * updates it instead of adding a second one. Null without a start.
- */
-export function liveIcs(block: Pick<Live, "id" | "url" | "startsAt">, summary: string, now: Date = new Date()): string | null {
-  if (!block.startsAt) return null;
-  const start = new Date(block.startsAt);
-  const stamp = start.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  return buildCalendar({
-    prodId: "-//Linkyo//Live//EN",
-    events: [
-      {
-        uid: `${block.id}-${stamp}@linkyo.app`,
-        stamp: now,
-        start,
-        duration: "PT1H",
-        summary,
-        url: block.url,
-        description: block.url,
-        alarm: { trigger: "-PT10M", description: summary },
-      },
-    ],
-  });
-}
-
-/**
- * Adds the live to the visitor's calendar (.ics, made in the browser; nothing is sent anywhere). In
+ * Adds the live to the visitor's calendar (.ics, made in the browser; nothing is sent anywhere). The file's writer
+ * (`./live-ics.ts`, with `lib/ics.ts`) loads on the tap, so a creator page carries none of it until then. In
  * Linkyo's iPhone app (app mode: the owner's "View my page") the web view saves no blob download, so
  * the file goes to the app (`download` through the bridge), which offers to add it to the calendar.
  */
-export function remind(block: Live, summary: string) {
+export async function remind(block: Live, summary: string): Promise<void> {
+  if (!block.startsAt) return;
+  const { liveIcs, REMINDER_FILE } = await import("./live-ics");
   const ics = liveIcs(block, summary);
   if (ics === null) return;
   if (bridgeAvailable() && post({ type: "download", name: REMINDER_FILE.name, mime: REMINDER_FILE.mime, base64: base64OfBytes(new TextEncoder().encode(ics)) })) return;

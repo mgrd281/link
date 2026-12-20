@@ -80,7 +80,7 @@ export function LiveNextRowIsland({ block, parts }: { block: Live; parts: LiveRo
       {planned?.state === "upcoming" ? (
         <button
           type="button"
-          onClick={() => remind(block, summary)}
+          onClick={() => void remind(block, summary)}
           aria-label={t("remindAbout", { title: block.title ?? platform })}
           className="grid size-touch-target shrink-0 place-items-center rounded-md text-creator-fg transition-colors duration-micro hover:bg-creator-surface-2 focus-visible:focus-ring active:scale-pressed"
         >
