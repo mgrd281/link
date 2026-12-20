@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown` and `event_feeds` are local only: they wait for the founder's go-ahead, in the go-live order below. |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds` and `bookings` ([ADR 0110](DECISIONS/0110-appointments.md), slice 1) are local only: they wait for the founder's go-ahead, in the go-live order below. The bookings migration also waits for the read-only counts of O.7a (below). |
 | 4. Auth e-mails | **Blocked.** Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain**, which the founder has not chosen yet. |
 | 2. Keys into Vercel | **Not done, on purpose.** Connecting the project switches the live deployment from demo to real accounts; without working sign-in e-mails nobody could sign up. It waits for step 4. |
 | 5–6. First owner, deploy | Wait for step 2. |
@@ -93,7 +93,16 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `event_feed_account_calls`, `public_event_feeds` for visitors and the service functions of the connect, the job and
     the quota; pg_cron `linkyo-event-feeds-sweep`; `public_page()` unchanged) — local only. It refuses to run without
     migration 17 (`shown_page`, `site_releases`). Rollback: the header of the file lists it (unschedule the job, drop the
-    ten functions and the three tables).
+    ten functions and the three tables);
+20. `20261220100000_bookings.sql` (appointment booking, slice 1 of [ADR 0110](DECISIONS/0110-appointments.md): the
+    `btree_gist` extension, 14 tables (`booking_settings`, `bookings`, `booking_notifications` and the rest, RLS on, no
+    client writes), the visitor, owner and service functions, a `before delete` trigger on `profiles` that cancels an
+    account's future bookings, the reserved usernames `termin`, `termine`, `appointments`, `booking` and `bookings`,
+    projects at `termin` or `termine` renamed to `<slug>-2` with the old address kept in `was`, and the pg_cron jobs
+    `linkyo-booking-tick` and `linkyo-booking-purge`; `public_page()` unchanged) — local only. It refuses to run without
+    migrations 17 and 19, or while an account holds one of the five names (O.7a's counts come first). Rollback: the
+    header of the file lists it (unschedule the two jobs, drop the trigger, the functions and the 14 tables;
+    `btree_gist`, the reserved names and the renamed project addresses stay).
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -120,10 +129,47 @@ check fails stops the order.
 
 | 7 | `20261207100000_event_feeds.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md)); it refuses to run before step 4 | `select to_regclass('public.event_feeds') is not null;`, `select to_regprocedure('public.public_event_feeds(text,integer)') is not null;` and `select to_regprocedure('public.event_feeds_claim(integer,integer)') is not null;`; `select count(*) = 1 from cron.job where jobname = 'linkyo-event-feeds-sweep';` |
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
+| 9 | `20261220100000_bookings.sql` ([ADR 0110](DECISIONS/0110-appointments.md)), only in O.7b's order (after phase B8, with every pending migration before it, in timestamp order); it refuses to run before steps 4 and 7 or while an account holds one of the five names. O.7a's counts (below) come first | Before it: O.7a's query answers `accounts = 0`. After it: `select to_regclass('public.bookings') is not null;`, `select to_regprocedure('public.booking_create(jsonb)') is not null;`, `select count(*) = 2 from cron.job where jobname in ('linkyo-booking-tick', 'linkyo-booking-purge');`, `select count(*) = 5 from public.reserved_usernames where username in ('termin', 'termine', 'appointments', 'booking', 'bookings');` and `select count(*) = 1 from pg_trigger where tgname = 'bookings_cancel_on_account_delete' and tgrelid = 'public.profiles'::regclass;`; O.7a's query then answers 0 for both kinds of projects |
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
 say "now" too early.
+
+### Read-only counts before the booking words are reserved (O.7a)
+
+Bookings reserve five usernames and two project addresses (ADR 0110 §1). The migration refuses to run while an account
+holds one of the names, and renames projects at `termin` or `termine` to `<slug>-2` (the old address stays in `was` and
+redirects). `packages/blocks/src/rules.ts` refuses those names and addresses as soon as its change is deployed, so a
+page that still holds such a project could no longer be saved, and an account already named so would lose its page's
+address: that change reaches the default branch only once the counts below are recorded and are zero, or the migration
+has run on the hosted project.
+
+The owner runs this once, when the build team says phase B2 is merged (SQL editor or the Management API; it only reads
+and works with or without migration 17's `site_releases`), and sends the three numbers, never the names:
+
+```sql
+select
+  (select count(*) from public.profiles
+    where username::text in ('termin', 'termine', 'appointments', 'booking', 'bookings')) as accounts,
+  (select count(*) from public.sites s,
+    jsonb_array_elements(case when jsonb_typeof(s.page -> 'blocks') = 'array'
+      then s.page -> 'blocks' else '[]'::jsonb end) b
+    where b ->> 'type' = 'project' and b ->> 'slug' in ('termin', 'termine')) as projects,
+  case when to_regclass('public.site_releases') is null then 0
+    else (xpath('/row/n/text()', query_to_xml($q$select count(*) as n from public.site_releases r,
+      jsonb_array_elements(case when jsonb_typeof(r.page -> 'blocks') = 'array'
+        then r.page -> 'blocks' else '[]'::jsonb end) b
+      where b ->> 'type' = 'project' and b ->> 'slug' in ('termin', 'termine')$q$, false, true, '')))[1]::text::bigint
+  end as published_projects;
+```
+
+`accounts` above zero: decide what to tell each owner first (ADR 0110 owner decision 15); the migration stays refused
+until those accounts have other names. Projects above zero: nothing to decide, the migration renames them.
+
+| Counted | Result |
+|---|---|
+| Local stack (2026-12-20, every migration applied) | `accounts` 0, `projects` 0, `published_projects` 0 |
+| Hosted project | **Pending (owner, O.7a).** Not run by the build team, which never queries the hosted project |
 
 **Rolling manual publishing back.** Never by unsetting the flag alone: `public_page()` serves a published copy whenever
 `public.site_releases` has a row for the account, flag or not. With the flag gone, those creators keep a frozen page
@@ -139,7 +185,7 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6, and 1 more with migration 19)
+### Scheduled jobs (6, 1 more with migration 19 and 2 more with migration 20)
 
 The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
 Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
@@ -153,6 +199,8 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-service-maintenance` | daily 03:47 | completes delivered orders after 14 days, queues briefing photos for deletion and clears briefing text 30 days after an order ends, deletes withdrawal and cancellation records after 3 years |
 | `linkyo-ai-cleanup` | every 5 minutes | fails AI runs stuck for 10 minutes and releases their budget, drops drafts after 7 days and the run log after 30 days, budget days after 90 |
 | `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
+| `linkyo-booking-tick` (migration 20) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
+| `linkyo-booking-purge` (migration 20) | daily 03:57 | bookings (ADR 0110 §17): clears the personal fields of bookings that ended more than the account's retention (default 90 days) ago, deletes holds that were never confirmed after 1 day and cancelled, declined and expired bookings 30 days after they closed, the limits' counters after 1 day and the e-mail rows without a booking 7 days after they finished; e-mail rows past their expiry stop waiting |
 
 ### Storage buckets
 

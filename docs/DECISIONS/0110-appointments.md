@@ -2099,6 +2099,62 @@ production, and is done only when its acceptance passes in demo mode and in real
 - Acceptance: the launch check passes against the local stack; every go-live step of §26 has its read-only check; the
   flag stays off on production until the owner has done them.
 
+## Merge notes
+
+**Plan B2 (booking database), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4`.
+
+- **`rules.ts` waits for O.7a.** Commit `a306888` adds `termin`, `termine`, `appointments`, `booking` and `bookings` to
+  `RESERVED_USERNAMES` and `termin` and `termine` (`BOOKING_SEGMENTS`) to `RESERVED_PROJECT_SLUGS`. It must not reach
+  the default branch before the owner has recorded O.7a's read-only counts in `docs/SUPABASE_SETUP.md` and they are
+  zero, or the migration has run on the hosted project (§1 "Order"): deployed earlier, `schema.ts` refuses every save
+  of a page that still holds such a project, and the page of an account already named one of the five words stops
+  resolving (`isCreatorName`, `lib/creator-path.ts:28`). Until then B2 stays on the integration branch.
+- **B2 and B3 reach the default branch together.** Once `termin` and `termine` are reserved project slugs,
+  `isSecondPart` (`lib/creator-path.ts:36`) rejects them, so with real accounts on `/<username>/termin` answers 404
+  instead of the renamed project's `was` redirect, and `features/creator/revalidate.ts:59` no longer revalidates those
+  old addresses, until B3's `creatorRewrite` maps both words to `/b/<key>` (§1 "The old project address"). Today's
+  production runs the demo, where `creatorRewrite` never runs, so nothing changes there.
+- **The other open branch.** `origin/claude/ecstatic-bohr-7ontfa` (ADR 0124 and others) adds eight migrations,
+  `20261210100000_feed_show_zones.sql` to `20261212150000_page_languages.sql`. `20261220100000_bookings.sql` sorts after
+  all of them, and none of them changes what its precondition checks (`public_page(text)`'s signature, `shown_page`,
+  `site_releases`, `legal_is_complete`, `page_names_feed`). Both branches change the same lines, so the merge resolves
+  them by hand: `rules.ts` (there `fans` as a username and `de`, `en`, `ar` as project slugs), `public_pages.test.sql`'s
+  reserved count (70 there, 74 here: 75 merged), `ai.test.sql`'s cron list (`linkyo-fans-sweep` and `linkyo-purge-mcp`
+  there, the two booking jobs here: 13 merged) and `database.types.ts` (regenerated with `pnpm db:types` after the
+  merge, never merged by hand).
+- **Where the build differs from the text above**, each covered by `supabase/tests/bookings.test.sql`:
+  - codes are made in SQL (`booking_code_new()`), stored only as SHA-256 over `<id>:<code>`, and reach the e-mail
+    through the code row's snapshot, which is emptied once the row leaves `queued`; so `booking_code(hold_id, action,
+    code)` and `booking_notify_email_confirm(code)` take the code the person typed, not a hash (§4 has
+    `booking_code(booking_id, action, hold_code_hash)`);
+  - `booking_code` has a fourth action, `release` ("Andere E-Mail-Adresse": the hold ends at once);
+  - a request nobody answered in time becomes `declined` (event actor `system`, the visitor's decline with reason
+    `lapsed`); only holds become `expired`;
+  - `booking_notifications.finished_at` records when a row left `queued` (rows without a booking go 7 days later);
+  - `booking_limits` has an identity `id` and a `booking_id` foreign key (the open holds per IP key), and the route's
+    own counters (the manage code's tries) go through `booking_limit_take(scope, key, account, max, window_seconds)`;
+  - `booking_slot_allowed(handle, option, starts_at, except_booking)` answers a boolean; the reasons come from the
+    internal `booking_slot_problems`, which `booking_create`, the owner's entries and both kinds of move share;
+  - `booking_offer(handle)` answers null for a page that is not public, else `{offer, hours}`;
+  - `booking_revision_bump(account)` (internal) raises `revision` for every owner save;
+  - `booking_rename_project_slugs()` and `booking_rename_slug_in(blocks, old, new)` stay after the migration
+    (owner-only), so the rename can run again after O.7b should a project take one of the two addresses before
+    `rules.ts` is deployed;
+  - `booking_owner_add` and `booking_owner_move` without `override` answer `{saved: false, warnings}` for the soft rules
+    and write nothing; their request hash is optional (derived from the input when absent);
+  - an owner entry whose e-mail would pass the day's cap (20, or 5 for an account younger than 7 days) or the address's
+    global cap is saved without an e-mail (`mailed: false`);
+  - `booking_owner_resend` resends `confirmation`, `request_received`, `updated`, `cancelled` and `declined` only;
+  - `booking_notification_done`, `booking_notification_delivery` and `booking_heartbeat_beat` (§4's service row) come
+    with the scheduler in B5, where the plan's B5 items 1 and 3 put them;
+  - `limits.ts` names the numbers in camelCase (`ipAccountDay`), `booking_limit()` in snake_case (`ip_account_day`);
+    `limits.test.ts` maps one to the other;
+  - the identity sequences of `booking_events` and `booking_limits` are revoked from `anon` and `authenticated`
+    (Supabase's default privileges grant every new sequence to both), as `billing.sql` does for `order_number_seq`.
+- **Open risk.** pg_cron logs every run in `cron.job_run_details`, and the tick runs every minute (1,440 rows a day);
+  nothing in this repository purges that table yet. Its purge belongs with the scheduler (B5) or the maintenance jobs'
+  migration (owner decision 29).
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -2148,3 +2204,45 @@ in the production shape, and the only visible trace with the flag on is the `boo
   `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, `EMAIL_TRANSPORT=capture`): every spec that reads captured mail
   (`contracts-app checkout-app orders-app reports-app admin-money-app team-fixes-app`, `--grep @real --grep-invert
   @global`, desktop and mobile): 80 passed. The captured HTML carries the three head additions.
+
+**Plan B2 (booking database), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` (this run from `5532a27`; B2 is
+`d9a98a2` to `311a9bc` and the documentation commit). Items 1 to 5 of the plan's B2 are built: the migration
+`20261220100000_bookings.sql` (after every migration on this branch and on `origin/claude/ecstatic-bohr-7ontfa`),
+`supabase/tests/bookings.test.sql` with `ai.test.sql`'s cron list and `public_pages.test.sql`'s count of 74 reserved
+names, `rules.ts` with its mirror tests, `features/bookings/limits.ts` with `limits.test.ts`, the regenerated
+`database.types.ts` and `docs/SUPABASE_SETUP.md` (the migration, its read-only checks and O.7a's read-only count
+query). O.7a's hosted counts and O.7b are owner steps and pending; nothing here touched the hosted project.
+
+- **Database:** `pnpm db:reset` exit 0 (33 s); `pnpm db:test` 16 files, 1910 tests, PASS, of them
+  `bookings.test.sql` 362, which covers the acceptance list's lines in SQL (EW1, EW2, EW4 to EW6, EW10 to EW12, EW16,
+  EW21 to EW24, EG2 to EG4, EG7 in both sequential orders, EG8, EG9, EG11, EG18a, EG18c, EG18d, EG19, EG20, EG22, the
+  grants, RLS and every `lock_timeout = '3s'`); EW7 is `ai.test.sql`'s cron list (both jobs) and the rollback below;
+  EG7's race and the 55P03 line are the two-connection spec below. `pnpm db:lint` (plpgsql_check, warning level): no
+  schema errors; `pnpm db:types` after the reset leaves `database.types.ts` unchanged. O.7a's query on the local stack
+  answers 0, 0 and 0.
+- **Rollback (EW7)** on a copy of the local database (`create database … template postgres`): with the migration
+  applied the copy has 57 relations named `booking*` in `public`, 78 functions (`booking*`, `my_booking*`,
+  `bookings_tick`, `public_page_extras`), 2 jobs and 1 trigger; the
+  header's statements in one transaction leave 0, 0, 0 and 0 (the 5 reserved names and `btree_gist` stay); the file
+  applied again with `psql -1` gives 57, 78, 2 and 1; rolled back again 0; applied a third time 57, 78, 2 and 1;
+  `bookings.test.sql` then passes 362 of 362 on the copy, and `pg_dump -s -n public` of the copy equals the original's
+  (16,294 lines each; only pg_dump's random `\restrict` keys differ). The copy was dropped.
+- **Two connections (EG7, the 55P03 line)** in `e2e/bookings-db-real.spec.ts` (`@real`, desktop, psql sessions through
+  `e2e/db.ts`): 3 passed, and 15 of 15 with `--repeat-each 5 --workers 4`. Each race fails when its guard goes: the
+  tick without `skip locked` (it then waited 2.96 s for the owner's lock) and the decision without
+  `status = 'requested' and expires_at > booking_clock()` (it then confirmed a declined request), each tried on the
+  local stack and restored byte for byte (`pg_get_functiondef` compared), the stack reset afterwards.
+- **Gates:** `pnpm lint` 7 of 7 with the token guard clean; `pnpm typecheck` 6 of 6; `pnpm test`: web 4200 passed and 5
+  skipped (345 files), blocks 597, ui 130, tokens 100, config 95. The markup golden was refreshed on purpose for the
+  portfolio sample's `/terminbuchung` (`311a9bc`): only its 51 portfolio entries move, and before the refresh each of
+  the 51 rendered with the project back at `/termine` matched the stored fingerprint exactly.
+- **Builds:** the build with real accounts (the local keys, `NEXT_PUBLIC_PAYMENTS=test`,
+  `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, the Ticketmaster test key) and the demo build, both without `NEXT_PUBLIC_BOOKINGS`:
+  exit 0; no key value in `.next/static`; route budgets pass on both (`/[locale]/app` first load 337.8 KB of 350.0,
+  `/[locale]/p/[slug]` page code 33.8 KB of 35.0, `/u/[username]` 32.1 KB, HTML `/de` 55.3 KB (demo) and 56.3 KB (real
+  accounts) of 60.0, every ratchet held). Production shape: 54 passed; the forced run: 53 of 54 rows fail as they
+  should (bookings still render nothing).
+- **Real mode** on the local stack after the reset: `supabase.spec.ts` (sign-up, username, account deletion; desktop)
+  14 passed; `public-page-app not-found-app publishing-app plan-app` (desktop and mobile) with `analytics-real` and
+  `bookings-db-real` (desktop), `--grep @real --grep-invert @global`: 69 passed, 2 skipped by their specs' own
+  conditions. Demo: `portfolio-page-app` (desktop and mobile, the sample project at `/terminbuchung`) 188 passed.
