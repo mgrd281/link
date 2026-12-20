@@ -164,6 +164,12 @@ jobs:
         run: pnpm db:lint
       - name: Generated database types are up to date
         run: pnpm db:types && git diff --exit-code -- apps/web/src/lib/supabase/database.types.ts
+      - name: Zone parity, Node against Postgres, 400 days, every offered zone (ADR 0110 §6)
+        run: node apps/web/scripts/check-zone-parity.mjs
+      - name: The slot engine against SQL, 10,000 random cases (ADR 0110 §6)
+        run: pnpm --filter @linkyo/web exec vitest run src/features/bookings/slots-sql.test.ts
+        env:
+          LINKYO_LOCAL_DB: "1"
 
   real-e2e:
     name: E2E with real accounts (local Supabase, local AI and Stripe mocks)
