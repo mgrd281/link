@@ -1,4 +1,4 @@
-import { createHmac, hkdfSync, randomUUID } from "node:crypto";
+import { createHmac, hkdfSync, randomInt, randomUUID } from "node:crypto";
 
 import type { Page } from "@linkyo/blocks";
 import { expect } from "@playwright/test";
@@ -151,11 +151,16 @@ export function bookingRequest(account: BookingAccount, overrides: Record<string
   };
 }
 
-/** A unique client address per call within a run (10.250.x.y), so no two requests share a per-address limit. */
+// Two random middle octets per runner process: the server's burst brakes and the database's per-address limits
+// remember an address for minutes to a day, so neither a parallel worker nor an earlier run may reuse one.
+const second = randomInt(0, 256);
+const third = randomInt(0, 256);
 let addresses = 0;
+
+/** A client address of its own per call (10.x.y.z), so no two requests share a per-address limit. */
 export function nextAddress(): string {
   addresses += 1;
-  return `10.250.${String(Math.floor(addresses / 250) % 256)}.${String((addresses % 250) + 1)}`;
+  return `10.${String(second)}.${String((third + Math.floor(addresses / 250)) % 256)}.${String((addresses % 250) + 1)}`;
 }
 
 export interface OutboxRow {

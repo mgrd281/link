@@ -88,10 +88,13 @@ test.describe("bookings on: the visitor routes over HTTP @real", () => {
     expect(JSON.stringify(answer)).not.toContain("@example.org");
     const booking = await bookingByReference(answer.booking?.reference ?? "");
     expect(booking.status).toBe("confirmed");
-    // The first sends, written already claimed by this request: until B5 nothing sends them, and the claim lapses.
+    // The first sends, written already claimed by this request: until B5 nothing sends them, and the claim lapses. The
+    // reminder (the settings' default lead) waits for the job, unclaimed.
     const first = await outboxOf(booking.id);
-    expect(first.map(({ kind, recipient, state }) => `${recipient}:${kind}:${state}`).sort()).toEqual(["owner:owner_new:queued", "visitor:confirmation:queued"]);
-    expect(first.every((row) => row.claimed)).toBe(true);
+    const firstSends = first.filter((row) => row.kind !== "reminder");
+    expect(firstSends.map(({ kind, recipient, state }) => `${recipient}:${kind}:${state}`).sort()).toEqual(["owner:owner_new:queued", "visitor:confirmation:queued"]);
+    expect(firstSends.every((row) => row.claimed)).toBe(true);
+    expect(first.filter((row) => row.kind === "reminder").map(({ recipient, state, claimed }) => `${recipient}:${state}:${String(claimed)}`)).toEqual(["visitor:queued:false"]);
 
     const token = answer.manageToken ?? "";
     const view = await request.post("/api/bookings/manage", { headers, data: { token, action: "view" } });

@@ -23,8 +23,9 @@ import { expect, realEnabled, test } from "./real";
  * with values only this test knows, the refusals included (a taken time, a reused key, a wrong token and code, an
  * invalid body), and afterwards its whole output holds none of them.
  *
- * The server runs without `BOOKING_EMAIL_FROM`, so the ics route writes its one line ("BOOKING_EMAIL_FROM is not set"):
- * the capture provably holds what the routes log while they answer, not only the start-up lines.
+ * The capture provably holds what the server logs while it answers, not only its start-up lines: a CSP report from the
+ * flow's page, whose addresses carry a token, an address and a code in their query, is logged as one `csp-report` line,
+ * which must be there, with the page's path only.
  */
 
 test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
@@ -40,10 +41,9 @@ let output = "";
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
-  const { BOOKING_EMAIL_FROM: _sender, ...env } = process.env;
   server = spawn(process.execPath, [join(process.cwd(), "node_modules", "next", "dist", "bin", "next"), "start", "-p", String(PORT)], {
     cwd: process.cwd(),
-    env,
+    env: process.env,
     stdio: ["ignore", "pipe", "pipe"],
   });
   server.stdout?.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
@@ -112,8 +112,20 @@ test("no e-mail address, name, token or code of a visitor reaches the server's l
     expect((await post("/api/bookings/manage", { token: forged, action: "view" })).status()).toBe(404);
     const moved = await post("/api/bookings/manage", { token, action: "reschedule", startsAt: hourIn(5, 15), idempotencyKey: randomUUID() });
     expect(moved.status()).toBe(200);
-    // The invite as a file: this server has no sender, so the route answers 503 and logs that one line.
-    expect((await post("/api/bookings/ics", { token })).status()).toBe(503);
+    // The invite as a file.
+    expect((await post("/api/bookings/ics", { token })).status()).toBe(200);
+    // A report of the flow's page whose addresses carry the visitor's values: the log keeps the path only.
+    const report = await request.post(`${BASE}/api/csp-report`, {
+      headers: { "content-type": "application/csp-report" },
+      data: JSON.stringify({
+        "csp-report": {
+          "document-uri": `${BASE}/${account.username}/termin?token=${token}&email=${String(first.email)}#${code}`,
+          "blocked-uri": `https://elsewhere.example/x.js?code=${code}&name=${encodeURIComponent(String(first.name))}`,
+          "effective-directive": "script-src-elem",
+        },
+      }),
+    });
+    expect(report.status()).toBe(204);
 
     // The correction to another address: a new token, the old one dead.
     const corrected = await post(`/api/bookings/${account.username}/email`, { token, email: `lotte-neu-${tag}@example.org` });
@@ -150,6 +162,6 @@ test("no e-mail address, name, token or code of a visitor reaches the server's l
   const lines = output.split("\n").filter((line) => line.trim() !== "");
   console.warn(`[bookings] the log server wrote ${String(lines.length)} lines; ${String(secret.length)} values looked for:\n${lines.map((line) => `[bookings]   ${line}`).join("\n")}`);
   expect(output, "the server started (the capture works)").toMatch(/Ready in/);
-  expect(output, "a line written while a route answered is in the capture").toContain("bookings: BOOKING_EMAIL_FROM is not set");
+  expect(output, "a line written while a route answered is in the capture").toContain(`csp-report script-src-elem blocked=https://elsewhere.example/x.js page=${BASE}/${account.username}/termin`);
   for (const value of secret) expect(output.includes(value), `a visitor's value in the server's log: ${value.slice(0, 4)}…`).toBe(false);
 });
