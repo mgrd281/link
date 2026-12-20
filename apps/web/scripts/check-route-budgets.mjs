@@ -36,6 +36,12 @@
  *   (`/<locale>/signup`): first load at most their size on 2026-12-19 plus 2 % (a ratchet, programme phase G.1;
  *   phase H1 brings them down to 420 KB and lowers these numbers with it);
  * - the home page (`/de`): its HTML at most 60 KB;
+ * - a Laufbahn page (`/de/p/jonas-brandt`, programme phase L): every script its prerendered HTML names (the `<script>`
+ *   tags but the polyfills' `nomodule` one, the preloads and the chunks the page's flight data names for its client
+ *   components, the islands' lazily loaded chunks included) at most 200 KB together, framework included, and none of
+ *   them carrying zod, the
+ *   `@linkyo/blocks` barrel (its schemas) or the design tokens: Laufbahn is drawn by server components and only its
+ *   islands run in the browser;
  * - every prerendered link preview card (`opengraph-image`): at most 300 KB.
  *
  * And one check of the server's files: every route that lays out or writes a Lebenslauf or an
@@ -59,6 +65,7 @@ export const BUDGETS = Object.freeze({
   appFirstLoad: 350 * KB,
   homeHtml: 60 * KB,
   ogImage: 300 * KB,
+  laufbahnPageScripts: 200 * KB,
 });
 
 /** Creator pages: public pages and their projects, and the example pages and their projects. */
@@ -83,6 +90,24 @@ export const FIRST_LOAD_RATCHETS = Object.freeze({
   "/[locale]/app/media-kit": 499_600, // 489,706 B
   "/[locale]/signup": 346_800, // 339,951 B
 });
+/** The prerendered Laufbahn page whose scripts are budgeted (programme phase L), by its route and its HTML. */
+export const LAUFBAHN_PAGE = Object.freeze({ route: "/de/p/jonas-brandt", html: "server/app/de/p/jonas-brandt.html" });
+/** Linkyo Teal 50 and 100 as tokens.json has them: side by side in a chunk, they are the generated token object. */
+const TEAL = (() => {
+  /** @type {{ color: { teal: Record<string, { $value: string }> } }} */
+  const json = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../packages/tokens/tokens.json"), "utf8"));
+  return [json.color.teal["50"]?.$value, json.color.teal["100"]?.$value].map((value) => JSON.stringify(value ?? "missing"));
+})();
+/**
+ * What a chunk must not carry on a Laufbahn page, each by a string only it has: zod (its core class names), the
+ * `@linkyo/blocks` barrel (a message of its schemas, which only the package root exports) and the design tokens (the
+ * generated token object: Linkyo Teal 50 and 100 side by side, as quoted strings).
+ */
+export const LAUFBAHN_FORBIDDEN = Object.freeze([
+  { name: "zod", test: (text) => text.includes("$ZodType") },
+  { name: "the @linkyo/blocks barrel", test: (text) => text.includes("w and h come together") },
+  { name: "the design tokens", test: (text) => TEAL.every((value) => text.includes(value)) },
+]);
 /** The prerendered home page whose HTML is budgeted. */
 export const HOME_HTML = "server/app/de.html";
 /** Strings only Supabase's browser libraries carry (their client headers and the auth client's name). */
@@ -268,6 +293,34 @@ export function readHome(appDir) {
   return { raw: buffer.length, gzip: gzipSize(buffer) };
 }
 
+/** A chunk an HTML file names: script tags, preloads and the flight data's chunk lists all spell `static/chunks/<name>.js`. */
+const HTML_CHUNK = /\/_next\/(static\/chunks\/[\w.~-]+\.js)|"(static\/chunks\/[\w.~-]+\.js)"/g;
+/** A `<script nomodule>` tag (Next's polyfills): a browser that runs modules never fetches it. */
+const NO_MODULE_SCRIPT = /<script\b[^>]*\bnomodule\b[^>]*>/gi;
+
+/**
+ * The scripts a prerendered page names (its `<script>` tags, its preloads and the chunks its flight data names for the
+ * client components it renders), with their gzip sizes and what each carries of `LAUFBAHN_FORBIDDEN`; null when the
+ * page is not prerendered.
+ * @param {string} appDir the app's folder (the one holding `.next`)
+ * @param {string} html the page's HTML, inside the build folder
+ */
+export function readPageScripts(appDir, html) {
+  const file = join(appDir, DIST, html);
+  if (!existsSync(file)) return null;
+  // The polyfills' `<script nomodule>` is left out: every browser that runs the page's modules skips it.
+  const text = readFileSync(file, "utf8").replace(NO_MODULE_SCRIPT, "<script>");
+  const names = [...new Set([...text.matchAll(HTML_CHUNK)].map((match) => match[1] ?? match[2]))];
+  const scripts = names.map((name) => {
+    const path = join(appDir, DIST, name);
+    if (!existsSync(path)) return { file: name, gzip: Number.NaN, carries: ["a missing file"] };
+    const buffer = readFileSync(path);
+    const code = buffer.toString("utf8");
+    return { file: name, gzip: gzipSize(buffer), carries: LAUFBAHN_FORBIDDEN.filter((entry) => entry.test(code)).map((entry) => entry.name) };
+  });
+  return { scripts, gzip: scripts.reduce((sum, script) => sum + script.gzip, 0) };
+}
+
 /**
  * The document faces missing from each document route's file trace (an empty list: all there).
  * @param {string} appDir the app's folder (the one holding `.next`)
@@ -327,6 +380,23 @@ export function checkBudgets(appDir, { demo }) {
       ? { name: "HTML /de", value: home.gzip, budget: BUDGETS.homeHtml, ok: home.gzip <= BUDGETS.homeHtml }
       : { name: "HTML /de", value: Number.NaN, budget: BUDGETS.homeHtml, ok: false, detail: `${HOME_HTML} missing (not prerendered?)` },
   );
+  const laufbahn = readPageScripts(appDir, LAUFBAHN_PAGE.html);
+  if (laufbahn) {
+    const carrying = laufbahn.scripts.filter((script) => script.carries.length > 0);
+    results.push(
+      { name: `scripts ${LAUFBAHN_PAGE.route} (Laufbahn, ${String(laufbahn.scripts.length)} files)`, value: laufbahn.gzip, budget: BUDGETS.laufbahnPageScripts, ok: laufbahn.gzip <= BUDGETS.laufbahnPageScripts },
+      {
+        name: `scripts of ${LAUFBAHN_PAGE.route} carrying zod, the @linkyo/blocks barrel or the tokens`,
+        value: carrying.length,
+        budget: 0,
+        ok: carrying.length === 0,
+        count: true,
+        ...(carrying.length ? { detail: carrying.map((script) => `${script.file}: ${script.carries.join(", ")}`).join("; ") } : {}),
+      },
+    );
+  } else {
+    results.push({ name: `scripts ${LAUFBAHN_PAGE.route} (Laufbahn)`, value: Number.NaN, budget: BUDGETS.laufbahnPageScripts, ok: false, detail: `${LAUFBAHN_PAGE.html} missing (not prerendered?)` });
+  }
   const heavy = cards.filter((card) => card.bytes > BUDGETS.ogImage);
   const largest = cards.reduce((max, card) => Math.max(max, card.bytes), 0);
   results.push({
@@ -345,7 +415,7 @@ export function checkBudgets(appDir, { demo }) {
     count: true,
     ...(traces.length ? { detail: traces.map((entry) => `${entry.route}: ${entry.missing.join(", ")}`).join("; ") } : {}),
   });
-  return { routes, cards, home, results };
+  return { routes, cards, home, laufbahn, results };
 }
 
 const kb = (bytes) => (Number.isNaN(bytes) ? "?" : `${(bytes / KB).toFixed(1)} KB`);
