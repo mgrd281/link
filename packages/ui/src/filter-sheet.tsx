@@ -1,13 +1,12 @@
 "use client";
 
-import { Dialog } from "radix-ui";
 import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "./button";
 import { Icon } from "./icon";
-import { IconButton } from "./icon-button";
 import { icons } from "./icons";
 import { cn } from "./lib/cn";
+import { Sheet } from "./sheet";
 
 export interface FilterSheetProps {
   /** The sheet's title and the trigger's label ("Filter"). */
@@ -27,6 +26,8 @@ export interface FilterSheetProps {
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
   className?: string | undefined;
+  /** Runs when a pull closes the sheet on a phone: the product's haptic tick (see `Sheet`). */
+  onDragClose?: (() => void) | undefined;
 }
 
 /**
@@ -34,8 +35,12 @@ export interface FilterSheetProps {
  * instead of four selects pushing the first row off the screen; on a laptop the sheet comes in from
  * the end. Filters apply as they change, so what the list shows is always what the sheet says.
  * Pair it with `ActiveFilters` above the list.
+ *
+ * Built on the kit's `Sheet` (D2.2): a pull down closes it on a phone, and focus goes back to the trigger. The sheet
+ * itself takes focus when it opens (its title is read out), not its close button or its first field: focus put on
+ * the close button popped its tooltip up ("Schließen") the moment the sheet opened, also after a tap.
  */
-export function FilterSheet({ title, activeCount, activeLabel, resetLabel, doneLabel, closeLabel, onReset, children, open, onOpenChange, className }: FilterSheetProps) {
+export function FilterSheet({ title, activeCount, activeLabel, resetLabel, doneLabel, closeLabel, onReset, children, open, onOpenChange, className, onDragClose }: FilterSheetProps) {
   const [ownOpen, setOwnOpen] = useState(false);
   const countId = useId();
   const isOpen = open ?? ownOpen;
@@ -44,69 +49,51 @@ export function FilterSheet({ title, activeCount, activeLabel, resetLabel, doneL
     onOpenChange?.(next);
   };
   return (
-    <Dialog.Root open={isOpen} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        <Button
-          icon={icons.filter}
-          className={className}
-          // The name is the visible label (WCAG 2.5.3); how many filters are on is its description.
-          aria-describedby={activeCount > 0 ? countId : undefined}
-          trailing={
-            activeCount > 0 ? (
-              <span aria-hidden className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-caption font-semibold tabular-nums text-primary-fg">
-                {activeCount}
-              </span>
-            ) : undefined
-          }
-        >
-          {title}
-        </Button>
-      </Dialog.Trigger>
+    <>
+      <Button
+        icon={icons.filter}
+        className={className}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        // The name is the visible label (WCAG 2.5.3); how many filters are on is its description.
+        aria-describedby={activeCount > 0 ? countId : undefined}
+        onClick={() => setOpen(true)}
+        trailing={
+          activeCount > 0 ? (
+            <span aria-hidden className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-caption font-semibold tabular-nums text-primary-fg">
+              {activeCount}
+            </span>
+          ) : undefined
+        }
+      >
+        {title}
+      </Button>
       {activeCount > 0 ? (
         <span id={countId} hidden>
           {activeLabel(activeCount)}
         </span>
       ) : null}
-      <Dialog.Portal>
-        <Dialog.Overlay className="layer-modal fixed inset-0 bg-scrim motion-safe:animate-scrim-in data-[state=closed]:motion-safe:animate-fade-out" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          // The sheet itself takes focus when it opens (its title is read out), not its close button:
-          // focus put there by the sheet popped the button's tooltip up ("Schließen") the moment the
-          // sheet opened, also after a tap. Tab goes on to the close button, whose tooltip shows then.
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            (event.currentTarget as HTMLElement).focus();
-          }}
-          className={cn(
-            // Phones: a sheet from the bottom; wide screens: a panel from the end of the line.
-            "layer-modal fixed inset-x-0 bottom-0 flex max-h-[92dvh] flex-col rounded-t-xl border border-line bg-surface-elevated text-fg outline-none",
-            "motion-safe:animate-sheet-in data-[state=closed]:motion-safe:animate-sheet-out",
-            "lg:inset-y-0 lg:start-auto lg:end-0 lg:max-h-none lg:w-full lg:max-w-prose lg:rounded-none lg:rounded-s-xl",
-            "lg:motion-safe:animate-fade-in lg:data-[state=closed]:motion-safe:animate-fade-out",
-          )}
-        >
-          <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-line-strong lg:hidden" />
-          <header className="flex items-center gap-3 border-b border-line px-5 pt-3 pb-4 lg:pt-5">
-            <Dialog.Title className="flex-1 text-h3">{title}</Dialog.Title>
-            <Dialog.Close asChild>
-              <IconButton variant="tinted" icon={icons.close} label={closeLabel} className="rounded-full" />
-            </Dialog.Close>
-          </header>
-          <div className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto overscroll-contain px-5 py-5">{children}</div>
-          <footer className="flex gap-3 border-t border-line px-5 pt-4 pb-[max(var(--spacing-4),env(safe-area-inset-bottom))]">
+      <Sheet
+        open={isOpen}
+        onOpenChange={setOpen}
+        title={title}
+        closeLabel={closeLabel}
+        initialFocus="sheet"
+        onDragClose={onDragClose}
+        footer={
+          <div className="flex w-full gap-3">
             <Button variant="ghost" size="lg" disabled={activeCount === 0} onClick={onReset}>
               {resetLabel}
             </Button>
-            <Dialog.Close asChild>
-              <Button variant="primary" size="lg" className="flex-1">
-                {doneLabel}
-              </Button>
-            </Dialog.Close>
-          </footer>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+            <Button variant="primary" size="lg" className="flex-1" onClick={() => setOpen(false)}>
+              {doneLabel}
+            </Button>
+          </div>
+        }
+      >
+        <div className="grid content-start gap-6">{children}</div>
+      </Sheet>
+    </>
   );
 }
 

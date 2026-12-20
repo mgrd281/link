@@ -34,7 +34,7 @@ export function Tooltip({ content, children, side = "top", shortcut, sideOffset 
           sideOffset={sideOffset}
           collisionPadding={tokens.spacing["2"]}
           className={cn(
-            "layer-tooltip flex items-center gap-2 rounded-sm bg-fg px-2 py-1 text-caption text-fg-inverse",
+            "layer-tooltip flex items-center gap-2 rounded-sm border border-line-strong bg-fg px-2 py-1 text-caption text-fg-inverse",
             "motion-safe:animate-fade-in",
           )}
         >

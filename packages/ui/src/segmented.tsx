@@ -5,6 +5,7 @@ import { ToggleGroup } from "radix-ui";
 
 import { Icon } from "./icon";
 import { cn } from "./lib/cn";
+import { TRACK, TRACK_ITEM, TRACK_ITEM_ON } from "./lib/track";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -44,7 +45,8 @@ export function Segmented<T extends string>({ value, onValueChange, options, lab
       }}
       aria-label={label}
       className={cn(
-        "inline-flex max-w-full items-stretch gap-0.5 overflow-x-auto overscroll-x-contain rounded-md bg-canvas-muted p-0.5",
+        "inline-flex max-w-full overflow-x-auto overscroll-x-contain",
+        TRACK,
         size === "sm" ? "h-control-sm" : "h-control-md",
         className,
       )}
@@ -55,15 +57,12 @@ export function Segmented<T extends string>({ value, onValueChange, options, lab
           value={option.value}
           aria-label={option.ariaLabel ?? (option.iconOnly ? (option.count === undefined ? option.label : `${option.label} ${formatCount(option.count)}`) : undefined)}
           className={cn(
-            "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-transparent px-3 font-medium text-fg-secondary",
-            "transition-[background-color,border-color,color] duration-micro ease-standard",
+            "inline-flex shrink-0 gap-2",
+            TRACK_ITEM,
             // Inside the edge: the track scrolls sideways, which would clip a ring drawn outside the segment.
-            "hover:text-fg focus-visible:focus-field",
-            // The input-strength border gives the selected segment 3:1 against the track (WCAG 1.4.11):
-            // a white pill on the pale track alone is barely visible.
-            "data-[state=on]:border-line-input data-[state=on]:bg-surface-elevated data-[state=on]:text-fg",
-            // Forced colours flatten fills and borders to one system colour: an outline keeps the choice visible.
-            "forced-colors:data-[state=on]:outline",
+            "focus-visible:focus-field",
+            // The chosen segment: a raised tile with an input-strength border (lib/track.ts).
+            TRACK_ITEM_ON,
             size === "sm" ? "text-caption" : "text-small",
             option.iconOnly && "px-2",
           )}

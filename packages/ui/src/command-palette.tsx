@@ -169,7 +169,7 @@ export function CommandPalette({ open, onOpenChange, commands, label, placeholde
         <Dialog.Content
           aria-describedby={undefined}
           className={cn(
-            "layer-modal fixed inset-x-4 top-16 mx-auto flex max-h-[70dvh] max-w-prose flex-col overflow-hidden rounded-xl border border-line bg-surface-elevated text-fg",
+            "layer-modal fixed inset-x-4 top-16 mx-auto flex max-h-[70dvh] max-w-prose flex-col overflow-hidden rounded-xl border border-line-strong bg-surface-elevated text-fg",
             "motion-safe:animate-pop-in sm:inset-x-0 sm:w-full",
           )}
         >

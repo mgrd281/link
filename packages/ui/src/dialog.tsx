@@ -76,7 +76,7 @@ export function ConfirmDialog({
             if (!element || !element.isConnected || element === document.body || element.closest("[role=dialog][data-state=closed]")) return;
             element.focus({ preventScroll: true });
           }}
-          className="layer-modal fixed inset-x-4 top-1/2 mx-auto w-auto max-w-prose -translate-y-1/2 rounded-xl border border-line bg-surface-elevated p-6 text-fg motion-safe:animate-pop-in sm:inset-x-0 sm:w-full"
+          className="layer-modal fixed inset-x-4 top-1/2 mx-auto w-auto max-w-prose -translate-y-1/2 rounded-xl border border-line-strong bg-surface-elevated p-6 text-fg motion-safe:animate-pop-in sm:inset-x-0 sm:w-full"
         >
           <AlertDialog.Title className="text-h3">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-body text-fg-secondary">{description}</AlertDialog.Description>

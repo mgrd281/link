@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDown, CircleAlert } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { forwardRef, useId, type ForwardedRef, type ReactNode, type SelectHTMLAttributes } from "react";
 
+import { describeField, fieldFrame, FieldShell, type FieldTone } from "./field-shell";
 import { Icon } from "./icon";
 import { cn } from "./lib/cn";
 
@@ -31,6 +32,8 @@ export interface SelectProps<T extends string> extends Omit<SelectHTMLAttributes
    * and 40 px with a mouse on wide screens, like `TextField`.
    */
   size?: "md" | "lg" | "auto";
+  /** "creator": on a creator's page, in the creator's roles (ADR 0127), as `TextField`'s. */
+  tone?: FieldTone | undefined;
 }
 
 /**
@@ -40,18 +43,15 @@ export interface SelectProps<T extends string> extends Omit<SelectHTMLAttributes
  * Right to left it follows the page: the chevron sits at the end, the text at the start.
  */
 function SelectInner<T extends string>(
-  { label, hideLabel = false, value, onValueChange, options, placeholder, hint, error, size = "md", className, id, disabled, ...props }: SelectProps<T>,
+  { label, hideLabel = false, value, onValueChange, options, placeholder, hint, error, size = "md", tone = "default", className, id, disabled, ...props }: SelectProps<T>,
   ref: ForwardedRef<HTMLSelectElement>,
 ) {
   const autoId = useId();
   const selectId = id ?? autoId;
-  const messageId = `${selectId}-message`;
-  const hasMessage = hint !== undefined || error !== undefined;
+  const { describedBy } = describeField(selectId, { hint, error });
+  const creator = tone === "creator";
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <label htmlFor={selectId} className={cn("text-small font-medium text-fg", hideLabel && "sr-only")}>
-        {label}
-      </label>
+    <FieldShell id={selectId} label={label} hideLabel={hideLabel} hint={hint} error={error} tone={tone} className={cn("min-w-0", className)}>
       <div className={cn("relative grid", disabled && "opacity-disabled")}>
         <select
           ref={ref}
@@ -59,20 +59,19 @@ function SelectInner<T extends string>(
           value={value}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
-          aria-describedby={hasMessage ? messageId : undefined}
+          aria-describedby={describedBy}
           onChange={(event) => onValueChange(event.target.value as T)}
           className={cn(
             // 16 px text from touch screens up: iOS zooms into a smaller select when it is focused.
-            "min-w-0 cursor-pointer appearance-none truncate rounded-md border text-start text-fg outline-none",
+            "min-w-0 cursor-pointer appearance-none truncate border text-start outline-none",
+            creator ? "" : "rounded-md text-fg",
             "transition-[border-color,background-color] duration-micro ease-standard",
-            "focus-visible:border-focus focus-visible:focus-field disabled:cursor-not-allowed",
-            error
-              ? "border-danger-strong bg-danger-subtle [--color-focus:var(--color-danger-strong)]"
-              : "border-line-input bg-surface-elevated hover:border-fg-tertiary",
+            "focus-visible:focus-field disabled:cursor-not-allowed",
+            fieldFrame({ tone, error: Boolean(error), within: false }),
             size === "md" && "h-control-md ps-3 pe-10 text-small pointer-coarse:text-body",
             size === "lg" && "h-control-lg ps-4 pe-10 text-body",
             size === "auto" && "h-control-lg ps-4 pe-10 text-body lg:pointer-fine:h-control-md lg:pointer-fine:ps-3 lg:pointer-fine:text-small",
-            value === "" && "text-fg-secondary",
+            value === "" && (creator ? "text-creator-fg-muted" : "text-fg-secondary"),
           )}
           {...props}
         >
@@ -83,21 +82,9 @@ function SelectInner<T extends string>(
             </option>
           ))}
         </select>
-        <Icon icon={ChevronDown} size="sm" className="pointer-events-none absolute inset-y-0 end-3 my-auto text-fg-tertiary" />
+        <Icon icon={ChevronDown} size="sm" className={cn("pointer-events-none absolute inset-y-0 end-3 my-auto", creator ? "text-creator-fg-muted" : "text-fg-tertiary")} />
       </div>
-      {hasMessage ? (
-        <div id={messageId} aria-live="polite" className="text-small">
-          {error ? (
-            <span className="flex items-start gap-2 text-danger-strong">
-              <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
-              {error}
-            </span>
-          ) : (
-            <span className="block font-regular text-fg-secondary">{hint}</span>
-          )}
-        </div>
-      ) : null}
-    </div>
+    </FieldShell>
   );
 }
 

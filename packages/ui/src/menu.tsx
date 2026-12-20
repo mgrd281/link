@@ -33,7 +33,7 @@ export function Menu({ trigger, items, align = "end" }: { trigger: ReactNode; it
           sideOffset={tokens.spacing["1"]}
           collisionPadding={tokens.spacing["2"]}
           className={cn(
-            "layer-popover min-w-menu origin-(--radix-dropdown-menu-content-transform-origin) rounded-md border border-line bg-surface-elevated p-1 text-fg",
+            "layer-popover min-w-menu origin-(--radix-dropdown-menu-content-transform-origin) rounded-md border border-line-strong bg-surface-elevated p-1 text-fg",
             "motion-safe:animate-pop-in",
             // The duration shares the fade's variants, so it is emitted after the animation shorthand and wins.
             "data-[state=closed]:pointer-events-none data-[state=closed]:motion-safe:animate-fade-out data-[state=closed]:motion-safe:[animation-duration:var(--duration-micro)]",

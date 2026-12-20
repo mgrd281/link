@@ -15,17 +15,19 @@ const iconButtonVariants = cva(
     "transition-[background-color,color,scale] duration-micro ease-standard",
     "focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none",
     "disabled:pointer-events-none disabled:opacity-disabled",
-    // 40 px visual, 44 pt hit area on touch screens.
-    "before:absolute before:inset-0 pointer-coarse:before:-inset-0.5",
+    // 40 px visual, 44 pt hit area on touch screens: each variant extends `before` by 2 px a side. The secondary's
+    // extension starts inside its 1 px frame, so it reaches 4 px further (46 px; the scale has no 3 px step).
+    "before:absolute before:inset-0",
   ],
   {
     variants: {
       variant: {
-        ghost: "hover:bg-hover active:bg-pressed data-[state=on]:bg-selected",
-        secondary: "border border-line-strong bg-surface hover:bg-surface-elevated active:bg-pressed",
+        ghost: "pointer-coarse:before:-inset-0.5 hover:bg-hover active:bg-pressed data-[state=on]:bg-selected",
+        /** Framed; hovering fills it (`bg-hover`) and firms its frame, as `Button`'s secondary (D2.2). */
+        secondary: "border border-line-strong bg-surface pointer-coarse:before:-inset-1 hover:border-line-input hover:bg-hover active:bg-pressed",
         /** A soft teal fill, as on iOS: quiet controls next to content (a sheet's close, previous, next). */
-        tinted: "bg-tinted text-tinted-fg hover:bg-tinted-hover active:bg-tinted-hover",
-        primary: "bg-primary text-primary-fg hover:bg-primary-hover active:bg-primary-pressed",
+        tinted: "bg-tinted text-tinted-fg pointer-coarse:before:-inset-0.5 hover:bg-tinted-hover active:bg-tinted-hover",
+        primary: "bg-primary text-primary-fg pointer-coarse:before:-inset-0.5 hover:bg-primary-hover active:bg-primary-pressed",
       },
       size: {
         sm: "size-control-sm",

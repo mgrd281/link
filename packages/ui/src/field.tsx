@@ -1,8 +1,9 @@
 "use client";
 
-import { CircleAlert, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from "react";
 
+import { describeField, fieldFrame, FieldShell, type FieldTone } from "./field-shell";
 import { Icon } from "./icon";
 import { cn } from "./lib/cn";
 
@@ -40,19 +41,21 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
    * announced (it is a polite live region).
    */
   live?: boolean | undefined;
+  /**
+   * "creator": on a creator's page, in the creator's roles (ADR 0127): framed in `creator-line-strong` on
+   * `creator-surface`, `creator-fg` text, the creator's button radius. `variant` does not apply there.
+   */
+  tone?: FieldTone | undefined;
 }
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, hideLabel = false, hint, note, error, icon, leading, trailing, ltr = false, size = "md", variant = "outline", live = false, className, id, disabled, ...props },
+  { label, hideLabel = false, hint, note, error, icon, leading, trailing, ltr = false, size = "md", variant = "outline", live = false, tone = "default", className, id, disabled, ...props },
   ref,
 ) {
   const autoId = useId();
   const inputId = id ?? autoId;
-  const messageId = `${inputId}-message`;
-  const hasMessage = live || hint !== undefined || error !== undefined;
-  const noteId = `${inputId}-note`;
-  const showNote = note !== undefined && note !== null && !error;
-  const describedBy = [hasMessage ? messageId : null, showNote ? noteId : null].filter(Boolean).join(" ") || undefined;
+  const { describedBy } = describeField(inputId, { hint, error, note, live });
+  const creator = tone === "creator";
   // Free text runs in its own direction: a German name on an Arabic page reads left to right, with its
   // full stop at the end. An empty field follows the page (placeholder and caret on the page's side).
   // Left-to-right boxes, and dates, times and numbers (the browser lays those out), keep their direction.
@@ -60,23 +63,18 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   const textDir = !ltr && freeText && typeof props.value === "string" && props.value ? "auto" : undefined;
 
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
-      <label htmlFor={inputId} className={cn("text-small font-medium text-fg", hideLabel && "sr-only")}>
-        {label}
-      </label>
+    <FieldShell id={inputId} label={label} hideLabel={hideLabel} hint={hint} error={error} note={note} live={live} tone={tone} className={className}>
       <div
         dir={ltr ? "ltr" : undefined}
         className={cn(
-          "group/field flex items-center gap-2 border text-fg",
+          "group/field flex items-center gap-2 border",
+          !creator && "text-fg",
           "transition-[border-color,background-color] duration-micro ease-standard",
-          variant === "outline" ? "rounded-md" : "rounded-lg",
           // An invalid field is framed in red whatever its variant (the variant's own border and fill
           // would hide it), and its focus frame turns red too, so focus never covers the error.
-          error
-            ? "border-danger-strong bg-danger-subtle focus-within:border-danger-strong [--color-focus:var(--color-danger-strong)]"
-            : variant === "outline"
-              ? "border-line-input bg-surface-elevated hover:border-fg-tertiary focus-within:border-focus"
-              : "border-line-input bg-canvas-muted hover:border-fg-tertiary focus-within:border-focus focus-within:bg-surface-elevated",
+          creator || error || variant === "outline"
+            ? cn(!creator && (variant === "outline" ? "rounded-md" : "rounded-lg"), fieldFrame({ tone, error: Boolean(error), within: true }))
+            : "rounded-lg border-line-input bg-canvas-muted hover:border-fg-tertiary focus-within:border-focus focus-within:bg-surface-elevated",
           "focus-within:focus-field",
           size === "md" && "h-control-md px-3",
           size === "lg" && "h-control-lg px-4",
@@ -85,8 +83,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           disabled && "opacity-disabled",
         )}
       >
-        {icon ? <Icon icon={icon} size={size === "md" ? "sm" : "md"} className="text-fg-tertiary" /> : null}
-        {leading ? <span className="-me-2 shrink-0 text-fg-tertiary select-none">{leading}</span> : null}
+        {icon ? <Icon icon={icon} size={size === "md" ? "sm" : "md"} className={creator ? "text-creator-fg-muted" : "text-fg-tertiary"} /> : null}
+        {leading ? <span className={cn("-me-2 shrink-0 select-none", creator ? "text-creator-fg-muted" : "text-fg-tertiary")}>{leading}</span> : null}
         <input
           ref={ref}
           id={inputId}
@@ -96,30 +94,14 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           dir={textDir}
           // `w-0`: the field takes its width from its row, never from the input's own default width (20 characters
           // of the first face in the stack, which in Arabic is Plex and wide enough to push a phone sideways).
-          className="h-full w-0 min-w-0 flex-1 bg-transparent text-start text-inherit outline-none placeholder:text-fg-tertiary disabled:cursor-not-allowed"
+          className={cn(
+            "h-full w-0 min-w-0 flex-1 bg-transparent text-start text-inherit outline-none disabled:cursor-not-allowed",
+            creator ? "placeholder:text-creator-fg-muted" : "placeholder:text-fg-tertiary",
+          )}
           {...props}
         />
         {trailing}
       </div>
-      {/* One message element for the hint and the error, so the field's description is always the same
-          element and a change is announced. Empty, it takes no space inside the gap-2 column. */}
-      {hasMessage ? (
-        <div id={messageId} aria-live="polite" className="text-small empty:-mt-2">
-          {error ? (
-            <span className="flex items-start gap-2 text-danger-strong">
-              <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
-              {error}
-            </span>
-          ) : hint ? (
-            <span className="block font-regular text-fg-secondary">{hint}</span>
-          ) : null}
-        </div>
-      ) : null}
-      {showNote ? (
-        <p id={noteId} className="text-small font-regular text-fg-secondary">
-          {note}
-        </p>
-      ) : null}
-    </div>
+    </FieldShell>
   );
 });

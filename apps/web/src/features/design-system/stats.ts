@@ -4,4 +4,4 @@
  * registry or `cn`). A unit test (stats.test.ts) counts them in packages/ui/src/index.ts, so the
  * number on the page cannot fall behind the kit again.
  */
-export const UI_COMPONENT_MODULES = 23;
+export const UI_COMPONENT_MODULES = 30;
