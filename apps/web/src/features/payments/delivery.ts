@@ -1,7 +1,12 @@
+import { addDays, dayIn, wallClock, wallToInstant, weekdayOf } from "@/lib/time/zoned";
+
+/** A calendar day plus `days` (negative goes back); the zone rules' own. */
+export { addDays } from "@/lib/time/zoned";
+
 /**
  * When a page-service order is ready. Pure: the same code shows the date before the order, fixes it
- * at consent, and recomputes it for a late briefing. Every day and hour is Europe/Berlin; offsets come
- * from `Intl.DateTimeFormat` (no date library), so summer time is handled by the platform.
+ * at consent, and recomputes it for a late briefing. Every day and hour is Europe/Berlin, through the shared zone rules
+ * of `lib/time/zoned.ts` (`Intl`, no date library), so summer time is handled by the platform.
  *
  * The promise: ordered **and briefed** Monday to Friday by 12:00 → ready the next working day at
  * 18:00. A working day is Monday to Friday except nationwide German public holidays ("Arbeitstag
@@ -17,26 +22,7 @@ export const WITHDRAWAL_DAYS = 14;
 /** Days off beyond the nationwide holidays (a regional holiday at the company seat). None yet. */
 export const EXTRA_HOLIDAYS: readonly string[] = [];
 
-const DAY_MS = 86_400_000;
 const SEARCH_DAYS = 400;
-
-const formatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: TIME_ZONE,
-  hourCycle: "h23",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
-
-/** The wall clock in Berlin at an instant. */
-function berlinClock(at: Date) {
-  const parts = formatter.formatToParts(at);
-  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value);
-  return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour"), minute: get("minute"), second: get("second") };
-}
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const isoDay = (year: number, month: number, day: number) => `${year}-${pad(month)}-${pad(day)}`;
@@ -47,36 +33,14 @@ const splitDay = (day: string) => {
 
 /** The Berlin calendar day (YYYY-MM-DD) of an instant. */
 export function berlinDay(at: Date): string {
-  const clock = berlinClock(at);
-  return isoDay(clock.year, clock.month, clock.day);
+  return dayIn(TIME_ZONE, at);
 }
 
-/** Minutes Berlin is ahead of UTC at an instant (60 in winter, 120 in summer). */
-function offsetMinutes(at: Date): number {
-  const clock = berlinClock(at);
-  const wall = Date.UTC(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute, clock.second);
-  return Math.round((wall - Math.floor(at.getTime() / 1000) * 1000) / 60_000);
-}
-
-/** The instant a Berlin wall clock shows `hour:minute` on `day`. */
+/** The instant a Berlin wall clock shows `hour:minute` on `day` (lib/time/zoned.ts; the hours used here are never in a gap). */
 export function berlinTime(day: string, hour: number, minute = 0): Date {
   const { year, month, date } = splitDay(day);
-  const wall = Date.UTC(year, month - 1, date, hour, minute);
-  const first = wall - offsetMinutes(new Date(wall)) * 60_000;
-  // Near a clock change the first guess can sit on the other side of it; one more pass settles it.
-  return new Date(wall - offsetMinutes(new Date(first)) * 60_000);
+  return wallToInstant(TIME_ZONE, year, month, date, hour, minute).instant;
 }
-
-/** A calendar day plus `days` (negative goes back). */
-export function addDays(day: string, days: number): string {
-  const { year, month, date } = splitDay(day);
-  return new Date(Date.UTC(year, month - 1, date) + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-const weekday = (day: string) => {
-  const { year, month, date } = splitDay(day);
-  return new Date(Date.UTC(year, month - 1, date)).getUTCDay();
-};
 
 /** Easter Sunday (anonymous Gregorian algorithm, Meeus/Jones/Butcher). */
 function easter(year: number): string {
@@ -124,7 +88,7 @@ export function germanHolidays(year: number): string[] {
 
 /** Monday to Friday, and not a nationwide holiday (24 and 31 December are working days). */
 export function isWorkingDay(day: string): boolean {
-  const dayOfWeek = weekday(day);
+  const dayOfWeek = weekdayOf(day);
   if (dayOfWeek === 0 || dayOfWeek === 6) return false;
   return !germanHolidays(splitDay(day).year).includes(day) && !EXTRA_HOLIDAYS.includes(day);
 }
@@ -208,7 +172,7 @@ export function revisionDue(from: Date): Date {
 
 /** The Berlin day of month Pro renews on; from the 29th on, shorter months renew on their last day. */
 export function billingDay(anchor: Date): { day: number; shortMonths: boolean } {
-  const { day } = berlinClock(anchor);
+  const { day } = wallClock(TIME_ZONE, anchor);
   return { day, shortMonths: day >= 29 };
 }
 
