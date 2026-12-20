@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+
+import ar from "@/messages/ar.json";
+import de from "@/messages/de.json";
+import en from "@/messages/en.json";
+
+import type { EmailMessage } from "../types";
+
+import { cancellationCombined, cancellationConfirmation } from "./cancellation-confirmation";
+import { cancellationReceipt } from "./cancellation-receipt";
+import { contractDecision, type ContractDecision } from "./contract-decision";
+import { orderConfirmation } from "./order-confirmation";
+import { proConfirmation } from "./pro-confirmation";
+import { proposalDelivered } from "./proposal-delivered";
+import { refundIssued } from "./refund-issued";
+import { emailTranslator, type EmailLocale, type EmailT } from "./render";
+import { reportDecision, reportReceipt } from "./report-notices";
+import { revisionReceived } from "./revision-received";
+import { statementOfReasons } from "./statement-of-reasons";
+import { teamDigest } from "./team-digest";
+import { withdrawalReceipt } from "./withdrawal-receipt";
+
+/**
+ * Every e-mail template, in every language, with fixed data: the stored snapshot is the whole message (subject, text
+ * and HTML). Written before the booking foundations (programme B1) touched the shared shell and the date helpers, so a
+ * change to any existing e-mail shows up here as a diff; B1's only one is the shell's head (ADR 0110 §11).
+ */
+
+const MESSAGES = { de, en, ar } as const;
+const SITE = "https://linkyo.app";
+const ordered = new Date("2026-11-23T09:15:00Z");
+const due = new Date("2026-11-24T17:00:00Z");
+const summer = new Date("2027-07-02T16:30:00Z");
+
+type Template = (locale: EmailLocale, t: EmailT) => EmailMessage;
+
+const DECISIONS: Record<string, ContractDecision> = {
+  withdrawalAccepted: { kind: "withdrawalAccepted", contract: "LNK-2026-000123", amountCents: 2499 },
+  withdrawalRejected: { kind: "withdrawalRejected", contract: "LNK-2026-000123", note: "Die Frist war schon vorbei." },
+  cancellationEnded: { kind: "cancellationEnded", endedAt: due },
+  cancellationRejected: { kind: "cancellationRejected", note: "Kein wichtiger Grund genannt." },
+  resumed: { kind: "resumed", nextChargeAt: summer },
+};
+
+const TEMPLATES: Record<string, Template> = {
+  "order-confirmation (start, early start, test mode)": (locale, t) =>
+    orderConfirmation(
+      {
+        to: "mila@example.com",
+        name: "Mila",
+        locale,
+        number: "LNK-2026-000123",
+        package: "start",
+        amountCents: 2499,
+        vatMode: "standard19",
+        orderedAt: ordered,
+        dueAt: due,
+        startAfter: ordered,
+        earlyStart: true,
+        earlyStartText: "Bitte fangt sofort an.",
+        orderId: "11111111-2222-3333-4444-555555555555",
+        site: SITE,
+        testMode: true,
+      },
+      t,
+    ),
+  "order-confirmation (premium, after the withdrawal period)": (locale, t) =>
+    orderConfirmation(
+      {
+        to: "mila@example.com",
+        name: null,
+        locale,
+        number: "LNK-2026-000124",
+        package: "premium",
+        amountCents: 7999,
+        vatMode: "kleinunternehmer",
+        orderedAt: ordered,
+        dueAt: summer,
+        startAfter: new Date("2026-12-08T23:00:00Z"),
+        earlyStart: false,
+        orderId: "11111111-2222-3333-4444-555555555556",
+        site: SITE,
+      },
+      t,
+    ),
+  "pro-confirmation": (locale, t) =>
+    proConfirmation({ to: "mila@example.com", name: "Mila", locale, amountCents: 499, vatMode: "standard19", orderedAt: ordered, nextChargeAt: summer, site: SITE, testMode: true }, t),
+  "withdrawal-receipt": (locale, t) =>
+    withdrawalReceipt({ to: "mila@example.com", locale, name: "Mila Muster", contract: "LNK-2026-000123", email: "mila@example.com", receivedAt: ordered }, t),
+  "cancellation-receipt (ordinary)": (locale, t) =>
+    cancellationReceipt({ to: "mila@example.com", locale, kind: "ordinary", wantedDate: "2027-01-31", name: "Mila Muster", accountEmail: "mila@example.com", receivedAt: ordered }, t),
+  "cancellation-receipt (extraordinary)": (locale, t) =>
+    cancellationReceipt({ to: "mila@example.com", locale, kind: "extraordinary", wantedDate: null, name: "Mila Muster", accountEmail: "mila@example.com", receivedAt: summer }, t),
+  "cancellation-confirmation": (locale, t) => cancellationConfirmation({ to: "mila@example.com", locale, name: "Mila", receivedAt: ordered, endsAt: due }, t),
+  "cancellation-confirmation (under review)": (locale, t) => cancellationConfirmation({ to: "mila@example.com", locale, name: null, receivedAt: ordered, endsAt: null }, t),
+  "cancellation-combined": (locale, t) =>
+    cancellationCombined(
+      { to: "mila@example.com", locale, kind: "ordinary", wantedDate: null, name: "Mila Muster", accountEmail: "mila@example.com", receivedAt: ordered },
+      { endsAt: summer },
+      t,
+    ),
+  ...Object.fromEntries(
+    Object.entries(DECISIONS).map(([kind, decision]) => [
+      `contract-decision (${kind})`,
+      (locale: EmailLocale, t: EmailT) => contractDecision({ to: "mila@example.com", locale, name: "Mila", receivedAt: ordered, decision, site: SITE, testMode: kind === "resumed" }, t),
+    ]),
+  ),
+  "proposal-delivered (rounds left)": (locale, t) =>
+    proposalDelivered(
+      { to: "mila@example.com", locale, name: "Mila", number: "LNK-2026-000123", aiAssisted: true, hasKit: true, revisionsLeft: 2, reviseUntil: summer, now: ordered, proposalId: "22222222-3333-4444-5555-666666666666", site: SITE },
+      t,
+    ),
+  "proposal-delivered (expired)": (locale, t) =>
+    proposalDelivered(
+      { to: "mila@example.com", locale, name: null, number: "LNK-2026-000123", aiAssisted: false, hasKit: false, revisionsLeft: 1, reviseUntil: ordered, now: summer, proposalId: "22222222-3333-4444-5555-666666666666", site: SITE },
+      t,
+    ),
+  "revision-received": (locale, t) => revisionReceived({ to: "mila@example.com", locale, name: "Mila", number: "LNK-2026-000123", dueAt: due }, t),
+  "refund-issued": (locale, t) => refundIssued({ to: "mila@example.com", locale, name: "Mila", number: "LNK-2026-000123", amountCents: 2499, testMode: true }, t),
+  "report-receipt": (locale, t) =>
+    reportReceipt({ to: "rita@example.com", locale, name: "Rita", page: "linkyo.app/mila", id: "33333333-4444-5555-6666-777777777777", receivedAt: summer }, t),
+  "report-decision (dismiss)": (locale, t) =>
+    reportDecision(
+      {
+        to: "rita@example.com",
+        locale,
+        name: null,
+        page: "linkyo.app/mila",
+        id: "33333333-4444-5555-6666-777777777777",
+        receivedAt: summer,
+        decision: "dismiss",
+        reason: "Kein Verstoß.",
+        contact: "hallo@linkyo.app",
+      },
+      t,
+    ),
+  "report-decision (unpublish)": (locale, t) =>
+    reportDecision(
+      { to: "rita@example.com", locale, name: "Rita", page: "linkyo.app/mila", id: "33333333-4444-5555-6666-777777777777", receivedAt: summer, decision: "unpublish", contact: "hallo@linkyo.app" },
+      t,
+    ),
+  "statement-of-reasons (hide_block after a report)": (locale, t) =>
+    statementOfReasons(
+      {
+        to: "mila@example.com",
+        locale,
+        page: "linkyo.app/mila",
+        action: "hide_block",
+        blockLabel: "Mein Shop",
+        ground: "terms",
+        reason: "Der Link führt zu einer Seite, die Zugangsdaten abfragt.",
+        decidedAt: summer,
+        reportedAt: ordered,
+        site: SITE,
+        contact: "hallo@linkyo.app",
+      },
+      t,
+    ),
+  "statement-of-reasons (media kit, own finding)": (locale, t) =>
+    statementOfReasons(
+      { to: "mila@example.com", locale, page: "linkyo.app/mila", action: "hide_block", target: "mediaKit", ground: "illegal", reason: "Fremde Fotos ohne Rechte.", decidedAt: summer, site: SITE, contact: "hallo@linkyo.app" },
+      t,
+    ),
+  "statement-of-reasons (suspend)": (locale, t) =>
+    statementOfReasons({ to: "mila@example.com", locale, page: "linkyo.app/mila", action: "suspend", ground: "illegal", reason: "Wiederholte Verstöße.", decidedAt: due, site: SITE, contact: "hallo@linkyo.app" }, t),
+  "team-digest": (locale, t) => teamDigest({ to: "team@example.com", locale, open: 3, overdue: 1, oldest: ordered, site: SITE }, t),
+};
+
+describe("every e-mail template (snapshot)", () => {
+  for (const [name, template] of Object.entries(TEMPLATES)) {
+    for (const locale of ["de", "en", "ar"] as const) {
+      it(`${name} · ${locale}`, () => {
+        expect(template(locale, emailTranslator(locale, MESSAGES[locale]))).toMatchSnapshot();
+      });
+    }
+  }
+});
