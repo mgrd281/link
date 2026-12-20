@@ -16,6 +16,9 @@ import { expect, realEnabled, test } from "./real";
  *    waiting. The booking is confirmed, and the visitor gets one e-mail: the confirmation.
  * 3. A held settings row: a booking waits 3 s (lock_timeout), fails with 55P03 and writes nothing; the same request
  *    books once the lock is gone.
+ * 4. An account's deletion while a booking write holds the settings row (review finding 4): every writer takes the
+ *    profile's key share before the settings row, so the deletion waits for the writer instead of locking the profile
+ *    first and the settings row second (40P01, one of the two rolled back). The deletion goes through afterwards.
  */
 
 test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
@@ -93,10 +96,12 @@ async function requested(account: Account): Promise<string> {
   return answer.id;
 }
 
-/** The statements that make the rest of a transaction the signed-in owner. */
-const asOwner = (account: Account) =>
-  `set local role authenticated;
-select set_config('request.jwt.claims', ${literal(JSON.stringify({ sub: account.id, role: "authenticated" }))}, true);`;
+/**
+ * The statement that makes the rest of a transaction the owner routes' server client: the owner's writes run as the
+ * service role, which passes the signed-in owner's account (ADR 0110 §4; review finding 1 took them from
+ * `authenticated`).
+ */
+const asRoute = "set local role service_role;";
 
 /** The booking's status, its history and the visitor's decision e-mails (confirmation or decline) in the outbox. */
 async function outcome(id: string) {
@@ -131,9 +136,9 @@ commit;
     await sleeping(marker);
     const decide = await session(`
 begin;
-${asOwner(account)}
+${asRoute}
 select 'before', extract(epoch from clock_timestamp());
-select 'decide', public.booking_owner_decide(${literal(id)}, true, 'Bis bald!');
+select 'decide', public.booking_owner_decide(${literal(account.id)}, ${literal(id)}, true, 'Bis bald!');
 select 'after', extract(epoch from clock_timestamp());
 commit;
 `);
@@ -173,8 +178,8 @@ test("@real Annehmen holds a request past its expiry; the tick skips the row wit
     // The owner accepts well before the expiry and keeps the transaction (and the row's lock) open for 6 s.
     const decide = session(`
 begin;
-${asOwner(account)}
-select 'decide', public.booking_owner_decide(${literal(id)}, true, 'Bis bald!');
+${asRoute}
+select 'decide', public.booking_owner_decide(${literal(account.id)}, ${literal(id)}, true, 'Bis bald!');
 select 'slept', pg_sleep(6), ${literal(marker)};
 commit;
 `);
@@ -243,6 +248,46 @@ commit;
     const retried = await session(`select 'made', ${request(account, key)} ->> 'status';`);
     expect(retried.code, retried.messages).toBe(0);
     expect(field(retried, "made")).toBe("requested");
+  } finally {
+    await removeAccount(account);
+  }
+});
+
+test("@real an account's deletion waits for a booking write that holds the settings row: no deadlock (review 4)", async () => {
+  const account = await seedAccount();
+  const user = literal(account.id);
+  try {
+    const marker = `eg7-delete-${randomUUID()}`;
+    // A slow write of the owner route: it takes the settings row as every booking write does (with the profile's key
+    // share first), keeps it for 2 s, and only then inserts its booking, whose foreign key needs that key share.
+    const writer = session(`
+begin;
+select 'locked', (public.booking_settings_lock(${user})).profile_id is not null;
+select 'slept', pg_sleep(2), ${literal(marker)};
+${asRoute}
+select 'added', public.booking_owner_add(${user}, jsonb_build_object('option_id', ${literal(account.option)},
+  'starts_at', date_trunc('hour', clock_timestamp()) + interval '2 days', 'name', 'Telefon Kundin',
+  'idempotency_key', ${literal(randomUUID())}, 'locale', 'de')) ->> 'saved';
+commit;
+`);
+    await sleeping(marker);
+    // Meanwhile the account is deleted as the delete route does it: the auth user, whose cascade reaches the profile,
+    // whose trigger cancels the bookings under the settings row, and whose cascade deletes that row.
+    const deletion = await session(`delete from auth.users where id = ${user};`);
+    const wrote = await writer;
+    expect(wrote.messages, "no deadlock in the write").not.toContain("40P01");
+    expect(deletion.messages, "no deadlock in the deletion").not.toContain("40P01");
+    expect(wrote.code, wrote.messages).toBe(0);
+    expect(field(wrote, "locked")).toBe("t");
+    expect(field(wrote, "added")).toBe("true");
+    expect(deletion.code, deletion.messages).toBe(0);
+    expect(deletion.ended, "the deletion waited for the write's transaction").toBeGreaterThan(wrote.ended);
+    const left = await session(`
+select 'left', (select count(*) from public.profiles where id = ${user})
+  + (select count(*) from public.booking_settings where profile_id = ${user})
+  + (select count(*) from public.bookings where profile_id = ${user});
+`);
+    expect(field(left, "left"), "the account and everything under it is gone").toBe("0");
   } finally {
     await removeAccount(account);
   }

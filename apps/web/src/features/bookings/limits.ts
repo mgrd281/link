@@ -1,10 +1,10 @@
 /**
  * The numbers of bookings (ADR 0110 §3, §5, §8, §10–§12, §17): caps, windows and lifetimes. The database enforces
  * them; its function public.booking_limit(name) holds the same table under the same names in snake_case
- * (supabase/migrations/20261220100000_bookings.sql). The app reads them from here, never from a literal of its own:
- * the forms' counters, the routes' limits that only the server counts (`manageCodeTriesHour`), the words that name a
- * time ("the code is valid for 10 minutes"). limits.test.ts compares this table with the newest migration that defines
- * booking_limit, so a change lands in both in one commit.
+ * (supabase/migrations/20261220100000_bookings.sql, last replaced in 20261220120000_booking_review.sql). The app reads
+ * them from here, never from a literal of its own: the forms' counters, the routes' limits that only the server counts
+ * (`manageCodeTriesHour`), the words that name a time ("the code is valid for 10 minutes"). limits.test.ts compares
+ * this table with the newest migration that defines booking_limit, so a change lands in both in one commit.
  */
 export const BOOKING_LIMITS = {
   // Who may book without a code (§10). Above these the booking becomes a hold that the e-mailed code confirms.
@@ -28,6 +28,8 @@ export const BOOKING_LIMITS = {
   /** The same for an account younger than `ownerNewAccountDays`. */
   ownerEmailsDayNew: 5,
   ownerNewAccountDays: 7,
+  /** The owner's "Erneut senden" of one booking's e-mails a day (Berlin); each send counts against `emailGlobalDay`. */
+  ownerResendsBookingDay: 3,
   /** "Send my link again": e-mails a day to one address, and requests an hour from one IP key (§9). */
   linkResendEmailDay: 3,
   linkResendIpHour: 10,

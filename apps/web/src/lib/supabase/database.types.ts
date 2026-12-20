@@ -909,6 +909,7 @@ export type Database = {
           created_at: string;
           currency: string;
           email_corrected: boolean;
+          email_global_hmac: string | null;
           email_hmac: string | null;
           ends_at: string;
           expires_at: string | null;
@@ -959,6 +960,7 @@ export type Database = {
           created_at?: string;
           currency: string;
           email_corrected?: boolean;
+          email_global_hmac?: string | null;
           email_hmac?: string | null;
           ends_at: string;
           expires_at?: string | null;
@@ -1008,6 +1010,7 @@ export type Database = {
           created_at?: string;
           currency?: string;
           email_corrected?: boolean;
+          email_global_hmac?: string | null;
           email_hmac?: string | null;
           ends_at?: string;
           expires_at?: string | null;
@@ -2745,6 +2748,10 @@ export type Database = {
         Returns: boolean;
       };
       booking_link_resend: { Args: { handle: string; hmac: string; ip_key?: string }; Returns: Json };
+      booking_mail_take: {
+        Args: { account: string; address_key: string; booking: string; moment: string };
+        Returns: boolean;
+      };
       booking_mailed: { Args: { booking: string }; Returns: boolean };
       booking_notifications_claim: {
         Args: { lease_seconds: number; max_rows: number; reminders_on: boolean };
@@ -2793,20 +2800,27 @@ export type Database = {
         Returns: string;
       };
       booking_notify_email_confirm: { Args: { code: string }; Returns: Json };
-      booking_notify_email_start: { Args: { email: string }; Returns: Json };
+      booking_notify_email_start: {
+        Args: { account: string; email: string; global_hmac: string };
+        Returns: Json;
+      };
       booking_offer: { Args: { handle: string }; Returns: Json };
       booking_offer_for: { Args: { account: string; moment?: string; shown: Json }; Returns: Json };
       booking_overrides_save: {
         Args: { expected_revision: number; override_day: string; ranges: Json };
         Returns: Json;
       };
-      booking_owner_add: { Args: { input: Json }; Returns: Json };
-      booking_owner_cancel: { Args: { booking: string; message?: string }; Returns: Json };
-      booking_owner_decide: { Args: { accept: boolean; booking: string; message?: string }; Returns: Json };
+      booking_owner_add: { Args: { account: string; input: Json }; Returns: Json };
+      booking_owner_cancel: { Args: { account: string; booking: string; message?: string }; Returns: Json };
+      booking_owner_decide: {
+        Args: { accept: boolean; account: string; booking: string; message?: string };
+        Returns: Json;
+      };
       booking_owner_forget: { Args: { all_of_visitor?: boolean; booking: string }; Returns: Json };
       booking_owner_id: { Args: Record<PropertyKey, never>; Returns: string };
       booking_owner_move: {
         Args: {
+          account: string;
           booking: string;
           move_hash?: string;
           move_key: string;
@@ -2817,7 +2831,8 @@ export type Database = {
         Returns: Json;
       };
       booking_owner_no_show: { Args: { booking: string }; Returns: Json };
-      booking_owner_resend: { Args: { notification: string }; Returns: Json };
+      booking_owner_of: { Args: { account: string }; Returns: string };
+      booking_owner_resend: { Args: { account: string; notification: string }; Returns: Json };
       booking_places_save: { Args: { expected_revision: number; places: Json }; Returns: Json };
       booking_purge: { Args: Record<PropertyKey, never>; Returns: Json };
       booking_reference_new: { Args: Record<PropertyKey, never>; Returns: string };
