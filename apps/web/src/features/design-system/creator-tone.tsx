@@ -40,7 +40,8 @@ function CreatorLook({ template, mode }: { template: TemplateId; mode: Mode }) {
   const theme = useMemo(() => resolveCreatorTheme({ template, mode }, { rtlScript: isRtl(locale) }), [template, mode, locale]);
   // Where the accent is faint on the surface, a chosen item's 2 px edge takes the text colour (ADR 0127).
   const edge = theme.palette.accentEdge !== theme.palette.accent;
-  const name = `${(creatorTokens.templates as Record<TemplateId, { label: string }>)[template].label}, ${t(`mode.${mode}`)}`;
+  // The separator is a word too: Arabic takes "،" (ADR 0127).
+  const name = t("lookName", { template: (creatorTokens.templates as Record<TemplateId, { label: string }>)[template].label, mode: t(`mode.${mode}`) });
   return (
     <figure data-creator-look={`${template}-${mode}`} className="grid min-w-0 content-start gap-2">
       <figcaption className="flex flex-wrap items-baseline gap-x-2 text-small font-medium text-fg">

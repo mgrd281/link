@@ -195,6 +195,17 @@ test.describe("creator tone: every look", () => {
     });
   }
 
+  for (const [locale, expected] of [
+    ["de", "Nocturne, hell"],
+    ["en", "Nocturne, light"],
+    ["ar", "Nocturne، فاتح"],
+  ] as const) {
+    test(`${locale}: each look is named in the page's language, with its own comma`, async ({ page }) => {
+      const section = await openGallery(page, { locale, scheme: "light", motion: "reduce" });
+      await expect(section.locator('[data-creator-look="nocturne-light"] figcaption')).toHaveText(expected);
+    });
+  }
+
   test("the page's dark scheme leaves every look as its template draws it (axe, de)", async ({ page }) => {
     await openGallery(page, { locale: "de", scheme: "dark", motion: "reduce" });
     expect(await axe(page, "#creatorTone")).toEqual([]);

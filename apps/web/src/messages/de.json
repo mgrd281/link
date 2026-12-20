@@ -578,6 +578,7 @@
       "title": "Creator-Ton in allen Looks",
       "description": "Jeder Baustein, den eine Creator-Seite zeigen kann, in allen 17 Vorlagen, jeweils hell, dunkel und kräftig. Gewählt heißt Akzentfläche mit 2-px-Rand und Haken; wo der Akzent auf der Fläche zu schwach ist, nimmt der Rand die Textfarbe.",
       "loading": "Looks werden gezeichnet …",
+      "lookName": "{template}, {mode}",
       "mode": {
         "light": "hell",
         "dark": "dunkel",

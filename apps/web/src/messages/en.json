@@ -578,6 +578,7 @@
       "title": "Creator tone in every look",
       "description": "Every piece a creator page can show, in all 17 templates, each light, dark and vivid. Chosen means an accent fill with a 2 px border and a check; where the accent is too faint on the surface, the border takes the text colour.",
       "loading": "Drawing the looks …",
+      "lookName": "{template}, {mode}",
       "mode": {
         "light": "light",
         "dark": "dark",
