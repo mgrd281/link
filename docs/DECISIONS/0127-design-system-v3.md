@@ -438,3 +438,47 @@ A review of `eada1ac..c79cd14` found sixteen problems; the fixes, each with a te
   captures of Logbuch and Laufbahn's portfolio are 37 and 21 px taller); `de-p-messi` and `de-p-fc-kiezkicker` (390,
   1440) differ only in the concept bar's two icons, `text-fg-secondary` at 68 % (D2.1's ramp; at most 9 of 255 per
   channel). No German template capture changed.
+
+## Carry-over fixes (2026-12-20)
+
+Five defects that earlier phases left open, each reproduced first:
+
+- **Events dialog, three live regions** (`dashboard-fixes-app.spec.ts:82`, desktop and mobile). Two of the three are
+  the tour-dates panel's own (its search's result count; what a connect or update did), empty until their moment and
+  never speaking at once: not a defect. The defect was beside them: every info or warning note of the panel was a
+  `role="status"` as well, so a note that appears with a state ("no dates", "capped", the pasted link's hint) spoke
+  over the panel's status line or the Add sheet's ticket notice. Notes carry no live role now; only a problem stays
+  `role="alert"`. The test asserts the ticket notice is the one status with words, among exactly three.
+- **Arabic Shop under the first view** (`hero-first-view-app.spec.ts:55` ar). Re-measured after tokens v3: at 360 × 640
+  Elijah's Shop ended at 642.625 px; its subtitle needs 239 px in Plex Arabic of the 212 px the button gives it, and
+  its title stands on `leading-normal` (27.9 px, for the dots below the last line). That line box already holds about
+  2.25 px more space below the title than Latin's, so the link's 2 px gap goes in right-to-left text (`rtl:gap-0`,
+  `poster/cards.tsx`): the Arabic Shop ends at 640.625 (663.7, 648.9, 664.4 and 915.0 at 375 × 667, 390 × 664,
+  390 × 844 and 768 × 1024). de and en are untouched; the markup golden changes in 241 of 313 fingerprints by that class
+  alone. SA-8 was not rerun: the Arabic captures with a link button will differ by 2 px per button, the German ones not.
+- **plan-app flakes** (`:117`, `:204`). No contrast defect at rest: axe met the pushed pane's `animate-page-in` and the
+  closing toast's `animate-fade-out` half-way. The spec's axe calls `settle()` (`e2e/matrix.ts`) first.
+- **Greeting with a 30-letter username** (team console Overview). At 320 px "Hallo <name>" widened the page to 439 px
+  (de) and 453 px (ar), ran under "Neue Seite" and pulled the lead and the activity rows with it. The screen title (team
+  area and dashboard shell) and the activity sentence take `wrap-anywhere`. `admin-phone-app` has a reflow test: de and
+  ar, 320, 360 and 390 px, nothing past the screen, greeting and lead within their boxes and clear of the button.
+- **Arabic in the monospace face** (`/design`). Geist Mono has no Arabic letters; the system monospace face they fell
+  to drew them one by one ("(الإطار بلون النص) داكن ،Laufbahn"). The translated words in `font-mono` across the app now
+  take the page's face: the kit's creator-tone captions, the showcase's states and "Variant" column, every Specimen
+  label, the button-shape captions, the poster and gallery prototype dashboards' clicks, the stage dashboard's delta,
+  and a code box's "Code sample" fallback; the font-pairing specimen sets its Arabic sample in the pairing's Arabic
+  companions first (`arabicStacks`), as a creator page does (Tech's body is Geist Mono). Guards:
+  `src/app/mono-latin-only.test.ts` (no translator call among a `font-mono` element's own words) and
+  `design-system-v2-app` (no element on `/ar/design` with Arabic in its own text starts its stack with a monospace
+  face; 50+ elements counted).
+
+**Verified (carry-over fixes).** Measured on `claude/blissful-maxwell-on7tl4` on 2026-12-20, demo build:
+
+- `pnpm lint` (token guard included) and `pnpm typecheck` pass; `pnpm test`: config 95, tokens 100, blocks 596, ui 130,
+  web 4,183 passed (5 skipped), 0 failed. `next build` passes; no secret in `.next/static`; route budgets pass, no
+  ratchet moved (`/design` 542.2 KB, editor 518.2 KB of 526.2).
+- The touched specs (`dashboard-fixes-app`, `hero-first-view-app`, `plan-app`, `admin-phone-app`,
+  `design-system-v2-app`), desktop and mobile, three runs: 113 passed, 47 skipped (stub and `@real`), 0 failed each.
+- Once each: `event-feeds-app`, `icons-rtl-app`, `console-theme-app`, `dashboard-polish` (G.3 reflow at 320
+  included), `admin-polish-app`: 93 passed, 16 skipped; `kit-v3-app` and `a11y`: 897 passed, 1 skipped.
+- Production shape (`build-production-shape.mjs`, `VERCEL_ENV=production`): build passes, 54 of 54 rows pass.
