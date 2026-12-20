@@ -1367,7 +1367,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   accounts and the flag on, the build fails unless `BOOKING_TOKEN_SECRET` (≥ 32 bytes; subkeys by HKDF for `manage`,
   `code`, `receipt`, `form`, `email`), `MAINTENANCE_SECRET`, `AI_IP_SALT_SECRET`, `BOOKING_EMAIL_FROM`, the service-role
   key and a transport are set; the transport must be `tem` with `SCW_SECRET_KEY`, `SCW_PROJECT_ID` and `SCW_REGION` for
-  a production build (`VERCEL_ENV=production`), and may be `capture` elsewhere; `console` is always refused. A
+  a production build (`VERCEL_ENV=production`), and may be `capture` only off Vercel (the capture sender throws on
+  Vercel); `console` is always refused. A
   production build with the flag on and **without** real accounts fails too ("Buchungen brauchen echte Konten"), so the
   flag can never go on over the demo deployment. Every variable the guard reads is declared in `turbo.json`
   (`features/legal/build-env.test.ts`). A rotation of `BOOKING_TOKEN_SECRET` keeps `BOOKING_TOKEN_SECRET_PREVIOUS`
@@ -2108,7 +2109,8 @@ in the production shape, and the only visible trace with the flag on is the `boo
 - **Zones** (`lib/time/zoned.ts`, `zoned.test.ts`, 16 tests): Berlin's gap (2027-03-28 02:30 moves to 03:30 CEST) and
   overlap (2027-10-31 02:30, both instants), Cairo, Kolkata, Lord Howe's 30-minute summer time, São Paulo, 29 Feb 2028,
   the year end; formatters pinned to the Gregorian calendar, Latin digits and `h23` for de and ar (en by region);
-  `weekStart` Monday for de and ar-AE, Saturday for ar-EG. `features/payments/delivery.ts` uses it; `delivery.test.ts`
+  `weekStart` Monday for de and ar-AE, Saturday for ar-EG, Sunday for en (US); pinned for every served language and the
+  regions met most (DE, AT, CH, US, GB, IE, EG, SA, AE), so a server and a browser without `Intl.Locale` week info agree. `features/payments/delivery.ts` uses it; `delivery.test.ts`
   is unchanged and passes (20 tests).
 - **Calendar files** (`lib/ics.ts`, `ics.test.ts`, 13 tests): folding at 75 octets never splits a UTF-8 character;
   TEXT escaping and control characters stripped, so a name carrying a line break and `ATTENDEE:`/`X-INJECTED:` lines

@@ -356,7 +356,9 @@ Nothing visible changes for users except the Arabic face and the token value cha
 7. Flag and guard: `lib/flags.ts` `readBookings` / `bookingsEnabled` (`NEXT_PUBLIC_BOOKINGS === "1"`, in demo and real
    mode alike), `/.env.example` (repo root), `turbo.json` `tasks.build.env`, `lib/flags.test.ts`; the guard skeleton
    `features/bookings/build-guard.ts` appended to `BUILD_GUARDS` (it refuses `NEXT_PUBLIC_BOOKINGS=1` with real
-   accounts and the console transport; B3 completes it); `features/legal/build-env.test.ts` sees every variable.
+   accounts and the console transport, `capture` on Vercel or in production, and the flag in a production build
+   without real accounts; B3 completes it); `features/legal/build-env.test.ts` sees every variable. CI's
+   `e2e-bookings` job builds with the flag and runs the pickers' specs, desktop and mobile.
 
 ### D2.1 — Tokens v3 (`packages/tokens/tokens.json`, `scripts/build.mjs`, iOS regenerated)
 

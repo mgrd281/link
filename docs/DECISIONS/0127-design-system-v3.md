@@ -128,9 +128,11 @@ shadow, no underline and no `data-console`, and is exported from `packages/ui/sr
    no frame) and creator; `interactive` (a stronger frame on hover, the focus ring), `asChild` for links.
 7. **`RadioCard`**, promoted from the console's report decision (`Choice`, now gone from `reports-screen.tsx`, which
    uses the kit piece with the same classes). The whole card is the target; there is no control inside a card. An
-   unavailable choice is disabled and says why in words. In the creator tone the radio is visually hidden and the chosen
-   card is `border-emphasis border-creator-accent-edge bg-creator-accent text-creator-accent-fg` with a check glyph
-   that holds its place.
+   unavailable choice is disabled and says why in words. In the product the chosen card is `border-emphasis
+   border-primary bg-selected` (2 px, the others 1 px `border-line`) and the system's radio draws its dot in a token
+   (`accent-primary`, the console's black and grey under `data-console`), never the browser's blue. In the creator tone
+   the radio is visually hidden and the chosen card is `border-emphasis border-creator-accent-edge bg-creator-accent
+   text-creator-accent-fg` with a check glyph that holds its place.
 8. **`Banner`** (info, success, warning, danger; a glyph each and a step in the fill; `announce` polite, assertive or
    off) and **`EmptyState`** (icon tile, title at a chosen heading level, description, one action, optional dashed
    frame).
@@ -160,9 +162,11 @@ page-in motion and maximum height. Nothing else: screenshots of `/de/app` (home)
 sheet open) at 390 and 1440 before and after differ only in the demo account's random name and the report's clock
 time; the decision sheet with its radio cards is pixel-identical.
 
-**Left for D2.3.** The native radio of the default `RadioCard` keeps the browser's accent colour, as the console's
-`Choice` did; a token accent for it is left to D2.3, because it would change the console's report sheet. (The pickers,
-the creator tone across all 17 templates and SA-2 at every matrix width followed in the second half, below.)
+**Taken forward from D2.3 (review of D2.2).** The native radio of the default `RadioCard` kept the browser's accent
+colour, as the console's `Choice` did, and the chosen card was told by a 1 px frame and the dot alone. It now takes
+`accent-primary` and a 2 px `border-primary` frame (7): a visible change to the team console's report decision sheet
+(the chosen card's frame and dot), named here. (The pickers, the creator tone across all 17 templates and SA-2 at every
+matrix width followed in the second half, below.)
 
 **Verified (D2.2, first half).**
 
@@ -222,22 +226,26 @@ reduced motion means no motion, states that survive forced colours).
 1. **`lib/days.ts`**: calendar days as `YYYY-MM-DD` strings in UTC arithmetic (no time zone can move a day):
    `shiftDay`, `isoWeekday`, `shiftMonth`, `shiftDayByMonths` (clamped to the month's end), `weekdayOrder`,
    `startOfWeek`, `monthWeeks` (rows of seven, padded) and the APG key model `calendarMove(day, key, { rtl,
-   weekStart })`: ← → a day (mirrored in Arabic), ↑ ↓ a week, Home/End the week's ends, PageUp/PageDown a month
-   (Shift: a year), and `clampDay`.
+   weekStart })`: ← → a day (mirrored in Arabic), ↑ ↓ a week, Home/End the ends of the focused row held to its month
+   (a first or last row that starts or ends in blank cells stops at the 1st or the last day, so the keys never turn
+   the month), PageUp/PageDown a month (Shift: a year), and `clampDay`.
 2. **`TimeSlotGroup`**: a `fieldset` of radios per period (`role="group"`, labelled by the period's name), 44 px, tabular
    figures, three columns, four from 320 px of its own width, six from 640. The caller formats the times
    (`lib/time/zoned.ts`, pinned to the creator's zone) and can give each a spoken range. The chosen time has a check
    glyph and a 2 px frame (others 1 px); an unavailable one is disabled, struck through and says why in a visible word
-   it is described by. Without `onChange` the value is only a default, so it works in a form without JavaScript.
+   it is described by. The chosen look follows the radio itself (`has-checked:` on the label, the check behind
+   `group-has-checked/slot:`), never the `value` prop: without `onChange` the value is only the first choice, and in a
+   form without JavaScript the frame, the fill and the check move with the browser's own choice.
 3. **`Calendar`**: on the server and without JavaScript a plain `<table>` of links (`hrefFor(day)`), with the month's
    arrows as links too; after hydration (`useSyncExternalStore`) the APG date grid: `role="grid"`, one day in the tab
    order (the focused, else the chosen, else today, else the first day that can be chosen), the keys of `calendarMove`,
    Enter and Space choose, crossing a month asks `onMonthChange`. The week starts from B1's `weekStart(locale)`
-   (Monday in de and en, Saturday in ar). Weekday heads are short in de and en, narrow in ar, with the full names
+   (Monday in de, Sunday in en, whose likeliest region is the US, Saturday in ar; pinned, so server and browser agree). Weekday heads are short in de and en, narrow in ar, with the full names
    for screen readers. A day that cannot be chosen is struck through with an en dash below and its word in the name,
    `aria-disabled` and still reachable by the keys; days before `min` or after `max` are quiet text, not struck. The
-   chosen day: `aria-current="date"`, `aria-selected`, a check and a 2 px frame on the selected fill; today: a 1 px frame
-   and a bold number, and its word in the name. A month arrow that cannot be used keeps its place. The month's name is a
+   chosen day: `aria-current="date"`, `aria-selected`, a check and a 2 px frame on the selected fill; today: no frame
+   (frames are the choice's alone, so today never reads as chosen), a bold number and a dot under it in the mark slot
+   (a glyph, kept by forced colours; ADR 0110 §18), and its word in the name. A month arrow that cannot be used keeps its place. The month's name is a
    polite live region.
 4. **`Stepper`** (an `<ol>` of labels, `aria-current="step"`, done steps with a filled check and their done word (de "erledigt") for
    screen readers, the current one a 2 px ring) and **`SelectionSummary`** beside it, never inside the `<ol>`: the
@@ -368,3 +376,65 @@ Measured on `claude/blissful-maxwell-on7tl4` on 2026-12-20, demo build (no Supab
   - Arabic letters render in Plex, and no word is clipped;
   - the signup and dashboard greetings are 24 px at 390 (`h2`'s phone end; they were 28);
   - the German hero keeps 28 px at 390 and 56 px at 1440.
+
+## Review of B1 + D2.1–D2.2 (fixes)
+
+A review of `eada1ac..c79cd14` found sixteen problems; the fixes, each with a test that fails without it:
+
+- **Creator focus outline (WCAG 2.4.7, 2.4.11).** The creator-tone pieces set `[--color-focus:var(--color-creator-fg)]`;
+  `--color-creator-fg` is an `@theme inline` variable declared on `:root` as `var(--creator-fg)`, invalid there and
+  inherited invalid, so the outline fell back to none. They now read `var(--creator-fg)` (button, card, calendar, combobox,
+  field shell, menu, radio card, stepper, time slots). `src/app/inline-theme-vars.test.ts` refuses a `var()` of any
+  `@theme inline` indirection in the kit or the app; `kit-v3-pickers-app` tabs into a creator radio card, field and both
+  buttons (and, with bookings on, a day and a time) in Nocturne light, Laufbahn dark and Marquee vivid, de and ar, and
+  expects a 2 px solid outline in the look's text colour.
+- **Times without JavaScript.** `TimeSlotGroup` drew the chosen look from `value`, so a tap without JavaScript moved
+  the radio but not the frame, fill or check. The look is now `has-checked:` on the label and the check shows through
+  `group-has-checked/slot:` (2 above). Unit: the labels' classes do not depend on `value`; e2e: a copy of the specimen
+  with no React behind it moves frame and check with a click.
+- **Home/End** stay in the month (1 above): unit rows for the first and last rows in de and ar, and a year of days.
+- **`RadioCard`** in the product: `accent-primary` and a 2 px `border-primary` frame (7 and "Taken forward from D2.3").
+- **Today** is a dot and a bold number, no frame (3 above; ADR 0110 §18).
+- **Reflow at 320.** The site header's switches stuck out 4 px on `/design` and `/directions`: the row is `gap-2 px-4`
+  below 640 px and the switches' group `min-w-0 gap-1`. The creator playground's swatch grid then showed 1 px in de
+  (four hex values and a link's words): two columns on a phone and `grid-cols-1` tracks. `dashboard-polish.spec.ts`
+  G.3 now also measures `/design` and `/directions` at 320 in de and ar (the page and every element of the header row).
+- **Bookings build guard** (ADR 0110 §16): `capture` passes only off Vercel and outside production, and the flag in a
+  production build (`VERCEL_ENV=production` or `LAUNCH=1`) without real accounts fails ("Buchungen brauchen echte
+  Konten"). `VERCEL` and `VERCEL_ENV` are declared in `turbo.json`. The forced production-shape run (real accounts,
+  `tem`) still builds.
+- **`weekStart`** is pinned for de, en and ar through their likeliest regions and for AT, CH, US, GB, IE, EG, SA and AE,
+  so a server and a browser without `Intl.Locale` week info agree (`en` stays Sunday first); a test deletes the week
+  info and expects the same answers.
+- **Zones.** `isTimeZone` lets `Intl` judge a name and refuses only bare offsets, so EST5EDT, W-SU or GB-Eire work.
+- **Calendar files.** `mailto()` refuses an address with a C0, DEL or C1 character; the fold test checks every
+  physical line for a lone surrogate and the bytes for U+FFFD, with the emoji moved across the 75-octet edge (it fails
+  with a fold that walks UTF-16 units).
+- **Lint.** `RTL_TYPOGRAPHY` also catches `rtl:!tracking-*`, `rtl:tracking-*!`, `[dir=rtl]:`, `[dir="rtl"]:` and
+  `in-[[dir=rtl]]:`.
+- **CI.** A job `e2e-bookings` builds with `NEXT_PUBLIC_BOOKINGS=1` and runs `kit-v3-pickers-app` and
+  `design-system-v2-app` on desktop and mobile; the main e2e job and the production shape stay flag-free
+  (`lib/flags.test.ts` reads the workflow).
+- **SA-8** had not been run; it is now (below).
+
+**Verified (review fixes).** Measured on `claude/blissful-maxwell-on7tl4` on 2026-12-20:
+
+- `pnpm lint` and `pnpm typecheck` pass; `pnpm test`: config 95, blocks 596, ui 130, tokens 100, web 4,181 passed
+  (5 skipped), 0 failed.
+- `next build` passes with and without the flag; no secret in `.next/static`. Route budgets pass, no ratchet moved;
+  `/design` first load 542.1 KB, its lazy chunks 166.9 KB.
+- Playwright, demo build without the flag (`kit-v3-pickers-app`, `kit-v3-app`, `design-system-v2-app`, `reports-app`,
+  `a11y`): desktop 539 passed, 11 skipped; mobile 540 passed, 10 skipped; G.3 at 320 (`/design`, `/directions`, de and
+  ar) 4 passed on the last build, where it had failed with 1 px in de before the playground's fix.
+- Production shape (`VERCEL=1`, `VERCEL_ENV=production`): build passes, 54 of 54 rows pass; forced with real accounts,
+  payments, manual publishing, bookings and `tem`, the build still passes and 53 of 54 rows fail as they should.
+- Playwright, build with the flag (`kit-v3-pickers-app`, `kit-v3-app`, `design-system-v2-app`): desktop 118 passed,
+  2 skipped; mobile 119 passed, 1 skipped.
+- **SA-8.** An s3 set written from a worktree of `eada1ac` (demo build, same machine and browser, the ADR 0097 masks),
+  compared with this head: 48 of 102 captures byte-equal. The 54 that differ are all named: the 48 Arabic template
+  captures (17 poster and 7 portfolio templates, 390 and 1440) and `ar-p-karim-almansour` (390, 1440) differ by the
+  Arabic product face (Plex declared once, 400 to 700) and Arabic tracking at 0em (the Daylight live pill's
+  letter-spacing 0.56 px → normal; Logbuch's project caption at weight 500 wraps one word more, so the two phone
+  captures of Logbuch and Laufbahn's portfolio are 37 and 21 px taller); `de-p-messi` and `de-p-fc-kiezkicker` (390,
+  1440) differ only in the concept bar's two icons, `text-fg-secondary` at 68 % (D2.1's ramp; at most 9 of 255 per
+  channel). No German template capture changed.
