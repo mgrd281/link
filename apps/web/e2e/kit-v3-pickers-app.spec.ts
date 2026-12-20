@@ -76,9 +76,9 @@ test.describe("kit v3 pickers: axe and pictures", () => {
     test(`section ${cellName(cell)}`, async ({ page }) => {
       const section = await openKit(page, cell);
       expect(await axe(page, "#kitV3")).toEqual([]);
-      // Nothing in the section runs out of it sideways at any width (WCAG 1.4.10). The site header's own 4 px at 320 is not the kit's.
+      // Nothing in the section runs out of it sideways at any width (WCAG 1.4.10).
       const sideways = await section.evaluate((root) => {
-        // The page's box (a phone widens it to the header's 4 px); the calendar runs edge to edge on phones on purpose.
+        // The page's box; the calendar runs edge to edge on phones on purpose.
         const { left, right } = document.body.getBoundingClientRect();
         return [...root.querySelectorAll("*")].filter((el) => {
           const box = el.getBoundingClientRect();
@@ -153,6 +153,48 @@ test.describe("creator tone: every look", () => {
     });
   }
 
+  for (const locale of ["de", "ar"] as const satisfies readonly MatrixLocale[]) {
+    test(`${locale}: keyboard focus on every creator piece is a solid outline in the creator's text colour`, async ({ page }) => {
+      const section = await openGallery(page, { locale, scheme: "light", motion: "reduce" });
+      for (const look of ["nocturne-light", "laufbahn-dark", "marquee-vivid"]) {
+        const scope = section.locator(`[data-creator-look="${look}"]`);
+        const targets: [string, Locator][] = [
+          ["radio card", scope.locator('input[type=radio][value="m"]')],
+          ["text field", scope.getByRole("textbox")],
+          ["primary button", scope.getByRole("button", { name: TONE[locale].subscribe })],
+          ["secondary button", scope.getByRole("button", { name: TONE[locale].later })],
+        ];
+        if (BOOKINGS) {
+          targets.push(["calendar day", day(scope, "2027-03-10")]);
+          targets.push(["time", scope.locator('[role=group] input[type=radio]:checked')]);
+        }
+        for (const [what, target] of targets) {
+          await target.focus();
+          // Keyboard focus, as a visitor gets it: away and back by Tab.
+          await page.keyboard.press("Shift+Tab");
+          await page.keyboard.press("Tab");
+          await expect(target, `${look} ${what}`).toBeFocused();
+          const [ring, fg] = await target.evaluate((element) => {
+            const root = element.closest("[data-creator-look]")?.querySelector<HTMLElement>(":scope > div[style]");
+            // The first drawn box from the control outwards that carries an outline (a hidden radio is 1 px: its card).
+            let node: Element | null = element;
+            let found: string[] = [];
+            for (let depth = 0; node && depth < 4; depth += 1, node = node.parentElement) {
+              const box = node.getBoundingClientRect();
+              const style = getComputedStyle(node);
+              if (box.width > 1 && box.height > 1 && style.outlineStyle !== "none") {
+                found = [style.outlineStyle, style.outlineColor, style.outlineWidth];
+                break;
+              }
+            }
+            return [found, root ? getComputedStyle(root).color : ""] as const;
+          });
+          expect(ring, `${look} ${what}`).toEqual(["solid", fg, "2px"]);
+        }
+      }
+    });
+  }
+
   test("the page's dark scheme leaves every look as its template draws it (axe, de)", async ({ page }) => {
     await openGallery(page, { locale: "de", scheme: "dark", motion: "reduce" });
     expect(await axe(page, "#creatorTone")).toEqual([]);
@@ -202,12 +244,16 @@ test.describe("kit v3 pickers: forced colours", () => {
       expect(await chosen.evaluate((cell) => [parseFloat(getComputedStyle(cell).borderTopWidth), cell.querySelector("svg") !== null])).toEqual([2, true]);
       expect(await day(calendar, "2027-03-11").evaluate((cell) => parseFloat(getComputedStyle(cell).borderTopWidth))).toBe(0);
       expect(await day(calendar, "2027-03-18").evaluate((cell) => [getComputedStyle(cell.firstElementChild ?? cell).textDecorationLine, cell.textContent.includes("–")])).toEqual(["line-through", true]);
-      // Today: a 1 px frame.
-      expect(await day(calendar, "2027-03-08").evaluate((cell) => parseFloat(getComputedStyle(cell).borderTopWidth))).toBe(1);
+      // Today: no frame (frames are the choice's alone), a bold number and its dot, a glyph forced colours keep.
+      expect(await day(calendar, "2027-03-08").evaluate((cell) => [parseFloat(getComputedStyle(cell).borderTopWidth), cell.querySelector("[data-today]")?.textContent, getComputedStyle(cell.querySelector("[data-today]") ?? cell).display])).toEqual([0, "•", "block"]);
 
       // The chosen time: a 2 px frame and the check; the others 1 px and no glyph.
       const times = section.locator('[data-kit-piece="times"] label');
-      const timeRows = await times.evaluateAll((labels) => labels.map((label) => ({ checked: label.querySelector("input")?.checked ?? false, frame: parseFloat(getComputedStyle(label).borderTopWidth), check: label.querySelector("svg") !== null })));
+      const timeRows = await times.evaluateAll((labels) =>
+        labels
+          .filter((label) => !(label.querySelector("input")?.disabled ?? false))
+          .map((label) => ({ checked: label.querySelector("input")?.checked ?? false, frame: parseFloat(getComputedStyle(label).borderTopWidth), check: [...label.querySelectorAll("svg")].some((svg) => getComputedStyle(svg).display !== "none") })),
+      );
       expect(timeRows.filter((row) => row.checked)).toHaveLength(1);
       for (const row of timeRows) expect([row.frame, row.check]).toEqual(row.checked ? [2, true] : [1, false]);
 
@@ -338,7 +384,8 @@ test.describe("kit v3 pickers: keyboard", () => {
       await page.keyboard.press("ArrowDown");
       await expect(times.locator('input[value="14:30"]')).toBeDisabled();
       await expect(times.locator('input[value="15:00"]')).toBeChecked();
-      await expect(times.locator('label:has(input:checked) svg')).toHaveCount(1);
+      await expect(times.locator("label:has(input:checked) svg")).toBeVisible();
+      await expect(times.locator("label:not(:has(input:checked)) svg:visible")).toHaveCount(0);
 
       // Add to calendar: Enter opens the menu, the rows are links in words with neutral glyphs, Escape closes.
       const trigger = section.getByRole("button", { name: words.addToCalendar.label });
@@ -368,6 +415,29 @@ test.describe("kit v3 pickers: keyboard", () => {
       await expect(stepper.getByText(words.steps.service)).toHaveCount(0);
     });
   }
+
+  test("without JavaScript a tapped time looks chosen: the frame, the fill and the check follow the radio, not the first value", async ({ page }) => {
+    test.skip(!BOOKINGS, "The times are a booking picker: only in a build with bookings on");
+    const section = await openKit(page, { locale: "de", scheme: "light", motion: "reduce" });
+    // A copy of the server's markup with no React behind it is what a form without JavaScript gets: the browser alone
+    // moves the choice. (Without JavaScript /design keeps the kit's island in its hidden streaming slot.)
+    await section.locator('[data-kit-piece="times"]').evaluate((specimen) => {
+      const copy = specimen.cloneNode(true) as HTMLElement;
+      copy.setAttribute("data-kit-piece", "times-copy");
+      for (const radio of copy.querySelectorAll("input[type=radio]")) radio.setAttribute("name", "time-copy");
+      specimen.after(copy);
+    });
+    const copy = section.locator('[data-kit-piece="times-copy"]');
+    const look = (value: string) =>
+      copy.locator(`label:has(input[value="${value}"])`).evaluate((label) => [parseFloat(getComputedStyle(label).borderTopWidth), [...label.querySelectorAll("svg")].some((svg) => getComputedStyle(svg).display !== "none")]);
+    await expect(copy.locator('input[value="10:30"]')).toBeChecked();
+    expect(await look("10:30")).toEqual([2, true]);
+    expect(await look("11:00")).toEqual([1, false]);
+    await copy.locator('label:has(input[value="11:00"])').click();
+    await expect(copy.locator('input[value="11:00"]')).toBeChecked();
+    expect(await look("11:00")).toEqual([2, true]);
+    expect(await look("10:30")).toEqual([1, false]);
+  });
 
   test("on the server and without JavaScript the calendar is a table of links: no grid, no roving tabindex", async ({ browser, request }) => {
     test.skip(!BOOKINGS, "The calendar is a booking picker: only in a build with bookings on");

@@ -66,6 +66,11 @@ test.describe("kit v3: axe", () => {
           .evaluate((button) => getComputedStyle(button).backgroundColor),
       );
       expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(4);
+      // The chosen radio card's dot too: the console's grey, not the browser's blue.
+      const accent = await section.locator("fieldset").first().getByRole("radio", { checked: true }).evaluate((radio) => getComputedStyle(radio).accentColor);
+      expect(accent).not.toBe("auto");
+      const [ar = 0, ag = 0, ab = 0] = channels(accent);
+      expect(Math.max(ar, ag, ab) - Math.min(ar, ag, ab)).toBeLessThanOrEqual(4);
       await capture(page, PHASE, "kit-console", cell);
     });
   }
@@ -146,6 +151,14 @@ test.describe("kit v3: keyboard", () => {
       await expect(group.locator('input[value="s"]')).toBeChecked();
       await page.keyboard.press("ArrowUp");
       await expect(group.locator('input[value="m"]')).toBeChecked();
+      // The chosen card: a 2 px frame in primary, and the radio's dot in the same token (never the browser's blue).
+      const chosenCard = group.locator("label:has(input:checked)");
+      const [accent, frame, width] = await chosenCard.evaluate((label) => {
+        const style = getComputedStyle(label);
+        return [getComputedStyle(label.querySelector("input") ?? label).accentColor, style.borderTopColor, style.borderTopWidth];
+      });
+      expect([accent, width]).toEqual([frame, "2px"]);
+      expect(await group.locator("label:not(:has(input:checked))").first().evaluate((label) => getComputedStyle(label).borderTopWidth)).toBe("1px");
 
       // The sheet: Enter opens it, the focus goes in, Escape closes it and the focus comes back.
       const opener = section.getByRole("button", { name: words.sheet.open });
