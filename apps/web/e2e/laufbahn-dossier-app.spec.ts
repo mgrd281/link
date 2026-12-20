@@ -662,6 +662,9 @@ test("ar: every text of the head, main and the Kontakt band is drawn in Geist or
   // letter, digit and sign on to Geist; any other family is a system face standing in.
   const regions: Record<string, string> = { head: "[data-lb-head]", main: "main", contact: "[data-lb-contact]" };
   const allowed = ["Geist", "IBM Plex Sans Arabic"];
+  // Plex Arabic is declared in four weights (B1.6, ADR 0127): Chrome names the 500 and 600 files by their own
+  // family names ("IBM Plex Sans Arabic Medium", "… SemiBold"); they are the same face, so they count as Plex.
+  const family = (name: string) => (/^IBM Plex Sans Arabic(?: (?:Medium|SemiBold|Bold))?$/.test(name) ? "IBM Plex Sans Arabic" : name);
   const strays: string[] = [];
   for (const [region, selector] of Object.entries(regions)) {
     const { nodeId } = await client.send("DOM.querySelector", { nodeId: root.nodeId, selector });
@@ -680,7 +683,8 @@ test("ar: every text of the head, main and the Kontakt band is drawn in Geist or
     for (const holder of holders) {
       const { fonts } = (await client.send("CSS.getPlatformFontsForNode", { nodeId: holder.nodeId })) as { fonts: { familyName: string; glyphCount: number }[] };
       if (fonts.length > 0) drawn += 1;
-      for (const font of fonts) {
+      for (const { familyName, glyphCount } of fonts) {
+        const font = { familyName: family(familyName), glyphCount };
         used[font.familyName] = (used[font.familyName] ?? 0) + font.glyphCount;
         if (!allowed.includes(font.familyName)) {
           const words = (holder.children ?? []).filter((child) => child.nodeType === 3).map((child) => child.nodeValue.trim()).join(" ");
@@ -701,7 +705,7 @@ test("ar: every text of the head, main and the Kontakt band is drawn in Geist or
     const used: Record<string, number> = {};
     for (const nodeId of nodeIds) {
       const { fonts } = (await client.send("CSS.getPlatformFontsForNode", { nodeId })) as { fonts: { familyName: string; glyphCount: number }[] };
-      for (const font of fonts) used[font.familyName] = (used[font.familyName] ?? 0) + font.glyphCount;
+      for (const font of fonts) used[family(font.familyName)] = (used[family(font.familyName)] ?? 0) + font.glyphCount;
     }
     return used;
   };
