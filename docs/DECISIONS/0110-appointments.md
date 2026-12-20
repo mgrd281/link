@@ -2242,7 +2242,16 @@ query). O.7a's hosted counts and O.7b are owner steps and pending; nothing here 
   `/[locale]/p/[slug]` page code 33.8 KB of 35.0, `/u/[username]` 32.1 KB, HTML `/de` 55.3 KB (demo) and 56.3 KB (real
   accounts) of 60.0, every ratchet held). Production shape: 54 passed; the forced run: 53 of 54 rows fail as they
   should (bookings still render nothing).
-- **Real mode** on the local stack after the reset: `supabase.spec.ts` (sign-up, username, account deletion; desktop)
-  14 passed; `public-page-app not-found-app publishing-app plan-app` (desktop and mobile) with `analytics-real` and
-  `bookings-db-real` (desktop), `--grep @real --grep-invert @global`: 69 passed, 2 skipped by their specs' own
-  conditions. Demo: `portfolio-page-app` (desktop and mobile, the sample project at `/terminbuchung`) 188 passed.
+- **Real mode**, CI's real-e2e sequence on the build with real accounts, against the local stack after a fresh
+  `pnpm db:reset` (the mocks, captured mail and the local team code as in `ci.yml`): `supabase.spec.ts` (sign-up,
+  username, account deletion; desktop) 14 passed; every `@real` spec (`--grep @real --grep-invert @global`, desktop
+  and mobile, 234 tests in 19 files, `bookings-db-real` among them) 232 passed and 2 skipped (`analytics-real`'s two
+  tests for `LINKYO_ANALYTICS=off`), in 9.2 min; `--grep @global --workers=1` 2 passed. Afterwards the database holds
+  no `eg7-` account and no booking, outbox or limit row.
+- **Demo suite** (the demo build, `--project desktop` and `--project mobile`, three shards each, 2 workers): desktop
+  1983 tests: 1696 passed, 286 skipped, 1 failed; mobile 1798 tests: 1474 passed, 323 skipped, 1 failed. The two
+  failures are timing probes under the full run's load on 4 cores, not B2's code (B2 changes no screen; in the browser
+  it only adds five words to `rules.ts`'s reserved names): `try-phone.spec.ts` W5 (the demo's last piece inside the
+  phone within 5 s; it failed the same way in phase G/D1's full run) passed 3 of 3 alone with `--repeat-each 3`;
+  `home-speed-app.spec.ts`'s tap probe on `/de` (worst interaction 312 ms against 200) passed 3 of 3 alone.
+  `portfolio-page-app` (the sample project at `/terminbuchung`) is among the passes, 188 of 188 also when run alone.
