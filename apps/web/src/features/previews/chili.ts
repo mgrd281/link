@@ -378,7 +378,8 @@ const COPY: Record<Locale, Copy> = {
     location: "Hamburg-Neustadt",
     stats: [
       [`ab ${String(FROM)}${NB}€`, "pro Massage"],
-      [`bis ${String(CHILI_VISIT_KM)}${NB}km`, "Hausbesuche"],
+      // The radius as a figure, like the English one: "bis 20 km" ran into "ab 39 €" on a phone.
+      [`${String(CHILI_VISIT_KM)}${NB}km`, "Hausbesuch-Radius"],
       ["6", "Sprachen"],
     ],
     portraitAlt: "Vitalii im schwarzen T-Shirt, mit verschränkten Armen, lächelnd",
@@ -479,10 +480,10 @@ const COPY: Record<Locale, Copy> = {
     tagline: "مساج في هامبورغ · مع فيتالي",
     bio: "الضغط ومناطق التركيز كما تحب، في الاستوديو أو في منزلك.",
     location: "هامبورغ-نويشتات، ألمانيا",
-    // Words for the units ("يورو", "كم"), so each figure splits into qualifier, number and unit like the German ones.
+    // The price as it stands in the prices (an isolated "39 €"), the radius in Arabic letters.
     stats: [
-      [`من ${String(FROM)}${NB}يورو`, "للجلسة"],
-      [`حتى ${String(CHILI_VISIT_KM)}${NB}كم`, "زيارات منزلية"],
+      [`من ${ltr(`${String(FROM)}${NB}€`)}`, "للجلسة"],
+      [`${String(CHILI_VISIT_KM)}${NB}كم`, "نطاق الزيارات المنزلية"],
       ["6", "لغات"],
     ],
     portraitAlt: "فيتالي بقميص أسود، عاقدًا ذراعيه ومبتسمًا",

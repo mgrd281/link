@@ -542,9 +542,15 @@ describe("Chili Massage's preview", () => {
 
   it("sets his three figures as numbers with their units, none a link", () => {
     const values = (locale: (typeof LOCALES)[number]) => (pages[locale]?.profile.stats ?? []).map((stat) => stat.value.replaceAll("\u00A0", " "));
-    expect(values("de")).toEqual(["ab 39 €", "bis 20 km", "6"]);
+    const labels = (locale: (typeof LOCALES)[number]) => (pages[locale]?.profile.stats ?? []).map((stat) => stat.label);
+    // The radius as a figure, like the English one: "bis 20 km" ran into "ab 39 €" on a phone.
+    expect(values("de")).toEqual(["ab 39 €", "20 km", "6"]);
+    expect(labels("de")).toEqual(["pro Massage", "Hausbesuch-Radius", "Sprachen"]);
     expect(values("en")).toEqual(["from €39", "20 km", "6"]);
-    expect(values("ar")).toEqual(["من 39 يورو", "حتى 20 كم", "6"]);
+    expect(labels("en")).toEqual(["per massage", "home-visit radius", "languages"]);
+    // Arabic: the price as it stands in the prices (an isolated "39 €"), the radius in Arabic letters.
+    expect(values("ar")).toEqual(["من \u206639 €\u2069", "20 كم", "6"]);
+    expect(labels("ar")).toEqual(["للجلسة", "نطاق الزيارات المنزلية", "لغات"]);
     for (const locale of LOCALES) for (const stat of pages[locale]?.profile.stats ?? []) expect(stat.url, locale).toBeUndefined();
   });
 

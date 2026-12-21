@@ -280,8 +280,9 @@ export function Stats({
   return (
     <dl className={cn("mt-1 grid w-full max-w-prose auto-cols-fr grid-flow-col divide-x divide-creator-line", start && "@prose:w-auto @prose:auto-cols-max", desk && "@work:w-auto @work:auto-cols-max")}>
       {stats.map((stat) => (
-        // In a hero that starts at the reading edge the first number stands on that edge too.
-        <div key={stat.label} className={cn("flex min-w-0 flex-col-reverse gap-1", start ? "items-start px-4 first:ps-0 @prose:px-6" : "items-center px-2", desk && !start && "@work:items-start @work:px-6 @work:first:ps-0")}>
+        // In a hero that starts at the reading edge the first number stands on that edge too. Each column packs from its
+        // top (column-reverse: the end is the top), so a label on two lines never lifts its value above the others.
+        <div key={stat.label} className={cn("flex min-w-0 flex-col-reverse justify-end gap-1", start ? "items-start px-4 first:ps-0 @prose:px-6" : "items-center px-2", desk && !start && "@work:items-start @work:px-6 @work:first:ps-0")}>
           <dt className="text-caption text-balance text-creator-fg-muted">{ltrIslands(stat.label)}</dt>
           <dd className="text-h3 leading-none font-bold whitespace-nowrap">{stat.value}</dd>
         </div>
