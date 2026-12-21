@@ -402,6 +402,12 @@ describe("tokens v3 (D2.1, B1.6, ADR 0127)", () => {
     expect(read("dist/tailwind/theme.css")).toMatch(/@utility font-arabic-island \{\s*:root:not\(:lang\(ar\)\) & \{\s*font-family: var\(--font-arabic-system\);/);
   });
 
+  it("the hatch for closed time in Buchungen's week view is built from tokens (ADR 0110 §14)", () => {
+    expect(read("dist/tailwind/theme.css")).toMatch(
+      /@utility hatch \{\s*background-image: repeating-linear-gradient\(\s*-45deg,\s*var\(--color-line-input\) 0 var\(--border-width-hairline\),\s*transparent var\(--border-width-hairline\) var\(--spacing-2\)\s*\);/,
+    );
+  });
+
   it("radius roles and the two new durations", () => {
     expect(tokens.radius).toMatchObject({ control: tokens.radius.md, card: tokens.radius.lg, panel: tokens.radius.xl, sheet: tokens.radius.xl, chip: tokens.radius.full });
     expect(tokens.motion.duration).toMatchObject({ page: 200, exit: 160 });

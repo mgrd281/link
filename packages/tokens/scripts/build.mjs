@@ -504,6 +504,16 @@ ${decls(m.creator)}
 @utility border-emphasis {
   border-width: var(--border-width-focus);
 }
+/* Closed time in Buchungen's week view (ADR 0110 §14, plan B6 item 8): thin diagonal lines in the field border's
+   colour over the cell's fill, so a closed quarter hour differs from an open one by a pattern as well as by its fill
+   step and its words, never by a tint. Built from tokens only; the lines do not mirror (they mean nothing directional). */
+@utility hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-line-input) 0 var(--border-width-hairline),
+    transparent var(--border-width-hairline) var(--spacing-2)
+  );
+}
 /* Uppercase in German and English only: Arabic has no case, and a Latin word in an Arabic line stays as
    written (replaces "uppercase rtl:normal-case"). */
 @utility uppercase-latin {
