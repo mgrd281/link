@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/features/account/store", () => ({ accountStore: { demo: false } }));
 vi.mock("@/lib/supabase/access-token", () => ({ accessToken: () => Promise.resolve("token") }));
 
-const { fetchLiveStats, liveStatsState, statsCsv, toLiveStats } = await import("./stats");
+const { fetchLiveStats, liveStatsState, toLiveStats } = await import("./stats");
+const { statsCsv } = await import("./stats-csv");
 const { parseOwnerStats } = await import("@/features/analytics/answer");
 
 const answer = (overrides: Record<string, unknown> = {}) => ({

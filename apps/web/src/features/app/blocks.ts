@@ -2,7 +2,6 @@ import type { Block, BlockType, Detection } from "@linkyo/blocks";
 import { NO_IMAGE } from "@linkyo/blocks/rules";
 
 import { blockFromDetection } from "@/features/directions/editor/state";
-import { bookingsEnabled } from "@/lib/flags";
 
 // Type only: kinds.ts imports this file at run time, so a value import here would be a cycle.
 import type { CreatorKind } from "./kinds";
@@ -99,7 +98,7 @@ export type AddGroupKey = "suggested" | "popular" | keyof typeof ADD_GROUPS;
  * The Add sheet, top to bottom: "For you" (by page kind) or "Popular" first, then the fixed groups
  * without the types already shown above, so every type appears exactly once. Empty groups are dropped.
  */
-export function addGroups(kind?: string, bookings: boolean = bookingsEnabled): { key: AddGroupKey; types: BlockType[] }[] {
+export function addGroups(kind?: string, bookings = false): { key: AddGroupKey; types: BlockType[] }[] {
   const suggested = kind && Object.hasOwn(SUGGESTED, kind) ? SUGGESTED[kind as CreatorKind] : undefined;
   const first = { key: suggested ? ("suggested" as const) : ("popular" as const), types: suggested ?? POPULAR };
   const shown = new Set<BlockType>(first.types);

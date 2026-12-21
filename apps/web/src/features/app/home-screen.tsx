@@ -161,7 +161,7 @@ export function HomeScreen() {
       {ready ? null : <AiHomeCard ready={false} />}
       {BookingNext ? (
         <Suspense fallback={ready ? null : <NextStep tasks={tasks} />}>
-          <BookingNext tasks={tasks} ready={ready} NextStep={NextStep} />
+          <BookingNext tasks={tasks} ready={ready} NextStep={NextStep} kind={kind} blocks={doc.blocks} />
         </Suspense>
       ) : ready ? null : (
         <NextStep tasks={tasks} />

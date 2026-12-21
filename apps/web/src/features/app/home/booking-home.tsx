@@ -1,6 +1,6 @@
 "use client";
 
-import type { CreatorKind } from "@linkyo/blocks";
+import type { Block, CreatorKind } from "@linkyo/blocks";
 import { Badge, Icon, icons } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
@@ -14,7 +14,6 @@ import { BOOKINGS_HREF } from "../bookings/panes";
 import { useBookingsLive } from "../bookings/live";
 import type { BookingsState, NextBooking, OwnerLocale } from "../bookings/types";
 import { ListRow } from "../list";
-import { useSite } from "../site-context";
 import type { HomeTask } from "./next-step";
 
 /*
@@ -49,30 +48,29 @@ const useRequest = () =>
   );
 
 /** Whether the page carries the outside booking link a health "Ja" leaves it with (a link with the calendar icon). */
-const hasOutsideLink = (blocks: ReturnType<typeof useSite>["doc"]["blocks"]) => blocks.some((block) => block.type === "link" && block.icon === "calendar");
+const hasOutsideLink = (blocks: readonly Block[]) => blocks.some((block) => block.type === "link" && block.icon === "calendar");
 
 /** The booking step for NextStep, or null where it does not apply (yet). */
-function useBookingTask(state: BookingsState | null): HomeTask | null {
+function useBookingTask(state: BookingsState | null, kind: CreatorKind | undefined, blocks: readonly Block[]): HomeTask | null {
   const t = useTranslations("app.bookings.home");
-  const { doc, site } = useSite();
   if (!state) return null;
-  const kind = site.kind as CreatorKind | undefined;
   const offered = state.settings.revision > 0 || (kind !== undefined && BOOKING_KINDS.has(kind));
   if (!offered) return null;
   if (state.settings.healthAnswer === "yes") {
-    return { key: "bookings", icon: icons.booking, done: hasOutsideLink(doc.blocks), run: () => ask("health"), title: t("healthTask.title"), hint: t("healthTask.hint"), action: t("healthTask.action") };
+    return { key: "bookings", icon: icons.booking, done: hasOutsideLink(blocks), run: () => ask("health"), title: t("healthTask.title"), hint: t("healthTask.hint"), action: t("healthTask.action") };
   }
   return { key: "bookings", icon: icons.booking, done: state.open, run: () => ask("setup"), title: t("task.title"), hint: t("task.hint"), action: t("task.action") };
 }
 
 /**
  * Home's NextStep with the booking step: second, after the content step, so a page gets its links first. On a page that
- * is ready (no other NextStep), the booking step stands alone while it is open. Home hands its NextStep in: imported
- * here too, it would become a module of its own in Home's first load instead of part of Home's.
+ * is ready (no other NextStep), the booking step stands alone while it is open. Home hands in its NextStep, the page's
+ * kind and blocks: this chunk importing NextStep or the site context would make the bundler cut Home's first load into
+ * more, smaller chunks (ADR 0104, Budgets), which costs more than the code itself.
  */
-export function BookingNextStep({ tasks, ready, NextStep }: { tasks: readonly HomeTask[]; ready: boolean; NextStep: ComponentType<{ tasks: readonly HomeTask[] }> }) {
+export function BookingNextStep({ tasks, ready, NextStep, kind, blocks }: { tasks: readonly HomeTask[]; ready: boolean; NextStep: ComponentType<{ tasks: readonly HomeTask[] }>; kind: CreatorKind | undefined; blocks: readonly Block[] }) {
   const live = useBookingsLive(useLocale() as OwnerLocale);
-  const task = useBookingTask(live.state);
+  const task = useBookingTask(live.state, kind, blocks);
   if (ready) return task && !task.done ? <NextStep tasks={[task]} /> : null;
   if (!task) return <NextStep tasks={tasks} />;
   return <NextStep tasks={[...tasks.slice(0, 1), task, ...tasks.slice(1)]} />;

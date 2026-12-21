@@ -107,7 +107,7 @@ export function DashboardPalette({
     ];
 
     const adding = t("groups.add");
-    for (const group of addMenu(site.kind, accountStore.demo)) {
+    for (const group of addMenu(site.kind, accountStore.demo, bookingsEnabled)) {
       for (const entry of group.entries) {
         const key = entryKey(entry);
         const name = entry.type ? tTypes(entry.type) : tAdd(`presets.${entry.preset}`);

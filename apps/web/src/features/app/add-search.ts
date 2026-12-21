@@ -25,7 +25,7 @@ export function addEntries(types: readonly BlockType[], presets: readonly AddPre
  * each type once. Real accounts have no newsletter backend yet, so the newsletter is not offered there; the booking
  * block only while bookings are on (ADR 0110 §8, plan B6 item 6).
  */
-export function addMenu(kind: string | undefined, demo: boolean, bookings?: boolean): { key: AddGroupKey; entries: AddEntry[] }[] {
+export function addMenu(kind: string | undefined, demo: boolean, bookings = false): { key: AddGroupKey; entries: AddEntry[] }[] {
   return addGroups(kind, bookings)
     .map((group) => (demo ? group : { ...group, types: group.types.filter((type) => type !== "newsletter") }))
     .map((group) => ({ key: group.key, entries: addEntries(group.types, (Object.hasOwn(ADD_PRESETS, group.key) ? ADD_PRESETS[group.key as keyof typeof ADD_PRESETS] : []) as readonly AddPreset[]) }))

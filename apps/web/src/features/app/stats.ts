@@ -3,7 +3,6 @@ import { useEffect, useSyncExternalStore } from "react";
 import { accountStore } from "@/features/account/store";
 import { parseOwnerStats, type KeyCount, type OwnerStats, type Totals } from "@/features/analytics/answer";
 import { addDays, daysBetween } from "@/features/analytics/days";
-import { csvText } from "@/lib/csv";
 import { accessToken } from "@/lib/supabase/access-token";
 
 /**
@@ -163,16 +162,4 @@ export function useLiveStats(account: string, range: StatsRange, enabled = true)
 /** Asks again (the Stats screen's "Try again"). */
 export function reloadLiveStats(account: string, range: StatsRange): void {
   load(account, range);
-}
-
-// ── Export ───────────────────────────────────────────────────────────────────────────────────
-
-/**
- * The days on screen as CSV: one row per day, oldest first. A day before counting began has empty
- * cells, never a 0; `visitors` false leaves that column out (the demo's samples have none).
- */
-export function statsCsv(days: readonly StatsDay[], header: { date: string; views: string; visitors: string; clicks: string }, visitors: boolean): string {
-  const head = [header.date, header.views, ...(visitors ? [header.visitors] : []), header.clicks];
-  const rows = days.map((day) => [day.date, day.views, ...(visitors ? [day.visitors] : []), day.clicks]);
-  return csvText([head, ...rows], "\n");
 }

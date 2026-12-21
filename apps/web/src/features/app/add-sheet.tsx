@@ -12,6 +12,7 @@ import { accountStore } from "@/features/account/store";
 import { showsFromTickets } from "@/features/directions/editor/state";
 import { blockIcon } from "@/features/directions/editor/ui";
 import { canReadClipboard, readText } from "@/lib/clipboard";
+import { bookingsEnabled } from "@/lib/flags";
 import { linkOnlyPlatform } from "@/lib/link-metadata";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { haptic } from "@/lib/haptics";
@@ -241,7 +242,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
   const labels = useMemo(() => ({ video: tTypes("video"), music: tTypes("music"), event: tTypes("events") }), [tTypes]);
   // Real accounts have no newsletter backend yet: the block is not offered (public pages drop it too).
   // A group's presets (Portfolio: "Clients") stand right after its quotes, else at its end.
-  const menu = useMemo(() => addMenu(site.kind, accountStore.demo), [site.kind]);
+  const menu = useMemo(() => addMenu(site.kind, accountStore.demo, bookingsEnabled), [site.kind]);
   // The search over the entries (D-15): by name, by what the card says and by search words, in the
   // language of the dashboard (Arabic folded as people type it, `searchText`).
   const [query, setQuery] = useState("");

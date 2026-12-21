@@ -12,7 +12,8 @@ import { sampleStats, totals as sampleTotals } from "./sample-stats";
 import { HelpLink } from "./help-link";
 import { Panel, Screen } from "./screen";
 import { useSite } from "./site-context";
-import { reloadLiveStats, STATS_RANGES, statsCsv, statsSource, useLiveStats, type LiveStats, type StatsDay, type StatsRange } from "./stats";
+import { reloadLiveStats, STATS_RANGES, statsSource, useLiveStats, type LiveStats, type StatsDay, type StatsRange } from "./stats";
+import { statsCsv } from "./stats-csv";
 
 const niceMax = (value: number) => {
   if (value <= 0) return 10;

@@ -11,7 +11,6 @@ import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode }
 import { themeStyle } from "@/features/creator/theme";
 import { Link } from "@/i18n/navigation";
 
-import { useBookingMerge } from "./booking-preview";
 import { useFeedMerge } from "./event-feeds/feed-context";
 import { usePublishing } from "./publishing/publishing-context";
 import { useSite } from "./site-context";
@@ -19,7 +18,8 @@ import { DESK_QUERY, useMediaQuery } from "./use-media-query";
 
 // The creator page's renderer (every block, every template) comes in its own chunk, loaded when a
 // preview first shows: the dashboard's first load does not carry it (ADR 0008).
-const PosterRenderer = dynamic(() => import("@/features/directions/poster/renderer").then((module) => module.PosterRenderer));
+// The page's renderer, with the bookings offer merged in while bookings are on (preview-renderer.tsx): a lazy chunk.
+const PosterRenderer = dynamic(() => import("./preview-renderer").then((module) => module.BookingPreviewRenderer));
 
 /** How far down an element sits inside a scroller's content (layout positions, so transforms don't count). */
 function offsetWithin(element: HTMLElement, scroller: HTMLElement): number {
@@ -87,7 +87,7 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
   const tCreator = useTranslations("creator.portfolio");
   const { previewPage: edited, doc, editing, account } = useSite();
   // The connected artists' shows merged in, as visitors see them (ADR 0104).
-  const previewPage = useBookingMerge(useFeedMerge(edited), account.id);
+  const previewPage = useFeedMerge(edited);
   // A project opened in place (a tap on its card), and the way back (its "Back to …" button).
   const [opened, setOpened] = useState<string | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -173,6 +173,7 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
           {/* `preview` already keeps the visitor's privacy notice out (the renderer lists no providers). */}
           <PosterRenderer
             page={previewPage}
+            account={account.id}
             theme={theme}
             preview
             openProject={opened ? { id: opened, onBack: () => setOpened(null) } : undefined}
