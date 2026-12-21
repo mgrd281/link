@@ -696,6 +696,8 @@ export function PosterHero({
   // top colour, one of the two boxes Safari 26 may tint its bars from (./browser-top.ts; the compact bar is the other).
   // It sits behind the opaque photo and fades with it.
   const stripTop = treatment === "portrait" ? phoneTop(profile, theme) : null;
+  // A photo whose lower part matters fades only in its last band (`fade: "short"`): the portrait, mono and duotone heroes.
+  const short = (treatment === "portrait" || treatment === "mono" || treatment === "duotone") && photo.fade === "short";
   const media =
     treatment === "monogram" ? (
       // No photo yet: a large monogram on the accent color, so a new page still feels finished.
@@ -756,18 +758,24 @@ export function PosterHero({
       <div
         className={cn(
           // On the column the photo's top corners take the template's card radius (ADR 0094, audit item 31).
-          "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-creator-card",
+          "poster-hero-fade relative aspect-portrait w-full overflow-hidden",
+          // The fade into the page: long by default; short where the photo's lower part matters (`fade: "short"`),
+          // only its last spacing-6 band, which the name then overlaps.
+          short ? "mask-b-from-80% mask-b-to-[calc(100%-var(--spacing-6))]" : "mask-b-from-45% mask-b-to-90%",
+          "@prose:rounded-t-creator-card",
           treatment === "duotone" && "isolate bg-creator-bg",
           // A hero that opens with actions (ADR 0094, audit item 1): 4:5, but never taller than the screen less
           // 2 × spacing-24 (svh, so it does not jump while an in-app browser folds its bars). On most phones that is
           // the whole 4:5 photo, as before item 1 (the founder's choice: 2 × spacing-32 cut it too short on a phone
           // whose browser shows its bars), and the name, the line about the work and Shop still fit in the first
-          // view. The source is cropped around its focal point.
-          opening && "max-h-[calc(100svh-2*var(--spacing-24))]",
-          // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page),
-          // and never taller than the screen less the room above and below it (it crops around its focal point).
+          // view. The source is cropped around its focal point. A short fade overlaps the name by spacing-10 less, so
+          // the photo gives up those spacing-10 to keep the first view the same.
+          opening && (short ? "max-h-[calc(100svh-2*var(--spacing-24)-var(--spacing-10))]" : "max-h-[calc(100svh-2*var(--spacing-24))]"),
+          // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page, and none as the
+          // hero leaves: it stands beside the words, which do not fade either), and never taller than the screen less
+          // the room above and below it (it crops around its focal point).
           desk &&
-            "@work:col-span-6 @work:col-start-7 @work:row-span-3 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
+            "poster-hero-hold @work:col-span-6 @work:col-start-7 @work:row-span-3 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
           // The photo's top colour behind the photo, below layout.prose (where the browser's top area takes it too). Over
           // it, the page's own colour from a tenth of the way down: before the photo is there (a remote picture has no
           // blurred placeholder) or if it cannot load, the colour shows only as a short fade at the top edge, never as a
@@ -806,7 +814,7 @@ export function PosterHero({
         className={cn(
           "relative grid gap-3 px-creator-gutter",
           start ? "justify-items-start text-start @prose:px-0" : "justify-items-center",
-          below ? "pt-6" : treatment === "logo" && profile.logo ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
+          below ? "pt-6" : (treatment === "logo" && profile.logo) || short ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
           // Its groups set their own spacing, and its links take the column's width in every language (a box
           // centred in the header would shrink to its words): from layout.prose without the gutter, as the sections
           // below drop it, so the opening links are as wide as every link under them.

@@ -109,6 +109,11 @@ const image = z
      * the browser's own top area (status bar, address bar) takes it, so the photo runs on into it (ADR 0094).
      */
     top: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+    /**
+     * How a hero photo fades into the page on a phone: "short" fades only its last band (a photo whose lower part
+     * matters: crossed arms, hands). Absent: the template's long fade.
+     */
+    fade: z.enum(["short"]).optional(),
     /** Intrinsic size of the stored file in px, measured at upload. Both or neither. */
     w: z.number().int().min(1).max(8192).optional(),
     h: z.number().int().min(1).max(8192).optional(),

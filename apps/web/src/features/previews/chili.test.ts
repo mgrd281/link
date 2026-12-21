@@ -163,6 +163,8 @@ describe("Chili Massage's preview", () => {
     for (const page of Object.values(pages)) {
       const hero = page?.profile.hero;
       expect(hero).toMatchObject({ src: "sample:pv-chili-portrait", tone: "light", focal: [0.45, 0.3], w: 960, h: 1200, top: TILE });
+      // His crossed arms are part of the portrait: it fades only in its last band, not from the middle.
+      expect(hero?.fade).toBe("short");
       // No moving picture over it: his face is the picture.
       expect(page?.profile.motion).toBeUndefined();
       // About does not repeat his face.

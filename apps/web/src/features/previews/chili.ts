@@ -638,8 +638,9 @@ function chiliPage(locale: Locale): Page {
       // offer one in German and English (documents/offer.ts). Carried with the page through the claim.
       documents: false,
       avatar: { src: AVATAR.src, alt: copy.avatarAlt, tone: "light", w: AVATAR.w, h: AVATAR.h },
-      // His portrait opens the page: edge to edge on a phone, fading into it; beside his words on a computer.
-      hero: { src: PORTRAIT.src, alt: copy.portraitAlt, tone: "light", focal: [...PORTRAIT.focal], w: PORTRAIT.w, h: PORTRAIT.h, top: PORTRAIT.top },
+      // His portrait opens the page: edge to edge on a phone, fading into it only in its last band (his crossed arms are
+      // part of the picture); beside his words on a computer.
+      hero: { src: PORTRAIT.src, alt: copy.portraitAlt, tone: "light", focal: [...PORTRAIT.focal], w: PORTRAIT.w, h: PORTRAIT.h, top: PORTRAIT.top, fade: "short" },
       // The figures are not links: none carries an address (the booking is the page's first action).
       stats: copy.stats.map(([value, label]) => ({ value, label })),
       verified: false,

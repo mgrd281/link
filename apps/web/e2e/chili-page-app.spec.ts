@@ -73,6 +73,23 @@ const filmBoxes = (page: Page) =>
     };
   });
 
+/** The mean brightness (0 to 255) of an 8 × 8 square of the screen around a point, worked out in the page from a PNG. */
+const brightness = async (page: Page, x: number, y: number): Promise<number> => {
+  const png = (await page.screenshot({ clip: { x: x - 4, y: y - 4, width: 8, height: 8 } })).toString("base64");
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("no canvas");
+    context.drawImage(bitmap, 0, 0);
+    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    let sum = 0;
+    for (let index = 0; index < pixels.length; index += 4) sum += ((pixels[index] ?? 0) + (pixels[index + 1] ?? 0) + (pixels[index + 2] ?? 0)) / 3;
+    return sum / (pixels.length / 4);
+  }, png);
+};
+
 /** The film's video: whether it plays, what it may load, and how much of it shows over its still. */
 const filmVideo = (page: Page) =>
   page.locator('[data-block="film"] video').evaluate((video: HTMLVideoElement) => ({
@@ -257,6 +274,34 @@ test.describe("Chili Massage's prepared page", () => {
       expect(await axe(page)).toEqual([]);
       await context.close();
     }
+  });
+
+  test("his photo fades only in its last band on a phone (his crossed arms show, the name overlaps that band), and never on a computer", async ({ browser }) => {
+    for (const locale of ["de", "ar"] as const) {
+      const page = await phone(browser, "no-preference");
+      await page.goto(`/${locale}/p/chilimassage`);
+      await expect(page.locator("header img").first()).toHaveJSProperty("complete", true);
+      await page.evaluate(() => document.fonts.ready);
+      const { photo, name } = await heroBoxes(page);
+      if (!photo || !name) throw new Error(locale);
+      // The name overlaps the photo's last spacing-6 band (24 px), no more.
+      expect(Math.abs(photo.bottom - name.top - 24), locale).toBeLessThanOrEqual(2);
+      // His crossed arms, about three quarters down, are drawn whole: his dark shirt and arms, not the page's light colour
+      // (the long fade from 45 % left them at about 150 of 255 there).
+      expect(await brightness(page, photo.left + photo.width / 2, photo.top + photo.height * 0.72), locale).toBeLessThan(80);
+      // The first view still holds the photo, the name and the booking.
+      const booking = await page.locator("[data-hero-links] a").first().boundingBox();
+      expect(booking && booking.y + booking.height, locale).toBeLessThanOrEqual(844);
+      await page.context().close();
+    }
+    // On a computer the photo stands beside the words and does not fade as the page scrolls.
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+    const page = await context.newPage();
+    await page.goto("/de/p/chilimassage");
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await page.waitForTimeout(600);
+    expect(await page.locator("[data-desk-hero] header > div").first().evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
+    await context.close();
   });
 
   test("its document addresses answer 404, in German and English", async ({ request }) => {
