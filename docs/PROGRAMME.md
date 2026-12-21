@@ -991,6 +991,19 @@ SA-7 with the flag off and the welcome e2e all pass; `/app` +537 B of +600 B, Bu
 1 and 2's specs rerun green. **Not rerun:** SA-2's full matrix and SA-8's picture baselines for the English portfolio
 label.
 
+**Review of B4 and B6, 2026-12-21** (twenty-four findings; ADR 0110 merge note and "Verified", "Review of B4 and B6"):
+every finding held and is fixed, each with a test that fails without it (`9e5c932` to `81691ff`). The dashboard: the
+live values follow the signed-in account; a set-up account's task waits as "Buchungen noch nicht offen" instead of a
+second draft; a request goes to the calendar as tentative; one live region; the week across the clock change; 44 px
+choices, days and links on touch. The flow: the visitor's own clock and date on every step and in the success view;
+the attempt's key never reaches a reloaded page; a request's mail words; `<bdi>` for what the creator wrote; the day
+kept across a language switch; rings inside scrolling rows, 44 px for its small links; the times one arrow walk with
+each time in view. Loading: one island per step (9.5 and 10.9 KB of 12), the month grid only on a tap, the pairing's
+faces preloaded (CLS 0 on the example flow), ratchets on `/app` (338,900 B) and on the creator page code. CI: `@real`
+on every real spec's test, the four specs and the polish tests in `e2e-bookings`. One fix broke §8's 360 × 640
+acceptance on touch (Chili's first time 1.7 px below the screen); the phone run of the `@real` flow found it, and
+`4339c37` keeps the rows at 40 px with a 44 px reach (633.7 px now). No migration; nothing changes with the flag off.
+
 **Risks.** Home already has six NextStep tasks: the booking task shows only with the flag on. The phone tab bar stays as
 ADR 0061 has it (D5.4).
 
