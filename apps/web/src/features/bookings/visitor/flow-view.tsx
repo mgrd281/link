@@ -255,6 +255,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
         formId="booking-details"
         locale={locale}
         zone={zone}
+        visitorZone={shown.timeZone}
         hidden={{ optionId: "", serviceId: "", startsAt: shown.startsAt, formStart: "" }}
         ask={{ phone: "off", note: false, address: false }}
         routes={routes}
