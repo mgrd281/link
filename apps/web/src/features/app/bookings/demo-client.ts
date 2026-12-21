@@ -556,14 +556,16 @@ export function createDemoClient({
       });
     },
 
-    async cancel(id, message) {
+    // As booking_owner_cancel: the owner's words go to the person in the cancellation e-mail (B5 sends it), never into
+    // the reason, which stays the visitor's; what was still waiting to go out is replaced by the cancellation.
+    async cancel(id) {
       return change((data) => {
         const now = clock();
         const booking = find(data, id);
         if (!LIVE.includes(booking.status)) throw new BookingsError("state");
         booking.status = "cancelled_owner";
-        booking.cancelReason = textOrNull(message);
         booking.sequence += 1;
+        booking.mails = booking.mails.map((mail) => (mail.state === "queued" ? { ...mail, state: "superseded" } : mail));
         booking.events.push({ at: iso(now), actor: "owner", action: "cancelled", oldStartsAt: booking.startsAt, newStartsAt: null });
         const mailed = booking.mailed && booking.visitorEmail !== null;
         if (mailed) queueMail(booking, "cancelled", now);

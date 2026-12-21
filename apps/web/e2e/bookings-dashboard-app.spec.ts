@@ -204,9 +204,12 @@ test.describe("Buchungen with the demo's sample", () => {
     // Its only button closes it: a cancellation is told at once, so there is nothing to undo.
     await expect(toast.locator("button")).toHaveCount(1);
     await expect(sheet.locator("[data-status=cancelled_owner]")).toBeVisible();
+    // As booking_owner_cancel: her confirmation, still waiting, is replaced by the cancellation; the message goes with
+    // it, and the reason stays hers to give.
     const lea = await storedBooking(page, named("Lea Brandt"));
     expect(lea.status).toBe("cancelled_owner");
-    expect(lea.cancelReason).toBe("Ich bin leider krank.");
+    expect(lea.cancelReason).toBeNull();
+    expect(lea.mails.map((mail) => `${mail.kind}:${mail.state}`)).toEqual(["confirmation:superseded", "cancelled:queued"]);
     await closeSheet(sheet);
 
     // Tom Becker was added by hand, without an address: the owner tells him.
