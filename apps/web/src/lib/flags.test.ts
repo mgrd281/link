@@ -37,7 +37,7 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(flags).toContain("export const bookingsEnabled: boolean = readBookings(process.env.NEXT_PUBLIC_BOOKINGS);");
   });
 
-  it("is on for one CI job's build and its Playwright run of the pickers, desktop and mobile; the main e2e job leaves it off", () => {
+  it("is on for one CI job's build and its Playwright run of the pickers and Buchungen's demo specs, desktop and mobile; the main e2e job leaves it off", () => {
     const ci = readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
     const job = (name: string) => {
       const start = ci.search(new RegExp(`^  ${name}:$`, "m"));
@@ -50,6 +50,12 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(bookings).toMatch(/^ {4}env:\n {6}NEXT_PUBLIC_BOOKINGS: "1"$/m);
     expect(bookings).toMatch(/pnpm --filter @linkyo\/web\.\.\. build/);
     expect(bookings).toMatch(/playwright test [^\n]*e2e\/kit-v3-pickers-app\.spec\.ts[^\n]*--project desktop --project mobile/);
+    // Buchungen with the demo's client: their tests skip without the flag, so no other job runs them (review of B4 and
+    // B6, finding 20).
+    for (const spec of ["bookings-setup-app", "bookings-dashboard-app", "console-theme-app", "palette-app"]) {
+      expect(bookings, spec).toMatch(new RegExp(`playwright test [^\\n]*e2e/${spec}\\.spec\\.ts[^\\n]*--project desktop --project mobile`));
+    }
+    expect(bookings).toContain('playwright test e2e/dashboard-polish.spec.ts --grep "Buchungen \\(|G\\.3: every /app address" --project desktop');
     expect(job("e2e")).not.toContain("NEXT_PUBLIC_BOOKINGS");
     expect(job("production-shape")).not.toContain("NEXT_PUBLIC_BOOKINGS");
     expect(job("real-e2e")).not.toContain("NEXT_PUBLIC_BOOKINGS");
@@ -67,8 +73,9 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(job).toMatch(/SUPABASE_SECRET_KEY=\$\(value SECRET_KEY\)/);
     expect(job).toContain('grep -rlF -- "$BOOKING_TOKEN_SECRET" apps/web/.next/static');
     expect(job).toMatch(/playwright test e2e\/bookings- e2e\/booking-flow-app e2e\/booking-manage-app e2e\/booking-action-real --grep @real --project desktop/);
-    // The visitor's flow and the manage page once more on a phone (plan B4 items 1 and 2).
-    expect(job).toMatch(/playwright test e2e\/booking-flow-app e2e\/booking-manage-app --grep @real --project mobile/);
+    // The visitor's flow, the manage page and the setup from the welcome flow once more on a phone (plan B4 items 1 and
+    // 2, plan B6 items 3 and 7; review of B4 and B6, finding 19).
+    expect(job).toMatch(/playwright test e2e\/booking-flow-app e2e\/booking-manage-app e2e\/bookings-setup-real-app --grep @real --project mobile/);
     // The block and the example flows need the flag only (plan B4 items 3 and 4).
     expect(job).toMatch(/playwright test e2e\/booking-block e2e\/booking-examples-app --project desktop --project mobile/);
   });

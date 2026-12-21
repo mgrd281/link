@@ -91,10 +91,7 @@ jobs:
         run: pnpm --filter @linkyo/web... build
       - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
       - name: The booking pickers, the design system page and Buchungen in the dashboard, desktop and mobile
-        run: >-
-          pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts
-          e2e/bookings-setup-app.spec.ts e2e/bookings-dashboard-app.spec.ts e2e/console-theme-app.spec.ts
-          e2e/palette-app.spec.ts --project desktop --project mobile
+        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts e2e/bookings-setup-app.spec.ts e2e/bookings-dashboard-app.spec.ts e2e/console-theme-app.spec.ts e2e/palette-app.spec.ts --project desktop --project mobile
       # The dashboard's polish guards that cover Buchungen: its controls at 44 px and every /app address at 320 px.
       - name: Buchungen's 44 px controls and the dashboard at 320 px with bookings on
         run: |
