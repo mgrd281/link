@@ -27,5 +27,8 @@ export declare function readPageScripts(appDir: string, html: string): { scripts
 /** The booking flow's route, its page's app path and the island's entry (the end of the page's client entry module). */
 export declare const BOOKING_FLOW: Readonly<{ route: string; appPath: string; entry: string }>;
 
-/** The booking flow's island: its chunks with their gzip sizes and what each carries; null when the build has none. */
-export declare function readIsland(appDir: string): { scripts: { file: string; gzip: number; carries: string[] }[]; gzip: number } | null;
+/** The visitor's booking pages (the flow, the examples' flows, the manage page), budgeted alike (plan B4 item 6). */
+export declare const BOOKING_PAGES: readonly Readonly<{ route: string; appPath: string; entry: string; label: string }>[];
+
+/** A booking page's island (by default the flow's): its chunks with their gzip sizes and what each carries; null when the build has none. */
+export declare function readIsland(appDir: string, page?: Readonly<{ appPath: string; entry: string }>): { scripts: { file: string; gzip: number; carries: string[] }[]; gzip: number } | null;

@@ -47,6 +47,8 @@
  *   island, the client entry of the flow's page (`entryJSFiles` of `src/app/b/[key]/page` in the page's client
  *   reference manifest: the step-2 and step-3 islands and what they share), at most 12 KB, none of its chunks carrying
  *   zod, the `@linkyo/blocks` barrel or the design tokens. The route is in every build (the flag decides per request).
+ *   The same two budgets for the examples' flows (`/[locale]/p/[slug]/termin`, item 3) and the manage page with its
+ *   code form (`/[locale]/termin`, item 2), plan B4 item 6.
  *
  * And one check of the server's files: every route that lays out or writes a Lebenslauf or an
  * Anschreiben (the six PDF routes and the two creator page routes that show the miniature) lists the
@@ -116,6 +118,16 @@ export const LAUFBAHN_FORBIDDEN = Object.freeze([
 ]);
 /** The booking flow's route, its page's app path and the island: the client entry of the page (`…/src/app/b/[key]/page`). */
 export const BOOKING_FLOW = Object.freeze({ route: "/b/[key]", appPath: "/b/[key]/page", entry: "/src/app/b/[key]/page" });
+/**
+ * The visitor's booking pages (plan B4 item 6), each budgeted like the flow: its page code and its island (the page's
+ * client entry), none of the island's chunks carrying zod, the `@linkyo/blocks` barrel or the design tokens. The flow,
+ * the examples' flows (item 3) and the manage page with its code form (item 2).
+ */
+export const BOOKING_PAGES = Object.freeze([
+  Object.freeze({ ...BOOKING_FLOW, label: "booking flow" }),
+  Object.freeze({ route: "/[locale]/p/[slug]/termin", appPath: "/[locale]/p/[slug]/termin/page", entry: "/src/app/[locale]/p/[slug]/termin/page", label: "example flow" }),
+  Object.freeze({ route: "/[locale]/termin", appPath: "/[locale]/termin/page", entry: "/src/app/[locale]/termin/page", label: "manage page" }),
+]);
 /** The prerendered home page whose HTML is budgeted. */
 export const HOME_HTML = "server/app/de.html";
 /** Strings only Supabase's browser libraries carry (their client headers and the auth client's name). */
@@ -337,16 +349,21 @@ export function readPageScripts(appDir, html) {
 }
 
 /**
- * The booking flow's island: the chunks of the client entry of `/b/[key]`'s page, with their gzip sizes and what each
- * carries of `LAUFBAHN_FORBIDDEN`; null when the build has no such page or entry.
+ * A booking page's island: the chunks of the client entry of its page (by default `/b/[key]`'s) that no layout's entry
+ * loads as well, with their gzip sizes and what each carries of `LAUFBAHN_FORBIDDEN`; null when the build has no such
+ * page or entry.
  * @param {string} appDir the app's folder (the one holding `.next`)
+ * @param {{ appPath: string, entry: string }} [page] the page (one of `BOOKING_PAGES`)
  */
-export function readIsland(appDir) {
+export function readIsland(appDir, page = BOOKING_FLOW) {
   const distDir = join(appDir, DIST);
-  const entries = clientEntries(distDir, BOOKING_FLOW.appPath);
-  const entry = Object.keys(entries ?? {}).find((name) => name.endsWith(BOOKING_FLOW.entry));
+  const entries = clientEntries(distDir, page.appPath);
+  const entry = Object.keys(entries ?? {}).find((name) => name.endsWith(page.entry));
   if (!entries || !entry) return null;
-  const names = [...new Set(entries[entry] ?? [])].filter((name) => name.endsWith(".js"));
+  // What the page adds to its layouts: a chunk a layout's entry loads too (`[locale]`'s messages and formatter) is the
+  // layout's, already in the browser on every page under it.
+  const layouts = new Set(Object.entries(entries).flatMap(([name, files]) => (name.endsWith("/layout") ? files : [])));
+  const names = [...new Set(entries[entry] ?? [])].filter((name) => name.endsWith(".js") && !layouts.has(name));
   const scripts = names.map((name) => {
     const path = join(distDir, name);
     if (!existsSync(path)) return { file: name, gzip: Number.NaN, carries: ["a missing file"] };
@@ -433,29 +450,36 @@ export function checkBudgets(appDir, { demo }) {
   } else {
     results.push({ name: `scripts ${LAUFBAHN_PAGE.route} (Laufbahn)`, value: Number.NaN, budget: BUDGETS.laufbahnPageScripts, ok: false, detail: `${LAUFBAHN_PAGE.html} missing (not prerendered?)` });
   }
-  const flow = routes[BOOKING_FLOW.route];
-  results.push(
-    flow
-      ? { name: `page code ${BOOKING_FLOW.route} (booking flow)`, value: flow.page.gzip, budget: BUDGETS.bookingPageCode, ok: flow.page.gzip <= BUDGETS.bookingPageCode }
-      : { name: `page code ${BOOKING_FLOW.route} (booking flow)`, value: Number.NaN, budget: BUDGETS.bookingPageCode, ok: false, detail: "route missing from the build" },
-  );
-  const island = readIsland(appDir);
-  if (island) {
-    const carrying = island.scripts.filter((script) => script.carries.length > 0);
+  /** @type {Record<string, ReturnType<typeof readIsland>>} */
+  const islands = {};
+  for (const booking of BOOKING_PAGES) {
+    const stats = routes[booking.route];
+    const name = `${booking.route} (${booking.label})`;
     results.push(
-      { name: `island ${BOOKING_FLOW.route} (${String(island.scripts.length)} files)`, value: island.gzip, budget: BUDGETS.bookingIsland, ok: island.gzip <= BUDGETS.bookingIsland },
-      {
-        name: `island chunks of ${BOOKING_FLOW.route} carrying zod, the @linkyo/blocks barrel or the tokens`,
-        value: carrying.length,
-        budget: 0,
-        ok: carrying.length === 0,
-        count: true,
-        ...(carrying.length ? { detail: carrying.map((script) => `${script.file}: ${script.carries.join(", ")}`).join("; ") } : {}),
-      },
+      stats
+        ? { name: `page code ${name}`, value: stats.page.gzip, budget: BUDGETS.bookingPageCode, ok: stats.page.gzip <= BUDGETS.bookingPageCode }
+        : { name: `page code ${name}`, value: Number.NaN, budget: BUDGETS.bookingPageCode, ok: false, detail: "route missing from the build" },
     );
-  } else {
-    results.push({ name: `island ${BOOKING_FLOW.route}`, value: Number.NaN, budget: BUDGETS.bookingIsland, ok: false, detail: "the flow page's client entry is missing from the build" });
+    const read = readIsland(appDir, booking);
+    islands[booking.route] = read;
+    if (read) {
+      const carrying = read.scripts.filter((script) => script.carries.length > 0);
+      results.push(
+        { name: `island ${name} (${String(read.scripts.length)} files)`, value: read.gzip, budget: BUDGETS.bookingIsland, ok: read.gzip <= BUDGETS.bookingIsland },
+        {
+          name: `island chunks of ${booking.route} carrying zod, the @linkyo/blocks barrel or the tokens`,
+          value: carrying.length,
+          budget: 0,
+          ok: carrying.length === 0,
+          count: true,
+          ...(carrying.length ? { detail: carrying.map((script) => `${script.file}: ${script.carries.join(", ")}`).join("; ") } : {}),
+        },
+      );
+    } else {
+      results.push({ name: `island ${name}`, value: Number.NaN, budget: BUDGETS.bookingIsland, ok: false, detail: "the page's client entry is missing from the build" });
+    }
   }
+  const island = islands[BOOKING_FLOW.route] ?? null;
   const heavy = cards.filter((card) => card.bytes > BUDGETS.ogImage);
   const largest = cards.reduce((max, card) => Math.max(max, card.bytes), 0);
   results.push({

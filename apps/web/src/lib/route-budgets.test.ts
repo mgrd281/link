@@ -5,7 +5,7 @@ import path from "node:path";
 import { tokens } from "@linkyo/tokens";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { BOOKING_FLOW, BUDGETS, dynamicChunks, FIRST_LOAD_RATCHETS, gzipSize, LAUFBAHN_PAGE, readIsland, readPageScripts } from "../../scripts/check-route-budgets.mjs";
+import { BOOKING_FLOW, BOOKING_PAGES, BUDGETS, dynamicChunks, FIRST_LOAD_RATCHETS, gzipSize, LAUFBAHN_PAGE, readIsland, readPageScripts } from "../../scripts/check-route-budgets.mjs";
 
 /**
  * scripts/check-route-budgets.mjs (programme phase G.1): the dynamic chunks a route's first load can fetch later are
@@ -135,6 +135,40 @@ describe("check-route-budgets: the booking flow's island", () => {
     manifest({ "[project]/apps/web/src/app/b/[key]/page": ["static/chunks/schemas.js"] });
     expect(readIsland(app)?.scripts.map((script) => [script.file, script.carries])).toEqual([["static/chunks/schemas.js", ["zod"]]]);
     manifest({ "[project]/apps/web/src/app/b/[key]/layout": ["static/chunks/layout.js"] });
+    expect(readIsland(app)).toBeNull();
+  });
+});
+
+/** The other visitor booking pages (plan B4 item 6): the examples' flows and the manage page, budgeted as the flow is. */
+describe("check-route-budgets: the examples' flows and the manage page", () => {
+  const app = mkdtempSync(path.join(tmpdir(), "linkyo-booking-pages-budget-"));
+  const chunks = path.join(app, ".next", "static", "chunks");
+  mkdirSync(chunks, { recursive: true });
+  writeFileSync(path.join(chunks, "manage.js"), "export const manage = 1;", "utf8");
+  writeFileSync(path.join(chunks, "example.js"), "export const example = 2;", "utf8");
+  writeFileSync(path.join(chunks, "intl.js"), "export const intl = 3;", "utf8");
+  for (const [appPath, file] of [
+    ["/[locale]/termin/page", "manage.js"],
+    ["/[locale]/p/[slug]/termin/page", "example.js"],
+  ] as const) {
+    const folder = path.join(app, ".next", "server", "app", ...appPath.split("/").filter(Boolean).slice(0, -1));
+    mkdirSync(folder, { recursive: true });
+    // The `[locale]` layout's chunk comes with each page's entry too; it is the layout's, not the page's island.
+    const entries = { "[project]/apps/web/src/app/[locale]/layout": ["static/chunks/intl.js"], [`[project]/apps/web/src/app${appPath}`]: ["static/chunks/intl.js", `static/chunks/${file}`] };
+    writeFileSync(path.join(folder, "page_client-reference-manifest.js"), `globalThis.__RSC_MANIFEST = globalThis.__RSC_MANIFEST || {}; globalThis.__RSC_MANIFEST[${JSON.stringify(appPath)}] = ${JSON.stringify({ entryJSFiles: entries })};`, "utf8");
+  }
+  afterAll(() => rmSync(app, { recursive: true, force: true }));
+
+  it("lists the flow, the examples' flows and the manage page", () => {
+    expect(BOOKING_PAGES.map((page) => page.route)).toEqual(["/b/[key]", "/[locale]/p/[slug]/termin", "/[locale]/termin"]);
+    expect(BOOKING_PAGES[0]).toMatchObject(BOOKING_FLOW);
+  });
+
+  it("reads each page's own client entry, without its layout's chunks", () => {
+    const [, example, manage] = BOOKING_PAGES;
+    if (!example || !manage) throw new Error("missing page");
+    expect(readIsland(app, manage)?.scripts.map((script) => script.file)).toEqual(["static/chunks/manage.js"]);
+    expect(readIsland(app, example)?.scripts.map((script) => script.file)).toEqual(["static/chunks/example.js"]);
     expect(readIsland(app)).toBeNull();
   });
 });
