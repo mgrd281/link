@@ -358,6 +358,68 @@ test.describe("Home (plan B6 item 4)", () => {
   });
 });
 
+test.describe("two accounts in one tab (review of B6)", () => {
+  test.skip(!bookingsOn, BOOKINGS_ON);
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+
+  test("the next account sees none of the last one's bookings on Home, in the editor or the preview", async ({ page }) => {
+    await page.clock.install({ time: new Date("2027-05-10T07:20:00Z") });
+    await signUp(page);
+    await kindNameLook(page, "coach", "Ada Stern");
+    await finishButton(page).click();
+    await page.locator("footer").getByRole("button", { name: de.app.welcome.toDashboard }).click();
+    await page.waitForURL(/\/de\/app$/);
+    // A's sample: today's and tomorrow's bookings, with the visitors' names.
+    const rows = page.locator("[data-home-bookings]").getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    // Each row: "Heute, 09:00", the service, then " · " and the visitor's name (and " · Anfrage" for a request).
+    const ofA = (await rows.locator("span > span").allInnerTexts()).map((text) => text.split(" · ")[1]?.trim() ?? "").filter(Boolean);
+    expect(ofA).toHaveLength(2);
+    // Only soft navigations from here, as signing out and in again are: the bookings' module outlives them.
+    await page.evaluate(() => {
+      (window as unknown as { __sameDocument?: boolean }).__sameDocument = true;
+    });
+    await page.locator("[data-nav]").getByRole("link", { name: de.app.nav.settings, exact: true }).click();
+    await page.waitForURL("**/de/app/settings");
+    await page.getByRole("button", { name: de.app.settings.logout, exact: true }).click();
+    await page.waitForURL("**/de/login");
+    await page.getByRole("link", { name: de.auth.login.signup, exact: true }).click();
+    await page.waitForURL("**/de/signup");
+    const name = `bs-${unique()}`;
+    await page.locator("#signup-username").fill(name);
+    await page.locator("#signup-email").fill(`${name}@example.com`);
+    await page.locator("form button[type=submit]").click();
+    await enterDemoCode(page);
+    await page.waitForURL("**/de/app/welcome");
+    await kindNameLook(page, "coach", "Bo Lindqvist");
+    await page.locator("[data-welcome-bookings]").getByRole("radio", { name: new RegExp(escape(de.app.bookings.welcome.linkyo)) }).check({ force: true });
+    await finishButton(page).click();
+    await page.locator("footer [data-welcome-setup]").click();
+    await page.waitForURL(/\/de\/app$/);
+    await expect(setupStep(page, "service")).toBeVisible();
+    // B starts from nothing: no card, none of A's visitors behind the sheet, and none once it is closed.
+    await expect(page.locator("[data-home-bookings]")).toHaveCount(0);
+    for (const visitor of ofA) await expect(page.getByText(visitor)).toHaveCount(0);
+    await visibleButton(setupSheet(page), de.app.bookings.setup.later).click();
+    await expect(setupSheet(page)).toBeHidden();
+    await expect(page.locator("[data-home-bookings]")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: de.app.bookings.home.task.action }).first()).toBeVisible();
+    // The editor and the preview: no booking action drawn from A's offer, none of A's visitors.
+    await page.locator("[data-nav]").getByRole("link", { name: de.app.nav.page, exact: true }).click();
+    await page.waitForURL("**/de/app/editor");
+    await expect(page.locator("#main")).toBeVisible();
+    for (const visitor of ofA) await expect(page.getByText(visitor)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: de.booking.action.title })).toHaveCount(0);
+    await page.getByRole("link", { name: de.app.viewPage, exact: true }).locator("visible=true").first().click();
+    await page.waitForURL("**/de/app/preview");
+    await expect(page.locator("main")).toBeVisible();
+    await expect(page.getByRole("link", { name: de.booking.action.title })).toHaveCount(0);
+    await expect(page.locator("[data-booking]")).toHaveCount(0);
+    for (const visitor of ofA) await expect(page.getByText(visitor)).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument), "no full page load").toBe(true);
+  });
+});
+
 test.describe("the editor (plan B6 item 6)", () => {
   test.skip(!bookingsOn, BOOKINGS_ON);
 

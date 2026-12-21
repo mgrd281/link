@@ -71,7 +71,7 @@ export function watchMerge(account: string, onMerge: (merge: Merge | null) => vo
         return withBookingOffer(page, offer, { username: page.profile.username, hosts: [window.location.host], hours, words });
       });
     };
-    stop = watchBookings(lang, (value) => {
+    stop = watchBookings(account, lang, (value) => {
       latest = value;
       publish();
     });
