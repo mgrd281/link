@@ -691,7 +691,10 @@ function Success({ outcome, props, busy, hydrated, at, day, clock, visitorZone, 
         <dl className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4 text-body">
           <div className="grid gap-0.5">
             <dt className="text-small text-creator-fg-muted">{words.what}</dt>
-            <dd className="font-medium">{facts.what}</dd>
+            <dd className="font-medium">
+              {/* What the creator wrote keeps its own direction (a Latin title in Arabic). */}
+              <bdi>{facts.what}</bdi>
+            </dd>
           </div>
           <div className="grid gap-0.5">
             <dt className="text-small text-creator-fg-muted">{words.when}</dt>
@@ -704,8 +707,14 @@ function Success({ outcome, props, busy, hydrated, at, day, clock, visitorZone, 
           </div>
           <div className="grid gap-0.5">
             <dt className="text-small text-creator-fg-muted">{words.where}</dt>
-            <dd className="font-medium">{facts.where}</dd>
-            {facts.placeNote ? <dd className="text-small text-creator-fg-muted">{facts.placeNote}</dd> : null}
+            <dd className="font-medium">
+              <bdi>{facts.where}</bdi>
+            </dd>
+            {facts.placeNote ? (
+              <dd className="text-small text-creator-fg-muted">
+                <bdi>{facts.placeNote}</bdi>
+              </dd>
+            ) : null}
           </div>
         </dl>
       ) : null}

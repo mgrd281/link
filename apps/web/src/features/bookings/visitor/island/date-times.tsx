@@ -166,7 +166,15 @@ export function DateTimes(props: DateTimesProps) {
    */
   const dayRest = (item: StripDay) => dayState(item, formatterIn(locale, "UTC", { month: "long" }).format(new Date(`${item.day}T12:00:00Z`)));
 
-  const keep = (day: string) => window.history.replaceState(window.history.state, "", href(day));
+  // The address names the day; so do the header's language links, drawn by the server for the first one (DG1).
+  const keep = (day: string) => {
+    window.history.replaceState(window.history.state, "", href(day));
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[hreflang]")) {
+      const url = new URL(link.href);
+      url.searchParams.set("day", day);
+      link.href = url.href;
+    }
+  };
 
   async function loadWeek(from: string, pick?: string) {
     pending.current = from;
@@ -264,8 +272,9 @@ export function DateTimes(props: DateTimesProps) {
           <span aria-hidden className="size-control-md" />
         )}
       </div>
-      {/* Five columns below 360 px (the row scrolls), seven from 360 with 2 px gaps; every day at least 44 px. */}
-      <ul className="flex snap-x overflow-x-auto xs:gap-0.5 xs:overflow-visible">
+      {/* Five columns below 360 px (the row scrolls, with room for the focus ring), seven from 360 with 2 px gaps; every
+          day at least 44 px. */}
+      <ul className="-m-1 flex snap-x overflow-x-auto p-1 xs:m-0 xs:gap-0.5 xs:overflow-visible xs:p-0">
         {week.map((item) => {
           const isChosen = item.day === selected;
           const closed = item.state === "full" || item.state === "closed";
@@ -422,7 +431,8 @@ export function DateTimes(props: DateTimesProps) {
                           required
                           checked={slot.value === chosen}
                           onChange={() => setChosen(slot.value)}
-                          className="sr-only"
+                          // The whole time, not a 1 px box: scrolling to the focused radio clears the bar (flow.css).
+                          className="absolute inset-0 cursor-pointer opacity-0"
                         />
                         <span className="flex items-center gap-1">
                           <span className="hidden group-has-checked/slot:inline-flex">{glyphs.check}</span>

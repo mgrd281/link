@@ -282,7 +282,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   // The summary lines: the service (step 1 shown done with "Ändern" even with one service), then the time.
   const serviceLine = (service: FlowService) => ({
     label: stepLabel,
-    value: service.title,
+    // What the creator wrote keeps its own direction (a Latin title in an Arabic line).
+    value: <bdi>{service.title}</bdi>,
     action: { label: t("change"), accessibleLabel: t("changeService"), href: href({ view: "services", service: service.id, ...(query.tz ? { tz: query.tz } : {}) }) },
   });
 
@@ -344,9 +345,20 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
       const end = new Date(start.getTime() + option.minutes * 60_000);
       const zoneName = zoneLabel(locale, zone, start);
       const price = priceOf(option, service.currency);
-      const rows: [string, string][] = [
-        [t("details.service"), service.title],
-        [t("details.place"), [placeName(place), place.kind === "video" ? null : place.detail].filter(Boolean).join(comma)],
+      // The creator's own words (the service, the place and its line) each keep their direction.
+      const rows: [string, ReactNode][] = [
+        [t("details.service"), <bdi key="service">{service.title}</bdi>],
+        [
+          t("details.place"),
+          [placeName(place), place.kind === "video" ? null : place.detail]
+            .filter((part): part is string => typeof part === "string" && part !== "")
+            .map((part, index) => (
+              <Fragment key={`${String(index)}:${part}`}>
+                {index > 0 ? comma : null}
+                <bdi>{part}</bdi>
+              </Fragment>
+            )),
+        ],
         [t("details.date"), formatLongDay(locale, day)],
         [t("details.time"), `${formatTime(locale, zone, start)}–${formatTime(locale, zone, end)} · ${zoneName}`],
         [t("details.duration"), formatMinutes(locale, option.minutes)],

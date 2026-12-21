@@ -87,7 +87,7 @@ export default async function ManagePage({ params }: { params: Promise<{ locale:
               {LANGS.map((item) => (
                 <li key={item}>
                   {item === lang ? (
-                    <span lang={item} aria-current="true" className="inline-flex min-h-touch-target items-center px-2 text-small font-semibold text-fg">
+                    <span lang={item} aria-current="true" className="inline-flex min-h-touch-target min-w-touch-target items-center justify-center px-2 text-small font-semibold text-fg">
                       {name(item)}
                     </span>
                   ) : (
@@ -97,7 +97,7 @@ export default async function ManagePage({ params }: { params: Promise<{ locale:
                       hrefLang={item}
                       lang={item}
                       data-keep-hash=""
-                      className="inline-flex min-h-touch-target items-center rounded-sm px-2 text-small font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring motion-reduce:transition-none"
+                      className="inline-flex min-h-touch-target min-w-touch-target items-center justify-center rounded-sm px-2 text-small font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring motion-reduce:transition-none"
                     >
                       {name(item)}
                     </a>
