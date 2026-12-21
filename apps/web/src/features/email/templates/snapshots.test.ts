@@ -177,6 +177,27 @@ describe("every e-mail template (snapshot)", () => {
   }
 });
 
+/**
+ * MAIL-2 (plan B5 item 8): Gmail drops the <html> element's lang and dir, so every template sets them on the body's
+ * first wrapper too: right to left in Arabic, left to right in German and English. The booking templates are checked
+ * the same way in booking-mail.test.ts.
+ */
+describe("every e-mail template keeps its direction where Gmail reads it (MAIL-2)", () => {
+  for (const [name, template] of Object.entries(TEMPLATES)) {
+    for (const locale of ["de", "en", "ar"] as const) {
+      it(`${name} · ${locale}`, () => {
+        const { html } = template(locale, emailTranslator(locale, MESSAGES[locale]));
+        const dir = locale === "ar" ? "rtl" : "ltr";
+        expect(html).toContain(`<html lang="${locale}" dir="${dir}">`);
+        const body = html.slice(html.indexOf("<body"));
+        const wrapper = /<body[^>]*>\s*<div([^>]*)>/.exec(body)?.[1] ?? "";
+        expect(wrapper).toContain(`lang="${locale}"`);
+        expect(wrapper).toContain(`dir="${dir}"`);
+      });
+    }
+  }
+});
+
 describe("the date helpers take a time zone (ADR 0110 §11)", () => {
   const at = new Date("2027-03-28T00:30:00Z"); // 01:30 in Berlin, 06:00 in Kolkata, 21:30 the day before in São Paulo
 
@@ -237,6 +258,9 @@ describe("the shell's head (ADR 0110 §11, dark mail clients)", () => {
     expect(contrast(color.gray["300"], color.night["0"])).toBeGreaterThanOrEqual(4.5); // small print, footer
     expect(contrast(color.paper, color.teal["950"])).toBeGreaterThanOrEqual(4.5); // the note
     expect(contrast(color.white, color.teal["700"])).toBeGreaterThanOrEqual(4.5); // the button, unchanged in both
+    expect(block).toContain(color.teal["350"]);
+    expect(contrast(color.teal["700"], color.white)).toBeGreaterThanOrEqual(4.5); // a link on the light page
+    expect(contrast(color.teal["350"], color.night["0"])).toBeGreaterThanOrEqual(4.5); // a link on the dark page
   });
 });
 
