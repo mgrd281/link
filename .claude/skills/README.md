@@ -141,6 +141,39 @@ Checked in the same round and left out:
 - **Re-hosted bundle:** `jdjf39/video-creator-skills`. It holds copies of `cinetic`, `motion-director` and `motionmaxxing`, a `reel-editor` with a compiled macOS binary, a `watch-video` that downloads from YouTube and TikTok, and an installer that deletes skill folders and runs `npx skills add`.
 - **Lists, not skills:** `charetterat/awesome-agent-motion-skills` and `frankxai/awesome-motion-design-agent-skills`. Also `claudemotion.design`, a catalogue for a paid service whose setup runs `npx claudemotion@latest`; it says it is not affiliated with Anthropic.
 
+### Added on 21 December 2026 (at the user's request; each file read in full twice: once when adapted, once by an independent check)
+
+| Skill | Source (commit) | License | Use it for |
+|---|---|---|---|
+| `transactional-email` | [phuryn/product-engineering](https://github.com/phuryn/product-engineering) `118c17b`, `app-stack/skills/transactional-email` | MIT (LICENSE.md) | Booking e-mails sent once and never lost: the outbox, reminders and TEM sends against ADR 0110 §11–12 and MAIL-1; an unanswered send is never resent blind |
+| `api-and-interface-design` | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) `6d9652e`, `skills/api-and-interface-design` | MIT (LICENSE, copied from the repo root) | Stable route contracts and idempotency keys (claim under a lock, payload check, in-flight repeats, at-least-once); the existing routes, ADR 0110 and `linkyo-supabase` win |
+| `vitest` | [antfu/skills](https://github.com/antfu/skills) `33347c7`, `skills/vitest` | MIT (LICENSE, copied from the repo root) | Vitest 5 tests: the new defaults, fake timers with time-zone-safe dates, fixtures, filtering; install nothing without asking |
+| `supabase-rls-policies` | [github/awesome-copilot](https://github.com/github/awesome-copilot) `ff621da`, `skills/supabase-rls-policies` | MIT (LICENSE, copied from the repo root) | Two-user pgTAP proofs that one account cannot read or change another's rows; the `using (true)` mutation check runs on the local stack only (`linkyo-supabase` wins) |
+| `security-threat-model` | [openai/skills](https://github.com/openai/skills) `49f948f`, `skills/.curated/security-threat-model` (upstream deprecated, pinned; `agents/openai.yaml` left out) | Apache-2.0 (LICENSE.txt) | A threat model on request (trust boundaries, abuse paths, priorities); the report goes to `docs/security/` and is committed only when the user asks |
+| `fix-layout-shift` | [emilkowalski/skills](https://github.com/emilkowalski/skills) `82d613b`, `skills/fix-layout-shift` | MIT (LICENSE) | Content that jumps (fonts, late slots, labels, scrollbars) on slow 4G at 390 and 1440 px, with before and after videos from our Playwright and ffmpeg |
+| `turborepo` | [vercel/turborepo](https://github.com/vercel/turborepo) `13884ff`, `skills/turborepo` | MIT (LICENSE, copied from the repo root) | `turbo.json` tasks, caching, filtering, env lists and CI, read from the docs inside the pinned turbo 2.11.11 |
+
+Each folder has a `SOURCE.md` and each `SKILL.md` a "Linkyo note"; changed or removed text is marked
+`<!-- Linkyo change: … -->`. `skills-lock.json` records each upstream commit and hash, so the hashes no longer match the
+edited files on purpose, and `npx skills update` would undo the Linkyo changes. In short:
+
+- **No installs or downloads.** `fix-layout-shift` uses the repo's Playwright, the Chromium in `/opt/pw-browsers` and the
+  system ffmpeg instead of `npm i -D playwright-core`; `vitest` asks before any package; `turborepo` keeps turbo pinned
+  and leaves Remote Caching and `agentGuidance` off.
+- **Removed steering and extras.** The "Initial Response" canned reply in `fix-layout-shift`, the Codecov upload in
+  `vitest`, and OpenAI's `agents/openai.yaml`.
+- **Linkyo's rules written in.** No `box-shadow` for a hover border; no cookies or third-party loads on creator pages;
+  Scaleway TEM, Supabase Auth and the `booking_notifications` outbox instead of upstream's providers and sibling skills;
+  definer functions in `public` with a caller check, `pnpm db:test` and `no_plan()`.
+- **Not taken from the same repositories:** antfu's `pnpm` skill (written for pnpm 12; we use 10.28) and turborepo's
+  `add` (sets up Turborepo where there is none).
+
+Two open points the checks raised, for phase B5 and the owner:
+
+- `transactional-email`: MAIL-1 covers a timed-out send, but not a sender that stops after TEM accepted the e-mail and
+  before the row is marked. The claim's lease then runs out and the next run sends again without checking.
+- `security-threat-model`: whether a report may be committed before its threats are fixed is the owner's decision.
+
 ### Earlier vendored skills: corrections
 
 - `vercel-labs/agent-skills` has no LICENSE file. MIT is declared in its README and in the SKILL.md front matter, so the "MIT (LICENSE)" rows above for `vercel-react-best-practices`, `vercel-composition-patterns`, `vercel-react-view-transitions` and `web-design-guidelines` should read "MIT, declared in README and SKILL.md". The LICENSE files next to them carry the standard MIT text.

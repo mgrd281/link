@@ -1,11 +1,67 @@
 {
   "skills": {
+    "api-and-interface-design": {
+      "commit": "6d9652ef3c1d10676d2bd61284e66c86cd3c6b41",
+      "computedHash": "f8cb4ee59fe787bf94bfe40086ca4652d3cb738e16805d10acca2da3b80a001e",
+      "installMode": "copy",
+      "skillPath": "skills/api-and-interface-design/SKILL.md",
+      "source": "addyosmani/agent-skills",
+      "sourceType": "github"
+    },
     "find-skills": {
       "commit": "97dc068369c333513f644050f39315cb745d73d4",
       "computedHash": "eef1286b68248a1e06278bc21833a44f61d0bc9bea17a3191cc2a254b15313c7",
       "installMode": "copy",
       "skillPath": "skills/find-skills/SKILL.md",
       "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
+    "fix-layout-shift": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "57a1f1741c907424a0ffe759b4385dfa1b92521c1516e79cfda9412a62846564",
+      "installMode": "copy",
+      "skillPath": "skills/fix-layout-shift/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "security-threat-model": {
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "computedHash": "6d66f27a8e4353f49264547acf4e541efd835f2e3a2d91f5a43e2104be5bd65e",
+      "installMode": "copy",
+      "skillPath": "skills/.curated/security-threat-model/SKILL.md",
+      "source": "openai/skills",
+      "sourceType": "github"
+    },
+    "supabase-rls-policies": {
+      "commit": "ff621dadd3b03a0494ee6cc1ed6a51972288839f",
+      "computedHash": "5fea8c178c255a5e7a2a27dab714179aafd9cdd2238a06e9a1abcb1ab3a18e8f",
+      "installMode": "copy",
+      "skillPath": "skills/supabase-rls-policies/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "transactional-email": {
+      "commit": "118c17bea2bc49e8ada8c09ce96f672cac5d31f1",
+      "computedHash": "e1f3ddea997b25aee38f8f69eea678372bdd27e1fcdbae667bb9146e39a8db25",
+      "installMode": "copy",
+      "skillPath": "app-stack/skills/transactional-email/SKILL.md",
+      "source": "phuryn/product-engineering",
+      "sourceType": "github"
+    },
+    "turborepo": {
+      "commit": "13884ffb39702981b569c44873c57dec0fdf863c",
+      "computedHash": "49bb6427015253ce5d93f15dfa6c9ade3f8528f0fbe54769b6da1e1458f058d4",
+      "installMode": "copy",
+      "skillPath": "skills/turborepo/SKILL.md",
+      "source": "vercel/turborepo",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "33347c73b1227a4e15ee653fc4d617ac2e820b86",
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "installMode": "copy",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "antfu/skills",
       "sourceType": "github"
     }
   },
