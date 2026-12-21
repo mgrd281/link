@@ -2510,8 +2510,9 @@ the flag.
     restarted after a pause would otherwise supersede every due reminder as `reminders_off`. The site's sentences
     follow `bookingReminders` (switch, bookings live, heartbeat under 15 minutes), which is optional in `SiteState`
     (absent = off) so the 42 state literals elsewhere stay as they are.
-  - **The job's time:** batches of 5 under a 60-second lease, no batch claimed after 45 s, no send started after 50 s
-    (the rest released untried), the polling (50 rows) and the daily parity only within the first 35 s. The daily
+  - **The job's time:** batches of 5 under a 60-second lease, no batch claimed after 45 s, no send started after 46 s
+    (the rest released untried), the polling (50 rows) and the daily parity only within the first 30 s. The account
+    deletion wakes the job by a POST to its route in `after()`, never runs it in its own function. The daily
     parity compares the zones accounts use (at most 30) for 400 days; its own heartbeat row is `bookings-parity`.
   - **`linkyo-cron-history`** (daily 04:13) deletes `cron.job_run_details` rows older than 7 days: B2's open risk.
   - **Arabic e-mails** set every value put into a sentence apart with FSI … PDI (a phone number read
@@ -2965,8 +2966,8 @@ the plan's B3 are built, so B3 is complete. Nothing here touched the hosted proj
   fail, every row but the build check.
 - **E-mails looked at:** all 13 kinds in de, en and ar, light and dark, at 390 and 1280 px (156 pictures, local
   only); an Arabic phone number read "1234567 170 49+" before the isolation fix and reads correctly after it.
-- **Review:** an independent four-dimension review with a separate verify pass (SQL, sender, mails, wiring) found 30
-  issues, 22 confirmed; every important one is fixed and a second verifier checked the fixes (11 fixed, 5 partly, the
+- **Review:** an independent four-dimension review with a separate verify pass (SQL, sender, mails, wiring) found 27
+  issues (21 confirmed, 4 plausible, 2 refuted); every confirmed important one is fixed and a second verifier checked the fixes (11 fixed, 5 partly, the
   rest named under "Open risks" in the merge notes and the lane's report).
 - **Not run:** the client matrix and the real-send check (O.3; a launch precondition); anything against the hosted
   project; the dashboard's B6 assertions (after the merge); item 5 (owner decision 24); Lighthouse (no page changed);
