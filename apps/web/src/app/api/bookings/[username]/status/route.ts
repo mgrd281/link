@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import { routeUsername } from "@/features/bookings/server/create";
 import { postOnly, visitorPost } from "@/features/bookings/server/guard";
-import { answer, databaseRefusal, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
+import { answer, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
+import { bookingStatus } from "@/features/bookings/server/visitor-calls";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,11 +27,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const parsed = body.safeParse(call.body);
   if (!parsed.success) return refuse(refusal(400, "invalid", { field: "key" }));
   return failSafe("status", async () => {
-    const { data, error } = await call.client.rpc("booking_status", { handle: username, request_key: parsed.data.key.toLowerCase() });
-    if (error) return refuse(databaseRefusal(error, call.now));
-    const found = typeof data === "object" && data !== null && !Array.isArray(data) ? (data as { status?: unknown; mail?: unknown }) : null;
-    if (found === null || typeof found.status !== "string") return refuse(refusal(404, "notFound"));
-    return answer({ ok: true, status: found.status, mail: typeof found.mail === "string" ? found.mail : null });
+    const state = await bookingStatus(call.client, username, parsed.data.key, call.now);
+    return "ok" in state ? refuse(state) : answer({ ok: true, status: state.status, mail: state.mail });
   });
 }
 

@@ -2,9 +2,9 @@ import { z } from "zod";
 
 import { routeUsername } from "@/features/bookings/server/create";
 import { postOnly, visitorPost } from "@/features/bookings/server/guard";
-import { bookingIpKey, emailKeysUnder } from "@/features/bookings/server/keys";
 import { normaliseEmail } from "@/features/bookings/server/normalise";
-import { answer, databaseRefusal, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
+import { answer, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
+import { resendLink } from "@/features/bookings/server/visitor-calls";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,20 +30,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   if (!parsed.success || normaliseEmail(parsed.data.email) === null) return refuse(refusal(400, "invalid", { field: "email" }));
   const email = parsed.data.email;
   return failSafe("link", async () => {
-    const { data: profile, error: lookup } = await call.client.from("profiles").select("id").eq("username", username).maybeSingle();
-    if (lookup) return refuse(databaseRefusal(lookup, call.now));
-    if (profile === null) return answer({ ok: true });
-    const secrets = [call.secrets.current, ...(call.secrets.previous === null ? [] : [call.secrets.previous])];
-    const ipKey = bookingIpKey(call.place.ip, call.now);
-    for (const [index, secret] of secrets.entries()) {
-      const keys = emailKeysUnder(secret, profile.id, email);
-      if (keys === null) break;
-      // The IP key counts once: the previous secret's lookup is the same request.
-      const { data, error } = await call.client.rpc("booking_link_resend", { handle: username, hmac: keys.account, ...(index === 0 && ipKey !== null ? { ip_key: ipKey } : {}) });
-      if (error) return refuse(databaseRefusal(error, call.now));
-      if ((data as { sent?: unknown } | null)?.sent === true) break;
-    }
-    return answer({ ok: true });
+    const outcome = await resendLink(call, username, email);
+    return outcome.ok ? answer({ ok: true }) : refuse(outcome);
   });
 }
 

@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { routeUsername, visitorBooking } from "@/features/bookings/server/create";
+import { routeUsername } from "@/features/bookings/server/create";
 import { postOnly, visitorPost } from "@/features/bookings/server/guard";
-import { authoriseToken, isRefusal } from "@/features/bookings/server/manage";
-import { answer, databaseRefusal, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
+import { answer, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
+import { holdCode } from "@/features/bookings/server/visitor-calls";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,22 +32,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const parsed = body.safeParse(call.body);
   if (!parsed.success) return refuse(refusal(400, "invalid", { field: String(parsed.error.issues[0]?.path[0] ?? "input") }));
   return failSafe("code", async () => {
-    const booking = await authoriseToken(call, parsed.data.token);
-    if (isRefusal(booking)) return refuse(booking);
-    const { data, error } = await call.client.rpc("booking_code", {
-      hold_id: booking.id,
-      code_action: parsed.data.action,
-      ...(parsed.data.code === undefined ? {} : { code: parsed.data.code.trim() }),
-    });
-    if (error) return refuse(databaseRefusal(error, call.now));
-    const row = data as { ok?: unknown; tries_left?: unknown; answer?: unknown; reference: string; status: string; starts_at: string; ends_at: string; expires_at: string | null };
-    return answer({
-      ok: true,
-      accepted: row.ok === true,
-      booking: visitorBooking(row),
-      ...(typeof row.tries_left === "number" ? { triesLeft: row.tries_left } : {}),
-      ...(typeof row.answer === "string" ? { answer: row.answer } : {}),
-    });
+    const outcome = await holdCode(call, parsed.data.token, parsed.data.action, parsed.data.code);
+    return "ok" in outcome ? refuse(outcome) : answer({ ok: true, ...outcome });
   });
 }
 

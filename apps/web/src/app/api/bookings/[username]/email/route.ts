@@ -1,11 +1,9 @@
 import { z } from "zod";
 
-import { routeUsername, visitorBooking } from "@/features/bookings/server/create";
+import { routeUsername } from "@/features/bookings/server/create";
 import { postOnly, visitorPost } from "@/features/bookings/server/guard";
-import { emailKeys } from "@/features/bookings/server/keys";
-import { authoriseToken, isRefusal } from "@/features/bookings/server/manage";
-import { answer, databaseRefusal, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
-import { manageToken } from "@/features/bookings/server/tokens";
+import { answer, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
+import { correctEmail } from "@/features/bookings/server/visitor-calls";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,24 +28,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const parsed = body.safeParse(call.body);
   if (!parsed.success) return refuse(refusal(400, "invalid", { field: String(parsed.error.issues[0]?.path[0] ?? "input") }));
   return failSafe("email", async () => {
-    const booking = await authoriseToken(call, parsed.data.token);
-    if (isRefusal(booking)) return refuse(booking);
-    const { data: owner, error: lookup } = await call.client.from("bookings").select("profile_id").eq("id", booking.id).maybeSingle();
-    if (lookup) return refuse(databaseRefusal(lookup, call.now));
-    if (owner === null) return refuse(refusal(404, "notFound"));
-    const email = parsed.data.email.trim().toLowerCase();
-    const keys = emailKeys(call.secrets, owner.profile_id, email);
-    if (keys === null) return refuse(refusal(400, "invalid", { field: "email" }));
-    const { data, error } = await call.client.rpc("booking_email_correct", {
-      manage_id: booking.id,
-      manage_version: booking.version,
-      new_email: email,
-      address_hmac: keys.account,
-      global_hmac: keys.global,
-    });
-    if (error) return refuse(databaseRefusal(error, call.now));
-    const row = data as { id: string; token_version: number; reference: string; status: string; starts_at: string; ends_at: string; expires_at: string | null };
-    return answer({ ok: true, booking: visitorBooking(row), manageToken: manageToken(call.secrets, row.id, row.token_version) });
+    const outcome = await correctEmail(call, parsed.data.token, parsed.data.email);
+    return "ok" in outcome ? refuse(outcome) : answer({ ok: true, ...outcome });
   });
 }
 

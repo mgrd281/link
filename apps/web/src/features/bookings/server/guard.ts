@@ -9,7 +9,7 @@ import { readBody } from "@/lib/server/read-body";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { serviceSupabase, type Db } from "@/lib/supabase/server";
 
-import { absent, answer, refuse, refusal } from "./respond";
+import { absent, answer, refuse, refusal, type Refusal } from "./respond";
 import { bookingSecrets, type BookingSecrets } from "./tokens";
 
 /**
@@ -74,18 +74,26 @@ export interface VisitorPost extends VisitorCall {
   body: unknown;
 }
 
-/** Steps 1, 3 and 4 for any visitor request (GET included). */
-export function visitorCall(request: Request, route: BookingRoute): VisitorCall | Response {
-  if (!bookingRoutesOn()) return absent();
-  const place = requestPlace(request.headers);
+/** Steps 3 and 4 on a request's headers: the call's parts, or the refusal that ends it. */
+function checkCall(headers: Headers, route: BookingRoute): VisitorCall | Refusal {
+  const place = requestPlace(headers);
   const brake = brakeOf(route).take(addressKey(place.ip));
-  if (!brake.ok) return answer({ ok: false, error: "rateLimited" }, 429, { "Retry-After": String(brake.retryAfter) });
+  if (!brake.ok) return refusal(429, "rateLimited", undefined, { "Retry-After": String(brake.retryAfter) });
   const secrets = bookingSecrets();
   if (secrets === null) {
     console.error("bookings: BOOKING_TOKEN_SECRET is not set (or shorter than 32 bytes)");
-    return refuse(refusal(503, "unavailable"));
+    return refusal(503, "unavailable");
   }
   return { place, client: serviceSupabase(), secrets, now: new Date() };
+}
+
+const isCallRefusal = (call: VisitorCall | Refusal): call is Refusal => "ok" in call;
+
+/** Steps 1, 3 and 4 for any visitor request (GET included). */
+export function visitorCall(request: Request, route: BookingRoute): VisitorCall | Response {
+  if (!bookingRoutesOn()) return absent();
+  const call = checkCall(request.headers, route);
+  return isCallRefusal(call) ? refuse(call) : call;
 }
 
 /** A form body (the no-JavaScript forms) as a plain object of its first values. */
@@ -117,4 +125,27 @@ export async function visitorPost(request: Request, route: BookingRoute): Promis
 export function postOnly(): Response {
   if (!bookingRoutesOn()) return absent();
   return answer({ ok: false, error: "method" }, 405, { Allow: "POST" });
+}
+
+/**
+ * Every step for the flow's own server actions (B4's forms without JavaScript, `app/b/[key]`), on the action's
+ * request headers and form: the same checks in the same order as `visitorPost`, answered as plain outcomes the page
+ * renders. The form's own fields only (Next.js's `$ACTION…` fields are not the visitor's), at most 4 KB of them.
+ */
+export async function actionPost(headers: Headers, route: BookingRoute, form: FormData): Promise<VisitorPost | Refusal> {
+  if (!bookingRoutesOn()) return refusal(404, "notFound");
+  const host = headers.get("x-forwarded-host") ?? headers.get("host") ?? "";
+  if (!fromOwnPage(headers, host)) return refusal(403, "forbidden");
+  const call = checkCall(headers, route);
+  if (isCallRefusal(call)) return call;
+  if (await isBlocked(call.client, call.place)) return refusal(403, "forbidden");
+  const body: Record<string, string> = {};
+  let size = 0;
+  for (const [name, value] of form) {
+    if (typeof value !== "string" || name.startsWith("$ACTION")) continue;
+    size += name.length + value.length + 2;
+    if (!(name in body)) body[name] = value;
+  }
+  if (size > MAX_BODY) return refusal(413, "tooLarge");
+  return { ...call, body };
 }
