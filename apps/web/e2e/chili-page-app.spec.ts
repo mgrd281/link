@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
+import { CHILI_OFFER } from "../src/features/previews/chili";
+
 /**
  * Chili Massage's prepared page (features/previews/chili.ts) on Atelier, like Elijah Buchan's: his portrait opens the
  * page edge to edge on a phone and the booking is its first action. "Massagen & Preise" opens with a film (licensed
@@ -42,6 +44,25 @@ const WORDS: Record<Locale, { section: string; alt: string; caption: RegExp; pla
     pause: "إيقاف الصورة المتحركة",
   },
 };
+
+/** The widths the price list is read at: the narrowest phones, the common ones, and the canvas on a computer. */
+const SIZES = [
+  { width: 320, height: 640 },
+  { width: 360, height: 740 },
+  { width: 375, height: 667 },
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+] as const;
+/** The words that keep the lymphatic massages from reading as a health claim. */
+const WELLNESS: Record<Locale, string> = { de: "Wellness", en: "wellness", ar: "للعناية" };
+
+/** A page at one of SIZES: a phone (touch, 2×) below 1024 px, a computer above. */
+async function sized(browser: Browser, size: { width: number; height: number }): Promise<Page> {
+  const touch = size.width < 1024 ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {};
+  const context = await browser.newContext({ viewport: size, reducedMotion: "reduce", ...touch });
+  await context.addInitScript(() => window.localStorage.setItem("linkyo.privacy.v1", "essential"));
+  return context.newPage();
+}
 
 async function phone(browser: Browser, reducedMotion: "reduce" | "no-preference" = "reduce"): Promise<Page> {
   const context = await browser.newContext({ ...PHONE, reducedMotion });
@@ -330,6 +351,126 @@ test.describe("Chili Massage's prepared page", () => {
     await page.waitForTimeout(600);
     expect(await page.locator("[data-desk-hero] header > div").first().evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
     await context.close();
+  });
+
+  test("the price list at 320, 360, 375, 390 and 1440 px (de, en, ar): six rows that book him, every line whole, the wellness words visible, each row named with all its prices", async ({ browser }) => {
+    for (const locale of LOCALES) {
+      for (const size of SIZES) {
+        const at = `${locale} ${String(size.width)}`;
+        const page = await sized(browser, size);
+        await page.goto(`/${locale}/p/chilimassage`);
+        await page.evaluate(() => document.fonts.ready);
+        const rows = page.locator('a[data-block^="treatment-"]');
+        await expect(rows, at).toHaveCount(6);
+        for (const href of await rows.evaluateAll((links) => links.map((link) => link.getAttribute("href")))) expect(href, at).toBe(BOOKING);
+        const read = await page.evaluate((wellness) => {
+          const inside = (inner: DOMRect, outer: DOMRect) =>
+            inner.width > 0 && inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
+          return [...document.querySelectorAll<HTMLAnchorElement>('a[data-block^="treatment-"]')].map((row) => {
+            const spans = [...row.querySelectorAll("span")];
+            // The wellness words: drawn whole, inside the row, the screen and every box on the way that clips.
+            let qualifier: boolean | null = null;
+            const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              const at = node.textContent?.indexOf(wellness) ?? -1;
+              if (at < 0) continue;
+              const range = document.createRange();
+              range.setStart(node, at);
+              range.setEnd(node, at + wellness.length);
+              const box = range.getBoundingClientRect();
+              qualifier = inside(box, new DOMRect(0, 0, window.innerWidth, Number.MAX_SAFE_INTEGER)) && inside(box, row.getBoundingClientRect());
+              for (let element = node.parentElement; element && element !== row; element = element.parentElement) {
+                const style = getComputedStyle(element);
+                if (style.overflowX !== "visible" || style.overflowY !== "visible") qualifier = qualifier && inside(box, element.getBoundingClientRect());
+              }
+            }
+            return {
+              id: row.dataset.block ?? "",
+              clamped: [row, ...row.querySelectorAll("*")].some((element) => /(^|\s)(\S+:)?line-clamp-/u.test(element.getAttribute("class") ?? "")),
+              cut: spans.filter((span) => span.scrollHeight > span.clientHeight + 1 || span.scrollWidth > span.clientWidth + 1).map((span) => span.textContent),
+              qualifier,
+            };
+          });
+        }, WELLNESS[locale]);
+        for (const row of read) {
+          expect(row.clamped, `${at} ${row.id}`).toBe(false);
+          expect(row.cut, `${at} ${row.id}`).toEqual([]);
+          if (row.id.includes("lymph")) expect(row.qualifier, `${at} ${row.id}`).toBe(true);
+        }
+        // Nothing runs sideways out of the page.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), at).toBe(true);
+        if (size.width === 390) {
+          // Each row is named with every price his listing gives for it (the figures, in any language's setting).
+          for (const [id, offer] of Object.entries(CHILI_OFFER)) {
+            const euros = [...offer.stated.map(([, , price]) => price), ...Object.values(offer.unstated ?? {})];
+            expect(euros.length, id).toBeGreaterThan(0);
+            for (const price of euros) await expect(page.locator(`a[data-block="treatment-${id}"]`), `${at} ${id} ${String(price)}`).toHaveAccessibleName(new RegExp(`(^|\\D)${String(price)}(\\D|$)`, "u"));
+          }
+        }
+        await page.context().close();
+      }
+    }
+  });
+
+  test("the price column on the canvas (1440): every row's lines end at the row's end, its right edge in German and its left in Arabic", async ({ browser }) => {
+    for (const locale of ["de", "ar"] as const) {
+      const page = await sized(browser, { width: 1440, height: 900 });
+      await page.goto(`/${locale}/p/chilimassage`);
+      await page.evaluate(() => document.fonts.ready);
+      const rows = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLAnchorElement>('a[data-block^="treatment-"]')].map((row) => {
+          // The row's words (the icon stands after them): the title, then the box of its lines.
+          const words = row.querySelector(":scope > span")?.getBoundingClientRect();
+          const lines = [...row.querySelectorAll(":scope > span > span:nth-child(2) > span")].map((line) => {
+            const range = document.createRange();
+            range.selectNodeContents(line);
+            const box = range.getBoundingClientRect();
+            return { left: box.left, right: box.right };
+          });
+          return { id: row.dataset.block ?? "", left: words?.left ?? Number.NaN, right: words?.right ?? Number.NaN, lines };
+        }),
+      );
+      expect(rows, locale).toHaveLength(6);
+      for (const row of rows) {
+        expect(row.lines.length, `${locale} ${row.id}`).toBeGreaterThan(0);
+        for (const line of row.lines) {
+          const gap = locale === "ar" ? line.left - row.left : row.right - line.right;
+          expect(Math.abs(gap), `${locale} ${row.id}`).toBeLessThanOrEqual(2);
+        }
+      }
+      await page.context().close();
+    }
+  });
+
+  test("the hero's quiet pair: calling him and the way there side by side from 360 px, each at least 44 px, inside the first view at 390 × 844, after the booking", async ({ browser }) => {
+    for (const locale of LOCALES) {
+      for (const size of SIZES.filter((each) => each.width >= 360)) {
+        const at = `${locale} ${String(size.width)}`;
+        const page = await sized(browser, size);
+        await page.goto(`/${locale}/p/chilimassage`);
+        await page.evaluate(() => document.fonts.ready);
+        const pair = page.locator("[data-hero-pair] a");
+        await expect(pair, at).toHaveCount(2);
+        await expect(pair.first(), at).toHaveAttribute("href", /^tel:\+49/u);
+        await expect(pair.nth(1), at).toHaveAttribute("href", /google\.com\/maps\/dir/u);
+        const [call, route] = await pair.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().toJSON() as DOMRect));
+        if (!call || !route) throw new Error(at);
+        expect(Math.abs(call.top - route.top), at).toBeLessThanOrEqual(1);
+        expect(Math.min(call.height, route.height), at).toBeGreaterThanOrEqual(44);
+        if (size.width === 390) {
+          for (const box of [call, route]) expect(box.left >= 0 && box.right <= 390 && box.top >= 0 && box.bottom <= 844, at).toBe(true);
+        }
+        // The booking is the first link after the preview's badge: the pair follows it.
+        const first = await page.evaluate(() => {
+          const badge = document.querySelector("[data-preview-badge]");
+          if (!badge) return "no badge";
+          const after = [...document.querySelectorAll("a[href]")].find((link) => !badge.contains(link) && badge.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING);
+          return after?.getAttribute("href") ?? null;
+        });
+        expect(first, at).toBe(BOOKING);
+        await page.context().close();
+      }
+    }
   });
 
   test("the film: a 720 × 900 file of at most 1.2 MB, a frame with a fill before its still arrives, and a white focus ring on its button, at least 3 : 1 against the film beside it", async ({ browser, request }) => {
