@@ -82,7 +82,7 @@ export default async function DirectionsPage({ params }: { params: Promise<{ loc
       <SiteHeader active="directions" />
       <main id="main" className="max-w-content mx-auto grid gap-16 px-5 py-16">
         <header className="grid gap-4">
-          <h1 className="text-display tracking-display">{t("title")}</h1>
+          <h1 className="text-display tracking-display break-words hyphens-auto">{t("title")}</h1>
           <p className="text-body-lg text-fg-secondary max-w-prose">{t("lead")}</p>
         </header>
 

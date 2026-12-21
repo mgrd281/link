@@ -190,7 +190,8 @@ export function ControlsSection() {
   return (
     <Section id="controls" index="08" title={t("title")} description={t("description")}>
       <SubSection title={t("fields")}>
-        <div className="grid gap-6 md:grid-cols-2">
+        {/* One column below md (an implicit grid track takes its widest field's width; reflow at 320, F3). */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <TextField label={t("displayName")} placeholder="Mila Aurel" hint={t("displayNameHint")} />
           <TextField label={t("search")} icon={Search} placeholder={t("searchPlaceholder")} trailing={<Kbd>⌘K</Kbd>} />
           <TextField

@@ -779,22 +779,64 @@ for (const locale of ["de", "ar"] as const) {
   });
 }
 
-/** The site's own pages with the site header (`components/site-header.tsx`) at 320 px: the header's switches fit too. */
-for (const locale of ["de", "ar"] as const) {
-  test(`G.3: /design and /directions at 320 px in ${locale} fit the window, the header included`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 800 });
-    for (const route of ["/design", "/directions"]) {
-      await page.goto(`/${locale}${route}`);
-      await page.waitForLoadState("networkidle");
-      const [extra, header] = await page.evaluate(() => {
-        const row = document.querySelector("header > div");
-        const out = [...(row?.querySelectorAll("*") ?? [])].filter((element) => {
-          const box = element.getBoundingClientRect();
-          return box.width > 0 && (box.left < -0.5 || box.right > window.innerWidth + 0.5);
-        }).length;
-        return [document.documentElement.scrollWidth - window.innerWidth, out];
-      });
-      expect([extra, header], `${locale}${route}`).toEqual([0, 0]);
-    }
-  });
+/**
+ * The site's own pages with the site header (`components/site-header.tsx`) at 320 px, in de, en and ar, with a mouse
+ * and on a touch screen (where the sun and moon are 44 px targets): nothing sticks out past the window's edges unless
+ * a scroller of its own clips it (live check of 2026-12-20, F3: /directions and /design scrolled 4 to 6 px sideways,
+ * and on a phone the header row needed 342 px, so the moon lay under the language switch), and the header's controls
+ * do not overlap.
+ */
+for (const locale of ["de", "en", "ar"] as const) {
+  for (const touch of [false, true]) {
+    test(`G.3: /design and /directions at 320 px in ${locale} fit the window, the header included (${touch ? "touch" : "mouse"})`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width: 320, height: 800 }, isMobile: touch, hasTouch: touch });
+      const page = await context.newPage();
+      try {
+        for (const route of ["/design", "/directions"]) {
+          await page.goto(`/${locale}${route}`);
+          await page.waitForLoadState("networkidle");
+          await page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
+          const measured = await page.evaluate(() => {
+            const width = window.innerWidth;
+            const clipped = (element: Element) => {
+              for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+                if (getComputedStyle(node).overflowX !== "visible") return true;
+              }
+              return false;
+            };
+            const out = [...document.body.querySelectorAll("*")]
+              .filter((element) => {
+                const box = element.getBoundingClientRect();
+                // Wider and taller than 1 px: the skip link waits as a 1 px box just outside the window (sr-only).
+                return box.width > 1 && box.height > 1 && (box.left < -0.5 || box.right > width + 0.5) && !clipped(element);
+              })
+              .slice(0, 5)
+              .map((element) => {
+                const box = element.getBoundingClientRect();
+                return `${element.tagName.toLowerCase()} ${String(Math.round(box.left))}..${String(Math.round(box.right))}`;
+              });
+            // The header's controls: the home link and every button and link of the switches, none on top of another.
+            // The site header is the page's first header (the samples further down have headers of their own).
+            const bar = document.querySelector("header > div");
+            const controls = [...(bar?.querySelectorAll("a, button") ?? [])].filter((element) => element.getBoundingClientRect().width > 0);
+            const name = (element: Element) => element.textContent.trim() || (element.getAttribute("aria-label") ?? element.tagName);
+            const overlaps: string[] = [];
+            controls.forEach((one, index) => {
+              const a = one.getBoundingClientRect();
+              for (const other of controls.slice(index + 1)) {
+                const b = other.getBoundingClientRect();
+                const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+                const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+                if (x > 0.5 && y > 0.5) overlaps.push(`${name(one)} / ${name(other)}`);
+              }
+            });
+            return { extra: document.documentElement.scrollWidth - width, out, overlaps, controls: controls.length };
+          });
+          expect(measured, `${locale}${route}`).toEqual({ extra: 0, out: [], overlaps: [], controls: 6 });
+        }
+      } finally {
+        await context.close();
+      }
+    });
+  }
 }

@@ -1,4 +1,4 @@
-import { cn, Logo } from "@linkyo/ui";
+import { cn, Logo, LogoSymbol } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { Link } from "@/i18n/navigation";
@@ -20,10 +20,13 @@ export function SiteHeader({ active }: { active?: "design" | "directions" }) {
       >
         {t("skip")}
       </a>
-      {/* Tighter below 640 px: at 320 the logo and both switches fit the window (WCAG 1.4.10). */}
+      {/* Tighter below 640 px: at 320 the logo and both switches fit the window (WCAG 1.4.10). On a touch screen the
+          sun and moon are 44 px targets, and the lockup, both switches and the gaps came to 342 px: the moon slid
+          under the language switch (live check of 2026-12-20, F3). Below 640 px the tile alone stands for the logo. */}
       <div className="mx-auto flex h-16 max-w-content items-center gap-2 px-4 sm:gap-4 sm:px-5">
         <Link href="/" className="rounded-xs focus-visible:focus-ring" aria-label={t("home")}>
-          <Logo className="h-6" title="Linkyo" />
+          <LogoSymbol className="h-6 sm:hidden" />
+          <Logo className="hidden h-6 sm:block" title="Linkyo" />
         </Link>
         <span className="hidden rounded-full border border-line-strong px-2 text-caption text-fg-secondary sm:inline-flex">
           {t("phase")}
