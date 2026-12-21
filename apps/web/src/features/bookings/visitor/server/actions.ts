@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { createBooking } from "@/features/bookings/server/create";
-import { actionPost } from "@/features/bookings/server/guard";
+import { actionPost, bookingRoutesOn } from "@/features/bookings/server/guard";
 import { isTimeRefusal, type Refusal } from "@/features/bookings/server/respond";
 import { bookingStatus, correctEmail, holdCode, resendLink, type CodeAction } from "@/features/bookings/server/visitor-calls";
 import { loadPublicPage } from "@/features/creator/public-page";
@@ -211,6 +211,9 @@ async function successView(username: string, form: FormData): Promise<FlowOutcom
  * bound name and language come from the page; a language that is none of ours counts as the page's own.
  */
 export async function flowAction(username: string, lang: string | null, _previous: FlowOutcome | null, form: FormData): Promise<FlowOutcome | null> {
+  // Bookings off (or no accounts): no form of the flow answers, whatever was posted, and nothing is read; the page
+  // itself is the 404 then.
+  if (!bookingRoutesOn()) return null;
   const language = LANGS.find((item) => item === lang) ?? null;
   switch (value(form, "form")) {
     case "details":
