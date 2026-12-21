@@ -2292,6 +2292,51 @@ page reads `public_event_feeds()` as before.
 - **For B6:** the owner route (plan B6 item 2a) checks the user, passes the account's id and computes both HMACs of an
   address; a direct browser call of the six functions is refused.
 
+**Plan B4 items 4 and 5 (the block, the derived action and their words), 2026-12-21**, branch
+`claude/blissful-maxwell-on7tl4` (`585e202` to `9360fc8` and the documentation commit). With `NEXT_PUBLIC_BOOKINGS`
+unset nothing new is visible or reachable: `loadPublicPage` applies no offer, and the block's sample
+(`/[locale]/directions/<direction>?page=booking`) answers 404.
+
+- **Where it lives:**
+  - `packages/blocks/src/schema.ts` gains the `booking` block (title up to `BOOKING_TITLE_MAX` 80, services up to
+    `BOOKING_SERVICES_MAX` 12, `hours`); a page with a second booking block is refused, and `booking` is self-titled
+    (`project.ts` `SELF_TITLED`), so its title is the section's;
+  - `packages/blocks/src/booking.ts` (subpath `@linkyo/blocks/booking`, types only from the schema, no Zod value):
+    `readBookingOffer`, `readBookingHours`, `hoursGroups`, `bookingView`, `bookingHref`, `isBookingAddress`,
+    `bookingBarLink` and `withBookingOffer(page, offer, ctx)`; `blocksShownNow` keeps a booking block only with its
+    view;
+  - `features/creator/public-page.ts`: `toPublicPage`'s fifth parameter (`BookingPageContext`: the hosts and the words)
+    applies the offer inside the public filter; `loadPublicPage` passes it with the flag; the words come from
+    `features/bookings/page-words.ts` (`bookingWords(locale)`, `createTranslator` outside the request);
+  - drawing: `poster/booking.tsx` (every Poster template, Laufbahn included, through `PosterBlock`),
+    `shared/booking-parts.tsx` (`GenericBooking` for Gallery, Stage and Mosaic; Mosaic as a wide plain tile),
+    `poster/desk.ts` `CANVAS_MEDIA`; the formatters in `features/bookings/block-text.ts`;
+  - `features/bookings/strip-links.ts` and `video-link.ts`; messages `booking.action`, `booking.block`,
+    `booking.steps` and `booking.status` in de, en and ar.
+- **Choices the plan left open:**
+  - the derived link (`booking-action`) carries the icon `calendar` (`LINK_ICONS` has no `booking`); the block's rows
+    carry `icons.booking`;
+  - an own link anywhere on the page into `/<name>/termin` counts as the hero entry: no derived action then, and the
+    block shows no foot action;
+  - when the opening section already holds `HERO_LINKS` (3) links, the action is only the bar's: a page-level
+    `bookingBar`, read by `bookingBarLink(page)` when `profile.barAction` names it; it is never stored and never among
+    the blocks. Laufbahn draws its own bar and does not show the bar-only action;
+  - without an offer, links, header actions and contact ways into the flow are dropped; a contact band whose only way
+    was the flow goes with it (Laufbahn's `calendar` kind included);
+  - the block's foot action "Alle freien Termine" shows only when the page has no hero entry;
+  - only the first shown booking block draws (the schema refuses a second);
+  - the week's zone line reads "Zeitzone: <generic name>" ("Time zone: …", "المنطقة الزمنية: …"), the name taken at a
+    fixed instant so it does not change with summer time; each range sits in `<bdi dir="ltr">`;
+  - a section that holds the block never reveals on scroll;
+  - under manual publishing the switch and the sheet name the booking button among what applies at once
+    (`alwaysBookings`).
+- **For B6:** the dashboard previews do not apply `withBookingOffer` yet (they draw no block); the one-time notice;
+  revalidation on offer changes (today the ISR window of 60 s); the switch row "Der Buchungsblock erscheint nach dem
+  Veröffentlichen".
+- **Not affected:** the media kit and project pages read `loadPublicPage` but draw no link blocks.
+- **Skill:** `linkyo-qa-release` still says the forced production shape fails "61 of 62"; it is now 64 of 65 (the three
+  new `?page=booking` rows).
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -2563,3 +2608,30 @@ the plan's B3 are built, so B3 is complete. Nothing here touched the hosted proj
 - **SA-8** (the s3 set from `eada1ac`): 48 of 102 byte-equal; of the 54 that differ, 36 are the Arabic link buttons'
   gap (4b8ad37: each 4 px shorter than the run before it) and 18 are byte-equal to that run (ADR 0127). Laufbahn's set:
   120 of 120 under the clock of the day it was written (ADR 0069, update of 21 Dec 2026).
+
+**Plan B4 items 4 and 5, 2026-12-21** (`585e202..9360fc8`, Chromium, local stack for the `@real` part):
+
+- **Gates:** `pnpm lint` 7 of 7 with the token guard clean; `pnpm typecheck` 6 of 6; `pnpm test`: web 4,572 passed and
+  6 skipped (368 files), blocks 628 (31 in `booking.test.ts`), ui 130, tokens 100, config 95. The markup golden is
+  unchanged; `poster/booking.test.tsx` 21 tests over all 17 templates; `public-page.test.ts` 58 (7 new: a page without
+  any booking part byte-equal, the derived action first with the rows, every way into the flow gone when bookings are
+  off, the bar's action through the privacy filter, the hours kept while the offer is null). At most one entry per
+  kind is tested in `booking.test.ts`.
+- **Builds:** flag off and flag on (demo), the production shape, the forced shape, real accounts with the flag and
+  manual publishing. Route budgets exit 0 on each. Against a baseline build of `585e202` (flag off): `/u/[username]`
+  32,086 B gzip before and after (+0 B, raw +0, dynamic +0), `/[locale]/p/[slug]` 33,846 B (+0 B), project pages and
+  media kits +0 B; `/[locale]/app` +536 B and `/app/editor` +615 B. Flag on against flag off: creator pages +0 B, `/app` −17 B. No `zod` and no `@linkyo/blocks` root import
+  reaches the creator pages' client code (their page code is unchanged).
+- **Playwright, flag on:** `booking-block.spec.ts` 74 passed (17 templates × de and ar × 390 and 1440, each in its own
+  `colorScheme`, reduced motion; Gallery, Stage and Mosaic at 390 in de and ar), axe 0 on every case, run twice.
+  Screenshots looked at: Nocturne de 390, Laufbahn ar 390, Atelier de 1440, Werkbogen de 1440.
+- **Playwright, flag off:** `booking-block`, `poster`, `laufbahn`, `templates`, `publishing-app` and
+  `portfolio-page-app` on desktop and mobile: 295 passed, 96 skipped, 0 failed. Production shape 65 passed; forced, 64
+  of 65 rows fail as they should, the three new ones included.
+- **Real accounts, flag on, manual publishing:** `booking-action-real.spec.ts` 6 passed (with and without manual
+  publishing: the action appears and is never stored; it gives way to the creator's own link; it goes when bookings are
+  switched off, with the own link and the rows, while the hours stay); `bookings-http-real` and `bookings-db-real` 16
+  passed and 2 skipped.
+- **Not run:** the booking specs in the mobile project (its `testMatch` leaves them out; the spec sets 390 px itself);
+  widths 320, 360, 768 and 1024 and forced colours for the block (B4's full acceptance, with the visitor flow);
+  Lighthouse (item 6); `db:test` and `db:lint` (no SQL changed); anything against the hosted project.

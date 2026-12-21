@@ -754,6 +754,11 @@ in the creator's look, on v3 kit pieces in the creator tone.
    own line, never truncated); `poster/desk.ts` `CANVAS_MEDIA`; the generic row fallback for Gallery, Stage and Mosaic;
    Laufbahn's row and `laufbahn-contact.tsx`'s `calendar` kind through `withBookingOffer` (after phase L).
 5. `features/bookings/strip-links.ts`, `video-link.ts`; messages `booking.*` in de, en and ar.
+   **Items 4 and 5 built 2026-12-21** (`585e202..9360fc8`, behind the flag; ADR 0110 merge notes and "Verified", "Plan
+   B4 items 4 and 5"): the derived action and the block's acceptance lines above hold for the block (byte-equal page
+   without booking parts, one entry per kind, axe 0 in all 17 templates in their own schemes at 390 and 1440, +0 B on
+   both creator routes, also under manual publishing). Open for the rest of B4: items 1–3 and 6, the dashboard
+   previews and revalidation (B6), the block at 320, 360, 768, 1024 and in forced colours.
 6. Budget entries for `/b/[key]`, `/[locale]/p/[slug]/termin` and `/[locale]/termin` in `check-route-budgets.mjs`;
    `lighthouserc.json` `/de/p/moritz-albrecht/termin` mobile and desktop as errors (0.9 / 1.0).
 7. **RATE-1 (checked 2026-12-21, nothing to build here).** `lib/rate-limit.ts` counts in one server instance's memory,

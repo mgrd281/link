@@ -177,6 +177,21 @@ and motion as layout options).
   plain list, the long-lists fold) in one `<div data-events="">`. `events-island.tsx` receives rows already trimmed;
   keep the rule out of it (the `/p` budget).
 
+## The booking block (ADR 0110 §7)
+
+- A `booking` block is drawn only through its transient `live` view: `withBookingOffer(page, offer, ctx)` from
+  `@linkyo/blocks/booking` sets it on the server (the schema strips `live`, so a stored page cannot forge it), and
+  `blocksShownNow` drops a booking block without one. Never read `@linkyo/blocks` root or Zod in a renderer for it.
+- Poster templates (Laufbahn too) draw `poster/booking.tsx` (`BookingBlock`, server only, `<div data-booking="">`):
+  rows in the EventRow anatomy, the duration chip `aria-hidden`, the price on its own line and never truncated, the
+  week as a `<dl>` with each range in `<bdi dir="ltr">`. Gallery, Stage and Mosaic draw `shared/booking-parts.tsx`
+  (`GenericBooking`). A new direction adds a `case "booking"` with one of the two.
+- A section that holds the block never reveals (`poster-reveal`), and `booking` is in `CANVAS_MEDIA`.
+- The derived action (`booking-action`, icon `calendar`) is added by `withBookingOffer`, not by the template; the
+  page-level `bookingBar` is read with `bookingBarLink(page)` beside the template's own bar link.
+- Sample: `/[locale]/directions/<direction>?page=booking` (404 without `NEXT_PUBLIC_BOOKINGS`), `features/bookings/
+  sample-offer.ts`; `e2e/booking-block.spec.ts` checks all 17 templates in de and ar at 390 and 1440 with axe.
+
 ## Words that depend on the day (ADR 0099)
 
 - Words that depend on the day (a release's countdown: "Erscheint am 5. Feb. · noch 3 Tage", "Ab heute erhältlich")
