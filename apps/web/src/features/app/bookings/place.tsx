@@ -1,10 +1,10 @@
 "use client";
 
 import { Button, IconButton, icons, Menu, Tabs, toast } from "@linkyo/ui";
-import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useState, type ReactNode } from "react";
 
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
 import { dayIn } from "@/lib/time/zoned";
 

@@ -611,7 +611,7 @@ export function createDemoClient({
         const address = email.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address)) throw new BookingsError("invalid", "email");
         // The demo sends nothing: its code is always 123456, as the demo's sign-in code shows on screen.
-        data.notify = { address, verified: false, code: "123456", expiresAt: iso(clock() + 15 * MINUTE) };
+        data.notify = { address, verified: false, code: "123456", expiresAt: iso(clock() + 10 * MINUTE) };
         bump(data);
       });
     },

@@ -621,11 +621,11 @@ function LegalGroup({ state }: { state: BookingsState }) {
     <div className="grid min-w-0 gap-6">
       <ListGroup title={t("legalGroup.title")}>
         <ListRow icon={icons.document} title={t("legalGroup.notice")} value={t(`legalGroup.state.${status}`)} href={SETTINGS_LEGAL_HREF} />
+        {/* Its state as the subtitle, not as a value beside the title: "Auftragsverarbeitung" leaves no room beside it. */}
         <ListRow
           icon={icons.locked}
           title={t("legalGroup.dpa")}
-          value={dpa.accepted ? t("legalGroup.dpaAccepted", { version: dpa.accepted }) : t("legalGroup.dpaOpen")}
-          subtitle={dpa.ok ? undefined : t("legalGroup.dpaNeeded")}
+          subtitle={[dpa.accepted ? t("legalGroup.dpaAccepted", { version: dpa.accepted }) : t("legalGroup.dpaOpen"), ...(dpa.ok ? [] : [t("legalGroup.dpaNeeded")])].join(" · ")}
           subtitleWrap
         />
         {/* While the answer keeps bookings closed, the question stands with the reasons above. */}
