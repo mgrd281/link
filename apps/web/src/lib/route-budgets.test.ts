@@ -5,7 +5,7 @@ import path from "node:path";
 import { tokens } from "@linkyo/tokens";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { BUDGETS, dynamicChunks, FIRST_LOAD_RATCHETS, gzipSize, LAUFBAHN_PAGE, readPageScripts } from "../../scripts/check-route-budgets.mjs";
+import { BOOKING_FLOW, BUDGETS, dynamicChunks, FIRST_LOAD_RATCHETS, gzipSize, LAUFBAHN_PAGE, readIsland, readPageScripts } from "../../scripts/check-route-budgets.mjs";
 
 /**
  * scripts/check-route-budgets.mjs (programme phase G.1): the dynamic chunks a route's first load can fetch later are
@@ -87,5 +87,54 @@ describe("check-route-budgets: the Laufbahn page's scripts", () => {
 
   it("is null for a page that was not prerendered", () => {
     expect(readPageScripts(app, "server/app/de/p/nobody.html")).toBeNull();
+  });
+});
+
+/**
+ * The booking flow's island (ADR 0110 §19, plan B4 item 1): the chunks of the client entry of `/b/[key]`'s page, as its
+ * client reference manifest lists them, at most 12 KB, none carrying zod, the @linkyo/blocks barrel or the tokens; the
+ * layout's entry and the other entries of the manifest are not the island.
+ */
+describe("check-route-budgets: the booking flow's island", () => {
+  const app = mkdtempSync(path.join(tmpdir(), "linkyo-island-budget-"));
+  const chunks = path.join(app, ".next", "static", "chunks");
+  mkdirSync(chunks, { recursive: true });
+  mkdirSync(path.join(app, ".next", "server", "app", "b", "[key]"), { recursive: true });
+  const write = (name: string, text: string) => writeFileSync(path.join(chunks, name), text, "utf8");
+  write("island.js", "export const island = 1;");
+  write("shared.js", "export const shared = 2;");
+  write("layout.js", "export const layout = 3;");
+  write("schemas.js", 'const a = "$ZodType";');
+  const manifest = (entries: Record<string, string[]>) =>
+    writeFileSync(
+      path.join(app, ".next", "server", "app", "b", "[key]", "page_client-reference-manifest.js"),
+      `globalThis.__RSC_MANIFEST = globalThis.__RSC_MANIFEST || {}; globalThis.__RSC_MANIFEST[${JSON.stringify(BOOKING_FLOW.appPath)}] = ${JSON.stringify({ entryJSFiles: entries })};`,
+      "utf8",
+    );
+  afterAll(() => rmSync(app, { recursive: true, force: true }));
+
+  it("budgets /b/[key] at 35 KB of page code and 12 KB of island", () => {
+    expect(BOOKING_FLOW).toEqual({ route: "/b/[key]", appPath: "/b/[key]/page", entry: "/src/app/b/[key]/page" });
+    expect(BUDGETS.bookingPageCode).toBe(35_000);
+    expect(BUDGETS.bookingIsland).toBe(12_000);
+  });
+
+  it("counts the page entry's chunks once each, not the layout's", () => {
+    manifest({
+      "[project]/apps/web/src/app/b/[key]/layout": ["static/chunks/layout.js"],
+      "[project]/apps/web/src/app/b/[key]/page": ["static/chunks/shared.js", "static/chunks/island.js", "static/chunks/shared.js", "static/css/flow.css"],
+    });
+    const read = readIsland(app);
+    expect(read?.scripts.map((script) => script.file)).toEqual(["static/chunks/shared.js", "static/chunks/island.js"]);
+    const size = (name: string) => gzipSize(readFileSync(path.join(chunks, name)));
+    expect(read?.gzip).toBe(size("shared.js") + size("island.js"));
+    expect(read?.scripts.every((script) => script.carries.length === 0)).toBe(true);
+  });
+
+  it("names a chunk that carries zod, and is null without the page's entry", () => {
+    manifest({ "[project]/apps/web/src/app/b/[key]/page": ["static/chunks/schemas.js"] });
+    expect(readIsland(app)?.scripts.map((script) => [script.file, script.carries])).toEqual([["static/chunks/schemas.js", ["zod"]]]);
+    manifest({ "[project]/apps/web/src/app/b/[key]/layout": ["static/chunks/layout.js"] });
+    expect(readIsland(app)).toBeNull();
   });
 });

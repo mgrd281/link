@@ -1,7 +1,7 @@
 /** Types of the parts of check-route-budgets.mjs that TypeScript code reads (the e2e checks). */
 
 /** The budgets, in bytes (gzip for code and HTML, the file itself for pictures). */
-export declare const BUDGETS: Readonly<{ creatorPageCode: number; appFirstLoad: number; homeHtml: number; ogImage: number; laufbahnPageScripts: number }>;
+export declare const BUDGETS: Readonly<{ creatorPageCode: number; appFirstLoad: number; homeHtml: number; ogImage: number; laufbahnPageScripts: number; bookingPageCode: number; bookingIsland: number }>;
 
 /** gzip size of a buffer at zlib's default level (what `next start` sends). */
 export declare function gzipSize(buffer: Uint8Array): number;
@@ -23,3 +23,9 @@ export declare const LAUFBAHN_FORBIDDEN: readonly Readonly<{ name: string; test:
 
 /** The scripts a prerendered page names, with their gzip sizes and what each carries; null when the page is not prerendered. */
 export declare function readPageScripts(appDir: string, html: string): { scripts: { file: string; gzip: number; carries: string[] }[]; gzip: number } | null;
+
+/** The booking flow's route, its page's app path and the island's entry (the end of the page's client entry module). */
+export declare const BOOKING_FLOW: Readonly<{ route: string; appPath: string; entry: string }>;
+
+/** The booking flow's island: its chunks with their gzip sizes and what each carries; null when the build has none. */
+export declare function readIsland(appDir: string): { scripts: { file: string; gzip: number; carries: string[] }[]; gzip: number } | null;
