@@ -1,13 +1,16 @@
 /** Types of the parts of check-route-budgets.mjs that TypeScript code reads (the e2e checks). */
 
 /** The budgets, in bytes (gzip for code and HTML, the file itself for pictures). */
-export declare const BUDGETS: Readonly<{ creatorPageCode: number; appFirstLoad: number; homeHtml: number; ogImage: number; laufbahnPageScripts: number; bookingPageCode: number; bookingIsland: number }>;
+export declare const BUDGETS: Readonly<{ creatorPageCode: number; appFirstLoad: number; homeHtml: number; ogImage: number; laufbahnPageScripts: number; bookingPageCode: number; bookingIsland: number; bookingsFirstLoad: number }>;
 
 /** gzip size of a buffer at zlib's default level (what `next start` sends). */
 export declare function gzipSize(buffer: Uint8Array): number;
 
 /** The framework's files as the browser asks for them (`/_next/static/chunks/…`). */
 export declare function frameworkFiles(appDir: string): Set<string>;
+
+/** Buchungen's four panes in the dashboard (plan B6), each budgeted at `BUDGETS.bookingsFirstLoad`. */
+export declare const BOOKINGS_ROUTES: readonly string[];
 
 /** First-load ratchets in bytes (gzip), by route (programme phase G.1). */
 export declare const FIRST_LOAD_RATCHETS: Readonly<Record<string, number>>;

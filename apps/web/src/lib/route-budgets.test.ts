@@ -5,7 +5,7 @@ import path from "node:path";
 import { tokens } from "@linkyo/tokens";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { BOOKING_FLOW, BOOKING_PAGES, BUDGETS, dynamicChunks, FIRST_LOAD_RATCHETS, gzipSize, LAUFBAHN_PAGE, readIsland, readPageScripts } from "../../scripts/check-route-budgets.mjs";
+import { BOOKING_FLOW, BOOKING_PAGES, BOOKINGS_ROUTES, BUDGETS, dynamicChunks, FIRST_LOAD_RATCHETS, gzipSize, LAUFBAHN_PAGE, readIsland, readPageScripts } from "../../scripts/check-route-budgets.mjs";
 
 /**
  * scripts/check-route-budgets.mjs (programme phase G.1): the dynamic chunks a route's first load can fetch later are
@@ -32,6 +32,11 @@ describe("check-route-budgets: dynamic chunks", () => {
 
   it("does not count a chunk of the first load as dynamic", () => {
     expect(dynamicChunks(dist, [entry, shared], text)).toEqual([lazy, deeper]);
+  });
+
+  it("budgets Buchungen's four panes at 420 KB of first load each (plan B6)", () => {
+    expect(BUDGETS.bookingsFirstLoad).toBe(420_000);
+    expect(BOOKINGS_ROUTES).toEqual(["/[locale]/app/bookings", "/[locale]/app/bookings/services", "/[locale]/app/bookings/hours", "/[locale]/app/bookings/options"]);
   });
 
   it("ratchets the heavy dashboard screens and sign-up", () => {

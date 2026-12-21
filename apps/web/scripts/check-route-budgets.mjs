@@ -49,6 +49,9 @@
  *   zod, the `@linkyo/blocks` barrel or the design tokens. The route is in every build (the flag decides per request).
  *   The same two budgets for the examples' flows (`/[locale]/p/[slug]/termin`, item 3) and the manage page with its
  *   code form (`/[locale]/termin`, item 2), plan B4 item 6.
+ * - Buchungen in the dashboard (`/<locale>/app/bookings` and its panes Leistungen, Zeiten and Optionen, ADR 0110 §14,
+ *   plan B6): first load (framework and page code) at most 420 KB each. The routes are in every build (the flag decides
+ *   per request), so they are measured with bookings on and off.
  *
  * And one check of the server's files: every route that lays out or writes a Lebenslauf or an
  * Anschreiben (the six PDF routes and the two creator page routes that show the miniature) lists the
@@ -74,6 +77,7 @@ export const BUDGETS = Object.freeze({
   laufbahnPageScripts: 200 * KB,
   bookingPageCode: 35 * KB,
   bookingIsland: 12 * KB,
+  bookingsFirstLoad: 420 * KB,
 });
 
 /** Creator pages: public pages and their projects, and the example pages and their projects. */
@@ -86,6 +90,8 @@ export const CREATOR_ROUTES = Object.freeze([
   "/[locale]/p/[slug]/media-kit",
 ]);
 export const APP_ROUTE = "/[locale]/app";
+/** Buchungen's four panes in the dashboard (plan B6), each budgeted at `BUDGETS.bookingsFirstLoad`. */
+export const BOOKINGS_ROUTES = Object.freeze(["/[locale]/app/bookings", "/[locale]/app/bookings/services", "/[locale]/app/bookings/hours", "/[locale]/app/bookings/options"]);
 /**
  * First-load ratchets (programme phase G.1): each route's first load (framework and page code, gzip) as measured on
  * 2026-12-19 on the demo build at `db37c9a`, plus 2 %, rounded up to 100 B. Lower a number when a change makes the
@@ -415,6 +421,15 @@ export function checkBudgets(appDir, { demo }) {
       ? { name: `first load ${APP_ROUTE}`, value: app.total.gzip, budget: BUDGETS.appFirstLoad, ok: app.total.gzip <= BUDGETS.appFirstLoad }
       : { name: `first load ${APP_ROUTE}`, value: Number.NaN, budget: BUDGETS.appFirstLoad, ok: false, detail: "route missing from the build" },
   );
+  for (const route of BOOKINGS_ROUTES) {
+    const stats = routes[route];
+    const budget = BUDGETS.bookingsFirstLoad;
+    results.push(
+      stats
+        ? { name: `first load ${route}`, value: stats.total.gzip, budget, ok: stats.total.gzip <= budget }
+        : { name: `first load ${route}`, value: Number.NaN, budget, ok: false, detail: "route missing from the build" },
+    );
+  }
   for (const [route, budget] of Object.entries(FIRST_LOAD_RATCHETS)) {
     const stats = routes[route];
     results.push(
