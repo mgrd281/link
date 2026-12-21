@@ -20,6 +20,13 @@ import { expect, test, type Page } from "@playwright/test";
  * IntersectionObserver may fire during a full-page capture, as the s2 and s3 sets found): the top is a full-page
  * capture with the page's observers held once it is at rest at the top (the app bar away); after the name it is the
  * window's capture once the bar has come in and the observers are held again.
+ *
+ * The set holds one date: the letter's miniature (the pages that offer a cover letter: Jonas Brandt de and en, Sevag and
+ * the German and English application samples) greeks the letter's date line, which is today in Berlin
+ * (features/documents/layout/letter.ts, `labels.longDate(now)`). On another calendar day those 35 top captures differ by
+ * a bar a pixel or two longer or shorter. Compare on the day the set was written (its README), or build and serve under
+ * that day's clock: `FAKETIME_DONT_FAKE_MONOTONIC=1 faketime -f "@<day> 12:00:00"` before `next build` (the /p pages
+ * are prerendered) and before `next start` on your port, then this spec with PW_REUSE_SERVER=1 against that server.
  */
 const DIR = process.env.V8_BASELINE_DIR ? path.resolve(process.env.V8_BASELINE_DIR) : null;
 const WRITE = process.env.V8_BASELINE === "write";
