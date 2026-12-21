@@ -35,7 +35,8 @@ import en from "../src/messages/en.json" with { type: "json" };
  * to the word keeps its address, ADR 0110 §1), so with the database out of reach they answer the creator pages' 500 in
  * both shapes and could not fail here; e2e/bookings-http-real.spec.ts ("bookings off") proves them against the local
  * stack. The phases that add booking screens (B4, B6, B8) add their 404s, refusals and words here, and the forced run
- * then proves each of them fails. D2.2's booking pickers (calendar, times, stepper, add to calendar) render on /design
+ * then proves each of them fails: B4's manage page (`/<locale>/termin`) and the examples' flows with their times, and
+ * the example pages' booking links, which lead into the flows only with the flag. D2.2's booking pickers (calendar, times, stepper, add to calendar) render on /design
  * only with the flag: the last test below checks that /design shows none of them. `siteState().bookings` is false
  * here without a call to the database (features/bookings/server/migration.ts asks only with the flag on).
  *
@@ -57,7 +58,11 @@ const MUST_404: readonly { path: string; why: string }[] = [
     { path: `/${locale}/widerruf`, why: "the withdrawal form needs payments" },
     { path: `/${locale}/widerrufsbelehrung`, why: "the withdrawal notice needs payments" },
     { path: `/${locale}/directions/poster?page=booking`, why: "the booking block's sample needs bookings (ADR 0110 §7)" },
+    { path: `/${locale}/termin`, why: "the visitor's manage page and its code form need bookings (plan B4 item 2)" },
+    { path: `/${locale}/p/moritz-albrecht/termin`, why: "the examples' flows need bookings (plan B4 item 3)" },
   ]),
+  ...["coach-yara", "mira-sol", "sarah-neumann"].map((slug) => ({ path: `/de/p/${slug}/termin`, why: "the examples' flows need bookings (plan B4 item 3)" })),
+  { path: "/de/p/moritz-albrecht/termin/slots?option=00000000-0000-4000-8000-000000000000&from=2027-01-04&days=7", why: "an example flow's times need bookings" },
   { path: "/de/app/orders/00000000-0000-4000-8000-000000000000", why: "orders need payments (features/errors/gated-routes.ts)" },
   { path: "/de/app/proposals/00000000-0000-4000-8000-000000000000", why: "proposals need payments" },
   { path: "/de/admin/orders", why: "the team's order queue needs payments" },
@@ -176,6 +181,24 @@ for (const row of MUST_NOT_SHOW) {
     }
     const hrefs = await page.locator("a[href]").evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
     for (const link of row.links) expect(hrefs.filter((href) => link.test(href)), String(link)).toEqual([]);
+  });
+}
+
+/** The examples with a booking link (plan B4 item 3): it leads to example.com, never into an example flow, without the flag. */
+const EXAMPLE_FLOW_PAGES = [
+  ["moritz-albrecht", "de"],
+  ["coach-yara", "en"],
+  ["mira-sol", "en"],
+  ["sarah-neumann", "de"],
+] as const;
+
+for (const [slug, locale] of EXAMPLE_FLOW_PAGES) {
+  test(`no way into an example flow from /${locale}/p/${slug}`, async ({ page }) => {
+    const response = await page.goto(`/${locale}/p/${slug}`);
+    expect(response?.status()).toBe(200);
+    const hrefs = await page.locator("a[href]").evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
+    expect(hrefs.filter((href) => href.endsWith("/termin")), "a link into a booking flow").toEqual([]);
+    await expect(page.locator('[data-block="booking-action"], [data-block="booking"], [data-booking]')).toHaveCount(0);
   });
 }
 
