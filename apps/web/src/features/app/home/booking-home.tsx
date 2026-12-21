@@ -2,6 +2,7 @@
 
 import type { Block, CreatorKind } from "@linkyo/blocks";
 import { Badge, Icon, icons } from "@linkyo/ui";
+import { ChevronRight } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useSyncExternalStore, type ComponentType } from "react";
@@ -13,7 +14,6 @@ import { addDays, dayIn } from "@/lib/time/zoned";
 import { BOOKINGS_HREF } from "../bookings/panes";
 import { useBookingsLive } from "../bookings/live";
 import type { BookingsState, NextBooking, OwnerLocale } from "../bookings/types";
-import { ListRow } from "../list";
 import type { HomeTask } from "./next-step";
 
 /*
@@ -112,29 +112,39 @@ function NextBookings({ state, lang }: { state: BookingsState; lang: OwnerLocale
     if (day === addDays(today, 1)) return t("tomorrow", { time });
     return new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: zone }).format(start);
   };
+  const who = (row: NextBooking) => [row.visitorName ?? "", row.status === "requested" ? t("request") : ""].filter(Boolean).join(" · ");
+  // Compact on purpose (plan B6 item 4): a one-line row per booking, so NextStep's button stays in the first screen
+  // of a phone (above y = 400 at 390×844). The rows keep the 44 px hit area; the link keeps 32 px (WCAG 2.5.8).
   return (
-    <section aria-labelledby={titleId} className="grid grid-cols-1 gap-1 rounded-lg bg-group px-4 pt-3 pb-1 lg:border lg:border-line" data-home-bookings>
-      <div className="flex items-center justify-between gap-3">
-        <h2 id={titleId} className="flex items-center gap-2 text-caption font-semibold text-fg-secondary">
+    <section aria-labelledby={titleId} className="grid grid-cols-1 overflow-hidden rounded-lg bg-group lg:border lg:border-line" data-home-bookings>
+      <div className="flex items-center justify-between gap-3 px-4 pt-2">
+        <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-caption font-semibold text-fg-secondary">
           {t("title")}
           {state.counts.requested > 0 ? <Badge tone="neutral">{t("requests", { count: state.counts.requested })}</Badge> : null}
         </h2>
-        <Link href={BOOKINGS_HREF} className="inline-flex min-h-touch-target shrink-0 items-center gap-1 text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring">
+        <Link href={BOOKINGS_HREF} className="inline-flex min-h-control-sm shrink-0 items-center gap-1 rounded-xs text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring">
           <Icon icon={icons.booking} size="sm" />
           {t("all")}
         </Link>
       </div>
       {state.next.length > 0 ? (
         // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
-        <ul role="list" className="-mx-4">
+        <ul role="list">
           {state.next.map((row) => (
-            <ListRow
-              key={row.id}
-              icon={row.status === "requested" ? icons.help : icons.booking}
-              title={`${when(row)} · ${row.serviceTitle}`}
-              subtitle={[row.visitorName ?? "", row.status === "requested" ? t("request") : ""].filter(Boolean).join(" · ") || undefined}
-              href={`${BOOKINGS_HREF}?booking=${encodeURIComponent(row.id)}`}
-            />
+            <li key={row.id} className="border-t border-line first:border-t-0">
+              <Link
+                href={`${BOOKINGS_HREF}?booking=${encodeURIComponent(row.id)}`}
+                className="flex min-h-touch-target items-center gap-3 px-4 py-2 text-start text-body transition-colors duration-micro hover:bg-hover active:bg-pressed focus-visible:focus-field"
+              >
+                <Icon icon={row.status === "requested" ? icons.help : icons.booking} size="sm" className="text-fg-secondary" />
+                <span className="shrink-0 font-semibold tabular-nums">{when(row)}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {row.serviceTitle}
+                  {who(row) ? <span className="text-small text-fg-secondary"> · {who(row)}</span> : null}
+                </span>
+                <Icon icon={ChevronRight} size="sm" className="text-fg-tertiary" />
+              </Link>
+            </li>
           ))}
         </ul>
       ) : null}

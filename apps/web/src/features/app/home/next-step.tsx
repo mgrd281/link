@@ -59,18 +59,19 @@ export function NextStep({ tasks }: { tasks: readonly HomeTask[] }) {
   const progress = t("checklist.progress", { done: finished.length, total: tasks.length });
 
   return (
-    <section aria-labelledby={NAV_ANCHORS.homeNext} className="grid grid-cols-1 gap-4 rounded-lg bg-group p-4 lg:border lg:border-line lg:p-6">
-      <div className="flex items-baseline justify-between gap-3">
+    <section aria-labelledby={NAV_ANCHORS.homeNext} className="grid grid-cols-1 gap-3 rounded-lg bg-group p-4 lg:gap-4 lg:border lg:border-line lg:p-6">
+      {/* The eyebrow, the bar and the count on one line, so the button stays in a phone's first screen. */}
+      <div className="flex items-center gap-3">
         {/* A jump target of the section panel: focusable by script, no ring of its own. */}
-        <p id={NAV_ANCHORS.homeNext} tabIndex={-1} className="text-caption font-semibold text-fg-secondary outline-none">
+        <p id={NAV_ANCHORS.homeNext} tabIndex={-1} className="shrink-0 text-caption font-semibold text-fg-secondary outline-none">
           {t("next.eyebrow")}
         </p>
-        {/* The bar below says the same to screen readers. */}
-        <p aria-hidden className="text-caption tabular-nums text-fg-secondary">
+        <ProgressBar value={finished.length} max={tasks.length} label={t("checklist.title")} valueText={progress} className="min-w-0 flex-1" />
+        {/* The bar says the same to screen readers. */}
+        <p aria-hidden className="shrink-0 text-caption tabular-nums text-fg-secondary">
           {progress}
         </p>
       </div>
-      <ProgressBar value={finished.length} max={tasks.length} label={t("checklist.title")} valueText={progress} />
 
       <div className="flex items-start gap-4">
         <span className="grid size-control-lg shrink-0 place-items-center rounded-md bg-tinted text-tinted-fg">
