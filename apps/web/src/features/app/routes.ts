@@ -1,5 +1,5 @@
 import { articleListed, HELP_ARTICLES, helpHref, type HelpSlug, type HelpSwitches } from "@/features/help/articles";
-import { manualPublishingEnabled } from "@/lib/flags";
+import { bookingsEnabled, manualPublishingEnabled } from "@/lib/flags";
 
 /*
  * The dashboard's places, in one table: the name each screen shows in the bars, the tab it belongs
@@ -30,10 +30,36 @@ export const INVITE_HREF = "/app/invite";
 /** The media kit's editor (ADR 0095): a place of its own in the rail, a pushed screen on phones. */
 export const MEDIA_KIT_HREF = "/app/media-kit";
 
-/** A place in the wide-screen rail: the four tabs, the media kit, Invite and Settings. */
-export type SectionKey = TabKey | "mediaKit" | "invite" | "settings";
+/**
+ * "Buchungen" (ADR 0110 §14): every appointment in one place, a pushed screen on phones and its own rail place on wide
+ * screens, only in a build with bookings on (`bookingsEnabled`, off until live). Its four panes are tabs of one place:
+ * Übersicht is the place's own address, Leistungen, Zeiten and Optionen sit under it.
+ */
+export const BOOKINGS_HREF = "/app/bookings";
 
-export const SECTION_HREF: Record<SectionKey, string> = { ...TAB_HREF, mediaKit: MEDIA_KIT_HREF, invite: INVITE_HREF, settings: SETTINGS_HREF };
+/** The four panes of Buchungen, in order (ADR 0110 §14), named so no breadcrumb reads "Buchungen › Buchungen". */
+export const BOOKINGS_PANES = ["overview", "services", "hours", "options"] as const;
+export type BookingsPane = (typeof BOOKINGS_PANES)[number];
+
+/** A pane's address: Übersicht is the place itself. */
+export const bookingsPaneHref = (pane: BookingsPane): string => (pane === "overview" ? BOOKINGS_HREF : `${BOOKINGS_HREF}/${pane}`);
+
+/** The pane an address shows: one of the four, else none (an address outside Buchungen). */
+export function bookingsPaneOf(pathname: string): BookingsPane | null {
+  const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  return BOOKINGS_PANES.find((pane) => bookingsPaneHref(pane) === path) ?? null;
+}
+
+/** A place in the wide-screen rail: the four tabs, Buchungen (with bookings on), the media kit, Invite and Settings. */
+export type SectionKey = TabKey | "bookings" | "mediaKit" | "invite" | "settings";
+
+export const SECTION_HREF: Record<SectionKey, string> = {
+  ...TAB_HREF,
+  bookings: BOOKINGS_HREF,
+  mediaKit: MEDIA_KIT_HREF,
+  invite: INVITE_HREF,
+  settings: SETTINGS_HREF,
+};
 
 /** A message key under `app`. */
 export type RouteTitle =
@@ -43,6 +69,7 @@ export type RouteTitle =
   | "nav.analytics"
   | "nav.work"
   | "nav.mediaKit"
+  | "nav.bookings"
   | "nav.settings"
   | "settings.panes.account"
   | "settings.panes.address"
@@ -84,6 +111,17 @@ const ROUTES: Record<string, RouteInfo> = {
   "/app/media-kit": { title: "nav.mediaKit", tab: null, parent: "origin", section: "mediaKit" },
 };
 
+/**
+ * Buchungen's four panes (ADR 0110 §14): one pushed screen over the tab it was opened from, as the media kit is; the
+ * panes are its tabs, so each says "Buchungen" in the bar and back leads to that tab from every pane. Known only in a
+ * build with bookings on: without it the addresses are no place of the dashboard (their pages answer 404).
+ */
+const BOOKINGS_ROUTES: Readonly<Record<string, RouteInfo>> = Object.fromEntries(
+  BOOKINGS_PANES.map((pane) => [bookingsPaneHref(pane), { title: "nav.bookings", tab: null, parent: "origin", section: "bookings" } satisfies RouteInfo]),
+);
+
+const ROUTES_WITH_BOOKINGS: Readonly<Record<string, RouteInfo>> = { ...ROUTES, ...BOOKINGS_ROUTES };
+
 /** Session storage: the last dashboard path ("Fertig" on the own page returns there). */
 export const LAST_APP_PATH_KEY = "linkyo.lastAppPath";
 
@@ -97,10 +135,13 @@ export const isReturnPath = (path: string | null): path is string =>
 /** Settings and everything under it. */
 export const isSettingsPath = (pathname: string): boolean => pathname === SETTINGS_HREF || pathname.startsWith(`${SETTINGS_HREF}/`);
 
-/** What the shell shows for a path (without the locale prefix). Unknown paths count as Start. */
-export function routeInfo(pathname: string): RouteInfo {
+/**
+ * What the shell shows for a path (without the locale prefix). Unknown paths count as Start; so do Buchungen's panes in
+ * a build without bookings (`bookings`, the build flag by default).
+ */
+export function routeInfo(pathname: string, bookings: boolean = bookingsEnabled): RouteInfo {
   const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-  const known = ROUTES[path];
+  const known = (bookings ? ROUTES_WITH_BOOKINGS : ROUTES)[path];
   if (known) return known;
   if (isSettingsPath(path)) return { title: "nav.settings", tab: null, parent: SETTINGS_HREF, section: "settings" };
   return { title: "nav.home", tab: "home", parent: null, section: "home" };
@@ -125,7 +166,7 @@ export function markedTab(pathname: string, pendingTab?: TabKey | null): TabKey 
  */
 export function hasSectionPanel(section: SectionKey, counted: boolean): boolean {
   if (section === "analytics") return counted;
-  return section === "mediaKit" || section === "invite" || section === "settings";
+  return section === "bookings" || section === "mediaKit" || section === "invite" || section === "settings";
 }
 
 /**
@@ -136,7 +177,7 @@ export function hasSectionPanel(section: SectionKey, counted: boolean): boolean 
  * and stand in two columns (`ColumnGroups`) once there is the room: the form, and beside it what
  * belongs to it (its help article, the previews), so no field gets wider than a form should be.
  */
-const GROWN_PATHS: ReadonlySet<string> = new Set([
+const grownPaths = (bookings: boolean): ReadonlySet<string> => new Set([
   "/app/editor",
   "/app/work",
   "/app/design",
@@ -147,9 +188,14 @@ const GROWN_PATHS: ReadonlySet<string> = new Set([
   "/app/settings/legal",
   "/app/settings/visibility",
   "/app/media-kit",
+  // Buchungen (ADR 0110 §14): the agenda, the week and the lists take the width; only with bookings on.
+  ...(bookings ? BOOKINGS_PANES.map(bookingsPaneHref) : []),
 ]);
+const GROWN_PATHS = grownPaths(false);
+const GROWN_PATHS_WITH_BOOKINGS = grownPaths(true);
 
-export const isGrownPath = (pathname: string): boolean => GROWN_PATHS.has(pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname);
+export const isGrownPath = (pathname: string, bookings: boolean = bookingsEnabled): boolean =>
+  (bookings ? GROWN_PATHS_WITH_BOOKINGS : GROWN_PATHS).has(pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname);
 
 /** The Design screen's tabs, in order. The selected one lives in the URL (`?tab=`). */
 export const DESIGN_TABS = ["color", "fonts", "buttons"] as const;
@@ -205,6 +251,7 @@ const HELP_FOR: Readonly<Record<string, HelpSlug>> = {
   "/app/settings/address": "seitenadresse",
   "/app/settings/legal": "impressum",
   "/app/settings/account": "konto-loeschen",
+  // Buchungen has no article yet: its help group comes with plan B8 (ADR 0110 §14), so its "?" opens the help page.
 };
 
 /**

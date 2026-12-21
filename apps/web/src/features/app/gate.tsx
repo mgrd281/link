@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { useAccount } from "@/features/account/store";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { bookingsEnabled } from "@/lib/flags";
 
 import { intentReturnPath } from "./install/intents";
 import { sectionPanelShown } from "./nav";
@@ -27,12 +28,13 @@ export function BrandSplash() {
   );
 }
 
-/** The rail's places, as in the shell (nav.tsx). */
+/** The rail's places, as in the shell (nav.tsx `PLACES`): Buchungen only in a build with bookings on. */
 const SPLASH_NAV = [
   { key: "home", icon: House },
   { key: "page", icon: icons.page },
   { key: "design", icon: Palette },
   { key: "analytics", icon: ChartNoAxesColumn },
+  ...(bookingsEnabled ? [{ key: "bookings", icon: icons.booking }] : []),
   { key: "mediaKit", icon: FileUser },
   { key: "invite", icon: Gift },
 ] as const;

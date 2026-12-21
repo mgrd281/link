@@ -8,6 +8,10 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import {
+  BOOKINGS_HREF,
+  BOOKINGS_PANES,
+  bookingsPaneHref,
+  bookingsPaneOf,
   DESIGN_TABS,
   designTabFrom,
   hasSectionPanel,
@@ -106,6 +110,37 @@ describe("dashboard routes", () => {
     }
   });
 
+  it("pushes Buchungen over the tab it was opened from, its four panes one place (ADR 0110 §14)", () => {
+    expect(BOOKINGS_HREF).toBe("/app/bookings");
+    expect(BOOKINGS_PANES).toEqual(["overview", "services", "hours", "options"]);
+    expect(BOOKINGS_PANES.map(bookingsPaneHref)).toEqual(["/app/bookings", "/app/bookings/services", "/app/bookings/hours", "/app/bookings/options"]);
+    for (const pane of BOOKINGS_PANES) {
+      const path = bookingsPaneHref(pane);
+      // Every pane says "Buchungen" in the bar and goes back to the tab it was opened from.
+      expect(routeInfo(path, true), path).toEqual({ title: "nav.bookings", tab: null, parent: "origin", section: "bookings" });
+      expect(routeInfo(`${path}/`, true), `${path}/`).toEqual(routeInfo(path, true));
+      expect(bookingsPaneOf(path)).toBe(pane);
+      expect(bookingsPaneOf(`${path}/`)).toBe(pane);
+      // Off until live: without the flag the addresses are no place of the dashboard.
+      expect(routeInfo(path, false), path).toEqual(routeInfo("/app"));
+      // The agenda, the week and the lists take the width, only with bookings on.
+      expect(isGrownPath(path, true), path).toBe(true);
+      expect(isGrownPath(path, false), path).toBe(false);
+      // No help article until plan B8: the "?" opens the help page.
+      expect(helpFor(path), path).toBeUndefined();
+    }
+    for (const path of ["/app", "/app/bookings/nowhere", "/app/bookingsx", "/app/settings"]) expect(bookingsPaneOf(path), path).toBeNull();
+    expect(routeInfo("/app/bookings/nowhere", true)).toEqual(routeInfo("/app"));
+    // ADR 0110 §1's word for the place, the same in the bar and in the tab title.
+    expect([de.app.nav.bookings, en.app.nav.bookings, ar.app.nav.bookings]).toEqual(["Buchungen", "Bookings", "الحجوزات"]);
+    for (const locale of [de, en, ar]) expect(locale.app.meta.bookings).toBe(locale.app.nav.bookings);
+    expect([de.app.bookings.panes, en.app.bookings.panes, ar.app.bookings.panes].map(({ overview, services, hours, options }) => [overview, services, hours, options].join(" · "))).toEqual([
+      "Übersicht · Leistungen · Zeiten · Optionen",
+      "Overview · Services · Hours · Options",
+      "نظرة عامة · الخدمات · الأوقات · الخيارات",
+    ]);
+  });
+
   it("counts every Settings path, known or not, as the settings section", () => {
     for (const path of ["/app/settings", "/app/settings/", "/app/settings/account", "/app/settings/address", "/app/settings/legal", "/app/settings/unknown"]) {
       expect(isSettingsPath(path.replace(/\/$/, ""))).toBe(true);
@@ -121,10 +156,11 @@ describe("dashboard routes", () => {
   });
 
   it("links every section to its place", () => {
-    expect(SECTION_HREF).toEqual({ ...TAB_HREF, mediaKit: "/app/media-kit", invite: "/app/invite", settings: "/app/settings" });
+    expect(SECTION_HREF).toEqual({ ...TAB_HREF, bookings: "/app/bookings", mediaKit: "/app/media-kit", invite: "/app/invite", settings: "/app/settings" });
     for (const tab of TABS) {
       expect(routeInfo(SECTION_HREF[tab])).toMatchObject({ tab, section: tab, parent: null });
     }
+    expect(routeInfo(SECTION_HREF.bookings, true).section).toBe("bookings");
     expect(routeInfo(SECTION_HREF.mediaKit).section).toBe("mediaKit");
     expect(routeInfo(SECTION_HREF.invite).section).toBe("invite");
     expect(routeInfo(SECTION_HREF.settings).section).toBe("settings");
@@ -163,6 +199,8 @@ describe("the section panel", () => {
       expect(hasSectionPanel("page", counted)).toBe(false);
       expect(hasSectionPanel("design", counted)).toBe(false);
       expect(hasSectionPanel("invite", counted)).toBe(true);
+      // Buchungen's panel lists its four panes.
+      expect(hasSectionPanel("bookings", counted)).toBe(true);
       // The media kit's editor has more parts than any other place (status, reach, contact and P7's groups).
       expect(hasSectionPanel("mediaKit", counted)).toBe(true);
       expect(hasSectionPanel("settings", counted)).toBe(true);

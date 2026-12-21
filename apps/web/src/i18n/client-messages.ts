@@ -1,6 +1,7 @@
 import type { AbstractIntlMessages } from "next-intl";
 
 import { TRY_AI_ANY } from "@/features/marketing/try-ai";
+import { bookingsEnabled } from "@/lib/flags";
 
 /**
  * What a creator page's islands read: the picture viewer, the rail buttons, the code sample's copy
@@ -44,6 +45,13 @@ const CREATOR_ISLANDS = [
  * recording exists (`TRY_AI_ANY`, none in phase 1); without it these words stay out of the page.
  */
 const TRY_AI = TRY_AI_ANY ? (["ai.run", "app.ai.platform", "app.ai.review.topics"] as const) : (["!marketing.try.ai"] as const);
+
+/**
+ * Buchungen's words (`app.bookings`, ADR 0110 §14): the dashboard's booking place reads them, so they travel with
+ * the dashboard's words only in a build with bookings on (off until live: nothing of bookings in a page without the
+ * flag, not even in its data). The team console, the design system and the prototypes never read them.
+ */
+const BOOKINGS_DASHBOARD = bookingsEnabled ? ([] as const) : (["!app.bookings"] as const);
 
 /**
  * Island words that no example page renders, left out of the website's words (`SITE`) only: creator
@@ -141,10 +149,10 @@ export const CLIENT_NAMESPACES = {
   legal: [...SITE, "legal", "orders.package"],
   checkout: [...SITE, "checkout", "orders.package", "service"],
   // `pwa`: the manifest's and the offline page's words, written on the server only (features/pwa).
-  app: ["*", "!admin", "!email", "!design", "!pwa"],
-  admin: ["*", "!email", "!pwa"],
-  design: ["*", "!admin", "!email", "!pwa"],
-  directions: ["*", "!admin", "!email", "!pwa"],
+  app: ["*", "!admin", "!email", "!design", "!pwa", ...BOOKINGS_DASHBOARD],
+  admin: ["*", "!email", "!pwa", "!app.bookings"],
+  design: ["*", "!admin", "!email", "!pwa", "!app.bookings"],
+  directions: ["*", "!admin", "!email", "!pwa", "!app.bookings"],
   // Of a portfolio's words only those its islands read travel (CREATOR_ISLANDS). The rest is server-rendered.
   creator: [...CREATOR_ISLANDS, "common"],
 } as const satisfies Record<string, readonly string[]>;

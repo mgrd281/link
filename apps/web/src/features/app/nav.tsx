@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 
 import { accountStore } from "@/features/account/store";
+import { bookingsEnabled } from "@/lib/flags";
 import { useReferrals } from "@/features/referrals/use-referrals";
 import { Link } from "@/i18n/navigation";
 import { isRtl } from "@/i18n/routing";
@@ -15,7 +16,20 @@ import { haptic } from "@/lib/haptics";
 import { jumpTo, rowAnchor } from "./jump";
 import { shortcutText, useApplePlatform } from "./keys";
 import { useNavPanel } from "./nav-state";
-import { hasSectionPanel, helpFor, helpLink, isReturnPath, NAV_ANCHORS, routeInfo, SECTION_HREF, SETTINGS_HREF, SETTINGS_PANES, type SectionKey } from "./routes";
+import {
+  BOOKINGS_PANES,
+  bookingsPaneHref,
+  hasSectionPanel,
+  helpFor,
+  helpLink,
+  isReturnPath,
+  NAV_ANCHORS,
+  routeInfo,
+  SECTION_HREF,
+  SETTINGS_HREF,
+  SETTINGS_PANES,
+  type SectionKey,
+} from "./routes";
 import { useSite } from "./site-context";
 import { statsSource } from "./stats";
 
@@ -36,13 +50,16 @@ export const modified = (event: MouseEvent) => event.button !== 0 || event.metaK
 
 /**
  * The places in the rail, in order; Team area and Settings sit at its bottom. The media kit (ADR 0095)
- * has `FileUser`: `Handshake` and `FileText` already mean other things in the dashboard.
+ * has `FileUser`: `Handshake` and `FileText` already mean other things in the dashboard. Buchungen (ADR 0110
+ * §14) follows the four tabs, only in a build with bookings on, with the kit's booking glyph (`icons.booking`).
+ * `SPLASH_NAV` in gate.tsx draws the same slots while the dashboard loads.
  */
 const PLACES: readonly { key: SectionKey; icon: LucideIcon }[] = [
   { key: "home", icon: House },
   { key: "page", icon: icons.page },
   { key: "design", icon: Palette },
   { key: "analytics", icon: ChartNoAxesColumn },
+  ...(bookingsEnabled ? [{ key: "bookings" as const, icon: icons.booking }] : []),
   { key: "mediaKit", icon: FileUser },
   { key: "invite", icon: Gift },
 ];
@@ -283,6 +300,9 @@ function usePanelItems(section: SectionKey): PanelItem[] {
         anchor(NAV_ANCHORS.kitOffer, t("mediaKit.sections.offer")),
         anchor(NAV_ANCHORS.kitContact, t("mediaKit.sections.contact")),
       ];
+    case "bookings":
+      // The four panes (ADR 0110 §14), pages of their own as Settings' panes are; phones switch them with the tabs.
+      return BOOKINGS_PANES.map((pane) => ({ kind: "route", key: pane, label: t(`bookings.panes.${pane}`), href: bookingsPaneHref(pane) }));
     case "settings":
       return SETTINGS_PANES.map((pane) => ({ kind: "route", key: pane, label: t(`settings.panes.${pane}`), href: `${SETTINGS_HREF}/${pane}` }));
     case "home":

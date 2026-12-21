@@ -8,6 +8,7 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { TRY_AI_ANY } from "@/features/marketing/try-ai";
+import { bookingsEnabled } from "@/lib/flags";
 
 import { CLIENT_NAMESPACES, clientMessages, pickMessages } from "./client-messages";
 
@@ -82,6 +83,15 @@ describe("client messages per route group (E-03)", () => {
     for (const group of Object.keys(CLIENT_NAMESPACES) as (keyof typeof CLIENT_NAMESPACES)[]) expect(has(clientMessages(DE, group), "pwa"), group).toBe(false);
     // The dashboard's install sheet reads its own words in the browser.
     expect(has(clientMessages(DE, "app"), "app.install.prompt.button")).toBe(true);
+  });
+
+  it("gives the dashboard Buchungen's words only with bookings on, and no other area ever (ADR 0110 §16)", () => {
+    for (const [locale, catalogue] of Object.entries(CATALOGUES)) {
+      expect(has(clientMessages(catalogue, "app"), "app.bookings.panes.overview"), locale).toBe(bookingsEnabled);
+      for (const group of ["site", "admin", "design", "directions", "creator"] as const) expect(has(clientMessages(catalogue, group), "app.bookings"), `${group} in ${locale}`).toBe(false);
+      // The menu's place and the page's title are a word each, read only where the flag puts the place.
+      expect(has(clientMessages(catalogue, "app"), "app.nav.bookings"), locale).toBe(true);
+    }
   });
 
   it("leaves the AI run's words out of the website while no AI tab can show (phase 1: no real recording)", () => {

@@ -49,6 +49,19 @@ describe("addresses behind the dashboard and team gates that can never exist", (
     expect(gatedRouteMissing("app", ["orders", "x1", "__PAGE__"], true)).toBe(true);
     expect(gatedRouteMissing("app", ["orders", ID, "__PAGE__"], true)).toBe(false);
   });
+
+  it("without bookings, Buchungen and every pane of it is missing; with bookings it is the page's (ADR 0110 §16)", () => {
+    for (const payments of [true, false]) {
+      for (const pane of [[], ["services"], ["hours"], ["options"], ["nowhere"]]) {
+        expect(gatedRouteMissing("app", ["(shell)", "bookings", ...pane], payments, false)).toBe(true);
+        expect(gatedRouteMissing("app", ["(shell)", "bookings", ...pane, "__PAGE__"], payments, false)).toBe(true);
+        expect(gatedRouteMissing("app", ["(shell)", "bookings", ...pane], payments, true)).toBe(false);
+      }
+      // Other screens never depend on the switch; nor does the team area.
+      expect(gatedRouteMissing("app", ["(shell)", "editor"], payments, false)).toBe(false);
+      expect(gatedRouteMissing("admin", ["(shell)", "bookings"], payments, false)).toBe(false);
+    }
+  });
 });
 
 describe("the part of Linkyo an address belongs to", () => {
