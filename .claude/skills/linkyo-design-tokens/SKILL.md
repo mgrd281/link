@@ -57,6 +57,9 @@ reports unknown classes.
     `bg-creator-spot` / `text-creator-spot-fg` only as a pair, on one small element (ADR 0094).
 - **Stacking:** `layer-*` utilities (`layer-raised`, `layer-sticky`, `layer-overlay`, `layer-modal`),
   never `z-*`.
+- **Pattern:** `hatch` (`@utility` from `packages/tokens/scripts/build.mjs`): thin diagonal lines in the field border's
+  colour (`line-input`) over the element's own fill. It marks closed time in Buchungen's week (`time-grid.tsx`, ADR
+  0110 §14) beside a fill step and a word, never alone and never as decoration; it works in both palettes.
 - **Sizes:**
   - spacing: the token scale only (`p-1`, `gap-3`; no half steps that the scale lacks);
   - controls: `h-control-sm|md|lg|xl`, `size-control-*`;

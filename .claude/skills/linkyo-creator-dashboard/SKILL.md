@@ -47,13 +47,14 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   Invite) mark no tab (`markedTab`). The chosen tab: tint, `icon.stroke-strong` (2.25) and a semibold
   label, never colour alone. A second view of a tab (Arbeiten under Page) keeps the tab chosen with
   `aria-current="true"`; tapping the tab there opens the tab's own screen.
-- **Rail** (`nav.tsx`, `lg` up): symbol, Add, the places (Home, Page, Design, Stats, Media kit, Invite), Team area
-  and Settings, View my page, the save status and the fold toggle. A new place goes into `PLACES` (nav.tsx),
-  `SPLASH_NAV` (gate.tsx, so the loading frame does not jump), `SectionKey`/`SECTION_HREF` and `ROUTES` (routes.ts),
-  the palette (`command-palette.tsx`, with `app.palette.words.*` in three languages) and `app.nav.*`/`app.meta.*`.
+- **Rail** (`nav.tsx`, `lg` up): symbol, Add, the places (Home, Page, Design, Stats, Buchungen only in a build with
+  bookings on, Media kit, Invite), Team area and Settings, View my page, the save status and the fold toggle. A new
+  place goes into `PLACES` (nav.tsx), `SPLASH_NAV` (gate.tsx, so the loading frame does not jump),
+  `SectionKey`/`SECTION_HREF` and `ROUTES` (routes.ts), the palette (`command-palette.tsx`, with
+  `app.palette.words.*` in three languages) and `app.nav.*`/`app.meta.*`.
 - **Section panel**: only for places with four or more parts or panes of their own
-  (`hasSectionPanel`: Stats while it counts, Media kit, Invite, Settings). Home, Page and Design have none; there
-  the rail shows the save status and no fold toggle. Panel items are anchors (`NAV_ANCHORS`, focusable
+  (`hasSectionPanel`: Stats while it counts, Buchungen, Media kit, Invite, Settings). Home, Page and Design have
+  none; there the rail shows the save status and no fold toggle. Panel items are anchors (`NAV_ANCHORS`, focusable
   targets) or routes (Settings panes). A `#hash` jump works on every screen (`useJumpToHash`).
 
 ## Widths on laptops
@@ -186,6 +187,34 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   frame. A sheet's header action with no description keeps to the end of its line (`sheet.tsx`); the full-screen
   preview (`PreviewButton`) focuses the dialog itself on open, so the close button's tooltip does not open over it
   and one Escape closes it.
+
+## Buchungen (`/app/bookings`, ADR 0110 §14, plan B6)
+
+- **Off until live:** only in a build with `NEXT_PUBLIC_BOOKINGS=1` (`bookingsEnabled`). Without it `PLACES`,
+  `SPLASH_NAV`, `ROUTES` and `isGrownPath` leave it out, `features/errors/gated-routes.ts` answers its four addresses
+  with a real 404 (the layout's `notFound()` is the second line) and `i18n/client-messages.ts` drops `app.bookings`.
+  The production shape lists the four panes and `POST /api/bookings/owner`.
+- **One place, four panes** (`features/app/bookings/`): Übersicht (`/app/bookings`), Leistungen (`/services`),
+  Zeiten (`/hours`), Optionen (`/options`). `place.tsx` draws the title, the tabs (every width) and a polite live
+  region; `context.tsx` holds the state (`my_bookings_state()` on focus and every 2 minutes while visible, the
+  "Neu" marks) and the sheets every pane opens (detail with the pushed Verschieben view, Buchung eintragen,
+  Abwesenheit). The detail is the kit `Sheet`: a bottom sheet on phones and, from `lg`, its side panel at the end
+  edge (still modal, over a scrim). ADR 0110 §14's pane beside the agenda is open (ADR 0110, Merge notes, B6).
+- **Data:** every screen talks to `BookingsClient` (`types.ts`) only: `demo-client.ts` (a sample in this browser's
+  storage, the database's rules, every e-mail "Wartet") or `real-client.ts` (the account's functions as the user; the
+  actions that send mail through `POST /api/bookings/owner`, `features/bookings/server/owner.ts`, which runs the
+  service-role functions with the account's id first). `read.ts` reads the database's answers field by field; a
+  search travels in the RPC body only. Files (the CSV, a booking's `.ics`) leave through `saveFile` (`ui.ts`), which
+  hands them to the iPhone app's bridge first (ADR 0087; `app-mode-guard.test.ts` fails on a download without it).
+- **Budgets (`/app` ≤ +0.6 KB, each pane ≤ 420 KB first load):** the place's layout must not import the account store,
+  the site context's module or `routes.ts` statically: each re-cuts the dashboard's shared chunks and grows `/app`.
+  `panes.ts` holds the addresses and `context.tsx` loads the store when the place opens. Never import the
+  `@linkyo/blocks` barrel from a dashboard form (it carries Zod): `form.tsx` takes `@linkyo/blocks/detect` and
+  `/rules`.
+- **Look:** console greys only (`e2e/console-theme-app.spec.ts` fails on a palette or `tint-*` class there); status
+  chips carry a glyph and a word (`status.tsx`); the week (`time-grid.tsx`) tells its kinds apart by fill step,
+  `hatch` and words. Tests: `e2e/bookings-dashboard-app.spec.ts` (demo, SA-2/3/4, SA-7) and
+  `e2e/bookings-dashboard-real-app.spec.ts` (`@real`), with the helpers in `e2e/bookings-dashboard.ts`.
 
 ## Manual publishing (ADR 0098)
 

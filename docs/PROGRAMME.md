@@ -858,6 +858,11 @@ B4.
 1. The place `bookings`: `features/app/routes.ts` (`SectionKey`, `SECTION_HREF`, `ROUTES`, `routes.test.ts`,
    `isGrownPath`), `features/app/nav.tsx` (`PLACES`), `features/app/gate.tsx` (`SPLASH_NAV`), `app.nav.*`, `app.meta.*`,
    `helpFor`; `app/[locale]/app/(shell)/bookings/**`.
+   **Built 2026-12-21** (`64a9c12`, `45625a5`, `c110d99`, behind the flag; ADR 0110 merge notes and "Verified", "Plan
+   B6 items 1, 2 and 2a"): the place in the rail and the loading frame, its four panes in the section panel and as
+   tabs at every width; without the flag no place, no words in the page and a real 404 on all four addresses
+   (`features/errors/gated-routes.ts`, SA-7 in the demo and in the production shape). `helpFor` names no article
+   until B8 writes Buchungen's help group, so the rail's "?" opens the help page.
 2. `features/app/bookings/**`: the `BookingsClient` interface with demo and real implementations; **four panes**
    (ADR §14), named **Übersicht · Leistungen · Zeiten · Optionen** so no breadcrumb reads "Buchungen › Buchungen" and no
    second "Einstellungen" competes with `app.nav.settings`: Übersicht (agenda grouped Heute, Morgen, Diese Woche, Später
@@ -874,6 +879,13 @@ B4.
    partial ones in Germany and ADR §6's note with a link to Abwesenheit elsewhere), Optionen (switch with each gate
    reason and its action, "Seite noch nicht veröffentlicht" → "Jetzt veröffentlichen" among them; rules, fields, texts,
    messages, calendars, legal, retention, "Auf meiner Seite zeigen").
+   **Built 2026-12-21** (`591c46e` to `9d3d2d6`, `1f5881e`, behind the flag): all four panes with the demo's client and
+   with real accounts (`bookings-dashboard-app.spec.ts`, `bookings-dashboard-real-app.spec.ts`, desktop and mobile; the
+   Buchungen test in `console-theme-app.spec.ts`; G.3's reflow at 320). First load 386.8 to 388.5 KB of 420. **Open:**
+   from `lg` the detail is the kit Sheet's side panel (modal, over a scrim), not a pane beside the agenda. Not drawn
+   until they work: the calendars and the feed address (B7 items 3 and 4; `BookingsClient.rotateFeed()` waits for
+   them), the reminders (B5's scheduler) and the AVV's German text (B8's page; the summary and "Akzeptieren" are
+   here). The e-mails read "Wartet" until B5 sends them.
 2a. `app/api/bookings/owner/route.ts`: every owner action that sends mail (add, move, cancel, decide, resend, the
    notification address's code) checks the user (`requireUser`, as `app/api/account/publish/route.ts` does) and calls
    the service-role function with the account's id first (`booking_owner_add(account, input)`, `_move`, `_cancel`,
@@ -883,6 +895,10 @@ B4.
    e-mails go in `owner_locale`, the dashboard's interface language. Over the address's global cap a move, cancel or
    decision stands without its mail (`mailed: false`) and a resend or code answers `linkyo:limit` (`email`); a
    booking's e-mails are resent at most 3 times a Berlin day (`resend`).
+   **Built 2026-12-21** (`3c6fe80`): the six actions and the move's live times (`times`, the move's days without the
+   booking itself), in `features/bookings/server/owner.ts` behind the route; the place sets `owner_locale` to the
+   dashboard's language when it opens (once the account has settings). The e-mails are claimed and left queued for
+   B5's sender (`sendClaimed`), so their lease lapses and the outbox sends them once B5 lands.
 3. The setup sheet "Buchungen einrichten" (ADR §14): Leistung (with "Aus deiner Seite übernehmen",
    `features/bookings/import-rows.ts`); **Ort, in detail** (studio address prefilled from the legal notice and marked
    "öffentlich auf deiner Buchungsseite"; video link or "Link schicke ich selbst"; visit area and travel times, approval
@@ -914,6 +930,8 @@ B4.
 8. `lib/csv.ts`: one formula-safe `csvCell`, merging `features/app/stats.ts:172` and
    `features/admin/customers/stats.ts:185` (EG21); the two `de.json` template descriptions (`:2771`, `:2807`) reworded
    to "Terminbuchung"; the hatch utility in `packages/tokens` for closed time in the `TimeGrid`.
+   **`csvCell` and `hatch` built early for item 2** (`5a0fc59`, `1b9a560`): both old exports call `lib/csv.ts`; the
+   two template descriptions are still to be reworded.
 9. Words (ADR §1, "One spelling, one meaning"): `creator.portfolio.contactCalendar` reworded to "Book an appointment";
    the Arabic tour-date feeds (`app.feeds.*`) reworded from "موعد/مواعيد" to "عرض/عروض"; the 113 "اً" in `ar.json`
    converted to "ًا" by a codemod, with a messages test that rejects "اً" and one that no booking string equals a

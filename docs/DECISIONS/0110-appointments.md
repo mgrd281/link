@@ -2467,6 +2467,87 @@ fail in the forced run, every row but the build check).
   - the D4.3 pill (a page with `hours_are_opening` and a studio place) is not built; its acceptance line waits for
     D4.3.
 
+**Plan B6 items 1, 2 and 2a (Buchungen in the dashboard and the owner's route), 2026-12-21**, branch
+`claude/blissful-maxwell-on7tl4` (`3c6fe80` to `1f5881e` and the documentation commit). With `NEXT_PUBLIC_BOOKINGS`
+unset nothing new is visible or reachable: the rail and the loading frame have no Buchungen, its four addresses answer
+a real 404, `POST /api/bookings/owner` answers as a route that does not exist, and the page's words leave
+`app.bookings` out; the production shape gains thirteen rows that say so (91 of 92 rows fail in the forced run, every
+row but the build check).
+
+- **Where it lives:**
+  - the place (item 1): `features/app/routes.ts` (`SectionKey` `bookings`, `SECTION_HREF`, the four panes in the
+    route table and in `isGrownPath` only with bookings on; `routes.test.ts`), `features/app/nav.tsx` (`PLACES` and
+    the section panel's four panes), `features/app/gate.tsx` (`SPLASH_NAV`), `features/errors/gated-routes.ts` (the
+    404 without the flag, before the gate's splash), `app.nav.bookings`, `app.meta.bookings`, `i18n/client-messages.ts`
+    (`app.bookings` only with the flag) and `app/[locale]/app/(shell)/bookings/` (a layout that holds the place and
+    the four pages). `helpFor` has no article for it: Buchungen's help group is B8's, so the rail's "?" opens the help
+    page;
+  - the panes (item 2), `features/app/bookings/`: `types.ts` (the `BookingsClient` interface and the shapes),
+    `demo-client.ts` (a sample of eight bookings around the first opening, kept in this browser's storage, with the
+    database's rules), `real-client.ts` (the account's own functions as the signed-in user, the actions that send mail
+    through the owner route, a search only in the request body), `read.ts` (the database's answers read field by
+    field), `context.tsx` (`my_bookings_state()` on focus and every two minutes while the page is visible, the "Neu"
+    marks and announcements, the sheets), `place.tsx` (title, tabs, a polite live region), `panes.ts` (the four
+    addresses), `overview-pane.tsx`, `services-pane.tsx`, `hours-pane.tsx`, `options-pane.tsx`, `detail-sheet.tsx`,
+    `move-view.tsx`, `add-sheet.tsx`, `time-off-sheet.tsx`, `time-grid.tsx`, `status.tsx` (the chips), `agenda.ts`
+    (groups, filters and the CSV's 22 columns; `agenda.test.ts`) and `messages.test.ts` (the place's words in de, en
+    and ar);
+  - the owner's route (item 2a): `app/api/bookings/owner/route.ts` (`route.test.ts`) over
+    `features/bookings/server/owner.ts`: add, move, cancel, decide, resend and the notification address's code, plus
+    `times` (the move's days without the booking itself, so its own block reads free);
+  - item 8's two parts item 2 needs, built early: `lib/csv.ts` (`csvCell`, formula-safe; `features/app/stats.ts` and
+    `features/admin/customers/stats.ts` call it; `csv.test.ts`) and the `hatch` utility in `packages/tokens`;
+  - budgets: `scripts/check-route-budgets.mjs` budgets the four panes at 420 KB of first load (`BOOKINGS_ROUTES`);
+  - tests: `e2e/bookings-dashboard-app.spec.ts` (the demo: the acceptance lines, SA-2 to SA-4, SA-7),
+    `e2e/bookings-dashboard-real-app.spec.ts` (`@real`), their helpers in `e2e/bookings-dashboard.ts`, Buchungen's test
+    in `e2e/console-theme-app.spec.ts`, the four panes in G.3's reflow at 320 (`e2e/dashboard-polish.spec.ts`) and the
+    production shape's rows.
+- **Where the build differs from the text above:**
+  - **the detail is not a pane from `lg`:** it is the kit `Sheet` at every width, the bottom sheet below `lg` and
+    the kit's side panel from `lg` (at the end edge, over a scrim, modal), so the agenda is behind it while it is
+    open; a booking beside the list, chosen without closing the detail, is not built. Verschieben is a view pushed
+    inside that sheet with "‹ Zurück" (a text button on phones, the kit's round icon button from `lg`), never a
+    second sheet, as §14 asks;
+  - nothing of the calendars: the feed address and its rotation are B7 item 3's, the calendars B7 item 4's
+    (`BookingsClient.rotateFeed()` is there for them, no screen calls it); no reminder settings either, as they need
+    B5's scheduler. "Zu meinem Kalender" downloads the booking's own `.ics` (`lib/ics`), which needs neither. In the
+    iPhone app that file and the CSV go through the app's bridge (ADR 0087, `1f5881e`): its web view downloads
+    nothing from a link;
+  - the AVV shows its summary in the dashboard's language and "Akzeptieren"; the German contract text is B8's page;
+  - Absagen's message from the owner reaches the cancellation e-mail only (its snapshot), never `cancel_reason`, which
+    stays the visitor's own (as `booking_owner_cancel` does; the demo follows it since `9d3d2d6`);
+  - the toast without an e-mail address names the person too: "Ohne E-Mail · bitte <Name> selbst informieren";
+  - the warnings of "Buchung eintragen" and of a move stand in one line joined with " · ", above "Trotzdem eintragen"
+    and "Trotzdem verschieben";
+  - the CSV is `buchungen-<day>.csv` in German and `bookings-<day>.csv` in English and Arabic (a Latin name for every
+    file system); its cells are all quoted and formula-safe;
+  - the move's days carry their visible name plus a rest for screen readers ("Do 13 Mai" and ", 5 frei"), so the
+    accessible name starts with what is seen (WCAG 2.5.3). The week's booking buttons are smaller than 24 px (a
+    quarter hour is 12 px high) under 2.5.8's "equivalent" exception: each repeats a row of the agenda beside it;
+  - the place must not import the account store, the site context's module or the route table statically: each
+    re-cut the dashboard's shared chunks and grew `/app` by 1.2 KB. `panes.ts` holds the addresses and `context.tsx`
+    loads the store when the place opens (`c110d99`). `form.tsx` takes `@linkyo/blocks/detect` and `/rules` instead
+    of the barrel, which carried Zod into every screen with a plain field (`e3d75a3`: Buchungen 91 KB lighter);
+  - the e-mail states read "Wartet" in both clients: the route claims the rows it wrote, and `sendClaimed` hands
+    nothing to the transport until B5 (their lease lapses and the outbox sends them).
+- **Open risks:**
+  - B5 must keep the claim contract: a row the route claimed and did not send stays `queued` until its lease lapses;
+    if B5's job skips leased rows forever, those e-mails never go;
+  - with the flag on, 65 of the 76 routes the run's base had changed their first load (Turbopack cut the shared
+    chunks anew): 54 grew, by at most 2.8 KB (`/app/build`; `/app/proposals/[id]` +1.8, `/design` +1.6,
+    `/admin/orders/[id]` +1.4, `/app/design` +1.2 KB), and 11 shrank; all within their budgets and ratchets; `/app`
+    itself +0.45 KB. The bridge import of `1f5881e` added 286 B to each pane and re-cut `/portfolio`'s chunks (+273 B
+    against the build before it, +24 B against the base);
+  - the islands of `/b/[key]` and the example flow stand at 11,801 B of 12,000 (199 B left; 11,673 B before), since
+    Turbopack cut the zoned-time core they share with Buchungen anew: the next change to that core or to the island
+    can tip them over;
+  - with the flag on the dashboard's words carry `app.bookings` on every dashboard page (24 KB of JSON in German,
+    33 KB in Arabic, before compression), as they carry every other place's; outside the JS budgets;
+  - the detail as an inline pane from `lg` (above) is open: it needs Übersicht's layout to give the week and the
+    agenda a column beside it (736 px of content at 1024 with the section panel open), and DG11's walk from `lg`
+    then runs in the pane;
+  - SA-2's captures are not reviewed by a person yet.
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -2856,3 +2937,83 @@ the plan's B3 are built, so B3 is complete. Nothing here touched the hosted proj
 - **Not run:** SA-2's captures reviewed by a person; the D4.3 pill (not built, phase D4.3); the e-mails and their
   links into the manage page (B5); `db:test` and `db:lint` (no SQL changed); anything against the hosted project
   (owner, phase O); iOS (no Swift changed).
+
+**Plan B6 items 1, 2 and 2a, 2026-12-21** (`3c6fe80..1f5881e`, Chromium, the local stack for real accounts):
+
+- **Gates (on `1f5881e`):** `pnpm lint` 7 of 7 tasks, the token guard clean (14 Swift files, 6 packages);
+  `pnpm typecheck` 6 of 6; `pnpm test` 6 of 6: web 4,659 passed and 6 skipped (379 files and 1 skipped), blocks 628 (19
+  files), ui 131 (9), tokens 101 (7), config 95 (4). The run on `9757e1a` failed the app-mode guard (Buchungen's file
+  saved without the bridge), fixed by `1f5881e`; one run between, with another session's browsers busy on the machine,
+  timed out three renders of `block-marks.test.ts` at 5 s (3 s alone and in the final run). `pnpm db:test` 16 files and
+  2,034 tests, PASS; `pnpm db:lint` no schema error (no SQL changed in B6). New units:
+  `app/api/bookings/owner/route.test.ts`, `features/app/bookings/agenda.test.ts` and `messages.test.ts`,
+  `lib/csv.test.ts`, the place's lines in `routes.test.ts`, `errors.test.ts`, `client-messages.test.ts` and
+  `route-budgets.test.ts`, the hatch in `tokens.test.ts`.
+- **Builds and budgets** (on `1f5881e`; `check-route-budgets.mjs`, exit 0 on each; the run's base is `296bba2` built
+  the same way):
+  the demo with bookings on: `/app` 338,759 B gzip against 338,308 B (+451 B of the +0.6 KB allowed); Buchungen's
+  first load 387.1 KB (Übersicht), 386.8 (Leistungen), 388.5 (Zeiten) and 386.8 (Optionen) of 420; every ratchet
+  holds (editor 519.3 of 526.2, design 491.0 of 497.2, settings 482.5 of 488.7, media kit 494.2 of 499.6, signup
+  342.3 of 346.8). The demo without bookings: `/app` 338,777 B against 338,325 B (+452 B). The islands of `/b/[key]`
+  and the example flow went from 11.7 to 11.8 KB of 12 (11,673 to 11,801 B: Turbopack cut the shared zoned-time
+  core anew once Buchungen imports it too; no island file changed). Real accounts with bookings on: built for the
+  `@real` run below.
+- **Production shape:** 92 passed (79 before, plus the twelve Buchungen 404s and the owner route), on `9757e1a` and
+  again on `1f5881e` (the plain shape rebuilt after the forced run). Forced (on `9757e1a`): the bookings guard stops
+  both builds it must, then 91 of 92 rows fail, every row but the build check; the forced build's `static` holds
+  none of its dummy secrets (token secret, service key, salt: 0 files).
+- **Real accounts, bookings on (production build):** `bookings-dashboard-real-app` on desktop and mobile: 28 passed,
+  on `9757e1a` and again on `1f5881e`.
+- **Demo, bookings on (production build, on `9757e1a`):** `bookings-dashboard-app`, `console-theme-app` and
+  `dashboard-polish` on desktop and mobile: 86 passed and 11 skipped (SA-7's test, the matrix on mobile, two console
+  tests that need the desk preview); on `1f5881e`, rebuilt, `bookings-dashboard-app` again: 35 passed and 9 skipped
+  (SA-7's two, the matrix's seven on mobile). The dashboard around it: `app`, `nav-panel-app`, `nav-fixes-app`,
+  `dashboard-layout-app`, `dashboard-fixes-app`, `palette-app`, `app-mode-app`, `admin-money-app`, `editor`,
+  `settings-fixes-app`, `compact-bar-app`, `not-found-app`, `touch-targets` and `focus-not-obscured-app`: desktop 172
+  passed and 30 skipped, mobile 146 passed and 32 skipped; `a11y`'s dashboard rows (`/de/app` and `/ar/app` with the
+  editor and Settings, at rest and with motion) on both: 8 passed.
+- **Demo, bookings off (production build):** `bookings-dashboard-app` (SA-7), `console-theme-app` and
+  `nav-panel-app` on desktop and mobile: 31 passed and 59 skipped; G.3's reflow at 320 (desktop): 8 passed (on
+  `9757e1a`); on `1f5881e`, rebuilt, SA-7 on desktop and mobile: 2 passed.
+- **Acceptance, line by line** (the lines of items 1, 2 and 2a; demo and `@real` unless named):
+  - owner move as a pushed view (DG11): the times are live and leave out the booking's own start (demo: no 14:00
+    for Sara on 13 May; real, 30-minute steps around a booking at 10:00: no 10:00, 11:30 or 12:00 offered, 09:00,
+    10:30 and 13:00 are), the visitor's zone line (Golf-Zeit, UTC+4), "‹ Zurück" from "Datum wählen" and from the
+    move, on a phone and at 1440; a real move: `reschedules` 0, `sequence` 1, the "updated" e-mail queued;
+  - a move outside the hours saves after its warning with "Trotzdem verschieben"; `reschedules` stays 0 (real:
+    `flagged`);
+  - Absagen through `ConfirmDialog`, toast "<Name> wird per E-Mail informiert." without Undo (or the no-e-mail line);
+    real: `cancel_reason` stays empty, the owner's message is in the cancellation e-mail's snapshot, the queued
+    confirmation is superseded;
+  - Annehmen and Ablehnen with the toast naming the person; EG7: a request that lapsed while its sheet was open
+    answers "Diese Anfrage ist inzwischen abgelaufen." in the sheet and to screen readers;
+  - "Nicht erschienen" only once the booking has started;
+  - Buchung eintragen: the overlap and the buffers are hard (real: `buffer_after` 15 makes 10:30 and 11:05 taken),
+    the hours warn with "Trotzdem eintragen", and over the day's owner e-mail cap (five on a new account) the
+    booking stands and the toast says no e-mail went;
+  - "Abwesenheit eintragen" blocks the time: the move's day reads "geschlossen" with no times, the week shows it;
+  - Zeiten: a Bundesland in Germany (Bayern, with its partial holidays in the demo); outside Germany
+    (America/New_York) no Bundesland, the note and its way to Abwesenheit;
+  - CSV: 22 named columns, one line per booking, `buchungen-<day>.csv`, a name starting with `=` written as text;
+  - search: real, `search: "haddad"` travels in `my_bookings`' body and in no address; "Gehe zu Datum" starts the
+    list at that day, or ends it there for a past one;
+  - a booking made in another tab appears on focus, marked "Neu", and is announced;
+  - EG1: "Gebucht von" (a tap copies) and the status history; every e-mail reads "Wartet" (real: after Annehmen
+    the confirmation row is queued);
+  - EG18a (`booking_owner_forget`): one booking, or all of the person's past ones ("Angaben aus 2 Buchungen
+    gelöscht"), never one still to come;
+  - console palette (`console-theme-app`): no palette or `tint-*` class on Buchungen, its sheets, menus and toasts,
+    light and dark; status chips with a glyph and a word; the week's eight legend kinds differ by fill, hatch or
+    border, every cell has its word, every booking in it a glyph and a word;
+  - SA-2: the four panes, the detail and the move view at 320×568, 390×844, 768×1024, 1024×768 (the tablet in
+    landscape), 1440×900 and 1920×1080 in de, en and ar, light and dark (216 captures and two in forced colours);
+    SA-3: axe 0 at each with reduced motion and with motion after the scroll-and-settle pass; 24 px targets (the
+    week's bookings under 2.5.8's equivalent exception); no sideways scroll; SA-4: in forced colours the chips keep
+    glyph and word, the chosen filter and the chosen day a frame, the week its words;
+  - no horizontal scroll at 320 (G.3 in de and ar with the four panes); SA-7 in the demo and the production shape.
+- **Screens looked at:** Übersicht in Arabic at 1440 (dark), the move view in German at 1440 (light), the detail in
+  Arabic on a phone (dark, the zone lines enlarged: "(UTC+2)" and the visitor's line read right).
+- **Not run:** SA-2's captures reviewed by a person; Lighthouse (B6 names no entry); the e-mails themselves (B5);
+  SA-8's picture baselines (no creator page changed; the `hatch` utility only adds a class Buchungen uses); anything
+  against the hosted project (owner, phase O); iOS (no Swift changed), so the CSV and the `.ics` through the iPhone
+  app's bridge are checked by the app-mode guard's reading of the code, not in the app.
