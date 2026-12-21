@@ -2548,6 +2548,66 @@ row but the build check).
     then runs in the pane;
   - SA-2's captures are not reviewed by a person yet.
 
+**Plan B6 items 3 to 9 (the setup sheet, Home, reach, the editor, the welcome flow and the words), 2026-12-21**,
+branch `claude/blissful-maxwell-on7tl4` (`db6dea7` to `60c6682` and the documentation commit).
+With `NEXT_PUBLIC_BOOKINGS` unset none of it is visible or reachable: no welcome question, no Home task or card, no
+Add-sheet block, no palette word and no app shortcut (SA-7 in `e2e/bookings-setup-app.spec.ts`), and the production
+shape is unchanged (92 rows).
+
+- **Where it lives:**
+  - the words (items 8 and 9, `db6dea7`): `creator.portfolio.contactCalendar` "Book an appointment", Arabic tour dates
+    "عرض/عروض", the 113 "اً" turned to "ًا", the business and lawyer descriptions "Terminbuchung";
+    `messages/booking-words.test.ts` holds them and keeps booking strings apart from checkout strings;
+  - the setup sheet (item 3): `features/bookings/import-rows.ts` ("Aus deiner Seite übernehmen", `import-rows.test.ts`)
+    and `features/app/bookings/setup-sheet.tsx` (Leistung, Ort per kind, Zeiten, Rechtliches and the three finishes),
+    `booking-fields.tsx`, `notice.ts` (the one-time notice, `notice.test.ts`), `live.ts` (one cache of
+    `my_bookings_state()` and the offer for Home, the sheet and the previews), `client.ts`;
+  - Home (item 4): `supabase/migrations/20261221100000_booking_home.sql` (`my_bookings_state()` gains `next`, the
+    next two bookings), `features/app/home/booking-home.tsx` (the task, the card and the sheet's door, lazy and only
+    with the flag), `home/next-step.tsx`, `home-screen.tsx`;
+  - reach (item 5): `features/pwa/manifest.ts` (the shortcut second), `app.palette.words.bookings`,
+    `command-palette.tsx`;
+  - the editor (item 6): `add-search.ts` and `blocks.ts` (the booking block in the Add sheet, its keywords and
+    words), `block-form.tsx` (its sheet), `preview-renderer.tsx` and `bookings/preview-merge.ts` (the previews
+    through `withBookingOffer`, `preview-merge.test.ts`), `own-page-screen.tsx`, the publishing strings' "Buchungsbutton";
+  - the welcome flow (item 7): `welcome-screen.tsx` (the question for business, lawyer, marketing and coach; the shop's
+    switch after its hours field; "Buchungen einrichten" opens `/app?bookings=setup`);
+  - `@linkyo/blocks/booking-merge` (`withBookingOffer` in its own subpath) and `BOOKING_ACTION_ID`, `BOOKING_PATH` in
+    `rules.ts` (`booking.ts` re-exports them);
+  - tests: `e2e/bookings-setup-app.spec.ts` (demo), `e2e/bookings-setup-real-app.spec.ts` (`@real`), their helpers in
+    `e2e/bookings-setup.ts`, `features/app/bookings/no-motion.test.ts` (DW14), `demo-client.test.ts`, the palette's
+    Add-sheet count in `e2e/palette-app.spec.ts`.
+- **Where the build differs from the text above:**
+  - the AVV shows its summary with "(Vertragstext auf Deutsch)"; the German text "one tap away" is B8's page, not
+    linked yet;
+  - "Später" saves nothing: the answers live in the open sheet until its last button, so the sheet opened again starts
+    from the saved state, not from the answers left;
+  - the demo's set-ups end on "Meine Seite" (a demo has no public page); the real ones publish and open the creator
+    page up to its first bookable time;
+  - a demo account that answers "Buchungen über Linkyo annehmen" starts with an empty offer: the welcome preview's
+    read had seeded the sample, which `startEmptyDemo` now replaces, so the sheet asks for the place;
+  - Home's rows open `/app/bookings?booking=<id>`; the card is compact (one line per booking, 44 px rows, the link at
+    32 px), and NextStep puts its eyebrow, bar and count on one line with 12 px between its parts on phones, for every
+    account, so its button stands at y = 392 (de) and 391 (en, ar) at 390×844 with the card shown;
+  - arriving at the Zeiten step focuses the sheet, not the zone's search field, whose list opens on focus;
+  - the shop's switch says "Der Text darüber bleibt, wie er ist" instead of naming the opening hours, so the hours
+    field's label names one field (app.spec's shop welcome test, screen readers);
+  - the booking block's Add-sheet keywords (`app.add.keywords.booking`) include "Termine" beside the plan's words, so
+    "Termine" finds "Termine & Tickets" and "Terminbuchung" with their own labels (DW5);
+  - revalidating the public page when the offer changes is deferred (the creator page reads the offer per request);
+  - the Settings row is owner decision 18 **[owner: ADR 0061]** and not built;
+  - first-load costs: `blocks.ts` and `add-search.ts` take the flag as an argument, `booking-home` takes `NextStep`,
+    the kind and the blocks as props, the previews merge in the lazy `preview-renderer.tsx`, `page-words.ts` reads plain
+    strings, and `statsCsv` moved to `stats-csv.ts`: each import of a first-load module from a lazy chunk re-cut
+    Home's chunks (ADR 0104's lesson).
+- **Open risks:**
+  - the real set-ups stand at 14, 15 and 15 taps of 15 (publishing is two taps): one more tap in the welcome flow, the
+    sheet or the publish sheet breaks DG7 for the lawyer and Chili;
+  - `/app` is +537 B of the +600 B allowed (63 B left);
+  - D5.1 must keep NextStep's button above y = 400 with every notice on; today's margin with the card is 8 px;
+  - `e2e/publishing-app.spec.ts`'s real run leaves a report row that makes `supabase/tests/reports.test.sql` count 5
+    instead of 4 until the next `db:reset` (seen in this run; not new).
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -3017,3 +3077,69 @@ the plan's B3 are built, so B3 is complete. Nothing here touched the hosted proj
   SA-8's picture baselines (no creator page changed; the `hatch` utility only adds a class Buchungen uses); anything
   against the hosted project (owner, phase O); iOS (no Swift changed), so the CSV and the `.ics` through the iPhone
   app's bridge are checked by the app-mode guard's reading of the code, not in the app.
+
+**Plan B6 items 3 to 9, 2026-12-21** (`db6dea7..60c6682`, Chromium, the local stack for real accounts):
+
+- **Gates (on the final code, the motion test and golden refresh included):** `pnpm lint` 7 of 7 tasks, the token guard
+  clean (14 Swift files, 6 packages); `pnpm typecheck` 6 of 6; `pnpm test` 6 of 6: web 4,694 passed and 6 skipped (386
+  files and 1 skipped), blocks 629, ui 131, tokens 101, config 95. The first `pnpm test` failed
+  `markup-golden.test.ts` on the seventeen English portfolio samples, whose contact label item 9 reworded ("Book an
+  appointment"); refreshed in `60c6682`, no other page changed. `pnpm db:test` 16 files and 2,038 tests, PASS after
+  `db:reset` (the run before failed 5 tests of `reports.test.sql`: a report row the real `publishing-app` run had just
+  left); `pnpm db:lint` no schema error.
+- **Builds and budgets** (`check-route-budgets.mjs`, exit 0 on each; the base is `296bba2` built the same way):
+  the demo with bookings on: `/app` 338,845 B gzip against 338,308 B (+537 B of the +600 B allowed); the four Buchungen routes 387.4 to
+  389.1 KB of 420; the ratchets hold (editor 519.3 of
+  526.2, design 490.9 of 497.2, settings 482.0 of 488.7, media kit 493.7 of 499.6, signup 342.6 of 346.8); the islands
+  of `/b/[key]` and the example flow 11.8 of 12 KB. The demo without bookings: `/app` 338,862 B against 338,325 B
+  (+537 B). Real accounts with bookings on: built for the `@real` runs below.
+- **Production shape:** 92 passed; forced: the bookings guard stops both builds it must, then 91 of 92 rows fail,
+  every row but the build check.
+- **Demo, bookings on (production build):** `bookings-setup-app`, `palette-app` and `console-theme-app` on desktop and
+  mobile: 72 passed and 6 skipped. Before the helpers moved to
+  `e2e/bookings-setup.ts` (same build otherwise): `palette-app`, `portfolio-welcome-app`, `bookings-dashboard-app`,
+  `console-theme-app`, `dashboard-fixes-app`, `ai-global-app`, `dashboard-layout-app`, `home-speed-app` and `app`:
+  desktop 118 passed, 10 skipped and 1 failed (`app`'s shop welcome test: the hours label also matched the shop's
+  switch, fixed by `accfaf7`, then passed), mobile 120 passed and 23 skipped.
+- **Real accounts, bookings on (production build):** `bookings-setup-real-app` 4 passed on desktop and 4 on mobile;
+  `bookings-dashboard-real-app` and `bookings-setup-app` (skipped there) on desktop and mobile: 28 passed;
+  `publishing-app`, `ai-global-app`, `ai-build-app`, `booking-flow-app` and `booking-action-real` on desktop: 59 passed
+  and 16 skipped.
+- **Demo, bookings off (production build):** `bookings-setup-app` (SA-7), `palette-app`, `dashboard-polish` (G.3's
+  reflow at 320), `bookings-dashboard-app` (SA-7), `app`, `home`, `dashboard-fixes-app` and `portfolio-welcome-app` on
+  desktop: 137 passed and 40 skipped; `bookings-setup-app`, `palette-app`, `dashboard-polish`, `app`,
+  `dashboard-fixes-app`, `portfolio-welcome-app` and `a11y` on mobile: 492 passed and 20 skipped.
+- **Acceptance, line by line** (the lines of items 3 to 9):
+  - three set-ups from the welcome flow, every tap but typing counted from the booking answer: demo, to "Meine Seite"
+    with the block's "Termin wählen" rows: a coach with video 12, a lawyer with video and the link sent by hand 13,
+    Chili with studio and home visit from the page's price rows 13 (**maximum 13**); real, through publishing the page
+    (two taps), opening it and its first row up to the first bookable times: 14, 15 and 15 (**maximum 15 of 15**), on
+    desktop and on mobile;
+  - the place sub-step asks each kind for its own (the studio address from the legal notice and marked public, the
+    video link or "Link schicke ich selbst", the visit area with "Hausbesuche erst bestätigen" on, nothing for the
+    phone) and checks it; a creator outside Germany gets no Bundesland;
+  - a page not public yet: demo, paused, finishes with "paused" and its action and Home's task stays; real, an address
+    not confirmed, finishes with "not_public" and "Jetzt veröffentlichen";
+  - health "Ja" ends on its own screen with the outside-link field; Home's task becomes "Buchungslink eintragen" and
+    opens it again; the link saved gives the page its booking link;
+  - the gate reasons with their actions, the legal fields inline only where missing, "Später" switches nothing on;
+  - Home at 390×844 with "Nächste Buchungen": the interim order, NextStep's button at y = 392 (de; 391 in en and ar),
+    asserted below 400 on both projects;
+  - DW5 in de and ar: "Termine" in the Add sheet finds the tour dates and the booking block with distinct labels;
+    "buchung" in the palette opens Buchungen, "agentur" does not; "حجز" finds the booking block, "عروض" the tour dates;
+  - the editor: the booking block once in the Add sheet, its sheet picks services and the hours; the preview draws the
+    block and the derived "Termin buchen" (on phones through "Meine Seite ansehen"); the one-time notice shows once
+    (off and on again in Optionen: no second);
+  - DW14: `no-motion.test.ts`, 5 passed: the setup sheet, its fields, Home's card, NextStep and the preview renderer
+    only change colour on hover;
+  - SA-7: with bookings off no welcome question, Add-sheet block, palette word, Home task or app shortcut (the
+    manifest read over HTTP);
+  - the existing welcome e2e (`app`, `portfolio-welcome-app`, `publishing-app`, `ai-build-app`) green with bookings on
+    and off;
+  - axe (WCAG 2.2 AA) at 0 on the welcome question, the sheet's steps and finishes, Home and the editor's sheet in
+    each test that reaches them.
+- **Screens looked at:** Home at 390×844 in de, en and ar with the card; the setup sheet's first step in Arabic at
+  390 (mirrored, Latin digits); the welcome flow's look step in Arabic at 1440.
+- **Not run:** SA-8's picture baselines for the English portfolio pages (their markup golden is refreshed); SA-2's
+  full matrix for the new screens (B6 names it for Buchungen's panes, run with items 1 and 2); Lighthouse (no entry
+  in B6); anything against the hosted project (owner, phase O); iOS (no Swift changed).

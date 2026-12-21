@@ -910,32 +910,48 @@ B4.
    under manual publishing with a new block); page not public yet (the switch saved, the reason with its action);
    health "Ja" (its own finish screen with the existing outside-link field, the NextStep task changed to
    "Buchungslink eintragen").
+   **Built 2026-12-21** (`5d737fa`, `dd6b3a9`, `862ac59`, `691de1a`, behind the flag; ADR 0110 merge notes and "Verified",
+   "Plan B6 items 3 to 9"): `features/app/bookings/setup-sheet.tsx` with its four steps and three finishes, opened from
+   the welcome flow, Home's task and the Optionen pane. **Open:** the AVV's German text is not linked until B8 writes
+   its page (the summary and "(Vertragstext auf Deutsch)" are there); "Später" saves nothing; the demo starts empty so
+   the place step is asked.
 4. Home: one NextStep task "Buchungen einrichten" (`features/app/home/next-step.tsx`, no second checklist) and the card
    "Nächste Buchungen", compact (two rows and the link). **Until D5.1 lands the order is ProposalCard › the prepared
    banner › PublishPanel › "Nächste Buchungen" › NextStep**; D5.1 then places the card in its notice slot.
    `home-screen.tsx` reads only `my_bookings_state()`.
+   **Built 2026-12-21** (`3d89e2e`, `b3afd3a`, `cd80fc3`): the task, the compact card (its rows open the booking
+   in Übersicht) and the interim order; NextStep's eyebrow, bar and count share one row for every account, so its
+   button sits at y = 392 (de) at 390×844 with the card. D5.1 has 8 px of margin left.
 5. Reach on phones: the PWA shortcut second while the flag is on (`features/pwa/manifest.ts:102-108`), palette words
    `app.palette.words.bookings` (without "agentur"), Home's task and card. **No avatar menu** (none exists: ADR 0061
    removed the account dropdown, `0061-dashboard-restructure.md:70-78`, and the avatar is the Settings button,
    `features/app/shell.tsx:33`, `:343`, `:573`). A "Buchungen" row in Settings is **[owner: ADR 0061]** (owner decision
    18) and is built, as a status row opening the place, only if the owner allows it.
+   **Built 2026-12-21** (`7e1ae7e`, behind the flag): the shortcut second, the palette words without "agentur". **Not built:** the
+   Settings row [owner: ADR 0061], owner decision 18.
 6. Editor: the booking block in the Add sheet (`features/app/add-search.ts` keywords "Terminbuchung Termin buchen
    Buchung Sprechstunde Kalender Leistungen", `add-sheet.tsx`) and its edit sheet; the editor and Design previews draw
    the block and the derived action through `withBookingOffer`; the one-time notice after switching bookings on ("Auf
    deiner Seite erscheint jetzt ein Buchungsbutton"); the publishing setting's and sheet's "always" strings name the
    booking button ("Buchungsbutton" / "booking button" / "زر الحجز").
+   **Built 2026-12-21** (`7e1ae7e`, `827563c`, `e761fd6`, `d68f879`, behind the flag): the block once in the Add sheet (keyword "Termine" added so DW5's search
+   finds it), its edit sheet, the previews through `withBookingOffer`, the notice once, the publishing strings.
+   **Deferred:** revalidating the creator page when bookings change (ADR 0110 merge notes).
 7. Welcome flow (`features/app/welcome-screen.tsx`, `features/app/kinds.ts`): "Buchungen über Linkyo annehmen" or "Ich
    nutze schon ein Buchungstool" for business, lawyer, marketing and coach; `shop` gets the optional question after its
    hours field; its free-text hours stay unless the creator answers "Ja" to the opening-hours question.
+   **Built 2026-12-21** (`1280384`, behind the flag): the question for the four kinds, the shop's optional switch after its hours
+   (hint reworded in `accfaf7` so its label does not collide with the hours field's).
 8. `lib/csv.ts`: one formula-safe `csvCell`, merging `features/app/stats.ts:172` and
    `features/admin/customers/stats.ts:185` (EG21); the two `de.json` template descriptions (`:2771`, `:2807`) reworded
    to "Terminbuchung"; the hatch utility in `packages/tokens` for closed time in the `TimeGrid`.
    **`csvCell` and `hatch` built early for item 2** (`5a0fc59`, `1b9a560`): both old exports call `lib/csv.ts`; the
-   two template descriptions are still to be reworded.
+   two template descriptions reworded in `db6dea7`.
 9. Words (ADR §1, "One spelling, one meaning"): `creator.portfolio.contactCalendar` reworded to "Book an appointment";
    the Arabic tour-date feeds (`app.feeds.*`) reworded from "موعد/مواعيد" to "عرض/عروض"; the 113 "اً" in `ar.json`
    converted to "ًا" by a codemod, with a messages test that rejects "اً" and one that no booking string equals a
    checkout string; no sentence names the visitor "Kund:in".
+   **Built 2026-12-21** (`db6dea7`; the English portfolio markup golden refreshed in `60c6682`).
 
 **Acceptance** (SA-1 to SA-8)
 
@@ -966,6 +982,14 @@ B4.
 - Budgets: `/app` first load ≤ +0.6 KB; `/app/bookings` ≤ 420 KB gzip.
 - SA-7: flag off → no place, shortcut, palette word, Add-sheet block or welcome question.
 - The existing welcome-flow e2e stays green.
+
+**Status 2026-12-21** (items 3 to 9; ADR 0110 "Verified", "Plan B6 items 3 to 9"): the three set-ups pass in the demo
+(maximum 13 taps) and with real accounts (14, 15 and 15: **maximum 15 of 15**), on desktop and mobile; the place
+sub-step, not public (paused in the demo, an unconfirmed address `@real`), health "Ja", the gate reasons, the creator
+outside Germany, Home's y = 392, DW5 in de and ar, the editor preview and the notice, no motion (`no-motion.test.ts`),
+SA-7 with the flag off and the welcome e2e all pass; `/app` +537 B of +600 B, Buchungen 387.4 to 389.1 KB of 420. Items
+1 and 2's specs rerun green. **Not rerun:** SA-2's full matrix and SA-8's picture baselines for the English portfolio
+label.
 
 **Risks.** Home already has six NextStep tasks: the booking task shows only with the flag on. The phone tab bar stays as
 ADR 0061 has it (D5.4).
