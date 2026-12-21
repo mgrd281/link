@@ -14,6 +14,7 @@ import {
   type Currency,
   type ExportRow,
   type GateReason,
+  type NextBooking,
   type OwnerLocale,
   type PlaceKind,
   type PriceMode,
@@ -122,6 +123,26 @@ export function readState(value: unknown): BookingsState | null {
     dpa: { accepted: text(dpa.accepted), newest: text(dpa.newest), ok: bool(dpa.ok), graceUntil: instant(dpa.graceUntil) },
     notifyEmail: { address: text(notify.address), verified: bool(notify.verified), codePending: bool(notify.codePending) },
     counts: { requested: num(counts.requested), upcoming: num(counts.upcoming), flagged: num(counts.flagged), holds: num(counts.holds) },
+    next: Array.isArray(value.next) ? value.next.flatMap((row) => readNext(row) ?? []).slice(0, 2) : [],
+  };
+}
+
+function readNext(value: unknown): NextBooking | null {
+  if (!isRecord(value)) return null;
+  const id = text(value.id);
+  const startsAt = instant(value.starts_at);
+  const endsAt = instant(value.ends_at);
+  if (!id || !startsAt || !endsAt) return null;
+  return {
+    id,
+    reference: text(value.reference) ?? "",
+    status: oneOf(STATUSES, value.status, "confirmed"),
+    startsAt,
+    endsAt,
+    minutes: num(value.minutes),
+    serviceTitle: text(value.service_title) ?? "",
+    placeKind: oneOf<PlaceKind>(PLACE_KINDS, value.place_kind, "studio"),
+    visitorName: text(value.visitor_name),
   };
 }
 

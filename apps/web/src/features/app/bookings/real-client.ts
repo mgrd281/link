@@ -165,7 +165,7 @@ export const realClient: BookingsClient = {
   mode: "real",
 
   async state() {
-    return readState(await rpc<unknown>("my_bookings_state")) ?? { settings: defaultSettings(), open: false, reasons: ["disabled"], dpa: { accepted: null, newest: null, ok: false, graceUntil: null }, notifyEmail: { address: null, verified: false, codePending: false }, counts: { requested: 0, upcoming: 0, flagged: 0, holds: 0 } };
+    return readState(await rpc<unknown>("my_bookings_state")) ?? { settings: defaultSettings(), open: false, reasons: ["disabled"], dpa: { accepted: null, newest: null, ok: false, graceUntil: null }, notifyEmail: { address: null, verified: false, codePending: false }, counts: { requested: 0, upcoming: 0, flagged: 0, holds: 0 }, next: [] };
   },
 
   async list({ filter, search, from, to, cursor }) {

@@ -414,6 +414,11 @@ export function createDemoClient({
             flagged: live.filter((booking) => booking.flagged).length,
             holds: data.bookings.filter((booking) => booking.status === "pending_code").length,
           },
+          next: live
+            .filter((booking) => booking.status !== "pending_code" && Date.parse(booking.startsAt) < now + 7 * 24 * HOUR)
+            .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))
+            .slice(0, 2)
+            .map(({ id, reference, status, startsAt, endsAt, minutes, serviceTitle, placeKind, visitorName }) => ({ id, reference, status, startsAt, endsAt, minutes, serviceTitle, placeKind, visitorName })),
         };
       });
     },

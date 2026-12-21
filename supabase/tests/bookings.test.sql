@@ -1738,6 +1738,23 @@ select is(public.my_bookings_state() -> 'open', 'true'::jsonb, 'it is open');
 select is((select array_agg(k) from jsonb_object_keys(public.my_bookings_state() -> 'settings') k
     where k in ('notify_code_hash', 'notify_code_tries', 'notify_code_expires_at', 'feed_token_hash')), null,
   'the state shows the settings without the code and the feed token''s hash');
+-- Home's card (plan B6 item 4, 20261221100000_booking_home.sql): the next two live bookings within seven days.
+create function pg_temp.clock_now() returns timestamptz language sql as $$
+  select coalesce(nullif(current_setting('test.clock', true), ''), now()::text)::timestamptz
+$$;
+select ok(jsonb_array_length(public.my_bookings_state() -> 'next') between 1 and 2, 'the state names Chili''s next bookings, two at most');
+select is((select count(*)::int from jsonb_array_elements(public.my_bookings_state() -> 'next') x
+    where x ->> 'status' not in ('requested', 'confirmed') or (x ->> 'ends_at')::timestamptz <= pg_temp.clock_now()
+      or (x ->> 'starts_at')::timestamptz >= pg_temp.clock_now() + interval '7 days'), 0,
+  'only requested or confirmed ones that have not ended and start within seven days');
+select is((select array_agg(x ->> 'id' order by o) from jsonb_array_elements(public.my_bookings_state() -> 'next') with ordinality t(x, o)),
+  (select array_agg(id::text order by starts_at, id) from (select b.id, b.starts_at from public.bookings b
+    where b.profile_id = pg_temp.uid('chili') and b.status in ('requested', 'confirmed') and b.ends_at > pg_temp.clock_now()
+      and b.starts_at < pg_temp.clock_now() + interval '7 days' order by b.starts_at, b.id limit 2) n),
+  'the earliest first');
+select is((select array_agg(k order by k) from jsonb_object_keys(public.my_bookings_state() -> 'next' -> 0) k),
+  array['ends_at', 'id', 'minutes', 'place_kind', 'reference', 'service_title', 'starts_at', 'status', 'visitor_name'],
+  'each with the time, service, place and name only (no address, e-mail or phone)');
 select is((select array_agg(distinct x ->> 'status') from jsonb_array_elements(public.my_bookings('upcoming') -> 'items') x),
   array['confirmed', 'requested'], 'the list shows the upcoming bookings');
 select is((select array_agg(k) from jsonb_object_keys(public.my_booking(pg_temp.id('anna'))) k

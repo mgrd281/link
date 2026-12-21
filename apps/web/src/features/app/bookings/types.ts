@@ -139,6 +139,20 @@ export interface BookingsState {
   dpa: { accepted: string | null; newest: string | null; ok: boolean; graceUntil: string | null };
   notifyEmail: { address: string | null; verified: boolean; codePending: boolean };
   counts: { requested: number; upcoming: number; flagged: number; holds: number };
+  /** Home's card "Nächste Buchungen" (plan B6 item 4): at most two live bookings that start within seven days. */
+  next: NextBooking[];
+}
+
+export interface NextBooking {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  startsAt: string;
+  endsAt: string;
+  minutes: number;
+  serviceTitle: string;
+  placeKind: PlaceKind;
+  visitorName: string | null;
 }
 
 export interface Place {
