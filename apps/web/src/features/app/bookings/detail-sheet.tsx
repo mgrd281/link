@@ -1,0 +1,610 @@
+"use client";
+
+import { Badge, Banner, Button, ConfirmDialog, Icon, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
+import { UserX } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useEffect, useId, useState, type ReactNode } from "react";
+
+import { zoneLabel } from "@/features/bookings/format";
+import { buildCalendar } from "@/lib/ics";
+import { haptic } from "@/lib/haptics";
+import { formatterIn, offsetMinutes } from "@/lib/time/zoned";
+
+import { SwitchRow, TextArea } from "../form";
+
+import { useBookings } from "./context";
+import { MoveView } from "./move-view";
+import { FreshChip, MailChip, StatusChip } from "./status";
+import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
+import { isLive, newKey, RESENDABLE, saveFile } from "./ui";
+import { useBookingWords } from "./words";
+
+/*
+ * A booking's detail (ADR 0110 §14): a sheet on phones and tablets, the kit Sheet's side pane from `lg`. Reference,
+ * service, place, the time in the account's zone with the visitor's zone line, "Gebucht von" (tap to copy), the status
+ * history, the state of each e-mail ("Wartet" until plan B5) with "Erneut senden" where it failed, and the actions
+ * the booking's state allows. "Verschieben" is a view pushed inside the same sheet, with "‹ Zurück" at each level.
+ */
+
+type Dialog = "cancel" | "decline" | "noShow" | "forget" | null;
+
+export function DetailSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const t = useTranslations("app.bookings");
+  const tEdit = useTranslations("app.edit");
+  const words = useBookingWords();
+  const { client, refresh, version, fresh, say } = useBookings();
+  const [detail, setDetail] = useState<BookingDetail | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [step, setStep] = useState<"detail" | "move">("detail");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [lapsed, setLapsed] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [message, setMessage] = useState("");
+  const [forgetAll, setForgetAll] = useState(false);
+  // The move: the chosen start, its warnings once the save came back with them, and its idempotency key.
+  const [choice, setChoice] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<OwnerWarning[] | null>(null);
+  const [moveKey, setMoveKey] = useState(newKey);
+  const [dateOpen, setDateOpen] = useState(false);
+
+  const [attempt, setAttempt] = useState(0);
+
+  // A new booking opens at its detail.
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
+    if (id) {
+      setStep("detail");
+      setProblem(null);
+      setLapsed(false);
+      setChoice(null);
+      setWarnings(null);
+      setDateOpen(false);
+    }
+  }
+
+  // The booking reads again when the place does (an action, focus, the timer) and on "Erneut versuchen".
+  useEffect(() => {
+    if (!client || !id) return undefined;
+    let live = true;
+    client.detail(id).then(
+      (next) => {
+        if (!live) return;
+        setDetail(next);
+        setMissing(next === null);
+        setFailed(null);
+      },
+      (error: unknown) => {
+        if (live) setFailed(words.errorText(error));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, id, words, version, attempt]);
+
+  const close = () => {
+    onClose();
+    setDetail(null);
+    setMissing(false);
+  };
+  const name = detail ? words.name(detail) : "";
+
+  /** Runs an action, says what happened, reads the booking and the place again. */
+  async function act(label: string, work: () => Promise<void>) {
+    setBusy(label);
+    setProblem(null);
+    try {
+      await work();
+      haptic();
+      refresh();
+    } catch (error) {
+      setProblem(words.errorText(error));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // What really happens (ADR 0110 §14): the person is told by e-mail, or the owner has to tell them.
+  const mailNote = (mailed: boolean) => (mailed ? t("toast.mailed", { name }) : detail?.visitorEmail ? t("toast.mailCapped", { name }) : t("toast.noMail", { name }));
+
+  const accept = () =>
+    act("accept", async () => {
+      if (!client || !detail) return;
+      const answer = await client.decide(detail.id, true, null);
+      if (!answer.decided) {
+        setLapsed(true);
+        say(t("detail.lapsed"));
+        return;
+      }
+      toast({ title: t("toast.accepted"), description: mailNote(answer.mailed) });
+    });
+
+  const confirmDialog = () => {
+    if (!client || !detail) return;
+    const text = message.trim() ? message.trim() : null;
+    const which = dialog;
+    setDialog(null);
+    setMessage("");
+    if (which === "cancel")
+      void act("cancel", async () => {
+        const answer = await client.cancel(detail.id, text);
+        toast({ title: t("toast.cancelled"), description: mailNote(answer.mailed) });
+      });
+    if (which === "decline")
+      void act("decline", async () => {
+        const answer = await client.decide(detail.id, false, text);
+        if (!answer.decided) {
+          setLapsed(true);
+          say(t("detail.lapsed"));
+          return;
+        }
+        toast({ title: t("toast.declined"), description: mailNote(answer.mailed) });
+      });
+    if (which === "noShow")
+      void act("noShow", async () => {
+        await client.noShow(detail.id);
+        toast({ title: t("toast.noShow") });
+      });
+    if (which === "forget")
+      void act("forget", async () => {
+        const count = await client.forget(detail.id, forgetAll);
+        toast({ title: t("toast.forgotten", { count }) });
+      });
+  };
+
+  async function saveMove(override: boolean) {
+    if (!client || !detail || !choice || !detail.optionId) return;
+    const optionId = detail.optionId;
+    setBusy("move");
+    setProblem(null);
+    try {
+      const answer = await client.move({ booking: detail.id, startsAt: choice, optionId, key: moveKey, override });
+      if (!answer.saved) {
+        setWarnings(answer.warnings);
+        return;
+      }
+      haptic();
+      toast({ title: t("toast.moved"), description: mailNote(answer.mailed) });
+      setStep("detail");
+      setChoice(null);
+      setWarnings(null);
+      setMoveKey(newKey());
+      setDateOpen(false);
+      refresh();
+    } catch (error) {
+      setProblem(words.errorText(error));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const pick = (start: string) => {
+    setChoice(start);
+    setWarnings(null);
+    setProblem(null);
+    // A different time is a different move: a key of its own (the server refuses one key for two requests).
+    setMoveKey(newKey());
+  };
+
+  const toCalendar = () => {
+    if (!detail) return;
+    const text = buildCalendar({
+      prodId: "-//Linkyo//Bookings//EN",
+      events: [
+        {
+          uid: detail.id,
+          stamp: new Date(),
+          start: new Date(detail.startsAt),
+          end: new Date(detail.endsAt),
+          sequence: detail.sequence,
+          status: "CONFIRMED",
+          summary: detail.visitorName ? `${detail.serviceTitle} · ${detail.visitorName}` : detail.serviceTitle,
+          location: [detail.placeLabel, detail.placeDetail, detail.visitorAddress].filter(Boolean).join(", ") || undefined,
+          description: `${t("detail.reference")}: ${detail.reference}`,
+        },
+      ],
+    });
+    saveFile(text, `${detail.reference}.ics`, "text/calendar;charset=utf-8");
+  };
+
+  const moving = step === "move" && detail !== null;
+  const back = () => {
+    // Back at each level (DG11): the open date picker first, then the detail.
+    if (dateOpen) setDateOpen(false);
+    else {
+      setStep("detail");
+      setWarnings(null);
+      setProblem(null);
+    }
+  };
+  const confirmLabel = warnings && warnings.length > 0 ? t("move.anyway") : t("move.save");
+  const canSaveMove = Boolean(choice) && Boolean(detail?.optionId);
+
+  return (
+    <>
+      <Sheet
+        open={id !== null}
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+        title={moving ? t("move.title") : detail ? name : t("detail.title")}
+        description={!moving && detail ? `${detail.reference} · ${detail.serviceTitle}` : undefined}
+        closeLabel={tEdit("close")}
+        step={step}
+        back={moving ? { label: t("back"), onBack: back } : undefined}
+        confirm={moving ? { label: confirmLabel, onConfirm: () => void saveMove(Boolean(warnings?.length)), busy: busy === "move", disabled: !canSaveMove } : undefined}
+        footer={
+          moving ? (
+            <>
+              <Button variant="ghost" onClick={back}>
+                {t("back")}
+              </Button>
+              <Button variant="primary" loading={busy === "move"} disabled={!canSaveMove} onClick={() => void saveMove(Boolean(warnings?.length))}>
+                {confirmLabel}
+              </Button>
+            </>
+          ) : undefined
+        }
+        detent="large"
+      >
+        <div data-booking-detail={detail?.id} className="grid grid-cols-1 gap-6">
+          {problem ? (
+            <Banner status="danger" title={problem} announce="assertive" />
+          ) : null}
+          {failed ? (
+            <Banner status="danger" title={failed} action={<Button size="sm" variant="secondary" onClick={() => setAttempt((current) => current + 1)}>{t("retry")}</Button>} />
+          ) : missing ? (
+            <p className="text-body text-fg-secondary">{t("detail.missing")}</p>
+          ) : !detail ? (
+            <div className="grid gap-3" aria-busy>
+              <Skeleton className="h-6 w-1/2" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : moving ? (
+            <MoveView detail={detail} choice={choice} onChoice={pick} warnings={warnings} dateOpen={dateOpen} onDateOpen={setDateOpen} />
+          ) : (
+            <DetailBody
+              detail={detail}
+              fresh={fresh.has(detail.id)}
+              lapsed={lapsed}
+              busy={busy}
+              onMove={() => {
+                setStep("move");
+                setChoice(null);
+                setWarnings(null);
+                setMoveKey(newKey());
+              }}
+              onAccept={() => void accept()}
+              onDialog={(which) => {
+                setMessage("");
+                setForgetAll(false);
+                setDialog(which);
+              }}
+              onCalendar={toCalendar}
+              onResend={(mail) =>
+                void act(`resend-${mail.id}`, async () => {
+                  if (!client) return;
+                  await client.resend(mail.id);
+                  toast({ title: t("toast.resent") });
+                })
+              }
+            />
+          )}
+        </div>
+      </Sheet>
+      {detail ? (
+        <ConfirmDialog
+          open={dialog !== null}
+          onOpenChange={(open) => {
+            if (!open) setDialog(null);
+          }}
+          title={dialog ? t(`dialogs.${dialog}.title`) : ""}
+          description={
+            dialog === "cancel" || dialog === "decline"
+              ? detail.visitorEmail
+                ? t(`dialogs.${dialog}.mailed`, { name })
+                : t(`dialogs.${dialog}.noMail`, { name })
+              : dialog
+                ? t(`dialogs.${dialog}.body`, { name })
+                : ""
+          }
+          confirmLabel={dialog ? t(`dialogs.${dialog}.confirm`) : ""}
+          cancelLabel={t(dialog === "cancel" ? "dialogs.keep" : "dialogs.back")}
+          destructive={dialog === "cancel" || dialog === "decline" || dialog === "forget"}
+          onConfirm={confirmDialog}
+          initialFocus={(dialog === "cancel" || dialog === "decline") && detail.visitorEmail ? "first-field" : "cancel"}
+        >
+          {(dialog === "cancel" || dialog === "decline") && detail.visitorEmail ? (
+            <TextArea label={t("dialogs.message", { name })} hint={t("dialogs.messageHint")} value={message} onValue={setMessage} max={500} rows={3} />
+          ) : null}
+          {dialog === "forget" && detail.visitorEmail ? (
+            <SwitchRow label={t("dialogs.forget.all", { name })} checked={forgetAll} onChecked={setForgetAll} />
+          ) : null}
+        </ConfirmDialog>
+      ) : null}
+    </>
+  );
+}
+
+/** One fact of the booking: a label and its value, as a definition list's pair. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-0.5">
+      <dt className="text-caption text-fg-secondary">{label}</dt>
+      <dd className="text-body wrap-anywhere">{children}</dd>
+    </div>
+  );
+}
+
+/** A value of "Gebucht von": a tap copies it, and says so. */
+function Copyable({ label, value, dir }: { label: string; value: string; dir?: "ltr" | "auto" }) {
+  const t = useTranslations("app.bookings.detail");
+  return (
+    <div className="grid gap-0.5">
+      <dt className="text-caption text-fg-secondary">{label}</dt>
+      <dd>
+        <button
+          type="button"
+          className="-mx-2 inline-flex min-h-touch-target max-w-full items-center gap-2 rounded-sm px-2 text-start text-body transition-colors duration-micro hover:bg-hover focus-visible:focus-ring"
+          aria-label={t("copy", { label, value })}
+          onClick={() => {
+            // Missing outside a secure context, whatever the types say.
+            const clipboard = navigator.clipboard as Clipboard | undefined;
+            void clipboard?.writeText(value).then(
+              () => toast({ title: t("copied", { label }) }),
+              () => undefined,
+            );
+          }}
+        >
+          <bdi dir={dir ?? "auto"} className="min-w-0 wrap-anywhere">
+            {value}
+          </bdi>
+          <Icon icon={icons.copy} size="sm" className="shrink-0 text-fg-tertiary" />
+        </button>
+      </dd>
+    </div>
+  );
+}
+
+function DetailBody({
+  detail,
+  fresh,
+  lapsed,
+  busy,
+  onMove,
+  onAccept,
+  onDialog,
+  onCalendar,
+  onResend,
+}: {
+  detail: BookingDetail;
+  fresh: boolean;
+  lapsed: boolean;
+  busy: string | null;
+  onMove: () => void;
+  onAccept: () => void;
+  onDialog: (dialog: Exclude<Dialog, null>) => void;
+  onCalendar: () => void;
+  onResend: (mail: BookingMail) => void;
+}) {
+  const t = useTranslations("app.bookings");
+  const words = useBookingWords();
+  const { zone, locale, now } = useBookings();
+  const historyId = useId();
+  const mailsId = useId();
+  const start = new Date(detail.startsAt);
+  const started = start.getTime() <= now;
+  const ended = Date.parse(detail.endsAt) <= now;
+  const live = isLive(detail.status);
+  const name = words.name(detail);
+  const visitorZone = detail.visitorTimeZone && offsetMinutes(detail.visitorTimeZone, start) !== offsetMinutes(zone, start) ? detail.visitorTimeZone : null;
+  const theirs = visitorZone ? formatterIn(locale, visitorZone, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).formatRange(start, new Date(detail.endsAt)) : null;
+  const stamp = (at: string) => formatterIn(locale, zone, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(at));
+  const hasPerson = [detail.visitorName, detail.visitorEmail, detail.visitorPhone, detail.visitorAddress, detail.visitorNote].some(Boolean);
+
+  const canDecide = detail.status === "requested";
+  const canMove = (detail.status === "requested" || detail.status === "confirmed") && !ended;
+  const canCancel = live && !ended && detail.status !== "requested";
+  const canNoShow = (detail.status === "confirmed" || detail.status === "completed") && started;
+  const canCalendar = (detail.status === "confirmed" || detail.status === "requested") && !ended;
+  const canForget = hasPerson && !(live && !ended);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusChip status={detail.status} />
+        {fresh ? <FreshChip /> : null}
+        {detail.noShows > 0 ? (
+          <Badge tone="danger" size="sm">
+            <Icon icon={UserX} size="xs" />
+            {t("detail.noShows", { count: detail.noShows })}
+          </Badge>
+        ) : null}
+        {detail.flagged ? (
+          <Badge tone="outline" size="sm">
+            <Icon icon={icons.warning} size="xs" />
+            {t("detail.flagged")}
+          </Badge>
+        ) : null}
+      </div>
+      {lapsed ? <Banner status="warning" title={t("detail.lapsed")} /> : null}
+      {detail.status === "requested" && detail.expiresAt ? (
+        <p className="text-small text-fg-secondary">{t("detail.answerBy", { time: stamp(detail.expiresAt) })}</p>
+      ) : null}
+
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Fact label={t("detail.when")}>
+          <span className="grid gap-0.5">
+            <span>{words.when(detail)}</span>
+            <span className="text-small text-fg-secondary">{zoneLabel(locale, zone, start)}</span>
+            {theirs && visitorZone ? (
+              <span className="text-small text-fg-secondary" data-visitor-zone>
+                {t("detail.theirTime", { name, time: theirs, zone: zoneLabel(locale, visitorZone, start) })}
+              </span>
+            ) : null}
+          </span>
+        </Fact>
+        <Fact label={t("detail.service")}>
+          {detail.serviceTitle} · {words.minutes(detail.minutes)}
+        </Fact>
+        <Fact label={t("detail.place")}>
+          <span className="grid gap-0.5">
+            <span>
+              {detail.placeLabel || words.placeKind(detail.placeKind)}
+            </span>
+            {detail.placeDetail ? <span className="text-small text-fg-secondary">{detail.placeDetail}</span> : null}
+          </span>
+        </Fact>
+        <Fact label={t("detail.price")}>{words.price(detail)}</Fact>
+        <Fact label={t("detail.reference")}>
+          <bdi dir="ltr">{detail.reference}</bdi>
+        </Fact>
+        {detail.source === "owner" ? <Fact label={t("detail.source")}>{t("detail.byYou")}</Fact> : null}
+      </dl>
+
+      <section aria-labelledby={`${historyId}-person`} className="grid gap-3">
+        <h3 id={`${historyId}-person`} className="text-small font-semibold text-fg-secondary">
+          {t("detail.bookedBy")}
+        </h3>
+        {hasPerson ? (
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {detail.visitorName ? <Copyable label={t("detail.name")} value={detail.visitorName} /> : null}
+            {detail.visitorEmail ? <Copyable label={t("detail.email")} value={detail.visitorEmail} dir="ltr" /> : null}
+            {detail.visitorPhone ? <Copyable label={t("detail.phone")} value={detail.visitorPhone} dir="ltr" /> : null}
+            {detail.visitorAddress ? <Copyable label={t("detail.address")} value={detail.visitorAddress} /> : null}
+            {detail.visitorNote ? <Copyable label={t("detail.note")} value={detail.visitorNote} /> : null}
+          </dl>
+        ) : (
+          <p className="text-small text-fg-secondary">{t("detail.forgotten")}</p>
+        )}
+      </section>
+
+      <div className="flex flex-wrap gap-2" data-detail-actions>
+        {canDecide ? (
+          <>
+            <Button size="md" variant="primary" icon={icons.confirm} loading={busy === "accept"} onClick={onAccept}>
+              {t("actions.accept")}
+            </Button>
+            <Button size="md" variant="secondary" loading={busy === "decline"} onClick={() => onDialog("decline")}>
+              {t("actions.decline")}
+            </Button>
+          </>
+        ) : null}
+        {canMove ? (
+          <Button size="md" variant="secondary" icon={icons.reschedule} onClick={onMove} disabled={!detail.optionId}>
+            {t("actions.move")}
+          </Button>
+        ) : null}
+        {canCancel ? (
+          <Button size="md" variant="secondary" icon={icons.cancelBooking} loading={busy === "cancel"} onClick={() => onDialog("cancel")}>
+            {t("actions.cancel")}
+          </Button>
+        ) : null}
+        {canNoShow && detail.status !== "no_show" ? (
+          <Button size="md" variant="secondary" icon={UserX} loading={busy === "noShow"} onClick={() => onDialog("noShow")}>
+            {t("actions.noShow")}
+          </Button>
+        ) : null}
+        {canCalendar ? (
+          <Button size="md" variant="ghost" icon={icons.addToCalendar} onClick={onCalendar}>
+            {t("actions.calendar")}
+          </Button>
+        ) : null}
+        {canForget ? (
+          <Button size="md" variant="destructive" icon={icons.delete} loading={busy === "forget"} onClick={() => onDialog("forget")}>
+            {t("actions.forget")}
+          </Button>
+        ) : null}
+      </div>
+      {canMove && !detail.optionId ? <p className="text-small text-fg-secondary">{t("move.optionGone")}</p> : null}
+
+      <section aria-labelledby={historyId} className="grid gap-3">
+        <h3 id={historyId} className="text-small font-semibold text-fg-secondary">
+          {t("history.title")}
+        </h3>
+        <ol className="grid gap-2" data-history>
+          {detail.events.map((event, index) => (
+            <li key={`${event.at}-${String(index)}`} className="grid gap-0.5 border-s border-line-strong ps-3">
+              <span className="text-small">
+                <HistoryLine event={event} name={name} />
+              </span>
+              <span className="text-caption text-fg-secondary">{stamp(event.at)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section aria-labelledby={mailsId} className="grid gap-3">
+        <h3 id={mailsId} className="text-small font-semibold text-fg-secondary">
+          {t("mail.title")}
+        </h3>
+        {detail.mails.length === 0 ? (
+          <p className="text-small text-fg-secondary">{detail.visitorEmail ? t("mail.none") : t("mail.noAddress")}</p>
+        ) : (
+          // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
+          <ul role="list" className="grid gap-2" data-mails>
+            {detail.mails.map((mail) => {
+              const resendable =
+                mail.recipient === "visitor" &&
+                RESENDABLE.includes(mail.kind) &&
+                mail.sequence === detail.sequence &&
+                detail.visitorEmail !== null &&
+                (mail.state === "failed" || mail.state === "expired" || mail.delivery === "undeliverable") &&
+                Date.parse(mail.expiresAt) > now;
+              return (
+                <li key={mail.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="min-w-0 flex-1 text-small">
+                    {t(`mail.kinds.${KNOWN_KINDS.includes(mail.kind) ? mail.kind : "other"}`)}
+                    <span className="text-fg-secondary"> · {t(mail.recipient === "owner" ? "mail.toYou" : "mail.toThem", { name })} · {stamp(mail.createdAt)}</span>
+                  </span>
+                  <MailChip mail={mail} />
+                  {resendable ? (
+                    <Button size="sm" variant="secondary" icon={icons.send} loading={busy === `resend-${mail.id}`} onClick={() => onResend(mail)}>
+                      {t("mail.resend")}
+                    </Button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+const KNOWN_KINDS: readonly string[] = [
+  "confirmation",
+  "request_received",
+  "code",
+  "updated",
+  "cancelled",
+  "declined",
+  "reminder",
+  "link_resend",
+  "owner_new",
+  "owner_request",
+  "owner_changed",
+  "owner_cancelled",
+];
+
+/** "Gebucht · Lea Brandt", "Verschoben: 10:00 → 11:00 · von dir": who did what. */
+function HistoryLine({ event, name }: { event: BookingEvent; name: string }) {
+  const t = useTranslations("app.bookings.history");
+  const { locale, zone } = useBookings();
+  const time = (at: string | null) => (at ? formatterIn(locale, zone, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(at)) : "");
+  const actor = event.actor === "visitor" ? name : t(`actors.${event.actor}`);
+  const what = event.action === "moved" ? t("moved", { from: time(event.oldStartsAt), to: time(event.newStartsAt) }) : t(`actions.${HISTORY_ACTIONS.includes(event.action) ? event.action : "other"}`);
+  return (
+    <>
+      {what}
+      <span className="text-fg-secondary"> · {actor}</span>
+    </>
+  );
+}
+
+const HISTORY_ACTIONS: readonly string[] = ["created", "code_confirmed", "accepted", "declined", "expired", "cancelled", "no_show", "completed", "email_corrected", "forgotten", "resent"];

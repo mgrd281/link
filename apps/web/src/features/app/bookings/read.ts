@@ -1,0 +1,236 @@
+import type { Day } from "@/lib/time/zoned";
+
+import {
+  GATE_REASONS,
+  PLACE_KINDS,
+  PRICE_MODES,
+  type BookingDetail,
+  type BookingEvent,
+  type BookingMail,
+  type BookingRow,
+  type BookingSettings,
+  type BookingsState,
+  type BookingStatus,
+  type Currency,
+  type ExportRow,
+  type GateReason,
+  type OwnerLocale,
+  type PlaceKind,
+  type PriceMode,
+} from "./types";
+
+/*
+ * The database's answers (jsonb, snake_case) read field by field into the dashboard's shapes (types.ts). Anything that
+ * is not what the migration writes reads as missing: a row without an id or a time is dropped, never guessed.
+ */
+
+type Raw = Record<string, unknown>;
+const isRecord = (value: unknown): value is Raw => typeof value === "object" && value !== null && !Array.isArray(value);
+const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+const num = (value: unknown, fallback = 0): number => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
+const numOrNull = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+const bool = (value: unknown, fallback = false): boolean => (typeof value === "boolean" ? value : fallback);
+/** An instant as ISO (the database writes "2026-12-21T09:00:00+00:00"). */
+const instant = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+};
+
+const STATUSES: readonly BookingStatus[] = ["pending_code", "requested", "confirmed", "cancelled_visitor", "cancelled_owner", "declined", "expired", "completed", "no_show"];
+const CURRENCIES: readonly Currency[] = ["EUR", "USD", "GBP", "CHF"];
+const LOCALES: readonly OwnerLocale[] = ["de", "en", "ar"];
+
+const oneOf = <T extends string>(list: readonly T[], value: unknown, fallback: T): T => (list.includes(value as T) ? (value as T) : fallback);
+
+/** The settings of an account that has saved none yet (the table's defaults, revision 0). */
+export function defaultSettings(): BookingSettings {
+  return {
+    enabled: false,
+    timeZone: "Europe/Berlin",
+    holidayRegion: null,
+    minNoticeMinutes: 120,
+    maxDaysAhead: 60,
+    slotStepMinutes: null,
+    dailyCap: null,
+    approval: "auto",
+    cancelUntilMinutes: 1440,
+    rescheduleMax: 3,
+    reminderMinutes: [1440],
+    phoneField: "off",
+    noteField: false,
+    discreetEmails: false,
+    ownerLocale: "de",
+    replyToVisible: false,
+    policy: "",
+    paymentNote: "",
+    pageAction: true,
+    hoursAreOpening: false,
+    busyStale: "open",
+    retentionDays: 90,
+    healthAnswer: null,
+    feed: false,
+    feedIncludesNames: false,
+    revision: 0,
+  };
+}
+
+export function readSettings(value: unknown): BookingSettings {
+  const base = defaultSettings();
+  if (!isRecord(value)) return base;
+  const retention = num(value.retention_days, 90);
+  return {
+    enabled: bool(value.enabled),
+    timeZone: text(value.time_zone) ?? base.timeZone,
+    holidayRegion: text(value.holiday_region),
+    minNoticeMinutes: num(value.min_notice_minutes, base.minNoticeMinutes),
+    maxDaysAhead: num(value.max_days_ahead, base.maxDaysAhead),
+    slotStepMinutes: numOrNull(value.slot_step_minutes),
+    dailyCap: numOrNull(value.daily_cap),
+    approval: value.approval === "manual" ? "manual" : "auto",
+    cancelUntilMinutes: num(value.cancel_until_minutes, base.cancelUntilMinutes),
+    rescheduleMax: num(value.reschedule_max, base.rescheduleMax),
+    reminderMinutes: Array.isArray(value.reminder_minutes) ? value.reminder_minutes.filter((entry): entry is number => typeof entry === "number") : base.reminderMinutes,
+    phoneField: value.phone_field === "optional" || value.phone_field === "required" ? value.phone_field : "off",
+    noteField: bool(value.note_field),
+    discreetEmails: bool(value.discreet_emails),
+    ownerLocale: oneOf(LOCALES, value.owner_locale, "de"),
+    replyToVisible: bool(value.reply_to_visible),
+    policy: text(value.policy) ?? "",
+    paymentNote: text(value.payment_note) ?? "",
+    pageAction: bool(value.page_action, true),
+    hoursAreOpening: bool(value.hours_are_opening),
+    busyStale: value.busy_stale === "closed" ? "closed" : "open",
+    retentionDays: retention === 30 || retention === 365 ? retention : 90,
+    healthAnswer: value.health_answer === "no" || value.health_answer === "yes" ? value.health_answer : null,
+    feed: bool(value.feed),
+    feedIncludesNames: bool(value.feed_includes_names),
+    revision: num(value.revision),
+  };
+}
+
+export function readState(value: unknown): BookingsState | null {
+  if (!isRecord(value)) return null;
+  const dpa = isRecord(value.dpa) ? value.dpa : {};
+  const notify = isRecord(value.notifyEmail) ? value.notifyEmail : {};
+  const counts = isRecord(value.counts) ? value.counts : {};
+  const reasons = Array.isArray(value.reasons) ? value.reasons.filter((reason): reason is GateReason => GATE_REASONS.includes(reason as GateReason)) : [];
+  return {
+    settings: readSettings(value.settings),
+    open: bool(value.open),
+    reasons,
+    dpa: { accepted: text(dpa.accepted), newest: text(dpa.newest), ok: bool(dpa.ok), graceUntil: instant(dpa.graceUntil) },
+    notifyEmail: { address: text(notify.address), verified: bool(notify.verified), codePending: bool(notify.codePending) },
+    counts: { requested: num(counts.requested), upcoming: num(counts.upcoming), flagged: num(counts.flagged), holds: num(counts.holds) },
+  };
+}
+
+export function readRow(value: unknown): BookingRow | null {
+  if (!isRecord(value)) return null;
+  const id = text(value.id);
+  const startsAt = instant(value.starts_at);
+  const endsAt = instant(value.ends_at);
+  if (!id || !startsAt || !endsAt) return null;
+  return {
+    id,
+    reference: text(value.reference) ?? "",
+    status: oneOf(STATUSES, value.status, "confirmed"),
+    source: value.source === "owner" ? "owner" : "visitor",
+    startsAt,
+    endsAt,
+    minutes: num(value.minutes),
+    serviceTitle: text(value.service_title) ?? "",
+    placeKind: oneOf<PlaceKind>(PLACE_KINDS, value.place_kind, "studio"),
+    placeLabel: text(value.place_label) ?? "",
+    priceMode: oneOf<PriceMode>(PRICE_MODES, value.price_mode, "free"),
+    priceCents: numOrNull(value.price_cents),
+    currency: oneOf(CURRENCIES, value.currency, "EUR"),
+    visitorName: text(value.visitor_name),
+    visitorEmail: text(value.visitor_email),
+    visitorPhone: text(value.visitor_phone),
+    flagged: bool(value.flagged),
+    expiresAt: instant(value.expires_at),
+    createdAt: instant(value.created_at) ?? startsAt,
+  };
+}
+
+const ACTORS: readonly BookingEvent["actor"][] = ["visitor", "owner", "system", "team"];
+
+function readEvent(value: unknown): BookingEvent | null {
+  if (!isRecord(value)) return null;
+  const at = instant(value.at);
+  if (!at) return null;
+  return { at, actor: oneOf(ACTORS, value.actor, "system"), action: text(value.action) ?? "", oldStartsAt: instant(value.old_starts_at), newStartsAt: instant(value.new_starts_at) };
+}
+
+export function readDetail(value: unknown): Omit<BookingDetail, "mails"> & { mails: BookingMail[] } | null {
+  const row = readRow(value);
+  if (!row || !isRecord(value)) return null;
+  return {
+    ...row,
+    serviceId: text(value.service_id),
+    optionId: text(value.option_id),
+    placeDetail: text(value.place_detail),
+    visitorAddress: text(value.visitor_address),
+    visitorNote: text(value.visitor_note),
+    visitorTimeZone: text(value.visitor_time_zone),
+    visitorLocale: text(value.visitor_locale),
+    cancelReason: text(value.cancel_reason),
+    sequence: num(value.sequence),
+    reschedules: num(value.reschedules),
+    noShows: num(value.no_shows),
+    mailed: bool(value.mailed),
+    events: Array.isArray(value.events) ? value.events.map(readEvent).filter((event) => event !== null) : [],
+    mails: [],
+  };
+}
+
+const MAIL_STATES: readonly BookingMail["state"][] = ["queued", "sent", "failed", "expired", "superseded"];
+
+export function readMail(value: unknown): BookingMail | null {
+  if (!isRecord(value)) return null;
+  const id = text(value.id);
+  if (!id) return null;
+  const delivery = value.delivery === "accepted" || value.delivery === "delivered" || value.delivery === "undeliverable" ? value.delivery : null;
+  return {
+    id,
+    kind: text(value.kind) ?? "",
+    recipient: value.recipient === "owner" ? "owner" : "visitor",
+    state: oneOf(MAIL_STATES, value.state, "queued"),
+    delivery,
+    sequence: num(value.sequence),
+    createdAt: instant(value.created_at) ?? new Date(0).toISOString(),
+    expiresAt: instant(value.expires_at) ?? new Date(0).toISOString(),
+  };
+}
+
+export function readExportRow(value: unknown): ExportRow | null {
+  const row = readRow({ ...(isRecord(value) ? value : {}), id: isRecord(value) ? (text(value.reference) ?? "") : "" });
+  if (!row || !isRecord(value)) return null;
+  return {
+    reference: row.reference,
+    status: row.status,
+    source: row.source,
+    startsAt: row.startsAt,
+    endsAt: row.endsAt,
+    minutes: row.minutes,
+    serviceTitle: row.serviceTitle,
+    priceMode: row.priceMode,
+    priceCents: row.priceCents,
+    currency: row.currency,
+    placeKind: row.placeKind,
+    placeLabel: row.placeLabel,
+    visitorName: row.visitorName,
+    visitorEmail: row.visitorEmail,
+    visitorPhone: row.visitorPhone,
+    visitorAddress: text(value.visitor_address),
+    visitorNote: text(value.visitor_note),
+    cancelReason: text(value.cancel_reason),
+    createdAt: row.createdAt,
+    confirmedAt: instant(value.confirmed_at),
+    cancelledAt: instant(value.cancelled_at),
+  };
+}
+
+/** A local date from a database `date` ("2026-12-24"). */
+export const readDay = (value: unknown): Day | null => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);

@@ -1,0 +1,712 @@
+"use client";
+
+import { Banner, Button, Icon, icons, Segmented, Skeleton, toast } from "@linkyo/ui";
+import { useTranslations } from "next-intl";
+import { useState, type ReactNode } from "react";
+
+import { accountStore, useSignedIn } from "@/features/account/store";
+import { isEmail, legalStatus, missingLegalFields } from "@/features/app/legal";
+import { Link } from "@/i18n/navigation";
+import { dayIn } from "@/lib/time/zoned";
+
+import { TextArea, TextInput } from "../form";
+import { FieldGroup, FormActions, ListGroup, ListRow, PickerRow, SegmentedRow } from "../list";
+import { usePublishing } from "../publishing/publishing-context";
+import { bookingsPaneHref } from "../routes";
+import { SwitchListRow } from "../settings/switch-list-row";
+
+import { useBookings } from "./context";
+import type { BookingSettings, BookingsState, GateReason } from "./types";
+import { dayWords } from "./ui";
+import { useSave } from "./use-save";
+import { useBookingWords } from "./words";
+
+/*
+ * Optionen (ADR 0110 §14): the switch "Buchungen annehmen" with every reason visitors cannot book yet, each with its
+ * action; the rules (notice, window, step, daily cap, cut-off, reschedules, approval); the fields (phone, note); the
+ * texts (cancellation terms, payment note); the messages (the notification address with its code check, "Antworten an
+ * mich weiterleiten", "Diskrete E-Mails"); the legal state (legal notice, AVV, the health question); retention; "Auf
+ * meiner Seite zeigen". Reminders wait for the scheduler (plan B5) and the calendars for the feed route (plan B7): no
+ * control shows before it works.
+ */
+
+const NOTICES = [0, 60, 120, 240, 720, 1440, 2880, 10080];
+const WINDOWS = [7, 14, 30, 60, 90, 180, 365];
+const STEPS = [5, 10, 15, 20, 30, 60];
+const CAPS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50];
+const CUT_OFFS = [0, 60, 120, 240, 720, 1440, 2880, 4320, 10080];
+const RETENTION = [30, 90, 365] as const;
+const SETTINGS_LEGAL_HREF = "/app/settings/legal";
+const SETTINGS_VISIBILITY_HREF = "/app/settings/visibility";
+
+/** A choice that keeps a stored value that is not among the presets. */
+const withCurrent = (presets: readonly number[], current: number | null) => [...new Set(current === null ? presets : [...presets, current])].sort((a, b) => a - b);
+
+/** "2 Stunden", "1 Tag", "30 Minuten": a span in the largest whole unit, with Latin digits. */
+export function spanText(locale: string, minutes: number): string {
+  const [value, unit] = minutes % 1440 === 0 ? [minutes / 1440, "day"] : minutes % 60 === 0 ? [minutes / 60, "hour"] : [minutes, "minute"];
+  return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long", numberingSystem: "latn" }).format(value);
+}
+
+export function OptionsPane() {
+  const t = useTranslations("app.bookings");
+  const words = useBookingWords();
+  const { state, failure, refresh } = useBookings();
+  if (!state) {
+    return failure ? (
+      <Banner
+        status="danger"
+        title={words.errorText(failure)}
+        action={
+          <Button size="sm" variant="secondary" onClick={refresh}>
+            {t("retry")}
+          </Button>
+        }
+      />
+    ) : (
+      <div className="grid gap-3" aria-busy>
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-16 w-full rounded-lg" />
+        <Skeleton className="h-32 w-full rounded-lg" />
+      </div>
+    );
+  }
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-8" data-bookings-options>
+      <AcceptGroup state={state} />
+      <RulesGroup settings={state.settings} />
+      <FieldsGroup settings={state.settings} />
+      {/* Keyed by the saved texts: a save elsewhere starts the draft over. */}
+      <TextsGroup key={`${state.settings.policy}\u0000${state.settings.paymentNote}`} settings={state.settings} />
+      <MessagesGroup state={state} />
+      <LegalGroup state={state} />
+      <RetentionGroup settings={state.settings} />
+      <PageGroup settings={state.settings} />
+    </div>
+  );
+}
+
+function AcceptGroup({ state }: { state: BookingsState }) {
+  const t = useTranslations("app.bookings.options");
+  const tGate = useTranslations("app.bookings.gate");
+  const { client, locale, zone } = useBookings();
+  const { busy, run } = useSave();
+  const { settings } = state;
+  const missing = state.reasons.filter((reason) => reason !== "disabled");
+  const description = state.open ? t("accept.open") : settings.enabled ? t("accept.waiting") : t("accept.off");
+  return (
+    <div className="grid min-w-0 gap-4" data-accept>
+      {state.dpa.graceUntil ? (
+        <Banner status="warning" title={t("dpa.graceTitle")} announce="off">
+          {t("dpa.grace", { date: dayWords(locale, dayIn(zone, new Date(state.dpa.graceUntil))) })}
+        </Banner>
+      ) : null}
+      <ListGroup title={t("accept.title")}>
+        <SwitchListRow
+          icon={icons.booking}
+          label={t("accept.label")}
+          description={description}
+          checked={settings.enabled}
+          busy={busy}
+          onChecked={(enabled) => {
+            if (client) void run((revision) => client.saveSettings({ enabled }, revision), enabled ? t("accept.savedOn") : t("accept.savedOff"));
+          }}
+        />
+      </ListGroup>
+      {missing.length > 0 ? (
+        <section aria-labelledby="bookings-missing" className="grid min-w-0 gap-2">
+          <h2 id="bookings-missing" className="px-4 text-small font-semibold text-fg-secondary">
+            {t("missing")}
+          </h2>
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
+          <ul role="list" className="grid min-w-0 gap-3">
+            {missing.map((reason) => (
+              <li key={reason} className="grid min-w-0 gap-3 rounded-lg border border-line bg-surface p-4" data-gate-reason={reason}>
+                <h3 className="flex items-start gap-2 text-body font-semibold">
+                  <Icon icon={icons.warning} size="sm" className="mt-1 shrink-0" />
+                  {tGate(`reasons.${reason}`)}
+                </h3>
+                <ReasonAction reason={reason} state={state} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+/** A dashboard link: body-coloured, bold, with an icon (ADR 0062). */
+function PlaceLink({ href, icon, children }: { href: string; icon: typeof icons.settings; children: ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex min-h-touch-target items-center gap-2 justify-self-start text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring">
+      <Icon icon={icon} size="sm" />
+      {children}
+    </Link>
+  );
+}
+
+function ReasonAction({ reason, state }: { reason: Exclude<GateReason, "disabled">; state: BookingsState }) {
+  const t = useTranslations("app.bookings.options");
+  const publishing = usePublishing();
+  switch (reason) {
+    case "not_public":
+      return publishing?.available && publishing.manual ? (
+        <div className="grid gap-3">
+          <p className="text-small text-fg-secondary">{t("reasons.notPublicManual")}</p>
+          <Button variant="primary" icon={icons.send} className="justify-self-start" onClick={publishing.openSheet}>
+            {t("reasons.publish")}
+          </Button>
+        </div>
+      ) : (
+        <p className="text-small text-fg-secondary">{t("reasons.notPublic")}</p>
+      );
+    case "paused":
+      return (
+        <div className="grid gap-1">
+          <p className="text-small text-fg-secondary">{t("reasons.paused")}</p>
+          <PlaceLink href={SETTINGS_VISIBILITY_HREF} icon={icons.settings}>
+            {t("reasons.toVisibility")}
+          </PlaceLink>
+        </div>
+      );
+    case "hidden":
+      return <p className="text-small text-fg-secondary">{t("reasons.hidden")}</p>;
+    case "legal":
+      return <LegalFix />;
+    case "dpa":
+      return <DpaFix version={state.dpa.newest} />;
+    case "health":
+      return <HealthQuestion answer={state.settings.healthAnswer} />;
+    case "services":
+      return (
+        <div className="grid gap-1">
+          <p className="text-small text-fg-secondary">{t("reasons.services")}</p>
+          <PlaceLink href={bookingsPaneHref("services")} icon={icons.booking}>
+            {t("reasons.toServices")}
+          </PlaceLink>
+        </div>
+      );
+  }
+}
+
+/** The legal notice's missing fields, inline (`missingLegalFields`), saved to the legal notice itself. */
+function LegalFix() {
+  const t = useTranslations("app.bookings.options");
+  const tSettings = useTranslations("app.settings");
+  const { site } = useSignedIn();
+  const { refresh } = useBookings();
+  const publishing = usePublishing();
+  const missing = missingLegalFields(site.legal);
+  const [draft, setDraft] = useState(() => ({ name: site.legal.name, address: site.legal.address, email: site.legal.email }));
+  const [tried, setTried] = useState(false);
+  const labels = { name: tSettings("legalName"), address: tSettings("legalAddress"), email: tSettings("legalEmail") } as const;
+  const wrong = {
+    name: draft.name.trim().length < 2 ? t("legal.name") : undefined,
+    address: draft.address.trim() === "" ? t("legal.address") : undefined,
+    email: isEmail(draft.email) ? undefined : t("legal.email"),
+  };
+  const save = () => {
+    setTried(true);
+    if (missing.some((field) => wrong[field])) return;
+    const result = accountStore.updateSite((current) => ({ ...current, legal: { ...current.legal, ...draft } }));
+    if (!result.ok) {
+      toast({ title: tSettings("saveFailed"), tone: "danger" });
+      return;
+    }
+    toast({ title: tSettings("legalSaved"), tone: "success" });
+    refresh();
+  };
+  if (missing.length === 0) {
+    // Saved, but visitors still see the old notice: it goes live with the next publish.
+    return publishing?.available && publishing.manual ? (
+      <div className="grid gap-3">
+        <p className="text-small text-fg-secondary">{t("legal.publish")}</p>
+        <Button variant="primary" icon={icons.send} className="justify-self-start" onClick={publishing.openSheet}>
+          {t("reasons.publish")}
+        </Button>
+      </div>
+    ) : (
+      <p className="text-small text-fg-secondary">{t("legal.wait")}</p>
+    );
+  }
+  return (
+    <form
+      noValidate
+      className="grid min-w-0 gap-4"
+      data-legal-fix
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <p className="text-small text-fg-secondary">{t("legal.lead")}</p>
+      {missing.map((field) =>
+        field === "address" ? (
+          <TextArea key={field} label={labels.address} value={draft.address} onValue={(address) => setDraft((current) => ({ ...current, address }))} max={300} rows={2} error={tried ? wrong.address : undefined} />
+        ) : (
+          <TextInput
+            key={field}
+            label={labels[field]}
+            value={draft[field]}
+            onValue={(value) => setDraft((current) => ({ ...current, [field]: value }))}
+            error={tried ? wrong[field] : undefined}
+            type={field === "email" ? "email" : "text"}
+            autoComplete={field === "email" ? "email" : "name"}
+            ltr={field === "email"}
+          />
+        ),
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="primary">
+          {t("legal.save")}
+        </Button>
+        <PlaceLink href={SETTINGS_LEGAL_HREF} icon={icons.document}>
+          {t("legal.all")}
+        </PlaceLink>
+      </div>
+    </form>
+  );
+}
+
+/** "Akzeptieren" of the newest AVV version. */
+function DpaAccept({ version }: { version: string | null }) {
+  const t = useTranslations("app.bookings.options");
+  const { client } = useBookings();
+  const { busy, run } = useSave();
+  if (!version) return null;
+  return (
+    <Button
+      variant="primary"
+      size="sm"
+      loading={busy}
+      onClick={() => {
+        if (client) void run(() => client.acceptDpa(version), t("dpa.accepted"));
+      }}
+    >
+      {t("dpa.accept")}
+    </Button>
+  );
+}
+
+/** The AVV as a summary in the dashboard's language; the contract text is German (ADR 0110 §14, §17). */
+function DpaFix({ version }: { version: string | null }) {
+  const t = useTranslations("app.bookings.options");
+  return (
+    <div className="grid min-w-0 gap-3" data-dpa>
+      <p className="text-small text-pretty text-fg-secondary">{t("dpa.summary")}</p>
+      <ul className="grid list-disc gap-1 ps-5 text-small text-fg-secondary">
+        <li>{t("dpa.points.role")}</li>
+        <li>{t("dpa.points.purpose")}</li>
+        <li>{t("dpa.points.processors")}</li>
+        <li>{t("dpa.points.deletion")}</li>
+      </ul>
+      <p className="text-caption text-fg-secondary">
+        {t("dpa.german")} · {t("dpa.version", { version: version ?? "" })}
+      </p>
+      <DpaAccept version={version} />
+    </div>
+  );
+}
+
+/** "Bietest du Behandlungen an, bei denen Gesundheitsdaten anfallen?" (ADR 0110 §17): "Ja" keeps the offer closed. */
+function HealthQuestion({ answer }: { answer: "no" | "yes" | null }) {
+  const t = useTranslations("app.bookings.options");
+  const { client } = useBookings();
+  const { run } = useSave();
+  return (
+    <div className="grid min-w-0 gap-3" data-health>
+      <p className="text-small text-pretty">{t("health.question")}</p>
+      <Segmented
+        label={t("health.label")}
+        value={answer ?? ""}
+        onValueChange={(next) => {
+          if (client && next !== answer && (next === "no" || next === "yes")) void run(() => client.answerHealth(next), t("health.saved"));
+        }}
+        options={[
+          { value: "no", label: t("health.no") },
+          { value: "yes", label: t("health.yes") },
+        ]}
+        className="justify-self-start"
+      />
+      {answer === "yes" ? <Banner status="info" title={t("health.closedTitle")} announce="off">{t("health.closed")}</Banner> : null}
+    </div>
+  );
+}
+
+function RulesGroup({ settings }: { settings: BookingSettings }) {
+  const t = useTranslations("app.bookings.options.rules");
+  const { client, locale } = useBookings();
+  const { run } = useSave();
+  const save = (patch: Partial<BookingSettings>) => {
+    if (client) void run((revision) => client.saveSettings(patch, revision), t("saved"));
+  };
+  const days = (count: number) => spanText(locale, count * 1440);
+  return (
+    <ListGroup title={t("title")} footer={t("footer")}>
+      <PickerRow
+        icon={icons.time}
+        label={t("notice")}
+        value={String(settings.minNoticeMinutes)}
+        options={withCurrent(NOTICES, settings.minNoticeMinutes).map((minutes) => ({ value: String(minutes), label: minutes === 0 ? t("noNotice") : spanText(locale, minutes) }))}
+        onValue={(value) => save({ minNoticeMinutes: Number(value) })}
+      />
+      <PickerRow
+        icon={icons.event}
+        label={t("window")}
+        value={String(settings.maxDaysAhead)}
+        options={withCurrent(WINDOWS, settings.maxDaysAhead).map((count) => ({ value: String(count), label: days(count) }))}
+        onValue={(value) => save({ maxDaysAhead: Number(value) })}
+      />
+      <PickerRow
+        icon={icons.duration}
+        label={t("step")}
+        value={settings.slotStepMinutes === null ? "duration" : String(settings.slotStepMinutes)}
+        options={[{ value: "duration", label: t("stepDuration") }, ...STEPS.map((minutes) => ({ value: String(minutes), label: t("every", { span: spanText(locale, minutes) }) }))]}
+        onValue={(value) => save({ slotStepMinutes: value === "duration" ? null : Number(value) })}
+      />
+      <PickerRow
+        icon={icons.booking}
+        label={t("cap")}
+        value={settings.dailyCap === null ? "none" : String(settings.dailyCap)}
+        options={[{ value: "none", label: t("noCap") }, ...withCurrent(CAPS, settings.dailyCap).map((count) => ({ value: String(count), label: t("perDay", { count }) }))]}
+        onValue={(value) => save({ dailyCap: value === "none" ? null : Number(value) })}
+      />
+      <PickerRow
+        icon={icons.cancelBooking}
+        label={t("cutOff")}
+        value={String(settings.cancelUntilMinutes)}
+        options={withCurrent(CUT_OFFS, settings.cancelUntilMinutes).map((minutes) => ({ value: String(minutes), label: minutes === 0 ? t("untilStart") : t("before", { span: spanText(locale, minutes) }) }))}
+        onValue={(value) => save({ cancelUntilMinutes: Number(value) })}
+      />
+      <PickerRow
+        icon={icons.reschedule}
+        label={t("reschedules")}
+        value={String(settings.rescheduleMax)}
+        options={[0, 1, 2, 3, 4, 5].map((count) => ({ value: String(count), label: count === 0 ? t("noReschedule") : t("times", { count }) }))}
+        onValue={(value) => save({ rescheduleMax: Number(value) })}
+      />
+      <PickerRow
+        icon={icons.confirm}
+        label={t("approval")}
+        value={settings.approval}
+        options={[
+          { value: "auto", label: t("approvalAuto") },
+          { value: "manual", label: t("approvalManual") },
+        ]}
+        onValue={(approval) => save({ approval })}
+      />
+    </ListGroup>
+  );
+}
+
+function FieldsGroup({ settings }: { settings: BookingSettings }) {
+  const t = useTranslations("app.bookings.options.fields");
+  const { client } = useBookings();
+  const { busy, run } = useSave();
+  const save = (patch: Partial<BookingSettings>) => {
+    if (client) void run((revision) => client.saveSettings(patch, revision), t("saved"));
+  };
+  return (
+    <ListGroup title={t("title")} footer={t("footer")}>
+      <PickerRow
+        icon={icons.phone}
+        label={t("phone")}
+        value={settings.phoneField}
+        options={[
+          { value: "off", label: t("phoneOff") },
+          { value: "optional", label: t("phoneOptional") },
+          { value: "required", label: t("phoneRequired") },
+        ]}
+        onValue={(phoneField) => save({ phoneField })}
+      />
+      <SwitchListRow icon={icons.edit} label={t("note")} description={t("noteHint")} checked={settings.noteField} busy={busy} onChecked={(noteField) => save({ noteField })} />
+    </ListGroup>
+  );
+}
+
+function TextsGroup({ settings }: { settings: BookingSettings }) {
+  const t = useTranslations("app.bookings.options.texts");
+  const { client } = useBookings();
+  const { busy, run } = useSave();
+  const [policy, setPolicy] = useState(settings.policy);
+  const [paymentNote, setPaymentNote] = useState(settings.paymentNote);
+  const dirty = policy !== settings.policy || paymentNote !== settings.paymentNote;
+  return (
+    <FieldGroup title={t("title")} description={t("lead")}>
+      <TextArea label={t("policy")} hint={t("policyHint")} value={policy} onValue={setPolicy} max={500} rows={3} />
+      <TextArea label={t("payment")} hint={t("paymentHint")} value={paymentNote} onValue={setPaymentNote} max={200} rows={2} />
+      <FormActions>
+        {dirty ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setPolicy(settings.policy);
+              setPaymentNote(settings.paymentNote);
+            }}
+          >
+            {t("reset")}
+          </Button>
+        ) : null}
+        <Button
+          variant="primary"
+          loading={busy}
+          disabled={!dirty}
+          onClick={() => {
+            if (client) void run((revision) => client.saveSettings({ policy: policy.trim(), paymentNote: paymentNote.trim() }, revision), t("saved"));
+          }}
+        >
+          {t("save")}
+        </Button>
+      </FormActions>
+    </FieldGroup>
+  );
+}
+
+function MessagesGroup({ state }: { state: BookingsState }) {
+  const t = useTranslations("app.bookings.options.messages");
+  const { client } = useBookings();
+  const { busy, run } = useSave();
+  const { settings } = state;
+  const save = (patch: Partial<BookingSettings>) => {
+    if (client) void run((revision) => client.saveSettings(patch, revision), t("saved"));
+  };
+  return (
+    <div className="grid min-w-0 gap-6">
+      <NotifyAddress state={state} />
+      <ListGroup title={t("title")}>
+        <SwitchListRow
+          icon={icons.email}
+          label={t("replyTo")}
+          description={state.notifyEmail.verified ? t("replyToHint") : t("replyToNeedsAddress")}
+          checked={settings.replyToVisible}
+          busy={busy}
+          onChecked={(replyToVisible) => save({ replyToVisible })}
+        />
+        <SwitchListRow icon={icons.locked} label={t("discreet")} description={t("discreetHint")} checked={settings.discreetEmails} busy={busy} onChecked={(discreetEmails) => save({ discreetEmails })} />
+      </ListGroup>
+    </div>
+  );
+}
+
+/** The address owner e-mails go to, once a code proves it (ADR 0110 §11, EW21); until then the account's own. */
+function NotifyAddress({ state }: { state: BookingsState }) {
+  const t = useTranslations("app.bookings.options.notify");
+  const words = useBookingWords();
+  const { client, refresh } = useBookings();
+  const { account } = useSignedIn();
+  const { address, verified, codePending } = state.notifyEmail;
+  const [editing, setEditing] = useState(false);
+  const [email, setEmail] = useState(address ?? "");
+  const [code, setCode] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const asking = codePending && !verified;
+
+  async function start() {
+    if (!client) return;
+    if (!isEmail(email)) {
+      setProblem(t("errors.email"));
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      await client.notifyEmailStart(email.trim());
+      setEditing(false);
+      setCode("");
+      toast({ title: t("sent", { email: email.trim() }) });
+      refresh();
+    } catch (error) {
+      setProblem(words.errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirm() {
+    if (!client) return;
+    if (!/^\d{6}$/.test(code.trim())) {
+      setProblem(t("errors.code"));
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      const answer = await client.notifyEmailConfirm(code.trim());
+      if (answer.ok) {
+        toast({ title: t("verified"), tone: "success" });
+        refresh();
+      } else {
+        setProblem(t(`errors.${answer.reason}`));
+        if (answer.reason !== "wrong") refresh();
+      }
+    } catch (error) {
+      setProblem(words.errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const showForm = editing || (!verified && !asking);
+  return (
+    <FieldGroup title={t("title")} description={verified && address ? t("current", { email: address }) : t("fallback", { email: account.email })}>
+      <div className="grid min-w-0 gap-4" data-notify-email>
+        {asking ? (
+          <form
+            noValidate
+            className="grid min-w-0 gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void confirm();
+            }}
+          >
+            <TextInput
+              label={t("code", { email: address ?? "" })}
+              value={code}
+              onValue={setCode}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              ltr
+              hint={client?.mode === "demo" ? t("demoCode") : t("codeHint")}
+              error={problem ?? undefined}
+            />
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" variant="primary" loading={busy}>
+                {t("confirm")}
+              </Button>
+              <Button variant="ghost" onClick={() => void start()} disabled={busy}>
+                {t("again")}
+              </Button>
+            </div>
+          </form>
+        ) : showForm ? (
+          <form
+            noValidate
+            className="grid min-w-0 gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void start();
+            }}
+          >
+            <TextInput label={t("email")} type="email" value={email} onValue={setEmail} autoComplete="email" ltr error={problem ?? undefined} hint={t("emailHint")} />
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" variant="primary" loading={busy}>
+                {t("send")}
+              </Button>
+              {editing ? (
+                <Button variant="ghost" onClick={() => setEditing(false)}>
+                  {t("cancel")}
+                </Button>
+              ) : null}
+            </div>
+          </form>
+        ) : (
+          <Button variant="secondary" icon={icons.edit} className="justify-self-start" onClick={() => setEditing(true)}>
+            {t("change")}
+          </Button>
+        )}
+      </div>
+    </FieldGroup>
+  );
+}
+
+function LegalGroup({ state }: { state: BookingsState }) {
+  const t = useTranslations("app.bookings.options");
+  const { site } = useSignedIn();
+  const status = legalStatus(site.legal);
+  const dpa = state.dpa;
+  return (
+    <div className="grid min-w-0 gap-6">
+      <ListGroup title={t("legalGroup.title")}>
+        <ListRow icon={icons.document} title={t("legalGroup.notice")} value={t(`legalGroup.state.${status}`)} href={SETTINGS_LEGAL_HREF} />
+        <ListRow
+          icon={icons.locked}
+          title={t("legalGroup.dpa")}
+          value={dpa.accepted ? t("legalGroup.dpaAccepted", { version: dpa.accepted }) : t("legalGroup.dpaOpen")}
+          subtitle={dpa.ok ? undefined : t("legalGroup.dpaNeeded")}
+          subtitleWrap
+        />
+        {/* While the answer keeps bookings closed, the question stands with the reasons above. */}
+        {state.reasons.includes("health") ? null : (
+          <SegmentedRow icon={icons.help} label={t("health.short")}>
+            <HealthAnswer answer={state.settings.healthAnswer} />
+          </SegmentedRow>
+        )}
+      </ListGroup>
+      {/* A newer AVV within its grace: the summary to accept (a lapsed one is a reason above). */}
+      {dpa.ok && dpa.newest !== null && dpa.accepted !== dpa.newest ? (
+        <section aria-labelledby="bookings-dpa" className="grid min-w-0 gap-2">
+          <h2 id="bookings-dpa" className="px-4 text-small font-semibold text-fg-secondary">
+            {t("legalGroup.dpaTitle")}
+          </h2>
+          <div className="rounded-lg border border-line bg-surface p-4">
+            <DpaFix version={dpa.newest} />
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+/** The health answer as a row's control: "Nein" / "Ja". */
+function HealthAnswer({ answer }: { answer: "no" | "yes" | null }) {
+  const t = useTranslations("app.bookings.options");
+  const { client } = useBookings();
+  const { run } = useSave();
+  return (
+    <Segmented
+      label={t("health.label")}
+      value={answer ?? ""}
+      size="sm"
+      onValueChange={(next) => {
+        if (client && next !== answer && (next === "no" || next === "yes")) void run(() => client.answerHealth(next), t("health.saved"));
+      }}
+      options={[
+        { value: "no", label: t("health.no") },
+        { value: "yes", label: t("health.yes") },
+      ]}
+    />
+  );
+}
+
+function RetentionGroup({ settings }: { settings: BookingSettings }) {
+  const t = useTranslations("app.bookings.options.retention");
+  const { client, locale } = useBookings();
+  const { run } = useSave();
+  return (
+    <ListGroup title={t("title")} footer={t("footer")}>
+      <PickerRow
+        icon={icons.delete}
+        label={t("label")}
+        value={String(settings.retentionDays)}
+        options={RETENTION.map((days) => ({ value: String(days), label: t("after", { span: spanText(locale, days * 1440) }) }))}
+        onValue={(value) => {
+          const retentionDays = Number(value) as BookingSettings["retentionDays"];
+          if (client) void run((revision) => client.saveSettings({ retentionDays }, revision), t("saved"));
+        }}
+      />
+    </ListGroup>
+  );
+}
+
+function PageGroup({ settings }: { settings: BookingSettings }) {
+  const t = useTranslations("app.bookings.options.page");
+  const { client } = useBookings();
+  const { busy, run } = useSave();
+  return (
+    <ListGroup title={t("title")}>
+      <SwitchListRow
+        icon={icons.website}
+        label={t("label")}
+        description={t("hint")}
+        checked={settings.pageAction}
+        busy={busy}
+        onChecked={(pageAction) => {
+          if (client) void run((revision) => client.saveSettings({ pageAction }, revision), t("saved"));
+        }}
+      />
+    </ListGroup>
+  );
+}

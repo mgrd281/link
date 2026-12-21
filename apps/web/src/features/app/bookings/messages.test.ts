@@ -1,0 +1,171 @@
+import { createTranslator } from "next-intl";
+import { describe, expect, it } from "vitest";
+
+import ar from "@/messages/ar.json";
+import de from "@/messages/de.json";
+import en from "@/messages/en.json";
+
+import { BOOKING_FILTERS, GATE_REASONS, PLACE_KINDS } from "./types";
+
+/*
+ * Buchungen's words (ADR 0110 §1, §14; plan B6): every string formats without an ICU error in de, en and ar, keeps
+ * the same placeholders in every language, and Arabic writes Western digits, the tanween "ًا" (never "اً") and all
+ * six plural forms.
+ */
+
+type Messages = Record<string, unknown>;
+const FILES = { de, en, ar } as Record<"de" | "en" | "ar", Messages>;
+const LOCALES = ["de", "en", "ar"] as const;
+
+function leaves(node: unknown, prefix: string, out = new Map<string, string>()): Map<string, string> {
+  if (typeof node === "string") out.set(prefix, node);
+  else if (node && typeof node === "object") for (const [key, value] of Object.entries(node)) leaves(value, `${prefix}.${key}`, out);
+  return out;
+}
+
+const words = Object.fromEntries(
+  LOCALES.map((locale) => {
+    const app = FILES[locale].app as Messages;
+    const out = leaves(app.bookings, "app.bookings");
+    out.set("app.nav.bookings", (app.nav as Messages).bookings as string);
+    out.set("app.meta.bookings", (app.meta as Messages).bookings as string);
+    return [locale, out];
+  }),
+) as Record<(typeof LOCALES)[number], Map<string, string>>;
+
+/**
+ * The arguments a message names, `{name}` and `{count, plural, …}`, read the way ICU reads them: inside a plural or a
+ * select, `one {…}` is a branch, not an argument, and the branch's own arguments count.
+ */
+function argumentsOf(message: string): string[] {
+  const found = new Set<string>();
+  let at = 0;
+  const skipSpace = () => {
+    while (at < message.length && /\s/.test(message[at] ?? "")) at += 1;
+  };
+  const word = () => {
+    const start = at;
+    while (at < message.length && /[\w=-]/.test(message[at] ?? "")) at += 1;
+    return message.slice(start, at);
+  };
+  // Text up to the `}` that closes it (or the end), with its arguments.
+  const text = (): void => {
+    while (at < message.length) {
+      const char = message[at];
+      if (char === "}") return;
+      if (char === "{") argument();
+      else at += 1;
+    }
+  };
+  const argument = (): void => {
+    at += 1;
+    skipSpace();
+    const name = word();
+    if (name) found.add(name);
+    skipSpace();
+    if (message[at] === ",") {
+      at += 1;
+      skipSpace();
+      const type = word();
+      skipSpace();
+      if (type === "plural" || type === "select" || type === "selectordinal") {
+        if (message[at] === ",") at += 1;
+        // Branches: `selector {text}` until the argument closes.
+        while (at < message.length && message[at] !== "}") {
+          skipSpace();
+          if (message[at] === "{") {
+            at += 1;
+            text();
+            at += 1;
+          } else if (message[at] !== "}") at += 1;
+        }
+      } else {
+        while (at < message.length && message[at] !== "}") at += 1;
+      }
+    }
+    at += 1;
+  };
+  text();
+  return [...found].sort();
+}
+
+function valuesFor(message: string, count: number): Record<string, string | number> {
+  const values: Record<string, string | number> = {};
+  for (const name of argumentsOf(message)) if (name) values[name] = "X";
+  for (const [, name] of message.matchAll(/\{\s*(\w+)\s*,\s*plural\b/g)) if (name) values[name] = count;
+  return values;
+}
+
+describe("Buchungen's words", () => {
+  it("are the same keys in de, en and ar", () => {
+    expect([...words.en.keys()].sort()).toEqual([...words.de.keys()].sort());
+    expect([...words.ar.keys()].sort()).toEqual([...words.de.keys()].sort());
+    expect(words.de.size).toBeGreaterThan(400);
+  });
+
+  for (const locale of LOCALES) {
+    it(`format without an ICU error (${locale})`, () => {
+      const t = createTranslator({ locale, messages: FILES[locale] });
+      const format = t as unknown as (key: string, values: Record<string, string | number>) => string;
+      for (const [key, message] of words[locale]) {
+        // Arabic picks a different form for 0, 1, 2, 3–10, 11–99 and 100+.
+        for (const count of [0, 1, 2, 3, 11, 100]) {
+          const text = format(key, valuesFor(message, count));
+          expect(text, key).not.toBe(key);
+          expect(text, key).not.toMatch(/[{}]/);
+        }
+      }
+    });
+  }
+
+  it("keep the same placeholders in every language", () => {
+    expect(argumentsOf("{count, plural, =0 {Keine} one {Einmal für {name}} other {# Mal}} in {zone}")).toEqual(["count", "name", "zone"]);
+    for (const [key, message] of words.de) {
+      expect(argumentsOf(words.en.get(key) ?? ""), `en ${key}`).toEqual(argumentsOf(message));
+      expect(argumentsOf(words.ar.get(key) ?? ""), `ar ${key}`).toEqual(argumentsOf(message));
+    }
+  });
+
+  it("write Arabic with Western digits and the tanween ًا", () => {
+    for (const [key, message] of words.ar) {
+      expect(message, key).not.toMatch(/[٠-٩۰-۹]/);
+      expect(message, key).not.toContain("اً");
+    }
+  });
+
+  it("give every Arabic plural all six forms", () => {
+    const plurals = [...words.ar].filter(([, message]) => /\{\s*\w+\s*,\s*plural\b/.test(message));
+    expect(plurals.length).toBeGreaterThanOrEqual(8);
+    for (const [key, message] of plurals) for (const form of ["zero", "one", "two", "few", "many", "other"]) expect(message, `${key}: ${form}`).toMatch(new RegExp(`[\\s,]${form}\\s*\\{`));
+  });
+
+  it("hold ADR 0110 §1's words for the place, the panes, Abwesenheit and Gebucht von", () => {
+    const pick = (locale: (typeof LOCALES)[number], key: string) => words[locale].get(`app.bookings.${key}`);
+    expect(LOCALES.map((locale) => words[locale].get("app.nav.bookings"))).toEqual(["Buchungen", "Bookings", "الحجوزات"]);
+    expect(LOCALES.map((locale) => pick(locale, "actions.timeOff"))).toEqual(["Abwesenheit eintragen", "Add time off", "أضف إجازة"]);
+    expect(LOCALES.map((locale) => pick(locale, "week.cells.timeOff"))).toEqual(["Abwesenheit", "Time off", "إجازة"]);
+    expect(LOCALES.map((locale) => pick(locale, "detail.bookedBy"))).toEqual(["Gebucht von", "Booked by", "حجز بواسطة"]);
+    // E-mails wait in the outbox until plan B5 sends them.
+    expect(LOCALES.map((locale) => pick(locale, "mail.state.queued"))).toEqual(["Wartet", "Waiting", "بالانتظار"]);
+    expect(pick("de", "detail.lapsed")).toContain("inzwischen abgelaufen");
+    expect(pick("de", "move.outside")).toBe("Auch außerhalb meiner Zeiten");
+    expect(pick("de", "options.reasons.publish")).toBe("Jetzt veröffentlichen");
+    expect(pick("de", "services.places.confirmFirst")).toBe("Hausbesuche erst bestätigen (empfohlen)");
+  });
+
+  it("name every filter, gate reason and place kind the screens use", () => {
+    for (const locale of LOCALES) {
+      for (const filter of BOOKING_FILTERS) {
+        expect(words[locale].get(`app.bookings.filter.${filter}`), `${locale} filter ${filter}`).toBeTruthy();
+        expect(words[locale].get(`app.bookings.empty.${filter}`), `${locale} empty ${filter}`).toBeTruthy();
+      }
+      for (const reason of GATE_REASONS) expect(words[locale].get(`app.bookings.gate.reasons.${reason}`), `${locale} ${reason}`).toBeTruthy();
+      const places = (FILES[locale].booking as { block: { places: Record<string, string> } }).block.places;
+      for (const kind of PLACE_KINDS) expect(places[kind], `${locale} ${kind}`).toBeTruthy();
+    }
+  });
+
+  it("say what really happens to the person: told by e-mail, or to be told by you, by name (ADR 0110 §14)", () => {
+    for (const locale of LOCALES) for (const key of ["toast.mailed", "toast.noMail", "toast.mailCapped", "add.capped", "dialogs.cancel.mailed", "dialogs.cancel.noMail"]) expect(words[locale].get(`app.bookings.${key}`), `${locale} ${key}`).toContain("{name}");
+  });
+});
