@@ -368,6 +368,14 @@ Nothing visible changes for users except the Arabic face and the token value cha
    - letter-spacing through variables with `:lang(ar){--tracking-*:0em}`; the 40 `rtl:tracking-normal` and the
      `rtl:normal-case` hacks deleted; a lint rule rejecting `rtl:tracking-*`; `fonts.test.ts` asserts no woff2 path
      twice and weights 400/500/600/700.
+   - *Live check 2026-12-21 (PERF-P1-01, CLS 0.037 on `/ar/p/elijahbuchan`):* Plex 400–700 are preloaded on Arabic
+     pages only (`src/arabic-font-preload.ts`, called from `[locale]/layout.tsx`; German and English pages preload and
+     fetch nothing Arabic). Measured against `next start`: Lighthouse CLS 0 (3 runs each, mobile and desktop) against
+     0.0022 / 0.0006 with the preload taken out; `e2e/arabic-font-preload-app.spec.ts` holds CLS 0 with a stripped
+     control that shifts. Left open: on a throttled connection (slow 4G) the 178 kB still land after the first paint
+     and swap in (CLS 0.0053 at 390 × 844 with the preload, 0.0057 without; well inside "good", 0.1). Only
+     `font-display: optional` or per-platform metric fallbacks would reach 0 there, and both cost the brand face on a
+     first slow visit: a design decision for D2, not taken here.
 7. Flag and guard: `lib/flags.ts` `readBookings` / `bookingsEnabled` (`NEXT_PUBLIC_BOOKINGS === "1"`, in demo and real
    mode alike), `/.env.example` (repo root), `turbo.json` `tasks.build.env`, `lib/flags.test.ts`; the guard skeleton
    `features/bookings/build-guard.ts` appended to `BUILD_GUARDS` (it refuses `NEXT_PUBLIC_BOOKINGS=1` with real

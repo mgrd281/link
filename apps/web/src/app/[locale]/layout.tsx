@@ -5,6 +5,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { preloadArabicFace } from "@/arabic-font-preload";
 import { PageDirection } from "@/components/page-direction";
 import { fontVariables } from "@/fonts";
 import { siteState } from "@/features/marketing/site-state";
@@ -72,6 +73,8 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const dir = isRtl(locale) ? "rtl" : "ltr";
+  // Arabic pages fetch Plex next to the CSS, so the system's face never shows first (src/arabic-font-preload.ts).
+  if (locale === "ar") preloadArabicFace();
 
   return (
     <html lang={locale} dir={dir} className={fontVariables} suppressHydrationWarning>
