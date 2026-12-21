@@ -21,10 +21,10 @@ import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { addDays, dayIn, weekStart as weekStartOf } from "@/lib/time/zoned";
 
 import { choiceQuery, durationsAt, flowHref, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord, type FlowLang, type FlowOption, type FlowPlace, type FlowQuery, type FlowService } from "./flow";
-import { DateTimes, type StripDay } from "./island/date-times";
-import { DetailsStep } from "./island/details";
+import type { StripDay } from "./island/date-times";
 import { LinkAgain } from "./island/link-again";
 import { shiftMonthOf, weekdayHeads, weekdayNames } from "./island/month-days";
+import { DateTimesIsland, DetailsIsland } from "./island/steps";
 import { NO_FIELDS, type FlowOutcome } from "./outcome";
 import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, Progress, ServiceCards, type MonthCell } from "./parts";
 import { flowAction, linkAgain } from "./server/actions";
@@ -249,7 +249,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
     return frame(
       "success",
       null,
-      <DetailsStep
+      <DetailsIsland
         action={flowAction.bind(null, username, keyLang)}
         initial={initial}
         formId="booking-details"
@@ -443,7 +443,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
               },
             ]}
           />
-          <DetailsStep
+          <DetailsIsland
             action={exampleText ? exampleAction.bind(null, option.approval === "manual" ? "requested" : "confirmed", option.minutes, [...(offer.fields.phone === "required" ? (["phone"] as const) : []), ...(place.kind === "visit" ? (["address"] as const) : [])]) : flowAction.bind(null, username, keyLang)}
             initial={initial}
             formId={formId}
@@ -610,7 +610,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           {contactWays}
         </div>
       ) : (
-        <DateTimes
+        <DateTimesIsland
           slotsUrl={example ? `/${lang}/p/${example.slug}/termin/slots?option=${option.id}` : `/api/bookings/${username}/slots?option=${option.id}`}
           formAction={example ? `/${lang}/p/${example.slug}/termin` : `/${username}/termin`}
           hidden={hidden}

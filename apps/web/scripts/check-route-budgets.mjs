@@ -122,17 +122,42 @@ export const LAUFBAHN_FORBIDDEN = Object.freeze([
   { name: "the @linkyo/blocks barrel", test: (text) => text.includes("w and h come together") },
   { name: "the design tokens", test: (text) => TEAL.every((value) => text.includes(value)) },
 ]);
+/**
+ * A date library in a chunk, each by a string only it has (ADR 0110 §24: the visitor's pages use `Intl` and
+ * lib/time only): Moment's and Day.js's own object flags, Luxon's `DateTime` flag and date-fns' format error (date-fns-tz
+ * formats through it).
+ */
+export const DATE_LIBRARIES = Object.freeze(["_isAMomentObject", "$isDayjsObject", "isLuxonDateTime", "Format string contains an unescaped latin alphabet character"]);
+const dateLibrary = { name: "a date library", test: (text) => DATE_LIBRARIES.some((marker) => text.includes(marker)) };
+/** What a booking page loads before any tap must not carry: Laufbahn's list and a date library. */
+export const ISLAND_FORBIDDEN = Object.freeze([...LAUFBAHN_FORBIDDEN, dateLibrary]);
+/**
+ * What a booking page can load later through `import()` (the month grid and the month sheet on a tap, the zone names
+ * for a visitor in another zone) must not carry either: zod, the blocks barrel, a date library. The design tokens may
+ * come there: the kit's `Calendar` brings them with `cn`, on the tap that asks for it.
+ */
+export const LATER_FORBIDDEN = Object.freeze([...LAUFBAHN_FORBIDDEN.filter((entry) => entry.name !== "the design tokens"), dateLibrary]);
 /** The booking flow's route, its page's app path and the island: the client entry of the page (`…/src/app/b/[key]/page`). */
 export const BOOKING_FLOW = Object.freeze({ route: "/b/[key]", appPath: "/b/[key]/page", entry: "/src/app/b/[key]/page" });
 /**
- * The visitor's booking pages (plan B4 item 6), each budgeted like the flow: its page code and its island (the page's
- * client entry), none of the island's chunks carrying zod, the `@linkyo/blocks` barrel or the design tokens. The flow,
- * the examples' flows (item 3) and the manage page with its code form (item 2).
+ * The visitor's booking pages (plan B4 item 6), each budgeted like the flow: its page code and its island, what a page
+ * loads before any tap (`readIsland`), none of it carrying zod, the `@linkyo/blocks` barrel, the design tokens or a date
+ * library, and nothing it can load later carrying zod, the barrel or a date library. The flow, the examples' flows
+ * (item 3), whose steps load their own islands (`steps`), and the manage page with its code form (item 2).
  */
 export const BOOKING_PAGES = Object.freeze([
-  Object.freeze({ ...BOOKING_FLOW, label: "booking flow" }),
-  Object.freeze({ route: "/[locale]/p/[slug]/termin", appPath: "/[locale]/p/[slug]/termin/page", entry: "/src/app/[locale]/p/[slug]/termin/page", label: "example flow" }),
-  Object.freeze({ route: "/[locale]/termin", appPath: "/[locale]/termin/page", entry: "/src/app/[locale]/termin/page", label: "manage page" }),
+  Object.freeze({ ...BOOKING_FLOW, label: "booking flow", steps: true }),
+  Object.freeze({ route: "/[locale]/p/[slug]/termin", appPath: "/[locale]/p/[slug]/termin/page", entry: "/src/app/[locale]/p/[slug]/termin/page", label: "example flow", steps: true }),
+  Object.freeze({ route: "/[locale]/termin", appPath: "/[locale]/termin/page", entry: "/src/app/[locale]/termin/page", label: "manage page", steps: false }),
+]);
+/**
+ * The flow's step islands (island/steps.tsx), each a chunk of its own that the page of its step loads (and preloads)
+ * with the page's entry, found among the page's `next/dynamic` chunks by an attribute only that island draws: step 2's
+ * days and times, and step 3 with the code screen and the success view.
+ */
+export const STEP_ISLANDS = Object.freeze([
+  Object.freeze({ step: "step 2", marker: "data-booking-strip" }),
+  Object.freeze({ step: "step 3", marker: "data-booking-success" }),
 ]);
 /** The prerendered home page whose HTML is budgeted. */
 export const HOME_HTML = "server/app/de.html";
@@ -355,9 +380,29 @@ export function readPageScripts(appDir, html) {
 }
 
 /**
- * A booking page's island: the chunks of the client entry of its page (by default `/b/[key]`'s) that no layout's entry
- * loads as well, with their gzip sizes and what each carries of `LAUFBAHN_FORBIDDEN`; null when the build has no such
- * page or entry.
+ * The `next/dynamic` chunks of a page, as its loadable manifest lists them: each dynamic import's files.
+ * @param {string} distDir the build folder (`.next`)
+ * @param {string} appPath the page's app path (`/b/[key]/page`)
+ * @returns {string[][]}
+ */
+function loadableFiles(distDir, appPath) {
+  const file = join(distDir, "server", "app", appPath, "react-loadable-manifest.json");
+  if (!existsSync(file)) return [];
+  /** @type {Record<string, { files?: string[] }>} */
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  return Object.values(manifest).map((entry) => (entry.files ?? []).filter((name) => name.endsWith(".js")));
+}
+
+/**
+ * A booking page's island (ADR 0110 §19): what it loads before any tap, and what it can load later.
+ * - `scripts`: the chunks of the page's client entry that no layout's entry loads as well;
+ * - `steps`: for each step island the page draws as a chunk of its own (`STEP_ISLANDS`, found by its marker among the
+ *   page's `next/dynamic` chunks), the entry's scripts and that island's: what the page of that step loads before any
+ *   tap. `gzip` is the largest step's, or the entry's on a page without step islands (the manage page);
+ * - `later`: every chunk the entry and the step islands can still load through `import()`, followed to the end (the
+ *   month grid and the month sheet on a tap, the zone names for a visitor in another zone).
+ * Each script with its gzip size and what it carries: of `ISLAND_FORBIDDEN` before a tap, of `LATER_FORBIDDEN` later.
+ * Null when the build has no such page or entry.
  * @param {string} appDir the app's folder (the one holding `.next`)
  * @param {{ appPath: string, entry: string }} [page] the page (one of `BOOKING_PAGES`)
  */
@@ -366,18 +411,35 @@ export function readIsland(appDir, page = BOOKING_FLOW) {
   const entries = clientEntries(distDir, page.appPath);
   const entry = Object.keys(entries ?? {}).find((name) => name.endsWith(page.entry));
   if (!entries || !entry) return null;
+  /** @type {Map<string, string>} */
+  const texts = new Map();
+  const textOf = (path) => {
+    if (!texts.has(path)) texts.set(path, existsSync(path) ? readFileSync(path, "utf8") : "");
+    return texts.get(path) ?? "";
+  };
+  /** @param {string} name @param {readonly { name: string, test: (text: string) => boolean }[]} forbidden */
+  const script = (name, forbidden) => {
+    const path = join(distDir, name);
+    if (!existsSync(path)) return { file: name, gzip: Number.NaN, carries: ["a missing file"] };
+    const code = textOf(path);
+    return { file: name, gzip: gzipSize(Buffer.from(code, "utf8")), carries: forbidden.filter((item) => item.test(code)).map((item) => item.name) };
+  };
+  const sum = (list) => list.reduce((total, item) => total + item.gzip, 0);
   // What the page adds to its layouts: a chunk a layout's entry loads too (`[locale]`'s messages and formatter) is the
   // layout's, already in the browser on every page under it.
   const layouts = new Set(Object.entries(entries).flatMap(([name, files]) => (name.endsWith("/layout") ? files : [])));
   const names = [...new Set(entries[entry] ?? [])].filter((name) => name.endsWith(".js") && !layouts.has(name));
-  const scripts = names.map((name) => {
-    const path = join(distDir, name);
-    if (!existsSync(path)) return { file: name, gzip: Number.NaN, carries: ["a missing file"] };
-    const buffer = readFileSync(path);
-    const code = buffer.toString("utf8");
-    return { file: name, gzip: gzipSize(buffer), carries: LAUFBAHN_FORBIDDEN.filter((item) => item.test(code)).map((item) => item.name) };
+  const scripts = names.map((name) => script(name, ISLAND_FORBIDDEN));
+  const dynamic = loadableFiles(distDir, page.appPath);
+  const steps = STEP_ISLANDS.flatMap(({ step, marker }) => {
+    const files = dynamic.find((list) => list.some((name) => textOf(join(distDir, name)).includes(marker)));
+    if (!files) return [];
+    const own = [...new Set(files)].filter((name) => !names.includes(name)).map((name) => script(name, ISLAND_FORBIDDEN));
+    return [{ step, scripts: own, gzip: sum(scripts) + sum(own) }];
   });
-  return { scripts, gzip: scripts.reduce((sum, script) => sum + script.gzip, 0) };
+  const first = [...names, ...steps.flatMap((item) => item.scripts.map((own) => own.file))].map((name) => join(distDir, name));
+  const later = dynamicChunks(distDir, first, textOf).map((path) => script(relative(distDir, path).split("\\").join("/"), LATER_FORBIDDEN));
+  return { scripts, steps, gzip: steps.length ? Math.max(...steps.map((item) => item.gzip)) : sum(scripts), later };
 }
 
 /**
@@ -478,16 +540,39 @@ export function checkBudgets(appDir, { demo }) {
     const read = readIsland(appDir, booking);
     islands[booking.route] = read;
     if (read) {
-      const carrying = read.scripts.filter((script) => script.carries.length > 0);
+      const budget = BUDGETS.bookingIsland;
+      const named = (list) => list.map((script) => `${script.file}: ${script.carries.join(", ")}`).join("; ");
+      if (booking.steps) {
+        // Each step's page: the entry and that step's island, before any tap.
+        for (const { step } of STEP_ISLANDS) {
+          const found = read.steps.find((item) => item.step === step);
+          results.push(
+            found
+              ? { name: `island ${name}, ${step} (${String(read.scripts.length + found.scripts.length)} files)`, value: found.gzip, budget, ok: found.gzip <= budget }
+              : { name: `island ${name}, ${step}`, value: Number.NaN, budget, ok: false, detail: "the step's island is not a chunk of its own (island/steps.tsx)" },
+          );
+        }
+      } else {
+        results.push({ name: `island ${name} (${String(read.scripts.length)} files)`, value: read.gzip, budget, ok: read.gzip <= budget });
+      }
+      const carrying = [...read.scripts, ...read.steps.flatMap((item) => item.scripts)].filter((script) => script.carries.length > 0);
+      const later = read.later.filter((script) => script.carries.length > 0);
       results.push(
-        { name: `island ${name} (${String(read.scripts.length)} files)`, value: read.gzip, budget: BUDGETS.bookingIsland, ok: read.gzip <= BUDGETS.bookingIsland },
         {
-          name: `island chunks of ${booking.route} carrying zod, the @linkyo/blocks barrel or the tokens`,
+          name: `island chunks of ${booking.route} carrying zod, the @linkyo/blocks barrel, the tokens or a date library`,
           value: carrying.length,
           budget: 0,
           ok: carrying.length === 0,
           count: true,
-          ...(carrying.length ? { detail: carrying.map((script) => `${script.file}: ${script.carries.join(", ")}`).join("; ") } : {}),
+          ...(carrying.length ? { detail: named(carrying) } : {}),
+        },
+        {
+          name: `later chunks of ${booking.route} (${String(read.later.length)}, through import()) carrying zod, the @linkyo/blocks barrel or a date library`,
+          value: later.length,
+          budget: 0,
+          ok: later.length === 0,
+          count: true,
+          ...(later.length ? { detail: named(later) } : {}),
         },
       );
     } else {

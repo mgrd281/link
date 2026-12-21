@@ -30,8 +30,34 @@ export declare function readPageScripts(appDir: string, html: string): { scripts
 /** The booking flow's route, its page's app path and the island's entry (the end of the page's client entry module). */
 export declare const BOOKING_FLOW: Readonly<{ route: string; appPath: string; entry: string }>;
 
-/** The visitor's booking pages (the flow, the examples' flows, the manage page), budgeted alike (plan B4 item 6). */
-export declare const BOOKING_PAGES: readonly Readonly<{ route: string; appPath: string; entry: string; label: string }>[];
+/** The visitor's booking pages (the flow, the examples' flows, the manage page), budgeted alike (plan B4 item 6); `steps`: its steps load islands of their own. */
+export declare const BOOKING_PAGES: readonly Readonly<{ route: string; appPath: string; entry: string; label: string; steps: boolean }>[];
 
-/** A booking page's island (by default the flow's): its chunks with their gzip sizes and what each carries; null when the build has none. */
-export declare function readIsland(appDir: string, page?: Readonly<{ appPath: string; entry: string }>): { scripts: { file: string; gzip: number; carries: string[] }[]; gzip: number } | null;
+/** The flow's step islands (island/steps.tsx), each found among a page's `next/dynamic` chunks by an attribute only it draws. */
+export declare const STEP_ISLANDS: readonly Readonly<{ step: string; marker: string }>[];
+
+/** The strings that give a date library away in a chunk (Moment, Day.js, Luxon, date-fns). */
+export declare const DATE_LIBRARIES: readonly string[];
+
+/** What a booking page loads before any tap must not carry (Laufbahn's list and a date library). */
+export declare const ISLAND_FORBIDDEN: readonly Readonly<{ name: string; test: (text: string) => boolean }>[];
+
+/** What a booking page can load later through `import()` must not carry (zod, the blocks barrel, a date library). */
+export declare const LATER_FORBIDDEN: readonly Readonly<{ name: string; test: (text: string) => boolean }>[];
+
+/** A script of a booking page: its file, gzip size and what it carries of the forbidden lists. */
+export interface IslandScript {
+  file: string;
+  gzip: number;
+  carries: string[];
+}
+
+/**
+ * A booking page's island (by default the flow's): its entry's chunks, each step island's path before any tap (the
+ * entry and the island), `gzip` the largest step's (or the entry's), and the chunks it can load later; null when the
+ * build has no such page.
+ */
+export declare function readIsland(
+  appDir: string,
+  page?: Readonly<{ appPath: string; entry: string }>,
+): { scripts: IslandScript[]; steps: { step: string; scripts: IslandScript[]; gzip: number }[]; gzip: number; later: IslandScript[] } | null;

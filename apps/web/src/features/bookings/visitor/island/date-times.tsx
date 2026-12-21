@@ -88,12 +88,6 @@ export interface DateTimesProps {
   glyphs: { previous: ReactNode; next: ReactNode; check: ReactNode; calendar: ReactNode; forward: ReactNode };
 }
 
-const subscribeWide = (change: () => void) => {
-  const query = window.matchMedia("(min-width: 48rem)");
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
-
 const plain = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /**
@@ -102,13 +96,14 @@ const plain = (event: MouseEvent) => event.button === 0 && !event.metaKey && !ev
  * change (one history entry per step), reads a new week from the slots route (`no-store`) behind a still skeleton of
  * the same height, says "Zeiten konnten nicht geladen werden · Erneut versuchen" in place when that read fails (the day
  * links keep working as links), adds the zone line where it says something (§6), and shows the bar once a time is
- * chosen. "Datum wählen" opens the kit `Calendar` in a `Sheet`; from `md` the month grid stands instead of the strip.
+ * chosen. "Datum wählen" opens the kit `Calendar` in a `Sheet`. From `md` the server's month table stands instead of the
+ * strip; the kit's month grid takes its place on the first tap in it (that tap's day or month), so nothing beyond the
+ * island loads without one (§19, review of B4 and B6).
  */
 export function DateTimes(props: DateTimesProps) {
   const { words, lang, zone, glyphs } = props;
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const visitorZone = useSyncExternalStore(noop, browserZone, () => null);
-  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia("(min-width: 48rem)").matches, () => false);
   // English follows the visitor's region (12 hours in the US): the browser knows it better than a header.
   const locale = useSyncExternalStore(
     noop,
@@ -121,6 +116,8 @@ export function DateTimes(props: DateTimesProps) {
   const [state, setState] = useState<"ready" | "loading" | "failed">(props.failed ? "failed" : "ready");
   const [sheet, setSheet] = useState(false);
   const [said, setSaid] = useState("");
+  // The kit's month grid, once a tap in the server's table asked for it: its month and what to focus there.
+  const [grid, setGrid] = useState<{ month: string; focus: string | null } | null>(null);
   const pending = useRef<string | null>(null);
   const live = useRef<HTMLParagraphElement>(null);
 
@@ -338,12 +335,26 @@ export function DateTimes(props: DateTimesProps) {
     </div>
   );
 
-  const grid =
-    hydrated && wide && !props.monthView ? (
+  // A tap on the server's table (from md): its day is chosen here, and the kit grid takes the table's place on that day
+  // or the month its arrow names. Without the island, and in `?view=month`, the table's links lead on as pages.
+  const openGrid = (event: MouseEvent<HTMLElement>) => {
+    const link = (event.target as Element).closest("a");
+    if (!link || grid || props.monthView || !plain(event)) return;
+    event.preventDefault();
+    const day = link.dataset.day;
+    if (day) pickOther(day);
+    // A key's click (`detail` 0) keeps the focus on the same day or arrow in the grid.
+    setGrid({ month: day?.slice(0, 7) ?? new URL(link.href).searchParams.get("month") ?? props.month.month, focus: event.detail ? null : (day ?? link.getAttribute("aria-label")) });
+  };
+
+  const month =
+    grid && !props.monthView ? (
       <Suspense fallback={props.monthTable}>
         <MonthGrid
           slotsUrl={props.slotsUrl}
           initial={props.month}
+          start={grid.month}
+          focus={grid.focus}
           locale={locale}
           weekStart={props.weekStart}
           dayHref={props.dayHref}
@@ -363,7 +374,10 @@ export function DateTimes(props: DateTimesProps) {
     <div className="grid gap-4 md:grid-cols-2 md:items-start md:gap-8">
       <p ref={live} aria-live="polite" className="sr-only" />
       {strip}
-      <div data-booking-month="" className={props.monthView ? "grid" : "hidden md:grid"}>{grid}</div>
+      {/* The table's own links' clicks (Enter on a link is one too), caught on their way: the grid opens on the first. */}
+      <div data-booking-month="" onClickCapture={openGrid} className={props.monthView ? "grid" : "hidden md:grid"}>
+        {month}
+      </div>
       <div className="grid gap-4">
         <p aria-live="polite" className="sr-only">
           {said}

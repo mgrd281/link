@@ -18,7 +18,12 @@ import { afterAll, describe, expect, it } from "vitest";
  *
  * - `zod` (or a `zod/…` subpath) in a client closure: the schemas are server work (ADR 0008's page budget);
  * - a value import from the root of `@linkyo/blocks` in a client closure: the root re-exports the schemas and every
- *   rule; client code names a subpath (`@linkyo/blocks/rules`, `/events`, …) instead.
+ *   rule; client code names a subpath (`@linkyo/blocks/rules`, `/events`, …) instead;
+ * - a date library in a client closure (Moment, Day.js, Luxon, date-fns and its time-zone add-ons, a Temporal
+ *   polyfill): times are `Intl` and lib/time's work (ADR 0110 §24).
+ *
+ * The visitor's booking pages (the flow, the examples' flows, the manage page) are walked the same way, from their
+ * pages: their islands, the month grid and sheet they load on a tap and the zone names, dynamic imports included.
  *
  * `import type` and `export type` are not followed (under `verbatimModuleSyntax` an import whose names are all marked
  * `type` inside the braces still loads its module, so it is followed).
@@ -132,13 +137,21 @@ function reach(entries: readonly string[], tree: Tree, parsed: Map<string, Modul
 interface Finding {
   /** The client module whose closure holds the import. */
   client: string;
-  /** "zod" or "@linkyo/blocks". */
+  /** "zod", "@linkyo/blocks" or the date library's package. */
   specifier: string;
   /** From the client module to the module that imports it. */
   chain: string;
 }
 
-const forbidden = (specifier: string) => specifier === "zod" || specifier.startsWith("zod/") || specifier === "@linkyo/blocks";
+/** The date libraries no client code loads (ADR 0110 §24), by package; a subpath counts as its package. */
+const DATE_LIBRARIES = ["moment", "moment-timezone", "dayjs", "luxon", "date-fns", "date-fns-tz", "@date-fns/tz", "@date-fns/utc", "@js-temporal/polyfill", "temporal-polyfill"];
+
+/** The package a specifier names ("date-fns/format" → "date-fns"), or null for one that is not forbidden. */
+const forbiddenPackage = (specifier: string): string | null => {
+  if (specifier === "zod" || specifier.startsWith("zod/")) return "zod";
+  if (specifier === "@linkyo/blocks") return specifier;
+  return DATE_LIBRARIES.find((name) => specifier === name || specifier.startsWith(`${name}/`)) ?? null;
+};
 
 /** Every forbidden import in the closure of every client module the entries reach. */
 function findings(entries: readonly string[], tree: Tree): Finding[] {
@@ -150,7 +163,8 @@ function findings(entries: readonly string[], tree: Tree): Finding[] {
     if (parsed.get(file)?.client !== true) continue;
     for (const [inner, chain] of reach([file], tree, parsed)) {
       for (const specifier of parsed.get(inner)?.packages ?? []) {
-        if (forbidden(specifier)) found.push({ client: name(file), specifier: specifier.startsWith("zod") ? "zod" : specifier, chain: chain.map(name).join(" → ") });
+        const named = forbiddenPackage(specifier);
+        if (named !== null) found.push({ client: name(file), specifier: named, chain: chain.map(name).join(" → ") });
       }
     }
   }
@@ -228,5 +242,41 @@ describe("no client code of a creator page loads zod or the root of @linkyo/bloc
         "zod: features/directions/poster/root-island.tsx → packages/blocks/src/index.ts → packages/blocks/src/schema.ts",
       ]);
     });
+  });
+});
+
+const APP = path.join(SRC, "app");
+const BOOKING_PAGES = ["b/[key]/page.tsx", "[locale]/p/[slug]/termin/page.tsx", "[locale]/termin/page.tsx"].map((file) => path.join(APP, file));
+const ISLAND = path.join(SRC, "features/bookings/visitor/island");
+
+describe("no client code of the visitor's booking pages loads zod, the root of @linkyo/blocks or a date library, dynamic imports included (ADR 0110 §24)", () => {
+  it("walks the pages' real graph through the step islands to what loads on a tap", () => {
+    const parsed = new Map<string, Module>();
+    const reached = reach(BOOKING_PAGES, TREE, parsed);
+    // Each step's island comes through island/steps.tsx's `next/dynamic`, the month grid and sheet through the step-2
+    // island's `lazy`, the zone names through its `import()`: the walk must reach them all.
+    for (const file of ["steps.tsx", "date-times.tsx", "details.tsx", "month-grid.tsx", "month-sheet.tsx"]) expect(reached.has(path.join(ISLAND, file))).toBe(true);
+    expect(reached.has(path.join(SRC, "features/bookings/zone-names.ts"))).toBe(true);
+  });
+
+  it("finds nothing", () => {
+    expect(findings(BOOKING_PAGES, TREE).map((finding) => `${finding.specifier}: ${finding.chain}`)).toEqual([]);
+  });
+
+  it("fails on a date library behind a client module's dynamic import (a seeded tree)", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "linkyo-booking-imports-"));
+    try {
+      const island = path.join(root, "src", "features", "bookings", "island");
+      mkdirSync(island, { recursive: true });
+      writeFileSync(path.join(island, "later.ts"), 'import { format } from "date-fns/format";\nexport const later = format;\n', "utf8");
+      writeFileSync(path.join(island, "steps.tsx"), '"use client";\nexport const Step = () => import("./later");\n', "utf8");
+      writeFileSync(path.join(island, "page.tsx"), 'import { Step } from "./steps";\nexport default Step;\n', "utf8");
+      const tree: Tree = { src: path.join(root, "src"), packages: workspacePackages(path.join(root, "packages")) };
+      expect(findings([path.join(island, "page.tsx")], tree).map((finding) => `${finding.specifier}: ${finding.chain}`)).toEqual([
+        "date-fns: features/bookings/island/steps.tsx → features/bookings/island/later.ts",
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
