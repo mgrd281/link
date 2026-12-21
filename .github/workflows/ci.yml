@@ -333,16 +333,20 @@ jobs:
       - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
       - run: mkdir -p apps/web/.mail
       - name: The booking specs against the local stack
-        run: pnpm --filter @linkyo/web exec playwright test e2e/bookings- e2e/booking-flow-app --grep @real --project desktop
+        run: pnpm --filter @linkyo/web exec playwright test e2e/bookings- e2e/booking-flow-app e2e/booking-manage-app e2e/booking-action-real --grep @real --project desktop
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
-      # The visitor's booking flow on a phone as well (plan B4 item 1): taps, widths, the step-2 bar and the keyboard.
-      - name: The booking flow on a phone against the local stack
-        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app --grep @real --project mobile
+      # The visitor's booking flow and the manage page on a phone as well (plan B4 items 1 and 2): taps, widths, the
+      # step-2 bar and the keyboard.
+      - name: The booking flow and the manage page on a phone against the local stack
+        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app e2e/booking-manage-app --grep @real --project mobile
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
+      # The block in every template and the examples' flows (plan B4 items 3 and 4): both need the flag, not the stack.
+      - name: The booking block and the example flows
+        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-block e2e/booking-examples-app --project desktop --project mobile
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -362,9 +366,13 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # With bookings on, so the example flow /de/p/moritz-albrecht/termin exists (plan B4 item 6); a demo build, so no
+      # other page measured here changes (the flag adds booking parts only to pages with an offer).
       - run: pnpm --filter @linkyo/web... build
+        env:
+          NEXT_PUBLIC_BOOKINGS: "1"
       - run: pnpm --filter @linkyo/web exec lhci autorun
-      # The home page with the desktop preset (programme G.4): a warning until H1.
+      # The home page with the desktop preset (programme G.4): a warning until H1. The example flow: an error.
       - run: pnpm --filter @linkyo/web exec lhci autorun --config=lighthouserc.desktop.json
       - uses: actions/upload-artifact@v4
         if: always()
