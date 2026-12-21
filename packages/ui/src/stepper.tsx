@@ -24,18 +24,22 @@ export interface StepperProps {
  * glyph and its word for screen readers; the current one a 2 px ring and a semibold label; the ones ahead a 1 px ring
  * and quiet text. So the state never rests on colour, and forced colours keep the rings and the check. The chosen item
  * and its "Ändern" never sit inside the list: they are a `SelectionSummary` under it. Narrower than 360 px (`xs`) only
- * the current step shows its label beside the marks ("Leistung" would run into the line at 320 px in German); the others
- * keep theirs for screen readers.
+ * the current step shows its label beside the marks ("Leistung" would run into the line at 320 px in German); with four
+ * steps or more ("Buchungen einrichten"), narrower than 640 px (`sm`), as "Leistung Ort Zeiten Rechtliches" needs some
+ * 380 px. The others keep theirs for screen readers. A step never gets narrower than its mark, its label and a short
+ * line (`min-w-min`): a label that does not fit pushes the lines shorter and never runs into the next mark.
  */
 export function Stepper({ label, steps, current, doneLabel, tone = "default", className }: StepperProps) {
   const creator = tone === "creator";
+  // Labels only for the current step below this width (see above).
+  const hidden = steps.length > 3 ? "max-sm:sr-only" : "max-xs:sr-only";
   return (
     <ol aria-label={label} className={cn("flex min-w-0 items-center gap-2", creator ? "text-creator-fg" : "text-fg", className)}>
       {steps.map((step, index) => {
         const done = index < current;
         const isCurrent = index === current;
         return (
-          <li key={step} aria-current={isCurrent ? "step" : undefined} className={cn("flex min-w-0 items-center gap-2", index < steps.length - 1 && "flex-1")}>
+          <li key={step} aria-current={isCurrent ? "step" : undefined} className={cn("flex min-w-min items-center gap-2", index < steps.length - 1 && "flex-1")}>
             <span
               aria-hidden
               className={cn(
@@ -54,7 +58,7 @@ export function Stepper({ label, steps, current, doneLabel, tone = "default", cl
             <span
               className={cn(
                 "min-w-0 text-small",
-                !isCurrent && "max-xs:sr-only",
+                !isCurrent && hidden,
                 isCurrent ? "font-semibold" : done ? "font-medium" : cn("font-regular", creator ? "text-creator-fg-muted" : "text-fg-secondary"),
               )}
             >

@@ -244,6 +244,37 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(place.locator('[data-setup-place-kind="visit"]').getByLabel(de.app.bookings.services.places.area)).toHaveValue("Berlin innerhalb des Rings");
   });
 
+  test("the four steps' labels never run into a mark: below 640 px only the current one shows, from 640 all four, and nothing overflows", async ({ page }) => {
+    await fromWelcome(page);
+    const list = setupSheet(page).getByRole("list", { name: de.app.bookings.setup.title });
+    const measure = () =>
+      list.evaluate((element) => ({
+        overflow: element.scrollWidth - element.clientWidth,
+        // A label under `sr-only` is positioned out of the flow; the drawn ones must hold their text.
+        drawn: [...element.querySelectorAll(":scope > li > span:nth-child(2)")]
+          .filter((label) => getComputedStyle(label).position !== "absolute")
+          .map((label) => ({ text: label.textContent, overflow: label.scrollWidth - label.clientWidth })),
+      }));
+    const check = async (current: string, label: string) => {
+      for (const width of [320, 360, 390, 640, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(list.locator('[aria-current="step"]')).toContainText(current);
+        const facts = await measure();
+        expect(facts.overflow, `${label} at ${String(width)} px: the list stays in the sheet`).toBeLessThanOrEqual(0);
+        expect(facts.drawn.map((drawn) => drawn.text.replace(/ \(.*\)$/, "")), `${label} at ${String(width)} px: the labels drawn`).toEqual(width < 640 ? [current] : Object.values(de.app.bookings.setup.steps));
+        for (const drawn of facts.drawn) expect(drawn.overflow, `${label} at ${String(width)} px: "${drawn.text}" holds its text`).toBeLessThanOrEqual(0);
+      }
+    };
+    await check(de.app.bookings.setup.steps.service, "Leistung");
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Beratung");
+    await chip(page, de.booking.block.places.phone).click();
+    await next(page).click();
+    await expect(setupStep(page, "place")).toBeVisible();
+    await next(page).click();
+    await expect(setupStep(page, "hours")).toBeVisible();
+    await check(de.app.bookings.setup.steps.hours, "Zeiten");
+  });
+
   test("a creator outside Germany is asked for no Bundesland", async ({ page }) => {
     await fromWelcome(page);
     await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Beratung");

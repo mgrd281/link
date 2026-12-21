@@ -386,6 +386,37 @@ describe("Stepper and SelectionSummary", () => {
     expect(html).toMatch(/class="[^"]*\btext-link\b[^"]*\bhover:text-link-hover\b/);
   });
 
+  it("below 360 px (xs) shows only the current label; with four steps or more below 640 px (sm), in either tone", () => {
+    const labels = (html: string) => [...html.matchAll(/<li (aria-current="step" )?class="[^"]*"><span aria-hidden="true"[^>]*>.*?<\/span><span class="([^"]*)"/g)].map(([, current, classes]) => ({ current: Boolean(current), classes: classes ?? "" }));
+    const three = labels(renderToStaticMarkup(<Stepper label="Fortschritt" steps={steps} current={1} doneLabel="erledigt" />));
+    expect(three).toHaveLength(3);
+    for (const label of three) {
+      expect(label.classes).not.toMatch(/max-sm:sr-only/);
+      if (label.current) expect(label.classes).not.toMatch(/sr-only/);
+      else expect(label.classes).toMatch(/(?:^| )max-xs:sr-only(?: |$)/);
+    }
+    // "Buchungen einrichten" (the dashboard's tone): "Leistung Ort Zeiten Rechtliches" needs some 380 px.
+    for (const tone of ["default", "creator"] as const) {
+      const four = labels(renderToStaticMarkup(<Stepper tone={tone} label="Buchungen einrichten" steps={["Leistung", "Ort", "Zeiten", "Rechtliches"]} current={2} doneLabel="erledigt" />));
+      expect(four).toHaveLength(4);
+      for (const label of four) {
+        expect(label.classes).not.toMatch(/max-xs:sr-only/);
+        if (label.current) expect(label.classes).not.toMatch(/sr-only/);
+        else expect(label.classes).toMatch(/(?:^| )max-sm:sr-only(?: |$)/);
+      }
+    }
+  });
+
+  it("never lets a step get narrower than its mark, label and line, so a label cannot run into the next mark", () => {
+    const html = renderToStaticMarkup(<Stepper label="Buchungen einrichten" steps={["Leistung", "Ort", "Zeiten", "Rechtliches"]} current={0} doneLabel="erledigt" />);
+    const items = [...html.matchAll(/<li (?:aria-current="step" )?class="([^"]*)"/g)].map(([, classes]) => classes ?? "");
+    expect(items).toHaveLength(4);
+    for (const classes of items) {
+      expect(classes).toMatch(/(?:^| )min-w-min(?: |$)/);
+      expect(classes).not.toMatch(/(?:^| )min-w-0(?: |$)/);
+    }
+  });
+
   it('in tone="creator" uses the creator roles', () => {
     const html = renderToStaticMarkup(<Stepper tone="creator" label="Fortschritt" steps={steps} current={2} doneLabel="erledigt" />);
     expect(html).toContain("bg-creator-accent text-creator-accent-fg");
