@@ -2,14 +2,16 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import { hasImage } from "@linkyo/blocks/rules";
 import { Icon } from "@linkyo/ui";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, Pencil } from "lucide-react";
+import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { durationsLine, priceText } from "@/features/bookings/block-text";
-import { bookingLocale, formatLongDay, formatMinutes, formatMonth, formatTime, zoneLabel } from "@/features/bookings/format";
+import { bookingLocale, formatLongDay, formatMinutes, formatMonth, formatTime, listComma, zoneLabel } from "@/features/bookings/format";
 import { readReceipt } from "@/features/bookings/server/receipt";
 import { bookingSecrets, formStart } from "@/features/bookings/server/tokens";
 import { weekOf } from "@/features/bookings/week";
@@ -23,7 +25,7 @@ import { choiceQuery, durationsAt, flowHref, placeQuery, readFlowOffer, readFlow
 import { DateTimes, type StripDay } from "./island/date-times";
 import { DetailsStep } from "./island/details";
 import { LinkAgain } from "./island/link-again";
-import { shiftMonthOf, weekdayHeads, weekdayNames } from "./island/month";
+import { shiftMonthOf, weekdayHeads, weekdayNames } from "./island/month-days";
 import { NO_FIELDS, type FlowOutcome } from "./outcome";
 import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, Progress, ServiceCards, type MonthCell } from "./parts";
 import { flowAction, linkAgain } from "./server/actions";
@@ -52,12 +54,16 @@ const glyphs = {
   previous: <Icon icon={ChevronLeft} size="md" />,
   next: <Icon icon={ChevronRight} size="md" />,
   check: <Icon icon={Check} size="xs" strong />,
+  done: <Icon icon={Check} size="lg" strong />,
   calendar: <Icon icon={CalendarDays} size="sm" />,
   forward: <Icon icon={ChevronRight} size="sm" />,
   back: <Icon icon={ChevronLeft} size="sm" />,
   alert: <Icon icon={CircleAlert} size="sm" className="mt-0.5" />,
   edit: <Icon icon={Pencil} size="sm" />,
 };
+
+/** A form's POST, not a navigation: the answer of step 3's own forms without JavaScript (their server action). */
+const FORM_POST = /^(?:multipart\/form-data|application\/x-www-form-urlencoded)\b/i;
 
 /** The weeks of a month, each of seven days from the week's first day, null outside the month. */
 function monthWeeks(month: string, start: number): (string | null)[][] {
@@ -82,6 +88,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
   const name = profile.displayName;
   const theme = resolveCreatorTheme(found.theme, { rtlScript: lang === "ar" });
   const locale = bookingLocale(lang);
+  const comma = listComma(locale);
   const offer = readFlowOffer(found.booking?.offer);
   const query = readFlowQuery(search);
   const href = (choices: FlowQuery) => flowHref(username, keyLang, choices);
@@ -120,7 +127,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
     <div data-booking-frame="" style={theme.cssVars} className="flex min-h-dvh flex-col bg-creator-bg font-creator-body text-creator-fg">
       <FlowHeader
         name={name}
-        avatar={profile.avatar.src ? { src: profile.avatar.src, alt: profile.avatar.alt } : null}
+        avatar={hasImage(profile.avatar) ? { src: profile.avatar.src, alt: profile.avatar.alt } : null}
         home={home}
         language={{
           current: lang,
@@ -130,7 +137,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
           form,
         }}
       />
-      <main id="main" data-booking-flow={kind} className="mx-auto grid w-full max-w-creator flex-1 content-start gap-6 px-creator-gutter pt-2 pb-12 md:max-w-column-wide">
+      <main id="main" data-booking-flow={kind} className="mx-auto grid w-full max-w-creator flex-1 content-start gap-4 px-creator-gutter pt-2 pb-12 md:max-w-column-wide md:gap-6">
         {title}
         {body}
       </main>
@@ -257,7 +264,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
         id: service.id,
         title: service.title,
         description: service.description,
-        meta: [places.join(" · "), durationsLine(lang, minutes), priceWord].filter(Boolean).join(" · "),
+        meta: [...places, durationsLine(lang, minutes), priceWord].filter(Boolean),
         href: href({ ...serviceQuery(service), ...(query.tz ? { tz: query.tz } : {}) }),
         chosen: service.id === choice.service?.id && query.view === "services",
       };
@@ -278,10 +285,14 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
   const remote = place.kind === "video" || place.kind === "phone";
   const start = query.start ? new Date(query.start) : null;
 
-  // Step 3 when a start is chosen and still free (re-checked without writing); else step 2 with the nearest.
+  // Step 3 when a start is chosen and still free (re-checked without writing); else step 2 with the nearest. The answer
+  // of step 3's own POST is step 3 whatever the time says now: the action's outcome decides what it shows (the code
+  // screen, the success view, the fields again), and the time it held or booked is no longer free because of this very
+  // visitor. A time that was gone made the action lead to step 2 (303) instead.
   let stale: Awaited<ReturnType<typeof recheckStart>> | null = null;
   if (choice.step === 2 && query.start) {
-    stale = await recheckStart(client, username, option.id, query.start, now);
+    const answering = FORM_POST.test((await headers()).get("content-type") ?? "");
+    stale = answering ? { free: true } : await recheckStart(client, username, option.id, query.start, now);
     if (stale.free && start) {
       const word = submitWord(option);
       const retention = await retentionDays(client, username);
@@ -301,9 +312,9 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
       const price = priceOf(option, service.currency);
       const rows: [string, string][] = [
         [t("details.service"), service.title],
-        [t("details.place"), [placeName(place), place.kind === "video" ? null : place.detail].filter(Boolean).join(", ")],
+        [t("details.place"), [placeName(place), place.kind === "video" ? null : place.detail].filter(Boolean).join(comma)],
         [t("details.date"), formatLongDay(locale, day)],
-        [t("details.time"), `${formatTime(locale, zone, start)}–${formatTime(locale, zone, end)} (${zoneName})`],
+        [t("details.time"), `${formatTime(locale, zone, start)}–${formatTime(locale, zone, end)} · ${zoneName}`],
         [t("details.duration"), formatMinutes(locale, option.minutes)],
         [t("details.price"), price],
       ];
@@ -378,7 +389,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
               serviceLine(service),
               {
                 label: stepLabel,
-                value: `${formatLongDay(locale, day)}, ${formatTime(locale, zone, start)} · ${formatMinutes(locale, option.minutes)}`,
+                value: `${formatLongDay(locale, day)}${comma}${formatTime(locale, zone, start)} · ${formatMinutes(locale, option.minutes)}`,
                 action: { label: t("change"), accessibleLabel: t("changeTime"), href: href(timeQuery) },
               },
             ]}
@@ -456,7 +467,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
       return {
         day,
         number: String(Number(day.slice(8))),
-        label: [formatLongDay(locale, day), word, day === selected ? stepLabel : null].filter(Boolean).join(", "),
+        label: [formatLongDay(locale, day), word, day === selected ? stepLabel : null].filter(Boolean).join(comma),
         href: reachable && !word ? `${dayHref}${day}` : null,
         struck: reachable && word !== undefined,
         chosen: day === selected,
@@ -505,7 +516,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
                   return (
                     <li key={slot.start}>
                       <a href={href({ ...base, day: dayIn(zone, at), start: at.toISOString() })} className={LINK}>
-                        {`${formatLongDay(locale, dayIn(zone, at))}, ${formatTime(locale, zone, at)}`}
+                        {`${formatLongDay(locale, dayIn(zone, at))}${comma}${formatTime(locale, zone, at)}`}
                       </a>
                     </li>
                   );
@@ -515,15 +526,24 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
           ) : null}
         </Note>
       ) : null}
-      <div className="grid gap-3">
-        {placeItems.length > 1 ? <ChoiceRow label={t("where")} items={placeItems} /> : null}
-        {durationItems.length > 1 ? <ChoiceRow label={t("duration")} items={durationItems} /> : null}
-        {place.kind === "visit" ? (
-          <p className="text-small text-creator-fg-muted">
-            {[place.detail, t("travel"), option.approval === "manual" ? t("visitApproval", { name }) : null].filter(Boolean).join(" · ")}
-          </p>
-        ) : null}
-      </div>
+      {placeItems.length > 1 || durationItems.length > 1 || place.kind === "visit" ? (
+        <div className="grid gap-2">
+          {placeItems.length > 1 ? <ChoiceRow label={t("where")} items={placeItems} /> : null}
+          {durationItems.length > 1 ? <ChoiceRow label={t("duration")} items={durationItems} /> : null}
+          {place.kind === "visit" ? (
+            <p className="text-small text-creator-fg-muted">
+              {[place.detail, t("travel"), option.approval === "manual" ? t("visitApproval", { name }) : null]
+                .filter((part) => part !== null && part !== "")
+                .map((part, index) => (
+                  <Fragment key={`${String(index)}:${part}`}>
+                    {index > 0 ? " · " : null}
+                    <bdi>{part}</bdi>
+                  </Fragment>
+                ))}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {first.kind === "empty" ? (
         <div className="grid gap-3">
           <p className="text-body font-medium">{t("emptyWindow", { date: formatLongDay(locale, lastDay) })}</p>

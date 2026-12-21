@@ -5,16 +5,18 @@
  * - The code screen and the success view (`data-booking-after`) stand alone: the step's title, the progress and the
  *   language switch (`data-booking-hide-after`) are not shown beside them.
  * - The step-2 bar (`data-booking-bar`, fixed at the bottom once a time is chosen) never covers what has focus or the
- *   last times: the page scrolls with room for it, and the step ends above it (WCAG 2.4.11).
+ *   last times: the page scrolls with room for it, and the page (its foot included) ends above it (WCAG 2.4.11).
  */
 [data-booking-frame]:has([data-booking-after]) [data-booking-hide-after] {
   display: none;
 }
 
+/* The bar's height (its row is `control-xl`, between two `spacing-3`) and a `spacing-2` of air above it. */
 html:has([data-booking-bar]) {
-  scroll-padding-bottom: calc(var(--spacing-20) + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(var(--spacing-control-xl) + var(--spacing-8) + env(safe-area-inset-bottom));
 }
 
-[data-booking-frame]:has([data-booking-bar]) main {
-  padding-bottom: calc(var(--spacing-20) + env(safe-area-inset-bottom));
+/* Below the foot, not below the step: the foot's links are the last a Tab reaches, and they too must scroll clear. */
+[data-booking-frame]:has([data-booking-bar]) {
+  padding-bottom: calc(var(--spacing-control-xl) + var(--spacing-8) + env(safe-area-inset-bottom));
 }

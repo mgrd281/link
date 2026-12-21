@@ -12,13 +12,25 @@ interface ErrorWords {
 
 const noop = () => () => undefined;
 
-/** The words the flow's root layout wrote into the page (app/b/[key]/layout.tsx), in the flow's language. */
+/** The last words read, with the text they were read from: a snapshot stays the same object while nothing changed. */
+let read: { text: string | null; words: ErrorWords | null } | undefined;
+
+/**
+ * The words the flow's root layout wrote into the page (app/b/[key]/layout.tsx), in the flow's language. Parsed once per
+ * text: `useSyncExternalStore` renders again whenever a snapshot is a new object, so a fresh parse on each call would
+ * render the view without end (and take the tab down with it).
+ */
 function readWords(): ErrorWords | null {
+  const text = document.getElementById("booking-flow-words")?.textContent ?? null;
+  if (read?.text === text) return read.words;
+  let words: ErrorWords | null = null;
   try {
-    return JSON.parse(document.getElementById("booking-flow-words")?.textContent ?? "null") as ErrorWords | null;
+    words = JSON.parse(text ?? "null") as ErrorWords | null;
   } catch {
-    return null;
+    words = null;
   }
+  read = { text, words };
+  return words;
 }
 
 /** The flow's error view: a title, a line, "Erneut versuchen" and the way back, in the default creator tone. */

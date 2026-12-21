@@ -1,5 +1,5 @@
 /**
- * The booking flow's formatters (ADR 0110 §6), on lib/time/zoned.ts's pinned ones: Gregorian calendar and Latin digits
+ * The booking flow's formatters (ADR 0110 §6), on lib/time/zoned-core.ts's pinned ones: Gregorian calendar and Latin digits
  * in every language (Node resolves `ar-SA` to the Gregorian calendar, browsers have answered `islamic-umalqura`; the
  * pin settles it), 24 hours in German and Arabic, and English by the visitor's region: `en-US` 12 hours, every other
  * region 24 (the island reads `navigator.language`; without JavaScript the route reads `Accept-Language`). Weekdays are
@@ -8,7 +8,7 @@
  *
  * Calendar days (`YYYY-MM-DD`) are formatted at their UTC noon in UTC, so a day never shifts with the zone it is read in.
  */
-import { formatterIn, offsetMinutes, type Day } from "@/lib/time/zoned";
+import { formatterIn, offsetMinutes, type Day } from "@/lib/time/zoned-core";
 
 export type BookingLang = "de" | "en" | "ar";
 
@@ -27,6 +27,11 @@ export function bookingLocale(lang: BookingLang, region?: string | null): string
 
 const noon = (day: Day) => new Date(`${day}T12:00:00Z`);
 const isArabic = (locale: string) => new Intl.Locale(locale).language === "ar";
+
+/** The comma between the parts of a label or a line: ", ", and the Arabic comma "، " in Arabic. */
+export function listComma(locale: string): string {
+  return isArabic(locale) ? "، " : ", ";
+}
 
 /** The time of an instant on the clock of `zone`: two-digit hours on a 24-hour clock ("08:05", "14:05"), "2:05 PM". */
 export function formatTime(locale: string, zone: string, at: Date): string {

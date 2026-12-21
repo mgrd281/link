@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bookingLocale, formatDayMonth, formatLongDay, formatMinutes, formatMonth, formatOffset, formatTime, formatWeekday, zoneLabel, zoneLongName } from "./format";
+import { bookingLocale, formatDayMonth, formatLongDay, formatMinutes, formatMonth, formatOffset, formatTime, formatWeekday, listComma, zoneLabel, zoneLongName } from "./format";
 
 /** Arabic-Indic and Eastern Arabic-Indic digits: never in booking dates (ADR 0110 §6, Latin digits everywhere). */
 const NON_LATIN_DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/;
@@ -51,6 +51,12 @@ describe("times and days", () => {
     expect(formatLongDay(bookingLocale("ar"), "2028-02-29")).toBe("الثلاثاء، 29 فبراير 2028");
     expect(formatMonth(bookingLocale("de"), "2027-03-02")).toBe("März 2027");
     expect(formatMonth(bookingLocale("ar"), "2027-12-31")).toBe("ديسمبر 2027");
+  });
+
+  it("the comma between a label's parts: the Arabic comma in Arabic", () => {
+    expect(listComma(bookingLocale("de"))).toBe(", ");
+    expect(listComma(bookingLocale("en", "US"))).toBe(", ");
+    expect(listComma(bookingLocale("ar", "EG"))).toBe("، ");
   });
 
   it("durations", () => {

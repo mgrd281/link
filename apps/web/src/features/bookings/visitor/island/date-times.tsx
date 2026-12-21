@@ -3,9 +3,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { bookingLocale, formatDayMonth, formatOffset, formatTime, formatWeekday, zoneLabel } from "@/features/bookings/format";
-import { weekOf } from "@/features/bookings/week";
-import { addDays, formatterIn, offsetMinutes, wallClock, type IsoWeekday } from "@/lib/time/zoned";
+import { addDays, formatterIn, offsetMinutes, wallClock, type IsoWeekday } from "@/lib/time/zoned-core";
 
+import { weekDays } from "./month-days";
 import { pluralOf, type PluralWords } from "./plural";
 
 const MonthSheet = lazy(() => import("./month-sheet"));
@@ -147,16 +147,36 @@ export function DateTimes(props: DateTimesProps) {
   const sample = new Date(`${selected ?? props.today}T12:00:00Z`);
   const differs = visitorZone !== null && offsetMinutes(visitorZone, sample) !== offsetMinutes(zone, sample);
   const zoneLine = props.remote || differs;
+  // The visitor's city in the page's language ("نيويورك") for "= 03:00 in New York (UTC−5)": the names table loads only
+  // for a visitor whose zone differs, never with the island; until then, and for a zone outside it, the id's last part.
+  const [city, setCity] = useState<{ zone: string; name: string | null } | null>(null);
+  useEffect(() => {
+    if (!differs) return undefined;
+    let current = true;
+    void import("@/features/bookings/zone-names").then(({ zoneCity }) => {
+      if (current) setCity({ zone: visitorZone, name: zoneCity(visitorZone, lang) });
+    });
+    return () => {
+      current = false;
+    };
+  }, [differs, visitorZone, lang]);
 
   const href = (day: string) => `${props.dayHref}${day}`;
   const current = selected ? week.find((item) => item.day === selected) : undefined;
   const longDay = (day: string) => formatterIn(locale, "UTC", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${day}T12:00:00Z`));
-  const dayName = (item: StripDay) =>
+  /** A day and its state in words, around `named` (the whole day, or what a link says after what it shows). */
+  const dayState = (item: StripDay, named: string) =>
     item.state === "open"
-      ? pluralOf(words.dayOpen, locale, item.times.length).replace("{day}", longDay(item.day))
+      ? pluralOf(words.dayOpen, locale, item.times.length).replace("{day}", named)
       : item.state === "unknown"
-        ? longDay(item.day)
-        : (item.state === "full" ? words.dayFull : words.dayClosed).replace("{day}", longDay(item.day));
+        ? named
+        : (item.state === "full" ? words.dayFull : words.dayClosed).replace("{day}", named);
+  const dayName = (item: StripDay) => dayState(item, longDay(item.day));
+  /**
+   * What a day's link says after the weekday and the number it shows, so its name begins with what is drawn (WCAG 2.5.3,
+   * label in name): "Mo. 21" and then "Dezember, 24 freie Zeiten".
+   */
+  const dayRest = (item: StripDay) => dayState(item, formatterIn(locale, "UTC", { month: "long" }).format(new Date(`${item.day}T12:00:00Z`)));
 
   const keep = (day: string) => window.history.replaceState(window.history.state, "", href(day));
 
@@ -210,7 +230,7 @@ export function DateTimes(props: DateTimesProps) {
       keep(day);
       return;
     }
-    void loadWeek(weekOf(day, props.weekStart)[0] ?? day, day);
+    void loadWeek(weekDays(day, props.weekStart)[0] ?? day, day);
   };
 
   const firstDay = week[0]?.day ?? props.today;
@@ -240,7 +260,7 @@ export function DateTimes(props: DateTimesProps) {
     chosenAt && differs && visitorZone && shownZone === zone
       ? words.zoneAlso
           .replace("{time}", formatTime(locale, visitorZone, chosenAt))
-          .replace("{place}", (visitorZone.split("/").at(-1) ?? visitorZone).replaceAll("_", " "))
+          .replace("{place}", (city?.zone === visitorZone ? city.name : null) ?? (visitorZone.split("/").at(-1) ?? visitorZone).replaceAll("_", " "))
           .replace("{offset}", formatOffset(offsetMinutes(visitorZone, chosenAt)))
       : null;
   const arrow =
@@ -280,10 +300,10 @@ export function DateTimes(props: DateTimesProps) {
                 href={href(item.day)}
                 onClick={(event) => pickDay(event, item)}
                 aria-current={isChosen ? "date" : undefined}
-                aria-label={dayName(item)}
                 data-day={item.day}
                 className={[
-                  "flex min-h-touch-target flex-col items-center justify-center rounded-creator-button border py-1 text-small tabular-nums [--color-focus:var(--creator-fg)] focus-visible:focus-ring",
+                  // Relative: the words for screen readers stay inside the day (and its scrolling row), never past the page's edge.
+                  "relative flex min-h-touch-target flex-col items-center justify-center rounded-creator-button border py-1 text-small tabular-nums [--color-focus:var(--creator-fg)] focus-visible:focus-ring",
                   isChosen
                     ? "border-emphasis border-creator-accent-edge bg-creator-accent font-semibold text-creator-accent-fg"
                     : closed
@@ -291,11 +311,10 @@ export function DateTimes(props: DateTimesProps) {
                       : "border-creator-line hover:border-creator-line-strong",
                 ].join(" ")}
               >
-                <span aria-hidden className="text-caption">
-                  {formatWeekday(locale, item.day)}
-                </span>
-                <span aria-hidden className={closed ? "line-through" : undefined}>
+                <span className="text-caption">{formatWeekday(locale, item.day)}</span>
+                <span className={closed ? "line-through" : undefined}>
                   {String(Number(item.day.slice(8)))}
+                  <span className="sr-only"> {dayRest(item)}</span>
                 </span>
                 <span aria-hidden className="flex h-icon-xs items-center text-caption leading-none">
                   {isChosen ? glyphs.check : closed ? "–" : null}
@@ -305,8 +324,9 @@ export function DateTimes(props: DateTimesProps) {
           );
         })}
       </ul>
-      {unavailable ? <p className="text-caption text-creator-fg-muted">{words.legend}</p> : null}
-      <div className="flex flex-wrap items-center gap-x-4">
+      {/* The legend and the ways to other days share one line where it fits (the first times stay high on a phone). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        {unavailable ? <p className="text-caption text-creator-fg-muted">{words.legend}</p> : null}
         {hydrated ? (
           <button type="button" onClick={() => setSheet(true)} className={link}>
             {glyphs.calendar}
@@ -350,10 +370,10 @@ export function DateTimes(props: DateTimesProps) {
     );
 
   return (
-    <div className="grid gap-5 md:grid-cols-2 md:items-start md:gap-8">
+    <div className="grid gap-4 md:grid-cols-2 md:items-start md:gap-8">
       <p ref={live} aria-live="polite" className="sr-only" />
       {strip}
-      <div className={props.monthView ? "grid" : "hidden md:grid"}>{grid}</div>
+      <div data-booking-month="" className={props.monthView ? "grid" : "hidden md:grid"}>{grid}</div>
       <div className="grid gap-4">
         <p aria-live="polite" className="sr-only">
           {said}
@@ -366,7 +386,7 @@ export function DateTimes(props: DateTimesProps) {
           {zoneLine ? (
             <p className="text-small text-creator-fg-muted">
               {words.zone.replace("{zone}", zoneLabel(locale, shownZone, sample))}
-              {props.myZoneHref && differs && !props.tzVisitor ? (
+              {props.remote && props.myZoneHref && differs && !props.tzVisitor ? (
                 <>
                   {" · "}
                   <a href={props.myZoneHref} className={link}>
@@ -401,7 +421,7 @@ export function DateTimes(props: DateTimesProps) {
             <fieldset className="grid min-w-0 gap-4">
               <legend className="sr-only">{words.times}</legend>
               {periods.map((group) => (
-                <div key={group.period} role="group" aria-labelledby={`period-${group.period}`} className="grid gap-2">
+                <div key={group.period} role="group" aria-labelledby={`period-${group.period}`} className="grid gap-1">
                   <p id={`period-${group.period}`} className="text-caption font-medium text-creator-fg-muted">
                     {words[group.period]}
                   </p>
@@ -444,8 +464,13 @@ export function DateTimes(props: DateTimesProps) {
             </div>
           )}
           {hydrated && chosenAt && selected ? (
-            <div data-booking-bar="" className="fixed inset-x-0 bottom-0 layer-sticky border-t border-creator-line bg-creator-bg pb-[env(safe-area-inset-bottom)]">
-              <div className="mx-auto flex min-h-20 w-full max-w-prose items-center justify-between gap-3 px-creator-gutter">
+            // The bar's row is a size token high (`control-xl`, the button's own height) between two `spacing-3`, with the
+            // iPhone's safe areas below and at the sides; flow.css gives the page the same room (scroll-padding-bottom).
+            <div
+              data-booking-bar=""
+              className="fixed inset-x-0 bottom-0 layer-sticky border-t border-creator-line bg-creator-bg pt-3 pr-[env(safe-area-inset-right)] pb-[calc(var(--spacing-3)+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]"
+            >
+              <div className="mx-auto flex h-control-xl w-full max-w-prose items-center justify-between gap-3 px-creator-gutter">
                 <p className="min-w-0 text-small font-semibold tabular-nums">{`${formatWeekday(locale, selected)} ${formatDayMonth(locale, selected)} · ${formatTime(locale, shownZone, chosenAt)}`}</p>
                 <button type="submit" className={submit}>
                   {words.next}

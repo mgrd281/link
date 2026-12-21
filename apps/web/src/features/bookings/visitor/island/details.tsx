@@ -1,6 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type SubmitEvent as FormSubmit } from "react";
+import { flushSync } from "react-dom";
+
+import { formatTime, listComma } from "@/features/bookings/format";
 
 import type { DetailsNotice, FieldName, Fields, FlowOutcome, ShownState } from "../outcome";
 import { pluralOf, type PluralWords } from "./plural";
@@ -86,13 +89,13 @@ export interface DetailsProps {
   /** Drawn by the server: the summary, the § 17 notice, the glyphs. */
   summary: ReactNode;
   notice: ReactNode;
-  glyphs: { alert: ReactNode; check: ReactNode; calendar: ReactNode; back: ReactNode; next: ReactNode; edit: ReactNode };
+  glyphs: { alert: ReactNode; check: ReactNode; done: ReactNode; calendar: ReactNode; back: ReactNode; next: ReactNode; edit: ReactNode };
 }
 
 const FIELD =
   "min-h-control-lg w-full rounded-creator-button border border-creator-line-strong bg-creator-surface px-3 py-2 text-body text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring aria-invalid:border-emphasis aria-invalid:border-creator-fg";
 const BUTTON =
-  "inline-flex min-h-control-xl items-center justify-center gap-2 rounded-creator-button border border-creator-accent-edge bg-creator-accent px-6 text-body font-semibold text-creator-accent-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring disabled:cursor-wait";
+  "inline-flex min-h-control-xl items-center justify-center gap-2 rounded-creator-button border border-creator-accent-edge bg-creator-accent px-6 text-body font-semibold text-creator-accent-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring aria-disabled:cursor-wait";
 const QUIET =
   "inline-flex min-h-touch-target items-center gap-1 rounded-creator-button border border-creator-line-strong px-4 text-small font-semibold text-creator-fg transition-colors duration-micro hover:bg-creator-surface-2 [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
 const LINK =
@@ -130,6 +133,27 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const noop = () => () => undefined;
 
+/**
+ * An in-place step change (step 3 to the code screen or the success view) with the flow's one cross-fade (§19): the
+ * creator documents' root fade of app/creator-motion.css, through a view transition; none under reduced motion or
+ * where the browser has none. `then` runs once the new content is in the document (it moves focus there): inside the
+ * transition's update, which runs a frame later than the call.
+ */
+function fade(change: () => void, then: () => void): void {
+  const run = () => {
+    flushSync(change);
+    then();
+  };
+  // Not every browser has view transitions yet (the DOM types say every one does).
+  const start = (document as Partial<Pick<Document, "startViewTransition">>).startViewTransition?.bind(document);
+  if (!start || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    run();
+    return;
+  }
+  // A transition the browser skips (another began, the page was hidden) still runs the change; only the fade is lost.
+  start(run).ready.catch(() => undefined);
+}
+
 /** A word with an e-mail address in it: the address set apart, left to right, in any language. */
 function withEmail(template: string, email: string): ReactNode {
   const [before = "", after = ""] = template.split("{email}");
@@ -163,7 +187,23 @@ export function DetailsStep(props: DetailsProps) {
   const [state, formAction] = useActionState(props.action, null);
   const [local, setLocal] = useState<FlowOutcome | null>(null);
   const [busy, setBusy] = useState(false);
+  // One request at a time. The buttons stay focusable meanwhile (`aria-disabled`): a disabled button drops the focus,
+  // and "Mehr Zeit" or "Code erneut senden" must keep it (DG2g).
+  const sending = useRef(false);
+  const begin = () => {
+    if (sending.current) return false;
+    sending.current = true;
+    setBusy(true);
+    return true;
+  };
+  const end = () => {
+    sending.current = false;
+    setBusy(false);
+  };
   const [code, setCode] = useState("");
+  // "Mehr Zeit" after its one use: still there (and focused) while the new time is announced, then gone (DG2g).
+  const [moreGone, setMoreGone] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLParagraphElement>(null);
   const outcome = local ?? state ?? props.initial;
@@ -199,24 +239,43 @@ export function DetailsStep(props: DetailsProps) {
     };
   }, [pollKey, props.routes.status]);
 
+  const leaving = outcome.kind === "code" && outcome.extended && outcome.notice === "extended";
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => {
+      if (document.activeElement === more.current) document.getElementById("booking-code")?.focus();
+      setMoreGone(true);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
+
+  const focusSuccess = () => document.getElementById("success-title")?.focus();
+
   const showDetails = (fields: Fields, key: string, errors: FieldName[], notice: DetailsNotice | null) => {
-    setLocal({ kind: "details", fields, key, errors, notice });
-    requestAnimationFrame(() => summaryRef.current?.focus());
+    const change = () => setLocal({ kind: "details", fields, key, errors, notice });
+    const focus = () => (summaryRef.current ?? document.getElementById("flow-title"))?.focus();
+    if (outcome.kind !== "details") {
+      fade(change, focus);
+      return;
+    }
+    flushSync(change);
+    focus();
   };
 
   const success = (json: Record<string, unknown>, key: string, email: string) => {
     const receipt = typeof json.receipt === "string" ? json.receipt : "";
-    setLocal({ kind: "success", token: typeof json.manageToken === "string" ? json.manageToken : "", key, receipt, email, booking: shownOf(json.booking), mail: null, corrected: false, correctError: false });
+    fade(
+      () => setLocal({ kind: "success", token: typeof json.manageToken === "string" ? json.manageToken : "", key, receipt, email, booking: shownOf(json.booking), mail: null, corrected: false, correctError: false }),
+      focusSuccess,
+    );
     // The receipt is for display only: the address no longer names the chosen time, and a reload shows the booking.
     if (receipt) window.history.replaceState(window.history.state, "", `${props.addresses.receipt}${encodeURIComponent(receipt)}`);
-    requestAnimationFrame(() => document.getElementById("success-title")?.focus());
   };
 
   async function onDetails(event: FormSubmit<HTMLFormElement>) {
     const { submitter } = event;
     if (submitter instanceof HTMLButtonElement && submitter.name === "intent") return;
     event.preventDefault();
-    if (busy) return;
     const form = new FormData(event.currentTarget);
     const fields: Fields = { name: text(form, "name"), email: text(form, "email"), phone: text(form, "phone"), address: text(form, "address"), note: text(form, "note") };
     let key = text(form, "idempotencyKey") || newKey();
@@ -230,7 +289,7 @@ export function DetailsStep(props: DetailsProps) {
       showDetails(fields, key, errors, null);
       return;
     }
-    setBusy(true);
+    if (!begin()) return;
     const body = (idempotencyKey: string) => ({
       optionId: props.hidden.optionId,
       serviceId: props.hidden.serviceId,
@@ -252,7 +311,7 @@ export function DetailsStep(props: DetailsProps) {
       await wait(2000);
       answer = await post(props.routes.create, body(key));
     }
-    setBusy(false);
+    end();
     if (answer === null) {
       // The result is unknown: the status route says whether the booking exists before anything is shown.
       const known = await post(props.routes.status, { key });
@@ -262,15 +321,20 @@ export function DetailsStep(props: DetailsProps) {
       }
       const startsAt = props.hidden.startsAt;
       const endsAt = new Date(Date.parse(startsAt) + props.facts.minutes * 60_000).toISOString();
-      setLocal({ kind: "success", token: "", key, receipt: "", email: fields.email.trim(), booking: { reference: "", status: str(known.json.status), startsAt, endsAt, expiresAt: null }, mail: null, corrected: false, correctError: false });
+      fade(
+        () => setLocal({ kind: "success", token: "", key, receipt: "", email: fields.email.trim(), booking: { reference: "", status: str(known.json.status), startsAt, endsAt, expiresAt: null }, mail: null, corrected: false, correctError: false }),
+        focusSuccess,
+      );
       return;
     }
     const { json } = answer;
     if (json.ok === true) {
       const booking = shownOf(json.booking);
       if (booking.status === "pending_code") {
-        setLocal({ kind: "code", token: str(json.manageToken), key, receipt: str(json.receipt), fields, booking, notice: null, triesLeft: null, extended: false });
-        requestAnimationFrame(() => document.getElementById("booking-code")?.focus());
+        fade(
+          () => setLocal({ kind: "code", token: str(json.manageToken), key, receipt: str(json.receipt), fields, booking, notice: null, triesLeft: null, extended: false }),
+          () => document.getElementById("booking-code")?.focus(),
+        );
         return;
       }
       success(json, key, fields.email.trim());
@@ -294,9 +358,9 @@ export function DetailsStep(props: DetailsProps) {
     const { submitter } = event;
     const action = submitter instanceof HTMLButtonElement ? submitter.value : "confirm";
     const current = outcome;
-    setBusy(true);
+    if (!begin()) return;
     const answer = await post(props.routes.code, { token: current.token, action, ...(action === "confirm" ? { code: code.trim() } : {}) });
-    setBusy(false);
+    end();
     const json = answer?.json ?? {};
     if (json.ok !== true) {
       if (json.error === "notFound") window.location.assign(props.addresses.root);
@@ -335,9 +399,9 @@ export function DetailsStep(props: DetailsProps) {
     event.preventDefault();
     const current = outcome;
     const email = text(new FormData(event.currentTarget), "newEmail").trim();
-    setBusy(true);
+    if (!begin()) return;
     const answer = await post(props.routes.email, { token: current.token, email });
-    setBusy(false);
+    end();
     if (answer?.json.ok !== true) {
       setLocal({ ...current, correctError: true });
       return;
@@ -345,7 +409,7 @@ export function DetailsStep(props: DetailsProps) {
     setLocal({ ...current, token: str(answer.json.manageToken), email, booking: shownOf(answer.json.booking), mail: null, corrected: true, correctError: false });
   }
 
-  const at = (iso: string) => new Intl.DateTimeFormat(props.locale, { timeZone: props.zone, hour: "2-digit", minute: "2-digit", numberingSystem: "latn" }).format(new Date(iso));
+  const at = (iso: string) => formatTime(props.locale, props.zone, new Date(iso));
   const day = (iso: string) =>
     new Intl.DateTimeFormat(props.locale, { timeZone: props.zone, weekday: "long", day: "numeric", month: "long", numberingSystem: "latn", calendar: "gregory" }).format(new Date(iso));
   const shownFields = outcome.kind === "details" ? outcome.fields : outcome.kind === "code" ? outcome.fields : null;
@@ -429,7 +493,7 @@ export function DetailsStep(props: DetailsProps) {
             </div>
             {props.notice}
             <div>
-              <button type="submit" disabled={busy} className={BUTTON}>
+              <button type="submit" aria-disabled={busy || undefined} className={BUTTON}>
                 {busy ? words.sending : props.submitLabel}
               </button>
             </div>
@@ -460,7 +524,7 @@ export function DetailsStep(props: DetailsProps) {
                 className={`${FIELD} max-w-32 tabular-nums`}
               />
               <p id="booking-code-valid" className="text-small text-creator-fg-muted">
-                {outcome.booking.expiresAt ? fill(outcome.notice === "extended" ? words.codeExtended : words.codeValid, { time: at(outcome.booking.expiresAt) }) : null}
+                {outcome.booking.expiresAt ? fill(words.codeValid, { time: at(outcome.booking.expiresAt) }) : null}
               </p>
             </div>
             <p role="status" className="text-small font-medium">
@@ -472,23 +536,29 @@ export function DetailsStep(props: DetailsProps) {
                     ? words.codeNoMore
                     : outcome.notice === "expired"
                       ? words.codeExpired
-                      : null}
+                      : outcome.notice === "extended" && outcome.booking.expiresAt
+                        ? fill(words.codeExtended, { time: at(outcome.booking.expiresAt) })
+                        : null}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" name="action" value="confirm" disabled={busy} className={BUTTON}>
+              <button type="submit" name="action" value="confirm" aria-disabled={busy || undefined} className={BUTTON}>
                 {words.codeConfirm}
               </button>
-              {outcome.extended ? null : (
-                <button type="submit" name="action" value="extend" disabled={busy} className={QUIET}>
+              {!outcome.extended ? (
+                <button ref={more} type="submit" name="action" value="extend" aria-disabled={busy || undefined} className={QUIET}>
                   {words.codeMore}
                 </button>
-              )}
+              ) : hydrated && leaving && !moreGone ? (
+                <button ref={more} type="button" aria-disabled="true" className={QUIET}>
+                  {words.codeMore}
+                </button>
+              ) : null}
               {outcome.notice === "noMore" ? null : (
-                <button type="submit" name="action" value="resend" disabled={busy} className={QUIET}>
+                <button type="submit" name="action" value="resend" aria-disabled={busy || undefined} className={QUIET}>
                   {words.codeResend}
                 </button>
               )}
-              <button type="submit" name="action" value="release" disabled={busy} className={QUIET}>
+              <button type="submit" name="action" value="release" aria-disabled={busy || undefined} className={QUIET}>
                 {glyphs.back}
                 {words.codeOther}
               </button>
@@ -579,11 +649,11 @@ function Success({ outcome, props, busy, hydrated, at, day, formAction, onCorrec
     <section aria-labelledby="success-title" className="grid gap-5" data-booking-after="" data-booking-success={booking.status}>
       <div className="grid gap-1">
         <h1 id="success-title" tabIndex={-1} className="flex items-center gap-2 font-creator-display text-h2 font-semibold text-balance focus:outline-none">
-          {ended ? null : glyphs.check}
+          {ended ? null : glyphs.done}
           {ended ? words.ended : requested ? words.requested : words.booked}
         </h1>
         {booking.reference ? <p className="text-small text-creator-fg-muted tabular-nums">{fill(words.reference, { reference: booking.reference })}</p> : null}
-        {requested && booking.expiresAt ? <p className="text-body">{fill(words.answerBy, { time: `${day(booking.expiresAt)}, ${at(booking.expiresAt)}` })}</p> : null}
+        {requested && booking.expiresAt ? <p className="text-body">{fill(words.answerBy, { time: `${day(booking.expiresAt)}${listComma(props.locale)}${at(booking.expiresAt)}` })}</p> : null}
       </div>
       {booking.startsAt ? (
         <dl className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4 text-body">
@@ -593,7 +663,7 @@ function Success({ outcome, props, busy, hydrated, at, day, formAction, onCorrec
           </div>
           <div className="grid gap-0.5">
             <dt className="text-small text-creator-fg-muted">{words.when}</dt>
-            <dd className="font-medium tabular-nums">{`${day(booking.startsAt)}, ${at(booking.startsAt)}–${at(booking.endsAt)} (${facts.zone})`}</dd>
+            <dd className="font-medium tabular-nums">{`${day(booking.startsAt)}${listComma(props.locale)}${at(booking.startsAt)}–${at(booking.endsAt)} · ${facts.zone}`}</dd>
           </div>
           <div className="grid gap-0.5">
             <dt className="text-small text-creator-fg-muted">{words.where}</dt>
@@ -628,7 +698,7 @@ function Success({ outcome, props, busy, hydrated, at, day, formAction, onCorrec
               </p>
             ) : null}
             <div>
-              <button type="submit" disabled={busy} className={QUIET}>
+              <button type="submit" aria-disabled={busy || undefined} className={QUIET}>
                 {words.correctSave}
               </button>
             </div>

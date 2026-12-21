@@ -1,7 +1,7 @@
 import { tokens } from "@linkyo/tokens";
 import { Card, Icon, SelectionSummary, Stepper } from "@linkyo/ui";
 import { Check, ChevronDown } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { MediaImage, Monogram } from "@/features/directions/shared/creator-kit";
 
@@ -64,7 +64,8 @@ export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
         ))}
       </ul>
       <details className="relative sm:hidden">
-        <summary className={`${LINK} cursor-pointer list-none`} aria-label={`${label}: ${names[current]}`}>
+        {/* The name holds the code drawn ("DE"), so a voice command that says what it sees finds it (WCAG 2.5.3). */}
+        <summary className={`${LINK} cursor-pointer list-none`} aria-label={`${label}: ${names[current]}${current === "ar" ? "، " : ", "}${current.toUpperCase()}`}>
           <span aria-hidden>{current.toUpperCase()}</span>
           <Icon icon={ChevronDown} size="sm" />
         </summary>
@@ -81,7 +82,7 @@ export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
 /** The header: the creator's picture and name (the way back to the page) and the language switch. */
 export function FlowHeader({ name, avatar, home, language }: { name: string; avatar: { src: string; alt: string } | null; home: string; language: Switch }) {
   return (
-    <header className="mx-auto flex w-full max-w-prose items-center justify-between gap-3 px-creator-gutter py-3">
+    <header className="mx-auto flex w-full max-w-prose items-center justify-between gap-3 px-creator-gutter py-2">
       <a href={home} className="flex min-h-touch-target min-w-0 items-center gap-3 rounded-creator-button [--color-focus:var(--creator-fg)] focus-visible:focus-ring">
         <span className="relative size-avatar-md shrink-0 overflow-hidden rounded-full">
           {avatar?.src ? <MediaImage src={avatar.src} alt="" sizes={`${tokens.size.avatarMd}px`} className="size-full object-cover" /> : <Monogram name={name} className="text-small" />}
@@ -108,7 +109,7 @@ export function Progress({ label, steps, doneLabel, current, lines }: ProgressPr
     <div className="grid gap-2" data-booking-hide-after="">
       <Stepper label={label} steps={steps} current={current} doneLabel={doneLabel} tone="creator" />
       {lines.map((line) => (
-        <SelectionSummary key={line.action.href} label={line.label} value={line.value} action={line.action} tone="creator" className="border-t border-creator-line pt-2" />
+        <SelectionSummary key={line.action.href} label={line.label} value={line.value} action={line.action} tone="creator" className="border-t border-creator-line pt-1" />
       ))}
     </div>
   );
@@ -118,7 +119,8 @@ export interface ServiceCard {
   id: string;
   title: string;
   description: string | null;
-  meta: string;
+  /** The places, the durations and the price: each isolated (`bdi`), so a German place reads right in an Arabic line. */
+  meta: string[];
   href: string;
   chosen: boolean;
 }
@@ -141,7 +143,14 @@ export function ServiceCards({ cards, chosenLabel }: { cards: ServiceCard[]; cho
                 ) : null}
               </span>
               {card.description ? <span className="line-clamp-2 text-small text-creator-fg-muted">{card.description}</span> : null}
-              <span className="text-small font-medium tabular-nums">{card.meta}</span>
+              <span className="text-small font-medium tabular-nums">
+                {card.meta.map((part, index) => (
+                  <Fragment key={`${String(index)}:${part}`}>
+                    {index > 0 ? " · " : null}
+                    <bdi>{part}</bdi>
+                  </Fragment>
+                ))}
+              </span>
             </a>
           </Card>
         </li>
@@ -203,7 +212,7 @@ export function MonthTable({ caption, heads, names, weeks, previous, next, legen
   const arrow =
     "inline-flex size-control-md items-center justify-center rounded-creator-button text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring";
   return (
-    <div className="grid gap-2" data-booking-month="">
+    <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2">
         {previous ? (
           <a href={previous.href} aria-label={previous.label} className={arrow}>

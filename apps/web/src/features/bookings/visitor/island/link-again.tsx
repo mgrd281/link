@@ -33,10 +33,14 @@ export function LinkAgain({ action, words }: LinkAgainProps) {
             required
             className="min-h-touch-target min-w-0 flex-1 rounded-creator-button border border-creator-line-strong bg-creator-surface px-3 text-body text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring"
           />
+          {/* Busy, not disabled: a disabled button would drop the keyboard's focus to the page while the form is sent. */}
           <button
             type="submit"
-            disabled={pending}
-            className="inline-flex min-h-touch-target items-center rounded-creator-button border border-creator-line-strong px-4 text-small font-semibold text-creator-fg hover:bg-creator-surface-2 [--color-focus:var(--creator-fg)] focus-visible:focus-ring"
+            aria-disabled={pending || undefined}
+            onClick={(event) => {
+              if (pending) event.preventDefault();
+            }}
+            className="inline-flex min-h-touch-target items-center rounded-creator-button border border-creator-line-strong px-4 text-small font-semibold text-creator-fg hover:bg-creator-surface-2 [--color-focus:var(--creator-fg)] focus-visible:focus-ring aria-disabled:cursor-wait"
           >
             {words.send}
           </button>

@@ -3,10 +3,11 @@
 import { Calendar } from "@linkyo/ui";
 import { useState } from "react";
 
-import { formatLongDay, formatMonth } from "@/features/bookings/format";
-import type { IsoWeekday } from "@/lib/time/zoned";
+import { formatLongDay, formatMonth, listComma } from "@/features/bookings/format";
+import type { IsoWeekday } from "@/lib/time/zoned-core";
 
-import { shiftMonthOf, useMonthStates, weekdayHeads, weekdayNames } from "./month";
+import { shiftMonthOf, weekdayHeads, weekdayNames } from "./month-days";
+import { useMonthStates } from "./month";
 
 export interface MonthGridProps {
   slotsUrl: string;
@@ -40,7 +41,7 @@ export default function MonthGrid({ slotsUrl, initial, locale, weekStart, dayHre
       weekdays={weekdayHeads(locale)}
       weekdayNames={weekdayNames(locale)}
       hrefFor={(day) => `${dayHref}${day}`}
-      dayLabel={(day, state) => [formatLongDay(locale, day), state.unavailable, state.selected ? words.chosen : undefined].filter(Boolean).join(", ")}
+      dayLabel={(day, state) => [formatLongDay(locale, day), state.unavailable, state.selected ? words.chosen : undefined].filter(Boolean).join(listComma(locale))}
       unavailable={(day) => unavailable[day]}
       selected={selected}
       today={today}

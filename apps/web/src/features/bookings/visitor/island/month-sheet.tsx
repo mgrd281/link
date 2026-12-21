@@ -1,12 +1,21 @@
 "use client";
 
 import { Calendar, Sheet } from "@linkyo/ui";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
-import { formatLongDay, formatMonth } from "@/features/bookings/format";
-import type { IsoWeekday } from "@/lib/time/zoned";
+import { formatLongDay, formatMonth, listComma } from "@/features/bookings/format";
+import type { IsoWeekday } from "@/lib/time/zoned-core";
 
-import { shiftMonthOf, useMonthStates, weekdayHeads, weekdayNames } from "./month";
+import { shiftMonthOf, weekdayHeads, weekdayNames } from "./month-days";
+import { useMonthStates } from "./month";
+
+/** The creator theme's variables on the step's frame (`--creator-*`, set inline by the server). */
+function frameTheme(): CSSProperties {
+  const frame = document.querySelector<HTMLElement>("[data-booking-frame]");
+  const vars: Record<string, string> = {};
+  if (frame) for (const name of Array.from(frame.style)) if (name.startsWith("--")) vars[name] = frame.style.getPropertyValue(name);
+  return vars;
+}
 
 export interface MonthSheetProps {
   open: boolean;
@@ -30,8 +39,20 @@ export interface MonthSheetProps {
 export default function MonthSheet({ open, onClose, locale, weekStart, slotsUrl, today, lastDay, selected, dayHref, words, onPick }: MonthSheetProps) {
   const [month, setMonth] = useState(selected.slice(0, 7));
   const unavailable = useMonthStates(slotsUrl, month, today, lastDay, words);
+  // The sheet is drawn outside the step's frame (a portal): it takes the creator's theme along from the frame's style.
+  const [themeVars] = useState(frameTheme);
+  // In the creator tone the sheet's close button is the creator's own (the kit's names itself in a tooltip, and the
+  // flow has no tooltip layer).
   return (
-    <Sheet open={open} onOpenChange={(next) => (next ? undefined : onClose())} title={words.title} closeLabel={words.close} initialFocus="sheet">
+    <Sheet
+      open={open}
+      onOpenChange={(next) => (next ? undefined : onClose())}
+      title={words.title}
+      closeLabel={words.close}
+      initialFocus="sheet"
+      tone="creator"
+      style={themeVars}
+    >
       <Calendar
         month={month}
         monthLabel={formatMonth(locale, `${month}-01`)}
@@ -39,7 +60,9 @@ export default function MonthSheet({ open, onClose, locale, weekStart, slotsUrl,
         weekdays={weekdayHeads(locale)}
         weekdayNames={weekdayNames(locale)}
         hrefFor={(day) => `${dayHref}${day}`}
-        dayLabel={(day, state) => [formatLongDay(locale, day), state.unavailable, state.selected ? words.chosen : undefined].filter(Boolean).join(", ")}
+        dayLabel={(day, state) =>
+          [formatLongDay(locale, day), state.unavailable, state.selected ? words.chosen : undefined].filter(Boolean).join(listComma(locale))
+        }
         unavailable={(day) => unavailable[day]}
         selected={selected}
         today={today}
