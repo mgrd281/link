@@ -1013,6 +1013,16 @@ flow's and the dashboard's mail assertions run here.
 8. **MAIL-2 (minor): right-to-left survives Gmail.** `features/email/templates/render.ts:216` puts `lang` and `dir`
    only on `<html>`, which Gmail drops, so an Arabic e-mail would read left to right there. Every template sets `lang`
    and `dir` on the body's first wrapper too (the column `div`), and the booking templates of item 4 inherit it.
+9. **MAIL-1b (major, found 2026-12-21): a sender that stops between TEM and its mark.** MAIL-1 covers a send that
+   timed out, not a sender that stops after TEM accepted the e-mail and before `booking_notification_done` (a function
+   frozen in `after()`, a crash): the row stays `queued` under a claim whose lease runs out, and the next claim would
+   send it again without asking. Every claim is recorded as an attempt when it is taken (the pre-send marker
+   `attempted_at`, written by a trigger for every path: rows inserted claimed, the job's claim, the claim by id, a reset
+   with a claim). A claim taken over a row whose earlier claim no `done` cleared moves that attempt into `unsettled_at`,
+   and the sender settles it through TEM's List emails before anything goes again, under MAIL-1's rules (one match:
+   sent with that id; nothing on two looks a minute apart: due again; a failing list or several matches: `unknown`).
+   A row that reaches its expiry while unsettled becomes `unknown`, never `expired`. A deliberate reset of a row that
+   had left `queued` (the owner's resend, the visitor's correction) starts clean.
 
 **Acceptance** (SA-1, SA-6, SA-7; plus the B4 and B6 assertions that need mail)
 
@@ -1021,6 +1031,11 @@ flow's and the dashboard's mail assertions run here.
   leave the row `unknown`, shown in the console, with no second send; a 5xx or 429 keeps its backoff.
 - MAIL-2: every rendered e-mail in ar carries `dir="rtl"` and `lang="ar"` on `<html>` and on the body's first wrapper
   (a unit over every template), in de and en `ltr`.
+- MAIL-1b units with a fake TEM and a fake clock: a first send claimed at insert whose sender stopped after TEM took it
+  is, once its lease lapses, found through "List emails" and marked sent with TEM's id, with no second send; one that
+  never reached TEM is sent once after two empty looks a minute apart. pgTAP: every claim path records `attempted_at`;
+  a claim over a lapsed claim marks the earlier attempt unsettled; an unsettled row past its expiry is `unknown`; a
+  reset of a finished row starts clean.
 - Outbox units with a fake clock: each row sent once; two reminder values give two reminders (EW1); a move supersedes
   the old reminders; no reminder after the start when the job resumes late; none for a booking that is not confirmed,
   and none while `reminders_on` is false (EW12); backoff never past
@@ -1065,6 +1080,16 @@ harmless).
 and dark), Apple Mail on macOS and iOS (light and dark), Outlook.com (light and dark) and Outlook desktop (invite
 accepted, moved, cancelled) and one corporate link rewriter (the manage code works), and records it in ADR 0110 (EG13e,
 EG17, DG3). It is a precondition of B8's launch, not of this merge.
+
+**Status (2026-12-21, lane `claude/blissful-maxwell-b5-emails`, before the merge with B4 and B6).** Items 1–4 and 6–9
+built and proven on the local stack (ADR 0110 "Verified", plan B5); item 5 waits for owner decision 24. Where the build
+differs: the revoke of schema `net` from `anon` and `authenticated` cannot run (Supabase grants it as `supabase_admin`;
+the Data API's schema list and no client-executable caller keep clients out, proven by pgTAP and over HTTP);
+`siteState().bookingReminders` is optional in `SiteState` (absent = off). After the merge with B6: the dashboard's
+words for `sent` + `accepted` ("Angenommen"), `expired` ("Nicht gesendet (zu spät)") and the new `unknown` from
+`my_booking_notifications`, and the reminder settings shown only with `bookingReminders`; the owner's cancel through
+`POST /api/bookings/owner` is proven over HTTP here (the dashboard's button is B6's). The team console's view of
+`unknown` rows is B8's (`admin_booking`).
 
 ---
 
