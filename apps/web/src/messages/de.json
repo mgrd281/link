@@ -5117,7 +5117,8 @@
       "prepared": "{name} auf Linkyo"
     },
     "samplePictures": "Die Bilder stammen von den genannten Fotograf:innen.",
-    "samplePicturesDrawn": "Die Fotos stammen von den genannten Fotograf:innen, die Zeichnungen und Screens hat Linkyo für dieses Beispiel gezeichnet."
+    "samplePicturesDrawn": "Die Fotos stammen von den genannten Fotograf:innen, die Zeichnungen und Screens hat Linkyo für dieses Beispiel gezeichnet.",
+    "bookingPreview": "Terminbuchung auf Linkyo ansehen"
   },
   "admin": {
     "meta": {
