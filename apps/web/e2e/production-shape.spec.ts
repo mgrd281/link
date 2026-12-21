@@ -35,9 +35,11 @@ import en from "../src/messages/en.json" with { type: "json" };
  * to the word keeps its address, ADR 0110 §1), so with the database out of reach they answer the creator pages' 500 in
  * both shapes and could not fail here; e2e/bookings-http-real.spec.ts ("bookings off") proves them against the local
  * stack. The phases that add booking screens (B4, B6, B8) add their 404s, refusals and words here, and the forced run
- * then proves each of them fails: B4's manage page (`/<locale>/termin`) and the examples' flows with their times, and
- * the example pages' booking links, which lead into the flows only with the flag. D2.2's booking pickers (calendar, times, stepper, add to calendar) render on /design
- * only with the flag: the last test below checks that /design shows none of them. `siteState().bookings` is false
+ * then proves each of them fails: B4's manage page (`/<locale>/termin`) and the examples' flows with their times,
+ * the example pages' booking links, which lead into the flows only with the flag, and B6's Buchungen in the dashboard
+ * (its four panes, a 404 like every gated dashboard route) and the owner's route (`/api/bookings/owner`). D2.2's
+ * booking pickers (calendar, times, stepper, add to calendar) render on /design only with the flag: the last test
+ * below checks that /design shows none of them. `siteState().bookings` is false
  * here without a call to the database (features/bookings/server/migration.ts asks only with the flag on).
  *
  * Each row must be able to fail on its own: the server has a (dummy) service key, so the publish route answers
@@ -60,6 +62,7 @@ const MUST_404: readonly { path: string; why: string }[] = [
     { path: `/${locale}/directions/poster?page=booking`, why: "the booking block's sample needs bookings (ADR 0110 §7)" },
     { path: `/${locale}/termin`, why: "the visitor's manage page and its code form need bookings (plan B4 item 2)" },
     { path: `/${locale}/p/moritz-albrecht/termin`, why: "the examples' flows need bookings (plan B4 item 3)" },
+    ...["", "/services", "/hours", "/options"].map((pane) => ({ path: `/${locale}/app/bookings${pane}`, why: "Buchungen in the dashboard needs bookings (plan B6 item 1)" })),
   ]),
   ...["coach-yara", "mira-sol", "sarah-neumann"].map((slug) => ({ path: `/de/p/${slug}/termin`, why: "the examples' flows need bookings (plan B4 item 3)" })),
   { path: "/de/p/moritz-albrecht/termin/slots?option=00000000-0000-4000-8000-000000000000&from=2027-01-04&days=7", why: "an example flow's times need bookings" },
@@ -91,6 +94,8 @@ const BOOKINGS_ABSENT: readonly { method: "GET" | "POST"; path: string; body?: u
   { method: "POST", path: "/api/bookings/mira/email", body: {} },
   { method: "POST", path: "/api/bookings/manage", body: {} },
   { method: "POST", path: "/api/bookings/ics", body: {} },
+  // The owner's actions that send mail (plan B6 item 2a): with the flag, a call without a sign-in is refused (401).
+  { method: "POST", path: "/api/bookings/owner", body: { action: "cancel", booking: "00000000-0000-4000-8000-000000000000" } },
 ];
 
 const MESSAGES = { de, en, ar } as const;
