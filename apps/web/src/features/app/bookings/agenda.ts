@@ -1,7 +1,7 @@
 import { holidayClosed, holidaysBetween, type HolidayName } from "@/features/bookings/holidays";
 import { isoWeekday, weekOf } from "@/features/bookings/week";
 import { csvText } from "@/lib/csv";
-import { addDays, dayIn, formatterIn, wallClock, type Day, type IsoWeekday } from "@/lib/time/zoned";
+import { addDays, dayIn, formatterIn, startOfDayIn, wallClock, type Day, type IsoWeekday } from "@/lib/time/zoned";
 
 import type { BookingRow, BookingStatus, CalendarData, ExportRow, TimeOff } from "./types";
 
@@ -102,15 +102,19 @@ export interface WeekGrid {
 
 const DAY_MINUTES = 1440;
 
-/** The minutes of a day that an exact span covers, in `zone` (null when it misses the day). */
+/**
+ * The minutes of a day that an exact span covers, in `zone` (null when it misses the day). The end is the start plus the
+ * minutes that pass, never the end's wall clock (ADR 0110 §6): on the day the clocks go back, an hour that starts at
+ * 02:15 summer time ends at 02:15 winter time, and is still drawn an hour long; at most to the day's last minute.
+ */
 function spanOnDay(zone: string, day: Day, from: Date, to: Date): { start: number; end: number } | null {
   const fromDay = dayIn(zone, from);
   const toDay = dayIn(zone, new Date(to.getTime() - 1));
   if (day < fromDay || day > toDay) return null;
   const startClock = wallClock(zone, from);
-  const endClock = wallClock(zone, to);
   const start = day === fromDay ? startClock.hour * 60 + startClock.minute : 0;
-  const end = day === dayIn(zone, to) ? endClock.hour * 60 + endClock.minute : DAY_MINUTES;
+  const begin = day === fromDay ? from.getTime() : startOfDayIn(zone, day).getTime();
+  const end = day === toDay ? Math.min(DAY_MINUTES, start + Math.round((to.getTime() - begin) / 60_000)) : DAY_MINUTES;
   return end > start ? { start, end } : null;
 }
 

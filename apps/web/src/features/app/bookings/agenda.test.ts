@@ -127,6 +127,43 @@ describe("the week view's cells (TimeGrid)", () => {
   });
 });
 
+describe("the week view on the days the clocks change (ADR 0110 §6: the end is the start plus the minutes that pass)", () => {
+  const calendar: CalendarData = { hours: [], overrides: [], timeOff: [], holidayOverrides: [] };
+  const drawn = (day: string, bookings: BookingRow[]) =>
+    weekGrid({ days: [day], zone: "Europe/Berlin", holidayRegion: null, calendar, bookings }).days[0]?.bookings.map((entry) => [entry.row.id, entry.start, entry.end]);
+
+  it("draws an hour inside the repeated hour of 25 October 2026 an hour long, not dropped", () => {
+    expect(
+      drawn("2026-10-25", [
+        // 02:15 summer time for 60 minutes: it ends at 02:15 winter time.
+        row({ id: "hour", startsAt: "2026-10-25T00:15:00Z", endsAt: "2026-10-25T01:15:00Z" }),
+        // 02:30 summer time for 30 minutes: it ends at 02:00 winter time.
+        row({ id: "half", startsAt: "2026-10-25T00:30:00Z", endsAt: "2026-10-25T01:00:00Z" }),
+        // Across the change: 01:30 summer time to 02:30 winter time, two hours.
+        row({ id: "across", startsAt: "2026-10-24T23:30:00Z", endsAt: "2026-10-25T01:30:00Z" }),
+      ]),
+    ).toEqual([
+      ["across", 90, 210],
+      ["hour", 135, 195],
+      ["half", 150, 180],
+    ]);
+  });
+
+  it("draws an hour across the skipped hour of 29 March 2026 an hour long, and caps a span at the day's end", () => {
+    expect(
+      drawn("2026-03-29", [
+        // 01:30 winter time to 03:30 summer time: one hour.
+        row({ id: "spring", startsAt: "2026-03-29T00:30:00Z", endsAt: "2026-03-29T01:30:00Z" }),
+        // 23:00 summer time into the next day.
+        row({ id: "late", startsAt: "2026-03-29T21:00:00Z", endsAt: "2026-03-29T23:00:00Z" }),
+      ]),
+    ).toEqual([
+      ["spring", 90, 150],
+      ["late", 1380, 1440],
+    ]);
+  });
+});
+
 describe("the CSV export (Art. 15 and 20, EG21)", () => {
   const words: CsvWords = {
     header: Object.fromEntries(CSV_COLUMNS.map((column) => [column, column])) as CsvWords["header"],
