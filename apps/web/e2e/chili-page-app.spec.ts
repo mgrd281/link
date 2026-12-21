@@ -732,9 +732,25 @@ test.describe("Chili Massage's prepared page by keyboard", () => {
         const page = await bare(browser, size);
         await page.goto(`/${locale}/p/chilimassage`);
         await page.evaluate(() => document.fonts.ready);
+        // Linkyo's dock follows the scroll once React has hydrated it (it carries React's fiber); before that it cannot
+        // rise, and a stop it would cover a moment later would be measured clear.
+        await page.waitForFunction(() => {
+          const dock = document.querySelector("[data-dock]");
+          return dock !== null && Object.keys(dock).some((key) => key.startsWith("__reactFiber"));
+        });
         const stops: { where: string; name: string; covered: string[] }[] = [];
         for (let step = 0; step < 40; step += 1) {
           await page.keyboard.press("Tab");
+          // Measured once the page has settled: the bar or the dock may come up after the scroll the stop caused (two
+          // frames, React's effects, then their fade), and what counts is where the stop stands then.
+          await page.evaluate(async () => {
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            const until = Date.now() + 2_000;
+            while (Date.now() < until && document.getAnimations().some((animation) => animation instanceof CSSTransition && animation.playState === "running")) {
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+          });
           const stop = await page.evaluate(() => {
             const element = document.activeElement;
             if (!element || element === document.body) return null;
