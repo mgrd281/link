@@ -261,8 +261,8 @@ describe("Chili Massage's preview", () => {
 
   it("ships the film as a 4:5 silent loop of at most 1.2 MB that starts at once, its still frame 0 with no black band at a side", () => {
     const file = readFileSync(web("public", "media", "motion", "chili-film.mp4"));
-    // 720 × 900: the frame is never wider than 640 px on a phone and 5 of 12 columns on a computer, so a larger file
-    // only costs a phone's data.
+    // 720 × 900: the frame is at most 560 px wide (the creator column; 350 on a 390 px phone, 453 in the canvas's five
+    // columns), so a larger file would only cost a phone's data.
     expect(file.length).toBeLessThanOrEqual(1_200_000);
     const { order, handlers, size } = mp4Boxes(file);
     expect(size).toEqual([720, 900]);

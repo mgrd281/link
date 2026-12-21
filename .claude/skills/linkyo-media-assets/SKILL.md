@@ -132,12 +132,12 @@ about 10 minutes, 4 GB of work files): `apps/web/public/media/motion/chili-film.
   behind), nobody who could be taken for the creator or a client, no logo, no lettering, nothing
   clinical (white coats, gloves, strip light, devices). Check every shot on a sheet of its frames
   (`film_chili.py faces`), not only its middle.
-- **Look.** 4:5, mastered at 1080 × 1350 and shipped at 720 × 900 (the page never shows it wider than
-  about 640 px), 24 fps, about 15 s from four to six shots, each a 4:5 crop of the full-resolution source
-  with a slow push-in (3 %); a per-shot balance under one shared grade in the page's
-  light (warm, dark, cream-amber highlights, a soft vignette and halation); 1 s eased cross-dissolves in
-  a closed ring, so the last shot dissolves into the first and the loop has no seam; a soft luma grain
-  that also dithers the 8-bit output.
+- **Look.** 4:5, mastered at 1080 × 1350 and shipped at 720 × 900 (the page shows it at most 560 CSS px
+  wide, the creator column; 453 px in the canvas's five columns), 24 fps, about 15 s from four to six
+  shots, each a 4:5 crop of the full-resolution source with a slow push-in (3 %); a per-shot balance
+  under one shared grade in the page's light (warm, dark, cream-amber highlights, a soft vignette and
+  halation); 1 s eased cross-dissolves in a closed ring, so the last shot dissolves into the first and the
+  loop has no seam; a soft luma grain that also dithers the 8-bit output.
 - **Encode.** Scaled to 720 × 900 (`scale=720:900:flags=spline+accurate_rnd+full_chroma_int`), H.264 High,
   yuv420p, no sound (`-an`), `-movflags +faststart`, no metadata, `-g 48` (a keyframe at least every 2 s), CRF
   from 25 up in steps of 0.5 only while the file is over 1.2 MB (Chili's: CRF 25, 1.19 MB).

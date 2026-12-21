@@ -59,7 +59,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * profile's `documents: false`, packages/blocks: it stays with the page when he claims it).
  * - The film: stock footage, not his studio. A 14.6 s silent loop (public/media/motion/chili-film.mp4, 720 × 900,
  *   24 fps, 1.19 MB) with its frame 0 at 1080 × 1350 as its still (src/assets/examples/ex-film-chili.jpg), so it stays
- *   sharp while the film loads; the frame is never wider than about 640 px. Cut from four Mixkit clips
+ *   sharp while the film loads; the frame is at most 560 px wide (350 on a 390 px phone). Cut from four Mixkit clips
  *   under the Mixkit Stock Video Free License (each clip page's licence badge re-checked on 19 Dec 2026; credited in
  *   that folder's CREDITS.md; the recipe is the media-assets skill's scripts/film_chili.py):
  *   - 41741, lit pillar candles: the opening shot, the still, and where the loop returns;

@@ -2,7 +2,7 @@
 # Builds the film that opens "Massagen & Preise" on Chili Massage's preview from four Mixkit clips, as shipped in
 # apps/web/public/media/motion/chili-film.mp4 with its still apps/web/src/assets/examples/ex-film-chili.jpg:
 # a 14.6 s silent 4:5 loop, 720 x 900 from a 1080 x 1350 master, 24 fps, H.264 High, faststart, at most 1.2 MB.
-# (The film is never shown wider than about 640 CSS px; 720 x 900 halves the file a phone loads.)
+# (The page shows it at most 560 CSS px wide, 350 on a 390 px phone; 720 x 900 halves the file a phone loads.)
 #   candles (41741) -> hands knead an oiled shoulder (4744) -> one hand glides up the back (4744)
 #   -> rolled towels in a wooden rack (43230) -> one flame in a glass votive (41731) -> back to the candles
 #
