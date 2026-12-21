@@ -122,15 +122,16 @@ function NextBookings({ state, lang }: { state: BookingsState; lang: OwnerLocale
   };
   const who = (row: NextBooking) => [row.visitorName ?? "", row.status === "requested" ? t("request") : ""].filter(Boolean).join(" · ");
   // Compact on purpose (plan B6 item 4): a one-line row per booking, so NextStep's button stays in the first screen
-  // of a phone (above y = 400 at 390×844). The rows keep the 44 px hit area; the link keeps 32 px (WCAG 2.5.8).
+  // of a phone (above y = 400 at 390×844). On a touch screen the rows and "Alle Buchungen" are 44 px high (the header
+  // drops its top padding for it); a mouse keeps the 32 px link.
   return (
     <section aria-labelledby={titleId} className="grid grid-cols-1 overflow-hidden rounded-lg bg-group lg:border lg:border-line" data-home-bookings>
-      <div className="flex items-center justify-between gap-3 px-4 pt-2">
+      <div className="flex items-center justify-between gap-3 px-4 pt-2 pointer-coarse:pt-0">
         <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-caption font-semibold text-fg-secondary">
           {t("title")}
           {state.counts.requested > 0 ? <Badge tone="neutral">{t("requests", { count: state.counts.requested })}</Badge> : null}
         </h2>
-        <Link href={BOOKINGS_HREF} className="inline-flex min-h-control-sm shrink-0 items-center gap-1 rounded-xs text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring">
+        <Link href={BOOKINGS_HREF} className="inline-flex min-h-control-sm shrink-0 items-center gap-1 rounded-xs text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring pointer-coarse:min-h-touch-target">
           <Icon icon={icons.booking} size="sm" />
           {t("all")}
         </Link>

@@ -8,6 +8,7 @@ import { accountStore, useSignedIn } from "@/features/account/store";
 import { isEmail, legalStatus, missingLegalFields } from "@/features/app/legal";
 import { Link } from "@/i18n/navigation";
 import { dayIn } from "@/lib/time/zoned";
+import { touchSegmented } from "@/lib/touch";
 
 import { TextArea, TextInput } from "../form";
 import { FieldGroup, FormActions, ListGroup, ListRow, PickerRow, SegmentedRow } from "../list";
@@ -336,7 +337,7 @@ function HealthQuestion({ answer }: { answer: "no" | "yes" | null }) {
           { value: "no", label: t("health.no") },
           { value: "yes", label: t("health.yes") },
         ]}
-        className="justify-self-start"
+        className={`justify-self-start ${touchSegmented}`}
       />
       {answer === "yes" ? <Banner status="info" title={t("health.closedTitle")} announce="off">{t("health.closed")}</Banner> : null}
     </div>
@@ -668,7 +669,7 @@ function HealthAnswer({ answer }: { answer: "no" | "yes" | null }) {
     <Segmented
       label={t("health.label")}
       value={answer ?? ""}
-      size="sm"
+      className={touchSegmented}
       onValueChange={(next) => {
         if (client && next !== answer && (next === "no" || next === "yes")) void run(() => client.answerHealth(next), t("health.saved"));
       }}

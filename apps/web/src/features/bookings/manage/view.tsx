@@ -363,9 +363,10 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
               <p className="text-small font-semibold">{screen.heading}</p>
               <WeekButton step={screen.next} glyph={glyphs.next} />
             </div>
-            <ul className="grid grid-cols-7 gap-0.5 sm:gap-1">
+            {/* 44 px a day: below 360 px seven do not fit beside each other, so the row scrolls (room kept for the ring). */}
+            <ul className="-m-1 flex snap-x gap-0.5 overflow-x-auto p-1 xs:m-0 xs:grid xs:grid-cols-7 xs:overflow-visible xs:p-0 sm:gap-1" data-manage-days="">
               {screen.days.map((day) => (
-                <li key={day.op} className="grid">
+                <li key={day.op} className="grid min-w-touch-target flex-1 shrink-0 snap-start xs:min-w-0">
                   <button type="submit" name="op" value={day.op} disabled={day.state === "outside"} aria-pressed={day.state === "chosen"} className={`${DAY} ${DAY_STATE[day.state]}`}>
                     <span aria-hidden className="text-caption">
                       {day.weekday}

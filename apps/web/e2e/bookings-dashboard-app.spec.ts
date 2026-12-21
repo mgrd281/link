@@ -165,6 +165,25 @@ test.describe("Buchungen with the demo's sample", () => {
     }
   });
 
+  for (const locale of ["de", "ar"] as const) {
+    test(`Verschieben's seven days take a finger's 44 px at 320 and 360 (${locale}; the row scrolls below 360)`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openDemo(page, { locale });
+      const sheet = await openBooking(page, { de: "Lea Brandt", ar: "ليلى منصور" }[locale]);
+      await actions(sheet).getByRole("button", { name: { de: "Verschieben", ar: "غيّر الموعد" }[locale], exact: true }).click();
+      const days = sheet.locator("[data-move-days] button");
+      await expect(days).toHaveCount(7);
+      for (const width of [320, 360]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+        const sides = await days.evaluateAll((buttons) => buttons.map((button) => Math.round(Math.min(button.getBoundingClientRect().width, button.getBoundingClientRect().height))));
+        for (const side of sides) expect(side, `${locale} at ${String(width)}: ${sides.join(", ")}`).toBeGreaterThanOrEqual(44);
+        // The window itself never scrolls sideways.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${locale} at ${String(width)}`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
   test("a move outside the hours saves after its warning; the toast names the person; the visitor's reschedules stay unchanged", async ({ page }) => {
     await openDemo(page);
     const sheet = await openBooking(page, "Lea Brandt");

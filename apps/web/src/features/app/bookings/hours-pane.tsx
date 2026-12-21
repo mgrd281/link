@@ -10,6 +10,7 @@ import { orderedWeekdays, presetHours, WEEK_PRESETS, weekStart, type WeekPreset 
 import { zoneCountry, zoneOptions } from "@/features/bookings/zone-names";
 import { haptic } from "@/lib/haptics";
 import { addDays, dayIn, formatRangeIn, formatterIn, type Day, type IsoWeekday } from "@/lib/time/zoned";
+import { touchSegmented } from "@/lib/touch";
 
 import { useBookings } from "./context";
 import type { CalendarData, HoursRange } from "./types";
@@ -255,7 +256,7 @@ function WeekSection({ hours }: { hours: readonly HoursRange[] }) {
           setWeek(weekDraft(presetHours(next)));
         }}
         options={[...PRESETS.map((value) => ({ value, label: t(`week.preset.${value}`) })), { value: "own" as const, label: t("week.preset.own") }]}
-        className="justify-self-start"
+        className={`justify-self-start ${touchSegmented}`}
       />
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
       <ul role="list" className="overflow-hidden rounded-lg border border-line bg-surface" data-week-editor>
@@ -397,7 +398,7 @@ function OpeningSection() {
           { value: "no", label: t("opening.no") },
           { value: "yes", label: t("opening.yes") },
         ]}
-        className="justify-self-start"
+        className={`justify-self-start ${touchSegmented}`}
       />
     </Section>
   );

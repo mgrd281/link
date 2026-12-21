@@ -90,6 +90,15 @@ test.describe("three set-ups from the welcome flow (DG7)", () => {
     await expect(setupStep(page, "service")).toBeVisible();
     // A demo that chose Linkyo starts from nothing: no sample.
     await expect(setupSheet(page).locator("[data-setup-import]")).toHaveCount(0);
+    // On a phone every segment of the sheet's choices (Dauer, Preis) takes a finger's 44 × 44 px (review of B6).
+    if (test.info().project.name === "mobile") {
+      const segments = setupSheet(page).locator("[data-setup-service] [role=group][aria-label] > button");
+      expect(await segments.count()).toBeGreaterThan(4);
+      for (const segment of await segments.all()) {
+        const size = await segment.boundingBox();
+        expect(Math.min(size?.width ?? 0, size?.height ?? 0), await segment.innerText()).toBeGreaterThanOrEqual(44);
+      }
+    }
     await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstgespräch");
     await taps.tap(chip(page, de.booking.block.places.video));
     await taps.tap(next(page));
@@ -382,6 +391,12 @@ test.describe("Home (plan B6 item 4)", () => {
     await expect(card.getByRole("heading", { name: new RegExp(escape(de.app.bookings.home.next.title)) })).toBeVisible();
     await expect(card.getByRole("listitem")).toHaveCount(2);
     await expect(card.getByRole("link", { name: de.app.bookings.home.next.all })).toBeVisible();
+    // A finger's 44 px for the card's way into Buchungen (review of B6), as for its rows.
+    for (const target of [card.getByRole("link", { name: de.app.bookings.home.next.all }), card.getByRole("listitem").first().getByRole("link")]) {
+      const size = await target.boundingBox();
+      expect(size?.height ?? 0, await target.innerText()).toBeGreaterThanOrEqual(44);
+      expect(size?.width ?? 0, await target.innerText()).toBeGreaterThanOrEqual(44);
+    }
     // The sample is switched on: the booking task is done, so NextStep shows the next task of its own.
     const button = page.locator("main section:has(#home-next)").getByRole("button").first();
     await expect(button).toBeVisible();

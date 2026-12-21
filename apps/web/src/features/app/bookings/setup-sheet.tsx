@@ -16,6 +16,7 @@ import { canonicalZone } from "@/features/bookings/zones";
 import { zoneCountry, zoneOptions } from "@/features/bookings/zone-names";
 import { Link } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
+import { touchSegmented } from "@/lib/touch";
 
 import { newBlockId } from "../blocks";
 import { SelectField, SwitchRow, TextArea, TextInput, UrlInput } from "../form";
@@ -509,10 +510,11 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                     value={draft.minutes}
                     onValueChange={(minutes) => set({ minutes })}
                     options={DURATIONS.map((minutes) => ({ value: String(minutes), label: formatMinutes(locale, minutes) }))}
+                    className={touchSegmented}
                   />
                 </ChoiceGroup>
                 <ChoiceGroup label={tServices("price")}>
-                  <Segmented label={tServices("price")} value={draft.priceMode} onValueChange={(priceMode) => set({ priceMode })} options={PRICE_MODES.map((mode) => ({ value: mode, label: tServices(`priceModes.${mode}`) }))} />
+                  <Segmented label={tServices("price")} value={draft.priceMode} onValueChange={(priceMode) => set({ priceMode })} options={PRICE_MODES.map((mode) => ({ value: mode, label: tServices(`priceModes.${mode}`) }))} className={touchSegmented} />
                 </ChoiceGroup>
                 {draft.priceMode === "fixed" || draft.priceMode === "from" ? (
                   <TextInput label={tServices("amount", { currency: "EUR" })} inputMode="decimal" value={draft.amount} onValue={(amount) => set({ amount })} error={errors.amount} ltr autoComplete="off" />
@@ -598,7 +600,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
               <>
                 <p className="text-small text-pretty text-fg-secondary">{t("hours.lead", { week: tHours(`week.preset.${draft.preset}`) })}</p>
                 <ChoiceGroup label={tHours("week.presets")}>
-                  <Segmented label={tHours("week.presets")} value={draft.preset} onValueChange={(preset) => set({ preset })} options={(Object.keys(WEEK_PRESETS) as WeekPreset[]).map((preset) => ({ value: preset, label: tHours(`week.preset.${preset}`) }))} />
+                  <Segmented label={tHours("week.presets")} value={draft.preset} onValueChange={(preset) => set({ preset })} options={(Object.keys(WEEK_PRESETS) as WeekPreset[]).map((preset) => ({ value: preset, label: tHours(`week.preset.${preset}`) }))} className={touchSegmented} />
                 </ChoiceGroup>
               </>
             )}
@@ -622,6 +624,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                   { value: "no", label: tHours("opening.no") },
                   { value: "yes", label: tHours("opening.yes") },
                 ]}
+                className={touchSegmented}
               />
             </ChoiceGroup>
             {draft.opening === "yes" && hoursBlock ? (
@@ -686,6 +689,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                   { value: "no", label: tOptions("health.no") },
                   { value: "yes", label: tOptions("health.yes") },
                 ]}
+                className={touchSegmented}
               />
             </ChoiceGroup>
           </div>

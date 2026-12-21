@@ -332,6 +332,12 @@ test.describe("the manage page @real", () => {
         await page.setViewportSize({ width, height });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(overflow, `${lang} at ${String(width)}`).toBeLessThanOrEqual(0);
+        // Every day of the move's week takes a finger's 44 px (review of B4): below 360 px the row scrolls instead.
+        if (width <= 390) {
+          const days = await page.locator("[data-manage-days] button").evaluateAll((buttons) => buttons.map((button) => Math.round(Math.min(button.getBoundingClientRect().width, button.getBoundingClientRect().height))));
+          expect(days, `${lang} at ${String(width)}: the days' smaller side`).toHaveLength(7);
+          for (const side of days) expect(side, `${lang} at ${String(width)}`).toBeGreaterThanOrEqual(44);
+        }
         expect(await axe(page), `${lang} at ${String(width)}`).toEqual([]);
       }
       await context.close();

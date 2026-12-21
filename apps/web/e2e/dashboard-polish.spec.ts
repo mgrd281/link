@@ -321,6 +321,21 @@ test.describe("D3: targets and symmetry on phones", () => {
     await expectBigTargets(page, "Home, ready");
   });
 
+  // Review of B6: Buchungen's segmented choices kept their 36 px (28 px for the health answer) on a phone.
+  for (const locale of ["en", "ar"] as const) {
+    test(`Buchungen (${locale}): every control of its four panes is reached at 44 × 44 px`, async ({ page }) => {
+      test.skip(!bookingsOn, "Needs a build with NEXT_PUBLIC_BOOKINGS=1.");
+      await signedIn(page, locale);
+      for (const pane of ["", "/services", "/hours", "/options"]) {
+        await page.goto(`/${locale}/app/bookings${pane}`);
+        await expect(heading(page)).toBeVisible();
+        await expect(page.locator("[data-bookings-place]")).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        await expectBigTargets(page, `Buchungen${pane || " › Übersicht"} (${locale})`);
+      }
+    });
+  }
+
   for (const locale of ["en", "ar"] as const) {
     test(`a sheet's header: Cancel and Save sit at the same margin from their edges (${locale})`, async ({ page }) => {
       await signedIn(page, locale);

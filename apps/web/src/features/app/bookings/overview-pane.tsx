@@ -9,6 +9,7 @@ import { formatMonth } from "@/features/bookings/format";
 import { weekStart } from "@/features/bookings/week";
 import { Link } from "@/i18n/navigation";
 import { addDays, dayIn, startOfDayIn, type Day } from "@/lib/time/zoned";
+import { touchSegmented } from "@/lib/touch";
 
 import { agendaSections, byService, serviceTitles } from "./agenda";
 import { useBookings } from "./context";
@@ -171,7 +172,7 @@ export function OverviewPane() {
             setGoTo(null);
           }}
           options={BOOKING_FILTERS.map((value) => ({ value, label: t(`filter.${value}`), ...(value === "requests" && showRequestCount ? { count: requests } : {}) }))}
-          className="h-auto min-h-control-md w-full min-w-0 *:min-w-0 *:flex-1 *:shrink max-sm:*:px-2 max-sm:*:whitespace-normal sm:w-auto sm:justify-self-start sm:*:flex-none"
+          className={`h-auto min-h-control-md w-full min-w-0 *:min-w-0 *:flex-1 *:shrink max-sm:*:px-2 max-sm:*:whitespace-normal sm:w-auto sm:justify-self-start sm:*:flex-none ${touchSegmented}`}
         />
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_auto_auto]">
           <TextField

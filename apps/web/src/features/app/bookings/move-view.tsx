@@ -214,13 +214,17 @@ export function MoveView({
             />
           </div>
         ) : null}
+        {/*
+          Seven days a finger can tell apart: 44 px wide each. Below 360 px they do not fit beside each other, so the row
+          scrolls (as the visitor's date strip does), with room around it for the focus ring; from 360 px, seven columns.
+        */}
         {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
-        <ul role="list" className="grid grid-cols-7 gap-1" aria-label={t("days")}>
+        <ul role="list" className="-m-1 flex snap-x gap-0.5 overflow-x-auto p-1 xs:m-0 xs:grid xs:grid-cols-7 xs:overflow-visible xs:p-0 sm:gap-1" aria-label={t("days")} data-move-days>
           {week.map((entry) => {
             const past = entry < today;
             const state = stateOf(entry);
             return (
-              <li key={entry} className="min-w-0">
+              <li key={entry} className="min-w-touch-target flex-1 shrink-0 snap-start xs:min-w-0">
                 <button
                   type="button"
                   aria-pressed={entry === day}
