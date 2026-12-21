@@ -1,4 +1,5 @@
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -17,6 +18,10 @@ import "./flow.css";
  * and `dir`, the default creator tone (the flow's error view stands in it; each step sets the creator's own), the
  * error view's words in that language, and the creator pages' cross-fade between the steps (document navigations).
  */
+// Linkyo's icon, as on creator pages (no browser asks for a /favicon.ico that is not there), and no numbers, addresses
+// or e-mail addresses turned into links by the phone's browser in the summary and the success view.
+export const metadata: Metadata = { icons: { icon: "/favicon.svg" }, formatDetection: { telephone: false, email: false, address: false } };
+
 export default async function BookingLayout({ children, params }: { children: ReactNode; params: Promise<{ key: string }> }) {
   const { key } = await params;
   const read = readBookingKey(key);

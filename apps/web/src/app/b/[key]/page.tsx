@@ -23,8 +23,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (route.kind !== "flow") return { robots: NOINDEX };
   const language = route.language ?? routing.defaultLocale;
   const t = await getTranslations({ locale: language, namespace: "booking.flow" });
-  // No address of the flow travels on in a Referer (the receipt, the chosen time): `no-referrer` (ADR 0110 §8).
-  return { metadataBase: siteUrl(), title: t("metaTitle", { name: route.found.page.profile.displayName }), robots: NOINDEX, referrer: "no-referrer" };
+  // No address of the flow travels on in a Referer (the receipt, the chosen time): next.config.ts sends `strict-origin`
+  // for every address of the flow (ADR 0110 §8; the origin alone, so the forms without JavaScript keep their Origin).
+  return { metadataBase: siteUrl(), title: t("metaTitle", { name: route.found.page.profile.displayName }), robots: NOINDEX };
 }
 
 /**
