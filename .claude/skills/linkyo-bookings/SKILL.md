@@ -326,7 +326,9 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   --grep @real --project mobile`, and `e2e/booking-block` `e2e/booking-examples-app` (flag only, no stack) on both
   projects. Wrap every `@real` run in the same `flock`. `--grep @real` drops any test without the tag, silently:
   every test of a `*-real*.spec.ts` carries it in its own title or a describe's (`src/lib/real-spec-tags.test.ts`
-  fails otherwise).
+  fails otherwise). The demo specs of the dashboard (`bookings-setup-app`, `bookings-dashboard-app`,
+  `console-theme-app`, `palette-app`, and `dashboard-polish --grep "Buchungen \(|G\.3: every /app address"`) need a
+  flag-on build without the stack: CI's `e2e-bookings` job.
 - **Specs:** `bookings-db-real` (two connections: tick vs decision, 55P03, deletion vs a held settings row),
   `bookings-http-real` (the routes over HTTP, 20 parallel POSTs, flag off), `bookings-load-real` (slots p95),
   `bookings-logs-real` (no token, code or address in the log), `bookings-sa8-real` (only with `E2E_SA8=1` on a database
