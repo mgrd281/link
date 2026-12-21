@@ -1,6 +1,7 @@
 "use client";
 
-import { hasImage, normalizeUrl } from "@linkyo/blocks";
+import { normalizeUrl } from "@linkyo/blocks/detect";
+import { hasImage } from "@linkyo/blocks/rules";
 import { tokens } from "@linkyo/tokens";
 import { Button, cn, Icon, IconButton, Switch, TextField, type TextFieldProps } from "@linkyo/ui";
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
