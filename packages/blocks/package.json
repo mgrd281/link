@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./ai-plan": "./src/ai-plan.ts",
     "./booking": "./src/booking.ts",
+    "./booking-merge": "./src/booking-merge.ts",
     "./detect": "./src/detect.ts",
     "./event-feeds": "./src/event-feeds.ts",
     "./events": "./src/events.ts",

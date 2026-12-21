@@ -2,17 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  BOOKING_ACTION_ID,
-  bookingBarLink,
-  bookingView,
-  hoursGroups,
-  isBookingAddress,
-  readBookingHours,
-  readBookingOffer,
-  withBookingOffer,
-  type BookingContext,
-} from "../src/booking";
+import { BOOKING_ACTION_ID, bookingBarLink, bookingView, readBookingHours, readBookingOffer, type BookingContext } from "../src/booking";
+import { hoursGroups, isBookingAddress, withBookingOffer } from "../src/booking-merge";
 import { blocksShownNow } from "../src/events";
 import { selfTitle } from "../src/project";
 import { BOOKING_SERVICES_MAX, BOOKING_TITLE_MAX, HERO_LINKS } from "../src/rules";
@@ -335,15 +326,23 @@ describe("withBookingOffer with an offer", () => {
   });
 });
 
-describe("the subpath stays free of Zod", () => {
-  it("imports no Zod value", () => {
-    const source = readFileSync(new URL("../src/booking.ts", import.meta.url), "utf8");
-    expect(source).not.toMatch(/from "zod"/);
-    expect(source).not.toMatch(/^import (?!type)[^;]*from "\.\/schema"/m);
+describe("the subpaths stay free of Zod", () => {
+  it("import no Zod value", () => {
+    for (const file of ["booking.ts", "booking-merge.ts"]) {
+      const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+      expect(source, file).not.toMatch(/from "zod"/);
+      expect(source, file).not.toMatch(/^import (?!type)[^;]*from "\.\/schema"/m);
+    }
   });
-  it("is published as @linkyo/blocks/booking and not from the index", () => {
+  it("are published as @linkyo/blocks/booking and @linkyo/blocks/booking-merge and not from the index", () => {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { exports: Record<string, string> };
     expect(pkg.exports["./booking"]).toBe("./src/booking.ts");
+    expect(pkg.exports["./booking-merge"]).toBe("./src/booking-merge.ts");
     expect(readFileSync(new URL("../src/index.ts", import.meta.url), "utf8")).not.toMatch(/booking/);
+  });
+  it("keep the merge out of the module every page loads (a bundler keeps one copy of a module with every export used)", () => {
+    const source = readFileSync(new URL("../src/booking.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/export function (withBookingOffer|hoursGroups|isBookingAddress)/);
+    expect(source).not.toMatch(/from "\.\/booking-merge"/);
   });
 });

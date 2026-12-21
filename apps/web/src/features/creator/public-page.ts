@@ -1,5 +1,6 @@
 import { blockSchema, NO_IMAGE, profileSchema, type Block, type Page } from "@linkyo/blocks";
-import { readBookingHours, readBookingOffer, withBookingOffer, type BookingContext } from "@linkyo/blocks/booking";
+import { readBookingHours, readBookingOffer, type BookingContext } from "@linkyo/blocks/booking";
+import { withBookingOffer } from "@linkyo/blocks/booking-merge";
 import { withEventFeeds, withoutStoredSources, type EventFeed } from "@linkyo/blocks/event-feeds";
 import { blocksShownNow } from "@linkyo/blocks/events";
 import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";

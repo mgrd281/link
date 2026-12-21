@@ -1,5 +1,6 @@
 import type { Block, Page } from "@linkyo/blocks";
-import { withBookingOffer, type BookingContext, type BookingOffer } from "@linkyo/blocks/booking";
+import type { BookingContext, BookingOffer } from "@linkyo/blocks/booking";
+import { withBookingOffer } from "@linkyo/blocks/booking-merge";
 import { resolveCreatorTheme, TEMPLATE_IDS, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { createElement } from "react";

@@ -1,6 +1,7 @@
 import type { Block, Page } from "@linkyo/blocks";
 import { selfTitle } from "@linkyo/blocks/project";
-import { withBookingOffer, type BookingHours, type BookingOffer } from "@linkyo/blocks/booking";
+import type { BookingHours, BookingOffer } from "@linkyo/blocks/booking";
+import { withBookingOffer } from "@linkyo/blocks/booking-merge";
 
 import { bookingWords } from "./page-words";
 

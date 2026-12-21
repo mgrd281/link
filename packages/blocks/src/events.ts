@@ -113,7 +113,7 @@ export function blocksShownNow(blocks: readonly Block[], now: Date = new Date())
       continue;
     }
     if (selfTitle(block) !== null || block.type === "contact") close();
-    // A booking block draws only what `withBookingOffer` (./booking) computed for it from the live offer; without that
+    // A booking block draws only what `withBookingOffer` (./booking-merge) computed for it from the live offer; without that
     // it is gone like an events block without a show, and its section title with it.
     const trimmed = block.type === "booking" ? (bookingView(block) === null ? null : block) : withUpcomingShows(block, now);
     if (trimmed === null) {

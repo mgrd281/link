@@ -526,7 +526,7 @@ export const blockSchema = z.discriminatedUnion("type", [
   base.extend({
     /**
      * Appointments (ADR 0110 §7): the page document holds only this block; services, places, hours and prices are live
-     * data, read at render (`@linkyo/blocks/booking`, `withBookingOffer`) and never stored here. A page has at most one.
+     * data, read at render (`withBookingOffer` in `@linkyo/blocks/booking-merge`) and never stored here. A page has at most one.
      * It is content: under manual publishing it waits for "Veröffentlichen".
      */
     type: z.literal("booking"),

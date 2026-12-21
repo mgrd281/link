@@ -1,7 +1,8 @@
 "use client";
 
 import type { Page } from "@linkyo/blocks";
-import { withBookingOffer, type BookingContext, type BookingHours, type BookingOffer } from "@linkyo/blocks/booking";
+import type { BookingContext, BookingHours, BookingOffer } from "@linkyo/blocks/booking";
+import { withBookingOffer } from "@linkyo/blocks/booking-merge";
 
 import { bookingWords } from "@/features/bookings/page-words";
 
