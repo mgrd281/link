@@ -573,11 +573,11 @@ function chiliPage(locale: Locale): Page {
       image: { src: FILM.src, alt: copy.film.alt, tone: "dark", w: FILM.w, h: FILM.h },
       motion: { src: FILM.motion },
     },
-    { id: "film-caption", type: "text", visible: true, highlight: false, text: copy.film.caption },
+    { id: "film-caption", type: "text", visible: true, highlight: false, text: copy.film.caption, size: "small" },
     ...copy.treatments.items.map(
       (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
     ),
-    { id: "treatments-note", type: "text", visible: true, highlight: false, text: copy.treatments.note },
+    { id: "treatments-note", type: "text", visible: true, highlight: false, text: copy.treatments.note, size: "small" },
     // 02 Über Vitalii: his motto, a paragraph of its own that the section sets as a quotation (AboutSection, `isMotto`),
     // then how a massage begins and his languages, after his listing. The facts: his studies and his massage courses. No
     // photo: the page opens with his.
@@ -607,7 +607,7 @@ function chiliPage(locale: Locale): Page {
     },
     { id: "google-maps", type: "link", visible: true, highlight: false, title: copy.directions.google.title, subtitle: copy.directions.google.subtitle, url: MAPS, icon: "map" },
     { id: "apple-maps", type: "link", visible: true, highlight: false, title: copy.directions.apple.title, subtitle: copy.directions.apple.subtitle, url: APPLE_MAPS, icon: "map" },
-    { id: "map-credit", type: "text", visible: true, highlight: false, text: copy.directions.credit },
+    { id: "map-credit", type: "text", visible: true, highlight: false, text: copy.directions.credit, size: "small" },
     // The closing band: his opening hours, the booking once more (its action, the same address as the hero's first
     // link, so the hero does not offer it twice), then his number and both of his Instagram accounts, each by its
     // handle (the contact links show where they lead: "instagram.com", the number itself).

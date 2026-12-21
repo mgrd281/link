@@ -247,7 +247,12 @@ export const blockSchema = z.discriminatedUnion("type", [
      */
     action: z.object({ label: z.string().trim().min(1).max(SECTION_ACTION_LABEL_MAX), url }).optional(),
   }),
-  base.extend({ type: z.literal("text"), text: z.string().min(1).max(2000) }),
+  base.extend({
+    type: z.literal("text"),
+    text: z.string().min(1).max(2000),
+    /** Small print (a caption under a film, a note under prices, a map's credit): set in the small size. Absent: body text. */
+    size: z.enum(["small"]).optional(),
+  }),
   base.extend({ type: z.literal("divider") }),
   base.extend({
     type: z.literal("socials"),

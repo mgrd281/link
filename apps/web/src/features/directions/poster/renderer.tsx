@@ -1168,8 +1168,8 @@ function PosterBlock({
       );
     }
     case "text":
-      // Paragraphs typed in the editor's text area stay paragraphs on the page.
-      return <p dir="auto" className="text-body text-creator-fg-muted whitespace-pre-line">{ltrIslands(block.text)}</p>;
+      // Paragraphs typed in the editor's text area stay paragraphs on the page; small print in the small size.
+      return <p dir="auto" className={cn(block.size === "small" ? "text-small" : "text-body", "text-creator-fg-muted whitespace-pre-line")}>{ltrIslands(block.text)}</p>;
     case "divider":
       return <hr className="border-creator-line" />;
     case "video":

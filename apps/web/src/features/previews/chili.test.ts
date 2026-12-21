@@ -489,6 +489,17 @@ describe("Chili Massage's preview", () => {
     }
   });
 
+  it("sets its small print small: the film's line, the note under the prices and the map's credit", () => {
+    for (const locale of LOCALES) {
+      const texts = (pages[locale]?.blocks ?? []).filter((block) => block.type === "text");
+      expect(texts.map((block) => [block.id, block.size]), locale).toEqual([
+        ["film-caption", "small"],
+        ["treatments-note", "small"],
+        ["map-credit", "small"],
+      ]);
+    }
+  });
+
   it("shows no rating without its number of reviews", () => {
     for (const page of Object.values(pages)) {
       expect(JSON.stringify(page)).not.toMatch(/★|4[.,][79]/);
