@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+
+import { addDays } from "@/lib/time/zoned";
+
+import { EXAMPLE_FLOW_SLUGS, exampleFlow, isExampleFlow } from "./examples";
+import { slotEngine } from "./slots";
+import { readFlowOffer, readFlowQuery } from "./visitor/flow";
+
+const NOW = new Date("2026-12-21T08:00:00Z");
+
+describe("example flows (ADR 0110 §16)", () => {
+  it("are the four example pages that carry a booking action", () => {
+    expect([...EXAMPLE_FLOW_SLUGS].toSorted()).toEqual(["coach-yara", "mira-sol", "moritz-albrecht", "sarah-neumann"]);
+    expect(isExampleFlow("chili")).toBe(false);
+    expect(exampleFlow("ronja-feldkamp", "Ronja", null)).toBeNull();
+  });
+
+  for (const slug of EXAMPLE_FLOW_SLUGS) {
+    describe(slug, () => {
+      const flow = exampleFlow(slug, "Name", null);
+      if (!flow) throw new Error("no flow");
+      const offer = readFlowOffer(flow.offer);
+
+      it("reads as the flow reads a creator's offer, every id an address may carry", () => {
+        expect(offer).not.toBeNull();
+        if (!offer) return;
+        expect(offer.services.length).toBeGreaterThan(1);
+        for (const service of offer.services) {
+          expect(readFlowQuery({ service: service.id }).service).toBe(service.id);
+          for (const option of service.options) expect(offer.places.some((place) => place.id === option.placeId)).toBe(true);
+        }
+      });
+
+      it("has free times every week, the same ones on every read, and none over Christmas", () => {
+        if (!offer) return;
+        const option = offer.services[0]?.options[0];
+        if (!option) throw new Error("no option");
+        const from = "2026-12-21";
+        const to = addDays(from, 27);
+        const days = slotEngine(flow.rows(from, to), { fromDay: from, toDay: to }).days(option.id, NOW);
+        const again = slotEngine(flow.rows(from, to), { fromDay: from, toDay: to }).days(option.id, NOW);
+        expect(again).toEqual(days);
+        for (let week = 0; week < 4; week += 1) expect(days.slice(week * 7, week * 7 + 7).some((day) => day.state === "open")).toBe(true);
+        for (const closed of ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-31", "2027-01-01"]) expect(days.find((day) => day.day === closed)?.state).toBe("closed");
+        // Some times are taken (the day is not empty for lack of hours alone), so a week looks like a real one.
+        expect(days.some((day) => day.state === "full") || days.some((day) => day.state === "open" && day.slots.length > 0)).toBe(true);
+      });
+    });
+  }
+});

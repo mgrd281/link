@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { hasImage } from "@linkyo/blocks/rules";
-import { Icon } from "@linkyo/ui";
+import { Banner, Icon } from "@linkyo/ui";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, Pencil } from "lucide-react";
 import { headers } from "next/headers";
@@ -18,7 +18,6 @@ import { weekOf } from "@/features/bookings/week";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import type { PublicPage } from "@/features/creator/public-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
-import { serviceSupabase } from "@/lib/supabase/server";
 import { addDays, dayIn, weekStart as weekStartOf } from "@/lib/time/zoned";
 
 import { choiceQuery, durationsAt, flowHref, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord, type FlowLang, type FlowOption, type FlowPlace, type FlowQuery, type FlowService } from "./flow";
@@ -29,8 +28,9 @@ import { shiftMonthOf, weekdayHeads, weekdayNames } from "./island/month-days";
 import { NO_FIELDS, type FlowOutcome } from "./outcome";
 import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, Progress, ServiceCards, type MonthCell } from "./parts";
 import { flowAction, linkAgain } from "./server/actions";
-import { firstFreeDay, readDays, recheckStart, retentionDays, shownBooking } from "./server/read";
-import { dateTimesWords, detailsWords } from "./server/words";
+import { exampleAction } from "./server/example-action";
+import { liveReads, type FlowReads } from "./server/read";
+import { dateTimesWords, detailsWords, exampleWords } from "./server/words";
 
 /**
  * The booking flow `/<username>/termin` (ADR 0110 §8, plan B4 item 1): server-rendered steps that work without
@@ -46,8 +46,29 @@ export interface BookingFlowProps {
   /** The language the address names (`~en`), or null for the page's own. */
   keyLang: FlowLang | null;
   lang: FlowLang;
-  found: PublicPage;
+  found: Pick<PublicPage, "page" | "theme" | "legal" | "booking">;
   search: Record<string, string | string[] | undefined>;
+  /** An example flow (`/<locale>/p/<slug>/termin`, ADR 0110 §16): fictional hours, nothing leaves the browser. */
+  example?: FlowExample | undefined;
+}
+
+/**
+ * An example flow: the example page's slug and own language (its address), and its fictional reads. Its addresses are
+ * `/<lang>/p/<slug>/termin?…` (the language switch swaps the prefix), its island reads the example's own slots route,
+ * every step carries the "Beispiel" banner, step 3 comes filled with fictional details and its button reads
+ * "Beispiel-Buchung ansehen": the island shows the last screen itself (no POST), and without JavaScript the form posts
+ * to an action that books nothing and answers that last screen.
+ */
+export interface FlowExample {
+  slug: string;
+  pageLocale: string;
+  reads: FlowReads;
+}
+
+/** An example flow's address with these choices: `/<lang>/p/<slug>/termin?…`. */
+export function exampleHref(slug: string, lang: FlowLang, query: FlowQuery): string {
+  const live = flowHref(slug, null, query);
+  return `/${lang}/p${live}`;
 }
 
 const glyphs = {
@@ -77,7 +98,7 @@ function monthWeeks(month: string, start: number): (string | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7));
 }
 
-export async function BookingFlow({ username, keyLang, lang, found, search }: BookingFlowProps) {
+export async function BookingFlow({ username, keyLang, lang, found, search, example }: BookingFlowProps) {
   const now = new Date();
   const t = await getTranslations({ locale: lang, namespace: "booking.flow" });
   const steps = await getTranslations({ locale: lang, namespace: "booking.steps" });
@@ -91,10 +112,12 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
   const comma = listComma(locale);
   const offer = readFlowOffer(found.booking?.offer);
   const query = readFlowQuery(search);
-  const href = (choices: FlowQuery) => flowHref(username, keyLang, choices);
-  const home = `/${username}`;
-  const client = serviceSupabase();
-  const secrets = bookingSecrets();
+  const href = (choices: FlowQuery) => (example ? exampleHref(example.slug, lang, choices) : flowHref(username, keyLang, choices));
+  const langHref = (item: FlowLang, choices: FlowQuery) => (example ? exampleHref(example.slug, item, choices) : flowHref(username, item, choices));
+  const home = example ? `/${example.pageLocale}/p/${example.slug}` : `/${username}`;
+  const reads = example?.reads ?? liveReads(username);
+  const secrets = example ? null : bookingSecrets();
+  const exampleText = example ? await exampleWords(lang) : null;
 
   // The creator's contact ways: the page's contact block, else the legal notice (§8).
   const contact = found.page.blocks.find((item) => item.type === "contact");
@@ -111,9 +134,9 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
 
   const foot = (
     <FlowFoot
-      linkAgain={offer ? <LinkAgain action={linkAgain.bind(null, username)} words={{ title: t("link.title"), label: t("link.label"), send: t("link.send"), sent: t("link.sent") }} /> : null}
+      linkAgain={offer && !example ? <LinkAgain action={linkAgain.bind(null, username)} words={{ title: t("link.title"), label: t("link.label"), send: t("link.send"), sent: t("link.sent") }} /> : null}
       links={(() => {
-        const links = creatorFooterLinks({ locale: lang, address: `${home}/termin`, imprint: hasCreatorLegal(found.legal) ? `${home}#imprint` : undefined, from: username });
+        const links = creatorFooterLinks({ locale: lang, address: `${home}/termin`, imprint: !example && hasCreatorLegal(found.legal) ? `${home}#imprint` : undefined, from: username });
         return [
           ...(links.imprint ? [{ href: links.imprint, label: creator("imprint") }] : []),
           { href: links.privacy, label: creator("privacy") },
@@ -133,11 +156,18 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
           current: lang,
           names: { de: t("languages.de"), en: t("languages.en"), ar: t("languages.ar") },
           label: t("language"),
-          hrefs: hrefs ?? (Object.fromEntries(LANGS.map((item) => [item, flowHref(username, item, query)])) as Record<FlowLang, string>),
+          hrefs: hrefs ?? (Object.fromEntries(LANGS.map((item) => [item, langHref(item, query)])) as Record<FlowLang, string>),
           form,
         }}
       />
       <main id="main" data-booking-flow={kind} className="mx-auto grid w-full max-w-creator flex-1 content-start gap-4 px-creator-gutter pt-2 pb-12 md:max-w-column-wide md:gap-6">
+        {exampleText ? (
+          <div data-booking-example="">
+            <Banner tone="creator" announce="off" title={exampleText.banner}>
+              {exampleText.bannerBody}
+            </Banner>
+          </div>
+        ) : null}
         {title}
         {body}
       </main>
@@ -198,7 +228,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
   // A reload of the success view (`?receipt=`): the booking as it stands, the address masked after two minutes.
   const receiptValue = typeof search.receipt === "string" ? search.receipt : null;
   const receipt = receiptValue && secrets ? readReceipt(secrets, receiptValue, now) : null;
-  const shown = receipt ? await shownBooking(client, username, receipt.id) : null;
+  const shown = receipt ? await reads.shown(receipt.id) : null;
   if (shown && receipt) {
     const masked = shown.email ? (receipt.full ? shown.email : shown.email.replace(/^(.).*@(.).*$/, "$1•••@$2•••")) : "";
     const initial: FlowOutcome = {
@@ -289,13 +319,13 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
   // of step 3's own POST is step 3 whatever the time says now: the action's outcome decides what it shows (the code
   // screen, the success view, the fields again), and the time it held or booked is no longer free because of this very
   // visitor. A time that was gone made the action lead to step 2 (303) instead.
-  let stale: Awaited<ReturnType<typeof recheckStart>> | null = null;
+  let stale: Awaited<ReturnType<FlowReads["recheck"]>> | null = null;
   if (choice.step === 2 && query.start) {
     const answering = FORM_POST.test((await headers()).get("content-type") ?? "");
-    stale = answering ? { free: true } : await recheckStart(client, username, option.id, query.start, now);
+    stale = answering ? { free: true } : await reads.recheck(option.id, query.start, now);
     if (stale.free && start) {
       const word = submitWord(option);
-      const retention = await retentionDays(client, username);
+      const retention = await reads.retention();
       const legal = offer.legal;
       const cutoff = offer.rules.cancelUntilMinutes;
       const cutoffText =
@@ -374,8 +404,11 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
         </div>
       );
       const timeQuery = choiceQuery(choice, { ...query, day });
-      const initial: FlowOutcome = { kind: "details", fields: NO_FIELDS, key: randomUUID(), errors: [], notice: null };
+      // An example comes filled with fictional details (ADR 0110 §16): nobody types a real address into it.
+      const fields = exampleText ? { ...NO_FIELDS, ...exampleText.fill, phone: offer.fields.phone === "off" ? "" : exampleText.fill.phone, address: place.kind === "visit" ? exampleText.fill.address : "" } : NO_FIELDS;
+      const initial: FlowOutcome = { kind: "details", fields, key: randomUUID(), errors: [], notice: null };
       const formId = "booking-details";
+      const shownWords = await details;
       return frame(
         "offer",
         heading(t("details.title")),
@@ -395,9 +428,10 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
             ]}
           />
           <DetailsStep
-            action={flowAction.bind(null, username, keyLang)}
+            action={exampleText ? exampleAction.bind(null, option.approval === "manual" ? "requested" : "confirmed", option.minutes, [...(offer.fields.phone === "required" ? (["phone"] as const) : []), ...(place.kind === "visit" ? (["address"] as const) : [])]) : flowAction.bind(null, username, keyLang)}
             initial={initial}
             formId={formId}
+            {...(exampleText ? { example: option.approval === "manual" ? "requested" : "confirmed" } : {})}
             locale={locale}
             zone={zone}
             hidden={{ optionId: option.id, serviceId: service.id, startsAt: start.toISOString(), formStart: secrets ? formStart(secrets, username, now) : "" }}
@@ -412,19 +446,29 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
             facts={{
               what: service.title,
               where: placeName(place),
-              placeNote: place.kind === "phone" ? t("success.phoneCall") : place.kind === "video" ? (place.sendsLinkSelf ? t("success.videoSelf", { name }) : t("success.videoLink")) : place.detail,
+              // An example sends nothing, so its last screen promises no link and no call.
+              placeNote: example && place.kind !== "studio" ? null : place.kind === "phone" ? t("success.phoneCall") : place.kind === "video" ? (place.sendsLinkSelf ? t("success.videoSelf", { name }) : t("success.videoLink")) : place.detail,
               zone: zoneName,
               minutes: option.minutes,
             }}
-            submitLabel={submit(word)}
-            words={await details}
+            submitLabel={exampleText ? exampleText.button : submit(word)}
+            words={exampleText ? { ...shownWords, booked: exampleText.doneTitle, requested: exampleText.doneTitle, mailSending: exampleText.doneNote, another: exampleText.again } : shownWords}
             summary={summary}
-            notice={notice}
+            notice={
+              exampleText ? (
+                <p className="text-small text-pretty text-creator-fg-muted" data-booking-notice="">
+                  {exampleText.buttonNote}
+                </p>
+              ) : (
+                notice
+              )
+            }
             glyphs={glyphs}
           />
         </>,
-        formId,
-        Object.fromEntries(LANGS.map((item) => [item, flowHref(username, item, query)])) as Record<FlowLang, string>,
+        // An example's switch keeps nothing typed (its fields are fictional): links, never a POST.
+        exampleText ? null : formId,
+        Object.fromEntries(LANGS.map((item) => [item, langHref(item, query)])) as Record<FlowLang, string>,
       );
     }
   }
@@ -432,13 +476,13 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
   // Step 2: where, how long, which day and time.
   const base = choiceQuery(choice, query);
   const inWindow = (day: string | undefined) => (day && day >= today && day <= lastDay ? day : null);
-  const first = await firstFreeDay(client, username, option.id, today, lastDay, now);
+  const first = await reads.firstFree(option.id, today, lastDay, now);
   if (first.kind === "gone") return frame("offer", heading(t("servicesTitle")), <Note glyph={glyphs.alert}>{t("serviceGone")}</Note>);
   const staleDay = start ? dayIn(zone, start) : undefined;
   const selected = inWindow(query.day) ?? inWindow(staleDay) ?? (first.kind === "day" ? first.day : today);
   const weekStart = weekStartOf(locale);
   const week = weekOf(selected, weekStart);
-  const weekRead = await readDays(client, username, option.id, week[0] ?? selected, week[6] ?? selected, now);
+  const weekRead = await reads.days(option.id, week[0] ?? selected, week[6] ?? selected, now);
   const failed = weekRead.kind !== "days";
   const strip: StripDay[] = week.map((day) => {
     const found = weekRead.kind === "days" ? weekRead.days.find((item) => item.day === day) : undefined;
@@ -451,7 +495,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
   const monthFirst = `${month}-01` < today ? today : `${month}-01`;
   const monthEnd = addDays(`${shiftMonthOf(month, 1)}-01`, -1);
   const monthLast = monthEnd > lastDay ? lastDay : monthEnd;
-  const monthRead = monthFirst <= monthLast ? await readDays(client, username, option.id, monthFirst, monthLast, now) : null;
+  const monthRead = monthFirst <= monthLast ? await reads.days(option.id, monthFirst, monthLast, now) : null;
   const unavailable: Record<string, string> = {};
   if (monthRead?.kind === "days") for (const item of monthRead.days) if (item.state !== "open") unavailable[item.day] = item.state === "full" ? t("full") : t("closed");
   const { day: _day, ...noDay } = base;
@@ -551,8 +595,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search }: Bo
         </div>
       ) : (
         <DateTimes
-          slotsUrl={`/api/bookings/${username}/slots?option=${option.id}`}
-          formAction={`/${username}/termin`}
+          slotsUrl={example ? `/${lang}/p/${example.slug}/termin/slots?option=${option.id}` : `/api/bookings/${username}/slots?option=${option.id}`}
+          formAction={example ? `/${lang}/p/${example.slug}/termin` : `/${username}/termin`}
           hidden={hidden}
           dayHref={dayHref}
           monthHref={monthHref}

@@ -85,6 +85,8 @@ export interface DetailsProps {
   /** The success view's facts, formatted by the server: what, where, the place's line, the zone's name, the minutes. */
   facts: { what: string; where: string; placeNote: string | null; zone: string; minutes: number };
   submitLabel: string;
+  /** An example flow (ADR 0110 §16): the status its last screen shows, reached here without any request. */
+  example?: string;
   words: DetailsWords;
   /** Drawn by the server: the summary, the § 17 notice, the glyphs. */
   summary: ReactNode;
@@ -208,7 +210,7 @@ export function DetailsStep(props: DetailsProps) {
   const live = useRef<HTMLParagraphElement>(null);
   const outcome = local ?? state ?? props.initial;
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
-  const pollKey = local?.kind === "success" ? local.key : null;
+  const pollKey = local?.kind === "success" && local.key ? local.key : null;
 
   // A step reached by a choice takes focus at its title and says where it is (§18).
   useEffect(() => {
@@ -287,6 +289,11 @@ export function DetailsStep(props: DetailsProps) {
     if (fields.note.length > 500) errors.push("note");
     if (errors.length > 0) {
       showDetails(fields, key, errors, null);
+      return;
+    }
+    if (props.example) {
+      const { startsAt } = props.hidden;
+      success({ booking: { status: props.example, startsAt, endsAt: new Date(Date.parse(startsAt) + props.facts.minutes * 60_000).toISOString() } }, "", fields.email.trim());
       return;
     }
     if (!begin()) return;

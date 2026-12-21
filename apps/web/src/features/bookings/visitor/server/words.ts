@@ -121,3 +121,18 @@ export async function detailsWords(lang: string, name: string): Promise<DetailsW
     stepOf: t("stepOf", { step: 3 }),
   };
 }
+
+/** An example flow's own words (ADR 0110 §16): the banner, the button, the last screen and the fictional details. */
+export async function exampleWords(lang: string) {
+  const t = await getTranslations({ locale: lang, namespace: "booking.example" });
+  return {
+    banner: t("banner"),
+    bannerBody: t("bannerBody"),
+    button: t("button"),
+    buttonNote: t("buttonNote"),
+    doneTitle: t("doneTitle"),
+    doneNote: t("doneNote", { email: "{email}" }),
+    again: t("again"),
+    fill: { name: t("fill.name"), email: t("fill.email"), phone: t("fill.phone"), address: t("fill.address") },
+  };
+}
