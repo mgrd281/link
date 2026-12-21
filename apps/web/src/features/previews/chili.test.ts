@@ -504,7 +504,7 @@ describe("Chili Massage's preview", () => {
     for (const locale of LOCALES) for (const stat of pages[locale]?.profile.stats ?? []) expect(stat.url, locale).toBeUndefined();
   });
 
-  it("leads About with his motto on its own line, in one paragraph that names his six languages, and says the opening hours once, with his number", () => {
+  it("leads About with his motto as a paragraph of its own, then one paragraph that names his six languages, and says the opening hours once, with his number", () => {
     const leads = { de: "„Den Menschen zu dienen ist die höchste Belohnung.“", en: "“Serving people is the highest reward.”", ar: "«خدمة الناس هي أعظم مكافأة.»" };
     const languages = { de: "Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch", en: "German, English, Ukrainian, Russian, Polish and Spanish", ar: "الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية" };
     // Sunday included (yipi, 21 Dec 2026), in words derived from CHILI_HOURS.
@@ -513,12 +513,15 @@ describe("Chili Massage's preview", () => {
       const blocks = pages[locale]?.blocks ?? [];
       const about = blocks.find((block) => block.type === "about");
       if (about?.type !== "about") throw new Error(locale);
-      expect(about.text.split("\n")[0], locale).toBe(leads[locale]);
-      // One paragraph: on a computer the facts stand beside it, with no gap under the motto.
-      expect(paragraphs(about.text), locale).toHaveLength(1);
-      expect(about.text, locale).toContain(languages[locale]);
-      // His studies are named as studies, never as a title.
-      expect(about.facts?.map((fact) => fact.value), locale).toContain({ de: "Physiotherapie in Polen", en: "Physiotherapy in Poland", ar: "العلاج الطبيعي في بولندا" }[locale]);
+      // His motto is a paragraph of its own (the section sets it as a quotation), then how a massage begins and his languages.
+      const [motto, ...rest] = paragraphs(about.text);
+      expect(motto, locale).toBe(leads[locale]);
+      expect(rest, locale).toHaveLength(1);
+      expect(rest[0], locale).toContain(languages[locale]);
+      expect(rest[0], locale).not.toContain("\n");
+      if (locale === "ar") expect(rest[0]).toBe("قبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك. أتحدث الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية.");
+      // His studies are named as studies, never as a title; the home visits stand in the figures and the prices, not here.
+      expect(about.facts?.map((fact) => fact.value), locale).toEqual({ de: ["Physiotherapie in Polen", "Thailand und weitere Länder"], en: ["Physiotherapy in Poland", "Thailand and other countries"], ar: ["العلاج الطبيعي في بولندا", "تايلاند وبلدان أخرى"] }[locale]);
       // The hours stand once: with his number in Kontakt & mehr, the number itself the row's title.
       const call = blocks.find((block) => block.id === "call-hours");
       expect(call?.type === "link" && call.subtitle, locale).toContain(hours[locale]);

@@ -34,7 +34,15 @@ const portraitSizes = (wide: boolean): string =>
   wide ? `(min-width: ${String(tokens.layout.work)}px) ${String(Math.round(tokens.layout.work / 3))}px, ${mediaSizes.third}` : mediaSizes.third;
 
 /**
+ * A lead that is one short quotation and nothing else, a motto: „…“, “…”, "…" or «…», at most 140 letters with
+ * its marks, no other quotation mark inside. The marks are the ones the owner typed.
+ */
+const MOTTO = /^[„“"«][^„“”"«»\n]{1,138}[“”"»]$/u;
+export const isMotto = (text: string): boolean => MOTTO.test(text);
+
+/**
  * Who the owner is: a lead paragraph, a portrait beside up to four facts, then the rest of the text.
+ * A lead that is a motto (`isMotto`) is a quotation, large in the display face in every template.
  * The lead is set in the display face where the template's face suits running text (`lead`), in the
  * body face otherwise. Wide canvas: the portrait takes the start columns, the words the rest; without
  * a portrait the words take the first eight columns and the facts stand beside them in the last four,
@@ -53,7 +61,13 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
   return (
     // Wide, beside a portrait: the words keep their own height and the last row takes what the portrait leaves over.
     <div className={cn("grid grid-cols-5 gap-x-4 gap-y-6", wide && "@work:grid-cols-12 @work:gap-x-6", wide && portrait && "@work:grid-rows-[auto_auto_1fr]")}>
-      {first ? (
+      {first && isMotto(first) ? (
+        <blockquote className={cn("col-span-5", words)}>
+          <p dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-snug text-pretty text-creator-fg", wide && "@work:text-h2")} style={displayStyle}>
+            {ltrIslands(first)}
+          </p>
+        </blockquote>
+      ) : first ? (
         <p
           dir="auto"
           className={cn(pageSide, "col-span-5 whitespace-pre-line text-creator-fg", lead === "display" ? "font-creator-display text-h3 leading-snug text-pretty" : "text-body-lg", words)}

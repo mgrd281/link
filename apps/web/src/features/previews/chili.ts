@@ -47,10 +47,9 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   and the note. On a computer the section runs across the canvas under its title (the booking at the end of the
  *   title's row, as on Elijah's Shop): the film and its line in the first five columns, the prices and the note beside
  *   them in the other seven (the poster renderer's `deskRuns`).
- * - 02 Über Vitalii: his motto, then how a massage begins and his six languages, after his listing's words, for him
- *   to approve; beside them three
- *   facts (his studies, his massage courses, home visits). The opening hours stand once, with his number in Kontakt &
- *   mehr.
+ * - 02 Über Vitalii: his motto, set as a quotation, then how a massage begins and his six languages, after his
+ *   listing's words, for him to approve; beside them two facts (his studies, his massage courses). The home visits
+ *   stand in the figures and the prices.
  * - 03 Anfahrt: the map, his Google Maps listing, the way in Apple Maps, the map's credit.
  * - 04 Kontakt & mehr: his number with the opening hours, then his two Instagram accounts, each by its handle (the
  *   only place they are named: one Instagram icon alone under the actions did not say which account it was).
@@ -214,13 +213,8 @@ const keep = (text: string) => text.replaceAll(" ", NB);
 const NBH = "-\u2060";
 
 /** Every price of his offer, where it is given: the lowest is the figure under the actions ("ab 39 €"). */
-const prices = (place?: ChiliPlace) =>
-  Object.values(CHILI_OFFER).flatMap((offer) => [
-    ...offer.stated.filter(([, where]) => place === undefined || where === place).map(([, , euros]) => euros),
-    ...Object.entries(offer.unstated ?? {}).flatMap(([where, euros]) => (place === undefined || where === place ? [euros] : [])),
-  ]);
+const prices = () => Object.values(CHILI_OFFER).flatMap((offer) => [...offer.stated.map(([, , euros]) => euros), ...Object.values(offer.unstated ?? {})]);
 const FROM = Math.min(...prices());
-const VISIT_FROM = Math.min(...prices("visit"));
 
 /** The weekdays' short names, Monday first. */
 const DAYS: Record<Locale, readonly string[]> = {
@@ -408,12 +402,12 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "Über Vitalii",
-      text: "„Den Menschen zu dienen ist die höchste Belohnung.“\nVor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab. Ich spreche Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch.",
-      // A fact's value holds at most 40 letters (packages/blocks): the six languages stand in the words above.
+      text: "„Den Menschen zu dienen ist die höchste Belohnung.“\n\nVor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab. Ich spreche Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch.",
+      // A fact's value holds at most 40 letters (packages/blocks): the six languages stand in the words above, the home
+      // visits in the figures and the prices.
       facts: [
         ["Studium", "Physiotherapie in Polen"],
         ["Massagekurse", "Thailand und weitere Länder"],
-        ["Hausbesuche", `Bis ${String(CHILI_VISIT_KM)}${NB}km, ab ${String(VISIT_FROM)}${NB}€`],
       ],
     },
     directions: {
@@ -462,11 +456,10 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "About Vitalii",
-      text: "“Serving people is the highest reward.”\nBefore each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you. I speak German, English, Ukrainian, Russian, Polish and Spanish.",
+      text: "“Serving people is the highest reward.”\n\nBefore each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you. I speak German, English, Ukrainian, Russian, Polish and Spanish.",
       facts: [
         ["Education", "Physiotherapy in Poland"],
         ["Massage courses", "Thailand and other countries"],
-        ["Home visits", `Within ${String(CHILI_VISIT_KM)}${NB}km, from €${String(VISIT_FROM)}`],
       ],
     },
     directions: {
@@ -514,11 +507,10 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "عن فيتالي",
-      text: "«خدمة الناس هي أعظم مكافأة.»\nقبل الجلسة نتفق على مناطق الجسم التي تريد التركيز عليها، وأضبط الضغط والشدة بما يناسبك. أتحدث الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية.",
+      text: "«خدمة الناس هي أعظم مكافأة.»\n\nقبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك. أتحدث الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية.",
       facts: [
         ["الدراسة", "العلاج الطبيعي في بولندا"],
         ["دورات المساج", "تايلاند وبلدان أخرى"],
-        ["الزيارات المنزلية", `في نطاق ${String(CHILI_VISIT_KM)}${NB}كم، ابتداءً من ${ltr(`${String(VISIT_FROM)}${NB}€`)}`],
       ],
     },
     directions: {
@@ -586,9 +578,8 @@ function chiliPage(locale: Locale): Page {
       (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
     ),
     { id: "treatments-note", type: "text", visible: true, highlight: false, text: copy.treatments.note },
-    // 02 Über Vitalii: his motto leads on its own line, then how a massage begins and his languages, after his listing: one
-    // paragraph, so on a computer the facts stand beside it without a gap under the motto (AboutSection spans the
-    // facts over a lead and the paragraphs after it). The facts: his studies, his massage courses, home visits. No
+    // 02 Über Vitalii: his motto, a paragraph of its own that the section sets as a quotation (AboutSection, `isMotto`),
+    // then how a massage begins and his languages, after his listing. The facts: his studies and his massage courses. No
     // photo: the page opens with his.
     {
       id: "about",
