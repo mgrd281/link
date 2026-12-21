@@ -23,7 +23,9 @@ export interface StepperProps {
  * labels only, always every step (a skipped one shows as done; steps are never renumbered). A done step carries a check
  * glyph and its word for screen readers; the current one a 2 px ring and a semibold label; the ones ahead a 1 px ring
  * and quiet text. So the state never rests on colour, and forced colours keep the rings and the check. The chosen item
- * and its "Ändern" never sit inside the list: they are a `SelectionSummary` under it.
+ * and its "Ändern" never sit inside the list: they are a `SelectionSummary` under it. Narrower than 360 px (`xs`) only
+ * the current step shows its label beside the marks ("Leistung" would run into the line at 320 px in German); the others
+ * keep theirs for screen readers.
  */
 export function Stepper({ label, steps, current, doneLabel, tone = "default", className }: StepperProps) {
   const creator = tone === "creator";
@@ -52,6 +54,7 @@ export function Stepper({ label, steps, current, doneLabel, tone = "default", cl
             <span
               className={cn(
                 "min-w-0 text-small",
+                !isCurrent && "max-xs:sr-only",
                 isCurrent ? "font-semibold" : done ? "font-medium" : cn("font-regular", creator ? "text-creator-fg-muted" : "text-fg-secondary"),
               )}
             >
