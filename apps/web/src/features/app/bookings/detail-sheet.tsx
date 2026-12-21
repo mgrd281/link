@@ -12,6 +12,7 @@ import { formatterIn, offsetMinutes } from "@/lib/time/zoned";
 
 import { SwitchRow, TextArea } from "../form";
 
+import { ownerCalendarEvent } from "./calendar-file";
 import { useBookings } from "./context";
 import { MoveView } from "./move-view";
 import { FreshChip, MailChip, StatusChip } from "./status";
@@ -31,6 +32,7 @@ type Dialog = "cancel" | "decline" | "noShow" | "forget" | null;
 export function DetailSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const t = useTranslations("app.bookings");
   const tEdit = useTranslations("app.edit");
+  const tStatus = useTranslations("booking.status");
   const words = useBookingWords();
   const { client, refresh, version, fresh, say } = useBookings();
   const [detail, setDetail] = useState<BookingDetail | null>(null);
@@ -193,19 +195,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
     if (!detail) return;
     const text = buildCalendar({
       prodId: "-//Linkyo//Bookings//EN",
-      events: [
-        {
-          uid: detail.id,
-          stamp: new Date(),
-          start: new Date(detail.startsAt),
-          end: new Date(detail.endsAt),
-          sequence: detail.sequence,
-          status: "CONFIRMED",
-          summary: detail.visitorName ? `${detail.serviceTitle} · ${detail.visitorName}` : detail.serviceTitle,
-          location: [detail.placeLabel, detail.placeDetail, detail.visitorAddress].filter(Boolean).join(", ") || undefined,
-          description: `${t("detail.reference")}: ${detail.reference}`,
-        },
-      ],
+      events: [ownerCalendarEvent(detail, { reference: t("detail.reference"), request: tStatus("requested") }, new Date())],
     });
     saveFile(text, `${detail.reference}.ics`, "text/calendar;charset=utf-8");
   };
@@ -431,7 +421,8 @@ function DetailBody({
           </Badge>
         ) : null}
       </div>
-      {lapsed ? <Banner status="warning" title={t("detail.lapsed")} /> : null}
+      {/* The visible record: the place's one live region already says it (`say`), so the banner stays silent. */}
+      {lapsed ? <Banner status="warning" title={t("detail.lapsed")} announce="off" /> : null}
       {detail.status === "requested" && detail.expiresAt ? (
         <p className="text-small text-fg-secondary">{t("detail.answerBy", { time: stamp(detail.expiresAt) })}</p>
       ) : null}

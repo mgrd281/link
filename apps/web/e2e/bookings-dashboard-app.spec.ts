@@ -266,6 +266,16 @@ test.describe("Buchungen with the demo's sample", () => {
     await actions(sheet).getByRole("button", { name: "Annehmen", exact: true }).click();
     await expect(sheet.getByText("Diese Anfrage ist inzwischen abgelaufen.")).toBeVisible();
     await expect(page.locator("[data-bookings-live]")).toHaveText("Diese Anfrage ist inzwischen abgelaufen.");
+    // One live region says it, once: the sheet's banner is the visible record and stays silent (Radix keeps every
+    // [aria-live] region reachable while the sheet is open, so a second polite status would be read twice).
+    const speaking = await page.evaluate((sentence) => {
+      const live = [...document.querySelectorAll<HTMLElement>("[aria-live], [role=status], [role=alert], output")].filter((region) => {
+        const mode = region.getAttribute("aria-live") ?? (region.getAttribute("role") === "alert" ? "assertive" : "polite");
+        return mode !== "off" && region.textContent.includes(sentence);
+      });
+      return live.map((region) => region.closest("[role=dialog]") ? "in the sheet" : "in the place");
+    }, "Diese Anfrage ist inzwischen abgelaufen.");
+    expect(speaking).toEqual(["in the place"]);
     await expect(sheet.locator("[data-status=expired]")).toBeVisible();
     await expect(actions(sheet).getByRole("button", { name: "Annehmen", exact: true })).toHaveCount(0);
     await expect(toasts(page).filter({ hasText: "Angenommen" })).toHaveCount(0);
