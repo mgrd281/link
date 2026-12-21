@@ -172,7 +172,8 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   with the flag alone and with the flag and everything but `BOOKING_TOKEN_SECRET`, then builds with payments (test),
   manual publishing and bookings (`NEXT_PUBLIC_BOOKINGS=1`, with `EMAIL_TRANSPORT=tem` and dummy booking secrets so its
   build guard lets the build through) forced on and fails unless every row but the build check fails (21 Dec 2026,
-  after plan B4 items 1 and 1a: 64 of 65; the flow's pages add no row, they read the creator's page first). The words
+  after plan B4 items 2, 3 and 6: 78 of 79; the flow's pages add no row, they read the creator's page first, but the
+  manage page, the example flows, their slots route and the example pages' links into them do). The words
   column takes its words from the messages, per locale (what the pages render only with payments on). Every phase that
   ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. The forced run
   overwrites `.next-production`; clean up with `rm -rf apps/web/.next-production`.
@@ -180,7 +181,10 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   accessibility and best practices at 1.0 and on performance at 0.75, its value on 2026-12-19: 0.76, 0.91 and 0.85 in
   three local runs; raise it as the page gets faster) and `/de/p/jonas-brandt` (Laufbahn, an error since phase L at
   0.9 performance and 1.0 accessibility and best practices, 0.91–0.94 on 2026-12-20; a warning at 0.70–0.77
-  before); `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
+  before) and `/de/p/moritz-albrecht/termin` (the example flow, plan B4 item 6: errors at 0.9 performance, 1.0
+  accessibility, LCP 1.8 s and CLS 0, on mobile and desktop; it needs a build with `NEXT_PUBLIC_BOOKINGS=1`, else it
+  is a 404. On 2026-12-21 CLS was 0.0025 mobile and 0.0009 desktop, so that assertion fails until the fonts stop
+  swapping there); `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
   --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
 - **Lanes.** The rules for parallel lanes (integration branch, `flock` for the local stack, ports) are in
   `docs/LANES.md`.

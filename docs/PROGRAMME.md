@@ -750,11 +750,18 @@ in the creator's look, on v3 kit pieces in the creator tone.
 2. `app/[locale]/termin/page.tsx` (manage page and code form) with the checkout's header
    (`app/[locale]/checkout/layout.tsx`) plus the creator's avatar and accent ring; reschedule reusing step 2 with the
    booking pinned; "Neuen Termin buchen" after a cancel.
+   **Built 2026-12-21** (`2534ba5`, `8cb1ebb`, `1a18983`, behind the flag; ADR 0110 merge notes and "Verified", "Plan
+   B4 items 2, 3 and 6"): by link (also pasted into the open page) and by code form, with and without JavaScript;
+   move, cancel or withdraw, "Meine Angaben löschen", the cut-off; `booking-manage-app.spec.ts` against real accounts
+   on desktop and mobile. The success view still has no "Termin ändern oder absagen": the way in is the e-mail (B5).
 3. `app/[locale]/p/[slug]/termin/page.tsx` and the example offers for Moritz Albrecht (`moritz-albrecht`), Coach Yara
    (`coach-yara`), Mira Sol (`mira-sol`) and Sarah Neumann (`sarah-neumann`); no POST leaves the browser; a "Beispiel"
    banner on every step, step 3 prefilled with example data, the button reads "Beispiel-Buchung ansehen", and the last
    screen says nothing was booked. Chili's preview keeps its outside link; his six services and thirteen options are a
    test fixture.
+   **Built 2026-12-21** (`dca633b`, `1dfa988`, `dca711a`): each example page's own booking link leads into its flow
+   while bookings are on (no derived action); `booking-examples-app.spec.ts` (with and without JavaScript, widths,
+   keyboard, focus, RTL, SA-7). Without JavaScript step 3 posts to the example's own action, which books nothing.
 4. The block: `booking` in `packages/blocks/src/schema.ts`; `packages/blocks/src/booking.ts` (`withBookingOffer`,
    subpath export `@linkyo/blocks/booking`, no Zod value import); `blocksShownNow` (`packages/blocks/src/events.ts`);
    `features/directions/poster/booking.tsx` (server, the EventRow anatomy of `events.tsx`, every template; time on its
@@ -770,6 +777,11 @@ in the creator's look, on v3 kit pieces in the creator tone.
    `lighthouserc.json` `/de/p/moritz-albrecht/termin` mobile and desktop as errors (0.9 / 1.0).
    **`/b/[key]` budgeted 2026-12-21** (`c7e0283`): its page code at most 35 KB and the island at most 12 KB gzip (16.5
    and 11.6 KB); the other two entries and Lighthouse follow items 2 and 3.
+   **All three budgeted and Lighthouse added 2026-12-21** (`791cd69`, `40bc9e3`): the example flow 29.3 and 11.7 KB,
+   the manage page 27.0 and 9.4 KB (an island counts what its page loads beyond its layouts). Lighthouse on
+   `/de/p/moritz-albrecht/termin`: mobile 0.97–0.99 performance, 1 accessibility, LCP about 1.51 s; desktop 1, 1,
+   about 0.37 s. **CLS 0 is not met** (0.0025 mobile, 0.0009 desktop: the fonts swap after the first paint), so the
+   assertion fails and CI's Lighthouse job with it, until the flow preloads the faces it needs or the bound changes.
 7. **RATE-1 (checked 2026-12-21, nothing to build here).** `lib/rate-limit.ts` counts in one server instance's memory,
    which Vercel's instances do not share. The booking guards (`features/bookings/server/guard.ts`, `ROUTE_LIMITS`) use
    it only as ADR 0110 §10's first row, the burst brake "per instance"; every limit §10 needs across instances is

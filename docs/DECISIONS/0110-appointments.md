@@ -2408,6 +2408,65 @@ flows will add theirs.
     so DG2e's view needs JavaScript. A view drawn on the server (the page catching its own reads) would close it;
   - the island is 11.6 KB of its 12 KB: the next island feature has about 0.4 KB left.
 
+**Plan B4 items 2, 3 and 6 (the manage page, the example flows, budgets and Lighthouse), 2026-12-21**, branch
+`claude/blissful-maxwell-on7tl4` (`dca633b` to `1a18983` and the documentation commit; `77d536c` between them is
+another session's and not part of this step). With `NEXT_PUBLIC_BOOKINGS` unset nothing new is visible or reachable:
+`/<locale>/termin`, `/<locale>/p/<slug>/termin` and its `slots` route answer 404, the example pages keep their outside
+links, both server actions answer nothing, and the production shape gains fourteen rows that say so (78 of 79 rows
+fail in the forced run, every row but the build check).
+
+- **Where it lives:**
+  - the manage page: `app/[locale]/termin/page.tsx` (the checkout's header with the logo alone and the language links,
+    `noindex`, per request); `features/bookings/manage/`: `model.ts` (state, cut-off, moves left, what can be
+    forgotten; `model.test.ts`), `screens.ts` (the code form, the booking, the cancel and forget confirmations, the
+    move, as data in the address's language), `actions.ts` (the page's one server action), `view.tsx` (draws them)
+    and `island.tsx` (reads the fragment, posts it, keeps it in the language links); `server/manage-run.ts` holds
+    the work the page and `POST /api/bookings/manage` share (the route now calls it);
+  - the example flows: `app/[locale]/p/[slug]/termin/page.tsx` and its `slots/route.ts` (GET only, `no-store`, the
+    same answer shape as `/api/bookings/<name>/slots`); `features/bookings/examples.ts` (the four offers, their
+    fictional hours and `withExampleFlowLink`; `examples.test.ts`), `visitor/server/example-action.ts` (step 3
+    without JavaScript: nothing booked, stored or sent); the flow's own view and island draw both with the
+    example's words (`booking.example.*` in de, en and ar);
+  - budgets: `scripts/check-route-budgets.mjs` budgets all three booking pages (page code ≤ 35 KB, island ≤ 12 KB
+    gzip, no forbidden chunk); `lighthouserc.json` and `lighthouserc.desktop.json` measure
+    `/de/p/moritz-albrecht/termin`; CI's Lighthouse job builds with `NEXT_PUBLIC_BOOKINGS=1`, and CI's bookings job
+    runs `booking-manage-app` (desktop and mobile, `@real`) and `booking-examples-app` (desktop and mobile).
+- **Where the build differs from the text above:**
+  - the example flow is not reached through a derived action: the four example pages carry their own booking link
+    (`https://example.com/<slug>/<path>`), and with bookings on `withExampleFlowLink` points that one link at the
+    flow (`/<locale>/p/<slug>/termin`); the page gets no second entry, and with bookings off it is the page as before
+    (the same object). Chili's preview is not an example flow and keeps his outside link;
+  - "No POST leaves the browser" holds with JavaScript: the island shows the last screen itself, and the week's
+    times come from the example's own GET route. Without JavaScript step 3 must post somewhere; it posts to the
+    example's own server action, which books, stores and sends nothing;
+  - the manage page sends `Referrer-Policy: strict-origin`, not §9's `no-referrer`: with `no-referrer` browsers send
+    `Origin: null` on a form's POST and Next.js refuses the server action (the flow's reason, item 1's notes);
+  - the manage view draws the kit's look (buttons, fields, banners, the time radios) without importing `@linkyo/ui`:
+    the barrel brings `cn`, `tailwind-merge` and the tokens, which put the island at 57.8 KB. The glyphs are the kit
+    `Icon`, drawn on the server and handed to the view as elements (`ManageGlyphs`). The island is 9.4 KB;
+  - a link pasted into an open manage page changes only the fragment, so the island also listens to `hashchange`
+    and opens that booking without a reload (`1a18983`; the spec's "a link pasted into the open code form");
+  - the `.ics` button is offered only with the token (the code form's visitor has the e-mail's invite), and only
+    for a confirmed booking that has not ended;
+  - an island is what its page's client entry loads beyond its layouts: a chunk that a `/layout` entry loads too (the
+    `[locale]` layout's messages and formatter) is already in the browser and is not counted. Without that rule the
+    example flow measured 24.5 KB, all but 11.7 KB of it the layout's;
+  - the example banner is set in Linkyo's face (`font-sans`, Geist, preloaded), not the creator's body face, which is
+    not preloaded: its line count changed when Lato arrived and moved every step below it (Lighthouse CLS 0.0197 on
+    mobile before, 0.0025 after);
+  - the success view of a real booking still draws no "Termin ändern oder absagen": the visitor reaches the manage
+    page through the e-mail's link and code (B5). The page itself is complete.
+- **Open risks:**
+  - Lighthouse's CLS 0 is not met: 0.0025 on mobile (the banner's Geist body wraps to three lines in its fallback and
+    two in Geist at 412 px when Geist arrives after the first paint) and 0.0009 on desktop (sub-pixel moves of the
+    h1 in the creator's display face). The assertion stays an error as the plan asks, so CI's Lighthouse job fails on
+    it until the faces a flow page needs are preloaded there (next/font lists only preloaded faces in its manifest,
+    so it needs its own font instances) or the plan accepts a bound above 0;
+  - B3's `manage` and `ics` names are still open (item 1's notes): reserve both or move the two routes before
+    go-live;
+  - the D4.3 pill (a page with `hours_are_opening` and a studio place) is not built; its acceptance line waits for
+    D4.3.
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -2747,3 +2806,53 @@ the plan's B3 are built, so B3 is complete. Nothing here touched the hosted proj
 - **Not run:** SA-2's full set of captures (320 to 1440 px, de, en and ar, light and dark) reviewed by a person;
   Lighthouse (item 6, with the example flows); the spec's demo half (item 3); `db:test` and `db:lint` (no SQL changed);
   the e-mails (B5); anything against the hosted project; iOS (no Swift changed).
+
+**Plan B4 items 2, 3 and 6, 2026-12-21** (`dca633b..1a18983`, Chromium, the local stack for real accounts):
+
+- **Gates (on `1a18983`):** `pnpm lint` 7 of 7 with the token guard clean (14 Swift files, 6 packages); `pnpm
+  typecheck` 6 of 6; `pnpm test`: web 4,620 passed and 6 skipped (375 files and 1 skipped), blocks 628, ui 131, tokens
+  100, config 95. New: `manage/model.test.ts`, `examples.test.ts` (each example page's own link, in its own language,
+  becomes its flow's address; Chili's page is the same object), the three booking pages and the layout rule in
+  `route-budgets.test.ts`, the CI lines in `flags.test.ts`.
+- **Builds and budgets:** real accounts with bookings on (as CI's bookings job), real accounts without, the demo
+  without flags, the production shape and the forced shape; route budgets exit 0 on each. With bookings on: `/b/[key]`
+  page code 16.6 KB and island 11.7 KB (two files); `/[locale]/p/[slug]/termin` 29.3 KB and 11.7 KB (two files);
+  `/[locale]/termin` 27.0 KB and 9.4 KB (one file); no island carries `zod`, the blocks barrel, `tailwind-merge` or
+  the tokens; `/[locale]/p/[slug]` stays at 33.8 KB. Without bookings (real accounts) 26 budgets ok, none failed.
+- **Real accounts, bookings on (production build):** the desktop run of `booking-flow-app`, `booking-action-real`,
+  `bookings-http-real`, `booking-block`, `booking-manage-app` and `booking-examples-app`: 144 passed and 6 skipped;
+  the mobile run (Pixel 7) of `booking-flow-app`, `booking-manage-app` and `booking-examples-app`: 52 passed and 4
+  skipped (the skips are SA-7's cases, which need bookings off, and SA-8's without `E2E_SA8`). After the `hashchange`
+  fix, `booking-manage-app` again on desktop and mobile: 16 of 16.
+- **Real accounts, bookings off:** `bookings-http-real` (now also `/<locale>/termin` and
+  `/<locale>/p/moritz-albrecht/termin` in de, en and ar), `booking-examples-app`, `booking-manage-app` and
+  `booking-action-real` on desktop: 6 passed and 38 skipped (the 404s, SA-7's four example pages with their outside
+  link and no booking part).
+- **Demo, no flags:** `booking-examples-app`, `booking-manage-app` and `booking-block` on desktop and mobile: 8 passed
+  (SA-7) and 114 skipped.
+- **Production shape:** 79 passed. Forced: the bookings guard stops both builds it must, then 78 of 79 rows fail,
+  every row but the build check.
+- **Lighthouse** (`lhci autorun`, three runs each, a build with bookings on, `/de/p/moritz-albrecht/termin`):
+  mobile performance 0.97–0.99, accessibility 1, best practices 1, LCP about 1.51 s, CLS 0.0025, TBT 92–165 ms;
+  desktop performance 1, accessibility 1, best practices 1, LCP about 0.37 s, CLS 0.0009, TBT 0–21 ms. Every
+  assertion holds but CLS 0, which fails on both (exit 1); before the banner's face changed, mobile CLS was 0.0197.
+- **Acceptance, line by line** (the lines of items 2, 3 and 6, and those item 1 left to the example flows):
+  - example flows (banner on every step, step 3 prefilled, "Beispiel-Buchung ansehen", the last screen says nothing
+    was booked, no request to `/api/bookings`, no POST, no other host, no cookie, no storage): one test per example
+    page in its own language, from the page's own link to the last screen in at most three steps, axe 0 on each;
+    and the same without JavaScript (the form answered by the example's own action, nothing booked);
+  - manage page by link and by code form (EG17), with and without JavaScript; a pasted link; the move excludes the
+    booking's own start but offers the times its own block held; "Neuen Termin buchen" after a cancel; after the
+    cut-off the creator's contact, no buttons, and the route refuses; no GET on any manage address changes the
+    booking; "Link erneut senden" answers the same for known and unknown addresses (DG2f, DG12); 0 cookies and no
+    storage;
+  - widths 320, 360×640, 390, 768, 1024 and 1440 in de and ar for the example flow (no sideways scrolling, axe 0),
+    and in de, en and ar for the manage page, in light and dark by system (DG3); 360×640 with the keyboard open (every
+    step-3 field and the button come into view); focus never under the step-2 bar on a viewport with a safe-area
+    inset (DG6); the week's chevrons and the bar's arrow mirror once in Arabic; Latin digits in ar;
+  - budgets as above; Lighthouse as above (CLS not met); SA-7 with bookings off, in the demo and with real accounts.
+- **Screens looked at:** the manage page's code form, booking and move screens in de and ar on a phone (Pixel 7) and
+  at 1440, light and dark; the example flow's step 1 in de and ar on both; the example page `/de/p/moritz-albrecht`.
+- **Not run:** SA-2's captures reviewed by a person; the D4.3 pill (not built, phase D4.3); the e-mails and their
+  links into the manage page (B5); `db:test` and `db:lint` (no SQL changed); anything against the hosted project
+  (owner, phase O); iOS (no Swift changed).
