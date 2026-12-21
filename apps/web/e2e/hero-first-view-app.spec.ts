@@ -9,6 +9,11 @@ import { expect, test, type Page } from "@playwright/test";
  * (an in-app browser leaves about 610 to 670 px). Such a hero has no Share (the founder's choice): the compact
  * bar carries it once the hero has gone by. The compact bar is a named landmark. The privacy notice never shows at
  * load.
+ *
+ * Tight: in Arabic at 360×640 Shop ends 0.375 px inside the allowance (bottom 640.625 of 641; measured on 2026-12-21).
+ * Any change near the Arabic hero's link buttons (their padding, line height or face, the bio's wrap, the Arabic font's
+ * loading or metrics, the photo cap) can tip it: re-measure this case (`box.shop.bottom` at 360×640 in ar) and say in
+ * the change what it reads now, rather than widening the 1 px allowance.
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
