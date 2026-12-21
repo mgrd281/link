@@ -57,6 +57,27 @@ async function patchSite(page: Page, patch: Record<string, unknown>): Promise<vo
   await page.reload();
 }
 
+/**
+ * Settings › Sichtbarkeit's "Seite pausieren", switched as the owner switches it and saved before the next address
+ * opens. Written into the demo's storage behind the dashboard's back instead, the pause would be undone by the page's
+ * next save (the setup's booking block), as the dashboard writes the page it holds.
+ */
+async function setPaused(page: Page, paused: boolean): Promise<void> {
+  await page.goto("/de/app/settings/visibility");
+  const pause = page.getByRole("switch", { name: de.app.visibility.pause });
+  await expect(pause).toBeVisible();
+  if ((await pause.isChecked()) !== paused) await pause.click();
+  await expect(pause).toBeChecked({ checked: paused });
+  await expect
+    .poll(() =>
+      page.evaluate((key) => {
+        const db = JSON.parse(localStorage.getItem(key) ?? "{}") as { session?: { accountId?: string }; sites?: Record<string, { page: { profile: { visibility?: { paused?: boolean } } } }> };
+        return db.sites?.[db.session?.accountId ?? ""]?.page.profile.visibility?.paused === true;
+      }, DEMO_KEY),
+    )
+    .toBe(paused);
+}
+
 /** "Meine Seite": the page as visitors see it, with the booking block drawn in (ADR 0110 §7). */
 async function ownPage(page: Page, taps: Taps): Promise<void> {
   await taps.tap(setupSheet(page).getByRole("button", { name: de.app.bookings.setup.close, exact: true }).locator("visible=true").first());
@@ -302,15 +323,15 @@ test.describe("the setup sheet's steps and finishes", () => {
     await kindNameLook(page, "coach", "Ada Stern");
     await page.locator("[data-welcome-bookings]").getByRole("radio", { name: new RegExp(escape(de.app.bookings.welcome.linkyo)) }).check({ force: true });
     await finishButton(page).click();
-    // Paused before the setup runs (Settings › Sichtbarkeit).
-    await page.evaluate((key) => {
-      const db = JSON.parse(localStorage.getItem(key) ?? "{}") as { session?: { accountId?: string }; sites: Record<string, { page: { profile: Record<string, unknown> } }> };
-      const site = db.sites[db.session?.accountId ?? ""];
-      if (site) site.page.profile.visibility = { paused: true };
-      localStorage.setItem(key, JSON.stringify(db));
-    }, DEMO_KEY);
+    // The welcome flow's door starts the demo from an account without bookings; "Später" for now.
     await page.locator("footer [data-welcome-setup]").click();
     await page.waitForURL(/\/de\/app$/);
+    await visibleButton(setupSheet(page), de.app.bookings.setup.later).click();
+    await expect(setupSheet(page)).toBeHidden();
+    // Paused before the setup runs, as owners pause a page: Settings › Sichtbarkeit.
+    await setPaused(page, true);
+    // The door again: no service yet, so the setup starts from its first step.
+    await page.goto("/de/app?bookings=setup");
     await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstgespräch");
     await chip(page, de.booking.block.places.phone).click();
     await next(page).click();
@@ -333,7 +354,10 @@ test.describe("the setup sheet's steps and finishes", () => {
     // "Erstgespräch", bookings not switched on again behind the owner's back.
     await expect(page.getByRole("button", { name: de.app.bookings.home.task.action })).toHaveCount(0);
     await expect(page.getByText(de.app.bookings.home.waitingTask.title)).toBeVisible();
-    await page.getByRole("button", { name: de.app.bookings.home.waitingTask.action }).first().click();
+    // NextStep's card names the step by its action; behind the content step (this page has no links yet), its row in
+    // the list names it by its title.
+    const waitingTask = new RegExp(`^(${escape(de.app.bookings.home.waitingTask.action)}|${escape(de.app.bookings.home.waitingTask.title)})$`);
+    await page.getByRole("button", { name: waitingTask }).first().click();
     await expect(waiting).toBeVisible();
     await expect(setupStep(page, "service")).toHaveCount(0);
     await expect(waiting.locator('[data-gate-reason="paused"]')).toBeVisible();
@@ -346,12 +370,7 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(setupStep(page, "service")).toHaveCount(0);
     await visibleButton(page.getByRole("dialog"), de.app.bookings.setup.close).click();
     // Switched off on purpose (nothing else missing): Home stops asking. Unpaused, then off in Optionen.
-    await page.evaluate((key) => {
-      const db = JSON.parse(localStorage.getItem(key) ?? "{}") as { session?: { accountId?: string }; sites: Record<string, { page: { profile: Record<string, unknown> } }> };
-      const site = db.sites[db.session?.accountId ?? ""];
-      if (site) site.page.profile.visibility = { paused: false };
-      localStorage.setItem(key, JSON.stringify(db));
-    }, DEMO_KEY);
+    await setPaused(page, false);
     await page.goto("/de/app/bookings/options");
     const accept = page.getByRole("switch", { name: de.app.bookings.options.accept.label });
     await expect(accept).toBeChecked();
@@ -359,9 +378,11 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(accept).not.toBeChecked();
     await page.goto("/de/app");
     await expect(page.locator("main")).toBeVisible();
-    // Home reads the bookings' state after its first paint (a lazy chunk): give it the time it takes.
-    await page.waitForTimeout(1_000);
-    await expect(page.getByText(de.app.bookings.home.waitingTask.title)).toHaveCount(0);
+    // Done: the step waits only among the finished ones ("Erledigte anzeigen"), once Home has read the bookings' state
+    // (a lazy chunk after the first paint); no open booking step is left.
+    const waitingDone = `${de.app.bookings.home.waitingTask.title} ${de.app.home.checklist.isDone}`;
+    await expect(page.getByRole("button", { name: waitingDone, exact: true })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: waitingTask })).toHaveCount(0);
     await expect(page.getByText(de.app.bookings.home.task.title)).toHaveCount(0);
   });
 
@@ -430,11 +451,12 @@ test.describe("two accounts in one tab (review of B6)", () => {
     await page.locator("[data-nav]").getByRole("link", { name: de.app.nav.settings, exact: true }).click();
     await page.waitForURL("**/de/app/settings");
     await page.getByRole("button", { name: de.app.settings.logout, exact: true }).click();
-    await page.waitForURL("**/de/login");
+    // The login page keeps where the owner was (`?next=/app/settings`), and so may the sign-up it links to.
+    await page.waitForURL(/\/de\/login(\?|$)/);
     await page.getByRole("link", { name: de.auth.login.signup, exact: true }).click();
-    await page.waitForURL("**/de/signup");
+    await page.waitForURL(/\/de\/signup(\?|$)/);
+    // Without `?name=` the form asks only for the e-mail; the address is a provisional one until the owner picks theirs.
     const name = `bs-${unique()}`;
-    await page.locator("#signup-username").fill(name);
     await page.locator("#signup-email").fill(`${name}@example.com`);
     await page.locator("form button[type=submit]").click();
     await enterDemoCode(page);
