@@ -37,8 +37,8 @@ export const localeOf = (value: string | null): EmailLocale | null => (LOCALES.f
 /** A creator's text (or a visitor's name) as plain text, every address in it replaced (§10). */
 export const plain = (text: string, locale: EmailLocale): string => stripLinks(text, locale satisfies StripLanguage).replace(/\s+/g, " ").trim();
 
-// eslint-disable-next-line no-control-regex -- a From name must not hold a control character.
-const FROM_UNSAFE = /[@<>"'`\\\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+// eslint-disable-next-line no-control-regex, no-misleading-character-class -- a From name must not hold a control, invisible or joining mark: each is stripped alone.
+const FROM_UNSAFE = /[@<>"'`\\\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u180e\u2028\u2029\u200b-\u200f\ufe00-\ufe0f\u202a-\u202e\u2060-\u2069\ufeff]/g;
 /** Words that would make a From name look like Linkyo's own staff (§10): de, en and ar, any case. */
 const IMPERSONATION = /linkyo|(?<!\p{L})(?:support|admin|administrator|team|sicherheit|security|kundendienst|الدعم|دعم|الإدارة|مسؤول|فريق|الأمان|أمان)(?!\p{L})/iu;
 /** The longest name a From name carries before " über Linkyo". */

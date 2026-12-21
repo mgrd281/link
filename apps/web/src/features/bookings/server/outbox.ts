@@ -34,11 +34,11 @@ export const JOB_BATCH = 5;
 export const JOB_LEASE_SECONDS = 60;
 /** No batch is claimed after this much of a run (the route's maxDuration is 60 s). */
 export const JOB_CLAIM_BUDGET_MS = 45_000;
-/** No send starts after this much of a run: a TEM call takes up to 8 s, and the function ends at 60 s. Rows still held
+/** No send starts after this much of a run: a TEM call takes up to 8 s (plus its mark), and the function ends at 60 s. Rows still held
  * then are released untried (no attempt, no try counted), so the next run takes them at once without settling. */
-export const JOB_SEND_DEADLINE_MS = 50_000;
+export const JOB_SEND_DEADLINE_MS = 46_000;
 /** The delivery polling and the daily parity run only when this much of the run is left over. */
-export const JOB_EXTRAS_BEFORE_MS = 35_000;
+export const JOB_EXTRAS_BEFORE_MS = 30_000;
 /** Rows whose delivery one run asks about. */
 export const POLL_ROWS = 50;
 /** How far around an unanswered attempt the list is read: the request may have been accepted until its timeout. */
