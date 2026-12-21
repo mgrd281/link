@@ -12,10 +12,10 @@ import { dayIn } from "@/lib/time/zoned";
 import { TextArea, TextInput } from "../form";
 import { FieldGroup, FormActions, ListGroup, ListRow, PickerRow, SegmentedRow } from "../list";
 import { usePublishing } from "../publishing/publishing-context";
-import { bookingsPaneHref } from "../routes";
 import { SwitchListRow } from "../settings/switch-list-row";
 
 import { useBookings } from "./context";
+import { bookingsPaneHref } from "./panes";
 import type { BookingSettings, BookingsState, GateReason } from "./types";
 import { dayWords } from "./ui";
 import { useSave } from "./use-save";

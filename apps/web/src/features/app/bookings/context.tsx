@@ -3,9 +3,7 @@
 import { useLocale } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { accountStore, useSignedIn } from "@/features/account/store";
 import { bookingLocale } from "@/features/bookings/format";
-import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { missingLegalFields } from "../legal";
 
@@ -63,9 +61,18 @@ export function useBookings(): BookingsContextValue {
   return value;
 }
 
-/** The demo's client in a demo build or a demo account; the real one otherwise. */
-async function loadClient(account: string, lang: OwnerLocale): Promise<BookingsClient> {
+/**
+ * The demo's client in a demo build or a demo account; the real one otherwise. The account is read from the store here,
+ * when the place opens, and not imported by the place's code: the dashboard has the store loaded already, and a static
+ * import (of the store, or of the site context around it) from this layout's code would re-cut the shared chunks of the
+ * dashboard and of the marketing pages and grow their first load (plan B6 budgets). Reading it once is enough: the
+ * dashboard's gate keys everything under it by the account (gate.tsx), so another account opens the place anew.
+ */
+async function loadClient(lang: OwnerLocale): Promise<BookingsClient> {
+  const [{ accountStore }, { supabaseEnabled }] = await Promise.all([import("@/features/account/store"), import("@/lib/supabase/config")]);
   if (!supabaseEnabled || accountStore.demo) {
+    const signedIn = accountStore.getSnapshot();
+    if (signedIn.status !== "signedIn") throw new Error("signed out");
     const { createDemoClient } = await import("./demo-client");
     // The gate reads the page as the database would: its legal notice and whether it is paused.
     const site = () => {
@@ -73,14 +80,13 @@ async function loadClient(account: string, lang: OwnerLocale): Promise<BookingsC
       if (snapshot.status !== "signedIn") return null;
       return { legalMissing: missingLegalFields(snapshot.site.legal).length > 0, paused: snapshot.site.page.profile.visibility?.paused === true };
     };
-    return createDemoClient({ account, locale: lang, site });
+    return createDemoClient({ account: signedIn.account.id, locale: lang, site });
   }
   const { realClient } = await import("./real-client");
   return realClient;
 }
 
 export function BookingsProvider({ children, onFresh }: { children: ReactNode; onFresh: (count: number) => string }) {
-  const { account } = useSignedIn();
   const lang = useLocale() as OwnerLocale;
   const locale = useMemo(() => bookingLocale(lang), [lang]);
   const [client, setClient] = useState<BookingsClient | null>(null);
@@ -100,7 +106,7 @@ export function BookingsProvider({ children, onFresh }: { children: ReactNode; o
 
   useEffect(() => {
     let live = true;
-    loadClient(account.id, lang).then(
+    loadClient(lang).then(
       (loaded) => {
         if (live) setClient(loaded);
       },
@@ -111,7 +117,7 @@ export function BookingsProvider({ children, onFresh }: { children: ReactNode; o
     return () => {
       live = false;
     };
-  }, [account.id, lang]);
+  }, [lang]);
 
   const read = useCallback((): Promise<void> => {
     if (!client) return Promise.resolve();

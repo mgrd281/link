@@ -11,7 +11,6 @@ import {
   BOOKINGS_HREF,
   BOOKINGS_PANES,
   bookingsPaneHref,
-  bookingsPaneOf,
   DESIGN_TABS,
   designTabFrom,
   hasSectionPanel,
@@ -119,8 +118,6 @@ describe("dashboard routes", () => {
       // Every pane says "Buchungen" in the bar and goes back to the tab it was opened from.
       expect(routeInfo(path, true), path).toEqual({ title: "nav.bookings", tab: null, parent: "origin", section: "bookings" });
       expect(routeInfo(`${path}/`, true), `${path}/`).toEqual(routeInfo(path, true));
-      expect(bookingsPaneOf(path)).toBe(pane);
-      expect(bookingsPaneOf(`${path}/`)).toBe(pane);
       // Off until live: without the flag the addresses are no place of the dashboard.
       expect(routeInfo(path, false), path).toEqual(routeInfo("/app"));
       // The agenda, the week and the lists take the width, only with bookings on.
@@ -129,8 +126,7 @@ describe("dashboard routes", () => {
       // No help article until plan B8: the "?" opens the help page.
       expect(helpFor(path), path).toBeUndefined();
     }
-    for (const path of ["/app", "/app/bookings/nowhere", "/app/bookingsx", "/app/settings"]) expect(bookingsPaneOf(path), path).toBeNull();
-    expect(routeInfo("/app/bookings/nowhere", true)).toEqual(routeInfo("/app"));
+    for (const path of ["/app/bookings/nowhere", "/app/bookingsx"]) expect(routeInfo(path, true), path).toEqual(routeInfo("/app"));
     // ADR 0110 §1's word for the place, the same in the bar and in the tab title.
     expect([de.app.nav.bookings, en.app.nav.bookings, ar.app.nav.bookings]).toEqual(["Buchungen", "Bookings", "الحجوزات"]);
     for (const locale of [de, en, ar]) expect(locale.app.meta.bookings).toBe(locale.app.nav.bookings);

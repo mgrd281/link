@@ -1,6 +1,8 @@
 import { articleListed, HELP_ARTICLES, helpHref, type HelpSlug, type HelpSwitches } from "@/features/help/articles";
 import { bookingsEnabled, manualPublishingEnabled } from "@/lib/flags";
 
+import { BOOKINGS_HREF, BOOKINGS_PANES, bookingsPaneHref } from "./bookings/panes";
+
 /*
  * The dashboard's places, in one table: the name each screen shows in the bars, the tab it belongs
  * to, where "back" leads and the rail place (section) it lives under. Settings is pushed over the
@@ -32,23 +34,10 @@ export const MEDIA_KIT_HREF = "/app/media-kit";
 
 /**
  * "Buchungen" (ADR 0110 §14): every appointment in one place, a pushed screen on phones and its own rail place on wide
- * screens, only in a build with bookings on (`bookingsEnabled`, off until live). Its four panes are tabs of one place:
- * Übersicht is the place's own address, Leistungen, Zeiten and Optionen sit under it.
+ * screens, only in a build with bookings on (`bookingsEnabled`, off until live). Its four panes are tabs of one place
+ * (`bookings/panes.ts`): Übersicht is the place's own address, Leistungen, Zeiten and Optionen sit under it.
  */
-export const BOOKINGS_HREF = "/app/bookings";
-
-/** The four panes of Buchungen, in order (ADR 0110 §14), named so no breadcrumb reads "Buchungen › Buchungen". */
-export const BOOKINGS_PANES = ["overview", "services", "hours", "options"] as const;
-export type BookingsPane = (typeof BOOKINGS_PANES)[number];
-
-/** A pane's address: Übersicht is the place itself. */
-export const bookingsPaneHref = (pane: BookingsPane): string => (pane === "overview" ? BOOKINGS_HREF : `${BOOKINGS_HREF}/${pane}`);
-
-/** The pane an address shows: one of the four, else none (an address outside Buchungen). */
-export function bookingsPaneOf(pathname: string): BookingsPane | null {
-  const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-  return BOOKINGS_PANES.find((pane) => bookingsPaneHref(pane) === path) ?? null;
-}
+export { BOOKINGS_HREF, BOOKINGS_PANES, bookingsPaneHref, type BookingsPane } from "./bookings/panes";
 
 /** A place in the wide-screen rail: the four tabs, Buchungen (with bookings on), the media kit, Invite and Settings. */
 export type SectionKey = TabKey | "bookings" | "mediaKit" | "invite" | "settings";
