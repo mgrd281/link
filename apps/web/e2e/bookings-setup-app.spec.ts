@@ -113,7 +113,8 @@ test.describe("three set-ups from the welcome flow (DG7)", () => {
     await expect(setupSheet(page).locator("[data-setup-import]")).toHaveCount(0);
     // On a phone every segment of the sheet's choices (Dauer, Preis) takes a finger's 44 × 44 px (review of B6).
     if (test.info().project.name === "mobile") {
-      const segments = setupSheet(page).locator("[data-setup-service] [role=group][aria-label] > button");
+      // A Segmented is Radix's single toggle group: a radiogroup of radios.
+      const segments = setupSheet(page).locator("[data-setup-service] [role=radiogroup][aria-label] [role=radio]");
       expect(await segments.count()).toBeGreaterThan(4);
       for (const segment of await segments.all()) {
         const size = await segment.boundingBox();
