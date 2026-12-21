@@ -3418,7 +3418,7 @@
         "later": "Later",
         "next": "Next",
         "back": "Back",
-        "step": "Step {step} of {total}",
+        "stepDone": "done",
         "steps": {
           "service": "Service",
           "place": "Place",

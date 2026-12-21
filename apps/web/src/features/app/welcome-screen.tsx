@@ -278,10 +278,13 @@ export function WelcomeScreen() {
       finish("/app?bookings=setup");
       return;
     }
-    void import("./bookings/demo-client").then(({ startEmptyDemo }) => {
-      startEmptyDemo(account.id, (["de", "en", "ar"] as const).find((code) => code === dashboardLocale) ?? "de");
-      finish("/app?bookings=setup");
-    });
+    // The preview beside the flow has read the sample already: replaced, and read again, before Home opens the setup.
+    void Promise.all([import("./bookings/demo-client"), import("./bookings/live")])
+      .then(([demo, live]) => {
+        demo.startEmptyDemo(account.id, (["de", "en", "ar"] as const).find((code) => code === dashboardLocale) ?? "de");
+        return live.refreshBookings();
+      })
+      .finally(() => finish("/app?bookings=setup"));
   };
 
   /** Picking a kind applies its template right away (the phone shows it) and remembers the choice. */

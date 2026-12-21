@@ -261,11 +261,12 @@ export function emptyDemo(locale: OwnerLocale): DemoData {
 /**
  * A demo account that chose "Buchungen über Linkyo annehmen" in the welcome flow starts from nothing, so the setup is
  * the real one (plan B6 item 7); any other demo account gets the sample to look around in when it first opens Buchungen.
- * Leaves an account that already has data alone.
+ * The account is new: what is stored already is the sample the welcome flow's preview read into being (every first read
+ * seeds it), so it is replaced.
  */
 export function startEmptyDemo(account: string, locale: OwnerLocale, storage: Storage | null = typeof window === "undefined" ? null : window.localStorage): void {
   try {
-    if (storage?.getItem(storageKey(account)) === null) storage.setItem(storageKey(account), JSON.stringify(emptyDemo(locale)));
+    storage?.setItem(storageKey(account), JSON.stringify(emptyDemo(locale)));
   } catch {
     // Storage blocked: the demo shows its sample.
   }

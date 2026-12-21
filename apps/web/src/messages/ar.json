@@ -3418,7 +3418,7 @@
         "later": "لاحقًا",
         "next": "التالي",
         "back": "رجوع",
-        "step": "الخطوة {step} من {total}",
+        "stepDone": "تم",
         "steps": {
           "service": "الخدمة",
           "place": "المكان",

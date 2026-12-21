@@ -436,6 +436,8 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
       title={step === "health" ? t("health.title") : t("title")}
       closeLabel={t("close")}
       step={step}
+      // The hours step starts with the zone's search field, which opens its list on focus: arrive on the sheet.
+      initialFocus={step === "hours" ? "sheet" : "field"}
       detent="large"
       back={drafting && draftIndex > 0 ? { label: t("back"), onBack: backward } : undefined}
       confirm={drafting ? { label: confirmLabel, onConfirm: forward, busy } : undefined}
@@ -443,7 +445,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
       footer={footer}
     >
       <div className="grid min-w-0 grid-cols-1 gap-5" data-booking-setup={step}>
-        {drafting ? <Stepper label={t("title")} steps={stepLabels} current={draftIndex} doneLabel={t("step", { step: draftIndex + 1, total: STEPS.length })} /> : null}
+        {drafting ? <Stepper label={t("title")} steps={stepLabels} current={draftIndex} doneLabel={t("stepDone")} /> : null}
         {problem ? <Banner status="danger" title={problem} announce="assertive" /> : null}
         {errorCount > 0 ? (
           <p role="alert" className="rounded-md border border-danger-strong bg-danger-subtle p-3 text-small text-danger-strong">
@@ -597,7 +599,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                 label={tHours("holidays.region")}
                 value={draft.region}
                 onValue={(region) => set({ region })}
-                options={[{ value: "", label: tHours("holidays.noRegion") }, ...HOLIDAY_REGIONS.map((code) => ({ value: code, label: tHours(`holidays.regions.${code}`) })).sort((a, b) => a.label.localeCompare(b.label, lang))]}
+                options={[{ value: "", label: tHours("holidays.noRegion") }, ...HOLIDAY_REGIONS.map((code) => ({ value: code, label: tHours(`regions.${code}`) })).sort((a, b) => a.label.localeCompare(b.label, lang))]}
               />
             ) : (
               <p className="text-small text-fg-secondary">{tHours("holidays.elsewhereUnknown")}</p>
