@@ -42,7 +42,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * design is much better", with Vitalii's photo at the top of the page). His portrait opens the page edge to edge on a
  * phone and fades into it; under it his studio's name, its line in capitals, one sentence, then the page's three
  * actions: the booking on yipi first (filled, and the compact bar's action once the photo has gone), calling him, the
- * way there; then three figures. Four numbered sections follow, as on Elijah's page:
+ * way there; then three figures. Three numbered sections follow, as on Elijah's page, then the closing band:
  * - 01 Massagen & Preise opens with the film (below), its "Symbolvideo" line right under it, then the six treatments
  *   and the note. On a computer the section runs across the canvas under its title (the booking at the end of the
  *   title's row, as on Elijah's Shop): the film and its line in the first five columns, the prices and the note beside
@@ -51,8 +51,9 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   listing's words, for him to approve; beside them two facts (his studies, his massage courses). The home visits
  *   stand in the figures and the prices.
  * - 03 Anfahrt: the map, his Google Maps listing, the way in Apple Maps, the map's credit.
- * - 04 Kontakt & mehr: his number with the opening hours, then his two Instagram accounts, each by its handle (the
- *   only place they are named: one Instagram icon alone under the actions did not say which account it was).
+ * - The closing band (a contact block): "Termin bei Vitalii", his opening hours, the booking, then his number and his
+ *   two Instagram accounts, each by its handle (the only place they are named: one Instagram icon alone under the
+ *   actions did not say which account it was). Its action is the hero's first link, so the hero does not repeat it.
  * On a computer the words stand beside his photo (the canvas desktop layout, ADR 0093, asked for in the registry like
  * Elijah's). A business page, never an application: the page offers no generated Lebenslauf or Anschreiben (the
  * profile's `documents: false`, packages/blocks: it stays with the page when he claims it).
@@ -348,8 +349,8 @@ interface Copy {
   booking: Words & { bar: string };
   call: Words;
   route: Words;
-  /** The four sections' own titles (About brings its own with its block). */
-  sections: { treatments: string; directions: string; more: string };
+  /** The three sections' own titles (About brings its own with its block). */
+  sections: { treatments: string; directions: string };
   /**
    * The film that opens Massagen & Preise: what it shows (its still's description, read for the whole film), and the
    * line under it that says it is stock footage ("Symbolvideo") and names only what is shown.
@@ -362,8 +363,11 @@ interface Copy {
    * then the map's credit in words.
    */
   directions: { place: string; description: string; credit: string; mapAlt: string; google: Words; apple: Words };
-  /** Kontakt & mehr: his number (its words: what the row does, and his opening hours), and his two Instagram accounts. */
-  more: { call: Words; instagram: string };
+  /**
+   * The closing band: its line, his opening hours in words (derived from CHILI_HOURS), and what calling him is called
+   * (the booking's words are the band's action).
+   */
+  contact: { title: string; text: string; call: string };
 }
 
 const COPY: Record<Locale, Copy> = {
@@ -383,7 +387,7 @@ const COPY: Record<Locale, Copy> = {
     booking: { title: "Termin online buchen", subtitle: "Auf yipi · Studio oder Hausbesuch", bar: "Termin buchen" },
     call: { title: "Anrufen", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Route planen", subtitle: `Wexstraße 36 · nahe Großneumarkt` },
-    sections: { treatments: "Massagen & Preise", directions: "Anfahrt", more: "Kontakt & mehr" },
+    sections: { treatments: "Massagen & Preise", directions: "Anfahrt" },
     film: {
       alt: "Kerzen leuchten im Dunkeln, Hände massieren einen geölten Rücken, gerollte Handtücher liegen in einem Holzregal, eine Flamme brennt in einem Glas.",
       caption: "Symbolvideo: Kerzenlicht, Öl, Hände und Handtücher.",
@@ -419,8 +423,7 @@ const COPY: Record<Locale, Copy> = {
       google: { title: "In Google Maps öffnen", subtitle: "Eintrag des Studios" },
       apple: { title: "In Apple Karten öffnen", subtitle: "Route zum Studio" },
     },
-    // His number as the row's title, like the handles under it: on a computer, where nobody taps to call, it can be read.
-    more: { call: { title: CHILI_PHONE_SHOWN, subtitle: `Anrufen · ${chiliHours("de")}` }, instagram: "Instagram" },
+    contact: { title: "Termin bei Vitalii", text: `Termine ${chiliHours("de")}.`, call: "Anrufen" },
   },
   en: {
     tagline: "Massage in Hamburg · with Vitalii",
@@ -437,7 +440,7 @@ const COPY: Record<Locale, Copy> = {
     booking: { title: "Book online", subtitle: "On yipi · studio or home visit", bar: "Book a massage" },
     call: { title: "Call", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Get directions", subtitle: "Wexstraße 36 · near Großneumarkt" },
-    sections: { treatments: "Massages & prices", directions: "Finding the studio", more: "Contact & more" },
+    sections: { treatments: "Massages & prices", directions: "Finding the studio" },
     film: {
       alt: "Candles glow in the dark, hands massage an oiled back, rolled towels rest in a wooden rack, and a flame burns in a glass.",
       caption: "Stock footage: candlelight, oil, hands and towels.",
@@ -470,7 +473,7 @@ const COPY: Record<Locale, Copy> = {
       google: { title: "Open in Google Maps", subtitle: "The studio’s listing" },
       apple: { title: "Open in Apple Maps", subtitle: "Directions to the studio" },
     },
-    more: { call: { title: CHILI_PHONE_SHOWN, subtitle: `Call · ${chiliHours("en")}` }, instagram: "Instagram" },
+    contact: { title: "Book with Vitalii", text: `Appointments ${chiliHours("en")}.`, call: "Call" },
   },
   ar: {
     tagline: "مساج في هامبورغ · مع فيتالي",
@@ -488,7 +491,7 @@ const COPY: Record<Locale, Copy> = {
     call: { title: "اتصل", subtitle: rtlLine(ltr(CHILI_PHONE_SHOWN)) },
     // The square's name keeps to "قرب ساحة", so a narrow line never opens with it.
     route: { title: "الاتجاهات", subtitle: rtlLine(`${ltr("Wexstraße 36")} · ${keep("قرب ساحة")}${NB}${ltr("Großneumarkt")}`) },
-    sections: { treatments: "أنواع المساج والأسعار", directions: "الوصول إلى الاستوديو", more: "تواصل والمزيد" },
+    sections: { treatments: "أنواع المساج والأسعار", directions: "الوصول إلى الاستوديو" },
     film: {
       alt: "شموع مضاءة في العتمة، ويدان تدلّكان ظهرًا مدهونًا بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
       caption: "فيديو تعبيري: ضوء الشموع والزيت والأيدي والمناشف.",
@@ -523,7 +526,7 @@ const COPY: Record<Locale, Copy> = {
       apple: { title: "افتح في خرائط Apple", subtitle: "الطريق إلى الاستوديو" },
     },
     // Words, not isolated ranges: an isolated "9–13" reads end first from the right.
-    more: { call: { title: rtlLine(ltr(CHILI_PHONE_SHOWN)), subtitle: `اتصال · ${chiliHours("ar")}` }, instagram: "Instagram" },
+    contact: { title: "احجز موعدك مع فيتالي", text: `المواعيد: ${chiliHours("ar")}.`, call: "اتصل" },
   },
 };
 
@@ -544,9 +547,6 @@ const AVATAR = { src: "sample:pv-chili-avatar", w: 512, h: 512 } as const;
 const FILM = { src: "sample:ex-film-chili", motion: "sample:motion-chili-film", w: 1080, h: 1350 } as const;
 /** The neighbourhood drawn from OpenStreetMap in his studio's colours, dark green and candlelight (src/assets/previews/chili-map.png). */
 const MAP = { src: "sample:pv-chili-map", focal: [0.5, 0.5], w: 1600, h: 900 } as const;
-
-/** A handle as the page shows it: in an Arabic page, isolated and opened right to left. */
-const handle = (locale: Locale, text: string) => (locale === "ar" ? rtlLine(ltr(text)) : text);
 
 function chiliPage(locale: Locale): Page {
   const copy = COPY[locale];
@@ -608,11 +608,23 @@ function chiliPage(locale: Locale): Page {
     { id: "google-maps", type: "link", visible: true, highlight: false, title: copy.directions.google.title, subtitle: copy.directions.google.subtitle, url: MAPS, icon: "map" },
     { id: "apple-maps", type: "link", visible: true, highlight: false, title: copy.directions.apple.title, subtitle: copy.directions.apple.subtitle, url: APPLE_MAPS, icon: "map" },
     { id: "map-credit", type: "text", visible: true, highlight: false, text: copy.directions.credit },
-    // 04 Kontakt & mehr: his number, with his opening hours, then both of his Instagram accounts, each by its handle.
-    { id: "more", type: "header", visible: true, highlight: false, title: copy.sections.more },
-    { id: "call-hours", type: "link", visible: true, highlight: false, title: copy.more.call.title, subtitle: copy.more.call.subtitle, url: CHILI_PHONE, icon: "phone" },
-    { id: "instagram-main", type: "link", visible: true, highlight: false, title: handle(locale, "@chilimassage"), subtitle: copy.more.instagram, url: INSTAGRAM },
-    { id: "instagram-de", type: "link", visible: true, highlight: false, title: handle(locale, "@chilimassage.de"), subtitle: copy.more.instagram, url: INSTAGRAM_DE },
+    // The closing band: his opening hours, the booking once more (its action, the same address as the hero's first
+    // link, so the hero does not offer it twice), then his number and both of his Instagram accounts, each by its
+    // handle (the contact links show where they lead: "instagram.com", the number itself).
+    {
+      id: "contact",
+      type: "contact",
+      visible: true,
+      highlight: false,
+      title: copy.contact.title,
+      text: copy.contact.text,
+      primary: { label: copy.booking.title, url: CHILI_BOOKING_URL, icon: "calendar" },
+      links: [
+        { kind: "phone", label: copy.contact.call, url: CHILI_PHONE },
+        { kind: "link", label: "@chilimassage", url: INSTAGRAM },
+        { kind: "link", label: "@chilimassage.de", url: INSTAGRAM_DE },
+      ],
+    },
   ];
   return {
     profile: {

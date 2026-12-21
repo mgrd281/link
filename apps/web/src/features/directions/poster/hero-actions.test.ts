@@ -156,6 +156,26 @@ describe("a page with a contact block", () => {
   });
 });
 
+describe("a hero that opens with the page's links", () => {
+  const photo = { hero: { src: "sample:mila-avatar", alt: "Ronja Feldkamp", w: 960, h: 1200 } };
+
+  it("does not offer the contact action a second time when an opening link already leads there", () => {
+    const booking: Block = { ...base, highlight: true, id: "booking", type: "link", title: "Termin buchen", url: "mailto:ronja@example.com" };
+    const markup = html("atelier", [booking, link("call"), contact()], "de", photo);
+    expect(markup).toContain("data-hero-links");
+    expect(heroRow(markup)).toBeNull();
+    // The opening link is there once, the closing band and the bar still offer the action.
+    expect(markup.split('href="mailto:ronja@example.com"').length - 1).toBe(3);
+    expect(words(barButton(markup))).toBe("Shooting anfragen");
+  });
+
+  it("offers it under the links when none of them leads there", () => {
+    const markup = html("atelier", [link("booking", true), link("call"), contact()], "de", photo);
+    expect(markup).toContain("data-hero-links");
+    expect(words(heroRow(markup))).toBe("Shooting anfragen");
+  });
+});
+
 describe("a page without a contact block", () => {
   const blocks = [link("tickets", true), link("shop"), link("kontakt")];
 

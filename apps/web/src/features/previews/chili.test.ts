@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { barLink, pageSchema, profileSchema, type Block, type Page } from "@linkyo/blocks";
+import { barLink, blockSchema, pageSchema, profileSchema, type Block, type Page } from "@linkyo/blocks";
 import { creatorTokens } from "@linkyo/tokens";
 import { auditPalette, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
@@ -295,18 +295,26 @@ describe("Chili Massage's preview", () => {
       expect(links.slice(1).every((link) => !link.highlight), locale).toBe(true);
       expect(page.profile.barAction, locale).toBe("booking");
       expect(barLink(page.blocks, page.profile.barAction)?.url, locale).toBe(BOOKING);
-      // No icon row under the actions: his two Instagram accounts stand by their handles in Kontakt & mehr.
+      // No icon row under the actions: his two Instagram accounts stand by their handles in the closing band.
       expect(page.blocks.some((block) => block.type === "socials"), locale).toBe(false);
-      // No contact block: its action would stand in the hero beside the booking a second time.
-      expect(page.blocks.some((block) => block.type === "contact"), locale).toBe(false);
+      // The closing band's action is the same booking, so the hero, which opens with it, does not offer it twice.
+      const contact = page.blocks.at(-1);
+      expect(contact?.type === "contact" && contact.primary.url, locale).toBe(BOOKING);
+      expect(page.blocks.filter((block) => block.type === "contact"), locale).toHaveLength(1);
     }
   });
 
-  it("numbers four sections like Elijah's: prices, about, the way there, contact", () => {
+  it("numbers three sections like Elijah's: prices, about, the way there; then closes with the booking band", () => {
     const titled = (page: Page | undefined) => groupSections(page?.blocks ?? []).flatMap((section) => (section.title === null ? [] : [section.title]));
-    expect(titled(pages.de)).toEqual(["Massagen & Preise", "Über Vitalii", "Anfahrt", "Kontakt & mehr"]);
-    expect(titled(pages.en)).toEqual(["Massages & prices", "About Vitalii", "Finding the studio", "Contact & more"]);
-    expect(titled(pages.ar)).toHaveLength(4);
+    expect(titled(pages.de)).toEqual(["Massagen & Preise", "Über Vitalii", "Anfahrt"]);
+    expect(titled(pages.en)).toEqual(["Massages & prices", "About Vitalii", "Finding the studio"]);
+    expect(titled(pages.ar)).toEqual(["أنواع المساج والأسعار", "عن فيتالي", "الوصول إلى الاستوديو"]);
+    for (const page of Object.values(pages)) {
+      const ids = (page?.blocks ?? []).map((block) => block.id);
+      for (const gone of ["more", "call-hours", "instagram-main", "instagram-de"]) expect(ids, gone).not.toContain(gone);
+      // The band is a section of its own, the page's last.
+      expect(groupSections(page?.blocks ?? []).at(-1)?.items.map((item) => (item.kind === "block" ? item.block.id : item.kind))).toEqual(["contact"]);
+    }
     for (const page of Object.values(pages)) {
       const treatments = page?.blocks.find((block) => block.id === "treatments");
       expect(treatments?.type === "header" && treatments.action?.url).toBe(BOOKING);
@@ -456,6 +464,31 @@ describe("Chili Massage's preview", () => {
     expect(header?.type === "header" && header.action?.label).toBe("اعرض المواعيد المتاحة");
   });
 
+  it("closes with a band that books him: his hours, the booking, then his number and both Instagram accounts", () => {
+    const wanted = {
+      de: { title: "Termin bei Vitalii", text: "Termine Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr.", primary: "Termin online buchen", call: "Anrufen" },
+      en: { title: "Book with Vitalii", text: "Appointments Mon–Sat 9am–1pm and 2–8pm, Sun 9am–7pm.", primary: "Book online", call: "Call" },
+      ar: { title: "احجز موعدك مع فيتالي", text: `المواعيد: ${chiliHours("ar")}.`, primary: "احجز موعدًا عبر الإنترنت", call: "اتصل" },
+    };
+    for (const locale of LOCALES) {
+      const contact = pages[locale]?.blocks.at(-1);
+      if (contact?.type !== "contact") throw new Error(locale);
+      expect(contact.id, locale).toBe("contact");
+      expect(contact.title, locale).toBe(wanted[locale].title);
+      expect(contact.text?.replaceAll("\u00A0", " "), locale).toBe(wanted[locale].text.replaceAll("\u00A0", " "));
+      expect(contact.primary, locale).toEqual({ label: wanted[locale].primary, url: BOOKING, icon: "calendar" });
+      expect(contact.links, locale).toEqual([
+        { kind: "phone", label: wanted[locale].call, url: "tel:+49%20176%2041412161" },
+        { kind: "link", label: "@chilimassage", url: "https://www.instagram.com/chilimassage/" },
+        { kind: "link", label: "@chilimassage.de", url: "https://www.instagram.com/chilimassage.de/" },
+      ]);
+      // No status and no steps: nothing his listings do not say.
+      expect(contact.status, locale).toBeUndefined();
+      expect(contact.steps, locale).toBeUndefined();
+      expect(blockSchema.safeParse(contact).success, locale).toBe(true);
+    }
+  });
+
   it("shows no rating without its number of reviews", () => {
     for (const page of Object.values(pages)) {
       expect(JSON.stringify(page)).not.toMatch(/★|4[.,][79]/);
@@ -522,10 +555,9 @@ describe("Chili Massage's preview", () => {
       if (locale === "ar") expect(rest[0]).toBe("قبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك. أتحدث الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية.");
       // His studies are named as studies, never as a title; the home visits stand in the figures and the prices, not here.
       expect(about.facts?.map((fact) => fact.value), locale).toEqual({ de: ["Physiotherapie in Polen", "Thailand und weitere Länder"], en: ["Physiotherapy in Poland", "Thailand and other countries"], ar: ["العلاج الطبيعي في بولندا", "تايلاند وبلدان أخرى"] }[locale]);
-      // The hours stand once: with his number in Kontakt & mehr, the number itself the row's title.
-      const call = blocks.find((block) => block.id === "call-hours");
-      expect(call?.type === "link" && call.subtitle, locale).toContain(hours[locale]);
-      expect(call?.type === "link" && call.title.replaceAll(/[\u200F\u2066\u2069]/gu, ""), locale).toBe("+49\u00A0176\u00A041412161");
+      // The hours stand once: in the closing band, over the booking.
+      const contact = blocks.find((block) => block.type === "contact");
+      expect(contact?.type === "contact" && contact.text, locale).toContain(hours[locale]);
       expect(JSON.stringify(blocks).split(hours[locale]).length - 1, locale).toBe(1);
     }
   });

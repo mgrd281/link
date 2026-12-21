@@ -113,6 +113,9 @@ test.describe("Chili Massage's prepared page", () => {
       await expect(actions.nth(2)).toHaveAttribute("href", /google\.com\/maps\/dir/u);
       const booking = await actions.first().boundingBox();
       expect(booking && booking.y + booking.height).toBeLessThanOrEqual(844);
+      // The closing band's action is the same booking, so the hero does not repeat it under the links.
+      await expect(page.locator("[data-hero-actions]")).toHaveCount(0);
+      await expect(page.locator('[data-block="contact"] a').first()).toHaveAttribute("href", BOOKING);
 
       // Massagen & Preise opens with the film: its still described, its clip from our own server, never fetched
       // before it plays. It is no link (the booking stands in the hero, the bar and every row), and its button is a
@@ -147,7 +150,7 @@ test.describe("Chili Massage's prepared page", () => {
       await expect(film.locator("img")).toBeVisible();
       await expect(button).toBeVisible();
 
-      // No icon row under the actions: Instagram is linked twice, each account by its handle in Kontakt & mehr.
+      // No icon row under the actions: Instagram is linked twice, each account by its handle in the closing band.
       await expect(page.locator('main a[href^="https://www.instagram.com/"]')).toHaveCount(2);
       // The map's credit stands in words under the map's links, not in the map's own link.
       await expect(page.locator('[data-block="map-credit"]')).toContainText("OpenStreetMap");

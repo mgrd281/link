@@ -440,8 +440,11 @@ export function PosterRenderer({
     </PosterSection>
   );
 
-  // The hero's own props, the same for every treatment.
-  const heroProps = { profile, socials, live, theme, preview, contact, primary, now, ...(verifiedExample ? { verifiedExample } : {}) };
+  // The hero's own props, the same for every treatment. A hero that opens with the page's links does not offer the
+  // contact action as well when one of those links already leads there (a page that opens with its booking shows it
+  // once); the closing band and the compact bar still offer it.
+  const echoed = primary !== null && lifted?.items.some((item) => item.kind === "block" && item.block.type === "link" && item.block.url === primary.url) === true;
+  const heroProps = { profile, socials, live, theme, preview, contact: echoed ? undefined : contact, primary: echoed ? undefined : primary, now, ...(verifiedExample ? { verifiedExample } : {}) };
   const quotes = portfolio.quotes;
   const banner = overlay !== undefined && overlay !== null;
   // The bleed hero comes with Laufbahn's body (its first action needs the page's contents); every other
