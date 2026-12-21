@@ -57,8 +57,9 @@ describe("check-route-budgets: dynamic chunks", () => {
   it("ratchets Home, the heavy dashboard screens and sign-up, and the creator pages' page code", () => {
     expect(Object.keys(FIRST_LOAD_RATCHETS).sort()).toEqual(["/[locale]/app", "/[locale]/app/design", "/[locale]/app/editor", "/[locale]/app/media-kit", "/[locale]/app/settings", "/[locale]/signup"]);
     expect(Object.keys(PAGE_CODE_RATCHETS).sort()).toEqual(["/[locale]/p/[slug]", "/u/[username]"]);
-    // ADR 0110: Home at most 0.6 KB over its 338,308 B before bookings; the creator pages +0 B, under their 35 KB.
-    expect(FIRST_LOAD_RATCHETS["/[locale]/app"]).toBeLessThanOrEqual(338_308 + 600);
+    // ADR 0110: Home at most 0.6 KB over its first load before bookings (338,308 B, and 290 B of Chili Massage's page
+    // work that is not bookings, §24); the creator pages +0 B, under their 35 KB.
+    expect(FIRST_LOAD_RATCHETS["/[locale]/app"]).toBeLessThanOrEqual(338_308 + 290 + 600);
     for (const budget of Object.values(PAGE_CODE_RATCHETS)) expect(budget).toBeLessThan(BUDGETS.creatorPageCode);
   });
 

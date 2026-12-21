@@ -97,12 +97,13 @@ export const BOOKINGS_ROUTES = Object.freeze(["/[locale]/app/bookings", "/[local
 /**
  * First-load ratchets (programme phase G.1): each route's first load (framework and page code, gzip) as measured on
  * 2026-12-19 on the demo build at `db37c9a`, plus 2 %, rounded up to 100 B. Home (`/[locale]/app`) has the allowance of
- * ADR 0110 instead: at most 0.6 KB over its first load before bookings (338,308 B on the demo build at `296bba2`),
- * rounded down to 100 B. Lower a number when a change makes the route lighter; never raise one without an ADR that
- * says why.
+ * ADR 0110 instead: at most 0.6 KB over its first load before bookings (338,308 B on the demo build at `296bba2`, plus
+ * the 290 B Chili Massage's page work added without bookings: its two maps in the sample pictures and the links' list
+ * look in the creator theme, ADR 0110 §24). Lower a number when a change makes the route lighter; never raise one
+ * without an ADR that says why.
  */
 export const FIRST_LOAD_RATCHETS = Object.freeze({
-  "/[locale]/app": 338_900, // 338,308 B + 600 B
+  "/[locale]/app": 339_198, // 338,308 B + 290 B (Chili, not bookings) + 600 B
   "/[locale]/app/editor": 526_200, // 515,862 B
   "/[locale]/app/design": 497_200, // 487,392 B
   "/[locale]/app/settings": 488_700, // 479,039 B

@@ -1532,10 +1532,18 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 | Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked by a ratchet, `PAGE_CODE_RATCHETS` in `scripts/check-route-budgets.mjs` (32,100 B and 33,900 B) |
 | `/b/[key]` and `/[locale]/p/[slug]/termin` page code | ≤ 35 KB (ADR 0008's creator budget); each step's island (the entry and that step's chunk) ≤ 12 KB gzip; no `zod`, no `@linkyo/blocks` root value import, no date library (an import-graph test that follows dynamic `import()`, and the budget script for every chunk after the first load) |
 | `/[locale]/termin` (manage) first load | ≤ the checkout pages' budget; a new entry in `scripts/check-route-budgets.mjs` |
-| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 338,900 B) |
+| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 339,198 B; see the note under this table) |
 | `/app/bookings` first load | ≤ 420 KB gzip, a new entry in `scripts/check-route-budgets.mjs` |
 | Slot API | p95 ≤ 300 ms in fra1 for 7 days |
 | `/termin` LCP | ≤ 1.8 s on Lighthouse mobile; CLS 0 |
+
+Home's baseline moved once without bookings. Chili Massage's page work (merged into the release on 21 December 2026)
+adds 290 B gzip to `/app`'s first load: 198 B for its two maps, whose blurred placeholders sit in the sample pictures
+(`features/previews/preview-media.ts`, which `directions/shared/media.ts` brings into Home), and 95 B for the links'
+list look in the creator theme (`@linkyo/tokens/creator`). Neither is bookings. So the first load before bookings is
+338,598 B, and the ratchet stands at 338,598 B plus the 600 B allowed: 339,198 B, not rounded down. Measured with
+`check-route-budgets.mjs --json`, chunk by chunk, on the release build against the dev build at `90f688b` (338,866 B
+there, 339,156 B with Chili's work; the framework the same to the byte).
 
 ### 25. Tests
 
