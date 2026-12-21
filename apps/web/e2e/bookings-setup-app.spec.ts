@@ -1,5 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
@@ -8,6 +7,7 @@ import { chiliDe } from "../src/features/previews/chili";
 import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
 import { visibleButton } from "./bookings-dashboard";
+import { BOOKINGS_ON, chip, escape, expectAccessible, finishButton, kindNameLook, legal, next, setupSheet, setupStep, TAP_BUDGET, Taps, type Kind } from "./bookings-setup";
 import { realEnabled } from "./real";
 
 /**
@@ -23,43 +23,12 @@ import { realEnabled } from "./real";
 
 test.skip(realEnabled, "Demo accounts: the real build signs up through Supabase (e2e/bookings-setup-real-app.spec.ts).");
 
-const BOOKINGS_ON = "Needs a build and a run with NEXT_PUBLIC_BOOKINGS=1.";
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const DEMO_KEY = "linkyo.demo.v1";
-/** ADR 0110 §14 (DG7): every scripted set-up at most this many taps. */
-const TAP_BUDGET = 15;
 
 test.use({ locale: "de-DE", timezoneId: "Europe/Berlin" });
 
-type Messages = typeof de;
-type Kind = keyof Messages["app"]["welcome"]["kinds"];
-
 let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** Counts taps (never text entry) on the way through. */
-class Taps {
-  count = 0;
-  async tap(target: Locator): Promise<void> {
-    await target.click();
-    this.count += 1;
-  }
-  async check(target: Locator): Promise<void> {
-    await target.check({ force: true });
-    this.count += 1;
-  }
-}
-
-async function expectAccessible(page: Page): Promise<void> {
-  // Every time-based animation done (a loop, such as a spinner, never finishes; a scroll-driven one runs while the page
-  // is there: the preview's poster hero).
-  await expect
-    .poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity).length))
-    .toBe(0);
-  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
-}
 
 /** A demo sign-up that ends on the welcome flow's first step. */
 async function signUp(page: Page, locale: "de" | "ar" = "de"): Promise<string> {
@@ -74,20 +43,6 @@ async function signUp(page: Page, locale: "de" | "ar" = "de"): Promise<string> {
   return name;
 }
 
-const continueButton = (page: Page) => page.locator("footer").getByRole("button", { name: de.app.welcome.continue, exact: true });
-const finishButton = (page: Page) => page.locator("footer").getByRole("button", { name: de.app.welcome.finish, exact: true });
-
-/** Kind, name and look (not counted: before the booking answer), on to the step with the kind's questions. */
-async function kindNameLook(page: Page, kind: Kind, name: string): Promise<void> {
-  await page.getByRole("radio", { name: new RegExp(`^${escape(de.app.welcome.kinds[kind].label)}`) }).check({ force: true });
-  await continueButton(page).click();
-  await page.getByLabel(de.app.welcome.kinds[kind].name, { exact: true }).fill(name);
-  await continueButton(page).click();
-  await expect(page.locator("#welcome-step")).toHaveText(de.app.welcome.steps.look.title);
-  await continueButton(page).click();
-  await expect(page.locator("#welcome-step")).toHaveText(de.app.welcome.steps.links.title);
-}
-
 /** Writes into the signed-in demo account's site (its page, legal notice or kind), then reloads. */
 async function patchSite(page: Page, patch: Record<string, unknown>): Promise<void> {
   await page.evaluate(
@@ -100,19 +55,6 @@ async function patchSite(page: Page, patch: Record<string, unknown>): Promise<vo
     [DEMO_KEY, patch] as const,
   );
   await page.reload();
-}
-
-const setupSheet = (page: Page) => page.getByRole("dialog", { name: de.app.bookings.setup.title });
-const setupStep = (page: Page, step: string) => page.locator(`[data-booking-setup="${step}"]`);
-const next = (page: Page) => visibleButton(setupSheet(page), de.app.bookings.setup.next);
-const chip = (page: Page, label: string) => setupSheet(page).getByRole("button", { name: label, exact: true });
-
-/** The legal step: what is still missing typed in, the AVV accepted, the health question answered. */
-async function legal(page: Page, taps: Taps, { address, health = "no" }: { address?: string; health?: "no" | "yes" }): Promise<void> {
-  await expect(setupStep(page, "legal")).toBeVisible();
-  if (address !== undefined) await setupSheet(page).getByLabel(de.app.settings.legalAddress).fill(address);
-  await taps.tap(setupSheet(page).getByRole("button", { name: de.app.bookings.options.dpa.accept }));
-  await taps.tap(setupSheet(page).getByRole("radio", { name: health === "no" ? de.app.bookings.options.health.no : de.app.bookings.options.health.yes }));
 }
 
 /** "Meine Seite": the page as visitors see it, with the booking block drawn in (ADR 0110 §7). */
