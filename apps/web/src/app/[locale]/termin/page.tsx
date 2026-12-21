@@ -1,4 +1,5 @@
-import { Logo } from "@linkyo/ui";
+import { Icon, Logo } from "@linkyo/ui";
+import { CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, CircleCheck, Info, Mail, Phone, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -10,6 +11,7 @@ import { bookingRoutesOn } from "@/features/bookings/server/guard";
 import type { FlowLang } from "@/features/bookings/visitor/flow";
 import { Link } from "@/i18n/navigation";
 import { NOINDEX } from "@/lib/seo";
+import type { ManageGlyphs } from "@/features/bookings/manage/view";
 
 // Per request: the flag decides, and nothing here may be cached (the POST's answer holds the visitor's booking).
 export const dynamic = "force-dynamic";
@@ -26,6 +28,23 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 /** Hides the code form before the first paint while the fragment's token is on its way (the island removes it). */
 const HASH_SCRIPT = `if(location.hash.length>1){var m=document.getElementById("manage");if(m)m.setAttribute("data-hash","")}`;
+
+/**
+ * The screens' glyphs, drawn here by the kit's `Icon` (its sizes, strokes and mirroring in Arabic), so the island
+ * carries neither the kit nor the tokens (view.tsx). The banners' glyphs are the kit Banner's own.
+ */
+const GLYPHS: ManageGlyphs = {
+  calendar: <Icon icon={CalendarDays} size="sm" />,
+  ics: <Icon icon={CalendarPlus} size="sm" />,
+  mail: <Icon icon={Mail} size="sm" />,
+  phone: <Icon icon={Phone} size="sm" />,
+  previous: <Icon icon={ChevronLeft} size="sm" />,
+  next: <Icon icon={ChevronRight} size="sm" />,
+  check: <Icon icon={Check} size="sm" strong className="hidden shrink-0 group-has-checked/slot:block" />,
+  info: <Icon icon={Info} size="sm" className="mt-0.5 shrink-0 text-fg" />,
+  warning: <Icon icon={TriangleAlert} size="sm" className="mt-0.5 shrink-0 text-warning-strong" />,
+  success: <Icon icon={CircleCheck} size="sm" className="mt-0.5 shrink-0 text-success-strong" />,
+};
 
 /**
  * `/<locale>/termin#<token>`: the visitor's own booking (ADR 0110 §9, plan B4 item 2). A product page in the
@@ -90,7 +109,7 @@ export default async function ManagePage({ params }: { params: Promise<{ locale:
         </div>
       </header>
       <main id="main" className="mx-auto grid w-full max-w-prose grid-cols-1 bg-canvas px-5 pt-8 pb-16 text-fg md:pt-12">
-        <ManageIsland action={manageAction.bind(null, lang)} initial={await codeScreen(lang)} loading={t("loading")} />
+        <ManageIsland action={manageAction.bind(null, lang)} initial={await codeScreen(lang)} loading={t("loading")} glyphs={GLYPHS} />
         <script dangerouslySetInnerHTML={{ __html: HASH_SCRIPT }} />
       </main>
     </>
