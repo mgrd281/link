@@ -7,19 +7,27 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * decides on a Linkyo page. The founder asked for it on 18 Dec 2026 with his two Instagram accounts (@chilimassage,
  * @chilimassage.de), his booking profile on yipi and his Google Maps listing.
  *
- * Every fact comes from his own public listings, read on 18 Dec 2026, and the map's from OpenStreetMap:
+ * Every fact comes from his own public listings, read on 18 Dec 2026, his booking profile read again on the build
+ * day, 21 Dec 2026 (one request; hours and prices as below), and the map's from OpenStreetMap:
  * - yipi.life/p/vitaliiquandt (his booking profile, company "Chili Massage"): the ten treatments with their studio
- *   and home-visit prices in EUR, which are offered at home (home visits up to 20 km), the opening hours (Monday to
- *   Saturday 9:00–13:00 and 14:00–20:00, Sunday closed), the studio's address, his motto and his own words about his
- *   training (physiotherapy studied in Poland, a massage course in Thailand and short courses elsewhere), his six
- *   languages. A length is given only where his listing names one in the treatment's name: Hot Stone and both
- *   lymphatic massages name none, and their booking slot also holds the time between appointments, so they show
- *   their price alone.
+ *   and home-visit prices in EUR (`CHILI_OFFER`; the 90-minute classic massage at home is €119), which are offered at
+ *   home (home visits up to 20 km, `CHILI_VISIT_KM`), the opening hours (`CHILI_HOURS`, read on the build day: Monday
+ *   to Saturday 9:00–13:00 and 14:00–20:00, Sunday 9:00–19:00; on 18 Dec Sunday was closed, re-check at the
+ *   handover), the studio's address, his motto and his own words about his training (physiotherapy studied in Poland,
+ *   a massage course in Thailand and short courses elsewhere), his six languages. A length is given only where his
+ *   listing names one in the treatment's name: Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic
+ *   drainage name none, and their booking slot also holds the time between appointments, so they show their price
+ *   alone. The 90-minute line is his entry "90 min Limpodrenage" (gentle, light pressure); his note stands on the
+ *   Brazilian entry and is extended to both lymphatic massages here. The page's words and the booking preview read
+ *   hours and prices from the same exports, so the two can never disagree.
  * - Google Maps (maps.app.goo.gl/C9MPUHa6MuaKneYc9): "chilimassage", Masseur, Wexstraße 36, 20355 Hamburg, the phone
- *   number +49 176 41412161 and his Instagram as the listing's website. Its rating (4.9) is not shown: without
- *   signing in Google names neither the number of reviews nor their period, and an average without them leaves out
- *   what a reader needs (§ 5a UWG). His rating on yipi (4.7 of 5 from 15 reviews) stays there too.
+ *   number +49 176 41412161 and his Instagram as the listing's website.
  * - Instagram: the two handles only. Instagram shows neither profile without signing in, so no follower counts.
+ * - Ratings, not shown: yipi 4.8 shown, average 4.75 from 16 reviews, read 21 Dec 2026 (4.7 from 15 on 18 Dec);
+ *   Google 4.9, count not re-checked (without signing in Google names neither the number of reviews nor their
+ *   period). Three reasons keep them off the page: neither names its period; neither platform says whether the
+ *   reviewers used the service (§ 5b(3) UWG), so the page could not say it either; and the figure changes week by
+ *   week, so a number on the page would soon be wrong (§ 5a UWG).
  *
  * - OpenStreetMap (© OpenStreetMap contributors, ODbL), read on 19 Dec 2026, for the map and the way there: the
  *   streets and buildings around Wexstraße 36; the walk to the S-Bahn station Stadthausbrücke's entrance on
@@ -39,7 +47,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   and the note. On a computer the section runs across the canvas under its title (the booking at the end of the
  *   title's row, as on Elijah's Shop): the film and its line in the first five columns, the prices and the note beside
  *   them in the other seven (the poster renderer's `deskRuns`).
- * - 02 Über Vitalii: his motto, then how a massage begins and his six languages, in his words; beside them three
+ * - 02 Über Vitalii: his motto, then how a massage begins and his six languages, after his listing's words, for him
+ *   to approve; beside them three
  *   facts (his studies, his massage courses, home visits). The opening hours stand once, with his number in Kontakt &
  *   mehr.
  * - 03 Anfahrt: the map, his Google Maps listing, the way in Apple Maps, the map's credit.
@@ -90,6 +99,16 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * same name elsewhere in Germany. The price note says the prices are final; whether they include VAT (or none is
  * charged under § 19 UStG) is his to say at the handover. Not listed anywhere, not indexed, removed on request.
  *
+ * Questions for the handover (his answers decide; until then the page says nothing about them):
+ * 1. Hours: are Sunday's 9:00–19:00 (yipi on 21 Dec) his standing hours? On 18 Dec Sunday was closed.
+ * 2. Prices: do they include VAT, or is none charged (§ 19 UStG)? Which payment methods, which cancellation terms,
+ *    and does he sell gift vouchers?
+ * 3. Words: does he approve About and the price lines, written after his listing's words, and his wellness note
+ *    extended from the Brazilian entry to both lymphatic massages?
+ * 4. Name: which surname, if any (yipi says Perfiliev, its address quandt), or his first name alone?
+ * 5. Photos: may the four photos with his client and the certificate photo be shown (her consent and theirs,
+ *    KUG § 22)? Until then only his portrait is.
+ *
  * Isolates (U+2066 … U+2069) keep a price, an address or a number left to right inside Arabic text; a line that
  * opens with one starts with U+200F, because `dir="auto"` takes the first strong letter even inside an isolate.
  * U+00A0 keeps a number with its unit, a home-visit price in one piece, and a dash with the word before it, so no
@@ -125,8 +144,8 @@ export const CHILI_THEME: CreatorThemeConfig = {
 
 type Locale = "de" | "en" | "ar";
 
-/** His booking profile: every treatment is booked there (studio or home visit, free times shown). */
-const BOOKING = "https://yipi.life/p/vitaliiquandt";
+/** His booking profile on yipi: every treatment is booked there (studio or home visit, free times shown). */
+export const CHILI_BOOKING_URL = "https://yipi.life/p/vitaliiquandt";
 /** His Google Maps listing, as the founder sent it (without the share parameter): "In Google Maps öffnen" opens it. */
 const MAPS = "https://maps.app.goo.gl/C9MPUHa6MuaKneYc9";
 /** Google Maps with the way to the studio already asked for (Maps URLs, `api=1`): "Route planen" and the map open it. */
@@ -134,10 +153,55 @@ const DIRECTIONS = "https://www.google.com/maps/dir/?api=1&destination=Wexstra%C
 /** The same way in Apple Maps, for iPhones. */
 const APPLE_MAPS = "https://maps.apple.com/?daddr=Wexstra%C3%9Fe%2036%2C%2020355%20Hamburg";
 /** His number as his Google listing gives it; the link dials it, the words show it in its groups. */
-const PHONE = "tel:+49%20176%2041412161";
-const PHONE_SHOWN = "+49\u00A0176\u00A041412161";
+export const CHILI_PHONE = "tel:+49%20176%2041412161";
+export const CHILI_PHONE_SHOWN = "+49\u00A0176\u00A041412161";
 const INSTAGRAM = "https://www.instagram.com/chilimassage/";
 const INSTAGRAM_DE = "https://www.instagram.com/chilimassage.de/";
+
+/** An ISO weekday: 1 Monday … 7 Sunday. */
+export type ChiliWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** His bookable hours on each weekday: intervals [start, end] in minutes after midnight, none on a day he is closed. */
+export type ChiliHours = Readonly<Record<ChiliWeekday, readonly (readonly [start: number, end: number])[]>>;
+/**
+ * His hours as yipi lists them (`availabilityDefaults`, read 21 Dec 2026): Monday to Saturday 9:00–13:00 and
+ * 14:00–20:00, Sunday 9:00–19:00 (on 18 Dec Sunday was closed: re-check at the handover). The page's words and the
+ * booking preview read them from here, so the two never disagree.
+ */
+export const CHILI_HOURS: ChiliHours = {
+  1: [[540, 780], [840, 1200]],
+  2: [[540, 780], [840, 1200]],
+  3: [[540, 780], [840, 1200]],
+  4: [[540, 780], [840, 1200]],
+  5: [[540, 780], [840, 1200]],
+  6: [[540, 780], [840, 1200]],
+  7: [[540, 1140]],
+};
+/** How far he travels for a home visit (yipi `maxTravelDistanceKm`). */
+export const CHILI_VISIT_KM = 20;
+
+/** Where a treatment is given: in his studio, or at the client's home. */
+export type ChiliPlace = "studio" | "visit";
+export type ChiliTreatmentId = "classic" | "back" | "hot-stone" | "lomi-lomi" | "brazilian-lymph" | "lymph";
+/** What his listing offers of a treatment, in EUR. */
+export interface ChiliOffer {
+  /** [minutes, where, euros] for each length his listing names in the treatment's name. */
+  stated: readonly (readonly [minutes: number, place: ChiliPlace, euros: number])[];
+  /** Prices whose length his listing does not name (their booking slot also holds the time between appointments). */
+  unstated?: Readonly<Partial<Record<ChiliPlace, number>>>;
+}
+/**
+ * His six treatments' prices as yipi lists them (`providedServices`, read 21 Dec 2026). The lymph line's 90 minutes
+ * are his entry "90 min Limpodrenage"; the back massage's 60 minutes his entry named as a copy of the 30-minute one.
+ * The price rows read them from here, and so does the booking preview.
+ */
+export const CHILI_OFFER: Readonly<Record<ChiliTreatmentId, ChiliOffer>> = {
+  classic: { stated: [[60, "studio", 69], [90, "studio", 89], [60, "visit", 99], [90, "visit", 119]] },
+  back: { stated: [[30, "studio", 39], [60, "studio", 69], [30, "visit", 99], [60, "visit", 99]] },
+  "hot-stone": { stated: [], unstated: { studio: 99 } },
+  "lomi-lomi": { stated: [[60, "studio", 79], [90, "studio", 109]] },
+  "brazilian-lymph": { stated: [], unstated: { studio: 99, visit: 120 } },
+  lymph: { stated: [[90, "studio", 109]], unstated: { studio: 99 } },
+};
 
 /** Left-to-right isolate, for a Latin run (a price, an address) inside Arabic text. */
 const ltr = (text: string) => `\u2066${text}\u2069`;
@@ -149,9 +213,123 @@ const keep = (text: string) => text.replaceAll(" ", NB);
 /** A hyphen a line may not break after (U+2060 word joiner): Inter has no glyph for the non-breaking hyphen U+2011. */
 const NBH = "-\u2060";
 
+/** Every price of his offer, where it is given: the lowest is the figure under the actions ("ab 39 €"). */
+const prices = (place?: ChiliPlace) =>
+  Object.values(CHILI_OFFER).flatMap((offer) => [
+    ...offer.stated.filter(([, where]) => place === undefined || where === place).map(([, , euros]) => euros),
+    ...Object.entries(offer.unstated ?? {}).flatMap(([where, euros]) => (place === undefined || where === place ? [euros] : [])),
+  ]);
+const FROM = Math.min(...prices());
+const VISIT_FROM = Math.min(...prices("visit"));
+
+/** The weekdays' short names, Monday first. */
+const DAYS: Record<Locale, readonly string[]> = {
+  de: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  ar: ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"],
+};
+const pad = (minutes: number) => String(minutes).padStart(2, "0");
+/** A time on the 24-hour clock without needless minutes: 9, 13, 9:30. */
+const clock = (minutes: number) => (minutes % 60 === 0 ? String(minutes / 60) : `${String(Math.floor(minutes / 60))}:${pad(minutes % 60)}`);
+/** A time on the 12-hour clock, and its half of the day: [9, "am"], [1, "pm"], [9:30, "am"]. */
+const twelve = (minutes: number): [string, "am" | "pm"] => {
+  const hour = Math.floor(minutes / 60) % 24;
+  const shown = String(hour % 12 || 12);
+  return [minutes % 60 === 0 ? shown : `${shown}:${pad(minutes % 60)}`, hour < 12 ? "am" : "pm"];
+};
+
+/**
+ * His opening hours in words, from `hours` (default CHILI_HOURS): consecutive days with the same hours as one range,
+ * closed days left out. German "Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr", English "Mon–Sat 9am–1pm and 2–8pm, Sun
+ * 9am–7pm", Arabic in words, each range kept on one line (an isolated "9–13" would read end first from the right).
+ */
+export function chiliHours(locale: Locale, hours: ChiliHours = CHILI_HOURS): string {
+  const groups: { from: number; to: number; intervals: ChiliHours[ChiliWeekday] }[] = [];
+  for (const day of [1, 2, 3, 4, 5, 6, 7] as const) {
+    const intervals = hours[day];
+    const last = groups.at(-1);
+    if (intervals.length === 0) continue;
+    if (last?.to === day - 1 && JSON.stringify(last.intervals) === JSON.stringify(intervals)) last.to = day;
+    else groups.push({ from: day, to: day, intervals });
+  }
+  const days = (from: number, to: number) => {
+    const names = DAYS[locale];
+    return from === to ? (names[from - 1] ?? "") : `${names[from - 1] ?? ""}–${names[to - 1] ?? ""}`;
+  };
+  return groups
+    .map(({ from, to, intervals }, index) => {
+      if (locale === "de") return `${days(from, to)} ${intervals.map(([start, end]) => `${clock(start)}–${clock(end)}`).join(" und ")} Uhr`;
+      if (locale === "en") {
+        const ranges = intervals.map(([start, end]) => {
+          const [a, half] = twelve(start);
+          const [b, close] = twelve(end);
+          return half === close ? `${a}–${b}${close}` : `${a}${half}–${b}${close}`;
+        });
+        return `${days(from, to)} ${ranges.join(" and ")}`;
+      }
+      const ranges = intervals.map(([start, end], at) => keep(`${at === 0 ? "" : "و"}من ${clock(start)} إلى ${clock(end)}`));
+      return `${index === 0 ? "" : "و"}${days(from, to)} ${ranges.join(" ")}`;
+    })
+    .join(locale === "ar" ? "، " : ", ");
+}
+
+/** How a treatment's lengths and prices are written in each language (the price rows' lines). */
+const MENU: Record<Locale, { minutes: (n: number) => string; euros: (n: number) => string; visit: (price: string, start: boolean) => string; studioOnly: (start: boolean) => string; line: (text: string) => string }> = {
+  de: {
+    minutes: (n) => `${String(n)}${NB}Min.`,
+    euros: (n) => `${String(n)}${NB}€`,
+    visit: (price) => `Hausbesuch${NB}${price}`,
+    studioOnly: (start) => keep(start ? "Nur im Studio" : "nur im Studio"),
+    line: (text) => text,
+  },
+  en: {
+    minutes: (n) => `${String(n)}${NB}min`,
+    euros: (n) => `€${String(n)}`,
+    visit: (price, start) => `${start ? "Home" : "home"}${NB}visit${NB}${price}`,
+    studioOnly: (start) => keep(start ? "Studio only" : "studio only"),
+    line: (text) => text,
+  },
+  ar: {
+    minutes: (n) => `${String(n)}${NB}دقيقة`,
+    euros: (n) => ltr(`${String(n)}${NB}€`),
+    visit: (price) => `${keep("زيارة منزلية")}${NB}${price}`,
+    studioOnly: () => keep("في الاستوديو فقط"),
+    // A line that opens with an isolated price starts right to left (`dir="auto"` reads the isolate's letters).
+    line: (text) => (text.startsWith("\u2066") ? rtlLine(text) : text),
+  },
+};
+
+/**
+ * A treatment's lines as the price list shows them, from CHILI_OFFER: a price without a length first, then one line
+ * per length his listing names (the studio's price, and the home visit's beside it), then a home visit without a
+ * length. A treatment he gives only in his studio says so: on its one price line, else beside its descriptor, else on
+ * a line of its own. `descriptor` ("Mit warmen Basaltsteinen") opens the lines.
+ */
+function menu(locale: Locale, id: ChiliTreatmentId, descriptor?: string): string {
+  const words = MENU[locale];
+  const offer = CHILI_OFFER[id];
+  const price = (minutes: number, place: ChiliPlace) => offer.stated.find(([length, where]) => length === minutes && where === place)?.[2];
+  const lines: string[] = [];
+  if (offer.unstated?.studio !== undefined) lines.push(words.euros(offer.unstated.studio));
+  for (const minutes of [...new Set(offer.stated.map(([length]) => length))].sort((a, b) => a - b)) {
+    const studio = price(minutes, "studio");
+    const visit = price(minutes, "visit");
+    lines.push([words.minutes(minutes), ...(studio === undefined ? [] : [words.euros(studio)]), ...(visit === undefined ? [] : [words.visit(words.euros(visit), false)])].join(" · "));
+  }
+  if (offer.unstated?.visit !== undefined) lines.push(words.visit(words.euros(offer.unstated.visit), true));
+  const head = descriptor === undefined ? [] : [descriptor];
+  const visits = offer.stated.some(([, place]) => place === "visit") || offer.unstated?.visit !== undefined;
+  if (!visits) {
+    if (lines.length === 1) lines[0] = `${lines[0] ?? ""} · ${words.studioOnly(false)}`;
+    else if (descriptor !== undefined) head[0] = `${descriptor} · ${words.studioOnly(false)}`;
+    else lines.push(words.studioOnly(true));
+  }
+  return [...head, ...lines].map(words.line).join("\n");
+}
+
 /** A treatment as his booking profile lists it: what it is called, and its lengths and prices. */
 interface Treatment {
-  id: string;
+  id: ChiliTreatmentId;
   title: string;
   subtitle: string;
 }
@@ -201,14 +379,14 @@ const COPY: Record<Locale, Copy> = {
     bio: "Mit dem Druck, der zu Ihnen passt – im Studio oder bei Ihnen zu Hause.",
     location: "Hamburg-Neustadt",
     stats: [
-      [`ab 39${NB}€`, "pro Massage"],
-      [`bis 20${NB}km`, "Hausbesuche"],
+      [`ab ${String(FROM)}${NB}€`, "pro Massage"],
+      [`bis ${String(CHILI_VISIT_KM)}${NB}km`, "Hausbesuche"],
       ["6", "Sprachen"],
     ],
     portraitAlt: "Vitalii im schwarzen T-Shirt, mit verschränkten Armen, lächelnd",
     avatarAlt: "Vitalii, Chili Massage",
     booking: { title: "Termin online buchen", subtitle: "Studio oder Hausbesuch", bar: "Termin buchen" },
-    call: { title: "Anrufen", subtitle: PHONE_SHOWN },
+    call: { title: "Anrufen", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Route planen", subtitle: `Wexstraße 36 · nahe Großneumarkt` },
     sections: { treatments: "Massagen & Preise", directions: "Anfahrt", more: "Kontakt & mehr" },
     film: {
@@ -218,23 +396,23 @@ const COPY: Record<Locale, Copy> = {
     treatments: {
       action: "Freie Termine ansehen",
       items: [
-        { id: "classic", title: "Klassische Ganzkörpermassage", subtitle: `60${NB}Min. 69${NB}€ · 90${NB}Min. 89${NB}€ · ${keep("Hausbesuch ab 99 €")}` },
-        { id: "back", title: "Rücken, Nacken & Schultern", subtitle: `30${NB}Min. 39${NB}€ · 60${NB}Min. 69${NB}€ · ${keep("Hausbesuch 99 €")}` },
-        { id: "hot-stone", title: "Hot-Stone-Massage", subtitle: `99${NB}€ · ${keep("nur im Studio")}` },
-        { id: "lomi-lomi", title: "Lomi-Lomi-Massage", subtitle: `60${NB}Min. 79${NB}€ · 90${NB}Min. 109${NB}€ · ${keep("nur im Studio")}` },
-        { id: "brazilian-lymph", title: `Brasilianische Lymphmassage${NB}– Wellness`, subtitle: `99${NB}€ · ${keep("Hausbesuch 120 €")}` },
-        { id: "lymph", title: `Lymphdrainage-Massage${NB}– Wellness`, subtitle: `99${NB}€ · 90${NB}Min. 109${NB}€ · ${keep("nur im Studio")}` },
+        { id: "classic", title: "Klassische Ganzkörpermassage", subtitle: menu("de", "classic") },
+        { id: "back", title: "Rücken, Nacken & Schultern", subtitle: menu("de", "back") },
+        { id: "hot-stone", title: "Hot-Stone-Massage", subtitle: menu("de", "hot-stone", "Mit warmen Basaltsteinen") },
+        { id: "lomi-lomi", title: "Lomi-Lomi-Massage", subtitle: menu("de", "lomi-lomi", "Hawaiianisch") },
+        { id: "brazilian-lymph", title: `Brasilianische Lymphmassage${NB}– Wellness`, subtitle: menu("de", "brazilian-lymph") },
+        { id: "lymph", title: `Lymphdrainage-Massage${NB}– Wellness`, subtitle: menu("de", "lymph") },
       ],
       note: "Beide Lymphmassagen sind reine Wellnessbehandlungen und ersetzen keine medizinische Lymphdrainage oder ärztliche Behandlung. Alle Preise sind Endpreise.",
     },
     about: {
       title: "Über Vitalii",
       text: "„Den Menschen zu dienen ist die höchste Belohnung.“\nVor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab. Ich spreche Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch.",
-      // A fact's value holds at most 40 letters (packages/blocks): the six languages stand in his words above.
+      // A fact's value holds at most 40 letters (packages/blocks): the six languages stand in the words above.
       facts: [
         ["Studium", "Physiotherapie in Polen"],
         ["Massagekurse", "Thailand und weitere Länder"],
-        ["Hausbesuche", `Bis 20${NB}km, ab 99${NB}€`],
+        ["Hausbesuche", `Bis ${String(CHILI_VISIT_KM)}${NB}km, ab ${String(VISIT_FROM)}${NB}€`],
       ],
     },
     directions: {
@@ -247,22 +425,22 @@ const COPY: Record<Locale, Copy> = {
       apple: { title: "In Apple Karten öffnen", subtitle: "Route zum Studio" },
     },
     // His number as the row's title, like the handles under it: on a computer, where nobody taps to call, it can be read.
-    more: { call: { title: PHONE_SHOWN, subtitle: "Anrufen · Mo–Sa 9–13 und 14–20 Uhr" }, instagram: "Instagram" },
+    more: { call: { title: CHILI_PHONE_SHOWN, subtitle: `Anrufen · ${chiliHours("de")}` }, instagram: "Instagram" },
   },
   en: {
     tagline: "Massage in Hamburg · with Vitalii",
     bio: "With the pressure that suits you – in the studio or at your home.",
     location: "Hamburg-Neustadt, Germany",
     stats: [
-      ["from €39", "per massage"],
+      [`from €${String(FROM)}`, "per massage"],
       // "up to 20 km" would run into "from €39" on a phone: the radius says it in fewer letters.
-      [`20${NB}km`, "home-visit radius"],
+      [`${String(CHILI_VISIT_KM)}${NB}km`, "home-visit radius"],
       ["6", "languages"],
     ],
     portraitAlt: "Vitalii in a black T-shirt, arms crossed, smiling",
     avatarAlt: "Vitalii, Chili Massage",
     booking: { title: "Book online", subtitle: "Studio or home visit", bar: "Book" },
-    call: { title: "Call", subtitle: PHONE_SHOWN },
+    call: { title: "Call", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Get directions", subtitle: "Wexstraße 36 · near Großneumarkt" },
     sections: { treatments: "Massages & prices", directions: "Finding the studio", more: "Contact & more" },
     film: {
@@ -272,12 +450,12 @@ const COPY: Record<Locale, Copy> = {
     treatments: {
       action: "See available times",
       items: [
-        { id: "classic", title: "Classic full-body massage", subtitle: `60${NB}min €69 · 90${NB}min €89 · ${keep("home visit from €99")}` },
-        { id: "back", title: "Back, neck & shoulders", subtitle: `30${NB}min €39 · 60${NB}min €69 · ${keep("home visit €99")}` },
-        { id: "hot-stone", title: "Hot stone massage", subtitle: `€99 · ${keep("studio only")}` },
-        { id: "lomi-lomi", title: "Lomi Lomi massage", subtitle: `60${NB}min €79 · 90${NB}min €109 · ${keep("studio only")}` },
-        { id: "brazilian-lymph", title: `Brazilian lymphatic massage${NB}– wellness`, subtitle: `€99 · ${keep("home visit €120")}` },
-        { id: "lymph", title: `Lymphatic drainage massage${NB}– wellness`, subtitle: `€99 · 90${NB}min €109 · ${keep("studio only")}` },
+        { id: "classic", title: "Classic full-body massage", subtitle: menu("en", "classic") },
+        { id: "back", title: "Back, neck & shoulders", subtitle: menu("en", "back") },
+        { id: "hot-stone", title: "Hot stone massage", subtitle: menu("en", "hot-stone", "With warm basalt stones") },
+        { id: "lomi-lomi", title: "Lomi Lomi massage", subtitle: menu("en", "lomi-lomi", "Hawaiian") },
+        { id: "brazilian-lymph", title: `Brazilian lymphatic massage${NB}– wellness`, subtitle: menu("en", "brazilian-lymph") },
+        { id: "lymph", title: `Lymphatic drainage massage${NB}– wellness`, subtitle: menu("en", "lymph") },
       ],
       note: "Both lymphatic massages are wellness treatments only and do not replace medical lymphatic drainage or medical treatment. All prices are final.",
     },
@@ -287,7 +465,7 @@ const COPY: Record<Locale, Copy> = {
       facts: [
         ["Education", "Physiotherapy in Poland"],
         ["Massage courses", "Thailand and other countries"],
-        ["Home visits", `Within 20${NB}km, from €99`],
+        ["Home visits", `Within ${String(CHILI_VISIT_KM)}${NB}km, from €${String(VISIT_FROM)}`],
       ],
     },
     directions: {
@@ -298,7 +476,7 @@ const COPY: Record<Locale, Copy> = {
       google: { title: "Open in Google Maps", subtitle: "The studio’s listing" },
       apple: { title: "Open in Apple Maps", subtitle: "Directions to the studio" },
     },
-    more: { call: { title: PHONE_SHOWN, subtitle: "Call · Mon–Sat 9am–1pm and 2–8pm" }, instagram: "Instagram" },
+    more: { call: { title: CHILI_PHONE_SHOWN, subtitle: `Call · ${chiliHours("en")}` }, instagram: "Instagram" },
   },
   ar: {
     tagline: "مساج في هامبورغ · مع فيتالي",
@@ -306,14 +484,14 @@ const COPY: Record<Locale, Copy> = {
     location: "هامبورغ-نويشتات، ألمانيا",
     // Words for the units ("يورو", "كم"), so each figure splits into qualifier, number and unit like the German ones.
     stats: [
-      [`من 39${NB}يورو`, "للجلسة"],
-      [`حتى 20${NB}كم`, "زيارات منزلية"],
+      [`من ${String(FROM)}${NB}يورو`, "للجلسة"],
+      [`حتى ${String(CHILI_VISIT_KM)}${NB}كم`, "زيارات منزلية"],
       ["6", "لغات"],
     ],
     portraitAlt: "فيتالي بقميص أسود، عاقدًا ذراعيه ومبتسمًا",
     avatarAlt: `فيتالي، ${ltr("Chili Massage")}`,
     booking: { title: "احجز موعدًا عبر الإنترنت", subtitle: "في الاستوديو أو في منزلك", bar: "احجز موعدًا" },
-    call: { title: "اتصال", subtitle: rtlLine(ltr(PHONE_SHOWN)) },
+    call: { title: "اتصال", subtitle: rtlLine(ltr(CHILI_PHONE_SHOWN)) },
     route: { title: "الاتجاهات", subtitle: rtlLine(`${ltr("Wexstraße 36")} · قرب ساحة ${ltr("Großneumarkt")}`) },
     sections: { treatments: "أنواع المساج والأسعار", directions: "الوصول إلى الاستوديو", more: "تواصل والمزيد" },
     film: {
@@ -323,12 +501,12 @@ const COPY: Record<Locale, Copy> = {
     treatments: {
       action: "عرض المواعيد المتاحة",
       items: [
-        { id: "classic", title: "مساج كلاسيكي للجسم كله", subtitle: `60${NB}دقيقة ${ltr(`69${NB}€`)} · 90${NB}دقيقة ${ltr(`89${NB}€`)} · ${keep("زيارة منزلية من")}${NB}${ltr(`99${NB}€`)}` },
-        { id: "back", title: "الظهر والرقبة والكتفان", subtitle: `30${NB}دقيقة ${ltr(`39${NB}€`)} · 60${NB}دقيقة ${ltr(`69${NB}€`)} · ${keep("زيارة منزلية")}${NB}${ltr(`99${NB}€`)}` },
-        { id: "hot-stone", title: "مساج بالأحجار الساخنة", subtitle: rtlLine(`${ltr(`99${NB}€`)} · ${keep("في الاستوديو فقط")}`) },
-        { id: "lomi-lomi", title: "مساج لومي لومي", subtitle: `60${NB}دقيقة ${ltr(`79${NB}€`)} · 90${NB}دقيقة ${ltr(`109${NB}€`)} · ${keep("في الاستوديو فقط")}` },
-        { id: "brazilian-lymph", title: `مساج لمفاوي برازيلي${NB}– للعناية والاسترخاء`, subtitle: rtlLine(`${ltr(`99${NB}€`)} · ${keep("زيارة منزلية")}${NB}${ltr(`120${NB}€`)}`) },
-        { id: "lymph", title: `مساج التصريف اللمفاوي${NB}– للعناية والاسترخاء`, subtitle: rtlLine(`${ltr(`99${NB}€`)} · 90${NB}دقيقة ${ltr(`109${NB}€`)} · ${keep("في الاستوديو فقط")}`) },
+        { id: "classic", title: "مساج كلاسيكي للجسم كله", subtitle: menu("ar", "classic") },
+        { id: "back", title: "الظهر والرقبة والكتفان", subtitle: menu("ar", "back") },
+        { id: "hot-stone", title: "مساج بالأحجار الساخنة", subtitle: menu("ar", "hot-stone", "بأحجار البازلت الدافئة") },
+        { id: "lomi-lomi", title: "مساج لومي لومي", subtitle: menu("ar", "lomi-lomi", "من هاواي") },
+        { id: "brazilian-lymph", title: `مساج لمفاوي برازيلي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "brazilian-lymph") },
+        { id: "lymph", title: `مساج التصريف اللمفاوي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "lymph") },
       ],
       note: "المساج اللمفاوي بنوعيه جلسة استرخاء وعناية بالجسم فقط، ولا يغني عن التصريف اللمفاوي الطبي أو أي علاج طبي. جميع الأسعار نهائية.",
     },
@@ -338,7 +516,7 @@ const COPY: Record<Locale, Copy> = {
       facts: [
         ["الدراسة", "العلاج الطبيعي في بولندا"],
         ["دورات المساج", "تايلاند وبلدان أخرى"],
-        ["الزيارات المنزلية", `في نطاق 20${NB}كم، ابتداءً من ${ltr(`99${NB}€`)}`],
+        ["الزيارات المنزلية", `في نطاق ${String(CHILI_VISIT_KM)}${NB}كم، ابتداءً من ${ltr(`${String(VISIT_FROM)}${NB}€`)}`],
       ],
     },
     directions: {
@@ -351,7 +529,7 @@ const COPY: Record<Locale, Copy> = {
       apple: { title: "فتح في خرائط Apple", subtitle: "الطريق إلى الاستوديو" },
     },
     // Words, not isolated ranges: an isolated "9–13" reads end first from the right.
-    more: { call: { title: rtlLine(ltr(PHONE_SHOWN)), subtitle: "اتصال · الاثنين–السبت، من 9 إلى 13 ومن 14 إلى 20" }, instagram: "Instagram" },
+    more: { call: { title: rtlLine(ltr(CHILI_PHONE_SHOWN)), subtitle: `اتصال · ${chiliHours("ar")}` }, instagram: "Instagram" },
   },
 };
 
@@ -384,15 +562,15 @@ function chiliPage(locale: Locale): Page {
     // The page's actions, under his sentence (ADR 0094, audit item 1; beside his photo on a computer): the booking
     // first, filled, and the compact bar's action once the photo has gone (`barAction`); then calling him and the way
     // there, the two things a visitor of a studio asks next.
-    { id: "booking", type: "link", visible: true, highlight: true, title: copy.booking.title, subtitle: copy.booking.subtitle, url: BOOKING, icon: "calendar", barLabel: copy.booking.bar },
-    { id: "call", type: "link", visible: true, highlight: false, title: copy.call.title, subtitle: copy.call.subtitle, url: PHONE, icon: "phone" },
+    { id: "booking", type: "link", visible: true, highlight: true, title: copy.booking.title, subtitle: copy.booking.subtitle, url: CHILI_BOOKING_URL, icon: "calendar", barLabel: copy.booking.bar },
+    { id: "call", type: "link", visible: true, highlight: false, title: copy.call.title, subtitle: copy.call.subtitle, url: CHILI_PHONE, icon: "phone" },
     { id: "route", type: "link", visible: true, highlight: false, title: copy.route.title, subtitle: copy.route.subtitle, url: DIRECTIONS, icon: "map" },
     // 01 Massagen & Preise: the film, then its "Symbolvideo" line right under it, then each treatment as his booking
     // profile lists it, every row to the booking, then the note; the section's action is the same booking ("free
     // times"). The film has no address: a linked picture would be named by its description, not by where it leads
     // (WCAG 2.4.4), and the booking is offered in the hero, the bar and every row under it. The line is a text block of
     // its own (an image block has no caption): words everybody sees, not only the description screen readers hear.
-    { id: "treatments", type: "header", visible: true, highlight: false, title: copy.sections.treatments, action: { label: copy.treatments.action, url: BOOKING } },
+    { id: "treatments", type: "header", visible: true, highlight: false, title: copy.sections.treatments, action: { label: copy.treatments.action, url: CHILI_BOOKING_URL } },
     {
       id: "film",
       type: "image",
@@ -403,10 +581,10 @@ function chiliPage(locale: Locale): Page {
     },
     { id: "film-caption", type: "text", visible: true, highlight: false, text: copy.film.caption },
     ...copy.treatments.items.map(
-      (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: BOOKING, icon: "calendar" }),
+      (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
     ),
     { id: "treatments-note", type: "text", visible: true, highlight: false, text: copy.treatments.note },
-    // 02 Über Vitalii: his motto leads on its own line, then how a massage begins and his languages, in his words: one
+    // 02 Über Vitalii: his motto leads on its own line, then how a massage begins and his languages, after his listing: one
     // paragraph, so on a computer the facts stand beside it without a gap under the motto (AboutSection spans the
     // facts over a lead and the paragraphs after it). The facts: his studies, his massage courses, home visits. No
     // photo: the page opens with his.
@@ -439,7 +617,7 @@ function chiliPage(locale: Locale): Page {
     { id: "map-credit", type: "text", visible: true, highlight: false, text: copy.directions.credit },
     // 04 Kontakt & mehr: his number, with his opening hours, then both of his Instagram accounts, each by its handle.
     { id: "more", type: "header", visible: true, highlight: false, title: copy.sections.more },
-    { id: "call-hours", type: "link", visible: true, highlight: false, title: copy.more.call.title, subtitle: copy.more.call.subtitle, url: PHONE, icon: "phone" },
+    { id: "call-hours", type: "link", visible: true, highlight: false, title: copy.more.call.title, subtitle: copy.more.call.subtitle, url: CHILI_PHONE, icon: "phone" },
     { id: "instagram-main", type: "link", visible: true, highlight: false, title: handle(locale, "@chilimassage"), subtitle: copy.more.instagram, url: INSTAGRAM },
     { id: "instagram-de", type: "link", visible: true, highlight: false, title: handle(locale, "@chilimassage.de"), subtitle: copy.more.instagram, url: INSTAGRAM_DE },
   ];
