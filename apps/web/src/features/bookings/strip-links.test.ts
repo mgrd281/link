@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+
+import { holdsLink, LINK_REMOVED, stripLinks } from "./strip-links";
+
+/** ADR 0110 §10: a creator's text in a visitor's e-mail carries no address, whatever way it was written. */
+describe("stripLinks", () => {
+  const removed = LINK_REMOVED.de;
+
+  it("replaces addresses with a scheme", () => {
+    for (const text of ["https://evil.example/login", "http://evil.example", "HTTPS://EVIL.EXAMPLE/x", "ftp://files.example/a", "mailto:help@evil.example", "javascript:alert(1)", "data:text/html,hi"]) {
+      expect(stripLinks(`Vorher ${text} nachher`), text).toBe(`Vorher ${removed} nachher`);
+    }
+  });
+
+  it("replaces www. and bare domains, with their paths", () => {
+    expect(stripLinks("Infos auf www.evil.example")).toBe(`Infos auf ${removed}`);
+    expect(stripLinks("Infos auf WWW.Evil.Example/x")).toBe(`Infos auf ${removed}`);
+    expect(stripLinks("Zahle vorab auf bank-login.de/konto?id=1")).toBe(`Zahle vorab auf ${removed}`);
+    expect(stripLinks("sub.domain.co.uk und mehr")).toBe(`${removed} und mehr`);
+    expect(stripLinks("Port: evil.example:8080/x")).toBe(`Port: ${removed}`);
+  });
+
+  it("replaces punycode, internationalised names and full-width or ideographic dots", () => {
+    expect(stripLinks("xn--bcher-kva.de")).toBe(removed);
+    expect(stripLinks("bücher.de")).toBe(removed);
+    expect(stripLinks("evil．example")).toBe(removed);
+    expect(stripLinks("evil。example")).toBe(removed);
+    expect(stripLinks("evil｡example")).toBe(removed);
+    expect(stripLinks("موقع.example")).toBe(removed);
+  });
+
+  it("replaces e-mail addresses whole", () => {
+    expect(stripLinks("Schreib an support@evil.example bitte")).toBe(`Schreib an ${removed} bitte`);
+  });
+
+  it("keeps the sentence's own punctuation", () => {
+    expect(stripLinks("Mehr unter evil.example.")).toBe(`Mehr unter ${removed}.`);
+    expect(stripLinks("(siehe https://evil.example/a)")).toBe(`(siehe ${removed})`);
+  });
+
+  it("leaves ordinary words, times, prices and abbreviations alone", () => {
+    for (const text of ["z. B. Rücken", "z.B. Rücken", "ca. 30 Min.", "Mo.–Fr. 9.30 Uhr", "ab 39,00 €", "Massage 60 Min. · Studio", "Hausbesuch in Berlin-Mitte", "تدليك لمدة ٦٠ دقيقة", "St.Pauli"]) {
+      expect(stripLinks(text), text).toBe(text);
+    }
+  });
+
+  it("speaks the e-mail's language", () => {
+    expect(stripLinks("evil.example", "en")).toBe("[link removed]");
+    expect(stripLinks("evil.example", "ar")).toBe("[تمت إزالة الرابط]");
+  });
+
+  it("an owner text that holds a URL comes out without it (the e-mail case)", () => {
+    const policy = "Absagen bis 24 h vorher. Bezahlung vorab: https://pay.evil.example/mila oder paypal.me/mila";
+    const out = stripLinks(policy);
+    expect(out).toBe(`Absagen bis 24 h vorher. Bezahlung vorab: ${removed} oder ${removed}`);
+    expect(holdsLink(out)).toBe(false);
+    expect(holdsLink(policy)).toBe(true);
+  });
+});
