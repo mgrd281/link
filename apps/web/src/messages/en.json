@@ -7939,7 +7939,7 @@
       "gone": "This time can no longer be chosen here.",
       "nearest": "These times can be chosen:",
       "endTitle": "This is where the preview ends",
-      "step3": "Book on {site}",
+      "step3": "On {site}",
       "chosen": "Your choice",
       "endBody": "Nothing is booked or sent here. {name} takes bookings on {site}, which shows whether the time is free.",
       "asksStudio": "Choose the same service in the studio and the same time there.",
