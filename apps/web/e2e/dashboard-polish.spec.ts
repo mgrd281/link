@@ -2,6 +2,7 @@ import { TEMPLATE_IDS, templatesFor } from "@linkyo/tokens/creator";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { enterDemoCode } from "./auth";
+import { bookingsOn } from "./bookings";
 
 /**
  * The polish pass after Stage 3 (creator dashboard): one guard per defect the scorers found, each
@@ -701,7 +702,7 @@ test.describe("D6: the toast on a phone", () => {
 /**
  * Every dashboard address of the demo at 320 px (WCAG 1.4.10 Reflow), in de and ar: the page is never wider than the
  * window (`scrollWidth - innerWidth === 0`). The order and proposal pages (`/app/orders/<id>`, `/app/proposals/<id>`)
- * are 404 without payments and are not in the list.
+ * are 404 without payments and are not in the list; Buchungen and its panes are in it in a build with bookings on.
  *
  * KNOWN: the addresses that scroll sideways today, with the phase that empties the list. The test fails on any other
  * address and on a KNOWN address that no longer scrolls, so the list only shrinks.
@@ -724,6 +725,7 @@ const APP_ROUTES = [
   "/build",
   "/preview",
   "/preview/media-kit",
+  ...(bookingsOn ? ["/bookings", "/bookings/services", "/bookings/hours", "/bookings/options"] : []),
 ] as const;
 // Emptied by D1.8 (list.tsx's groups in one column, form.tsx's fields `w-full min-w-0`): every address fits.
 const REFLOW_KNOWN: Readonly<Record<"de" | "ar", readonly string[]>> = { de: [], ar: [] };
