@@ -2706,3 +2706,44 @@ the plan's B3 are built, so B3 is complete. Nothing here touched the hosted proj
 - **Not run:** the booking specs in the mobile project (its `testMatch` leaves them out; the spec sets 390 px itself);
   widths 320, 360, 768 and 1024 and forced colours for the block (B4's full acceptance, with the visitor flow);
   Lighthouse (item 6); `db:test` and `db:lint` (no SQL changed); anything against the hosted project.
+
+**Plan B4 items 1 and 1a, 2026-12-21** (`eeaa1dd..4268824`, Chromium, the local stack for real accounts):
+
+- **Gates:** `pnpm lint` 7 of 7 with the token guard clean (14 Swift files, 6 packages); `pnpm typecheck` 6 of 6;
+  `pnpm test`: web 4,597 passed and 6 skipped (373 files and 1 skipped), blocks 628, ui 131, tokens 100, config 95. The
+  first full run failed two web tests, the text checks that read `next.config.ts` and `ci.yml` (`csp.test.ts`,
+  `flags.test.ts`); `b81d7ff` keeps them in step. New: `month-days.test.ts` (the strip's weeks equal `weekOf` over 730
+  days and seven week starts), `listComma` in `format.test.ts`, the Sheet's creator tone in `kit-v3.test.tsx`, the
+  flow's budgets in `route-budgets.test.ts` and `actions.test.ts` (the action answers nothing with bookings off; it
+  fails without the check).
+- **Builds and budgets:** real accounts with bookings on (as CI's bookings job), real accounts without, the demo
+  without flags, the production shape and the forced shape; route budgets exit 0 on each. `/b/[key]`: page code 16,491
+  B of 35,000, the island 11,613 B of 12,000 (two files, 316 and 11,297 B; no island chunk carries `zod`, the blocks
+  barrel or the tokens), first load 11 chunks and 152,744 B; `/u/[username]` 32,081 B, `/[locale]/p/[slug]` 33,844 B.
+  The token secret's value is in no file of `.next/static` or `.next/server`; no `sk-ant-`, `sk_live`, `sk_test_`,
+  `whsec_`, `SUPABASE_SECRET`, `service_role` or `BOOKING_TOKEN_SECRET` in `static` of the flag build or the demo (the
+  demo's also without `api.anthropic.com`).
+- **Headers (flag build):** `/b/<name>` and `/<name>/termin` send `Referrer-Policy: strict-origin` beside the enforced
+  policy and the report-only one; `/en` and `/de/p/moritz-albrecht` keep `strict-origin-when-cross-origin`.
+- **Real accounts, bookings on:** `booking-flow-app.spec.ts` 32 of 32 on desktop and 32 of 32 in the mobile project
+  (Pixel 7); the booking specs (`bookings-*`, `booking-action-real`) 26 passed and 4 skipped (SA-8's two without
+  `E2E_SA8`, the two "bookings off" cases); `@real` desktop 179 passed and 6 skipped, mobile 140 passed; `@global` 2;
+  `supabase.spec.ts` 14 of 14 (with the local AI stand-in on; CI runs it with AI off).
+- **Real accounts, bookings off:** the booking specs 7 passed and 55 skipped (every booking address 404 but a renamed
+  project's 308, no `public_page_extras()` call, the database cases); `@real` desktop 128 passed and 57 skipped, mobile
+  108 passed and 32 skipped (the flow's own tests skip).
+- **Demo, no flags:** desktop 1,719 passed and 419 skipped (three shards), mobile 1,482 passed and 355 skipped, none
+  failed.
+- **Production shape:** 65 passed. Forced: the bookings guard stops both builds it must (exit 1), then 64 of 65 rows
+  fail, every row but the build check.
+- **SA-8** (`/root/linkyo-s4m-baseline`, demo build): 48 of 102 byte-equal, every German template capture; the 54 that
+  differ are the 54 ADR 0127 names (every Arabic capture, and `/de/p/messi` and `/de/p/fc-kiezkicker` at both widths).
+  All 102 are byte-equal to a run of `5532db9`, the head before this step (built in a worktree, its own 48 of 102
+  against the stored set): the step changes no capture.
+- **Screens looked at:** de at 390 (Chili's home visit of 90 minutes on step 2, step 3, the success view "Anfrage
+  gesendet, noch nicht bestätigt"; 7 taps, no cookie), the month sheet in the creator tone at 390, steps 1 and 3 at
+  1440, Arabic steps 1 and 2 at 390 (mirrored, Latin digits, narrow weekdays). The spec asserts 320 and 360 px,
+  forced colours and both motions, and runs axe (WCAG 2.2 AA tags) on every step, but captures nothing.
+- **Not run:** SA-2's full set of captures (320 to 1440 px, de, en and ar, light and dark) reviewed by a person;
+  Lighthouse (item 6, with the example flows); the spec's demo half (item 3); `db:test` and `db:lint` (no SQL changed);
+  the e-mails (B5); anything against the hosted project; iOS (no Swift changed).

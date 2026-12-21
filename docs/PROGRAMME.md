@@ -740,6 +740,13 @@ in the creator's look, on v3 kit pieces in the creator tone.
 1a. The no-JS step 3: a server action in `app/b/[key]` that calls B3's `create.ts` and answers the success view itself
    (200, `no-store`), the manage token only in hidden form fields; 422 `key_reuse` and 503 `busy_retry` re-render step 3
    with the fields kept and a fresh key.
+   **Items 1 and 1a built 2026-12-21** (`eeaa1dd..4268824`, behind the flag; ADR 0110 merge notes and "Verified", "Plan
+   B4 items 1 and 1a"): the three steps, the code screen and the success view with and without JavaScript, in de, en
+   and ar, against real accounts (`booking-flow-app.spec.ts`, desktop and mobile); the island at 11.6 of its 12 KB.
+   Not drawn: "Termin ändern oder absagen" (item 2). Open for the rest of B4: items 2 and 3, item 6's other entries,
+   the spec's demo half and the demo specs' lines (focus not obscured, icons-rtl, creator privacy) with item 3's
+   example flows; B3's names `manage` and `ics` (reserve them or move the routes before go-live); DG2e's view without
+   JavaScript (a failing render answers 500 with an empty page).
 2. `app/[locale]/termin/page.tsx` (manage page and code form) with the checkout's header
    (`app/[locale]/checkout/layout.tsx`) plus the creator's avatar and accent ring; reschedule reusing step 2 with the
    booking pinned; "Neuen Termin buchen" after a cancel.
@@ -761,6 +768,8 @@ in the creator's look, on v3 kit pieces in the creator tone.
    previews and revalidation (B6), the block at 320, 360, 768, 1024 and in forced colours.
 6. Budget entries for `/b/[key]`, `/[locale]/p/[slug]/termin` and `/[locale]/termin` in `check-route-budgets.mjs`;
    `lighthouserc.json` `/de/p/moritz-albrecht/termin` mobile and desktop as errors (0.9 / 1.0).
+   **`/b/[key]` budgeted 2026-12-21** (`c7e0283`): its page code at most 35 KB and the island at most 12 KB gzip (16.5
+   and 11.6 KB); the other two entries and Lighthouse follow items 2 and 3.
 7. **RATE-1 (checked 2026-12-21, nothing to build here).** `lib/rate-limit.ts` counts in one server instance's memory,
    which Vercel's instances do not share. The booking guards (`features/bookings/server/guard.ts`, `ROUTE_LIMITS`) use
    it only as ADR 0110 §10's first row, the burst brake "per instance"; every limit §10 needs across instances is
