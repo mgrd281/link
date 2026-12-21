@@ -1,0 +1,98 @@
+import { Logo } from "@linkyo/ui";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+
+import { manageAction } from "@/features/bookings/manage/actions";
+import { ManageIsland } from "@/features/bookings/manage/island";
+import { codeScreen } from "@/features/bookings/manage/screens";
+import { bookingRoutesOn } from "@/features/bookings/server/guard";
+import type { FlowLang } from "@/features/bookings/visitor/flow";
+import { Link } from "@/i18n/navigation";
+import { NOINDEX } from "@/lib/seo";
+
+// Per request: the flag decides, and nothing here may be cached (the POST's answer holds the visitor's booking).
+export const dynamic = "force-dynamic";
+
+const LANGS: readonly FlowLang[] = ["de", "en", "ar"];
+const flowLang = (locale: string): FlowLang | null => LANGS.find((item) => item === locale) ?? null;
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  if (!bookingRoutesOn() || flowLang(locale) === null) return { robots: NOINDEX };
+  const t = await getTranslations({ locale, namespace: "booking.manage" });
+  return { title: t("metaTitle"), robots: NOINDEX };
+}
+
+/** Hides the code form before the first paint while the fragment's token is on its way (the island removes it). */
+const HASH_SCRIPT = `if(location.hash.length>1){var m=document.getElementById("manage");if(m)m.setAttribute("data-hash","")}`;
+
+/**
+ * `/<locale>/termin#<token>`: the visitor's own booking (ADR 0110 §9, plan B4 item 2). A product page in the
+ * checkout's chrome (the logo alone, no navigation, no ThemeSwitch: light and dark follow the system), `noindex`,
+ * `no-store`, the enforced CSP and `strict-origin` of next.config.ts. A GET draws only the code form and reads
+ * nothing; the token from the fragment, or the reference and code typed into the form, reach the page's server
+ * action in a POST body, which answers the booking with its forms (Verschieben, Absagen, Meine Angaben löschen).
+ * 404 while bookings are off.
+ */
+export default async function ManagePage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const lang = flowLang(locale);
+  if (!bookingRoutesOn() || lang === null) notFound();
+  setRequestLocale(lang);
+  const t = await getTranslations({ locale: lang, namespace: "booking.manage" });
+  const flow = await getTranslations({ locale: lang, namespace: "booking.flow" });
+  const auth = await getTranslations({ locale: lang, namespace: "auth" });
+  // The names from 640 px; below, the codes ("EN"), which then are the links' names too.
+  const name = (item: FlowLang) => (
+    <>
+      <span className="sm:hidden">{item.toUpperCase()}</span>
+      <span className="hidden sm:inline">{flow(`languages.${item}`)}</span>
+    </>
+  );
+  return (
+    <>
+      <header className="layer-sticky sticky top-0 bg-canvas">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:rounded-sm focus:bg-surface-elevated focus:px-3 focus:py-2 focus:focus-ring"
+        >
+          {auth("skip")}
+        </a>
+        <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-3 px-5 md:px-10">
+          <Link href="/" className="rounded-xs focus-visible:focus-ring" aria-label={auth("home")}>
+            <Logo className="h-6" title="Linkyo" />
+          </Link>
+          <nav aria-label={flow("language")}>
+            <ul className="flex items-center gap-1">
+              {LANGS.map((item) => (
+                <li key={item}>
+                  {item === lang ? (
+                    <span lang={item} aria-current="true" className="inline-flex min-h-touch-target items-center px-2 text-small font-semibold text-fg">
+                      {name(item)}
+                    </span>
+                  ) : (
+                    // The fragment goes along with JavaScript (the island); without it this leads to the code form.
+                    <a
+                      href={`/${item}/termin`}
+                      hrefLang={item}
+                      lang={item}
+                      data-keep-hash=""
+                      className="inline-flex min-h-touch-target items-center rounded-sm px-2 text-small font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring motion-reduce:transition-none"
+                    >
+                      {name(item)}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </header>
+      <main id="main" className="mx-auto grid w-full max-w-prose grid-cols-1 bg-canvas px-5 pt-8 pb-16 text-fg md:pt-12">
+        <ManageIsland action={manageAction.bind(null, lang)} initial={await codeScreen(lang)} loading={t("loading")} />
+        <script dangerouslySetInnerHTML={{ __html: HASH_SCRIPT }} />
+      </main>
+    </>
+  );
+}

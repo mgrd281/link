@@ -1,13 +1,9 @@
-import { createHash } from "node:crypto";
-
 import { z } from "zod";
 
-import { visitorBooking } from "@/features/bookings/server/create";
-import { withNearest } from "@/features/bookings/server/availability";
 import { postOnly, visitorPost } from "@/features/bookings/server/guard";
-import { authorise, isRefusal } from "@/features/bookings/server/manage";
-import { answer, databaseRefusal, failSafe, isTimeRefusal, refuse, refusal } from "@/features/bookings/server/respond";
-import { isManageRow, manageView, stillOpens } from "@/features/bookings/server/view";
+import { isManageRefusal, runManage } from "@/features/bookings/server/manage-run";
+import { answer, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
+import { manageView } from "@/features/bookings/server/view";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,55 +42,11 @@ export async function POST(request: Request) {
   if (!parsed.success) return refuse(refusal(400, "invalid", { field: String(parsed.error.issues[0]?.path[0] ?? "input") }));
   const input = parsed.data;
   return failSafe("manage", async () => {
-    const booking = await authorise(call, input);
-    if (isRefusal(booking)) return refuse(booking);
-    const { data, error } = await call.client.rpc("booking_for_manage", { manage_id: booking.id, manage_version: booking.version });
-    if (error) return refuse(databaseRefusal(error, call.now));
-    if (!isManageRow(data) || !stillOpens(data, call.now)) return refuse(refusal(404, "notFound"));
-    const row = data;
-
-    if (input.action === "view") return answer({ ok: true, booking: manageView(row, call.now) });
-
-    if (input.action === "forget") {
-      const forgot = await call.client.rpc("booking_visitor_forget", { manage_id: booking.id, manage_version: booking.version });
-      return forgot.error ? refuse(databaseRefusal(forgot.error, call.now)) : answer({ ok: true, forgotten: true });
-    }
-
-    if (input.action === "cancel") {
-      const cancelled = await call.client.rpc("booking_visitor_cancel", {
-        manage_id: booking.id,
-        manage_version: booking.version,
-        reason: input.reason ?? "",
-        request_key: (input.idempotencyKey ?? null) as unknown as string,
-      });
-      if (cancelled.error) return refuse(databaseRefusal(cancelled.error, call.now));
-      return answer({ ok: true, booking: visitorBooking(cancelled.data as unknown as Parameters<typeof visitorBooking>[0]) });
-    }
-
-    // reschedule
-    const start = new Date(input.startsAt ?? "");
-    if (Number.isNaN(start.getTime()) || start.getTime() % 60_000 !== 0) return refuse(refusal(400, "invalid", { field: "startsAt" }));
-    if (input.idempotencyKey === undefined) return refuse(refusal(400, "invalid", { field: "idempotencyKey" }));
-    // A move keeps the booking's option (booking_visitor_reschedule refuses another with 410 `option`); an option the
-    // creator deleted since leaves the booking without one (option_id null), and nothing to move it to.
-    const chosen = input.optionId ?? row.option_id;
-    if (chosen === null) return refuse(refusal(410, "option"));
-    const optionId = chosen.toLowerCase();
-    const moveHash = createHash("sha256").update(JSON.stringify([start.toISOString(), optionId])).digest("hex");
-    const moved = await call.client.rpc("booking_visitor_reschedule", {
-      manage_id: booking.id,
-      manage_version: booking.version,
-      move_to: start.toISOString(),
-      move_option: optionId,
-      move_key: input.idempotencyKey.toLowerCase(),
-      move_hash: moveHash,
-    });
-    if (moved.error) {
-      const outcome = databaseRefusal(moved.error, call.now);
-      if (!isTimeRefusal(outcome.error)) return refuse(outcome);
-      return refuse(await withNearest(outcome, { client: call.client, username: row.account.username, optionId, start, now: call.now, exceptBooking: booking.id }));
-    }
-    return answer({ ok: true, booking: visitorBooking(moved.data as unknown as Parameters<typeof visitorBooking>[0]) });
+    const result = await runManage(call, input);
+    if (isManageRefusal(result)) return refuse(result);
+    if (result.kind === "view") return answer({ ok: true, booking: manageView(result.row, call.now) });
+    if (result.kind === "forgotten") return answer({ ok: true, forgotten: true });
+    return answer({ ok: true, booking: result.booking });
   });
 }
 
