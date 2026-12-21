@@ -9,6 +9,12 @@ describe("nextFontAddress", () => {
     );
   });
 
+  it("marks a face with next/font's metric fallback `-s` after its stem (the creator faces, review of B4 and B6)", () => {
+    expect(nextFontAddress("/_next/static/media/lato-latin-400-normal.06xm0acgp3nvl.woff2", { metricFallback: true })).toBe(
+      "/_next/static/media/lato_latin_400_normal-s.06xm0acgp3nvl.woff2",
+    );
+  });
+
   it("keeps a dash or underscore inside the hash and leaves a name without a dot alone", () => {
     expect(nextFontAddress("/_next/static/media/a-b.2vtemngyy8z-u.woff2")).toBe("/_next/static/media/a_b.2vtemngyy8z-u.woff2");
     expect(nextFontAddress("/x/plain")).toBe("/x/plain");

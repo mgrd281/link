@@ -24,13 +24,17 @@ const PLEX_FILES = [
   new URL("../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2", import.meta.url).href,
 ];
 
-/** next/font/local's address of a source file the bundler emitted as `<stem>.<hash>.woff2`: the stem's dashes as underscores. */
-export function nextFontAddress(href: string): string {
+/**
+ * next/font/local's address of a source file the bundler emitted as `<stem>.<hash>.woff2`: the stem's dashes as
+ * underscores. A face with next/font's metric fallback (`adjustFontFallback`, on unless fonts.ts turns it off, as for
+ * the Arabic faces) carries `-s` after its stem (`lato_latin_400_normal-s.<hash>.woff2`).
+ */
+export function nextFontAddress(href: string, { metricFallback = false }: { metricFallback?: boolean } = {}): string {
   const slash = href.lastIndexOf("/") + 1;
   const file = href.slice(slash);
   const dot = file.indexOf(".");
   if (dot < 0) return href;
-  return `${href.slice(0, slash)}${file.slice(0, dot).replaceAll("-", "_")}${file.slice(dot)}`;
+  return `${href.slice(0, slash)}${file.slice(0, dot).replaceAll("-", "_")}${metricFallback ? "-s" : ""}${file.slice(dot)}`;
 }
 
 /** Puts the preload hints for Plex 400 to 700 into the page's head (React hoists them); call it on Arabic pages only. */

@@ -1,4 +1,4 @@
-import type { Locator, Page, Request } from "@playwright/test";
+import type { Browser, Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import ar from "../src/messages/ar.json" with { type: "json" };
@@ -185,6 +185,67 @@ const textBox = (where: Locator, text: string) =>
     }
     return null;
   }, text);
+
+/** The woff2 files the page's @font-face rules point at, as absolute addresses. */
+const faceFiles = (page: Page) =>
+  page.evaluate(() => {
+    const files: string[] = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      for (const rule of Array.from(rules)) {
+        if (!(rule instanceof CSSFontFaceRule)) continue;
+        for (const match of rule.style.getPropertyValue("src").matchAll(/url\("?([^")]+)"?\)/g)) files.push(new URL(match[1] ?? "", sheet.href ?? location.href).href);
+      }
+    }
+    return [...new Set(files)];
+  });
+
+/**
+ * CLS of one load of Moritz Albrecht's flow in a fresh 1350 x 940 window (Lighthouse's desktop): every shift from the
+ * first paint on that no input caused. The control takes the faces' hints out, as before the fix: Next sends each twice,
+ * in the response's Link header (which the browser acts on first) and as a `:HL` row of the flight data in the HTML
+ * (from which React adds the `<link rel="preload">` while it hydrates).
+ */
+async function flowCls(browser: Browser, baseURL: string, withPreload: boolean): Promise<number> {
+  const context = await browser.newContext({ baseURL, viewport: { width: 1350, height: 940 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, locale: "de-DE", timezoneId: "Europe/Berlin" });
+  const page = await context.newPage();
+  if (!withPreload) {
+    await page.route("**/de/p/moritz-albrecht/termin", async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const face = /lato|playfair/;
+      const rows = html.match(/:HL\[\\"[^"\\]*\\"[^\]]*\]\\n/g)?.filter((row) => face.test(row)) ?? [];
+      expect(rows, "the control finds the faces' three rows in the flight data").toHaveLength(3);
+      const headers = response.headers();
+      const entries = (headers.link ?? "").split(/,\s*(?=<)|\n(?=<)/).filter(Boolean);
+      expect(entries.filter((entry) => face.test(entry)), "the control finds the faces' three hints in the Link header").toHaveLength(3);
+      const { "content-length": _length, "content-encoding": _encoding, "transfer-encoding": _chunked, link: _link, ...kept } = headers;
+      const link = entries.filter((entry) => !face.test(entry)).join(", ");
+      await route.fulfill({ status: response.status(), headers: { ...kept, ...(link ? { link } : {}) }, body: rows.reduce((text, row) => text.replace(row, ""), html) });
+    });
+  }
+  await page.addInitScript(() => {
+    (window as unknown as { __cls: number }).__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+        if (!entry.hadRecentInput) (window as unknown as { __cls: number }).__cls += entry.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto(flowPath("moritz-albrecht", "de"));
+  await page.waitForLoadState("load");
+  await page.evaluate(() => document.fonts.ready);
+  // Two frames after the faces are in, so a shift they cause has been reported.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+  await context.close();
+  return cls;
+}
 
 /** The scripts the page has fetched (run or preloaded), by path, once its network is quiet. */
 async function scriptsOf(page: Page): Promise<string[]> {
@@ -650,6 +711,38 @@ test.describe("example flows with bookings on", () => {
       // Moritz's day (09:00 to 18:00 in Berlin) is the same date in New York: the time alone.
       await expect(success(page).locator("[data-your-time]")).toHaveText(`In deiner Zeitzone: ${clock(Date.parse(start))}–${clock(Date.parse(start) + 30 * 60_000)}`);
     });
+  });
+
+  // Review of B4 and B6: Lighthouse measured CLS 0.0025 (phone) and 0.0009 (desktop) here, the pairing's faces swapping
+  // in after the first paint (src/creator-font-preload.ts).
+  test("the flow preloads its pairing's faces, the very files of its @font-face rules, each fetched once; it loads without a layout shift, and without the hints it shifts (§19)", async ({ browser, page, browserName }, testInfo) => {
+    test.skip(browserName !== "chromium", "Layout-shift entries are a Chromium API.");
+    const requested: string[] = [];
+    page.on("request", (request) => {
+      if (/\.woff2(\?|$)/.test(request.url())) requested.push(request.url());
+    });
+    await page.goto(flowPath("moritz-albrecht", "de"));
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready);
+    const preloads = await page.locator('link[rel="preload"][as="font"]').evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+    // Moritz Albrecht's pairing (elegant): Playfair Display for titles, Lato 400 and 700 for text.
+    const faces = preloads.filter((href) => /lato|playfair/.test(href));
+    expect(faces.map((href) => href.slice(href.lastIndexOf("/") + 1).split(".")[0]).sort()).toEqual(["lato_latin_400_normal-s", "lato_latin_700_normal-s", "playfair_display_latin_wght_normal-s"]);
+    const ruled = await faceFiles(page);
+    for (const href of faces) {
+      expect(ruled, `${href} is a file of the page's @font-face rules`).toContain(href);
+      expect(requested.filter((url) => url === href), `${href} fetched once`).toHaveLength(1);
+    }
+    // No second copy under the bundler's own name of the same file.
+    expect(requested.filter((url) => /lato-latin|playfair-display-latin/.test(url))).toEqual([]);
+
+    const baseURL = testInfo.project.use.baseURL ?? "";
+    expect(await flowCls(browser, baseURL, true)).toBe(0);
+    // Proof that the measurement sees the swap: the same load without the hints moves the page (0.00094 in each of
+    // three loads, 2026-12-21). On localhost a face can win the race to the first paint even so; one of three must shift.
+    const control: number[] = [];
+    while (control.length < 3 && !control.some((cls) => cls > 0)) control.push(await flowCls(browser, baseURL, false));
+    expect(Math.max(...control), `CLS without the hints: ${control.join(", ")}`).toBeGreaterThan(0);
   });
 
   test("Arabic: the week's chevrons and the bar's arrow mirror once", async ({ page }) => {

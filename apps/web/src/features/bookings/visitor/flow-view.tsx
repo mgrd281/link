@@ -10,6 +10,7 @@ import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { Fragment, type ReactNode } from "react";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
 import { durationsLine, priceText } from "@/features/bookings/block-text";
 import { bookingLocale, formatLongDay, formatMinutes, formatMonth, formatTime, listComma, zoneLabel } from "@/features/bookings/format";
 import { readReceipt } from "@/features/bookings/server/receipt";
@@ -108,6 +109,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   const profile = found.page.profile;
   const name = profile.displayName;
   const theme = resolveCreatorTheme(found.theme, { rtlScript: lang === "ar" });
+  // The pairing's faces come next to the CSS, so they are in before the first paint: no swap, no shift (§19).
+  preloadCreatorFaces(theme);
   const locale = bookingLocale(lang);
   const comma = listComma(locale);
   const offer = readFlowOffer(found.booking?.offer);
