@@ -6,6 +6,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { bookingsOn } from "./bookings";
 
 /**
  * WP4.5 (D-15): the ⌘K / Ctrl+K palette on every dashboard screen (screens, a block type to add, a
@@ -263,12 +264,13 @@ test.describe("the Add sheet's search (D-15)", () => {
       const sheet = page.getByRole("dialog", { name: a.title });
       await expect(sheet).toBeVisible();
       const cards = sheet.locator("button[data-type], button[data-preset]");
-      // The demo offers every entry: 24 types and the Clients preset.
-      await expect(cards).toHaveCount(25);
+      // The demo offers every entry: 24 types and the Clients preset, and the booking block with bookings on (plan B6).
+      const all = bookingsOn ? 26 : 25;
+      await expect(cards).toHaveCount(all);
       const field = sheet.getByRole("searchbox", { name: a.searchLabel });
       await field.fill(query);
       await expect(sheet.locator(`button[data-type="${type}"]`)).toBeVisible();
-      expect(await cards.count()).toBeLessThan(25);
+      expect(await cards.count()).toBeLessThan(all);
       await field.fill(nothing);
       await expect(cards).toHaveCount(0);
       await expect(sheet.locator("[data-add-empty]")).toContainText(nothing);
@@ -276,7 +278,7 @@ test.describe("the Add sheet's search (D-15)", () => {
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/add-search-${locale}-${test.info().project.name}.png` });
       // Emptied, every entry is back.
       await field.fill("");
-      await expect(cards).toHaveCount(25);
+      await expect(cards).toHaveCount(all);
     });
   }
 });

@@ -1,0 +1,541 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
+import { chiliDe } from "../src/features/previews/chili";
+
+import { enterDemoCode } from "./auth";
+import { bookingsOn } from "./bookings";
+import { visibleButton } from "./bookings-dashboard";
+import { realEnabled } from "./real";
+
+/**
+ * Buchungen einrichten (ADR 0110 §14; plan B6 items 3 to 7) with the demo's client: the welcome flow's booking
+ * question, the setup sheet and its three finishes, Home's task and card, the booking block in the editor and its
+ * preview, the words that find it (DW5), and nothing of it with bookings off (SA-7). The same set-ups with real
+ * accounts, up to a bookable time on the creator page, are in e2e/bookings-setup-real-app.spec.ts.
+ *
+ * Taps are counted as ADR 0110 §8 counts them: every tap but text entry (focusing a field and typing), from the welcome
+ * flow's booking answer to the page that shows "Termin buchen". A demo account has no public page, so the demo's set-ups
+ * end on "Meine Seite" (one tap, as opening the page is in the real run), where the preview draws the derived action.
+ */
+
+test.skip(realEnabled, "Demo accounts: the real build signs up through Supabase (e2e/bookings-setup-real-app.spec.ts).");
+
+const BOOKINGS_ON = "Needs a build and a run with NEXT_PUBLIC_BOOKINGS=1.";
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const DEMO_KEY = "linkyo.demo.v1";
+/** ADR 0110 §14 (DG7): every scripted set-up at most this many taps. */
+const TAP_BUDGET = 15;
+
+test.use({ locale: "de-DE", timezoneId: "Europe/Berlin" });
+
+type Messages = typeof de;
+type Kind = keyof Messages["app"]["welcome"]["kinds"];
+
+let counter = 0;
+const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Counts taps (never text entry) on the way through. */
+class Taps {
+  count = 0;
+  async tap(target: Locator): Promise<void> {
+    await target.click();
+    this.count += 1;
+  }
+  async check(target: Locator): Promise<void> {
+    await target.check({ force: true });
+    this.count += 1;
+  }
+}
+
+async function expectAccessible(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
+}
+
+/** A demo sign-up that ends on the welcome flow's first step. */
+async function signUp(page: Page, locale: "de" | "ar" = "de"): Promise<string> {
+  const name = `bs-${unique()}`;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/${locale}/signup?name=${name}`);
+  await page.waitForLoadState("networkidle");
+  await page.locator("#signup-email").fill(`${name}@example.com`);
+  await page.locator("form button[type=submit]").click();
+  await enterDemoCode(page);
+  await page.waitForURL(`**/${locale}/app/welcome`);
+  return name;
+}
+
+const continueButton = (page: Page) => page.locator("footer").getByRole("button", { name: de.app.welcome.continue, exact: true });
+const finishButton = (page: Page) => page.locator("footer").getByRole("button", { name: de.app.welcome.finish, exact: true });
+
+/** Kind, name and look (not counted: before the booking answer), on to the step with the kind's questions. */
+async function kindNameLook(page: Page, kind: Kind, name: string): Promise<void> {
+  await page.getByRole("radio", { name: new RegExp(`^${escape(de.app.welcome.kinds[kind].label)}`) }).check({ force: true });
+  await continueButton(page).click();
+  await page.getByLabel(de.app.welcome.kinds[kind].name, { exact: true }).fill(name);
+  await continueButton(page).click();
+  await expect(page.locator("#welcome-step")).toHaveText(de.app.welcome.steps.look.title);
+  await continueButton(page).click();
+  await expect(page.locator("#welcome-step")).toHaveText(de.app.welcome.steps.links.title);
+}
+
+/** Writes into the signed-in demo account's site (its page, legal notice or kind), then reloads. */
+async function patchSite(page: Page, patch: Record<string, unknown>): Promise<void> {
+  await page.evaluate(
+    ([key, changes]) => {
+      const db = JSON.parse(localStorage.getItem(key) ?? "{}") as { session?: { accountId?: string }; sites: Record<string, Record<string, unknown>> };
+      const id = db.session?.accountId ?? "";
+      db.sites[id] = { ...db.sites[id], ...changes };
+      localStorage.setItem(key, JSON.stringify(db));
+    },
+    [DEMO_KEY, patch] as const,
+  );
+  await page.reload();
+}
+
+const setupSheet = (page: Page) => page.getByRole("dialog", { name: de.app.bookings.setup.title });
+const setupStep = (page: Page, step: string) => page.locator(`[data-booking-setup="${step}"]`);
+const next = (page: Page) => visibleButton(setupSheet(page), de.app.bookings.setup.next);
+const chip = (page: Page, label: string) => setupSheet(page).getByRole("button", { name: label, exact: true });
+
+/** The legal step: what is still missing typed in, the AVV accepted, the health question answered. */
+async function legal(page: Page, taps: Taps, { address, health = "no" }: { address?: string; health?: "no" | "yes" }): Promise<void> {
+  await expect(setupStep(page, "legal")).toBeVisible();
+  if (address !== undefined) await setupSheet(page).getByLabel(de.app.settings.legalAddress).fill(address);
+  await taps.tap(setupSheet(page).getByRole("button", { name: de.app.bookings.options.dpa.accept }));
+  await taps.tap(setupSheet(page).getByRole("radio", { name: health === "no" ? de.app.bookings.options.health.no : de.app.bookings.options.health.yes }));
+}
+
+/** "Meine Seite": the page as visitors see it, with the derived "Termin buchen" drawn in (ADR 0110 §7). */
+async function ownPage(page: Page, taps: Taps): Promise<void> {
+  await taps.tap(setupSheet(page).getByRole("button", { name: de.app.bookings.setup.close, exact: true }).locator("visible=true").first());
+  await expect(setupSheet(page)).toBeHidden();
+  await taps.tap(page.getByRole("link", { name: de.app.viewPage, exact: true }).locator("visible=true").first());
+  await page.waitForURL("**/de/app/preview");
+  await expect(page.getByRole("link", { name: de.booking.action.title }).first()).toBeVisible();
+}
+
+/** The maximum of the three scripted set-ups (DG7: the maximum is reported, never a median). */
+const counted: Record<string, number> = {};
+
+test.describe("three set-ups from the welcome flow (DG7)", () => {
+  test.skip(!bookingsOn, BOOKINGS_ON);
+
+  test("a coach with video", async ({ page }) => {
+    await signUp(page);
+    await kindNameLook(page, "coach", "Ada Stern");
+    const taps = new Taps();
+    // The question, with the tool as before chosen (the link field stays until Linkyo is chosen).
+    const question = page.locator("[data-welcome-bookings]");
+    await expect(question).toBeVisible();
+    await expect(page.getByLabel(de.app.welcome.fields.booking.label, { exact: true })).toBeVisible();
+    await taps.check(question.getByRole("radio", { name: new RegExp(escape(de.app.bookings.welcome.linkyo)) }));
+    await expect(page.getByLabel(de.app.welcome.fields.booking.label, { exact: true })).toHaveCount(0);
+    await taps.tap(finishButton(page));
+    await taps.tap(page.locator("footer [data-welcome-setup]"));
+    await page.waitForURL(/\/de\/app$/);
+    await expect(setupStep(page, "service")).toBeVisible();
+    // A demo that chose Linkyo starts from nothing: no sample.
+    await expect(setupSheet(page).locator("[data-setup-import]")).toHaveCount(0);
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstgespräch");
+    await taps.tap(chip(page, de.booking.block.places.video));
+    await taps.tap(next(page));
+    // The place's details: the video link (never public) or "Link schicke ich selbst".
+    await expect(setupStep(page, "place").locator('[data-setup-place-kind="video"]')).toBeVisible();
+    await setupSheet(page).getByLabel(de.app.bookings.services.places.link).fill("https://meet.example.com/ada-stern");
+    await taps.tap(next(page));
+    await expect(setupStep(page, "hours")).toBeVisible();
+    await taps.tap(next(page));
+    await legal(page, taps, { address: "Lindenstraße 4, 10969 Berlin" });
+    await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
+    await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
+    // The one-time notice of ADR 0110 §7 and, under manual publishing with the new block, "Jetzt veröffentlichen".
+    await expect(setupSheet(page).getByText(de.app.bookings.notice.text)).toBeVisible();
+    await expect(setupSheet(page).locator("[data-setup-publish]")).toBeVisible();
+    await expectAccessible(page);
+    await ownPage(page, taps);
+    counted.coach = taps.count;
+    test.info().annotations.push({ type: "taps", description: `coach with video: ${String(taps.count)}` });
+    expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
+  });
+
+  test("a lawyer with video, the link sent by hand", async ({ page }) => {
+    await signUp(page);
+    await kindNameLook(page, "lawyer", "Kanzlei Roth");
+    const taps = new Taps();
+    await taps.check(page.locator("[data-welcome-bookings]").getByRole("radio", { name: new RegExp(escape(de.app.bookings.welcome.linkyo)) }));
+    await taps.tap(finishButton(page));
+    await taps.tap(page.locator("footer [data-welcome-setup]"));
+    await page.waitForURL(/\/de\/app$/);
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstberatung");
+    await taps.tap(chip(page, de.booking.block.places.video));
+    await taps.tap(next(page));
+    await taps.tap(setupSheet(page).getByRole("switch", { name: de.app.bookings.services.places.linkSelf }));
+    await expect(setupSheet(page).getByLabel(de.app.bookings.services.places.link)).toHaveCount(0);
+    await taps.tap(next(page));
+    await taps.tap(next(page));
+    await legal(page, taps, { address: "Hohe Straße 1, 50667 Köln" });
+    await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
+    await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
+    await ownPage(page, taps);
+    counted.lawyer = taps.count;
+    test.info().annotations.push({ type: "taps", description: `lawyer with video: ${String(taps.count)}` });
+    expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
+  });
+
+  test("Chili with studio plus home visit, taken from the page's price rows", async ({ page }) => {
+    await signUp(page);
+    // Chili's page before the welcome flow: the price rows, the legal notice with the studio's address.
+    await patchSite(page, {
+      page: { ...chiliDe, profile: { ...chiliDe.profile, username: (await page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? "{}") as { accounts: { username: string }[] }).accounts.at(-1)?.username ?? "", DEMO_KEY)) } },
+      legal: { name: "Chili Massage", address: "Kastanienallee 12, 10435 Berlin", email: "studio@example.com", phone: "" },
+    });
+    await kindNameLook(page, "shop", "Chili Massage");
+    const taps = new Taps();
+    // The shop keeps its free-text hours; the switch comes after them.
+    const hours = page.getByLabel(de.app.welcome.fields.hours.label, { exact: true });
+    await expect(hours).toBeVisible();
+    const offer = page.getByRole("switch", { name: de.app.bookings.welcome.shop });
+    expect((await offer.boundingBox())?.y ?? 0).toBeGreaterThan((await hours.boundingBox())?.y ?? 0);
+    await taps.tap(offer);
+    await taps.tap(finishButton(page));
+    await taps.tap(page.locator("footer [data-welcome-setup]"));
+    await page.waitForURL(/\/de\/app$/);
+    await taps.tap(chip(page, de.app.bookings.setup.service.import));
+    await expect(setupSheet(page).locator("[data-setup-import]").getByRole("switch")).toHaveCount(7);
+    // The rows without a place ("im Studio" or "Hausbesuch" on the row) need one: the studio.
+    await taps.tap(chip(page, de.booking.block.places.studio));
+    await taps.tap(next(page));
+    const studio = setupStep(page, "place").locator('[data-setup-place-kind="studio"]');
+    await expect(studio.getByRole("textbox")).toHaveValue("Kastanienallee 12, 10435 Berlin");
+    await expect(studio.getByText(de.app.bookings.setup.place.studioPublic)).toBeVisible();
+    const visit = setupStep(page, "place").locator('[data-setup-place-kind="visit"]');
+    await visit.getByLabel(de.app.bookings.services.places.area).fill("bis 10 km um den Prenzlauer Berg");
+    await expect(visit.getByRole("switch", { name: de.app.bookings.services.places.confirmFirst })).toBeChecked();
+    await taps.tap(next(page));
+    await taps.tap(next(page));
+    // The legal notice is complete: only the AVV and the health question.
+    await expect(setupSheet(page).locator("[data-legal-fix]")).toHaveCount(0);
+    await legal(page, taps, {});
+    await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
+    await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
+    await ownPage(page, taps);
+    counted.chili = taps.count;
+    test.info().annotations.push({ type: "taps", description: `Chili with studio and home visit: ${String(taps.count)}` });
+    expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
+  });
+
+  test.afterAll(() => {
+    const values = Object.values(counted);
+    if (values.length > 0) process.stdout.write(`[taps] ${JSON.stringify(counted)}; maximum ${String(Math.max(...values))} of ${String(TAP_BUDGET)}\n`);
+  });
+});
+
+test.describe("the setup sheet's steps and finishes", () => {
+  test.skip(!bookingsOn, BOOKINGS_ON);
+
+  async function fromWelcome(page: Page, kind: Kind = "coach"): Promise<void> {
+    await signUp(page);
+    await kindNameLook(page, kind, "Ada Stern");
+    await page.locator("[data-welcome-bookings]").getByRole("radio", { name: new RegExp(escape(de.app.bookings.welcome.linkyo)) }).check({ force: true });
+    await finishButton(page).click();
+    await page.locator("footer [data-welcome-setup]").click();
+    await page.waitForURL(/\/de\/app$/);
+    await expect(setupStep(page, "service")).toBeVisible();
+  }
+
+  test("the place-details sub-step asks each kind for what it needs, and checks it", async ({ page }) => {
+    await fromWelcome(page);
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Beratung");
+    for (const kind of ["studio", "video", "visit", "phone"] as const) await chip(page, de.booking.block.places[kind]).click();
+    await next(page).click();
+    const place = setupStep(page, "place");
+    await expect(place.locator("[data-setup-place-kind]")).toHaveCount(4);
+    // Studio: the address, public on the booking page (empty here: the demo's legal notice has none yet).
+    await expect(place.locator('[data-setup-place-kind="studio"]').getByText(de.app.bookings.setup.place.studioPublic)).toBeVisible();
+    // Video: the link or "Link schicke ich selbst"; home visit: area, travel times, approval first; phone: nothing.
+    await expect(place.locator('[data-setup-place-kind="video"]').getByRole("switch", { name: de.app.bookings.services.places.linkSelf })).toBeVisible();
+    await expect(place.locator('[data-setup-place-kind="visit"]').getByLabel(de.app.bookings.services.places.travelBefore)).toBeVisible();
+    await expect(place.locator('[data-setup-place-kind="visit"]').getByLabel(de.app.bookings.services.places.travelAfter)).toBeVisible();
+    await expect(place.locator('[data-setup-place-kind="visit"]').getByRole("switch", { name: de.app.bookings.services.places.confirmFirst })).toBeChecked();
+    await expect(place.locator('[data-setup-place-kind="phone"]')).toContainText(de.app.bookings.setup.place.phone);
+    await expectAccessible(page);
+    // Nothing typed: the first problem is said and the step stays.
+    await next(page).click();
+    await expect(setupSheet(page).getByRole("alert")).toHaveText(de.app.bookings.services.places.errors.address);
+    await expect(place).toBeVisible();
+    await place.locator('[data-setup-place-kind="studio"]').getByRole("textbox").fill("Kastanienallee 12, 10435 Berlin");
+    await place.locator('[data-setup-place-kind="video"]').getByLabel(de.app.bookings.services.places.link).fill("http://meet.example.com/x");
+    await place.locator('[data-setup-place-kind="visit"]').getByLabel(de.app.bookings.services.places.area).fill("Berlin innerhalb des Rings");
+    await next(page).click();
+    await expect(setupSheet(page).getByRole("alert")).toHaveText(de.app.bookings.services.places.errors.video.https);
+    await place.locator('[data-setup-place-kind="video"]').getByLabel(de.app.bookings.services.places.link).fill("https://meet.example.com/x");
+    await next(page).click();
+    // Zeiten: the zone from the browser, the Bundesland (German zone), the opening-hours question on "Nein".
+    const hours = setupStep(page, "hours");
+    await expect(hours).toBeVisible();
+    await expect(hours.getByLabel(de.app.bookings.hours.holidays.region)).toBeVisible();
+    await expect(hours.getByRole("radio", { name: de.app.bookings.hours.opening.no })).toHaveAttribute("aria-checked", "true");
+    // Back keeps what was typed.
+    await visibleButton(setupSheet(page), de.app.bookings.setup.back).click();
+    await expect(place.locator('[data-setup-place-kind="visit"]').getByLabel(de.app.bookings.services.places.area)).toHaveValue("Berlin innerhalb des Rings");
+  });
+
+  test("a creator outside Germany is asked for no Bundesland", async ({ page }) => {
+    await fromWelcome(page);
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Beratung");
+    await chip(page, de.booking.block.places.phone).click();
+    await next(page).click();
+    await next(page).click();
+    const hours = setupStep(page, "hours");
+    await expect(hours.getByLabel(de.app.bookings.hours.holidays.region)).toBeVisible();
+    const zone = hours.getByRole("combobox", { name: de.app.bookings.hours.zone.title });
+    await zone.fill("Wien");
+    await page.getByRole("option", { name: /Wien/ }).first().click();
+    await expect(hours.getByLabel(de.app.bookings.hours.holidays.region)).toHaveCount(0);
+    await expect(hours.getByText(de.app.bookings.hours.holidays.elsewhereUnknown)).toBeVisible();
+  });
+
+  test("health \"Ja\" ends on its own screen with the outside link; Home's task becomes \"Buchungslink eintragen\"", async ({ page }) => {
+    await fromWelcome(page);
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Physiotherapie");
+    await chip(page, de.booking.block.places.studio).click();
+    await next(page).click();
+    await setupStep(page, "place").getByRole("textbox").fill("Kastanienallee 12, 10435 Berlin");
+    await next(page).click();
+    await next(page).click();
+    const taps = new Taps();
+    await legal(page, taps, { address: "Kastanienallee 12, 10435 Berlin", health: "yes" });
+    // With "Ja" the last button no longer switches bookings on.
+    await expect(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn)).toHaveCount(0);
+    await next(page).click();
+    const finish = page.locator('[data-setup-done="health"]');
+    await expect(finish).toBeVisible();
+    await expect(page.getByRole("dialog", { name: de.app.bookings.setup.health.title })).toBeVisible();
+    await expect(finish.getByText(de.app.bookings.setup.health.why)).toBeVisible();
+    await expect(finish.getByLabel(de.app.bookings.setup.health.link)).toBeVisible();
+    await expectAccessible(page);
+    // Closed without a link: Home's task names it.
+    await visibleButton(page.getByRole("dialog"), de.app.bookings.setup.close).click();
+    const task = page.locator("main").getByText(de.app.bookings.home.healthTask.title);
+    await expect(task.first()).toBeVisible();
+    await page.getByRole("button", { name: de.app.bookings.home.healthTask.action }).first().click();
+    await expect(page.locator('[data-setup-done="health"]')).toBeVisible();
+    await page.getByLabel(de.app.bookings.setup.health.link).fill("nicht ein link");
+    await page.getByRole("button", { name: de.app.bookings.setup.health.save }).click();
+    await expect(page.getByText(de.app.bookings.setup.health.invalid)).toBeVisible();
+    await page.getByLabel(de.app.bookings.setup.health.link).fill("cal.example.com/physio");
+    await page.getByRole("button", { name: de.app.bookings.setup.health.save }).click();
+    await expect(page.locator('[data-setup-done="health"]')).toHaveCount(0);
+    // The page has its booking button: a link with the calendar icon, as the welcome flow's "Buchungslink".
+    await page.goto("/de/app/editor");
+    await expect(page.locator("#main").getByText(de.app.welcome.blocks.booking).first()).toBeVisible();
+  });
+
+  test("a paused page finishes with its reason; the task stays until a time is bookable", async ({ page }) => {
+    await signUp(page);
+    await kindNameLook(page, "coach", "Ada Stern");
+    await page.locator("[data-welcome-bookings]").getByRole("radio", { name: new RegExp(escape(de.app.bookings.welcome.linkyo)) }).check({ force: true });
+    await finishButton(page).click();
+    // Paused before the setup runs (Settings › Sichtbarkeit).
+    await page.evaluate((key) => {
+      const db = JSON.parse(localStorage.getItem(key) ?? "{}") as { session?: { accountId?: string }; sites: Record<string, { page: { profile: Record<string, unknown> } }> };
+      const site = db.sites[db.session?.accountId ?? ""];
+      if (site) site.page.profile.visibility = { paused: true };
+      localStorage.setItem(key, JSON.stringify(db));
+    }, DEMO_KEY);
+    await page.locator("footer [data-welcome-setup]").click();
+    await page.waitForURL(/\/de\/app$/);
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstgespräch");
+    await chip(page, de.booking.block.places.phone).click();
+    await next(page).click();
+    await next(page).click();
+    const taps = new Taps();
+    await legal(page, taps, { address: "Lindenstraße 4, 10969 Berlin" });
+    await visibleButton(setupSheet(page), de.app.bookings.setup.turnOn).click();
+    const waiting = page.locator('[data-setup-done="waiting"]');
+    await expect(waiting).toBeVisible();
+    await expect(waiting.locator('[data-gate-reason="paused"]')).toContainText(de.app.bookings.gate.reasons.paused);
+    await expect(waiting.locator('[data-gate-reason="paused"]')).toContainText(de.app.bookings.options.reasons.paused);
+    await expect(waiting.locator("[data-gate-reason]")).toHaveCount(1);
+    await expectAccessible(page);
+    await visibleButton(page.getByRole("dialog"), de.app.bookings.setup.close).click();
+    await expect(page.getByRole("button", { name: de.app.bookings.home.task.action }).first()).toBeVisible();
+  });
+
+  test("\"Später\" closes without switching anything on", async ({ page }) => {
+    await fromWelcome(page);
+    await visibleButton(setupSheet(page), de.app.bookings.setup.later).click();
+    await expect(setupSheet(page)).toBeHidden();
+    await page.goto("/de/app/bookings/options");
+    await expect(page.getByRole("switch", { name: de.app.bookings.options.accept.label })).not.toBeChecked();
+  });
+});
+
+test.describe("Home (plan B6 item 4)", () => {
+  test.skip(!bookingsOn, BOOKINGS_ON);
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("at 390×844 with \"Nächste Buchungen\": the interim order, and NextStep's button above y = 400", async ({ page }) => {
+    await page.clock.install({ time: new Date("2027-05-10T07:20:00Z") });
+    await signUp(page);
+    await kindNameLook(page, "coach", "Ada Stern");
+    await finishButton(page).click();
+    await page.locator("footer").getByRole("button", { name: de.app.welcome.toDashboard }).click();
+    await page.waitForURL(/\/de\/app$/);
+    // The demo's sample (as when Buchungen first opens): today's and tomorrow's bookings and open requests.
+    const card = page.locator("[data-home-bookings]");
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("heading", { name: new RegExp(escape(de.app.bookings.home.next.title)) })).toBeVisible();
+    await expect(card.getByRole("listitem")).toHaveCount(2);
+    await expect(card.getByRole("link", { name: de.app.bookings.home.next.all })).toBeVisible();
+    // The sample is switched on: the booking task is done, so NextStep shows the next task of its own.
+    const button = page.locator("main section:has(#home-next)").getByRole("button").first();
+    await expect(button).toBeVisible();
+    const box = await button.boundingBox();
+    expect(box?.y ?? 1000).toBeLessThan(400);
+    await expectAccessible(page);
+  });
+});
+
+test.describe("the editor (plan B6 item 6)", () => {
+  test.skip(!bookingsOn, BOOKINGS_ON);
+
+  test("the Add sheet offers the booking block once; its sheet picks services and the hours; the preview draws the derived action", async ({ page }) => {
+    await page.clock.install({ time: new Date("2027-05-10T07:20:00Z") });
+    await signUp(page);
+    await page.getByRole("button", { name: de.app.welcome.skip }).click();
+    await page.waitForURL(/\/de\/app$/);
+    // The sample, as when Buchungen first opens: switched on, three services.
+    await page.goto("/de/app/bookings");
+    await expect(page.locator("[data-bookings-place]")).toBeVisible();
+    await page.goto("/de/app/editor");
+    await page.getByRole("button", { name: de.app.nav.add, exact: true }).locator("visible=true").first().click();
+    const add = page.getByRole("dialog", { name: de.app.add.title });
+    await add.locator('button[data-type="booking"]').click();
+    const edit = page.getByRole("dialog").filter({ has: page.getByLabel(de.app.bookings.block.title) });
+    await expect(edit).toBeVisible();
+    await expect(edit.getByRole("switch", { name: de.app.bookings.block.allServices })).toBeChecked();
+    await edit.getByRole("switch", { name: de.app.bookings.block.allServices }).click();
+    await expect(edit.getByRole("switch")).toHaveCount(5);
+    await expectAccessible(page);
+    await visibleButton(edit, de.app.edit.add).click();
+    // A second pick opens the one there is.
+    await page.getByRole("button", { name: de.app.nav.add, exact: true }).locator("visible=true").first().click();
+    await page.getByRole("dialog", { name: de.app.add.title }).locator('button[data-type="booking"]').click();
+    await expect(page.getByRole("dialog").filter({ has: page.getByLabel(de.app.bookings.block.title) })).toBeVisible();
+    await page.keyboard.press("Escape");
+    // The preview draws the block's rows and the derived "Termin buchen" through withBookingOffer.
+    await expect(page.locator("[data-booking]").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: de.booking.action.title }).first()).toBeAttached();
+  });
+
+  test("the one-time notice shows once", async ({ page }) => {
+    await signUp(page);
+    await kindNameLook(page, "coach", "Ada Stern");
+    await page.locator("[data-welcome-bookings]").getByRole("radio", { name: new RegExp(escape(de.app.bookings.welcome.linkyo)) }).check({ force: true });
+    await finishButton(page).click();
+    await page.locator("footer [data-welcome-setup]").click();
+    await page.waitForURL(/\/de\/app$/);
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstgespräch");
+    await chip(page, de.booking.block.places.phone).click();
+    await next(page).click();
+    await next(page).click();
+    const taps = new Taps();
+    await legal(page, taps, { address: "Lindenstraße 4, 10969 Berlin" });
+    await visibleButton(setupSheet(page), de.app.bookings.setup.turnOn).click();
+    await expect(setupSheet(page).getByText(de.app.bookings.notice.text)).toBeVisible();
+    await visibleButton(setupSheet(page), de.app.bookings.setup.close).click();
+    // Off and on again in Optionen: no second notice.
+    await page.goto("/de/app/bookings/options");
+    const accept = page.getByRole("switch", { name: de.app.bookings.options.accept.label });
+    await accept.click();
+    await expect(accept).not.toBeChecked();
+    await accept.click();
+    await expect(accept).toBeChecked();
+    await page.waitForTimeout(500);
+    await expect(page.getByText(de.app.bookings.notice.text)).toHaveCount(0);
+  });
+});
+
+test.describe("words (DW5)", () => {
+  test.skip(!bookingsOn, BOOKINGS_ON);
+
+  for (const [locale, m, finds, misses] of [
+    ["de", de, [["Termine", ["events", "booking"]]], []],
+    ["ar", ar, [["حجز", ["booking"]], ["عروض", ["events"]]], [["عروض", "booking"]]],
+  ] as const) {
+    test(`${locale}: the Add sheet and the palette find the booking block and Buchungen`, async ({ page }) => {
+      await signUp(page, locale);
+      await page.getByRole("button", { name: m.app.welcome.skip }).click();
+      await page.waitForURL(`**/${locale}/app`);
+      await page.goto(`/${locale}/app/editor`);
+      await page.getByRole("button", { name: m.app.nav.add, exact: true }).locator("visible=true").first().click();
+      const sheet = page.getByRole("dialog", { name: m.app.add.title });
+      const field = sheet.getByRole("searchbox", { name: m.app.add.searchLabel });
+      for (const [query, types] of finds) {
+        await field.fill(query);
+        for (const type of types) await expect(sheet.locator(`button[data-type="${type}"]`), `${query} → ${type}`).toBeVisible();
+      }
+      for (const [query, type] of misses) {
+        await field.fill(query);
+        await expect(sheet.locator(`button[data-type="${type}"]`), `${query} ↛ ${type}`).toHaveCount(0);
+      }
+      if (locale === "de") {
+        // Distinct labels for the two: "Termine & Tickets" and "Terminbuchung".
+        await field.fill("Termine");
+        const labels = await sheet.locator('button[data-type="events"], button[data-type="booking"]').allInnerTexts();
+        expect(new Set(labels.map((text) => text.split("\n")[0])).size).toBe(2);
+      }
+      await page.keyboard.press("Escape");
+      // The palette: "buchung" opens Buchungen; "agentur" does not find it.
+      await page.keyboard.press("ControlOrMeta+k");
+      const box = page.getByRole("combobox", { name: m.app.palette.label });
+      await expect(box).toBeFocused();
+      await box.fill(locale === "de" ? "agentur" : "وكالة");
+      await expect(page.getByRole("option", { name: new RegExp(escape(m.app.nav.bookings)) })).toHaveCount(0);
+      await box.fill(locale === "de" ? "buchung" : "حجوزات");
+      await expect(page.getByRole("option").first()).toContainText(m.app.nav.bookings);
+      await page.keyboard.press("Enter");
+      await page.waitForURL(`**/${locale}/app/bookings`);
+    });
+  }
+});
+
+test.describe("SA-7: with bookings off, none of it", () => {
+  test.skip(bookingsOn, "Needs a build without NEXT_PUBLIC_BOOKINGS.");
+
+  test("no welcome question, Add-sheet block, palette word or app shortcut", async ({ page, request }) => {
+    await signUp(page);
+    await kindNameLook(page, "coach", "Ada Stern");
+    await expect(page.locator("[data-welcome-bookings]")).toHaveCount(0);
+    await expect(page.getByText(de.app.bookings.welcome.question)).toHaveCount(0);
+    await expect(page.getByLabel(de.app.welcome.fields.booking.label, { exact: true })).toBeVisible();
+    await finishButton(page).click();
+    await expect(page.locator("footer [data-welcome-setup]")).toHaveCount(0);
+    await page.locator("footer").getByRole("button", { name: de.app.welcome.toEditor }).click();
+    await page.waitForURL("**/de/app/editor");
+    await page.getByRole("button", { name: de.app.nav.add, exact: true }).locator("visible=true").first().click();
+    const sheet = page.getByRole("dialog", { name: de.app.add.title });
+    await expect(sheet.locator('button[data-type="booking"]')).toHaveCount(0);
+    await sheet.getByRole("searchbox", { name: de.app.add.searchLabel }).fill("Terminbuchung");
+    await expect(sheet.locator('button[data-type="booking"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+k");
+    const box = page.getByRole("combobox", { name: de.app.palette.label });
+    await box.fill("buchung");
+    await expect(page.getByRole("option", { name: new RegExp(escape(de.app.nav.bookings)) })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    // Home: no task, no card.
+    await page.goto("/de/app");
+    await expect(page.getByText(de.app.bookings.home.task.title)).toHaveCount(0);
+    await expect(page.locator("[data-home-bookings]")).toHaveCount(0);
+    const manifest = (await (await request.get("/de/manifest.webmanifest")).json()) as { shortcuts?: { url: string }[] };
+    expect((manifest.shortcuts ?? []).some((shortcut) => shortcut.url.includes("/bookings"))).toBe(false);
+  });
+});

@@ -4,7 +4,7 @@ import type { CreatorKind } from "@linkyo/blocks";
 import { Badge, Icon, icons } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useSyncExternalStore } from "react";
+import { useEffect, useId, useSyncExternalStore, type ComponentType } from "react";
 
 import { bookingLocale } from "@/features/bookings/format";
 import { Link } from "@/i18n/navigation";
@@ -15,7 +15,7 @@ import { useBookingsLive } from "../bookings/live";
 import type { BookingsState, NextBooking, OwnerLocale } from "../bookings/types";
 import { ListRow } from "../list";
 import { useSite } from "../site-context";
-import { NextStep, type HomeTask } from "./next-step";
+import type { HomeTask } from "./next-step";
 
 /*
  * Buchungen on Home (ADR 0110 §14, plan B6 item 4), loaded only with the flag on: the card "Nächste Buchungen" (two
@@ -67,9 +67,10 @@ function useBookingTask(state: BookingsState | null): HomeTask | null {
 
 /**
  * Home's NextStep with the booking step: second, after the content step, so a page gets its links first. On a page that
- * is ready (no other NextStep), the booking step stands alone while it is open.
+ * is ready (no other NextStep), the booking step stands alone while it is open. Home hands its NextStep in: imported
+ * here too, it would become a module of its own in Home's first load instead of part of Home's.
  */
-export function BookingNextStep({ tasks, ready }: { tasks: readonly HomeTask[]; ready: boolean }) {
+export function BookingNextStep({ tasks, ready, NextStep }: { tasks: readonly HomeTask[]; ready: boolean; NextStep: ComponentType<{ tasks: readonly HomeTask[] }> }) {
   const live = useBookingsLive(useLocale() as OwnerLocale);
   const task = useBookingTask(live.state);
   if (ready) return task && !task.done ? <NextStep tasks={[task]} /> : null;
