@@ -1,6 +1,7 @@
 import { createHmac, hkdfSync, randomInt, randomUUID } from "node:crypto";
 
 import type { Page } from "@linkyo/blocks";
+import type { Locator, Page as Tab } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 import { field, literal, session } from "./db";
@@ -299,3 +300,74 @@ select 'zone', coalesce(visitor_time_zone, '') from public.bookings where refere
   expect(read.code, read.messages).toBe(0);
   return { id: field(read, "id"), status: field(read, "status"), startsAt: field(read, "starts"), zone: field(read, "zone"), key: field(read, "key") };
 }
+
+/** What `arrowThroughTimes` saw: the times the arrow keys reached, those left under the bar, and whether it had to scroll. */
+export interface TimesWalk {
+  reached: number;
+  /** "17:30: 14.0 px": how far the focused time and its ring reach under the bar's top. */
+  hidden: string[];
+  /** The last time began under the bar with the page at its top: only then does the walk scroll, and only then can it fail. */
+  below: boolean;
+}
+
+/**
+ * Step 2's times by the arrow keys, after a time is chosen (ADR 0110 §18, WCAG 2.4.11; review of B4 and B6). The times
+ * are one radio group, so Tab reaches only the checked one: from there ArrowDown goes through every other, and after
+ * each key the focused time and its ring (2 px, 2 px off) must stay above the bar's top. With the page's scroll padding
+ * for the bar removed (flow.css), a day longer than the window fails here.
+ */
+export async function arrowThroughTimes(page: Tab): Promise<TimesWalk> {
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  const below = await page.evaluate(() => {
+    const labels = document.querySelectorAll("[data-booking-times] label");
+    const last = labels.item(labels.length - 1) as Element | null;
+    const bar = document.querySelector("[data-booking-bar]");
+    return last !== null && bar !== null && last.getBoundingClientRect().bottom > bar.getBoundingClientRect().top;
+  });
+  const radios = page.locator("[data-booking-times] input[name=start]");
+  const count = await radios.count();
+  await page.locator("[data-booking-times] input[name=start]:checked").focus();
+  const hidden: string[] = [];
+  let reached = 0;
+  for (let press = 1; press < count; press += 1) {
+    await page.keyboard.press("ArrowDown");
+    const step = await page.evaluate(() => {
+      const label = document.activeElement?.closest("label");
+      const bar = document.querySelector("[data-booking-bar]");
+      if (!label || !bar) return null;
+      const under = label.getBoundingClientRect().bottom + 4 - bar.getBoundingClientRect().top;
+      return { name: label.textContent.trim(), under };
+    });
+    if (!step) break;
+    reached += 1;
+    if (step.under > 0) hidden.push(`${step.name}: ${step.under.toFixed(1)} px`);
+  }
+  return { reached, hidden, below };
+}
+
+/**
+ * Whether `first` is drawn to the left of `last` in the first text of the element that holds `text` (the review of B4
+ * and B6): a Latin title such as "1:1 breathwork session" reads left to right on an Arabic page only when it is isolated
+ * (`<bdi>`); without, the page's direction draws it "breathwork session 1:1". Null when no text holds `text`.
+ */
+export const inOrder = (where: Locator, text: string, first: string, last: string): Promise<boolean | null> =>
+  where.evaluate(
+    (element, [whole, start, end]) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const at = node.textContent?.indexOf(whole) ?? -1;
+        if (at < 0) continue;
+        const box = (from: number, length: number) => {
+          const range = document.createRange();
+          range.setStart(node, from);
+          range.setEnd(node, from + length);
+          return range.getBoundingClientRect();
+        };
+        return box(at + whole.indexOf(start), start.length).left < box(at + whole.lastIndexOf(end), end.length).left;
+      }
+      return null;
+    },
+    [text, first, last] as const,
+  );
