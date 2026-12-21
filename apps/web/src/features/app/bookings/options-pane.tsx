@@ -9,7 +9,7 @@ import { isEmail, legalStatus, missingLegalFields } from "@/features/app/legal";
 import { Link } from "@/i18n/navigation";
 import { dayIn } from "@/lib/time/zoned";
 
-import { TextArea, TextInput } from "../form";
+import { TextArea, TextInput } from "../fields";
 import { FieldGroup, FormActions, ListGroup, ListRow, PickerRow, SegmentedRow } from "../list";
 import { usePublishing } from "../publishing/publishing-context";
 import { SwitchListRow } from "../settings/switch-list-row";

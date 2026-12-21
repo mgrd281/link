@@ -10,7 +10,7 @@ import { buildCalendar } from "@/lib/ics";
 import { haptic } from "@/lib/haptics";
 import { formatterIn, offsetMinutes } from "@/lib/time/zoned";
 
-import { SwitchRow, TextArea } from "../form";
+import { SwitchRow, TextArea } from "../fields";
 
 import { useBookings } from "./context";
 import { MoveView } from "./move-view";

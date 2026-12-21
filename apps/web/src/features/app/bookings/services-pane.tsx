@@ -10,7 +10,7 @@ import { checkVideoLink } from "@/features/bookings/video-link";
 import { haptic } from "@/lib/haptics";
 
 import { Disclosure } from "../disclosure";
-import { SelectField, SwitchRow, TextArea, TextInput } from "../form";
+import { SelectField, SwitchRow, TextArea, TextInput } from "../fields";
 import { Tile } from "../list";
 
 import { useBookings } from "./context";

@@ -8,7 +8,7 @@ import { formatMinutes, zoneLabel } from "@/features/bookings/format";
 import { haptic } from "@/lib/haptics";
 import { dayIn, wallToInstant } from "@/lib/time/zoned";
 
-import { SelectField, TextArea, TextInput } from "../form";
+import { SelectField, TextArea, TextInput } from "../fields";
 
 import { useBookings } from "./context";
 import type { Offer, OwnerLocale, OwnerWarning } from "./types";
