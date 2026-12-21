@@ -81,16 +81,12 @@ const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   { source: "/:path*", headers: securityHeaders },
   { source: `/${languages}/p/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, framable: true }) }] },
   { source: `/${languages}/checkout/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, checkout: true }) }] },
+  ...BOOKING_CSP_SOURCES.map((source) => ({ source, headers: [{ key: cspHeaderName(bookingPolicy), value: contentSecurityPolicy({ ...cspOptions, ...bookingPolicy }) }] })),
   // The flow's addresses name the chosen time and the success view's receipt: no page of it names its address in a
   // Referer, only the origin (ADR 0110 §8). Not `no-referrer`: with it browsers send `Origin: null` on a form's POST,
-  // and Next.js refuses the forms without JavaScript (server actions) as a cross-site request.
-  ...BOOKING_CSP_SOURCES.map((source) => ({
-    source,
-    headers: [
-      { key: cspHeaderName(bookingPolicy), value: contentSecurityPolicy({ ...cspOptions, ...bookingPolicy }) },
-      { key: "Referrer-Policy", value: "strict-origin" },
-    ],
-  })),
+  // and Next.js refuses the forms without JavaScript (server actions) as a cross-site request. The later rule wins
+  // over the site's `strict-origin-when-cross-origin` above.
+  ...BOOKING_CSP_SOURCES.map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "strict-origin" }] })),
 ];
 
 /**

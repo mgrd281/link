@@ -66,7 +66,9 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     }
     expect(job).toMatch(/SUPABASE_SECRET_KEY=\$\(value SECRET_KEY\)/);
     expect(job).toContain('grep -rlF -- "$BOOKING_TOKEN_SECRET" apps/web/.next/static');
-    expect(job).toMatch(/playwright test e2e\/bookings- --grep @real --project desktop/);
+    expect(job).toMatch(/playwright test e2e\/bookings- e2e\/booking-flow-app --grep @real --project desktop/);
+    // The visitor's flow once more on a phone (plan B4 item 1).
+    expect(job).toMatch(/playwright test e2e\/booking-flow-app --grep @real --project mobile/);
   });
 
   it("is listed in .env.example and declared for the build task in turbo.json", () => {
