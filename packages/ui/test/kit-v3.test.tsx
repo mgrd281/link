@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { CalendarClock } from "lucide-react";
 import * as RadixUi from "radix-ui";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -225,6 +225,22 @@ describe("Sheet (moved from the dashboard, behaviour unchanged)", () => {
   it("comes in from the end of the line: the start in Arabic, from the page's direction", () => {
     expect(sheet()).toContain("--step:1");
     expect(sheet({}, "rtl")).toContain("--step:-1");
+  });
+
+  it('draws tone="creator" in the creator roles, with their variables and a close button that needs no tooltip layer', () => {
+    // No TooltipProvider around it: a creator's page has none, and the creator close button must not ask for one.
+    const html = renderToStaticMarkup(
+      <Sheet open onOpenChange={() => undefined} title="Datum wählen" closeLabel="Schließen" tone="creator" style={{ "--creator-bg": "var(--test-bg)" } as CSSProperties}>
+        <p>Inhalt</p>
+      </Sheet>,
+    );
+    expect(html).toContain("bg-creator-bg font-creator-body text-creator-fg");
+    expect(html).toContain("border-creator-line");
+    expect(html).toContain("font-creator-display");
+    expect(html).toContain("--creator-bg:var(--test-bg)");
+    expect(html).toMatch(/<button[^>]*aria-label="Schließen"[^>]*class="[^"]*border-creator-line-strong/);
+    expect(html).not.toMatch(/\b(?:bg-surface-elevated|border-line|bg-line-strong|text-fg-secondary)\b/);
+    expect(html).not.toContain("data-console");
   });
 
   it("puts the confirming action in the phone's navigation row, focusable while it waits", () => {

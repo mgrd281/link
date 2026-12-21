@@ -6,6 +6,7 @@ import { Dialog, Direction } from "radix-ui";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 
 import { Button } from "./button";
+import { Icon } from "./icon";
 import { IconButton } from "./icon-button";
 import { cn } from "./lib/cn";
 import { consoleSurface } from "./lib/console-surface";
@@ -234,6 +235,14 @@ export interface SheetProps {
   onDragClose?: (() => void) | undefined;
   /** What takes focus when it opens: the first field with a mouse (the default), or the sheet itself. */
   initialFocus?: "field" | "sheet" | undefined;
+  /**
+   * "creator": on a creator's page (the booking flow's "Datum wählen", ADR 0110 §8), in the creator's roles: their
+   * background, text, lines and fonts, and a round close button in their colours instead of the kit's tinted one.
+   * The sheet is drawn outside the page's frame (a portal), so `style` brings the creator's theme variables along.
+   */
+  tone?: "default" | "creator" | undefined;
+  /** Custom properties for the sheet's panel (with `tone="creator"`: the creator theme's `--creator-*` variables). */
+  style?: CSSProperties | undefined;
 }
 
 /**
@@ -274,7 +283,10 @@ export function Sheet({
   returnFocus,
   onDragClose,
   initialFocus = "field",
+  tone = "default",
+  style,
 }: SheetProps) {
+  const creator = tone === "creator";
   const { content, overlay, handle } = useDragToDismiss(() => onOpenChange(false), onDragClose);
   useToastsClear(open, content);
   // The page's direction, from the root's `Direction.Provider` (set from the language).
@@ -294,12 +306,31 @@ export function Sheet({
     focusStart(content.current, initialFocus);
   }, [shown, content, initialFocus]);
 
-  const close = (
+  const close = creator ? (
+    // The creator's own round button (no tooltip: the creator's page has no tooltip layer), 44 px on touch.
+    <Dialog.Close asChild>
+      <button
+        type="button"
+        aria-label={closeLabel}
+        className={cn(
+          "relative inline-flex size-icon-button shrink-0 items-center justify-center rounded-full border border-creator-line-strong text-creator-fg",
+          "transition-colors duration-micro hover:bg-creator-surface-2 [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none",
+          "before:absolute before:inset-0 pointer-coarse:before:-inset-0.5",
+          confirm && "max-lg:hidden",
+        )}
+      >
+        <Icon icon={X} size="md" />
+      </button>
+    </Dialog.Close>
+  ) : (
     <Dialog.Close asChild>
       <IconButton variant="tinted" icon={X} label={closeLabel} className={cn("rounded-full", confirm && "max-lg:hidden")} />
     </Dialog.Close>
   );
-  const describe = description ? <Dialog.Description className="text-small text-fg-secondary">{description}</Dialog.Description> : null;
+  const line = creator ? "border-creator-line" : "border-line";
+  const describe = description ? (
+    <Dialog.Description className={cn("text-small", creator ? "text-creator-fg-muted" : "text-fg-secondary")}>{description}</Dialog.Description>
+  ) : null;
   // Phones are full width, also in landscape: the edges keep clear of the notch (safe areas do not mirror).
   const edges = "pl-[max(var(--spacing-5),env(safe-area-inset-left))] pr-[max(var(--spacing-5),env(safe-area-inset-right))]";
   return (
@@ -336,7 +367,8 @@ export function Sheet({
             // Phones: up from below the screen on a spring, and back down when closed. It stops 64 px (and
             // the notch) short of the top: a toast that comes while it is open stands there (see Toaster),
             // 48 px tall with its margins, so it never reaches the sheet's grabber and its header buttons.
-            "layer-modal fixed inset-x-0 bottom-0 flex max-h-[calc(100dvh-var(--spacing-16)-env(safe-area-inset-top))] flex-col rounded-t-xl border border-line bg-surface-elevated text-fg outline-none",
+            "layer-modal fixed inset-x-0 bottom-0 flex max-h-[calc(100dvh-var(--spacing-16)-env(safe-area-inset-top))] flex-col rounded-t-xl border outline-none",
+            creator ? "border-creator-line bg-creator-bg font-creator-body text-creator-fg" : "border-line bg-surface-elevated text-fg",
             "motion-safe:animate-sheet-in data-[state=closed]:motion-safe:animate-sheet-out",
             detent === "large" && "max-lg:h-[calc(100dvh-var(--spacing-16)-env(safe-area-inset-top))]",
             // Wide screens: a side panel that comes in from its own edge (the start in Arabic) and fades away.
@@ -346,11 +378,11 @@ export function Sheet({
             besidePreview && "lg:end-(--preview-column)",
           )}
           // The side panel's edge is the end of the line: it comes in from the right, in Arabic from the left.
-          style={{ "--step": rtl ? -1 : 1 } as CSSProperties}
+          style={{ ...style, "--step": rtl ? -1 : 1 } as CSSProperties}
         >
           {/* The grabber and the header are the handle: pull down to close (phones). */}
           <div {...handle} className="touch-none lg:touch-auto">
-            <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-line-strong lg:hidden" />
+            <div aria-hidden className={cn("mx-auto mt-2 h-1 w-10 rounded-full lg:hidden", creator ? "bg-creator-line-strong" : "bg-line-strong")} />
             {confirm ? (
               // One title on every screen size (one id names the dialog); only the buttons around it change.
               // On phones both ends sit at the body's own gutter (`edges`): the ghost button on the start
@@ -392,9 +424,9 @@ export function Sheet({
                 {close}
               </header>
             ) : (
-              <header className={cn("flex items-start gap-3 border-b border-line pt-3 pb-4 lg:pt-5", edges)}>
+              <header className={cn("flex items-start gap-3 border-b pt-3 pb-4 lg:pt-5", line, edges)}>
                 <div className="grid min-w-0 flex-1 gap-1">
-                  <Dialog.Title className="text-h3">{title}</Dialog.Title>
+                  <Dialog.Title className={cn("text-h3", creator && "font-creator-display font-semibold")}>{title}</Dialog.Title>
                   {describe}
                 </div>
                 {headerAction}
@@ -430,7 +462,8 @@ export function Sheet({
           {footer ? (
             <footer
               className={cn(
-                "flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3 pb-[max(var(--spacing-3),env(safe-area-inset-bottom))]",
+                "flex flex-wrap items-center justify-end gap-2 border-t pt-3 pb-[max(var(--spacing-3),env(safe-area-inset-bottom))]",
+                line,
                 edges,
                 // Phones confirm and cancel in the navigation row.
                 confirm && "max-lg:hidden",
