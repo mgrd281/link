@@ -183,9 +183,10 @@ describe("app mode: no purchase surface in the iPhone app", () => {
       });
     }
     expect(offences).toEqual([]);
-    // Five downloads (export, CSV, story picture, QR PNG and SVG) and five shares (QR twice, story, page
-    // link, invite) in the dashboard; the creator page's share and its live reminder.
-    expect(sites).toBeGreaterThanOrEqual(11);
+    // Six downloads (export, the Stats CSV, story picture, QR PNG and SVG, and Buchungen's file: its CSV and the
+    // calendar entry) and five shares (QR twice, story, page link, invite) in the dashboard; the creator page's
+    // share and its live reminder.
+    expect(sites).toBeGreaterThanOrEqual(12);
   });
 
   it("renders a download link only outside the app (the app gets the file through the bridge)", () => {

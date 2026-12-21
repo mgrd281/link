@@ -1,6 +1,8 @@
 import { icons } from "@linkyo/ui";
 import { Ban, CheckCheck, CircleCheck, CircleHelp, Clock, Hourglass, MailCheck, MailWarning, MailX, Send, TimerOff, UserX, type LucideIcon } from "lucide-react";
 
+import { bridgeAvailable } from "@/features/app-mode/bridge";
+import { appDownload } from "@/features/app-mode/bridge-files";
 import { formatterIn, type Day } from "@/lib/time/zoned";
 
 import type { BookingMail, BookingStatus, Currency, PriceMode } from "./types";
@@ -89,11 +91,16 @@ export const newKey = () => crypto.randomUUID();
 
 /**
  * Saves text as a file. A byte order mark first for CSV, so a spreadsheet reads umlauts and Arabic as UTF-8. The address
- * is let go after the click.
+ * is let go after the click. In the iPhone app the file goes through the app (ADR 0087): its web view downloads nothing
+ * from a link.
  */
 export function saveFile(text: string, name: string, type: string) {
   const bom = type.startsWith("text/csv") ? String.fromCharCode(0xfeff) : "";
   const file = new Blob([bom, text], { type });
+  if (bridgeAvailable()) {
+    void appDownload(file, name);
+    return;
+  }
   const link = document.createElement("a");
   link.href = URL.createObjectURL(file);
   link.download = name;
