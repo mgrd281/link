@@ -1,0 +1,144 @@
+"use client";
+
+import type { CreatorKind } from "@linkyo/blocks";
+import { Badge, Icon, icons } from "@linkyo/ui";
+import dynamic from "next/dynamic";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useId, useSyncExternalStore } from "react";
+
+import { bookingLocale } from "@/features/bookings/format";
+import { Link } from "@/i18n/navigation";
+import { addDays, dayIn } from "@/lib/time/zoned";
+
+import { BOOKINGS_HREF } from "../bookings/panes";
+import { useBookingsLive } from "../bookings/live";
+import type { BookingsState, NextBooking, OwnerLocale } from "../bookings/types";
+import { ListRow } from "../list";
+import { useSite } from "../site-context";
+import { NextStep, type HomeTask } from "./next-step";
+
+/*
+ * Buchungen on Home (ADR 0110 §14, plan B6 item 4), loaded only with the flag on: the card "Nächste Buchungen" (two
+ * rows and the link, shown while a booking starts within 7 days or a request waits) and the one NextStep task
+ * "Buchungen einrichten", which stays until a time is bookable (after a health "Ja": "Buchungslink eintragen", until
+ * the page has its outside link). Both read only `my_bookings_state()`. The setup sheet opens from the task and from
+ * the welcome flow (`/app?bookings=setup`), in its own chunk.
+ */
+
+const BookingSetupSheet = dynamic(() => import("../bookings/setup-sheet").then((module) => module.BookingSetupSheet), { ssr: false });
+
+/** The kinds whose welcome flow asks how people book (plan B6 item 7): the task is offered to them from the start. */
+const BOOKING_KINDS: ReadonlySet<CreatorKind> = new Set(["business", "lawyer", "marketing", "coach", "shop"]);
+
+type SetupRequest = "setup" | "health" | null;
+let request: SetupRequest = null;
+const listeners = new Set<() => void>();
+const ask = (next: SetupRequest) => {
+  request = next;
+  for (const listener of listeners) listener();
+};
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+const useRequest = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => request,
+    () => null,
+  );
+
+/** Whether the page carries the outside booking link a health "Ja" leaves it with (a link with the calendar icon). */
+const hasOutsideLink = (blocks: ReturnType<typeof useSite>["doc"]["blocks"]) => blocks.some((block) => block.type === "link" && block.icon === "calendar");
+
+/** The booking step for NextStep, or null where it does not apply (yet). */
+function useBookingTask(state: BookingsState | null): HomeTask | null {
+  const t = useTranslations("app.bookings.home");
+  const { doc, site } = useSite();
+  if (!state) return null;
+  const kind = site.kind as CreatorKind | undefined;
+  const offered = state.settings.revision > 0 || (kind !== undefined && BOOKING_KINDS.has(kind));
+  if (!offered) return null;
+  if (state.settings.healthAnswer === "yes") {
+    return { key: "bookings", icon: icons.booking, done: hasOutsideLink(doc.blocks), run: () => ask("health"), title: t("healthTask.title"), hint: t("healthTask.hint"), action: t("healthTask.action") };
+  }
+  return { key: "bookings", icon: icons.booking, done: state.open, run: () => ask("setup"), title: t("task.title"), hint: t("task.hint"), action: t("task.action") };
+}
+
+/**
+ * Home's NextStep with the booking step: second, after the content step, so a page gets its links first. On a page that
+ * is ready (no other NextStep), the booking step stands alone while it is open.
+ */
+export function BookingNextStep({ tasks, ready }: { tasks: readonly HomeTask[]; ready: boolean }) {
+  const live = useBookingsLive(useLocale() as OwnerLocale);
+  const task = useBookingTask(live.state);
+  if (ready) return task && !task.done ? <NextStep tasks={[task]} /> : null;
+  if (!task) return <NextStep tasks={tasks} />;
+  return <NextStep tasks={[...tasks.slice(0, 1), task, ...tasks.slice(1)]} />;
+}
+
+/** "Nächste Buchungen" and the setup sheet's door (the task, the welcome flow's `?bookings=setup`). */
+export function BookingHomeCard() {
+  const lang = useLocale() as OwnerLocale;
+  const live = useBookingsLive(lang);
+  const wanted = useRequest();
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("bookings") !== "setup") return;
+    params.delete("bookings");
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    ask("setup");
+  }, []);
+  const state = live.state;
+  return (
+    <>
+      {state && (state.next.length > 0 || state.counts.requested > 0) ? <NextBookings state={state} lang={lang} /> : null}
+      {wanted ? <BookingSetupSheet open start={wanted === "health" ? "health" : undefined} onClose={() => ask(null)} /> : null}
+    </>
+  );
+}
+
+function NextBookings({ state, lang }: { state: BookingsState; lang: OwnerLocale }) {
+  const t = useTranslations("app.bookings.home.next");
+  const titleId = useId();
+  const zone = state.settings.timeZone;
+  const locale = bookingLocale(lang);
+  const today = dayIn(zone, new Date());
+  const when = (row: NextBooking) => {
+    const start = new Date(row.startsAt);
+    const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: zone }).format(start);
+    const day = dayIn(zone, start);
+    if (day === today) return t("today", { time });
+    if (day === addDays(today, 1)) return t("tomorrow", { time });
+    return new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: zone }).format(start);
+  };
+  return (
+    <section aria-labelledby={titleId} className="grid grid-cols-1 gap-1 rounded-lg bg-group px-4 pt-3 pb-1 lg:border lg:border-line" data-home-bookings>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={titleId} className="flex items-center gap-2 text-caption font-semibold text-fg-secondary">
+          {t("title")}
+          {state.counts.requested > 0 ? <Badge tone="neutral">{t("requests", { count: state.counts.requested })}</Badge> : null}
+        </h2>
+        <Link href={BOOKINGS_HREF} className="inline-flex min-h-touch-target shrink-0 items-center gap-1 text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring">
+          <Icon icon={icons.booking} size="sm" />
+          {t("all")}
+        </Link>
+      </div>
+      {state.next.length > 0 ? (
+        // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
+        <ul role="list" className="-mx-4">
+          {state.next.map((row) => (
+            <ListRow
+              key={row.id}
+              icon={row.status === "requested" ? icons.help : icons.booking}
+              title={`${when(row)} · ${row.serviceTitle}`}
+              subtitle={[row.visitorName ?? "", row.status === "requested" ? t("request") : ""].filter(Boolean).join(" · ") || undefined}
+              href={`${BOOKINGS_HREF}?booking=${encodeURIComponent(row.id)}`}
+            />
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}

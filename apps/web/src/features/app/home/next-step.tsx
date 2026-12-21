@@ -14,12 +14,16 @@ export type { HomeTaskKey } from "./progress";
 
 /** One step to a finished page; `run` opens the place that completes it. */
 export interface HomeTask {
-  key: HomeTaskKey;
+  /** "bookings": the setup of Buchungen (plan B6 item 4), which brings its own words. */
+  key: HomeTaskKey | "bookings";
   icon: LucideIcon;
   done: boolean;
   run: () => void;
   /** The line under the step's title when it depends on the page (what "3 things" are, by kind). */
   hint?: string | undefined;
+  /** A step's own title and button words (the booking step's, from Buchungen's messages). */
+  title?: string | undefined;
+  action?: string | undefined;
 }
 
 /** A step as a row: its icon, its title, a chevron. Done steps are ticked and struck through. */
@@ -31,7 +35,7 @@ export function TaskRow({ task }: { task: HomeTask }) {
       done={task.done}
       title={
         <>
-          {t(`items.${task.key}.title`)}
+          {task.title ?? t(`items.${task.key as HomeTaskKey}.title`)}
           {task.done ? <span className="sr-only"> {t("isDone")}</span> : null}
         </>
       }
@@ -74,13 +78,13 @@ export function NextStep({ tasks }: { tasks: readonly HomeTask[] }) {
         </span>
         <div className="grid min-w-0 flex-1 gap-1">
           <h2 className="text-title">
-            {t(`checklist.items.${step.key}.title`)}
+            {step.title ?? t(`checklist.items.${step.key as HomeTaskKey}.title`)}
           </h2>
-          <p className="text-small font-regular text-fg-secondary">{step.hint ?? t(`checklist.items.${step.key}.hint`)}</p>
+          <p className="text-small font-regular text-fg-secondary">{step.hint ?? t(`checklist.items.${step.key as HomeTaskKey}.hint`)}</p>
         </div>
       </div>
       <Button variant="primary" size="lg" icon={step.icon} className="w-full sm:w-auto sm:justify-self-start" onClick={step.run}>
-        {t(`next.actions.${step.key}`)}
+        {step.action ?? t(`next.actions.${step.key as HomeTaskKey}`)}
       </Button>
 
       {/* The rows run to the card's edges on phones; their icons line up with the content above. */}

@@ -4,13 +4,14 @@ import type { CreatorKind } from "@linkyo/blocks";
 import { Badge, Icon, Skeleton } from "@linkyo/ui";
 import { ArrowRight, AtSign, ChartNoAxesColumn, FolderKanban, Gift, HandHeart, ImagePlus, Palette, Plus, Scale, Send, TextQuote, X, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
 
 import { accountStore } from "@/features/account/store";
 import { AiHomeCard } from "@/features/ai/home-card";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { REFERRAL_RULES } from "@/features/referrals/rules";
 import { Link, useRouter } from "@/i18n/navigation";
+import { bookingsEnabled } from "@/lib/flags";
 
 import { blankBlock } from "./blocks";
 import { LinkCard } from "./home/link-card";
@@ -31,6 +32,11 @@ import { Panel, Screen } from "./screen";
 import { useSite } from "./site-context";
 import { statsSource, useLiveStats, type StatsDay } from "./stats";
 import { weekdayLong, weekdayName } from "./weekday";
+
+// Buchungen on Home (plan B6 item 4): the card and the booking step, in their own chunk and only with the flag on.
+const bookingHome = () => import("./home/booking-home");
+const BookingCard = bookingsEnabled ? lazy(() => bookingHome().then((module) => ({ default: module.BookingHomeCard }))) : null;
+const BookingNext = bookingsEnabled ? lazy(() => bookingHome().then((module) => ({ default: module.BookingNextStep }))) : null;
 
 /**
  * Home answers one question: what is my next step to get visitors? While the page is being built,
@@ -96,8 +102,9 @@ export function HomeScreen() {
 
   return (
     <Screen title={t("title", { name })} lead={lead} preview wide>
-      {app ? null : <PublishPanel />}
-      <PublishingIntroLazy />
+      {/* Until plan D5.1: ProposalCard › the prepared banner › PublishPanel › "Nächste Buchungen" › NextStep. */}
+      {/* Real accounts with the page service: a proposal from the team comes first. */}
+      <ProposalCard />
       {site.prepared && !site.prepared.seen ? (
         // The banner is teal: its focus rings are drawn in the color on teal, or they would not show.
         <section aria-labelledby="prepared-title" className="relative grid gap-3 overflow-hidden rounded-lg bg-primary p-5 text-primary-fg [--color-focus:var(--color-primary-fg)]">
@@ -138,16 +145,27 @@ export function HomeScreen() {
         </section>
       ) : null}
 
+      {app ? null : <PublishPanel />}
+      <PublishingIntroLazy />
+      {BookingCard ? (
+        <Suspense fallback={null}>
+          <BookingCard />
+        </Suspense>
+      ) : null}
       {/* The Add sheet a shortcut of the installed app or a share asked for (install/intents.ts). */}
       <HomeIntents />
       {/* Where the browser offers to install Linkyo: a hint, once (install/install-hint.tsx). */}
       <InstallHint />
-      {/* Real accounts with the page service: a proposal from the team comes first. */}
-      <ProposalCard />
       <div className="@container">
         <div className="-mb-6 *:mb-6 *:break-inside-avoid @column-wide:columns-2 @column-wide:gap-6">
       {ready ? null : <AiHomeCard ready={false} />}
-      {ready ? null : <NextStep tasks={tasks} />}
+      {BookingNext ? (
+        <Suspense fallback={ready ? null : <NextStep tasks={tasks} />}>
+          <BookingNext tasks={tasks} ready={ready} />
+        </Suspense>
+      ) : ready ? null : (
+        <NextStep tasks={tasks} />
+      )}
       <div className={ready ? undefined : "@column-wide:break-before-column"}>
         <LinkCard username={account.username} ready={ready} />
       </div>
