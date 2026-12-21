@@ -322,12 +322,15 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   `BOOKING_EMAIL_FROM=termine@linkyo.test`, `MAINTENANCE_SECRET=local-maint`, `AI_IP_SALT_SECRET=local-test`,
   `EMAIL_TRANSPORT=capture`, `EMAIL_CAPTURE_DIR`, the local stack's URL and keys (`supabase status -o env`), then
   `E2E_SUPABASE=1 playwright test e2e/bookings- e2e/booking-flow-app e2e/booking-manage-app e2e/booking-action-real
-  --grep @real --project desktop`, the flow and manage specs again on `--project mobile`, and `e2e/booking-block`
-  `e2e/booking-examples-app` (flag only, no stack) on both projects. Wrap every `@real` run in the same `flock`.
+  --grep @real --project desktop`, then `e2e/booking-flow-app e2e/booking-manage-app e2e/bookings-setup-real-app
+  --grep @real --project mobile`, and `e2e/booking-block` `e2e/booking-examples-app` (flag only, no stack) on both
+  projects. Wrap every `@real` run in the same `flock`. `--grep @real` drops any test without the tag, silently:
+  every test of a `*-real*.spec.ts` carries it in its own title or a describe's (`src/lib/real-spec-tags.test.ts`
+  fails otherwise).
 - **Specs:** `bookings-db-real` (two connections: tick vs decision, 55P03, deletion vs a held settings row),
   `bookings-http-real` (the routes over HTTP, 20 parallel POSTs, flag off), `bookings-load-real` (slots p95),
   `bookings-logs-real` (no token, code or address in the log), `bookings-sa8-real` (only with `E2E_SA8=1` on a database
-  reset to `20261207100000`), `booking-flow-app` (32 `@real` tests: taps, widths, no JS, keyboard),
+  reset to `20261207100000`), `booking-flow-app` (34 `@real` tests: taps, widths, no JS, keyboard),
   `booking-manage-app`, `booking-action-real`, `booking-block`, `booking-examples-app`, `bookings-dashboard-app` and
   `-real-app`, `bookings-setup-app` and `-real-app`. The real publishing run leaves a report row: `db:reset` before
   `db:test`.
