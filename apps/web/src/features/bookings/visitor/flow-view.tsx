@@ -162,7 +162,9 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
       />
       <main id="main" data-booking-flow={kind} className="mx-auto grid w-full max-w-creator flex-1 content-start gap-4 px-creator-gutter pt-2 pb-12 md:max-w-column-wide md:gap-6">
         {exampleText ? (
-          <div data-booking-example="">
+          // Linkyo's note, not the creator's words: in Linkyo's face (preloaded), as the example pages' own label is,
+          // so it lays out once and nothing below it moves when the creator's faces arrive (CLS 0, plan B4 item 6).
+          <div data-booking-example="" className="font-sans">
             <Banner tone="creator" announce="off" title={exampleText.banner}>
               {exampleText.bannerBody}
             </Banner>
