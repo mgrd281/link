@@ -50,15 +50,20 @@ export function HeroMotion({ src, className, tone = "page" }: { src: string; cla
  * link with the still and the clip inside it, then the button, a control of its own after the link (no button inside a
  * link: its own Tab stop and focus ring). The clip lets every tap through to the link. The element around it must be
  * `relative`, the frame of the button's corner.
+ *
+ * `tone="dark"` (the picture's measured tone, `image.tone`): the button's focus ring stands on the dark picture, where
+ * the page's accent ring can fall under 3 : 1 (WCAG 1.4.11), so it takes the white ring, as on Laufbahn's ink band.
  */
 export function BlockMotion({
   src,
   focal,
   link,
+  tone,
 }: {
   src: string;
   focal?: readonly [number, number] | undefined;
   link?: { href: string; className: string; frame: string; children: ReactNode } | undefined;
+  tone?: "light" | "dark" | undefined;
 }) {
   const url = resolveMotion(src);
   if (!url) {
@@ -76,7 +81,12 @@ export function BlockMotion({
       classes={{
         playing: cn(VIDEO, "opacity-100", own),
         paused: cn(VIDEO, "opacity-0", own),
-        button: cn(BUTTON, "size-control-sm before:absolute before:inset-0 focus-visible:focus-ring pointer-coarse:before:-inset-2"),
+        button: cn(
+          BUTTON,
+          "size-control-sm before:absolute before:inset-0",
+          tone === "dark" ? "focus-visible:focus-ring-inverse" : "focus-visible:focus-ring",
+          "pointer-coarse:before:-inset-2",
+        ),
       }}
       icons={icons("sm")}
       position={focal ? `${String(focal[0] * 100)}% ${String(focal[1] * 100)}%` : undefined}

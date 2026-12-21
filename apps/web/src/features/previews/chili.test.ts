@@ -82,7 +82,7 @@ function pictures(page: Page): string[] {
 }
 
 /** An MP4's top-level boxes in file order ("ftyp", "moov", "mdat" …), and the handler types of its moov's tracks. */
-function mp4Boxes(file: Buffer): { order: string[]; handlers: string[] } {
+function mp4Boxes(file: Buffer): { order: string[]; handlers: string[]; size: [number, number] | null } {
   const order: string[] = [];
   let moov: Buffer | undefined;
   for (let at = 0; at + 8 <= file.length; ) {
@@ -96,7 +96,10 @@ function mp4Boxes(file: Buffer): { order: string[]; handlers: string[] } {
   }
   const handlers: string[] = [];
   for (let at = moov?.indexOf("hdlr") ?? -1; moov && at >= 0; at = moov.indexOf("hdlr", at + 4)) handlers.push(moov.toString("latin1", at + 12, at + 16));
-  return { order, handlers };
+  // The H.264 sample entry ("avc1") carries the picture's size: 24 bytes after its type, width then height.
+  const avc1 = moov?.indexOf("avc1") ?? -1;
+  const size: [number, number] | null = moov && avc1 >= 0 ? [moov.readUInt16BE(avc1 + 28), moov.readUInt16BE(avc1 + 30)] : null;
+  return { order, handlers, size };
 }
 
 /** A JPEG's real size, from its first SOF0/SOF2 marker: [width, height]. */
@@ -256,10 +259,13 @@ describe("Chili Massage's preview", () => {
     expect(pages.de?.blocks.find((block) => block.id === "film-caption")).toMatchObject({ text: "Symbolvideo: Kerzenlicht, Öl, Hände und Handtücher." });
   });
 
-  it("ships the film as a 4:5 silent loop of at most 2.5 MB that starts at once, its still frame 0 with no black band at a side", () => {
+  it("ships the film as a 4:5 silent loop of at most 1.2 MB that starts at once, its still frame 0 with no black band at a side", () => {
     const file = readFileSync(web("public", "media", "motion", "chili-film.mp4"));
-    expect(file.length).toBeLessThanOrEqual(2_500_000);
-    const { order, handlers } = mp4Boxes(file);
+    // 720 × 900: the frame is never wider than 640 px on a phone and 5 of 12 columns on a computer, so a larger file
+    // only costs a phone's data.
+    expect(file.length).toBeLessThanOrEqual(1_200_000);
+    const { order, handlers, size } = mp4Boxes(file);
+    expect(size).toEqual([720, 900]);
     // faststart: the index before the frames, so a phone starts playing before the whole file has come.
     expect(order.indexOf("moov")).toBeGreaterThanOrEqual(0);
     expect(order.indexOf("moov")).toBeLessThan(order.indexOf("mdat"));

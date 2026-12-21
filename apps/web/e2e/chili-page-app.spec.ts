@@ -90,6 +90,34 @@ const brightness = async (page: Page, x: number, y: number): Promise<number> => 
   }, png);
 };
 
+/** The colour of one CSS pixel of the screen (the mean of its device pixels), worked out in the page from a PNG. */
+const pixel = async (page: Page, x: number, y: number): Promise<[number, number, number]> => {
+  const png = (await page.screenshot({ clip: { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 } })).toString("base64");
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("no canvas");
+    context.drawImage(bitmap, 0, 0);
+    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    const sum: [number, number, number] = [0, 0, 0];
+    for (let index = 0; index < pixels.length; index += 4) for (const channel of [0, 1, 2] as const) sum[channel] += pixels[index + channel] ?? 0;
+    const count = pixels.length / 4;
+    return [sum[0] / count, sum[1] / count, sum[2] / count] as [number, number, number];
+  }, png);
+};
+
+/** The WCAG contrast ratio of two sRGB colours (0 to 255 a channel). */
+const contrast = (a: readonly number[], b: readonly number[]): number => {
+  const luminance = (rgb: readonly number[]) => {
+    const [r = 0, g = 0, b = 0] = rgb.map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+};
+
 /** The film's video: whether it plays, what it may load, and how much of it shows over its still. */
 const filmVideo = (page: Page) =>
   page.locator('[data-block="film"] video').evaluate((video: HTMLVideoElement) => ({
@@ -302,6 +330,39 @@ test.describe("Chili Massage's prepared page", () => {
     await page.waitForTimeout(600);
     expect(await page.locator("[data-desk-hero] header > div").first().evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
     await context.close();
+  });
+
+  test("the film: a 720 × 900 file of at most 1.2 MB, a frame with a fill before its still arrives, and a white focus ring on its button, at least 3 : 1 against the film beside it", async ({ browser, request }) => {
+    const file = await request.get(FILM);
+    expect(file.status()).toBe(200);
+    expect((await file.body()).length).toBeLessThanOrEqual(1_200_000);
+    for (const locale of ["de", "ar"] as const) {
+      const page = await phone(browser);
+      await page.goto(`/${locale}/p/chilimassage`);
+      const film = page.locator('[data-block="film"]');
+      const frame = film.locator("[data-picture-clip]");
+      // Until the still arrives, the frame is a picture's place in a fill of its own, not a hole in the page.
+      expect(await frame.evaluate((element) => getComputedStyle(element).backgroundColor), locale).not.toBe("rgba(0, 0, 0, 0)");
+      await frame.scrollIntoViewIfNeeded();
+      await expect(film.locator("img")).toHaveJSProperty("complete", true);
+      expect(await film.locator("video").evaluate((video: HTMLVideoElement) => [video.videoWidth, video.readyState]), locale).toEqual([0, 0]);
+      // Reached by the keyboard, the button shows its ring: white, on the dark film (the page's pine ring was 2.9 : 1).
+      const button = film.getByRole("button", { name: WORDS[locale].play, exact: true });
+      for (let step = 0; step < 80 && !(await button.evaluate((element) => element === document.activeElement)); step += 1) await page.keyboard.press("Tab");
+      expect(await button.evaluate((element) => element.matches(":focus-visible")), locale).toBe(true);
+      await frame.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      const ring = await button.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { color: style.outlineColor, width: parseFloat(style.outlineWidth), offset: parseFloat(style.outlineOffset), box: element.getBoundingClientRect().toJSON() as DOMRect };
+      });
+      expect(ring.color, locale).toBe("rgb(255, 255, 255)");
+      // Sampled on the screen: the ring's middle above the button, and the film 3 px beyond the ring.
+      const x = ring.box.left + ring.box.width / 2;
+      const onRing = await pixel(page, x, ring.box.top - ring.offset - ring.width / 2);
+      const beside = await pixel(page, x, ring.box.top - ring.offset - ring.width - 3);
+      expect(contrast(onRing, beside), `${locale}: ${onRing.join(",")} on ${beside.join(",")}`).toBeGreaterThanOrEqual(3);
+      await page.context().close();
+    }
   });
 
   test("its document addresses answer 404, in German and English", async ({ request }) => {

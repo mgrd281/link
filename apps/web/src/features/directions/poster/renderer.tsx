@@ -1139,7 +1139,8 @@ function PosterBlock({
         </div>
       );
     case "image": {
-      const frame = "relative block aspect-portrait overflow-hidden rounded-creator-card";
+      // The frame's own fill: until the still arrives it reads as a picture's place, not a hole in the page.
+      const frame = "relative block aspect-portrait overflow-hidden rounded-creator-card bg-creator-surface-2";
       const still = <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={mediaSizes.column} />;
       if (block.motion) {
         // A moving picture (ADR 0024): the clip loops over the picture, its first frame, once it is in view (still for
@@ -1149,12 +1150,17 @@ function PosterBlock({
         // canvas's first five columns with what follows it beside it (`deskRuns`).
         return block.url ? (
           <div data-picture-clip className="relative">
-            <BlockMotion src={block.motion.src} focal={block.image.focal} link={{ href: block.url, className: cn("block rounded-creator-card", pressable), frame, children: still }} />
+            <BlockMotion
+              src={block.motion.src}
+              focal={block.image.focal}
+              tone={block.image.tone}
+              link={{ href: block.url, className: cn("block rounded-creator-card", pressable), frame, children: still }}
+            />
           </div>
         ) : (
           <span data-picture-clip className={frame}>
             {still}
-            <BlockMotion src={block.motion.src} focal={block.image.focal} />
+            <BlockMotion src={block.motion.src} focal={block.image.focal} tone={block.image.tone} />
           </span>
         );
       }

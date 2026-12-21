@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the film that opens "Massagen & Preise" on Chili Massage's preview from four Mixkit clips, as shipped in
 # apps/web/public/media/motion/chili-film.mp4 with its still apps/web/src/assets/examples/ex-film-chili.jpg:
-# a 14.6 s silent 4:5 loop, 1080 x 1350, 24 fps, H.264 High, faststart, at most 2.5 MB.
+# a 14.6 s silent 4:5 loop, 720 x 900 from a 1080 x 1350 master, 24 fps, H.264 High, faststart, at most 1.2 MB.
+# (The film is never shown wider than about 640 CSS px; 720 x 900 halves the file a phone loads.)
 #   candles (41741) -> hands knead an oiled shoulder (4744) -> one hand glides up the back (4744)
 #   -> rolled towels in a wooden rack (43230) -> one flame in a glass votive (41731) -> back to the candles
 #
@@ -17,7 +18,7 @@
 #              missing files are downloaded from https://assets.mixkit.co/videos/<id>/<file>, 20 s apart (Mixkit's
 #              Cloudflare answers 429 to quick runs of requests).
 #   <work>     scratch space: about 4 GB of float16 frames, the lossless master, review frames and check.json
-#   <out>      receives chili-film.mp4 and ex-film-chili.jpg (frame 0 of the encoded film, JPEG quality 85)
+#   <out>      receives chili-film.mp4 and ex-film-chili.jpg (the master's frame 0 at 1080 x 1350, JPEG quality 85)
 #
 # Needs ffmpeg/ffprobe 6, python3 with numpy and Pillow, curl for FETCH=1. About 10 minutes.
 # Every shot, crop, push-in and grade value lives in film_chili.py (SHOTS, ORDER, LOOK). To redo some shots while
@@ -33,7 +34,7 @@ OUT=$(realpath -m "$3")
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=(python3 -I "$HERE/film_chili.py")
 FILM=$WORK/chili-film.mp4
-CAP=2500000                       # bytes: the film may be at most 2.5 MB
+CAP=1200000                       # bytes: the film may be at most 1.2 MB
 CRF=${CRF:-25}                    # start; steps up by 0.5 only while the file is over the cap
 mkdir -p "$SRC" "$WORK" "$OUT"
 
@@ -65,9 +66,11 @@ done < <("${PY[@]}" sources)
 #    into the head), soft luma grain -> lossless yuv420p master
 "${PY[@]}" master "$WORK" "$WORK/master.mkv"
 
-# 3. H.264 High, yuv420p, silent, faststart, a keyframe at least every 2 s (48 frames at 24 fps)
+# 3. scaled to 720 x 900 (spline, accurate rounding, full chroma), H.264 High, yuv420p, silent, faststart,
+#    a keyframe at least every 2 s (48 frames at 24 fps)
 encode() {
-  ffmpeg -nostdin -v error -y -i "$WORK/master.mkv" -c:v libx264 -preset veryslow -crf "$1" -profile:v high -level:v 4.0 \
+  ffmpeg -nostdin -v error -y -i "$WORK/master.mkv" -vf "scale=720:900:flags=spline+accurate_rnd+full_chroma_int" \
+    -c:v libx264 -preset veryslow -crf "$1" -profile:v high -level:v 4.0 \
     -pix_fmt yuv420p -g 48 -keyint_min 24 -x264-params "aq-mode=3:aq-strength=0.9" \
     -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv \
     -movflags +faststart -an -map_metadata -1 "$FILM"
@@ -80,11 +83,13 @@ done
 echo "crf $CRF -> $(stat -c %s "$FILM") bytes"
 
 # 4. measure and look: edge luma, loop seam SSIM, keyframes, faststart, sound; contact sheet, shot frames, 1 fps
-#    frames, the poster. Stops here when a gate fails (check.json says which). Look at sheet.jpg and per_second/
+#    frames. Stops here when a gate fails (check.json says which). Look at sheet.jpg and per_second/
 #    yourself: no face, no logo or lettering, nobody who could be taken for the creator or a client.
 "${PY[@]}" check "$FILM" "$WORK/review"
 
-# 5. delivery
+# 5. delivery: the film, and its still at the master's full size (sharp on a 3x phone while the film loads). The
+#    still shipped today is frame 0 of the earlier 1080 x 1350 encode: it differs from this one only by that
+#    encode's noise (PSNR 43.8 dB), so it stayed.
 cp "$FILM" "$OUT/chili-film.mp4"
-cp "$WORK/review/poster.jpg" "$OUT/ex-film-chili.jpg"
+"${PY[@]}" still "$WORK/master.mkv" "$OUT/ex-film-chili.jpg"
 ls -l "$OUT/chili-film.mp4" "$OUT/ex-film-chili.jpg"

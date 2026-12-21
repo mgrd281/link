@@ -57,8 +57,9 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * On a computer the words stand beside his photo (the canvas desktop layout, ADR 0093, asked for in the registry like
  * Elijah's). A business page, never an application: the page offers no generated Lebenslauf or Anschreiben (the
  * profile's `documents: false`, packages/blocks: it stays with the page when he claims it).
- * - The film: stock footage, not his studio. A 14.6 s silent loop (public/media/motion/chili-film.mp4, 1080 × 1350,
- *   24 fps, 2.48 MB) with its frame 0 as its still (src/assets/examples/ex-film-chili.jpg), cut from four Mixkit clips
+ * - The film: stock footage, not his studio. A 14.6 s silent loop (public/media/motion/chili-film.mp4, 720 × 900,
+ *   24 fps, 1.19 MB) with its frame 0 at 1080 × 1350 as its still (src/assets/examples/ex-film-chili.jpg), so it stays
+ *   sharp while the film loads; the frame is never wider than about 640 px. Cut from four Mixkit clips
  *   under the Mixkit Stock Video Free License (each clip page's licence badge re-checked on 19 Dec 2026; credited in
  *   that folder's CREDITS.md; the recipe is the media-assets skill's scripts/film_chili.py):
  *   - 41741, lit pillar candles: the opening shot, the still, and where the loop returns;
@@ -70,7 +71,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   one that carries the description; visitors who prefer less motion keep the still, and a button pauses it. It
  *   carries no address: a linked picture's name would be its description, not where it leads (WCAG 2.4.4), and the
  *   booking stands in the hero, the bar and every price row. Under it, visible to everyone, a line in words begins
- *   "Symbolvideo" ("Stock footage", "فيديو توضيحي") and names only what is shown (candlelight, warm oil, hands,
+ *   "Symbolvideo" ("Stock footage", "فيديو تعبيري") and names only what is shown (candlelight, warm oil, hands,
  *   towels): no role, no place, no "your massage", no health claim, so nobody takes the film for his studio, his hands
  *   or his clients (§ 5 UWG). The drawn hot-stone card and the three drawn clips that stood here before left with it:
  *   beside real footage drawings read as a second, lesser look, the card repeated the hot-stone row's price, and one
@@ -542,7 +543,7 @@ const COPY: Record<Locale, Copy> = {
 const PORTRAIT = { src: "sample:pv-chili-portrait", focal: [0.45, 0.3], w: 960, h: 1200, top: "#EFE8E2" } as const;
 const AVATAR = { src: "sample:pv-chili-avatar", w: 512, h: 512 } as const;
 /**
- * The film that opens Massagen & Preise (stock footage, see the header): 4:5 at 1080 × 1350, its frame 0 the still
+ * The film that opens Massagen & Preise (stock footage, see the header): 4:5, its frame 0 the still at 1080 × 1350
  * (`sample:ex-film-chili`, the candles), the loop `sample:motion-chili-film`, dark like the studio.
  */
 const FILM = { src: "sample:ex-film-chili", motion: "sample:motion-chili-film", w: 1080, h: 1350 } as const;
