@@ -88,6 +88,7 @@ describe("client messages per route group (E-03)", () => {
   it("gives the dashboard Buchungen's words only with bookings on, and no other area ever (ADR 0110 §16)", () => {
     for (const [locale, catalogue] of Object.entries(CATALOGUES)) {
       expect(has(clientMessages(catalogue, "app"), "app.bookings.panes.overview"), locale).toBe(bookingsEnabled);
+      expect(has(clientMessages(catalogue, "app"), "app.palette.words.bookings"), locale).toBe(bookingsEnabled);
       for (const group of ["site", "admin", "design", "directions", "creator"] as const) expect(has(clientMessages(catalogue, group), "app.bookings"), `${group} in ${locale}`).toBe(false);
       // The menu's place and the page's title are a word each, read only where the flag puts the place.
       expect(has(clientMessages(catalogue, "app"), "app.nav.bookings"), locale).toBe(true);

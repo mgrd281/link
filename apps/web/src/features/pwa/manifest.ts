@@ -1,8 +1,10 @@
 import { tokens } from "@linkyo/tokens";
 import type { MetadataRoute } from "next";
 
+import { BOOKINGS_HREF } from "@/features/app/bookings/panes";
 import { NAV_ANCHORS } from "@/features/app/routes";
 import { isRtl, type Locale } from "@/i18n/routing";
+import { bookingsEnabled } from "@/lib/flags";
 
 /**
  * Linkyo as an app (ADR 0086): one web app manifest per language, served at
@@ -63,6 +65,8 @@ export type ManifestKey =
   | "shortcuts.analyticsDescription"
   | "shortcuts.share"
   | "shortcuts.shareDescription"
+  | "shortcuts.bookings"
+  | "shortcuts.bookingsDescription"
   | "screenshots.dashboard"
   | "screenshots.page";
 
@@ -81,7 +85,7 @@ export interface AppManifest extends Omit<MetadataRoute.Manifest, "screenshots">
 }
 
 /** The manifest of one language. `t` reads the `pwa` messages of that language. */
-export function appManifest(locale: Locale, t: (key: ManifestKey) => string): AppManifest {
+export function appManifest(locale: Locale, t: (key: ManifestKey) => string, bookings: boolean = bookingsEnabled): AppManifest {
   const ground = tokens.semantic.canvasMuted.console.light;
   const app = `/${locale}/app`;
   return {
@@ -101,6 +105,8 @@ export function appManifest(locale: Locale, t: (key: ManifestKey) => string): Ap
     icons: MANIFEST_ICONS,
     shortcuts: [
       { name: t("shortcuts.editor"), description: t("shortcuts.editorDescription"), url: `${app}/editor` },
+      // Buchungen second, only in a build with bookings on (ADR 0110 §14: reachable on a phone without a tab of its own).
+      ...(bookings ? [{ name: t("shortcuts.bookings"), description: t("shortcuts.bookingsDescription"), url: `/${locale}${BOOKINGS_HREF}` }] : []),
       // Home opens the Add sheet for `?add=1` (features/app/install/intents.ts).
       { name: t("shortcuts.add"), description: t("shortcuts.addDescription"), url: `${app}?add=1` },
       { name: t("shortcuts.analytics"), description: t("shortcuts.analyticsDescription"), url: `${app}/analytics` },

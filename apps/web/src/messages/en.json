@@ -4910,7 +4910,8 @@
         "address": "url link name username",
         "legal": "imprint legal notice address",
         "visibility": "pause search engines seo offline hide qr code computer desktop phone",
-        "help": "guide questions faq"
+        "help": "guide questions faq",
+        "bookings": "booking bookings appointment appointments request requests calendar"
       }
     },
     "shortcuts": {
@@ -7581,7 +7582,9 @@
       "analytics": "Stats",
       "analyticsDescription": "Your page's views and taps",
       "share": "Share",
-      "shareDescription": "Copy or share your link, or get its QR code"
+      "shareDescription": "Copy or share your link, or get its QR code",
+      "bookings": "Bookings",
+      "bookingsDescription": "Requests, next bookings and free times"
     },
     "screenshots": {
       "dashboard": "The dashboard, where you build your page",

@@ -2254,7 +2254,7 @@
         "quotes": "Kundenstimmen Zitate Bewertungen Testimonials",
         "contact": "Kontakt Anfrage E-Mail Buchung",
         "clients": "Kunden Auftraggeber Namen Referenzen",
-        "booking": "Terminbuchung Termin buchen Buchung Sprechstunde Kalender Leistungen"
+        "booking": "Terminbuchung Termin buchen Termine Buchung Sprechstunde Kalender Leistungen"
       }
     },
     "editor": {
@@ -4910,7 +4910,8 @@
         "address": "URL Link Name",
         "legal": "Impressum Anschrift",
         "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy",
-        "help": "Anleitung Fragen FAQ"
+        "help": "Anleitung Fragen FAQ",
+        "bookings": "Buchung Buchungen Termin buchen Terminbuchung Anfrage Anfragen Kalender booking bookings appointment"
       }
     },
     "shortcuts": {
@@ -7581,7 +7582,9 @@
       "analytics": "Statistik",
       "analyticsDescription": "Aufrufe und Klicks deiner Seite",
       "share": "Teilen",
-      "shareDescription": "Deinen Link kopieren, teilen oder als QR-Code holen"
+      "shareDescription": "Deinen Link kopieren, teilen oder als QR-Code holen",
+      "bookings": "Buchungen",
+      "bookingsDescription": "Anfragen, nächste Buchungen und freie Zeiten"
     },
     "screenshots": {
       "dashboard": "Das Dashboard, in dem du deine Seite baust",

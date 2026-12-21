@@ -17,19 +17,27 @@ const words = (locale: Locale) => (entry: AddEntry): string[] => {
   return [name, messages.app.add.desc[key], messages.app.add.keywords[key]];
 };
 
-const found = (locale: Locale, query: string, kind?: string, demo = true) =>
-  filterMenu(addMenu(kind, demo), query, words(locale)).flatMap((group) => group.entries.map(entryKey));
+const found = (locale: Locale, query: string, kind?: string, demo = true, bookings = false) =>
+  filterMenu(addMenu(kind, demo, bookings), query, words(locale)).flatMap((group) => group.entries.map(entryKey));
 
 describe("the Add sheet's entries", () => {
-  it("are every type once, plus the presets, in the sheet's groups (25 in the demo)", () => {
-    const all = addMenu(undefined, true).flatMap((group) => group.entries.map(entryKey));
-    expect(all).toHaveLength(25);
-    expect(new Set(all).size).toBe(25);
+  it("are every type once, plus the presets, in the sheet's groups (26 in the demo with bookings on)", () => {
+    const all = addMenu(undefined, true, true).flatMap((group) => group.entries.map(entryKey));
+    expect(all).toHaveLength(26);
+    expect(new Set(all).size).toBe(26);
     expect(new Set(all)).toEqual(new Set(ALL_ENTRY_KEYS));
   });
 
+  it("offer the booking block under Sell & events right after the tour dates, and only while bookings are on (SA-7)", () => {
+    const sell = (bookings: boolean) => addMenu(undefined, true, bookings).find((group) => group.key === "sell")?.entries.map(entryKey);
+    expect(sell(true)).toEqual(["product", "events", "booking", "app", "repo", "brands"]);
+    expect(sell(false)).not.toContain("booking");
+    for (const kind of [undefined, "business", "coach", "lawyer", "music"])
+      expect(addMenu(kind, true, false).flatMap((group) => group.entries.map(entryKey)), String(kind)).not.toContain("booking");
+  });
+
   it("leave out the newsletter for real accounts (no backend for it yet)", () => {
-    const real = addMenu(undefined, false).flatMap((group) => group.entries.map(entryKey));
+    const real = addMenu(undefined, false, false).flatMap((group) => group.entries.map(entryKey));
     expect(real).toHaveLength(24);
     expect(real).not.toContain("newsletter");
   });
@@ -78,6 +86,20 @@ describe("searching the Add sheet", () => {
     expect(found("en", "tour dates")).toContain("events");
     // As Arabic speakers write the name in their own letters.
     expect(found("ar", "تيكت ماستر")).toContain("events");
+  });
+
+  it("finds the booking block and the tour dates by their own words in German and Arabic (DW5)", () => {
+    // "Termine" finds both "Termine & Tickets" (the tour dates) and "Terminbuchung" (the booking block).
+    expect(found("de", "Termine", undefined, true, true)).toEqual(expect.arrayContaining(["events", "booking"]));
+    for (const query of ["Terminbuchung", "Termin buchen", "Sprechstunde", "Kalender", "Leistungen"])
+      expect(found("de", query, undefined, true, true), query).toContain("booking");
+    expect(found("de", "Sprechstunde", undefined, true, true)).toEqual(["booking"]);
+    expect(found("ar", "حجز", undefined, true, true)).toContain("booking");
+    expect(found("ar", "عروض", undefined, true, true)).toContain("events");
+    expect(found("ar", "عروض", undefined, true, true)).not.toContain("booking");
+    // With bookings off the same words find no booking block (SA-7).
+    expect(found("de", "Terminbuchung")).toEqual([]);
+    expect(found("ar", "حجز")).not.toContain("booking");
   });
 
   it("needs every word of the query, and finds nothing for nonsense (the empty state)", () => {

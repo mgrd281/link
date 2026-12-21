@@ -24,9 +24,9 @@ type Locale = keyof typeof FILES;
 const LOCALES = Object.keys(FILES) as Locale[];
 const PUBLIC = path.resolve(import.meta.dirname, "../../../public");
 
-function manifest(locale: Locale): AppManifest {
+function manifest(locale: Locale, bookings = false): AppManifest {
   const t = createTranslator({ locale, messages: FILES[locale], namespace: "pwa" }) as unknown as (key: ManifestKey) => string;
-  return JSON.parse(JSON.stringify(appManifest(locale, t))) as AppManifest;
+  return JSON.parse(JSON.stringify(appManifest(locale, t, bookings))) as AppManifest;
 }
 
 /** Width and height of a baseline or progressive JPEG (its SOF segment). */
@@ -84,6 +84,14 @@ describe.each(LOCALES)("the %s manifest", (locale) => {
     expect(shortcuts.map((shortcut) => shortcut.name)).toEqual([t("shortcuts.editor"), t("shortcuts.add"), t("shortcuts.analytics"), t("shortcuts.share")]);
     expect(shortcuts.map((shortcut) => shortcut.url)).toEqual([`/${locale}${TAB_HREF.page}`, `/${locale}/app?add=1`, `/${locale}${TAB_HREF.analytics}`, `/${locale}/app#home-link`]);
     for (const shortcut of shortcuts) expect(shortcut.description?.length).toBeGreaterThan(5);
+  });
+
+  it("puts Buchungen second only while bookings are on (ADR 0110 §14)", () => {
+    const shortcuts = manifest(locale, true).shortcuts ?? [];
+    expect(shortcuts.map((shortcut) => shortcut.url)).toEqual([`/${locale}${TAB_HREF.page}`, `/${locale}/app/bookings`, `/${locale}/app?add=1`, `/${locale}${TAB_HREF.analytics}`, `/${locale}/app#home-link`]);
+    expect(shortcuts[1]?.name).toBe(t("shortcuts.bookings"));
+    expect(shortcuts[1]?.description?.length).toBeGreaterThan(5);
+    expect(m.shortcuts?.some((shortcut) => shortcut.url.includes("bookings"))).toBe(false);
   });
 
   it("shows the dashboard and a creator page, on a phone and on a laptop, in this language, each picture on disk at its size and under 300 KB", () => {

@@ -2,6 +2,7 @@ import type { Block, BlockType, Detection } from "@linkyo/blocks";
 import { NO_IMAGE } from "@linkyo/blocks/rules";
 
 import { blockFromDetection } from "@/features/directions/editor/state";
+import { bookingsEnabled } from "@/lib/flags";
 
 // Type only: kinds.ts imports this file at run time, so a value import here would be a cycle.
 import type { CreatorKind } from "./kinds";
@@ -46,7 +47,8 @@ export const ADDABLE: BlockType[] = [
 export const ADD_GROUPS = {
   links: ["link", "card", "socials", "newsletter"],
   media: ["music", "video", "shorts", "image", "gallery", "live"],
-  sell: ["product", "events", "app", "repo", "brands"],
+  // The booking block (ADR 0110 §8) only while bookings are on (`addGroups`).
+  sell: ["product", "events", "booking", "app", "repo", "brands"],
   portfolio: ["project", "about", "tools", "timeline", "quotes", "contact"],
   layout: ["header", "text", "divider"],
 } as const satisfies Record<string, readonly BlockType[]>;
@@ -96,12 +98,14 @@ export type AddGroupKey = "suggested" | "popular" | keyof typeof ADD_GROUPS;
  * The Add sheet, top to bottom: "For you" (by page kind) or "Popular" first, then the fixed groups
  * without the types already shown above, so every type appears exactly once. Empty groups are dropped.
  */
-export function addGroups(kind?: string): { key: AddGroupKey; types: BlockType[] }[] {
+export function addGroups(kind?: string, bookings: boolean = bookingsEnabled): { key: AddGroupKey; types: BlockType[] }[] {
   const suggested = kind && Object.hasOwn(SUGGESTED, kind) ? SUGGESTED[kind as CreatorKind] : undefined;
   const first = { key: suggested ? ("suggested" as const) : ("popular" as const), types: suggested ?? POPULAR };
   const shown = new Set<BlockType>(first.types);
   const rest = (Object.keys(ADD_GROUPS) as (keyof typeof ADD_GROUPS)[]).map((key) => ({ key, types: ADD_GROUPS[key].filter((type) => !shown.has(type)) }));
-  return [first, ...rest].filter((group) => group.types.length > 0);
+  return [first, ...rest]
+    .map((group) => (bookings ? group : { ...group, types: group.types.filter((type) => type !== "booking") }))
+    .filter((group) => group.types.length > 0);
 }
 
 /**

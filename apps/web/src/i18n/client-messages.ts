@@ -51,7 +51,7 @@ const TRY_AI = TRY_AI_ANY ? (["ai.run", "app.ai.platform", "app.ai.review.topics
  * the dashboard's words only in a build with bookings on (off until live: nothing of bookings in a page without the
  * flag, not even in its data). The team console, the design system and the prototypes never read them.
  */
-const BOOKINGS_DASHBOARD = bookingsEnabled ? ([] as const) : (["!app.bookings"] as const);
+const BOOKINGS_DASHBOARD = bookingsEnabled ? ([] as const) : (["!app.bookings", "!app.palette.words.bookings"] as const);
 
 /**
  * Island words that no example page renders, left out of the website's words (`SITE`) only: creator
