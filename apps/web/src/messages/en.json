@@ -5107,6 +5107,7 @@
     "dockClose": "Close bar",
     "conceptTitle": "Concept: {name} on Linkyo",
     "conceptBadge": "Concept · {name}",
+    "previewBadge": "Preview",
     "conceptNote": "This is how {name}'s page could look on Linkyo. It is not the official page and not affiliated with {name}; every link goes to the official channels.",
     "photoCredit": "Photo credits: {credit}",
     "language": "Language",
@@ -5114,7 +5115,7 @@
     "ogTitle": {
       "sample": "{name} · Example page for {kind}",
       "concept": "{name} · Concept on Linkyo",
-      "prepared": "{name} on Linkyo"
+      "prepared": "Preview: {name} on Linkyo"
     },
     "samplePictures": "The pictures are by the credited photographers.",
     "samplePicturesDrawn": "The photos are by the credited photographers; Linkyo drew the drawings and screens for this example.",

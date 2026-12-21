@@ -31,7 +31,14 @@ export default async function Image({ params }: { params: Promise<{ locale: stri
   const sample = found.preview.sample;
   const t = await getTranslations({ locale, namespace: "preview" });
   const name = found.page.profile.displayName;
-  const badge = sample ? t("sampleBadge", { kind: await sampleLabel(locale, sample) }) : found.preview.concept ? t("conceptBadge", { name }) : undefined;
+  // Like the page's own card: a prepared page's project says it is a preview too (not on a page shown as its owner's).
+  const badge = sample
+    ? t("sampleBadge", { kind: await sampleLabel(locale, sample) })
+    : found.preview.concept
+      ? t("conceptBadge", { name })
+      : found.preview.bare
+        ? undefined
+        : t("previewBadge");
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
   return ogProjectCard({ page: found.page, project: lookup.project, theme, address: `${pageAddress(slug)}/${lookup.project.slug}`, badge });
 }

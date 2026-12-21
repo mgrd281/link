@@ -31,9 +31,10 @@ const PHOTO_WIDTH = 470;
 
 /**
  * The photo's fade into the card, toward the words: from the card's own colour made transparent to that colour. From
- * transparent black, the drawing mixes black into the middle of the fade, a grey band on a light card.
+ * transparent black, the drawing mixes black into the middle of the fade, a grey band on a light card. It takes the
+ * photo's last fifth only: from 62 % it washed a dark shirt or arm in the middle of the photo into a flat grey haze.
  */
-export const photoFade = (rtl: boolean, bg: string): string => `linear-gradient(to ${rtl ? "left" : "right"}, ${bg}00 62%, ${bg})`;
+export const photoFade = (rtl: boolean, bg: string): string => `linear-gradient(to ${rtl ? "left" : "right"}, ${bg}00 80%, ${bg})`;
 
 const fontFile = (path: string) => readFile(join(process.cwd(), "node_modules", path));
 
@@ -135,6 +136,24 @@ export function addressFit(address: string): { size: number; text: string } {
 }
 
 const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+/** The width of the text column beside the photo (or the initials). */
+export const OG_COLUMN = OG_SIZE.width - PHOTO_WIDTH - 2 * 72;
+
+/**
+ * The page card's name as large as two lines of the text column allow. The column is the same with or without a photo
+ * (the initials take the photo's place), so a card without one is never half empty. The script of the name decides,
+ * not the page's direction: a Latin name may take two lines on an Arabic card too, drawn in Geist (the Arabic face has
+ * no Latin letters), so "Chili Massage" is as large on /ar as on /de. An Arabic name stays on one line (the line
+ * breaking is an estimate) with room above and below its letters.
+ */
+export function ogName(text: string, column: number, display: { width: number }): { size: number; lineHeight: number } {
+  const arabic = ARABIC.test(text);
+  const chars = Math.max(Array.from(text).length, 4);
+  const width = arabic ? display.width : Math.min(display.width, FALLBACK_DISPLAY.width);
+  const size = Math.round(Math.min(124, Math.max(56, (column * (arabic ? 0.95 : 1.85)) / (chars * width))));
+  return { size, lineHeight: arabic ? 1.25 : 1.02 };
+}
 
 /**
  * Arabic letters and the first of their presentation forms (isolated, then final, initial, medial),
@@ -554,12 +573,8 @@ export async function ogCard({ page, theme, address, badge }: { page: Page; them
   const [fonts, logo, photo] = await Promise.all([FONTS, LOGO, hasImage(photoSource) ? pictureData(photoSource.src) : Promise.resolve(null)]);
   const focal = photoSource.focal ? `${Math.round(photoSource.focal[0] * 100)}% ${Math.round(photoSource.focal[1] * 100)}%` : "50% 30%";
 
-  // The name as large as two lines of the text column allow. The column is the same with or without
-  // a photo (the initials take the photo's place), so a card without one is never half empty.
-  const column = OG_SIZE.width - PHOTO_WIDTH - 2 * 72;
-  const chars = Math.max(Array.from(profile.displayName).length, 4);
-  // Latin names may take two lines; Arabic names stay on one (the line breaking above is an estimate).
-  const nameSize = Math.round(Math.min(124, Math.max(56, (column * (rtl ? 0.95 : 1.85)) / (chars * display.width))));
+  const column = OG_COLUMN;
+  const name = ogName(profile.displayName, column, display);
   const line = profile.tagline ?? profile.bio;
   const foot = addressFit(address);
 
@@ -613,12 +628,12 @@ export async function ogCard({ page, theme, address, badge }: { page: Page; them
             <Words
               text={profile.displayName}
               rtl={rtl}
-              size={nameSize}
+              size={name.size}
               width={column}
               style={{
                 fontFamily: display.family,
                 fontWeight: display.weight,
-                lineHeight: rtl ? 1.25 : 1.02,
+                lineHeight: name.lineHeight,
                 letterSpacing: display.family === "Geist" ? "-0.03em" : "0",
                 textTransform: upper ? "uppercase" : "none",
               }}

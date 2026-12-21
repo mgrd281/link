@@ -5107,6 +5107,7 @@
     "dockClose": "Leiste schließen",
     "conceptTitle": "Konzept: {name} auf Linkyo",
     "conceptBadge": "Konzept · {name}",
+    "previewBadge": "Vorschau",
     "conceptNote": "So könnte die Seite von {name} auf Linkyo aussehen. Das ist nicht die offizielle Seite und nicht mit {name} verbunden; alle Links führen zu den offiziellen Kanälen.",
     "photoCredit": "Bildnachweis: {credit}",
     "language": "Sprache",
@@ -5114,7 +5115,7 @@
     "ogTitle": {
       "sample": "{name} · Beispielseite für {kind}",
       "concept": "{name} · Konzept auf Linkyo",
-      "prepared": "{name} auf Linkyo"
+      "prepared": "Vorschau: {name} auf Linkyo"
     },
     "samplePictures": "Die Bilder stammen von den genannten Fotograf:innen.",
     "samplePicturesDrawn": "Die Fotos stammen von den genannten Fotograf:innen, die Zeichnungen und Screens hat Linkyo für dieses Beispiel gezeichnet.",

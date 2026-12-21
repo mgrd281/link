@@ -29,14 +29,16 @@ export default async function Image({ params }: { params: Promise<{ locale: stri
   if (!found) notFound();
   const t = await getTranslations({ locale, namespace: "preview" });
   const name = found.page.profile.displayName;
-  // Examples and concept pages say what they are, in the card too.
+  // Examples, concept pages and prepared previews say what they are, in the card too: a prepared page is ours, made
+  // for someone who has not taken it yet, so a forwarded card never reads as their own page. A page shown as its
+  // owner's own (bare) carries no label.
   const sample = found.preview.sample;
   const kind = sample?.category
     ? (await getTranslations({ locale, namespace: "examples.categories" }))(sample.category)
     : sample
       ? (await getTranslations({ locale, namespace: "app.welcome.kinds" }))(`${sample.kind}.label`)
       : "";
-  const badge = sample ? t("sampleBadge", { kind }) : found.preview.concept ? t("conceptBadge", { name }) : undefined;
+  const badge = sample ? t("sampleBadge", { kind }) : found.preview.concept ? t("conceptBadge", { name }) : found.preview.bare ? undefined : t("previewBadge");
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
   return ogCard({ page: found.page, theme, address: desktopQrAddress(exampleQrUrl(siteUrl().origin, found.page.profile.locale, slug)), badge });
 }

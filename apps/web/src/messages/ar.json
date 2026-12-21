@@ -5107,6 +5107,7 @@
     "dockClose": "إغلاق الشريط",
     "conceptTitle": "تصوّر: {name} على Linkyo",
     "conceptBadge": "تصوّر · {name}",
+    "previewBadge": "معاينة",
     "conceptNote": "هكذا يمكن أن تبدو صفحة {name} على Linkyo. هذه ليست الصفحة الرسمية ولا علاقة لها بـ{name}، وكل الروابط تؤدي إلى القنوات الرسمية.",
     "photoCredit": "مصادر الصور: {credit}",
     "language": "اللغة",
@@ -5114,7 +5115,7 @@
     "ogTitle": {
       "sample": "{name} · صفحة مثال لـ{kind}",
       "concept": "تصوّر: {name} على Linkyo",
-      "prepared": "صفحة {name} على Linkyo"
+      "prepared": "معاينة: {name} على Linkyo"
     },
     "samplePictures": "الصور من أعمال المصوّرين المذكورين.",
     "samplePicturesDrawn": "الصور الفوتوغرافية من أعمال المصوّرين المذكورين، أما الرسومات والشاشات فرسمها فريق Linkyo لهذا المثال.",
