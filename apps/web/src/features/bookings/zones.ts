@@ -5,7 +5,7 @@
  * `pg_timezone_names` again. Comparisons use offsets, never names (`sameClock`). Pure: the same on the server and in
  * the browser.
  */
-import { isTimeZone, offsetMinutes } from "@/lib/time/zoned";
+import { isTimeZone, offsetMinutes } from "@/lib/time/zoned-core";
 
 /**
  * ICU's canonical id → the IANA primary name, for the ids where they differ (CLDR keeps the older spelling).

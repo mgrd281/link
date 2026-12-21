@@ -9,7 +9,7 @@
  * Ids are IANA primary names (zones.ts); scripts/check-zone-parity.mjs reads the ids from the rows below (one zone per
  * line) and compares Node's offsets with Postgres's for each.
  */
-import { offsetMinutes } from "@/lib/time/zoned";
+import { offsetMinutes } from "@/lib/time/zoned-core";
 
 import { formatOffset, zoneLongName } from "./format";
 import { canonicalZone } from "./zones";
