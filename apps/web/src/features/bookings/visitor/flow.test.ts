@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { choiceQuery, flowHref, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord, type FlowOffer } from "./flow";
+import { choiceQuery, flowHref, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord } from "./flow";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const STUDIO = id(101);
@@ -41,7 +41,7 @@ const raw = {
   legal: { name: "Chili", address: "Wexstraße 36, 20355 Hamburg", email: "chili@example.com" },
 };
 
-const offer = readFlowOffer(raw) as FlowOffer;
+const offer = readFlowOffer(raw)!;
 
 describe("readFlowOffer", () => {
   it("reads the offer and leaves out services without a listed place", () => {

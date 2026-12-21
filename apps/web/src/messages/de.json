@@ -7090,7 +7090,10 @@
         "de": "Deutsch",
         "en": "English",
         "ar": "العربية"
-      }
+      },
+      "close": "Schließen",
+      "full": "ausgebucht",
+      "closed": "geschlossen"
     },
     "ics": {
       "organizer": "{name} über Linkyo",
@@ -7125,7 +7128,8 @@
       "label": "Schritte",
       "service": "Leistung",
       "time": "Zeit",
-      "details": "Angaben"
+      "details": "Angaben",
+      "done": "erledigt"
     },
     "status": {
       "pending_code": "Code offen",

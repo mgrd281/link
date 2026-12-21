@@ -7090,7 +7090,10 @@
         "de": "Deutsch",
         "en": "English",
         "ar": "العربية"
-      }
+      },
+      "close": "إغلاق",
+      "full": "محجوز بالكامل",
+      "closed": "مغلق"
     },
     "ics": {
       "organizer": "{name} عبر Linkyo",
@@ -7125,7 +7128,8 @@
       "label": "الخطوات",
       "service": "الخدمة",
       "time": "الوقت",
-      "details": "بياناتك"
+      "details": "بياناتك",
+      "done": "مكتمل"
     },
     "status": {
       "pending_code": "بانتظار الرمز",

@@ -1,0 +1,20 @@
+/*
+ * The booking flow's two page-wide rules (ADR 0110 §8), on the answer itself, so they hold with and without
+ * JavaScript:
+ *
+ * - The code screen and the success view (`data-booking-after`) stand alone: the step's title, the progress and the
+ *   language switch (`data-booking-hide-after`) are not shown beside them.
+ * - The step-2 bar (`data-booking-bar`, fixed at the bottom once a time is chosen) never covers what has focus or the
+ *   last times: the page scrolls with room for it, and the step ends above it (WCAG 2.4.11).
+ */
+[data-booking-frame]:has([data-booking-after]) [data-booking-hide-after] {
+  display: none;
+}
+
+html:has([data-booking-bar]) {
+  scroll-padding-bottom: calc(var(--spacing-20) + env(safe-area-inset-bottom));
+}
+
+[data-booking-frame]:has([data-booking-bar]) main {
+  padding-bottom: calc(var(--spacing-20) + env(safe-area-inset-bottom));
+}

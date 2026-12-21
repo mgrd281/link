@@ -150,7 +150,7 @@ export function flowDay(value: unknown): string | null {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
 }
 
-const first = (value: string | readonly string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : (value as string | undefined));
+const first = (value: string | readonly string[] | undefined): string | undefined => (typeof value === "string" ? value : value?.[0]);
 
 /** The choices of a search (Next's `searchParams` or a `URLSearchParams`). */
 export function readFlowQuery(search: Readonly<Record<string, string | readonly string[] | undefined>> | URLSearchParams): FlowQuery {
@@ -227,7 +227,7 @@ export function resolveFlow(offer: FlowOffer, query: FlowQuery): FlowChoice {
   const places = placesOf(offer, service);
   const place = places.find((item) => item.id === query.place) ?? places[0] ?? null;
   const durations = place ? durationsAt(service, place.id) : [];
-  const minutes = durations.includes(query.minutes ?? -1) ? (query.minutes as number) : durations[0];
+  const minutes = query.minutes !== undefined && durations.includes(query.minutes) ? query.minutes : durations[0];
   const option = service.options.find((item) => item.placeId === place?.id && item.minutes === minutes) ?? null;
   return { step: option && query.start ? 2 : 1, service, places, place, durations, option, oneService };
 }

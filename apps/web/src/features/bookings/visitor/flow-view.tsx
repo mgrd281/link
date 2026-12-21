@@ -1,0 +1,565 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+
+import { Icon } from "@linkyo/ui";
+import { resolveCreatorTheme } from "@linkyo/tokens/creator";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, Pencil } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
+
+import { durationsLine, priceText } from "@/features/bookings/block-text";
+import { bookingLocale, formatLongDay, formatMinutes, formatMonth, formatTime, zoneLabel } from "@/features/bookings/format";
+import { readReceipt } from "@/features/bookings/server/receipt";
+import { bookingSecrets, formStart } from "@/features/bookings/server/tokens";
+import { weekOf } from "@/features/bookings/week";
+import { hasCreatorLegal } from "@/features/creator/creator-legal";
+import type { PublicPage } from "@/features/creator/public-page";
+import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
+import { serviceSupabase } from "@/lib/supabase/server";
+import { addDays, dayIn, weekStart as weekStartOf } from "@/lib/time/zoned";
+
+import { choiceQuery, durationsAt, flowHref, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord, type FlowLang, type FlowOption, type FlowPlace, type FlowQuery, type FlowService } from "./flow";
+import { DateTimes, type StripDay } from "./island/date-times";
+import { DetailsStep } from "./island/details";
+import { LinkAgain } from "./island/link-again";
+import { shiftMonthOf, weekdayHeads, weekdayNames } from "./island/month";
+import { NO_FIELDS, type FlowOutcome } from "./outcome";
+import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, Progress, ServiceCards, type MonthCell } from "./parts";
+import { flowAction, linkAgain } from "./server/actions";
+import { firstFreeDay, readDays, recheckStart, retentionDays, shownBooking } from "./server/read";
+import { dateTimesWords, detailsWords } from "./server/words";
+
+/**
+ * The booking flow `/<username>/termin` (ADR 0110 §8, plan B4 item 1): server-rendered steps that work without
+ * JavaScript, with islands for the date row and step 3. Step 1 lists the services as link cards; step 2 has "Wo?" and
+ * "Dauer" as rows of links, the date row (or the month from `md`, and on `?view=month`), the times as a GET form and
+ * the bar; step 3 the summary, the fields, the § 17 notice and the button with the § 312j words. The success view
+ * answers the step-3 POST itself; `?receipt=` shows it again after a reload. Without an offer: "Buchungen sind gerade
+ * nicht möglich", the creator's contact ways and the way back (200).
+ */
+
+export interface BookingFlowProps {
+  username: string;
+  /** The language the address names (`~en`), or null for the page's own. */
+  keyLang: FlowLang | null;
+  lang: FlowLang;
+  found: PublicPage;
+  search: Record<string, string | string[] | undefined>;
+}
+
+const glyphs = {
+  previous: <Icon icon={ChevronLeft} size="md" />,
+  next: <Icon icon={ChevronRight} size="md" />,
+  check: <Icon icon={Check} size="xs" strong />,
+  calendar: <Icon icon={CalendarDays} size="sm" />,
+  forward: <Icon icon={ChevronRight} size="sm" />,
+  back: <Icon icon={ChevronLeft} size="sm" />,
+  alert: <Icon icon={CircleAlert} size="sm" className="mt-0.5" />,
+  edit: <Icon icon={Pencil} size="sm" />,
+};
+
+/** The weeks of a month, each of seven days from the week's first day, null outside the month. */
+function monthWeeks(month: string, start: number): (string | null)[][] {
+  const first = `${month}-01`;
+  const last = addDays(`${shiftMonthOf(month, 1)}-01`, -1);
+  const weekday = ((new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  const lead = (weekday - start + 7) % 7;
+  const cells: (string | null)[] = Array.from({ length: lead }, () => null);
+  for (let day = first; day <= last; day = addDays(day, 1)) cells.push(day);
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7));
+}
+
+export async function BookingFlow({ username, keyLang, lang, found, search }: BookingFlowProps) {
+  const now = new Date();
+  const t = await getTranslations({ locale: lang, namespace: "booking.flow" });
+  const steps = await getTranslations({ locale: lang, namespace: "booking.steps" });
+  const block = await getTranslations({ locale: lang, namespace: "booking.block" });
+  const submit = await getTranslations({ locale: lang, namespace: "booking.submit" });
+  const creator = await getTranslations({ locale: lang, namespace: "creator" });
+  const profile = found.page.profile;
+  const name = profile.displayName;
+  const theme = resolveCreatorTheme(found.theme, { rtlScript: lang === "ar" });
+  const locale = bookingLocale(lang);
+  const offer = readFlowOffer(found.booking?.offer);
+  const query = readFlowQuery(search);
+  const href = (choices: FlowQuery) => flowHref(username, keyLang, choices);
+  const home = `/${username}`;
+  const client = serviceSupabase();
+  const secrets = bookingSecrets();
+
+  // The creator's contact ways: the page's contact block, else the legal notice (§8).
+  const contact = found.page.blocks.find((item) => item.type === "contact");
+  const fromBlock = (contact?.type === "contact" ? (contact.links ?? []) : []).filter((link) => link.kind === "email" || link.kind === "phone" || link.kind === "whatsapp");
+  const ways = (
+    fromBlock.length > 0
+      ? fromBlock.map((link) => ({ href: link.url, label: link.kind === "email" ? t("write") : link.kind === "phone" ? creator("portfolio.contactPhone") : creator("portfolio.contactWhatsapp"), detail: "" }))
+      : [
+          ...(found.legal.email ? [{ href: `mailto:${found.legal.email}`, label: t("write"), detail: found.legal.email }] : []),
+          ...(found.legal.phone ? [{ href: `tel:${found.legal.phone.replace(/[^\d+]/g, "")}`, label: creator("portfolio.contactPhone"), detail: found.legal.phone }] : []),
+        ]
+  ).slice(0, 3);
+  const contactWays = <ContactWays title={t("contactWays", { name })} ways={ways} />;
+
+  const foot = (
+    <FlowFoot
+      linkAgain={offer ? <LinkAgain action={linkAgain.bind(null, username)} words={{ title: t("link.title"), label: t("link.label"), send: t("link.send"), sent: t("link.sent") }} /> : null}
+      links={(() => {
+        const links = creatorFooterLinks({ locale: lang, address: `${home}/termin`, imprint: hasCreatorLegal(found.legal) ? `${home}#imprint` : undefined, from: username });
+        return [
+          ...(links.imprint ? [{ href: links.imprint, label: creator("imprint") }] : []),
+          { href: links.privacy, label: creator("privacy") },
+          { href: links.report, label: creator("report") },
+        ];
+      })()}
+    />
+  );
+
+  const frame = (kind: string, title: ReactNode, body: ReactNode, form: string | null = null, hrefs?: Record<FlowLang, string>) => (
+    <div data-booking-frame="" style={theme.cssVars} className="flex min-h-dvh flex-col bg-creator-bg font-creator-body text-creator-fg">
+      <FlowHeader
+        name={name}
+        avatar={profile.avatar.src ? { src: profile.avatar.src, alt: profile.avatar.alt } : null}
+        home={home}
+        language={{
+          current: lang,
+          names: { de: t("languages.de"), en: t("languages.en"), ar: t("languages.ar") },
+          label: t("language"),
+          hrefs: hrefs ?? (Object.fromEntries(LANGS.map((item) => [item, flowHref(username, item, query)])) as Record<FlowLang, string>),
+          form,
+        }}
+      />
+      <main id="main" data-booking-flow={kind} className="mx-auto grid w-full max-w-creator flex-1 content-start gap-6 px-creator-gutter pt-2 pb-12 md:max-w-column-wide">
+        {title}
+        {body}
+      </main>
+      {foot}
+    </div>
+  );
+  const heading = (text: string) => (
+    <h1 id="flow-title" tabIndex={-1} data-booking-hide-after="" className="font-creator-display text-h2 font-semibold text-balance focus:outline-none">
+      {text}
+    </h1>
+  );
+
+  // No offer (switched off, paused, the gate closed): 200 with the contact ways and the way back.
+  if (!offer) {
+    return frame(
+      "unavailable",
+      heading(t("unavailable")),
+      <div className="grid gap-4">
+        <p className="text-body text-pretty">{t("unavailableBody", { name })}</p>
+        {contactWays}
+        <p>
+          <a href={home} className={LINK}>
+            {glyphs.back}
+            {t("back", { name })}
+          </a>
+        </p>
+      </div>,
+    );
+  }
+
+  const zone = offer.timeZone;
+  const today = dayIn(zone, now);
+  const placeName = (place: FlowPlace | null | undefined) => (place ? place.label || block(`places.${place.kind}`) : "");
+  const priceOf = (option: FlowOption, currency: string) =>
+    option.priceMode === "free"
+      ? block("free")
+      : option.priceMode === "on_request" || option.priceCents === null
+        ? block("onRequest")
+        : option.priceMode === "from"
+          ? block("from", { price: priceText(lang, option.priceCents, currency) })
+          : priceText(lang, option.priceCents, currency);
+  const steps3 = [steps("service"), steps("time"), steps("details")] as const;
+  const stepLabel = t("chosen");
+  const progressLabel = steps("label");
+  const done = steps("done");
+
+  const details = detailsWords(lang, name);
+  const routes = {
+    create: `/api/bookings/${username}`,
+    code: `/api/bookings/${username}/code`,
+    status: `/api/bookings/${username}/status`,
+    email: `/api/bookings/${username}/email`,
+    ics: "/api/bookings/ics",
+  };
+  const root = href({});
+  const receiptBase = `${root}${root.includes("?") ? "&" : "?"}receipt=`;
+
+  // A reload of the success view (`?receipt=`): the booking as it stands, the address masked after two minutes.
+  const receiptValue = typeof search.receipt === "string" ? search.receipt : null;
+  const receipt = receiptValue && secrets ? readReceipt(secrets, receiptValue, now) : null;
+  const shown = receipt ? await shownBooking(client, username, receipt.id) : null;
+  if (shown && receipt) {
+    const masked = shown.email ? (receipt.full ? shown.email : shown.email.replace(/^(.).*@(.).*$/, "$1•••@$2•••")) : "";
+    const initial: FlowOutcome = {
+      kind: "success",
+      token: "",
+      key: shown.key,
+      receipt: receiptValue ?? "",
+      email: masked,
+      booking: { reference: shown.reference, status: shown.status, startsAt: shown.startsAt, endsAt: shown.endsAt, expiresAt: shown.expiresAt },
+      mail: null,
+      corrected: shown.emailCorrected,
+      correctError: false,
+    };
+    const placeKind = shown.placeKind;
+    return frame(
+      "success",
+      null,
+      <DetailsStep
+        action={flowAction.bind(null, username, keyLang)}
+        initial={initial}
+        formId="booking-details"
+        locale={locale}
+        zone={zone}
+        hidden={{ optionId: "", serviceId: "", startsAt: shown.startsAt, formStart: "" }}
+        ask={{ phone: "off", note: false, address: false }}
+        routes={routes}
+        addresses={{ time: root, service: root, root, receipt: receiptBase }}
+        facts={{
+          what: shown.serviceTitle,
+          where: shown.placeLabel,
+          placeNote: placeKind === "phone" ? t("success.phoneCall") : placeKind === "video" ? t("success.videoLink") : shown.placeDetail,
+          zone: zoneLabel(locale, zone, new Date(shown.startsAt)),
+          minutes: shown.minutes,
+        }}
+        submitLabel=""
+        words={await details}
+        summary={null}
+        notice={null}
+        glyphs={glyphs}
+      />,
+    );
+  }
+
+  const choice = resolveFlow(offer, query);
+  const serviceGone = query.service !== undefined && !offer.services.some((item) => item.id === query.service);
+
+  // The summary lines: the service (step 1 shown done with "Ändern" even with one service), then the time.
+  const serviceLine = (service: FlowService) => ({
+    label: stepLabel,
+    value: service.title,
+    action: { label: t("change"), accessibleLabel: t("changeService"), href: href({ view: "services", service: service.id, ...(query.tz ? { tz: query.tz } : {}) }) },
+  });
+
+  // Step 1: the services as link cards.
+  if (choice.step === 0 || !choice.service || !choice.option || !choice.place) {
+    const cards = offer.services.map((service) => {
+      const minutes = [...new Set(service.options.map((option) => option.minutes))].toSorted((a, b) => a - b);
+      const places = [...new Set(service.options.map((option) => placeName(offer.places.find((place) => place.id === option.placeId))))].filter(Boolean);
+      const cheapest = service.options.toSorted((a, b) => (a.priceCents ?? Number.MAX_SAFE_INTEGER) - (b.priceCents ?? Number.MAX_SAFE_INTEGER))[0];
+      const price = cheapest ? priceOf(cheapest, service.currency) : "";
+      const priceWord = cheapest && service.options.length > 1 && cheapest.priceCents !== null && cheapest.priceMode !== "free" ? block("from", { price: priceText(lang, cheapest.priceCents, service.currency) }) : price;
+      return {
+        id: service.id,
+        title: service.title,
+        description: service.description,
+        meta: [places.join(" · "), durationsLine(lang, minutes), priceWord].filter(Boolean).join(" · "),
+        href: href({ ...serviceQuery(service), ...(query.tz ? { tz: query.tz } : {}) }),
+        chosen: service.id === choice.service?.id && query.view === "services",
+      };
+    });
+    return frame(
+      "offer",
+      heading(t("servicesTitle")),
+      <>
+        <Progress label={progressLabel} steps={steps3} doneLabel={done} current={0} lines={[]} />
+        {serviceGone ? <Note glyph={glyphs.alert}>{t("serviceGone")}</Note> : null}
+        <ServiceCards cards={cards} chosenLabel={stepLabel} />
+      </>,
+    );
+  }
+
+  const { service, option, place } = choice;
+  const lastDay = addDays(today, service.maxDaysAhead);
+  const remote = place.kind === "video" || place.kind === "phone";
+  const start = query.start ? new Date(query.start) : null;
+
+  // Step 3 when a start is chosen and still free (re-checked without writing); else step 2 with the nearest.
+  let stale: Awaited<ReturnType<typeof recheckStart>> | null = null;
+  if (choice.step === 2 && query.start) {
+    stale = await recheckStart(client, username, option.id, query.start, now);
+    if (stale.free && start) {
+      const word = submitWord(option);
+      const retention = await retentionDays(client, username);
+      const legal = offer.legal;
+      const cutoff = offer.rules.cancelUntilMinutes;
+      const cutoffText =
+        cutoff <= 0
+          ? t("details.cutoffNone")
+          : cutoff < 60
+            ? t("details.cutoffMinutes", { count: cutoff })
+            : cutoff < 1440
+              ? t("details.cutoffHours", { count: Math.round(cutoff / 60) })
+              : t("details.cutoffDays", { count: Math.round(cutoff / 1440) });
+      const day = dayIn(zone, start);
+      const end = new Date(start.getTime() + option.minutes * 60_000);
+      const zoneName = zoneLabel(locale, zone, start);
+      const price = priceOf(option, service.currency);
+      const rows: [string, string][] = [
+        [t("details.service"), service.title],
+        [t("details.place"), [placeName(place), place.kind === "video" ? null : place.detail].filter(Boolean).join(", ")],
+        [t("details.date"), formatLongDay(locale, day)],
+        [t("details.time"), `${formatTime(locale, zone, start)}–${formatTime(locale, zone, end)} (${zoneName})`],
+        [t("details.duration"), formatMinutes(locale, option.minutes)],
+        [t("details.price"), price],
+      ];
+      const summary = (
+        <section aria-labelledby="summary-title" className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4">
+          <h2 id="summary-title" className="text-title font-semibold">
+            {t("details.summary")}
+          </h2>
+          <dl className="grid gap-2 text-small">
+            {rows.map(([term, value]) => (
+              <div key={term} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+                <dt className="text-creator-fg-muted">{term}</dt>
+                <dd className="font-medium text-pretty tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {option.priceMode === "free" ? null : (
+            <p className="text-small">
+              {t("details.payment", { name })}
+              {offer.rules.paymentNote ? ` ${offer.rules.paymentNote}` : ""}
+            </p>
+          )}
+          <p className="text-small">{cutoffText}</p>
+          {offer.rules.policy ? (
+            <details className="text-small">
+              <summary className={`${LINK} cursor-pointer`}>{t("details.terms", { name })}</summary>
+              <p className="pt-1 whitespace-pre-line text-pretty">{offer.rules.policy}</p>
+            </details>
+          ) : null}
+        </section>
+      );
+      const values = { name: legal.name || name, address: legal.address, email: legal.email, days: String(retention) };
+      const notice = (
+        <div className="grid gap-1 text-small text-creator-fg-muted" data-booking-notice="">
+          <p className="text-pretty">{t("notice.short", values)}</p>
+          <details>
+            <summary className={`${LINK} cursor-pointer`}>{t("notice.more")}</summary>
+            <div className="grid gap-1 pt-1 text-pretty">
+              <p>{t("notice.controller", values)}</p>
+              <p>{t("notice.processor", values)}</p>
+              <p>{t("notice.purpose", values)}</p>
+              <p>{t("notice.recipients", values)}</p>
+              <p>{t("notice.retention", { days: retention })}</p>
+              <p>{t("notice.rights", values)}</p>
+              <p className="flex flex-wrap gap-x-4">
+                {hasCreatorLegal(found.legal) ? (
+                  <a href={`${home}#imprint`} className={LINK}>
+                    {t("notice.imprint", values)}
+                  </a>
+                ) : null}
+                <a href={`/${lang}/datenschutz#creator-pages`} className={LINK}>
+                  {t("notice.privacy")}
+                </a>
+              </p>
+            </div>
+          </details>
+        </div>
+      );
+      const timeQuery = choiceQuery(choice, { ...query, day });
+      const initial: FlowOutcome = { kind: "details", fields: NO_FIELDS, key: randomUUID(), errors: [], notice: null };
+      const formId = "booking-details";
+      return frame(
+        "offer",
+        heading(t("details.title")),
+        <>
+          <Progress
+            label={progressLabel}
+            steps={steps3}
+            doneLabel={done}
+            current={2}
+            lines={[
+              serviceLine(service),
+              {
+                label: stepLabel,
+                value: `${formatLongDay(locale, day)}, ${formatTime(locale, zone, start)} · ${formatMinutes(locale, option.minutes)}`,
+                action: { label: t("change"), accessibleLabel: t("changeTime"), href: href(timeQuery) },
+              },
+            ]}
+          />
+          <DetailsStep
+            action={flowAction.bind(null, username, keyLang)}
+            initial={initial}
+            formId={formId}
+            locale={locale}
+            zone={zone}
+            hidden={{ optionId: option.id, serviceId: service.id, startsAt: start.toISOString(), formStart: secrets ? formStart(secrets, username, now) : "" }}
+            ask={{ phone: offer.fields.phone, note: offer.fields.note, address: place.kind === "visit" }}
+            routes={routes}
+            addresses={{
+              time: href({ ...timeQuery, start: start.toISOString() }),
+              service: offer.services.length > 1 ? href({ view: "services", service: service.id }) : root,
+              root,
+              receipt: receiptBase,
+            }}
+            facts={{
+              what: service.title,
+              where: placeName(place),
+              placeNote: place.kind === "phone" ? t("success.phoneCall") : place.kind === "video" ? (place.sendsLinkSelf ? t("success.videoSelf", { name }) : t("success.videoLink")) : place.detail,
+              zone: zoneName,
+              minutes: option.minutes,
+            }}
+            submitLabel={submit(word)}
+            words={await details}
+            summary={summary}
+            notice={notice}
+            glyphs={glyphs}
+          />
+        </>,
+        formId,
+        Object.fromEntries(LANGS.map((item) => [item, flowHref(username, item, query)])) as Record<FlowLang, string>,
+      );
+    }
+  }
+
+  // Step 2: where, how long, which day and time.
+  const base = choiceQuery(choice, query);
+  const inWindow = (day: string | undefined) => (day && day >= today && day <= lastDay ? day : null);
+  const first = await firstFreeDay(client, username, option.id, today, lastDay, now);
+  if (first.kind === "gone") return frame("offer", heading(t("servicesTitle")), <Note glyph={glyphs.alert}>{t("serviceGone")}</Note>);
+  const staleDay = start ? dayIn(zone, start) : undefined;
+  const selected = inWindow(query.day) ?? inWindow(staleDay) ?? (first.kind === "day" ? first.day : today);
+  const weekStart = weekStartOf(locale);
+  const week = weekOf(selected, weekStart);
+  const weekRead = await readDays(client, username, option.id, week[0] ?? selected, week[6] ?? selected, now);
+  const failed = weekRead.kind !== "days";
+  const strip: StripDay[] = week.map((day) => {
+    const found = weekRead.kind === "days" ? weekRead.days.find((item) => item.day === day) : undefined;
+    const outside = day < today || day > lastDay;
+    if (!found || failed) return { day, state: outside ? "closed" : "unknown", times: [] };
+    return { day, state: outside ? "closed" : found.state, times: found.slots.map((slot) => ({ start: slot.start, repeated: slot.repeated })) };
+  });
+
+  const month = query.month && query.month >= today.slice(0, 7) && query.month <= lastDay.slice(0, 7) ? query.month : selected.slice(0, 7);
+  const monthFirst = `${month}-01` < today ? today : `${month}-01`;
+  const monthEnd = addDays(`${shiftMonthOf(month, 1)}-01`, -1);
+  const monthLast = monthEnd > lastDay ? lastDay : monthEnd;
+  const monthRead = monthFirst <= monthLast ? await readDays(client, username, option.id, monthFirst, monthLast, now) : null;
+  const unavailable: Record<string, string> = {};
+  if (monthRead?.kind === "days") for (const item of monthRead.days) if (item.state !== "open") unavailable[item.day] = item.state === "full" ? t("full") : t("closed");
+  const { day: _day, ...noDay } = base;
+  const dayBase = href(noDay);
+  const dayHref = `${dayBase}${dayBase.includes("?") ? "&" : "?"}day=`;
+  const monthHref = href({ ...base, day: selected, view: "month" });
+  const monthView: FlowQuery = query.view === "month" ? { view: "month" } : {};
+  const weeks = monthWeeks(month, weekStart).map((row) =>
+    row.map((day): MonthCell | null => {
+      if (!day) return null;
+      const reachable = day >= today && day <= lastDay;
+      const word = unavailable[day];
+      return {
+        day,
+        number: String(Number(day.slice(8))),
+        label: [formatLongDay(locale, day), word, day === selected ? stepLabel : null].filter(Boolean).join(", "),
+        href: reachable && !word ? `${dayHref}${day}` : null,
+        struck: reachable && word !== undefined,
+        chosen: day === selected,
+        today: day === today,
+      };
+    }),
+  );
+  const monthTable = (
+    <MonthTable
+      caption={formatMonth(locale, `${month}-01`)}
+      heads={rotate(weekdayHeads(locale), weekStart)}
+      names={rotate(weekdayNames(locale), weekStart)}
+      weeks={weeks}
+      previous={month > today.slice(0, 7) ? { label: t("previousMonth"), href: href({ ...base, day: selected, ...monthView, month: shiftMonthOf(month, -1) }) } : null}
+      next={month < lastDay.slice(0, 7) ? { label: t("nextMonth"), href: href({ ...base, day: selected, ...monthView, month: shiftMonthOf(month, 1) }) } : null}
+      legend={Object.keys(unavailable).some((day) => day >= today && day <= lastDay) ? t("legend") : null}
+      glyphs={{ previous: glyphs.previous, next: glyphs.next }}
+    />
+  );
+
+  const placeItems = choice.places.map((item) => ({ key: item.id, label: placeName(item), href: href(placeQuery(choice, { ...query, day: selected }, item)), chosen: item.id === place.id }));
+  const durationItems = durationsAt(service, place.id).map((minutes) => ({ key: String(minutes), label: formatMinutes(locale, minutes), href: href({ ...base, day: selected, minutes }), chosen: minutes === option.minutes }));
+  const words = await dateTimesWords(lang);
+  const hidden: [string, string][] = [
+    ["service", service.id],
+    ["place", place.id],
+    ["minutes", String(option.minutes)],
+    ...(query.tz ? ([["tz", query.tz]] as [string, string][]) : []),
+    ...(keyLang ? ([["lang", keyLang]] as [string, string][]) : []),
+  ];
+
+  return frame(
+    "offer",
+    heading(t("timeTitle")),
+    <>
+      <Progress label={progressLabel} steps={steps3} doneLabel={done} current={1} lines={[serviceLine(service)]} />
+      {stale && !stale.free ? (
+        <Note glyph={glyphs.alert}>
+          <p>{t("gone")}</p>
+          {stale.nearest.length > 0 ? (
+            <>
+              <p className="font-regular">{t("nearest")}</p>
+              <ul className="flex flex-wrap gap-x-4">
+                {stale.nearest.map((slot) => {
+                  const at = new Date(slot.start);
+                  return (
+                    <li key={slot.start}>
+                      <a href={href({ ...base, day: dayIn(zone, at), start: at.toISOString() })} className={LINK}>
+                        {`${formatLongDay(locale, dayIn(zone, at))}, ${formatTime(locale, zone, at)}`}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : null}
+        </Note>
+      ) : null}
+      <div className="grid gap-3">
+        {placeItems.length > 1 ? <ChoiceRow label={t("where")} items={placeItems} /> : null}
+        {durationItems.length > 1 ? <ChoiceRow label={t("duration")} items={durationItems} /> : null}
+        {place.kind === "visit" ? (
+          <p className="text-small text-creator-fg-muted">
+            {[place.detail, t("travel"), option.approval === "manual" ? t("visitApproval", { name }) : null].filter(Boolean).join(" · ")}
+          </p>
+        ) : null}
+      </div>
+      {first.kind === "empty" ? (
+        <div className="grid gap-3">
+          <p className="text-body font-medium">{t("emptyWindow", { date: formatLongDay(locale, lastDay) })}</p>
+          {contactWays}
+        </div>
+      ) : (
+        <DateTimes
+          slotsUrl={`/api/bookings/${username}/slots?option=${option.id}`}
+          formAction={`/${username}/termin`}
+          hidden={hidden}
+          dayHref={dayHref}
+          monthHref={monthHref}
+          lang={lang}
+          zone={zone}
+          remote={remote}
+          tzVisitor={query.tz === "visitor"}
+          myZoneHref={href({ ...base, day: selected, tz: "visitor" })}
+          today={today}
+          lastDay={lastDay}
+          weekStart={weekStart}
+          week={strip}
+          selected={selected}
+          firstFree={first.kind === "day" ? first.day : null}
+          failed={failed || first.kind === "error"}
+          monthTable={monthTable}
+          month={{ month, unavailable }}
+          monthView={query.view === "month"}
+          words={words}
+          glyphs={{ previous: glyphs.previous, next: glyphs.next, check: glyphs.check, calendar: glyphs.calendar, forward: glyphs.forward }}
+        />
+      )}
+    </>,
+  );
+}
+
+/** Monday-first names turned to start on the week's first day. */
+function rotate<T>(items: T[], start: number): T[] {
+  return [...items.slice(start - 1), ...items.slice(0, start - 1)];
+}

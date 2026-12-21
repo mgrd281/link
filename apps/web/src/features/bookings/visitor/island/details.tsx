@@ -1,0 +1,665 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type SubmitEvent as FormSubmit } from "react";
+
+import type { DetailsNotice, FieldName, Fields, FlowOutcome, ShownState } from "../outcome";
+import { pluralOf, type PluralWords } from "./plural";
+
+/** The words of step 3, the code screen and the success view, formatted by the server (server/words.ts). */
+export type DetailsWord =
+  | "errorsTitle"
+  | "name"
+  | "email"
+  | "phone"
+  | "optional"
+  | "address"
+  | "note"
+  | "noteHint"
+  | "errorName"
+  | "errorEmail"
+  | "errorPhone"
+  | "errorAddress"
+  | "errorNote"
+  | "again"
+  | "failed"
+  | "holdsOpen"
+  | "manyHolds"
+  | "emailLimit"
+  | "sending"
+  | "codeTitle"
+  | "codeSent"
+  | "codeLabel"
+  | "codeValid"
+  | "codeConfirm"
+  | "codeMore"
+  | "codeExtended"
+  | "codeResend"
+  | "codeResent"
+  | "codeOther"
+  | "codeExpired"
+  | "codeNoMore"
+  | "booked"
+  | "requested"
+  | "answerBy"
+  | "ended"
+  | "reference"
+  | "what"
+  | "when"
+  | "where"
+  | "yourTime"
+  | "mailSending"
+  | "mailSent"
+  | "mailFailed"
+  | "wrongAddress"
+  | "correct"
+  | "correctLabel"
+  | "correctSave"
+  | "corrected"
+  | "refresh"
+  | "calendar"
+  | "another"
+  | "stepOf";
+
+export type DetailsWords = Record<DetailsWord, string> & { codeWrong: PluralWords };
+
+export interface DetailsProps {
+  /** The flow's one server action, bound to the creator and the language (server/actions.ts). */
+  action: (previous: FlowOutcome | null, form: FormData) => Promise<FlowOutcome | null>;
+  /** What the page shows before any form is sent: step 3 (a fresh key), or the success view after a reload. */
+  initial: FlowOutcome;
+  formId: string;
+  locale: string;
+  /** The creator's zone: the times are formatted in it. */
+  zone: string;
+  /** Hidden fields of step 3 (the option, its service, the start, the signed form start). */
+  hidden: { optionId: string; serviceId: string; startsAt: string; formStart: string };
+  /** Which optional fields the creator asks for. */
+  ask: { phone: "off" | "optional" | "required"; note: boolean; address: boolean };
+  /** B3's routes for the island. */
+  routes: { create: string; code: string; status: string; email: string; ics: string };
+  /** Where a refusal leads (step 2 with the stale time, step 1, the root) and the receipt's address. */
+  addresses: { time: string; service: string; root: string; receipt: string };
+  /** The success view's facts, formatted by the server: what, where, the place's line, the zone's name, the minutes. */
+  facts: { what: string; where: string; placeNote: string | null; zone: string; minutes: number };
+  submitLabel: string;
+  words: DetailsWords;
+  /** Drawn by the server: the summary, the § 17 notice, the glyphs. */
+  summary: ReactNode;
+  notice: ReactNode;
+  glyphs: { alert: ReactNode; check: ReactNode; calendar: ReactNode; back: ReactNode; next: ReactNode; edit: ReactNode };
+}
+
+const FIELD =
+  "min-h-control-lg w-full rounded-creator-button border border-creator-line-strong bg-creator-surface px-3 py-2 text-body text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring aria-invalid:border-emphasis aria-invalid:border-creator-fg";
+const BUTTON =
+  "inline-flex min-h-control-xl items-center justify-center gap-2 rounded-creator-button border border-creator-accent-edge bg-creator-accent px-6 text-body font-semibold text-creator-accent-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring disabled:cursor-wait";
+const QUIET =
+  "inline-flex min-h-touch-target items-center gap-1 rounded-creator-button border border-creator-line-strong px-4 text-small font-semibold text-creator-fg transition-colors duration-micro hover:bg-creator-surface-2 [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
+const LINK =
+  "inline-flex min-h-touch-target items-center gap-1 text-small font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const ERROR_WORD: Record<FieldName, DetailsWord> = { name: "errorName", email: "errorEmail", phone: "errorPhone", address: "errorAddress", note: "errorNote" };
+const TIME_ERRORS = ["taken", "busy", "closed", "cap", "notice", "window"];
+const FIELD_NAMES: readonly FieldName[] = ["name", "email", "phone", "address", "note"];
+const LIMIT_NOTICE: Partial<Record<string, DetailsNotice>> = { ip_holds: "holdsOpen", account_holds: "manyHolds", email: "emailLimit" };
+
+const text = (form: FormData, name: string): string => {
+  const entry = form.get(name);
+  return typeof entry === "string" ? entry : "";
+};
+
+/** A JSON value as text: a string as it is, anything else empty. */
+const str = (value: unknown): string => (typeof value === "string" ? value : "");
+
+const fill = (template: string, values: Record<string, string>): string => template.replace(/\{(\w+)\}/g, (all, name: string) => values[name] ?? all);
+
+const newKey = (): string => crypto.randomUUID();
+
+/** A JSON POST to one of B3's routes: its status and body, or null when the network failed. */
+async function post(url: string, body: unknown): Promise<{ status: number; json: Record<string, unknown> } | null> {
+  try {
+    const response = await fetch(url, { method: "POST", cache: "no-store", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+    return { status: response.status, json: (await response.json().catch(() => ({}))) as Record<string, unknown> };
+  } catch {
+    return null;
+  }
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const noop = () => () => undefined;
+
+/** A word with an e-mail address in it: the address set apart, left to right, in any language. */
+function withEmail(template: string, email: string): ReactNode {
+  const [before = "", after = ""] = template.split("{email}");
+  return (
+    <>
+      {before}
+      <bdi dir="ltr" className="font-semibold">
+        {email}
+      </bdi>
+      {after}
+    </>
+  );
+}
+
+const shownOf = (value: unknown): ShownState => {
+  const item = (value ?? {}) as Partial<ShownState>;
+  return { reference: item.reference ?? "", status: item.status ?? "", startsAt: item.startsAt ?? "", endsAt: item.endsAt ?? "", expiresAt: item.expiresAt ?? null };
+};
+
+/**
+ * Step 3 and what follows it (ADR 0110 §8): the details form, the code screen of a held time and the success view, the
+ * same markup with and without JavaScript. Without it every form posts to the flow's one server action and the page
+ * answers with its state. With it the island posts the same fields as JSON to B3's routes (create, code, status,
+ * email): it retries a lost answer or a busy lock with the same idempotency key, asks the status route before it says
+ * anything about an unknown result, holds the manage token from the JSON answer, replaces the address with the
+ * receipt's and asks for the first e-mail's state for up to 30 seconds. The language switch's buttons (in the header,
+ * `form` and `formaction`) always post natively, so the other language's page answers with every field kept.
+ */
+export function DetailsStep(props: DetailsProps) {
+  const { words, glyphs } = props;
+  const [state, formAction] = useActionState(props.action, null);
+  const [local, setLocal] = useState<FlowOutcome | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const live = useRef<HTMLParagraphElement>(null);
+  const outcome = local ?? state ?? props.initial;
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  const pollKey = local?.kind === "success" ? local.key : null;
+
+  // A step reached by a choice takes focus at its title and says where it is (§18).
+  useEffect(() => {
+    if (props.initial.kind === "details" && !state) document.getElementById("flow-title")?.focus();
+    if (live.current) live.current.textContent = words.stepOf;
+  }, [props.initial.kind, state, words.stepOf]);
+
+  // The first e-mail's state, asked for up to 30 seconds after the island's own booking.
+  useEffect(() => {
+    if (pollKey === null) return;
+    const run = { stopped: false };
+    const stopped = () => run.stopped;
+    void (async () => {
+      for (let tries = 0; tries < 10; tries += 1) {
+        await wait(3000);
+        if (stopped()) return;
+        const answer = await post(props.routes.status, { key: pollKey });
+        if (stopped()) return;
+        if (answer?.status !== 200) continue;
+        const mail = typeof answer.json.mail === "string" ? answer.json.mail : null;
+        const status = typeof answer.json.status === "string" ? answer.json.status : null;
+        setLocal((current) => (current?.kind === "success" ? { ...current, mail, booking: { ...current.booking, status: status ?? current.booking.status } } : current));
+        if (mail === "accepted" || mail === "failed") return;
+      }
+    })();
+    return () => {
+      run.stopped = true;
+    };
+  }, [pollKey, props.routes.status]);
+
+  const showDetails = (fields: Fields, key: string, errors: FieldName[], notice: DetailsNotice | null) => {
+    setLocal({ kind: "details", fields, key, errors, notice });
+    requestAnimationFrame(() => summaryRef.current?.focus());
+  };
+
+  const success = (json: Record<string, unknown>, key: string, email: string) => {
+    const receipt = typeof json.receipt === "string" ? json.receipt : "";
+    setLocal({ kind: "success", token: typeof json.manageToken === "string" ? json.manageToken : "", key, receipt, email, booking: shownOf(json.booking), mail: null, corrected: false, correctError: false });
+    // The receipt is for display only: the address no longer names the chosen time, and a reload shows the booking.
+    if (receipt) window.history.replaceState(window.history.state, "", `${props.addresses.receipt}${encodeURIComponent(receipt)}`);
+    requestAnimationFrame(() => document.getElementById("success-title")?.focus());
+  };
+
+  async function onDetails(event: FormSubmit<HTMLFormElement>) {
+    const { submitter } = event;
+    if (submitter instanceof HTMLButtonElement && submitter.name === "intent") return;
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    const fields: Fields = { name: text(form, "name"), email: text(form, "email"), phone: text(form, "phone"), address: text(form, "address"), note: text(form, "note") };
+    let key = text(form, "idempotencyKey") || newKey();
+    const errors: FieldName[] = [];
+    if (fields.name.trim() === "") errors.push("name");
+    if (!EMAIL.test(fields.email.trim())) errors.push("email");
+    if (props.ask.phone === "required" && fields.phone.trim() === "") errors.push("phone");
+    if (props.ask.address && fields.address.trim() === "") errors.push("address");
+    if (fields.note.length > 500) errors.push("note");
+    if (errors.length > 0) {
+      showDetails(fields, key, errors, null);
+      return;
+    }
+    setBusy(true);
+    const body = (idempotencyKey: string) => ({
+      optionId: props.hidden.optionId,
+      serviceId: props.hidden.serviceId,
+      startsAt: props.hidden.startsAt,
+      name: fields.name,
+      email: fields.email,
+      ...(fields.phone.trim() ? { phone: fields.phone } : {}),
+      ...(fields.address.trim() ? { address: fields.address } : {}),
+      ...(fields.note.trim() ? { note: fields.note } : {}),
+      locale: props.locale.slice(0, 2),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      idempotencyKey,
+      formStart: props.hidden.formStart,
+      ...(text(form, "homepage") ? { homepage: text(form, "homepage") } : {}),
+    });
+    let answer = await post(props.routes.create, body(key));
+    // A lost answer or a busy lock: the same key again, so a booking that went through is found, never made twice.
+    for (let retry = 0; retry < 2 && (answer === null || answer.json.error === "busy_retry"); retry += 1) {
+      await wait(2000);
+      answer = await post(props.routes.create, body(key));
+    }
+    setBusy(false);
+    if (answer === null) {
+      // The result is unknown: the status route says whether the booking exists before anything is shown.
+      const known = await post(props.routes.status, { key });
+      if (known?.status !== 200) {
+        showDetails(fields, key, [], "failed");
+        return;
+      }
+      const startsAt = props.hidden.startsAt;
+      const endsAt = new Date(Date.parse(startsAt) + props.facts.minutes * 60_000).toISOString();
+      setLocal({ kind: "success", token: "", key, receipt: "", email: fields.email.trim(), booking: { reference: "", status: str(known.json.status), startsAt, endsAt, expiresAt: null }, mail: null, corrected: false, correctError: false });
+      return;
+    }
+    const { json } = answer;
+    if (json.ok === true) {
+      const booking = shownOf(json.booking);
+      if (booking.status === "pending_code") {
+        setLocal({ kind: "code", token: str(json.manageToken), key, receipt: str(json.receipt), fields, booking, notice: null, triesLeft: null, extended: false });
+        requestAnimationFrame(() => document.getElementById("booking-code")?.focus());
+        return;
+      }
+      success(json, key, fields.email.trim());
+      return;
+    }
+    const error = str(json.error);
+    const field = FIELD_NAMES.find((name) => name === json.field);
+    if (TIME_ERRORS.includes(error)) window.location.assign(props.addresses.time);
+    else if (error === "service" || error === "option") window.location.assign(props.addresses.service);
+    else if (error === "unavailable" || error === "notFound") window.location.assign(props.addresses.root);
+    else if (error === "invalid" && field) showDetails(fields, key, [field], null);
+    else if (error === "key_reuse" || error === "busy_retry") {
+      key = newKey();
+      showDetails(fields, key, [], "again");
+    } else showDetails(fields, key, [], error === "limit" ? (LIMIT_NOTICE[str(json.reason)] ?? "failed") : "failed");
+  }
+
+  async function onCode(event: FormSubmit<HTMLFormElement>) {
+    if (outcome.kind !== "code") return;
+    event.preventDefault();
+    const { submitter } = event;
+    const action = submitter instanceof HTMLButtonElement ? submitter.value : "confirm";
+    const current = outcome;
+    setBusy(true);
+    const answer = await post(props.routes.code, { token: current.token, action, ...(action === "confirm" ? { code: code.trim() } : {}) });
+    setBusy(false);
+    const json = answer?.json ?? {};
+    if (json.ok !== true) {
+      if (json.error === "notFound") window.location.assign(props.addresses.root);
+      else setLocal({ ...current, notice: json.error === "limit" && json.reason === "code_sends" ? "noMore" : null, extended: current.extended || (json.error === "limit" && json.reason !== "code_sends") });
+      return;
+    }
+    if (action === "release") {
+      showDetails(current.fields, newKey(), [], null);
+      return;
+    }
+    if (json.answer === "notice") {
+      window.location.assign(props.addresses.time);
+      return;
+    }
+    const booking = shownOf(json.booking);
+    if (booking.status === "confirmed" || booking.status === "requested") {
+      success({ ...json, manageToken: current.token, receipt: current.receipt }, current.key, current.fields.email.trim());
+      return;
+    }
+    if (booking.status !== "pending_code") {
+      setLocal({ ...current, booking, notice: "expired" });
+      return;
+    }
+    setCode("");
+    setLocal({
+      ...current,
+      booking,
+      notice: action === "confirm" ? "wrong" : action === "resend" ? "resent" : "extended",
+      triesLeft: typeof json.triesLeft === "number" ? json.triesLeft : null,
+      extended: current.extended || action === "extend",
+    });
+  }
+
+  async function onSuccess(event: FormSubmit<HTMLFormElement>) {
+    if (outcome.kind !== "success") return;
+    event.preventDefault();
+    const current = outcome;
+    const email = text(new FormData(event.currentTarget), "newEmail").trim();
+    setBusy(true);
+    const answer = await post(props.routes.email, { token: current.token, email });
+    setBusy(false);
+    if (answer?.json.ok !== true) {
+      setLocal({ ...current, correctError: true });
+      return;
+    }
+    setLocal({ ...current, token: str(answer.json.manageToken), email, booking: shownOf(answer.json.booking), mail: null, corrected: true, correctError: false });
+  }
+
+  const at = (iso: string) => new Intl.DateTimeFormat(props.locale, { timeZone: props.zone, hour: "2-digit", minute: "2-digit", numberingSystem: "latn" }).format(new Date(iso));
+  const day = (iso: string) =>
+    new Intl.DateTimeFormat(props.locale, { timeZone: props.zone, weekday: "long", day: "numeric", month: "long", numberingSystem: "latn", calendar: "gregory" }).format(new Date(iso));
+  const shownFields = outcome.kind === "details" ? outcome.fields : outcome.kind === "code" ? outcome.fields : null;
+  const hidden = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
+  const stateFields = (booking: ShownState) => hidden({ reference: booking.reference, status: booking.status, startsAt: booking.startsAt, endsAt: booking.endsAt, expiresAt: booking.expiresAt ?? "" });
+
+  return (
+    <div className="grid gap-6">
+      <p ref={live} aria-live="polite" className="sr-only" />
+      {outcome.kind === "details" ? (
+        <>
+          {props.summary}
+          <form id={props.formId} action={formAction} onSubmit={(event) => void onDetails(event)} noValidate className="grid gap-5">
+            {hidden({ form: "details", optionId: props.hidden.optionId, serviceId: props.hidden.serviceId, startsAt: props.hidden.startsAt, formStart: props.hidden.formStart, idempotencyKey: outcome.key })}
+            {outcome.errors.length > 0 || outcome.notice ? (
+              // The error summary takes focus after a sent form (GOV.UK pattern, §18): without JavaScript only `autofocus`
+              // moves it there; it never shows on a first visit.
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- see above
+              <div ref={summaryRef} tabIndex={-1} role="alert" autoFocus className="grid gap-2 rounded-creator-card border border-emphasis border-creator-fg p-4 text-small focus-visible:focus-ring [--color-focus:var(--creator-fg)]">
+                {outcome.errors.length > 0 ? (
+                  <>
+                    <p className="flex items-center gap-2 font-semibold">
+                      {glyphs.alert}
+                      {words.errorsTitle}
+                    </p>
+                    <ul className="grid gap-1">
+                      {outcome.errors.map((name) => (
+                        <li key={name}>
+                          <a href={`#field-${name}`} className={LINK}>
+                            {words[ERROR_WORD[name]]}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="flex items-center gap-2 font-semibold">
+                    {glyphs.alert}
+                    {outcome.notice ? words[outcome.notice] : null}
+                  </p>
+                )}
+              </div>
+            ) : null}
+            <Field name="name" label={words.name} autoComplete="name" dir="auto" value={shownFields?.name} error={outcome.errors.includes("name") ? words.errorName : null} glyph={glyphs.alert} />
+            <Field name="email" label={words.email} type="email" autoComplete="email" dir="ltr" value={shownFields?.email} error={outcome.errors.includes("email") ? words.errorEmail : null} glyph={glyphs.alert} />
+            {props.ask.phone === "off" ? null : (
+              <Field
+                name="phone"
+                label={words.phone}
+                optional={props.ask.phone === "optional" ? words.optional : null}
+                type="tel"
+                autoComplete="tel"
+                dir="ltr"
+                value={shownFields?.phone}
+                error={outcome.errors.includes("phone") ? words.errorPhone : null}
+                glyph={glyphs.alert}
+              />
+            )}
+            {props.ask.address ? (
+              <Field name="address" label={words.address} autoComplete="street-address" dir="auto" value={shownFields?.address} error={outcome.errors.includes("address") ? words.errorAddress : null} glyph={glyphs.alert} multiline />
+            ) : null}
+            {props.ask.note ? (
+              <Field
+                name="note"
+                label={words.note}
+                optional={words.optional}
+                hint={words.noteHint}
+                dir="auto"
+                value={shownFields?.note}
+                error={outcome.errors.includes("note") ? words.errorNote : null}
+                glyph={glyphs.alert}
+                multiline
+              />
+            ) : null}
+            {/* A field no person sees or reaches: a form that fills it is a machine's (§10). */}
+            <div aria-hidden className="sr-only">
+              <label>
+                homepage
+                <input name="homepage" tabIndex={-1} autoComplete="off" defaultValue="" />
+              </label>
+            </div>
+            {props.notice}
+            <div>
+              <button type="submit" disabled={busy} className={BUTTON}>
+                {busy ? words.sending : props.submitLabel}
+              </button>
+            </div>
+          </form>
+        </>
+      ) : outcome.kind === "code" ? (
+        <section aria-labelledby="code-title" className="grid gap-4" data-booking-after="">
+          <h1 id="code-title" className="font-creator-display text-h2 font-semibold text-balance">
+            {words.codeTitle}
+          </h1>
+          <p className="text-body text-pretty">{withEmail(words.codeSent, outcome.fields.email)}</p>
+          <form action={formAction} onSubmit={(event) => void onCode(event)} className="grid gap-4">
+            {hidden({ form: "code", token: outcome.token, idempotencyKey: outcome.key, receipt: outcome.receipt, extended: outcome.extended ? "1" : "", optionId: props.hidden.optionId, ...outcome.fields })}
+            {stateFields(outcome.booking)}
+            <div className="grid gap-1">
+              <label htmlFor="booking-code" className="text-small font-medium">
+                {words.codeLabel}
+              </label>
+              <input
+                id="booking-code"
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                dir="ltr"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                aria-describedby="booking-code-valid"
+                className={`${FIELD} max-w-32 tabular-nums`}
+              />
+              <p id="booking-code-valid" className="text-small text-creator-fg-muted">
+                {outcome.booking.expiresAt ? fill(outcome.notice === "extended" ? words.codeExtended : words.codeValid, { time: at(outcome.booking.expiresAt) }) : null}
+              </p>
+            </div>
+            <p role="status" className="text-small font-medium">
+              {outcome.notice === "wrong"
+                ? pluralOf(words.codeWrong, props.locale, outcome.triesLeft ?? 0)
+                : outcome.notice === "resent"
+                  ? words.codeResent
+                  : outcome.notice === "noMore"
+                    ? words.codeNoMore
+                    : outcome.notice === "expired"
+                      ? words.codeExpired
+                      : null}
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" name="action" value="confirm" disabled={busy} className={BUTTON}>
+                {words.codeConfirm}
+              </button>
+              {outcome.extended ? null : (
+                <button type="submit" name="action" value="extend" disabled={busy} className={QUIET}>
+                  {words.codeMore}
+                </button>
+              )}
+              {outcome.notice === "noMore" ? null : (
+                <button type="submit" name="action" value="resend" disabled={busy} className={QUIET}>
+                  {words.codeResend}
+                </button>
+              )}
+              <button type="submit" name="action" value="release" disabled={busy} className={QUIET}>
+                {glyphs.back}
+                {words.codeOther}
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : (
+        <Success
+          outcome={outcome}
+          props={props}
+          busy={busy}
+          hydrated={hydrated}
+          at={at}
+          day={day}
+          formAction={formAction}
+          onCorrect={(event) => void onSuccess(event)}
+          stateFields={stateFields}
+          hidden={hidden}
+        />
+      )}
+    </div>
+  );
+}
+
+interface FieldProps {
+  name: FieldName;
+  label: string;
+  value: string | undefined;
+  error: string | null;
+  glyph: ReactNode;
+  type?: string;
+  autoComplete?: string;
+  dir: "auto" | "ltr";
+  optional?: string | null;
+  hint?: string;
+  multiline?: boolean;
+}
+
+/** One field: its label, the hint and the error beside it (`aria-describedby`), the creator's roles. */
+function Field({ name, label, value, error, glyph, type = "text", autoComplete, dir, optional, hint, multiline }: FieldProps) {
+  const id = `field-${name}`;
+  const described = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
+  const shared = { id, name, dir, defaultValue: value ?? "", "aria-invalid": error ? true : undefined, "aria-describedby": described, className: FIELD };
+  return (
+    <div className="grid gap-1">
+      <label htmlFor={id} className="text-small font-medium">
+        {label}
+        {optional ? <span className="font-regular text-creator-fg-muted">{` (${optional})`}</span> : null}
+      </label>
+      {multiline ? <textarea rows={3} autoComplete={autoComplete} {...shared} /> : <input type={type} autoComplete={autoComplete} {...shared} />}
+      {hint ? (
+        <p id={`${id}-hint`} className="text-small text-creator-fg-muted">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={`${id}-error`} className="flex items-start gap-2 text-small font-medium">
+          {glyph}
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+interface SuccessProps {
+  outcome: Extract<FlowOutcome, { kind: "success" }>;
+  props: DetailsProps;
+  busy: boolean;
+  hydrated: boolean;
+  at: (iso: string) => string;
+  day: (iso: string) => string;
+  formAction: (form: FormData) => void;
+  onCorrect: (event: FormSubmit<HTMLFormElement>) => void;
+  stateFields: (booking: ShownState) => ReactNode;
+  hidden: (values: Record<string, string>) => ReactNode;
+}
+
+/** The success view (§8): what was booked, the e-mail's way, the one correction, the calendar, another booking. */
+function Success({ outcome, props, busy, hydrated, at, day, formAction, onCorrect, stateFields, hidden }: SuccessProps) {
+  const { words, glyphs, facts } = props;
+  const { booking } = outcome;
+  const requested = booking.status === "requested";
+  const ended = booking.status !== "confirmed" && !requested && booking.status !== "";
+  const mailWord = outcome.mail === "accepted" ? words.mailSent : outcome.mail === "failed" ? words.mailFailed : words.mailSending;
+  const base = { token: outcome.token, idempotencyKey: outcome.key, receipt: outcome.receipt, email: outcome.email };
+  return (
+    <section aria-labelledby="success-title" className="grid gap-5" data-booking-after="" data-booking-success={booking.status}>
+      <div className="grid gap-1">
+        <h1 id="success-title" tabIndex={-1} className="flex items-center gap-2 font-creator-display text-h2 font-semibold text-balance focus:outline-none">
+          {ended ? null : glyphs.check}
+          {ended ? words.ended : requested ? words.requested : words.booked}
+        </h1>
+        {booking.reference ? <p className="text-small text-creator-fg-muted tabular-nums">{fill(words.reference, { reference: booking.reference })}</p> : null}
+        {requested && booking.expiresAt ? <p className="text-body">{fill(words.answerBy, { time: `${day(booking.expiresAt)}, ${at(booking.expiresAt)}` })}</p> : null}
+      </div>
+      {booking.startsAt ? (
+        <dl className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4 text-body">
+          <div className="grid gap-0.5">
+            <dt className="text-small text-creator-fg-muted">{words.what}</dt>
+            <dd className="font-medium">{facts.what}</dd>
+          </div>
+          <div className="grid gap-0.5">
+            <dt className="text-small text-creator-fg-muted">{words.when}</dt>
+            <dd className="font-medium tabular-nums">{`${day(booking.startsAt)}, ${at(booking.startsAt)}–${at(booking.endsAt)} (${facts.zone})`}</dd>
+          </div>
+          <div className="grid gap-0.5">
+            <dt className="text-small text-creator-fg-muted">{words.where}</dt>
+            <dd className="font-medium">{facts.where}</dd>
+            {facts.placeNote ? <dd className="text-small text-creator-fg-muted">{facts.placeNote}</dd> : null}
+          </div>
+        </dl>
+      ) : null}
+      {outcome.email ? (
+        <p role="status" className="text-body">
+          {withEmail(mailWord, outcome.email)}
+        </p>
+      ) : null}
+      {outcome.corrected ? <p className="text-small font-medium">{words.corrected}</p> : null}
+      {outcome.token && !outcome.corrected && !ended ? (
+        <details className="grid gap-2">
+          <summary className={`${LINK} cursor-pointer`}>
+            {glyphs.edit}
+            {`${words.wrongAddress} ${words.correct}`}
+          </summary>
+          <form action={formAction} onSubmit={onCorrect} className="grid gap-2 pt-2">
+            {hidden({ form: "success", intent: "correct", ...base })}
+            {stateFields(booking)}
+            <label htmlFor="booking-new-email" className="text-small font-medium">
+              {words.correctLabel}
+            </label>
+            <input id="booking-new-email" name="newEmail" type="email" autoComplete="email" dir="ltr" required className={FIELD} />
+            {outcome.correctError ? (
+              <p className="flex items-start gap-2 text-small font-medium">
+                {glyphs.alert}
+                {words.failed}
+              </p>
+            ) : null}
+            <div>
+              <button type="submit" disabled={busy} className={QUIET}>
+                {words.correctSave}
+              </button>
+            </div>
+          </form>
+        </details>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        {booking.status === "confirmed" && outcome.token ? (
+          <form method="post" action={props.routes.ics}>
+            <input type="hidden" name="token" value={outcome.token} />
+            <button type="submit" className={QUIET}>
+              {glyphs.calendar}
+              {words.calendar}
+            </button>
+          </form>
+        ) : null}
+        {/* Without JavaScript the view reads the state once; "Aktualisieren" reads it again. */}
+        {outcome.token && !hydrated ? (
+          <form action={formAction} data-refresh="">
+            {hidden({ form: "success", ...base })}
+            {stateFields(booking)}
+            <button type="submit" className={QUIET}>
+              {words.refresh}
+            </button>
+          </form>
+        ) : null}
+        <a href={props.addresses.root} className={LINK}>
+          {glyphs.next}
+          {words.another}
+        </a>
+      </div>
+    </section>
+  );
+}

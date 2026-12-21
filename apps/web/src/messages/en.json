@@ -7090,7 +7090,10 @@
         "de": "Deutsch",
         "en": "English",
         "ar": "العربية"
-      }
+      },
+      "close": "Close",
+      "full": "fully booked",
+      "closed": "closed"
     },
     "ics": {
       "organizer": "{name} via Linkyo",
@@ -7125,7 +7128,8 @@
       "label": "Steps",
       "service": "Service",
       "time": "Time",
-      "details": "Details"
+      "details": "Details",
+      "done": "done"
     },
     "status": {
       "pending_code": "Code pending",

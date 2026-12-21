@@ -1,4 +1,5 @@
-import { setRequestLocale } from "next-intl/server";
+import { resolveCreatorTheme } from "@linkyo/tokens/creator";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { readBookingKey } from "@/features/bookings/address";
@@ -6,21 +7,30 @@ import { fontVariables } from "@/fonts";
 import { isRtl, routing } from "@/i18n/routing";
 
 import "../../globals.css";
+import "../../creator-motion.css";
+import "./flow.css";
 
 /**
  * The booking flow's own root (ADR 0110 §2), beside `[locale]` and `u/[username]`: a root layout receives no search
  * parameters, so the language a visitor picks (`?lang=`) reaches it only through the key the proxy writes
  * (`/<username>/termin?lang=en` → `/b/<username>~en`). It reads that key and nothing else, so it can never fail: `lang`
- * and `dir` only. A key without a language is the root's default here; the route leads such an address to the page's
- * own language when that differs (app/b/[key]/page.tsx).
+ * and `dir`, the default creator tone (the flow's error view stands in it; each step sets the creator's own), the
+ * error view's words in that language, and the creator pages' cross-fade between the steps (document navigations).
  */
 export default async function BookingLayout({ children, params }: { children: ReactNode; params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const language = readBookingKey(key)?.language ?? routing.defaultLocale;
+  const read = readBookingKey(key);
+  const language = read?.language ?? routing.defaultLocale;
   setRequestLocale(language);
+  const t = await getTranslations({ locale: language, namespace: "booking.flow" });
+  const theme = resolveCreatorTheme({}, { rtlScript: isRtl(language) });
+  const words = { title: t("errorTitle"), body: t("errorBody"), retry: t("retry"), back: t("errorBack"), home: read ? `/${read.username}` : "/" };
   return (
     <html lang={language} dir={isRtl(language) ? "rtl" : "ltr"} className={fontVariables}>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh bg-creator-bg text-creator-fg" style={theme.cssVars}>
+        {children}
+        <script id="booking-flow-words" type="application/json" dangerouslySetInnerHTML={{ __html: JSON.stringify(words).replaceAll("<", "\\u003c") }} />
+      </body>
     </html>
   );
 }

@@ -1,0 +1,331 @@
+import { tokens } from "@linkyo/tokens";
+import { Card, Icon, SelectionSummary, Stepper } from "@linkyo/ui";
+import { Check, ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { MediaImage, Monogram } from "@/features/directions/shared/creator-kit";
+
+import type { FlowLang } from "./flow";
+
+/**
+ * The flow's server-drawn parts (ADR 0110 §8, §18), in the creator's roles (`tone="creator"`): the header with the
+ * creator and the language switch, the progress, the step-1 cards, step 2's compact rows, the month as a `<table>` of
+ * links, the creator's contact ways, the § 17 notice and the foot. No dock, no privacy bar, no desktop QR panel here.
+ */
+
+export const LINK =
+  "inline-flex min-h-touch-target items-center gap-1 text-small font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
+
+export const LANGS: readonly FlowLang[] = ["de", "en", "ar"];
+
+export interface Switch {
+  current: FlowLang;
+  names: Record<FlowLang, string>;
+  label: string;
+  /** Each language's address: links, or on step 3 the same form posted to the other language's address. */
+  hrefs: Record<FlowLang, string>;
+  /** Step 3's form: the switch submits it (`intent=lang:<code>`), so every field is kept. */
+  form: string | null;
+}
+
+/** The language switch: the names from 640 px, a `<details>` below; never on the code screen or the success view. */
+export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
+  const item = (lang: FlowLang, wide: boolean) => {
+    const cls = `${LINK} px-1 ${lang === current ? "text-creator-fg" : ""} ${wide ? "" : "w-full"}`;
+    if (lang === current) {
+      return (
+        <span lang={lang} aria-current="true" className={`${cls} cursor-default`}>
+          {names[lang]}
+        </span>
+      );
+    }
+    return form ? (
+      <button type="submit" form={form} formAction={hrefs[lang]} formMethod="post" name="intent" value={`lang:${lang}`} lang={lang} className={cls}>
+        {names[lang]}
+      </button>
+    ) : (
+      <a href={hrefs[lang]} hrefLang={lang} lang={lang} className={cls}>
+        {names[lang]}
+      </a>
+    );
+  };
+  return (
+    <nav aria-label={label} data-booking-hide-after="" className="shrink-0">
+      <ul className="hidden items-center sm:flex">
+        {LANGS.map((lang, index) => (
+          <li key={lang} className="flex items-center">
+            {index > 0 ? (
+              <span aria-hidden className="px-1 text-creator-fg-muted">
+                ·
+              </span>
+            ) : null}
+            {item(lang, true)}
+          </li>
+        ))}
+      </ul>
+      <details className="relative sm:hidden">
+        <summary className={`${LINK} cursor-pointer list-none`} aria-label={`${label}: ${names[current]}`}>
+          <span aria-hidden>{current.toUpperCase()}</span>
+          <Icon icon={ChevronDown} size="sm" />
+        </summary>
+        <ul className="absolute end-0 top-full layer-popover grid min-w-32 rounded-creator-card border border-creator-line bg-creator-bg p-1">
+          {LANGS.map((lang) => (
+            <li key={lang}>{item(lang, false)}</li>
+          ))}
+        </ul>
+      </details>
+    </nav>
+  );
+}
+
+/** The header: the creator's picture and name (the way back to the page) and the language switch. */
+export function FlowHeader({ name, avatar, home, language }: { name: string; avatar: { src: string; alt: string } | null; home: string; language: Switch }) {
+  return (
+    <header className="mx-auto flex w-full max-w-prose items-center justify-between gap-3 px-creator-gutter py-3">
+      <a href={home} className="flex min-h-touch-target min-w-0 items-center gap-3 rounded-creator-button [--color-focus:var(--creator-fg)] focus-visible:focus-ring">
+        <span className="relative size-avatar-md shrink-0 overflow-hidden rounded-full">
+          {avatar?.src ? <MediaImage src={avatar.src} alt="" sizes={`${tokens.size.avatarMd}px`} className="size-full object-cover" /> : <Monogram name={name} className="text-small" />}
+        </span>
+        <bdi className="min-w-0 truncate text-body font-semibold">{name}</bdi>
+      </a>
+      <LanguageSwitch {...language} />
+    </header>
+  );
+}
+
+export interface ProgressProps {
+  label: string;
+  steps: readonly [string, string, string];
+  doneLabel: string;
+  current: 0 | 1 | 2;
+  /** The chosen service (and on step 3 its time) as summary lines, each with its way back. */
+  lines: { label: string; value: ReactNode; action: { label: string; accessibleLabel: string; href: string } }[];
+}
+
+/** The progress: an `<ol>` of the three labels, and the choices so far as separate summary lines. */
+export function Progress({ label, steps, doneLabel, current, lines }: ProgressProps) {
+  return (
+    <div className="grid gap-2" data-booking-hide-after="">
+      <Stepper label={label} steps={steps} current={current} doneLabel={doneLabel} tone="creator" />
+      {lines.map((line) => (
+        <SelectionSummary key={line.action.href} label={line.label} value={line.value} action={line.action} tone="creator" className="border-t border-creator-line pt-2" />
+      ))}
+    </div>
+  );
+}
+
+export interface ServiceCard {
+  id: string;
+  title: string;
+  description: string | null;
+  meta: string;
+  href: string;
+  chosen: boolean;
+}
+
+/** Step 1: one link card per service (kit `Card`, `interactive`): no radio group, no "Weiter". */
+export function ServiceCards({ cards, chosenLabel }: { cards: ServiceCard[]; chosenLabel: string }) {
+  return (
+    <ul className="grid gap-3">
+      {cards.map((card) => (
+        <li key={card.id}>
+          <Card tone="creator" interactive asChild className={card.chosen ? "border-emphasis border-creator-fg" : undefined}>
+            <a href={card.href} aria-current={card.chosen ? "true" : undefined} className="grid gap-1">
+              <span className="flex items-start justify-between gap-3">
+                <span className="text-body font-semibold text-pretty">{card.title}</span>
+                {card.chosen ? (
+                  <span className="flex shrink-0 items-center gap-1 text-small font-semibold">
+                    <Icon icon={Check} size="sm" strong />
+                    {chosenLabel}
+                  </span>
+                ) : null}
+              </span>
+              {card.description ? <span className="line-clamp-2 text-small text-creator-fg-muted">{card.description}</span> : null}
+              <span className="text-small font-medium tabular-nums">{card.meta}</span>
+            </a>
+          </Card>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Step 2's "Wo?" and "Dauer": one compact row of links each, in the kit `Segmented` look. */
+export function ChoiceRow({ label, items }: { label: string; items: { key: string; label: string; href: string; chosen: boolean }[] }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="shrink-0 text-small font-semibold">{label}</span>
+      <ul className="inline-flex max-w-full items-stretch gap-0.5 overflow-x-auto overscroll-x-contain rounded-creator-button bg-creator-surface-2 p-0.5">
+        {items.map((item) => (
+          <li key={item.key} className="flex">
+            <a
+              href={item.href}
+              aria-current={item.chosen ? "true" : undefined}
+              className={[
+                "inline-flex min-h-control-md items-center gap-1 whitespace-nowrap rounded-creator-button border px-3 text-small font-medium transition-colors duration-micro [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none",
+                item.chosen ? "border-creator-line-strong bg-creator-surface font-semibold text-creator-fg forced-colors:outline" : "border-transparent text-creator-fg-muted hover:text-creator-fg",
+              ].join(" ")}
+            >
+              {item.chosen ? <Icon icon={Check} size="xs" strong /> : null}
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export interface MonthTableProps {
+  caption: string;
+  heads: string[];
+  names: string[];
+  /** Weeks of seven cells, the week's first day first; null outside the month. */
+  weeks: (MonthCell | null)[][];
+  previous: { label: string; href: string } | null;
+  next: { label: string; href: string } | null;
+  legend: string | null;
+  glyphs: { previous: ReactNode; next: ReactNode };
+}
+
+export interface MonthCell {
+  day: string;
+  number: string;
+  label: string;
+  href: string | null;
+  struck: boolean;
+  chosen: boolean;
+  today: boolean;
+}
+
+/** The month as a `<table>` of links (ADR 0110 §8): without JavaScript, and until the island draws the kit grid. */
+export function MonthTable({ caption, heads, names, weeks, previous, next, legend, glyphs }: MonthTableProps) {
+  const arrow =
+    "inline-flex size-control-md items-center justify-center rounded-creator-button text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring";
+  return (
+    <div className="grid gap-2" data-booking-month="">
+      <div className="flex items-center justify-between gap-2">
+        {previous ? (
+          <a href={previous.href} aria-label={previous.label} className={arrow}>
+            {glyphs.previous}
+          </a>
+        ) : (
+          <span aria-hidden className="size-control-md" />
+        )}
+        <p className="text-small font-semibold">{caption}</p>
+        {next ? (
+          <a href={next.href} aria-label={next.label} className={arrow}>
+            {glyphs.next}
+          </a>
+        ) : (
+          <span aria-hidden className="size-control-md" />
+        )}
+      </div>
+      <table className="w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            {heads.map((head, index) => (
+              <th key={names[index] ?? head} scope="col" className="pb-1 text-caption font-medium text-creator-fg-muted">
+                <span aria-hidden>{head}</span>
+                <span className="sr-only">{names[index]}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week, row) => (
+            <tr key={week.find(Boolean)?.day ?? String(row)}>
+              {week.map((cell, column) => {
+                if (!cell) return <td key={`empty-${String(column)}`} />;
+                const shape = "relative flex min-h-touch-target w-full flex-col items-center justify-center gap-0.5 rounded-creator-card py-1 text-small tabular-nums";
+                const mark = cell.chosen ? (
+                  <Icon icon={Check} size="xs" strong />
+                ) : cell.struck ? (
+                  <span aria-hidden className="text-caption leading-none">
+                    –
+                  </span>
+                ) : (
+                  <span aria-hidden className="h-icon-xs" />
+                );
+                const number = <span className={cell.struck ? "line-through" : undefined}>{cell.number}</span>;
+                return (
+                  <td key={cell.day}>
+                    {cell.href ? (
+                      <a
+                        href={cell.href}
+                        data-day={cell.day}
+                        aria-current={cell.chosen ? "date" : undefined}
+                        aria-label={cell.label}
+                        className={`${shape} [--color-focus:var(--creator-fg)] focus-visible:focus-ring ${cell.chosen ? "border-emphasis border-creator-accent-edge bg-creator-accent font-semibold text-creator-accent-fg" : `font-medium hover:bg-creator-surface-2 ${cell.today ? "font-bold" : ""}`}`}
+                      >
+                        {number}
+                        {mark}
+                      </a>
+                    ) : (
+                      <span aria-label={cell.label} role="img" className={`${shape} text-creator-fg-muted`}>
+                        {number}
+                        {mark}
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {legend ? <p className="text-caption text-creator-fg-muted">{legend}</p> : null}
+    </div>
+  );
+}
+
+/** The creator's contact ways (call and e-mail from the page's contact block or legal notice). */
+export function ContactWays({ title, ways }: { title: string; ways: { href: string; label: string; detail: string }[] }) {
+  if (ways.length === 0) return null;
+  return (
+    <div className="grid gap-1">
+      <p className="text-small font-semibold">{title}</p>
+      <ul className="flex flex-wrap gap-x-4">
+        {ways.map((way) => (
+          <li key={way.href}>
+            <a href={way.href} className={LINK}>
+              {way.label}
+              <bdi dir="ltr" className="font-regular text-creator-fg-muted">
+                {way.detail}
+              </bdi>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A quiet note in the flow (a stale time, a changed service): a frame and a glyph, never colour alone. */
+export function Note({ glyph, children }: { glyph: ReactNode; children: ReactNode }) {
+  return (
+    <div role="status" className="flex items-start gap-2 rounded-creator-card border border-emphasis border-creator-fg p-4 text-small font-medium">
+      {glyph}
+      <div className="grid gap-2">{children}</div>
+    </div>
+  );
+}
+
+/** The flow's foot: the creator's legal notice, Linkyo's privacy notice, the report form, "Link erneut senden". */
+export function FlowFoot({ links, linkAgain }: { links: { href: string; label: string }[]; linkAgain: ReactNode }) {
+  return (
+    <footer className="mx-auto grid w-full max-w-prose gap-4 border-t border-creator-line px-creator-gutter py-6 text-small">
+      {linkAgain}
+      <ul className="flex flex-wrap gap-x-4">
+        {links.map((link) => (
+          <li key={link.href}>
+            <a href={link.href} className={LINK}>
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </footer>
+  );
+}
