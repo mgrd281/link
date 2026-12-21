@@ -441,10 +441,13 @@ export function PosterRenderer({
   );
 
   // The hero's own props, the same for every treatment. A hero that opens with the page's links does not offer the
-  // contact action as well when one of those links already leads there (a page that opens with its booking shows it
-  // once); the closing band and the compact bar still offer it.
-  const echoed = primary !== null && lifted?.items.some((item) => item.kind === "block" && item.block.type === "link" && item.block.url === primary.url) === true;
-  const heroProps = { profile, socials, live, theme, preview, contact: echoed ? undefined : contact, primary: echoed ? undefined : primary, now, ...(verifiedExample ? { verifiedExample } : {}) };
+  // contact action's button as well when one of those links already leads there as the page's loud action (a page
+  // that opens with its booking shows it once): in the list look, or as the highlighted link. The availability line
+  // and the CV stay; the closing band and the compact bar still offer the action.
+  const echoed =
+    primary !== null &&
+    lifted?.items.some((item) => item.kind === "block" && item.block.type === "link" && item.block.url === primary.url && (listLook || item.block.highlight)) === true;
+  const heroProps = { profile, socials, live, theme, preview, contact, primary, now, ...(echoed ? { echoed } : {}), ...(verifiedExample ? { verifiedExample } : {}) };
   const quotes = portfolio.quotes;
   const banner = overlay !== undefined && overlay !== null;
   // The bleed hero comes with Laufbahn's body (its first action needs the page's contents); every other
@@ -1139,8 +1142,11 @@ function PosterBlock({
         </div>
       );
     case "image": {
-      // The frame's own fill: until the still arrives it reads as a picture's place, not a hole in the page.
-      const frame = "relative block aspect-portrait overflow-hidden rounded-creator-card bg-creator-surface-2";
+      // A moving picture's frame has a fill of its own: until the still and the clip arrive it reads as a picture's
+      // place, not a hole in the page. A still picture's frame has none, so a transparent picture keeps the page behind
+      // it, as it always did.
+      const stillFrame = "relative block aspect-portrait overflow-hidden rounded-creator-card";
+      const frame = `${stillFrame} bg-creator-surface-2`;
       const still = <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={mediaSizes.column} />;
       if (block.motion) {
         // A moving picture (ADR 0024): the clip loops over the picture, its first frame, once it is in view (still for
@@ -1164,7 +1170,7 @@ function PosterBlock({
           </span>
         );
       }
-      const picture = <span className={frame}>{still}</span>;
+      const picture = <span className={stillFrame}>{still}</span>;
       return block.url ? (
         <a href={block.url} className={cn("block rounded-creator-card", pressable)}>
           {picture}

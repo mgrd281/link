@@ -315,13 +315,16 @@ export function isPdf(url: string): boolean {
 /**
  * The hero's row of a page with a contact block, in every template: the availability line, the
  * page's one primary action as a filled button (full width on phones) and the CV as a text link.
- * A page without a contact block has no such row: nothing is promoted in its place.
+ * A page without a contact block has no such row: nothing is promoted in its place. Without its button (`button`
+ * off: an opening link above already leads where it leads) the row keeps the availability line and the CV, and is not
+ * drawn when it has neither.
  */
 export function HeroActions({
   contact,
   primary,
   now,
   align,
+  button = true,
   status = true,
   className,
   style,
@@ -333,6 +336,8 @@ export function HeroActions({
   primary: Primary;
   now: Date;
   align: "start" | "center";
+  /** Off when one of the hero's opening links already leads to the primary action: shown once. */
+  button?: boolean;
   /** Off when the hero prints the availability line elsewhere (the statement hero, beside the avatar). */
   status?: boolean;
   className?: string | undefined;
@@ -345,6 +350,7 @@ export function HeroActions({
   const t = useTranslations("creator");
   const line = status ? contactStatus(contact, now) : null;
   const cv = contact.links?.find((link) => link.kind === "cv");
+  if (!button && !line && !cv && !extra) return null;
   return (
     <div
       data-hero-actions
@@ -353,19 +359,22 @@ export function HeroActions({
       style={style}
     >
       {line ? <StatusLine text={line} /> : null}
+      {button || cv || extra ? (
       <div className={cn("flex w-full flex-wrap items-center gap-x-5 gap-y-1", align === "start" ? "justify-start" : "justify-center", desk && "@work:justify-start")}>
-        <a
-          href={primary.url}
-          className={cn(
-            "inline-flex min-h-control-xl w-full items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-6 py-2 text-center text-body leading-snug font-semibold text-creator-accent-fg @prose:w-auto",
-            pressable,
-          )}
-        >
-          {primary.icon ? <LinkIconGlyph icon={primary.icon} size="md" className="shrink-0" /> : null}
-          <span dir="auto" className="min-w-0 break-words">
-            {primary.label}
-          </span>
-        </a>
+        {button ? (
+          <a
+            href={primary.url}
+            className={cn(
+              "inline-flex min-h-control-xl w-full items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-6 py-2 text-center text-body leading-snug font-semibold text-creator-accent-fg @prose:w-auto",
+              pressable,
+            )}
+          >
+            {primary.icon ? <LinkIconGlyph icon={primary.icon} size="md" className="shrink-0" /> : null}
+            <span dir="auto" className="min-w-0 break-words">
+              {primary.label}
+            </span>
+          </a>
+        ) : null}
         {cv ? (
           <a
             href={cv.url}
@@ -377,6 +386,7 @@ export function HeroActions({
         ) : null}
         {extra}
       </div>
+      ) : null}
     </div>
   );
 }
@@ -428,6 +438,7 @@ export function PosterHero({
   preview,
   contact,
   primary,
+  echoed = false,
   now,
   plate,
   desk = false,
@@ -444,6 +455,11 @@ export function PosterHero({
   /** The page's contact block, and its primary action (`primaryAction`): both or neither. */
   contact?: Contact | undefined;
   primary?: Primary | null | undefined;
+  /**
+   * One of the opening links (`links`) already leads to the primary action: the hero's actions keep the availability
+   * line and the CV but not the button, so the page offers it once (the closing band and the compact bar still do).
+   */
+  echoed?: boolean | undefined;
   now?: Date | undefined;
   /** Plate hero: the first project as the plate (`ProjectPlate`), when it has a picture. */
   plate?: ReactNode;
@@ -620,7 +636,7 @@ export function PosterHero({
         </p>
       ) : null}
       <div data-hero-links className="mt-6 grid w-full min-w-0 gap-3 text-start">
-        {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" {...(desk ? { desk } : {})} /> : null}
+        {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" button={!echoed} {...(desk ? { desk } : {})} /> : null}
         {links}
       </div>
       {socials || profile.stats?.length ? (
@@ -768,9 +784,12 @@ export function PosterHero({
           // 2 × spacing-24 (svh, so it does not jump while an in-app browser folds its bars). On most phones that is
           // the whole 4:5 photo, as before item 1 (the founder's choice: 2 × spacing-32 cut it too short on a phone
           // whose browser shows its bars), and the name, the line about the work and Shop still fit in the first
-          // view. The source is cropped around its focal point. A short fade overlaps the name by spacing-10 less, so
-          // the photo gives up those spacing-10 to keep the first view the same.
-          opening && (short ? "max-h-[calc(100svh-2*var(--spacing-24)-var(--spacing-10))]" : "max-h-[calc(100svh-2*var(--spacing-24))]"),
+          // view. The source is cropped around its focal point. A short fade overlaps the name by spacing-10 less, and
+          // the pages that ask for it open with a longer stack under the photo (a sentence of three lines in German, the
+          // booking and its line), so its photo is never taller than the screen less 3 × spacing-24: the booking ends
+          // inside the first view from 320 × 568 to 1024 × 768 (chili-page-app.spec), and a tall phone, where the 4:5
+          // photo is shorter than the cap, keeps it whole.
+          opening && (short ? "max-h-[calc(100svh-3*var(--spacing-24))]" : "max-h-[calc(100svh-2*var(--spacing-24))]"),
           // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page, and none as the
           // hero leaves: it stands beside the words, which do not fade either), and never taller than the screen less
           // the room above and below it (it crops around its focal point).

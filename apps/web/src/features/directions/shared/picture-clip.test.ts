@@ -145,7 +145,10 @@ describe("an image block's moving picture on Poster", () => {
     expect(still).not.toContain("<video");
     expect(still).not.toContain("<button");
     expect(still).not.toContain("data-picture-clip");
-    expect(still).toMatch(/^<div class="contents" data-block="film"><span class="relative block aspect-portrait overflow-hidden rounded-creator-card bg-creator-surface-2"><img/);
+    // No fill behind a still picture (F5): a transparent picture keeps the page behind it. Only a moving picture's
+    // frame has one, for the moment before its still and clip arrive.
+    expect(still).toMatch(/^<div class="contents" data-block="film"><span class="relative block aspect-portrait overflow-hidden rounded-creator-card"><img/);
+    expect(still).not.toContain("bg-creator-surface-2");
     const linked = blockOf(poster("en", [film({ motion: undefined, url: "https://example.com/book" })]), "film");
     expect(linked).toMatch(/^<div class="contents" data-block="film"><a href="https:\/\/example\.com\/book" class="[^"]*"><span class="relative block aspect-portrait/);
   });

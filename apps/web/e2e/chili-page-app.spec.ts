@@ -415,7 +415,7 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("the price column on the canvas (1440): every row's lines end at the row's end, its right edge in German and its left in Arabic", async ({ browser }) => {
+  test("the price column on the canvas (1440): the prices end at the row's end, its right edge in German and its left in Arabic; what a row says without a figure stands under its name", async ({ browser }) => {
     for (const locale of ["de", "ar"] as const) {
       const page = await sized(browser, { width: 1440, height: 900 });
       await page.goto(`/${locale}/p/chilimassage`);
@@ -424,23 +424,34 @@ test.describe("Chili Massage's prepared page", () => {
         [...document.querySelectorAll<HTMLAnchorElement>('a[data-block^="treatment-"]')].map((row) => {
           // The row's words (the icon stands after them): the title, then the box of its lines.
           const words = row.querySelector(":scope > span")?.getBoundingClientRect();
-          const lines = [...row.querySelectorAll(":scope > span > span:nth-child(2) > span")].map((line) => {
+          const box = (line: Element) => {
             const range = document.createRange();
             range.selectNodeContents(line);
-            const box = range.getBoundingClientRect();
-            return { left: box.left, right: box.right };
-          });
-          return { id: row.dataset.block ?? "", left: words?.left ?? Number.NaN, right: words?.right ?? Number.NaN, lines };
+            const { left, right } = range.getBoundingClientRect();
+            return { left, right, text: line.textContent };
+          };
+          // The prices: the last box of the row's words. What opens the row without a figure: its lead.
+          const lines = [...row.querySelectorAll(":scope > span > span:last-child > span")].map(box);
+          const lead = [...row.querySelectorAll("[data-link-lead] > span")].map(box);
+          return { id: row.dataset.block ?? "", left: words?.left ?? Number.NaN, right: words?.right ?? Number.NaN, lines, lead };
         }),
       );
       expect(rows, locale).toHaveLength(6);
       for (const row of rows) {
         expect(row.lines.length, `${locale} ${row.id}`).toBeGreaterThan(0);
         for (const line of row.lines) {
+          expect(line.text, `${locale} ${row.id}: only lines with figures at the end`).toMatch(/\d/u);
           const gap = locale === "ar" ? line.left - row.left : row.right - line.right;
           expect(Math.abs(gap), `${locale} ${row.id}`).toBeLessThanOrEqual(2);
         }
+        // "Mit warmen Basaltsteinen · nur im Studio", "Nur im Studio": at the reading start, under the name.
+        for (const line of row.lead) {
+          const gap = locale === "ar" ? row.right - line.right : line.left - row.left;
+          expect(Math.abs(gap), `${locale} ${row.id}: ${line.text}`).toBeLessThanOrEqual(2);
+        }
       }
+      // Hot stone, Lomi Lomi and the lymphatic drainage say "nur im Studio" in the line that opens them, never among the prices.
+      expect(rows.filter((row) => row.lead.length > 0).map((row) => row.id).sort(), locale).toEqual(["treatment-hot-stone", "treatment-lomi-lomi", "treatment-lymph"]);
       await page.context().close();
     }
   });
@@ -519,18 +530,25 @@ test.describe("Chili Massage's prepared page", () => {
 });
 
 const MESSAGES = { de, en, ar } as const;
-/** The four phones the first view is read at, and the computer. */
-const PHONES = SIZES.filter((size) => size.width < 1024);
 
 /**
- * KNOWN: the cells where the booking does not yet end inside the first view, as measured on 21 Dec 2026 (its end at
- * de 320 × 640: 679 px, en 320 × 640: 655, de 375 × 667: 678, en 375 × 667: 678). The photo (capped at the screen less
- * 2 × spacing-24 − spacing-10), his name, the line about the work, the sentence and the booking (whose title wraps at
- * 320 px in German) take more than these screens' height; Arabic's shorter sentence fits. There the booking's top and
- * a whole touch target (44 px) are in view and the screen's edge cuts its last line. The test fails on any other cell
- * and on a KNOWN cell whose booking now ends inside, so the list only shrinks.
+ * The screens the first view is read at: the small phones (320 × 568 and × 640, 360 × 640, 375 × 667), a phone with the
+ * browser's bars showing (390 × 664), the common phones, a tablet upright and on its side (768 × 1024, 1024 × 768), and
+ * a computer. On every one, in every language, the booking ends inside the first view: the photo is capped at the screen
+ * less 3 × spacing-24 (hero.tsx), so the name, the line about the work, the sentence and the booking fit under it.
  */
-const FIRST_VIEW_KNOWN: ReadonlySet<string> = new Set(["de 320", "en 320", "de 375", "en 375"]);
+const FIRST_VIEWS = [
+  { width: 320, height: 568 },
+  { width: 320, height: 640 },
+  { width: 360, height: 640 },
+  { width: 360, height: 740 },
+  { width: 375, height: 667 },
+  { width: 390, height: 664 },
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+] as const;
 
 /** A page at one of SIZES that brings nothing with it: no stored choice, no cookie, so the checks see what the page itself keeps. */
 async function bare(browser: Browser, size: { width: number; height: number }): Promise<Page> {
@@ -587,18 +605,13 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         await expect(page.locator("html"), at).toHaveAttribute("lang", locale);
         await expect(page.locator("html"), at).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
 
-        // The first view: nothing runs sideways, and the booking ends inside it (KNOWN cells: its top and a touch target).
+        // The first view: nothing runs sideways, and the booking ends inside it.
         const first = await page.evaluate(() => {
           const booking = document.querySelector("[data-hero-links] a")?.getBoundingClientRect();
           return { top: booking?.top ?? Number.NaN, bottom: booking?.bottom ?? Number.NaN, wide: document.documentElement.scrollWidth - window.innerWidth };
         });
         expect(first.wide, `${at}: sideways at the top`).toBeLessThanOrEqual(0);
-        if (FIRST_VIEW_KNOWN.has(at)) {
-          expect(first.bottom, `${at} is KNOWN: the booking now ends inside the first view, take it off FIRST_VIEW_KNOWN`).toBeGreaterThan(size.height);
-          expect(first.top + 44, `${at}: the booking's touch target`).toBeLessThanOrEqual(size.height);
-        } else {
-          expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
-        }
+        expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
 
         // His three figures (P8): their values on one line, each value on one line of its own.
         const figures = await page.evaluate(() =>
@@ -684,10 +697,24 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
     }
   }
 
-  test("phones: the first view's KNOWN list names only phones and languages the matrix reads", () => {
-    const cells = new Set(LOCALES.flatMap((locale) => PHONES.map((size) => `${locale} ${String(size.width)}`)));
-    for (const cell of FIRST_VIEW_KNOWN) expect(cells.has(cell), cell).toBe(true);
-  });
+  // No list of known failures (first-view-acceptance-masked): the booking ends inside the first view on every screen.
+  for (const locale of LOCALES) {
+    test(`${locale}: the booking ends inside the first view on every screen from 320 × 568 to 1440 × 900, tablets included`, async ({ browser }) => {
+      for (const size of FIRST_VIEWS) {
+        const at = `${locale} ${String(size.width)} × ${String(size.height)}`;
+        const page = await bare(browser, size);
+        await page.goto(`/${locale}/p/chilimassage`);
+        await page.evaluate(() => document.fonts.ready);
+        const first = await page.evaluate(() => {
+          const booking = document.querySelector("[data-hero-links] a")?.getBoundingClientRect();
+          return { bottom: booking?.bottom ?? Number.NaN, wide: document.documentElement.scrollWidth - window.innerWidth };
+        });
+        expect(first.wide, `${at}: sideways at the top`).toBeLessThanOrEqual(0);
+        expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
+        await page.context().close();
+      }
+    });
+  }
 });
 
 /**

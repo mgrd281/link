@@ -42,6 +42,9 @@ export function listParts(items: readonly PosterItem[]): ListPart[] {
 /** Written by an AI draft, edited afterwards or not (AI Act Art. 50(2)): marked on the row. */
 const aiMark = (block: BlockOf<"link">) => (block.origin === "ai" || block.origin === "ai-edited" ? { "data-ai-generated": "true" } : {});
 
+/** A line with a figure in it: a length, a price. */
+const figured = (line: string): boolean => /\p{Nd}/u.test(line);
+
 /** The rows' feedback: the tile's own (`pressable`, `cardHover`), still under reduced motion. */
 const rowFeedback = cn(pressable, cardHover, "motion-reduce:transition-none motion-reduce:after:transition-none");
 
@@ -67,16 +70,30 @@ export function LinkList({
     >
       {links.map((block) => {
         const lines = block.subtitle?.split("\n") ?? [];
+        // On a canvas page the lines that open the row without a figure ("Mit warmen Basaltsteinen", "Nur im Studio")
+        // stay under the title at the reading start; the end column keeps the lines with figures (lengths, prices),
+        // so their amounts line up from row to row. Below layout.work the lines keep their order under the title.
+        const lead = desk && lines.some(figured) ? lines.slice(0, Math.max(0, lines.findIndex(figured))) : [];
+        const rest = lines.slice(lead.length);
         return (
           <li key={block.id} data-block-ids={preview ? block.id : undefined} className={cn("min-w-0", two && "@work:border-b @work:border-creator-line")}>
             <a href={block.url} data-block={block.id} {...aiMark(block)} className={cn("flex min-h-touch-target items-center gap-3 py-4", rowFeedback)}>
               <span className={cn("grid min-w-0 flex-1 gap-1 text-start", desk && "@work:grid-cols-[minmax(0,1fr)_auto] @work:items-baseline @work:gap-x-6")}>
-                <span dir="auto" className={cn(pageSide, "block text-body-lg leading-snug font-semibold text-pretty hyphens-auto rtl:leading-normal")}>
+                <span dir="auto" className={cn(pageSide, "block text-body-lg leading-snug font-semibold text-pretty hyphens-manual break-words rtl:leading-normal")}>
                   {block.title}
                 </span>
-                <span className={cn("grid min-w-0 gap-0.5", desk && "@work:justify-items-end @work:text-end")}>
-                  {lines.length > 0 ? (
-                    lines.map((line, index) => (
+                {lead.length > 0 ? (
+                  <span data-link-lead className="grid min-w-0 gap-0.5 @work:col-start-1 @work:row-start-2">
+                    {lead.map((line, index) => (
+                      <span key={`${String(index)}:${line}`} dir="auto" className={cn(pageSide, "block text-body text-creator-fg-muted")}>
+                        {ltrIslands(line)}
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
+                <span className={cn("grid min-w-0 gap-0.5", desk && "@work:justify-items-end @work:text-end", lead.length > 0 && "@work:col-start-2 @work:row-span-2 @work:row-start-1")}>
+                  {rest.length > 0 ? (
+                    rest.map((line, index) => (
                       <span key={`${String(index)}:${line}`} dir="auto" className={cn(pageSide, "block text-body text-creator-fg-muted tabular-nums")}>
                         {ltrIslands(line)}
                       </span>
@@ -107,8 +124,10 @@ export function LinkList({
 /**
  * The hero's opening links on a page with the list look (ADR 0094, audit item 1): the highlighted link stays the
  * filled tile, the page's one loud action; every other link becomes a small outlined button with its glyph and its
- * title, two to a row from 360 px (`@phone`), one under the other below it. The order of the links (and so the tab
- * order) is the section's: the booking stays first.
+ * title, two to a row from 360 px (`@phone`), one under the other below it. A link that says more than its title (an
+ * advertisement with its "Anzeige" label, a badge, a discount code) stays the tile that says it all (`TextLink`): a
+ * small button would drop what the visitor must read. The order of the links (and so the tab order) is the section's:
+ * the booking stays first.
  */
 export function HeroLinkPair({ section, linkStyle, preview = false }: { section: PosterSection; linkStyle: CreatorButtonStyle; preview?: boolean | undefined }) {
   const parts: ReactNode[] = [];
@@ -144,7 +163,7 @@ export function HeroLinkPair({ section, linkStyle, preview = false }: { section:
   for (const item of section.items) {
     if (item.kind !== "block" || item.block.type !== "link") continue;
     const block = item.block;
-    if (block.highlight) {
+    if (block.highlight || block.affiliate || block.badge || block.code !== undefined) {
       flush();
       parts.push(
         <div key={block.id} className="contents" data-block={block.id} data-block-ids={preview ? block.id : undefined} {...aiMark(block)}>

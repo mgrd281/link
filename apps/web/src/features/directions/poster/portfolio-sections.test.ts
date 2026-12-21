@@ -106,6 +106,19 @@ describe("about", () => {
     expect(markup.indexOf("<dl")).toBeLessThan(markup.indexOf("Der zweite Absatz"));
   });
 
+  // about-order-phone: without a portrait the owner's words are not split by the facts. A phone reads the motto, the
+  // words that explain it, then the facts; from layout.work the facts still stand beside the words.
+  it("reads the lead, the rest of the words, then the facts, when there is no portrait", () => {
+    const { portrait: _portrait, ...plain } = about;
+    for (const wide of [false, true]) {
+      const markup = html(createElement(AboutSection, { block: plain, wide }));
+      expect(markup.indexOf("Der erste Absatz")).toBeLessThan(markup.indexOf("Der zweite Absatz"));
+      expect(markup.indexOf("Und ein dritter")).toBeLessThan(markup.indexOf("<dl"));
+    }
+    const canvas = html(createElement(AboutSection, { block: { ...plain, text: "Kurz.\n\nMehr dazu." }, wide: true }));
+    expect(/<dl class="([^"]*)"/.exec(canvas)?.[1]).toContain("@work:col-start-9 @work:row-span-2 @work:row-start-1");
+  });
+
   it("sets the lead in the display face only where the template asks for it", () => {
     const lead = (markup: string) => /<p[^>]*class="([^"]*)"[^>]*>Der erste Absatz/.exec(markup)?.[1] ?? "";
     expect(lead(html(createElement(AboutSection, { block: about, wide: true, lead: "display" })))).toContain("font-creator-display");

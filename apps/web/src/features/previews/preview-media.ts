@@ -2,6 +2,8 @@ import type { StaticImageData } from "next/image";
 
 import chiliAvatar from "@/assets/previews/chili-avatar.jpg";
 import chiliMap from "@/assets/previews/chili-map.png";
+import chiliMapAr from "@/assets/previews/chili-map-ar.png";
+import chiliMapDe from "@/assets/previews/chili-map-de.png";
 import chiliPortrait from "@/assets/previews/chili-portrait.jpg";
 import sevagAvatar from "@/assets/previews/sevag-avatar.jpg";
 import sevagPortrait from "@/assets/previews/sevag-portrait.jpg";
@@ -19,4 +21,6 @@ export const previewMedia = {
   "sample:pv-chili-avatar": chiliAvatar,
   "sample:pv-chili-portrait": chiliPortrait,
   "sample:pv-chili-map": chiliMap,
+  "sample:pv-chili-map-de": chiliMapDe,
+  "sample:pv-chili-map-ar": chiliMapAr,
 } satisfies Record<string, StaticImageData>;
