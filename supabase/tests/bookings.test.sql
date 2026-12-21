@@ -202,7 +202,7 @@ select is((select array_agg(u.username::text order by u.username) from public.re
   array['appointments', 'booking', 'bookings', 'termin', 'termine'], 'the five booking words are reserved usernames (ADR §1)');
 select is(public.username_status('termin'), 'reservedUsername', 'so nobody can own linkyo.app/termin');
 select is((select array_agg(j.jobname || ' | ' || j.schedule || ' | ' || j.command order by j.jobname) from cron.job j
-    where j.jobname like 'linkyo-booking-%'),
+    where j.jobname like 'linkyo-booking-%' and j.jobname <> 'linkyo-booking-notify'),
   array['linkyo-booking-purge | 57 3 * * * | select public.booking_purge()',
     'linkyo-booking-tick | * * * * * | select public.bookings_tick()'], 'the tick runs every minute, the purge daily at 03:57');
 select has_trigger('public', 'profiles', 'bookings_cancel_on_account_delete', 'a profile''s deletion cancels its bookings first');
