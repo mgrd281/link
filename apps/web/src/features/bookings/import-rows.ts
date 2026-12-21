@@ -4,17 +4,19 @@ import { BOOKING_ACTION_ID } from "@linkyo/blocks/rules";
 
 /*
  * "Aus deiner Seite übernehmen" (ADR 0110 §14, setup step 1): the services a page already lists, read from its link rows'
- * titles and second lines ("30 Min. per Video · 90 € pauschal", "50 min · online or in Lisbon", Chili's "60 Min. 69 € ·
- * 90 Min. 89 € · Hausbesuch ab 99 €"). Pure and forgiving: a row counts once its second line names a length or a price;
- * what it does not say stays open (a length is null and is asked; a place is null and takes the first place chosen; a
- * price that is not named is "auf Anfrage"). Nothing is invented: every number comes from the row.
+ * titles and second lines ("30 Min. per Video · 90 € pauschal", "50 min · online or in Lisbon", Chili's price list with
+ * one length per line, "60 Min. · 69 € · Hausbesuch 99 €" over "90 Min. · 89 € · Hausbesuch 119 €"). Pure and
+ * forgiving: a row counts once its second line names a length or a price; what it does not say stays open (a length is
+ * null and is asked; a place is null and takes the first place chosen; a price that is not named is "auf Anfrage").
+ * Nothing is invented: every number comes from the row.
  *
- * A second line is split at "·" (the pages' separator; "|" and "•" too). Each part may carry a length ("60 Min.",
- * "1 Std.", "50 min"), a price ("69 €", "ab 99 €", "€90", "kostenlos", "auf Anfrage") and places ("im Studio", "per
- * Video", "Hausbesuch", "online or in Lisbon", "telefonisch"). A part with a length starts an option; a part with a
- * price and a place of its own ("Hausbesuch 99 €") is an option of that place, of the row's first length; a price alone
- * goes to the option before it that has none; places alone hold for the whole row ("nur im Studio"), and two of them
- * ("online or in Lisbon") give each length one option per place.
+ * A second line is split into its lines, and each line at "·" (the pages' separator; "|" and "•" too). Each part may
+ * carry a length ("60 Min.", "1 Std.", "50 min"), a price ("69 €", "ab 99 €", "€90", "kostenlos", "auf Anfrage") and
+ * places ("im Studio", "per Video", "Hausbesuch", "online or in Lisbon", "telefonisch"). A part with a length starts an
+ * option; a part with a price and a place of its own ("Hausbesuch 99 €") is an option of that place, of its line's
+ * first length (else the row's first length); a price alone goes to the option before it that has none; places alone
+ * hold for the whole row ("nur im Studio"), and two of them ("online or in Lisbon") give each length one option per
+ * place.
  */
 
 export interface ImportedOption {
@@ -119,14 +121,18 @@ export function serviceTitle(title: string): string {
 
 /** The options of one row, or none when its second line names neither a length nor a price. */
 export function readRow(subtitle: string): { options: ImportedOption[]; currency: ImportedService["currency"] } | null {
-  const parts = plain(subtitle)
-    .split(/\s[·|•]\s|\s·|·\s/)
-    .map(readPart);
+  // Each part keeps its line: a place's own price ("Hausbesuch 119 €") belongs to its line's length.
+  const parts = subtitle.split(/\r?\n/).flatMap((line, at) =>
+    plain(line)
+      .split(/\s[·|•]\s|\s·|·\s/)
+      .map((text) => ({ ...readPart(text), line: at })),
+  );
   if (!parts.some((part) => part.minutes !== null || (part.price !== null && part.price.mode !== "on_request"))) return null;
   interface Draft {
     minutes: number | null;
     place: PlaceKind | null;
     price: Part["price"];
+    line: number;
   }
   const drafts: Draft[] = [];
   let rowPlaces: PlaceKind[] = [];
@@ -135,27 +141,28 @@ export function readRow(subtitle: string): { options: ImportedOption[]; currency
   for (const part of parts) {
     if (part.price?.currency) currency ??= part.price.currency;
     if (part.minutes !== null) {
-      drafts.push({ minutes: part.minutes, place: part.places.length === 1 ? (part.places[0] ?? null) : null, price: part.price });
+      drafts.push({ minutes: part.minutes, place: part.places.length === 1 ? (part.places[0] ?? null) : null, price: part.price, line: part.line });
       if (part.places.length > 1) rowPlaces = part.places;
     } else if (part.price && part.places.length === 1) {
-      drafts.push({ minutes: null, place: part.places[0] ?? null, price: part.price });
+      drafts.push({ minutes: null, place: part.places[0] ?? null, price: part.price, line: part.line });
     } else if (part.price) {
       const open = drafts.find((draft) => draft.price === null);
       if (open) open.price = part.price;
       else if (part.price.mode === "free" || part.price.mode === "on_request") rowPrice = part.price;
-      else drafts.push({ minutes: null, place: null, price: part.price });
+      else drafts.push({ minutes: null, place: null, price: part.price, line: part.line });
     } else if (part.places.length > 0) {
       rowPlaces = part.places;
     }
   }
-  if (drafts.length === 0) drafts.push({ minutes: null, place: null, price: rowPrice });
-  // A place's own option without a length takes the row's first length ("Hausbesuch 99 €" beside "30 Min. 39 €").
-  const firstLength = drafts.find((draft) => draft.minutes !== null)?.minutes ?? null;
+  if (drafts.length === 0) drafts.push({ minutes: null, place: null, price: rowPrice, line: 0 });
+  // A place's own option without a length takes its line's first length ("Hausbesuch 99 €" beside "30 Min. 39 €"), else
+  // the row's first length.
+  const firstLength = (line: number) => (drafts.find((draft) => draft.line === line && draft.minutes !== null) ?? drafts.find((draft) => draft.minutes !== null))?.minutes ?? null;
   const options: ImportedOption[] = [];
   for (const draft of drafts) {
     const price = draft.price ?? rowPrice;
     const base = {
-      minutes: draft.minutes ?? (draft.place !== null ? firstLength : null),
+      minutes: draft.minutes ?? (draft.place !== null ? firstLength(draft.line) : null),
       priceMode: price?.mode ?? ("on_request" as const),
       priceCents: price && (price.mode === "fixed" || price.mode === "from") ? price.cents : null,
     };

@@ -29,15 +29,18 @@ describe("importRows", () => {
       "Lymphdrainage-Massage – Wellness",
     ]);
     const [classic, back, hotStone, lomi, brazil, lymph] = services;
+    // One length per line, its home visit beside it ("60 Min. · 69 € · Hausbesuch 99 €"): the visit takes its line's length.
     expect(classic?.options).toEqual([
       { minutes: 60, place: null, priceMode: "fixed", priceCents: 6900 },
+      { minutes: 60, place: "visit", priceMode: "fixed", priceCents: 9900 },
       { minutes: 90, place: null, priceMode: "fixed", priceCents: 8900 },
-      { minutes: 60, place: "visit", priceMode: "from", priceCents: 9900 },
+      { minutes: 90, place: "visit", priceMode: "fixed", priceCents: 11900 },
     ]);
     expect(back?.options).toEqual([
       { minutes: 30, place: null, priceMode: "fixed", priceCents: 3900 },
-      { minutes: 60, place: null, priceMode: "fixed", priceCents: 6900 },
       { minutes: 30, place: "visit", priceMode: "fixed", priceCents: 9900 },
+      { minutes: 60, place: null, priceMode: "fixed", priceCents: 6900 },
+      { minutes: 60, place: "visit", priceMode: "fixed", priceCents: 9900 },
     ]);
     // No length on the row: asked in the setup. "nur im Studio" holds for the whole row.
     expect(hotStone?.options).toEqual([{ minutes: null, place: "studio", priceMode: "fixed", priceCents: 9900 }]);
@@ -109,6 +112,19 @@ describe("the parts of a second line", () => {
     expect(serviceTitle("Erstberatung buchen")).toBe("Erstberatung");
     expect(serviceTitle("Book a 1:1 session")).toBe("1:1 session");
     expect(serviceTitle("Design-Sprechstunde buchen")).toBe("Design-Sprechstunde");
+  });
+
+  it("gives a place's own price its line's length, and on one line the row's first length", () => {
+    expect(readRow("30 Min. 39 € · 60 Min. 69 € · Hausbesuch 99 €")?.options).toEqual([
+      { minutes: 30, place: null, priceMode: "fixed", priceCents: 3900 },
+      { minutes: 60, place: null, priceMode: "fixed", priceCents: 6900 },
+      { minutes: 30, place: "visit", priceMode: "fixed", priceCents: 9900 },
+    ]);
+    expect(readRow("30 Min. · 39 €\n60 Min. · 69 € · Hausbesuch 99 €")?.options).toEqual([
+      { minutes: 30, place: null, priceMode: "fixed", priceCents: 3900 },
+      { minutes: 60, place: null, priceMode: "fixed", priceCents: 6900 },
+      { minutes: 60, place: "visit", priceMode: "fixed", priceCents: 9900 },
+    ]);
   });
 
   it("names nothing for opening hours or a phone number", () => {
