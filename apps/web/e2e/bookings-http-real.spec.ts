@@ -254,11 +254,13 @@ test.describe("bookings on: the visitor routes over HTTP @real", () => {
       stored.push((await bookingByReference(((await made.json()) as CreateAnswer).booking?.reference ?? "")).zone);
     }
     expect(stored).toEqual(["Europe/Kyiv", "Europe/Lisbon", ""]);
+    // The confirmation leaves in after() (B5) and its snapshot is emptied once sent; the reminder, written with the
+    // same snapshot and still queued for the job, keeps it.
     const snapshot = await session(`
 select 'visitor', coalesce(snapshot -> 'visitor' ->> 'timeZone', 'null') from public.booking_notifications
-  where booking_id = ${literal(booking.id)} and recipient = 'visitor' and kind = 'confirmation';
+  where booking_id = ${literal(booking.id)} and recipient = 'visitor' and kind = 'reminder';
 select 'owner', snapshot -> 'owner' ->> 'timeZone' from public.booking_notifications
-  where booking_id = ${literal(booking.id)} and recipient = 'visitor' and kind = 'confirmation';
+  where booking_id = ${literal(booking.id)} and recipient = 'visitor' and kind = 'reminder';
 `);
     expect(field(snapshot, "visitor")).toBe("null");
     expect(field(snapshot, "owner")).toBe("Europe/Berlin");

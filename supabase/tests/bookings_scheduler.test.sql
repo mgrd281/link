@@ -87,8 +87,9 @@ select is((select q.url from net.http_request_queue q order by q.id desc limit 1
 select is((select q.timeout_milliseconds from net.http_request_queue q order by q.id desc limit 1), 5000, 'with a 5 s timeout');
 select is((select q.headers ->> 'Authorization' from net.http_request_queue q order by q.id desc limit 1), 'Bearer local-maint',
   'and the secret as a bearer token');
-select vault.update_secret((select s.id from vault.decrypted_secrets s where s.name = 'worker_origin'), 'https://linkyo.example');
-select ok(public.worker_call('bookings') is not null, 'an https origin needs no worker_env');
+select vault.update_secret((select s.id from vault.decrypted_secrets s where s.name = 'worker_origin'), 'https://Linkyo.Example/');
+select ok(public.worker_call('bookings') is not null, 'an https origin needs no worker_env (taken in lower case, without a trailing slash)');
+select is((select q.url from net.http_request_queue q order by q.id desc limit 1), 'https://linkyo.example/api/maintenance/bookings', 'as lower case');
 
 select ok(not has_function_privilege('anon', 'public.worker_call(public.worker_job)', 'execute'), 'anon cannot run worker_call');
 select ok(not has_function_privilege('authenticated', 'public.worker_call(public.worker_job)', 'execute'), 'nor authenticated');
@@ -193,7 +194,8 @@ select pg_temp.keep('timeout', pg_temp.row_of('timeout'));
 create temporary table timeout_claim as select * from public.booking_notifications_claim_ids(array[pg_temp.r('timeout')], 60);
 select is((select public.booking_notification_done(c.id, c.claim, 'uncertain', null, 'timeout') from pg_temp.timeout_claim c),
   'queued', 'a timeout leaves the row queued');
-select ok((select n.unsettled_at = n.attempted_at and n.due_at = public.booking_clock() + interval '1 minute'
+select ok((select n.unsettled_at = '2027-03-01 10:00+00'::timestamptz and n.attempted_at is null
+    and n.due_at = public.booking_clock() + interval '1 minute'
     from public.booking_notifications n where n.id = pg_temp.r('timeout')), 'unsettled since its attempt, due a minute later');
 select pg_temp.clock('2027-03-01 10:01+00');
 create temporary table claim1 as select * from public.booking_notifications_claim(100, 60, true) c where c.id = pg_temp.r('timeout');
@@ -222,7 +224,7 @@ select pg_temp.clock('2027-03-01 10:02+00');
 select is((select public.booking_notification_done(c.id, c.claim, 'not_found')
     from public.booking_notifications_claim_ids(array[pg_temp.r('lost')], 60) c), 'queued', 'second empty list');
 select is((select (n.unsettled_at is null)::text || ' ' || n.settle_looks || ' ' || pg_temp.due_in('lost')
-    from public.booking_notifications n where n.id = pg_temp.r('lost')), 'true 0 0', 'settled as not sent: due again at once');
+    from public.booking_notifications n where n.id = pg_temp.r('lost')), 'true 0 1', 'settled as not sent: due again after the backoff of its one try');
 
 -- A failing list or two matches: 'unknown', for a manual check; never sent again.
 select pg_temp.keep('murky', pg_temp.row_of('murky'));
@@ -281,6 +283,59 @@ update public.booking_notifications set claim = null, claimed_until = null where
 select pg_temp.clock('2027-03-01 12:11+00');
 select public.booking_notifications_claim(100, 60, true);
 select is(pg_temp.state('stale'), 'unknown:0:unsettled', 'an unsettled row that expires becomes unknown, not expired');
+
+-- Review: a lapsed claim that nobody claims again before the expiry is unknown, never expired.
+select pg_temp.clock('2027-03-01 13:00+00');
+select pg_temp.keep('lone', pg_temp.row_of('lone', '00000000-0000-4000-8000-0000000000c5', '2027-03-01 13:00+00', '2027-03-01 13:04+00'));
+select pg_temp.clock('2027-03-01 13:05+00');
+select public.booking_notifications_claim(100, 60, true);
+select is(pg_temp.state('lone'), 'unknown:0:unsettled', 'a lapsed first send that expires before a second claim is unknown');
+
+-- Review: a reset that drops a lapsed claim (booking_notify without a claim, the owner's resend) keeps the attempt open.
+select pg_temp.keep('reset', pg_temp.row_of('reset', '00000000-0000-4000-8000-0000000000c6'));
+select pg_temp.clock('2027-03-01 13:08+00');
+update public.booking_notifications set claim = null, claimed_until = null, due_at = public.booking_clock() where id = pg_temp.r('reset');
+select ok((select n.unsettled_at = '2027-03-01 13:05+00'::timestamptz from public.booking_notifications n where n.id = pg_temp.r('reset')),
+  'dropping a lapsed claim leaves its attempt unsettled, so the next claim reconciles first');
+
+-- Review: a timeout that never settles as sent is capped at 6 tries (and backs off between them).
+select pg_temp.keep('stuck', pg_temp.row_of('stuck', null, '2027-03-01 13:08+00', '2027-03-20 10:00+00'));
+create function pg_temp.round(label text) returns text
+language plpgsql as $$
+declare
+  c record;
+  answer text;
+begin
+  select * into c from public.booking_notifications_claim_ids(array[pg_temp.r(label)], 60);
+  answer := public.booking_notification_done(c.id, c.claim, 'uncertain', null, 'timeout');
+  perform pg_temp.clock((select (n.due_at)::text from public.booking_notifications n where n.id = pg_temp.r(label)));
+  select * into c from public.booking_notifications_claim_ids(array[pg_temp.r(label)], 60);
+  perform public.booking_notification_done(c.id, c.claim, 'not_found');
+  perform pg_temp.clock((select (n.due_at)::text from public.booking_notifications n where n.id = pg_temp.r(label)));
+  select * into c from public.booking_notifications_claim_ids(array[pg_temp.r(label)], 60);
+  answer := public.booking_notification_done(c.id, c.claim, 'not_found');
+  perform pg_temp.clock((select (n.due_at)::text from public.booking_notifications n where n.id = pg_temp.r(label)));
+  return answer;
+end;
+$$;
+select is(pg_temp.round('stuck'), 'queued', 'a timeout settled as not sent: due again');
+select is(pg_temp.round('stuck'), 'queued', 'twice');
+select pg_temp.round('stuck');
+select pg_temp.round('stuck');
+select pg_temp.round('stuck');
+select is(pg_temp.round('stuck'), 'failed', 'the 6th unanswered try that proves nothing went fails the row');
+select is(pg_temp.state('stuck'), 'failed:6:tries', 'with its tries');
+
+-- Review: a sender that runs out of time releases a row it never tried: no attempt, no try.
+select pg_temp.clock('2027-03-01 14:00+00');
+select pg_temp.keep('spare', pg_temp.row_of('spare', null, '2027-03-01 14:00+00'));
+select is((select public.booking_notification_done(c.id, c.claim, 'released')
+    from public.booking_notifications_claim_ids(array[pg_temp.r('spare')], 60) c), 'queued', 'released');
+select is((select n.attempts::text || ' ' || (n.attempted_at is null)::text || ' ' || (n.claim is null)::text
+    from public.booking_notifications n where n.id = pg_temp.r('spare')), '0 true true', 'with no attempt left open');
+select is((select count(*)::int from public.booking_notifications_claim(100, 60, true) c where c.id = pg_temp.r('spare')), 1,
+  'and the job takes it at once, without settling');
+select ok((select n.unsettled_at is null from public.booking_notifications n where n.id = pg_temp.r('spare')), 'clean');
 
 -- A deliberate reset (the owner's resend of a row that had left 'queued') clears the marker.
 update public.booking_notifications set state = 'queued', claim = '00000000-0000-4000-8000-0000000000c4',

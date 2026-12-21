@@ -110,6 +110,10 @@ function done(args: { notification: string; done_claim: string; outcome: string;
     case "unknown":
       finish(row, "unknown", args.error_code ?? "unsettled");
       return "unknown";
+    case "released":
+      row.attempted_at = null;
+      finish(row, "queued");
+      return "queued";
     case "uncertain": {
       row.attempts += 1;
       row.unsettled_at ??= row.attempted_at;
@@ -128,7 +132,12 @@ function done(args: { notification: string; done_claim: string; outcome: string;
       }
       row.unsettled_at = null;
       row.settle_looks = 0;
-      row.due_at = iso(clock);
+      row.attempted_at = null;
+      if (row.attempts >= 6) {
+        finish(row, "failed", "tries");
+        return "failed";
+      }
+      row.due_at = iso(clock + (row.attempts === 0 ? 0 : ([1, 5, 15, 60, 60][Math.min(row.attempts, 5) - 1] ?? 60) * MINUTE));
       finish(row, "queued");
       return "queued";
     default: {
@@ -189,14 +198,18 @@ const db = {
         return Promise.resolve({ data: null, error: { code: "42883", message: name } });
     }
   },
-  from() {
+  from(table: string) {
+    if (table === "booking_notifications") {
+      // settle(): which of the listed ids another row already owns.
+      return { select: () => ({ in: (_column: string, ids: string[]) => Promise.resolve({ data: rows.filter((row) => row.provider_id !== null && ids.includes(row.provider_id)).map((row) => ({ provider_id: row.provider_id })), error: null }) }) };
+    }
     // The daily parity's heartbeat: fresh, so the parity check does not run in these units.
     return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { last_run_at: iso(clock) }, error: null }) }) }) };
   },
 };
 
 // ── The fake TEM ─────────────────────────────────────────────────────────────────────────────
-type Plan = "accept" | "acceptThenTimeout" | "timeout" | "network" | 503 | 429 | 422;
+type Plan = "accept" | "acceptThenTimeout" | "acceptNoId" | "timeout" | "network" | 503 | 429 | 422;
 interface TemEmail {
   id: string;
   mail_rcpt: string;
@@ -219,9 +232,10 @@ function respond(input: string | URL | Request, init?: RequestInit): Promise<Res
     posts += 1;
     const plan = plans.shift() ?? "accept";
     const body = JSON.parse(init.body as string) as { to: { email: string }[]; subject: string };
-    if (plan === "accept" || plan === "acceptThenTimeout") accepted.push({ id: `tem-${String(posts)}`, mail_rcpt: body.to[0]?.email ?? "", subject: body.subject, created_at: clock, status: "new" });
+    if (plan === "accept" || plan === "acceptThenTimeout" || plan === "acceptNoId") accepted.push({ id: `tem-${String(posts)}`, mail_rcpt: body.to[0]?.email ?? "", subject: body.subject, created_at: clock, status: "new" });
     if (plan === "acceptThenTimeout" || plan === "timeout") return Promise.reject(new DOMException("The operation timed out.", "TimeoutError"));
     if (plan === "network") return Promise.reject(new TypeError("fetch failed"));
+    if (plan === "acceptNoId") return Promise.resolve(new Response("{", { status: 200 }));
     if (typeof plan === "number") return Promise.resolve(new Response("{}", { status: plan }));
     return Promise.resolve(Response.json({ emails: [{ id: accepted.at(-1)?.id, message_id: "m" }] }));
   }
@@ -395,6 +409,11 @@ describe("MAIL-1: never resend blind", () => {
     expect(posts).toBe(1);
     clock += MINUTE;
     await job();
+    // Settled as not sent: it waits the backoff of its one try (1 minute), then goes.
+    expect(row.state).toBe("queued");
+    expect(posts).toBe(1);
+    clock += MINUTE;
+    await job();
     expect(row.state).toBe("sent");
     expect(posts).toBe(2);
     expect(lists).toBe(2);
@@ -453,6 +472,53 @@ describe("MAIL-1: never resend blind", () => {
     await job({ transport: { ...transport(), lister: null } });
     expect(row.state).toBe("unknown");
     expect(posts).toBe(0);
+  });
+});
+
+describe("the review's fixes", () => {
+  it("a 2xx whose body never arrived is settled through the list, never failed or resent", async () => {
+    const row = addRow("confirmation", "visitor");
+    plans = ["acceptNoId"];
+    await job();
+    expect(row.state).toBe("queued");
+    expect(row.last_error).toBe("no_id");
+    clock += MINUTE;
+    await job();
+    expect(row.state).toBe("sent");
+    expect(posts).toBe(1);
+  });
+
+  it("an e-mail another row already owns is not taken as this row's (a second code a minute later)", async () => {
+    const first = addRow("code", "visitor", { extra: { code: "111111" } });
+    await job();
+    expect(first.state).toBe("sent");
+    const second = addRow("code", "visitor", { extra: { code: "111111" } });
+    second.nth = 1;
+    plans = ["timeout"];
+    await job();
+    clock += MINUTE;
+    await job();
+    // TEM's list shows the first code's e-mail (same recipient and subject), but that one is the first row's.
+    expect(second.state).toBe("queued");
+    expect(second.provider_id).toBeNull();
+    clock += MINUTE;
+    await job();
+    clock += MINUTE;
+    await job();
+    expect(second.state).toBe("sent");
+    expect(posts).toBe(3);
+  });
+
+  it("no send starts after 50 s of a run: the rest are released untried and go on the next run without settling", async () => {
+    for (let index = 0; index < 5; index++) addRow("owner_new", "owner");
+    let ticks = 0;
+    // The claim happens in time, then the clock reads past the send deadline.
+    await runOutboxJob(env(), () => (ticks++ <= 1 ? clock : clock + 51_000));
+    expect(posts).toBe(0);
+    expect(rows.every((row) => row.state === "queued" && row.claim === null && row.attempted_at === null && row.attempts === 0)).toBe(true);
+    await job();
+    expect(posts).toBe(5);
+    expect(lists).toBe(0);
   });
 });
 

@@ -311,18 +311,19 @@ test.describe("booking e-mails @real", () => {
 });
 
 test.describe("the bookings job @real", () => {
-  test("a wrong or missing secret is a 404 and leaves the heartbeat alone; the secret gets 202 within 1 s and a fresh heartbeat (EW18) @real", async ({ request }) => {
+  test("a wrong or missing secret is a 404 with no body; the secret gets 202 within 1 s and a fresh heartbeat (EW18) @real", async ({ request }) => {
     const beat = async () => {
       const read = await session("select 'at', coalesce(last_run_at::text, '') from public.booking_heartbeat where job = 'bookings' union all select 'at', '' where not exists (select 1 from public.booking_heartbeat where job = 'bookings') limit 1;");
       return field(read, "at");
     };
+    // Other tests of this run wake the job too (the heartbeat is global), so "the 404 runs nothing" is the route unit's
+    // (route.test.ts: no after() scheduled); here the answers.
     const before = await beat();
     for (const headers of [{}, { authorization: "Bearer wrong" }]) {
       const refused = await request.post("/api/maintenance/bookings", { headers });
       expect(refused.status()).toBe(404);
       expect(await refused.text()).toBe("");
     }
-    expect(await beat()).toBe(before);
     for (const method of ["get", "post"] as const) {
       const started = Date.now();
       const accepted = await request[method]("/api/maintenance/bookings", { headers: { authorization: `Bearer ${MAINTENANCE}` } });

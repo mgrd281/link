@@ -240,12 +240,13 @@ function priceWords(booking: Booking, locale: EmailLocale, t: EmailT): string | 
   }
 }
 
-function invitePlace(booking: Booking, visitor: Visitor, t: EmailT): string {
+/** The invite's LOCATION and the calendar links' place: every creator or visitor text without its links (§10). */
+function invitePlace(booking: Booking, visitor: Visitor, t: EmailT, locale: EmailLocale): string {
   switch (booking.placeKind) {
     case "studio":
-      return [booking.placeLabel, booking.placeDetail].filter((part): part is string => part !== null).join(", ");
+      return [booking.placeLabel, booking.placeDetail].filter((part): part is string => part !== null).map((part) => plain(part, locale)).join(", ");
     case "visit":
-      return visitor.address ?? booking.placeLabel ?? "";
+      return plain(visitor.address ?? booking.placeLabel ?? "", locale);
     case "video":
       return t("booking.ics.video");
     default:
@@ -264,7 +265,7 @@ function whereBlocks(input: { booking: Booking; visitor: Visitor; name: string; 
       return [line(detail === null ? label : t("email.booking.studio", { label, detail }))];
     case "visit":
       // The address the visitor typed goes back to them (it is their own) and to the creator.
-      return [line(visitor.address !== null ? t("email.booking.visit", { address: visitor.address.trim() }) : t("email.booking.visitArea", { area: detail ?? label }))];
+      return [line(visitor.address !== null ? t("email.booking.visit", { address: plain(visitor.address, locale) }) : t("email.booking.visitArea", { area: detail ?? label }))];
     case "video": {
       const checked = booking.placeDetail === null ? null : checkVideoLink(booking.placeDetail, ownHosts);
       if (checked?.ok) return [{ kind: "link", before: t("email.booking.videoBefore"), label: checked.host.replace(/^www\./, ""), href: checked.url }];
@@ -312,7 +313,7 @@ function visitorClose(input: { booking: Pick<Booking, "reference"> | null; owner
 
 function contactBlocks(owner: Owner, name: string, locale: EmailLocale, t: EmailT): EmailBlock[] {
   const blocks: EmailBlock[] = [];
-  if (owner.replyTo !== null) blocks.push({ kind: "text", text: t("email.booking.contactReply", { name }) });
+  if (owner.replyTo !== null && ADDRESS.test(owner.replyTo)) blocks.push({ kind: "text", text: t("email.booking.contactReply", { name }) });
   else if (owner.legal !== null) {
     // The legal notice's name and address as plain text; its e-mail as the notice gives it (an address, never a link).
     const email = owner.legal.email !== null && ADDRESS.test(owner.legal.email.trim()) ? owner.legal.email.trim() : null;
@@ -320,7 +321,7 @@ function contactBlocks(owner: Owner, name: string, locale: EmailLocale, t: Email
     if (contact.length > 0) blocks.push({ kind: "text", text: t("email.booking.contactLegal", { name, contact: contact.join(" · ") }) });
   }
   const address = owner.legal?.address ?? null;
-  blocks.push({ kind: "note", text: address === null ? t("email.booking.notice", { name }) : t("email.booking.noticeAddress", { name, address: address.replace(/\s+/g, " ").trim() }) });
+  blocks.push({ kind: "note", text: address === null ? t("email.booking.notice", { name }) : t("email.booking.noticeAddress", { name, address: plain(address, locale) }) });
   return blocks;
 }
 
@@ -371,7 +372,7 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
   }
 
   const attachments: EmailAttachment[] = [];
-  const location = invitePlace(booking, visitor, t);
+  const location = invitePlace(booking, visitor, t, locale);
   if (kind === "confirmation" || kind === "updated" || kind === "cancelled") {
     const method = kind === "cancelled" ? "CANCEL" : "REQUEST";
     const description = [...(input.manage !== undefined && kind !== "cancelled" ? [t("booking.ics.manage", { link: input.manage.link })] : []), t("booking.ics.reference", { reference: booking.reference })].join("\n");
@@ -450,7 +451,7 @@ function ownerMail(input: BookingMailInput, kind: "owner_new" | "owner_request" 
       start: booking.start,
       end: booking.end,
       summary: `${service} · ${visitorName}`,
-      location: invitePlace(booking, visitor, t),
+      location: invitePlace(booking, visitor, t, locale),
       // The creator's copy: the dashboard link, never the manage link (EW13).
       description: [dashboard, t("booking.ics.reference", { reference: booking.reference })].join("\n"),
       organizer: { name: t("booking.ics.organizer", { name: senderName(owner.displayName, owner.username) ?? "Linkyo" }), email: input.sender },
@@ -542,6 +543,8 @@ function linkMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): Emai
 const FSI = "\u2068";
 const PDI = "\u2069";
 const ISOLATES = /[\u2068\u2069]/g;
+/** Values a mail client may turn into a link (an address, an e-mail at the end): left bare, or the link would swallow PDI. */
+const LINKISH = /:\/\/|@[^\s@]+\.[^\s@]+$/;
 
 /**
  * In an Arabic e-mail every value put into a sentence (a phone number, an address, a Latin name, a reference) is set
@@ -551,7 +554,7 @@ const ISOLATES = /[\u2068\u2069]/g;
  */
 function isolating(t: EmailT): EmailT {
   const wrapped = ((key: string, values?: Record<string, string | number | Date>) =>
-    t(key, values === undefined ? undefined : Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "string" && value !== "" ? `${FSI}${value}${PDI}` : value])))) as EmailT;
+    t(key, values === undefined ? undefined : Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "string" && value !== "" && !LINKISH.test(value) ? `${FSI}${value}${PDI}` : value])))) as EmailT;
   wrapped.raw = (key: string) => t.raw(key);
   return wrapped;
 }

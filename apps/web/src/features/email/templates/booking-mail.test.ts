@@ -306,6 +306,31 @@ describe("e-mails to the creator", () => {
   });
 });
 
+describe("the review's relay fixes (§10)", () => {
+  it("strips links from the invite's LOCATION, the calendar links, the visit address and the notice's address", () => {
+    const studio = bookingEmail({ ...inputFor("confirmation", "de"), snapshot: snapshot("confirmation", "visitor", "de", {}, { legal: { name: "Chili Rossi", address: "Lange Reihe 5 www.evil.example", email: "hallo@chili.example" } }, { placeLabel: "Studio evil.example", placeDetail: "Siehe https://evil.example/map" }) }, t("de"));
+    const ics = new TextDecoder().decode(studio.attachments?.[0]?.content);
+    expect(ics).not.toContain("evil.example");
+    expect(studio.html).not.toContain("evil.example");
+    expect(studio.text).not.toContain("evil.example");
+    const visit = bookingEmail({ ...inputFor("confirmation", "de"), snapshot: { ...snapshot("confirmation", "visitor", "de", {}, {}, { placeKind: "visit", placeLabel: "Hausbesuch", placeDetail: "Hamburg" }), visitor: { name: "Ana", email: "ana@example.com", phone: null, address: "Weg 1, bit.ly/x", note: null, locale: "de", timeZone: "Europe/Berlin" } } }, t("de"));
+    expect(`${visit.text}${visit.html}${new TextDecoder().decode(visit.attachments?.[0]?.content)}`).not.toContain("bit.ly");
+  });
+
+  it("drops zero-width and bidi marks from the From name, so they cannot hide a staff word; plain names stay", () => {
+    expect(senderName("Lin\u200Bkyo Hilfe", "chili")).toBe("chili");
+    expect(senderName("Sup\u202Eport", "chili")).toBe("chili");
+    expect(senderName("أماني", "amani")).toBe("أماني");
+    expect(senderName("Steam Studio", "steam")).toBe("Steam Studio");
+  });
+
+  it("leaves a URL or an e-mail at a sentence's end without isolation marks, so a mail client's link stops in time", () => {
+    const mail = bookingEmail(inputFor("confirmation", "ar"), t("ar"));
+    expect(mail.text).not.toMatch(/termin\u2069/);
+    expect(mail.text).not.toMatch(/\.example\u2069/);
+  });
+});
+
 describe("Arabic bidi isolation", () => {
   it("sets a phone number, an address and a Latin name apart in an Arabic e-mail, never in a header or the invite", () => {
     const mail = bookingEmail(inputFor("owner_new", "ar"), t("ar"));

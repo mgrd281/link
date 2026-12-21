@@ -34,6 +34,11 @@ export const JOB_BATCH = 5;
 export const JOB_LEASE_SECONDS = 60;
 /** No batch is claimed after this much of a run (the route's maxDuration is 60 s). */
 export const JOB_CLAIM_BUDGET_MS = 45_000;
+/** No send starts after this much of a run: a TEM call takes up to 8 s, and the function ends at 60 s. Rows still held
+ * then are released untried (no attempt, no try counted), so the next run takes them at once without settling. */
+export const JOB_SEND_DEADLINE_MS = 50_000;
+/** The delivery polling and the daily parity run only when this much of the run is left over. */
+export const JOB_EXTRAS_BEFORE_MS = 35_000;
 /** Rows whose delivery one run asks about. */
 export const POLL_ROWS = 50;
 /** How far around an unanswered attempt the list is read: the request may have been accepted until its timeout. */
@@ -65,7 +70,7 @@ export interface OutboxRow {
   snapshot: unknown;
 }
 
-export type DoneOutcome = "sent" | "failed" | "uncertain" | "found" | "not_found" | "unknown";
+export type DoneOutcome = "sent" | "failed" | "uncertain" | "found" | "not_found" | "unknown" | "released";
 
 /** Everything the sender needs, injectable for the units. */
 export interface OutboxEnv {
@@ -146,6 +151,9 @@ export function renderRow(env: Pick<OutboxEnv, "secrets" | "site" | "ownHosts" |
 function errorCode(error: unknown): { outcome: DoneOutcome; code: string; permanent: boolean } {
   if (error instanceof BookingMailError) return { outcome: "failed", code: "snapshot", permanent: true };
   if (error instanceof EmailSendError) {
+    // A 2xx whose body could not be read (the connection dropped, the timeout fired mid-body): TEM may well have taken
+    // it. Settled through the list like a timeout, never failed and never resent blind (review of B5).
+    if (error.failure === "permanent" && error.status !== undefined && error.status >= 200 && error.status < 300) return { outcome: "uncertain", code: "no_id", permanent: false };
     if (error.failure === "permanent") return { outcome: "failed", code: error.status === undefined ? "refused" : `status_${String(error.status)}`, permanent: true };
     // TEM answered and said it did not take the mail (5xx, 408, 429): back off and try again.
     if (error.status !== undefined) return { outcome: "failed", code: `status_${String(error.status)}`, permanent: false };
@@ -188,8 +196,18 @@ async function settle(env: OutboxEnv, row: OutboxRow, message: EmailMessage): Pr
   } catch {
     return done(env, row, "unknown", { code: "list_failed" });
   }
-  if (found.length === 1 && found[0] !== undefined) return done(env, row, "found", { providerId: found[0].id });
-  if (found.length > 1) return done(env, row, "unknown", { code: "list_several" });
+  // An e-mail another row already owns (an earlier code send, the same subject a minute before) is not this one.
+  const ids = found.map((email) => email.id);
+  let owned: Set<string>;
+  if (ids.length === 0) owned = new Set();
+  else {
+    const { data, error } = await env.db.from("booking_notifications").select("provider_id").in("provider_id", ids);
+    if (error) return done(env, row, "unknown", { code: "list_failed" });
+    owned = new Set(data.flatMap((other) => (other.provider_id === null ? [] : [other.provider_id])));
+  }
+  const candidates = found.filter((email) => !owned.has(email.id));
+  if (candidates.length === 1 && candidates[0] !== undefined) return done(env, row, "found", { providerId: candidates[0].id });
+  if (candidates.length > 1) return done(env, row, "unknown", { code: "list_several" });
   return done(env, row, "not_found");
 }
 
@@ -228,11 +246,12 @@ async function heldRows(env: OutboxEnv, claims: ReadonlyMap<string, string>): Pr
   return (data as OutboxRow[]).filter((row) => row.state === "queued" && row.claim !== null && claims.get(row.id) === row.claim);
 }
 
-/** Processes the held rows one after the other; answers how many reached each state. */
-async function processAll(env: OutboxEnv, claims: ReadonlyMap<string, string>): Promise<Record<string, number>> {
+/** Processes the held rows one after the other; answers how many reached each state. Past `stopAt` (a clock value)
+ * the rest are released untried. */
+async function processAll(env: OutboxEnv, claims: ReadonlyMap<string, string>, stopAt?: () => boolean): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   for (const row of await heldRows(env, claims)) {
-    const state = (await processRow(env, row)) ?? "left";
+    const state = (stopAt?.() === true ? await done(env, row, "released") : await processRow(env, row)) ?? "left";
     counts[state] = (counts[state] ?? 0) + 1;
   }
   return counts;
@@ -299,13 +318,14 @@ export interface JobResult {
   parity: "ok" | "mismatch" | "skipped" | "failed";
 }
 
-async function pollDeliveries(env: OutboxEnv): Promise<{ polled: number; delivered: number; undeliverable: number }> {
+async function pollDeliveries(env: OutboxEnv, stop: () => boolean): Promise<{ polled: number; delivered: number; undeliverable: number }> {
   const lister = env.transport?.lister ?? null;
   const result = { polled: 0, delivered: 0, undeliverable: 0 };
   if (lister === null) return result;
   const { data, error } = await env.db.rpc("booking_notifications_polling", { max_rows: POLL_ROWS });
   if (error) throw new Error(`polling ${error.code}`);
   for (const row of data) {
+    if (stop()) break;
     result.polled += 1;
     let delivery;
     try {
@@ -341,15 +361,16 @@ export async function runOutboxJob(env: OutboxEnv, clock: () => number = Date.no
       if (error) throw new Error(`claim ${error.code}`);
       if (data.length === 0) break;
       result.batches += 1;
-      const states = await processAll(env, new Map(data.map((row) => [row.id, row.claim])));
+      const states = await processAll(env, new Map(data.map((row) => [row.id, row.claim])), () => clock() - started >= JOB_SEND_DEADLINE_MS);
       for (const [state, count] of Object.entries(states)) result.states[state] = (result.states[state] ?? 0) + count;
     }
-    Object.assign(result, await pollDeliveries(env));
-    if (await parityDue(env)) {
+    if (clock() - started < JOB_EXTRAS_BEFORE_MS) Object.assign(result, await pollDeliveries(env, () => clock() - started >= JOB_SEND_DEADLINE_MS));
+    if (clock() - started < JOB_EXTRAS_BEFORE_MS && (await parityDue(env))) {
       const parity = await zoneParity(env.db, env.now());
       result.parity = parity === null ? "ok" : parity === "failed" ? "failed" : "mismatch";
       if (parity !== null) console.error(`bookings: zone parity ${parity === "failed" ? "could not run" : "differs"}`);
-      await env.db.rpc("booking_heartbeat_beat", { job: PARITY_JOB, ok: parity === null });
+      // A check that could not ask the database is tried again on the next run, not a day later.
+      if (parity !== "failed") await env.db.rpc("booking_heartbeat_beat", { job: PARITY_JOB, ok: parity === null });
     }
   } catch (error) {
     result.ok = false;

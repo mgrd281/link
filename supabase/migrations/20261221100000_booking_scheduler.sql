@@ -97,18 +97,24 @@ create index booking_notifications_polling on public.booking_notifications (sent
  */
 create function public.booking_notification_attempt() returns trigger
 language plpgsql set search_path = '' as $$
+declare
+  -- The row still holds an attempt no done closed: a claim, its attempted_at, and this write keeps that attempted_at
+  -- (booking_notification_done clears it whenever it closes an attempt and leaves the row queued).
+  open_attempt boolean := tg_op = 'UPDATE' and old.state = 'queued' and old.claim is not null and old.attempted_at is not null
+    and new.attempted_at is not distinct from old.attempted_at;
 begin
+  if open_attempt and new.state = 'queued' and new.claim is distinct from old.claim then
+    -- A new claim, or a reset that drops the claim (booking_notify with no claim): the old attempt may have gone.
+    new.unsettled_at := coalesce(new.unsettled_at, old.attempted_at);
+  end if;
   if tg_op = 'UPDATE' and old.state <> 'queued' and new.state = 'queued' then
     new.unsettled_at := null;
     new.settle_looks := 0;
   end if;
   if new.claim is not null and (tg_op = 'INSERT' or new.claim is distinct from old.claim) then
-    if tg_op = 'UPDATE' and old.claim is not null and old.state = 'queued' and old.attempted_at is not null then
-      new.unsettled_at := coalesce(old.unsettled_at, old.attempted_at);
-    end if;
     new.attempted_at := public.booking_clock();
   end if;
-  if new.state = 'expired' and new.unsettled_at is not null then
+  if new.state = 'expired' and (new.unsettled_at is not null or open_attempt) then
     new.state := 'unknown';
     new.last_error := 'unsettled';
   end if;
@@ -147,7 +153,10 @@ $$;
  * - 'found': the list holds exactly this e-mail (provider_id): sent;
  * - 'not_found': the list holds nothing; the first time the row looks again a minute later, the second time the
  *   attempt is settled as not sent and the row is due at once;
- * - 'unknown': the list failed or matched more than one e-mail: the row stops as 'unknown' for a manual check.
+ * - 'unknown': the list failed or matched more than one e-mail: the row stops as 'unknown' for a manual check;
+ * - 'released': the sender took the row but never tried it (its run ran out of time): no attempt, no try counted.
+ * Every outcome that leaves the row queued clears attempted_at: the attempt is closed, so the next claim is clean. A
+ * settled "not sent" waits the backoff of the tries so far and fails after 6, as a refused send does.
  * error_code is a code (^[a-z0-9_]{1,40}$), never an address. Answers the row's new state.
  */
 create function public.booking_notification_done(notification uuid, done_claim uuid, outcome text,
@@ -162,7 +171,7 @@ declare
   code text := case when coalesce(error_code, '') ~ '^[a-z0-9_]{1,40}$' then error_code end;
   id_given text := nullif(left(coalesce(provider_id, ''), 200), '');
 begin
-  if outcome not in ('sent', 'failed', 'uncertain', 'found', 'not_found', 'unknown') then
+  if outcome not in ('sent', 'failed', 'uncertain', 'found', 'not_found', 'unknown', 'released') then
     raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'outcome';
   end if;
   select * into n from public.booking_notifications x
@@ -192,11 +201,17 @@ begin
     return 'unknown';
   end if;
 
+  if outcome = 'released' then
+    -- The sender took the row but did not try it (its run ran out of time): no attempt, no try counted.
+    update public.booking_notifications x set claim = null, claimed_until = null, attempted_at = null where x.id = n.id;
+    return 'queued';
+  end if;
+
   if outcome = 'uncertain' then
     next_due := moment + interval '1 minute';
     update public.booking_notifications x set attempts = least(x.attempts + 1, 20), last_error = coalesce(code, 'timeout'),
         unsettled_at = coalesce(n.unsettled_at, n.attempted_at, moment), settle_looks = 0, due_at = next_due,
-        claim = null, claimed_until = null,
+        claim = null, claimed_until = null, attempted_at = null,
         state = case when next_due >= x.expires_at then 'unknown' else 'queued' end,
         finished_at = case when next_due >= x.expires_at then moment end,
         snapshot = case when next_due >= x.expires_at then '{}'::jsonb else x.snapshot end
@@ -211,6 +226,7 @@ begin
     if n.settle_looks = 0 then
       next_due := moment + interval '1 minute';
       update public.booking_notifications x set settle_looks = 1, due_at = next_due, claim = null, claimed_until = null,
+          attempted_at = null,
           state = case when next_due >= x.expires_at then 'unknown' else 'queued' end,
           last_error = case when next_due >= x.expires_at then 'unsettled' else x.last_error end,
           finished_at = case when next_due >= x.expires_at then moment end,
@@ -218,11 +234,23 @@ begin
         where x.id = n.id;
       return case when next_due >= n.expires_at then 'unknown' else 'queued' end;
     end if;
-    -- The second empty list: nothing went. The row is due again at once (and expires as usual if it is too late).
-    update public.booking_notifications x set unsettled_at = null, settle_looks = 0, due_at = moment, claim = null,
-        claimed_until = null
+    -- The second empty list: nothing went. After 6 tries the row fails; else it is due again after the backoff of
+    -- the tries so far (at once when none was counted: a sender that stopped before its done, MAIL-1b).
+    if n.attempts >= public.booking_limit('send_tries') then
+      update public.booking_notifications x set state = 'failed', last_error = 'tries', finished_at = moment,
+          snapshot = '{}'::jsonb, claim = null, claimed_until = null, attempted_at = null, unsettled_at = null,
+          settle_looks = 0
+        where x.id = n.id;
+      return 'failed';
+    end if;
+    next_due := moment + make_interval(mins => case when n.attempts = 0 then 0 else (array[1, 5, 15, 60, 60])[least(n.attempts, 5)] end);
+    update public.booking_notifications x set unsettled_at = null, settle_looks = 0, due_at = next_due, claim = null,
+        claimed_until = null, attempted_at = null,
+        state = case when next_due >= x.expires_at then 'expired' else 'queued' end,
+        finished_at = case when next_due >= x.expires_at then moment end,
+        snapshot = case when next_due >= x.expires_at then '{}'::jsonb else x.snapshot end
       where x.id = n.id;
-    return 'queued';
+    return case when next_due >= n.expires_at then 'expired' else 'queued' end;
   end if;
 
   -- outcome = 'failed'
@@ -238,12 +266,12 @@ begin
   next_due := moment + make_interval(mins => wait_minutes);
   if next_due >= n.expires_at then
     update public.booking_notifications x set state = 'expired', attempts = tries, last_error = coalesce(code, 'failed'),
-        finished_at = moment, snapshot = '{}'::jsonb, claim = null, claimed_until = null
+        finished_at = moment, snapshot = '{}'::jsonb, claim = null, claimed_until = null, attempted_at = null
       where x.id = n.id;
     return 'expired';
   end if;
   update public.booking_notifications x set attempts = tries, last_error = coalesce(code, 'failed'), due_at = next_due,
-      claim = null, claimed_until = null
+      claim = null, claimed_until = null, attempted_at = null
     where x.id = n.id;
   return 'queued';
 end;
@@ -405,7 +433,7 @@ begin
     raise notice 'worker_call: Vault holds no worker_origin or worker_secret yet';
     return null;
   end if;
-  origin := rtrim(trim(origin), '/');
+  origin := lower(rtrim(trim(origin), '/'));
   if not public.worker_origin_ok(origin, env) then
     raise exception 'linkyo:origin' using errcode = 'P0001';
   end if;
@@ -421,4 +449,4 @@ revoke execute on function public.worker_call(public.worker_job) from public, an
 -- ── pg_cron (as postgres) ───────────────────────────────────────────────────────────────────
 select cron.schedule('linkyo-booking-notify', '*/5 * * * *', $$select public.worker_call('bookings')$$);
 select cron.schedule('linkyo-cron-history', '13 4 * * *',
-  $$delete from cron.job_run_details where end_time < now() - interval '7 days'$$);
+  $$delete from cron.job_run_details where coalesce(end_time, start_time) < now() - interval '7 days'$$);

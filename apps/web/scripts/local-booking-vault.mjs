@@ -36,7 +36,11 @@ const upsert = (name, value) =>
      else vault.create_secret(${literal(value)}, ${literal(name)})::text end;`;
 
 function main() {
-  if (!LOCAL_HOSTS.has(new URL(url).hostname)) throw new Error("local-booking-vault writes only to a database on this machine");
+  const parsed = new URL(url);
+  // libpq lets ?host= and ?hostaddr= override the address before the path: refuse both, not only a remote authority.
+  if (!LOCAL_HOSTS.has(parsed.hostname) || parsed.searchParams.has("host") || parsed.searchParams.has("hostaddr") || process.env.PGHOST || process.env.PGHOSTADDR) {
+    throw new Error("local-booking-vault writes only to a database on this machine");
+  }
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be a port number");
   if (process.argv.includes("--clear")) {
     // postgres may not delete Vault rows; emptied entries count as unset (worker_call posts nothing).

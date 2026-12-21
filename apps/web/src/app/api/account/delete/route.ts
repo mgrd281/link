@@ -8,6 +8,8 @@ import { requireUser } from "@/lib/server/user";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** The outbox job woken in after() (bookings) may run up to its 45 s claim budget. */
+export const maxDuration = 60;
 
 const noStore = { "Cache-Control": "no-store" };
 
