@@ -177,7 +177,10 @@ export function ChoiceRow({ label, items }: { label: string; items: { key: strin
               aria-current={item.chosen ? "true" : undefined}
               className={[
                 // The ring sits inside the edge (as the kit Segmented draws it): the row scrolls, and would cut one outside.
-                "inline-flex min-h-control-md items-center gap-1 whitespace-nowrap rounded-creator-button border px-3 text-small font-medium transition-colors duration-micro [--color-focus:var(--creator-fg)] focus-visible:focus-field motion-reduce:transition-none pointer-coarse:min-h-touch-target",
+                // A finger reaches 44 px through the track's 2 px above and below: the `::before` reaches past them and
+                // the scrolling track trims it to its own edge. Drawn 44 px high, the two rows put Chili's first time
+                // below a 360 × 640 screen (§8).
+                "relative inline-flex min-h-control-md items-center gap-1 whitespace-nowrap rounded-creator-button border px-3 text-small font-medium transition-colors duration-micro [--color-focus:var(--creator-fg)] before:absolute before:inset-0 focus-visible:focus-field motion-reduce:transition-none pointer-coarse:min-w-touch-target pointer-coarse:justify-center pointer-coarse:before:-inset-y-1",
                 item.chosen ? "border-creator-line-strong bg-creator-surface font-semibold text-creator-fg forced-colors:outline" : "border-transparent text-creator-fg-muted hover:text-creator-fg",
               ].join(" ")}
             >

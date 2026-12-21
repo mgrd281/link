@@ -557,7 +557,23 @@ test.describe("example flows with bookings on", () => {
           const box = active.getBoundingClientRect();
           const list = active.closest("ul")?.getBoundingClientRect();
           const within = list !== undefined && box.left - out >= list.left - 0.5 && box.right + out <= list.right + 0.5 && box.top - out >= list.top - 0.5 && box.bottom + out <= list.bottom + 0.5;
-          return { name: active.textContent.trim().replace(/\s+/g, " ").slice(0, 20), visible: active.matches(":focus-visible"), outline: style.outlineStyle, inside: out === 0, within, height: box.height };
+          return { name: active.textContent.trim().replace(/\s+/g, " ").slice(0, 20), visible: active.matches(":focus-visible"), outline: style.outlineStyle, inside: out === 0, within };
+        });
+      /**
+       * Where a finger lands on the focused element, down its middle in the middle of the screen: its own box and what
+       * it reaches beyond (a `::before`, as far as the scrolling row lets it). Not while the pages cross-fade
+       * (creator-motion.css): a finger then meets the fading picture of the page, not the link.
+       */
+      const fingerOn = () =>
+        page.evaluate(async () => {
+          const active = document.activeElement as HTMLElement;
+          // The fade's own end: its pseudo-elements stay over the page a frame after their animations end.
+          await (document as Document & { activeViewTransition?: ViewTransition | null }).activeViewTransition?.finished.catch(() => undefined);
+          active.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+          const box = active.getBoundingClientRect();
+          let height = 0;
+          for (let y = box.top - 8; y <= box.bottom + 8; y += 0.5) if (active.contains(document.elementFromPoint(box.left + box.width / 2, y))) height += 0.5;
+          return { height, width: box.width };
         });
 
       for (const [slug, chosen, other] of [
@@ -576,7 +592,11 @@ test.describe("example flows with bookings on", () => {
         expect(ring.visible && ring.outline === "solid", `${slug}: the ring shows`).toBe(true);
         expect(ring.inside, `${slug}: the ring inside the edge`).toBe(true);
         expect(ring.within, `${slug}: the ring within its row`).toBe(true);
-        expect(ring.height, `${slug}: a finger's height`).toBeGreaterThanOrEqual(44);
+        // 40 px drawn in the 44 px row, 44 px to a finger through the row's padding (so the two rows leave Chili's first
+        // time on a 360 × 640 screen, booking-flow-app.spec.ts).
+        const finger = await fingerOn();
+        expect(finger.height, `${slug}: a finger's height`).toBeGreaterThanOrEqual(44);
+        expect(finger.width, `${slug}: a finger's width`).toBeGreaterThanOrEqual(44);
       }
 
       // The strip at 320 px scrolls: every day's ring stays whole, forwards and back (a day snapped to the row's start too).
