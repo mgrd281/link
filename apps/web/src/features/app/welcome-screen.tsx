@@ -2,7 +2,7 @@
 
 import { detectMany, slugWord, type BlockOf } from "@linkyo/blocks";
 import { TEMPLATE_IDS } from "@linkyo/tokens/creator";
-import { Badge, Button, cn, Icon, Logo, Skeleton, TextField, toast } from "@linkyo/ui";
+import { Badge, Button, cn, Icon, icons, Logo, RadioCard, Skeleton, TextField, toast } from "@linkyo/ui";
 import {
   ArrowLeft,
   ArrowRight,
@@ -52,6 +52,7 @@ import { takeAppliedDraft } from "@/features/ai/use-ai-run";
 import { TemplatePicker } from "@/features/directions/poster/template-picker";
 import { PlatformGlyph } from "@/features/directions/shared/creator-kit";
 import { useRouter } from "@/i18n/navigation";
+import { bookingsEnabled } from "@/lib/flags";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
 
 import { SwitchRow, TextArea, TextInput } from "./form";
@@ -200,9 +201,17 @@ export function WelcomeScreen() {
   const fields = starterFields(kind ?? "other", { newsletter: accountStore.demo });
   // The questions asked as fields of their own (the work and the contact are steps of their own).
   const extras = fields.filter((field) => field !== "proof" && field !== "action");
+  const bookingQuestion = bookingsEnabled && extras.includes("booking");
+  const shopQuestion = bookingsEnabled && kind === "shop";
   const [handles, setHandles] = useState<Partial<Record<SocialPlatform, string>>>({});
   const [values, setValues] = useState<Partial<Record<StarterField, string>>>({});
   const [switches, setSwitches] = useState<Partial<Record<StarterField, boolean>>>({});
+  // Plan B6 item 7: with bookings on, the booking kinds choose Linkyo's bookings or their own tool (the link, as before;
+  // the default, so nothing changes for whoever skips the question), and a shop may take appointments too.
+  const [bookingWay, setBookingWay] = useState<"tool" | "linkyo">("tool");
+  const [shopBookings, setShopBookings] = useState(false);
+  /** The done step's first button opens "Buchungen einrichten" on Home. */
+  const setUpBookings = (bookingQuestion && bookingWay === "linkyo") || (shopQuestion && shopBookings);
   // Portfolio kinds: three pieces of work, then the page's one button.
   const [proof, setProof] = useState<ProofRow[]>(emptyProof);
   const [proofProblems, setProofProblems] = useState<("title" | "summary" | null)[]>([]);
@@ -251,7 +260,7 @@ export function WelcomeScreen() {
   const detected = useMemo(() => detectMany(links), [links]);
   const labels = useMemo(() => ({ video: tTypes("video"), music: tTypes("music"), event: tTypes("events") }), [tTypes]);
 
-  const finish = (to: "/app" | "/app/editor" | "/app/preview") => {
+  const finish = (to: "/app" | "/app/editor" | "/app/preview" | "/app?bookings=setup") => {
     accountStore.updateSite((site) => ({ ...site, onboarded: true }));
     router.replace(to);
     // New accounts start with manual publishing on (ADR 0098, D1): once the link details still on their way are in,
@@ -334,7 +343,8 @@ export function WelcomeScreen() {
         {
           kind: who,
           handles,
-          values,
+          // Bookings through Linkyo: the booking block comes with the setup, not a link to another tool.
+          values: bookingQuestion && bookingWay === "linkyo" ? { ...values, booking: "" } : values,
           switches,
           links,
           proof,
@@ -438,6 +448,32 @@ export function WelcomeScreen() {
     <fieldset className="grid min-w-0 grid-cols-1 gap-4">
       <legend className="mb-3 text-body font-semibold">{tKinds(`${kind ?? "other"}.extras`)}</legend>
       {extras.map((field) => {
+        if (field === "booking" && bookingQuestion) {
+          return (
+            <div key={field} className="grid grid-cols-1 gap-4">
+              <fieldset className="grid min-w-0 grid-cols-1 gap-2" data-welcome-bookings>
+                <legend className="mb-2 text-small font-semibold">{tApp("bookings.welcome.question")}</legend>
+                <RadioCard name="welcome-bookings" value="linkyo" checked={bookingWay === "linkyo"} onChange={() => setBookingWay("linkyo")} label={tApp("bookings.welcome.linkyo")} hint={tApp("bookings.welcome.linkyoHint")} />
+                <RadioCard name="welcome-bookings" value="tool" checked={bookingWay === "tool"} onChange={() => setBookingWay("tool")} label={tApp("bookings.welcome.tool")} hint={tApp("bookings.welcome.toolHint")} />
+              </fieldset>
+              {bookingWay === "tool" ? extraField(field) : null}
+            </div>
+          );
+        }
+        if (field === "hours" && shopQuestion) {
+          return (
+            <div key={field} className="grid grid-cols-1 gap-4">
+              {extraField(field)}
+              <SwitchRow label={tApp("bookings.welcome.shop")} description={tApp("bookings.welcome.shopHint")} checked={shopBookings} onChecked={setShopBookings} data-welcome-shop-bookings />
+            </div>
+          );
+        }
+        return extraField(field);
+      })}
+    </fieldset>
+  ) : null;
+  /** One question's field: a switch row, or a text field of its kind. */
+  function extraField(field: StarterField): ReactNode {
         const spec = TEXT_FIELDS[field];
         // A hint with no words (the website's) is not rendered at all.
         const hint = tFields(`${field}.hint`) || undefined;
@@ -480,9 +516,7 @@ export function WelcomeScreen() {
             maxLength={field === "address" ? 100 : 200}
           />
         );
-      })}
-    </fieldset>
-  ) : null;
+  }
   const linksField = (
     // The links field: Linktree's "paste your links" answer brings focus here.
     <div id="welcome-links" className="grid grid-cols-1 gap-2">
@@ -767,12 +801,20 @@ export function WelcomeScreen() {
               // The flow's last two ways on: pills, as every step's footer (in-card buttons stay rounded).
               // Keyed: new buttons, not the step's Back and Continue fading into other colours.
               <div key="done" className="mx-auto grid max-w-prose grid-cols-1 gap-2 sm:grid-cols-2 md:px-10">
-                <Button variant="primary" size="cta" onClick={() => finish("/app/editor")}>
+                {setUpBookings ? (
+                  // Chosen on the way: the setup opens on Home right after the welcome (plan B6 item 7).
+                  <Button variant="primary" size="cta" icon={icons.booking} onClick={() => finish("/app?bookings=setup")} data-welcome-setup>
+                    {tApp("bookings.welcome.setUp")}
+                  </Button>
+                ) : null}
+                <Button variant={setUpBookings ? "tinted" : "primary"} size="cta" onClick={() => finish("/app/editor")}>
                   {t("toEditor")}
                 </Button>
-                <Button variant="tinted" size="cta" onClick={() => finish("/app")}>
-                  {t("toDashboard")}
-                </Button>
+                {setUpBookings ? null : (
+                  <Button variant="tinted" size="cta" onClick={() => finish("/app")}>
+                    {t("toDashboard")}
+                  </Button>
+                )}
               </div>
             ) : (
               <div key="steps" className="mx-auto flex max-w-prose items-center gap-2 md:px-10">
