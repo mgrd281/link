@@ -65,7 +65,7 @@ export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
       </ul>
       <details className="relative sm:hidden">
         {/* The name holds the code drawn ("DE"), so a voice command that says what it sees finds it (WCAG 2.5.3). */}
-        <summary className={`${LINK} cursor-pointer list-none`} aria-label={`${label}: ${names[current]}${current === "ar" ? "، " : ", "}${current.toUpperCase()}`}>
+        <summary className={`${LINK} min-w-touch-target cursor-pointer list-none justify-center`} aria-label={`${label}: ${names[current]}${current === "ar" ? "، " : ", "}${current.toUpperCase()}`}>
           <span aria-hidden>{current.toUpperCase()}</span>
           <Icon icon={ChevronDown} size="sm" />
         </summary>
@@ -134,7 +134,8 @@ export function ServiceCards({ cards, chosenLabel }: { cards: ServiceCard[]; cho
           <Card tone="creator" interactive asChild className={card.chosen ? "border-emphasis border-creator-fg" : undefined}>
             <a href={card.href} aria-current={card.chosen ? "true" : undefined} className="grid gap-1">
               <span className="flex items-start justify-between gap-3">
-                <span className="text-body font-semibold text-pretty">{card.title}</span>
+                {/* What the creator wrote keeps its own direction: a Latin title in an Arabic flow reads in its order. */}
+                <bdi className="text-body font-semibold text-pretty">{card.title}</bdi>
                 {card.chosen ? (
                   <span className="flex shrink-0 items-center gap-1 text-small font-semibold">
                     <Icon icon={Check} size="sm" strong />
@@ -142,7 +143,11 @@ export function ServiceCards({ cards, chosenLabel }: { cards: ServiceCard[]; cho
                   </span>
                 ) : null}
               </span>
-              {card.description ? <span className="line-clamp-2 text-small text-creator-fg-muted">{card.description}</span> : null}
+              {card.description ? (
+                <span className="line-clamp-2 text-small text-creator-fg-muted">
+                  <bdi>{card.description}</bdi>
+                </span>
+              ) : null}
               <span className="text-small font-medium tabular-nums">
                 {card.meta.map((part, index) => (
                   <Fragment key={`${String(index)}:${part}`}>
@@ -171,7 +176,11 @@ export function ChoiceRow({ label, items }: { label: string; items: { key: strin
               href={item.href}
               aria-current={item.chosen ? "true" : undefined}
               className={[
-                "inline-flex min-h-control-md items-center gap-1 whitespace-nowrap rounded-creator-button border px-3 text-small font-medium transition-colors duration-micro [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none",
+                // The ring sits inside the edge (as the kit Segmented draws it): the row scrolls, and would cut one outside.
+                // A finger reaches 44 px through the track's 2 px above and below: the `::before` reaches past them and
+                // the scrolling track trims it to its own edge. Drawn 44 px high, the two rows put Chili's first time
+                // below a 360 × 640 screen (§8).
+                "relative inline-flex min-h-control-md items-center gap-1 whitespace-nowrap rounded-creator-button border px-3 text-small font-medium transition-colors duration-micro [--color-focus:var(--creator-fg)] before:absolute before:inset-0 focus-visible:focus-field motion-reduce:transition-none pointer-coarse:min-w-touch-target pointer-coarse:justify-center pointer-coarse:before:-inset-y-1",
                 item.chosen ? "border-creator-line-strong bg-creator-surface font-semibold text-creator-fg forced-colors:outline" : "border-transparent text-creator-fg-muted hover:text-creator-fg",
               ].join(" ")}
             >
@@ -212,8 +221,9 @@ export interface MonthCell {
  * that can be chosen is a hairline tile, as in the week strip and the kit grid; a day already over a plain number.
  */
 export function MonthTable({ caption, heads, names, weeks, previous, next, legend, glyphs }: MonthTableProps) {
+  // 40 px drawn, 44 px (48 on touch) to hit, as the strip's arrows.
   const arrow =
-    "inline-flex size-control-md items-center justify-center rounded-creator-button text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring";
+    "relative inline-flex size-control-md items-center justify-center rounded-creator-button text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring before:absolute before:-inset-0.5 pointer-coarse:before:-inset-1";
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -340,7 +350,8 @@ export function FlowFoot({ links, linkAgain }: { links: { href: string; label: s
       <ul className="flex flex-wrap gap-x-4">
         {links.map((link) => (
           <li key={link.href}>
-            <a href={link.href} className={LINK}>
+            {/* At least 44 px wide too: the Arabic "إبلاغ" is a short word. */}
+            <a href={link.href} className={`${LINK} min-w-touch-target justify-center`}>
               {link.label}
             </a>
           </li>

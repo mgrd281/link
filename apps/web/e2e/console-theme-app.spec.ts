@@ -289,6 +289,9 @@ test.describe("black-and-grey dashboard (ADR 0062)", () => {
 
   test("Buchungen is black and grey: its four panes, the detail, the move view and a toast; no palette or tint class; the week tells its kinds apart by fill and hatch, with words (plan B6)", async ({ page, isMobile }) => {
     test.skip(!bookingsOn, "Buchungen exist only in a build with NEXT_PUBLIC_BOOKINGS=1.");
+    // The demo's sample lies around today, so the day is pinned as in bookings-dashboard-app.spec.ts: run on
+    // 22 December 2026, Sara Haddad's Thursday was the 25th, a holiday, and the move view had no time to offer.
+    await page.clock.install({ time: new Date("2027-05-10T07:20:00Z") });
     await signedIn(page, "de");
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });

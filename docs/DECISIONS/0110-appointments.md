@@ -1529,10 +1529,10 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 
 | Surface | Budget |
 |---|---|
-| Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked |
-| `/b/[key]` and `/[locale]/p/[slug]/termin` page code | ≤ 35 KB (ADR 0008's creator budget); the island ≤ 12 KB gzip; no `zod`, no `@linkyo/blocks` root value import, no date library (an import-graph test that follows dynamic `import()`) |
+| Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked by a ratchet, `PAGE_CODE_RATCHETS` in `scripts/check-route-budgets.mjs` (32,100 B and 33,900 B) |
+| `/b/[key]` and `/[locale]/p/[slug]/termin` page code | ≤ 35 KB (ADR 0008's creator budget); each step's island (the entry and that step's chunk) ≤ 12 KB gzip; no `zod`, no `@linkyo/blocks` root value import, no date library (an import-graph test that follows dynamic `import()`, and the budget script for every chunk after the first load) |
 | `/[locale]/termin` (manage) first load | ≤ the checkout pages' budget; a new entry in `scripts/check-route-budgets.mjs` |
-| `/app` first load | ≤ +0.6 KB |
+| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 338,900 B) |
 | `/app/bookings` first load | ≤ 420 KB gzip, a new entry in `scripts/check-route-budgets.mjs` |
 | Slot API | p95 ≤ 300 ms in fra1 for 7 days |
 | `/termin` LCP | ≤ 1.8 s on Lighthouse mobile; CLS 0 |
@@ -2608,6 +2608,85 @@ shape is unchanged (92 rows).
   - `e2e/publishing-app.spec.ts`'s real run leaves a report row that makes `supabase/tests/reports.test.sql` count 5
     instead of 4 until the next `db:reset` (seen in this run; not new).
 
+**Review of B4 and B6 (twenty-four findings), 2026-12-21**, branch `claude/blissful-maxwell-on7tl4` (`9e5c932` to
+`81691ff` and the documentation commit). No migration. With `NEXT_PUBLIC_BOOKINGS` unset nothing new is visible or
+reachable, and the production shape is unchanged.
+
+- **The dashboard** (findings 1, 4, 9, 10, 14 to 16 and 18):
+  - `live.ts` records the account its values belong to and follows the account store: after a sign-out and a sign-in
+    in one tab (a soft navigation) Home's card, the editor's booking fields and the previews no longer show the last
+    account's visitors, services or request count, and a read still running for the last account is dropped (1,
+    `9e5c932`);
+  - once a bookable service exists, Home's booking task is "Buchungen noch nicht offen" and opens the sheet on its
+    waiting view with the current reasons; the sheet never starts a second draft for such an account, the welcome
+    flow's door included; switched off with nothing else missing, the task counts as done (4, `c394179`);
+  - "Zu meinem Kalender" writes a request as `STATUS:TENTATIVE` with "(Anfrage)" in its title (`calendar-file.ts`
+    `ownerCalendarEvent`); a request that lapses while its sheet is open is announced by one live region, the
+    banner being `announce="off"` (9 and 18, `4582f52`);
+  - the week view ends a span at its start plus the minutes that pass (§6), so a booking inside the repeated hour of
+    25 October 2026 is drawn and a span across a change keeps its length (10, `196ef97`);
+  - on a coarse pointer every Segmented of the panes and the setup sheet is 44 px high (`touchSegmented`), the move
+    view's and the manage page's days scroll below 360 px with 44 px days, Home's "Alle Buchungen" is 44 px high (14
+    to 16, `6bbee77`); a day's last range keeps its remove button's 44 px beside "Zeitraum hinzufügen" (the rows
+    12 px apart on touch, `899a337`, found once `dashboard-polish` ran with the flag).
+- **The visitor flow** (findings 2, 3, 5 to 8, 11 to 13 and 17):
+  - the success view's reload (`?receipt=`) no longer puts the idempotency key into the page; a repeated request
+    yields the manage token only while the booking is at most 15 minutes old (`REPLAY_TOKEN_MINUTES`) (2, `77cc62e`);
+  - a request's success view names the request's e-mail, not a confirmation (`requestMailSending`, `requestMailSent`,
+    `requestMailFailed`) (3, `fec17ae`);
+  - in the visitor's zone the times are grouped by date and part of the day in the order they happen, a group on
+    another date names it, and the bar names the chosen time's own date; the success view adds the visitor's own time
+    when the offsets differ (`data-your-time`, on the receipt's reload too); the code's validity, its extension and a
+    request's answer deadline are on the visitor's clock (5 to 7, `5e75aed`);
+  - the header's language links keep the chosen day (8); a choice row draws its ring inside its edge and reaches 44 px
+    to a finger on touch, the date strip keeps 4 px for the ring and snaps 4 px in (11, `d658383` and `5196224`). Drawn
+    44 px high, the place and duration rows had put Chili's first time 1.7 px below a 360 × 640 screen (§8's
+    acceptance; the phone run of the `@real` flow found it): a choice is drawn 40 px in its 44 px row again and its
+    `::before` reaches the row's edge, which trims it (`4339c37`); what the
+    creator wrote sits in `<bdi>` (12); a time's radio covers the whole time and `flow.css`'s scroll padding clears
+    the bar (13); the small-screen language summary, the foot's links, the manage page's languages and the month
+    table's arrows reach 44 px (17) (`d658383`).
+- **Loading and budgets** (findings 21, 23 and 24):
+  - each step loads its own island (`island/steps.tsx`): step 2 the entry and the days-and-times island, 9,479 B;
+    step 3 the entry and the details island, 10,858 B; the manage page 9,429 B. From md the server's month table
+    stands until a tap in it (the kit's grid had loaded about 34.7 KB gzip more without one).
+    `check-route-budgets.mjs` budgets each step's path, forbids a date library before a tap and zod, the blocks
+    barrel or a date library in every chunk after it through `import()`; `client-imports.test.ts` walks the booking
+    pages' import graphs with `import()` (21, `5f4d529`);
+  - the flow preloads its pairing's faces (`src/creator-font-preload.ts`, under next/font's names for a face with a
+    metric fallback), so Playfair and Lato arrive with the CSS and the example flow does not shift (23, `baddd23`);
+  - two ratchets more (24, `18d7647`): `/[locale]/app` at 338,900 B (§24's +0.6 KB on 338,308 B, rounded down)
+    and the creator page code at +0 B, `/u/[username]` 32,100 B and `/[locale]/p/[slug]` 33,900 B
+    (`PAGE_CODE_RATCHETS`); a route the build lacks fails.
+- **Tests and CI** (findings 19, 20 and 22):
+  - every test of `bookings-setup-real-app.spec.ts` carries `@real`, CI's phone step runs it, and
+    `src/lib/real-spec-tags.test.ts` fails a test of a real spec without the tag (19, `05f79c4`);
+  - `e2e-bookings` runs `bookings-setup-app`, `bookings-dashboard-app`, `console-theme-app` and `palette-app` on
+    desktop and mobile and `dashboard-polish`'s Buchungen and G.3 tests on desktop (20, `677b73a`). Their first run
+    found the 42 px remove buttons and two tests of the setup spec that had never run (`9454295`, `5cdfc99`). The
+    optional failure on skipped tests is not built: the job's `env` gives the flag to the build and the runner alike,
+    so against a build without it these tests fail rather than skip. `src/lib/flags.test.ts` asserts both steps
+    (`48963b9`; the two CI commits had failed 2 of its tests until then);
+  - the arrow keys through a day's times (`arrowThroughTimes` in `e2e/bookings.ts`) fail with the scroll padding
+    taken out: the example flows (`13ef07f`) and the `@real` flow (22, `a7e87dd`);
+  - the `@real` flow also checks a visitor in New York (the code's validity and the success view's own line, 6 and
+    7), an Arabic visitor of the title "1:1 Session" (12) and the month table that stands until its first tap (21);
+    the manage page's languages are 44 px at 390 (17) (`a7e87dd`). Two races its runs showed are gone: the locator of
+    the creator page's booking action could take the top bar's copy, which slides out before the click, and EG18a's
+    status read raced the minute's `bookings_tick` (the test now runs the tick first and expects `completed`);
+  - `console-theme-app`'s Buchungen test pins the day as `bookings-dashboard-app` does: run on 22 December (Berlin),
+    the demo's sample put Sara Haddad's Thursday on the 25th, a holiday, and the move view had no time to offer
+    (`81691ff`).
+- **Not built:** the kit's per-component subpaths suggested with finding 21 (`@linkyo/ui` has one export; the grid
+  now loads only on a tap).
+- **Open risks:**
+  - `/[locale]/app` is 338,866 B on the demo build without bookings, 34 B under its ratchet (338,885 B in the
+    production shape, which CI does not budget);
+  - step 3's island is 10.9 KB of 12;
+  - Lighthouse's phone runs on the demo build with bookings saw `/ar/p/elena-novak` (a creator page, not a booking
+    page, whose scores `lighthouserc.json` asserts but not its CLS) at CLS 0.126 in 2 of 3 runs: the carry-over's
+    Arabic font shift, not new.
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -3143,3 +3222,64 @@ the plan's B3 are built, so B3 is complete. Nothing here touched the hosted proj
 - **Not run:** SA-8's picture baselines for the English portfolio pages (their markup golden is refreshed); SA-2's
   full matrix for the new screens (B6 names it for Buchungen's panes, run with items 1 and 2); Lighthouse (no entry
   in B6); anything against the hosted project (owner, phase O); iOS (no Swift changed).
+
+**Review of B4 and B6 (twenty-four findings), 2026-12-21**, branch `claude/blissful-maxwell-on7tl4` (`9e5c932` to
+`81691ff`; merge note above). Every finding held; each fix has a test that fails without it. Runs on 21 and 22
+December 2026 (Berlin), local stack only.
+
+- **Database** (no migration in this round): `db:reset` exit 0; `db:test` 16 files and 2,038 tests, PASS; `db:lint` no
+  schema error; `db:types` no drift.
+- **Lint, types, units:** `pnpm lint` 7 of 7 tasks (6 from the cache), no problem, the token guard clean (14 Swift
+  files, 6 packages); `pnpm typecheck` 6 of 6; `pnpm test` 6 of 6: web 4,729 passed and 6 skipped (391 files and 1
+  skipped), blocks 629, ui 131, tokens 101, config 95. The round's first `pnpm test` had failed 2 tests of
+  `flags.test.ts`, which the two CI commits broke (`48963b9`).
+- **Builds and budgets** (`check-route-budgets.mjs`, exit 0 on each):
+  - the demo without bookings (CI's quality job, `I3UI_OkNSML4s791Gw22s`): `/app` 338,866 B, 34 B under its ratchet;
+    the editor 519,351 of 526,200, signup 342,603 of 346,800; the creator page code 32,081 B and 33,844 B; 39 checks,
+    none failed;
+  - the demo with bookings (`om-s1zgnPB4J8Qf4cFowY`): `/app` 338,849 B; the four Buchungen routes 387,526 to 389,297 B
+    of 420,000; the example flow's page code 21,143 B, its islands 9,479 B (step 2) and 10,858 B (step 3) of 12,000;
+    the manage page 27,097 B;
+  - real accounts without bookings (before `4339c37`, which changes no browser code): `/app` 338,867 B,
+    `/u/[username]` 32,081 B, `/[locale]/p/[slug]` 33,845 B;
+  - real accounts with bookings (`fGbsAvHUjYjmBStrT1wNg`, the final code): `/app` 338,849 B; `/b/[key]` page code 8,353
+    B, islands 9,479 B and 10,858 B; the manage page 27,098 B and its island 9,429 B; no island chunk with zod, the
+    blocks barrel, the tokens or a date library (0 of 0); the ratchets hold (editor 519,314 of 526,200, design 490,899
+    of 497,200, settings 482,003 of 488,700, media kit 493,730 of 499,600, signup 342,575 of 346,800, the creator page
+    code 32,081 of 32,100 and 33,845 of 33,900); `BOOKING_TOKEN_SECRET` is in no file of `.next/static`.
+- **Production shape:** 92 passed (`sHv0on8OPFQ0DcbQex9fw`); its budgets (`NEXT_DIST_DIR=.next-production`): `/app`
+  338,885 B, 15 B under the ratchet, 38 checks, none failed. Forced: the bookings guard stops both builds it must (the
+  flag alone; the flag without the token secret), then 91 of 92 rows fail, every row but the build check; the plain
+  shape was built again after it (`xIy8ys2vmfIKO_9X6DCNu`).
+- **Real accounts, bookings on (CI's `real-e2e-bookings`):**
+  - desktop, `bookings-*` and `booking-action-real` `@real`: 44 passed and 4 skipped (slots for 7 days with 200
+    bookings: p95 43.1 ms; `/api/account/delete` with 500 future bookings: 628 ms; DG7's taps: coach 14, lawyer 15,
+    Chili 15, maximum 15 of 15). Before the fixes (`PfLdZKS_nho7BqL8Hr2Qu`) the same run had failed EG18a once, the
+    tick race;
+  - desktop, `booking-flow-app` and `booking-manage-app` `@real`: 42 passed (the New York visitor and the Arabic visitor
+    of "1:1 Session" among them);
+  - mobile, `booking-flow-app`, `booking-manage-app`, `bookings-setup-real-app` and `bookings-dashboard-real-app`
+    `@real`: 60 passed. The first run failed one: Chili's first time ended at 641.7 px of a 360 × 640 screen (finding
+    11's 44 px rows); after `4339c37` it ends at 633.7 px on both projects;
+  - `booking-block` and `booking-examples-app` on desktop and mobile: 120 passed and 8 skipped;
+  - after their fixes: EG18a, 3 runs on each project, 6 passed; the three flow tests that tap the creator page's
+    booking action, 2 runs on each project, 12 passed; the 360 × 640 test and the rings test, 5 runs on each project,
+    20 passed.
+- **Demo, bookings on (CI's `e2e-bookings`):** `console-theme-app`, `palette-app` and `design-system-v2-app` on desktop
+  and mobile: 78 passed, 4 skipped and 2 failed (the console theme's Buchungen test on 22 December, `81691ff`; then
+  `console-theme-app` 18 passed and 2 skipped); `bookings-setup-app` on desktop and mobile: 28 passed, 2 skipped;
+  `dashboard-polish`'s Buchungen and G.3 tests on desktop: 4 passed. On the same dashboard code (21 December,
+  `y_JuEN5I5XcDTNoIy2KdV`): the job's six specs on mobile 145 passed, 13 skipped (one failure, the coach's selector,
+  fixed in `5cdfc99`), `bookings-setup-app` and `bookings-dashboard-app` on desktop 37 passed, 2 skipped. On 22
+  December `bookings-dashboard-app` on desktop, stopped for time after 22 tests (the SA-2 matrix among them), had no
+  failure; `kit-v3-pickers-app` (fixed dates, code unchanged) was not rerun.
+- **Demo, bookings off** (before `4339c37`, which changes nothing with the flag off): `booking-examples-app`,
+  `booking-block`, `bookings-setup-app`, `bookings-dashboard-app`, `dashboard-polish`, `palette-app`,
+  `console-theme-app`, `app` and `home` on desktop: 128 passed and 139 skipped; on mobile (`booking-examples-app`,
+  `bookings-setup-app`, `bookings-dashboard-app`, `palette-app`, `console-theme-app`, `app`): 64 passed and 65 skipped.
+- **Lighthouse** (the demo with bookings, before `4339c37`): phone, `/de/p/moritz-albrecht/termin` CLS 0 in 3 of 3
+  runs, performance 0.88 to 0.95, LCP 1,520 to 1,526 ms, accessibility 1.0; desktop performance 1.00, CLS 0, LCP 374 to
+  381 ms. `/ar/p/elena-novak` (asserted on scores only) had CLS 0.126 in 2 of 3 phone runs: the carry-over's Arabic
+  font shift.
+- **Not run:** anything against the hosted project (owner, phase O); iOS (no Swift changed); SA-8's picture baselines
+  (no creator page changed).

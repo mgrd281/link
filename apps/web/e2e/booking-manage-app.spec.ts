@@ -337,6 +337,10 @@ test.describe("the manage page @real", () => {
           const days = await page.locator("[data-manage-days] button").evaluateAll((buttons) => buttons.map((button) => Math.round(Math.min(button.getBoundingClientRect().width, button.getBoundingClientRect().height))));
           expect(days, `${lang} at ${String(width)}: the days' smaller side`).toHaveLength(7);
           for (const side of days) expect(side, `${lang} at ${String(width)}`).toBeGreaterThanOrEqual(44);
+          // The header's languages too ("EN" alone was about 34 px wide; review of B4 and B6).
+          const languages = await page.locator("header nav li > :is(a, span)").evaluateAll((items) => items.map((item) => Math.round(Math.min(item.getBoundingClientRect().width, item.getBoundingClientRect().height))));
+          expect(languages, `${lang} at ${String(width)}: the languages' smaller side`).toHaveLength(3);
+          for (const side of languages) expect(side, `${lang} at ${String(width)}: a language`).toBeGreaterThanOrEqual(44);
         }
         expect(await axe(page), `${lang} at ${String(width)}`).toEqual([]);
       }

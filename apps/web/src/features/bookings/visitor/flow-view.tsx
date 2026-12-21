@@ -10,6 +10,7 @@ import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { Fragment, type ReactNode } from "react";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
 import { durationsLine, priceText } from "@/features/bookings/block-text";
 import { bookingLocale, formatLongDay, formatMinutes, formatMonth, formatTime, listComma, zoneLabel } from "@/features/bookings/format";
 import type { UnstatedPrice } from "@/features/bookings/previews";
@@ -22,10 +23,10 @@ import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { addDays, dayIn, weekStart as weekStartOf } from "@/lib/time/zoned";
 
 import { choiceQuery, durationsAt, flowHref, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord, type FlowLang, type FlowOption, type FlowPlace, type FlowQuery, type FlowService } from "./flow";
-import { DateTimes, type StripDay } from "./island/date-times";
-import { DetailsStep } from "./island/details";
+import type { StripDay } from "./island/date-times";
 import { LinkAgain } from "./island/link-again";
 import { shiftMonthOf, weekdayHeads, weekdayNames } from "./island/month-days";
+import { DateTimesIsland, DetailsIsland } from "./island/steps";
 import { NO_FIELDS, type FlowOutcome } from "./outcome";
 import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, PreviewEnd, Progress, ServiceCards, type MonthCell } from "./parts";
 import { flowAction, linkAgain } from "./server/actions";
@@ -117,6 +118,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   const profile = found.page.profile;
   const name = profile.displayName;
   const theme = resolveCreatorTheme(found.theme, { rtlScript: lang === "ar" });
+  // The pairing's faces come next to the CSS, so they are in before the first paint: no swap, no shift (§19).
+  preloadCreatorFaces(theme);
   const locale = bookingLocale(lang);
   const comma = listComma(locale);
   const offer = readFlowOffer(found.booking?.offer);
@@ -276,12 +279,13 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
     return frame(
       "success",
       null,
-      <DetailsStep
+      <DetailsIsland
         action={flowAction.bind(null, username, keyLang)}
         initial={initial}
         formId="booking-details"
         locale={locale}
         zone={zone}
+        visitorZone={shown.timeZone}
         hidden={{ optionId: "", serviceId: "", startsAt: shown.startsAt, formStart: "" }}
         ask={{ phone: "off", note: false, address: false }}
         routes={routes}
@@ -308,7 +312,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   // The summary lines: the service (step 1 shown done with "Ändern" even with one service), then the time.
   const serviceLine = (service: FlowService) => ({
     label: stepLabel,
-    value: service.title,
+    // What the creator wrote keeps its own direction (a Latin title in an Arabic line).
+    value: <bdi>{service.title}</bdi>,
     action: { label: t("change"), accessibleLabel: t("changeService"), href: href({ view: "services", service: service.id, ...(query.tz ? { tz: query.tz } : {}) }) },
   });
 
@@ -392,9 +397,20 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
       const end = new Date(start.getTime() + option.minutes * 60_000);
       const zoneName = zoneLabel(locale, zone, start);
       const price = priceOf(option, service.currency);
-      const rows: [string, string][] = [
-        [t("details.service"), service.title],
-        [t("details.place"), [placeName(place), place.kind === "video" ? null : place.detail].filter(Boolean).join(comma)],
+      // The creator's own words (the service, the place and its line) each keep their direction.
+      const rows: [string, ReactNode][] = [
+        [t("details.service"), <bdi key="service">{service.title}</bdi>],
+        [
+          t("details.place"),
+          [placeName(place), place.kind === "video" ? null : place.detail]
+            .filter((part): part is string => typeof part === "string" && part !== "")
+            .map((part, index) => (
+              <Fragment key={`${String(index)}:${part}`}>
+                {index > 0 ? comma : null}
+                <bdi>{part}</bdi>
+              </Fragment>
+            )),
+        ],
         [t("details.date"), formatLongDay(locale, day)],
         [t("details.time"), `${formatTime(locale, zone, start)}–${formatTime(locale, zone, end)} · ${zoneName}`],
         [t("details.duration"), formatMinutes(locale, option.minutes)],
@@ -513,7 +529,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
               },
             ]}
           />
-          <DetailsStep
+          <DetailsIsland
             action={exampleText ? exampleAction.bind(null, option.approval === "manual" ? "requested" : "confirmed", option.minutes, [...(offer.fields.phone === "required" ? (["phone"] as const) : []), ...(place.kind === "visit" ? (["address"] as const) : [])]) : flowAction.bind(null, username, keyLang)}
             initial={initial}
             formId={formId}
@@ -688,7 +704,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           {contactWays}
         </div>
       ) : (
-        <DateTimes
+        <DateTimesIsland
           slotsUrl={example ? `/${lang}/p/${example.slug}/termin/slots?option=${option.id}` : `/api/bookings/${username}/slots?option=${option.id}`}
           formAction={example ? `/${lang}/p/${example.slug}/termin` : `/${username}/termin`}
           hidden={hidden}

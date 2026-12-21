@@ -45,7 +45,7 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 | Server | `features/bookings/server/`: `guard.ts` (checks, `ROUTE_LIMITS`, `MAX_BODY`, `bookingRoutesOn`, `actionPost`), `respond.ts` (ADR §5's answer map), `tokens.ts`, `keys.ts`, `normalise.ts`, `receipt.ts`, `create.ts` (`createBooking`, `requestHash`), `availability.ts`, `manage.ts`, `manage-run.ts` (shared by the manage page's action and `POST /api/bookings/manage`), `visitor-calls.ts`, `owner.ts` (the owner route's work, `claimMails`, `sendClaimed`), `invite.ts` (the visitor's `.ics`), `view.ts`, `address-route.ts` (`bookingRoute`), `migration.ts` (the probe behind `siteState().bookings`) |
 | Visitor routes | `app/api/bookings/[username]/{route,slots,status,code,link,email}/route.ts`, `app/api/bookings/{manage,ics}/route.ts` |
 | Owner route | `app/api/bookings/owner/route.ts`: add, move, cancel, decide, resend, notifyEmail, times |
-| Visitor flow | `/<name>/termin` → `lib/creator-path.ts` `bookingRewrite` (whatever the flag says) → `app/b/[key]/{page,layout,error}.tsx`, `flow.css`; `/<name>/termine` → `app/b/[key]/termine` (only a renamed project's 308); `features/bookings/visitor/` (`flow.ts` model, `flow-view.tsx` and `parts.tsx` drawn on the server, `server/actions.ts` `flowAction`, `island/` at most 12 KB gzip) |
+| Visitor flow | `/<name>/termin` → `lib/creator-path.ts` `bookingRewrite` (whatever the flag says) → `app/b/[key]/{page,layout,error}.tsx`, `flow.css`; `/<name>/termine` → `app/b/[key]/termine` (only a renamed project's 308); `features/bookings/visitor/` (`flow.ts` model, `flow-view.tsx` and `parts.tsx` drawn on the server, `server/actions.ts` `flowAction`, `island/` with one island per step through `island/steps.tsx`, each step at most 12 KB gzip; the month grid replaces the server's table only on a tap in it); `src/creator-font-preload.ts` preloads the pairing's faces (a pairing face without files there fails `creator-font-preload.test.ts`) |
 | Manage page | `app/[locale]/termin/page.tsx`, `features/bookings/manage/` (`model.ts`, `screens.ts`, `actions.ts`, `view.tsx`, `island.tsx`; the island never imports `@linkyo/ui` or the tokens) |
 | Example flows | `app/[locale]/p/[slug]/termin/page.tsx` and `slots/route.ts`; `features/bookings/examples.ts` (moritz-albrecht, coach-yara, mira-sol, sarah-neumann), `visitor/server/example-action.ts` (books, stores and sends nothing) |
 | Block and action | `packages/blocks/src/schema.ts` (`booking` block, one per page), `rules.ts` (`BOOKING_SEGMENTS`, `BOOKING_ACTION_ID` `booking-action`, `BOOKING_PATH` `termin`, reserved names), `booking.ts` (subpath `@linkyo/blocks/booking`: offer and hours readers, `bookingView`, `bookingBarLink`), `booking-merge.ts` (`@linkyo/blocks/booking-merge`: `withBookingOffer`, `hoursGroups`, `bookingHref`, `isBookingAddress`); drawn by `features/directions/poster/booking.tsx` and `shared/booking-parts.tsx`; texts `features/bookings/block-text.ts`, `page-words.ts` |
@@ -54,7 +54,7 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 | Calendar file | `lib/ics.ts` (`buildCalendar`, `bookingInvite`, `parseCalendar`, `foldLine`, `escapeText`), `lib/ics.test.ts`; kit `AddToCalendar` in `packages/ui/src/add-to-calendar.tsx` |
 | Flag and guard | `lib/flags.ts` (`readBookings`, `bookingsEnabled`, `readBookingsLive`), `features/bookings/build-guard.ts` in `BUILD_GUARDS` (`next.config.ts`), `features/marketing/site-state.ts` (`bookings: await bookingsLive()`); `next.config.ts` `BOOKING_CSP_SOURCES` (enforced CSP and `Referrer-Policy: strict-origin`) |
 | Messages | `src/messages/{de,en,ar}.json`: `booking.*` (flow, ics, action, block, steps, status, submit, example, manage) and `app.bookings.*`; `messages/booking-words.test.ts` (no booking string equals a checkout string, and more) |
-| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB, island ≤ 12 KB), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load) |
+| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the ratchets `FIRST_LOAD_RATCHETS` (`/[locale]/app` 338,900 B: ADR 0110's +600 B) and `PAGE_CODE_RATCHETS` (the creator page's +0 B: `/u/[username]` 32,100 B, `/[locale]/p/[slug]` 33,900 B); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
 | E2E | `e2e/bookings.ts` (SQL-seeded accounts, `formStartFor`, `manageCodeFor`, `receiptFor`, `ownPage`, `outboxOf`), `e2e/bookings-dashboard.ts`, `e2e/bookings-setup.ts`; specs listed under "Testing" |
 
 ## The database
@@ -134,6 +134,11 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 - **A lost answer** is resolved by asking, not by sending again: the island retries with the same key, then
   `POST /api/bookings/<name>/status` with the key in the JSON body (`booking_status` answers `{status, mail}`, never an
   address or a receipt).
+- **The key is a secret of the attempt.** With the key, the name and the e-mail a repeat would hand out a manage
+  token, so the key never reaches a page that does not send it: the success view's reload (`?receipt=`) reads the
+  booking without it (`visitor/server/read.ts` `shownBooking`) and gives the island an empty one. And a repeat yields
+  the manage token only while the booking is at most 15 minutes old (`REPLAY_TOKEN_MINUTES` in `create.ts`), the
+  window of a lost answer; later it yields the booking's state and nothing more (`create.test.ts`).
 - **Erasure.** A visitor's `request_hash` is a hash of their details, which confirms a guess offline: `booking_forget`
   and `booking_purge` zero it, and owners cannot select it.
 
@@ -322,12 +327,17 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   `BOOKING_EMAIL_FROM=termine@linkyo.test`, `MAINTENANCE_SECRET=local-maint`, `AI_IP_SALT_SECRET=local-test`,
   `EMAIL_TRANSPORT=capture`, `EMAIL_CAPTURE_DIR`, the local stack's URL and keys (`supabase status -o env`), then
   `E2E_SUPABASE=1 playwright test e2e/bookings- e2e/booking-flow-app e2e/booking-manage-app e2e/booking-action-real
-  --grep @real --project desktop`, the flow and manage specs again on `--project mobile`, and `e2e/booking-block`
-  `e2e/booking-examples-app` (flag only, no stack) on both projects. Wrap every `@real` run in the same `flock`.
+  --grep @real --project desktop`, then `e2e/booking-flow-app e2e/booking-manage-app e2e/bookings-setup-real-app
+  --grep @real --project mobile`, and `e2e/booking-block` `e2e/booking-examples-app` (flag only, no stack) on both
+  projects. Wrap every `@real` run in the same `flock`. `--grep @real` drops any test without the tag, silently:
+  every test of a `*-real*.spec.ts` carries it in its own title or a describe's (`src/lib/real-spec-tags.test.ts`
+  fails otherwise). The demo specs of the dashboard (`bookings-setup-app`, `bookings-dashboard-app`,
+  `console-theme-app`, `palette-app`, and `dashboard-polish --grep "Buchungen \(|G\.3: every /app address"`) need a
+  flag-on build without the stack: CI's `e2e-bookings` job.
 - **Specs:** `bookings-db-real` (two connections: tick vs decision, 55P03, deletion vs a held settings row),
   `bookings-http-real` (the routes over HTTP, 20 parallel POSTs, flag off), `bookings-load-real` (slots p95),
   `bookings-logs-real` (no token, code or address in the log), `bookings-sa8-real` (only with `E2E_SA8=1` on a database
-  reset to `20261207100000`), `booking-flow-app` (32 `@real` tests: taps, widths, no JS, keyboard),
+  reset to `20261207100000`), `booking-flow-app` (34 `@real` tests: taps, widths, no JS, keyboard),
   `booking-manage-app`, `booking-action-real`, `booking-block`, `booking-examples-app`, `bookings-dashboard-app` and
   `-real-app`, `bookings-setup-app` and `-real-app`. The real publishing run leaves a report row: `db:reset` before
   `db:test`.
@@ -399,13 +409,26 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
    `noindex`, `no-store`, `Referrer-Policy: strict-origin` (not `no-referrer`: browsers then send `Origin: null` and
    Next.js refuses the server action), and `BOOKING_PAGES` in `check-route-budgets.mjs`.
 
+**Height on step 2** (a line, a row or a taller control above the times)
+
+1. §8's acceptance: with Chili's fixture (place and duration rows) the first time ends inside a 360 × 640 screen
+   without scrolling; `booking-flow-app`'s "Chili at 360×640" `@real` test checks it on the phone project, a coarse
+   pointer. It ends at about 634 px today: 6 px to spare.
+2. A control that must reach 44 px on touch inside a scrolling row (the place and duration choices) stays drawn at
+   40 px and reaches 44 px with a `::before` that the row trims at its edge (`ChoiceRow` in `visitor/parts.tsx`);
+   drawn 44 px high, the two rows had put Chili's first time 1.7 px below the screen. `booking-examples-app`'s rings
+   test measures where a finger lands (after the pages' cross-fade).
+
 ## Open items (21 Dec 2026)
 
 - `20261221100000_booking_home.sql` is not yet listed in `docs/SUPABASE_SETUP.md`'s go-live table (steps 9–11 list the
   first three booking migrations); add it to O.7b's window.
 - `manage`, `ics` and `owner` usernames unreserved (above); `cron.job_run_details` unpurged; without JavaScript a
-  failing flow render is a 500 with an empty page; the `/b` and example-flow islands are near 12 KB; Lighthouse CLS on
-  `/de/p/moritz-albrecht/termin` is 0.0025 mobile and 0.0009 desktop against a bound of 0.
+  failing flow render is a 500 with an empty page; step 3's island is 10.9 KB of 12 (step 2's 9.5, the manage
+  page's 9.4).
+- `/[locale]/app`'s first load is 338,866 B against its 338,900 B ratchet on the demo build without bookings (CI's
+  quality job) and 338,885 B in the production shape: a change that grows it needs a measured raise in ADR 0110 §24
+  first.
 - The real-send check through TEM (`text/calendar; method=REQUEST`, From name, Reply-To) waits for O.3.
 
 ## Acceptance for a change here

@@ -318,8 +318,10 @@ function WeekSection({ hours }: { hours: readonly HoursRange[] }) {
 function RangeRows({ day, ranges, onChange, error }: { day: string; ranges: RangeDraft[]; onChange: (ranges: RangeDraft[]) => void; error: { key: string; text: string } | null }) {
   const t = useTranslations("app.bookings.hours");
   const set = (key: string, patch: Partial<RangeDraft>) => onChange(ranges.map((range) => (range.key === key ? { ...range, ...patch } : range)));
+  // On a touch screen "Zeitraum hinzufügen" is reached 8 px above itself and a range's remove button 2 px below
+  // itself: 12 px apart, neither takes the other's (8 px left the last remove button 42 px high).
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="grid min-w-0 gap-2 pointer-coarse:gap-3">
       {ranges.map((range, index) => {
         const wrong = error?.key === range.key;
         const messageId = `${range.key}-message`;

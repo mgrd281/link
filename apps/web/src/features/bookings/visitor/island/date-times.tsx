@@ -3,10 +3,12 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { bookingLocale, formatDayMonth, formatOffset, formatTime, formatWeekday, zoneLabel } from "@/features/bookings/format";
-import { addDays, formatterIn, offsetMinutes, wallClock, type IsoWeekday } from "@/lib/time/zoned-core";
+import { addDays, dayIn, formatterIn, offsetMinutes, type IsoWeekday } from "@/lib/time/zoned-core";
 
+import { browserZone, noop } from "./browser";
 import { weekDays } from "./month-days";
 import { pluralOf, type PluralWords } from "./plural";
+import { timeGroups } from "./time-groups";
 
 const MonthSheet = lazy(() => import("./month-sheet"));
 const MonthGrid = lazy(() => import("./month-grid"));
@@ -91,26 +93,6 @@ export interface DateTimesProps {
   glyphs: { previous: ReactNode; next: ReactNode; check: ReactNode; calendar: ReactNode; forward: ReactNode };
 }
 
-type Period = "morning" | "afternoon" | "evening";
-const periodOf = (minute: number): Period => (minute < 720 ? "morning" : minute < 1020 ? "afternoon" : "evening");
-
-const noop = () => () => undefined;
-
-/** The browser's zone, or null where it cannot say. */
-const browserZone = (): string | null => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-  } catch {
-    return null;
-  }
-};
-
-const subscribeWide = (change: () => void) => {
-  const query = window.matchMedia("(min-width: 48rem)");
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
-
 const plain = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /**
@@ -119,13 +101,14 @@ const plain = (event: MouseEvent) => event.button === 0 && !event.metaKey && !ev
  * change (one history entry per step), reads a new week from the slots route (`no-store`) behind a still skeleton of
  * the same height, says "Zeiten konnten nicht geladen werden · Erneut versuchen" in place when that read fails (the day
  * links keep working as links), adds the zone line where it says something (§6), and shows the bar once a time is
- * chosen. "Datum wählen" opens the kit `Calendar` in a `Sheet`; from `md` the month grid stands instead of the strip.
+ * chosen. "Datum wählen" opens the kit `Calendar` in a `Sheet`. From `md` the server's month table stands instead of the
+ * strip; the kit's month grid takes its place on the first tap in it (that tap's day or month), so nothing beyond the
+ * island loads without one (§19, review of B4 and B6).
  */
 export function DateTimes(props: DateTimesProps) {
   const { words, lang, zone, glyphs } = props;
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const visitorZone = useSyncExternalStore(noop, browserZone, () => null);
-  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia("(min-width: 48rem)").matches, () => false);
   // English follows the visitor's region (12 hours in the US): the browser knows it better than a header.
   const locale = useSyncExternalStore(
     noop,
@@ -138,6 +121,8 @@ export function DateTimes(props: DateTimesProps) {
   const [state, setState] = useState<"ready" | "loading" | "failed">(props.failed ? "failed" : "ready");
   const [sheet, setSheet] = useState(false);
   const [said, setSaid] = useState("");
+  // The kit's month grid, once a tap in the server's table asked for it: its month and what to focus there.
+  const [grid, setGrid] = useState<{ month: string; focus: string | null } | null>(null);
   const pending = useRef<string | null>(null);
   const live = useRef<HTMLParagraphElement>(null);
 
@@ -183,7 +168,15 @@ export function DateTimes(props: DateTimesProps) {
    */
   const dayRest = (item: StripDay) => dayState(item, formatterIn(locale, "UTC", { month: "long" }).format(new Date(`${item.day}T12:00:00Z`)));
 
-  const keep = (day: string) => window.history.replaceState(window.history.state, "", href(day));
+  // The address names the day; so do the header's language links, drawn by the server for the first one (DG1).
+  const keep = (day: string) => {
+    window.history.replaceState(window.history.state, "", href(day));
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[hreflang]")) {
+      const url = new URL(link.href);
+      url.searchParams.set("day", day);
+      link.href = url.href;
+    }
+  };
   /** The first day of a week to draw: as given, or today when `fromToday` and it lies before. */
   const weekFrom = (day: string) => (props.fromToday && day < props.today ? props.today : day);
 
@@ -246,21 +239,8 @@ export function DateTimes(props: DateTimesProps) {
   const unavailable = week.some((item) => item.state === "full" || item.state === "closed");
   const monthLabel = formatterIn(locale, "UTC", { month: "long", year: "numeric" }).format(new Date(`${week[3]?.day ?? firstDay}T12:00:00Z`));
 
-  const periods = (["morning", "afternoon", "evening"] as const)
-    .map((period) => ({
-      period,
-      slots: (current?.times ?? [])
-        .filter((time) => {
-          const clock = wallClock(shownZone, new Date(time.start));
-          return periodOf(clock.hour * 60 + clock.minute) === period;
-        })
-        .map((time) => {
-          const at = new Date(time.start);
-          const label = formatTime(locale, shownZone, at);
-          return { value: time.start, label: time.repeated ? `${label} (${formatOffset(offsetMinutes(shownZone, at))})` : label };
-        }),
-    }))
-    .filter((group) => group.slots.length > 0);
+  const periods = timeGroups(current?.times ?? [], shownZone, locale);
+  const dated = (day: string) => `${formatWeekday(locale, day)} ${formatDayMonth(locale, day)}`;
 
   const chosenAt = chosen ? new Date(chosen) : null;
   const also =
@@ -296,8 +276,9 @@ export function DateTimes(props: DateTimesProps) {
           <span aria-hidden className="size-control-md" />
         )}
       </div>
-      {/* Five columns below 360 px (the row scrolls), seven from 360 with 2 px gaps; every day at least 44 px. */}
-      <ul className="flex snap-x overflow-x-auto xs:gap-0.5 xs:overflow-visible">
+      {/* Five columns below 360 px (the row scrolls, with room for the focus ring on every side, a day snapped to its
+          start included), seven from 360 with 2 px gaps; every day at least 44 px. */}
+      <ul className="-m-1 flex snap-x scroll-px-1 overflow-x-auto p-1 xs:m-0 xs:gap-0.5 xs:overflow-visible xs:p-0">
         {week.map((item) => {
           const isChosen = item.day === selected;
           const closed = item.state === "full" || item.state === "closed";
@@ -361,12 +342,26 @@ export function DateTimes(props: DateTimesProps) {
     </div>
   );
 
-  const grid =
-    hydrated && wide && !props.monthView ? (
+  // A tap on the server's table (from md): its day is chosen here, and the kit grid takes the table's place on that day
+  // or the month its arrow names. Without the island, and in `?view=month`, the table's links lead on as pages.
+  const openGrid = (event: MouseEvent<HTMLElement>) => {
+    const link = (event.target as Element).closest("a");
+    if (!link || grid || props.monthView || !plain(event)) return;
+    event.preventDefault();
+    const day = link.dataset.day;
+    if (day) pickOther(day);
+    // A key's click (`detail` 0) keeps the focus on the same day or arrow in the grid.
+    setGrid({ month: day?.slice(0, 7) ?? new URL(link.href).searchParams.get("month") ?? props.month.month, focus: event.detail ? null : (day ?? link.getAttribute("aria-label")) });
+  };
+
+  const month =
+    grid && !props.monthView ? (
       <Suspense fallback={props.monthTable}>
         <MonthGrid
           slotsUrl={props.slotsUrl}
           initial={props.month}
+          start={grid.month}
+          focus={grid.focus}
           locale={locale}
           weekStart={props.weekStart}
           dayHref={props.dayHref}
@@ -386,7 +381,10 @@ export function DateTimes(props: DateTimesProps) {
     <div className="grid gap-4 md:grid-cols-2 md:items-start md:gap-8">
       <p ref={live} aria-live="polite" className="sr-only" />
       {strip}
-      <div data-booking-month="" className={props.monthView ? "grid" : "hidden md:grid"}>{grid}</div>
+      {/* The table's own links' clicks (Enter on a link is one too), caught on their way: the grid opens on the first. */}
+      <div data-booking-month="" onClickCapture={openGrid} className={props.monthView ? "grid" : "hidden md:grid"}>
+        {month}
+      </div>
       <div className="grid gap-4">
         <p aria-live="polite" className="sr-only">
           {said}
@@ -433,10 +431,12 @@ export function DateTimes(props: DateTimesProps) {
           ) : periods.length > 0 ? (
             <fieldset className="grid min-w-0 gap-4">
               <legend className="sr-only">{words.times}</legend>
-              {periods.map((group) => (
-                <div key={group.period} role="group" aria-labelledby={`period-${group.period}`} className="grid gap-1">
-                  <p id={`period-${group.period}`} className="text-caption font-medium text-creator-fg-muted">
+              {periods.map((group, index) => (
+                <div key={group.day + group.period} role="group" aria-labelledby={`period-${String(index)}`} className="grid gap-1">
+                  <p id={`period-${String(index)}`} className="text-caption font-medium text-creator-fg-muted">
                     {words[group.period]}
+                    {/* A time on another date where the visitor is (tz=visitor) says which. */}
+                    {group.day === selected ? null : ` · ${dated(group.day)}`}
                   </p>
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                     {group.slots.map((slot) => (
@@ -452,7 +452,8 @@ export function DateTimes(props: DateTimesProps) {
                           required
                           checked={slot.value === chosen}
                           onChange={() => setChosen(slot.value)}
-                          className="sr-only"
+                          // The whole time, not a 1 px box: scrolling to the focused radio clears the bar (flow.css).
+                          className="absolute inset-0 cursor-pointer opacity-0"
                         />
                         <span className="flex items-center gap-1">
                           <span className="hidden group-has-checked/slot:inline-flex">{glyphs.check}</span>
@@ -484,7 +485,7 @@ export function DateTimes(props: DateTimesProps) {
               className="fixed inset-x-0 bottom-0 layer-sticky border-t border-creator-line bg-creator-bg pt-3 pr-[env(safe-area-inset-right)] pb-[calc(var(--spacing-3)+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]"
             >
               <div className="mx-auto flex h-control-xl w-full max-w-creator items-center justify-between gap-3 px-creator-gutter md:max-w-column-wide">
-                <p className="min-w-0 text-small font-semibold tabular-nums">{`${formatWeekday(locale, selected)} ${formatDayMonth(locale, selected)} · ${formatTime(locale, shownZone, chosenAt)}`}</p>
+                <p className="min-w-0 text-small font-semibold tabular-nums">{`${dated(dayIn(shownZone, chosenAt))} · ${formatTime(locale, shownZone, chosenAt)}`}</p>
                 <button type="submit" className={submit}>
                   {words.next}
                   {glyphs.forward}

@@ -79,7 +79,7 @@ async function toFirstTime(page: Page, taps: Taps, username: string): Promise<vo
 
 const counted: Record<string, number> = {};
 
-test.describe("three set-ups from the welcome flow to the first bookable time (DG7)", () => {
+test.describe("three set-ups from the welcome flow to the first bookable time (DG7) @real", () => {
   test.afterAll(() => {
     const most = Math.max(...Object.values(counted));
     process.stdout.write(`[taps @real] ${JSON.stringify(counted)}; maximum ${String(most)} of ${String(TAP_BUDGET)}\n`);
@@ -151,7 +151,7 @@ test.describe("three set-ups from the welcome flow to the first bookable time (D
   });
 });
 
-test("an address not confirmed yet: the setup finishes with \"not_public\" and its action", async ({ page }) => {
+test("an address not confirmed yet: the setup finishes with \"not_public\" and its action @real", async ({ page }) => {
   const account = await newAccount(page, "bsn", "Lindenstraße 4, 10969 Berlin");
   // Signed in, then the address unconfirmed again (as a sign-up whose mail was not opened yet).
   const unconfirmed = await session(`update auth.users set email_confirmed_at = null where id = ${literal(account.id)};`);

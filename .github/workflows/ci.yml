@@ -72,7 +72,9 @@ jobs:
     # The main e2e job builds without NEXT_PUBLIC_BOOKINGS and proves the booking pieces are absent (off until live);
     # this one builds with it, as local and preview builds do (ADR 0110 §16), and re-proves the pickers: the
     # calendar's keyboard walk in de and ar, forced colours, no JavaScript, axe and the 44 px targets (ADR 0127, D2.2).
-    name: E2E with bookings on (the booking pickers, axe, keys, forced colours)
+    # And Buchungen in the dashboard with the demo's client (plan B6): their tests need the flag, so they skip in the
+    # main job, and real-e2e-bookings picks only @real.
+    name: E2E with bookings on (the booking pickers, Buchungen in the dashboard, axe, keys, forced colours)
     needs: quality
     runs-on: ubuntu-latest
     env:
@@ -88,8 +90,12 @@ jobs:
       - name: Build with bookings on
         run: pnpm --filter @linkyo/web... build
       - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
-      - name: The booking pickers and the design system page, desktop and mobile
-        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts --project desktop --project mobile
+      - name: The booking pickers, the design system page and Buchungen in the dashboard, desktop and mobile
+        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts e2e/bookings-setup-app.spec.ts e2e/bookings-dashboard-app.spec.ts e2e/console-theme-app.spec.ts e2e/palette-app.spec.ts --project desktop --project mobile
+      # The dashboard's polish guards that cover Buchungen: its controls at 44 px and every /app address at 320 px.
+      - name: Buchungen's 44 px controls and the dashboard at 320 px with bookings on
+        run: |
+          pnpm --filter @linkyo/web exec playwright test e2e/dashboard-polish.spec.ts --grep "Buchungen \(|G\.3: every /app address" --project desktop
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -338,9 +344,9 @@ jobs:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
       # The visitor's booking flow and the manage page on a phone as well (plan B4 items 1 and 2): taps, widths, the
-      # step-2 bar and the keyboard.
-      - name: The booking flow and the manage page on a phone against the local stack
-        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app e2e/booking-manage-app --grep @real --project mobile
+      # step-2 bar and the keyboard; and the setup from the welcome flow (plan B6 items 3 and 7), phone first.
+      - name: The booking flow, the manage page and the setup on a phone against the local stack
+        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app e2e/booking-manage-app e2e/bookings-setup-real-app --grep @real --project mobile
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
@@ -372,8 +378,10 @@ jobs:
         env:
           NEXT_PUBLIC_BOOKINGS: "1"
       - run: pnpm --filter @linkyo/web exec lhci autorun
-      # The home page with the desktop preset (programme G.4): a warning until H1. The example flow: an error.
+      # The home page with the desktop preset (programme G.4): a warning until H1. The example flow: an error. It runs
+      # when the phone's assertions failed too, so one run reports both presets.
       - run: pnpm --filter @linkyo/web exec lhci autorun --config=lighthouserc.desktop.json
+        if: success() || failure()
       - uses: actions/upload-artifact@v4
         if: always()
         with:

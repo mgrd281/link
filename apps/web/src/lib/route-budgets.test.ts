@@ -5,7 +5,22 @@ import path from "node:path";
 import { tokens } from "@linkyo/tokens";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { BOOKING_FLOW, BOOKING_PAGES, BOOKINGS_ROUTES, BUDGETS, dynamicChunks, FIRST_LOAD_RATCHETS, gzipSize, LAUFBAHN_PAGE, readIsland, readPageScripts } from "../../scripts/check-route-budgets.mjs";
+import {
+  BOOKING_FLOW,
+  BOOKING_PAGES,
+  BOOKINGS_ROUTES,
+  BUDGETS,
+  DATE_LIBRARIES,
+  dynamicChunks,
+  FIRST_LOAD_RATCHETS,
+  gzipSize,
+  LAUFBAHN_PAGE,
+  PAGE_CODE_RATCHETS,
+  ratchetResults,
+  readIsland,
+  readPageScripts,
+  STEP_ISLANDS,
+} from "../../scripts/check-route-budgets.mjs";
 
 /**
  * scripts/check-route-budgets.mjs (programme phase G.1): the dynamic chunks a route's first load can fetch later are
@@ -39,8 +54,31 @@ describe("check-route-budgets: dynamic chunks", () => {
     expect(BOOKINGS_ROUTES).toEqual(["/[locale]/app/bookings", "/[locale]/app/bookings/services", "/[locale]/app/bookings/hours", "/[locale]/app/bookings/options"]);
   });
 
-  it("ratchets the heavy dashboard screens and sign-up", () => {
-    expect(Object.keys(FIRST_LOAD_RATCHETS).sort()).toEqual(["/[locale]/app/design", "/[locale]/app/editor", "/[locale]/app/media-kit", "/[locale]/app/settings", "/[locale]/signup"]);
+  it("ratchets Home, the heavy dashboard screens and sign-up, and the creator pages' page code", () => {
+    expect(Object.keys(FIRST_LOAD_RATCHETS).sort()).toEqual(["/[locale]/app", "/[locale]/app/design", "/[locale]/app/editor", "/[locale]/app/media-kit", "/[locale]/app/settings", "/[locale]/signup"]);
+    expect(Object.keys(PAGE_CODE_RATCHETS).sort()).toEqual(["/[locale]/p/[slug]", "/u/[username]"]);
+    // ADR 0110: Home at most 0.6 KB over its 338,308 B before bookings; the creator pages +0 B, under their 35 KB.
+    expect(FIRST_LOAD_RATCHETS["/[locale]/app"]).toBeLessThanOrEqual(338_308 + 600);
+    for (const budget of Object.values(PAGE_CODE_RATCHETS)) expect(budget).toBeLessThan(BUDGETS.creatorPageCode);
+  });
+
+  // Review of B4 and B6: a kilobyte on a creator page or on Home stayed under the 35 KB and 350 KB caps, so nothing failed.
+  it("fails a route that grows a kilobyte past its ratchet while it stays under its cap, and one the build lacks", () => {
+    const at = (route: string, total: number, page: number) => [route, { total: { gzip: total }, page: { gzip: page } }] as const;
+    const home = FIRST_LOAD_RATCHETS["/[locale]/app"] ?? 0;
+    const profile = PAGE_CODE_RATCHETS["/u/[username]"] ?? 0;
+    const example = PAGE_CODE_RATCHETS["/[locale]/p/[slug]"] ?? 0;
+    const routes = Object.fromEntries([...Object.entries(FIRST_LOAD_RATCHETS).map(([route, budget]) => at(route, budget, 0)), at("/u/[username]", 0, profile), at("/[locale]/p/[slug]", 0, example)]);
+    expect(ratchetResults(routes).filter((row) => !row.ok)).toEqual([]);
+    expect(home + 1_000).toBeLessThan(BUDGETS.appFirstLoad);
+    expect(profile + 1_000).toBeLessThan(BUDGETS.creatorPageCode);
+    const grown = { ...routes, ...Object.fromEntries([at("/[locale]/app", home + 1_000, 0), at("/u/[username]", 0, profile + 1_000)]) };
+    expect(ratchetResults(grown).filter((row) => !row.ok).map((row) => [row.name, row.value, row.budget])).toEqual([
+      ["first load /[locale]/app (ratchet)", home + 1_000, home],
+      ["page code /u/[username] (ratchet)", profile + 1_000, profile],
+    ]);
+    const { "/[locale]/p/[slug]": _gone, ...without } = routes;
+    expect(ratchetResults(without).filter((row) => !row.ok)).toEqual([{ name: "page code /[locale]/p/[slug] (ratchet)", value: Number.NaN, budget: example, ok: false, detail: "route missing from the build" }]);
   });
 });
 
@@ -142,6 +180,57 @@ describe("check-route-budgets: the booking flow's island", () => {
     manifest({ "[project]/apps/web/src/app/b/[key]/layout": ["static/chunks/layout.js"] });
     expect(readIsland(app)).toBeNull();
   });
+
+  /**
+   * Each step loads its own island (island/steps.tsx, review of B4 and B6): the page's entry and that island are what
+   * the step's page loads before any tap, budgeted per step; what the page can load later through `import()` is read
+   * to the end and must carry no zod, no blocks barrel and no date library (the tokens may come with the kit's
+   * `Calendar`, on a tap).
+   */
+  describe("with step islands of their own", () => {
+    const dynamicManifest = (entries: Record<string, { id: number; files: string[] }>) => {
+      const folder = path.join(app, ".next", "server", "app", "b", "[key]", "page");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(path.join(folder, "react-loadable-manifest.json"), JSON.stringify(entries), "utf8");
+    };
+    const teal = [tokens.color.teal["50"], tokens.color.teal["100"]].map((value) => JSON.stringify(value)).join(",");
+    write("entry.js", 'e.v(t=>Promise.all(["static/chunks/times.js"].map(t)));e.v(t=>Promise.all(["static/chunks/details.js"].map(t)))');
+    write("times.js", 'x("data-booking-strip");e.v(t=>Promise.all(["static/chunks/grid.js","static/chunks/kit.js"].map(t)))');
+    write("details.js", 'x("data-booking-success")');
+    write("grid.js", `const look = [${teal}];`);
+    write("kit.js", 'const dt = { isLuxonDateTime: true };');
+    const size = (name: string) => gzipSize(readFileSync(path.join(chunks, name)));
+
+    it("budgets the entry and each step's island before any tap, and reads what can come later", () => {
+      manifest({ "[project]/apps/web/src/app/b/[key]/page": ["static/chunks/entry.js"] });
+      dynamicManifest({ "7": { id: 7, files: ["static/chunks/grid.js", "static/chunks/kit.js"] }, "8": { id: 8, files: ["static/chunks/times.js"] }, "9": { id: 9, files: ["static/chunks/details.js"] } });
+      const read = readIsland(app);
+      expect(STEP_ISLANDS.map((island) => [island.step, island.marker])).toEqual([
+        ["step 2", "data-booking-strip"],
+        ["step 3", "data-booking-success"],
+      ]);
+      expect(read?.steps.map((step) => [step.step, step.scripts.map((script) => script.file), step.gzip])).toEqual([
+        ["step 2", ["static/chunks/times.js"], size("entry.js") + size("times.js")],
+        ["step 3", ["static/chunks/details.js"], size("entry.js") + size("details.js")],
+      ]);
+      expect(read?.gzip).toBe(Math.max(size("entry.js") + size("times.js"), size("entry.js") + size("details.js")));
+      // The month grid's tokens are allowed there; a date library is not.
+      expect(read?.later.map((script) => [script.file, script.carries])).toEqual([
+        ["static/chunks/grid.js", []],
+        ["static/chunks/kit.js", ["a date library"]],
+      ]);
+    });
+
+    it("names the tokens or a date library in what loads before a tap, and finds no step on a page without them", () => {
+      write("entry.js", `const look = [${teal}]; const m = { _isAMomentObject: true };`);
+      dynamicManifest({});
+      const read = readIsland(app);
+      expect(read?.scripts.map((script) => [script.file, script.carries])).toEqual([["static/chunks/entry.js", ["the design tokens", "a date library"]]]);
+      expect(read?.steps).toEqual([]);
+      expect(read?.gzip).toBe(size("entry.js"));
+      expect(DATE_LIBRARIES).toEqual(["_isAMomentObject", "$isDayjsObject", "isLuxonDateTime", "Format string contains an unescaped latin alphabet character"]);
+    });
+  });
 });
 
 /** The other visitor booking pages (plan B4 item 6): the examples' flows and the manage page, budgeted as the flow is. */
@@ -164,8 +253,12 @@ describe("check-route-budgets: the examples' flows and the manage page", () => {
   }
   afterAll(() => rmSync(app, { recursive: true, force: true }));
 
-  it("lists the flow, the examples' flows and the manage page", () => {
-    expect(BOOKING_PAGES.map((page) => page.route)).toEqual(["/b/[key]", "/[locale]/p/[slug]/termin", "/[locale]/termin"]);
+  it("lists the flow, the examples' flows and the manage page; the flows' steps load islands of their own", () => {
+    expect(BOOKING_PAGES.map((page) => [page.route, page.steps])).toEqual([
+      ["/b/[key]", true],
+      ["/[locale]/p/[slug]/termin", true],
+      ["/[locale]/termin", false],
+    ]);
     expect(BOOKING_PAGES[0]).toMatchObject(BOOKING_FLOW);
   });
 

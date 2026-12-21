@@ -3,9 +3,11 @@
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type SubmitEvent as FormSubmit } from "react";
 import { flushSync } from "react-dom";
 
-import { formatTime, listComma } from "@/features/bookings/format";
+import { formatOffset, formatTime, listComma } from "@/features/bookings/format";
+import { offsetMinutes } from "@/lib/time/zoned-core";
 
 import type { DetailsNotice, FieldName, Fields, FlowOutcome, ShownState } from "../outcome";
+import { browserZone, noop } from "./browser";
 import { pluralOf, type PluralWords } from "./plural";
 
 /** The words of step 3, the code screen and the success view, formatted by the server (server/words.ts). */
@@ -75,8 +77,10 @@ export interface DetailsProps {
   initial: FlowOutcome;
   formId: string;
   locale: string;
-  /** The creator's zone: the times are formatted in it. */
+  /** The creator's zone: the booking's times are formatted in it. */
   zone: string;
+  /** The zone the visitor booked from, on a reload of the receipt (the browser's own takes over once the page runs). */
+  visitorZone?: string | null | undefined;
   /** Hidden fields of step 3 (the option, its service, the start, the signed form start). */
   hidden: { optionId: string; serviceId: string; startsAt: string; formStart: string };
   /** Which optional fields the creator asks for. */
@@ -135,8 +139,6 @@ async function post(url: string, body: unknown): Promise<{ status: number; json:
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const noop = () => () => undefined;
 
 /**
  * An in-place step change (step 3 to the code screen or the success view) with the flow's one cross-fade (§19): the
@@ -213,6 +215,8 @@ export function DetailsStep(props: DetailsProps) {
   const live = useRef<HTMLParagraphElement>(null);
   const outcome = local ?? state ?? props.initial;
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  // The visitor's zone: their clock for the code's validity and the answer's deadline, their time beside the creator's.
+  const visitorZone = useSyncExternalStore(noop, browserZone, () => props.visitorZone ?? null);
   const pollKey = local?.kind === "success" && local.key ? local.key : null;
 
   // A step reached by a choice takes focus at its title and says where it is (§18).
@@ -419,9 +423,18 @@ export function DetailsStep(props: DetailsProps) {
     setLocal({ ...current, token: str(answer.json.manageToken), email, booking: shownOf(answer.json.booking), mail: null, corrected: true, correctError: false });
   }
 
-  const at = (iso: string) => formatTime(props.locale, props.zone, new Date(iso));
-  const day = (iso: string) =>
-    new Intl.DateTimeFormat(props.locale, { timeZone: props.zone, weekday: "long", day: "numeric", month: "long", numberingSystem: "latn", calendar: "gregory" }).format(new Date(iso));
+  const at = (iso: string, zone = props.zone) => formatTime(props.locale, zone, new Date(iso));
+  const day = (iso: string, zone = props.zone) =>
+    new Intl.DateTimeFormat(props.locale, { timeZone: zone, weekday: "long", day: "numeric", month: "long", numberingSystem: "latn", calendar: "gregory" }).format(new Date(iso));
+  /**
+   * A clock time to act on (the code's validity, the answer's deadline): on the visitor's clock once known, else on the
+   * creator's with its offset, so no reader takes another zone's time for their own (§6).
+   */
+  const clock = (iso: string, long?: boolean) => {
+    const zone = visitorZone ?? props.zone;
+    const text = `${long ? day(iso, zone) + listComma(props.locale) : ""}${at(iso, zone)}`;
+    return visitorZone ? text : `${text} (${formatOffset(offsetMinutes(zone, new Date(iso)))})`;
+  };
   const shownFields = outcome.kind === "details" ? outcome.fields : outcome.kind === "code" ? outcome.fields : null;
   const hidden = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
   const stateFields = (booking: ShownState) => hidden({ reference: booking.reference, status: booking.status, startsAt: booking.startsAt, endsAt: booking.endsAt, expiresAt: booking.expiresAt ?? "" });
@@ -534,7 +547,7 @@ export function DetailsStep(props: DetailsProps) {
                 className={`${FIELD} max-w-32 tabular-nums`}
               />
               <p id="booking-code-valid" className="text-small text-creator-fg-muted">
-                {outcome.booking.expiresAt ? fill(words.codeValid, { time: at(outcome.booking.expiresAt) }) : null}
+                {outcome.booking.expiresAt ? fill(words.codeValid, { time: clock(outcome.booking.expiresAt) }) : null}
               </p>
             </div>
             <p role="status" className="text-small font-medium">
@@ -547,7 +560,7 @@ export function DetailsStep(props: DetailsProps) {
                     : outcome.notice === "expired"
                       ? words.codeExpired
                       : outcome.notice === "extended" && outcome.booking.expiresAt
-                        ? fill(words.codeExtended, { time: at(outcome.booking.expiresAt) })
+                        ? fill(words.codeExtended, { time: clock(outcome.booking.expiresAt) })
                         : null}
             </p>
             <div className="flex flex-wrap items-center gap-3">
@@ -583,6 +596,8 @@ export function DetailsStep(props: DetailsProps) {
           hydrated={hydrated}
           at={at}
           day={day}
+          clock={clock}
+          visitorZone={visitorZone}
           formAction={formAction}
           onCorrect={(event) => void onSuccess(event)}
           stateFields={stateFields}
@@ -639,8 +654,10 @@ interface SuccessProps {
   props: DetailsProps;
   busy: boolean;
   hydrated: boolean;
-  at: (iso: string) => string;
-  day: (iso: string) => string;
+  at: (iso: string, zone?: string) => string;
+  day: (iso: string, zone?: string) => string;
+  clock: (iso: string, long?: boolean) => string;
+  visitorZone: string | null;
   formAction: (form: FormData) => void;
   onCorrect: (event: FormSubmit<HTMLFormElement>) => void;
   stateFields: (booking: ShownState) => ReactNode;
@@ -648,9 +665,13 @@ interface SuccessProps {
 }
 
 /** The success view (§8): what was booked, the e-mail's way, the one correction, the calendar, another booking. */
-function Success({ outcome, props, busy, hydrated, at, day, formAction, onCorrect, stateFields, hidden }: SuccessProps) {
+function Success({ outcome, props, busy, hydrated, at, day, clock, visitorZone, formAction, onCorrect, stateFields, hidden }: SuccessProps) {
   const { words, glyphs, facts } = props;
   const { booking } = outcome;
+  const comma = listComma(props.locale);
+  const start = booking.startsAt;
+  // The visitor's own time when their zone's offset differs (§8: the creator's zone, and the visitor's when it differs).
+  const mine = visitorZone && start && offsetMinutes(visitorZone, new Date(start)) !== offsetMinutes(props.zone, new Date(start)) ? visitorZone : null;
   const requested = booking.status === "requested";
   const ended = booking.status !== "confirmed" && !requested && booking.status !== "";
   // A request's first e-mail says it arrived (`request_received`): never "Bestätigung" under "noch nicht bestätigt".
@@ -664,22 +685,36 @@ function Success({ outcome, props, busy, hydrated, at, day, formAction, onCorrec
           {ended ? words.ended : requested ? words.requested : words.booked}
         </h1>
         {booking.reference ? <p className="text-small text-creator-fg-muted tabular-nums">{fill(words.reference, { reference: booking.reference })}</p> : null}
-        {requested && booking.expiresAt ? <p className="text-body">{fill(words.answerBy, { time: `${day(booking.expiresAt)}${listComma(props.locale)}${at(booking.expiresAt)}` })}</p> : null}
+        {requested && booking.expiresAt ? <p className="text-body">{fill(words.answerBy, { time: clock(booking.expiresAt, true) })}</p> : null}
       </div>
-      {booking.startsAt ? (
+      {start ? (
         <dl className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4 text-body">
           <div className="grid gap-0.5">
             <dt className="text-small text-creator-fg-muted">{words.what}</dt>
-            <dd className="font-medium">{facts.what}</dd>
+            <dd className="font-medium">
+              {/* What the creator wrote keeps its own direction (a Latin title in Arabic). */}
+              <bdi>{facts.what}</bdi>
+            </dd>
           </div>
           <div className="grid gap-0.5">
             <dt className="text-small text-creator-fg-muted">{words.when}</dt>
-            <dd className="font-medium tabular-nums">{`${day(booking.startsAt)}${listComma(props.locale)}${at(booking.startsAt)}–${at(booking.endsAt)} · ${facts.zone}`}</dd>
+            <dd className="font-medium tabular-nums">{`${day(start)}${comma}${at(start)}–${at(booking.endsAt)} · ${facts.zone}`}</dd>
+            {mine ? (
+              <dd className="text-small text-creator-fg-muted tabular-nums" data-your-time="">
+                {fill(words.yourTime, { time: `${day(start, mine) === day(start) ? "" : day(start, mine) + comma}${at(start, mine)}–${at(booking.endsAt, mine)}` })}
+              </dd>
+            ) : null}
           </div>
           <div className="grid gap-0.5">
             <dt className="text-small text-creator-fg-muted">{words.where}</dt>
-            <dd className="font-medium">{facts.where}</dd>
-            {facts.placeNote ? <dd className="text-small text-creator-fg-muted">{facts.placeNote}</dd> : null}
+            <dd className="font-medium">
+              <bdi>{facts.where}</bdi>
+            </dd>
+            {facts.placeNote ? (
+              <dd className="text-small text-creator-fg-muted">
+                <bdi>{facts.placeNote}</bdi>
+              </dd>
+            ) : null}
           </div>
         </dl>
       ) : null}
