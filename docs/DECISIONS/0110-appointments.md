@@ -2337,6 +2337,77 @@ unset nothing new is visible or reachable: `loadPublicPage` applies no offer, an
 - **Skill:** `linkyo-qa-release` still says the forced production shape fails "61 of 62"; it is now 64 of 65 (the three
   new `?page=booking` rows).
 
+**Plan B4 items 1 and 1a (the visitor's three steps and the forms without JavaScript), 2026-12-21**, branch
+`claude/blissful-maxwell-on7tl4` (`eeaa1dd` to `4268824` and the documentation commits). With `NEXT_PUBLIC_BOOKINGS`
+unset nothing new is visible or reachable: `/<name>/termin` answers as before (the creator page's 404, or a renamed
+project's 308), the flow's server action answers nothing and reads nothing (`flowAction` asks `bookingRoutesOn()`
+first; its id is in every build), and the production shape stays green. It gains no rows: the flow's pages read the
+creator's page before the flag decides, so they cannot fail there (the spec's header says why); item 3's example
+flows will add theirs.
+
+- **Where it lives:**
+  - `app/b/[key]/page.tsx` (per request and `no-store`: the flag, the page, the offer and the free times decide),
+    `layout.tsx` (the flow's own root: `lang`, `dir`, the default creator tone, the error view's words, the creator
+    pages' cross-fade), `error.tsx` (DG2e; its view, `features/bookings/visitor/flow-error.tsx`, loads only on a
+    failure) and `flow.css` (the code screen and the success view stand alone; the room for the step-2 bar);
+  - `features/bookings/visitor/`: `flow.ts` (the model; the state lives in the address: `service`, `place`,
+    `minutes`, `day`, `start`, `view`, `month`, `tz` and the key's language, one history entry per step),
+    `flow-view.tsx` (the steps, drawn on the server), `parts.tsx` (the header with the language switch, the progress,
+    the summary lines, the service cards, the rows in the `Segmented` look, the month `<table>`, the foot),
+    `outcome.ts`, `legal-words.ts`, `server/actions.ts` (`flowAction`, `linkAgain`), `server/read.ts` and
+    `server/words.ts`;
+  - the island (`visitor/island/`): `date-times.tsx` (the date row, the times by part of the day, the zone line, the
+    step-2 bar), `details.tsx` (step 3, the code screen, the success view) and `link-again.tsx`; loaded only when
+    used: `month-sheet.tsx` ("Datum wählen": the kit `Calendar` in the kit `Sheet`) and `month-grid.tsx` (the month
+    from `md`); `month-days.ts` and `lib/time/zoned-core.ts` (`zoned.ts` re-exports it) keep the zone table out;
+  - B3's work is shared, not repeated: the routes and the server action call the same functions
+    (`guard.ts` `actionPost` for the checks, `create.ts` `createBooking`, `visitor-calls.ts` `holdCode`,
+    `correctEmail` and `bookingStatus`);
+  - tokens: the `xs` breakpoint (360 px); the kit: `Sheet` with `tone="creator"` and `style`; messages
+    `booking.flow.*` and `booking.submit.*` in de, en and ar.
+- **Where the build differs from the text above:**
+  - the flow's addresses send `Referrer-Policy: strict-origin`, not `no-referrer`: with `no-referrer` browsers send
+    `Origin: null` on a form's POST and Next.js refuses the server action as a cross-site call. `strict-origin` names
+    the origin alone, never the address (the chosen time, the receipt). It is a rule of its own in `next.config.ts`,
+    after the site's, on the four booking sources (`csp.test.ts` checks both and their order);
+  - a date six weeks out takes three taps from 768 px (two months ahead, the day) with and without JavaScript; on a
+    phone "Datum wählen" adds one, so it is three taps only while six weeks out falls in the next month (from 21
+    December: four). The spec counts it as `(phone ? 1 : 0) + months + 1`;
+  - a strip day's name begins with what it shows, so a voice command finds it (WCAG 2.5.3): "So 27 Dezember,
+    geschlossen", not "Sonntag, 27. Dezember, geschlossen"; the month grid's days keep the long name. The legend's en
+    dash is a glyph (`aria-hidden`), and its words read "ausgebucht oder geschlossen";
+  - the island draws the kit `TimeSlotGroup`'s anatomy itself (radios, the `has-checked` look, the check glyph): the
+    kit's component brings `cn`, and with it `tailwind-merge` and the design tokens, more than the island's 12 KB
+    hold;
+  - "In meiner Zeitzone anzeigen" (`tz=visitor`) is offered for video and phone only; a studio or a home visit names
+    the zone once the visitor's differs, without the offer. The visitor's city ("= 03:00 in New York (UTC−5)") is
+    named in the page's language from `zone-names.ts`, which loads only for a visitor in another zone;
+  - "Mehr Zeit" stays where it is with the focus while the new time is announced (politely), then goes after 4 s and
+    hands the focus to the code field; while a form is sent, its buttons are `aria-disabled`, not `disabled`, so the
+    focus stays;
+  - the answer to step 3's own POST does not check the time again (that POST has just held it); a time that is gone
+    makes the action lead (303) to step 2;
+  - "Termin ändern oder absagen" is not drawn: the manage page is item 2, and a control that leads nowhere is not
+    shown;
+  - Chili's fixture (`e2e/bookings.ts`) has fourteen options, one more than §3's thirteen: the classic massage's 90
+    minutes as a home visit (ab 129 €), so the plan's path "Hausbesuch, then 90 Min." exists;
+  - the kit `Sheet`'s creator tone has its own round close button: the kit's names itself in a tooltip, and a
+    creator's page has no tooltip layer (it threw, and the flow's error view then rendered without end until the tab
+    ran out of memory; the view now reads its words once per text);
+  - the header, the foot and the step-2 bar share the step's width (`max-w-creator`, from `md` `max-w-column-wide`).
+- **Not built here:** the demo half of `booking-flow-app.spec.ts` and the example flows (item 3), the manage page
+  (item 2), the budgets of `/[locale]/p/[slug]/termin` and `/[locale]/termin` and the Lighthouse entry (item 6), the
+  e-mail assertions (B5). The acceptance lines of `focus-not-obscured-app`, `icons-rtl-app` and `creator-privacy-app`
+  run in `booking-flow-app.spec.ts` against real accounts; the demo specs take them with the example flow.
+- **Open risks:**
+  - B3's `manage` and `ics` names are still open: a creator with either name cannot book through the island
+    (`POST /api/bookings/<name>` reaches the static route). The forms without JavaScript are not affected (the server
+    action calls `createBooking` itself). Before go-live, reserve both names (counted on the hosted project first, as
+    O.7a; owner) or move the two routes under a segment no name can take (item 2 builds the manage page);
+  - without JavaScript a failing render answers 500 with an empty page: React draws `error.tsx` only in the browser,
+    so DG2e's view needs JavaScript. A view drawn on the server (the page catching its own reads) would close it;
+  - the island is 11.6 KB of its 12 KB: the next island feature has about 0.4 KB left.
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
