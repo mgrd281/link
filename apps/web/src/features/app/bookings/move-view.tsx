@@ -4,7 +4,7 @@ import { Banner, Button, Calendar, cn, IconButton, icons, Skeleton, TimeSlotGrou
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState } from "react";
 
-import { formatMonth, formatOffset, formatTime, formatWeekday, zoneLabel } from "@/features/bookings/format";
+import { formatMonth, formatOffset, formatTime, formatWeekday, listComma, zoneLabel } from "@/features/bookings/format";
 import { groupSlots, slotEngine, type AvailabilityRows, type Slot } from "@/features/bookings/slots";
 import { weekOf, weekStart } from "@/features/bookings/week";
 import { addDays, dayIn, formatterIn, offsetMinutes, wallToInstant, type Day } from "@/lib/time/zoned";
@@ -143,12 +143,16 @@ export function MoveView({
   })();
 
   const stateOf = (entry: Day) => days?.find((item) => item.day === entry)?.state ?? "closed";
-  const dayName = (entry: Day) => {
-    const named = dayWords(locale, entry, true);
-    if (entry < today) return `${named}, ${t("past")}`;
+  /**
+   * What a day's button says after the weekday and the number it shows: its month and whether it has times. Its name
+   * starts with the visible words, so a voice command can name it (WCAG 2.5.3), as the visitor's day row does.
+   */
+  const dayRest = (entry: Day) => {
+    const month = formatterIn(locale, "UTC", { month: "long" }).format(new Date(`${entry}T12:00:00Z`));
+    if (entry < today) return `${month}${listComma(locale)}${t("past")}`;
     const state = stateOf(entry);
     const count = days?.find((item) => item.day === entry)?.slots.length ?? 0;
-    return state === "open" ? `${named}, ${t("free", { count })}` : `${named}, ${t(state === "full" ? "full" : "closed")}`;
+    return `${month}${listComma(locale)}${state === "open" ? t("free", { count }) : t(state === "full" ? "full" : "closed")}`;
   };
   const range = formatterIn(locale, "UTC", { day: "numeric", month: "long" }).formatRange(new Date(`${from}T12:00:00Z`), new Date(`${to}T12:00:00Z`));
   const sample = choice ? new Date(choice) : new Date(`${day}T12:00:00Z`);
@@ -220,7 +224,6 @@ export function MoveView({
                 <button
                   type="button"
                   aria-pressed={entry === day}
-                  aria-label={dayName(entry)}
                   aria-disabled={past ? true : undefined}
                   onClick={() => {
                     if (past) return;
@@ -228,15 +231,17 @@ export function MoveView({
                     onChoice("");
                   }}
                   className={cn(
-                    "grid min-h-touch-target w-full place-items-center gap-0.5 rounded-md border border-line px-0.5 py-1 text-caption transition-colors duration-micro focus-visible:focus-ring",
+                    // Relative: the words for screen readers stay inside the day, never past the sheet's edge.
+                    "relative grid min-h-touch-target w-full place-items-center gap-0.5 rounded-md border border-line px-0.5 py-1 text-caption transition-colors duration-micro focus-visible:focus-ring",
                     // Forced colours drop the fill: the chosen day keeps a frame of its own there (SA-4).
                     "aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-fg-inverse forced-colors:aria-pressed:outline",
                     past ? "text-fg-disabled" : "hover:bg-hover",
                   )}
                 >
-                  <span aria-hidden>{formatWeekday(locale, entry)}</span>
-                  <span aria-hidden className={cn("text-small font-semibold tabular-nums", (past || (ready && state !== "open" && !outside)) && "line-through")}>
+                  <span>{formatWeekday(locale, entry)}</span>
+                  <span className={cn("text-small font-semibold tabular-nums", (past || (ready && state !== "open" && !outside)) && "line-through")}>
                     {Number(entry.slice(8))}
+                    <span className="sr-only"> {dayRest(entry)}</span>
                   </span>
                 </button>
               </li>
