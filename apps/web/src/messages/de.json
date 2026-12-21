@@ -1120,7 +1120,8 @@
       "tools": "Kenntnisse & Werkzeuge",
       "timeline": "Erfahrung",
       "quotes": "Kundenstimmen",
-      "contact": "Kontakt & Anfrage"
+      "contact": "Kontakt & Anfrage",
+      "booking": "Terminbuchung"
     },
     "blocks": "Blöcke",
     "blockCount": "{count, plural, one {# Block} other {# Blöcke}}",
@@ -2182,7 +2183,8 @@
         "timeline": "Stationen und Jahre",
         "quotes": "Echte Zitate, mit Erlaubnis",
         "contact": "Der eine Weg zu dir",
-        "clients": "Namen genügen, Logos nur mit Erlaubnis"
+        "clients": "Namen genügen, Logos nur mit Erlaubnis",
+        "booking": "Leistungen und freie Zeiten zum Buchen"
       },
       "photosHint": "Fotos auf diesem Gerät? Eins wird ein Bild, mehrere eine Galerie.",
       "photos": "Fotos hochladen",
@@ -2249,7 +2251,8 @@
         "timeline": "Werdegang Lebenslauf Erfahrung Stationen Jahre",
         "quotes": "Kundenstimmen Zitate Bewertungen Testimonials",
         "contact": "Kontakt Anfrage E-Mail Buchung",
-        "clients": "Kunden Auftraggeber Namen Referenzen"
+        "clients": "Kunden Auftraggeber Namen Referenzen",
+        "booking": "Terminbuchung Termin buchen Buchung Sprechstunde Kalender Leistungen"
       }
     },
     "editor": {
@@ -6949,6 +6952,44 @@
       "reference": "Buchungsnummer: {reference}",
       "video": "Video",
       "phone": "Telefon"
+    },
+    "action": {
+      "title": "Termin buchen",
+      "bar": "Buchen",
+      "subtitle": "Freie Zeiten ansehen"
+    },
+    "block": {
+      "name": "Terminbuchung",
+      "choose": "Termin wählen",
+      "from": "ab {price}",
+      "free": "kostenlos",
+      "onRequest": "Preis auf Anfrage",
+      "all": "Alle freien Termine",
+      "hours": "Buchungszeiten",
+      "hoursZone": "Zeiten in {zone}",
+      "closed": "geschlossen",
+      "places": {
+        "studio": "Studio",
+        "visit": "Hausbesuch",
+        "video": "Video",
+        "phone": "Telefon"
+      }
+    },
+    "steps": {
+      "label": "Schritte",
+      "service": "Leistung",
+      "time": "Zeit",
+      "details": "Angaben"
+    },
+    "status": {
+      "pending_code": "Code offen",
+      "requested": "Anfrage",
+      "confirmed": "Bestätigt",
+      "cancelled": "Abgesagt",
+      "declined": "Abgelehnt",
+      "expired": "Abgelaufen",
+      "completed": "Erledigt",
+      "no_show": "Nicht erschienen"
     }
   }
 }

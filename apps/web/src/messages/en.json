@@ -1120,7 +1120,8 @@
       "tools": "Skills & tools",
       "timeline": "Experience",
       "quotes": "Testimonials",
-      "contact": "Contact & enquiry"
+      "contact": "Contact & enquiry",
+      "booking": "Appointment booking"
     },
     "blocks": "Blocks",
     "blockCount": "{count, plural, one {# block} other {# blocks}}",
@@ -2182,7 +2183,8 @@
         "timeline": "Roles and years",
         "quotes": "Real quotes, with permission",
         "contact": "The one way to reach you",
-        "clients": "Names are enough; logos only with permission"
+        "clients": "Names are enough; logos only with permission",
+        "booking": "Services and free times to book"
       },
       "photosHint": "Have photos on this device? One becomes an image, several a gallery.",
       "photos": "Upload photos",
@@ -2249,7 +2251,8 @@
         "timeline": "experience career cv resume roles years",
         "quotes": "testimonials quotes reviews",
         "contact": "contact enquiry inquiry email booking",
-        "clients": "clients customers names"
+        "clients": "clients customers names",
+        "booking": "appointment booking book an appointment schedule consultation calendar services"
       }
     },
     "editor": {
@@ -6949,6 +6952,44 @@
       "reference": "Booking number: {reference}",
       "video": "Video",
       "phone": "Phone"
+    },
+    "action": {
+      "title": "Book an appointment",
+      "bar": "Book",
+      "subtitle": "See free times"
+    },
+    "block": {
+      "name": "Appointment booking",
+      "choose": "Choose a time",
+      "from": "from {price}",
+      "free": "free",
+      "onRequest": "Price on request",
+      "all": "All free times",
+      "hours": "Booking hours",
+      "hoursZone": "Times in {zone}",
+      "closed": "closed",
+      "places": {
+        "studio": "Studio",
+        "visit": "Home visit",
+        "video": "Video call",
+        "phone": "Phone call"
+      }
+    },
+    "steps": {
+      "label": "Steps",
+      "service": "Service",
+      "time": "Time",
+      "details": "Details"
+    },
+    "status": {
+      "pending_code": "Code pending",
+      "requested": "Request",
+      "confirmed": "Confirmed",
+      "cancelled": "Cancelled",
+      "declined": "Declined",
+      "expired": "Expired",
+      "completed": "Done",
+      "no_show": "No-show"
     }
   }
 }
