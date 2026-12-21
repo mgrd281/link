@@ -3,11 +3,10 @@
 import { useLocale } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { accountStore, useSignedIn } from "@/features/account/store";
 import { bookingLocale } from "@/features/bookings/format";
-import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { missingLegalFields } from "../legal";
+import { useSite } from "../site-context";
 
 import { errorCode, type BookingsClient, type BookingsErrorCode, type BookingsState, type OwnerLocale } from "./types";
 
@@ -63,8 +62,13 @@ export function useBookings(): BookingsContextValue {
   return value;
 }
 
-/** The demo's client in a demo build or a demo account; the real one otherwise. */
+/**
+ * The demo's client in a demo build or a demo account; the real one otherwise. The account store is read here, when the
+ * place opens, and not imported by the place's frame: the dashboard has it loaded already, and a static import from
+ * this layout's code would re-cut the dashboard's shared chunks and grow `/app`'s first load (plan B6 budgets).
+ */
 async function loadClient(account: string, lang: OwnerLocale): Promise<BookingsClient> {
+  const [{ accountStore }, { supabaseEnabled }] = await Promise.all([import("@/features/account/store"), import("@/lib/supabase/config")]);
   if (!supabaseEnabled || accountStore.demo) {
     const { createDemoClient } = await import("./demo-client");
     // The gate reads the page as the database would: its legal notice and whether it is paused.
@@ -80,7 +84,7 @@ async function loadClient(account: string, lang: OwnerLocale): Promise<BookingsC
 }
 
 export function BookingsProvider({ children, onFresh }: { children: ReactNode; onFresh: (count: number) => string }) {
-  const { account } = useSignedIn();
+  const { account } = useSite();
   const lang = useLocale() as OwnerLocale;
   const locale = useMemo(() => bookingLocale(lang), [lang]);
   const [client, setClient] = useState<BookingsClient | null>(null);

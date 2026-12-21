@@ -10,10 +10,9 @@ import { weekStart } from "@/features/bookings/week";
 import { Link } from "@/i18n/navigation";
 import { addDays, dayIn, startOfDayIn, type Day } from "@/lib/time/zoned";
 
-import { bookingsPaneHref } from "../routes";
-
 import { agendaSections, byService, serviceTitles } from "./agenda";
 import { useBookings } from "./context";
+import { bookingsPaneHref } from "./panes";
 import { FreshChip, StatusChip } from "./status";
 import { BOOKING_FILTERS, type BookingFilter, type BookingRow } from "./types";
 import { dayWords, weekdayWords } from "./ui";

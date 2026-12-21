@@ -8,13 +8,13 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
 import { dayIn } from "@/lib/time/zoned";
 
-import { BOOKINGS_PANES, bookingsPaneHref, bookingsPaneOf, type BookingsPane } from "../routes";
 import { Screen } from "../screen";
 
 import { AddBookingSheet } from "./add-sheet";
 import { bookingsCsv, CSV_COLUMNS, type CsvWords } from "./agenda";
 import { BookingsProvider, useBookings } from "./context";
 import { DetailSheet } from "./detail-sheet";
+import { BOOKINGS_PANES, bookingsPaneHref, bookingsPaneOf, type BookingsPane } from "./panes";
 import { TimeOffSheet } from "./time-off-sheet";
 import { statusWord, saveFile } from "./ui";
 import { useBookingWords } from "./words";
@@ -24,6 +24,9 @@ import { useBookingWords } from "./words";
  * are routes (the section panel lists them from `lg`); the tabs above the pane reach them at every width, so a phone
  * or a folded panel never leaves one out of reach. The state is read once for all panes (context.tsx), the sheets any
  * pane opens live here, and a polite live region says what changed (a booking made elsewhere, an expired request).
+ * The place takes its addresses from panes.ts and the account from the dashboard's site context, and loads the account
+ * store only when it opens (context.tsx): imported here, they would re-cut the dashboard's shared chunks and grow
+ * `/app`'s first load (plan B6 budgets).
  */
 
 export function BookingsPlace({ children }: { children: ReactNode }) {
