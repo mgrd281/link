@@ -26,6 +26,9 @@ import { expect, realEnabled, test } from "./real";
  * The capture provably holds what the server logs while it answers, not only its start-up lines: a CSP report from the
  * flow's page, whose addresses carry a token, an address and a code in their query, is logged as one `csp-report` line,
  * which must be there, with the page's path only.
+ *
+ * The flow's own forms (plan B4 item 1a) go the same way: a browser without JavaScript takes step 3's language switch
+ * (the step's form, posted to the server action) and books; no field value or token is in the log or in an address.
  */
 
 test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
@@ -164,4 +167,65 @@ test("no e-mail address, name, token or code of a visitor reaches the server's l
   expect(output, "the server started (the capture works)").toMatch(/Ready in/);
   expect(output, "a line written while a route answered is in the capture").toContain(`csp-report script-src-elem blocked=https://elsewhere.example/x.js page=${BASE}/${account.username}/termin`);
   for (const value of secret) expect(output.includes(value), `a visitor's value in the server's log: ${value.slice(0, 4)}…`).toBe(false);
+});
+
+test("the flow's own forms without JavaScript: a language switch on step 3 and a booking leave no field value in the log or an address @real", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const account = await seedBookingAccount({ prefix: "bk-logs-form" });
+  const tag = randomUUID().slice(0, 8);
+  const name = `Grete Formular ${tag}`;
+  const email = `grete-${tag}@example.org`;
+  const secret = [name, email, encodeURIComponent(name), encodeURIComponent(email)];
+  const before = output.length;
+  // A context of its own (the fixture's adds its address for the e2e server only): one address for this visitor.
+  const context = await browser.newContext({ javaScriptEnabled: false, locale: "de-DE", timezoneId: "Europe/Berlin", viewport: { width: 1280, height: 900 } });
+  const ip = nextAddress();
+  await context.route(
+    (url) => url.origin === BASE,
+    (route) => route.continue({ headers: { ...route.request().headers(), "x-forwarded-for": ip } }),
+  );
+  const page = await context.newPage();
+  const addresses: string[] = [];
+  page.on("request", (request) => addresses.push(request.url()));
+  page.on("response", (response) => {
+    const to = response.headers().location;
+    if (to) addresses.push(to);
+  });
+  try {
+    await page.goto(`${BASE}/${account.username}/termin`);
+    // Step 2 without JavaScript: the times are a GET form with its own button.
+    await page.locator("[data-booking-times] label").first().click();
+    await page.locator("[data-booking-times] button[type=submit]").click();
+    const form = page.locator("form#booking-details");
+    await expect(form).toBeVisible();
+    await page.locator("#field-name").fill(name);
+    await page.locator("#field-email").fill(email);
+    // The language switch on step 3 submits the step's own form: the step again in English, every field kept. At this
+    // width the names show; the same buttons wait folded in the `<details>` for narrow screens.
+    await page.locator("header nav ul button[value='lang:en']").filter({ visible: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("#field-name")).toHaveValue(name);
+    await expect(page.locator("#field-email")).toHaveValue(email);
+    // A person's pace (§10: a form younger than 3 s is held for a code).
+    await page.waitForTimeout(3_500);
+    await form.locator("button[type=submit]:not([name])").click();
+    await expect(page.locator("[data-booking-success]")).toBeVisible();
+    const token = await page.locator("input[name=token]").first().inputValue();
+    expect(token).not.toBe("");
+    secret.push(token, token.split(".")[1] ?? "");
+  } finally {
+    await context.close();
+    await removeBookingAccount(account);
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  const written = output.slice(before);
+  expect(addresses.length, "the visitor's requests were seen").toBeGreaterThan(3);
+  for (const value of secret.filter((item) => item !== "")) {
+    expect(written.includes(value), `a field value in the server's log: ${value.slice(0, 4)}…`).toBe(false);
+    expect(
+      addresses.filter((address) => address.includes(value)),
+      `a field value in an address: ${value.slice(0, 4)}…`,
+    ).toEqual([]);
+  }
 });

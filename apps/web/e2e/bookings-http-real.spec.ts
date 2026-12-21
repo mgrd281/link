@@ -170,7 +170,8 @@ test.describe("bookings on: the visitor routes over HTTP @real", () => {
     const response = await page.goto(`/${account.username}/termin`);
     expect(response?.status()).toBe(200);
     expect(response?.headers()["content-security-policy"]).toContain("connect-src 'self';");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Termin buchen");
+    // One service with one option: the flow opens on its time step (plan B4 item 1).
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wann passt es dir?");
     await expect(page.locator("main[data-booking-flow=offer]")).toBeVisible();
     await page.waitForLoadState("networkidle");
     const reported = await page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? []);

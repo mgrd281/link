@@ -38,13 +38,23 @@ export interface SeedOptions {
   approval?: "auto" | "manual";
   /** The page's blocks besides one link (a project renamed from "termin", an events block). */
   blocks?: readonly Record<string, unknown>[];
+  /** The one place: a studio (the default), a video call or a phone call. */
+  place?: "studio" | "video" | "phone";
+  /** The one service's title (at most 80 characters). */
+  title?: string;
 }
+
+const PLACE_ROWS: Record<NonNullable<SeedOptions["place"]>, string> = {
+  studio: "'studio', 'Studio', 'Hauptstraße 2, 80331 München'",
+  video: "'video', 'Video', null",
+  phone: "'phone', 'Telefon', null",
+};
 
 /**
  * An account whose page is public and whose bookings are open around the clock on every day (Europe/Berlin, no notice,
- * 60 days ahead), with one service of one free studio option.
+ * 60 days ahead), with one service of one free option (at a studio unless `place` says otherwise).
  */
-export async function seedBookingAccount({ prefix = "bk", minutes = 60, approval = "auto", blocks = [] }: SeedOptions = {}): Promise<BookingAccount> {
+export async function seedBookingAccount({ prefix = "bk", minutes = 60, approval = "auto", blocks = [], place = "studio", title = "Beratung" }: SeedOptions = {}): Promise<BookingAccount> {
   const id = randomUUID();
   const username = `${prefix}-${id.slice(0, 8)}`;
   const email = `${username}@example.com`;
@@ -66,8 +76,8 @@ insert into public.sites (profile_id, onboarded, theme, page, legal)
 insert into public.booking_settings (profile_id, enabled, approval, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes)
   values (${user}, true, ${literal(approval)}, (select v.version from public.booking_dpa_versions v where v.published_at <= now()
     order by v.published_at desc, v.version desc limit 1), now(), 'no', 0);
-insert into public.booking_places (profile_id, kind, label, detail) values (${user}, 'studio', 'Studio', 'Hauptstraße 2, 80331 München');
-insert into public.booking_services (profile_id, title) values (${user}, 'Beratung');
+insert into public.booking_places (profile_id, kind, label, detail) values (${user}, ${PLACE_ROWS[place]});
+insert into public.booking_services (profile_id, title) values (${user}, ${literal(title)});
 insert into public.booking_service_options (service_id, profile_id, minutes, place_id, price_mode)
   select v.id, v.profile_id, ${String(minutes)}, p.id, 'free' from public.booking_services v
   join public.booking_places p on p.profile_id = v.profile_id where v.profile_id = ${user};
@@ -79,6 +89,83 @@ select 'offer', public.booking_offer(${literal(username)}) -> 'offer' is not nul
   expect(seeded.code, seeded.messages).toBe(0);
   expect(field(seeded, "offer"), "the seeded offer is open").toBe("t");
   return { id, username, email, option: field(seeded, "option") };
+}
+
+export interface ChiliAccount extends BookingAccount {
+  /** The services' ids by their key (classic, back, hotStone, lomiLomi, brazilian, lymph). */
+  services: Record<ChiliService, string>;
+  /** The two places' ids. */
+  places: { studio: string; visit: string };
+}
+
+export type ChiliService = "classic" | "back" | "hotStone" | "lomiLomi" | "brazilian" | "lymph";
+
+/**
+ * Chili Massage's offer as a test fixture (ADR 0110 §3; plan B4 item 3: "his six services and thirteen options are a
+ * test fixture"): the six treatments of `features/previews/chili.ts` with the options §3 lists, the durations the page
+ * does not state filled in as the import would ask them (hot stone 90 minutes, the Brazilian massage 60), and one option
+ * more than §3's thirteen: the classic massage's 90 minutes as a home visit (ab 129 €), so the plan's path "Hausbesuch,
+ * then 90 Min." exists. The studio and the home visit (an area, 30 minutes of travel each way, approval by hand as
+ * `booking_places_save` creates it); Monday to Saturday 9–13 and 14–20 (twelve rows), Berlin, no notice.
+ */
+export async function seedChiliAccount({ prefix = "chili" }: { prefix?: string } = {}): Promise<ChiliAccount> {
+  const id = randomUUID();
+  const username = `${prefix}-${id.slice(0, 8)}`;
+  const email = `${username}@example.com`;
+  const user = literal(id);
+  const page = seedPage(username, "de", { displayName: "Chili Massage" }, [
+    { id: "web", type: "link", visible: true, highlight: false, title: "Web", url: "https://example.com/chili" },
+  ]);
+  // [key, title, [minutes, place, mode, cents]…]
+  const services: [ChiliService, string, [number, "studio" | "visit", "fixed" | "from", number][]][] = [
+    ["classic", "Klassische Ganzkörpermassage", [[60, "studio", "fixed", 6900], [90, "studio", "fixed", 8900], [60, "visit", "from", 9900], [90, "visit", "from", 12900]]],
+    ["back", "Rücken, Nacken & Schultern", [[30, "studio", "fixed", 3900], [60, "studio", "fixed", 6900], [60, "visit", "fixed", 9900]]],
+    ["hotStone", "Hot-Stone-Massage", [[90, "studio", "fixed", 9900]]],
+    ["lomiLomi", "Lomi-Lomi-Massage", [[60, "studio", "fixed", 7900], [90, "studio", "fixed", 10900]]],
+    ["brazilian", "Brasilianische Lymphmassage – Wellness", [[60, "studio", "fixed", 9900], [60, "visit", "fixed", 12000]]],
+    ["lymph", "Lymphdrainage-Massage – Wellness", [[60, "studio", "fixed", 9900], [90, "studio", "fixed", 10900]]],
+  ];
+  const statements = services.flatMap(([key, title, options], position) => [
+    `insert into public.booking_services (profile_id, title, position) values (${user}, ${literal(title)}, ${String(position)});`,
+    ...options.map(
+      ([minutes, place, mode, cents], index) =>
+        `insert into public.booking_service_options (service_id, profile_id, minutes, place_id, price_mode, price_cents, position)
+  select s.id, s.profile_id, ${String(minutes)}, p.id, '${mode}', ${String(cents)}, ${String(index)} from public.booking_services s
+  join public.booking_places p on p.profile_id = s.profile_id and p.kind = '${place}' where s.profile_id = ${user} and s.title = ${literal(title)};`,
+    ),
+    `select 'service:${key}', id from public.booking_services where profile_id = ${user} and title = ${literal(title)};`,
+  ]);
+  const seeded = await session(`
+begin;
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at,
+    email_confirmed_at)
+  values (${user}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', ${literal(email)},
+    jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now());
+insert into public.sites (profile_id, onboarded, theme, page, legal)
+  values (${user}, true, '{}', ${literal(JSON.stringify(page))}::jsonb,
+    jsonb_build_object('name', 'Chili Massage', 'address', 'Lindenstraße 5, 10969 Berlin', 'email', ${literal(email)}));
+insert into public.booking_settings (profile_id, enabled, approval, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes)
+  values (${user}, true, 'auto', (select v.version from public.booking_dpa_versions v where v.published_at <= now()
+    order by v.published_at desc, v.version desc limit 1), now(), 'no', 0);
+insert into public.booking_places (profile_id, kind, label, detail, position) values (${user}, 'studio', 'Studio', 'Lindenstraße 5, 10969 Berlin', 0);
+insert into public.booking_places (profile_id, kind, label, detail, travel_before, travel_after, approval, position)
+  values (${user}, 'visit', 'Hausbesuch', 'Berlin innerhalb des S-Bahn-Rings', 30, 30, 'manual', 1);
+insert into public.booking_hours (profile_id, weekday, start_minute, end_minute)
+  select ${user}, d, r.s, r.e from generate_series(1, 6) d, (values (540, 780), (840, 1200)) r(s, e);
+${statements.join("\n")}
+commit;
+select 'option', so.id from public.booking_service_options so join public.booking_services s on s.id = so.service_id
+  where so.profile_id = ${user} and s.position = 0 order by so.position limit 1;
+select 'studio', id from public.booking_places where profile_id = ${user} and kind = 'studio';
+select 'visit', id from public.booking_places where profile_id = ${user} and kind = 'visit';
+select 'options', count(*) from public.booking_service_options where profile_id = ${user};
+select 'offer', public.booking_offer(${literal(username)}) -> 'offer' is not null;
+`);
+  expect(seeded.code, seeded.messages).toBe(0);
+  expect(field(seeded, "offer"), "the seeded offer is open").toBe("t");
+  expect(field(seeded, "options"), "six services, fourteen options").toBe("14");
+  const ids = Object.fromEntries(services.map(([key]) => [key, field(seeded, `service:${key}`)])) as Record<ChiliService, string>;
+  return { id, username, email, option: field(seeded, "option"), services: ids, places: { studio: field(seeded, "studio"), visit: field(seeded, "visit") } };
 }
 
 /** Deletes the account (the deletion trigger cancels its bookings) and the rows that outlive it. */
@@ -103,6 +190,20 @@ export function formStartFor(username: string, ageMs = 5_000): string {
   const issued = Date.now() - ageMs;
   const mac = createHmac("sha256", subkey("form")).update(`form:${username.toLowerCase()}:${String(issued)}`).digest("base64url");
   return `${issued.toString(36)}.${mac}`;
+}
+
+/**
+ * The success view's receipt of booking `id` (`makeReceipt` in server/receipt.ts, which a server-only module cannot
+ * share with the runner), issued `ageSeconds` ago: it shows the full address for two minutes, then masked, for an hour.
+ */
+export function receiptFor(id: string, ageSeconds = 0): string {
+  const issued = Math.floor(Date.now() / 1000) - ageSeconds;
+  const expiry = issued + 60 * 60;
+  const fullUntil = issued + 2 * 60;
+  const lower = id.toLowerCase();
+  const short = Buffer.from(lower.replaceAll("-", ""), "hex").toString("base64url");
+  const mac = createHmac("sha256", subkey("receipt")).update(`${lower}:${String(expiry)}:${String(fullUntil)}`).digest("base64url");
+  return `${short}.${expiry.toString(36)}.${fullUntil.toString(36)}.${mac}`;
 }
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
