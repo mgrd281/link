@@ -3502,6 +3502,11 @@
           "hint": "Add the link to your booking tool, so your page still has a booking button.",
           "action": "Add booking link"
         },
+        "waitingTask": {
+          "title": "Bookings not open yet",
+          "hint": "Your services are in place, but nobody can book yet. See what's still missing.",
+          "action": "See what's left"
+        },
         "next": {
           "title": "Next bookings",
           "all": "All bookings",

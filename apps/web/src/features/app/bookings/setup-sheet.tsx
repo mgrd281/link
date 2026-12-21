@@ -102,8 +102,11 @@ function hoursText(blocks: readonly Block[], titles: readonly string[]): { heade
 export interface BookingSetupProps {
   open: boolean;
   onClose: () => void;
-  /** "health": straight to the outside link (Home's task after a health "Ja"). */
-  start?: "health" | undefined;
+  /**
+   * "health": straight to the outside link (Home's task after a health "Ja"). "waiting": an account that is set up
+   * already, on what still keeps visitors from booking (Home's task "Buchungen noch nicht offen").
+   */
+  start?: "health" | "waiting" | undefined;
   /** False from the booking block's own sheet, which is that block. */
   addBlock?: boolean | undefined;
 }
@@ -135,7 +138,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
   const publishing = usePublishing();
   const [offer, setOffer] = useState<Offer | null>(null);
   const [calendar, setCalendar] = useState<CalendarData | null>(null);
-  const [step, setStep] = useState<Step>(start === "health" ? "health" : "service");
+  const [step, setStep] = useState<Step>(start ?? "service");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -193,6 +196,12 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
   const [took, setTook] = useState(false);
   if (state && !took) {
     setTook(true);
+    // An account with a bookable service never gets a second draft from here (it would add the service again and
+    // switch bookings back on): the sheet shows what still keeps visitors from booking, or that they can.
+    if (start !== "health" && !state.reasons.includes("services")) {
+      setLeft([...state.reasons]);
+      setStep(state.open ? "ready" : "waiting");
+    }
     if (state.settings.revision > 0)
       setDraft((current) => ({
         ...current,
@@ -704,7 +713,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
           </div>
         ) : null}
 
-        {step === "waiting" ? <Waiting reasons={left} newBlock={newBlock} onClose={onClose} /> : null}
+        {step === "waiting" && state ? <Waiting reasons={left} on={state.settings.enabled} newBlock={newBlock} onClose={onClose} /> : null}
 
         {step === "health" ? <HealthFinish onDone={onClose} /> : null}
       </div>
@@ -770,8 +779,11 @@ export function BookingNotice() {
   );
 }
 
-/** Switched on, but visitors cannot book yet: each reason with its action (the page not public first). */
-function Waiting({ reasons, newBlock, onClose }: { reasons: readonly GateReason[]; newBlock: boolean; onClose: () => void }) {
+/**
+ * Visitors cannot book yet: each reason with its action (the page not public first). Right after the setup bookings
+ * are on; from Home's task they may be off too ("Buchungen annehmen ist aus", with the way to the switch).
+ */
+function Waiting({ reasons, on, newBlock, onClose }: { reasons: readonly GateReason[]; on: boolean; newBlock: boolean; onClose: () => void }) {
   const t = useTranslations("app.bookings.setup");
   const tGate = useTranslations("app.bookings.gate");
   const tOptions = useTranslations("app.bookings.options");
@@ -780,7 +792,7 @@ function Waiting({ reasons, newBlock, onClose }: { reasons: readonly GateReason[
   const publish = manual && (newBlock || reasons.includes("not_public") || reasons.includes("legal"));
   return (
     <div className="grid min-w-0 gap-4" data-setup-done="waiting">
-      <h3 className="text-title">{t("waiting.title")}</h3>
+      <h3 className="text-title">{on ? t("waiting.title") : tGate("closed")}</h3>
       <p className="text-small text-pretty text-fg-secondary">{t("waiting.lead")}</p>
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
       <ul role="list" className="grid min-w-0 gap-3">
@@ -794,7 +806,7 @@ function Waiting({ reasons, newBlock, onClose }: { reasons: readonly GateReason[
             {reason === "legal" ? <p className="text-small text-fg-secondary">{manual ? tOptions("legal.publish") : tOptions("legal.wait")}</p> : null}
             {reason === "paused" ? <p className="text-small text-fg-secondary">{tOptions("reasons.paused")}</p> : null}
             {reason === "hidden" ? <p className="text-small text-fg-secondary">{tOptions("reasons.hidden")}</p> : null}
-            {reason === "dpa" || reason === "services" || reason === "health" ? (
+            {reason === "disabled" || reason === "dpa" || reason === "services" || reason === "health" ? (
               <PlaceLink href={bookingsPaneHref("options")} icon={icons.settings} onClick={onClose}>
                 {tGate("toOptions")}
               </PlaceLink>

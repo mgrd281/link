@@ -3502,6 +3502,11 @@
           "hint": "Trag den Link zu deinem Buchungstool ein, dann hat deine Seite trotzdem einen Buchungsbutton.",
           "action": "Buchungslink eintragen"
         },
+        "waitingTask": {
+          "title": "Buchungen noch nicht offen",
+          "hint": "Deine Leistungen sind da, aber noch kann niemand buchen. Sieh nach, was noch fehlt.",
+          "action": "Offene Punkte ansehen"
+        },
         "next": {
           "title": "Nächste Buchungen",
           "all": "Alle Buchungen",

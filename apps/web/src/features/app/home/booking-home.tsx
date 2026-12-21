@@ -20,8 +20,9 @@ import type { HomeTask } from "./next-step";
  * Buchungen on Home (ADR 0110 §14, plan B6 item 4), loaded only with the flag on: the card "Nächste Buchungen" (two
  * rows and the link, shown while a booking starts within 7 days or a request waits) and the one NextStep task
  * "Buchungen einrichten", which stays until a time is bookable (after a health "Ja": "Buchungslink eintragen", until
- * the page has its outside link). Both read only `my_bookings_state()`. The setup sheet opens from the task and from
- * the welcome flow (`/app?bookings=setup`), in its own chunk.
+ * the page has its outside link; once a service is set up: "Buchungen noch nicht offen", which opens the sheet on the
+ * reasons, until visitors can book or bookings were switched off on purpose). Both read only `my_bookings_state()`.
+ * The setup sheet opens from the task and from the welcome flow (`/app?bookings=setup`), in its own chunk.
  */
 
 const BookingSetupSheet = dynamic(() => import("../bookings/setup-sheet").then((module) => module.BookingSetupSheet), { ssr: false });
@@ -29,7 +30,7 @@ const BookingSetupSheet = dynamic(() => import("../bookings/setup-sheet").then((
 /** The kinds whose welcome flow asks how people book (plan B6 item 7): the task is offered to them from the start. */
 const BOOKING_KINDS: ReadonlySet<CreatorKind> = new Set(["business", "lawyer", "marketing", "coach", "shop"]);
 
-type SetupRequest = "setup" | "health" | null;
+type SetupRequest = "setup" | "health" | "waiting" | null;
 let request: SetupRequest = null;
 const listeners = new Set<() => void>();
 const ask = (next: SetupRequest) => {
@@ -58,6 +59,13 @@ function useBookingTask(state: BookingsState | null, kind: CreatorKind | undefin
   if (!offered) return null;
   if (state.settings.healthAnswer === "yes") {
     return { key: "bookings", icon: icons.booking, done: hasOutsideLink(blocks), run: () => ask("health"), title: t("healthTask.title"), hint: t("healthTask.hint"), action: t("healthTask.action") };
+  }
+  // Set up already (a bookable service): never the draft again, which would add the service a second time and switch
+  // bookings back on. The sheet opens on what still keeps visitors from booking. Switched off on purpose (nothing else
+  // missing, e.g. for a holiday): done, Home does not ask again.
+  if (!state.reasons.includes("services")) {
+    const switchedOff = state.reasons.length > 0 && state.reasons.every((reason) => reason === "disabled");
+    return { key: "bookings", icon: icons.booking, done: state.open || switchedOff, run: () => ask("waiting"), title: t("waitingTask.title"), hint: t("waitingTask.hint"), action: t("waitingTask.action") };
   }
   return { key: "bookings", icon: icons.booking, done: state.open, run: () => ask("setup"), title: t("task.title"), hint: t("task.hint"), action: t("task.action") };
 }
@@ -93,7 +101,7 @@ export function BookingHomeCard() {
   return (
     <>
       {state && (state.next.length > 0 || state.counts.requested > 0) ? <NextBookings state={state} lang={lang} /> : null}
-      {wanted ? <BookingSetupSheet open start={wanted === "health" ? "health" : undefined} onClose={() => ask(null)} /> : null}
+      {wanted ? <BookingSetupSheet open start={wanted === "setup" ? undefined : wanted} onClose={() => ask(null)} /> : null}
     </>
   );
 }

@@ -320,7 +320,40 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(waiting.locator("[data-gate-reason]")).toHaveCount(1);
     await expectAccessible(page);
     await visibleButton(page.getByRole("dialog"), de.app.bookings.setup.close).click();
-    await expect(page.getByRole("button", { name: de.app.bookings.home.task.action }).first()).toBeVisible();
+    // Set up, not open yet: the task names that and opens the reasons, never a second draft (review of B6): no new
+    // "Erstgespräch", bookings not switched on again behind the owner's back.
+    await expect(page.getByRole("button", { name: de.app.bookings.home.task.action })).toHaveCount(0);
+    await expect(page.getByText(de.app.bookings.home.waitingTask.title)).toBeVisible();
+    await page.getByRole("button", { name: de.app.bookings.home.waitingTask.action }).first().click();
+    await expect(waiting).toBeVisible();
+    await expect(setupStep(page, "service")).toHaveCount(0);
+    await expect(waiting.locator('[data-gate-reason="paused"]')).toBeVisible();
+    await visibleButton(page.getByRole("dialog"), de.app.bookings.setup.close).click();
+    await page.goto("/de/app/bookings/services");
+    await expect(page.locator('[data-service="Erstgespräch"]')).toHaveCount(1);
+    // The welcome flow's door (`?bookings=setup`) does not draft again either.
+    await page.goto("/de/app?bookings=setup");
+    await expect(page.locator('[data-setup-done="waiting"]')).toBeVisible();
+    await expect(setupStep(page, "service")).toHaveCount(0);
+    await visibleButton(page.getByRole("dialog"), de.app.bookings.setup.close).click();
+    // Switched off on purpose (nothing else missing): Home stops asking. Unpaused, then off in Optionen.
+    await page.evaluate((key) => {
+      const db = JSON.parse(localStorage.getItem(key) ?? "{}") as { session?: { accountId?: string }; sites: Record<string, { page: { profile: Record<string, unknown> } }> };
+      const site = db.sites[db.session?.accountId ?? ""];
+      if (site) site.page.profile.visibility = { paused: false };
+      localStorage.setItem(key, JSON.stringify(db));
+    }, DEMO_KEY);
+    await page.goto("/de/app/bookings/options");
+    const accept = page.getByRole("switch", { name: de.app.bookings.options.accept.label });
+    await expect(accept).toBeChecked();
+    await accept.click();
+    await expect(accept).not.toBeChecked();
+    await page.goto("/de/app");
+    await expect(page.locator("main")).toBeVisible();
+    // Home reads the bookings' state after its first paint (a lazy chunk): give it the time it takes.
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText(de.app.bookings.home.waitingTask.title)).toHaveCount(0);
+    await expect(page.getByText(de.app.bookings.home.task.title)).toHaveCount(0);
   });
 
   test("\"Später\" closes without switching anything on", async ({ page }) => {
