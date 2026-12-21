@@ -74,6 +74,7 @@ export function mapSources(page: Page, map: (src: string) => string): Page {
       case "tools":
       case "timeline":
       case "contact":
+      case "booking":
         return block;
     }
   });

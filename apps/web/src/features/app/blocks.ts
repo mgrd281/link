@@ -166,6 +166,9 @@ export function blankBlock(type: BlockType, defaults: { artist: string; newslett
       return { ...base, type, items: [] };
     case "contact":
       return { ...base, type, title: "", primary: { label: "", url: "" } };
+    // Appointments (ADR 0110 §7): every service, no hours; the services and times themselves are live data.
+    case "booking":
+      return { ...base, type };
   }
 }
 

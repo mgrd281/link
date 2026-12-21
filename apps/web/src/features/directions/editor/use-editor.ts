@@ -83,6 +83,7 @@ export function blockTitle(block: Block, typeLabel: (type: BlockType) => string)
     case "events":
     case "shorts":
     case "brands":
+    case "booking":
       return block.title ?? typeLabel(block.type);
     case "about":
     case "tools":

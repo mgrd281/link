@@ -172,6 +172,16 @@ export const isDocumentSegment = (value: string): value is DocumentSegment => (O
  */
 export const BOOKING_SEGMENTS = ["termin", "termine"] as const;
 
+/** A booking block's own title and how many services it may name (ADR 0110 §7); absent services: every active one. */
+export const BOOKING_TITLE_MAX = 80;
+export const BOOKING_SERVICES_MAX = 12;
+
+/**
+ * At most this many links stand under the profile's words (Poster's opening links, ADR 0094). The derived booking
+ * action (ADR 0110 §7) joins them only while fewer stand there.
+ */
+export const HERO_LINKS = 3;
+
 // ─── The media kit (ADR 0095) ─────────────────────────────────────────────────────────────────
 
 /** The media kit's address part: /<username>/media-kit (ADR 0095). Undotted: the proxy skips dotted paths. */

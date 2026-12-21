@@ -1,3 +1,4 @@
+import { bookingView } from "./booking";
 import { blockActive, selfTitle } from "./project";
 import type { Block, BlockOf } from "./schema";
 
@@ -82,8 +83,9 @@ const hasAction = (header: Header): boolean =>
 
 /**
  * The blocks a visitor sees now: switched on and inside their schedule (blockActive), every events block trimmed to
- * its upcoming shows and left out when none is left, and a header left out when its section held nothing but events
- * blocks that were left out that way and the header has no section action of its own. A header its owner left empty
+ * its upcoming shows and left out when none is left, a booking block left out unless `withBookingOffer` gave it
+ * something to draw (ADR 0110 §7), and a header left out when its section held nothing but blocks that were left out
+ * that way and the header has no section action of its own. A header its owner left empty
  * stays. Idempotent: applying it twice gives the same list.
  *
  * Sections end where the Poster's grouping (`groupSections`, apps/web/src/features/directions/poster/sections.ts)
@@ -111,7 +113,9 @@ export function blocksShownNow(blocks: readonly Block[], now: Date = new Date())
       continue;
     }
     if (selfTitle(block) !== null || block.type === "contact") close();
-    const trimmed = withUpcomingShows(block, now);
+    // A booking block draws only what `withBookingOffer` (./booking) computed for it from the live offer; without that
+    // it is gone like an events block without a show, and its section title with it.
+    const trimmed = block.type === "booking" ? (bookingView(block) === null ? null : block) : withUpcomingShows(block, now);
     if (trimmed === null) {
       if (section) section.gone += 1;
       continue;

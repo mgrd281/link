@@ -477,7 +477,7 @@ export function sectionKindOf(block: Block): SectionKind {
 }
 
 /** `contact` never has a section title: its own line closes the page. */
-const SELF_TITLED: ReadonlySet<Block["type"]> = new Set<Block["type"]>(["events", "shorts", "gallery", "brands", "about", "tools", "timeline", "quotes"]);
+const SELF_TITLED: ReadonlySet<Block["type"]> = new Set<Block["type"]>(["events", "shorts", "gallery", "brands", "about", "tools", "timeline", "quotes", "booking"]);
 
 /**
  * The title a block brings for its own section, if any. A block with such a title opens a section

@@ -4,6 +4,8 @@ import {
   AGE_BANDS,
   BAR_ACTION_MAX,
   BAR_LABEL_MAX,
+  BOOKING_SERVICES_MAX,
+  BOOKING_TITLE_MAX,
   CURRENCIES,
   EVENT_FEED_HIDDEN_MAX,
   EVENT_FEED_ID,
@@ -522,6 +524,20 @@ export const blockSchema = z.discriminatedUnion("type", [
       .max(6),
   }),
   base.extend({
+    /**
+     * Appointments (ADR 0110 §7): the page document holds only this block; services, places, hours and prices are live
+     * data, read at render (`@linkyo/blocks/booking`, `withBookingOffer`) and never stored here. A page has at most one.
+     * It is content: under manual publishing it waits for "Veröffentlichen".
+     */
+    type: z.literal("booking"),
+    /** The section's own title ("Termine"); without one the rows stand in the section before them. */
+    title: z.string().max(BOOKING_TITLE_MAX).optional(),
+    /** Which services the rows show, in this order (service ids); absent: every active service. */
+    services: z.array(z.uuid()).max(BOOKING_SERVICES_MAX).optional(),
+    /** Also draw the weekly hours ("Mo–Fr 9–13 und 14–20"), even while nobody can book. */
+    hours: z.boolean().optional(),
+  }),
+  base.extend({
     /** How to reach the owner. A page has at most one; its `primary` is the page's one primary action. */
     type: z.literal("contact"),
     /** The closing line, set large. */
@@ -803,10 +819,16 @@ export type Profile = z.infer<typeof profileSchema>;
 export const pageSchema = z.object({ profile: profileSchema, blocks: z.array(blockSchema).max(200) }).superRefine((page, context) => {
   let projects = 0;
   let contacts = 0;
+  let bookings = 0;
   const taken = new Set<string>();
   page.blocks.forEach((block, index) => {
     // "profile.mediaKit" names the media kit where the team hides content (moderation, ADR 0095): no block may share it.
     if (block.id.startsWith("profile.")) context.addIssue({ code: "custom", path: ["blocks", index, "id"], message: "this id is reserved" });
+    if (block.type === "booking") {
+      bookings += 1;
+      if (bookings > 1) context.addIssue({ code: "custom", path: ["blocks", index], message: "a page has one booking block" });
+      return;
+    }
     if (block.type === "contact") {
       contacts += 1;
       if (contacts > 1) context.addIssue({ code: "custom", path: ["blocks", index], message: "a page has one contact block" });

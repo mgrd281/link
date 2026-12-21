@@ -86,6 +86,7 @@ export const blockIcon: Record<BlockType, LucideIcon> = {
   timeline: Milestone,
   quotes: Quote,
   contact: Send,
+  booking: icons.booking,
 };
 
 export const ADD_TYPES: BlockType[] = ["link", "video", "music", "events", "image", "product", "newsletter", "header"];

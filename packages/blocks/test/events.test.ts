@@ -325,9 +325,10 @@ describe("events.ts", () => {
     expect(source).not.toMatch(/getDate|getMonth|getFullYear|getHours|setHours|setDate|new Date\([^)]*,/);
   });
 
-  it("imports no Zod and nothing but the project rules and the schema's types", () => {
+  it("imports no Zod and nothing but the booking view, the project rules and the schema's types", () => {
     const source = readFileSync(new URL("../src/events.ts", import.meta.url), "utf8");
     const imports = [...source.matchAll(/^import .*$/gm)].map((match) => match[0]);
-    expect(imports).toEqual(['import { blockActive, selfTitle } from "./project";', 'import type { Block, BlockOf } from "./schema";']);
+    // ./booking is Zod-free as well (test/booking.test.ts holds it to that).
+    expect(imports).toEqual(['import { bookingView } from "./booking";', 'import { blockActive, selfTitle } from "./project";', 'import type { Block, BlockOf } from "./schema";']);
   });
 });
