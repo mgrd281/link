@@ -65,9 +65,22 @@ describe("booking previews (ADR 0110 owner decision 24: a real business, nothing
         for (const service of offer.services) expect(titles).toContain(service.title);
         const lymph = offer.services.at(-1);
         expect(lymph?.options.map((option) => [option.minutes, option.priceCents])).toEqual([[90, 10_900]]);
-        expect(lymph?.description).toMatch(lang === "de" ? /Wellness.*keine medizinische/ : lang === "en" ? /wellness.*not medical/i : /ليس تصريفًا لمفاويًا طبيًا/);
+        // Its card says "Wellness" once, in the title, and the line under it what it is not.
+        expect(lymph?.title).toMatch(lang === "de" ? /– Wellness$/u : lang === "en" ? /– wellness$/u : /للعناية والاسترخاء$/u);
+        expect(lymph?.description).toMatch(lang === "de" ? /^Keine medizinische Lymphdrainage/u : lang === "en" ? /^Not medical lymphatic drainage/u : /ليس تصريفًا لمفاويًا طبيًا/u);
+        expect(lymph?.description).not.toMatch(/wellness|للعناية|للاسترخاء/iu);
         // The card shows two lines of it: short enough never to be cut off.
         expect(lymph?.description?.length).toBeLessThanOrEqual(56);
+      });
+
+      it("names, for every option, the entry it is booked under on yipi, as his listing writes it (TRUTH-4)", () => {
+        if (!offer) return;
+        const options = offer.services.flatMap((service) => service.options);
+        expect(Object.keys(flow.entries).toSorted()).toEqual(options.map((option) => option.id).toSorted());
+        const lymph = offer.services.at(-1)?.options[0];
+        expect(flow.entries[lymph?.id ?? ""]).toBe("90 min Limpodrenage");
+        const back60 = offer.services[1]?.options.find((option) => option.minutes === 60);
+        expect(flow.entries[back60?.id ?? ""]).toBe("60 min Kopie - Rücken-, Nacken- & Schultermassage");
       });
 
       it("offers the studio at his address and home visits within his radius, nothing else", () => {

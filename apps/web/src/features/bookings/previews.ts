@@ -49,6 +49,11 @@ export interface PreviewFlow {
   site: string;
   /** What his listing prices without a length, in the page's order. */
   unstated: UnstatedPrice[];
+  /**
+   * Each option's entry on his own booking site, by option id, as his listing names it ("90 min Limpodrenage"): step 3
+   * names it, since the preview's titles are his page's and an entry there may carry another name or another price.
+   */
+  entries: Record<string, string>;
   /** The flow's legal frame: his studio's name and the number his listing gives (no address or e-mail is public). */
   legal: { name: string; address: string; email: string; phone: string };
 }
@@ -78,11 +83,12 @@ const VISIT_AREA: Record<FlowLang, string> = {
  */
 const DESCRIPTIONS: Partial<Record<ChiliTreatmentId, Record<FlowLang, string>>> = {
   "lomi-lomi": { de: "Hawaiianisch", en: "Hawaiian", ar: "من هاواي" },
-  // Short enough for the card's two lines at 320 px: a cut-off note would lose its "keine".
+  // Short enough for the card's two lines at 320 px: a cut-off note would lose its "keine". The title already ends in
+  // "– Wellness", so the line does not say it again.
   lymph: {
-    de: "Wellness, keine medizinische Lymphdrainage.",
-    en: "Wellness only, not medical lymphatic drainage.",
-    ar: "للاسترخاء والعناية فقط، وليس تصريفًا لمفاويًا طبيًا.",
+    de: "Keine medizinische Lymphdrainage.",
+    en: "Not medical lymphatic drainage.",
+    ar: "ليس تصريفًا لمفاويًا طبيًا.",
   },
 };
 
@@ -105,6 +111,7 @@ export function previewFlow(slug: string, lang: FlowLang, displayName: string, a
   if (!isPreviewFlow(slug)) return null;
   const treatments = Object.keys(CHILI_OFFER) as ChiliTreatmentId[];
   let optionIndex = 0;
+  const entries: Record<string, string> = {};
   const services = treatments.flatMap((id, index) => {
     const offer = CHILI_OFFER[id];
     if (offer.stated.length === 0) return [];
@@ -116,7 +123,12 @@ export function previewFlow(slug: string, lang: FlowLang, displayName: string, a
         currency: "EUR",
         minNoticeMinutes: MIN_NOTICE_MINUTES,
         maxDaysAhead: MAX_DAYS_AHEAD,
-        options: offer.stated.map(([minutes, place, euros]) => ({ id: idOf("c", optionIndex++), minutes, placeId: placeId(place), priceMode: "fixed", priceCents: euros * 100, approval: "auto" })),
+        options: offer.stated.map(([minutes, place, euros]) => {
+          const id = idOf("c", optionIndex++);
+          const entry = offer.entries?.[minutes];
+          if (entry !== undefined) entries[id] = entry;
+          return { id, minutes, placeId: placeId(place), priceMode: "fixed", priceCents: euros * 100, approval: "auto" };
+        }),
       },
     ];
   });
@@ -161,6 +173,7 @@ export function previewFlow(slug: string, lang: FlowLang, displayName: string, a
     outside: CHILI_BOOKING_URL,
     site: "yipi",
     unstated,
+    entries,
     legal: { name: displayName, address: "", email: "", phone: CHILI_PHONE_SHOWN },
   };
 }

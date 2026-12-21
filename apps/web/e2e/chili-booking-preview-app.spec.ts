@@ -111,33 +111,44 @@ test.describe("Chili Massage's booking preview with bookings on", () => {
     });
   }
 
-  test("320 px in de, en and ar: the end fits, no step's label runs into the next step's circle", async ({ browser }) => {
+  test("320 px in de, en and ar: every step fits, no step's label runs into the line or the next step's circle", async ({ browser }) => {
     for (const lang of ["de", "en", "ar"] as const) {
       const context = await browser.newContext({ ...PHONE, viewport: { width: 320, height: 700 }, locale: lang, timezoneId: "Europe/Berlin", reducedMotion: "reduce" });
       const page = await context.newPage();
+      /** Each drawn label (a label kept for screen readers only is not drawn) against the line after it and the next circle. */
+      const overruns = () =>
+        page.evaluate(() => {
+          const rtl = document.documentElement.dir === "rtl";
+          const items = [...document.querySelectorAll("main ol[aria-label] > li")];
+          return items.flatMap((item, index) => {
+            const label = item.children[1];
+            const words = label?.firstChild;
+            if (!label || !words) return [`step ${String(index + 1)}: no label`];
+            if (label.getBoundingClientRect().width <= 1) return [];
+            const range = document.createRange();
+            range.selectNodeContents(words);
+            const text = range.getBoundingClientRect();
+            const after = [item.children[2], items[index + 1]?.children[0]].filter((element) => element !== undefined);
+            return after.flatMap((element) => {
+              const box = element.getBoundingClientRect();
+              const overlap = rtl ? box.right - text.left : text.right - box.left;
+              return overlap > 0.5 ? [`step ${String(index + 1)} "${words.textContent ?? ""}": ${String(Math.round(overlap))} px`] : [];
+            });
+          });
+        });
       await page.goto(flowPath(lang));
+      expect(await overruns(), `${lang} step 1: labels over the line or the next circle`).toEqual([]);
       await page.locator(`main a[href*="service="]`).first().click();
       await hydrated(page, "[data-booking-times]");
+      expect(await overruns(), `${lang} step 2: labels over the line or the next circle`).toEqual([]);
       await page.locator("[data-booking-times] label").first().click();
       await page.locator("[data-booking-bar]").getByRole("button").click();
       await expect(page.locator("[data-booking-preview-end]")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${lang}: no sideways scrolling`).toBe(true);
-      const overruns = await page.evaluate(() => {
-        const rtl = document.documentElement.dir === "rtl";
-        const items = [...document.querySelectorAll("[data-booking-preview-end] ol > li")];
-        return items.slice(0, -1).flatMap((item, index) => {
-          const words = item.children[1]?.firstChild;
-          const circle = items[index + 1]?.children[0];
-          if (!words || !circle) return [`step ${String(index + 1)}: no label or circle`];
-          const range = document.createRange();
-          range.selectNodeContents(words);
-          const text = range.getBoundingClientRect();
-          const next = circle.getBoundingClientRect();
-          const overlap = rtl ? next.right - text.left : text.right - next.left;
-          return overlap > 0 ? [`step ${String(index + 1)}: ${String(Math.round(overlap))} px`] : [];
-        });
-      });
-      expect(overruns, `${lang}: labels over the next circle`).toEqual([]);
+      expect(await overruns(), `${lang} step 3: labels over the line or the next circle`).toEqual([]);
+      // Every step's name is still read out, the third one the business's own site on every step (TRUTH-5).
+      await expect(page.locator("main ol[aria-label] > li"), lang).toHaveCount(3);
+      await expect(page.locator("main ol[aria-label] > li").last(), lang).toContainText(WORDS[lang].booking.preview.step3.replace("{site}", "yipi"));
       await context.close();
     }
   });
@@ -163,6 +174,11 @@ const WALK_SIZES = [
 ] as const;
 /** Words that would claim to know his calendar: a time "free", a day "booked out". */
 const CALENDAR_CLAIMS = /\bfrei|ausgebucht|\bfree\b|fully booked|متاح|محجوز/iu;
+/** Words that would say he is closed on a day (every weekday has hours in CHILI_HOURS), or state a notice rule he never gave. */
+const CLOSED_CLAIMS = /geschlossen|\bclosed\b|مغلق|zu kurzfristig|too soon|لم يعد ممكنًا/iu;
+/** A page's words and the names of its parts (aria-label, as a screen reader announces a day), as one text. */
+const announced = (page: Page) =>
+  page.locator("main").evaluate((main) => [main.textContent, ...[...main.querySelectorAll("[aria-label]")].map((element) => element.getAttribute("aria-label") ?? "")].join(" "));
 /** Arabic-Indic and Persian digits: the flow writes Latin digits in every language. */
 const NATIVE_DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/u;
 /** Text as read: without no-break spaces, direction marks and isolates. */
@@ -279,6 +295,12 @@ test.describe("Chili Massage's booking preview, the walk at 320, 390 and 1440 px
         await expect(page.locator("[data-booking-times] label").first(), `${at}: times on Sunday ${sunday}`).toBeVisible();
         await expect(banner, at).toContainText(words.banner);
         expect(plain((await page.locator("main").textContent()) ?? ""), `${at} step 2`).not.toMatch(CALENDAR_CLAIMS);
+        // No day he has hours on is announced as closed, in the strip or the month (TRUTH-1), and the strip draws no day
+        // already over: it starts at today or later.
+        expect(plain(await announced(page)), `${at} step 2: a day called closed`).not.toMatch(CLOSED_CLAIMS);
+        const today = new Intl.DateTimeFormat("sv", { timeZone: "Europe/Berlin" }).format(new Date());
+        const drawn = await page.locator("[data-booking-strip] a[data-day]").evaluateAll((links) => links.map((link) => link.getAttribute("data-day") ?? ""));
+        expect(drawn.filter((day) => day < today), `${at}: days already over in the strip`).toEqual([]);
         await sideways("step 2");
         await rtl("step 2");
         expect(await axeSettled(page), `${at} step 2`).toEqual([]);

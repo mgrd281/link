@@ -82,7 +82,7 @@ export default async function ExampleFlowRoute({ params, searchParams }: Props) 
         lang={locale as FlowLang}
         found={{ page: found.page, theme: found.preview.theme, legal: flow.legal, booking: { offer: flow.offer, hours: null } }}
         search={await searchParams}
-        example={{ slug, pageLocale: locale, reads: rowReads(flow.rows), preview: { outside: flow.outside, site: flow.site, unstated: flow.unstated } }}
+        example={{ slug, pageLocale: locale, reads: rowReads(flow.rows), preview: { outside: flow.outside, site: flow.site, unstated: flow.unstated, entries: flow.entries } }}
       />
     );
   }

@@ -5119,7 +5119,7 @@
     },
     "samplePictures": "The pictures are by the credited photographers.",
     "samplePicturesDrawn": "The photos are by the credited photographers; Linkyo drew the drawings and screens for this example.",
-    "bookingPreview": "See booking on Linkyo"
+    "bookingPreview": "Preview booking on Linkyo"
   },
   "admin": {
     "meta": {
@@ -7928,23 +7928,27 @@
     "preview": {
       "metaTitle": "Preview: Book an appointment · {name}",
       "banner": "Preview by Linkyo",
-      "bannerBody": "This is how booking {name} would look on Linkyo. Nothing is booked here: the times follow the opening hours only, not the appointment book.",
+      "bannerBody": "This is how booking with {name} could look on Linkyo. Nothing is booked here: the times follow the opening hours only, not the appointment book.",
       "outside": "Book on {site}",
-      "unstatedNote": "No length is given for these, so they cannot be chosen here: {list}.",
+      "unstatedNote": "These prices name no length, so they cannot be chosen here: {list}.",
       "unstatedVisit": "home visit {price}",
       "times": "Possible times",
       "nextFree": "Next open day",
       "dayOpen": "{day}, {count, plural, one {# possible time} other {# possible times}}",
-      "noTimes": "The opening hours give no time on this day.",
-      "legend": "closed or too soon",
+      "noTimes": "No times can be chosen here on this day.",
+      "legend": "not available here",
+      "dayClosed": "{day}, not available here",
+      "closed": "not available here",
       "gone": "This time can no longer be chosen here.",
       "nearest": "These times can be chosen:",
       "endTitle": "This is where the preview ends",
       "step3": "On {site}",
       "chosen": "Your choice",
       "endBody": "Nothing is booked or sent here. {name} takes bookings on {site}, which shows whether the time is free.",
-      "asksStudio": "Choose the same service in the studio and the same time there.",
-      "asksVisit": "Choose the same service as a home visit and the same time there."
+      "asksStudio": "There, choose “{entry}” at the studio, at the same time.",
+      "asksVisit": "There, choose “{entry}” as a home visit, at the same time.",
+      "servicesTitle": "What would you like to book?",
+      "timeTitle": "When suits you?"
     },
     "manage": {
       "metaTitle": "Your appointment",

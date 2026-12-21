@@ -72,6 +72,11 @@ export interface DateTimesProps {
   today: string;
   lastDay: string;
   weekStart: IsoWeekday;
+  /**
+   * The strip never starts before today (a booking preview): the week of today begins at today, and the way back and
+   * a day picked in the month stop there, so no day already over is drawn.
+   */
+  fromToday?: boolean | undefined;
   week: StripDay[];
   selected: string | null;
   firstFree: string | null;
@@ -179,6 +184,8 @@ export function DateTimes(props: DateTimesProps) {
   const dayRest = (item: StripDay) => dayState(item, formatterIn(locale, "UTC", { month: "long" }).format(new Date(`${item.day}T12:00:00Z`)));
 
   const keep = (day: string) => window.history.replaceState(window.history.state, "", href(day));
+  /** The first day of a week to draw: as given, or today when `fromToday` and it lies before. */
+  const weekFrom = (day: string) => (props.fromToday && day < props.today ? props.today : day);
 
   async function loadWeek(from: string, pick?: string) {
     pending.current = from;
@@ -230,7 +237,7 @@ export function DateTimes(props: DateTimesProps) {
       keep(day);
       return;
     }
-    void loadWeek(weekDays(day, props.weekStart)[0] ?? day, day);
+    void loadWeek(weekFrom(weekDays(day, props.weekStart)[0] ?? day), day);
   };
 
   const firstDay = week[0]?.day ?? props.today;
@@ -274,7 +281,7 @@ export function DateTimes(props: DateTimesProps) {
     <div className={props.monthView ? "hidden" : "grid gap-2 md:hidden"} data-booking-strip="">
       <div className="flex items-center justify-between gap-2">
         {canBack ? (
-          <a href={href(addDays(firstDay, -7))} onClick={(event) => moveWeek(event, addDays(firstDay, -7))} aria-label={words.previousWeek} className={arrow}>
+          <a href={href(weekFrom(addDays(firstDay, -7)))} onClick={(event) => moveWeek(event, weekFrom(addDays(firstDay, -7)))} aria-label={words.previousWeek} className={arrow}>
             {glyphs.previous}
           </a>
         ) : (

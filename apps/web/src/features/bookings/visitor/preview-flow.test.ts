@@ -47,9 +47,32 @@ async function render(lang: FlowLang, search: Record<string, string>): Promise<s
     lang,
     found: { page: found.page, theme: found.preview.theme, legal: flow.legal, booking: { offer: flow.offer, hours: null } },
     search,
-    example: { slug: "chilimassage", pageLocale: lang, reads: rowReads(flow.rows), preview: { outside: flow.outside, site: flow.site, unstated: flow.unstated } },
+    example: { slug: "chilimassage", pageLocale: lang, reads: rowReads(flow.rows), preview: { outside: flow.outside, site: flow.site, unstated: flow.unstated, entries: flow.entries } },
   });
   return renderToStaticMarkup(element);
+}
+
+/** What a reader meets in a page: its words and the names given to its parts (aria-label), without the markup. */
+const said = (html: string) =>
+  html
+    .replace(/<[^>]*?aria-label="([^"]*)"[^>]*>/gu, " $1 ")
+    .replace(/<[^>]+>/gu, " ")
+    .replaceAll("&amp;", "&")
+    .replace(/\s+/gu, " ");
+
+/** The days the week strip draws, in its order (`data-day` inside `[data-booking-strip]`). */
+const stripDays = (html: string) => {
+  const strip = html.slice(html.indexOf("data-booking-strip"), html.indexOf("data-booking-month"));
+  return [...strip.matchAll(/data-day="(\d{4}-\d{2}-\d{2})"/gu)].map((match) => match[1]);
+};
+
+/** The option of a service (by its index in step 1) at a place and length. */
+function option(lang: FlowLang, serviceIndex: number, kind: "studio" | "visit", minutes: number) {
+  const offer = readFlowOffer(previewFlow("chilimassage", lang, "Chili Massage", null)?.offer);
+  const service = offer?.services[serviceIndex];
+  const place = offer?.places.find((item) => item.kind === kind);
+  if (!service || !place) throw new Error("no option");
+  return { service: service.id, place: place.id, minutes: String(minutes) };
 }
 
 /** The classic massage's option at a place and length. */
@@ -117,7 +140,7 @@ describe("the booking preview's steps (server-rendered, as without JavaScript)",
 
   it("step 1 lists what has no stated length, its prices isolated in Arabic", async () => {
     const html = await render("de", {});
-    expect(html).toContain("Ohne angegebene Dauer, deshalb hier nicht wählbar: Hot-Stone-Massage (99\u00A0€), Brasilianische Lymphmassage");
+    expect(html).toContain("Diese Preise nennen keine Dauer und sind hier deshalb nicht wählbar: Hot-Stone-Massage (99\u00A0€), Brasilianische Lymphmassage");
     expect(html).toContain("Hausbesuch 120\u00A0€");
     const arabic = await render("ar", {});
     expect(arabic).toContain("(\u206699\u00A0€\u2069)");
@@ -130,5 +153,70 @@ describe("the booking preview's steps (server-rendered, as without JavaScript)",
     expect(html).not.toContain("Freie Zeiten");
     expect(html).not.toContain("Anfahrt wird eingeplant");
     expect(html).toContain("bis 20\u00A0km");
+  });
+});
+
+/** Monday 21 Dec 2026, 19:00 in Hamburg: his Monday hours run to 20:00, but Linkyo's own notice leaves no time today. */
+const LATE = new Date("2026-12-21T18:00:00Z");
+
+describe("a day without times in the preview is never called closed (review TRUTH-1)", () => {
+  for (const lang of LANGS) {
+    it(`${lang}: step 2 and its month, after his last time on a day he is open, say only that the day cannot be chosen here; the strip starts today`, async () => {
+      vi.setSystemTime(LATE);
+      try {
+        const step2 = await render(lang, classic(lang, "studio", 60));
+        const month = await render(lang, { ...classic(lang, "studio", 60), view: "month" });
+        for (const html of [step2, month]) expect(said(html)).not.toMatch(/geschlossen|closed|مغلق|zu kurzfristig|too soon/iu);
+        // No day already over is drawn: the strip opens on today in every language (de Monday, en Sunday, ar Saturday).
+        const days = stripDays(step2);
+        expect(days[0], lang).toBe("2026-12-21");
+        expect(days).toHaveLength(7);
+        const neutral = { de: "Dezember, hier nicht wählbar", en: "December, not available here", ar: "ديسمبر، لا يمكن اختياره هنا" }[lang];
+        expect(said(step2)).toContain(neutral);
+        expect(said(month)).toContain(neutral.replace(/^\S+ /u, ""));
+      } finally {
+        vi.setSystemTime(NOW);
+      }
+    });
+  }
+});
+
+describe("the preview's steps name its third step as it is (review TRUTH-5, W2) and address nobody (W7)", () => {
+  const third = { de: "Auf yipi", en: "On yipi", ar: "عبر yipi" } as const;
+  const details = { de: "Angaben", en: "Details", ar: "بياناتك" } as const;
+  for (const lang of LANGS) {
+    it(`${lang}: steps 1, 2 and 3 call the third step "${third[lang]}", never "${details[lang]}"`, async () => {
+      const steps = [await render(lang, {}), await render(lang, classic(lang, "studio", 60)), await render(lang, { ...classic(lang, "studio", 60), start: START })];
+      for (const [index, html] of steps.entries()) {
+        const list = /<ol aria-label="[^"]*"[^>]*>(.*?)<\/ol>/su.exec(html)?.[1] ?? "";
+        expect(said(list), `step ${String(index + 1)}`).toContain(third[lang]);
+        expect(said(list), `step ${String(index + 1)}`).not.toContain(details[lang]);
+      }
+    });
+  }
+
+  it("de: no step says du, dich, dir or dein to a visitor of a page that says Sie", async () => {
+    const steps = [
+      await render("de", {}),
+      await render("de", classic("de", "studio", 60)),
+      await render("de", { ...classic("de", "studio", 60), view: "month" }),
+      await render("de", { ...classic("de", "studio", 60), start: START }),
+      await render("de", { ...classic("de", "visit", 90), start: START }),
+    ];
+    for (const [index, html] of steps.entries()) expect(said(html), `page ${String(index + 1)}`).not.toMatch(/\b(du|dich|dir|dein\w*)\b/iu);
+  });
+});
+
+describe("step 3 names his yipi entry (review TRUTH-4)", () => {
+  it("de: the 90-minute lymphatic drainage is yipi's \u201e90 min Limpodrenage\u201c, the 60-minute back massage its copy entry", async () => {
+    const lymph = await render("de", { ...option("de", 3, "studio", 90), start: START });
+    expect(said(lymph)).toContain("Dort „90 min Limpodrenage“ im Studio und dieselbe Zeit wählen.");
+    const back = await render("de", { ...option("de", 1, "visit", 60), start: START });
+    expect(said(back)).toContain("Dort „60 min Kopie - Rücken-, Nacken- & Schultermassage“ als Hausbesuch und dieselbe Zeit wählen.");
+  });
+
+  it("ar: the entry stays one left-to-right run inside the Arabic line", async () => {
+    const html = await render("ar", { ...option("ar", 3, "studio", 90), start: START });
+    expect(html).toContain("«\u206690 min Limpodrenage\u2069»");
   });
 });

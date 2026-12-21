@@ -207,7 +207,10 @@ export interface MonthCell {
   today: boolean;
 }
 
-/** The month as a `<table>` of links (ADR 0110 §8): without JavaScript, and until the island draws the kit grid. */
+/**
+ * The month as a `<table>` of links (ADR 0110 §8): without JavaScript, and until the island draws the kit grid. A day
+ * that can be chosen is a hairline tile, as in the week strip and the kit grid; a day already over a plain number.
+ */
 export function MonthTable({ caption, heads, names, weeks, previous, next, legend, glyphs }: MonthTableProps) {
   const arrow =
     "inline-flex size-control-md items-center justify-center rounded-creator-button text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring";
@@ -266,7 +269,7 @@ export function MonthTable({ caption, heads, names, weeks, previous, next, legen
                         data-day={cell.day}
                         aria-current={cell.chosen ? "date" : undefined}
                         aria-label={cell.label}
-                        className={`${shape} [--color-focus:var(--creator-fg)] focus-visible:focus-ring ${cell.chosen ? "border-emphasis border-creator-accent-edge bg-creator-accent font-semibold text-creator-accent-fg" : `font-medium hover:bg-creator-surface-2 ${cell.today ? "font-bold" : ""}`}`}
+                        className={`${shape} [--color-focus:var(--creator-fg)] focus-visible:focus-ring ${cell.chosen ? "border-emphasis border-creator-accent-edge bg-creator-accent font-semibold text-creator-accent-fg" : `border border-creator-line font-medium hover:border-creator-line-strong hover:bg-creator-surface-2 ${cell.today ? "font-bold" : ""}`}`}
                       >
                         {number}
                         {mark}
@@ -316,10 +319,13 @@ export function ContactWays({ title, ways }: { title: string; ways: { href: stri
   );
 }
 
-/** A quiet note in the flow (a stale time, a changed service): a frame and a glyph, never colour alone. */
-export function Note({ glyph, children }: { glyph: ReactNode; children: ReactNode }) {
+/**
+ * A note in the flow: a frame and a glyph, never colour alone. Something that changed under the visitor (a stale time,
+ * a changed service) takes the strong frame; a `quiet` one (what a preview cannot offer) the cards' own hairline.
+ */
+export function Note({ glyph, children, quiet = false }: { glyph: ReactNode; children: ReactNode; quiet?: boolean }) {
   return (
-    <div role="status" className="flex items-start gap-2 rounded-creator-card border border-emphasis border-creator-fg p-4 text-small font-medium">
+    <div role="status" className={`flex items-start gap-2 rounded-creator-card border p-4 text-small font-medium ${quiet ? "border-creator-line" : "border-emphasis border-creator-fg"}`}>
       {glyph}
       <div className="grid gap-2">{children}</div>
     </div>
