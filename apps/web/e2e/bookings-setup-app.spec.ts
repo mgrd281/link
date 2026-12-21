@@ -52,7 +52,11 @@ class Taps {
 }
 
 async function expectAccessible(page: Page): Promise<void> {
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+  // Every time-based animation done (a loop, such as a spinner, never finishes; a scroll-driven one runs while the page
+  // is there: the preview's poster hero).
+  await expect
+    .poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity).length))
+    .toBe(0);
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
 }
@@ -111,13 +115,15 @@ async function legal(page: Page, taps: Taps, { address, health = "no" }: { addre
   await taps.tap(setupSheet(page).getByRole("radio", { name: health === "no" ? de.app.bookings.options.health.no : de.app.bookings.options.health.yes }));
 }
 
-/** "Meine Seite": the page as visitors see it, with the derived "Termin buchen" drawn in (ADR 0110 §7). */
+/** "Meine Seite": the page as visitors see it, with the booking block drawn in (ADR 0110 §7). */
 async function ownPage(page: Page, taps: Taps): Promise<void> {
   await taps.tap(setupSheet(page).getByRole("button", { name: de.app.bookings.setup.close, exact: true }).locator("visible=true").first());
   await expect(setupSheet(page)).toBeHidden();
   await taps.tap(page.getByRole("link", { name: de.app.viewPage, exact: true }).locator("visible=true").first());
   await page.waitForURL("**/de/app/preview");
-  await expect(page.getByRole("link", { name: de.booking.action.title }).first()).toBeVisible();
+  // The block's rows lead to the first bookable times ("Termin wählen"); a page without an action of its own also
+  // gets "Termin buchen".
+  await expect(page.getByRole("link", { name: new RegExp(escape(de.booking.block.choose)) }).first()).toBeVisible();
 }
 
 /** The maximum of the three scripted set-ups (DG7: the maximum is reported, never a median). */
@@ -159,6 +165,7 @@ test.describe("three set-ups from the welcome flow (DG7)", () => {
     await expect(setupSheet(page).locator("[data-setup-publish]")).toBeVisible();
     await expectAccessible(page);
     await ownPage(page, taps);
+    await expect(page.getByRole("link", { name: de.booking.action.title }).first()).toBeVisible();
     counted.coach = taps.count;
     test.info().annotations.push({ type: "taps", description: `coach with video: ${String(taps.count)}` });
     expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
@@ -322,9 +329,11 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expectAccessible(page);
     // Closed without a link: Home's task names it.
     await visibleButton(page.getByRole("dialog"), de.app.bookings.setup.close).click();
-    const task = page.locator("main").getByText(de.app.bookings.home.healthTask.title);
+    // The page still lacks its links, so the task is NextStep's row after them (its button says "Buchungslink
+    // eintragen" once it is the step).
+    const task = page.locator("main").getByRole("button", { name: de.app.bookings.home.healthTask.title });
     await expect(task.first()).toBeVisible();
-    await page.getByRole("button", { name: de.app.bookings.home.healthTask.action }).first().click();
+    await task.first().click();
     await expect(page.locator('[data-setup-done="health"]')).toBeVisible();
     await page.getByLabel(de.app.bookings.setup.health.link).fill("nicht ein link");
     await page.getByRole("button", { name: de.app.bookings.setup.health.save }).click();
@@ -354,6 +363,10 @@ test.describe("the setup sheet's steps and finishes", () => {
     await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstgespräch");
     await chip(page, de.booking.block.places.phone).click();
     await next(page).click();
+    // The phone's place step only says how the call works.
+    await expect(setupStep(page, "place").locator('[data-setup-place-kind="phone"]')).toBeVisible();
+    await next(page).click();
+    await expect(setupStep(page, "hours")).toBeVisible();
     await next(page).click();
     const taps = new Taps();
     await legal(page, taps, { address: "Lindenstraße 4, 10969 Berlin" });
@@ -411,6 +424,8 @@ test.describe("the editor (plan B6 item 6)", () => {
     await signUp(page);
     await page.getByRole("button", { name: de.app.welcome.skip }).click();
     await page.waitForURL(/\/de\/app$/);
+    // A legal notice, so visitors could book (the gate's "legal" reason would leave the preview without the block).
+    await patchSite(page, { legal: { name: "Ada Stern", address: "Lindenstraße 4, 10969 Berlin", email: "ada@example.com", phone: "" } });
     // The sample, as when Buchungen first opens: switched on, three services.
     await page.goto("/de/app/bookings");
     await expect(page.locator("[data-bookings-place]")).toBeVisible();
@@ -430,7 +445,12 @@ test.describe("the editor (plan B6 item 6)", () => {
     await page.getByRole("dialog", { name: de.app.add.title }).locator('button[data-type="booking"]').click();
     await expect(page.getByRole("dialog").filter({ has: page.getByLabel(de.app.bookings.block.title) })).toBeVisible();
     await page.keyboard.press("Escape");
-    // The preview draws the block's rows and the derived "Termin buchen" through withBookingOffer.
+    // The preview draws the block's rows and the derived "Termin buchen" through withBookingOffer (beside the editor on
+    // wide screens; on phones behind "Meine Seite ansehen").
+    if (test.info().project.name === "mobile") {
+      await page.getByRole("link", { name: de.app.viewPage, exact: true }).locator("visible=true").first().click();
+      await page.waitForURL("**/de/app/preview");
+    }
     await expect(page.locator("[data-booking]").first()).toBeVisible();
     await expect(page.getByRole("link", { name: de.booking.action.title }).first()).toBeAttached();
   });
@@ -445,6 +465,10 @@ test.describe("the editor (plan B6 item 6)", () => {
     await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstgespräch");
     await chip(page, de.booking.block.places.phone).click();
     await next(page).click();
+    // The phone's place step only says how the call works.
+    await expect(setupStep(page, "place").locator('[data-setup-place-kind="phone"]')).toBeVisible();
+    await next(page).click();
+    await expect(setupStep(page, "hours")).toBeVisible();
     await next(page).click();
     const taps = new Taps();
     await legal(page, taps, { address: "Lindenstraße 4, 10969 Berlin" });
