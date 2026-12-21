@@ -1,5 +1,6 @@
 import type { Block, BlockOf, Page } from "@linkyo/blocks";
 import { blocksShownNow } from "@linkyo/blocks/events";
+import { bookingView } from "@linkyo/blocks/booking";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, Ticket } from "lucide-react";
@@ -12,6 +13,7 @@ import { themeStyle } from "@/features/creator/theme";
 import { CreatorFooter } from "../shared/creator-footer";
 import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { GenericBooking } from "../shared/booking-parts";
 import { BlockMotion } from "../shared/motion";
 import { releaseStatus, type Say } from "../poster/release";
 
@@ -352,6 +354,15 @@ function StageBlock({ block, theme, now }: { block: Block; theme: ResolvedCreato
           ))}
         </ul>
       );
+    case "booking": {
+      const view = bookingView(block);
+      return view ? (
+        <section aria-label={block.title} className="grid min-w-0 grid-cols-1 gap-3">
+          {block.title ? <Eyebrow>{block.title}</Eyebrow> : null}
+          <GenericBooking view={view} card="rounded-lg border border-creator-line bg-creator-surface" heading={block.title ? "h3" : "h2"} displayStyle={displayStyle} />
+        </section>
+      ) : null;
+    }
     // Portfolio blocks belong to the Poster direction; this one shows nothing for them.
     case "project":
     case "about":

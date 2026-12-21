@@ -173,10 +173,16 @@ export interface BookingRow {
   href: string;
 }
 
+/** The week a block with `hours: true` lists: its zone (an IANA id) and the merged groups of days. */
+export interface BookingWeek {
+  zone: string;
+  groups: HoursGroup[];
+}
+
 /** What a booking block draws: its rows, the hours (merged) and the foot action's address (null: not drawn). */
 export interface BookingView {
   rows: BookingRow[];
-  hours: HoursGroup[] | null;
+  hours: BookingWeek | null;
   all: string | null;
 }
 
@@ -320,7 +326,7 @@ export function withBookingOffer(page: Page, offer: BookingOffer | null, ctx: Bo
   const now = ctx.now ?? new Date();
   const leads = (url: string): boolean => isBookingAddress(url, ctx);
   const href = bookingHref(ctx.username);
-  const hours = ctx.hours ? hoursGroups(ctx.hours) : null;
+  const hours: BookingWeek | null = ctx.hours ? { zone: ctx.hours.timeZone, groups: hoursGroups(ctx.hours) } : null;
   let changed = false;
   const dropped = new Set<string>();
   // The creator's own links into the flow (kept with an offer, dropped without).
@@ -408,7 +414,7 @@ function labelOf(before: Contact, band: Contact, ctx: BookingContext): string {
   return ctx.words.kinds[kind];
 }
 
-function viewOf(block: Booking, offer: BookingOffer | null, hours: HoursGroup[] | null, href: string, heroAction: boolean): BookingView | null {
+function viewOf(block: Booking, offer: BookingOffer | null, hours: BookingWeek | null, href: string, heroAction: boolean): BookingView | null {
   const drawnHours = block.hours === true ? hours : null;
   if (offer === null) return drawnHours ? { rows: [], hours: drawnHours, all: null } : null;
   const byId = new Map(offer.services.map((service) => [service.id, service]));

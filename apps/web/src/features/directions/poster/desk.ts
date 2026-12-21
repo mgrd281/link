@@ -1,4 +1,5 @@
 import type { Block, BlockOf } from "@linkyo/blocks";
+import { HERO_LINKS } from "@linkyo/blocks/rules";
 import type { DrawnLayout, HeroStyle } from "@linkyo/tokens/creator";
 
 import { aboutSpansCanvas, type PosterItem, type PosterSection } from "./sections";
@@ -26,8 +27,8 @@ export const canvasDesktop = (layout: DrawnLayout): boolean =>
  */
 export const opensWithActions = (layout: DrawnLayout): boolean => layout.headings !== "signpost" && CANVAS_HEROES.has(layout.hero);
 
-/** At most this many links stand under the profile's words. */
-export const HERO_LINKS = 3;
+/** At most this many links stand under the profile's words (one rule with the derived booking action, ADR 0110 §7). */
+export { HERO_LINKS };
 
 /**
  * The links that open the page (its untitled first section) when they are plain links only, one to
@@ -43,7 +44,7 @@ export function profileLinks(sections: readonly PosterSection[]): PosterSection 
 }
 
 /** Blocks a canvas page lets run across the canvas, beyond the wide canvas's own (`groupSections`' span). */
-const CANVAS_MEDIA: ReadonlySet<Block["type"]> = new Set<Block["type"]>(["card", "shorts", "gallery", "brands", "quotes", "contact"]);
+const CANVAS_MEDIA: ReadonlySet<Block["type"]> = new Set<Block["type"]>(["card", "shorts", "gallery", "brands", "quotes", "contact", "booking"]);
 
 /** A moving picture: an image block that carries a clip (ADR 0024). On a canvas page it may lead a feature (`deskRuns`). */
 export const isFilm = (item: PosterItem | undefined): boolean => item?.kind === "block" && item.block.type === "image" && item.block.motion !== undefined;

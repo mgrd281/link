@@ -220,7 +220,8 @@ describe("withBookingOffer without an offer", () => {
     const shownPage = withBookingOffer(page([booking("b", { hours: true, title: "Öffnungszeiten" })]), null, withHours);
     const view = bookingView(shownPage.blocks[0]!);
     expect(view?.rows).toEqual([]);
-    expect(view?.hours).toHaveLength(2);
+    expect(view?.hours?.groups).toHaveLength(2);
+    expect(view?.hours?.zone).toBe("Europe/Berlin");
     expect(view?.all).toBeNull();
     expect(shown(shownPage).map((block) => block.id)).toEqual(["b"]);
     // Without hours the block goes.

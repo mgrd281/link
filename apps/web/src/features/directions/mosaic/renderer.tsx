@@ -1,5 +1,6 @@
 import type { Block, Page } from "@linkyo/blocks";
 import { blocksShownNow } from "@linkyo/blocks/events";
+import { bookingView } from "@linkyo/blocks/booking";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, CalendarDays, Radio } from "lucide-react";
@@ -11,6 +12,7 @@ import { themeStyle } from "@/features/creator/theme";
 import { CreatorFooter } from "../shared/creator-footer";
 import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { GenericBooking } from "../shared/booking-parts";
 import { BlockMotion } from "../shared/motion";
 
 export type TileSize = "s" | "w" | "l";
@@ -386,6 +388,16 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
       );
     case "divider":
       return <hr className="col-span-2 my-2 border-creator-line" />;
+    // The booking block always takes the grid's width: its rows need the room.
+    case "booking": {
+      const view = bookingView(block);
+      return view ? (
+        <Tile size="w" tone="plain" className="grid gap-3">
+          {block.title ? <h2 className="text-caption font-semibold tracking-wide text-creator-fg-muted uppercase">{block.title}</h2> : null}
+          <GenericBooking view={view} card="rounded-xl border border-creator-line bg-creator-surface" heading={block.title ? "h3" : "h2"} displayStyle={displayStyle} />
+        </Tile>
+      ) : null;
+    }
     // Portfolio blocks belong to the Poster direction; this one shows nothing for them.
     case "project":
     case "about":

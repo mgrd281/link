@@ -1,4 +1,5 @@
 import { hasImage, type Block, type BlockOf, type Page, type Profile } from "@linkyo/blocks";
+import { bookingBarLink } from "@linkyo/blocks/booking";
 import { blocksShownNow } from "@linkyo/blocks/events";
 import { barLink, coverImage, coverMode, primaryAction } from "@linkyo/blocks/project";
 import { FEATURED_PROJECTS } from "@linkyo/blocks/rules";
@@ -34,6 +35,7 @@ import {
   VideoRail,
 } from "./cards";
 import { AppFeature, AppList, RepoCard } from "./apps";
+import { BookingBlock } from "./booking";
 import { EventTabs } from "./events";
 import { canvasDesktop, deskRuns, deskSpan, isCanvasMedia, linkList, opensWithActions, profileLinks, type DeskRun } from "./desk";
 import { phoneTop } from "./browser-top";
@@ -221,8 +223,9 @@ export function PosterRenderer({
   const primary = primaryAction(blocks, now);
   const contact = primary ? blocks.find((block): block is BlockOf<"contact"> => block.type === "contact") : undefined;
   // What the compact bar offers once the hero has gone (ADR 0094, audit item 21): the link the profile names
-  // (`barAction`), else the contact block's action. Chosen, never guessed.
-  const barAction = barLink(blocks, profile.barAction, now);
+  // (`barAction`), else the contact block's action. Chosen, never guessed. The derived "Termin buchen" (ADR 0110 §7)
+  // is among the blocks when the hero had room for it, else it rides on the page for the bar alone.
+  const barAction = barLink(blocks, profile.barAction, now) ?? bookingBarLink(page);
   // What the portfolio's blocks need to know about their page.
   const runs = grouped.flatMap((section) => section.items).filter((item) => item.kind === "projects");
   // The plate hero (Werkbogen) and the title block (Grundriss) open with the first project of the first
@@ -304,7 +307,8 @@ export function PosterRenderer({
       title={section.title}
       headings={layout.headings}
       number={titled.indexOf(section) + 1}
-      reveal={layout.motion === "reveal"}
+      // A section with the booking block stands still (ADR 0110 §7: it rises without poster-reveal's fade).
+      reveal={layout.motion === "reveal" && !section.items.some(holdsBooking)}
       // The dashboard's preview finds the block being edited by these ids (a section by its title block).
       blockIds={preview && section.title !== null ? section.id : undefined}
       ai={isAiBlock(blocks.find((block) => block.id === section.id))}
@@ -1109,9 +1113,14 @@ function PosterBlock({
     case "repo":
       return <RepoCard block={block} surface={surface} heading={heading} />;
     // Projects never arrive one by one: `groupSections` gathers every run (see PosterItemBody).
+    case "booking":
+      return <BookingBlock block={block} surface={surface} heading={heading} desk={portfolio.desk === true} />;
     case "project":
     case "header":
     case "socials":
       return null;
   }
 }
+
+/** A section's item that is the booking block. */
+const holdsBooking = (item: PosterItem): boolean => item.kind === "block" && item.block.type === "booking";

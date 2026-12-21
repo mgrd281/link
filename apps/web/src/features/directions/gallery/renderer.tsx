@@ -1,5 +1,6 @@
 import type { Block, BlockOf, Page } from "@linkyo/blocks";
 import { blocksShownNow } from "@linkyo/blocks/events";
+import { bookingView } from "@linkyo/blocks/booking";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon } from "@linkyo/ui";
 import { ArrowUpRight, BadgeCheck, MapPin, Radio } from "lucide-react";
@@ -11,6 +12,7 @@ import { themeStyle } from "@/features/creator/theme";
 import { CreatorFooter } from "../shared/creator-footer";
 import { MediaImage, mediaSizes, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
+import { GenericBooking } from "../shared/booking-parts";
 import { BlockMotion } from "../shared/motion";
 import { releaseStatus, type Say } from "../poster/release";
 
@@ -347,6 +349,15 @@ function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCrea
           ))}
         </ul>
       );
+    case "booking": {
+      const view = bookingView(block);
+      return view ? (
+        <section aria-label={block.title} className="grid gap-2">
+          {block.title ? <SectionTitle>{block.title}</SectionTitle> : null}
+          <GenericBooking view={view} card={card} heading={block.title ? "h3" : "h2"} />
+        </section>
+      ) : null;
+    }
     // Portfolio blocks belong to the Poster direction; this one shows nothing for them.
     case "project":
     case "about":

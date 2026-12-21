@@ -6966,7 +6966,7 @@
       "onRequest": "Price on request",
       "all": "All free times",
       "hours": "Booking hours",
-      "hoursZone": "Times in {zone}",
+      "hoursZone": "Time zone: {zone}",
       "closed": "closed",
       "places": {
         "studio": "Studio",
