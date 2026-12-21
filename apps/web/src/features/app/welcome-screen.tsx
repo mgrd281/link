@@ -39,7 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { clearTryDraft, readTryDraft } from "@/features/account/try-draft";
@@ -152,6 +152,7 @@ const TEXT_FIELDS: Partial<Record<StarterField, { multiline?: boolean; type?: "u
  */
 export function WelcomeScreen() {
   const t = useTranslations("app.welcome");
+  const dashboardLocale = useLocale();
   const tTypes = useTranslations("dashboard.types");
   const router = useRouter();
   const tKinds = useTranslations("app.welcome.kinds");
@@ -269,6 +270,18 @@ export function WelcomeScreen() {
     // finishDefault() publishes the link details that came in since (they would wait as "unpublished changes").
     publishing?.startByDefault();
     publishing?.finishDefault();
+  };
+
+  /** "Buchungen einrichten": Home opens the setup; the demo starts it from an account without bookings. */
+  const setUpAfter = () => {
+    if (!accountStore.demo) {
+      finish("/app?bookings=setup");
+      return;
+    }
+    void import("./bookings/demo-client").then(({ startEmptyDemo }) => {
+      startEmptyDemo(account.id, (["de", "en", "ar"] as const).find((code) => code === dashboardLocale) ?? "de");
+      finish("/app?bookings=setup");
+    });
   };
 
   /** Picking a kind applies its template right away (the phone shows it) and remembers the choice. */
@@ -803,7 +816,7 @@ export function WelcomeScreen() {
               <div key="done" className="mx-auto grid max-w-prose grid-cols-1 gap-2 sm:grid-cols-2 md:px-10">
                 {setUpBookings ? (
                   // Chosen on the way: the setup opens on Home right after the welcome (plan B6 item 7).
-                  <Button variant="primary" size="cta" icon={icons.booking} onClick={() => finish("/app?bookings=setup")} data-welcome-setup>
+                  <Button variant="primary" size="cta" icon={icons.booking} onClick={setUpAfter} data-welcome-setup>
                     {tApp("bookings.welcome.setUp")}
                   </Button>
                 ) : null}

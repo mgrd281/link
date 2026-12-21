@@ -242,6 +242,35 @@ export function seedDemo(locale: OwnerLocale, now: number): DemoData {
 const LIVE: readonly BookingRow["status"][] = ["pending_code", "requested", "confirmed"];
 const storageKey = (account: string) => `linkyo.demoBookings.${account}`;
 
+/** An account that has not set bookings up yet: no services, places, hours or bookings, switched off, no AVV. */
+export function emptyDemo(locale: OwnerLocale): DemoData {
+  return {
+    version: 1,
+    settings: { ...defaultSettings(), ownerLocale: locale },
+    dpaAccepted: null,
+    notify: { address: null, verified: false, code: null, expiresAt: null },
+    places: [],
+    services: [],
+    calendar: { hours: [], overrides: [], timeOff: [], holidayOverrides: [] },
+    bookings: [],
+    ownerMails: [],
+    seq: 0,
+  };
+}
+
+/**
+ * A demo account that chose "Buchungen über Linkyo annehmen" in the welcome flow starts from nothing, so the setup is
+ * the real one (plan B6 item 7); any other demo account gets the sample to look around in when it first opens Buchungen.
+ * Leaves an account that already has data alone.
+ */
+export function startEmptyDemo(account: string, locale: OwnerLocale, storage: Storage | null = typeof window === "undefined" ? null : window.localStorage): void {
+  try {
+    if (storage?.getItem(storageKey(account)) === null) storage.setItem(storageKey(account), JSON.stringify(emptyDemo(locale)));
+  } catch {
+    // Storage blocked: the demo shows its sample.
+  }
+}
+
 function rowOf(booking: DemoBooking): BookingRow {
   const { serviceId: _service, optionId: _option, placeDetail: _detail, visitorAddress: _address, visitorNote: _note, visitorTimeZone: _zone, visitorLocale: _locale, cancelReason: _reason, sequence: _sequence, reschedules: _moves, mailed: _mailed, events: _events, mails: _mails, visitorKey: _key, ...row } = booking;
   return row;
