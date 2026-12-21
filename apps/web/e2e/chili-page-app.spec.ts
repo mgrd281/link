@@ -66,8 +66,8 @@ const filmBoxes = (page: Page) =>
     return {
       film: rect('[data-block="film"] [data-picture-clip]'),
       caption: rect('[data-block="film-caption"] p'),
-      first: rect('[data-block="treatment-classic"] a'),
-      last: rect('[data-block="treatment-lymph"] a'),
+      first: rect('a[data-block="treatment-classic"]'),
+      last: rect('a[data-block="treatment-lymph"]'),
       note: rect('[data-block="treatments-note"] p'),
       action: rect('[data-section-action="head"][data-block="treatments"]'),
     };

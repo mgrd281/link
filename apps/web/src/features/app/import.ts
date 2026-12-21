@@ -1,6 +1,6 @@
 import { pageSchema, type MediaKit, type Page } from "@linkyo/blocks";
 import { storedKit } from "@linkyo/blocks/media-kit";
-import { isDesktopStyle, isProjectsStyle, type CreatorThemeConfig } from "@linkyo/tokens/creator";
+import { isDesktopStyle, isLinksStyle, isProjectsStyle, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 import type { Legal } from "@/features/account/types";
 
@@ -43,6 +43,8 @@ export function parseImport(text: string): ImportedSite | null {
     if (isProjectsStyle(site.theme.projects)) theme.projects = site.theme.projects;
     // The canvas desktop layout (ADR 0093) comes back as it went out.
     if (isDesktopStyle(site.theme.desktop)) theme.desktop = site.theme.desktop;
+    // So does the list look of a section's links.
+    if (isLinksStyle(site.theme.links)) theme.links = site.theme.links;
     // The second colour (ADR 0094) too, when it is a colour: the engine would drop anything else anyway.
     if (typeof site.theme.spot === "string" && /^#[0-9a-f]{6}$/i.test(site.theme.spot)) theme.spot = site.theme.spot;
   }

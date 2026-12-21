@@ -191,7 +191,9 @@ const HAND_MADE: Record<string, Preview> = {
     username: "chilimassage",
     // Atelier like Elijah Buchan's page (./chili.ts), with its canvas desktop layout (ADR 0093): on a computer his
     // words stand beside his photo and every section runs across the canvas. Set here, not in CHILI_THEME, as for Elijah.
-    theme: { ...CHILI_THEME, desktop: "canvas" },
+    // His links as one list (`links: "list"`): the price rows read as a studio's menu, every line whole, and the hero
+    // keeps the booking filled with calling him and the way there as a quiet pair of buttons.
+    theme: { ...CHILI_THEME, desktop: "canvas", links: "list" },
     // A studio, not an application: his pages' profile says `documents: false` (./chili.ts), so no generated
     // Lebenslauf or Anschreiben here, under its address, or on his own page once he claims it.
     pages: { de: chiliDe, en: chiliEn, ar: chiliAr },

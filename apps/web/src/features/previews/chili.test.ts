@@ -400,11 +400,13 @@ describe("Chili Massage's preview", () => {
       buttonStyle: "filled",
       buttonShape: "square",
     });
-    // The canvas desktop layout is the registry entry's, as for Elijah (ADR 0093): "Use this template" does not carry it.
-    expect(PREVIEWS.chilimassage?.theme).toEqual({ ...CHILI_THEME, desktop: "canvas" });
+    // The canvas desktop layout and the list look are the registry entry's, as Elijah's canvas is (ADR 0093): "Use this
+    // template" carries neither.
+    expect(PREVIEWS.chilimassage?.theme).toEqual({ ...CHILI_THEME, desktop: "canvas", links: "list" });
     for (const locale of LOCALES) {
       const theme = resolveCreatorTheme(PREVIEWS.chilimassage?.theme ?? CHILI_THEME, { rtlScript: locale === "ar" });
       expect(theme.layout.hero, locale).toBe("portrait");
+      expect(theme.layout.links, locale).toBe("list");
       expect(canvasDesktop(theme.layout), locale).toBe(true);
       expect(auditPalette(theme.palette).filter((issue) => !issue.pass), locale).toEqual([]);
     }

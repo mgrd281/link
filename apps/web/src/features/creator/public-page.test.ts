@@ -2,6 +2,7 @@ import type { Block, BlockOf, Page } from "@linkyo/blocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
+import { PREVIEWS } from "@/features/previews/registry";
 import { parseFeeds } from "@/features/event-feeds/rows";
 import type * as SupabaseConfig from "@/lib/supabase/config";
 
@@ -85,6 +86,17 @@ describe("what visitors see", () => {
     expect(parseTheme({ desktop: "column" })).toEqual({ desktop: "column" });
     expect(parseTheme({ desktop: "spread" })).toEqual({});
     expect(toPublicPage({ page: page([]), theme: { template: "atelier", desktop: "canvas" } }, NOW)?.theme).toEqual({ template: "atelier", desktop: "canvas" });
+  });
+
+  it("keeps the list look of a handed-over page's links, like the canvas, through a claim", () => {
+    expect(parseTheme({ template: "atelier", desktop: "canvas", links: "list" })).toEqual({ template: "atelier", desktop: "canvas", links: "list" });
+    expect(parseTheme({ links: "tiles" })).toEqual({ links: "tiles" });
+    expect(parseTheme({ links: "menu" })).toEqual({});
+    expect(parseTheme({ links: 2 })).toEqual({});
+    // Chili Massage's prepared page, as his claim stores it (features/previews/claim.ts) and his public page reads it.
+    const claimed = PREVIEWS.chilimassage?.theme;
+    expect(claimed?.links).toBe("list");
+    expect(toPublicPage({ page: page([]), theme: claimed }, NOW)?.theme).toEqual(claimed);
   });
 
   it("keeps a handed-over page's second colour when it is a hex colour (ADR 0094)", () => {
