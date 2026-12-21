@@ -1,5 +1,6 @@
 import type { Block, Page } from "@linkyo/blocks";
-import { BOOKING_ACTION_ID, type PlaceKind, type PriceMode } from "@linkyo/blocks/booking";
+import type { PlaceKind, PriceMode } from "@linkyo/blocks/booking";
+import { BOOKING_ACTION_ID } from "@linkyo/blocks/rules";
 
 /*
  * "Aus deiner Seite übernehmen" (ADR 0110 §14, setup step 1): the services a page already lists, read from its link rows'
@@ -122,7 +123,11 @@ export function readRow(subtitle: string): { options: ImportedOption[]; currency
     .split(/\s[·|•]\s|\s·|·\s/)
     .map(readPart);
   if (!parts.some((part) => part.minutes !== null || (part.price !== null && part.price.mode !== "on_request"))) return null;
-  type Draft = { minutes: number | null; place: PlaceKind | null; price: Part["price"] };
+  interface Draft {
+    minutes: number | null;
+    place: PlaceKind | null;
+    price: Part["price"];
+  }
   const drafts: Draft[] = [];
   let rowPlaces: PlaceKind[] = [];
   let rowPrice: Part["price"] = null;

@@ -1,7 +1,6 @@
 "use client";
 
 import type { Block } from "@linkyo/blocks";
-import { PLACE_KINDS, type PlaceKind, type PriceMode } from "@linkyo/blocks/booking";
 import { Banner, Button, Combobox, FilterChip, Icon, icons, Segmented, Sheet, Stepper } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -28,7 +27,7 @@ import { refreshBookings } from "./live";
 import { takeBookingNotice } from "./notice";
 import { bookingsPaneHref } from "./panes";
 import { centsOf } from "./services-pane";
-import type { CalendarData, GateReason, Offer, PlaceInput, ServiceInput } from "./types";
+import { PLACE_KINDS, type CalendarData, type GateReason, type Offer, type PlaceInput, type PlaceKind, type PriceMode, type ServiceInput } from "./types";
 import { useBookingWords } from "./words";
 
 /*

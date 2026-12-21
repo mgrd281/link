@@ -1,6 +1,6 @@
-import { BOOKING_ACTION_ID, BOOKING_PATH, type BookingContext, type BookingHours, type BookingOffer, type BookingRow, type BookingView, type BookingWeek, type HoursGroup, type OfferService, type RowPrice } from "./booking";
+import type { BookingContext, BookingHours, BookingOffer, BookingRow, BookingView, BookingWeek, HoursGroup, OfferService, RowPrice } from "./booking";
 import { blockActive, selfTitle } from "./project";
-import { HERO_LINKS } from "./rules";
+import { BOOKING_ACTION_ID, BOOKING_PATH, HERO_LINKS } from "./rules";
 import type { Block, BlockOf, ContactKind, LinkIcon, Page } from "./schema";
 
 /**

@@ -1,3 +1,4 @@
+import { BOOKING_ACTION_ID } from "./rules";
 import type { Block, BlockOf, ContactKind, Page } from "./schema";
 
 /**
@@ -31,11 +32,9 @@ import type { Block, BlockOf, ContactKind, Page } from "./schema";
 type Link = BlockOf<"link">;
 type Booking = BlockOf<"booking">;
 
-/** The derived action's block id: the beacon counts its taps through `data-block` like any link's (ADR 0081). */
-export const BOOKING_ACTION_ID = "booking-action";
-
-/** The flow's address segment under a creator (ADR 0110 §1): `termin` in every language. */
-export const BOOKING_PATH = "termin";
+// The derived action's block id and the flow's address segment live in rules.ts: the merge (booking-merge.ts) and the
+// dashboard's lazy chunks read them there, so this file, on the dashboard's first load, exports only what it needs.
+export { BOOKING_ACTION_ID, BOOKING_PATH } from "./rules";
 
 // ─── The offer, as SQL builds it ─────────────────────────────────────────────────────────────
 

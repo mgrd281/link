@@ -176,6 +176,12 @@ export const BOOKING_SEGMENTS = ["termin", "termine"] as const;
 export const BOOKING_TITLE_MAX = 80;
 export const BOOKING_SERVICES_MAX = 12;
 
+/** The derived booking action's block id: the beacon counts its taps through `data-block` like any link's (ADR 0081). */
+export const BOOKING_ACTION_ID = "booking-action";
+
+/** The booking flow's address segment under a creator (ADR 0110 §1): `termin` in every language. */
+export const BOOKING_PATH = "termin";
+
 /**
  * At most this many links stand under the profile's words (Poster's opening links, ADR 0094). The derived booking
  * action (ADR 0110 §7) joins them only while fewer stand there.
