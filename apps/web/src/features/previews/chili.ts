@@ -376,7 +376,7 @@ const COPY: Record<Locale, Copy> = {
   de: {
     tagline: "Massage in Hamburg · mit Vitalii",
     // The name and the line say "Massage" already.
-    bio: "Mit dem Druck, der zu Ihnen passt – im Studio oder bei Ihnen zu Hause.",
+    bio: `Druck und Schwerpunkt nach Ihrem Wunsch${NB}– im Studio oder bei Ihnen zu Hause.`,
     location: "Hamburg-Neustadt",
     stats: [
       [`ab ${String(FROM)}${NB}€`, "pro Massage"],
@@ -385,13 +385,14 @@ const COPY: Record<Locale, Copy> = {
     ],
     portraitAlt: "Vitalii im schwarzen T-Shirt, mit verschränkten Armen, lächelnd",
     avatarAlt: "Vitalii, Chili Massage",
-    booking: { title: "Termin online buchen", subtitle: "Studio oder Hausbesuch", bar: "Termin buchen" },
+    // Where the booking is made, so the tap leads where it says.
+    booking: { title: "Termin online buchen", subtitle: "Auf yipi · Studio oder Hausbesuch", bar: "Termin buchen" },
     call: { title: "Anrufen", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Route planen", subtitle: `Wexstraße 36 · nahe Großneumarkt` },
     sections: { treatments: "Massagen & Preise", directions: "Anfahrt", more: "Kontakt & mehr" },
     film: {
       alt: "Kerzen leuchten im Dunkeln, Hände massieren einen geölten Rücken, gerollte Handtücher liegen in einem Holzregal, eine Flamme brennt in einem Glas.",
-      caption: "Symbolvideo: Kerzenlicht, warmes Öl, Hände und Handtücher.",
+      caption: "Symbolvideo: Kerzenlicht, Öl, Hände und Handtücher.",
     },
     treatments: {
       action: "Freie Termine ansehen",
@@ -403,7 +404,7 @@ const COPY: Record<Locale, Copy> = {
         { id: "brazilian-lymph", title: `Brasilianische Lymphmassage${NB}– Wellness`, subtitle: menu("de", "brazilian-lymph") },
         { id: "lymph", title: `Lymphdrainage-Massage${NB}– Wellness`, subtitle: menu("de", "lymph") },
       ],
-      note: "Beide Lymphmassagen sind reine Wellnessbehandlungen und ersetzen keine medizinische Lymphdrainage oder ärztliche Behandlung. Alle Preise sind Endpreise.",
+      note: "Alle Preise sind Endpreise. Beide Lymphmassagen sind reine Wellnessbehandlungen und ersetzen keine medizinische Lymphdrainage oder ärztliche Behandlung.",
     },
     about: {
       title: "Über Vitalii",
@@ -429,7 +430,7 @@ const COPY: Record<Locale, Copy> = {
   },
   en: {
     tagline: "Massage in Hamburg · with Vitalii",
-    bio: "With the pressure that suits you – in the studio or at your home.",
+    bio: `Pressure and focus the way you like them${NB}– in the studio or in your own home.`,
     location: "Hamburg-Neustadt, Germany",
     stats: [
       [`from €${String(FROM)}`, "per massage"],
@@ -439,13 +440,13 @@ const COPY: Record<Locale, Copy> = {
     ],
     portraitAlt: "Vitalii in a black T-shirt, arms crossed, smiling",
     avatarAlt: "Vitalii, Chili Massage",
-    booking: { title: "Book online", subtitle: "Studio or home visit", bar: "Book" },
+    booking: { title: "Book online", subtitle: "On yipi · studio or home visit", bar: "Book a massage" },
     call: { title: "Call", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Get directions", subtitle: "Wexstraße 36 · near Großneumarkt" },
     sections: { treatments: "Massages & prices", directions: "Finding the studio", more: "Contact & more" },
     film: {
       alt: "Candles glow in the dark, hands massage an oiled back, rolled towels rest in a wooden rack, and a flame burns in a glass.",
-      caption: "Stock footage: candlelight, warm oil, hands and towels.",
+      caption: "Stock footage: candlelight, oil, hands and towels.",
     },
     treatments: {
       action: "See available times",
@@ -457,7 +458,7 @@ const COPY: Record<Locale, Copy> = {
         { id: "brazilian-lymph", title: `Brazilian lymphatic massage${NB}– wellness`, subtitle: menu("en", "brazilian-lymph") },
         { id: "lymph", title: `Lymphatic drainage massage${NB}– wellness`, subtitle: menu("en", "lymph") },
       ],
-      note: "Both lymphatic massages are wellness treatments only and do not replace medical lymphatic drainage or medical treatment. All prices are final.",
+      note: "All prices shown are the total you pay. Both lymphatic massages are wellness treatments only and do not replace medical lymphatic drainage or treatment by a doctor.",
     },
     about: {
       title: "About Vitalii",
@@ -480,7 +481,7 @@ const COPY: Record<Locale, Copy> = {
   },
   ar: {
     tagline: "مساج في هامبورغ · مع فيتالي",
-    bio: "بالضغط الذي يناسبك، في الاستوديو أو في منزلك.",
+    bio: "الضغط ومناطق التركيز كما تحب، في الاستوديو أو في منزلك.",
     location: "هامبورغ-نويشتات، ألمانيا",
     // Words for the units ("يورو", "كم"), so each figure splits into qualifier, number and unit like the German ones.
     stats: [
@@ -490,16 +491,17 @@ const COPY: Record<Locale, Copy> = {
     ],
     portraitAlt: "فيتالي بقميص أسود، عاقدًا ذراعيه ومبتسمًا",
     avatarAlt: `فيتالي، ${ltr("Chili Massage")}`,
-    booking: { title: "احجز موعدًا عبر الإنترنت", subtitle: "في الاستوديو أو في منزلك", bar: "احجز موعدًا" },
-    call: { title: "اتصال", subtitle: rtlLine(ltr(CHILI_PHONE_SHOWN)) },
-    route: { title: "الاتجاهات", subtitle: rtlLine(`${ltr("Wexstraße 36")} · قرب ساحة ${ltr("Großneumarkt")}`) },
+    booking: { title: "احجز موعدًا عبر الإنترنت", subtitle: `عبر ${ltr("yipi")} · في الاستوديو أو في منزلك`, bar: "احجز موعدًا" },
+    call: { title: "اتصل", subtitle: rtlLine(ltr(CHILI_PHONE_SHOWN)) },
+    // The square's name keeps to "قرب ساحة", so a narrow line never opens with it.
+    route: { title: "الاتجاهات", subtitle: rtlLine(`${ltr("Wexstraße 36")} · ${keep("قرب ساحة")}${NB}${ltr("Großneumarkt")}`) },
     sections: { treatments: "أنواع المساج والأسعار", directions: "الوصول إلى الاستوديو", more: "تواصل والمزيد" },
     film: {
-      alt: "شموع مضاءة في العتمة، ويدان تدلّكان ظهراً مدهوناً بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
-      caption: "فيديو توضيحي: ضوء الشموع والزيت الدافئ والأيدي والمناشف.",
+      alt: "شموع مضاءة في العتمة، ويدان تدلّكان ظهرًا مدهونًا بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
+      caption: "فيديو تعبيري: ضوء الشموع والزيت والأيدي والمناشف.",
     },
     treatments: {
-      action: "عرض المواعيد المتاحة",
+      action: "اعرض المواعيد المتاحة",
       items: [
         { id: "classic", title: "مساج كلاسيكي للجسم كله", subtitle: menu("ar", "classic") },
         { id: "back", title: "الظهر والرقبة والكتفان", subtitle: menu("ar", "back") },
@@ -508,7 +510,7 @@ const COPY: Record<Locale, Copy> = {
         { id: "brazilian-lymph", title: `مساج لمفاوي برازيلي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "brazilian-lymph") },
         { id: "lymph", title: `مساج التصريف اللمفاوي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "lymph") },
       ],
-      note: "المساج اللمفاوي بنوعيه جلسة استرخاء وعناية بالجسم فقط، ولا يغني عن التصريف اللمفاوي الطبي أو أي علاج طبي. جميع الأسعار نهائية.",
+      note: "الأسعار المذكورة هي المبلغ الكامل الذي تدفعه. المساج اللمفاوي بنوعيه جلسة استرخاء وعناية بالجسم فقط، ولا يغني عن التصريف اللمفاوي الطبي أو أي علاج طبي.",
     },
     about: {
       title: "عن فيتالي",
@@ -522,11 +524,11 @@ const COPY: Record<Locale, Copy> = {
     directions: {
       place: "Wexstraße 36, 20355 Hamburg",
       // The church as Arabic names it, with the name the map prints.
-      description: `قرب ساحة ${ltr("Großneumarkt")} وكنيسة القديس ميخائيل (${ltr("Michel")})، وعلى بُعد نحو 4${NB}دقائق سيرًا من محطة ${ltr(`S${NBH}Bahn Stadthausbrücke`)}.`,
+      description: `قرب ساحة${NB}${ltr("Großneumarkt")} وكنيسة القديس ميخائيل (${ltr("Michel")})، وعلى بُعد نحو 4${NB}دقائق سيرًا من محطة ${ltr(`S${NBH}Bahn Stadthausbrücke`)}.`,
       credit: `الخريطة: ©${NB}مساهمو${NB}${ltr("OpenStreetMap")}، بترخيص ${ltr("ODbL")} (${ltr("openstreetmap.org/copyright")}).`,
       mapAlt: "خريطة طريق المشي إلى الاستوديو",
-      google: { title: "فتح في خرائط Google", subtitle: "صفحة الاستوديو" },
-      apple: { title: "فتح في خرائط Apple", subtitle: "الطريق إلى الاستوديو" },
+      google: { title: "افتح في خرائط Google", subtitle: "ملف الاستوديو" },
+      apple: { title: "افتح في خرائط Apple", subtitle: "الطريق إلى الاستوديو" },
     },
     // Words, not isolated ranges: an isolated "9–13" reads end first from the right.
     more: { call: { title: rtlLine(ltr(CHILI_PHONE_SHOWN)), subtitle: `اتصال · ${chiliHours("ar")}` }, instagram: "Instagram" },

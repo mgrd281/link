@@ -207,9 +207,9 @@ describe("Chili Massage's preview", () => {
     const alts = {
       de: "Kerzen leuchten im Dunkeln, Hände massieren einen geölten Rücken, gerollte Handtücher liegen in einem Holzregal, eine Flamme brennt in einem Glas.",
       en: "Candles glow in the dark, hands massage an oiled back, rolled towels rest in a wooden rack, and a flame burns in a glass.",
-      ar: "شموع مضاءة في العتمة، ويدان تدلّكان ظهراً مدهوناً بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
+      ar: "شموع مضاءة في العتمة، ويدان تدلّكان ظهرًا مدهونًا بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
     };
-    const labels = { de: /^Symbolvideo: /u, en: /^Stock footage: /u, ar: /^فيديو توضيحي: /u };
+    const labels = { de: /^Symbolvideo: /u, en: /^Stock footage: /u, ar: /^فيديو تعبيري: /u };
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];
       const ids = blocks.map((block) => block.id);
@@ -251,7 +251,7 @@ describe("Chili Massage's preview", () => {
       expect(blocks.some((block) => block.type === "shorts"), locale).toBe(false);
       expect(blocks.filter((block) => block.type === "card").map((block) => block.id), locale).toEqual(["map"]);
     }
-    expect(pages.de?.blocks.find((block) => block.id === "film-caption")).toMatchObject({ text: "Symbolvideo: Kerzenlicht, warmes Öl, Hände und Handtücher." });
+    expect(pages.de?.blocks.find((block) => block.id === "film-caption")).toMatchObject({ text: "Symbolvideo: Kerzenlicht, Öl, Hände und Handtücher." });
   });
 
   it("ships the film as a 4:5 silent loop of at most 2.5 MB that starts at once, its still frame 0 with no black band at a side", () => {
@@ -417,6 +417,43 @@ describe("Chili Massage's preview", () => {
       const note = blocks.find((block) => block.id === "treatments-note");
       expect(note?.type === "text" && note.text, locale).toContain(words[locale][1]);
     }
+  });
+
+  it("says where the booking is made and where he comes, opens his note with the prices, and calls each link by what it does", () => {
+    const wanted = {
+      de: { bio: "Druck und Schwerpunkt nach Ihrem Wunsch\u00A0– im Studio oder bei Ihnen zu Hause.", booking: "Auf yipi · Studio oder Hausbesuch", bar: "Termin buchen", call: "Anrufen", note: /^Alle Preise sind Endpreise\. /u },
+      en: { bio: "Pressure and focus the way you like them\u00A0– in the studio or in your own home.", booking: "On yipi · studio or home visit", bar: "Book a massage", call: "Call", note: /^All prices shown are the total you pay\. /u },
+      ar: { bio: "الضغط ومناطق التركيز كما تحب، في الاستوديو أو في منزلك.", booking: "عبر \u2066yipi\u2069 · في الاستوديو أو في منزلك", bar: "احجز موعدًا", call: "اتصل", note: /^الأسعار المذكورة هي المبلغ الكامل الذي تدفعه\. /u },
+    };
+    for (const locale of LOCALES) {
+      const page = pages[locale];
+      const blocks = page?.blocks ?? [];
+      const link = (id: string) => {
+        const block = blocks.find((candidate) => candidate.id === id);
+        if (block?.type !== "link") throw new Error(`${locale} ${id}`);
+        return block;
+      };
+      expect(page?.profile.bio, locale).toBe(wanted[locale].bio);
+      expect(link("booking").subtitle, locale).toBe(wanted[locale].booking);
+      expect(link("booking").barLabel, locale).toBe(wanted[locale].bar);
+      expect(link("call").title, locale).toBe(wanted[locale].call);
+      const note = blocks.find((block) => block.id === "treatments-note");
+      expect(note?.type === "text" && note.text, locale).toMatch(wanted[locale].note);
+      // The dash keeps to the word before it, so no line on a phone starts with it.
+      expect(page?.profile.bio, locale).not.toContain(" – ");
+    }
+    // Arabic: a verb for each action, like the booking, and the square's name never alone at a line's start.
+    const ar = pages.ar?.blocks ?? [];
+    const words = (id: string) => {
+      const block = ar.find((candidate) => candidate.id === id);
+      return block?.type === "link" ? `${block.title} | ${block.subtitle ?? ""}` : block?.type === "card" ? block.description ?? "" : "";
+    };
+    expect(words("google-maps")).toBe("افتح في خرائط Google | ملف الاستوديو");
+    expect(words("apple-maps")).toMatch(/^افتح في خرائط Apple \| /u);
+    expect(words("route")).toContain("قرب\u00A0ساحة\u00A0\u2066Großneumarkt\u2069");
+    expect(words("map")).toContain("ساحة\u00A0\u2066Großneumarkt\u2069");
+    const header = ar.find((block) => block.id === "treatments");
+    expect(header?.type === "header" && header.action?.label).toBe("اعرض المواعيد المتاحة");
   });
 
   it("shows no rating without its number of reviews", () => {
