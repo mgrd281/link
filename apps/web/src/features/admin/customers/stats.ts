@@ -1,3 +1,5 @@
+import { csvCell } from "@/lib/csv";
+
 import { DAY, daysAgo, revenueAt, type Customer } from "./model";
 
 /** Numbers for the team console. Pure: the same customers and `now` always give the same answer. */
@@ -175,18 +177,8 @@ export const visitedCount = (customers: readonly Customer[]) =>
 
 // ── Export ───────────────────────────────────────────────────────────────────────────────────
 
-/** Characters that make a spreadsheet read a cell as a formula (CSV injection). */
-const FORMULA_START = /^[=+\-@\t\r]/;
-
-/**
- * One CSV cell: quoted, inner quotes doubled, and text a spreadsheet would run as a formula
- * (= + - @, a tab or a carriage return first) starts with an apostrophe, so it stays text.
- */
-export function csvCell(value: string | number): string {
-  const text = String(value);
-  const safe = FORMULA_START.test(text) ? `'${text}` : text;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
+/** One CSV cell (lib/csv.ts: the one formula-safe cell every export shares). */
+export { csvCell };
 
 /** The customer list as CSV, one row per customer; views and taps only where they are measured. */
 export function customersCsv(customers: readonly Customer[], now: number, options: { views: boolean }): string {
