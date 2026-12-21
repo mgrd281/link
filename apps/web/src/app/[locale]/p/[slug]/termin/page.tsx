@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { exampleFlow, isExampleFlow } from "@/features/bookings/examples";
+import { isPreviewFlow, previewFlow } from "@/features/bookings/previews";
 import type { FlowLang } from "@/features/bookings/visitor/flow";
 import { BookingFlow } from "@/features/bookings/visitor/flow-view";
 import { rowReads } from "@/features/bookings/visitor/server/read";
@@ -34,8 +35,26 @@ function examplePage(slug: string) {
   return flow ? { own, found, flow } : null;
 }
 
+/**
+ * A booking preview (features/bookings/previews.ts): a real business's prepared page in the address's own language,
+ * its own treatments and hours, nothing invented, or null.
+ */
+function previewOf(slug: string, locale: string) {
+  if (!bookingsEnabled || !isPreviewFlow(slug) || !(routing.locales as readonly string[]).includes(locale)) return null;
+  const found = previewPage(slug, locale);
+  if (!found) return null;
+  const { profile } = found.page;
+  const flow = previewFlow(slug, locale as FlowLang, profile.displayName, hasImage(profile.avatar) ? profile.avatar.src : null);
+  return flow ? { found, flow } : null;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
+  const preview = previewOf(slug, locale);
+  if (preview) {
+    const t = await getTranslations({ locale, namespace: "booking.preview" });
+    return { title: { absolute: t("metaTitle", { name: preview.found.page.profile.displayName }) }, robots: NOINDEX };
+  }
   const example = examplePage(slug);
   if (!example) return { robots: NOINDEX };
   const t = await getTranslations({ locale, namespace: "booking.example" });
@@ -50,6 +69,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function ExampleFlowRoute({ params, searchParams }: Props) {
   const { locale, slug } = await params;
+  const preview = previewOf(slug, locale);
+  if (preview) {
+    // The preview of a real business: his page in the address's language (the way back leads there), his own
+    // booking link as the hand-over on every step, and no form at all (features/bookings/visitor/flow-view.tsx).
+    setRequestLocale(locale);
+    const { found, flow } = preview;
+    return (
+      <BookingFlow
+        username={slug}
+        keyLang={null}
+        lang={locale as FlowLang}
+        found={{ page: found.page, theme: found.preview.theme, legal: flow.legal, booking: { offer: flow.offer, hours: null } }}
+        search={await searchParams}
+        example={{ slug, pageLocale: locale, reads: rowReads(flow.rows), preview: { outside: flow.outside, site: flow.site, unstated: flow.unstated } }}
+      />
+    );
+  }
   const example = examplePage(slug);
   if (!example || !(routing.locales as readonly string[]).includes(locale)) notFound();
   setRequestLocale(locale);

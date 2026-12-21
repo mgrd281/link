@@ -7923,6 +7923,27 @@
         "address": "Beispielstraße 1, 10115 Berlin"
       }
     },
+    "preview": {
+      "metaTitle": "Vorschau: Termin buchen · {name}",
+      "banner": "Vorschau von Linkyo",
+      "bannerBody": "So sähe die Terminbuchung bei {name} auf Linkyo aus. Hier wird nichts gebucht: Die Zeiten folgen nur den Öffnungszeiten, nicht dem Terminkalender.",
+      "outside": "Auf {site} buchen",
+      "unstatedNote": "Ohne angegebene Dauer, deshalb hier nicht wählbar: {list}.",
+      "unstatedVisit": "Hausbesuch {price}",
+      "times": "Mögliche Zeiten",
+      "nextFree": "Nächster geöffneter Tag",
+      "dayOpen": "{day}, {count, plural, one {# mögliche Zeit} other {# mögliche Zeiten}}",
+      "noTimes": "An diesem Tag gibt es laut Öffnungszeiten keine Zeit.",
+      "legend": "geschlossen oder zu kurzfristig",
+      "gone": "Diese Zeit ist hier nicht mehr wählbar.",
+      "nearest": "Diese Zeiten sind wählbar:",
+      "endTitle": "Hier endet die Vorschau",
+      "step3": "Buchen auf {site}",
+      "chosen": "Deine Auswahl",
+      "endBody": "Hier wird nichts gebucht und nichts gesendet. {name} nimmt Buchungen auf {site} an: Dort siehst du, ob die Zeit frei ist.",
+      "asksStudio": "Wähle dort dieselbe Leistung im Studio und dieselbe Zeit.",
+      "asksVisit": "Wähle dort dieselbe Leistung als Hausbesuch und dieselbe Zeit."
+    },
     "manage": {
       "metaTitle": "Dein Termin",
       "codeTitle": "Deinen Termin öffnen",

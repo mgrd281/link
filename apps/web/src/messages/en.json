@@ -7923,6 +7923,27 @@
         "address": "1 Example Street, London"
       }
     },
+    "preview": {
+      "metaTitle": "Preview: Book an appointment · {name}",
+      "banner": "Preview by Linkyo",
+      "bannerBody": "This is how booking {name} would look on Linkyo. Nothing is booked here: the times follow the opening hours only, not the appointment book.",
+      "outside": "Book on {site}",
+      "unstatedNote": "No length is given for these, so they cannot be chosen here: {list}.",
+      "unstatedVisit": "home visit {price}",
+      "times": "Possible times",
+      "nextFree": "Next open day",
+      "dayOpen": "{day}, {count, plural, one {# possible time} other {# possible times}}",
+      "noTimes": "The opening hours give no time on this day.",
+      "legend": "closed or too soon",
+      "gone": "This time can no longer be chosen here.",
+      "nearest": "These times can be chosen:",
+      "endTitle": "This is where the preview ends",
+      "step3": "Book on {site}",
+      "chosen": "Your choice",
+      "endBody": "Nothing is booked or sent here. {name} takes bookings on {site}, which shows whether the time is free.",
+      "asksStudio": "Choose the same service in the studio and the same time there.",
+      "asksVisit": "Choose the same service as a home visit and the same time there."
+    },
     "manage": {
       "metaTitle": "Your appointment",
       "codeTitle": "Open your appointment",
