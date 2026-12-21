@@ -3804,7 +3804,7 @@
         },
         "business": {
           "label": "Beruf & Business",
-          "description": "Leistungen, Termine, Kontakt",
+          "description": "Leistungen, Terminbuchung, Kontakt",
           "name": "Name (du oder dein Unternehmen)",
           "taglineHint": "z. B. „Fotografie für Hochzeiten & Events“.",
           "links": "Arbeiten oder Referenzen (optional)",
@@ -3840,7 +3840,7 @@
         },
         "lawyer": {
           "label": "Anwält:in",
-          "description": "Kanzlei, Beratung, Termine",
+          "description": "Kanzlei, Beratung, Terminbuchung",
           "name": "Dein Name oder deine Kanzlei",
           "taglineHint": "z. B. „Fachanwältin für Arbeitsrecht · Köln“.",
           "links": "Fachbeiträge oder Bewertungen (optional)",

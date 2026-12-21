@@ -33,7 +33,7 @@ async function owner(page: Page, locale = "en") {
   await page.goto(`/${locale}/admin`);
   await page.locator("#team-code").fill(TEAM_CODE);
   await page.locator("form button[type=submit]").click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(locale === "ar" ? "أهلاً" : "Hi");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(locale === "ar" ? "أهلًا" : "Hi");
   return account;
 }
 

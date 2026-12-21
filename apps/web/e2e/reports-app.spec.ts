@@ -93,7 +93,7 @@ base.describe("reports in a demo build", () => {
     await page.locator("#team-code").fill(TEAM_CODE);
     await page.locator("form button[type=submit]").click();
     // The team is set up once the overview greets the owner.
-    await baseExpect(page.getByRole("heading", { level: 1 })).toContainText(locale === "ar" ? "أهلاً" : "Hi");
+    await baseExpect(page.getByRole("heading", { level: 1 })).toContainText(locale === "ar" ? "أهلًا" : "Hi");
   }
 
   base("the console: the badge counts open reports; hide a block with its reasons, lift it, dismiss one; the log has each", async ({ page }) => {

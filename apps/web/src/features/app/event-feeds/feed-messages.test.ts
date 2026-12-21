@@ -94,10 +94,10 @@ describe("app.feeds", () => {
   it("names the artist and the provider in its Arabic sentences where the message says so", () => {
     const t = translator("ar", []);
     expect(html(feedText(t, "gone", values(1)))).toBe(`لم يعد <bdi>${PROVIDER}</bdi> يعرف <bdi>${NAME}</bdi>. ابحث عن الفنان من جديد أو افصل الربط.`);
-    expect(html(feedText(t, "count", values(11)))).toBe("11 موعدًا");
-    expect(html(feedText(t, "count", values(3)))).toBe("3 مواعيد");
-    expect(html(feedText(t, "count", values(100)))).toBe("100 موعد");
-    expect(html(feedText(t, "count", values(0)))).toBe("لا مواعيد قادمة");
+    expect(html(feedText(t, "count", values(11)))).toBe("11 عرضًا");
+    expect(html(feedText(t, "count", values(3)))).toBe("3 عروض");
+    expect(html(feedText(t, "count", values(100)))).toBe("100 عرض");
+    expect(html(feedText(t, "count", values(0)))).toBe("لا عروض قادمة");
   });
 
   it("isolates names with U+2068 … U+2069 in the strings of connectName, disconnectName and connected", () => {

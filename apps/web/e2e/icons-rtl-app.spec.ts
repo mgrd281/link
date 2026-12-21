@@ -359,7 +359,7 @@ test.describe("directional icons mirror exactly once in Arabic", () => {
     await page.goto("/ar/admin");
     await page.locator("#team-code").fill(TEAM_CODE);
     await page.locator("form button[type=submit]").click();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("أهلاً");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("أهلًا");
     await page.waitForLoadState("networkidle");
     await expectMirroredOnce(page, "admin overview", info.project.name);
   });
