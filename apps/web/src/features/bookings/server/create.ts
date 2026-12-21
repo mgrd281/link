@@ -210,6 +210,20 @@ export interface CreateInput {
   now?: Date | undefined;
 }
 
+/**
+ * How long a repeated request (the same idempotency key and fields) still gets the manage token. The key exists for a
+ * lost answer: the island retries within seconds, a reload without JavaScript re-posts within minutes. Later the key
+ * alone hands out nothing but the booking's state (ADR 0110 §8: the receipt authorises nothing; review of B4 and B6).
+ */
+export const REPLAY_TOKEN_MINUTES = 15;
+
+/** Whether the booking was made within REPLAY_TOKEN_MINUTES before `now` (false when it cannot be read). */
+async function madeLately(client: Db, id: string, now: Date): Promise<boolean> {
+  const { data } = await client.from("bookings").select("created_at").eq("id", id).maybeSingle();
+  const made = data ? Date.parse(data.created_at) : Number.NaN;
+  return now.getTime() - made <= REPLAY_TOKEN_MINUTES * 60_000;
+}
+
 /** The account's id by its username: the e-mail keys are per account, and a username can change. */
 async function accountOf(client: Db, username: string): Promise<{ id: string } | null | Refusal> {
   const { data, error } = await client.from("profiles").select("id").eq("username", username).maybeSingle();
@@ -254,11 +268,13 @@ export async function createBooking({ client, secrets, username: segment, body, 
     return isTimeRefusal(outcome.error) ? withNearest(outcome, { client, username, optionId: request.optionId, start: new Date(request.startsAt), now }) : outcome;
   }
   if (!isAnswer(data)) return refusal(502, "failed");
+  // A first answer always carries the token; a repeat only while the booking is new (a lost answer, not a found key).
+  const token = data.claim !== null || (await madeLately(client, data.id, now));
   return {
     ok: true,
     status: data.claim === null ? 200 : 201,
     booking: visitorBooking(data),
-    manageToken: manageToken(secrets, data.id, data.token_version),
+    manageToken: token ? manageToken(secrets, data.id, data.token_version) : "",
     receipt: makeReceipt(secrets, data.id, now),
     claim: data.claim,
     notifications: data.notifications.map((note) => note.id),

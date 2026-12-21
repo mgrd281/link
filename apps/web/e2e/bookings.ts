@@ -287,14 +287,15 @@ select 'row', kind, recipient, state, (claim is not null and claimed_until > now
     });
 }
 
-/** The booking with this reference: its id, status, start and the visitor's zone ("" for null). */
-export async function bookingByReference(reference: string): Promise<{ id: string; status: string; startsAt: string; zone: string }> {
+/** The booking with this reference: its id, status, start, the visitor's zone ("" for null) and idempotency key. */
+export async function bookingByReference(reference: string): Promise<{ id: string; status: string; startsAt: string; zone: string; key: string }> {
   const read = await session(`
 select 'id', id from public.bookings where reference = ${literal(reference)};
+select 'key', idempotency_key from public.bookings where reference = ${literal(reference)};
 select 'status', status from public.bookings where reference = ${literal(reference)};
 select 'starts', to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from public.bookings where reference = ${literal(reference)};
 select 'zone', coalesce(visitor_time_zone, '') from public.bookings where reference = ${literal(reference)};
 `);
   expect(read.code, read.messages).toBe(0);
-  return { id: field(read, "id"), status: field(read, "status"), startsAt: field(read, "starts"), zone: field(read, "zone") };
+  return { id: field(read, "id"), status: field(read, "status"), startsAt: field(read, "starts"), zone: field(read, "zone"), key: field(read, "key") };
 }

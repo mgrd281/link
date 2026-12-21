@@ -236,7 +236,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
     const initial: FlowOutcome = {
       kind: "success",
       token: "",
-      key: shown.key,
+      // No key: a reload never polls the status, and the page must not carry what would replay the create.
+      key: "",
       receipt: receiptValue ?? "",
       email: masked,
       booking: { reference: shown.reference, status: shown.status, startsAt: shown.startsAt, endsAt: shown.endsAt, expiresAt: shown.expiresAt },

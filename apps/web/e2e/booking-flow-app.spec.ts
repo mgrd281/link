@@ -614,10 +614,17 @@ test.describe("the flow with JavaScript @real", () => {
 
     // A reload after two minutes: the receipt shows the booking with the address masked, and no correction.
     const reference = await referenceOf(page);
-    const { id } = await bookingByReference(reference);
-    await page.goto(`/${studio.username}/termin?receipt=${encodeURIComponent(receiptFor(id, 180))}`);
+    const { id, key } = await bookingByReference(reference);
+    expect(key).toMatch(/^[0-9a-f-]{36}$/);
+    const receiptUrl = `/${studio.username}/termin?receipt=${encodeURIComponent(receiptFor(id, 180))}`;
+    await page.goto(receiptUrl);
     await expect(page.locator("#success-title")).toHaveText("Gebucht");
     await expect(successLine(page)).toContainText("k•••@e•••");
+    // The receipt authorises nothing: neither its HTML nor its RSC payload carries the idempotency key, which would
+    // replay the create (review of B4 and B6).
+    const receiptPage = await page.request.get(receiptUrl);
+    expect(await receiptPage.text()).not.toContain(key);
+    expect(await page.content()).not.toContain(key);
     await expect(page.locator("[data-booking-success]")).not.toContainText(corrected);
     await expect(page.getByText("Falsche Adresse? Korrigieren")).toHaveCount(0);
     await expectNoPageChrome(page);

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AvailabilityRows } from "@/features/bookings/slots";
 import type { Db } from "@/lib/supabase/server";
 
-import { createBooking, createdBody, HONEYPOT, readBookingBody, requestHash, routeUsername, type BookingRequest } from "./create";
+import { createBooking, createdBody, HONEYPOT, readBookingBody, REPLAY_TOKEN_MINUTES, requestHash, routeUsername, type BookingRequest } from "./create";
 import { emailKeys } from "./keys";
 import { readReceipt } from "./receipt";
 import { formStart, manageTokenValid, tokenBooking, type BookingSecrets } from "./tokens";
@@ -57,14 +57,19 @@ const free: AvailabilityRows = {
   options: [{ id: OPTION, serviceId: "s", minutes: 60, before: 0, after: 0, minNoticeMinutes: 0, maxDaysAhead: 365, approval: "auto" }],
 };
 
-/** A service client whose profile lookup finds `profile` and whose RPCs answer in turn. */
+/**
+ * A service client whose profile lookup finds `profile`, whose RPCs answer in turn and whose booking row was made at
+ * `booking.created_at` (NOW unless a test sets it).
+ */
 function fakeClient(profile: { id: string } | null, ...answers: { data: unknown; error: unknown }[]) {
   const rpc = vi.fn();
   for (const next of answers) rpc.mockResolvedValueOnce(next);
+  const booking = { created_at: NOW.toISOString() };
   const maybeSingle = vi.fn().mockResolvedValue({ data: profile, error: null });
   const eq = vi.fn(() => ({ maybeSingle }));
-  const from = vi.fn(() => ({ select: () => ({ eq }) }));
-  return { client: { rpc, from } as unknown as Db, rpc, from, eq };
+  const made = vi.fn(() => ({ maybeSingle: () => Promise.resolve({ data: booking, error: null }) }));
+  const from = vi.fn((table: string) => ({ select: () => ({ eq: table === "bookings" ? made : eq }) }));
+  return { client: { rpc, from } as unknown as Db, rpc, from, eq, booking, made };
 }
 
 const input = (rpc: ReturnType<typeof vi.fn>) => (rpc.mock.calls[0]?.[1] as { input: Record<string, unknown> }).input;
@@ -186,6 +191,31 @@ describe("createBooking (the create code of the route and B4's server action)", 
     const created = await createBooking({ client, secrets, username: "mila", body: body(), ip: "127.0.0.1", now: NOW });
     expect(input(rpc).ip_key).toBeNull();
     expect(created).toMatchObject({ ok: true, status: 200, claim: null });
+  });
+
+  it("answers a repeat with the manage token only while the booking is new: later the key alone hands out nothing", async () => {
+    const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    const lost = fakeClient({ id: ACCOUNT }, { data: answer({ claim: null, notifications: [] }), error: null });
+    lost.booking.created_at = minutesAgo(REPLAY_TOKEN_MINUTES - 1);
+    const retry = await createBooking({ client: lost.client, secrets, username: "mila", body: body(), ip: "203.0.113.9", now: NOW });
+    if (!retry.ok) throw new Error("the retry is refused");
+    expect(retry.status).toBe(200);
+    expect(manageTokenValid(secrets, retry.manageToken, BOOKING, 0)).toBe(true);
+    expect(lost.made).toHaveBeenCalledWith("id", BOOKING);
+
+    const found = fakeClient({ id: ACCOUNT }, { data: answer({ claim: null, notifications: [] }), error: null });
+    found.booking.created_at = minutesAgo(REPLAY_TOKEN_MINUTES + 1);
+    const late = await createBooking({ client: found.client, secrets, username: "mila", body: body(), ip: "203.0.113.9", now: NOW });
+    if (!late.ok) throw new Error("the late repeat is refused");
+    expect(late).toMatchObject({ status: 200, booking: { reference: "LY-7K3M9Q" }, manageToken: "" });
+    expect(createdBody(late).manageToken).toBe("");
+
+    // A first answer never asks for the row's age.
+    const first = fakeClient({ id: ACCOUNT }, ok);
+    first.booking.created_at = minutesAgo(600);
+    const made = await createBooking({ client: first.client, secrets, username: "mila", body: body(), ip: "203.0.113.9", now: NOW });
+    expect(made.ok && manageTokenValid(secrets, made.manageToken, BOOKING, 0)).toBe(true);
+    expect(first.made).not.toHaveBeenCalled();
   });
 
   it("refuses the honeypot, a bad username and an unknown account before booking_create", async () => {

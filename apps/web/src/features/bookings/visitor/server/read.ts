@@ -121,7 +121,10 @@ export function rowReads(rows: (fromDay: Day, toDay: Day) => AvailabilityRows, r
   };
 }
 
-/** A booking as the success view shows it after a reload (`?receipt=`): only this creator's, never the token. */
+/**
+ * A booking as the success view shows it after a reload (`?receipt=`): only this creator's, never the token and never
+ * the idempotency key (a reload never polls, and a key in the page would let anyone with the address replay the create).
+ */
 export interface ShownBooking {
   id: string;
   reference: string;
@@ -137,7 +140,6 @@ export interface ShownBooking {
   email: string | null;
   locale: string;
   timeZone: string | null;
-  key: string;
   emailCorrected: boolean;
 }
 
@@ -146,7 +148,7 @@ export async function shownBooking(client: Db, username: string, id: string): Pr
   if (!profile) return null;
   const { data } = await client
     .from("bookings")
-    .select("id, reference, status, starts_at, ends_at, expires_at, service_title, minutes, place_kind, place_label, place_detail, visitor_email, visitor_locale, visitor_time_zone, idempotency_key, email_corrected")
+    .select("id, reference, status, starts_at, ends_at, expires_at, service_title, minutes, place_kind, place_label, place_detail, visitor_email, visitor_locale, visitor_time_zone, email_corrected")
     .eq("id", id)
     .eq("profile_id", profile.id)
     .maybeSingle();
@@ -166,7 +168,6 @@ export async function shownBooking(client: Db, username: string, id: string): Pr
     email: data.visitor_email,
     locale: data.visitor_locale,
     timeZone: data.visitor_time_zone,
-    key: data.idempotency_key,
     emailCorrected: data.email_corrected,
   };
 }
