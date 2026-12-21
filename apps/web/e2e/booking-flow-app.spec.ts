@@ -3,11 +3,13 @@ import { randomUUID } from "node:crypto";
 import type { Browser, Locator, Page, Response } from "@playwright/test";
 
 import {
+  arrowThroughTimes,
   bookingByReference,
   bookingRequest,
   bookingSecretKnown,
   bookingsOn,
   hourIn,
+  inOrder,
   nextAddress,
   outboxOf,
   ownPage,
@@ -161,8 +163,11 @@ const chosenRow = (page: Page, text: string) => page.locator("main a[aria-curren
 const successLine = (page: Page) => page.locator("[data-booking-success] p[role=status]");
 const referenceOf = async (page: Page) => /LY-[0-9A-Z]{6}/.exec(await page.locator("[data-booking-success]").innerText())?.[0] ?? "";
 
-/** The creator page's booking action (the visible one: each layout draws its own). */
-const bookingAction = (page: Page) => page.locator('[data-block="booking-action"]').locator("visible=true").first();
+/**
+ * The creator page's booking action (the visible one: each layout draws its own), not the top bar's copy: the bar slides
+ * in and out, so it can be visible as the locator resolves and hidden by the click (seen once without JavaScript).
+ */
+const bookingAction = (page: Page) => page.locator('[data-block="booking-action"]:not([data-bar-action])').locator("visible=true").first();
 
 /** The answer to the next POST to `path` (a route of B3's, or the flow's own address when a form is sent natively). */
 const postTo = (page: Page, path: string): Promise<Response> =>
@@ -398,11 +403,16 @@ test.describe("the flow with JavaScript @real", () => {
         await taps.on(page.locator("[data-booking-strip]").getByRole("button", { name: "Datum wählen" }));
         month = page.getByRole("dialog", { name: "Datum wählen" });
       } else {
-        // From md the server's table of links gives way to the kit's date grid once the page runs.
-        await expect(month.getByRole("grid")).toBeVisible();
+        // From md the server's table of links stands until its first tap (§19: nothing beyond the island loads before),
+        // which turns the page to the arrow's month in the kit's date grid: still one tap per month.
+        await expect(month.locator("table")).toBeVisible();
+        await expect(month.getByRole("grid")).toHaveCount(0);
       }
       await expect(month).toBeVisible();
-      for (let step = 0; step < months; step += 1) await taps.on(month.getByRole("link", { name: "Nächster Monat" }));
+      for (let step = 0; step < months; step += 1) {
+        await taps.on(month.getByRole("link", { name: "Nächster Monat" }));
+        if (!phone) await expect(month.getByRole("grid")).toBeVisible();
+      }
       await taps.on(month.locator(`a[data-day="${target}"]`));
       if (phone) await expect(month).toBeHidden();
       await expect(chosenDay(page)).toHaveAttribute("data-day", target);
@@ -807,6 +817,37 @@ test.describe("a visitor in another zone @real", () => {
     await expect(page.getByRole("link", { name: "In meiner Zeitzone anzeigen" })).toHaveCount(0);
   });
 
+  test("the code's validity is on the visitor's clock, and the success view adds their own time under the creator's (review of B4 and B6) @real", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const studio = await account();
+    await page.goto(`/${studio.username}/termin?day=${addDays(berlinToday(), 2)}`);
+    // The day's first time, 00:00 in Berlin, is the evening before in New York.
+    const start = await firstTime(page, new Taps());
+    await hydrated(page, "form#booking-details");
+    await page.locator("#field-name").fill("Vera Eilig");
+    await page.locator("#field-email").fill(visitorEmail("newyork"));
+    // Sent within 3 s of the step: the code screen.
+    await submitDetails(page).click();
+    await expect(page.locator("#code-title")).toBeVisible();
+    const reference = await page.locator("input[name=reference]").inputValue();
+    const expires = await sql(`select 'expires', to_char(expires_at at time zone 'America/New_York', 'HH24:MI') from public.bookings where reference = ${literal(reference)};`);
+    await expect(page.locator("#booking-code-valid")).toHaveText(`Gültig bis ${field(expires, "expires")}`);
+    const { id } = await bookingByReference(reference);
+    await sql(`update public.bookings set hold_code_hash = public.booking_code_hash(${literal(id)}, '482913') where id = ${literal(id)};`);
+    await page.locator("#booking-code").fill("482913");
+    await page.getByRole("button", { name: "Bestätigen" }).click();
+    await expect(page.locator("#success-title")).toHaveText("Gebucht");
+    const newYork = (options: Intl.DateTimeFormatOptions) => (at: number) => new Intl.DateTimeFormat("de-DE", { timeZone: "America/New_York", ...options }).format(new Date(at));
+    const clock = newYork({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const day = newYork({ weekday: "long", day: "numeric", month: "long" });
+    const at = Date.parse(start);
+    const yours = page.locator("[data-booking-success] [data-your-time]");
+    await expect(yours).toContainText("In deiner Zeitzone:");
+    // Another date there: the line names it.
+    await expect(yours).toContainText(day(at));
+    await expect(yours).toContainText(`${clock(at)}–${clock(at + 60 * 60_000)}`);
+  });
+
   test("a studio names the zone once the visitor's differs, without the offer to switch @real", async ({ page }) => {
     const studio = await account();
     await page.goto(`/${studio.username}/termin`);
@@ -1027,6 +1068,25 @@ test.describe("an Arabic visitor @real", () => {
   });
 });
 
+test.describe("an Arabic visitor of a Latin title @real", () => {
+  test.use({ locale: "ar-EG" });
+
+  test("„1:1 Session“ keeps its order in Arabic in the progress and step 3's summary (review of B4 and B6) @real", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const studio = await account({ title: "1:1 Session" });
+    await page.goto(`/${studio.username}/termin`);
+    const header = page.locator("[data-booking-frame] > header");
+    await header.locator("details summary").click();
+    await header.locator("details a[hreflang=ar]").click();
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    const progress = page.locator("div[data-booking-hide-after]");
+    expect(await inOrder(progress, "1:1 Session", "1:1", "Session"), "the progress, step 2").toBe(true);
+    await firstTime(page, new Taps());
+    expect(await inOrder(progress, "1:1 Session", "1:1", "Session"), "the progress, step 3").toBe(true);
+    expect(await inOrder(page.locator("main dl").first(), "1:1 Session", "1:1", "Session"), "step 3's summary").toBe(true);
+  });
+});
+
 test.describe("widths, motion and colours @real", () => {
   test("the progress at 360 px with an 80-character title: the steps stay one line in de, en and ar, the title wraps in its summary line @real", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
@@ -1150,6 +1210,12 @@ test.describe("widths, motion and colours @real", () => {
     }
     expect(reached).toBeGreaterThan(10);
     expect(hidden).toEqual([]);
+    // The times are one radio group, one Tab stop: the arrow keys go through the day's 24 (review of B4 and B6). Forced
+    // mutation, checked when written: with flow.css's `scroll-padding-bottom` set to 0 this fails.
+    const walk = await arrowThroughTimes(page);
+    expect(walk.below, "the day is longer than the window: the walk has to scroll").toBe(true);
+    expect(walk.reached).toBe((await times(page).count()) - 1);
+    expect(walk.hidden).toEqual([]);
   });
 
   for (const reducedMotion of ["no-preference", "reduce"] as const) {

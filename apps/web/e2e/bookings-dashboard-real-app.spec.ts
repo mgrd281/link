@@ -565,6 +565,9 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     const second = await book(request, baseURL, account, berlinAt(dayAhead(6), "16:00"), "Nora Weiss", { email });
     await intoThePast(second, 50);
     const coming = await book(request, baseURL, account, berlinAt(dayAhead(7), "16:00"), "Nora Weiss", { email });
+    // Each minute's tick turns a confirmed booking past its end into a completed one (ADR 0110 §12): run it now, as it
+    // would run within the minute, so the outcome does not hang on whether a minute turns during the test.
+    await sql("select public.bookings_tick();");
     await openReal(page, account);
     let sheet = await openBooking(page, "Nora Weiss");
     await expect(actions(sheet).getByRole("button", { name: "Angaben löschen" })).toHaveCount(0);
@@ -582,7 +585,8 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     await expect(sheet.getByRole("region", { name: "Gebucht von" })).toContainText("Die Angaben zur Person sind gelöscht.");
     await expect(sheet.locator("[data-history] li").last()).toContainText("Angaben gelöscht · von dir");
     await expect(actions(sheet).getByRole("button", { name: "Angaben löschen" })).toHaveCount(0);
-    for (const past of [first, second]) expect(await row(past.id)).toMatchObject({ name: "", email: "", status: "confirmed" });
+    // The personal fields go, the booking stays as it stood.
+    for (const past of [first, second]) expect(await row(past.id)).toMatchObject({ name: "", email: "", status: "completed" });
     expect(await row(coming.id)).toMatchObject({ name: "Nora Weiss", email });
   });
 });
