@@ -630,6 +630,13 @@ test("search engines may index the public pages, in three languages; sign-in and
   for (const path of ["/de", "/en/templates", "/ar/signup"]) expect(sitemap).toContain(`${path}</loc>`);
   // Example and concept pages are not in it.
   expect(sitemap).not.toContain("/p/");
+  // Nor do they name a canonical address: a page that asks not to be indexed has no preferred address for an index
+  // (ADR 0053, decision of 2026-12-21 on the live check's PR-1); creator pages on /u carry theirs (pageUrl).
+  for (const path of ["/de/p/elijahbuchan", "/ar/p/taylor-swift"]) {
+    await page.goto(path);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  }
 });
 
 test("on phones too the promise sits on two lines", async ({ browser }) => {
