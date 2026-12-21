@@ -257,7 +257,7 @@ describe("invites (ADR 0110 §13, EW13–EW15)", () => {
     expect(cancelled.file?.type).toBe("text/calendar; method=CANCEL; charset=UTF-8");
     expect(prop(cancelled.calendar ?? undefined, "METHOD")?.value).toBe("CANCEL");
     expect(prop(vevent(cancelled.calendar!), "SEQUENCE")?.value).toBe("2");
-    expect(cancelled.mail.text).toContain("لم يعد Chili Massagen يقدّم مواعيد عبر Linkyo");
+    expect(cancelled.mail.text.replace(/[\u2068\u2069]/g, "")).toContain("لم يعد Chili Massagen يقدّم مواعيد عبر Linkyo");
   });
 
   it("the creator's copy has the dashboard link, the creator as the one attendee and never a manage link (EW13)", () => {
@@ -306,11 +306,23 @@ describe("e-mails to the creator", () => {
   });
 });
 
+describe("Arabic bidi isolation", () => {
+  it("sets a phone number, an address and a Latin name apart in an Arabic e-mail, never in a header or the invite", () => {
+    const mail = bookingEmail(inputFor("owner_new", "ar"), t("ar"));
+    expect(mail.text).toContain("\u2068+49 170 1234567\u2069");
+    expect(mail.html).toContain("\u2068Ana Lima\u2069");
+    const visitor = bookingEmail(inputFor("confirmation", "ar"), t("ar"));
+    expect(visitor.fromName).not.toMatch(/[\u2068\u2069]/);
+    expect(new TextDecoder().decode(visitor.attachments?.[0]?.content)).not.toMatch(/[\u2068\u2069]/);
+    expect(bookingEmail(inputFor("owner_new", "de"), t("de")).text).not.toMatch(/[\u2068\u2069]/);
+  });
+});
+
 describe("Arabic plurals in spans", () => {
   it("use one, two, few, many and other", () => {
     const words = (minutes: number) => {
       const mail = bookingEmail({ ...inputFor("confirmation", "ar"), snapshot: snapshot("confirmation", "visitor", "ar", {}, { cancelUntilMinutes: minutes }) }, t("ar"));
-      return mail.text.split("\n").find((line) => line.startsWith("يمكنك التغيير")) ?? "";
+      return (mail.text.split("\n").find((line) => line.startsWith("يمكنك التغيير")) ?? "").replace(/[\u2068\u2069]/g, "");
     };
     expect(words(1440)).toContain("بـيوم واحد");
     expect(words(2880)).toContain("بـيومين");

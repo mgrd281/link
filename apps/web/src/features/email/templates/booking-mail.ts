@@ -538,9 +538,40 @@ function linkMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): Emai
   return { ...mail, ...visitorHeaders(owner, t) };
 }
 
+/** Unicode's first-strong isolate and its end: a value keeps its own direction inside a sentence of the other. */
+const FSI = "\u2068";
+const PDI = "\u2069";
+const ISOLATES = /[\u2068\u2069]/g;
+
+/**
+ * In an Arabic e-mail every value put into a sentence (a phone number, an address, a Latin name, a reference) is set
+ * apart with FSI … PDI, so "+49 170 1234567" never reads "1234567 170 49+" (ADR 0110 §18, the arabic-ready rules). Numbers
+ * stay numbers for ICU's plurals. The marks never reach a header or the invite: the From name and the attached calendar
+ * are cleaned of them.
+ */
+function isolating(t: EmailT): EmailT {
+  const wrapped = ((key: string, values?: Record<string, string | number | Date>) =>
+    t(key, values === undefined ? undefined : Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "string" && value !== "" ? `${FSI}${value}${PDI}` : value])))) as EmailT;
+  wrapped.raw = (key: string) => t.raw(key);
+  return wrapped;
+}
+
+function withoutIsolates(mail: EmailMessage): EmailMessage {
+  const clean = (text: string) => text.replace(ISOLATES, "");
+  return {
+    ...mail,
+    ...(mail.fromName === undefined ? {} : { fromName: clean(mail.fromName) }),
+    ...(mail.attachments === undefined ? {} : { attachments: mail.attachments.map((file) => ({ ...file, content: new TextEncoder().encode(clean(new TextDecoder().decode(file.content))) })) }),
+  };
+}
+
 /** One outbox row as an e-mail. Throws `BookingMailError` when the snapshot cannot make one. */
 export function bookingEmail(input: BookingMailInput, t: EmailT): EmailMessage {
   const locale = bookingMailLocale(input);
+  return locale === "ar" ? withoutIsolates(compose(input, locale, isolating(t))) : compose(input, locale, t);
+}
+
+function compose(input: BookingMailInput, locale: EmailLocale, t: EmailT): EmailMessage {
   const { kind } = input;
   switch (kind) {
     case "code":
