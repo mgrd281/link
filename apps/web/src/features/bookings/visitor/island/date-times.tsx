@@ -326,7 +326,13 @@ export function DateTimes(props: DateTimesProps) {
       </ul>
       {/* The legend and the ways to other days share one line where it fits (the first times stay high on a phone). */}
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        {unavailable ? <p className="text-caption text-creator-fg-muted">{words.legend}</p> : null}
+        {unavailable ? (
+          // The dash is a glyph, as beside the kit Calendar's legend: the words alone are read out.
+          <p className="text-caption text-creator-fg-muted">
+            <span aria-hidden>– </span>
+            {words.legend}
+          </p>
+        ) : null}
         {hydrated ? (
           <button type="button" onClick={() => setSheet(true)} className={link}>
             {glyphs.calendar}
@@ -470,7 +476,7 @@ export function DateTimes(props: DateTimesProps) {
               data-booking-bar=""
               className="fixed inset-x-0 bottom-0 layer-sticky border-t border-creator-line bg-creator-bg pt-3 pr-[env(safe-area-inset-right)] pb-[calc(var(--spacing-3)+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)]"
             >
-              <div className="mx-auto flex h-control-xl w-full max-w-prose items-center justify-between gap-3 px-creator-gutter">
+              <div className="mx-auto flex h-control-xl w-full max-w-creator items-center justify-between gap-3 px-creator-gutter md:max-w-column-wide">
                 <p className="min-w-0 text-small font-semibold tabular-nums">{`${formatWeekday(locale, selected)} ${formatDayMonth(locale, selected)} · ${formatTime(locale, shownZone, chosenAt)}`}</p>
                 <button type="submit" className={submit}>
                   {words.next}

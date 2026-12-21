@@ -82,7 +82,7 @@ export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
 /** The header: the creator's picture and name (the way back to the page) and the language switch. */
 export function FlowHeader({ name, avatar, home, language }: { name: string; avatar: { src: string; alt: string } | null; home: string; language: Switch }) {
   return (
-    <header className="mx-auto flex w-full max-w-prose items-center justify-between gap-3 px-creator-gutter py-2">
+    <header className="mx-auto flex w-full max-w-creator items-center justify-between gap-3 px-creator-gutter py-2 md:max-w-column-wide">
       <a href={home} className="flex min-h-touch-target min-w-0 items-center gap-3 rounded-creator-button [--color-focus:var(--creator-fg)] focus-visible:focus-ring">
         <span className="relative size-avatar-md shrink-0 overflow-hidden rounded-full">
           {avatar?.src ? <MediaImage src={avatar.src} alt="" sizes={`${tokens.size.avatarMd}px`} className="size-full object-cover" /> : <Monogram name={name} className="text-small" />}
@@ -284,7 +284,12 @@ export function MonthTable({ caption, heads, names, weeks, previous, next, legen
           ))}
         </tbody>
       </table>
-      {legend ? <p className="text-caption text-creator-fg-muted">{legend}</p> : null}
+      {legend ? (
+        <p className="text-caption text-creator-fg-muted">
+          <span aria-hidden>– </span>
+          {legend}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -324,7 +329,7 @@ export function Note({ glyph, children }: { glyph: ReactNode; children: ReactNod
 /** The flow's foot: the creator's legal notice, Linkyo's privacy notice, the report form, "Link erneut senden". */
 export function FlowFoot({ links, linkAgain }: { links: { href: string; label: string }[]; linkAgain: ReactNode }) {
   return (
-    <footer className="mx-auto grid w-full max-w-prose gap-4 border-t border-creator-line px-creator-gutter py-6 text-small">
+    <footer className="mx-auto grid w-full max-w-creator gap-4 border-t border-creator-line px-creator-gutter py-6 text-small md:max-w-column-wide">
       {linkAgain}
       <ul className="flex flex-wrap gap-x-4">
         {links.map((link) => (

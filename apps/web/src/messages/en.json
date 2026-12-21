@@ -6965,7 +6965,7 @@
       "nextMonth": "Next month",
       "chooseDate": "Choose a date",
       "nextFree": "Next free time",
-      "legend": "– fully booked or closed",
+      "legend": "fully booked or closed",
       "dayOpen": "{day}, {count, plural, one {# free time} other {# free times}}",
       "dayFull": "{day}, fully booked",
       "dayClosed": "{day}, closed",

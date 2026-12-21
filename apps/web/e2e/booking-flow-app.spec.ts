@@ -427,7 +427,9 @@ test.describe("the flow with JavaScript @real", () => {
     await expect(page.locator(`[data-booking-strip] a[data-day="${sunday}"] .line-through`)).toBeVisible();
     // The name begins with what the day shows ("So 27") and says why it cannot be chosen (WCAG 2.5.3).
     await expect(page.locator(`[data-booking-strip] a[data-day="${sunday}"]`)).toHaveAccessibleName(/^So\.? \d+ \S+, geschlossen$/);
-    await expect(page.locator("[data-booking-strip]")).toContainText("– ausgebucht oder geschlossen");
+    const legend = page.locator("[data-booking-strip] p", { hasText: "ausgebucht oder geschlossen" });
+    await expect(legend).toBeVisible();
+    await expect(legend.locator("[aria-hidden]")).toHaveText(/^–\s*$/);
     await page.getByRole("link", { name: "Nächster freier Termin" }).click();
     await expect(chosenDay(page)).not.toHaveAttribute("data-day", sunday);
     await expect(chosenRow(page, "Hausbesuch")).toBeVisible();
