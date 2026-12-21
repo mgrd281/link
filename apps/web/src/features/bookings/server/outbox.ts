@@ -10,6 +10,7 @@ import { serviceSupabase, type Db } from "@/lib/supabase/server";
 
 import { manageLink } from "./invite";
 import { bookingTransport, type BookingTransport } from "./mail-transport";
+import { remindersSwitchOn } from "./reminders";
 import { zoneParity } from "./zone-parity";
 import { bookingSecrets, manageCode, manageToken, type BookingSecrets } from "./tokens";
 
@@ -95,9 +96,6 @@ export function messagesTranslator(locale: EmailLocale): Promise<EmailT> {
   }
   return found;
 }
-
-/** `LINKYO_BOOKING_REMINDERS=on`: the switch the job passes to the claim (ADR §12 "Honest reminders"). */
-export const remindersSwitchOn = (env: Readonly<Record<string, string | undefined>> = process.env): boolean => env.LINKYO_BOOKING_REMINDERS?.trim() === "on";
 
 /** The environment of this server: the service client, the booking transport, the token secret and the site. */
 export function outboxEnv(): OutboxEnv {
