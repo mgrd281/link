@@ -455,7 +455,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
               minutes: option.minutes,
             }}
             submitLabel={exampleText ? exampleText.button : submit(word)}
-            words={exampleText ? { ...shownWords, booked: exampleText.doneTitle, requested: exampleText.doneTitle, mailSending: exampleText.doneNote, another: exampleText.again } : shownWords}
+            words={exampleText ? { ...shownWords, booked: exampleText.doneTitle, requested: exampleText.doneTitle, mailSending: exampleText.doneNote, requestMailSending: exampleText.doneNote, another: exampleText.again } : shownWords}
             summary={summary}
             notice={
               exampleText ? (

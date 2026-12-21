@@ -354,6 +354,9 @@ test.describe("the flow with JavaScript @real", () => {
 
     await expect(page.locator("#success-title")).toHaveText("Anfrage gesendet, noch nicht bestätigt");
     await expect(page.locator("[data-booking-success=requested]")).toContainText("Chili Massage antwortet bis");
+    // A request's first e-mail says it arrived: no "Bestätigung" under "noch nicht bestätigt" (DW9).
+    await expect(successLine(page)).toContainText("E-Mail zu deiner Anfrage");
+    await expect(page.locator("[data-booking-success]")).not.toContainText("Bestätigung");
     await expect(page.getByRole("button", { name: "In den Kalender" })).toHaveCount(0);
     expect(await axe(page)).toEqual([]);
     expect(taps.count, "taps from the creator page to the request").toBeLessThanOrEqual(8);

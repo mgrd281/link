@@ -53,6 +53,9 @@ export type DetailsWord =
   | "mailSending"
   | "mailSent"
   | "mailFailed"
+  | "requestMailSending"
+  | "requestMailSent"
+  | "requestMailFailed"
   | "wrongAddress"
   | "correct"
   | "correctLabel"
@@ -650,7 +653,8 @@ function Success({ outcome, props, busy, hydrated, at, day, formAction, onCorrec
   const { booking } = outcome;
   const requested = booking.status === "requested";
   const ended = booking.status !== "confirmed" && !requested && booking.status !== "";
-  const mailWord = outcome.mail === "accepted" ? words.mailSent : outcome.mail === "failed" ? words.mailFailed : words.mailSending;
+  // A request's first e-mail says it arrived (`request_received`): never "Bestätigung" under "noch nicht bestätigt".
+  const mailWord = words[`${requested ? "requestMail" : "mail"}${outcome.mail === "accepted" ? "Sent" : outcome.mail === "failed" ? "Failed" : "Sending"}` as const];
   const base = { token: outcome.token, idempotencyKey: outcome.key, receipt: outcome.receipt, email: outcome.email };
   return (
     <section aria-labelledby="success-title" className="grid gap-5" data-booking-after="" data-booking-success={booking.status}>
