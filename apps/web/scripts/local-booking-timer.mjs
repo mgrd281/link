@@ -17,9 +17,9 @@ async function tick() {
   const started = Date.now();
   try {
     const response = await fetch(`${origin}/api/maintenance/bookings`, { method: "POST", headers: { authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(5000) });
-    console.log(`${new Date().toISOString()} bookings job: ${String(response.status)} in ${String(Date.now() - started)} ms`);
+    process.stdout.write(`${new Date().toISOString()} bookings job: ${String(response.status)} in ${String(Date.now() - started)} ms\n`);
   } catch (error) {
-    console.log(`${new Date().toISOString()} bookings job: ${error instanceof Error ? error.name : "failed"}`);
+    process.stdout.write(`${new Date().toISOString()} bookings job: ${error instanceof Error ? error.name : "failed"}\n`);
   }
 }
 

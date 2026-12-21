@@ -21,7 +21,7 @@ import { expect, realEnabled, test } from "./real";
  * The visitor's booking routes over HTTP against the local stack (ADR 0110 §5, §9, §10; plan phase B3's acceptance).
  * The route tests (src/app/api/bookings/routes.test.ts) prove every answer of §5's map with a stubbed database; these
  * prove the same routes with the real one: a booking, a move and a cancel with the manage token from the create answer,
- * with their outbox rows queued and claimed (B5 sends them); `booking_code` with a code from the test's own fixture
+ * with their outbox rows written claimed and sent in `after()` (plan B5; bookings-mail-real.spec.ts reads the e-mails); `booking_code` with a code from the test's own fixture
  * hash; twenty visitors on one time; one booking for a key sent twice; an unknown zone stored as null and a known one
  * by its primary name (EG15); a move after the option was deleted (410); status and ics as POST only; and the creator
  * address of the flow.
@@ -56,6 +56,9 @@ select 'feeds', coalesce(sum(calls), 0) from pg_stat_statements where query like
   return { extras: Number(field(read, "extras")), feeds: Number(field(read, "feeds")) };
 }
 
+/** A first send is "handled" while its own request holds it or once it went: queued under the claim, or sent. */
+const handled = (state: string) => (state === "queued" || state === "sent" ? "handled" : state);
+
 interface CreateAnswer {
   ok: boolean;
   error?: string;
@@ -77,7 +80,7 @@ test.describe("bookings on: the visitor routes over HTTP @real", () => {
     await removeBookingAccount(account);
   });
 
-  test("a booking, a move and a cancel with the manage token from the create answer; the outbox rows are queued and claimed @real", async ({ request, baseURL }) => {
+  test("a booking, a move and a cancel with the manage token from the create answer; the outbox rows are written claimed and sent @real", async ({ request, baseURL }) => {
     const headers = ownPage(baseURL, nextAddress());
     const created = await request.post(`/api/bookings/${account.username}`, { headers, data: bookingRequest(account) });
     expect(created.status()).toBe(201);
@@ -89,12 +92,12 @@ test.describe("bookings on: the visitor routes over HTTP @real", () => {
     expect(JSON.stringify(answer)).not.toContain("@example.org");
     const booking = await bookingByReference(answer.booking?.reference ?? "");
     expect(booking.status).toBe("confirmed");
-    // The first sends, written already claimed by this request: until B5 nothing sends them, and the claim lapses. The
-    // reminder (the settings' default lead) waits for the job, unclaimed.
+    // The first sends, written already claimed by this request and sent in after() (B5): queued under the claim until
+    // the transport took them, then sent. The reminder (the settings' default lead) waits for the job, unclaimed.
     const first = await outboxOf(booking.id);
     const firstSends = first.filter((row) => row.kind !== "reminder");
-    expect(firstSends.map(({ kind, recipient, state }) => `${recipient}:${kind}:${state}`).sort()).toEqual(["owner:owner_new:queued", "visitor:confirmation:queued"]);
-    expect(firstSends.every((row) => row.claimed)).toBe(true);
+    expect(firstSends.map(({ kind, recipient, state }) => `${recipient}:${kind}:${handled(state)}`).sort()).toEqual(["owner:owner_new:handled", "visitor:confirmation:handled"]);
+    expect(firstSends.every((row) => row.claimed || row.state === "sent")).toBe(true);
     expect(first.filter((row) => row.kind === "reminder").map(({ recipient, state, claimed }) => `${recipient}:${state}:${String(claimed)}`)).toEqual(["visitor:queued:false"]);
 
     const token = answer.manageToken ?? "";
@@ -109,8 +112,8 @@ test.describe("bookings on: the visitor routes over HTTP @real", () => {
     expect((await bookingByReference(answer.booking?.reference ?? "")).startsAt).toBe(later.replace(".000Z", "Z"));
     const afterMove = await outboxOf(booking.id);
     const updates = afterMove.filter((row) => row.kind === "updated" || row.kind === "owner_changed");
-    expect(updates.map((row) => `${row.recipient}:${row.kind}:${row.state}`).sort()).toEqual(["owner:owner_changed:queued", "visitor:updated:queued"]);
-    expect(updates.every((row) => row.claimed)).toBe(true);
+    expect(updates.map((row) => `${row.recipient}:${row.kind}:${handled(row.state)}`).sort()).toEqual(["owner:owner_changed:handled", "visitor:updated:handled"]);
+    expect(updates.every((row) => row.claimed || row.state === "sent")).toBe(true);
 
     const cancelled = await request.post("/api/bookings/manage", { headers, data: { token, action: "cancel", reason: "Krank", idempotencyKey: randomUUID() } });
     expect(cancelled.status()).toBe(200);
@@ -118,8 +121,8 @@ test.describe("bookings on: the visitor routes over HTTP @real", () => {
     expect((await bookingByReference(answer.booking?.reference ?? "")).status).toBe("cancelled_visitor");
     const afterCancel = await outboxOf(booking.id);
     const cancellations = afterCancel.filter((row) => row.kind === "cancelled" || row.kind === "owner_cancelled");
-    expect(cancellations.map((row) => `${row.recipient}:${row.kind}:${row.state}`).sort()).toEqual(["owner:owner_cancelled:queued", "visitor:cancelled:queued"]);
-    expect(cancellations.every((row) => row.claimed)).toBe(true);
+    expect(cancellations.map((row) => `${row.recipient}:${row.kind}:${handled(row.state)}`).sort()).toEqual(["owner:owner_cancelled:handled", "visitor:cancelled:handled"]);
+    expect(cancellations.every((row) => row.claimed || row.state === "sent")).toBe(true);
     // A cancelled booking cannot be moved again.
     const again = await request.post("/api/bookings/manage", { headers, data: { token, action: "reschedule", startsAt: hourIn(5), idempotencyKey: randomUUID() } });
     expect(again.status()).toBe(409);

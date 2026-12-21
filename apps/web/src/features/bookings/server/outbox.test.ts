@@ -210,29 +210,31 @@ let listPlan: "ok" | "fail" | "slow" = "ok";
 let posts = 0;
 let lists = 0;
 
-const fakeTem = vi.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+const fakeTem = vi.fn((input: string | URL | Request, init?: RequestInit): Promise<Response> => respond(input, init));
+
+function respond(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : String(input));
   expect(url.host).toBe("api.scaleway.com");
   if (init?.method === "POST") {
     posts += 1;
     const plan = plans.shift() ?? "accept";
-    const body = JSON.parse(String(init.body)) as { to: { email: string }[]; subject: string };
+    const body = JSON.parse(init.body as string) as { to: { email: string }[]; subject: string };
     if (plan === "accept" || plan === "acceptThenTimeout") accepted.push({ id: `tem-${String(posts)}`, mail_rcpt: body.to[0]?.email ?? "", subject: body.subject, created_at: clock, status: "new" });
-    if (plan === "acceptThenTimeout" || plan === "timeout") throw new DOMException("The operation timed out.", "TimeoutError");
-    if (plan === "network") throw new TypeError("fetch failed");
-    if (typeof plan === "number") return new Response("{}", { status: plan });
-    return Response.json({ emails: [{ id: accepted.at(-1)?.id, message_id: "m" }] });
+    if (plan === "acceptThenTimeout" || plan === "timeout") return Promise.reject(new DOMException("The operation timed out.", "TimeoutError"));
+    if (plan === "network") return Promise.reject(new TypeError("fetch failed"));
+    if (typeof plan === "number") return Promise.resolve(new Response("{}", { status: plan }));
+    return Promise.resolve(Response.json({ emails: [{ id: accepted.at(-1)?.id, message_id: "m" }] }));
   }
   const single = /\/emails\/([^/]+)$/.exec(url.pathname);
   if (!single) lists += 1;
-  if (listPlan === "fail") return new Response("{}", { status: 500 });
-  if (single) return Response.json({ status: accepted.find((email) => email.id === single[1])?.status ?? "new" });
+  if (listPlan === "fail") return Promise.resolve(new Response("{}", { status: 500 }));
+  if (single) return Promise.resolve(Response.json({ status: accepted.find((email) => email.id === single[1])?.status ?? "new" }));
   // TEM's list lags: what it accepted shows only on a look a minute later (listPlan "slow").
   const since = Date.parse(url.searchParams.get("since") ?? "");
   const until = Date.parse(url.searchParams.get("until") ?? "");
   const shown = accepted.filter((email) => email.mail_rcpt === url.searchParams.get("mail_rcpt") && email.created_at >= since && email.created_at <= until && (listPlan !== "slow" || clock - email.created_at >= MINUTE));
-  return Response.json({ emails: shown.map((email) => ({ id: email.id, mail_rcpt: email.mail_rcpt, subject: email.subject })), total_count: shown.length });
-});
+  return Promise.resolve(Response.json({ emails: shown.map((email) => ({ id: email.id, mail_rcpt: email.mail_rcpt, subject: email.subject })), total_count: shown.length }));
+}
 
 const config = { secretKey: "scw-test", projectId: "p", region: "fr-par" };
 const transport = (): BookingTransport => ({ transport: "tem", sender: new TemEmailSender({ ...config, from: "termine@mail.linkyo.test" }, fakeTem), lister: new TemEmailLister(config, fakeTem), from: "termine@mail.linkyo.test" });

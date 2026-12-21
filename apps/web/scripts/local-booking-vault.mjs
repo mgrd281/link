@@ -41,7 +41,7 @@ function main() {
   if (process.argv.includes("--clear")) {
     // postgres may not delete Vault rows; emptied entries count as unset (worker_call posts nothing).
     for (const name of ["worker_origin", "worker_secret", "worker_env"]) psql(upsert(name, ""));
-    console.log("Vault: worker_origin, worker_secret and worker_env emptied");
+    process.stdout.write("Vault: worker_origin, worker_secret and worker_env emptied\n");
     return;
   }
   const origin = `http://host.docker.internal:${String(port)}`;
@@ -52,16 +52,16 @@ function main() {
     row = psql(`select coalesce(status_code::text, 'error: ' || coalesce(error_msg, '')) from net._http_response where id = ${id};`);
   }
   if (!/^\d{3}$/.test(row)) {
-    console.log(`host.docker.internal does not reach the dev server from the database container (${row === "" ? "no answer" : row}).`);
-    console.log("Nothing written. Wake the job with: node apps/web/scripts/local-booking-timer.mjs");
+    process.stdout.write(`host.docker.internal does not reach the dev server from the database container (${row === "" ? "no answer" : row}).\n`);
+    process.stdout.write("Nothing written. Wake the job with: node apps/web/scripts/local-booking-timer.mjs\n");
     process.exitCode = 2;
     return;
   }
   psql(upsert("worker_origin", origin));
   psql(upsert("worker_secret", secret));
   psql(upsert("worker_env", "local"));
-  console.log(`host.docker.internal answers (${row}); Vault: worker_origin ${origin}, worker_secret set, worker_env local.`);
-  console.log("pg_cron's linkyo-booking-notify now wakes the route every 5 minutes; test with: select public.worker_call('bookings');");
+  process.stdout.write(`host.docker.internal answers (${row}); Vault: worker_origin ${origin}, worker_secret set, worker_env local.\n`);
+  process.stdout.write("pg_cron's linkyo-booking-notify now wakes the route every 5 minutes; test with: select public.worker_call('bookings');\n");
 }
 
 main();

@@ -25,9 +25,9 @@ describe("TemEmailLister", () => {
         }),
       ),
     );
-    const found = await new TemEmailLister(config, fetcher as unknown as typeof fetch).find({ to: "ana@example.com", subject: "Termin bestätigt", since, until });
+    const found = await new TemEmailLister(config, fetcher).find({ to: "ana@example.com", subject: "Termin bestätigt", since, until });
     expect(found).toEqual([{ id: "a", to: "Ana@Example.com", subject: "Termin bestätigt" }]);
-    const url = new URL(String(fetcher.mock.calls[0]?.[0]));
+    const url = fetcher.mock.calls[0]?.[0] as URL;
     expect(url.origin + url.pathname).toBe("https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/emails");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       project_id: "proj",
@@ -41,12 +41,12 @@ describe("TemEmailLister", () => {
   });
 
   it("throws when the list fails, answers no list or is too long to tell (the row then becomes unknown)", async () => {
-    const lister = (body: unknown, status = 200) => new TemEmailLister(config, (() => Promise.resolve(Response.json(body, { status }))) as unknown as typeof fetch);
+    const lister = (body: unknown, status = 200) => new TemEmailLister(config, () => Promise.resolve(Response.json(body, { status })));
     const query = { to: "a@b.c", subject: "s", since, until };
     await expect(lister({}, 503).find(query)).rejects.toThrow();
     await expect(lister({}).find(query)).rejects.toThrow();
     await expect(lister({ emails: [], total_count: 21 }).find(query)).rejects.toThrow();
-    await expect(new TemEmailLister(config, (() => Promise.reject(new TypeError("fetch failed"))) as unknown as typeof fetch).find(query)).rejects.toThrow();
+    await expect(new TemEmailLister(config, () => Promise.reject(new TypeError("fetch failed"))).find(query)).rejects.toThrow();
   });
 
   it("reads one e-mail's state: sent is delivered, failed and canceled undeliverable, the rest still accepted", async () => {
@@ -58,8 +58,8 @@ describe("TemEmailLister", () => {
       "accepted",
     ]);
     const fetcher = vi.fn((_input: string | URL | Request) => Promise.resolve(Response.json({ status: "sent" })));
-    expect(await new TemEmailLister(config, fetcher as unknown as typeof fetch).delivery("id/1")).toBe("delivered");
-    expect(String(fetcher.mock.calls[0]?.[0])).toBe("https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/emails/id%2F1");
+    expect(await new TemEmailLister(config, fetcher).delivery("id/1")).toBe("delivered");
+    expect((fetcher.mock.calls[0]?.[0] as URL).href).toBe("https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/emails/id%2F1");
   });
 });
 

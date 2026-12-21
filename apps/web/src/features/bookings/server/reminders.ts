@@ -25,7 +25,7 @@ async function ask(client: Db): Promise<boolean> {
     const { data, error } = await client
       .rpc("booking_job_fresh", { job: "bookings", minutes: REMINDERS_HEARTBEAT_MINUTES })
       .abortSignal(AbortSignal.timeout(REMINDERS_PROBE_TIMEOUT_MS));
-    return error === null && data === true;
+    return error === null && data;
   } catch {
     return false;
   }

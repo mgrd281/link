@@ -150,7 +150,7 @@ function errorCode(error: unknown): { outcome: DoneOutcome; code: string; perman
     // TEM answered and said it did not take the mail (5xx, 408, 429): back off and try again.
     if (error.status !== undefined) return { outcome: "failed", code: `status_${String(error.status)}`, permanent: false };
     // No answer: it may have gone. Never resent before the list settles it (MAIL-1).
-    return { outcome: "uncertain", code: /timed out/.test(error.message) ? "timeout" : "network", permanent: false };
+    return { outcome: "uncertain", code: error.message.includes("timed out") ? "timeout" : "network", permanent: false };
   }
   // Anything else (the capture folder, a bug) happened before or without the transport taking it.
   return { outcome: "failed", code: "send_error", permanent: false };
@@ -324,7 +324,7 @@ async function pollDeliveries(env: OutboxEnv): Promise<{ polled: number; deliver
 async function parityDue(env: OutboxEnv): Promise<boolean> {
   const { data, error } = await env.db.from("booking_heartbeat").select("last_run_at").eq("job", PARITY_JOB).maybeSingle();
   if (error) return false;
-  return data?.last_run_at == null || env.now().getTime() - Date.parse(data.last_run_at) >= PARITY_EVERY_MS;
+  return !data?.last_run_at || env.now().getTime() - Date.parse(data.last_run_at) >= PARITY_EVERY_MS;
 }
 
 /**
