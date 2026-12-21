@@ -15,6 +15,8 @@ import {
   FIRST_LOAD_RATCHETS,
   gzipSize,
   LAUFBAHN_PAGE,
+  PAGE_CODE_RATCHETS,
+  ratchetResults,
   readIsland,
   readPageScripts,
   STEP_ISLANDS,
@@ -52,8 +54,31 @@ describe("check-route-budgets: dynamic chunks", () => {
     expect(BOOKINGS_ROUTES).toEqual(["/[locale]/app/bookings", "/[locale]/app/bookings/services", "/[locale]/app/bookings/hours", "/[locale]/app/bookings/options"]);
   });
 
-  it("ratchets the heavy dashboard screens and sign-up", () => {
-    expect(Object.keys(FIRST_LOAD_RATCHETS).sort()).toEqual(["/[locale]/app/design", "/[locale]/app/editor", "/[locale]/app/media-kit", "/[locale]/app/settings", "/[locale]/signup"]);
+  it("ratchets Home, the heavy dashboard screens and sign-up, and the creator pages' page code", () => {
+    expect(Object.keys(FIRST_LOAD_RATCHETS).sort()).toEqual(["/[locale]/app", "/[locale]/app/design", "/[locale]/app/editor", "/[locale]/app/media-kit", "/[locale]/app/settings", "/[locale]/signup"]);
+    expect(Object.keys(PAGE_CODE_RATCHETS).sort()).toEqual(["/[locale]/p/[slug]", "/u/[username]"]);
+    // ADR 0110: Home at most 0.6 KB over its 338,308 B before bookings; the creator pages +0 B, under their 35 KB.
+    expect(FIRST_LOAD_RATCHETS["/[locale]/app"]).toBeLessThanOrEqual(338_308 + 600);
+    for (const budget of Object.values(PAGE_CODE_RATCHETS)) expect(budget).toBeLessThan(BUDGETS.creatorPageCode);
+  });
+
+  // Review of B4 and B6: a kilobyte on a creator page or on Home stayed under the 35 KB and 350 KB caps, so nothing failed.
+  it("fails a route that grows a kilobyte past its ratchet while it stays under its cap, and one the build lacks", () => {
+    const at = (route: string, total: number, page: number) => [route, { total: { gzip: total }, page: { gzip: page } }] as const;
+    const home = FIRST_LOAD_RATCHETS["/[locale]/app"] ?? 0;
+    const profile = PAGE_CODE_RATCHETS["/u/[username]"] ?? 0;
+    const example = PAGE_CODE_RATCHETS["/[locale]/p/[slug]"] ?? 0;
+    const routes = Object.fromEntries([...Object.entries(FIRST_LOAD_RATCHETS).map(([route, budget]) => at(route, budget, 0)), at("/u/[username]", 0, profile), at("/[locale]/p/[slug]", 0, example)]);
+    expect(ratchetResults(routes).filter((row) => !row.ok)).toEqual([]);
+    expect(home + 1_000).toBeLessThan(BUDGETS.appFirstLoad);
+    expect(profile + 1_000).toBeLessThan(BUDGETS.creatorPageCode);
+    const grown = { ...routes, ...Object.fromEntries([at("/[locale]/app", home + 1_000, 0), at("/u/[username]", 0, profile + 1_000)]) };
+    expect(ratchetResults(grown).filter((row) => !row.ok).map((row) => [row.name, row.value, row.budget])).toEqual([
+      ["first load /[locale]/app (ratchet)", home + 1_000, home],
+      ["page code /u/[username] (ratchet)", profile + 1_000, profile],
+    ]);
+    const { "/[locale]/p/[slug]": _gone, ...without } = routes;
+    expect(ratchetResults(without).filter((row) => !row.ok)).toEqual([{ name: "page code /[locale]/p/[slug] (ratchet)", value: Number.NaN, budget: example, ok: false, detail: "route missing from the build" }]);
   });
 });
 

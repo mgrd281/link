@@ -34,7 +34,9 @@
  *   (no `NEXT_PUBLIC_SUPABASE_URL`) no Supabase code in any `/app` chunk;
  * - the heavy dashboard screens (`/<locale>/app/editor`, `/design`, `/settings`, `/media-kit`) and sign-up
  *   (`/<locale>/signup`): first load at most their size on 2026-12-19 plus 2 % (a ratchet, programme phase G.1;
- *   phase H1 brings them down to 420 KB and lowers these numbers with it);
+ *   phase H1 brings them down to 420 KB and lowers these numbers with it); Home (`/<locale>/app`) at most 0.6 KB over
+ *   its first load before bookings (ADR 0110), and the public page and the example page (`/u/<name>`,
+ *   `/<locale>/p/<slug>`) at most their page code on 2026-12-21 (ratchets too: ADR 0110's +0 B);
  * - the home page (`/de`): its HTML at most 60 KB;
  * - a Laufbahn page (`/de/p/jonas-brandt`, programme phase L): every script its prerendered HTML names (the `<script>`
  *   tags but the polyfills' `nomodule` one, the preloads and the chunks the page's flight data names for its client
@@ -94,15 +96,27 @@ export const APP_ROUTE = "/[locale]/app";
 export const BOOKINGS_ROUTES = Object.freeze(["/[locale]/app/bookings", "/[locale]/app/bookings/services", "/[locale]/app/bookings/hours", "/[locale]/app/bookings/options"]);
 /**
  * First-load ratchets (programme phase G.1): each route's first load (framework and page code, gzip) as measured on
- * 2026-12-19 on the demo build at `db37c9a`, plus 2 %, rounded up to 100 B. Lower a number when a change makes the
- * route lighter; never raise one without an ADR that says why.
+ * 2026-12-19 on the demo build at `db37c9a`, plus 2 %, rounded up to 100 B. Home (`/[locale]/app`) has the allowance of
+ * ADR 0110 instead: at most 0.6 KB over its first load before bookings (338,308 B on the demo build at `296bba2`),
+ * rounded down to 100 B. Lower a number when a change makes the route lighter; never raise one without an ADR that
+ * says why.
  */
 export const FIRST_LOAD_RATCHETS = Object.freeze({
+  "/[locale]/app": 338_900, // 338,308 B + 600 B
   "/[locale]/app/editor": 526_200, // 515,862 B
   "/[locale]/app/design": 497_200, // 487,392 B
   "/[locale]/app/settings": 488_700, // 479,039 B
   "/[locale]/app/media-kit": 499_600, // 489,706 B
   "/[locale]/signup": 346_800, // 339,951 B
+});
+/**
+ * Page-code ratchets (ADR 0110: the creator page's code +0 B with bookings, plan B4 item 6): the page code (gzip) of the
+ * public page and the example page as measured on 2026-12-21 on the demo build, rounded up to 100 B. Below the 35 KB
+ * of every creator page, so a kilobyte added to them fails here, not only one that crosses 35 KB.
+ */
+export const PAGE_CODE_RATCHETS = Object.freeze({
+  "/u/[username]": 32_100, // 32,081 B
+  "/[locale]/p/[slug]": 33_900, // 33,844 B
 });
 /** The prerendered Laufbahn page whose scripts are budgeted (programme phase L), by its route and its HTML. */
 export const LAUFBAHN_PAGE = Object.freeze({ route: "/de/p/jonas-brandt", html: "server/app/de/p/jonas-brandt.html" });
@@ -459,6 +473,27 @@ export function readTraces(appDir) {
 }
 
 /**
+ * The ratchets' rows: each route's first load against `FIRST_LOAD_RATCHETS` and its page code against
+ * `PAGE_CODE_RATCHETS` (gzip); a route the build lacks fails.
+ * @param {Record<string, { total: { gzip: number }, page: { gzip: number } }>} routes
+ */
+export function ratchetResults(routes) {
+  /** @type {{ name: string, value: number, budget: number, ok: boolean, detail?: string }[]} */
+  const results = [];
+  /** @param {string} label @param {"total" | "page"} part @param {Readonly<Record<string, number>>} ratchets */
+  const check = (label, part, ratchets) => {
+    for (const [route, budget] of Object.entries(ratchets)) {
+      const stats = routes[route];
+      const name = `${label} ${route} (ratchet)`;
+      results.push(stats ? { name, value: stats[part].gzip, budget, ok: stats[part].gzip <= budget } : { name, value: Number.NaN, budget, ok: false, detail: "route missing from the build" });
+    }
+  };
+  check("first load", "total", FIRST_LOAD_RATCHETS);
+  check("page code", "page", PAGE_CODE_RATCHETS);
+  return results;
+}
+
+/**
  * Every budget with its measured value.
  * @param {string} appDir
  * @param {{ demo: boolean }} options a demo build must ship no Supabase code to the dashboard
@@ -492,14 +527,7 @@ export function checkBudgets(appDir, { demo }) {
         : { name: `first load ${route}`, value: Number.NaN, budget, ok: false, detail: "route missing from the build" },
     );
   }
-  for (const [route, budget] of Object.entries(FIRST_LOAD_RATCHETS)) {
-    const stats = routes[route];
-    results.push(
-      stats
-        ? { name: `first load ${route} (ratchet)`, value: stats.total.gzip, budget, ok: stats.total.gzip <= budget }
-        : { name: `first load ${route} (ratchet)`, value: Number.NaN, budget, ok: false, detail: "route missing from the build" },
-    );
-  }
+  results.push(...ratchetResults(routes));
   if (demo) {
     const appRoutes = Object.entries(routes).filter(([route]) => route === APP_ROUTE || route.startsWith(`${APP_ROUTE}/`));
     const shipping = appRoutes.filter(([, stats]) => stats.supabaseChunks.length > 0).map(([route]) => route);
