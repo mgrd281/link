@@ -558,7 +558,7 @@ test.describe("accessibility", () => {
 test.describe("private previews", () => {
   for (const [locale, label, cta] of [
     ["de", "Vorschau für Nizar", "Sichern"],
-    ["ar", "معاينة لـ نزار", "احجزها"],
+    ["ar", "معاينة لـ نزار", "هذه صفحتي"],
   ] as const) {
     test(`are labelled, not indexed and lead to sign-up (${locale})`, async ({ page }) => {
       await page.goto(`/${locale}/p/nizar`);
