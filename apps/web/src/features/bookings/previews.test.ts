@@ -65,7 +65,9 @@ describe("booking previews (ADR 0110 owner decision 24: a real business, nothing
         for (const service of offer.services) expect(titles).toContain(service.title);
         const lymph = offer.services.at(-1);
         expect(lymph?.options.map((option) => [option.minutes, option.priceCents])).toEqual([[90, 10_900]]);
-        expect(lymph?.description).toMatch(lang === "de" ? /Wellness.*medizinische/ : lang === "en" ? /wellness.*medical/i : /الطبي/);
+        expect(lymph?.description).toMatch(lang === "de" ? /Wellness.*keine medizinische/ : lang === "en" ? /wellness.*not medical/i : /ليس تصريفًا لمفاويًا طبيًا/);
+        // The card shows two lines of it: short enough never to be cut off.
+        expect(lymph?.description?.length).toBeLessThanOrEqual(56);
       });
 
       it("offers the studio at his address and home visits within his radius, nothing else", () => {

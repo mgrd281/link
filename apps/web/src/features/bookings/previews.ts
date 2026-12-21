@@ -78,10 +78,11 @@ const VISIT_AREA: Record<FlowLang, string> = {
  */
 const DESCRIPTIONS: Partial<Record<ChiliTreatmentId, Record<FlowLang, string>>> = {
   "lomi-lomi": { de: "Hawaiianisch", en: "Hawaiian", ar: "من هاواي" },
+  // Short enough for the card's two lines at 320 px: a cut-off note would lose its "keine".
   lymph: {
-    de: "Reine Wellnessbehandlung, ersetzt keine medizinische Lymphdrainage oder ärztliche Behandlung.",
-    en: "A wellness treatment only: it does not replace medical lymphatic drainage or treatment by a doctor.",
-    ar: "جلسة استرخاء وعناية فقط، ولا تغني عن التصريف اللمفاوي الطبي أو أي علاج طبي.",
+    de: "Wellness, keine medizinische Lymphdrainage.",
+    en: "Wellness only, not medical lymphatic drainage.",
+    ar: "للاسترخاء والعناية فقط، وليس تصريفًا لمفاويًا طبيًا.",
   },
 };
 
