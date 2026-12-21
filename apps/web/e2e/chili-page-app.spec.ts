@@ -1,7 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { CHILI_OFFER } from "../src/features/previews/chili";
+import { CHILI_OFFER, chiliHours } from "../src/features/previews/chili";
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
 
 /**
  * Chili Massage's prepared page (features/previews/chili.ts) on Atelier, like Elijah Buchan's: his portrait opens the
@@ -511,6 +514,283 @@ test.describe("Chili Massage's prepared page", () => {
       for (const kind of ["cv", "letter", "application"] as const) {
         expect((await request.get(`/${locale}/p/chilimassage/${kind}`)).status(), `${locale}/${kind}`).toBe(404);
       }
+    }
+  });
+});
+
+const MESSAGES = { de, en, ar } as const;
+/** The four phones the first view is read at, and the computer. */
+const PHONES = SIZES.filter((size) => size.width < 1024);
+
+/**
+ * KNOWN: the cells where the booking does not yet end inside the first view, as measured on 21 Dec 2026 (its end at
+ * de 320 × 640: 679 px, en 320 × 640: 655, de 375 × 667: 678, en 375 × 667: 678). The photo (capped at the screen less
+ * 2 × spacing-24 − spacing-10), his name, the line about the work, the sentence and the booking (whose title wraps at
+ * 320 px in German) take more than these screens' height; Arabic's shorter sentence fits. There the booking's top and
+ * a whole touch target (44 px) are in view and the screen's edge cuts its last line. The test fails on any other cell
+ * and on a KNOWN cell whose booking now ends inside, so the list only shrinks.
+ */
+const FIRST_VIEW_KNOWN: ReadonlySet<string> = new Set(["de 320", "en 320", "de 375", "en 375"]);
+
+/** A page at one of SIZES that brings nothing with it: no stored choice, no cookie, so the checks see what the page itself keeps. */
+async function bare(browser: Browser, size: { width: number; height: number }): Promise<Page> {
+  const touch = size.width < 1024 ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {};
+  const context = await browser.newContext({ viewport: size, reducedMotion: "reduce", ...touch });
+  return context.newPage();
+}
+
+/** axe once no transition runs (the compact bar fades in), at most 5 s later. */
+const settledAxe = async (page: Page) => {
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"), null, { timeout: 5_000 }).catch(() => undefined);
+  return axe(page);
+};
+
+/** Scrolls the page from top to end, a screen at a time, so whatever waits for the view has had its chance. */
+const scrollThrough = (page: Page) =>
+  page.evaluate(async () => {
+    const step = Math.round(window.innerHeight * 0.8);
+    for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+  });
+
+/** Text as a reader sees it: no-break spaces as spaces, without the direction marks and isolates around Latin runs. */
+const plain = (text: string) => text.replaceAll("\u00A0", " ").replace(/[\u200E\u200F\u2066-\u2069]/gu, "").replace(/\s+/gu, " ").trim();
+
+test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, in de, en and ar", () => {
+  for (const locale of LOCALES) {
+    for (const size of SIZES) {
+      const at = `${locale} ${String(size.width)}`;
+      const onPhone = size.width < 1024;
+      test(`${at} × ${String(size.height)}: nothing sideways, the booking in the first view, axe 0 at the top, mid-page under the bar and at the band; the film stays still; nothing leaves, nothing is kept`, async ({ browser }, testInfo) => {
+        const page = await bare(browser, size);
+        const shot = async (name: string) => {
+          const file = testInfo.outputPath(`chili-${locale}-${String(size.width)}-${name}.png`);
+          await page.screenshot({ path: file });
+          await testInfo.attach(`${at} ${name}`, { path: file, contentType: "image/png" });
+        };
+        const hosts = new Set<string>();
+        const clips: string[] = [];
+        const setCookies: string[] = [];
+        page.on("request", (request) => {
+          const url = new URL(request.url());
+          if (/^https?:$/u.test(url.protocol)) hosts.add(url.host);
+          if (url.pathname.startsWith("/media/motion/")) clips.push(url.pathname);
+        });
+        page.on("response", async (response) => {
+          const header = await response.headerValue("set-cookie").catch(() => null);
+          if (header) setCookies.push(`${new URL(response.url()).pathname}: ${header}`);
+        });
+        await page.goto(`/${locale}/p/chilimassage`);
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page.locator("html"), at).toHaveAttribute("lang", locale);
+        await expect(page.locator("html"), at).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+
+        // The first view: nothing runs sideways, and the booking ends inside it (KNOWN cells: its top and a touch target).
+        const first = await page.evaluate(() => {
+          const booking = document.querySelector("[data-hero-links] a")?.getBoundingClientRect();
+          return { top: booking?.top ?? Number.NaN, bottom: booking?.bottom ?? Number.NaN, wide: document.documentElement.scrollWidth - window.innerWidth };
+        });
+        expect(first.wide, `${at}: sideways at the top`).toBeLessThanOrEqual(0);
+        if (FIRST_VIEW_KNOWN.has(at)) {
+          expect(first.bottom, `${at} is KNOWN: the booking now ends inside the first view, take it off FIRST_VIEW_KNOWN`).toBeGreaterThan(size.height);
+          expect(first.top + 44, `${at}: the booking's touch target`).toBeLessThanOrEqual(size.height);
+        } else {
+          expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
+        }
+
+        // His three figures (P8): their values on one line, each value on one line of its own.
+        const figures = await page.evaluate(() =>
+          [...document.querySelectorAll("header dl dd, [data-desk-hero] dl dd")].map((value) => {
+            const box = value.getBoundingClientRect();
+            return { top: box.top, height: box.height, size: parseFloat(getComputedStyle(value).fontSize), text: value.textContent };
+          }),
+        );
+        expect(figures, at).toHaveLength(3);
+        for (const figure of figures) {
+          expect(Math.abs(figure.top - (figures[0]?.top ?? Number.NaN)), `${at} ${figure.text}`).toBeLessThanOrEqual(1);
+          expect(figure.height, `${at} ${figure.text} on one line`).toBeLessThan(figure.size * 1.5);
+        }
+
+        // His motto leads About as a quotation (P5), larger than the paragraph after it.
+        const about = page.locator('[data-block="about"]');
+        await expect(about.locator("blockquote"), at).toHaveCount(1);
+        const motto = await about.evaluate((block) => {
+          const quote = block.querySelector("blockquote p");
+          const next = [...block.querySelectorAll("p")].find((paragraph) => !paragraph.closest("blockquote"));
+          return { text: quote?.textContent ?? "", quote: quote ? parseFloat(getComputedStyle(quote).fontSize) : 0, body: next ? parseFloat(getComputedStyle(next).fontSize) : 0 };
+        });
+        expect(motto.text, at).toMatch(/^[„“"«].+[“”"»]$/u);
+        expect(motto.quote, at).toBeGreaterThan(motto.body);
+
+        // Small print (P7): the film's line, the note under the prices and the map's credit, smaller than About's words.
+        for (const id of ["film-caption", "treatments-note", "map-credit"]) {
+          const small = await page.locator(`[data-block="${id}"] p`).evaluate((paragraph) => parseFloat(getComputedStyle(paragraph).fontSize));
+          expect(small, `${at} ${id}`).toBeLessThan(motto.body);
+        }
+
+        // The closing band (P6), the page's last block: his hours from CHILI_HOURS (Sunday too, P1), the booking first,
+        // then his number and both Instagram accounts.
+        const band = page.locator('[data-block="contact"]');
+        expect(plain((await band.textContent()) ?? ""), at).toContain(plain(chiliHours(locale)));
+        expect(await band.locator("a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))), at).toEqual([
+          BOOKING,
+          "tel:+49%20176%2041412161",
+          "https://www.instagram.com/chilimassage/",
+          "https://www.instagram.com/chilimassage.de/",
+        ]);
+        expect(await page.evaluate(() => [...document.querySelectorAll("main [data-block]")].at(-1)?.getAttribute("data-block")), at).toBe("contact");
+
+        // Linkyo's dock speaks of the page, not of a booking (P11).
+        await expect(page.locator("[data-dock] a"), at).toHaveText(MESSAGES[locale].preview.dockCta);
+
+        expect(await axe(page), `${at}: axe at the top`).toEqual([]);
+        await shot("top");
+
+        // Mid-page, with the compact bar shown.
+        await scrollThrough(page);
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+        await expect(page.locator("[data-poster-bar]"), at).toHaveAttribute("data-bar-shown", "");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${at}: sideways mid-page`).toBeLessThanOrEqual(0);
+        expect(await settledAxe(page), `${at}: axe mid-page under the bar`).toEqual([]);
+        await shot("middle");
+
+        // At the band.
+        await band.scrollIntoViewIfNeeded();
+        expect(await settledAxe(page), `${at}: axe at the band`).toEqual([]);
+        await shot("band");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${at}: sideways at the end`).toBeLessThanOrEqual(0);
+
+        // Reduced motion: the film stayed on its still all the way down, and its clip was never asked for.
+        expect(await filmVideo(page), at).toMatchObject({ paused: true, preload: "none", opacity: "0" });
+        await expect(page.locator('[data-block="film"] img'), at).toBeVisible();
+
+        // Privacy: every request went to the app itself, no response set a cookie, and the page kept nothing.
+        await page.waitForLoadState("networkidle");
+        expect(clips, `${at}: the film's clip`).toEqual([]);
+        expect([...hosts], `${at}: hosts`).toEqual([new URL(page.url()).host]);
+        expect(setCookies, `${at}: Set-Cookie`).toEqual([]);
+        expect(await page.context().cookies(), at).toEqual([]);
+        expect(await page.evaluate(() => ({ cookie: document.cookie, local: window.localStorage.length, session: window.sessionStorage.length })), at).toEqual({ cookie: "", local: 0, session: 0 });
+        if (!onPhone) {
+          // On the canvas his photo stands beside the words and stays whole as the page scrolls (P3).
+          await page.evaluate(() => window.scrollTo(0, 400));
+          await page.waitForTimeout(300);
+          expect(await page.locator("[data-desk-hero] header > div").first().evaluate((element) => getComputedStyle(element).opacity), at).toBe("1");
+        }
+        await page.context().close();
+      });
+    }
+  }
+
+  test("phones: the first view's KNOWN list names only phones and languages the matrix reads", () => {
+    const cells = new Set(LOCALES.flatMap((locale) => PHONES.map((size) => `${locale} ${String(size.width)}`)));
+    for (const cell of FIRST_VIEW_KNOWN) expect(cells.has(cell), cell).toBe(true);
+  });
+});
+
+/**
+ * The keyboard's way through the page, as the audit walked it: the preview's badge (language, about the preview), the
+ * booking, calling him, the way there, the film's button, the six price rows, the section's action, the map, its two
+ * links, the band's four links, the footer's two, then Linkyo's dock. On the canvas the section's action stands at the
+ * end of its title's row, so it comes before the film. No stop is covered by the compact bar or the dock.
+ */
+const KEYBOARD_PHONE = [
+  "badge",
+  "badge",
+  "booking",
+  "call",
+  "route",
+  "film",
+  "treatment-classic",
+  "treatment-back",
+  "treatment-hot-stone",
+  "treatment-lomi-lomi",
+  "treatment-brazilian-lymph",
+  "treatment-lymph",
+  "treatments",
+  "map",
+  "google-maps",
+  "apple-maps",
+  "contact",
+  "contact",
+  "contact",
+  "contact",
+  "footer",
+  "footer",
+  "dock",
+  "dock",
+];
+const KEYBOARD_CANVAS = [...KEYBOARD_PHONE.slice(0, 5), "treatments", ...KEYBOARD_PHONE.slice(5, 12), ...KEYBOARD_PHONE.slice(13)];
+
+test.describe("Chili Massage's prepared page by keyboard", () => {
+  for (const locale of LOCALES) {
+    for (const size of [SIZES[3], SIZES[4]]) {
+      const at = `${locale} ${String(size.width)}`;
+      test(`${at}: Tab goes badge, booking, call, route, film, prices, section action, map, map links, band, footer, dock; no stop covered`, async ({ browser }) => {
+        const page = await bare(browser, size);
+        await page.goto(`/${locale}/p/chilimassage`);
+        await page.evaluate(() => document.fonts.ready);
+        const stops: { where: string; name: string; covered: string[] }[] = [];
+        for (let step = 0; step < 40; step += 1) {
+          await page.keyboard.press("Tab");
+          const stop = await page.evaluate(() => {
+            const element = document.activeElement;
+            if (!element || element === document.body) return null;
+            const where = element.closest("[data-preview-badge]")
+              ? "badge"
+              : element.closest("[data-dock]")
+                ? "dock"
+                : element.closest("footer")
+                  ? "footer"
+                  : (element.closest("[data-block]")?.getAttribute("data-block") ?? element.tagName.toLowerCase());
+            // What is painted at the stop's middle and inside its four corners: the stop itself, or what covers it.
+            const box = element.getBoundingClientRect();
+            const points = [
+              [box.left + box.width / 2, box.top + box.height / 2],
+              [box.left + 3, box.top + 3],
+              [box.right - 3, box.top + 3],
+              [box.left + 3, box.bottom - 3],
+              [box.right - 3, box.bottom - 3],
+            ] as const;
+            const covered = points.flatMap(([x, y]) => {
+              if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return [`outside the view at ${String(Math.round(x))},${String(Math.round(y))}`];
+              const hit = document.elementFromPoint(x, y);
+              if (!hit || element.contains(hit) || hit.contains(element)) return [];
+              const by = hit.closest("[data-poster-bar]") ? "the bar" : hit.closest("[data-dock]") ? "the dock" : `${hit.tagName.toLowerCase()}.${(hit.getAttribute("class") ?? "").split(" ").slice(0, 2).join(".")}`;
+              return [`covered by ${by} at ${String(Math.round(x))},${String(Math.round(y))}`];
+            });
+            return { where, name: (element.getAttribute("aria-label") ?? element.textContent).replace(/\s+/gu, " ").trim().slice(0, 40), covered };
+          });
+          if (!stop) break;
+          stops.push(stop);
+          if (stops.length === (size.width < 1024 ? KEYBOARD_PHONE : KEYBOARD_CANVAS).length) break;
+        }
+        expect(stops.map((stop) => stop.where), at).toEqual(size.width < 1024 ? KEYBOARD_PHONE : KEYBOARD_CANVAS);
+        for (const stop of stops) expect(stop.covered, `${at}: ${stop.where} "${stop.name}"`).toEqual([]);
+        // The walk wrote nothing: the dock's close button was only reached, not pressed.
+        expect(await page.evaluate(() => window.localStorage.length + window.sessionStorage.length), at).toBe(0);
+        await page.context().close();
+      });
+    }
+  }
+});
+
+test.describe("Chili Massage's share card", () => {
+  test("de, en and ar: the page names its card, which answers as a picture kept out of search (P9)", async ({ request }) => {
+    for (const locale of LOCALES) {
+      const page = await request.get(`/${locale}/p/chilimassage`);
+      expect(page.status(), locale).toBe(200);
+      expect(page.headers()["set-cookie"], locale).toBeUndefined();
+      const card = /<meta property="og:image" content="([^"]+)"/u.exec(await page.text())?.[1];
+      expect(card, locale).toBeDefined();
+      const image = await request.get(new URL(card ?? "", page.url()).pathname);
+      expect(image.status(), locale).toBe(200);
+      expect(image.headers()["content-type"], locale).toMatch(/^image\//u);
+      expect(image.headers()["x-robots-tag"], locale).toMatch(/noindex/u);
+      expect(image.headers()["x-robots-tag"], locale).toMatch(/noimageindex/u);
+      expect(image.headers()["set-cookie"], locale).toBeUndefined();
     }
   });
 });

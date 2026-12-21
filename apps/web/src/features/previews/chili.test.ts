@@ -526,6 +526,44 @@ describe("Chili Massage's preview", () => {
     }
   });
 
+  it("leaves out what his listings do not state or is not his to say: ratings, review counts or words, benefit claims, self-praise, terms", () => {
+    // Every word the page shows or reads out (no addresses, picture keys or focal points).
+    const words = (value: unknown, key = ""): string[] =>
+      typeof value === "string"
+        ? ["url", "src", "top"].includes(key)
+          ? []
+          : [value]
+        : Array.isArray(value)
+          ? value.flatMap((item) => words(item, key))
+          : value !== null && typeof value === "object"
+            ? Object.entries(value).flatMap(([name, item]) => words(item, name))
+            : [];
+    for (const [locale, page] of Object.entries(pages)) {
+      const text = words(page).join("\n");
+      expect(text, locale).toContain(locale === "ar" ? "مساج" : "Massage");
+      // No rating in any form (Google 4.9, yipi 4.8 or 4.75 from 16): neither states its period nor whether the
+      // reviewers used the service (§ 5b (3) UWG), and yipi's figure moved within days. No count of reviews either.
+      expect(text, locale).not.toMatch(/\b[1-5][.,]\d{1,2}\b|★|☆|Sterne|\bstars?\b|نجوم|Bewertung|Rezension|\breviews?\b|تقييم|مراجعات/iu);
+      // Nothing from other people's reviews (the rooms, the tea, the red light): their words, without their consent.
+      expect(text, locale).not.toMatch(/\bTee\b|\btea\b|شاي|rotes Licht|red light|ضوء أحمر/iu);
+      // None of the benefit phrases of his own descriptions (health or body-shaping claims), only the neutral
+      // descriptors; no self-praise.
+      expect(text, locale).not.toMatch(/Verspannung|Durchblutung|modellier|schwere Beine|heavy legs|Body.?Shaping|Detoxification|kommunikativ|communicative/iu);
+      // No terms his public sources do not give: vouchers, how to pay, cancellation, VAT.
+      expect(text, locale).not.toMatch(/Gutschein|voucher|قسيمة|PayPal|Barzahlung|bar bezahlen|\bcash\b|Storno|stornier|Absage|cancell?ation|إلغاء|MwSt|Umsatzsteuer|\bVAT\b/iu);
+    }
+  });
+
+  it("is introduced by Linkyo's dock as a page to keep, never as a booking, in every language (P11)", () => {
+    const messages = { de: readFileSync(web("src", "messages", "de.json"), "utf8"), en: readFileSync(web("src", "messages", "en.json"), "utf8"), ar: readFileSync(web("src", "messages", "ar.json"), "utf8") };
+    for (const [locale, raw] of Object.entries(messages)) {
+      const preview = (JSON.parse(raw) as { preview: { dockCta: string; dockTitle: string } }).preview;
+      // His page's first action is a booking; the dock beside it may not read as one.
+      expect(`${preview.dockTitle} ${preview.dockCta}`, locale).not.toMatch(/buch|book|termin|appointment|احجز|حجز|موعد/iu);
+    }
+    expect((JSON.parse(messages.ar) as { preview: { dockCta: string } }).preview.dockCta).toBe("هذه صفحتي");
+  });
+
   it("wears Elijah's design (Atelier, canvas desktop) in his studio's colours, with a readable palette", () => {
     expect(CHILI_THEME).toEqual({
       template: "atelier",
