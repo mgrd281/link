@@ -34,7 +34,15 @@ const portraitSizes = (wide: boolean): string =>
   wide ? `(min-width: ${String(tokens.layout.work)}px) ${String(Math.round(tokens.layout.work / 3))}px, ${mediaSizes.third}` : mediaSizes.third;
 
 /**
+ * A lead that is one short quotation and nothing else, a motto: „…“, “…”, "…" or «…», at most 140 letters with
+ * its marks, no other quotation mark inside. The marks are the ones the owner typed.
+ */
+const MOTTO = /^[„“"«][^„“”"«»\n]{1,138}[“”"»]$/u;
+export const isMotto = (text: string): boolean => MOTTO.test(text);
+
+/**
  * Who the owner is: a lead paragraph, a portrait beside up to four facts, then the rest of the text.
+ * A lead that is a motto (`isMotto`) is a quotation, large in the display face in every template.
  * The lead is set in the display face where the template's face suits running text (`lead`), in the
  * body face otherwise. Wide canvas: the portrait takes the start columns, the words the rest; without
  * a portrait the words take the first eight columns and the facts stand beside them in the last four,
@@ -50,10 +58,27 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
   const words = wide ? (portrait ? "@work:col-span-6 @work:col-start-6" : "@work:col-span-8") : undefined;
   // Without a portrait the facts stand in the last four columns, beside the words.
   const factsBeside = wide && !portrait ? "@work:col-span-4 @work:col-start-9 @work:row-span-2 @work:row-start-1 @work:grid-cols-1" : words;
+  const factList =
+    facts.length > 0 ? (
+      <dl className={cn("grid content-start gap-x-4", portrait ? "col-span-3 grid-cols-1 @prose:grid-cols-2" : "col-span-5 grid-cols-2", factsBeside)}>
+        {facts.map((fact) => (
+          <div key={`${fact.label}-${fact.value}`} className="grid min-w-0 content-start gap-0.5 border-t border-creator-line py-3">
+            <dt dir="auto" className={cn(pageSide, "text-caption text-creator-fg-muted")}>{ltrIslands(fact.label)}</dt>
+            <dd dir="auto" className={cn(pageSide, "text-small font-semibold break-words")}>{ltrIslands(fact.value)}</dd>
+          </div>
+        ))}
+      </dl>
+    ) : null;
   return (
     // Wide, beside a portrait: the words keep their own height and the last row takes what the portrait leaves over.
     <div className={cn("grid grid-cols-5 gap-x-4 gap-y-6", wide && "@work:grid-cols-12 @work:gap-x-6", wide && portrait && "@work:grid-rows-[auto_auto_1fr]")}>
-      {first ? (
+      {first && isMotto(first) ? (
+        <blockquote className={cn("col-span-5", words)}>
+          <p dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-snug text-pretty text-creator-fg", wide && "@work:text-h2")} style={displayStyle}>
+            {ltrIslands(first)}
+          </p>
+        </blockquote>
+      ) : first ? (
         <p
           dir="auto"
           className={cn(pageSide, "col-span-5 whitespace-pre-line text-creator-fg", lead === "display" ? "font-creator-display text-h3 leading-snug text-pretty" : "text-body-lg", words)}
@@ -67,16 +92,10 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
           <MediaImage src={portrait.src} focal={portrait.focal} alt={portrait.alt} sizes={portraitSizes(wide)} />
         </div>
       ) : null}
-      {facts.length > 0 ? (
-        <dl className={cn("grid content-start gap-x-4", portrait ? "col-span-3 grid-cols-1 @prose:grid-cols-2" : "col-span-5 grid-cols-2", factsBeside)}>
-          {facts.map((fact) => (
-            <div key={`${fact.label}-${fact.value}`} className="grid min-w-0 content-start gap-0.5 border-t border-creator-line py-3">
-              <dt dir="auto" className={cn(pageSide, "text-caption text-creator-fg-muted")}>{ltrIslands(fact.label)}</dt>
-              <dd dir="auto" className={cn(pageSide, "text-small font-semibold break-words")}>{ltrIslands(fact.value)}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+      {/* Beside a portrait the facts fill the columns next to it, under the lead. Without one the owner's own words
+          run on from the lead to the end (a motto, then the words that explain it), and the facts follow them; from
+          layout.work they stand beside the words, wherever they come in the reading order. */}
+      {portrait ? factList : null}
       {rest.length > 0 ? (
         <div className={cn("col-span-5 grid max-w-prose gap-4", words)}>
           {rest.map((part) => (
@@ -86,6 +105,7 @@ export function AboutSection({ block, wide: canvas, lead = "body" }: { block: Bl
           ))}
         </div>
       ) : null}
+      {portrait ? null : factList}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 """
 film_chili.py - the film that opens "Massagen & Preise" on Chili Massage's preview: a 14.6 s silent 4:5 loop
-(1080 x 1350, 24 fps) cut from four Mixkit clips (Mixkit Stock Video Free License, each clip page's badge read):
+(mastered at 1080 x 1350, shipped at 720 x 900, 24 fps) cut from four Mixkit clips (Mixkit Stock Video Free
+License, each clip page's badge read):
   candles (41741) -> hands knead an oiled shoulder (4744) -> one hand glides up the back (4744)
   -> rolled towels in a wooden rack (43230) -> one flame in a glass votive (41731) -> back to the candles
 The page shows it as an image block with a moving picture (frame 0 is the still), labelled "Symbolvideo".
@@ -14,12 +15,13 @@ usage (run with python3 -I; film_chili.sh runs the steps in order):
   python3 -I film_chili.py look   <workdir> <outdir> [shot ...]    raw-over-graded review tiles of prepared shots
   python3 -I film_chili.py faces  <workdir> <outdir> <shot> <step> every <step>-th frame of a shot, for a content check
   python3 -I film_chili.py master <workdir> <master.mkv>           grade, dissolve ring, grain -> lossless yuv420p master
-  python3 -I film_chili.py check  <film.mp4> <outdir>              edge luma, seam SSIM, keyframes, sheet, frames, poster
+  python3 -I film_chili.py check  <film.mp4> <outdir>              edge luma, seam SSIM, keyframes, sheet, frames
+  python3 -I film_chili.py still  <master.mkv> <still.jpg>         the page's still: the master's frame 0, JPEG q85
 """
 import sys, os, json, subprocess, math
 import numpy as np
 
-W, H, FPS = 1080, 1350, 24
+W, H, FPS = 1080, 1350, 24  # the master; the page gets the film scaled to 720 x 900 (film_chili.sh, step 3)
 D = 24                      # cross-dissolve length in frames (1.0 s)
 TOWEL_LEN = 72              # v2: towels trimmed from 86 to 72 frames so the flame arrives sooner
 
@@ -416,8 +418,28 @@ def faces(workdir, outdir, name, step):
     sheet.save(os.path.join(outdir, f'every{step}_{name}.jpg'), quality=88)
 
 
+def yuv_rgb(b, w, h):
+    """one limited-range BT.709 yuv420p frame -> an RGB picture"""
+    from PIL import Image
+    Y = b[:w * h].reshape(h, w).astype(np.float32)
+    U = b[w * h:w * h + w * h // 4].reshape(h // 2, w // 2).astype(np.float32)
+    V = b[w * h + w * h // 4:].reshape(h // 2, w // 2).astype(np.float32)
+    U = np.repeat(np.repeat(U, 2, 0), 2, 1) - 128; V = np.repeat(np.repeat(V, 2, 0), 2, 1) - 128
+    Y = (Y - 16) * 255 / 219
+    U *= 255 / 224; V *= 255 / 224
+    R = Y + 1.5748 * V; G = Y - 0.1873 * U - 0.4681 * V; B = Y + 1.8556 * U
+    return Image.fromarray(np.clip(np.stack([R, G, B], -1) + 0.5, 0, 255).astype(np.uint8))
+
+
+def still(master_file, out):
+    """the page's still at the master's full size: its frame 0 (the film's frame 0 before scaling), JPEG q85"""
+    raw = subprocess.run([FFMPEG, '-v', 'error', '-i', master_file, '-frames:v', '1', '-f', 'rawvideo',
+                          '-pix_fmt', 'yuv420p', '-'], capture_output=True, check=True).stdout
+    yuv_rgb(np.frombuffer(raw, np.uint8, W * H * 3 // 2), W, H).save(out, quality=85, optimize=True)
+
+
 def check(film, outdir):
-    """measures the encoded film: edge luma per frame, loop seam SSIM, contact sheet, key frames, still"""
+    """measures the encoded film: edge luma per frame, loop seam SSIM, contact sheet, key frames"""
     from PIL import Image, ImageDraw, ImageFont
     os.makedirs(outdir, exist_ok=True)
     info = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams',
@@ -426,6 +448,7 @@ def check(film, outdir):
     has_audio = any(x['codec_type'] == 'audio' for x in info['streams'])
     raw = subprocess.run([FFMPEG, '-v', 'error', '-i', film, '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-'],
                          capture_output=True).stdout
+    W, H = v['width'], v['height']      # the film's own size (720 x 900 as shipped), not the master's
     fs = W * H * 3 // 2
     n = len(raw) // fs
     edge = []
@@ -440,18 +463,9 @@ def check(film, outdir):
     full = (edge - 16) * 255 / 219            # the same edge luma on a 0-255 full-range scale
 
     def rgb(i):
-        b = np.frombuffer(raw, np.uint8, fs, i * fs)
-        Y = b[:W * H].reshape(H, W).astype(np.float32)
-        U = b[W * H:W * H + W * H // 4].reshape(H // 2, W // 2).astype(np.float32)
-        V = b[W * H + W * H // 4:].reshape(H // 2, W // 2).astype(np.float32)
-        U = np.repeat(np.repeat(U, 2, 0), 2, 1) - 128; V = np.repeat(np.repeat(V, 2, 0), 2, 1) - 128
-        Y = (Y - 16) * 255 / 219
-        U *= 255 / 224; V *= 255 / 224
-        R = Y + 1.5748 * V; G = Y - 0.1873 * U - 0.4681 * V; B = Y + 1.8556 * U
-        return Image.fromarray(np.clip(np.stack([R, G, B], -1) + 0.5, 0, 255).astype(np.uint8))
+        return yuv_rgb(np.frombuffer(raw, np.uint8, fs, i * fs), W, H)
 
     rgb(0).save(os.path.join(outdir, 'still.jpg'), quality=93)
-    rgb(0).save(os.path.join(outdir, 'poster.jpg'), quality=85, optimize=True)   # the page poster: frame 0, q85
     fd = os.path.join(outdir, 'per_second')
     os.makedirs(fd, exist_ok=True)
     for sec in range(0, int(n / FPS) + 1):                                     # full-size, one per second
@@ -513,11 +527,12 @@ def check(film, outdir):
     res['faststart'] = top_boxes(film).index('moov') < top_boxes(film).index('mdat')
     # The gates a film for a page must pass (the media-assets skill, "A licensed real-footage film for one page"):
     # no near-black band at a side (the page shows it to its edges), a seam no harsher than any step inside the film,
-    # at most 2.5 MB, a keyframe at least every 2 s, faststart, no sound.
+    # 720 x 900 and at most 1.2 MB, a keyframe at least every 2 s, faststart, no sound.
     res['gates'] = {name: bool(ok) for name, ok in dict(
         edge_luma_above_8=res['edge_min_full'] > 8,
         seam_no_harsher_than_any_step=res['seam_ssim_last_first'] >= res['consecutive_ssim_min'],
-        at_most_2_5_mb=res['bytes'] <= 2_500_000,
+        size_720_x_900=(W, H) == (720, 900),
+        at_most_1_2_mb=res['bytes'] <= 1_200_000,
         keyframe_every_2_s=res['max_keyframe_gap'] <= 2.0,
         faststart=res['faststart'],
         silent=not has_audio,
@@ -561,6 +576,8 @@ if __name__ == '__main__':
         faces(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]))
     elif cmd == 'check':
         check(sys.argv[2], sys.argv[3])
+    elif cmd == 'still':
+        still(sys.argv[2], sys.argv[3])
     elif cmd == 'master':
         master(sys.argv[2], sys.argv[3], sys.argv[4:] or None)
     else:

@@ -207,7 +207,10 @@ export interface MonthCell {
   today: boolean;
 }
 
-/** The month as a `<table>` of links (ADR 0110 §8): without JavaScript, and until the island draws the kit grid. */
+/**
+ * The month as a `<table>` of links (ADR 0110 §8): without JavaScript, and until the island draws the kit grid. A day
+ * that can be chosen is a hairline tile, as in the week strip and the kit grid; a day already over a plain number.
+ */
 export function MonthTable({ caption, heads, names, weeks, previous, next, legend, glyphs }: MonthTableProps) {
   const arrow =
     "inline-flex size-control-md items-center justify-center rounded-creator-button text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring";
@@ -266,7 +269,7 @@ export function MonthTable({ caption, heads, names, weeks, previous, next, legen
                         data-day={cell.day}
                         aria-current={cell.chosen ? "date" : undefined}
                         aria-label={cell.label}
-                        className={`${shape} [--color-focus:var(--creator-fg)] focus-visible:focus-ring ${cell.chosen ? "border-emphasis border-creator-accent-edge bg-creator-accent font-semibold text-creator-accent-fg" : `font-medium hover:bg-creator-surface-2 ${cell.today ? "font-bold" : ""}`}`}
+                        className={`${shape} [--color-focus:var(--creator-fg)] focus-visible:focus-ring ${cell.chosen ? "border-emphasis border-creator-accent-edge bg-creator-accent font-semibold text-creator-accent-fg" : `border border-creator-line font-medium hover:border-creator-line-strong hover:bg-creator-surface-2 ${cell.today ? "font-bold" : ""}`}`}
                       >
                         {number}
                         {mark}
@@ -316,10 +319,13 @@ export function ContactWays({ title, ways }: { title: string; ways: { href: stri
   );
 }
 
-/** A quiet note in the flow (a stale time, a changed service): a frame and a glyph, never colour alone. */
-export function Note({ glyph, children }: { glyph: ReactNode; children: ReactNode }) {
+/**
+ * A note in the flow: a frame and a glyph, never colour alone. Something that changed under the visitor (a stale time,
+ * a changed service) takes the strong frame; a `quiet` one (what a preview cannot offer) the cards' own hairline.
+ */
+export function Note({ glyph, children, quiet = false }: { glyph: ReactNode; children: ReactNode; quiet?: boolean }) {
   return (
-    <div role="status" className="flex items-start gap-2 rounded-creator-card border border-emphasis border-creator-fg p-4 text-small font-medium">
+    <div role="status" className={`flex items-start gap-2 rounded-creator-card border p-4 text-small font-medium ${quiet ? "border-creator-line" : "border-emphasis border-creator-fg"}`}>
       {glyph}
       <div className="grid gap-2">{children}</div>
     </div>
@@ -341,5 +347,69 @@ export function FlowFoot({ links, linkAgain }: { links: { href: string; label: s
         ))}
       </ul>
     </footer>
+  );
+}
+
+/** The flow's filled button in the creator's accent (the step-2 bar's "Weiter"), for a link. */
+export const FILLED =
+  "inline-flex min-h-control-xl items-center justify-center gap-2 rounded-creator-button border border-creator-accent-edge bg-creator-accent px-6 text-body font-semibold text-creator-accent-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring";
+
+export interface PreviewEndProps {
+  title: string;
+  progress: ProgressProps;
+  /** The summary card's title and its rows (Leistung, Ort, Datum, Uhrzeit, Dauer, Preis). */
+  chosen: string;
+  rows: [string, string][];
+  body: string;
+  /** What to choose on the business's own booking site (the studio or a home visit). */
+  asks: string;
+  outside: { href: string; label: string; address: string; glyph: ReactNode };
+  back: { href: string; label: string; glyph: ReactNode };
+}
+
+/**
+ * A booking preview's step 3 (features/bookings/previews.ts): no form, no field, no button that sends anything. The
+ * choices so far, what happens instead, and the way to the business's own booking site, its address in words under it.
+ */
+export function PreviewEnd({ title, progress, chosen, rows, body, asks, outside, back }: PreviewEndProps) {
+  return (
+    <div data-booking-preview-end="" className="grid gap-4">
+      <h1 id="flow-title" tabIndex={-1} className="font-creator-display text-h2 font-semibold text-balance focus:outline-none">
+        {title}
+      </h1>
+      <Progress {...progress} />
+      <section aria-labelledby="summary-title" className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4">
+        <h2 id="summary-title" className="text-title font-semibold">
+          {chosen}
+        </h2>
+        <dl className="grid gap-2 text-small">
+          {rows.map(([term, value]) => (
+            <div key={term} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+              <dt className="text-creator-fg-muted">{term}</dt>
+              <dd className="font-medium text-pretty tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <div className="grid gap-1">
+        <p className="text-body text-pretty">{body}</p>
+        <p className="text-small text-pretty text-creator-fg-muted">{asks}</p>
+      </div>
+      <div className="grid justify-items-start gap-2">
+        <a href={outside.href} data-booking-outside="" className={FILLED}>
+          {outside.label}
+          {outside.glyph}
+        </a>
+        <bdi dir="ltr" className="text-small text-creator-fg-muted">
+          {outside.address}
+        </bdi>
+      </div>
+      <p>
+        <a href={back.href} className={LINK}>
+          {back.glyph}
+          {back.label}
+        </a>
+      </p>
+    </div>
   );
 }

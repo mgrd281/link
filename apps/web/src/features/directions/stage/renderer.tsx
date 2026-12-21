@@ -333,7 +333,7 @@ function StageBlock({ block, theme, now }: { block: Block; theme: ResolvedCreato
     case "header":
       return <Eyebrow>{block.title}</Eyebrow>;
     case "text":
-      return <p className="text-body text-creator-fg-muted">{block.text}</p>;
+      return <p className={cn("text-creator-fg-muted", block.size === "small" ? "text-small" : "text-body")}>{block.text}</p>;
     case "divider":
       return <hr className="my-4 border-creator-line" />;
     case "image":

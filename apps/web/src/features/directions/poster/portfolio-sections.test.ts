@@ -106,6 +106,19 @@ describe("about", () => {
     expect(markup.indexOf("<dl")).toBeLessThan(markup.indexOf("Der zweite Absatz"));
   });
 
+  // about-order-phone: without a portrait the owner's words are not split by the facts. A phone reads the motto, the
+  // words that explain it, then the facts; from layout.work the facts still stand beside the words.
+  it("reads the lead, the rest of the words, then the facts, when there is no portrait", () => {
+    const { portrait: _portrait, ...plain } = about;
+    for (const wide of [false, true]) {
+      const markup = html(createElement(AboutSection, { block: plain, wide }));
+      expect(markup.indexOf("Der erste Absatz")).toBeLessThan(markup.indexOf("Der zweite Absatz"));
+      expect(markup.indexOf("Und ein dritter")).toBeLessThan(markup.indexOf("<dl"));
+    }
+    const canvas = html(createElement(AboutSection, { block: { ...plain, text: "Kurz.\n\nMehr dazu." }, wide: true }));
+    expect(/<dl class="([^"]*)"/.exec(canvas)?.[1]).toContain("@work:col-start-9 @work:row-span-2 @work:row-start-1");
+  });
+
   it("sets the lead in the display face only where the template asks for it", () => {
     const lead = (markup: string) => /<p[^>]*class="([^"]*)"[^>]*>Der erste Absatz/.exec(markup)?.[1] ?? "";
     expect(lead(html(createElement(AboutSection, { block: about, wide: true, lead: "display" })))).toContain("font-creator-display");
@@ -128,6 +141,37 @@ describe("about", () => {
     expect(lead(render("tiefdruck"))).toContain("text-body-lg");
     // The quote's project link keeps the query, like every card of the page.
     expect(render("tiefdruck")).toMatch(/<figcaption[^>]*>(?:(?!<\/figcaption>).)*href="\/de\/directions\/poster\/work\/kueche\?chrome=0&amp;template=tiefdruck"/);
+  });
+
+  it("sets a lead that is one short quotation, a motto, as a quotation in the display face, in every template", () => {
+    const quoted = (text: string, wide = true, locale: Locale = "de") => html(createElement(AboutSection, { block: { ...about, text: `${text}\n\nDer zweite Absatz erzählt weiter.` }, wide }), locale);
+    const motto = (markup: string) => /<blockquote[^>]*><p[^>]*class="([^"]*)"[^>]*>([^<]*)<\/p><\/blockquote>/.exec(markup);
+    for (const [text, locale] of [
+      ["„Gutes Holz braucht Zeit.“", "de"],
+      ["“Good wood takes time.”", "en"],
+      ['"Good wood takes time!"', "en"],
+      ["«الخشب الجيد يحتاج إلى وقت.»", "ar"],
+    ] as const) {
+      const markup = quoted(text, true, locale);
+      const found = motto(markup);
+      expect(found?.[2]?.replaceAll("&quot;", '"'), text).toBe(text);
+      // Large in the display face whatever the template's lead (the body face is the default), larger on the wide canvas.
+      expect(found?.[1], text).toContain("font-creator-display");
+      expect(found?.[1], text).toContain("text-h3");
+      expect(found?.[1], text).toContain("@work:text-h2");
+      expect(found?.[1], text).toContain("text-creator-fg");
+      // The marks are the ones typed: none added by CSS.
+      expect(found?.[1], text).not.toContain("open-quote");
+      // The paragraph after it stays running text.
+      expect(markup, text).toMatch(/<p[^>]*class="[^"]*text-body [^"]*"[^>]*>Der zweite Absatz/);
+    }
+    expect(motto(quoted("„Gutes Holz braucht Zeit.“", false))?.[1]).not.toContain("@work:");
+    // Anything more than one quotation, or a long one, stays a paragraph.
+    for (const text of ["„Gutes Holz braucht Zeit“, sagt sie.", "Sie sagt: „Gutes Holz braucht Zeit.“", "„Holz“ und „Zeit“", `„${"Holz ".repeat(30)}“`, "Der erste Absatz führt ein."]) {
+      const markup = quoted(text);
+      expect(markup, text).not.toContain("<blockquote");
+      expect(markup, text).toMatch(/<p[^>]*class="[^"]*text-body-lg/);
+    }
   });
 
   it("keeps the phone layout at every width on templates with the narrow column", () => {

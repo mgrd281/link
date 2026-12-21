@@ -41,6 +41,7 @@ import { canvasDesktop, deskRuns, deskSpan, isCanvasMedia, linkList, opensWithAc
 import { phoneTop } from "./browser-top";
 import { PosterBar, PosterHero } from "./hero";
 import { JustifiedRows, ratioOf, WIDE_ROW } from "./justified";
+import { HeroLinkPair, LinkList, listParts } from "./link-list";
 // Laufbahn's body and the blocks it reads in its own way are server components (programme phase L, ADR 0069): only
 // their islands (signposted-bar.tsx, client modules behind `next/dynamic`) reach the browser, with its pages only.
 import { LaufbahnAbout, LaufbahnSkills, LaufbahnText, LaufbahnTimeline } from "./laufbahn";
@@ -301,6 +302,66 @@ export function PosterRenderer({
   };
   // One titled section (or an untitled run) as the page shows it; the same element on every page. The opening
   // links a hero sets under the profile's words keep the column's section (`spread` false).
+  // The list look of a section's links (`layout.links` "list", a page key like `desktop`): consecutive plain links stand
+  // as one list (./link-list.tsx). Every page without the key takes the tiles path below, whose markup is unchanged.
+  const listLook = layout.links === "list";
+  const listSection = (section: Section): ReactNode[] => {
+    const view = (item: PosterItem) => (
+      <PosterItemView
+        key={itemKey(item)}
+        item={item}
+        linkStyle={linkStyle}
+        surface={surface}
+        label={section.title ?? profile.displayName}
+        nested={section.title !== null}
+        gallery={layout.gallery}
+        featured={featured}
+        portfolio={portfolio}
+        preview={preview}
+      />
+    );
+    // From layout.work in the creator column (an item, or a list of one column), as the tiles' column runs stand.
+    const narrow = (key: string, node: ReactNode) => (
+      <div key={key} data-column-item className="min-w-0 @work:max-w-creator">
+        {node}
+      </div>
+    );
+    // Items in order with consecutive links as one list; `column` says what keeps the creator column, `columns` how
+    // many columns the lists take from layout.work.
+    const parts = (items: readonly PosterItem[], column: (item: PosterItem | null) => boolean, columns: 1 | 2 = 1): ReactNode[] =>
+      listParts(items).map((part) => {
+        if (part.kind === "item") return column(part.item) ? narrow(itemKey(part.item), view(part.item)) : view(part.item);
+        const key = `list-${part.links[0]?.id ?? ""}`;
+        const list = <LinkList key={key} links={part.links} desk={desk} columns={columns} preview={preview} />;
+        return columns === 1 && column(null) ? narrow(key, list) : list;
+      });
+    // A section beside its title on a canvas page: the list takes the eight columns, the other items the creator column.
+    if (desk && spanOf(section) !== "wide") return parts(section.items, (item) => item !== null);
+    // Phones, and every page without the canvas desktop layout: one column, the wide canvas's column items in the column.
+    if (!desk) return parts(section.items, (item) => spanOf(section) === "wide" && (item === null || inColumn(section, item)));
+    // Across the canvas (`deskRuns`): a moving picture with its line in the first five columns and the list beside it in
+    // the other seven; a run of the creator column after the canvas's media with its list in two columns across it.
+    const runs = deskRuns(section.items, (item) => inColumn(section, item));
+    return runs.flatMap((run, index): ReactNode[] => {
+      const [first] = run.items;
+      if (!first) return [];
+      if (run.lead !== undefined) {
+        return [
+          <div key={itemKey(first)} data-film-feature className="grid min-w-0 gap-3 @work:grid-cols-12 @work:items-start @work:gap-x-6">
+            <div className="grid min-w-0 gap-3 @work:col-span-5">{run.items.slice(0, run.lead).map(view)}</div>
+            <div className="grid min-w-0 gap-3 @work:col-span-7">{parts(run.items.slice(run.lead), () => false)}</div>
+          </div>,
+        ];
+      }
+      if (!run.column) return run.items.map(view);
+      const afterMedia = index > 0 && runs[index - 1]?.column === false;
+      return [
+        <div key={itemKey(first)} data-column-item className="grid min-w-0 gap-3">
+          {parts(run.items, (item) => item !== null || !afterMedia, afterMedia ? 2 : 1)}
+        </div>,
+      ];
+    });
+  };
   const sectionView = (section: Section, spread: boolean = canvas || desk) => (
     <PosterSection
       key={section.id}
@@ -320,8 +381,9 @@ export function PosterRenderer({
       sectionId={section.id}
       // A section of work says how many projects it holds, the hero plate's project included.
       projects={section.items.reduce((count, item) => (item.kind === "projects" ? count + item.blocks.length : count), 0)}
+      {...(listLook && desk && spanOf(section) !== "wide" ? { free: true } : {})}
     >
-      {columnRuns(section).flatMap((run) => {
+      {listLook ? listSection(section) : columnRuns(section).flatMap((run) => {
         const views = run.items.map((item) => (
           <PosterItemView
             key={itemKey(item)}
@@ -378,8 +440,14 @@ export function PosterRenderer({
     </PosterSection>
   );
 
-  // The hero's own props, the same for every treatment.
-  const heroProps = { profile, socials, live, theme, preview, contact, primary, now, ...(verifiedExample ? { verifiedExample } : {}) };
+  // The hero's own props, the same for every treatment. A hero that opens with the page's links does not offer the
+  // contact action's button as well when one of those links already leads there as the page's loud action (a page
+  // that opens with its booking shows it once): in the list look, or as the highlighted link. The availability line
+  // and the CV stay; the closing band and the compact bar still offer the action.
+  const echoed =
+    primary !== null &&
+    lifted?.items.some((item) => item.kind === "block" && item.block.type === "link" && item.block.url === primary.url && (listLook || item.block.highlight)) === true;
+  const heroProps = { profile, socials, live, theme, preview, contact, primary, now, ...(echoed ? { echoed } : {}), ...(verifiedExample ? { verifiedExample } : {}) };
   const quotes = portfolio.quotes;
   const banner = overlay !== undefined && overlay !== null;
   // The bleed hero comes with Laufbahn's body (its first action needs the page's contents); every other
@@ -440,7 +508,7 @@ export function PosterRenderer({
       <PosterHero
         {...heroProps}
         {...(desk ? { desk: true } : {})}
-        {...(opening ? { opening, links: lifted ? sectionView(lifted, false) : undefined } : {})}
+        {...(opening ? { opening, links: lifted ? (listLook ? <HeroLinkPair section={lifted} linkStyle={linkStyle} preview={preview} /> : sectionView(lifted, false)) : undefined } : {})}
         {...(banner ? { banner } : {})}
         plate={
           lead && firstRun ? (
@@ -659,6 +727,7 @@ function PosterSection({
   ruled = false,
   action,
   sectionId,
+  free = false,
   children,
 }: {
   title: string | null;
@@ -683,6 +752,8 @@ function PosterSection({
   /** The section's one action (ADR 0094, audit item 25), from its header block (`sectionId`). */
   action?: Action | undefined;
   sectionId: string;
+  /** Beside its title, the content takes the eight columns and its items keep their own widths (the list look). */
+  free?: boolean | undefined;
   children: ReactNode;
 }) {
   const id = useId();
@@ -751,7 +822,7 @@ function PosterSection({
             </h2>
           </TitleRow>
         )}
-        <div className={cn("grid min-w-0 grid-cols-1 gap-3", ruled && !beside && "@work:gap-8", beside && "@work:col-span-8 @work:col-start-5 @work:max-w-creator")}>
+        <div className={cn("grid min-w-0 grid-cols-1 gap-3", ruled && !beside && "@work:gap-8", beside && "@work:col-span-8 @work:col-start-5", beside && !free && "@work:max-w-creator")}>
           {/* With an action the content and its foot are siblings; without one the children stand alone, as they did
               (an extra sibling would shift the React ids of everything inside). */}
           {foot ? (
@@ -1071,7 +1142,11 @@ function PosterBlock({
         </div>
       );
     case "image": {
-      const frame = "relative block aspect-portrait overflow-hidden rounded-creator-card";
+      // A moving picture's frame has a fill of its own: until the still and the clip arrive it reads as a picture's
+      // place, not a hole in the page. A still picture's frame has none, so a transparent picture keeps the page behind
+      // it, as it always did.
+      const stillFrame = "relative block aspect-portrait overflow-hidden rounded-creator-card";
+      const frame = `${stillFrame} bg-creator-surface-2`;
       const still = <MediaImage src={block.image.src} focal={block.image.focal} alt={block.image.alt} sizes={mediaSizes.column} />;
       if (block.motion) {
         // A moving picture (ADR 0024): the clip loops over the picture, its first frame, once it is in view (still for
@@ -1081,16 +1156,21 @@ function PosterBlock({
         // canvas's first five columns with what follows it beside it (`deskRuns`).
         return block.url ? (
           <div data-picture-clip className="relative">
-            <BlockMotion src={block.motion.src} focal={block.image.focal} link={{ href: block.url, className: cn("block rounded-creator-card", pressable), frame, children: still }} />
+            <BlockMotion
+              src={block.motion.src}
+              focal={block.image.focal}
+              tone={block.image.tone}
+              link={{ href: block.url, className: cn("block rounded-creator-card", pressable), frame, children: still }}
+            />
           </div>
         ) : (
           <span data-picture-clip className={frame}>
             {still}
-            <BlockMotion src={block.motion.src} focal={block.image.focal} />
+            <BlockMotion src={block.motion.src} focal={block.image.focal} tone={block.image.tone} />
           </span>
         );
       }
-      const picture = <span className={frame}>{still}</span>;
+      const picture = <span className={stillFrame}>{still}</span>;
       return block.url ? (
         <a href={block.url} className={cn("block rounded-creator-card", pressable)}>
           {picture}
@@ -1100,8 +1180,8 @@ function PosterBlock({
       );
     }
     case "text":
-      // Paragraphs typed in the editor's text area stay paragraphs on the page.
-      return <p dir="auto" className="text-body text-creator-fg-muted whitespace-pre-line">{ltrIslands(block.text)}</p>;
+      // Paragraphs typed in the editor's text area stay paragraphs on the page; small print in the small size.
+      return <p dir="auto" className={cn(block.size === "small" ? "text-small" : "text-body", "text-creator-fg-muted whitespace-pre-line")}>{ltrIslands(block.text)}</p>;
     case "divider":
       return <hr className="border-creator-line" />;
     case "video":

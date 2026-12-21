@@ -285,7 +285,7 @@ export const exampleMedia = {
   "sample:ex-councillor": exCouncillor,
   "sample:ex-dentist": exDentist,
   "sample:ex-engineer": exEngineer,
-  // Frame 0 of the film that opens Chili Massage's "Massagen & Preise" (/media/motion/chili-film.mp4, 4:5, 1080 × 1350):
+  // Frame 0 of the film that opens Chili Massage's "Massagen & Preise" (/media/motion/chili-film.mp4, 4:5, 720 × 900; the still 1080 × 1350):
   // licensed Mixkit footage cut for his page only (not in the motion library), shown with its "Symbolvideo" label.
   "sample:ex-film-chili": exFilmChili,
   "sample:ex-fitness": exFitness,

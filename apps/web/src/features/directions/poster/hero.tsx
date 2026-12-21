@@ -280,8 +280,9 @@ export function Stats({
   return (
     <dl className={cn("mt-1 grid w-full max-w-prose auto-cols-fr grid-flow-col divide-x divide-creator-line", start && "@prose:w-auto @prose:auto-cols-max", desk && "@work:w-auto @work:auto-cols-max")}>
       {stats.map((stat) => (
-        // In a hero that starts at the reading edge the first number stands on that edge too.
-        <div key={stat.label} className={cn("flex min-w-0 flex-col-reverse gap-1", start ? "items-start px-4 first:ps-0 @prose:px-6" : "items-center px-2", desk && !start && "@work:items-start @work:px-6 @work:first:ps-0")}>
+        // In a hero that starts at the reading edge the first number stands on that edge too. Each column packs from its
+        // top (column-reverse: the end is the top), so a label on two lines never lifts its value above the others.
+        <div key={stat.label} className={cn("flex min-w-0 flex-col-reverse justify-end gap-1", start ? "items-start px-4 first:ps-0 @prose:px-6" : "items-center px-2", desk && !start && "@work:items-start @work:px-6 @work:first:ps-0")}>
           <dt className="text-caption text-balance text-creator-fg-muted">{ltrIslands(stat.label)}</dt>
           <dd className="text-h3 leading-none font-bold whitespace-nowrap">{stat.value}</dd>
         </div>
@@ -314,13 +315,16 @@ export function isPdf(url: string): boolean {
 /**
  * The hero's row of a page with a contact block, in every template: the availability line, the
  * page's one primary action as a filled button (full width on phones) and the CV as a text link.
- * A page without a contact block has no such row: nothing is promoted in its place.
+ * A page without a contact block has no such row: nothing is promoted in its place. Without its button (`button`
+ * off: an opening link above already leads where it leads) the row keeps the availability line and the CV, and is not
+ * drawn when it has neither.
  */
 export function HeroActions({
   contact,
   primary,
   now,
   align,
+  button = true,
   status = true,
   className,
   style,
@@ -332,6 +336,8 @@ export function HeroActions({
   primary: Primary;
   now: Date;
   align: "start" | "center";
+  /** Off when one of the hero's opening links already leads to the primary action: shown once. */
+  button?: boolean;
   /** Off when the hero prints the availability line elsewhere (the statement hero, beside the avatar). */
   status?: boolean;
   className?: string | undefined;
@@ -344,6 +350,7 @@ export function HeroActions({
   const t = useTranslations("creator");
   const line = status ? contactStatus(contact, now) : null;
   const cv = contact.links?.find((link) => link.kind === "cv");
+  if (!button && !line && !cv && !extra) return null;
   return (
     <div
       data-hero-actions
@@ -352,19 +359,22 @@ export function HeroActions({
       style={style}
     >
       {line ? <StatusLine text={line} /> : null}
+      {button || cv || extra ? (
       <div className={cn("flex w-full flex-wrap items-center gap-x-5 gap-y-1", align === "start" ? "justify-start" : "justify-center", desk && "@work:justify-start")}>
-        <a
-          href={primary.url}
-          className={cn(
-            "inline-flex min-h-control-xl w-full items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-6 py-2 text-center text-body leading-snug font-semibold text-creator-accent-fg @prose:w-auto",
-            pressable,
-          )}
-        >
-          {primary.icon ? <LinkIconGlyph icon={primary.icon} size="md" className="shrink-0" /> : null}
-          <span dir="auto" className="min-w-0 break-words">
-            {primary.label}
-          </span>
-        </a>
+        {button ? (
+          <a
+            href={primary.url}
+            className={cn(
+              "inline-flex min-h-control-xl w-full items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-6 py-2 text-center text-body leading-snug font-semibold text-creator-accent-fg @prose:w-auto",
+              pressable,
+            )}
+          >
+            {primary.icon ? <LinkIconGlyph icon={primary.icon} size="md" className="shrink-0" /> : null}
+            <span dir="auto" className="min-w-0 break-words">
+              {primary.label}
+            </span>
+          </a>
+        ) : null}
         {cv ? (
           <a
             href={cv.url}
@@ -376,6 +386,7 @@ export function HeroActions({
         ) : null}
         {extra}
       </div>
+      ) : null}
     </div>
   );
 }
@@ -427,6 +438,7 @@ export function PosterHero({
   preview,
   contact,
   primary,
+  echoed = false,
   now,
   plate,
   desk = false,
@@ -443,6 +455,11 @@ export function PosterHero({
   /** The page's contact block, and its primary action (`primaryAction`): both or neither. */
   contact?: Contact | undefined;
   primary?: Primary | null | undefined;
+  /**
+   * One of the opening links (`links`) already leads to the primary action: the hero's actions keep the availability
+   * line and the CV but not the button, so the page offers it once (the closing band and the compact bar still do).
+   */
+  echoed?: boolean | undefined;
   now?: Date | undefined;
   /** Plate hero: the first project as the plate (`ProjectPlate`), when it has a picture. */
   plate?: ReactNode;
@@ -619,7 +636,7 @@ export function PosterHero({
         </p>
       ) : null}
       <div data-hero-links className="mt-6 grid w-full min-w-0 gap-3 text-start">
-        {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" {...(desk ? { desk } : {})} /> : null}
+        {contact && primary ? <HeroActions contact={contact} primary={primary} now={now ?? new Date()} align="center" button={!echoed} {...(desk ? { desk } : {})} /> : null}
         {links}
       </div>
       {socials || profile.stats?.length ? (
@@ -695,6 +712,8 @@ export function PosterHero({
   // top colour, one of the two boxes Safari 26 may tint its bars from (./browser-top.ts; the compact bar is the other).
   // It sits behind the opaque photo and fades with it.
   const stripTop = treatment === "portrait" ? phoneTop(profile, theme) : null;
+  // A photo whose lower part matters fades only in its last band (`fade: "short"`): the portrait, mono and duotone heroes.
+  const short = (treatment === "portrait" || treatment === "mono" || treatment === "duotone") && photo.fade === "short";
   const media =
     treatment === "monogram" ? (
       // No photo yet: a large monogram on the accent color, so a new page still feels finished.
@@ -755,18 +774,27 @@ export function PosterHero({
       <div
         className={cn(
           // On the column the photo's top corners take the template's card radius (ADR 0094, audit item 31).
-          "poster-hero-fade relative aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-creator-card",
+          "poster-hero-fade relative aspect-portrait w-full overflow-hidden",
+          // The fade into the page: long by default; short where the photo's lower part matters (`fade: "short"`),
+          // only its last spacing-6 band, which the name then overlaps.
+          short ? "mask-b-from-80% mask-b-to-[calc(100%-var(--spacing-6))]" : "mask-b-from-45% mask-b-to-90%",
+          "@prose:rounded-t-creator-card",
           treatment === "duotone" && "isolate bg-creator-bg",
           // A hero that opens with actions (ADR 0094, audit item 1): 4:5, but never taller than the screen less
           // 2 × spacing-24 (svh, so it does not jump while an in-app browser folds its bars). On most phones that is
           // the whole 4:5 photo, as before item 1 (the founder's choice: 2 × spacing-32 cut it too short on a phone
           // whose browser shows its bars), and the name, the line about the work and Shop still fit in the first
-          // view. The source is cropped around its focal point.
-          opening && "max-h-[calc(100svh-2*var(--spacing-24))]",
-          // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page),
-          // and never taller than the screen less the room above and below it (it crops around its focal point).
+          // view. The source is cropped around its focal point. A short fade overlaps the name by spacing-10 less, and
+          // the pages that ask for it open with a longer stack under the photo (a sentence of three lines in German, the
+          // booking and its line), so its photo is never taller than the screen less 3 × spacing-24: the booking ends
+          // inside the first view from 320 × 568 to 1024 × 768 (chili-page-app.spec), and a tall phone, where the 4:5
+          // photo is shorter than the cap, keeps it whole.
+          opening && (short ? "max-h-[calc(100svh-3*var(--spacing-24))]" : "max-h-[calc(100svh-2*var(--spacing-24))]"),
+          // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page, and none as the
+          // hero leaves: it stands beside the words, which do not fade either), and never taller than the screen less
+          // the room above and below it (it crops around its focal point).
           desk &&
-            "@work:col-span-6 @work:col-start-7 @work:row-span-3 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
+            "poster-hero-hold @work:col-span-6 @work:col-start-7 @work:row-span-3 @work:row-start-1 @work:max-h-[max(calc(100dvh-var(--spacing-32)-var(--spacing-8)),calc(4*var(--spacing-24)))] @work:self-start @work:rounded-creator-card @work:mask-none",
           // The photo's top colour behind the photo, below layout.prose (where the browser's top area takes it too). Over
           // it, the page's own colour from a tenth of the way down: before the photo is there (a remote picture has no
           // blurred placeholder) or if it cannot load, the colour shows only as a short fade at the top edge, never as a
@@ -805,7 +833,7 @@ export function PosterHero({
         className={cn(
           "relative grid gap-3 px-creator-gutter",
           start ? "justify-items-start text-start @prose:px-0" : "justify-items-center",
-          below ? "pt-6" : treatment === "logo" && profile.logo ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
+          below ? "pt-6" : (treatment === "logo" && profile.logo) || short ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
           // Its groups set their own spacing, and its links take the column's width in every language (a box
           // centred in the header would shrink to its words): from layout.prose without the gutter, as the sections
           // below drop it, so the opening links are as wide as every link under them.

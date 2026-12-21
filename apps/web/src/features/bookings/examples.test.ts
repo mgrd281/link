@@ -13,7 +13,7 @@ const NOW = new Date("2026-12-21T08:00:00Z");
 describe("example flows (ADR 0110 §16)", () => {
   it("are the four example pages that carry a booking action", () => {
     expect([...EXAMPLE_FLOW_SLUGS].toSorted()).toEqual(["coach-yara", "mira-sol", "moritz-albrecht", "sarah-neumann"]);
-    expect(isExampleFlow("chili")).toBe(false);
+    expect(isExampleFlow("chilimassage")).toBe(false);
     expect(exampleFlow("ronja-feldkamp", "Ronja", null)).toBeNull();
   });
 
@@ -63,10 +63,10 @@ describe("example flows (ADR 0110 §16)", () => {
       });
     }
 
-    it("leaves every other page as it is (the same object)", () => {
-      const found = previewPage("chili", "de", NOW) ?? previewPage("ronja-feldkamp", "de", NOW);
+    it("leaves every other page as it is (the same object): Chili Massage's booking link stays on yipi", () => {
+      const found = previewPage("chilimassage", "de", NOW);
       if (!found) throw new Error("no page");
-      expect(withExampleFlowLink(found.page, "chili", "de")).toBe(found.page);
+      expect(withExampleFlowLink(found.page, "chilimassage", "de")).toBe(found.page);
     });
   });
 });

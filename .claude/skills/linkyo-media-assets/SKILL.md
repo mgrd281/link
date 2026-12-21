@@ -132,29 +132,32 @@ about 10 minutes, 4 GB of work files): `apps/web/public/media/motion/chili-film.
   behind), nobody who could be taken for the creator or a client, no logo, no lettering, nothing
   clinical (white coats, gloves, strip light, devices). Check every shot on a sheet of its frames
   (`film_chili.py faces`), not only its middle.
-- **Look.** 4:5 at 1080 × 1350, 24 fps, about 15 s from four to six shots, each a 4:5 crop of the full-
-  resolution source with a slow push-in (3 %); a per-shot balance under one shared grade in the page's
-  light (warm, dark, cream-amber highlights, a soft vignette and halation); 1 s eased cross-dissolves in
-  a closed ring, so the last shot dissolves into the first and the loop has no seam; a soft luma grain
-  that also dithers the 8-bit output.
-- **Encode.** H.264 High, yuv420p, no sound (`-an`), `-movflags +faststart`, no metadata, `-g 48`
-  (a keyframe at least every 2 s), CRF from 25 up in steps of 0.5 only while the file is over 2.5 MB.
+- **Look.** 4:5, mastered at 1080 × 1350 and shipped at 720 × 900 (the page shows it at most 560 CSS px
+  wide, the creator column; 453 px in the canvas's five columns), 24 fps, about 15 s from four to six
+  shots, each a 4:5 crop of the full-resolution source with a slow push-in (3 %); a per-shot balance
+  under one shared grade in the page's light (warm, dark, cream-amber highlights, a soft vignette and
+  halation); 1 s eased cross-dissolves in a closed ring, so the last shot dissolves into the first and the
+  loop has no seam; a soft luma grain that also dithers the 8-bit output.
+- **Encode.** Scaled to 720 × 900 (`scale=720:900:flags=spline+accurate_rnd+full_chroma_int`), H.264 High,
+  yuv420p, no sound (`-an`), `-movflags +faststart`, no metadata, `-g 48` (a keyframe at least every 2 s), CRF
+  from 25 up in steps of 0.5 only while the file is over 1.2 MB (Chili's: CRF 25, 1.19 MB).
 - **Checks** (`film_chili.py check`, which stops on a failed gate and writes `check.json`): edge luma above
   8 on both 2 % side bands in every frame (the page shows the film to its edges), a loop seam (last
-  frame to first) no harsher than the film's own harshest frame-to-frame step (SSIM), faststart, at most
-  2.5 MB, no keyframe gap over 2 s, no audio track. Then watch it and look at the 1 fps frames yourself.
-- **Deliver.** `<key>.mp4` into `apps/web/public/media/motion/`, its frame 0 (from the encoded film, JPEG
-  quality 85) as `ex-film-<page>.jpg` into `apps/web/src/assets/examples/`, registered in
-  `features/examples/media.ts`. In CREDITS.md one row per source clip, each under the still's file name
-  (the clip id, what was cropped, the clip page, the licence), and name the film in the header paragraph
-  on Mixkit clips.
+  frame to first) no harsher than the film's own harshest frame-to-frame step (SSIM), faststart, 720 × 900
+  and at most 1.2 MB, no keyframe gap over 2 s, no audio track. Then watch it and look at the 1 fps frames
+  yourself.
+- **Deliver.** `<key>.mp4` into `apps/web/public/media/motion/`, the master's frame 0 at full size
+  (`film_chili.py still`, 1080 × 1350, JPEG quality 85: sharp on a 3× phone while the film loads) as
+  `ex-film-<page>.jpg` into `apps/web/src/assets/examples/`, registered in `features/examples/media.ts`.
+  In CREDITS.md one row per source clip, each under the still's file name (the clip id, what was cropped,
+  the clip page, the licence), and name the film in the header paragraph on Mixkit clips.
 - **Placement.** An image block with a moving picture (above), with no `url`:
   `{ id: "film", type: "image", image: { src: "sample:ex-film-<page>", alt, tone: "dark", w: 1080, h: 1350 }, motion: { src: "sample:motion-<key>" } }`.
   The alt describes the whole film. A linked picture would be named by that description, not by where it
   leads (WCAG 2.4.4): the page's action stands elsewhere (its hero, its bar, its rows).
 - **Label it as stock footage, visibly.** An image block has no caption: a text block right under it
   is one (12 px under the film on a phone and on the canvas). It opens "Symbolvideo" (en "Stock footage",
-  ar "فيديو توضيحي"), then a few words naming only what is shown (candlelight, warm oil, hands, towels):
+  ar "فيديو تعبيري"), then a few words naming only what is shown (candlelight, warm oil, hands, towels):
   no role, no place ("bei Vitalii", "im Studio"), no "your massage", no health claim. Nobody may take
   strangers' hands for the creator's or the footage for the creator's own rooms.
 

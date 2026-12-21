@@ -3,7 +3,7 @@ import { readBookingHours, readBookingOffer, type BookingContext } from "@linkyo
 import { withBookingOffer } from "@linkyo/blocks/booking-merge";
 import { withEventFeeds, withoutStoredSources, type EventFeed } from "@linkyo/blocks/event-feeds";
 import { blocksShownNow } from "@linkyo/blocks/events";
-import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
+import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, LINKS_STYLES, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { cache } from "react";
 
 import type { Legal } from "@/features/account/types";
@@ -193,6 +193,9 @@ export function parseTheme(raw: unknown): CreatorThemeConfig {
   // The canvas desktop layout (ADR 0093), kept when a prepared page is handed over; owners get no toggle yet.
   const desktop = known(DESKTOP_STYLES, raw.desktop);
   if (desktop) theme.desktop = desktop;
+  // The list look of a section's links (a studio's menu of prices), kept like `desktop`; owners get no toggle yet.
+  const links = known(LINKS_STYLES, raw.links);
+  if (links) theme.links = links;
   // The second colour (ADR 0094), kept when a prepared page is handed over; owners get no control yet.
   if (typeof raw.spot === "string" && HEX.test(raw.spot)) theme.spot = raw.spot;
   return theme;

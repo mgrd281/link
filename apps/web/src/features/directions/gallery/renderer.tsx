@@ -328,7 +328,7 @@ function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCrea
     case "header":
       return <SectionTitle>{block.title}</SectionTitle>;
     case "text":
-      return <p className="px-1 text-body text-creator-fg-muted">{block.text}</p>;
+      return <p className={cn("px-1 text-creator-fg-muted", block.size === "small" ? "text-small" : "text-body")}>{block.text}</p>;
     case "divider":
       return <hr className="my-4 border-creator-line" />;
     case "image":

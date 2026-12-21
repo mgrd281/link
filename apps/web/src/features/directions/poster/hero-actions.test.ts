@@ -24,7 +24,13 @@ const contact = (extra: Partial<Contact> = {}): Contact => ({ ...base, id: "cont
 /** The eleven templates that existed before the portfolio: none of them may change without a contact block. */
 const OLD_TEMPLATES = ["nocturne", "daylight", "marquee", "pulse", "atelier", "mono", "studio", "aura", "folio", "signal", "bloom"] as const;
 
-const html = (template: (typeof TEMPLATE_IDS)[number], blocks: Block[], locale: "de" | "ar" = "de", profile: Partial<Page["profile"]> = {}): string =>
+const html = (
+  template: (typeof TEMPLATE_IDS)[number],
+  blocks: Block[],
+  locale: "de" | "ar" = "de",
+  profile: Partial<Page["profile"]> = {},
+  looks: { links?: "tiles" | "list" } = {},
+): string =>
   renderToStaticMarkup(
     createElement(NextIntlClientProvider, {
       locale,
@@ -35,7 +41,7 @@ const html = (template: (typeof TEMPLATE_IDS)[number], blocks: Block[], locale: 
           profile: { username: "ronja", displayName: "Ronja Feldkamp", tagline: "Fotografin", bio: "Porträt und Reportage.", avatar: { src: "sample:mila-avatar", alt: "Ronja Feldkamp" }, verified: false, locale, ...profile },
           blocks,
         },
-        theme: resolveCreatorTheme({ template }, { rtlScript: locale === "ar" }),
+        theme: resolveCreatorTheme({ template, ...looks }, { rtlScript: locale === "ar" }),
       }),
     }),
   );
@@ -153,6 +159,75 @@ describe("a page with a contact block", () => {
     const none = html("tiefdruck", [hidden]);
     expect(heroRow(none)).toBeNull();
     expect(barButton(none)).toBeNull();
+  });
+});
+
+describe("a hero that opens with the page's links", () => {
+  const photo = { hero: { src: "sample:mila-avatar", alt: "Ronja Feldkamp", w: 960, h: 1200 } };
+
+  it("does not offer the contact action a second time when an opening link already leads there", () => {
+    const booking: Block = { ...base, highlight: true, id: "booking", type: "link", title: "Termin buchen", url: "mailto:ronja@example.com" };
+    const markup = html("atelier", [booking, link("call"), contact()], "de", photo);
+    expect(markup).toContain("data-hero-links");
+    expect(heroRow(markup)).toBeNull();
+    // The opening link is there once, the closing band and the bar still offer the action.
+    expect(markup.split('href="mailto:ronja@example.com"').length - 1).toBe(3);
+    expect(words(barButton(markup))).toBe("Shooting anfragen");
+  });
+
+  it("offers it under the links when none of them leads there", () => {
+    const markup = html("atelier", [link("booking", true), link("call"), contact()], "de", photo);
+    expect(markup).toContain("data-hero-links");
+    expect(words(heroRow(markup))).toBe("Shooting anfragen");
+  });
+
+  // F3: the echo drops the button only. The availability line and the CV say what no opening link says.
+  it("keeps the availability line and the CV when it drops the button", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-21T10:00:00Z"), toFake: ["Date"] });
+    const booking: Block = { ...base, highlight: true, id: "booking", type: "link", title: "Termin buchen", url: "mailto:ronja@example.com" };
+    const markup = html("atelier", [booking, link("call"), contact({ status: "Frei ab März", links: [{ kind: "cv", url: "https://example.com/cv.pdf" }] })], "de", photo);
+    const hero = markup.slice(markup.indexOf("data-hero-links"), markup.indexOf("data-poster-sentinel"));
+    expect(hero).toContain("data-hero-actions");
+    expect(hero).toContain("Frei ab März");
+    expect(hero).toContain('href="https://example.com/cv.pdf"');
+    // The button is not there: the booking above leads to the same address, once.
+    expect(hero.split('href="mailto:ronja@example.com"').length - 1).toBe(1);
+    expect(hero).not.toContain("Shooting anfragen");
+  });
+
+  // F3: only a link that is the page's loud action echoes it: the highlighted one, or any link in the list look.
+  it("keeps the button beside a quiet tile that leads to the same address", () => {
+    const quiet: Block = { ...base, id: "booking", type: "link", title: "Schreiben", url: "mailto:ronja@example.com" };
+    const markup = html("atelier", [quiet, link("call"), contact()], "de", photo);
+    expect(words(heroRow(markup))).toBe("Shooting anfragen");
+  });
+
+  it("drops the button in the list look, where the opening link is a button of its own", () => {
+    const quiet: Block = { ...base, id: "booking", type: "link", title: "Schreiben", url: "mailto:ronja@example.com" };
+    const markup = html("atelier", [quiet, link("call"), contact()], "de", photo, { links: "list" });
+    expect(markup).toContain("data-hero-pair");
+    expect(heroRow(markup)).toBeNull();
+  });
+
+  // F4: in the list look, a link that says more than its title (an advertisement, a badge, a code) stays a full tile,
+  // so its "Anzeige" label, its badge and its code are never dropped.
+  it("keeps an advertisement's label, a badge and a code in the list look", () => {
+    const ad: Block = { ...base, id: "ad", type: "link", title: "Massageöl", url: "https://example.com/oel", affiliate: true };
+    const badged: Block = { ...base, id: "new", type: "link", title: "Gutschein", url: "https://example.com/gutschein", badge: "Neu" };
+    const coded: Block = { ...base, id: "code", type: "link", title: "Shop", url: "https://example.com/shop", code: "CHILI10" };
+    // Three opening links at most (HERO_LINKS): the advertisement and the badge first, then the code.
+    for (const [blocks, said] of [
+      [[ad, badged, link("call")], [de.creator.ad, ">Neu<"]],
+      [[coded, link("call")], ["CHILI10"]],
+    ] as const) {
+      const markup = html("atelier", [...blocks, contact()], "de", photo, { links: "list" });
+      const hero = markup.slice(markup.indexOf("data-hero-links"), markup.indexOf("data-poster-sentinel"));
+      for (const words of said) expect(hero).toContain(words);
+      // The plain link alone is a small button of the pair.
+      const pair = /<div data-hero-pair[\s\S]*?<\/div>/.exec(hero)?.[0] ?? "";
+      expect(pair).toContain('href="https://example.com/call"');
+      for (const block of blocks) if (block.id !== "call" && block.type === "link") expect(pair).not.toContain(block.url);
+    }
   });
 });
 

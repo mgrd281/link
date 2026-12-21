@@ -328,6 +328,14 @@
   }
 }
 
+/* A canvas page's photo beside the words (ADR 0093) stays as it is while the hero leaves, from layout.work on: only
+   the phone's photo, above the words, fades away. */
+@utility poster-hero-hold {
+  @variant @work {
+    animation: none;
+  }
+}
+
 /* stylelint-disable nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
 
 /* The compact bar of a Poster page (ADR 0094, audit item 21), as an app's navigation bar: away while the

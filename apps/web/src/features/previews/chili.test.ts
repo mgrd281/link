@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { barLink, pageSchema, profileSchema, type Block, type Page } from "@linkyo/blocks";
+import { barLink, blockSchema, pageSchema, profileSchema, type Block, type Page } from "@linkyo/blocks";
 import { creatorTokens } from "@linkyo/tokens";
 import { auditPalette, resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
@@ -13,7 +13,7 @@ import { documentEligibility, documentLinks } from "@/features/documents/offer";
 import { servePreviewDocument } from "@/features/documents/serve";
 import { exampleMedia } from "@/features/examples/media";
 
-import { CHILI_THEME } from "./chili";
+import { CHILI_BOOKING_URL, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, type ChiliTreatmentId } from "./chili";
 import { forClaim } from "./claim";
 import { previewMedia } from "./preview-media";
 import { PREVIEWS, previewPage } from "./registry";
@@ -82,7 +82,7 @@ function pictures(page: Page): string[] {
 }
 
 /** An MP4's top-level boxes in file order ("ftyp", "moov", "mdat" …), and the handler types of its moov's tracks. */
-function mp4Boxes(file: Buffer): { order: string[]; handlers: string[] } {
+function mp4Boxes(file: Buffer): { order: string[]; handlers: string[]; size: [number, number] | null } {
   const order: string[] = [];
   let moov: Buffer | undefined;
   for (let at = 0; at + 8 <= file.length; ) {
@@ -96,7 +96,10 @@ function mp4Boxes(file: Buffer): { order: string[]; handlers: string[] } {
   }
   const handlers: string[] = [];
   for (let at = moov?.indexOf("hdlr") ?? -1; moov && at >= 0; at = moov.indexOf("hdlr", at + 4)) handlers.push(moov.toString("latin1", at + 12, at + 16));
-  return { order, handlers };
+  // The H.264 sample entry ("avc1") carries the picture's size: 24 bytes after its type, width then height.
+  const avc1 = moov?.indexOf("avc1") ?? -1;
+  const size: [number, number] | null = moov && avc1 >= 0 ? [moov.readUInt16BE(avc1 + 28), moov.readUInt16BE(avc1 + 30)] : null;
+  return { order, handlers, size };
 }
 
 /** A JPEG's real size, from its first SOF0/SOF2 marker: [width, height]. */
@@ -163,6 +166,8 @@ describe("Chili Massage's preview", () => {
     for (const page of Object.values(pages)) {
       const hero = page?.profile.hero;
       expect(hero).toMatchObject({ src: "sample:pv-chili-portrait", tone: "light", focal: [0.45, 0.3], w: 960, h: 1200, top: TILE });
+      // His crossed arms are part of the portrait: it fades only in its last band, not from the middle.
+      expect(hero?.fade).toBe("short");
       // No moving picture over it: his face is the picture.
       expect(page?.profile.motion).toBeUndefined();
       // About does not repeat his face.
@@ -178,13 +183,21 @@ describe("Chili Massage's preview", () => {
   });
 
   it("shows only his own photo, the map we drew and the film's still, served by Linkyo, and none in which a client can be recognised", () => {
-    for (const page of Object.values(pages)) {
-      expect(page ? pictures(page) : []).toEqual(["sample:pv-chili-avatar", "sample:pv-chili-portrait", FILM.still, "sample:pv-chili-map"]);
+    // The map in the page's language: its walk and its credit in German, English or Arabic (map-image-english-only).
+    const maps = { de: "sample:pv-chili-map-de", en: "sample:pv-chili-map", ar: "sample:pv-chili-map-ar" } as const;
+    for (const locale of LOCALES) {
+      const page = pages[locale];
+      expect(page ? pictures(page) : [], locale).toEqual(["sample:pv-chili-avatar", "sample:pv-chili-portrait", FILM.still, maps[locale]]);
       expect(page?.profile.avatar).toMatchObject({ w: 512, h: 512 });
       // Nothing of the drawn hot-stone card and clips is left on the page.
       for (const key of DRAWN) expect(JSON.stringify(page), key).not.toContain(key);
     }
-    for (const src of ["sample:pv-chili-avatar", "sample:pv-chili-portrait", "sample:pv-chili-map"]) expect(Object.hasOwn(previewMedia, src), src).toBe(true);
+    for (const src of ["sample:pv-chili-avatar", "sample:pv-chili-portrait", ...Object.values(maps)]) expect(Object.hasOwn(previewMedia, src), src).toBe(true);
+    // The three maps are one drawing: the same size (a PNG's width and height stand at bytes 16 and 20).
+    for (const name of ["chili-map.png", "chili-map-de.png", "chili-map-ar.png"]) {
+      const png = readFileSync(web("src", "assets", "previews", name));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], name).toEqual([1600, 900]);
+    }
     // The film is licensed stock footage, not his photos: it lives with the example pictures, never with his own.
     expect(Object.hasOwn(exampleMedia, FILM.still)).toBe(true);
     expect(Object.hasOwn(previewMedia, FILM.still)).toBe(false);
@@ -199,6 +212,8 @@ describe("Chili Massage's preview", () => {
     expect(Object.keys(previewMedia).filter((key) => key.startsWith("sample:pv-chili-")).sort()).toEqual([
       "sample:pv-chili-avatar",
       "sample:pv-chili-map",
+      "sample:pv-chili-map-ar",
+      "sample:pv-chili-map-de",
       "sample:pv-chili-portrait",
     ]);
   });
@@ -207,9 +222,9 @@ describe("Chili Massage's preview", () => {
     const alts = {
       de: "Kerzen leuchten im Dunkeln, Hände massieren einen geölten Rücken, gerollte Handtücher liegen in einem Holzregal, eine Flamme brennt in einem Glas.",
       en: "Candles glow in the dark, hands massage an oiled back, rolled towels rest in a wooden rack, and a flame burns in a glass.",
-      ar: "شموع مضاءة في العتمة، ويدان تدلّكان ظهراً مدهوناً بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
+      ar: "شموع مضاءة في العتمة، ويدان تدلّكان ظهرًا مدهونًا بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
     };
-    const labels = { de: /^Symbolvideo: /u, en: /^Stock footage: /u, ar: /^فيديو توضيحي: /u };
+    const labels = { de: /^Symbolvideo: /u, en: /^Stock footage: /u, ar: /^فيديو تعبيري: /u };
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];
       const ids = blocks.map((block) => block.id);
@@ -251,13 +266,16 @@ describe("Chili Massage's preview", () => {
       expect(blocks.some((block) => block.type === "shorts"), locale).toBe(false);
       expect(blocks.filter((block) => block.type === "card").map((block) => block.id), locale).toEqual(["map"]);
     }
-    expect(pages.de?.blocks.find((block) => block.id === "film-caption")).toMatchObject({ text: "Symbolvideo: Kerzenlicht, warmes Öl, Hände und Handtücher." });
+    expect(pages.de?.blocks.find((block) => block.id === "film-caption")).toMatchObject({ text: "Symbolvideo: Kerzenlicht, Öl, Hände und Handtücher." });
   });
 
-  it("ships the film as a 4:5 silent loop of at most 2.5 MB that starts at once, its still frame 0 with no black band at a side", () => {
+  it("ships the film as a 4:5 silent loop of at most 1.2 MB that starts at once, its still frame 0 with no black band at a side", () => {
     const file = readFileSync(web("public", "media", "motion", "chili-film.mp4"));
-    expect(file.length).toBeLessThanOrEqual(2_500_000);
-    const { order, handlers } = mp4Boxes(file);
+    // 720 × 900: the frame is at most 560 px wide (the creator column; 350 on a 390 px phone, 453 in the canvas's five
+    // columns), so a larger file would only cost a phone's data.
+    expect(file.length).toBeLessThanOrEqual(1_200_000);
+    const { order, handlers, size } = mp4Boxes(file);
+    expect(size).toEqual([720, 900]);
     // faststart: the index before the frames, so a phone starts playing before the whole file has come.
     expect(order.indexOf("moov")).toBeGreaterThanOrEqual(0);
     expect(order.indexOf("moov")).toBeLessThan(order.indexOf("mdat"));
@@ -295,18 +313,26 @@ describe("Chili Massage's preview", () => {
       expect(links.slice(1).every((link) => !link.highlight), locale).toBe(true);
       expect(page.profile.barAction, locale).toBe("booking");
       expect(barLink(page.blocks, page.profile.barAction)?.url, locale).toBe(BOOKING);
-      // No icon row under the actions: his two Instagram accounts stand by their handles in Kontakt & mehr.
+      // No icon row under the actions: his two Instagram accounts stand by their handles in the closing band.
       expect(page.blocks.some((block) => block.type === "socials"), locale).toBe(false);
-      // No contact block: its action would stand in the hero beside the booking a second time.
-      expect(page.blocks.some((block) => block.type === "contact"), locale).toBe(false);
+      // The closing band's action is the same booking, so the hero, which opens with it, does not offer it twice.
+      const contact = page.blocks.at(-1);
+      expect(contact?.type === "contact" && contact.primary.url, locale).toBe(BOOKING);
+      expect(page.blocks.filter((block) => block.type === "contact"), locale).toHaveLength(1);
     }
   });
 
-  it("numbers four sections like Elijah's: prices, about, the way there, contact", () => {
+  it("numbers three sections like Elijah's: prices, about, the way there; then closes with the booking band", () => {
     const titled = (page: Page | undefined) => groupSections(page?.blocks ?? []).flatMap((section) => (section.title === null ? [] : [section.title]));
-    expect(titled(pages.de)).toEqual(["Massagen & Preise", "Über Vitalii", "Anfahrt", "Kontakt & mehr"]);
-    expect(titled(pages.en)).toEqual(["Massages & prices", "About Vitalii", "Finding the studio", "Contact & more"]);
-    expect(titled(pages.ar)).toHaveLength(4);
+    expect(titled(pages.de)).toEqual(["Massagen & Preise", "Über Vitalii", "Anfahrt"]);
+    expect(titled(pages.en)).toEqual(["Massages & prices", "About Vitalii", "Finding the studio"]);
+    expect(titled(pages.ar)).toEqual(["أنواع المساج والأسعار", "عن فيتالي", "الوصول إلى الاستوديو"]);
+    for (const page of Object.values(pages)) {
+      const ids = (page?.blocks ?? []).map((block) => block.id);
+      for (const gone of ["more", "call-hours", "instagram-main", "instagram-de"]) expect(ids, gone).not.toContain(gone);
+      // The band is a section of its own, the page's last.
+      expect(groupSections(page?.blocks ?? []).at(-1)?.items.map((item) => (item.kind === "block" ? item.block.id : item.kind))).toEqual(["contact"]);
+    }
     for (const page of Object.values(pages)) {
       const treatments = page?.blocks.find((block) => block.id === "treatments");
       expect(treatments?.type === "header" && treatments.action?.url).toBe(BOOKING);
@@ -333,9 +359,10 @@ describe("Chili Massage's preview", () => {
   it("states his booking profile's prices, the same in every language", () => {
     const prices = (page: Page | undefined) =>
       (page?.blocks ?? []).flatMap((block) => (block.type === "link" && block.id.startsWith("treatment-") ? [`${block.id}:${(block.subtitle ?? "").match(/\d+(?=\s?€|\u00A0€|\u2069)|(?<=€)\d+/g)?.join(",") ?? ""}`] : []));
+    // Each length's studio price with its home visit beside it (21 Dec 2026: the 90-minute classic at home is €119).
     expect(prices(pages.de)).toEqual([
-      "treatment-classic:69,89,99",
-      "treatment-back:39,69,99",
+      "treatment-classic:69,99,89,119",
+      "treatment-back:39,99,69,99",
       "treatment-hot-stone:99",
       "treatment-lomi-lomi:79,109",
       "treatment-brazilian-lymph:99,120",
@@ -356,6 +383,56 @@ describe("Chili Massage's preview", () => {
     expect(lengths(pages.en)).toEqual(lengths(pages.de));
   });
 
+  it("keeps his facts in one exported source, as yipi listed them on 21 Dec 2026", () => {
+    expect(CHILI_BOOKING_URL).toBe(BOOKING);
+    expect(CHILI_PHONE).toBe("tel:+49%20176%2041412161");
+    expect(CHILI_VISIT_KM).toBe(20);
+    // Monday to Saturday 9:00–13:00 and 14:00–20:00, Sunday 9:00–19:00 (minutes after midnight, ISO weekdays).
+    for (const day of [1, 2, 3, 4, 5, 6] as const) expect(CHILI_HOURS[day], String(day)).toEqual([[540, 780], [840, 1200]]);
+    expect(CHILI_HOURS[7]).toEqual([[540, 1140]]);
+    expect(Object.keys(CHILI_OFFER).sort()).toEqual(["back", "brazilian-lymph", "classic", "hot-stone", "lomi-lomi", "lymph"]);
+    // The 90-minute classic massage at home is €119.
+    expect(CHILI_OFFER.classic.stated).toContainEqual([90, "visit", 119]);
+  });
+
+  it("derives the opening hours from CHILI_HOURS in every language: Monday to Saturday 9–13 and 14–20, Sunday 9–19", () => {
+    const plain = (text: string) => text.replaceAll(/[\u00A0]/gu, " ").replaceAll(/[\u200F\u2060\u2066-\u2069]/gu, "");
+    expect(plain(chiliHours("de"))).toBe("Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr");
+    // A range's dash never ends a line (a word joiner after it), and "Uhr" keeps to its hours: on a 320 px phone the
+    // band broke "9– / 13" and left "Uhr." alone.
+    for (const locale of ["de", "en"] as const) expect(chiliHours(locale), locale).not.toMatch(/–(?!\u2060)/u);
+    expect(chiliHours("de")).toContain("14–\u206020\u00A0Uhr");
+    expect(plain(chiliHours("en"))).toBe("Mon–Sat 9am–1pm and 2–8pm, Sun 9am–7pm");
+    expect(plain(chiliHours("ar"))).toBe("الاثنين–السبت من 9 إلى 13 ومن 14 إلى 20، والأحد من 9 إلى 19");
+    // Each range stays on one line in Arabic, where an isolated "9–13" would read end first.
+    for (const range of ["من 9 إلى 13", "ومن 14 إلى 20", "من 9 إلى 19"]) expect(chiliHours("ar"), range).toContain(range.replaceAll(" ", "\u00A0"));
+    // Derived, not written out: another week gives other words.
+    expect(plain(chiliHours("de", { ...CHILI_HOURS, 6: [[600, 960]], 7: [] }))).toBe("Mo–Fr 9–13 und 14–20 Uhr, Sa 10–16 Uhr");
+    expect(plain(chiliHours("en", { ...CHILI_HOURS, 7: [[570, 1110]] }))).toBe("Mon–Sat 9am–1pm and 2–8pm, Sun 9:30am–6:30pm");
+  });
+
+  it("shows every price of his offer in its treatment's row, and no length his listing does not state, in every language", () => {
+    // Lines apart, so the price closing one line never runs into the length opening the next.
+    const flat = (text: string) => text.replaceAll("\n", " | ").replaceAll("\u00A0", " ").replaceAll(/[\u200F\u2060\u2066-\u2069]/gu, "");
+    for (const locale of LOCALES) {
+      for (const [id, offer] of Object.entries(CHILI_OFFER) as [ChiliTreatmentId, (typeof CHILI_OFFER)[ChiliTreatmentId]][]) {
+        const row = pages[locale]?.blocks.find((block) => block.id === `treatment-${id}`);
+        if (row?.type !== "link") throw new Error(`${locale} ${id}`);
+        const text = flat(`${row.title} ${row.subtitle ?? ""}`);
+        const euros = [...offer.stated.map(([, , euro]) => euro), ...Object.values(offer.unstated ?? {})];
+        for (const euro of euros) expect(text, `${locale} ${id} €${String(euro)}`).toMatch(new RegExp(`(?:€ ?${String(euro)}|(?<!\\d)${String(euro)} ?€)(?!\\d)`, "u"));
+        // Every amount shown is one of his.
+        const shown = [...text.matchAll(/€ ?(\d+)|(\d+) ?€/gu)].map((match) => Number(match[1] ?? match[2]));
+        for (const euro of shown) expect(euros, `${locale} ${id} shows €${String(euro)}`).toContain(euro);
+        // Lengths: only those his listing names, and each of them.
+        const stated = new Set(offer.stated.map(([minutes]) => minutes));
+        const lengths = [...text.matchAll(/(\d+) ?(?:Min\.|min\b|دقيقة)/gu)].map((match) => Number(match[1]));
+        for (const minutes of lengths) expect([...stated], `${locale} ${id} shows ${String(minutes)} min`).toContain(minutes);
+        for (const minutes of stated) expect(lengths, `${locale} ${id} names ${String(minutes)} min`).toContain(minutes);
+      }
+    }
+  });
+
   it("names the lymphatic massages as wellness, with his note that they replace no medical treatment", () => {
     const words = { de: ["Wellness", "ersetzen keine medizinische"], en: ["wellness", "do not replace medical"], ar: ["للعناية والاسترخاء", "لا يغني عن التصريف اللمفاوي الطبي"] };
     for (const locale of LOCALES) {
@@ -369,6 +446,85 @@ describe("Chili Massage's preview", () => {
       }
       const note = blocks.find((block) => block.id === "treatments-note");
       expect(note?.type === "text" && note.text, locale).toContain(words[locale][1]);
+    }
+  });
+
+  it("says where the booking is made and where he comes, opens his note with the prices, and calls each link by what it does", () => {
+    const wanted = {
+      de: { bio: "Druck und Schwerpunkt nach Ihrem Wunsch\u00A0– im Studio oder bei Ihnen zu Hause.", booking: "Auf yipi · Studio oder Hausbesuch", bar: "Online buchen", call: "Anrufen", note: /^Beide Lymphmassagen sind reine Wellnessbehandlungen /u },
+      en: { bio: "Pressure and focus the way you like them\u00A0– in the studio or in your own home.", booking: "On yipi · studio or home visit", bar: "Book online", call: "Call", note: /^Both lymphatic massages /u },
+      ar: { bio: "الضغط ومناطق التركيز كما تحب، في الاستوديو أو في منزلك.", booking: "عبر \u2066yipi\u2069 · في الاستوديو أو في\u00A0منزلك", bar: "احجز موعدًا", call: "اتصل", note: /^\p{Script=Arabic}/u },
+    };
+    for (const locale of LOCALES) {
+      const page = pages[locale];
+      const blocks = page?.blocks ?? [];
+      const link = (id: string) => {
+        const block = blocks.find((candidate) => candidate.id === id);
+        if (block?.type !== "link") throw new Error(`${locale} ${id}`);
+        return block;
+      };
+      expect(page?.profile.bio, locale).toBe(wanted[locale].bio);
+      expect(link("booking").subtitle, locale).toBe(wanted[locale].booking);
+      expect(link("booking").barLabel, locale).toBe(wanted[locale].bar);
+      // The bar's words are held by the title, so the bar is named by the title alone: never "Termin buchen · Termin
+      // online buchen" (compact-bar-target-height).
+      expect(link("booking").title.toLocaleLowerCase(), locale).toContain(wanted[locale].bar.toLocaleLowerCase());
+      expect(link("call").title, locale).toBe(wanted[locale].call);
+      const note = blocks.find((block) => block.id === "treatments-note");
+      expect(note?.type === "text" && note.text, locale).toMatch(wanted[locale].note);
+      // His listing says nothing about VAT, totals or what a price includes (handover question 2), so the note
+      // claims none of it (TRUTH-3).
+      expect(note?.type === "text" && note.text, locale).not.toMatch(/Endpreis|MwSt|inkl|Mehrwertsteuer|total|final|VAT|includ|نهائي|المبلغ الكامل|ضريبة/iu);
+      // The dash keeps to the word before it, so no line on a phone starts with it.
+      expect(page?.profile.bio, locale).not.toContain(" – ");
+    }
+    // Arabic: a verb for each action, like the booking, and the square's name never alone at a line's start.
+    const ar = pages.ar?.blocks ?? [];
+    const words = (id: string) => {
+      const block = ar.find((candidate) => candidate.id === id);
+      return block?.type === "link" ? `${block.title} | ${block.subtitle ?? ""}` : block?.type === "card" ? block.description ?? "" : "";
+    };
+    expect(words("google-maps")).toBe("افتح في خرائط Google | ملف الاستوديو");
+    expect(words("apple-maps")).toMatch(/^افتح في خرائط Apple \| /u);
+    expect(words("route")).toContain("قرب\u00A0ساحة\u00A0\u2066Großneumarkt\u2069");
+    expect(words("map")).toContain("ساحة\u00A0\u2066Großneumarkt\u2069");
+    const header = ar.find((block) => block.id === "treatments");
+    expect(header?.type === "header" && header.action?.label).toBe("اعرض المواعيد المتاحة");
+  });
+
+  it("closes with a band that books him: his hours, the booking, then his number and both Instagram accounts", () => {
+    const wanted = {
+      de: { title: "Termin bei Vitalii", text: "Öffnungszeiten: Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr.", primary: "Online buchen", call: "Anrufen" },
+      en: { title: "Book with Vitalii", text: "Opening hours: Mon–Sat 9am–1pm and 2–8pm, Sun 9am–7pm.", primary: "Book online", call: "Call" },
+      ar: { title: "احجز موعدك مع فيتالي", text: `ساعات العمل: ${chiliHours("ar")}.`, primary: "احجز موعدًا عبر الإنترنت", call: "اتصل" },
+    };
+    for (const locale of LOCALES) {
+      const contact = pages[locale]?.blocks.at(-1);
+      if (contact?.type !== "contact") throw new Error(locale);
+      expect(contact.id, locale).toBe("contact");
+      expect(contact.title, locale).toBe(wanted[locale].title);
+      expect(contact.text?.replaceAll("\u00A0", " ").replaceAll("\u2060", ""), locale).toBe(wanted[locale].text.replaceAll("\u00A0", " ").replaceAll("\u2060", ""));
+      expect(contact.primary, locale).toEqual({ label: wanted[locale].primary, url: BOOKING, icon: "calendar" });
+      expect(contact.links, locale).toEqual([
+        { kind: "phone", label: wanted[locale].call, url: "tel:+49%20176%2041412161" },
+        { kind: "link", label: "@chilimassage", url: "https://www.instagram.com/chilimassage/" },
+        { kind: "link", label: "@chilimassage.de", url: "https://www.instagram.com/chilimassage.de/" },
+      ]);
+      // No status and no steps: nothing his listings do not say.
+      expect(contact.status, locale).toBeUndefined();
+      expect(contact.steps, locale).toBeUndefined();
+      expect(blockSchema.safeParse(contact).success, locale).toBe(true);
+    }
+  });
+
+  it("sets its small print small: the film's line, the note under the prices and the map's credit", () => {
+    for (const locale of LOCALES) {
+      const texts = (pages[locale]?.blocks ?? []).filter((block) => block.type === "text");
+      expect(texts.map((block) => [block.id, block.size]), locale).toEqual([
+        ["film-caption", "small"],
+        ["treatments-note", "small"],
+        ["map-credit", "small"],
+      ]);
     }
   });
 
@@ -390,6 +546,44 @@ describe("Chili Massage's preview", () => {
     }
   });
 
+  it("leaves out what his listings do not state or is not his to say: ratings, review counts or words, benefit claims, self-praise, terms", () => {
+    // Every word the page shows or reads out (no addresses, picture keys or focal points).
+    const words = (value: unknown, key = ""): string[] =>
+      typeof value === "string"
+        ? ["url", "src", "top"].includes(key)
+          ? []
+          : [value]
+        : Array.isArray(value)
+          ? value.flatMap((item) => words(item, key))
+          : value !== null && typeof value === "object"
+            ? Object.entries(value).flatMap(([name, item]) => words(item, name))
+            : [];
+    for (const [locale, page] of Object.entries(pages)) {
+      const text = words(page).join("\n");
+      expect(text, locale).toContain(locale === "ar" ? "مساج" : "Massage");
+      // No rating in any form (Google 4.9, yipi 4.8 or 4.75 from 16): neither states its period nor whether the
+      // reviewers used the service (§ 5b (3) UWG), and yipi's figure moved within days. No count of reviews either.
+      expect(text, locale).not.toMatch(/\b[1-5][.,]\d{1,2}\b|★|☆|Sterne|\bstars?\b|نجوم|Bewertung|Rezension|\breviews?\b|تقييم|مراجعات/iu);
+      // Nothing from other people's reviews (the rooms, the tea, the red light): their words, without their consent.
+      expect(text, locale).not.toMatch(/\bTee\b|\btea\b|شاي|rotes Licht|red light|ضوء أحمر/iu);
+      // None of the benefit phrases of his own descriptions (health or body-shaping claims), only the neutral
+      // descriptors; no self-praise.
+      expect(text, locale).not.toMatch(/Verspannung|Durchblutung|modellier|schwere Beine|heavy legs|Body.?Shaping|Detoxification|kommunikativ|communicative/iu);
+      // No terms his public sources do not give: vouchers, how to pay, cancellation, VAT.
+      expect(text, locale).not.toMatch(/Gutschein|voucher|قسيمة|PayPal|Barzahlung|bar bezahlen|\bcash\b|Storno|stornier|Absage|cancell?ation|إلغاء|MwSt|Umsatzsteuer|\bVAT\b/iu);
+    }
+  });
+
+  it("is introduced by Linkyo's dock as a page to keep, never as a booking, in every language (P11)", () => {
+    const messages = { de: readFileSync(web("src", "messages", "de.json"), "utf8"), en: readFileSync(web("src", "messages", "en.json"), "utf8"), ar: readFileSync(web("src", "messages", "ar.json"), "utf8") };
+    for (const [locale, raw] of Object.entries(messages)) {
+      const preview = (JSON.parse(raw) as { preview: { dockCta: string; dockTitle: string } }).preview;
+      // His page's first action is a booking; the dock beside it may not read as one.
+      expect(`${preview.dockTitle} ${preview.dockCta}`, locale).not.toMatch(/buch|book|termin|appointment|احجز|حجز|موعد/iu);
+    }
+    expect((JSON.parse(messages.ar) as { preview: { dockCta: string } }).preview.dockCta).toBe("هذه صفحتي");
+  });
+
   it("wears Elijah's design (Atelier, canvas desktop) in his studio's colours, with a readable palette", () => {
     expect(CHILI_THEME).toEqual({
       template: "atelier",
@@ -400,11 +594,13 @@ describe("Chili Massage's preview", () => {
       buttonStyle: "filled",
       buttonShape: "square",
     });
-    // The canvas desktop layout is the registry entry's, as for Elijah (ADR 0093): "Use this template" does not carry it.
-    expect(PREVIEWS.chilimassage?.theme).toEqual({ ...CHILI_THEME, desktop: "canvas" });
+    // The canvas desktop layout and the list look are the registry entry's, as Elijah's canvas is (ADR 0093): "Use this
+    // template" carries neither.
+    expect(PREVIEWS.chilimassage?.theme).toEqual({ ...CHILI_THEME, desktop: "canvas", links: "list" });
     for (const locale of LOCALES) {
       const theme = resolveCreatorTheme(PREVIEWS.chilimassage?.theme ?? CHILI_THEME, { rtlScript: locale === "ar" });
       expect(theme.layout.hero, locale).toBe("portrait");
+      expect(theme.layout.links, locale).toBe("list");
       expect(canvasDesktop(theme.layout), locale).toBe(true);
       expect(auditPalette(theme.palette).filter((issue) => !issue.pass), locale).toEqual([]);
     }
@@ -412,30 +608,40 @@ describe("Chili Massage's preview", () => {
 
   it("sets his three figures as numbers with their units, none a link", () => {
     const values = (locale: (typeof LOCALES)[number]) => (pages[locale]?.profile.stats ?? []).map((stat) => stat.value.replaceAll("\u00A0", " "));
-    expect(values("de")).toEqual(["ab 39 €", "bis 20 km", "6"]);
+    const labels = (locale: (typeof LOCALES)[number]) => (pages[locale]?.profile.stats ?? []).map((stat) => stat.label);
+    // The radius as a figure, like the English one: "bis 20 km" ran into "ab 39 €" on a phone.
+    expect(values("de")).toEqual(["ab 39 €", "20 km", "6"]);
+    // "Hausbesuchsradius" with its linking s (W3), and a soft hyphen where a narrow column may break it.
+    expect(labels("de")).toEqual(["pro Massage", "Hausbesuchs\u00ADradius", "Sprachen"]);
     expect(values("en")).toEqual(["from €39", "20 km", "6"]);
-    expect(values("ar")).toEqual(["من 39 يورو", "حتى 20 كم", "6"]);
+    expect(labels("en")).toEqual(["per massage", "home-visit radius", "languages"]);
+    // Arabic: the price as it stands in the prices (an isolated "39 €"), the radius in Arabic letters.
+    expect(values("ar")).toEqual(["من \u206639 €\u2069", "20 كم", "6"]);
+    expect(labels("ar")).toEqual(["للجلسة", "نطاق الزيارات المنزلية", "لغات"]);
     for (const locale of LOCALES) for (const stat of pages[locale]?.profile.stats ?? []) expect(stat.url, locale).toBeUndefined();
   });
 
-  it("leads About with his motto on its own line, in one paragraph that names his six languages, and says the opening hours once, with his number", () => {
+  it("leads About with his motto as a paragraph of its own, then one paragraph that names his six languages, and says the opening hours once, with his number", () => {
     const leads = { de: "„Den Menschen zu dienen ist die höchste Belohnung.“", en: "“Serving people is the highest reward.”", ar: "«خدمة الناس هي أعظم مكافأة.»" };
     const languages = { de: "Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch", en: "German, English, Ukrainian, Russian, Polish and Spanish", ar: "الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية" };
-    const hours = { de: "Mo–Sa 9–13 und 14–20 Uhr", en: "Mon–Sat 9am–1pm and 2–8pm", ar: "الاثنين–السبت، من 9 إلى 13 ومن 14 إلى 20" };
+    // Sunday included (yipi, 21 Dec 2026), in words derived from CHILI_HOURS.
+    const hours = { de: chiliHours("de"), en: chiliHours("en"), ar: chiliHours("ar") };
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];
       const about = blocks.find((block) => block.type === "about");
       if (about?.type !== "about") throw new Error(locale);
-      expect(about.text.split("\n")[0], locale).toBe(leads[locale]);
-      // One paragraph: on a computer the facts stand beside it, with no gap under the motto.
-      expect(paragraphs(about.text), locale).toHaveLength(1);
-      expect(about.text, locale).toContain(languages[locale]);
-      // His studies are named as studies, never as a title.
-      expect(about.facts?.map((fact) => fact.value), locale).toContain({ de: "Physiotherapie in Polen", en: "Physiotherapy in Poland", ar: "العلاج الطبيعي في بولندا" }[locale]);
-      // The hours stand once: with his number in Kontakt & mehr, the number itself the row's title.
-      const call = blocks.find((block) => block.id === "call-hours");
-      expect(call?.type === "link" && call.subtitle, locale).toContain(hours[locale]);
-      expect(call?.type === "link" && call.title.replaceAll(/[\u200F\u2066\u2069]/gu, ""), locale).toBe("+49\u00A0176\u00A041412161");
+      // His motto is a paragraph of its own (the section sets it as a quotation), then how a massage begins and his languages.
+      const [motto, ...rest] = paragraphs(about.text);
+      expect(motto, locale).toBe(leads[locale]);
+      expect(rest, locale).toHaveLength(1);
+      expect(rest[0], locale).toContain(languages[locale]);
+      expect(rest[0], locale).not.toContain("\n");
+      if (locale === "ar") expect(rest[0]).toBe("قبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك. أتحدث الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية.");
+      // His studies are named as studies, never as a title; the home visits stand in the figures and the prices, not here.
+      expect(about.facts?.map((fact) => fact.value), locale).toEqual({ de: ["Physiotherapie in Polen", "Thailand und weitere Länder"], en: ["Physiotherapy in Poland", "Thailand and other countries"], ar: ["العلاج الطبيعي في بولندا", "تايلاند وبلدان أخرى"] }[locale]);
+      // The hours stand once: in the closing band, over the booking.
+      const contact = blocks.find((block) => block.type === "contact");
+      expect(contact?.type === "contact" && contact.text, locale).toContain(hours[locale]);
       expect(JSON.stringify(blocks).split(hours[locale]).length - 1, locale).toBe(1);
     }
   });

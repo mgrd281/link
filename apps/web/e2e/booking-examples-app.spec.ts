@@ -374,7 +374,7 @@ test.describe("example flows with bookings on", () => {
     expect(page.status()).toBe(200);
     expect(page.headers()["x-robots-tag"] ?? (await page.text())).toMatch(/noindex/);
     expect((await request.get("/de/p/ronja-feldkamp/termin")).status()).toBe(404);
-    expect((await request.get("/de/p/chilimassage/termin")).status()).toBe(404);
+    expect((await request.get("/de/p/elijahbuchan/termin")).status()).toBe(404);
     expect((await request.post(`${flowPath("moritz-albrecht", "de")}/slots`, { data: {} })).status()).toBe(405);
   });
 });

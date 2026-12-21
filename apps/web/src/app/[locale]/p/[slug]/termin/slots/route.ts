@@ -1,4 +1,5 @@
 import { exampleFlow, isExampleFlow } from "@/features/bookings/examples";
+import { isPreviewFlow, previewFlow } from "@/features/bookings/previews";
 import { daysOf, offersOption, readDay, MAX_RANGE_DAYS } from "@/features/bookings/server/availability";
 import { absent, answer, refuse, refusal } from "@/features/bookings/server/respond";
 import { bookingsEnabled } from "@/lib/flags";
@@ -12,14 +13,16 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * An example flow's free times for its island's week and month changes (ADR 0110 §16, plan B4 item 3): the same answer
  * as `/api/bookings/<username>/slots`, computed from the example's fictional hours (features/bookings/examples.ts), so
- * an example sends nothing to the booking routes. GET only, `no-store`; 404 with bookings off or for any other page.
+ * an example sends nothing to the booking routes. A booking preview's (features/bookings/previews.ts) come from the
+ * business's own opening hours alone. GET only, `no-store`; 404 with bookings off or for any other page.
  *
  *   GET ?option=<id>&from=YYYY-MM-DD&days=7   200 { ok, timeZone, option, from, days: DaySlots[] }
  */
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  if (!bookingsEnabled || !isExampleFlow(slug)) return absent();
-  const flow = exampleFlow(slug, "", null);
+  if (!bookingsEnabled || !(isExampleFlow(slug) || isPreviewFlow(slug))) return absent();
+  // A preview's ids are the same in every language, so its rows need none.
+  const flow = isPreviewFlow(slug) ? previewFlow(slug, "de", "", null) : exampleFlow(slug, "", null);
   if (!flow) return absent();
   const query = new URL(request.url).searchParams;
   const option = (query.get("option") ?? "").toLowerCase();

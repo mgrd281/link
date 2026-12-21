@@ -29,6 +29,13 @@ export { OG_SIZE };
  */
 const PHOTO_WIDTH = 470;
 
+/**
+ * The photo's fade into the card, toward the words: from the card's own colour made transparent to that colour. From
+ * transparent black, the drawing mixes black into the middle of the fade, a grey band on a light card. It takes the
+ * photo's last fifth only: from 62 % it washed a dark shirt or arm in the middle of the photo into a flat grey haze.
+ */
+export const photoFade = (rtl: boolean, bg: string): string => `linear-gradient(to ${rtl ? "left" : "right"}, ${bg}00 80%, ${bg})`;
+
 const fontFile = (path: string) => readFile(join(process.cwd(), "node_modules", path));
 
 /** Faces the card can draw (Satori reads TTF/WOFF, not WOFF2): the display face per pairing, and Geist. */
@@ -109,7 +116,44 @@ const LOGO = readFile(join(process.cwd(), "public/favicon.svg"), "utf8").then(
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
+/** The page card's foot: Linkyo's mark (its picture, gap and Geist Black "linkyo" at 30 px), the gap to it, the pill's padding. */
+const MARK_WIDTH = 139;
+const FOOT_GAP = 16;
+const PILL_PADDING = 28;
+/** The room for the address in the page card's pill: the words' column less Linkyo's mark, the gap and the padding. */
+export const ADDRESS_ROOM = OG_SIZE.width - PHOTO_WIDTH - 2 * 72 - MARK_WIDTH - FOOT_GAP - 2 * PILL_PADDING;
+/** Geist SemiBold's width a character, reckoned a little wide (addresses measure about 0.51 em). */
+const ADDRESS_EM = 0.53;
+
+/**
+ * The page card's address on one line beside Linkyo's mark: at 28 px when it fits, smaller for a longer one (a prepared
+ * page's "linkyo.app/de/p/chilimassage" at 25 px, which at 28 px broke after "/p/"), never under 20 px, and then cut
+ * short with "…".
+ */
+export function addressFit(address: string): { size: number; text: string } {
+  const size = Math.max(20, Math.min(28, Math.floor(ADDRESS_ROOM / (Array.from(address).length * ADDRESS_EM))));
+  return { size, text: clip(address, Math.floor(ADDRESS_ROOM / (size * ADDRESS_EM))) };
+}
+
 const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+/** The width of the text column beside the photo (or the initials). */
+export const OG_COLUMN = OG_SIZE.width - PHOTO_WIDTH - 2 * 72;
+
+/**
+ * The page card's name as large as two lines of the text column allow. The column is the same with or without a photo
+ * (the initials take the photo's place), so a card without one is never half empty. The script of the name decides,
+ * not the page's direction: a Latin name may take two lines on an Arabic card too, drawn in Geist (the Arabic face has
+ * no Latin letters), so "Chili Massage" is as large on /ar as on /de. An Arabic name stays on one line (the line
+ * breaking is an estimate) with room above and below its letters.
+ */
+export function ogName(text: string, column: number, display: { width: number }): { size: number; lineHeight: number } {
+  const arabic = ARABIC.test(text);
+  const chars = Math.max(Array.from(text).length, 4);
+  const width = arabic ? display.width : Math.min(display.width, FALLBACK_DISPLAY.width);
+  const size = Math.round(Math.min(124, Math.max(56, (column * (arabic ? 0.95 : 1.85)) / (chars * width))));
+  return { size, lineHeight: arabic ? 1.25 : 1.02 };
+}
 
 /**
  * Arabic letters and the first of their presentation forms (isolated, then final, initial, medial),
@@ -529,13 +573,10 @@ export async function ogCard({ page, theme, address, badge }: { page: Page; them
   const [fonts, logo, photo] = await Promise.all([FONTS, LOGO, hasImage(photoSource) ? pictureData(photoSource.src) : Promise.resolve(null)]);
   const focal = photoSource.focal ? `${Math.round(photoSource.focal[0] * 100)}% ${Math.round(photoSource.focal[1] * 100)}%` : "50% 30%";
 
-  // The name as large as two lines of the text column allow. The column is the same with or without
-  // a photo (the initials take the photo's place), so a card without one is never half empty.
-  const column = OG_SIZE.width - PHOTO_WIDTH - 2 * 72;
-  const chars = Math.max(Array.from(profile.displayName).length, 4);
-  // Latin names may take two lines; Arabic names stay on one (the line breaking above is an estimate).
-  const nameSize = Math.round(Math.min(124, Math.max(56, (column * (rtl ? 0.95 : 1.85)) / (chars * display.width))));
+  const column = OG_COLUMN;
+  const name = ogName(profile.displayName, column, display);
   const line = profile.tagline ?? profile.bio;
+  const foot = addressFit(address);
 
   const card = new ImageResponse(
     (
@@ -551,7 +592,7 @@ export async function ogCard({ page, theme, address, badge }: { page: Page; them
                 bottom: 0,
                 left: 0,
                 right: 0,
-                backgroundImage: `linear-gradient(to ${rtl ? "left" : "right"}, rgba(0,0,0,0) 62%, ${palette.bg})`,
+                backgroundImage: photoFade(rtl, palette.bg),
               }}
             />
           </div>
@@ -587,20 +628,22 @@ export async function ogCard({ page, theme, address, badge }: { page: Page; them
             <Words
               text={profile.displayName}
               rtl={rtl}
-              size={nameSize}
+              size={name.size}
               width={column}
               style={{
                 fontFamily: display.family,
                 fontWeight: display.weight,
-                lineHeight: rtl ? 1.25 : 1.02,
+                lineHeight: name.lineHeight,
                 letterSpacing: display.family === "Geist" ? "-0.03em" : "0",
                 textTransform: upper ? "uppercase" : "none",
               }}
             />
             {line ? <Words text={clip(line, 120)} rtl={rtl} size={30} width={column} style={{ lineHeight: 1.35, color: palette.fgMuted }} /> : null}
           </div>
-          <div style={{ display: "flex", flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", padding: "14px 28px", borderRadius: 999, background: palette.accent, color: palette.accentFg, fontSize: 28, fontWeight: 600 }}>{address}</div>
+          <div style={{ display: "flex", flexDirection: rtl ? "row-reverse" : "row", alignItems: "center", justifyContent: "space-between", gap: FOOT_GAP }}>
+            <div style={{ display: "flex", padding: `14px ${String(PILL_PADDING)}px`, borderRadius: 999, background: palette.accent, color: palette.accentFg, fontSize: foot.size, fontWeight: 600, whiteSpace: "nowrap" }}>
+              {foot.text}
+            </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 30, fontWeight: 900, color: palette.fg, letterSpacing: "-0.03em" }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- Satori draws plain <img> elements */}
               <img src={logo} alt="" width={38} height={38} />

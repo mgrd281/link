@@ -1,10 +1,12 @@
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon, LogoGlyph } from "@linkyo/ui";
-import { Check, Eye, Info, Languages } from "lucide-react";
+import { CalendarDays, Check, Eye, Info, Languages } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { isPreviewFlow, previewFlowHref } from "@/features/bookings/previews";
 import { LinkyoDock } from "@/features/directions/shared/dock";
+import { bookingsEnabled } from "@/lib/flags";
 import { localePath } from "@/lib/locale-path";
 
 import { labelInFlow } from "./label-flow";
@@ -138,6 +140,18 @@ export async function previewChrome({
           {label}
         </p>
         <p className="text-fg-secondary mt-2">{notes.join(" ")}</p>
+        {/* A real business's booking preview (features/bookings/previews.ts): reached from Linkyo's note alone, so
+            every booking link among his own blocks still leads to his booking site. Only while bookings are on. */}
+        {bookingsEnabled && isPreviewFlow(slug) ? (
+          <a
+            href={previewFlowHref(slug, locale)}
+            data-preview-booking=""
+            className="text-link hover:text-fg focus-visible:focus-ring duration-micro mt-2 inline-flex min-h-touch-target items-center gap-2 rounded-md font-semibold transition-colors motion-reduce:transition-none"
+          >
+            <Icon icon={CalendarDays} size="sm" />
+            {t("bookingPreview")}
+          </a>
+        ) : null}
       </div>
     </aside>
   );

@@ -109,6 +109,11 @@ const image = z
      * the browser's own top area (status bar, address bar) takes it, so the photo runs on into it (ADR 0094).
      */
     top: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+    /**
+     * How a hero photo fades into the page on a phone: "short" fades only its last band (a photo whose lower part
+     * matters: crossed arms, hands). Absent: the template's long fade.
+     */
+    fade: z.enum(["short"]).optional(),
     /** Intrinsic size of the stored file in px, measured at upload. Both or neither. */
     w: z.number().int().min(1).max(8192).optional(),
     h: z.number().int().min(1).max(8192).optional(),
@@ -247,7 +252,12 @@ export const blockSchema = z.discriminatedUnion("type", [
      */
     action: z.object({ label: z.string().trim().min(1).max(SECTION_ACTION_LABEL_MAX), url }).optional(),
   }),
-  base.extend({ type: z.literal("text"), text: z.string().min(1).max(2000) }),
+  base.extend({
+    type: z.literal("text"),
+    text: z.string().min(1).max(2000),
+    /** Small print (a caption under a film, a note under prices, a map's credit): set in the small size. Absent: body text. */
+    size: z.enum(["small"]).optional(),
+  }),
   base.extend({ type: z.literal("divider") }),
   base.extend({
     type: z.literal("socials"),

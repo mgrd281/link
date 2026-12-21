@@ -28,6 +28,8 @@ export interface CreatorThemeConfig {
   projects?: ProjectsStyle | undefined;
   /** Wide screens: the centred column or the canvas (ADR 0093). Absent means the template decides. */
   desktop?: DesktopStyle | undefined;
+  /** How a section's links stand: as tiles, or as one hairline list (a menu of prices). Absent means tiles. */
+  links?: LinksStyle | undefined;
   /**
    * A second colour (hex, ADR 0094), such as a brand's highlight: only ever a fill under text on one
    * small element, never text, a heading, an icon or a large background. The engine keeps it exactly
@@ -116,6 +118,16 @@ export type DesktopStyle = "column" | "canvas";
 export const DESKTOP_STYLES = ["column", "canvas"] as const satisfies readonly DesktopStyle[];
 export const isDesktopStyle = (value: unknown): value is DesktopStyle => typeof value === "string" && (DESKTOP_STYLES as readonly string[]).includes(value);
 
+/**
+ * How a section's links stand: each a tile with its icon (tiles), or consecutive links as one list between
+ * hairlines, without fills or icon tiles, every line of a link's second line shown whole (list: a studio's menu of
+ * prices). With list the hero keeps its one highlighted link filled and sets the others as a quiet pair of outlined
+ * buttons. A page key like `desktop`; no template sets it. Absent, or an unknown stored value, means tiles.
+ */
+export type LinksStyle = "tiles" | "list";
+export const LINKS_STYLES = ["tiles", "list"] as const satisfies readonly LinksStyle[];
+export const isLinksStyle = (value: unknown): value is LinksStyle => typeof value === "string" && (LINKS_STYLES as readonly string[]).includes(value);
+
 export interface CreatorLayout {
   headings: HeadingStyle;
   hero: HeroStyle;
@@ -126,6 +138,7 @@ export interface CreatorLayout {
   projects: TemplateProjectsStyle;
   canvas: CanvasStyle;
   desktop: DesktopStyle;
+  links: LinksStyle;
 }
 
 /**
@@ -163,6 +176,7 @@ export function drawnLayout(layout: CreatorLayout): DrawnLayout {
     projects: drawn("projects"),
     canvas: drawn("canvas"),
     desktop: drawn("desktop"),
+    links: drawn("links"),
   };
 }
 
@@ -197,6 +211,7 @@ export const DEFAULT_LAYOUT: CreatorLayout = {
   projects: "auto",
   canvas: "column",
   desktop: "column",
+  links: "tiles",
 };
 export const PAIRING_IDS = Object.keys(creatorTokens.pairings) as CreatorPairingId[];
 export const BUTTON_STYLES = creatorTokens.buttonStyles;
@@ -261,6 +276,7 @@ interface TemplateDefaults {
   projects?: TemplateProjectsStyle | undefined;
   canvas?: CanvasStyle | undefined;
   desktop?: DesktopStyle | undefined;
+  links?: LinksStyle | undefined;
   /** Weight of the display face on Arabic pages; wins over the Arabic companion's own weight. */
   arabicDisplayWeight?: 400 | 700 | undefined;
   /** This template's own Arabic faces (tokens: `arabic`), over its pairing's companions. */
@@ -385,6 +401,8 @@ export function resolveCreatorTheme(config: CreatorThemeConfig = {}, options: { 
     canvas: t.canvas ?? DEFAULT_LAYOUT.canvas,
     // A page key too (the canvas desktop pilot, ADR 0093); an unknown stored value falls back.
     desktop: (isDesktopStyle(config.desktop) ? config.desktop : undefined) ?? t.desktop ?? DEFAULT_LAYOUT.desktop,
+    // A page key like `desktop` (a studio's menu of prices); no template sets it.
+    links: (isLinksStyle(config.links) ? config.links : undefined) ?? t.links ?? DEFAULT_LAYOUT.links,
   });
   const background = config.background ?? preset.background;
 

@@ -2,12 +2,15 @@ import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
+import { desktopQrAddress, exampleQrUrl } from "@/features/creator/desktop-qr";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
 import { OG_SIZE, ogCard } from "@/features/share/og-card";
-import { pageAddress } from "@/lib/page-url";
+import { siteUrl } from "@/lib/site-url";
 
 /**
- * The link preview of a page: its photo, name and address in its own template. The page's metadata
+ * The link preview of a page: its photo, name and address in its own template. The address is the one the page has
+ * today ("linkyo.app/de/p/chilimassage"), as its desktop code says: a prepared page has no short address of its own
+ * until it is claimed. The card is kept out of search like the page (next.config.ts, X-Robots-Tag). The page's metadata
  * names this card itself, with "{name}, {tagline}" as its alt (../page.tsx, `creatorCardImage`); this
  * `alt` is only the fallback Next keeps for the file.
  */
@@ -26,14 +29,16 @@ export default async function Image({ params }: { params: Promise<{ locale: stri
   if (!found) notFound();
   const t = await getTranslations({ locale, namespace: "preview" });
   const name = found.page.profile.displayName;
-  // Examples and concept pages say what they are, in the card too.
+  // Examples, concept pages and prepared previews say what they are, in the card too: a prepared page is ours, made
+  // for someone who has not taken it yet, so a forwarded card never reads as their own page. A page shown as its
+  // owner's own (bare) carries no label.
   const sample = found.preview.sample;
   const kind = sample?.category
     ? (await getTranslations({ locale, namespace: "examples.categories" }))(sample.category)
     : sample
       ? (await getTranslations({ locale, namespace: "app.welcome.kinds" }))(`${sample.kind}.label`)
       : "";
-  const badge = sample ? t("sampleBadge", { kind }) : found.preview.concept ? t("conceptBadge", { name }) : undefined;
+  const badge = sample ? t("sampleBadge", { kind }) : found.preview.concept ? t("conceptBadge", { name }) : found.preview.bare ? undefined : t("previewBadge");
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
-  return ogCard({ page: found.page, theme, address: pageAddress(slug), badge });
+  return ogCard({ page: found.page, theme, address: desktopQrAddress(exampleQrUrl(siteUrl().origin, found.page.profile.locale, slug)), badge });
 }

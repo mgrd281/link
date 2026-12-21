@@ -5,13 +5,14 @@ import { randomUUID } from "node:crypto";
 import { hasImage } from "@linkyo/blocks/rules";
 import { Banner, Icon } from "@linkyo/ui";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, Pencil } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, Info, Pencil } from "lucide-react";
 import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { Fragment, type ReactNode } from "react";
 
 import { durationsLine, priceText } from "@/features/bookings/block-text";
 import { bookingLocale, formatLongDay, formatMinutes, formatMonth, formatTime, listComma, zoneLabel } from "@/features/bookings/format";
+import type { UnstatedPrice } from "@/features/bookings/previews";
 import { readReceipt } from "@/features/bookings/server/receipt";
 import { bookingSecrets, formStart } from "@/features/bookings/server/tokens";
 import { weekOf } from "@/features/bookings/week";
@@ -26,11 +27,11 @@ import { DetailsStep } from "./island/details";
 import { LinkAgain } from "./island/link-again";
 import { shiftMonthOf, weekdayHeads, weekdayNames } from "./island/month-days";
 import { NO_FIELDS, type FlowOutcome } from "./outcome";
-import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, Progress, ServiceCards, type MonthCell } from "./parts";
+import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, PreviewEnd, Progress, ServiceCards, type MonthCell } from "./parts";
 import { flowAction, linkAgain } from "./server/actions";
 import { exampleAction } from "./server/example-action";
 import { liveReads, type FlowReads } from "./server/read";
-import { dateTimesWords, detailsWords, exampleWords } from "./server/words";
+import { dateTimesWords, detailsWords, exampleWords, previewWords } from "./server/words";
 
 /**
  * The booking flow `/<username>/termin` (ADR 0110 §8, plan B4 item 1): server-rendered steps that work without
@@ -63,6 +64,12 @@ export interface FlowExample {
   slug: string;
   pageLocale: string;
   reads: FlowReads;
+  /**
+   * A booking preview of a real business (features/bookings/previews.ts) instead of a fictional example: Linkyo's
+   * "Vorschau" banner with the business's own booking site on every step, the prices without a stated length listed
+   * under step 1's cards, times called possible (never free), and a step 3 without a form that hands over to that site.
+   */
+  preview?: { outside: string; site: string; unstated: UnstatedPrice[]; entries: Record<string, string> } | undefined;
 }
 
 /** An example flow's address with these choices: `/<lang>/p/<slug>/termin?…`. */
@@ -80,7 +87,9 @@ const glyphs = {
   forward: <Icon icon={ChevronRight} size="sm" />,
   back: <Icon icon={ChevronLeft} size="sm" />,
   alert: <Icon icon={CircleAlert} size="sm" className="mt-0.5" />,
+  info: <Icon icon={Info} size="sm" className="mt-0.5" />,
   edit: <Icon icon={Pencil} size="sm" />,
+  outside: <Icon icon={ArrowUpRight} size="sm" />,
 };
 
 /** A form's POST, not a navigation: the answer of step 3's own forms without JavaScript (their server action). */
@@ -117,7 +126,15 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   const home = example ? `/${example.pageLocale}/p/${example.slug}` : `/${username}`;
   const reads = example?.reads ?? liveReads(username);
   const secrets = example ? null : bookingSecrets();
-  const exampleText = example ? await exampleWords(lang) : null;
+  const preview = example?.preview ?? null;
+  const previewText = preview ? await previewWords(lang, name, preview.site) : null;
+  const exampleText = example && !preview ? await exampleWords(lang) : null;
+  const outsideLink = preview && previewText ? (
+    <a href={preview.outside} className={LINK}>
+      {previewText.outside}
+      {glyphs.outside}
+    </a>
+  ) : null;
 
   // The creator's contact ways: the page's contact block, else the legal notice (§8).
   const contact = found.page.blocks.find((item) => item.type === "contact");
@@ -169,6 +186,15 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
               {exampleText.bannerBody}
             </Banner>
           </div>
+        ) : previewText ? (
+          // A preview's note, in Linkyo's face too, with the business's own booking site on every step.
+          <div data-booking-preview="" className="font-sans">
+            {/* The way to the business's own booking site under the words, so a phone does not squeeze them into a column. */}
+            <Banner tone="creator" announce="off" title={previewText.banner}>
+              <p>{previewText.bannerBody}</p>
+              <p>{outsideLink}</p>
+            </Banner>
+          </div>
         ) : null}
         {title}
         {body}
@@ -211,7 +237,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
         : option.priceMode === "from"
           ? block("from", { price: priceText(lang, option.priceCents, currency) })
           : priceText(lang, option.priceCents, currency);
-  const steps3 = [steps("service"), steps("time"), steps("details")] as const;
+  // A preview's third step is the business's own site ("Auf yipi") from step 1 on: it has no step that asks for details.
+  const steps3 = [steps("service"), steps("time"), previewText ? previewText.step3 : steps("details")] as const;
   const stepLabel = t("chosen");
   const progressLabel = steps("label");
   const done = steps("done");
@@ -304,11 +331,33 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
     });
     return frame(
       "offer",
-      heading(t("servicesTitle")),
+      heading(previewText?.servicesTitle ?? t("servicesTitle")),
       <>
         <Progress label={progressLabel} steps={steps3} doneLabel={done} current={0} lines={[]} />
         {serviceGone ? <Note glyph={glyphs.alert}>{t("serviceGone")}</Note> : null}
         <ServiceCards cards={cards} chosenLabel={stepLabel} />
+        {preview && previewText && preview.unstated.length > 0 ? (
+          // What his listing prices without a length: named, never given a length or a time here. A quiet note (a
+          // hairline, as the cards have), not the frame of a warning: nothing went wrong.
+          <Note glyph={glyphs.info} quiet>
+            <p className="font-regular text-pretty">
+              {previewText.unstatedNote.replace(
+                "{list}",
+                new Intl.ListFormat(locale, { type: "conjunction" }).format(
+                  preview.unstated.map(({ title, prices }) => {
+                    const shown = prices.map(({ place: where, cents }) => {
+                      const amount = priceText(lang, cents, "EUR");
+                      const isolated = lang === "ar" ? `\u2066${amount.replace(/[\u200e\u200f]/g, "")}\u2069` : amount;
+                      return where === "visit" ? previewText.unstatedVisit.replace("{price}", isolated) : isolated;
+                    });
+                    return `${title} (${shown.join(comma)})`;
+                  }),
+                ),
+              )}
+            </p>
+            <p>{outsideLink}</p>
+          </Note>
+        ) : null}
       </>,
     );
   }
@@ -351,6 +400,40 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
         [t("details.duration"), formatMinutes(locale, option.minutes)],
         [t("details.price"), price],
       ];
+      // A preview's step 3: the choices and the way to the business's own booking site. No form, no field, no button
+      // that sends anything, and no payment or cancellation line: the business has stated none.
+      if (preview && previewText) {
+        const timeQuery = choiceQuery(choice, { ...query, day });
+        return frame(
+          "preview",
+          null,
+          <PreviewEnd
+            title={previewText.endTitle}
+            progress={{
+              label: progressLabel,
+              steps: steps3,
+              doneLabel: done,
+              current: 2,
+              lines: [
+                serviceLine(service),
+                {
+                  label: stepLabel,
+                  value: `${formatLongDay(locale, day)}${comma}${formatTime(locale, zone, start)} · ${formatMinutes(locale, option.minutes)}`,
+                  action: { label: t("change"), accessibleLabel: t("changeTime"), href: href(timeQuery) },
+                },
+              ],
+            }}
+            chosen={previewText.chosen}
+            rows={rows}
+            body={previewText.endBody}
+            asks={(place.kind === "visit" ? previewText.asksVisit : previewText.asksStudio).replace("{entry}", entryName(preview.entries[option.id] ?? service.title, lang))}
+            outside={{ href: preview.outside, label: previewText.outside, address: preview.outside.replace(/^https:\/\//, ""), glyph: glyphs.outside }}
+            back={{ href: home, label: t("back", { name }), glyph: glyphs.back }}
+          />,
+          null,
+          Object.fromEntries(LANGS.map((item) => [item, langHref(item, query)])) as Record<FlowLang, string>,
+        );
+      }
       const summary = (
         <section aria-labelledby="summary-title" className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4">
           <h2 id="summary-title" className="text-title font-semibold">
@@ -480,11 +563,14 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   const base = choiceQuery(choice, query);
   const inWindow = (day: string | undefined) => (day && day >= today && day <= lastDay ? day : null);
   const first = await reads.firstFree(option.id, today, lastDay, now);
-  if (first.kind === "gone") return frame("offer", heading(t("servicesTitle")), <Note glyph={glyphs.alert}>{t("serviceGone")}</Note>);
+  if (first.kind === "gone") return frame("offer", heading(previewText?.servicesTitle ?? t("servicesTitle")), <Note glyph={glyphs.alert}>{t("serviceGone")}</Note>);
   const staleDay = start ? dayIn(zone, start) : undefined;
   const selected = inWindow(query.day) ?? inWindow(staleDay) ?? (first.kind === "day" ? first.day : today);
   const weekStart = weekStartOf(locale);
-  const week = weekOf(selected, weekStart);
+  // A preview's strip starts at today when today's week began before it: a day already over is not drawn at all (it
+  // would read as a day the business is closed).
+  const calendarWeek = weekOf(selected, weekStart);
+  const week = preview && (calendarWeek[0] ?? today) < today ? Array.from({ length: 7 }, (_, index) => addDays(today, index)) : calendarWeek;
   const weekRead = await reads.days(option.id, week[0] ?? selected, week[6] ?? selected, now);
   const failed = weekRead.kind !== "days";
   const strip: StripDay[] = week.map((day) => {
@@ -500,7 +586,10 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   const monthLast = monthEnd > lastDay ? lastDay : monthEnd;
   const monthRead = monthFirst <= monthLast ? await reads.days(option.id, monthFirst, monthLast, now) : null;
   const unavailable: Record<string, string> = {};
-  if (monthRead?.kind === "days") for (const item of monthRead.days) if (item.state !== "open") unavailable[item.day] = item.state === "full" ? t("full") : t("closed");
+  // A preview knows only the hours: a day without times here is "hier nicht wählbar", never "geschlossen" or "ausgebucht".
+  const fullWord = previewText?.dateTimes.full ?? t("full");
+  const closedWord = previewText?.dateTimes.closed ?? t("closed");
+  if (monthRead?.kind === "days") for (const item of monthRead.days) if (item.state !== "open") unavailable[item.day] = item.state === "full" ? fullWord : closedWord;
   const { day: _day, ...noDay } = base;
   const dayBase = href(noDay);
   const dayHref = `${dayBase}${dayBase.includes("?") ? "&" : "?"}day=`;
@@ -530,14 +619,16 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
       weeks={weeks}
       previous={month > today.slice(0, 7) ? { label: t("previousMonth"), href: href({ ...base, day: selected, ...monthView, month: shiftMonthOf(month, -1) }) } : null}
       next={month < lastDay.slice(0, 7) ? { label: t("nextMonth"), href: href({ ...base, day: selected, ...monthView, month: shiftMonthOf(month, 1) }) } : null}
-      legend={Object.keys(unavailable).some((day) => day >= today && day <= lastDay) ? t("legend") : null}
+      legend={Object.keys(unavailable).some((day) => day >= today && day <= lastDay) ? (previewText?.dateTimes.legend ?? t("legend")) : null}
       glyphs={{ previous: glyphs.previous, next: glyphs.next }}
     />
   );
 
   const placeItems = choice.places.map((item) => ({ key: item.id, label: placeName(item), href: href(placeQuery(choice, { ...query, day: selected }, item)), chosen: item.id === place.id }));
   const durationItems = durationsAt(service, place.id).map((minutes) => ({ key: String(minutes), label: formatMinutes(locale, minutes), href: href({ ...base, day: selected, minutes }), chosen: minutes === option.minutes }));
-  const words = await dateTimesWords(lang);
+  const flowWords = await dateTimesWords(lang);
+  // A preview knows the opening hours only: its times are possible, never "free", and no day is "ausgebucht".
+  const words = previewText ? { ...flowWords, ...previewText.dateTimes } : flowWords;
   const hidden: [string, string][] = [
     ["service", service.id],
     ["place", place.id],
@@ -548,15 +639,15 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
 
   return frame(
     "offer",
-    heading(t("timeTitle")),
+    heading(previewText?.timeTitle ?? t("timeTitle")),
     <>
       <Progress label={progressLabel} steps={steps3} doneLabel={done} current={1} lines={[serviceLine(service)]} />
       {stale && !stale.free ? (
         <Note glyph={glyphs.alert}>
-          <p>{t("gone")}</p>
+          <p>{previewText?.gone ?? t("gone")}</p>
           {stale.nearest.length > 0 ? (
             <>
-              <p className="font-regular">{t("nearest")}</p>
+              <p className="font-regular">{previewText?.nearest ?? t("nearest")}</p>
               <ul className="flex flex-wrap gap-x-4">
                 {stale.nearest.map((slot) => {
                   const at = new Date(slot.start);
@@ -579,7 +670,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           {durationItems.length > 1 ? <ChoiceRow label={t("duration")} items={durationItems} /> : null}
           {place.kind === "visit" ? (
             <p className="text-small text-creator-fg-muted">
-              {[place.detail, t("travel"), option.approval === "manual" ? t("visitApproval", { name }) : null]
+              {(preview ? [place.detail] : [place.detail, t("travel"), option.approval === "manual" ? t("visitApproval", { name }) : null])
                 .filter((part) => part !== null && part !== "")
                 .map((part, index) => (
                   <Fragment key={`${String(index)}:${part}`}>
@@ -611,6 +702,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           today={today}
           lastDay={lastDay}
           weekStart={weekStart}
+          fromToday={preview !== null}
           week={strip}
           selected={selected}
           firstFree={first.kind === "day" ? first.day : null}
@@ -624,6 +716,11 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
       )}
     </>,
   );
+}
+
+/** An entry's name on the business's own site, quoted in the words around it; isolated left to right inside Arabic. */
+function entryName(entry: string, lang: FlowLang): string {
+  return lang === "ar" && /^[\p{Script=Latin}\d\s.,&'–-]+$/u.test(entry) ? `\u2066${entry}\u2069` : entry;
 }
 
 /** Monday-first names turned to start on the week's first day. */

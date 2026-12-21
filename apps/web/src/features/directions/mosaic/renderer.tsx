@@ -382,7 +382,7 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
       return <h2 className="col-span-2 px-2 pt-4 font-creator-display text-h3" style={displayStyle}>{block.title}</h2>;
     case "text":
       return (
-        <Tile size={size} className="p-4 text-body text-creator-fg-muted">
+        <Tile size={size} className={cn("p-4 text-creator-fg-muted", block.size === "small" ? "text-small" : "text-body")}>
           {block.text}
         </Tile>
       );

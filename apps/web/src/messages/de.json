@@ -5243,6 +5243,7 @@
     "dockClose": "Leiste schließen",
     "conceptTitle": "Konzept: {name} auf Linkyo",
     "conceptBadge": "Konzept · {name}",
+    "previewBadge": "Vorschau",
     "conceptNote": "So könnte die Seite von {name} auf Linkyo aussehen. Das ist nicht die offizielle Seite und nicht mit {name} verbunden; alle Links führen zu den offiziellen Kanälen.",
     "photoCredit": "Bildnachweis: {credit}",
     "language": "Sprache",
@@ -5250,10 +5251,11 @@
     "ogTitle": {
       "sample": "{name} · Beispielseite für {kind}",
       "concept": "{name} · Konzept auf Linkyo",
-      "prepared": "{name} auf Linkyo"
+      "prepared": "Vorschau: {name} auf Linkyo"
     },
     "samplePictures": "Die Bilder stammen von den genannten Fotograf:innen.",
-    "samplePicturesDrawn": "Die Fotos stammen von den genannten Fotograf:innen, die Zeichnungen und Screens hat Linkyo für dieses Beispiel gezeichnet."
+    "samplePicturesDrawn": "Die Fotos stammen von den genannten Fotograf:innen, die Zeichnungen und Screens hat Linkyo für dieses Beispiel gezeichnet.",
+    "bookingPreview": "Terminbuchung auf Linkyo ansehen"
   },
   "admin": {
     "meta": {
@@ -8063,6 +8065,31 @@
         "phone": "+49 30 0000000",
         "address": "Beispielstraße 1, 10115 Berlin"
       }
+    },
+    "preview": {
+      "metaTitle": "Vorschau: Termin buchen · {name}",
+      "banner": "Vorschau von Linkyo",
+      "bannerBody": "So sähe die Terminbuchung bei {name} auf Linkyo aus. Hier wird nichts gebucht: Die Zeiten folgen nur den Öffnungszeiten, nicht dem Terminkalender.",
+      "outside": "Auf {site} buchen",
+      "unstatedNote": "Diese Preise nennen keine Dauer und sind hier deshalb nicht wählbar: {list}.",
+      "unstatedVisit": "Hausbesuch {price}",
+      "times": "Mögliche Zeiten",
+      "nextFree": "Nächster geöffneter Tag",
+      "dayOpen": "{day}, {count, plural, one {# mögliche Zeit} other {# mögliche Zeiten}}",
+      "noTimes": "An diesem Tag ist hier keine Zeit wählbar.",
+      "legend": "hier nicht wählbar",
+      "dayClosed": "{day}, hier nicht wählbar",
+      "closed": "hier nicht wählbar",
+      "gone": "Diese Zeit ist hier nicht mehr wählbar.",
+      "nearest": "Diese Zeiten sind wählbar:",
+      "endTitle": "Hier endet die Vorschau",
+      "step3": "Auf {site}",
+      "chosen": "Auswahl",
+      "endBody": "Hier wird nichts gebucht und nichts gesendet. {name} nimmt Buchungen auf {site} an; dort steht, ob die Zeit frei ist.",
+      "asksStudio": "Dort „{entry}“ im Studio und dieselbe Zeit wählen.",
+      "asksVisit": "Dort „{entry}“ als Hausbesuch und dieselbe Zeit wählen.",
+      "servicesTitle": "Leistung wählen",
+      "timeTitle": "Tag und Uhrzeit wählen"
     },
     "manage": {
       "metaTitle": "Dein Termin",

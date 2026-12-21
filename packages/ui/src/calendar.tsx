@@ -319,7 +319,9 @@ export function CalendarView({
                             ? "border-emphasis border-creator-accent-edge bg-creator-accent font-semibold text-creator-accent-fg"
                             : "border-emphasis border-primary bg-selected font-semibold text-selected-fg"
                           : creator
-                            ? "font-medium text-creator-fg hover:bg-creator-surface-2"
+                            ? // A creator's month: a day that can be chosen stands as a hairline tile, as in the week strip,
+                              // so it differs from a day already over by more than its colour.
+                              "border border-creator-line font-medium text-creator-fg hover:border-creator-line-strong hover:bg-creator-surface-2"
                             : "font-medium text-fg hover:bg-hover",
                         todayMark,
                       )}

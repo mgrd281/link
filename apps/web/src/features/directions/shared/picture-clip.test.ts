@@ -77,7 +77,8 @@ describe("an image block's moving picture on Poster", () => {
     // The picture comes first, the clip over it, both in the picture's frame; the button after them.
     expect(block.indexOf("<img")).toBeLessThan(block.indexOf("<video"));
     expect(block.indexOf("<video")).toBeLessThan(block.indexOf("<button"));
-    expect(block).toMatch(/<span data-picture-clip="true" class="relative block aspect-portrait overflow-hidden rounded-creator-card">/);
+    // The frame has a fill of its own, so before the still arrives it reads as a picture's place, not a hole in the page.
+    expect(block).toMatch(/<span data-picture-clip="true" class="relative block aspect-portrait overflow-hidden rounded-creator-card bg-creator-surface-2">/);
     // The button: the hero's glass disc at the inline end (it mirrors in Arabic), 32 px, a 44 px hit area on touch, its own ring.
     const button = /<button type="button" aria-label="Play the moving picture" class="([^"]*)"/.exec(block)?.[1] ?? "";
     for (const name of ["absolute", "end-3", "top-3", "size-control-sm", "before:absolute", "before:inset-0", "pointer-coarse:before:-inset-2", "focus-visible:focus-ring", "rounded-full", "border-creator-line", "bg-creator-glass"]) {
@@ -108,6 +109,22 @@ describe("an image block's moving picture on Poster", () => {
     expect(block.match(/<button\b/g)).toHaveLength(1);
   });
 
+  it("gives the button the white ring on a dark picture, where the page's accent ring would be under 3 : 1", () => {
+    const ring = (tone?: "light" | "dark", url?: string): string[] => {
+      const image = { src: "sample:ex-motion-lina", alt: ALT, w: 720, h: 900, ...(tone ? { tone } : {}) };
+      const block = blockOf(poster("en", [film({ image, ...(url ? { url } : {}) })]), "film");
+      return (/<button type="button" aria-label="Play the moving picture" class="([^"]*)"/.exec(block)?.[1] ?? "").split(" ");
+    };
+    for (const url of [undefined, "https://example.com/book"]) {
+      expect(ring("dark", url), `dark ${String(url)}`).toContain("focus-visible:focus-ring-inverse");
+      expect(ring("dark", url), `dark ${String(url)}`).not.toContain("focus-visible:focus-ring");
+      for (const tone of ["light", undefined] as const) {
+        expect(ring(tone, url), `${String(tone)} ${String(url)}`).toContain("focus-visible:focus-ring");
+        expect(ring(tone, url), `${String(tone)} ${String(url)}`).not.toContain("focus-visible:focus-ring-inverse");
+      }
+    }
+  });
+
   it("names its button in every language, and sits at the inline end in Arabic too (end-3 mirrors)", () => {
     for (const locale of ["de", "en", "ar"] as const) {
       const markup = poster(locale, [film({ url: "https://example.com/book" })]);
@@ -128,7 +145,10 @@ describe("an image block's moving picture on Poster", () => {
     expect(still).not.toContain("<video");
     expect(still).not.toContain("<button");
     expect(still).not.toContain("data-picture-clip");
+    // No fill behind a still picture (F5): a transparent picture keeps the page behind it. Only a moving picture's
+    // frame has one, for the moment before its still and clip arrive.
     expect(still).toMatch(/^<div class="contents" data-block="film"><span class="relative block aspect-portrait overflow-hidden rounded-creator-card"><img/);
+    expect(still).not.toContain("bg-creator-surface-2");
     const linked = blockOf(poster("en", [film({ motion: undefined, url: "https://example.com/book" })]), "film");
     expect(linked).toMatch(/^<div class="contents" data-block="film"><a href="https:\/\/example\.com\/book" class="[^"]*"><span class="relative block aspect-portrait/);
   });

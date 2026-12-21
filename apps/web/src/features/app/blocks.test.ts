@@ -176,6 +176,9 @@ describe("import", () => {
     // The canvas desktop layout (ADR 0093) survives an export and an import.
     expect(imported({ template: "atelier", desktop: "canvas" })).toEqual({ template: "atelier", desktop: "canvas" });
     expect(imported({ template: "atelier", desktop: "spread" })).toEqual({ template: "atelier" });
+    // So does the list look of a section's links.
+    expect(imported({ template: "atelier", links: "list" })).toEqual({ template: "atelier", links: "list" });
+    expect(imported({ template: "atelier", links: "menu" })).toEqual({ template: "atelier" });
     // So does a second colour (ADR 0094), when it is a hex colour.
     expect(imported({ template: "atelier", spot: "#D9F523" })).toEqual({ template: "atelier", spot: "#D9F523" });
     expect(imported({ template: "atelier", spot: "lime" })).toEqual({ template: "atelier" });

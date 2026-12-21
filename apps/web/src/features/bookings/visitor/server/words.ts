@@ -139,3 +139,48 @@ export async function exampleWords(lang: string) {
     fill: { name: t("fill.name"), email: t("fill.email"), phone: t("fill.phone"), address: t("fill.address") },
   };
 }
+
+/**
+ * A booking preview's own words (features/bookings/previews.ts): a real business's treatments and opening hours,
+ * nothing booked. Its times are possible, never "free" (nothing of the business's calendar is known), and a day
+ * without times is "hier nicht wählbar", never "geschlossen": the preview knows the business's hours, not why a day
+ * has no time here (Linkyo's own notice and window, not the business's). Its headings address nobody (the business may
+ * say "Sie" where the flow says "du"), and its last step hands over to the business's own booking site (`site`).
+ * `{list}`, `{price}` and `{entry}` stay for the flow to fill.
+ */
+export async function previewWords(lang: string, business: string, site: string) {
+  const t = await getTranslations({ locale: lang, namespace: "booking.preview" });
+  // The business's name stays on one line ("Chili Massage"); a Latin name inside Arabic words also reads left to right.
+  const whole = business.replaceAll(" ", "\u00A0");
+  const name = lang === "ar" && /^[\p{Script=Latin}\d\s.&'-]+$/u.test(business) ? `\u2066${whole}\u2069` : whole;
+  const closed = t("closed");
+  return {
+    banner: t("banner"),
+    bannerBody: t("bannerBody", { name }),
+    outside: t("outside", { site }),
+    unstatedNote: t("unstatedNote", { list: "{list}" }),
+    unstatedVisit: t("unstatedVisit", { price: "{price}" }),
+    servicesTitle: t("servicesTitle"),
+    timeTitle: t("timeTitle"),
+    /** Step 2's words where the flow's would call a time free, a day booked out or a day closed. */
+    dateTimes: {
+      times: t("times"),
+      nextFree: t("nextFree"),
+      dayOpen: pluralWords(lang, (count) => t("dayOpen", { count, day: "{day}" })),
+      dayFull: t("dayClosed", { day: "{day}" }),
+      dayClosed: t("dayClosed", { day: "{day}" }),
+      full: closed,
+      closed,
+      noTimes: t("noTimes"),
+      legend: t("legend"),
+    } satisfies Partial<DateTimesWords>,
+    gone: t("gone"),
+    nearest: t("nearest"),
+    endTitle: t("endTitle"),
+    step3: t("step3", { site }),
+    chosen: t("chosen"),
+    endBody: t("endBody", { name, site }),
+    asksStudio: t("asksStudio", { entry: "{entry}" }),
+    asksVisit: t("asksVisit", { entry: "{entry}" }),
+  };
+}
