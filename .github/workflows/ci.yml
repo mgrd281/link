@@ -333,7 +333,13 @@ jobs:
       - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
       - run: mkdir -p apps/web/.mail
       - name: The booking specs against the local stack
-        run: pnpm --filter @linkyo/web exec playwright test e2e/bookings- --grep @real --project desktop
+        run: pnpm --filter @linkyo/web exec playwright test e2e/bookings- e2e/booking-flow-app --grep @real --project desktop
+        env:
+          E2E_SUPABASE: 1
+          EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
+      # The visitor's booking flow on a phone as well (plan B4 item 1): taps, widths, the step-2 bar and the keyboard.
+      - name: The booking flow on a phone against the local stack
+        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app --grep @real --project mobile
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
