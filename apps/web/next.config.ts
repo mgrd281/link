@@ -87,6 +87,8 @@ const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   // and Next.js refuses the forms without JavaScript (server actions) as a cross-site request. The later rule wins
   // over the site's `strict-origin-when-cross-origin` above.
   ...BOOKING_CSP_SOURCES.map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "strict-origin" }] })),
+  // A prepared page's link preview stays out of search, like the page itself (its metadata says noindex).
+  { source: `/${languages}/p/:slug/opengraph-image`, headers: [{ key: "X-Robots-Tag", value: "noindex, noimageindex" }] },
 ];
 
 /**

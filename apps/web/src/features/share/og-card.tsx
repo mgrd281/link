@@ -29,6 +29,12 @@ export { OG_SIZE };
  */
 const PHOTO_WIDTH = 470;
 
+/**
+ * The photo's fade into the card, toward the words: from the card's own colour made transparent to that colour. From
+ * transparent black, the drawing mixes black into the middle of the fade, a grey band on a light card.
+ */
+export const photoFade = (rtl: boolean, bg: string): string => `linear-gradient(to ${rtl ? "left" : "right"}, ${bg}00 62%, ${bg})`;
+
 const fontFile = (path: string) => readFile(join(process.cwd(), "node_modules", path));
 
 /** Faces the card can draw (Satori reads TTF/WOFF, not WOFF2): the display face per pairing, and Geist. */
@@ -551,7 +557,7 @@ export async function ogCard({ page, theme, address, badge }: { page: Page; them
                 bottom: 0,
                 left: 0,
                 right: 0,
-                backgroundImage: `linear-gradient(to ${rtl ? "left" : "right"}, rgba(0,0,0,0) 62%, ${palette.bg})`,
+                backgroundImage: photoFade(rtl, palette.bg),
               }}
             />
           </div>

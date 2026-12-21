@@ -2,12 +2,15 @@ import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
+import { desktopQrAddress, exampleQrUrl } from "@/features/creator/desktop-qr";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
 import { OG_SIZE, ogCard } from "@/features/share/og-card";
-import { pageAddress } from "@/lib/page-url";
+import { siteUrl } from "@/lib/site-url";
 
 /**
- * The link preview of a page: its photo, name and address in its own template. The page's metadata
+ * The link preview of a page: its photo, name and address in its own template. The address is the one the page has
+ * today ("linkyo.app/de/p/chilimassage"), as its desktop code says: a prepared page has no short address of its own
+ * until it is claimed. The card is kept out of search like the page (next.config.ts, X-Robots-Tag). The page's metadata
  * names this card itself, with "{name}, {tagline}" as its alt (../page.tsx, `creatorCardImage`); this
  * `alt` is only the fallback Next keeps for the file.
  */
@@ -35,5 +38,5 @@ export default async function Image({ params }: { params: Promise<{ locale: stri
       : "";
   const badge = sample ? t("sampleBadge", { kind }) : found.preview.concept ? t("conceptBadge", { name }) : undefined;
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
-  return ogCard({ page: found.page, theme, address: pageAddress(slug), badge });
+  return ogCard({ page: found.page, theme, address: desktopQrAddress(exampleQrUrl(siteUrl().origin, found.page.profile.locale, slug)), badge });
 }

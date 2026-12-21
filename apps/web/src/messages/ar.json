@@ -5113,8 +5113,8 @@
     "languageMenu": "اختر اللغة",
     "ogTitle": {
       "sample": "{name} · صفحة مثال لـ{kind}",
-      "concept": "{name} · تصوّر على Linkyo",
-      "prepared": "{name} على Linkyo"
+      "concept": "تصوّر: {name} على Linkyo",
+      "prepared": "صفحة {name} على Linkyo"
     },
     "samplePictures": "الصور من أعمال المصوّرين المذكورين.",
     "samplePicturesDrawn": "الصور الفوتوغرافية من أعمال المصوّرين المذكورين، أما الرسومات والشاشات فرسمها فريق Linkyo لهذا المثال."
