@@ -3411,7 +3411,137 @@
           "hint": "„Termin buchen“ oben auf deiner Seite und in der Leiste.",
           "saved": "Gespeichert"
         }
-      }
+      },
+      "setup": {
+        "title": "Buchungen einrichten",
+        "close": "Schließen",
+        "later": "Später",
+        "next": "Weiter",
+        "back": "Zurück",
+        "step": "Schritt {step} von {total}",
+        "steps": {
+          "service": "Leistung",
+          "place": "Ort",
+          "hours": "Zeiten",
+          "legal": "Rechtliches"
+        },
+        "service": {
+          "lead": "Was kann man bei dir buchen? Mehr Leistungen legst du später unter Leistungen an.",
+          "import": "Aus deiner Seite übernehmen",
+          "importLead": "Auf deiner Seite gefunden. Wähle, was man buchen kann:",
+          "importNone": "Auf deiner Seite steht noch keine Leistung mit Dauer oder Preis.",
+          "importManual": "Selbst eingeben",
+          "replace": "Die Zeilen unter „{header}“ durch den Buchungsblock ersetzen",
+          "replaceHint": "Der Buchungsblock zeigt dieselben Leistungen, mit freien Zeiten.",
+          "askMinutes": "Wie lange dauert „{title}“?",
+          "places": "Wo findet es statt?",
+          "placesHint": "Mehrere möglich.",
+          "defaultTitle": "Termin",
+          "errors": {
+            "places": "Wähle mindestens einen Ort.",
+            "none": "Wähle mindestens eine Leistung."
+          }
+        },
+        "place": {
+          "lead": "Was Besucher über den Ort wissen müssen.",
+          "studioPublic": "öffentlich auf deiner Buchungsseite",
+          "phone": "Für Telefontermine brauchst du nichts weiter.",
+          "areaPlaceholder": "bis 20 km um Hamburg-Neustadt"
+        },
+        "hours": {
+          "lead": "Zu diesen Zeiten kann man buchen: {week}, 9–17 Uhr. Einzelne Tage änderst du später unter Zeiten.",
+          "replace": "Deinen Text „{title}“ durch die Buchungszeiten ersetzen",
+          "replaceHint": "Der Buchungsblock zeigt dann die Zeiten als Liste."
+        },
+        "legal": {
+          "lead": "Nur was noch fehlt.",
+          "notice": "Impressum",
+          "dpa": "Auftragsverarbeitung (AVV)",
+          "dpaAccepted": "Akzeptiert",
+          "health": "Gesundheitsleistungen",
+          "allSet": "Impressum und AVV sind vollständig.",
+          "errors": {
+            "dpa": "Akzeptiere die AVV, damit Besucher buchen können.",
+            "health": "Beantworte die Frage."
+          }
+        },
+        "turnOn": "Buchungen einschalten",
+        "saving": "Wird gespeichert …",
+        "failed": "Das hat nicht geklappt. Versuche es noch einmal.",
+        "ready": {
+          "title": "Man kann jetzt bei dir buchen",
+          "lead": "Deine Leistungen und Zeiten sind gespeichert, Buchungen sind an.",
+          "publishLead": "Der Buchungsblock erscheint nach dem Veröffentlichen.",
+          "publish": "Jetzt veröffentlichen",
+          "toPlace": "Zu Buchungen"
+        },
+        "waiting": {
+          "title": "Buchungen sind eingeschaltet",
+          "lead": "Besucher können buchen, sobald das erledigt ist:",
+          "unconfirmed": "E-Mail-Adresse noch nicht bestätigt",
+          "unconfirmedHint": "Bestätige deine E-Mail-Adresse über den Link in unserer E-Mail."
+        },
+        "health": {
+          "title": "Für Gesundheitsleistungen ist die Buchung über Linkyo noch nicht verfügbar",
+          "why": "Bei Behandlungen können Gesundheitsdaten anfallen, für die strengere Regeln gelten. Solange wir sie rechtlich prüfen, bleibt die Buchung über Linkyo geschlossen.",
+          "link": "Dein Buchungslink",
+          "linkHint": "Der Link zu deinem bisherigen Buchungstool. Er erscheint als Button auf deiner Seite.",
+          "save": "Auf meine Seite",
+          "saved": "Buchungslink auf deiner Seite",
+          "invalid": "Gib einen gültigen Link ein, zum Beispiel cal.com/deinname."
+        }
+      },
+      "home": {
+        "task": {
+          "title": "Buchungen einrichten",
+          "hint": "Leistung, Ort und Zeiten: Dann kann man direkt auf deiner Seite buchen.",
+          "action": "Buchungen einrichten"
+        },
+        "healthTask": {
+          "title": "Für Gesundheitsleistungen noch nicht verfügbar",
+          "hint": "Trag den Link zu deinem Buchungstool ein, dann hat deine Seite trotzdem einen Buchungsbutton.",
+          "action": "Buchungslink eintragen"
+        },
+        "next": {
+          "title": "Nächste Buchungen",
+          "all": "Alle Buchungen",
+          "requests": "{count, plural, one {Eine offene Anfrage} other {# offene Anfragen}}",
+          "today": "Heute, {time}",
+          "tomorrow": "Morgen, {time}",
+          "request": "Anfrage"
+        }
+      },
+      "notice": {
+        "text": "Auf deiner Seite erscheint „Termin buchen“ oben und in der Leiste.",
+        "change": "Ändern"
+      },
+      "block": {
+        "title": "Überschrift (optional)",
+        "titleHint": "Zum Beispiel „Termine“. Ohne Überschrift stehen die Leistungen im Abschnitt davor.",
+        "services": "Leistungen",
+        "allServices": "Alle buchbaren Leistungen",
+        "allServicesHint": "Aus: Nur die gewählten, in dieser Reihenfolge.",
+        "none": "Noch keine Leistung.",
+        "setup": "Buchungen einrichten",
+        "hours": "Zeiten zeigen",
+        "hoursHint": "Die Buchungszeiten als Liste, auch wenn gerade niemand buchen kann.",
+        "loading": "Leistungen werden geladen …"
+      },
+      "welcome": {
+        "question": "Wie buchen Leute einen Termin bei dir?",
+        "linkyo": "Buchungen über Linkyo annehmen",
+        "linkyoHint": "Mit freien Zeiten auf deiner Seite. Einrichten gleich nach dem Willkommen.",
+        "tool": "Ich nutze schon ein Buchungstool",
+        "toolHint": "Dann kommt dein Link auf die Seite, wie bisher.",
+        "shop": "Termine über Linkyo annehmen",
+        "shopHint": "Optional: Leute buchen direkt auf deiner Seite. Deine Öffnungszeiten bleiben.",
+        "setUp": "Buchungen einrichten"
+      },
+      "publishRow": {
+        "text": "Der Buchungsblock erscheint nach dem Veröffentlichen.",
+        "action": "Jetzt veröffentlichen"
+      },
+      "setupLead": "Lege eine Leistung, ihren Ort und deine Zeiten an. Dann kann man auf deiner Seite buchen."
     },
     "invite": {
       "title": "Freund:innen einladen",

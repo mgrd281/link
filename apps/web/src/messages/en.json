@@ -3411,7 +3411,137 @@
           "hint": "“Book an appointment” at the top of your page and in the bar.",
           "saved": "Saved"
         }
-      }
+      },
+      "setup": {
+        "title": "Set up bookings",
+        "close": "Close",
+        "later": "Later",
+        "next": "Next",
+        "back": "Back",
+        "step": "Step {step} of {total}",
+        "steps": {
+          "service": "Service",
+          "place": "Place",
+          "hours": "Times",
+          "legal": "Legal"
+        },
+        "service": {
+          "lead": "What can people book with you? Add more services later under Services.",
+          "import": "Take from your page",
+          "importLead": "Found on your page. Choose what people can book:",
+          "importNone": "Your page lists no service with a length or a price yet.",
+          "importManual": "Enter it myself",
+          "replace": "Replace the rows under “{header}” with the booking block",
+          "replaceHint": "The booking block shows the same services, with free times.",
+          "askMinutes": "How long does “{title}” take?",
+          "places": "Where does it take place?",
+          "placesHint": "Choose one or more.",
+          "defaultTitle": "Appointment",
+          "errors": {
+            "places": "Choose at least one place.",
+            "none": "Choose at least one service."
+          }
+        },
+        "place": {
+          "lead": "What visitors need to know about the place.",
+          "studioPublic": "public on your booking page",
+          "phone": "Phone appointments need nothing more.",
+          "areaPlaceholder": "within 20 km of central Hamburg"
+        },
+        "hours": {
+          "lead": "People can book at these times: {week}, 9 am to 5 pm. Change single days later under Times.",
+          "replace": "Replace your text “{title}” with the booking times",
+          "replaceHint": "The booking block then shows the times as a list."
+        },
+        "legal": {
+          "lead": "Only what is still missing.",
+          "notice": "Legal notice",
+          "dpa": "Data processing agreement",
+          "dpaAccepted": "Accepted",
+          "health": "Health services",
+          "allSet": "Your legal notice and the agreement are complete.",
+          "errors": {
+            "dpa": "Accept the agreement so visitors can book.",
+            "health": "Answer the question."
+          }
+        },
+        "turnOn": "Turn on bookings",
+        "saving": "Saving …",
+        "failed": "That did not work. Try again.",
+        "ready": {
+          "title": "People can book with you now",
+          "lead": "Your services and times are saved, bookings are on.",
+          "publishLead": "The booking block appears once you publish.",
+          "publish": "Publish now",
+          "toPlace": "Go to Bookings"
+        },
+        "waiting": {
+          "title": "Bookings are on",
+          "lead": "Visitors can book once this is done:",
+          "unconfirmed": "Email address not confirmed yet",
+          "unconfirmedHint": "Confirm your email address with the link in our email."
+        },
+        "health": {
+          "title": "Booking through Linkyo is not available for health services yet",
+          "why": "Treatments can involve health data, which has stricter rules. While we review them legally, booking through Linkyo stays closed.",
+          "link": "Your booking link",
+          "linkHint": "The link to the booking tool you use today. It shows as a button on your page.",
+          "save": "Add to my page",
+          "saved": "Booking link on your page",
+          "invalid": "Enter a valid link, for example cal.com/yourname."
+        }
+      },
+      "home": {
+        "task": {
+          "title": "Set up bookings",
+          "hint": "A service, a place and your times: then people can book right on your page.",
+          "action": "Set up bookings"
+        },
+        "healthTask": {
+          "title": "Not available for health services yet",
+          "hint": "Add the link to your booking tool, so your page still has a booking button.",
+          "action": "Add booking link"
+        },
+        "next": {
+          "title": "Next bookings",
+          "all": "All bookings",
+          "requests": "{count, plural, one {One open request} other {# open requests}}",
+          "today": "Today, {time}",
+          "tomorrow": "Tomorrow, {time}",
+          "request": "Request"
+        }
+      },
+      "notice": {
+        "text": "“Book an appointment” now shows at the top of your page and in the bar.",
+        "change": "Change"
+      },
+      "block": {
+        "title": "Heading (optional)",
+        "titleHint": "For example “Appointments”. Without a heading the services stand in the section before them.",
+        "services": "Services",
+        "allServices": "All bookable services",
+        "allServicesHint": "Off: only the ones you choose, in this order.",
+        "none": "No service yet.",
+        "setup": "Set up bookings",
+        "hours": "Show times",
+        "hoursHint": "Your booking times as a list, also while nobody can book.",
+        "loading": "Loading services …"
+      },
+      "welcome": {
+        "question": "How do people book an appointment with you?",
+        "linkyo": "Take bookings through Linkyo",
+        "linkyoHint": "With free times on your page. Set up right after the welcome.",
+        "tool": "I already use a booking tool",
+        "toolHint": "Your link goes on the page, as before.",
+        "shop": "Take appointments through Linkyo",
+        "shopHint": "Optional: people book right on your page. Your opening hours stay.",
+        "setUp": "Set up bookings"
+      },
+      "publishRow": {
+        "text": "The booking block appears once you publish.",
+        "action": "Publish now"
+      },
+      "setupLead": "Add a service, its place and your times. Then people can book on your page."
     },
     "invite": {
       "title": "Invite friends",

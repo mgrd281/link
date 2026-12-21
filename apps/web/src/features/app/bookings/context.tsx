@@ -18,7 +18,7 @@ import { errorCode, type BookingsClient, type BookingsErrorCode, type BookingsSt
 /** How often the state is read while the page is visible. */
 export const POLL_MS = 2 * 60 * 1000;
 
-export type SheetRequest = { kind: "detail"; id: string } | { kind: "add" } | { kind: "timeOff" } | null;
+export type SheetRequest = { kind: "detail"; id: string } | { kind: "add" } | { kind: "timeOff" } | { kind: "setup" } | null;
 
 export interface BookingsContextValue {
   client: BookingsClient | null;

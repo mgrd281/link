@@ -13,8 +13,10 @@ import { TextArea, TextInput } from "../form";
 import { FieldGroup, FormActions, ListGroup, ListRow, PickerRow, SegmentedRow } from "../list";
 import { usePublishing } from "../publishing/publishing-context";
 import { SwitchListRow } from "../settings/switch-list-row";
+import { useSite } from "../site-context";
 
 import { useBookings } from "./context";
+import { takeBookingNotice } from "./notice";
 import { bookingsPaneHref } from "./panes";
 import type { BookingSettings, BookingsState, GateReason } from "./types";
 import { dayWords } from "./ui";
@@ -88,6 +90,8 @@ export function OptionsPane() {
 
 function AcceptGroup({ state }: { state: BookingsState }) {
   const t = useTranslations("app.bookings.options");
+  const tNotice = useTranslations("app.bookings.notice");
+  const { account } = useSignedIn();
   const tGate = useTranslations("app.bookings.gate");
   const { client, locale, zone } = useBookings();
   const { busy, run } = useSave();
@@ -109,7 +113,12 @@ function AcceptGroup({ state }: { state: BookingsState }) {
           checked={settings.enabled}
           busy={busy}
           onChecked={(enabled) => {
-            if (client) void run((revision) => client.saveSettings({ enabled }, revision), enabled ? t("accept.savedOn") : t("accept.savedOff"));
+            if (!client) return;
+            void run((revision) => client.saveSettings({ enabled }, revision), enabled ? t("accept.savedOn") : t("accept.savedOff")).then((saved) => {
+              // The first switch-on says that the page now shows "Termin buchen" (ADR 0110 §7), once.
+              if (saved && enabled && takeBookingNotice(account.id))
+                toast({ title: tNotice("text"), action: { label: tNotice("change"), onAction: () => document.getElementById("bookings-page")?.scrollIntoView({ block: "center" }) } });
+            });
           }}
         />
       </ListGroup>
@@ -693,10 +702,22 @@ function RetentionGroup({ settings }: { settings: BookingSettings }) {
 
 function PageGroup({ settings }: { settings: BookingSettings }) {
   const t = useTranslations("app.bookings.options.page");
+  const tRow = useTranslations("app.bookings.publishRow");
   const { client } = useBookings();
   const { busy, run } = useSave();
+  const { doc } = useSite();
+  const publishing = usePublishing();
+  // The block is content (ADR 0110 §7): under manual publishing it shows once published; the derived action does not wait.
+  const unpublished = Boolean(publishing?.available && publishing.manual && publishing.live && doc.blocks.some((block) => block.type === "booking") && !publishing.live.page.blocks.some((block) => block.type === "booking"));
   return (
-    <ListGroup title={t("title")}>
+    <ListGroup title={t("title")} titleId="bookings-page" footer={unpublished && publishing ? (
+      <span className="grid justify-items-start gap-2" data-publish-row>
+        <span>{tRow("text")}</span>
+        <Button variant="primary" size="sm" icon={icons.send} onClick={publishing.openSheet}>
+          {tRow("action")}
+        </Button>
+      </span>
+    ) : undefined}>
       <SwitchListRow
         icon={icons.website}
         label={t("label")}

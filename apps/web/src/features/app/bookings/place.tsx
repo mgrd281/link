@@ -2,7 +2,8 @@
 
 import { Button, IconButton, icons, Menu, Tabs, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { useCallback, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
@@ -18,6 +19,9 @@ import { BOOKINGS_PANES, bookingsPaneHref, bookingsPaneOf, type BookingsPane } f
 import { TimeOffSheet } from "./time-off-sheet";
 import { statusWord, saveFile } from "./ui";
 import { useBookingWords } from "./words";
+
+/** The setup sheet (ADR 0110 §14) in its own chunk: the place's empty state opens it. */
+const BookingSetupSheet = dynamic(() => import("./setup-sheet").then((module) => module.BookingSetupSheet), { ssr: false });
 
 /*
  * Buchungen (ADR 0110 §14, plan B6): one place with four panes, Übersicht · Leistungen · Zeiten · Optionen. The panes
@@ -45,7 +49,19 @@ function Place({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const pane = bookingsPaneOf(pathname) ?? "overview";
-  const { sheet, open, spoken } = useBookings();
+  const { sheet, open, spoken, refresh } = useBookings();
+  // Home's card opens a booking (`?booking=<id>`) and its empty state the setup (`?setup=1`); the address is cleaned.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const booking = params.get("booking");
+    if (booking) open({ kind: "detail", id: booking });
+    else if (params.get("setup") === "1") open({ kind: "setup" });
+    else return;
+    params.delete("booking");
+    params.delete("setup");
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+  }, [open]);
 
   return (
     <Screen title={tNav("bookings")} grow actions={<PlaceActions pane={pane} />}>
@@ -68,6 +84,15 @@ function Place({ children }: { children: ReactNode }) {
       <DetailSheet id={sheet?.kind === "detail" ? sheet.id : null} onClose={() => open(null)} />
       <AddBookingSheet open={sheet?.kind === "add"} onClose={() => open(null)} />
       <TimeOffSheet open={sheet?.kind === "timeOff"} onClose={() => open(null)} />
+      {sheet?.kind === "setup" ? (
+        <BookingSetupSheet
+          open
+          onClose={() => {
+            open(null);
+            refresh();
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

@@ -151,6 +151,15 @@ export function OverviewPane() {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6" data-bookings-overview>
       {state && !state.open ? <GateNotice reasons={state.reasons} /> : null}
+      {/* The place's empty state opens the setup sheet while no service can be booked (ADR 0110 §14). */}
+      {state?.reasons.includes("services") ? (
+        <div className="grid justify-items-start gap-3 rounded-lg border border-line bg-surface p-4" data-setup-door>
+          <p className="text-small text-pretty text-fg-secondary">{t("setupLead")}</p>
+          <Button variant="primary" icon={icons.booking} onClick={() => open({ kind: "setup" })}>
+            {t("setup.title")}
+          </Button>
+        </div>
+      ) : null}
       {failure === "offline" ? <Banner status="info" title={t("offline")} /> : null}
 
       <div className="grid min-w-0 gap-3">
