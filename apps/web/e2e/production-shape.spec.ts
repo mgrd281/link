@@ -196,8 +196,11 @@ for (const [slug, locale] of EXAMPLE_FLOW_PAGES) {
   test(`no way into an example flow from /${locale}/p/${slug}`, async ({ page }) => {
     const response = await page.goto(`/${locale}/p/${slug}`);
     expect(response?.status()).toBe(200);
-    const hrefs = await page.locator("a[href]").evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
-    expect(hrefs.filter((href) => href.endsWith("/termin")), "a link into a booking flow").toEqual([]);
+    // Our own addresses only: the page's outside booking link (example.com/<slug>/…) stays, as it should.
+    const own = await page.locator("a[href]").evaluateAll((links) =>
+      links.map((link) => new URL((link as HTMLAnchorElement).href)).filter((url) => url.origin === location.origin).map((url) => url.pathname),
+    );
+    expect(own.filter((href) => href.endsWith("/termin")), "a link into a booking flow").toEqual([]);
     await expect(page.locator('[data-block="booking-action"], [data-block="booking"], [data-booking]')).toHaveCount(0);
   });
 }
