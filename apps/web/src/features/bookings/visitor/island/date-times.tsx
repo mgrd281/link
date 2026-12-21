@@ -269,9 +269,9 @@ export function DateTimes(props: DateTimesProps) {
           <span aria-hidden className="size-control-md" />
         )}
       </div>
-      {/* Five columns below 360 px (the row scrolls, with room for the focus ring), seven from 360 with 2 px gaps; every
-          day at least 44 px. */}
-      <ul className="-m-1 flex snap-x overflow-x-auto p-1 xs:m-0 xs:gap-0.5 xs:overflow-visible xs:p-0">
+      {/* Five columns below 360 px (the row scrolls, with room for the focus ring on every side, a day snapped to its
+          start included), seven from 360 with 2 px gaps; every day at least 44 px. */}
+      <ul className="-m-1 flex snap-x scroll-px-1 overflow-x-auto p-1 xs:m-0 xs:gap-0.5 xs:overflow-visible xs:p-0">
         {week.map((item) => {
           const isChosen = item.day === selected;
           const closed = item.state === "full" || item.state === "closed";

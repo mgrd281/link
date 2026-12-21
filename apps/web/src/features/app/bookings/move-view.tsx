@@ -219,7 +219,7 @@ export function MoveView({
           scrolls (as the visitor's date strip does), with room around it for the focus ring; from 360 px, seven columns.
         */}
         {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
-        <ul role="list" className="-m-1 flex snap-x gap-0.5 overflow-x-auto p-1 xs:m-0 xs:grid xs:grid-cols-7 xs:overflow-visible xs:p-0 sm:gap-1" aria-label={t("days")} data-move-days>
+        <ul role="list" className="-m-1 flex snap-x scroll-px-1 gap-0.5 overflow-x-auto p-1 xs:m-0 xs:grid xs:grid-cols-7 xs:overflow-visible xs:p-0 sm:gap-1" aria-label={t("days")} data-move-days>
           {week.map((entry) => {
             const past = entry < today;
             const state = stateOf(entry);
