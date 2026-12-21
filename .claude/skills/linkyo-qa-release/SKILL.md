@@ -148,10 +148,13 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   within 400 ms. `e2e/field-contrast-app.spec.ts` measures every field frame (TextField outline and filled, Select,
   the claim form) at 3:1 or more in light and dark; `e2e/focus-in-view.spec.ts` tabs through `/de` and `/ar` at 1024
   and 1440 px with motion on and fails on a focused element outside the window or cut by a scroller.
-- **Production shape (SA-7).** A build made the way production is made today (no `NEXT_PUBLIC_*` flag, no Supabase
-  variable, `VERCEL=1` and `VERCEL_ENV=production`, so the code's production guards hold; dummy values for
-  production's secrets, `PRODUCTION_SECRETS`) goes into its own folder, `.next-production`, so the e2e build in `.next`
-  stays. `scripts/serve-production-shape.mjs` serves it with the same environment (Playwright merges the shell's
+- **Production shape (SA-7).** A build made the way production is made today (no `NEXT_PUBLIC_*` flag; Supabase
+  variables as production has them, since production's client carries its hosted project's URL and publishable key
+  (live check of 2026-12-20): dummies that point at nothing, `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9` and
+  well-formed keys of no project, never the hosted project; `VERCEL=1` and `VERCEL_ENV=production`, so the code's
+  production guards hold; dummy values for production's secrets and analytics on, `PRODUCTION_SETTINGS`) goes into its
+  own folder, `.next-production`, so the e2e build in `.next` stays. A row that asks the database meets a refused
+  connection (a 500), with or without a flag, so it cannot be a row: prove it against the local stack instead. `scripts/serve-production-shape.mjs` serves it with the same environment (Playwright merges the shell's
   variables into a web server's; the script takes the test switches out again). Both refuse to run while apps/web holds
   a `.env*` file (Next would refill dropped variables from it):
 
@@ -165,10 +168,11 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 
   The project exists only with `E2E_PRODUCTION_SHAPE=1`, which also serves `.next-production` through the script;
   the desktop project leaves the spec out. Every row must be able to fail: `node scripts/check-production-shape-forced.mjs`
-  (CI job "Production shape catches a forced flag") builds with payments (test), manual publishing, bookings
-  (`NEXT_PUBLIC_BOOKINGS=1`, with `EMAIL_TRANSPORT=tem` so its build guard lets the build through) and Supabase
-  variables forced on and fails unless every row but the build check fails (20 Dec 2026: 50 of 51; bookings renders
-  nothing yet, so it adds no row). The words column
+  (CI job "Production shape catches a forced flag") first proves the bookings build guard stops a production build
+  with the flag alone and with the flag and everything but `BOOKING_TOKEN_SECRET`, then builds with payments (test),
+  manual publishing and bookings (`NEXT_PUBLIC_BOOKINGS=1`, with `EMAIL_TRANSPORT=tem` and dummy booking secrets so its
+  build guard lets the build through) forced on and fails unless every row but the build check fails (21 Dec 2026: 61
+  of 62). The words column
   takes its words from the messages, per locale (what the pages render only with payments on). Every phase that
   ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. The forced run
   overwrites `.next-production`; clean up with `rm -rf apps/web/.next-production`.
@@ -360,6 +364,9 @@ curl until the new content appears, then check the changed URLs return 200.
 
   Never fix a failure by pointing the badge back at the creator domain or by changing Vercel or DNS settings from
   a session: the DNS is the founder's step.
+- **Canonical addresses.** Indexable pages (the site, `lib/seo.ts`) and creators' own pages on `/u` (`pageUrl()`)
+  carry one. The example and concept pages (`/[locale]/p/…`) are `noindex, nofollow` and carry none by decision
+  (ADR 0053, update of 2026-12-21): a missing canonical there is no finding.
 
 - **Launch:** the launch build sets `LAUNCH=1` (with `LEGAL_REVIEWED=1` once the lawyer has
   reviewed the texts); it fails while the legal texts are drafts (ADR 0074).

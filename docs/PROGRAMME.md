@@ -14,7 +14,10 @@ the audits.
   It has no delivering e-mail transport and no `CRON_SECRET`, and its Supabase project has only migrations 1–13
   (`20261119100000_core.sql` … `20261125100000_page_stats.sql`); 14–19 (`reports` … `event_feeds`) and every new one
   wait for the founder. Today production is a demo deployment: everything account-dependent stays off
-  (`lib/flags.ts:5`). Three rules follow and hold in every phase:
+  (`lib/flags.ts:5`). *Correction of 2026-12-21 (live check of phase one, SA-7 below):* production does carry its
+  Supabase settings (the hosted project's URL and publishable key reach the client, `/app` asks for a real sign-in), so
+  its code runs with real accounts; what stays off are the features behind their flags and migrations. Three rules
+  follow and hold in every phase:
   1. **Off until live.** A feature that needs a backend production lacks ships behind a flag that is off by default
      (bookings: `NEXT_PUBLIC_BOOKINGS`, read as `value === "1"` in demo and real mode alike), with a build guard that
      refuses a real build that cannot really work (`next.config.ts:19-33` `BUILD_GUARDS`). Local, CI and preview builds
@@ -68,9 +71,20 @@ the audits.
   the changed screens (G.1's interaction probe).
 - **SA-6 Real mode.** Where data, SQL, e-mail or the console changed: the database and real-mode suites of the skill,
   on the local stack, demo and `@real`.
-- **SA-7 Production shape.** `e2e/production-shape.spec.ts` (G.7) on a production-like build (no feature flags, no
-  Supabase variables, `VERCEL_ENV=production`) proves that nothing of the phase that needs a missing backend is visible
-  or reachable.
+- **SA-7 Production shape.** `e2e/production-shape.spec.ts` (G.7) on a production-like build (no feature flags,
+  Supabase variables as production has them, `VERCEL_ENV=production`) proves that nothing of the phase that needs a
+  missing backend is visible or reachable. *Corrected 2026-12-21:* the live check of phase one found the hosted
+  project's URL and publishable key in production's client and a real sign-in on `/app`; the shape had been built with
+  no Supabase variable and so tested the demo, not production. `scripts/build-production-shape.mjs` now sets dummy
+  values like production's (`PRODUCTION_SETTINGS`: `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9`, the discard port
+  where nothing listens, well-formed keys of no project, the server key, analytics on; never the hosted project). Rows
+  re-derived under it: the payments 404s and refusals, the publish route's `unavailable` (now: real accounts without
+  the manual-publishing flag), the booking routes' 404 and the words and pickers hold; the booking flow's pages
+  (`/<name>/termin`, `/b/<name>`) read the creator's page before the flag decides, so with the database out of reach
+  they answer 500 with or without the flag and left the table (the local stack's "bookings off" spec,
+  `e2e/bookings-http-real.spec.ts`, proves them). `siteState().bookings` is false without a call while the flag is
+  unset. The forced check proves the bookings build guard stops a production build with the flag alone (no transport)
+  and with the flag and everything but `BOOKING_TOKEN_SECRET`; then 61 of 62 rows fail with the flags forced on.
 - **SA-8 Existing pages unchanged.** The picture baselines (`e2e/portfolio-baseline.review.spec.ts`, set `s3` with
   `/root/linkyo-s4m-baseline`) are byte-equal, or every difference is one the phase names.
 
@@ -249,9 +263,10 @@ Applying many migrations in a row: one at a time, in timestamp order, the docume
    dynamic `import()` from creator renderers and fails on `zod` or a value import from the `@linkyo/blocks` root in a
    client closure; Laufbahn `KNOWN` until L.
 6. A Playwright test at 1440 px that the header logo's left edge equals the first section heading's (`/` known until D3).
-7. `e2e/production-shape.spec.ts` on a production-like build (no `NEXT_PUBLIC_*` feature flags, no Supabase variables,
-   `VERCEL_ENV=production`): a table of addresses that must 404 and of words and controls that must not appear. It
-   starts with today's off features (payments, manual publishing in real mode) and every later phase adds its rows.
+7. `e2e/production-shape.spec.ts` on a production-like build (no `NEXT_PUBLIC_*` feature flags, dummy Supabase
+   variables as production has real ones (SA-7, corrected 2026-12-21), `VERCEL_ENV=production`): a table of addresses
+   that must 404 and of words and controls that must not appear. It starts with today's off features (payments, manual
+   publishing in real mode) and every later phase adds its rows.
 8. `e2e/matrix.ts`: one helper for SA-2 to SA-4 (widths 320, 360, 390, 768, 1024, 1440, 1920; locales; colour schemes;
    motion both ways; an optional `forcedColors` pass; a `360×640` plus "keyboard open" variant that shrinks the visual
    viewport to 360×380 for screens with fields), writing captures to `test-results/matrix/<phase>/`.
@@ -733,6 +748,14 @@ in the creator's look, on v3 kit pieces in the creator tone.
 5. `features/bookings/strip-links.ts`, `video-link.ts`; messages `booking.*` in de, en and ar.
 6. Budget entries for `/b/[key]`, `/[locale]/p/[slug]/termin` and `/[locale]/termin` in `check-route-budgets.mjs`;
    `lighthouserc.json` `/de/p/moritz-albrecht/termin` mobile and desktop as errors (0.9 / 1.0).
+7. **RATE-1 (checked 2026-12-21, nothing to build here).** `lib/rate-limit.ts` counts in one server instance's memory,
+   which Vercel's instances do not share. The booking guards (`features/bookings/server/guard.ts`, `ROUTE_LIMITS`) use
+   it only as ADR 0110 §10's first row, the burst brake "per instance"; every limit §10 needs across instances is
+   already in Postgres (`booking_limits`, `booking_limit()`: per IP key and account, per IP key across Linkyo, per
+   e-mail, per account, open holds, link resends, manage-code tries), and the Vercel Firewall rule on
+   `/api/bookings/*` is the owner's (ADR 0090's list, phase O). B4's visitor screens add no limit of their own; a new
+   one goes into SQL, never into the in-memory brake. The other routes that rely on the brake alone are H2's (item 6
+   there).
 
 **Acceptance** (SA-1 to SA-8; the e-mail-dependent assertions run in B5)
 
@@ -943,9 +966,27 @@ flow's and the dashboard's mail assertions run here.
    `siteState().bookingReminders` (`LINKYO_BOOKING_REMINDERS=on` and a heartbeat under 15 minutes); the reminder
    settings and every reminder sentence in the flow, help and pricing shown only then, and the job's claim follows the
    same switch.
+7. **MAIL-1 (major, from the skill search of 2026-12-21): never resend blind.** `features/email/tem-sender.ts:70-71`
+   classes a timeout or a lost connection as `transient`, so the outbox would try again although TEM may have accepted
+   the first send, and a visitor would get the e-mail twice; TEM has no idempotency key. After a timeout or a lost
+   connection the row is not retried as it is: the outbox reconciles first through TEM's "List emails"
+   (`GET …/regions/{region}/emails` with `mail_rcpt` = the recipient, `since`/`until` around the attempt, `subject`
+   and `search` narrowing to this row's subject and reference). One match proves the send: the row takes its id and
+   goes on as sent. No match after TEM's listing has caught up (a second look after a minute) proves nothing sent:
+   then, and only then, the row is retried. Anything else (the listing fails, several matches, no way to tell) marks
+   the row `unknown` for a manual check in the console and never resends it. The other transient cases (a 5xx or 429
+   answer, where TEM said it did not take the mail) keep their backoff.
+8. **MAIL-2 (minor): right-to-left survives Gmail.** `features/email/templates/render.ts:216` puts `lang` and `dir`
+   only on `<html>`, which Gmail drops, so an Arabic e-mail would read left to right there. Every template sets `lang`
+   and `dir` on the body's first wrapper too (the column `div`), and the booking templates of item 4 inherit it.
 
 **Acceptance** (SA-1, SA-6, SA-7; plus the B4 and B6 assertions that need mail)
 
+- MAIL-1 units with a fake TEM: a send that times out after TEM accepted it is found through "List emails" and never
+  sent again; one TEM did not take is retried once the second look finds nothing; a failing listing or two matches
+  leave the row `unknown`, shown in the console, with no second send; a 5xx or 429 keeps its backoff.
+- MAIL-2: every rendered e-mail in ar carries `dir="rtl"` and `lang="ar"` on `<html>` and on the body's first wrapper
+  (a unit over every template), in de and en `ltr`.
 - Outbox units with a fake clock: each row sent once; two reminder values give two reminders (EW1); a move supersedes
   the old reminders; no reminder after the start when the job resumes late; none for a booking that is not confirmed,
   and none while `reminders_on` is false (EW12); backoff never past
@@ -1402,6 +1443,13 @@ pictures; SA-3 unchanged.
 4. **H2.5** Creators: "Alle anderen Geräte abmelden" (`signOut({ scope: 'others' })`) in account settings, real mode only.
 5. **H2.6** `/melden` lean: kit `TextArea` (after D2.3), lazy `ReportForm`; a lint rule that `features/moderation`,
    `features/legal` and `features/bookings/visitor` never import `features/app/**`.
+6. **H2.7 (RATE-1, from the skill search of 2026-12-21)** Shared limits where the in-memory brake is the only one:
+   `lib/rate-limit.ts` counts per server instance, so a client spread over instances gets more than the limit. Review
+   the routes that have no other limit behind it (`api/auth/code`, `auth/verify`, `auth/handoff`, `auth/password`,
+   `admin/verify`, `import-links`, `link-metadata`, `reports`, `event-feeds`, `event-feeds/lookup`, `app/page`,
+   `account/publish`, `csp-report`); where a limit protects people or money (sign-in codes, the team's verification,
+   reports), count it in Postgres (a `rate_limits` table with a `take(key, name, max, window)` function, keys HMACed as
+   today) or a Firewall rule, and say per route which. Bookings already count in SQL (B4 item 7).
 
 **Acceptance.** Enforcing `Content-Security-Policy` on the listed paths and no violation reports from them over a week;
 console network: no response holds more than one page of customers; `/de/melden` first load ≤ 750 KB uncompressed;
