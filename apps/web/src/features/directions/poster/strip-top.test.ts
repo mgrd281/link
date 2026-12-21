@@ -66,9 +66,10 @@ const withoutTop = (page: Page): Page => {
 };
 
 describe("the portrait photo's frame paints its top colour below layout.prose", () => {
-  for (const [slug, config, top] of [
-    ["chilimassage", CHILI_THEME, "#EFE8E2"],
-    ["elijahbuchan", ELIJAH_THEME, "#21231F"],
+  // Chili Massage's photo fades only in its last band (hero.fade "short"), Elijah Buchan's from 45 %.
+  for (const [slug, config, top, mask] of [
+    ["chilimassage", CHILI_THEME, "#EFE8E2", "mask-b-from-80% mask-b-to-[calc(100%-var(--spacing-6))]"],
+    ["elijahbuchan", ELIJAH_THEME, "#21231F", "mask-b-from-45% mask-b-to-90%"],
   ] as const) {
     for (const locale of ["de", "en", "ar"] as const) {
       it(`${slug} (${locale}): the frame at the top edge carries hero.top, as html, body and theme-color do`, () => {
@@ -86,7 +87,7 @@ describe("the portrait photo's frame paints its top colour below layout.prose", 
         // Only below layout.prose: from there the photo stands in the column on the page's own ground.
         expect(tag).not.toMatch(/(?<![\w:-])bg-(\(color:--hero-top\)|linear-to-b)/);
         // The frame stays masked into the page, so its colour fades with the photo that covers it.
-        expect(tag).toContain("mask-b-from-45% mask-b-to-90%");
+        expect(tag).toContain(mask);
       });
 
       it(`${slug} (${locale}): the compact bar, sticky at the top edge, paints hero.top while it is away on a phone`, () => {
