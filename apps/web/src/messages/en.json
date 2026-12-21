@@ -3534,7 +3534,7 @@
         "tool": "I already use a booking tool",
         "toolHint": "Your link goes on the page, as before.",
         "shop": "Take appointments through Linkyo",
-        "shopHint": "Optional: people book right on your page. Your opening hours stay.",
+        "shopHint": "Optional: people book right on your page. The text above stays as it is.",
         "setUp": "Set up bookings"
       },
       "publishRow": {

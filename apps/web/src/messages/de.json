@@ -3534,7 +3534,7 @@
         "tool": "Ich nutze schon ein Buchungstool",
         "toolHint": "Dann kommt dein Link auf die Seite, wie bisher.",
         "shop": "Termine über Linkyo annehmen",
-        "shopHint": "Optional: Leute buchen direkt auf deiner Seite. Deine Öffnungszeiten bleiben.",
+        "shopHint": "Optional: Leute buchen direkt auf deiner Seite. Der Text darüber bleibt, wie er ist.",
         "setUp": "Buchungen einrichten"
       },
       "publishRow": {
