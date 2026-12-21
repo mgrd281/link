@@ -124,6 +124,8 @@ and motion as layout options).
   `/root/linkyo-lb-baseline` (README, `SHA256SUMS`), written on the demo build from `c55667c`, the tree before phase
   L's code (ADR 0069). Check it with `sha256sum -c SHA256SUMS`, then compare against a copy:
   `PORT=<port> V8_BASELINE_DIR=<copy> npx playwright test e2e/laufbahn-baseline.review.spec.ts --project review`.
+  The set was written on 20 Dec 2026, and the cover letter's miniature greeks the day's date: on another day build and
+  serve under that day's clock with `faketime` (the spec's header), or 35 top captures differ by that bar alone.
 
 ## Cards and rows to swipe (ADR 0094)
 

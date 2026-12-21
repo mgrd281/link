@@ -2528,3 +2528,38 @@ the plan's B3 are built, so B3 is complete. Nothing here touched the hosted proj
   in ar); the new Laufbahn test fails without its fix. SA-8: 48 of 102 byte-equal, every difference named (ADR 0127,
   "SA-8 rerun"); Laufbahn's set 120 of 120 (ADR 0069).
 - **Not run:** anything against the hosted project; the migration waits for O.7b (`docs/SUPABASE_SETUP.md`, step 11).
+
+**Final check of L, B2, B3 and the carry-over** (21 Dec 2026, `5532a27..2265c48`, local stack, Chromium):
+
+- **Gates:** `pnpm lint` 7 of 7 with the token guard clean (14 Swift files, 6 packages); `pnpm typecheck` 6 of 6;
+  `pnpm test` without Turborepo's cache: web 4,521 passed and 6 skipped (363 files and 1 skipped), blocks 597, ui 130,
+  tokens 100, config 95. Builds: the demo (no flag), real accounts without and with `NEXT_PUBLIC_BOOKINGS=1`, the
+  production shape; route budgets pass on each (`/b/[key]` 8 chunks, 140.8 KB; `/de/p/jonas-brandt` 14 files,
+  172.8 KB). `.next/static` of the demo and the flag build: no `sk-ant-`, `sk_live`, `sk_test_`, `whsec_`,
+  `SUPABASE_SECRET`, `service_role` or `BOOKING_TOKEN_SECRET`, the secret's value in no file of `static` or `server`;
+  `sb_secret_` only in supabase-js's prefix check.
+- **Database:** `db:test` 16 files, 2,034 tests; `db:lint` no schema errors; `db:types` unchanged. Rollback of the
+  three migrations on a copy (`create database … template postgres`): 58 relations, 80 functions, 2 jobs and 1 trigger
+  to 0, 0, 0 and 0 (the 5 reserved names and `btree_gist` stay). Each header leaves the schema equal to a database
+  reset to the version before it (`pg_dump -s -n public`: 16,302, 16,292 and 10,314 lines); applied again the copy
+  equals the original (16,455 lines); rolled back and applied a second time the same; `bookings.test.sql` 486 of 486
+  on the copy. `check-zone-parity.mjs`: 119 zones, 400 days, 102 offset changes, every zone agrees.
+- **Playwright, demo:** desktop 1,700 passed, 306 skipped, 1 failed (`try-phone:135`); mobile 1,475 passed, 323
+  skipped, 1 failed (`dashboard-layout-app:301`); both known flakes, passed on the rerun.
+- **Real accounts, flag off:** `supabase.spec.ts` 13 of 14 (`:439` waited 15 s for its mail), then the test alone and
+  the file 14 of 14; `@real` desktop 128 passed and 18 skipped, mobile 108 passed; `@global` 2; the booking specs 7
+  passed and 16 skipped. Over HTTP every booking address answers 404, a renamed project's `termin` 308 to `termin-1`,
+  and no render called `public_page_extras()`.
+- **Real accounts, flag on:** the booking specs 19 passed and 4 skipped; `@real` desktop 140 passed and 6 skipped,
+  mobile 108 passed; `@global` 2; `supabase.spec.ts` 14 of 14. On a database reset to `event_feeds`, SA-8 of the
+  bookings passes with either build. A walk over HTTP: create 201 (confirmed; `Europe/Kiev` stored as `Europe/Kyiv`;
+  the confirmation and `owner_new` queued and claimed, the reminder unclaimed), the same key again 200 and one booking,
+  the taken time 409 with 3 nearest, status 200 `{status, mail}` and 405 for GET, a move 200 (the first rows
+  superseded, `updated` and `owner_changed` queued and claimed), ics 200 `text/calendar` and 405 for GET, a cancel 200
+  (`cancelled` and `owner_cancelled` queued and claimed), `/<name>/termin` 200 under the enforced policy, a foreign
+  origin 403.
+- **Production shape:** 66 passed; forced: the guard stops the flag build without accounts (exit 1), then 65 of 66
+  rows fail.
+- **SA-8** (the s3 set from `eada1ac`): 48 of 102 byte-equal; of the 54 that differ, 36 are the Arabic link buttons'
+  gap (4b8ad37: each 4 px shorter than the run before it) and 18 are byte-equal to that run (ADR 0127). Laufbahn's set:
+  120 of 120 under the clock of the day it was written (ADR 0069, update of 21 Dec 2026).

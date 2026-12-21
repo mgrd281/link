@@ -222,7 +222,9 @@ PORT=$PORT BASELINE_SET=s2 V8_BASELINE_DIR="$SCRATCH/s2-copy" PW_CHROMIUM_PATH=/
   en), Karim Nasser (ar), Sevag's prepared page and the Laufbahn portfolio and application samples, at 320, 390, 768,
   1024 and 1440 px, full page at the top and the window past the name (the app bar's two states), each taken on two
   loads that must be byte-equal. Same `V8_BASELINE` and `V8_BASELINE_DIR` switches, `review` project; write it into a
-  new folder with a README and `SHA256SUMS` before a change to Laufbahn, compare after.
+  new folder with a README and `SHA256SUMS` before a change to Laufbahn, compare after. The cover letter's miniature
+  greeks today's date (Berlin), so 35 top captures follow the calendar day: compare on the day the set was written, or
+  build and serve under that day's clock with `faketime` (the spec's header has the commands).
 
 ## Lighthouse (mobile)
 

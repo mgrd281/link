@@ -668,3 +668,16 @@ motion both ways: axe clean, no hydration warning; with `laufbahn.spec.ts` 41 of
 `/de/p/jonas-brandt` 14 scripts, 172.8 KB gzip (172.7 at phase L); every route budget passes and no ratchet moved.
 
 **Status.** Accepted.
+
+## Update, 21 Dec 2026: the picture set holds a date
+
+The cover letter's miniature greeks the letter's date line, today in Berlin (`features/documents/layout/letter.ts`,
+`labels.longDate(now)`). Compared on 21 Dec, the day after it was written, 85 of the 120 pictures were byte-equal: the
+35 that differ are the top captures of the pages that offer a letter (Jonas Brandt de and en, Sevag, the German and
+English application samples), each by a bar of the miniature 1 to 2 px wide. Built and served with the clock at
+20 Dec 2026 (`faketime`; the `/p` pages are prerendered), the set is 120 of 120 byte-equal. The spec's header and the
+skills say how to compare on another day.
+
+**Verified** (21 Dec 2026, demo build at `2265c48`): the set 120 of 120 under the clock of 20 Dec; Lighthouse mobile on
+`/de/p/jonas-brandt`, three runs: performance 0.89, 0.94 and 0.93, accessibility 1.0, best practices 1.0, TBT 170, 124
+and 115 ms (`lhci assert` passes); 14 scripts, 183.7 KB transferred (172.8 KB gzip by the budget script).
