@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { withExampleFlowLink } from "@/features/bookings/examples";
 import { desktopQrFit, desktopQrShown, exampleQrUrl } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
@@ -17,6 +18,7 @@ import { rotationTurn, withRotationClip } from "@/features/previews/rotation";
 import { creatorCardImage } from "@/features/share/og-meta";
 import { RotationAddress } from "@/features/previews/rotation-address";
 import { ROTATION_PARAM } from "@/features/previews/rotation-param";
+import { bookingsEnabled } from "@/lib/flags";
 import { siteUrl } from "@/lib/site-url";
 
 import "../../../creator-motion.css";
@@ -118,7 +120,9 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   // a prerendered page.
   const rotation = found.preview.motionRotation;
   const turn = rotation?.length ? rotationTurn(rotation, (await searchParams)[ROTATION_PARAM]) : null;
-  const page = turn ? withRotationClip(found.page, turn.clip) : found.page;
+  // With bookings on, an example's own booking link leads to its example flow (plan B4 item 3); off, the page is as it was.
+  const shown = bookingsEnabled ? withExampleFlowLink(found.page, slug, locale) : found.page;
+  const page = turn ? withRotationClip(shown, turn.clip) : shown;
   // An application page (Laufbahn) offers its Lebenslauf and Anschreiben as PDFs under its own address
   // (features/documents): never indexed, never cached in a shared cache, no public address on paper.
   const documents = await documentsView(page, { base: `/${locale}/p/${slug}`, signposted: theme.layout.headings === "signpost", now, asOf: null, publicAddress: null });

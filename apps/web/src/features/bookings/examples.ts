@@ -1,3 +1,5 @@
+import type { Page } from "@linkyo/blocks";
+
 import type { AvailabilityRows, EngineOption } from "@/features/bookings/slots";
 import { addDays, wallToInstant, type Day } from "@/lib/time/zoned";
 
@@ -19,6 +21,30 @@ export const EXAMPLE_FLOW_SLUGS = ["moritz-albrecht", "coach-yara", "mira-sol", 
 export type ExampleFlowSlug = (typeof EXAMPLE_FLOW_SLUGS)[number];
 
 export const isExampleFlow = (slug: string): slug is ExampleFlowSlug => (EXAMPLE_FLOW_SLUGS as readonly string[]).includes(slug);
+
+/** The example flow's address: `/<locale>/p/<slug>/termin`. */
+export const exampleFlowHref = (slug: ExampleFlowSlug, locale: string) => `/${locale}/p/${slug}/termin`;
+
+/** The path of each example's own booking link under `https://example.com/<slug>/` (features/examples/catalog-*.ts). */
+const OWN_BOOKING_PATHS: Readonly<Record<ExampleFlowSlug, string>> = {
+  "moritz-albrecht": "termin",
+  "coach-yara": "coaching",
+  "mira-sol": "book",
+  "sarah-neumann": "termin",
+};
+
+/**
+ * An example page whose own booking link (its "… buchen" / "Book …" row to `example.com/<slug>/<path>`) leads to its
+ * example flow instead, so a visitor of `/<locale>/p/<slug>` reaches the flow in one tap. Call it only with bookings on:
+ * with them off the page stays exactly as it is (SA-7). Any other page is answered unchanged.
+ */
+export function withExampleFlowLink(page: Page, slug: string, locale: string): Page {
+  if (!isExampleFlow(slug)) return page;
+  const own = `https://example.com/${slug}/${OWN_BOOKING_PATHS[slug]}`;
+  if (!page.blocks.some((block) => block.type === "link" && block.url === own)) return page;
+  const href = exampleFlowHref(slug, locale);
+  return { ...page, blocks: page.blocks.map((block) => (block.type === "link" && block.url === own ? { ...block, url: href } : block)) };
+}
 
 type Kind = "studio" | "visit" | "video" | "phone";
 type Mode = "free" | "fixed" | "from" | "on_request";

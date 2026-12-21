@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { addDays } from "@/lib/time/zoned";
 
-import { EXAMPLE_FLOW_SLUGS, exampleFlow, isExampleFlow } from "./examples";
+import { previewPage, PREVIEWS } from "@/features/previews/registry";
+
+import { EXAMPLE_FLOW_SLUGS, exampleFlow, exampleFlowHref, isExampleFlow, withExampleFlowLink } from "./examples";
 import { slotEngine } from "./slots";
 import { readFlowOffer, readFlowQuery } from "./visitor/flow";
 
@@ -47,4 +49,24 @@ describe("example flows (ADR 0110 §16)", () => {
       });
     });
   }
+
+  describe("the example page's own booking link", () => {
+    for (const slug of EXAMPLE_FLOW_SLUGS) {
+      it(`${slug} leads to its example flow, every other block unchanged`, () => {
+        const own = Object.keys(PREVIEWS[slug]?.pages ?? {})[0] ?? "de";
+        const found = previewPage(slug, own, NOW);
+        if (!found) throw new Error("no page");
+        const shown = withExampleFlowLink(found.page, slug, own);
+        const changed = shown.blocks.filter((block, index) => block !== found.page.blocks[index]);
+        expect(changed).toHaveLength(1);
+        expect(changed[0]).toMatchObject({ type: "link", url: exampleFlowHref(slug, own) });
+      });
+    }
+
+    it("leaves every other page as it is (the same object)", () => {
+      const found = previewPage("chili", "de", NOW) ?? previewPage("ronja-feldkamp", "de", NOW);
+      if (!found) throw new Error("no page");
+      expect(withExampleFlowLink(found.page, "chili", "de")).toBe(found.page);
+    });
+  });
 });
