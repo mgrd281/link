@@ -21,6 +21,12 @@ vi.mock("next-intl/server", () => ({
   getTranslations: ({ locale, namespace }: { locale: FlowLang; namespace: string }) => Promise.resolve(createTranslator({ locale, messages: MESSAGES[locale], namespace: namespace as "booking" })),
 }));
 vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
+// Each step's island comes through `next/dynamic` (island/steps.tsx), which the server renders in place in the app;
+// outside Next it would render nothing, so the islands stand in directly, as the server draws them.
+vi.mock("./island/steps", async () => {
+  const [{ DateTimes }, { DetailsStep }] = await Promise.all([import("./island/date-times"), import("./island/details")]);
+  return { DateTimesIsland: DateTimes, DetailsIsland: DetailsStep };
+});
 
 const LANGS = ["de", "en", "ar"] as const;
 /** Monday 21 Dec 2026, 9:00 in Hamburg. */

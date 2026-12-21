@@ -370,7 +370,7 @@ export interface PreviewEndProps {
   progress: ProgressProps;
   /** The summary card's title and its rows (Leistung, Ort, Datum, Uhrzeit, Dauer, Preis). */
   chosen: string;
-  rows: [string, string][];
+  rows: [string, ReactNode][];
   body: string;
   /** What to choose on the business's own booking site (the studio or a home visit). */
   asks: string;
