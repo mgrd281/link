@@ -611,3 +611,63 @@ describe("tour dates from a connected artist", () => {
     });
   });
 });
+
+describe("appointments on the page (ADR 0110 §7)", () => {
+  const SERVICE = "11111111-1111-4111-8111-111111111111";
+  const OFFER = {
+    pageAction: true,
+    services: [{ id: SERVICE, title: "Beratung", currency: "EUR", options: [{ id: "o1", minutes: 60, placeId: "p1", priceMode: "fixed", priceCents: 6900 }] }],
+    places: [{ id: "p1", kind: "studio", label: "Studio" }],
+  };
+  const HOURS = { timeZone: "Europe/Berlin", days: [{ weekday: 1, ranges: [[540, 1020]] }] };
+  const kinds = { email: "E-Mail", phone: "Anrufen", whatsapp: "WhatsApp", calendar: "Termin buchen", cv: "Lebenslauf", link: "Ansehen" };
+  const context = { hosts: ["linkyo.example"], words: { action: "Termin buchen", bar: "Buchen", subtitle: "Freie Zeiten ansehen", kinds } };
+  const booking = (extra: Partial<BlockOf<"booking">> = {}): Block => ({ id: "book", type: "booking", visible: true, ...extra }) as Block;
+  const own = link("termin", { url: "https://linkyo.example/mila/termin" });
+  const ids = (found: ReturnType<typeof toPublicPage>) => found?.page.blocks.map((block) => block.id);
+
+  it("leaves a page with bookings switched off as it was, booking parts and all", () => {
+    const raw = { page: page([link("a"), own, booking()]) };
+    expect(JSON.stringify(toPublicPage(raw, NOW))).toBe(JSON.stringify(toPublicPage(raw, NOW, [], undefined, context)));
+    // The block is never drawn without a view: blocksShownNow drops it.
+    expect(ids(toPublicPage(raw, NOW))).toEqual(["a", "termin"]);
+  });
+
+  it("gives a page without any booking part back byte-equal while there is no offer", () => {
+    const raw = { page: page([link("a"), link("b")]) };
+    expect(JSON.stringify(toPublicPage(raw, NOW, [], { offer: null, hours: null }, context)?.page)).toBe(JSON.stringify(toPublicPage(raw, NOW)?.page));
+  });
+
+  it("puts the derived action first and draws the block's rows while there is an offer", () => {
+    const found = toPublicPage({ page: page([link("a"), booking()]) }, NOW, [], { offer: OFFER, hours: HOURS }, context);
+    expect(ids(found)).toEqual(["booking-action", "a", "book"]);
+    expect(found?.page.profile.barAction).toBe("booking-action");
+    const shown = found?.page.blocks.find((block) => block.id === "book") as { live?: { rows: { href: string }[]; all: string | null } } | undefined;
+    expect(shown?.live?.rows.map((row) => row.href)).toEqual([`/mila/termin?service=${SERVICE}&place=p1&minutes=60`]);
+    // One booking entry per kind: the hero has the action, so the block has no "Alle freien Termine".
+    expect(shown?.live?.all).toBeNull();
+  });
+
+  it("takes every way into the flow away when the bookings are switched off, also the creator's own link", () => {
+    const found = toPublicPage({ page: { ...page([own, link("a"), booking()]), profile: { ...page([]).profile, barAction: "termin" } } }, NOW, [], { offer: null, hours: null }, context);
+    expect(ids(found)).toEqual(["a"]);
+    expect(found?.page.profile).not.toHaveProperty("barAction");
+  });
+
+  it("keeps the bar's derived action through the privacy filter when the hero is full", () => {
+    const found = toPublicPage({ page: page([link("a"), link("b"), link("c")]) }, NOW, [], { offer: OFFER, hours: null }, context);
+    expect(ids(found)).toEqual(["a", "b", "c"]);
+    expect(found?.page.profile.barAction).toBe("booking-action");
+    expect((found?.page as { bookingBar?: { url: string } } | undefined)?.bookingBar?.url).toBe("/mila/termin");
+  });
+
+  it("keeps a block's hours while the offer is null", () => {
+    const found = toPublicPage({ page: page([booking({ hours: true })]) }, NOW, [], { offer: null, hours: HOURS }, context);
+    expect(ids(found)).toEqual(["book"]);
+  });
+
+  it("never touches a paused page", () => {
+    const paused = { ...page([link("a"), booking()]), profile: { ...page([]).profile, visibility: { paused: true } } };
+    expect(toPublicPage({ page: paused }, NOW, [], { offer: OFFER, hours: HOURS }, context)?.page.blocks).toEqual([]);
+  });
+});

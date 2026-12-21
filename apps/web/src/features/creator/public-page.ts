@@ -1,14 +1,18 @@
 import { blockSchema, NO_IMAGE, profileSchema, type Block, type Page } from "@linkyo/blocks";
+import { readBookingHours, readBookingOffer, withBookingOffer, type BookingContext } from "@linkyo/blocks/booking";
 import { withEventFeeds, withoutStoredSources, type EventFeed } from "@linkyo/blocks/event-feeds";
 import { blocksShownNow } from "@linkyo/blocks/events";
 import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { cache } from "react";
 
 import type { Legal } from "@/features/account/types";
+import { bookingWords } from "@/features/bookings/page-words";
 import { isProxiedImage } from "@/features/directions/shared/remote-images";
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
 import { parseFeeds } from "@/features/event-feeds/rows";
+import { routing } from "@/i18n/routing";
 import { bookingsEnabled } from "@/lib/flags";
+import { siteUrl } from "@/lib/site-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { missingInDatabase } from "@/lib/supabase/missing";
 import { anonServerSupabase, type Db } from "@/lib/supabase/server";
@@ -137,7 +141,8 @@ function ownBlockClips(block: Block): Block {
  * outside /media/motion); its picture still shows. Players stay: they load only after the visitor's tap.
  */
 export function withoutThirdParties(page: Page): Page {
-  return { profile: ownPicturesOnly(ownClip(page.profile)), blocks: ownPicturesOnly(page.blocks.map(ownBlockClips)) };
+  // Anything else the page carries (the bar's derived booking action, ADR 0110 §7) is ours and stays.
+  return { ...page, profile: ownPicturesOnly(ownClip(page.profile)), blocks: ownPicturesOnly(page.blocks.map(ownBlockClips)) };
 }
 
 /** Each block on its own: one that does not parse is left out, the rest of the page still shows. */
@@ -218,18 +223,37 @@ function withFeeds(page: Page, feeds: readonly EventFeed[], now: Date): Page {
   return withEventFeeds({ ...page, blocks: page.blocks.map(withoutStoredSources) }, feeds, now);
 }
 
+/** What the loader knows of the booking context beyond the page: Linkyo's hosts and the words in the page's language. */
+export type BookingPageContext = Pick<BookingContext, "hosts" | "domains" | "words">;
+
+/**
+ * Appointments on the page (ADR 0110 §7, `withBookingOffer`): only while bookings are switched on (`booking` given,
+ * with its context); with them off the page is not touched at all, so it stays byte-equal.
+ */
+function withBooking(page: Page, booking: PublicBooking | undefined, ctx: BookingPageContext | undefined, now: Date): Page {
+  if (!booking || !ctx) return page;
+  return withBookingOffer(page, readBookingOffer(booking.offer), { ...ctx, username: page.profile.username, hours: readBookingHours(booking.hours), now });
+}
+
 /**
  * The answer of `public_page()` as a page visitors may see, or null, with `feeds` (the answer of
  * `public_event_feeds()`, parsed) merged into its events blocks before the rest of the filtering. A paused page
  * keeps only its name and photo (`pausedPage`) and is never merged: SQL hands it no feeds either. `booking` (only
- * while bookings are switched on) is carried as it came.
+ * while bookings are switched on) is carried as it came and, with `bookingContext`, drawn into the page: the derived
+ * action, the block's rows and hours, and no way into the flow while there is no offer (`withBookingOffer`).
  */
-export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readonly EventFeed[] = [], booking?: PublicBooking): PublicPage | null {
+export function toPublicPage(
+  raw: unknown,
+  now: Date = new Date(),
+  feeds: readonly EventFeed[] = [],
+  booking?: PublicBooking,
+  bookingContext?: BookingPageContext,
+): PublicPage | null {
   if (!isRecord(raw)) return null;
   const page = parsePage(raw.page);
   if (!page) return null;
   const paused = page.profile.visibility?.paused === true;
-  const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(withFeeds(page, feeds, now), now));
+  const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(withBooking(withFeeds(page, feeds, now), booking, bookingContext, now), now));
   return {
     page: withoutThirdParties(shown),
     theme: parseTheme(raw.theme),
@@ -302,5 +326,12 @@ export const loadPublicPage = cache(async (username: string): Promise<PublicPage
   }
   const [{ data, error }, extras] = await Promise.all([client.rpc("public_page", { handle: username }), readExtras(client, username)]);
   if (error) throw new Error(`public_page failed: ${error.message}`);
-  return toPublicPage(data, new Date(), extras.feeds, extras.booking);
+  const context = { hosts: [siteUrl().hostname], words: await bookingWords(pageLocale(data)) };
+  return toPublicPage(data, new Date(), extras.feeds, extras.booking, context);
 });
+
+/** The page's language before it is parsed (the words of the derived action are in it), else German. */
+function pageLocale(raw: unknown): string {
+  const locale = isRecord(raw) && isRecord(raw.page) && isRecord(raw.page.profile) ? raw.page.profile.locale : undefined;
+  return typeof locale === "string" && (routing.locales as readonly string[]).includes(locale) ? locale : routing.defaultLocale;
+}

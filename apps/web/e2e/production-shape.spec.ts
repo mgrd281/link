@@ -56,6 +56,7 @@ const MUST_404: readonly { path: string; why: string }[] = [
     { path: `/${locale}/kuendigen`, why: "the cancellation form needs payments" },
     { path: `/${locale}/widerruf`, why: "the withdrawal form needs payments" },
     { path: `/${locale}/widerrufsbelehrung`, why: "the withdrawal notice needs payments" },
+    { path: `/${locale}/directions/poster?page=booking`, why: "the booking block's sample needs bookings (ADR 0110 §7)" },
   ]),
   { path: "/de/app/orders/00000000-0000-4000-8000-000000000000", why: "orders need payments (features/errors/gated-routes.ts)" },
   { path: "/de/app/proposals/00000000-0000-4000-8000-000000000000", why: "proposals need payments" },
