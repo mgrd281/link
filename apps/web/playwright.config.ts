@@ -45,7 +45,7 @@ export default defineConfig({
       // Cookie-free analytics is on in tests (lib/flags.ts); production leaves it unset, so it is off.
       // A run that checks the off state sets LINKYO_ANALYTICS=off itself.
       // The production-shape server's environment is the script's own (analytics on, as production has had since
-      // 2026-11-25, ADR 0081; VERCEL=1 and VERCEL_ENV=production; the dummy secrets).
+      // 2026-11-25, ADR 0081; VERCEL=1 and VERCEL_ENV=production; dummy Supabase settings and secrets).
       env: PRODUCTION_SHAPE ? {} : { LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on" },
     },
     // Real-mode runs (E2E_MOCKS=1) also start the local mock APIs (e2e/mocks/server.mjs).

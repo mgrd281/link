@@ -2,12 +2,14 @@
 /* eslint-disable no-console -- a command-line tool prints what it does. */
 /**
  * The production-shape suite must fail when a test flag is forced on (programme phase G.7's acceptance): this builds
- * the production shape with payments (test mode), manual publishing and bookings on, and with Supabase variables (real
- * accounts), runs e2e/production-shape.spec.ts against it and checks that every row fails except the one that only
- * checks the server runs the build. A row that passes here guards nothing.
+ * the production shape (real accounts on, as on production, with dummy Supabase settings that point at nothing) with
+ * payments (test mode), manual publishing and bookings on, runs e2e/production-shape.spec.ts against it and checks that
+ * every row fails except the one that only checks the server runs the build. A row that passes here guards nothing.
  *
  * First it proves the bookings build guard (features/bookings/build-guard.ts) stops a production build that has the
- * bookings flag but no real accounts: that build must fail before it compiles anything, naming the reason.
+ * bookings flag without what bookings need with real accounts: with the flag alone (no transport that sends mail), and
+ * with the flag and everything else but the token secret. Each build must fail before it compiles anything, naming
+ * the reason.
  *
  *   node scripts/check-production-shape-forced.mjs            # build, then run
  *   node scripts/check-production-shape-forced.mjs --no-build # run against the forced build already in .next-production
@@ -22,43 +24,45 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * The flags production does not have today, forced on, with real accounts (a local stack's address, nothing runs there).
- * Bookings (ADR 0110) are forced on too, with what their build guard asks for once accounts are real
- * (features/bookings/build-guard.ts): the transport, and dummies of the secrets a production build must have (the
- * token secret of at least 32 bytes, the maintenance secret, the sender, Scaleway's three values for "tem"; the service
- * key and the salt come from PRODUCTION_SECRETS). Never a real value. The spec's booking rows are D2.2's pickers on
- * /design (ADR 0127) and B3's addresses and routes; the phases that add booking screens add theirs, and this run proves
- * each of them fails.
+ * What bookings ask for with real accounts, as dummies (features/bookings/build-guard.ts): the transport, the token
+ * secret of at least 32 bytes, the maintenance secret, the sender and Scaleway's three values for "tem"; the service
+ * key and the salt come from PRODUCTION_SETTINGS. Never a real value.
  */
-export const FORCED = [
-  "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321",
-  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=production-shape-forced",
-  "NEXT_PUBLIC_PAYMENTS=test",
-  "NEXT_PUBLIC_MANUAL_PUBLISHING=1",
+const BOOKINGS_READY = [
   "NEXT_PUBLIC_BOOKINGS=1",
   "EMAIL_TRANSPORT=tem",
-  "BOOKING_TOKEN_SECRET=production-shape-forced-booking-secret-of-48-bytes",
   "MAINTENANCE_SECRET=production-shape-forced",
   "BOOKING_EMAIL_FROM=termine@production-shape.invalid",
   "SCW_SECRET_KEY=production-shape-forced",
   "SCW_PROJECT_ID=production-shape-forced",
   "SCW_REGION=fr-par",
-].join(",");
+];
+const TOKEN_SECRET = "BOOKING_TOKEN_SECRET=production-shape-forced-booking-secret-of-48-bytes";
 
-/** Bookings without real accounts: the guard refuses a production build with only the flag. */
-export const FLAG_WITHOUT_ACCOUNTS = "NEXT_PUBLIC_BOOKINGS=1";
-/** What the guard's refusal says (features/bookings/build-guard.ts). */
-const GUARD_REFUSAL = /NEXT_PUBLIC_BOOKINGS=1 in a production build needs real accounts/;
+/**
+ * The flags production does not have today, forced on (the shape's real accounts stay as they are). The spec's booking
+ * rows are D2.2's pickers on /design (ADR 0127) and B3's routes; the phases that add booking screens add theirs, and
+ * this run proves each of them fails.
+ */
+export const FORCED = ["NEXT_PUBLIC_PAYMENTS=test", "NEXT_PUBLIC_MANUAL_PUBLISHING=1", ...BOOKINGS_READY, TOKEN_SECRET].join(",");
 
-/** Builds the production shape with only the bookings flag and expects the guard to stop it. */
-function bookingsGuardStopsBuild(appDir) {
-  const built = spawnSync("node", ["scripts/build-production-shape.mjs"], { cwd: appDir, env: { ...process.env, FORCE: FLAG_WITHOUT_ACCOUNTS }, encoding: "utf8" });
-  const said = `${built.stdout ?? ""}${built.stderr ?? ""}`;
-  if (built.status === 0 || !GUARD_REFUSAL.test(said)) {
-    console.error(`A production build with ${FLAG_WITHOUT_ACCOUNTS} and no accounts must fail at the bookings guard; it ended with ${String(built.status)}:\n${said.slice(-2000)}`);
-    return false;
+/** Builds the guard must stop, with what its refusal says. */
+export const GUARD_STOPS = [
+  { forced: "NEXT_PUBLIC_BOOKINGS=1", says: /NEXT_PUBLIC_BOOKINGS=1 with real accounts needs EMAIL_TRANSPORT=tem .*not unset/, what: "the flag alone (no transport that sends mail)" },
+  { forced: BOOKINGS_READY.join(","), says: /NEXT_PUBLIC_BOOKINGS=1 with real accounts needs BOOKING_TOKEN_SECRET \(ADR 0110 §16\)/, what: "the flag and all it needs but the token secret" },
+];
+
+/** Builds the production shape with each of `GUARD_STOPS` and expects the guard to stop it. */
+function bookingsGuardStopsBuilds(appDir) {
+  for (const stop of GUARD_STOPS) {
+    const built = spawnSync("node", ["scripts/build-production-shape.mjs"], { cwd: appDir, env: { ...process.env, FORCE: stop.forced }, encoding: "utf8" });
+    const said = `${built.stdout ?? ""}${built.stderr ?? ""}`;
+    if (built.status === 0 || !stop.says.test(said)) {
+      console.error(`A production build with ${stop.what} must fail at the bookings guard; it ended with ${String(built.status)}:\n${said.slice(-2000)}`);
+      return false;
+    }
+    console.log(`The bookings guard stops a production build with ${stop.what} (exit ${String(built.status)}).`);
   }
-  console.log(`The bookings guard stops a production build with ${FLAG_WITHOUT_ACCOUNTS} and no accounts (exit ${String(built.status)}).`);
   return true;
 }
 
@@ -85,7 +89,7 @@ function main() {
   const appDir = join(dirname(fileURLToPath(import.meta.url)), "..");
   const env = { ...process.env, FORCE: FORCED };
   if (!process.argv.includes("--no-build")) {
-    if (!bookingsGuardStopsBuild(appDir)) {
+    if (!bookingsGuardStopsBuilds(appDir)) {
       process.exitCode = 1;
       return;
     }

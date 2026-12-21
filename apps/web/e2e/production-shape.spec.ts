@@ -9,30 +9,38 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 /**
  * Production shape (programme phase G.7, SA-7): on a build made the way production is made today (no `NEXT_PUBLIC_*`
- * feature flag, no Supabase variable, `VERCEL_ENV=production`; scripts/build-production-shape.mjs), nothing that needs
- * a backend production lacks is visible or reachable.
+ * feature flag, Supabase settings as production has them but pointing at nothing, `VERCEL_ENV=production`;
+ * scripts/build-production-shape.mjs), nothing that needs a backend production lacks is visible or reachable.
  *
  *   node scripts/build-production-shape.mjs
  *   E2E_PRODUCTION_SHAPE=1 npx playwright test --project production-shape
  *
- * Four tables: addresses that must answer 404, API calls that must be refused (with the route's own answer for a
- * missing backend), the booking addresses and routes (404), and pages that must carry none of the listed words and no
- * link to the listed addresses. They start with today's off features (payments, manual publishing with real
- * accounts); every later phase adds the rows of what it ships behind a flag (bookings: `NEXT_PUBLIC_BOOKINGS`). A
- * build with a test flag forced on fails every row but the first one (scripts/check-production-shape-forced.mjs proves
- * it: payments, manual publishing and bookings with Supabase variables).
+ * Real accounts are on, as on production (its client carries the hosted project's URL and publishable key, and /app
+ * asks for a sign-in: live check of 2026-12-20; until then this shape had no Supabase variable and tested the demo).
+ * The Supabase address is the discard port of this machine (`http://127.0.0.1:9`), where nothing listens: what asks
+ * the database meets a refused connection, and nothing reaches a real project.
  *
- * Bookings: the forced run sets `NEXT_PUBLIC_BOOKINGS=1` as well, with what the bookings build guard asks for once
- * accounts are real (`EMAIL_TRANSPORT=tem` and dummy secrets, scripts/check-production-shape-forced.mjs). Phase B3's
- * addresses and routes are rows of `BOOKINGS_ABSENT`: the flow's address on a creator's name ends on the 404 page
- * (after the language prefix every unknown address gets) and its root behind the proxy answers 404, and every booking
- * route answers 404 with no body (`absent()` in features/bookings/server/respond.ts), as a route that does not exist. The phases that add booking screens (B4, B6, B8) add their 404s,
- * refusals and words here, and the forced run then proves each of them fails. D2.2's booking pickers (calendar,
- * times, stepper, add to calendar) render on /design only with the flag: the last test below checks that /design
- * shows none of them.
+ * Four tables: addresses that must answer 404, API calls that must be refused (with the route's own answer for a
+ * missing backend), the booking routes (404), and pages that must carry none of the listed words and no link to the
+ * listed addresses. They start with today's off features (payments, manual publishing with real accounts); every
+ * later phase adds the rows of what it ships behind a flag (bookings: `NEXT_PUBLIC_BOOKINGS`). A build with a test
+ * flag forced on fails every row but the first one (scripts/check-production-shape-forced.mjs proves it: payments,
+ * manual publishing and bookings).
+ *
+ * Bookings: the forced run sets `NEXT_PUBLIC_BOOKINGS=1` as well, with what the bookings build guard asks for with real
+ * accounts (`EMAIL_TRANSPORT=tem` and dummy secrets, scripts/check-production-shape-forced.mjs). Phase B3's routes are
+ * rows of `BOOKINGS_ABSENT`: every booking route answers 404 with no body (`absent()` in
+ * features/bookings/server/respond.ts), as a route that does not exist, before it asks the database. The flow's pages
+ * (`/<name>/termin`, `/b/<name>`) are not rows: they read the creator's page before the flag decides (a project renamed
+ * to the word keeps its address, ADR 0110 §1), so with the database out of reach they answer the creator pages' 500 in
+ * both shapes and could not fail here; e2e/bookings-http-real.spec.ts ("bookings off") proves them against the local
+ * stack. The phases that add booking screens (B4, B6, B8) add their 404s, refusals and words here, and the forced run
+ * then proves each of them fails. D2.2's booking pickers (calendar, times, stepper, add to calendar) render on /design
+ * only with the flag: the last test below checks that /design shows none of them. `siteState().bookings` is false
+ * here without a call to the database (features/bookings/server/migration.ts asks only with the flag on).
  *
  * Each row must be able to fail on its own: the server has a (dummy) service key, so the publish route answers
- * `unavailable` only because the build has no accounts or no flag (with both, it asks for a sign-in: 401); the words
+ * `unavailable` only because the build has no manual-publishing flag (with it, it asks for a sign-in: 401); the words
  * are the messages the pages render only with payments on, in each page's own language.
  */
 
@@ -60,19 +68,15 @@ const MUST_REFUSE: readonly { path: string; body: unknown; status: number; error
   { path: "/api/checkout/service", body: { product: "service-start", locale: "de" }, status: 404, error: "notFound", why: "no payments" },
   { path: "/api/checkout/plan", body: { product: "service-start", earlyStart: false }, status: 404, error: "notFound", why: "no payments" },
   { path: "/api/billing/portal", body: { locale: "de" }, status: 404, error: "notFound", why: "no payments" },
-  { path: "/api/account/publish", body: { action: "publish" }, status: 409, error: "unavailable", why: "manual publishing with real accounts (ADR 0098)" },
+  { path: "/api/account/publish", body: { action: "publish" }, status: 409, error: "unavailable", why: "manual publishing with real accounts needs its flag (ADR 0098)" },
 ];
 
 /**
- * The booking flow's addresses and routes (ADR 0110, phase B3), which exist only with real accounts and the flag. With
- * both forced on, the pages read a database (none answers the dummy key: 500) and the routes answer their own refusals
- * (400 for these bodies, 403 for a foreign origin), so each row fails there.
+ * The booking flow's routes (ADR 0110, phase B3), which exist only with the flag. With it forced on, the routes answer
+ * their own refusals (400 for these bodies, 403 for a foreign origin) or meet the absent database (500), so each row
+ * fails there.
  */
-const BOOKINGS_ABSENT: readonly { method: "GET" | "POST"; path: string; body?: unknown; page?: boolean }[] = [
-  { method: "GET", path: "/mira/termin", page: true },
-  { method: "GET", path: "/mira/termin?lang=en", page: true },
-  { method: "GET", path: "/b/mira", page: true },
-  { method: "GET", path: "/b/mira~ar", page: true },
+const BOOKINGS_ABSENT: readonly { method: "GET" | "POST"; path: string; body?: unknown }[] = [
   { method: "POST", path: "/api/bookings/mira", body: {} },
   { method: "GET", path: "/api/bookings/mira/slots?option=00000000-0000-4000-8000-000000000000&from=2027-01-04" },
   { method: "POST", path: "/api/bookings/mira/status", body: {} },
@@ -144,17 +148,14 @@ for (const row of MUST_REFUSE) {
 }
 
 for (const row of BOOKINGS_ABSENT) {
-  test(`no booking address: ${row.method} ${row.path}`, async ({ request, baseURL }) => {
-    // A page follows redirects: without real accounts no creator address exists, so `/mira/termin` first gets the
-    // language prefix every unknown address gets (307 to /de/mira/termin, as /mira does) and then the 404 page. A
-    // route answers at once.
+  test(`no booking route: ${row.method} ${row.path}`, async ({ request, baseURL }) => {
     const response =
       row.method === "GET"
-        ? await request.get(row.path, { maxRedirects: row.page === true ? 3 : 0 })
+        ? await request.get(row.path, { maxRedirects: 0 })
         : await request.post(row.path, { data: row.body, headers: { origin: baseURL ?? "" }, maxRedirects: 0 });
-    expect(response.status(), "bookings need real accounts and NEXT_PUBLIC_BOOKINGS").toBe(404);
-    // A route that does not exist says nothing; a page is the site's 404 page.
-    if (row.page !== true) expect(await response.text(), "no body").toBe("");
+    expect(response.status(), "bookings need NEXT_PUBLIC_BOOKINGS").toBe(404);
+    // A route that does not exist says nothing.
+    expect(await response.text(), "no body").toBe("");
   });
 }
 
