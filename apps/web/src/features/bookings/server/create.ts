@@ -11,6 +11,7 @@ import type { Db } from "@/lib/supabase/server";
 import { withNearest } from "./availability";
 import { bookingIpKey, emailKeys } from "./keys";
 import { normaliseEmail } from "./normalise";
+import { sendInline } from "./outbox";
 import { makeReceipt } from "./receipt";
 import { databaseRefusal, isTimeRefusal, refusal, type Refusal } from "./respond";
 import { formStartHuman, manageToken, type BookingSecrets } from "./tokens";
@@ -254,6 +255,7 @@ export async function createBooking({ client, secrets, username: segment, body, 
     return isTimeRefusal(outcome.error) ? withNearest(outcome, { client, username, optionId: request.optionId, start: new Date(request.startsAt), now }) : outcome;
   }
   if (!isAnswer(data)) return refusal(502, "failed");
+  sendInline(data);
   return {
     ok: true,
     status: data.claim === null ? 200 : 201,

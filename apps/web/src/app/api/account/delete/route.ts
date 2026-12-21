@@ -1,3 +1,7 @@
+import { after } from "next/server";
+
+import { bookingRoutesOn } from "@/features/bookings/server/guard";
+import { outboxEnv, runOutboxJob } from "@/features/bookings/server/outbox";
 import { projectSlugsOf, revalidateCreatorPages, usernameOf } from "@/features/creator/revalidate";
 import { removeAccountFiles } from "@/lib/server/storage-purge";
 import { requireUser } from "@/lib/server/user";
@@ -16,8 +20,8 @@ const noStore = { "Cache-Control": "no-store" };
  *
  * Bookings (ADR 0110 §12, EG19): the route sends nothing itself, however many future bookings the account has. The
  * database trigger `booking_profile_deleted` has already queued each visitor's cancellation in the outbox (with its
- * own snapshot, since the account's rows go with the deletion); the scheduler sends them. Once the outbox job exists
- * (phase B5), the route only wakes it in `after()`.
+ * own snapshot, since the account's rows go with the deletion); the outbox job sends them, and the route only wakes it
+ * in `after()` (phase B5) while bookings are on.
  */
 export async function POST(request: Request) {
   const signedIn = await requireUser(request);
@@ -28,6 +32,11 @@ export async function POST(request: Request) {
   const { error } = await signedIn.db.rpc("delete_my_account");
   if (error) return Response.json({ ok: false, error: "serverError" }, { status: 500, headers: noStore });
   revalidateCreatorPages([username], slugs);
+  if (bookingRoutesOn()) {
+    after(async () => {
+      await runOutboxJob(outboxEnv());
+    });
+  }
   try {
     await removeAccountFiles(signedIn.user.id);
   } catch {
