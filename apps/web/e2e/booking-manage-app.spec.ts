@@ -191,6 +191,21 @@ test.describe("the manage page @real", () => {
     await context.close();
   });
 
+  test("a link pasted into the open code form opens its booking without a reload @real", async ({ page, request, baseURL }) => {
+    const studio = await account();
+    const booked = await book(request, baseURL, studio);
+    await page.goto("/de/termin");
+    await expect(screen(page)).toHaveAttribute("data-manage-screen", "code");
+    await page.waitForFunction(() => Object.keys(document.getElementById("manage") ?? {}).some((key) => key.startsWith("__react")));
+    // Only the fragment changes: no load, so the island must hear it itself.
+    await page.evaluate((token) => {
+      location.hash = token;
+    }, booked.token);
+    await expect(screen(page)).toHaveAttribute("data-manage-screen", "booking");
+    await expect(page.locator("#manage-title")).toBeFocused();
+    await expect(page.locator("a[data-keep-hash]").first()).toHaveAttribute("href", new RegExp(`#${booked.token.replace(/[.]/g, "\\.")}$`));
+  });
+
   test("the code form with JavaScript, and the move without it; the week moves by its buttons @real", async ({ browser, page, request, baseURL }) => {
     const studio = await account();
     const booked = await book(request, baseURL, studio);

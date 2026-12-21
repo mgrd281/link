@@ -22,25 +22,46 @@ export interface ManageIslandProps {
  * (`#<token>`) it POSTs the token once on load (never a GET, never in an address); the inline script in the page has
  * already hidden the code form then, so it does not flash. The language links keep the fragment.
  */
+/** The fragment's token, written into the language links so a switch keeps it. */
+function keepHash(): string {
+  const token = location.hash.slice(1);
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-keep-hash]")) link.hash = token;
+  return token;
+}
+
+/** The form that opens a booking by its link's token (a POST, never an address). */
+function opening(token: string): FormData {
+  const form = new FormData();
+  form.set("token", decodeURIComponent(token));
+  form.set("op", "open");
+  return form;
+}
+
 export function ManageIsland({ action, initial, loading, glyphs }: ManageIslandProps) {
   const [screen, dispatch, pending] = useActionState<ManageScreen | null, FormData>(action, initial);
   const root = useRef<HTMLDivElement>(null);
   const sent = useRef(false);
 
   useEffect(() => {
-    const token = location.hash.slice(1);
-    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-keep-hash]")) link.hash = token;
+    const token = keepHash();
     if (sent.current || screen !== initial) return;
     sent.current = true;
     if (token === "") {
       root.current?.removeAttribute("data-hash");
       return;
     }
-    const form = new FormData();
-    form.set("token", decodeURIComponent(token));
-    form.set("op", "open");
-    startTransition(() => dispatch(form));
+    startTransition(() => dispatch(opening(token)));
   }, [dispatch, initial, screen]);
+
+  // A link pasted into the open page changes only the fragment (no load): it opens its booking all the same.
+  useEffect(() => {
+    const changed = () => {
+      const token = keepHash();
+      if (token !== "") startTransition(() => dispatch(opening(token)));
+    };
+    addEventListener("hashchange", changed);
+    return () => removeEventListener("hashchange", changed);
+  }, [dispatch]);
 
   useEffect(() => {
     if (screen !== initial) {
