@@ -21,6 +21,7 @@ export const ADDABLE: BlockType[] = [
   "video",
   "events",
   "product",
+  "booking",
   "app",
   "repo",
   "project",
@@ -41,7 +42,7 @@ export const ADDABLE: BlockType[] = [
 ];
 
 /**
- * The Add sheet's groups, so 24 types read as five short lists instead of one wall of tiles. Every
+ * The Add sheet's groups, so 25 types (24 while bookings are off) read as five short lists instead of one wall of tiles. Every
  * addable type sits in exactly one group (checked in blocks.test.ts).
  */
 export const ADD_GROUPS = {

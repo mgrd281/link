@@ -20,8 +20,8 @@ describe("blank blocks", () => {
       const block = blankBlock(type, defaults);
       expect(block.type).toBe(type);
       const valid = validateBlock(block) === null;
-      // Only blocks without required content are valid right away.
-      expect(valid, type).toBe(type === "divider" || type === "newsletter");
+      // Only blocks without required content are valid right away. The booking block draws the account's offer, so it has nothing to fill in either.
+      expect(valid, type).toBe(type === "divider" || type === "newsletter" || type === "booking");
     }
   });
 
@@ -41,8 +41,9 @@ describe("the Add sheet's groups", () => {
 
   it("put every addable type in exactly one fixed group", () => {
     expect(sorted(Object.values(ADD_GROUPS).flat())).toEqual(sorted(ADDABLE));
-    expect(ADDABLE).toHaveLength(24);
-    expect(new Set(ADDABLE).size).toBe(24);
+    expect(ADDABLE).toHaveLength(25);
+    expect(new Set(ADDABLE).size).toBe(25);
+
   });
 
   it("have a portfolio group: the project first, the way to get in touch last", () => {
@@ -65,9 +66,11 @@ describe("the Add sheet's groups", () => {
 
   it("list every type exactly once for every page kind, and without one", () => {
     for (const kind of [...KINDS, undefined, "constructor", "unknown"]) {
-      const groups = addGroups(kind);
+      const groups = addGroups(kind, true);
       expect(sorted(groups.flatMap((group) => group.types)), String(kind)).toEqual(sorted(ADDABLE));
       expect(groups.every((group) => group.types.length > 0), String(kind)).toBe(true);
+      // Off until live: without the flag the booking block is nowhere (SA-7).
+      expect(sorted(addGroups(kind, false).flatMap((group) => group.types)), String(kind)).toEqual(sorted(ADDABLE.filter((type) => type !== "booking")));
     }
   });
 

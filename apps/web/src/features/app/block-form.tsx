@@ -29,6 +29,7 @@ import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { Badge, Button, Icon, icons } from "@linkyo/ui";
 import { ArrowDownUp } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { isShowDate } from "@/features/directions/editor/state";
@@ -53,6 +54,9 @@ import { inPage, type FieldErrors } from "./validate";
 import { yearOf } from "./year";
 
 const noImage = { src: NO_IMAGE, alt: "" };
+
+/** The booking block's fields (ADR 0110 §14) in their own chunk: they read the account's offer. */
+const BookingFields = dynamic(() => import("./bookings/booking-fields").then((module) => module.BookingFields), { ssr: false });
 
 /**
  * Values for the error messages that name a number: the caps of the list blocks (ADR 0096), from rules.ts, so the
@@ -681,6 +685,9 @@ export function BlockForm({
       break;
     case "quotes":
       fields = <QuotesFields block={block} onChange={onChange} err={err} />;
+      break;
+    case "booking":
+      fields = <BookingFields block={block} onChange={onChange} />;
       break;
     case "contact":
       // Keyed by the block: the step fields keep their own places while one is typed in.

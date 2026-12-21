@@ -19,6 +19,7 @@ import { pageUrl } from "@/lib/page-url";
 import { dashboardOrigin, OwnerDesktopQr } from "./desktop-qr-lazy";
 import type { DesktopQrMessages } from "./desktop-qr-messages";
 import { ownerDesktopQr, ownerDesktopQrPossible } from "./desktop-qr-owner";
+import { useBookingMerge } from "./booking-preview";
 import { useFeedMerge } from "./event-feeds/feed-context";
 import { useMyModeration } from "./moderation-state";
 import { PreviewStrip } from "./publishing/preview-strip";
@@ -69,7 +70,7 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
   // Live shows the page and the look visitors see; without manual publishing there is only the one page.
   const live = view === "live" ? (publishing?.live ?? null) : null;
   // Both views show the connected artists' shows merged in, as visitors see them (ADR 0104).
-  const page = useFeedMerge(live?.page ?? previewPage);
+  const page = useBookingMerge(useFeedMerge(live?.page ?? previewPage), account.id);
   const shownTheme = live?.theme ?? doc.theme;
   const theme = useMemo(() => resolveCreatorTheme(shownTheme, { rtlScript: page.profile.locale === "ar" }), [shownTheme, page.profile.locale]);
   const noticeOpen = usePrivacyNoticeOpen(externalProviders(page.blocks.filter((block) => isBlockActive(block))).length > 0);

@@ -56,6 +56,20 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
+/** The same read outside React (the previews' merge): `onChange` with every new value; answers the unsubscribe. */
+export function watchBookings(locale: OwnerLocale, onChange: (value: BookingsLive) => void): () => void {
+  if (lang !== locale) live = { ...EMPTY };
+  lang = locale;
+  offerWanted = true;
+  const listener = () => onChange(live);
+  listeners.add(listener);
+  void refreshBookings();
+  if (live.state) onChange(live);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /**
  * The live state for a dashboard screen in `locale`, read when the first screen asks and again when the window gets
  * focus. `withOffer` also reads the offer and the week (the previews and the editor), which Home does not need.

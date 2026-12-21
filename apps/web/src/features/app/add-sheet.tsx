@@ -377,8 +377,8 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
   };
 
   const pick = (type: BlockType) => {
-    // A page has one contact block: its entry opens the one there is.
-    const contact = type === "contact" ? doc.blocks.find((block) => block.type === "contact") : undefined;
+    // A page has one contact block and one booking block: their entries open the one there is.
+    const contact = type === "contact" || type === "booking" ? doc.blocks.find((block) => block.type === type) : undefined;
     if (contact) {
       close();
       edit({ mode: "edit", id: contact.id });
