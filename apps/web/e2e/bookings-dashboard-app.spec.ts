@@ -13,7 +13,8 @@ import { realEnabled } from "./real";
  * bookings the demo draws around the first opening of the place, kept in this browser. The clock is pinned (Monday
  * 10 May 2027, 09:20 in Berlin), so every weekday, the holiday (Whit Monday, 17 May) and the sample's time off (Friday
  * 21 May) are known; a test moves it where it needs time to pass. The same acceptance with real accounts is in
- * e2e/bookings-dashboard-real-app.spec.ts.
+ * e2e/bookings-dashboard-real-app.spec.ts. With bookings off (SA-7) the dashboard names no Buchungen and its four
+ * panes answer 404.
  *
  * The sample (de): Lea Brandt today 11:00 (Beratung, studio, with e-mail and phone), Mia Schulz today 09:00 (started),
  * Jonas Meier tomorrow 10:00 (home visit, a request with address and note), Ali Rahman Wednesday 15:00 (a video
@@ -21,8 +22,9 @@ import { realEnabled } from "./real";
  * (added by the owner, no e-mail), Nora Weiss yesterday 16:00 (past), Yusuf Kaya three days ago (cancelled by him).
  */
 
-test.skip(!bookingsOn, "Needs a build and a run with NEXT_PUBLIC_BOOKINGS=1.");
 test.skip(realEnabled, "Demo accounts: the real build signs up through Supabase (e2e/bookings-dashboard-real-app.spec.ts).");
+
+const BOOKINGS_ON = "Needs a build and a run with NEXT_PUBLIC_BOOKINGS=1.";
 
 test.use({ locale: "de-DE", timezoneId: "Europe/Berlin" });
 
@@ -112,6 +114,8 @@ async function fillMailCap(page: Page, day: string): Promise<void> {
 }
 
 test.describe("Buchungen with the demo's sample", () => {
+  test.skip(!bookingsOn, BOOKINGS_ON);
+
   test("DG11: Verschieben is a view pushed in the same sheet, with live times without its own and the visitor's zone line; Back at each level on a phone and from lg", async ({ page, isMobile }) => {
     await openDemo(page);
     const sizes = isMobile ? [null] : [{ width: 390, height: 844 }, { width: 1024, height: 768 }];
@@ -580,6 +584,7 @@ const SIZES = [
 ] as const;
 
 test.describe("Buchungen's screens (SA-2, SA-3, SA-4)", () => {
+  test.skip(!bookingsOn, BOOKINGS_ON);
   test.skip(({ isMobile }) => isMobile, "the matrix sets its own sizes; the desktop project runs it once");
 
   for (const locale of MATRIX_LOCALES) {
@@ -668,5 +673,34 @@ test.describe("Buchungen's screens (SA-2, SA-3, SA-4)", () => {
     expect(await sheet.getByRole("button", { name: /^Fr\.?\s*14 Mai, / }).evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");
     await capture(page, "b6", "bookings-move-forced", { width: 1440, height: 900, locale: "de", scheme: "light", motion: "reduce", forcedColors: true }, { fullPage: false });
     expect(await axe(page)).toEqual([]);
+  });
+});
+
+test.describe("SA-7: no Buchungen with bookings off", () => {
+  test.skip(bookingsOn, "Needs a build without NEXT_PUBLIC_BOOKINGS.");
+
+  // The owner's route answers 404 in every demo build (it needs real accounts); e2e/production-shape.spec.ts proves it
+  // with real accounts and the flag off.
+  test("the dashboard names no Buchungen and its four panes answer 404", async ({ page }) => {
+    await page.clock.install({ time: PINNED });
+    const name = `bk-${unique()}`;
+    await page.goto(`/de/signup?name=${name}`);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText(`linkyo.app/${name}`)).toBeVisible();
+    await page.locator("#signup-email").fill(`${name}@example.com`);
+    await page.locator("form button[type=submit]").click();
+    await enterDemoCode(page);
+    await page.waitForURL("**/de/app/welcome");
+    await page.getByRole("button", { name: SKIP.de }).click();
+    await page.waitForURL("**/de/app");
+    await expect(page.locator("#main")).toBeVisible();
+    // No place in the rail (wide screens) or anywhere else on Home, and no word for it.
+    await expect(page.locator("a[href*='/app/bookings']")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Buchungen" })).toHaveCount(0);
+    for (const pane of PANES) {
+      const answer = await page.goto(`/de/app/bookings${PANE_PATH[pane]}`);
+      expect(answer?.status(), pane).toBe(404);
+      await expect(page.locator("[data-bookings-place]")).toHaveCount(0);
+    }
   });
 });
