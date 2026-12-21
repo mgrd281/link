@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { accountStore } from "@/features/account/store";
 import { articleListed, HELP_ARTICLES } from "@/features/help/articles";
+import { bookingsEnabled } from "@/lib/flags";
 
 import { HelpLink } from "../help-link";
 import { ListGroup } from "../list";
@@ -72,7 +73,7 @@ export function ManualSwitch() {
           <span className="grid gap-2">
             {/* Read out when the mode changes: the owner hears what visitors now see. */}
             <span role="status">{status}</span>
-            <span>{t("setting.always")}</span>
+            <span>{t(bookingsEnabled ? "setting.alwaysBookings" : "setting.always")}</span>
             {helpListed ? <HelpLink slug="veroeffentlichen" label={t("setting.label")} /> : null}
           </span>
         }

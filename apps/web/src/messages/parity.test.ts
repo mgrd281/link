@@ -222,6 +222,20 @@ describe("manual publishing's words (ADR 0098)", () => {
     }
   });
 
+  it("name the booking button in the lists shown while bookings are on, and only there (ADR 0110 §7)", () => {
+    const button = { de: /Buchungsbutton/, en: /booking button/, ar: /زر الحجز/ } as const;
+    for (const locale of LOCALES) {
+      for (const list of ["sheet", "setting"]) {
+        const off = String(flat[locale].get(`app.publishing.${list}.always`));
+        const on = String(flat[locale].get(`app.publishing.${list}.alwaysBookings`));
+        expect(on, `${locale} ${list}`).toMatch(button[locale]);
+        expect(off, `${locale} ${list}`).not.toMatch(button[locale]);
+        // The rest of the list is the same.
+        expect(on.replace(button[locale], "").replace(/[,،\s]+/g, " ").length, `${locale} ${list}`).toBeGreaterThan(off.length * 0.8);
+      }
+    }
+  });
+
   it("give every Arabic plural all six forms", () => {
     const plurals = keys.filter((key) => /\{\s*\w+\s*,\s*plural\b/.test(String(flat.ar.get(key))));
     expect(plurals.length).toBeGreaterThanOrEqual(3);

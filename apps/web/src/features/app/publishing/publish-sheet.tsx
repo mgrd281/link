@@ -9,6 +9,7 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import { useSignedIn } from "@/features/account/store";
 import { diffCount, releaseDiff } from "@/features/publishing/diff";
 import { haptic } from "@/lib/haptics";
+import { bookingsEnabled } from "@/lib/flags";
 
 import { ListGroup, ListRow } from "../list";
 import { usePublishActions } from "./actions";
@@ -122,7 +123,7 @@ export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChan
         }
       >
         <div data-publish-sheet className="grid grid-cols-1 gap-6">
-          <ListGroup title={t("sheet.what")} footer={t("sheet.always")}>
+          <ListGroup title={t("sheet.what")} footer={t(bookingsEnabled ? "sheet.alwaysBookings" : "sheet.always")}>
             {nothing ? <ListRow title={t("sheet.none")} /> : rows.map((row) => <ListRow key={row.key} icon={row.icon} title={row.title} />)}
           </ListGroup>
           <ListGroup>

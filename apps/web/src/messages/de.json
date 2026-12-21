@@ -4255,6 +4255,7 @@
         "theme": "Design geändert",
         "none": "Alles ist veröffentlicht.",
         "always": "Pause, Suchmaschinen, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke gelten immer sofort.",
+        "alwaysBookings": "Pause, Suchmaschinen, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“, Buchungsbutton und ausgeblendete Blöcke gelten immer sofort.",
         "preview": "Vorschau ansehen",
         "discard": "Änderungen verwerfen",
         "confirm": "Veröffentlichen"
@@ -4306,6 +4307,7 @@
         "off": "Gespeicherte Änderungen sind nach spätestens einer Minute öffentlich.",
         "demo": "Demo: Es gibt keine öffentliche Seite. „Live“ in der Ansicht deiner Seite zeigt, was Besucher sehen würden.",
         "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
+        "alwaysBookings": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“, Buchungsbutton und ausgeblendete Blöcke.",
         "offTitle": "Manuell veröffentlichen ausschalten?",
         "offBody": "Deine Änderungen, die noch privat sind, werden dabei veröffentlicht. Möchtest du sie nicht, verwirf sie vorher.",
         "offConfirm": "Veröffentlichen und ausschalten"
