@@ -97,10 +97,14 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
   );
   const chosen = options.find((option) => option.value === draft.optionId);
 
-  /** A change of any field is a different entry: its warnings go, and it gets a key of its own. */
+  /**
+   * A change of any field is a different entry: its warnings and the answer to the last save go, and it gets a key of
+   * its own. A sheet whose offer did not load keeps saying so.
+   */
   const change = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
     setWarnings(null);
+    setProblem((current) => (offer ? null : current));
     setKey(newKey());
   };
 

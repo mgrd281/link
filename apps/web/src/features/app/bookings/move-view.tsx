@@ -229,7 +229,8 @@ export function MoveView({
                   }}
                   className={cn(
                     "grid min-h-touch-target w-full place-items-center gap-0.5 rounded-md border border-line px-0.5 py-1 text-caption transition-colors duration-micro focus-visible:focus-ring",
-                    "aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-fg-inverse",
+                    // Forced colours drop the fill: the chosen day keeps a frame of its own there (SA-4).
+                    "aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-fg-inverse forced-colors:aria-pressed:outline",
                     past ? "text-fg-disabled" : "hover:bg-hover",
                   )}
                 >
