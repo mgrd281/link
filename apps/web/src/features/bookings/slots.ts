@@ -1,12 +1,13 @@
 /**
  * The slot engine (ADR 0110 §6, plan B3 slice 2). Pure: no I/O, the same on the server and in the browser. Its input
  * is one read of public.booking_availability (the account's hours, other hours on dates, time off, holidays with the
- * account's overrides, live bookings with their buffers and travel times, the live bookings per local day and the
- * options' durations, buffers, notice and window) for a range of the account's local dates, an option, and `now`. Its
- * output is UTC instants per creator-local day, grouped morning (before 12:00), afternoon (12–17) and evening (from 17).
+ * account's overrides, live bookings with their buffers and travel times, busy times of connected calendars, the live
+ * bookings per local day and the options' durations, buffers, notice and window) for a range of the account's local
+ * dates, an option, and `now`. Its output is UTC instants per creator-local day, grouped morning (before 12:00),
+ * afternoon (12–17) and evening (from 17).
  *
  * Every start is judged exactly as public.booking_slot_problems judges it in SQL, problem by problem and in the same
- * order (notice; hours, time_off, holiday; window; cap; taken), plus booking_create's request rule, which
+ * order (notice; hours, time_off, holiday; window; cap; taken; busy), plus booking_create's request rule, which
  * booking_slot_allowed applies too: an option that asks for approval makes a request that lapses at
  * least(t + 24 h, start − 30 min), refused as `notice` when that is under 15 minutes away (so never a start sooner
  * than 45 minutes, BOOKING_LIMITS' request numbers):
@@ -18,10 +19,15 @@
  * - notice and window against `now` (absolute minutes and 24-hour days);
  * - the daily cap counts the start's local date;
  * - A and B fit only when B starts at or after A's end plus the larger of A's after and B's before (buffer plus travel),
- *   or the same with A and B swapped.
- * The SQL side leaves `except_booking` out of the rows, so a move never collides with its own old time here either.
- * Busy spans of connected calendars join both sides in slice 7. supabase/tests/bookings.test.sql checks the zone
- * fixtures in SQL; slots-sql.test.ts compares the two sides on 10,000 random cases against the local stack.
+ *   or the same with A and B swapped;
+ * - a busy span of a connected calendar has no buffers of its own: a start fits when it lies at least the option's
+ *   `before` after the span's end, or its end at least the option's `after` before the span's start (touching is free).
+ *   `busyClosed` (a calendar that could not be read, while the owner wants no times then) makes every start busy.
+ * The SQL side leaves `except_booking` out of the rows, so a move never collides with its own old time here either; a
+ * booking's own copy in a connected calendar is dropped when that calendar is read. SQL also leaves out the all-day
+ * spans the owner does not count. supabase/tests/bookings.test.sql checks the zone fixtures in SQL,
+ * bookings_calendars.test.sql the busy times; slots-sql.test.ts compares the two sides on 10,000 random cases against
+ * the local stack.
  *
  * Wall time to instant happens only here (lib/time/zoned.ts): a candidate in a spring-forward gap is dropped; on the
  * fall-back day both instants of the repeated hour are offered, each with its offset.
@@ -58,11 +64,18 @@ export interface AvailabilityRows {
   holidays: readonly { day: Day; name: string; partial: boolean; closed: boolean }[];
   /** Live bookings near the range, without `except_booking`. */
   bookings: readonly { start: string; end: string; before: number; after: number }[];
+  /** Busy times of connected calendars near the range, all-day ones only when the owner counts them. */
+  busy?: readonly { start: string; end: string }[] | undefined;
+  /** A calendar had no good read lately and the owner wants no times offered then: every start is busy. */
+  busyClosed?: boolean | undefined;
+  /** A calendar should be read again: the server schedules it after its answer. The engine does not use it. */
+  calendarsDue?: boolean | undefined;
   counts: readonly { day: Day; count: number }[];
   options: readonly EngineOption[];
 }
 
-export type SlotProblem = "option" | "notice" | "hours" | "time_off" | "holiday" | "window" | "cap" | "taken";
+export type SlotProblem =
+  "option" | "notice" | "hours" | "time_off" | "holiday" | "window" | "cap" | "taken" | "busy";
 export type Period = "morning" | "afternoon" | "evening";
 
 export interface Slot {
@@ -80,7 +93,7 @@ export interface Slot {
 
 export interface DaySlots {
   day: Day;
-  /** open: at least one slot; full: times fit the calendar but are taken or capped; closed: nothing to offer. */
+  /** open: at least one slot; full: times fit the hours but are taken, busy or capped; closed: nothing to offer. */
   state: "open" | "full" | "closed";
   slots: Slot[];
 }
@@ -136,6 +149,8 @@ interface Prepared {
   offSpans: { from: number; to: number }[];
   closedHolidays: Set<Day>;
   bookings: { start: number; end: number; before: number; after: number }[];
+  busy: { start: number; end: number }[];
+  busyClosed: boolean;
   counts: Map<Day, number>;
   options: Map<string, EngineOption>;
 }
@@ -166,6 +181,8 @@ function prepare(rows: AvailabilityRows): Prepared {
       before: row.before,
       after: row.after,
     })),
+    busy: (rows.busy ?? []).map((row) => ({ start: Date.parse(row.start), end: Date.parse(row.end) })),
+    busyClosed: rows.busyClosed ?? false,
     counts: new Map(rows.counts.map((row) => [row.day, row.count])),
     options: new Map(rows.options.map((option) => [option.id, option])),
   };
@@ -225,6 +242,12 @@ export function slotEngine(rows: AvailabilityRows, range: { fromDay: Day; toDay:
         ),
     );
     if (taken) problems.push("taken");
+    const busy =
+      data.busyClosed ||
+      data.busy.some(
+        (span) => span.start < to + option.after * MINUTE_MS && span.end > from - option.before * MINUTE_MS,
+      );
+    if (busy) problems.push("busy");
     return problems;
   }
 
@@ -267,7 +290,8 @@ export function slotEngine(rows: AvailabilityRows, range: { fromDay: Day; toDay:
                 repeated: wall.status === "overlap",
                 period: periodOf(minute),
               });
-            else if (found.every((problem) => problem === "cap" || problem === "taken")) full = true;
+            else if (found.every((problem) => problem === "cap" || problem === "taken" || problem === "busy"))
+              full = true;
           }
         }
       slots.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));

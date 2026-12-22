@@ -414,6 +414,102 @@ describe("notice, window, cap, bookings with buffers and travel", () => {
   });
 });
 
+describe("busy times of connected calendars (ADR 0110 §5 step 7, EG16e; bookings_calendars.test.sql has the same grid)", () => {
+  const day = "2027-03-02";
+  const span = (from: string, to: string) => ({
+    start: berlin(`${day} ${from}`).toISOString(),
+    end: berlin(`${day} ${to}`).toISOString(),
+  });
+  /** 60 minutes, 15 after, 30 of travel before, a start every 15 minutes, 08:00 to 20:00. */
+  const travels = { ...OPTION, before: 30, after: 15 };
+  const with15 = (over: Partial<AvailabilityRows>) =>
+    rows({ hours: everyDay(480, 1200), slotStepMinutes: 15, options: [travels], ...over });
+  const problemsAt = (over: Partial<AvailabilityRows>, local: string) =>
+    slotEngine(with15(over), { fromDay: day, toDay: day }).problems(
+      OPTION.id,
+      berlin(`${day} ${local}`),
+      LONG_AGO,
+    );
+
+  it("a busy 10:00–11:00 keeps the option's buffers and travel: 09:00, 09:45 and 11:00 are busy, 08:45 and 11:30 free", () => {
+    const busy = [span("10:00", "11:00")];
+    for (const local of ["09:00", "09:45", "10:15", "11:00", "11:15"])
+      expect(problemsAt({ busy }, local), local).toEqual(["busy"]);
+    for (const local of ["08:45", "11:30"]) expect(problemsAt({ busy }, local), local).toEqual([]);
+    const [today] = slotEngine(with15({ busy }), { fromDay: day, toDay: day }).days(OPTION.id, LONG_AGO);
+    expect(times(today)?.slice(0, 5)).toEqual(["08:00", "08:15", "08:30", "08:45", "11:30"]);
+  });
+
+  it("touching edges are free, a minute further in is not", () => {
+    const busy = [span("10:00", "11:00")];
+    expect(problemsAt({ busy }, "08:46")).toEqual(["busy"]);
+    expect(problemsAt({ busy }, "11:29")).toEqual(["busy"]);
+    // Without buffers and travel the edges are the event's own: 09:00–10:00 and 11:00–12:00 fit around it.
+    const plain = { busy, options: [OPTION] };
+    for (const local of ["09:00", "11:00"]) expect(problemsAt(plain, local), local).toEqual([]);
+    for (const local of ["09:01", "10:59"]) expect(problemsAt(plain, local), local).toEqual(["busy"]);
+  });
+
+  it("a busy time has no buffers of its own: a booking at the same time keeps more away", () => {
+    const booked = { ...span("10:00", "11:00"), before: 60, after: 60 };
+    expect(problemsAt({ bookings: [booked] }, "11:45")).toEqual(["taken"]);
+    expect(problemsAt({ busy: [span("10:00", "11:00")] }, "11:45")).toEqual([]);
+  });
+
+  it("comes last, after taken", () => {
+    const both = {
+      bookings: [{ ...span("10:00", "11:00"), before: 0, after: 0 }],
+      busy: [span("10:30", "11:00")],
+    };
+    expect(problemsAt(both, "10:00")).toEqual(["taken", "busy"]);
+    expect(problemsAt({ ...both, dailyCap: 1, counts: [{ day, count: 1 }] }, "10:00")).toEqual([
+      "cap",
+      "taken",
+      "busy",
+    ]);
+  });
+
+  it("a day whose times are only busy, taken or capped is full; one without hours stays closed", () => {
+    const allDay = {
+      start: berlin(`${day} 00:00`).toISOString(),
+      end: berlin("2027-03-03 00:00").toISOString(),
+    };
+    expect(
+      slotEngine(with15({ busy: [allDay] }), { fromDay: day, toDay: day }).days(OPTION.id, LONG_AGO),
+    ).toEqual([{ day, state: "full", slots: [] }]);
+    const mixed = with15({
+      hours: everyDay(600, 780),
+      bookings: [{ ...span("10:00", "11:30"), before: 0, after: 0 }],
+      busy: [span("11:00", "13:00")],
+    });
+    expect(slotEngine(mixed, { fromDay: day, toDay: day }).days(OPTION.id, LONG_AGO)).toEqual([
+      { day, state: "full", slots: [] },
+    ]);
+    expect(
+      slotEngine(with15({ hours: [], busy: [allDay] }), { fromDay: day, toDay: day }).days(
+        OPTION.id,
+        LONG_AGO,
+      ),
+    ).toEqual([{ day, state: "closed", slots: [] }]);
+  });
+
+  it("busyClosed: a calendar that could not be read closes every time while the owner wants it so", () => {
+    for (const local of ["08:00", "12:00", "19:00"])
+      expect(problemsAt({ busy: [], busyClosed: true }, local), local).toEqual(["busy"]);
+    expect(
+      slotEngine(with15({ busyClosed: true }), { fromDay: day, toDay: addDays(day, 1) })
+        .days(OPTION.id, LONG_AGO)
+        .map((entry) => entry.state),
+    ).toEqual(["full", "full"]);
+    expect(problemsAt({ busy: [], busyClosed: false }, "12:00")).toEqual([]);
+  });
+
+  it("rows without the calendars' fields offer what they did, and calendarsDue changes no answer", () => {
+    expect(problemsAt({}, "10:00")).toEqual([]);
+    expect(problemsAt({ busy: [], calendarsDue: true }, "10:00")).toEqual([]);
+  });
+});
+
 describe("time off and holidays", () => {
   const day = "2027-03-02";
 

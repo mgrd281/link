@@ -102,6 +102,18 @@ describe("the three nearest free times (ADR 0110 §5)", () => {
     ]);
   });
 
+  it("skip the busy times of a connected calendar, and are none while busyClosed closes everything", () => {
+    const start = new Date("2027-03-02T09:00:00Z");
+    // Busy from 9:30 to 11:15 local: 09, 10 and 11 of that day are gone.
+    const busy = [{ start: "2027-03-02T08:30:00+00:00", end: "2027-03-02T10:15:00+00:00" }];
+    expect(nearestFree(rows({ busy }), OPTION.id, start, NOW).map((slot) => slot.start)).toEqual([
+      "2027-03-01T09:00:00.000Z",
+      "2027-03-01T10:00:00.000Z",
+      "2027-03-03T08:00:00.000Z",
+    ]);
+    expect(nearestFree(rows({ busy: [], busyClosed: true }), OPTION.id, start, NOW)).toEqual([]);
+  });
+
   it("are read over four UTC dates either side, inside one availability read", () => {
     expect(nearRange(new Date("2027-03-02T23:30:00Z"))).toEqual({
       fromDay: "2027-02-26",
