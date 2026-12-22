@@ -279,10 +279,13 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   phone, address or manage link. The busy-calendar reader drops events whose UID is one of the account's booking ids
   (the latest 5,000, any status, over or not).
 - **When a busy calendar is read** (`booking_calendars_claim`): every 15 minutes and after a visitor's stale slot read,
-  those that failed last after the others, never for an account that is not active. `last_read_at` null means due at
-  once: only an owner's save sets it (bookings switched on; another zone or more days ahead than the copy was read for,
-  `booking_calendars_outdated`, also from the trigger on `booking_services`), and the claim sets it again, so a calendar
-  that fails is never claimed twice in one run. Never let a read or a failure clear it. The alert's 6 hours count from
+  the longest unread first, a read that failed or took over 5 s counting as an hour younger, never for an account that
+  is not active. `last_read_at` is the last attempt and only the claim writes it: it is the brake (one read a minute),
+  the order, and how the claim knows that nobody tried for 6 hours. An owner's save that needs another read (bookings
+  switched on; another zone or more days ahead than the copy was read for, `booking_calendars_outdated`, also from the
+  trigger on `booking_services`) sets `reread`: due a minute after the last attempt. The claim takes it off, so a
+  calendar that fails is never claimed twice in one run; never let a read or a failure set it. `calendarsDue` in
+  `booking_availability` holds the same rule. The alert's 6 hours count from
   `greatest(coalesce(last_ok_at, created_at), reading_since)`.
 - Tests: `lib/ics.test.ts` (folding, escaping, injection, REQUEST/CANCEL, a round trip through `parseCalendar`);
   `@real` specs parse captured invites (same UID, SEQUENCE 1 after a move, METHOD:CANCEL with SEQUENCE 2).
