@@ -8,6 +8,9 @@ import { createTranslator } from "next-intl";
 
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
+
+import { breakLegalScreen, CRASH_ROUTE, crashWord, watchReports } from "./client-errors";
 
 /**
  * Real-mode screens driven in a browser without the local database stack: public creator pages,
@@ -734,4 +737,30 @@ test.describe("texts where contracts can be made (stub)", () => {
       }
     });
   }
+
+  test("a crash on a database without the reports' table: the screen says so, the answer is an empty 204, and nothing else is in the console", async ({ page, context, baseURL }) => {
+    test.skip(process.env.NEXT_PUBLIC_ERROR_REPORTS !== "1", "Needs a build with NEXT_PUBLIC_ERROR_REPORTS=1.");
+    await seed({ missing: ["client_error_record"] });
+    const recorded = async () => ((await (await fetch(`${STUB}/__stub/calls`)).json()) as string[]).filter((name) => name === "client_error_record").length;
+    const before = await recorded();
+    const who = await account("crash", "en");
+    await signIn(context, baseURL, who);
+    const word = crashWord();
+    await breakLegalScreen(page, word);
+    const reports = watchReports(page);
+    const said: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && !message.text().includes(word)) said.push(message.text());
+    });
+    page.on("pageerror", (error) => {
+      if (!error.message.includes(word)) said.push(error.message);
+    });
+    await page.goto(`/en${CRASH_ROUTE}`);
+    await expect(page.getByRole("heading", { level: 1, name: en.app.crash.title, exact: true })).toBeVisible();
+    await expect.poll(() => reports.length).toBe(1);
+    const answer = await reports[0]?.response();
+    expect({ status: answer?.status(), body: (await answer?.body())?.length ?? 0 }).toEqual({ status: 204, body: 0 });
+    expect(await recorded(), "the database was asked, and has no such function").toBeGreaterThan(before);
+    expect(said).toEqual([]);
+  });
 });

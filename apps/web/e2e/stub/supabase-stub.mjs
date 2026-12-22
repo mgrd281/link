@@ -1,7 +1,7 @@
 // A stand-in for the Supabase HTTP API, for the stub specs (e2e/stub-app.spec.ts, E2E_STUB=1). It
 // answers the few requests the app makes on the screens those specs open (the session's user, the
 // account's profile and page, orders, the public page and its tour dates, the functions that delete,
-// suspend and rename), from data a test seeds over POST /__stub/seed. It is not a database: no row-level
+// suspend and rename, has_permission() by a seeded role), from data a test seeds over POST /__stub/seed. It is not a database: no row-level
 // security, no SQL. What it gives is a real-mode build that runs without the local stack, so the
 // browser behaviour of public pages, the order screen and the checkouts can be driven end to end.
 //
@@ -24,8 +24,8 @@ const PORT = Number(process.env.STUB_SUPABASE_PORT ?? 55103);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const WEBP = Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64");
 
-/** @type {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, missing: string[], calls: string[] }} */
-let state = { users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, missing: [], calls: [] };
+/** @type {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, roles: Record<string, string>, missing: string[], calls: string[] }} */
+let state = { users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, missing: [], calls: [] };
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -125,6 +125,9 @@ function publicEventFeeds(handle) {
 const missingFunction = (name) => ({ code: "PGRST202", message: `Could not find the function public.${name} in the schema cache`, details: null, hint: null });
 const missingTable = (name) => ({ code: "PGRST205", message: `Could not find the table 'public.${name}' in the schema cache`, details: null, hint: null });
 
+/** Permissions that are the owner's alone (`role_permissions`); every other one stands for "is on the team" here. */
+const OWNER_ONLY = ["team.manage", "customers.delete"];
+
 /** An account's profile and page are gone (the account was deleted). */
 function forget(id) {
   const without = (table) => Object.fromEntries(Object.entries(table).filter(([key]) => key !== id));
@@ -136,6 +139,11 @@ const RPC = {
   public_page: (args) => publicPage(args.handle),
   public_event_feeds: (args) => publicEventFeeds(args.handle),
   username_status: () => "ok",
+  // `roles: { "<account id>": "owner" }` in a seed puts an account on the team; nobody else has a permission.
+  has_permission: (args, user) => {
+    const role = user ? state.roles[user.id] : undefined;
+    return role !== undefined && (role === "owner" || !OWNER_ONLY.includes(String(args.wanted)));
+  },
   my_orders: (_args, user) => Object.values(state.orders).filter((order) => order.profile_id === user?.id),
   my_order: (args, user) => {
     const order = state.orders[args.target];
@@ -179,14 +187,14 @@ const server = http.createServer(async (req, res) => {
   // Test control: replace or extend the data, and read which functions were called.
   if (path === "/__stub/seed" && req.method === "POST") {
     const seed = await readBody(req);
-    for (const key of ["users", "profiles", "sites", "orders", "entitlements"]) Object.assign(state[key], seed[key] ?? {});
+    for (const key of ["users", "profiles", "sites", "orders", "entitlements", "roles"]) Object.assign(state[key], seed[key] ?? {});
     // Functions to answer as missing from the database (PGRST202) from now on, until a reset: "<name>" for every
     // call, "<name>@<handle>" only for calls about that page.
     if (Array.isArray(seed.missing)) state.missing = [...new Set([...state.missing, ...seed.missing.map(String)])];
     return send(res, 200, { ok: true });
   }
   if (path === "/__stub/reset" && req.method === "POST") {
-    state = { users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, missing: [], calls: [] };
+    state = { users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, missing: [], calls: [] };
     return send(res, 200, { ok: true });
   }
   if (path === "/__stub/calls") return send(res, 200, state.calls);

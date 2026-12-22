@@ -18,6 +18,8 @@ import de from "../src/messages/de.json" with { type: "json" };
  * - PRE-2: a real customer's source reads "Echtes Konto", not "Beispieldaten".
  * - OTH-1: the "Free → Pro" hint says what the tile counts.
  * - S1-R-04: Arabic Latin names and numbers sit in <bdi>.
+ * - H2.1 and H3.3 (ADR 0128): admin_me() without `mfa` shows no card of the second step, and without admin_system_state()
+ *   an owner's System card says that the database is older, while a viewer has no card.
  *
  * The Supabase stand-in (e2e/stub/supabase-stub.mjs) answers the session; the team functions the
  * browser calls are answered here with what the hosted database returns. Opt-in, with the stub build of
@@ -56,12 +58,14 @@ async function seed(data: Record<string, unknown>): Promise<void> {
 }
 
 /** A team member's own account (signed in, onboarded), known to the stand-in. */
-async function member(locale: Locale): Promise<Member> {
+async function member(locale: Locale, role?: Role): Promise<Member> {
   const id = randomUUID();
   const username = `team-${randomUUID().replaceAll("-", "").slice(0, 8)}`;
   const email = `${username}@example.com`;
   await seed({
     users: { [id]: { id, email } },
+    // What has_permission() answers for them, when our own server asks (GET /api/admin/system).
+    ...(role ? { roles: { [id]: role } } : {}),
     profiles: { [id]: { id, username, locale, status: "active", created_at: "2026-11-01T00:00:00Z" } },
     sites: {
       [id]: {
@@ -196,6 +200,40 @@ test.describe("team console on the hosted database", () => {
     await page.getByRole("menuitemradio", { name: de.admin.roles.editor.name }).click();
     await expect(page.getByRole("heading", { level: 2, name: de.admin.customers.figuresWithheldTitle })).toBeVisible();
     if (!isMobile) await expectAccessible(page);
+  });
+
+  test("a database without the second step and the System card's function: no set-up card, the owner reads that the database is older, a viewer has no card", async ({ page, context, baseURL }) => {
+    // The function is missing on the hosted database until the owner applies the migration; our server asks the stand-in.
+    await seed({ missing: ["admin_system_state"] });
+    const words = de.admin.overview.system;
+    const owner = await member("de", "owner");
+    await signIn(context, baseURL, owner);
+    await hostedDatabase(page, owner, "owner", []);
+    await page.goto("/de/admin");
+    const card = page.locator("[data-system]");
+    await expect(card.locator("[data-problem='databaseOld']")).toContainText(shown(words.problems.databaseOld.what));
+    // What only the database knows is unknown, never green; the rest of the Overview stands.
+    for (const check of ["bookings-job", "booking-mails", "cron"]) await expect(card.locator(`[data-system-check='${check}']`)).toHaveAttribute("data-level", "unknown");
+    await expect(page.locator("main [data-kpis]")).toBeVisible();
+    await expect(page.getByText(de.admin.mfa.setup.title)).toHaveCount(0);
+    await expect(page.locator("input[autocomplete='one-time-code']")).toHaveCount(0);
+    await expectAccessible(page);
+
+    const viewer = await member("de", "viewer");
+    await context.clearCookies();
+    await signIn(context, baseURL, viewer);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await hostedDatabase(page, viewer, "viewer", []);
+    const asked: string[] = [];
+    page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+    await page.goto("/de/admin");
+    await expect(page.locator("main [data-kpis]")).toBeVisible();
+    await expect(page.locator("[data-system]")).toHaveCount(0);
+    expect(asked).not.toContain("/api/admin/system");
+    // Asked by hand, the route refuses them too, and says nothing about the server.
+    const byHand = await page.request.get("/api/admin/system", { headers: { authorization: `Bearer ${viewer.token}` } });
+    expect(byHand.status()).toBe(403);
+    expect(await byHand.json()).toEqual({ ok: false, error: "forbidden" });
   });
 
   test("Arabic: Latin names and numbers in the console are isolated", async ({ page, context, baseURL }) => {
