@@ -142,7 +142,49 @@
   height: var(--spacing-icon-md);
 }
 
-.page [data-hero-pair] a,
+/* Share the spare room evenly, letting the longer directions label take the width it needs. */
+.page [data-hero-pair] {
+  grid-template-columns: auto auto;
+}
+
+.page [data-hero-pair] a {
+  --mark-size: calc(var(--spacing-8) + var(--spacing-1));
+
+  min-height: calc(var(--spacing-control-lg) + var(--spacing-1));
+  padding-inline: var(--spacing-1) var(--spacing-3);
+  border-radius: var(--radius-full);
+  background-color: color-mix(in srgb, var(--creator-accent) 10%, var(--creator-surface));
+  border-color: color-mix(in srgb, var(--pine) 16%, var(--creator-surface));
+  color: var(--pine);
+  letter-spacing: var(--tracking-snug);
+}
+
+.page [data-hero-pair] svg {
+  width: var(--spacing-icon-md);
+  height: var(--spacing-icon-md);
+  color: var(--creator-accent);
+}
+
+/* The studio's two-tone marks take their ink from the theme. Keep the original line icons in forced colours. */
+@media (forced-colors: none) {
+  .page [data-hero-pair] [data-block="call"] {
+    --mark: url("./chili-call.svg");
+  }
+
+  .page [data-hero-pair] [data-block="route"] {
+    --mark: url("./chili-route.svg");
+  }
+
+  @supports (mask-image: none) {
+    .page [data-hero-pair] :is([data-block="call"], [data-block="route"]) > svg {
+      width: var(--mark-size);
+      height: var(--mark-size);
+      background-color: currentcolor;
+      mask: var(--mark) center / contain no-repeat;
+    }
+  }
+}
+
 .page [data-section-action="foot"] {
   border-radius: var(--radius-full);
   color: var(--pine);
@@ -301,13 +343,9 @@
 }
 
 @container (width < 22.5rem) {
-  .page [data-hero-pair] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .page [data-hero-pair] a {
-    padding-inline: var(--spacing-1);
-    gap: var(--spacing-1);
+    --mark-size: var(--spacing-8);
+
     font-size: var(--text-small);
   }
 
@@ -461,7 +499,10 @@
   }
 
   .page [data-hero-pair] a {
-    min-height: var(--spacing-control-lg);
+    --mark-size: var(--spacing-control-md);
+
+    min-height: var(--spacing-control-xl);
+    gap: var(--spacing-3);
   }
 
   .page header dd {
@@ -491,12 +532,22 @@
   }
 }
 
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .page [data-hero-pair] a {
+    transition-property: scale, border-color;
+  }
+}
+
 @media (hover: hover) {
   .page [data-block="booking"] a:hover {
     background-color: var(--creator-accent);
   }
 
-  .page :is([data-hero-pair] a, [data-section-action="foot"]):hover {
+  .page [data-hero-pair] a:hover {
+    border-color: var(--creator-accent);
+  }
+
+  .page [data-section-action="foot"]:hover {
     background-color: var(--creator-surface-2);
   }
 

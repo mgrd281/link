@@ -599,9 +599,9 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("the hero's quiet pair: calling him and the way there side by side from 360 px, each at least 44 px, inside the first view at 390 × 844, after the booking", async ({ browser }) => {
+  test("the hero's quiet pair: call and directions stay side by side with single-line labels from 320 px, inside the first view at 390 × 844, after the booking", async ({ browser }) => {
     for (const locale of LOCALES) {
-      for (const size of SIZES.filter((each) => each.width >= 360)) {
+      for (const size of SIZES) {
         const at = `${locale} ${String(size.width)}`;
         const page = await sized(browser, size);
         await page.goto(`/${locale}/p/chilimassage`);
@@ -613,7 +613,9 @@ test.describe("Chili Massage's prepared page", () => {
         const [call, route] = await pair.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().toJSON() as DOMRect));
         if (!call || !route) throw new Error(at);
         expect(Math.abs(call.top - route.top), at).toBeLessThanOrEqual(1);
-        expect(Math.min(call.height, route.height), at).toBeGreaterThanOrEqual(44);
+        expect(Math.min(call.height, route.height), at).toBeGreaterThanOrEqual(52);
+        const lines = await pair.locator("span").evaluateAll((labels) => labels.map((label) => Math.round(label.clientHeight / parseFloat(getComputedStyle(label).lineHeight))));
+        expect(lines, at).toEqual([1, 1]);
         if (size.width === 390) {
           for (const box of [call, route]) expect(box.left >= 0 && box.right <= 390 && box.top >= 0 && box.bottom <= 844, at).toBe(true);
         }
