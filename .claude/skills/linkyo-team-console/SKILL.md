@@ -1,13 +1,14 @@
 ---
 name: linkyo-team-console
-description: How Linkyo's team console (/[locale]/admin/*) works and how to change it safely (roles and permissions, demo vs real-account actions, the activity log, money only through Stripe server routes, CSV export safety, honest numbers, phone layouts). Use when touching apps/web/src/features/admin/**, app/[locale]/admin/**, app/api/admin/**, a team function (admin_*) or role_permissions in supabase/migrations, or the admin.* messages.
+description: How Linkyo's team console (/[locale]/admin/*) works and how to change it safely (roles and permissions, the second step and the fresh code before money and rights, demo vs real-account actions, the owner's System card and failure list, the activity log, money only through Stripe server routes, CSV export safety, honest numbers, phone layouts). Use when touching apps/web/src/features/admin/**, app/[locale]/admin/**, app/api/admin/**, a team function (admin_*) or role_permissions in supabase/migrations, or the admin.* messages.
 ---
 
 # Linkyo team console
 
 Decision records: ADR 0016 (team area), 0028 (console v2), 0030 (real accounts), 0073 (team money through
-Stripe). Data layer: the `linkyo-supabase` skill. Selling flows: the `linkyo-payments` skill. The console is part of
-the team area: **teal**, not the dashboard's black and grey. Never put `data-console` anywhere under
+Stripe), 0128 (second step, failure reports, System card; the owner's steps: `docs/TEAM_MFA.md`). Data layer: the
+`linkyo-supabase` skill. Selling flows: the `linkyo-payments` skill. The console is part of the team area: **teal**, not
+the dashboard's black and grey. Never put `data-console` anywhere under
 `features/admin/**` or `app/[locale]/admin/**` (it would switch the screen to the dashboard's palette); the guard
 `features/design-system/team-area-guard.test.ts` fails if it appears there.
 
@@ -19,13 +20,16 @@ the team area: **teal**, not the dashboard's black and grey. Never put `data-con
 | Who is signed in, "view as" | `features/admin/session.tsx` (`useAdmin().can` reads `ROLE_PERMISSIONS` of the role in view) |
 | Navigation | `features/admin/shell.tsx` (`GROUPS`: one `permission` per item) |
 | Every action | `features/admin/actions.ts` (`useConsoleActions()`); screens never write overrides or call RPCs directly |
-| Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`, `admin_activity`, `admin_customers`, `admin_blocked_ips`) |
+| Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`, `admin_activity`); `live-customers.ts` (`admin_customers`, `admin_blocked_ips`), apart because every dashboard screen loads `live.ts` for `useOnTeam` and `/app`'s first load has no room |
+| Second step (H2.1) | `features/admin/mfa/**`: `gate-step.ts` (which card), `gate.tsx` (the cards), `skip.ts`, `client.ts` (Supabase Auth), `step-up.tsx` (`withStepUp`), `step-up-host.tsx` (the dialog, once in `session.tsx`), `answers.ts`, `route-refusal.ts`; SQL `20261224100000_team_mfa.sql` |
+| Failure list (H3.1) | `features/admin/client-errors.tsx`, `client-errors-answer.ts`; what writes it: `features/errors/client-error/**`, `POST /api/client-error` |
+| System card (H3.3) | `features/admin/system/{state,sample,read,card,server}`, `GET /api/admin/system`, `admin_system_state()` |
 | Customers (one shape for demo and real) | `features/admin/customers/{model,data,stats,sample,overrides,ui}.ts(x)` |
 | Money | `features/admin/billing.ts` (what may happen, the browser call, the server's orchestration) and `app/api/admin/customers/[id]/billing/{refund,cancel,resume}/route.ts` |
 | Orders, contracts, AI switch | `features/admin/orders/**`, `app/api/admin/orders/**`, `app/api/admin/contracts/**` |
 | Reports (DSA notice and action) | `features/moderation/**` (contract, form, the queue's data, server logic), `features/admin/reports-screen.tsx`, `app/api/admin/moderation/**`, `app/api/reports`, `/melden`; draft ADR notice-and-action |
 | Messages | `admin.*` in `src/messages/{de,en,ar}.json`; Arabic Latin names and numbers in `<bdi>` (`bidi.tsx`, `arabic-bdi.test.ts`) |
-| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts` (`@real`) |
+| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must) |
 
 ## Adding a permission or a screen
 
@@ -52,14 +56,51 @@ without name, e-mail, city and notes).
   `overrides`), sample customers are fictional (`example.com`, documentation IP ranges) and labelled (`DemoNote`).
   Money is simulated: say so (`admin.customer.billingNote`).
 - **Real accounts:** one `admin_*` database function per action, `security definer`, `require_permission` first,
-  `audit(...)` after; the console then calls `refreshLive()`. Reads go through functions too.
+  `audit(...)` after; the console then calls `refreshLive()`. Reads go through functions too. An action that moves
+  money, deletes or changes rights also asks for a fresh code ("The second step" below).
 - **Prepared pages** (`/api/admin/prepared`): the demo sends the team token; real accounts send the member's own
-  session, and the route checks the role as that member (`admin_me()`, `isTeamMember`). 401 without either, 403 off
-  the team.
+  session, and the route checks the role as that member (`admin_me()`, `isTeamMember`) and the second step
+  (`mfaPassed`). 401 without either, 403 off the team. **The demo's team token opens nothing with real accounts,** here
+  and on `/api/prepared`: it would walk past the second step.
 - **Customer source** on a customer's Overview: "Echtes Konto" for real accounts (`source: "live"`), "Dieses Gerät"
   and "Beispieldaten" only in the demo.
 - A new database function must not break a database that does not have it yet: a missing function (`PGRST202` /
   `42883`, `missingFunction()` in `billing.ts`) means "behave as before"; any other error is shown honestly.
+
+## The second step (ADR 0128, H2.1)
+
+- **SQL decides, the console explains.** `has_permission()` is false for a session without the member's own registered
+  factor once `team_settings.mfa_required` is on (off by default; only the SQL editor turns it, `team_mfa_require()`).
+  `admin_me()` still answers then, with the role, no permissions and `mfa`; it is the one such `admin_*` function.
+- **The cards** (`gateStep(mfa, skipped)`): `setup` (no factor yet), `code` (registered, not typed in this session),
+  `foreign` (a factor at Supabase nobody registered), `mail` (the code from the mailbox was not typed in this session in
+  the last 60 minutes) and `lost` (the registered factor is gone). While the switch is off each has "Später"; the skip
+  lives in memory only, so a full load asks again. On a database without the migration `mfa` is null and the gate open.
+- **A new function that moves money, deletes or changes rights** calls `perform public.require_step_up();` right after
+  `require_permission()`, before it reads, locks or writes anything: the console runs the action a second time after the
+  code. It does nothing while the switch is off. The three of plan B8 that show, find or cancel a visitor's booking
+  pass `true`: always strict (ADR 0110 §15).
+- **In the console** such an action goes through `withStepUp(run, refused)`: refused with `stepUpRequired`, it opens the
+  dialog and runs once more; with `mfaRequired` it goes back to the gate. A read that is refused calls `backToGate()`.
+- **`STEP_UP_CANCELLED` is a string, so it is truthy.** Test for it before anything else, or compare with `=== true`:
+  `if (ok)` would say "done" after the member closed the dialog. Closed means no toast and no change.
+- **A route** hands the two words on as 403 `{ error }` (`refusalWord`, `routeRefusal`); `mfaRefusal` reads them from a
+  database error.
+- Never log, store or send a key, an `otpauth://` address or a code, nor an error object of Supabase Auth.
+
+## The System card and the failure list (H3.3, H3.1)
+
+- Both stand on the Übersicht for **the owner role itself** (besides `team.manage`), not in "Ansehen als" another role.
+  The failure list also needs real accounts and `NEXT_PUBLIC_ERROR_REPORTS=1`; the card has a sample in the demo.
+- `judge()` in `state.ts` is pure and holds every threshold in `LIMITS`. One cause is one line: a job that stands still
+  is not reported again through its queue. Grey means "not in use" or "not known", never "fine".
+- **A new cron job** needs its label in de, en and ar (`admin.overview.system.jobs.<jobname>`; `words.test.ts` reads the
+  migrations), **a new heartbeat** its rule in `judge()`; a new setting on the card needs `SETUP_IDS` and
+  `systemSite()`, which answers whether it is set and never its value or length.
+- Calendars count only for active accounts with bookings on, from when reading began again. A repaired time zone
+  mismatch stays up to 24 hours (the next daily comparison). A bounce counts by the day the e-mail was sent.
+- What the failure list shows came from a browser: text, never markup, and `dir="ltr"` for code. ADR 0128 says how to
+  read a row.
 
 ## Money moves only through Stripe
 
@@ -203,17 +244,18 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
   than 120 orders in the window fails rather than leaving some out). Without payments the footer says it is Pro
   invoices only. It is compared with the same stretch of last month.
 - **Charts** keep their numbers one tap away through `ChartTable` (in `ColumnChart`).
+- **A team member's row** gives the role and its buttons a line of their own on phones, with no words under them
+  (`team-mfa-app.spec.ts` measures it at 390 px in de and ar).
 - **Arabic**: every Latin name and figure in an `admin.*` message sits in `<bdi>` (the whole namespace except
   `admin.gate` is in `arabic-bdi.test.ts`), rendered with `t.rich(…, { bdi })` or, where only text fits (a label, a
   toast, a placeholder), `t.markup(…, { bdi: isolate })`. Names in the greeting, city names (`Place` in
   `security-screen.tsx`) and customer names are isolated too. Back links are `min-h-touch-target`.
-- Stage 5 adds MFA and step-up before delete, refund and role changes. Update this skill when it lands.
 
 ## Checklist before calling a console change done
 
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, the demo build, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` on
   desktop and mobile with axe; orders screens: `e2e/admin-orders-phone-app.spec.ts` on the stub build (E2E_STUB=1).
 - Database changes: `pnpm db:reset && pnpm db:test && pnpm db:lint`, `pnpm db:types`, then the `@real` specs that touch
-  the console (`admin-money-app`, `orders-app`, `team-fixes-app`, `contracts-app`) as the `linkyo-qa-release` skill
-  describes.
+  the console (`admin-money-app`, `orders-app`, `team-fixes-app`, `contracts-app`, `team-mfa-app`, and
+  `team-mfa-global-app` alone with one worker) as the `linkyo-qa-release` skill describes.
 - de, en and ar for every text; Arabic mirrored; screenshots at 390 × 844 and 1440 × 900.

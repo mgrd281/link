@@ -1,6 +1,6 @@
 ---
 name: linkyo-analytics
-description: Linkyo's cookie-free page statistics (views, visitors and taps on creator pages, the beacon island, /api/collect, the page_stats tables, the dashboard's Stats, Home week and editor chip, the console's views30). Use when touching features/analytics/**, app/api/collect, app/u/[username]/layout.tsx's island, features/app/{stats.ts,analytics-screen.tsx,home-screen.tsx,block-editor.tsx}, features/admin/live.ts's page stats, the page_stats migration, or when adding a metric or dimension, or when the privacy wording about counting changes.
+description: Linkyo's cookie-free page statistics (views, visitors and taps on creator pages, the beacon island, /api/collect, the page_stats tables, the dashboard's Stats, Home week and editor chip, the console's views30). Use when touching features/analytics/**, app/api/collect, app/u/[username]/layout.tsx's island, features/app/{stats.ts,analytics-screen.tsx,home-screen.tsx,block-editor.tsx}, features/admin/live-customers.ts's page stats, the page_stats migration, or when adding a metric or dimension, or when the privacy wording about counting changes.
 ---
 
 # Linkyo analytics (cookie-free, first-party)
@@ -51,7 +51,7 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
 | Referrer groups | `features/analytics/referrer.ts` (`REFERRER_GROUPS` mirrors the list in `page_stats_record`; a test compares) |
 | Visitor hash, days | `features/analytics/visitor.ts` (server only), `features/analytics/days.ts` (Berlin days) |
 | Shapes | `features/analytics/answer.ts` (`parseOwnerStats`, `parseConsoleStats`, `missingStats`) |
-| Console data | `features/analytics/console.ts` (`withPageStats`, `measured`, `viewsPerDay`) used by `features/admin/live.ts` (`viewsMeasured`, `pageViews`) |
+| Console data | `features/analytics/console.ts` (`withPageStats`, `measured`, `viewsPerDay`) used by `features/admin/live-customers.ts` (`viewsMeasured`, `pageViews`) |
 | Dashboard | `features/app/stats.ts` (`useLiveStats(account, range)`, `fetchLiveStats`, `toLiveStats`, `statsCsv`), `analytics-screen.tsx`, `home-screen.tsx` (week card), `block-editor.tsx` (count chip) |
 | Database | `supabase/migrations/20261125100000_page_stats.sql`, `supabase/tests/page_stats.test.sql` |
 | Messages | `app.analytics.*`, `app.home.stats.*` |
@@ -87,7 +87,7 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
    browser must read or send about the device. A new client field needs a reason in the ADR and the lawyer.
 3. **Shapes:** `parseOwnerStats` / `parseConsoleStats`, then `toLiveStats` in `stats.ts`.
 4. **Stats UI:** a `Panel` with a `BarList` or a `KpiTile`; words in `app.analytics.*` in de, en and ar
-   (Latin names and figures in Arabic inside `<bdi>`). Console: WP3.4's screens read `live.ts`.
+   (Latin names and figures in Arabic inside `<bdi>`). Console: WP3.4's screens read `live-customers.ts`.
 5. **Privacy text:** update the ADR's proposed Datenschutz paragraph and hand it to the lawyer before the switch
    goes on with the new metric.
 6. **Tests:** unit (filter, grouping, parse, stats), pgTAP, and `e2e/analytics-real.spec.ts`.
