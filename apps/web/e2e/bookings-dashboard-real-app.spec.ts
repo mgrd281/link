@@ -597,13 +597,15 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     const toJonas = sheet.locator("[data-mails] li").filter({ hasText: "an Jonas Meier" });
     await expect(toJonas).toHaveCount(1);
     await expect(toJonas.first()).toContainText("Anfrage erhalten");
-    await expect(toJonas.first().locator("[data-mail-state]")).toHaveText("Unterwegs");
+    // Polling asks about a sent e-mail only after a minute (B5 review): a job run meanwhile leaves it "Unterwegs". A slow
+    // run past that minute may already read the capture lister's "Zugestellt".
+    await expect(toJonas.first().locator("[data-mail-state]")).toHaveText(/^(Unterwegs|Zugestellt)$/);
     await actions(sheet).getByRole("button", { name: "Annehmen", exact: true }).click();
     await expect(history).toHaveCount(2);
     await expect(history.nth(1)).toContainText("Angenommen · von dir");
     // The confirmation now: waiting while the route's sender still has it, on its way once the transport took it.
     await expect(toJonas.filter({ hasText: "Bestätigung" })).toHaveCount(1);
-    await expect(toJonas.filter({ hasText: "Bestätigung" }).locator("[data-mail-state]")).toHaveText(/^(Wartet|Unterwegs)$/);
+    await expect(toJonas.filter({ hasText: "Bestätigung" }).locator("[data-mail-state]")).toHaveText(/^(Wartet|Unterwegs|Zugestellt)$/);
     await closeSheet(sheet);
 
     // One the owner entered says so, and that no e-mail goes out without an address.
@@ -698,17 +700,27 @@ ${extra("owner_changed", "owner", "unknown", null, 4)}
  */
 const remindersSwitch = process.env.LINKYO_BOOKING_REMINDERS?.trim() === "on";
 
-/** The bookings job's heartbeat as just ended well, given back as it was after the test. */
+/**
+ * The bookings job's heartbeat as just ended well, given back as it was after the test, but only while it still holds
+ * what this test wrote: the job runs in other specs of the same run (bookings-mail-real's job test asserts its own fresh
+ * heartbeat), and a restore over the job's newer write would make that test fail (B5 review F8).
+ */
 async function freshHeartbeat(): Promise<() => Promise<void>> {
-  const before = await sql(`select 'ok', coalesce(to_char(last_ok_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'none') from public.booking_heartbeat where job = 'bookings';`);
+  const stamp = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+  const before = await sql(`select 'ok', coalesce(${stamp("last_ok_at")}, 'none') from public.booking_heartbeat where job = 'bookings';`);
   const previous = before.rows.some((line) => line.startsWith("ok|")) ? field(before, "ok") : null;
-  await sql(`insert into public.booking_heartbeat (job, last_run_at, last_ok_at) values ('bookings', now(), now())
-  on conflict (job) do update set last_run_at = excluded.last_run_at, last_ok_at = excluded.last_ok_at;`);
+  const written = field(
+    await sql(`insert into public.booking_heartbeat (job, last_run_at, last_ok_at) values ('bookings', now(), now())
+  on conflict (job) do update set last_run_at = excluded.last_run_at, last_ok_at = excluded.last_ok_at
+  returning 'wrote', ${stamp("last_ok_at")};`),
+    "wrote",
+  );
   return async () => {
+    const ours = `job = 'bookings' and last_ok_at = ${literal(written)}::timestamptz`;
     await sql(
       previous === null
-        ? "delete from public.booking_heartbeat where job = 'bookings';"
-        : `update public.booking_heartbeat set last_ok_at = ${previous === "none" ? "null" : `${literal(previous)}::timestamptz`} where job = 'bookings';`,
+        ? `delete from public.booking_heartbeat where ${ours};`
+        : `update public.booking_heartbeat set last_ok_at = ${previous === "none" ? "null" : `${literal(previous)}::timestamptz`} where ${ours};`,
     );
   };
 }
