@@ -46,7 +46,7 @@
 }
 
 .page header > div:first-child {
-  max-height: min(115cqi, 55svh, 100svh - 3 * var(--spacing-24));
+  max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32));
 }
 
 .page header > div:first-child::before,
@@ -316,6 +316,7 @@
 @container (width >= 40rem) {
   .page header > div:first-child {
     max-width: 52svh;
+    max-height: min(115cqi, 55svh, 100svh - 3 * var(--spacing-24));
     border-start-start-radius: var(--radius-full);
     border-start-end-radius: var(--radius-full);
   }

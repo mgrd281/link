@@ -211,6 +211,8 @@ test.describe("Chili Massage's prepared page", () => {
       expect(hero.photo?.x).toBe(0);
       expect(hero.photo?.y).toBe(0);
       expect(hero.photo?.width).toBe(390);
+      // The taller phone portrait shows more of his arms while keeping the booking in view.
+      expect(Math.round(hero.photo?.height ?? 0)).toBe(480);
       expect(hero.src).toMatch(/chili-portrait/u);
       expect(hero.photo && hero.name && hero.photo.top < hero.name.top).toBe(true);
 
@@ -877,8 +879,8 @@ const MESSAGES = { de, en, ar } as const;
 /**
  * The screens the first view is read at: the small phones (320 × 568 and × 640, 360 × 640, 375 × 667), a phone with the
  * browser's bars showing (390 × 664), the common phones, a tablet upright and on its side (768 × 1024, 1024 × 768), and
- * a computer. On every one, in every language, the booking ends inside the first view: the photo is capped at the screen
- * less 3 × spacing-24 (hero.tsx), so the name, the line about the work, the sentence and the booking fit under it.
+ * a computer. The phone portrait reserves at least 2 × spacing-32 for the name, the introductory text and the
+ * booking (chili.module.css). The booking must fit inside the first view on every screen in all three languages.
  */
 const FIRST_VIEWS = [
   { width: 320, height: 568 },
