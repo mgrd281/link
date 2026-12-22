@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 440" stroke="currentColor" stroke-width="1.25" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <!-- Ink outlines, central ribs and a lighter wash on one side of each leaf. -->
+    <g id="blade">
+      <path d="M0 0C-22-35-16-67 13-112C10-80 32-49 0 0Z" fill="currentColor" fill-opacity=".09"/>
+      <path d="M0 0C6-44-8-52 13-112C10-80 32-49 0 0Z" stroke="none" fill="currentColor" fill-opacity=".19"/>
+      <path d="M0 0C6-44-8-52 13-112M1-12Q10-29 12-54M1-22Q-6-38-5-51M1-33Q10-50 10-74M0-51Q-4-64 4-82" stroke-width=".75"/>
+    </g>
+    <g id="lance">
+      <path d="M0 0C-4-54 41-69 45-117C46-75 56-46 0 0Z" fill="currentColor" fill-opacity=".12"/>
+      <path d="M0 0C10-34 40-48 45-117C46-75 56-46 0 0Z" stroke="none" fill="currentColor" fill-opacity=".17"/>
+      <path d="M0 0C10-34 40-48 45-117M10-20Q22-31 31-49M18-32Q23-50 28-56M27-46Q36-58 40-76" stroke-width=".8"/>
+    </g>
+    <g id="fruit">
+      <ellipse cx="0" cy="-9" rx="5" ry="9" fill="currentColor" fill-opacity=".28"/>
+      <path d="M-2-9Q-2-15 1-16" stroke-width=".7"/>
+    </g>
+  </defs>
+  <path d="M18 435C44 387 92 332 104 269S97 149 148 72M21 433Q69 350 89 324" stroke-width="2"/>
+  <path d="M105 266Q131 202 171 170M110 218Q100 154 83 126M94 305C77 265 48 246 47 202M66 356C98 324 155 319 187 268M99 313Q121 273 152 249M108 247Q115 239 122 236M90 294Q92 259 84 232M110 198Q116 176 129 163M103 172Q92 154 78 151M135 210Q137 197 146 182M128 107Q132 94 132 82M140 315Q152 300 154 282M44 390Q56 373 82 366"/>
+  <use href="#lance" transform="translate(145 77) rotate(5) scale(.71)"/>
+  <use href="#blade" transform="translate(120 133) rotate(-23) scale(.86)"/>
+  <use href="#lance" transform="translate(116 148) rotate(26) scale(.92)"/>
+  <use href="#blade" transform="translate(84 129) rotate(-38) scale(.84)"/>
+  <use href="#lance" transform="translate(99 193) rotate(-32) scale(-.71 .71)"/>
+  <use href="#blade" transform="translate(170 171) rotate(26) scale(.76)"/>
+  <use href="#blade" transform="translate(135 210) rotate(57) scale(.83)"/>
+  <use href="#lance" transform="translate(124 276) rotate(39) scale(.87)"/>
+  <use href="#blade" transform="translate(47 211) rotate(-17) scale(.57)"/>
+  <use href="#blade" transform="translate(85 233) rotate(-13) scale(.52)"/>
+  <use href="#lance" transform="translate(82 279) rotate(-37) scale(-.7 .7)"/>
+  <use href="#blade" transform="translate(88 319) rotate(-72) scale(.81)"/>
+  <use href="#lance" transform="translate(172 288) rotate(10) scale(.68)"/>
+  <use href="#blade" transform="translate(125 323) rotate(79) scale(.9)"/>
+  <use href="#lance" transform="translate(78 368) rotate(61) scale(.81)"/>
+  <use href="#fruit" transform="translate(131 85) rotate(-5) scale(.75)"/>
+  <use href="#fruit" transform="translate(79 151) rotate(-54)"/>
+  <use href="#fruit" transform="translate(126 167) rotate(33)"/>
+  <use href="#fruit" transform="translate(144 185) rotate(22)"/>
+  <use href="#fruit" transform="translate(122 237) rotate(49)"/>
+  <use href="#fruit" transform="translate(150 251) rotate(38)"/>
+  <use href="#fruit" transform="translate(154 283) rotate(18)"/>
+</svg>

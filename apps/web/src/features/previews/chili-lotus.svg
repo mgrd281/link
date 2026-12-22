@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 58" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="32" cy="7" r="2.8" fill="currentColor" stroke="none"/>
+  <path d="M32 46C21 34 22 24 32 13C42 24 43 34 32 46Z"/>
+  <path id="petals" d="M32 46C16 44 12 33 12 18C17 20 21 23 24.7 28M32 46C19 50 9 44 3 32C7 32 11 32 15.5 34M32 46C28 51 21 53 15 52"/>
+  <use href="#petals" transform="translate(64) scale(-1 1)"/>
+  <path d="M18 10L20 14M46 10L44 14"/>
+</svg>

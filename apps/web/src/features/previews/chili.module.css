@@ -1,0 +1,495 @@
+/* A studio identity on the prepared preview only. All colours follow its sand and pine palette. */
+.page {
+  --pine: color-mix(in srgb, var(--creator-accent) 60%, var(--creator-fg));
+  --brass: color-mix(in srgb, var(--color-warning-600) 55%, var(--creator-line-strong));
+  --display: var(--font-face-instrument-serif), var(--font-face-arabic-amiri), var(--creator-font-body);
+  --lotus: url("./chili-lotus.svg");
+  --sprig: url("./chili-sprig.svg");
+  --rule: var(--border-width-hairline) solid var(--creator-line);
+}
+
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand,
+.menu {
+  display: none;
+}
+
+.masthead [data-preview-badge] {
+  background: var(--creator-surface);
+  border-color: var(--creator-line);
+  color: var(--pine);
+}
+
+.masthead [data-preview-badge] > button {
+  color: inherit;
+}
+
+.masthead [data-preview-badge] > button:hover {
+  background: var(--creator-surface-2);
+}
+
+.page [data-poster-bar] [data-bar-action],
+.page [data-block="booking"] a {
+  background-color: var(--pine);
+  border-radius: var(--radius-full);
+}
+
+/* Portrait, signature and booking */
+.page header {
+  --creator-display-weight: var(--font-weight-regular);
+  --creator-display-tracking: var(--tracking-tight);
+}
+
+.page header > div:first-child {
+  max-height: min(115cqi, 55svh, 100svh - 3 * var(--spacing-24));
+}
+
+.page header > div:first-child::before,
+.page [data-block="contact"] section::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  mask: var(--sprig) center / contain no-repeat;
+  background-color: var(--creator-accent);
+}
+
+.page header > div:first-child::before {
+  inset-block-start: 12%;
+  inset-inline-end: -4%;
+  width: 26%;
+  aspect-ratio: 23 / 44;
+  z-index: var(--z-raised);
+  opacity: 0.62;
+}
+
+.page:dir(rtl) header > div:first-child::before,
+.page:dir(rtl) [data-block="contact"] section::before {
+  transform: scaleX(-1);
+}
+
+.page header > div:first-child::after {
+  content: "";
+  position: absolute;
+  width: 21%;
+  max-width: var(--spacing-32);
+  aspect-ratio: 1;
+  inset-inline-start: 5%;
+  bottom: 24%;
+  border-radius: var(--radius-full);
+  outline: var(--border-width-hairline) solid var(--brass);
+  outline-offset: calc(-1 * var(--spacing-1));
+  background: url("./chili-seal.svg") center / 89% no-repeat, var(--lotus) center / 40% no-repeat, var(--creator-bg);
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+
+.page h1,
+.page h2,
+.page blockquote p {
+  font-family: var(--display);
+  color: var(--pine);
+  line-height: var(--leading-tight);
+}
+
+.page h1 {
+  font-size: min(16cqi, var(--text-display-xl));
+  line-height: var(--leading-none);
+}
+
+.page header p:first-of-type {
+  color: var(--creator-accent);
+  font-size: var(--text-caption);
+  letter-spacing: calc(3 * var(--tracking-wide));
+}
+
+.page header p + p {
+  font-size: var(--text-body);
+  max-width: 39ch;
+  margin-top: var(--spacing-3);
+}
+
+.page [data-hero-links] {
+  margin-top: var(--spacing-5);
+}
+
+.page [data-block="booking"] a {
+  padding-inline-end: var(--spacing-6);
+  gap: var(--spacing-3);
+}
+
+.page [data-block="booking"] a > span:first-child {
+  border-radius: var(--radius-full);
+}
+
+.page [data-block="booking"] a > svg {
+  width: var(--spacing-icon-md);
+  height: var(--spacing-icon-md);
+}
+
+.page [data-hero-pair] a,
+.page [data-section-action="foot"] {
+  border-radius: var(--radius-full);
+  color: var(--pine);
+  border-color: color-mix(in srgb, var(--pine) 46%, var(--creator-bg));
+  font-weight: var(--font-weight-medium);
+}
+
+.page header dl {
+  width: 100%;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.page header dl > div {
+  padding-inline: var(--spacing-1);
+  align-items: center;
+  text-align: center;
+}
+
+.page header dd {
+  font-size: var(--text-h3);
+  color: var(--pine);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* Section headings, price list and profile */
+.page [data-desk-body] > section {
+  scroll-margin-block-start: var(--spacing-16);
+  border-top: var(--rule);
+  padding-top: var(--spacing-5);
+  gap: var(--spacing-5);
+}
+
+.page [data-desk-body] > section > div:has(> h2) {
+  align-items: center;
+}
+
+.page h2 {
+  --creator-display-weight: var(--font-weight-regular);
+  --creator-display-tracking: var(--tracking-snug);
+
+  text-transform: none;
+  font-size: var(--text-h1);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--tracking-snug);
+}
+
+.page h2 span[aria-hidden] {
+  font-family: var(--creator-font-body);
+  font-size: var(--text-small);
+  letter-spacing: var(--tracking-wide);
+  color: var(--creator-accent);
+  vertical-align: middle;
+}
+
+.page [data-own-clip],
+.page [data-block="map"] a {
+  border-radius: var(--radius-lg);
+}
+
+.page [data-link-list] a {
+  height: 100%;
+  padding-block: var(--spacing-5);
+  color: var(--pine);
+}
+
+.page [data-link-list] a > span {
+  gap: var(--spacing-2) var(--spacing-4);
+}
+
+.page [data-link-list] a > svg {
+  color: var(--creator-accent);
+  background-color: var(--creator-surface-2);
+  width: var(--spacing-control-sm);
+  height: var(--spacing-control-sm);
+  padding: var(--spacing-2);
+  border-radius: var(--radius-full);
+}
+
+.page blockquote p {
+  --creator-display-weight: var(--font-weight-regular);
+  --creator-display-tracking: var(--tracking-normal);
+
+  font-size: var(--text-h2);
+}
+
+.page [data-block="about"] dl {
+  color: var(--pine);
+}
+
+.page [data-block="about"] dt {
+  color: var(--creator-accent);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.page [data-block="map"] a > span + span > span:first-child {
+  color: var(--pine);
+  font-size: var(--text-h3);
+}
+
+/* The closing band repeats the botanical engraving and reverses the booking colours. */
+.page [data-block="contact"] section {
+  --creator-fg-muted: var(--creator-surface-2);
+  --creator-accent-text: var(--creator-surface);
+  --color-focus: var(--creator-surface);
+
+  position: relative;
+  color: var(--creator-surface);
+  background-color: var(--pine);
+  border-radius: var(--radius-lg);
+}
+
+.page [data-block="contact"] section::before {
+  inset-inline-end: 0;
+  top: 0;
+  height: 100%;
+  aspect-ratio: 23 / 44;
+  opacity: 0.13;
+  background-color: var(--creator-bg);
+}
+
+.page [data-block="contact"] section > * {
+  position: relative;
+}
+
+.page [data-block="contact"] h2,
+.page [data-block="contact"] li a {
+  color: inherit;
+}
+
+.page [data-block="contact"] section > a {
+  border-radius: var(--radius-full);
+  background-color: var(--creator-bg);
+  color: var(--pine);
+}
+
+
+/* Short screens crop from below the face, keeping the hair clear of the preview badge. */
+@container (width < 70rem) {
+  .page header img {
+    object-position: center top !important;
+  }
+}
+
+/* Let the short booking note stay on one line on compact phones. */
+@container (width < 24.375rem) {
+  .page [data-block="booking"] a {
+    padding-inline-end: var(--spacing-4);
+    gap: var(--spacing-2);
+  }
+
+  .page [data-block="booking"] a > span + span > span:last-child {
+    font-size: var(--text-caption);
+  }
+}
+
+@container (width < 22.5rem) {
+  .page [data-hero-pair] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .page [data-hero-pair] a {
+    padding-inline: var(--spacing-1);
+    gap: var(--spacing-1);
+    font-size: var(--text-small);
+  }
+
+  .page [data-block="booking"] a {
+    padding-inline: var(--spacing-5);
+  }
+
+  .page [data-block="booking"] a > span:first-child {
+    display: none;
+  }
+
+  .page header p:first-of-type {
+    letter-spacing: var(--tracking-wide);
+  }
+}
+
+@container (width >= 40rem) {
+  .page header > div:first-child {
+    max-width: 52svh;
+    border-start-start-radius: var(--radius-full);
+    border-start-end-radius: var(--radius-full);
+  }
+
+  .page h2 {
+    font-size: var(--text-display-sm);
+  }
+
+  .page blockquote p {
+    font-size: var(--text-h1);
+  }
+}
+
+@container (width >= 70rem) {
+  .masthead {
+    width: 100%;
+    justify-content: space-between;
+    padding-bottom: var(--spacing-4);
+    border-bottom: var(--rule);
+  }
+
+  .brand,
+  .menu {
+    display: flex;
+    align-items: center;
+    color: var(--pine);
+  }
+
+  .brand {
+    font-family: var(--display);
+    font-size: var(--text-h2);
+    gap: var(--spacing-3);
+  }
+
+  .brand::before {
+    content: "";
+    background: var(--pine);
+    mask: var(--lotus) center / contain no-repeat;
+    width: var(--spacing-10);
+    aspect-ratio: 1;
+  }
+
+  .menu {
+    gap: var(--spacing-10);
+    font-size: var(--text-small);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .menu a {
+    padding-block: var(--spacing-3);
+  }
+
+  .page [data-desk-hero] {
+    padding-top: var(--spacing-24);
+  }
+
+  .page header > div:first-child {
+    width: 82%;
+    max-width: none;
+    place-self: center;
+    max-height: max(4 * var(--spacing-24), 100svh - 2 * var(--spacing-32));
+    border-radius: var(--radius-full) var(--radius-full) var(--radius-lg) var(--radius-lg);
+    overflow: visible;
+  }
+
+  .page header img {
+    border-radius: inherit;
+    outline: var(--border-width-hairline) solid color-mix(in srgb, var(--brass) 65%, transparent);
+    outline-offset: var(--spacing-3);
+  }
+
+  .page header > div:first-child::before {
+    width: 43%;
+    inset-inline-end: -30%;
+    inset-block-start: 20%;
+    z-index: auto;
+    opacity: 0.82;
+  }
+
+  .page header > div:first-child::after {
+    width: 29%;
+    inset-inline-start: -14%;
+    bottom: 9%;
+  }
+
+  .page header > div:last-child {
+    grid-column: 1 / span 6;
+  }
+
+  .page h1 {
+    font-size: calc(var(--text-display-2xl) - var(--spacing-2));
+  }
+
+  .page header p:first-of-type {
+    order: -1;
+    margin: 0 0 var(--spacing-4);
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+  }
+
+  .page header p:first-of-type::before {
+    content: "";
+    background-color: var(--brass);
+    width: var(--spacing-10);
+    height: var(--border-width-hairline);
+  }
+
+  .page header p + p {
+    font-size: var(--text-body-lg);
+    margin-block-start: var(--spacing-5);
+    max-width: 82%;
+  }
+
+  .page [data-hero-links],
+  .page header dl {
+    max-width: 82%;
+  }
+
+  .page [data-hero-links] {
+    margin-top: var(--spacing-8);
+  }
+
+  .page [data-block="booking"] a {
+    padding-inline-start: var(--spacing-4);
+    gap: var(--spacing-4);
+  }
+
+  .page [data-hero-pair] a {
+    min-height: var(--spacing-control-lg);
+  }
+
+  .page header dd {
+    font-size: var(--text-h2);
+  }
+
+  .page [data-desk-body] {
+    padding-top: var(--spacing-20);
+    gap: var(--spacing-20);
+  }
+
+  .page [data-desk-body] > section {
+    padding-top: var(--spacing-8);
+    gap: var(--spacing-8);
+  }
+
+  .page h2 {
+    font-size: calc(var(--text-display-sm) + var(--spacing-2));
+  }
+
+  .page [data-link-list] a {
+    padding-block: var(--spacing-6);
+  }
+
+  .page [data-link-list] a > span > span:last-child > span {
+    font-size: var(--text-small);
+  }
+}
+
+@media (hover: hover) {
+  .page [data-block="booking"] a:hover {
+    background-color: var(--creator-accent);
+  }
+
+  .page :is([data-hero-pair] a, [data-section-action="foot"]):hover {
+    background-color: var(--creator-surface-2);
+  }
+
+  .page [data-link-list] a:hover > svg {
+    background-color: var(--pine);
+    color: var(--creator-bg);
+  }
+
+  .page :is([data-link-list] a, .menu a):hover {
+    color: var(--creator-accent);
+  }
+}
