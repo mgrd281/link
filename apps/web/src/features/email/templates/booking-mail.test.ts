@@ -72,8 +72,20 @@ const EXTRAS: Partial<Record<BookingMailKind, Record<string, unknown>>> = {
   reminder: { reminderMinutes: 1440 },
 };
 
+/** The snapshot `booking_calendar_failed()` queues: no booking, the calendar by name and server, never its address. */
+function staleSnapshot(locale: EmailLocale, extra: { owner?: Record<string, unknown>; calendar?: Record<string, unknown>; busyStale?: string } = {}): Record<string, unknown> {
+  return {
+    kind: "calendar_stale",
+    recipient: "owner",
+    owner: { displayName: "Chili Massagen", email: "chili@example.com", locale, timeZone: "Europe/Berlin", discreet: false, ...extra.owner },
+    calendar: { id: "11111111-2222-4333-8444-555555555555", label: "Privat", host: "calendar.google.com", lastOkAt: "2027-03-01T00:30:00+00:00", since: "2027-03-01T00:30:00+00:00", ...extra.calendar },
+    busyStale: extra.busyStale ?? "open",
+  };
+}
+
 function inputFor(kind: BookingMailKind, locale: EmailLocale): BookingMailInput {
   const owner = kind.startsWith("owner_") || kind === "notify_email_code";
+  if (kind === "calendar_stale") return { kind, recipient: "owner", snapshot: staleSnapshot(locale), site: SITE, sender: SENDER, ownHosts: ["linkyo.app"], now: NOW };
   if (kind === "notify_email_code") {
     return { kind, recipient: "owner", snapshot: { kind, recipient: "owner", email: "notify@chili.example", code: "654321", locale, expiresAt: "2027-03-01T08:10:00+00:00" }, site: SITE, sender: SENDER, ownHosts: ["linkyo.app"], now: NOW };
   }
@@ -118,7 +130,7 @@ describe("every booking e-mail kind in de, en and ar", () => {
         expect(mail.text + mail.html).not.toMatch(/\.ics\b(?!")/);
         for (const href of hrefs(mail.html)) {
           const url = new URL(href);
-          const allowed = href === MANAGE.link || href.startsWith(`${SITE}/${locale}/termin#`) || href === `${SITE}/${locale}/app/bookings?booking=${ID}` || (CALENDAR_HOSTS as readonly string[]).includes(url.hostname);
+          const allowed = href === MANAGE.link || href.startsWith(`${SITE}/${locale}/termin#`) || href === `${SITE}/${locale}/app/bookings?booking=${ID}` || href === `${SITE}/${locale}/app/bookings/options#kalender` || (CALENDAR_HOSTS as readonly string[]).includes(url.hostname);
           expect(allowed, href).toBe(true);
         }
         // The subject is the same whenever the row is rendered (MAIL-1 searches TEM by it).
@@ -274,7 +286,7 @@ describe("invites (ADR 0110 §13, EW13–EW15)", () => {
   });
 
   it("no invite for a request, a decline, a code, a reminder or a link e-mail; add-to-calendar links carry no manage link", () => {
-    for (const kind of ["request_received", "declined", "code", "reminder", "link_resend", "notify_email_code"] as const) expect(parsed(kind).file, kind).toBeUndefined();
+    for (const kind of ["request_received", "declined", "code", "reminder", "link_resend", "notify_email_code", "calendar_stale"] as const) expect(parsed(kind).file, kind).toBeUndefined();
     const { mail } = parsed("confirmation");
     const calendarLinks = hrefs(mail.html).filter((href) => (CALENDAR_HOSTS as readonly string[]).includes(new URL(href).hostname));
     expect(calendarLinks).toHaveLength(3);
@@ -303,6 +315,85 @@ describe("e-mails to the creator", () => {
     const mail = bookingEmail(inputFor("notify_email_code", "en"), t("en"));
     expect(mail.to).toBe("notify@chili.example");
     expect(mail.text).toContain("654321");
+  });
+});
+
+describe("the calendar that cannot be read (calendar_stale, ADR 0110 §11, §12)", () => {
+  const stale = (locale: EmailLocale, extra: Parameters<typeof staleSnapshot>[1] = {}) => bookingEmail({ ...inputFor("calendar_stale", locale), snapshot: staleSnapshot(locale, extra) }, t(locale));
+  /** The words as read: the isolates and the marks that keep a server's name from becoming a link gone. */
+  const words = (text: string) => text.replace(/\u200c|\u2068|\u2069/g, "");
+
+  it("goes to the creator from Linkyo, says since when in the creator's zone, and opens the calendars", () => {
+    const mail = stale("de");
+    expect(mail).toMatchObject({ to: "chili@example.com", tag: "booking-calendar-stale", fromName: "Linkyo", subject: "Wir können deinen Kalender nicht lesen" });
+    expect(mail.replyTo).toBeUndefined();
+    expect(words(mail.text)).toContain("Seit Montag, 1. März 2027, 01:30 Uhr konnten wir deinen Kalender „Privat“ (calendar.google.com) nicht lesen.");
+    expect(mail.text).toContain("Wir schreiben dir dazu höchstens einmal am Tag.");
+    for (const locale of ["de", "en", "ar"] as const) expect(hrefs(stale(locale).html)).toEqual([`${SITE}/${locale}/app/bookings/options#kalender`]);
+    expect(words(stale("en", { owner: { timeZone: "America/New_York" } }).text)).toContain("Since Sunday, February 28, 2027, 19:30 we have not been able to read your calendar “Privat” (calendar.google.com).");
+    expect(words(stale("ar", { owner: { timeZone: "Asia/Riyadh" } }).text)).toContain("منذ الاثنين، 1 مارس 2027، 03:30 لم نتمكن من قراءة تقويمك «Privat» (calendar.google.com).");
+  });
+
+  it("says what the page does meanwhile, as the creator chose (busy_stale)", () => {
+    for (const locale of ["de", "en", "ar"] as const) {
+      const [open, closed] = [t(locale)("email.booking.calendarStale.open"), t(locale)("email.booking.calendarStale.closed")];
+      expect(stale(locale).text).toContain(open);
+      expect(stale(locale).text).not.toContain(closed);
+      expect(stale(locale, { busyStale: "closed" }).text).toContain(closed);
+      expect(stale(locale, { busyStale: "closed" }).text).not.toContain(open);
+    }
+  });
+
+  it("holds no address but the dashboard's, even if the row carried the calendar's", () => {
+    const address = "https://calendar.google.com/calendar/ical/geheim/basic.ics";
+    for (const locale of ["de", "en", "ar"] as const) {
+      const mail = stale(locale, { calendar: { url: address, label: `Privat ${address}` } });
+      const all = mail.subject + mail.text + mail.html;
+      expect(all).not.toMatch(/geheim|basic\.ics/);
+      expect(all.match(/https?:\/\/[^\s"<]*/g)?.filter((found) => found !== `${SITE}/${locale}/app/bookings/options#kalender`)).toEqual([]);
+    }
+  });
+
+  it("writes the server so that no mail client makes a link of it, also when it stands in for the name", () => {
+    // SQL calls a calendar without a name after its server, cut to 40 characters.
+    const long = "kalender.eine-recht-lange-unterseite.example.org";
+    for (const [label, host] of [["calendar.google.com", "calendar.google.com"], [long.slice(0, 40), long]] as const) {
+      const mail = stale("de", { calendar: { label, host } });
+      expect(words(mail.text)).toContain(`„${label}“ (${host})`);
+      expect(mail.text + mail.html).not.toContain("[Link entfernt]");
+      // Every dot of the server's name follows a zero-width non-joiner.
+      for (const part of [mail.text, mail.html]) expect(part).not.toMatch(/calendar\.google|google\.com|kalender\.eine|example\.org/);
+    }
+  });
+
+  it("keeps an untrusted label in its place: no link, no markup, and an Arabic one apart in a German mail", () => {
+    const mail = stale("de", { calendar: { label: "<b>Praxis</b> evil.example" } });
+    expect(mail.text).toContain("„<b>Praxis</b> [Link entfernt]“");
+    expect(mail.html).toContain("„&lt;b&gt;Praxis&lt;/b&gt; [Link entfernt]“");
+    expect(stale("de", { calendar: { label: "تقويمي 2" } }).text).toContain("„\u2068تقويمي 2\u2069“");
+    // Marks in the label neither turn nor end the text around it.
+    expect(stale("de", { calendar: { label: "\u2069\u202eتقويمي" } }).text).toContain("„\u2068تقويمي\u2069“");
+    expect(stale("ar").text).toContain("«\u2068Privat\u2069»");
+    expect(stale("ar", { calendar: { label: "تقويمي" } }).text).toContain("«\u2068تقويمي\u2069»");
+    expect(stale("de").text).not.toMatch(/[\u2068\u2069]/);
+  });
+
+  it("discreet: the preview says what the page does, not which calendar", () => {
+    for (const locale of ["de", "en", "ar"] as const) {
+      const mail = stale(locale, { owner: { discreet: true }, busyStale: "closed" });
+      const preheader = /<div[^>]*display:none[^>]*>([^&]*)&zwnj;/.exec(mail.html)?.[1];
+      expect(preheader).toBe(t(locale)("email.booking.calendarStale.closed"));
+      expect(mail.subject).toBe(stale(locale).subject);
+      expect(mail.text).toBe(stale(locale, { busyStale: "closed" }).text);
+    }
+    expect(stale("de").html).not.toContain("display:none");
+  });
+
+  it("refuses a snapshot without an address or a calendar", () => {
+    for (const extra of [{ owner: { email: null } }, { calendar: { label: null } }, { calendar: { host: null } }, { calendar: { host: "https://calendar.google.com/x" } }, { calendar: { since: null } }]) {
+      expect(() => stale("de", extra), JSON.stringify(extra)).toThrow(BookingMailError);
+    }
+    expect(() => bookingEmail({ ...inputFor("calendar_stale", "de"), snapshot: {} }, t("de"))).toThrow(BookingMailError);
   });
 });
 

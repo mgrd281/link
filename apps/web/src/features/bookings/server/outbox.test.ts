@@ -383,6 +383,47 @@ describe("first sends and the job (EW2)", () => {
   });
 });
 
+describe("a calendar that cannot be read (calendar_stale): a row without a booking", () => {
+  const stale = () =>
+    Object.assign(addRow("calendar_stale", "owner"), {
+      booking_id: null,
+      snapshot: {
+        kind: "calendar_stale",
+        recipient: "owner",
+        owner: { displayName: "Chili Massagen", email: "chili@example.com", locale: "ar", timeZone: "Europe/Berlin", discreet: false },
+        calendar: { id: ID, label: "Privat", host: "calendar.google.com", lastOkAt: null, since: "2027-03-01T01:00:00+00:00" },
+        busyStale: "open",
+      },
+    });
+
+  it("the job sends it once to the creator, in the creator's language, with the last word asked and no token secret needed", async () => {
+    const row = stale();
+    expect(await job({ secrets: null })).toMatchObject({ ok: true, states: { sent: 1 } });
+    expect(starts).toEqual([row.id]);
+    expect([row.state, row.provider_id, row.last_error]).toEqual(["sent", "tem-1", null]);
+    expect(accepted).toMatchObject([{ mail_rcpt: "chili@example.com", subject: ar.email.booking.subject.calendar_stale }]);
+    clock += 10 * MINUTE;
+    await job();
+    expect(posts).toBe(1);
+  });
+
+  it("an unanswered send is settled through the list, never sent again blind", async () => {
+    const row = stale();
+    plans = ["acceptThenTimeout"];
+    await job();
+    expect(row.state).toBe("queued");
+    clock += 6 * MINUTE;
+    await job();
+    expect([row.state, row.provider_id, posts, lists]).toEqual(["sent", "tem-1", 1, 1]);
+  });
+
+  it("a row that names no calendar fails for good", async () => {
+    const row = Object.assign(stale(), { snapshot: { kind: "calendar_stale", recipient: "owner", owner: { email: "chili@example.com" } } });
+    await job();
+    expect([row.state, row.last_error, posts]).toEqual(["failed", "snapshot", 0]);
+  });
+});
+
 describe("failures (EG13b, EG13c)", () => {
   it("a permanent 4xx fails at once and is never tried again", async () => {
     const row = addRow("confirmation", "visitor");

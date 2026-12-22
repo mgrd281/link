@@ -1,5 +1,266 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`every e-mail template (snapshot) > booking-calendar-stale (no times, discreet, an Arabic name) · ar 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>لا نستطيع قراءة تقويمك</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">إلى أن نتمكن من قراءته مجددًا، لا تعرض صفحتك أي أوقات.&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">منذ ⁨الاثنين، 23 نوفمبر 2026، 10:15⁩ لم نتمكن من قراءة تقويمك «⁨تقويمي⁩» (⁨calendar‌.google‌.com⁩). وإلى أن نتمكن من ذلك، لا نعرف الأوقات المشغولة فيه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إلى أن نتمكن من قراءته مجددًا، لا تعرض صفحتك أي أوقات.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">تحقق من العنوان في الحجوزات › الخيارات › التقويمات. إذا أنشأت عنوانًا جديدًا في تقويمك، فأزل التقويم وأضف العنوان الجديد.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/app/bookings/options#kalender" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">عرض التقويمات</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">نراسلك بشأن ذلك مرة واحدة في اليوم على الأكثر.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "لا نستطيع قراءة تقويمك",
+  "tag": "booking-calendar-stale",
+  "text": "منذ ⁨الاثنين، 23 نوفمبر 2026، 10:15⁩ لم نتمكن من قراءة تقويمك «⁨تقويمي⁩» (⁨calendar‌.google‌.com⁩). وإلى أن نتمكن من ذلك، لا نعرف الأوقات المشغولة فيه.
+
+إلى أن نتمكن من قراءته مجددًا، لا تعرض صفحتك أي أوقات.
+
+تحقق من العنوان في الحجوزات › الخيارات › التقويمات. إذا أنشأت عنوانًا جديدًا في تقويمك، فأزل التقويم وأضف العنوان الجديد.
+
+عرض التقويمات: https://linkyo.app/ar/app/bookings/options#kalender
+
+نراسلك بشأن ذلك مرة واحدة في اليوم على الأكثر.
+
+فريق Linkyo
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "mila@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-calendar-stale (no times, discreet, an Arabic name) · de 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Wir können deinen Kalender nicht lesen</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">Bis wir ihn wieder lesen können, bietet deine Seite keine Zeiten an.&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Seit Montag, 23. November 2026, 10:15 Uhr konnten wir deinen Kalender „⁨تقويمي⁩“ (calendar‌.google‌.com) nicht lesen. Solange das so ist, kennen wir die belegten Zeiten darin nicht.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Bis wir ihn wieder lesen können, bietet deine Seite keine Zeiten an.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Prüf die Adresse unter Buchungen › Optionen › Kalender. Hast du in deinem Kalender eine neue Adresse erstellt, entfern den Kalender und füg die neue hinzu.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/app/bookings/options#kalender" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Kalender ansehen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir schreiben dir dazu höchstens einmal am Tag.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Wir können deinen Kalender nicht lesen",
+  "tag": "booking-calendar-stale",
+  "text": "Seit Montag, 23. November 2026, 10:15 Uhr konnten wir deinen Kalender „⁨تقويمي⁩“ (calendar‌.google‌.com) nicht lesen. Solange das so ist, kennen wir die belegten Zeiten darin nicht.
+
+Bis wir ihn wieder lesen können, bietet deine Seite keine Zeiten an.
+
+Prüf die Adresse unter Buchungen › Optionen › Kalender. Hast du in deinem Kalender eine neue Adresse erstellt, entfern den Kalender und füg die neue hinzu.
+
+Kalender ansehen: https://linkyo.app/de/app/bookings/options#kalender
+
+Wir schreiben dir dazu höchstens einmal am Tag.
+
+Dein Linkyo-Team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "mila@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-calendar-stale (no times, discreet, an Arabic name) · en 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>We cannot read your calendar</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">Until we can read it again, your page offers no times.&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Since Monday, November 23, 2026, 10:15 we have not been able to read your calendar “⁨تقويمي⁩” (calendar‌.google‌.com). Until we can, we do not know its busy times.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Until we can read it again, your page offers no times.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Check the address under Bookings › Options › Calendars. If you made a new address in your calendar, remove the calendar and add the new one.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/app/bookings/options#kalender" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">View calendars</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">We write to you about this at most once a day.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "We cannot read your calendar",
+  "tag": "booking-calendar-stale",
+  "text": "Since Monday, November 23, 2026, 10:15 we have not been able to read your calendar “⁨تقويمي⁩” (calendar‌.google‌.com). Until we can, we do not know its busy times.
+
+Until we can read it again, your page offers no times.
+
+Check the address under Bookings › Options › Calendars. If you made a new address in your calendar, remove the calendar and add the new one.
+
+View calendars: https://linkyo.app/en/app/bookings/options#kalender
+
+We write to you about this at most once a day.
+
+Your Linkyo team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "mila@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-calendar-stale (times stay open) · ar 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>لا نستطيع قراءة تقويمك</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">منذ ⁨الاثنين، 23 نوفمبر 2026، 10:15⁩ لم نتمكن من قراءة تقويمك «⁨Privat⁩» (⁨calendar‌.google‌.com⁩). وإلى أن نتمكن من ذلك، لا نعرف الأوقات المشغولة فيه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">تواصل صفحتك عرض الأوقات. قد يكون أحدها مشغولًا بالفعل في ذلك التقويم.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">تحقق من العنوان في الحجوزات › الخيارات › التقويمات. إذا أنشأت عنوانًا جديدًا في تقويمك، فأزل التقويم وأضف العنوان الجديد.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/app/bookings/options#kalender" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">عرض التقويمات</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">نراسلك بشأن ذلك مرة واحدة في اليوم على الأكثر.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "لا نستطيع قراءة تقويمك",
+  "tag": "booking-calendar-stale",
+  "text": "منذ ⁨الاثنين، 23 نوفمبر 2026، 10:15⁩ لم نتمكن من قراءة تقويمك «⁨Privat⁩» (⁨calendar‌.google‌.com⁩). وإلى أن نتمكن من ذلك، لا نعرف الأوقات المشغولة فيه.
+
+تواصل صفحتك عرض الأوقات. قد يكون أحدها مشغولًا بالفعل في ذلك التقويم.
+
+تحقق من العنوان في الحجوزات › الخيارات › التقويمات. إذا أنشأت عنوانًا جديدًا في تقويمك، فأزل التقويم وأضف العنوان الجديد.
+
+عرض التقويمات: https://linkyo.app/ar/app/bookings/options#kalender
+
+نراسلك بشأن ذلك مرة واحدة في اليوم على الأكثر.
+
+فريق Linkyo
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "mila@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-calendar-stale (times stay open) · de 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Wir können deinen Kalender nicht lesen</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Seit Montag, 23. November 2026, 10:15 Uhr konnten wir deinen Kalender „Privat“ (calendar‌.google‌.com) nicht lesen. Solange das so ist, kennen wir die belegten Zeiten darin nicht.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Deine Seite bietet weiter Zeiten an. Eine davon kann in diesem Kalender schon belegt sein.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Prüf die Adresse unter Buchungen › Optionen › Kalender. Hast du in deinem Kalender eine neue Adresse erstellt, entfern den Kalender und füg die neue hinzu.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/app/bookings/options#kalender" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Kalender ansehen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir schreiben dir dazu höchstens einmal am Tag.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Wir können deinen Kalender nicht lesen",
+  "tag": "booking-calendar-stale",
+  "text": "Seit Montag, 23. November 2026, 10:15 Uhr konnten wir deinen Kalender „Privat“ (calendar‌.google‌.com) nicht lesen. Solange das so ist, kennen wir die belegten Zeiten darin nicht.
+
+Deine Seite bietet weiter Zeiten an. Eine davon kann in diesem Kalender schon belegt sein.
+
+Prüf die Adresse unter Buchungen › Optionen › Kalender. Hast du in deinem Kalender eine neue Adresse erstellt, entfern den Kalender und füg die neue hinzu.
+
+Kalender ansehen: https://linkyo.app/de/app/bookings/options#kalender
+
+Wir schreiben dir dazu höchstens einmal am Tag.
+
+Dein Linkyo-Team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "mila@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-calendar-stale (times stay open) · en 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>We cannot read your calendar</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Since Monday, November 23, 2026, 10:15 we have not been able to read your calendar “Privat” (calendar‌.google‌.com). Until we can, we do not know its busy times.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your page keeps offering times. One of them may already be busy in that calendar.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Check the address under Bookings › Options › Calendars. If you made a new address in your calendar, remove the calendar and add the new one.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/app/bookings/options#kalender" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">View calendars</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">We write to you about this at most once a day.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "We cannot read your calendar",
+  "tag": "booking-calendar-stale",
+  "text": "Since Monday, November 23, 2026, 10:15 we have not been able to read your calendar “Privat” (calendar‌.google‌.com). Until we can, we do not know its busy times.
+
+Your page keeps offering times. One of them may already be busy in that calendar.
+
+Check the address under Bookings › Options › Calendars. If you made a new address in your calendar, remove the calendar and add the new one.
+
+View calendars: https://linkyo.app/en/app/bookings/options#kalender
+
+We write to you about this at most once a day.
+
+Your Linkyo team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "mila@example.com",
+}
+`;
+
 exports[`every e-mail template (snapshot) > cancellation-combined · ar 1`] = `
 {
   "html": "<!doctype html>

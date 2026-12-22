@@ -32,7 +32,8 @@ export type EmailTag =
   | "booking-owner-request"
   | "booking-owner-changed"
   | "booking-owner-cancelled"
-  | "booking-notify-code";
+  | "booking-notify-code"
+  | "booking-calendar-stale";
 
 /** A file sent with an e-mail (a booking's calendar invite). */
 export interface EmailAttachment {

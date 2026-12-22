@@ -138,7 +138,8 @@ function manageAccess(secrets: BookingSecrets, locale: EmailLocale, id: string, 
 
 /**
  * The mail of one row. Visitor mails about a booking carry its manage link and code, except the code e-mail of a hold
- * (no booking to manage yet) and a cancellation sent because the account was deleted (the booking is gone).
+ * (no booking to manage yet) and a cancellation sent because the account was deleted (the booking is gone). A row to
+ * the creator that belongs to no booking (`notify_email_code`, `calendar_stale`) is made from its snapshot alone.
  */
 export function renderRow(env: Pick<OutboxEnv, "secrets" | "site" | "ownHosts" | "now">, row: OutboxRow, sender: string, t: EmailT): EmailMessage {
   if (!isBookingMailKind(row.kind) || (row.recipient !== "visitor" && row.recipient !== "owner")) throw new BookingMailError(`kind ${row.kind}`);

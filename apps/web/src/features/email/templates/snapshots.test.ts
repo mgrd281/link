@@ -7,6 +7,7 @@ import en from "@/messages/en.json";
 
 import type { EmailMessage } from "../types";
 
+import { bookingEmail } from "./booking-mail";
 import { cancellationCombined, cancellationConfirmation } from "./cancellation-confirmation";
 import { cancellationReceipt } from "./cancellation-receipt";
 import { contractDecision, type ContractDecision } from "./contract-decision";
@@ -34,6 +35,29 @@ const due = new Date("2026-11-24T17:00:00Z");
 const summer = new Date("2027-07-02T16:30:00Z");
 
 type Template = (locale: EmailLocale, t: EmailT) => EmailMessage;
+
+/** The creator's calendar that cannot be read, as `booking_calendar_failed()` queues it. */
+const calendarStale =
+  (busyStale: "open" | "closed", discreet: boolean, label: string): Template =>
+  (locale, t) =>
+    bookingEmail(
+      {
+        kind: "calendar_stale",
+        recipient: "owner",
+        snapshot: {
+          kind: "calendar_stale",
+          recipient: "owner",
+          owner: { displayName: "Mila", email: "mila@example.com", locale, timeZone: "Europe/Berlin", discreet },
+          calendar: { id: "44444444-5555-4666-8777-888888888888", label, host: "calendar.google.com", lastOkAt: ordered.toISOString(), since: ordered.toISOString() },
+          busyStale,
+        },
+        site: SITE,
+        sender: "termine@mail.linkyo.app",
+        ownHosts: ["linkyo.app"],
+        now: ordered,
+      },
+      t,
+    );
 
 const DECISIONS: Record<string, ContractDecision> = {
   withdrawalAccepted: { kind: "withdrawalAccepted", contract: "LNK-2026-000123", amountCents: 2499 },
@@ -164,6 +188,8 @@ const TEMPLATES: Record<string, Template> = {
     ),
   "statement-of-reasons (suspend)": (locale, t) =>
     statementOfReasons({ to: "mila@example.com", locale, page: "linkyo.app/mila", action: "suspend", ground: "illegal", reason: "Wiederholte Verstöße.", decidedAt: due, site: SITE, contact: "hallo@linkyo.app" }, t),
+  "booking-calendar-stale (times stay open)": calendarStale("open", false, "Privat"),
+  "booking-calendar-stale (no times, discreet, an Arabic name)": calendarStale("closed", true, "تقويمي"),
   "team-digest": (locale, t) => teamDigest({ to: "team@example.com", locale, open: 3, overdue: 1, oldest: ordered, site: SITE }, t),
 };
 

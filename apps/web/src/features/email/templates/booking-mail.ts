@@ -41,6 +41,8 @@ import { renderEmail, type EmailBlock, type EmailLocale, type EmailT } from "./r
  * - A cancelled or declined appointment is no longer offered for a change: its button opens the booking, and the
  *   place is named without the creator's promise to call or send a link. A reminder sent after the cut-off says the
  *   change goes through the creator now (B5 review F2, F4).
+ * - "We cannot read your calendar" (`calendar_stale`, slice 7) is about no booking: it names the calendar by its label
+ *   and server, never by its address (the row holds none), and says what the creator's page does meanwhile.
  * - Nothing depends on the clock but the invite's DTSTAMP, so the subject of a row is the same every time it is
  *   rendered (the outbox searches TEM by it, MAIL-1).
  */
@@ -59,6 +61,7 @@ export const BOOKING_MAIL_KINDS = [
   "owner_changed",
   "owner_cancelled",
   "notify_email_code",
+  "calendar_stale",
 ] as const;
 export type BookingMailKind = (typeof BOOKING_MAIL_KINDS)[number];
 
@@ -111,6 +114,7 @@ const TAGS: Record<BookingMailKind, EmailTag> = {
   owner_changed: "booking-owner-changed",
   owner_cancelled: "booking-owner-cancelled",
   notify_email_code: "booking-notify-code",
+  calendar_stale: "booking-calendar-stale",
 };
 
 const HEADERS = { "Auto-Submitted": "auto-generated" } as const;
@@ -350,7 +354,7 @@ function visitorHeaders(owner: Owner, t: EmailT): Pick<EmailMessage, "fromName" 
   return { fromName: visitorFrom(owner, t), ...(owner.replyTo !== null && ADDRESS.test(owner.replyTo) ? { replyTo: owner.replyTo } : {}), headers: HEADERS };
 }
 
-function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "code" | "link_resend" | "notify_email_code" | `owner_${string}`>, locale: EmailLocale, t: EmailT): EmailMessage {
+function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "code" | "link_resend" | "notify_email_code" | "calendar_stale" | `owner_${string}`>, locale: EmailLocale, t: EmailT): EmailMessage {
   const { snapshot } = input;
   const booking = readBooking(snapshot);
   const owner = readOwner(snapshot);
@@ -538,6 +542,50 @@ function notifyCodeMail(input: BookingMailInput, locale: EmailLocale, t: EmailT)
   return { ...mail, fromName: t("email.booking.fromOwner"), headers: HEADERS };
 }
 
+/** A server's name as SQL stores it (`connections.host`): never a scheme, a port or a path. */
+const HOST = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/;
+/** A calendar added without a name is called after its server, cut to this length (`booking_calendar_add`). */
+const LABEL_MAX = 40;
+/**
+ * A server's name that stays text: mail clients make a link of any "example.org" they find, and nobody should open
+ * their calendar's server from this e-mail. The zero-width non-joiner before each dot stops them and shows nowhere.
+ */
+const unlinked = (host: string): string => host.replaceAll(".", "\u200c.");
+/** Marks that turn or end a run of text: in a label they would reorder the sentence around it. */
+const BIDI_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+
+/** A calendar nobody could read for hours (ADR 0110 §11, §12): since when, which one, what the page does, what to do. */
+function staleMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): EmailMessage {
+  const { snapshot } = input;
+  const owner = readOwner(snapshot);
+  const to = addressOr(owner.email, "creator");
+  const calendar = recordAt(snapshot, "calendar");
+  const typed = textAt(calendar, "label");
+  const host = textAt(calendar, "host");
+  const since = dateAt(calendar, "since");
+  if (typed === null || host === null || !HOST.test(host) || since === null) throw new BookingMailError("booking e-mail: the row names no calendar");
+  // The server standing in for the name is no creator's link to remove.
+  const named = typed === host.slice(0, LABEL_MAX) ? unlinked(typed) : plain(typed.replace(BIDI_MARKS, ""), locale);
+  // An Arabic e-mail sets every value apart (`isolating`); a German or English one only a name of the other direction.
+  const label = locale !== "ar" && RIGHT_TO_LEFT.test(named) ? `${FSI}${named}${PDI}` : named;
+  const day = longDay(since, locale, owner.zone);
+  const time = clock(since, locale, owner.zone);
+  const at = locale === "ar" ? `${day}، ${time}` : locale === "de" ? `${day}, ${time} Uhr` : `${day}, ${time}`;
+  const meanwhile = t(`email.booking.calendarStale.${textAt(snapshot, "busyStale") === "closed" ? "closed" : "open"}`);
+  const blocks: EmailBlock[] = [
+    { kind: "text", text: t("email.booking.lead.calendar_stale", { since: at, label, host: unlinked(host) }) },
+    { kind: "text", text: meanwhile },
+    { kind: "text", text: t("email.booking.calendarStale.action") },
+    // The options' calendar group; its anchor is the same in every language.
+    { kind: "button", label: t("email.booking.calendarStale.button"), href: `${input.site.replace(/\/$/, "")}/${locale}/app/bookings/options#kalender` },
+    { kind: "text", text: t("email.booking.calendarStale.once") },
+  ];
+  // Discreet: the preview says what the page does, not which calendar it is.
+  const mail = renderEmail({ to, subject: t("email.booking.subject.calendar_stale"), locale, tag: TAGS.calendar_stale, blocks, t, signature: t("email.booking.signatureOwner"), ...(owner.discreet ? { preheader: meanwhile } : {}) });
+  return { ...mail, fromName: t("email.booking.fromOwner"), headers: HEADERS };
+}
+
 const STATUSES = new Set(["pending_code", "requested", "confirmed", "cancelled_visitor", "cancelled_owner", "declined", "expired", "completed", "no_show"]);
 
 function linkMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): EmailMessage {
@@ -622,6 +670,8 @@ function compose(input: BookingMailInput, locale: EmailLocale, t: EmailT): Email
       return codeMail(input, locale, t);
     case "notify_email_code":
       return notifyCodeMail(input, locale, t);
+    case "calendar_stale":
+      return staleMail(input, locale, t);
     case "link_resend":
       return linkMail(input, locale, t);
     case "owner_new":
