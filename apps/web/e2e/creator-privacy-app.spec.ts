@@ -42,9 +42,16 @@ test("nizar: nothing from Google or any other host before consent; his avatar co
     expect(await visit(page, `/${locale}/p/nizar`)).toBe(200);
     // The privacy notice is still there: nothing was agreed to.
     await expect(page.getByRole("region", { name: locale === "de" ? "Datenschutz" : "الخصوصية" })).toBeVisible();
-    const avatar = page.locator('img[src*="yt3.googleusercontent.com"]').first();
-    await expect(avatar).toHaveAttribute("src", /^\/_next\/image\?url=https%3A%2F%2Fyt3\.googleusercontent\.com/);
-    await expect.poll(() => avatar.evaluate((image: HTMLImageElement) => image.complete)).toBe(true);
+    // Every copy of the avatar comes through the optimizer. The one that must load is a drawn one: the wide layout's
+    // backdrop copy sits in a `display: none` box below @prose, and Chromium never fetches a lazy picture there (it
+    // counted as loaded only when the same address happened to be in the memory cache already).
+    const avatars = page.locator('img[src*="yt3.googleusercontent.com"]');
+    expect(await avatars.count()).toBeGreaterThan(0);
+    for (const src of await avatars.evaluateAll((images) => images.map((image) => image.getAttribute("src") ?? ""))) {
+      expect(src).toMatch(/^\/_next\/image\?url=https%3A%2F%2Fyt3\.googleusercontent\.com/);
+    }
+    const avatar = avatars.locator("visible=true").first();
+    await expect.poll(() => avatar.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   }
   expect(foreign).toEqual([]);
   expect(await page.content()).not.toMatch(/src="https:\/\/yt3\.googleusercontent\.com/);
