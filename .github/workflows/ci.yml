@@ -20,6 +20,11 @@ jobs:
   quality:
     name: Lint · typecheck · test · build
     runs-on: ubuntu-latest
+    # Failure reports of the dashboard and the team console (programme phase H3.1): on in every job that measures or
+    # clicks through the app, at the job's level, so the build, the server and the runner share it. The two jobs of the
+    # production shape leave it out: production has it only after the owner's step.
+    env:
+      NEXT_PUBLIC_ERROR_REPORTS: "1"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -50,6 +55,8 @@ jobs:
     name: E2E + accessibility (axe, WCAG 2.2 AA)
     needs: quality
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_ERROR_REPORTS: "1"
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -73,12 +80,14 @@ jobs:
     # this one builds with it, as local and preview builds do (ADR 0110 §16), and re-proves the pickers: the
     # calendar's keyboard walk in de and ar, forced colours, no JavaScript, axe and the 44 px targets (ADR 0127, D2.2).
     # And Buchungen in the dashboard with the demo's client (plan B6): their tests need the flag, so they skip in the
-    # main job, and real-e2e-bookings picks only @real.
+    # main job, and real-e2e-bookings picks only @real. The owner's System card (programme phase H3.3) runs in both: its
+    # booking parts are grey without the flag.
     name: E2E with bookings on (the booking pickers, Buchungen in the dashboard, axe, keys, forced colours)
     needs: quality
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_BOOKINGS: "1"
+      NEXT_PUBLIC_ERROR_REPORTS: "1"
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -90,8 +99,8 @@ jobs:
       - name: Build with bookings on
         run: pnpm --filter @linkyo/web... build
       - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
-      - name: The booking pickers, the design system page and Buchungen in the dashboard, desktop and mobile
-        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts e2e/bookings-setup-app.spec.ts e2e/bookings-dashboard-app.spec.ts e2e/bookings-calendars-app.spec.ts e2e/console-theme-app.spec.ts e2e/palette-app.spec.ts --project desktop --project mobile
+      - name: The booking pickers, the design system page, Buchungen in the dashboard and the System card, desktop and mobile
+        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts e2e/bookings-setup-app.spec.ts e2e/bookings-dashboard-app.spec.ts e2e/bookings-calendars-app.spec.ts e2e/console-theme-app.spec.ts e2e/palette-app.spec.ts e2e/admin-system-app.spec.ts --project desktop --project mobile
       # The dashboard's polish guards that cover Buchungen: its controls at 44 px and every /app address at 320 px.
       - name: Buchungen's 44 px controls and the dashboard at 320 px with bookings on
         run: |
@@ -181,6 +190,8 @@ jobs:
     name: E2E with real accounts (local Supabase, local AI and Stripe mocks)
     needs: quality
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_ERROR_REPORTS: "1"
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -257,7 +268,9 @@ jobs:
           # SHA-256 of the local-only code "linkyo-team-local-e2e", never the demo code's: with Supabase on
           # the demo code must fail (public-page-app.spec.ts), and an unset hash fails closed.
           LINKYO_ADMIN_CODE_SHA256: 58ebb52192bc8c2c46eefe1977a34d0d0e79065d90214bd2328316fbf1a3a5d6
-      - name: Tests that change global state (the AI switch), one worker
+      # The team's second step switched on for everyone (team-mfa-global-app) and the System card's heartbeats
+      # (admin-system-real) are in this step too, through their @global tag.
+      - name: Tests that change global state (the AI switch, the team's second step, heartbeats), one worker
         run: pnpm --filter @linkyo/web exec playwright test --grep @global --workers=1 --project desktop --pass-with-no-tests
         env:
           E2E_SUPABASE: 1
@@ -302,6 +315,7 @@ jobs:
     # At the job's level, so the build, the e2e server and the runner (the specs sign the form start) share them.
     env:
       NEXT_PUBLIC_BOOKINGS: "1"
+      NEXT_PUBLIC_ERROR_REPORTS: "1"
       NEXT_PUBLIC_PAYMENTS: test
       NEXT_PUBLIC_MANUAL_PUBLISHING: "1"
       TICKETMASTER_API_KEY: tm-local-test
@@ -365,6 +379,13 @@ jobs:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
           LINKYO_BOOKING_REMINDERS: "on"
+      # The owner's System card with bookings on (programme phase H3.3): a stale heartbeat turns the job's tile red, a
+      # fresh one green. Alone, with one worker: the tests write the heartbeats every other booking spec reads.
+      - name: The System card's heartbeats with bookings on, one worker
+        run: pnpm --filter @linkyo/web exec playwright test e2e/admin-system-real --grep @global --project desktop --workers=1
+        env:
+          E2E_SUPABASE: 1
+          EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
       # The block in every template and the examples' flows (plan B4 items 3 and 4): both need the flag, not the stack.
       - name: The booking block and the example flows
         run: pnpm --filter @linkyo/web exec playwright test e2e/booking-block e2e/booking-examples-app --project desktop --project mobile
