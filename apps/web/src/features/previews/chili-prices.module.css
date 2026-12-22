@@ -13,7 +13,7 @@
   display: grid;
   grid-template-columns: auto auto auto;
   min-width: 0;
-  background-color: var(--creator-surface-2);
+  background-color: var(--paper);
   padding: var(--spacing-1);
   border-radius: var(--radius-full);
   font-size: var(--text-small);
@@ -108,14 +108,14 @@
 }
 
 .drawing::before {
-  width: 84%;
-  height: 84%;
-  border-radius: 72% 45% 60% 48%;
-  background: color-mix(in srgb, var(--brass) 14%, var(--creator-surface));
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--paper);
 }
 
 .drawing::after {
-  inset: 0;
+  inset: 8%;
   background-color: var(--pine);
   mask: var(--treatment-art) center / contain no-repeat;
 }
@@ -171,7 +171,7 @@
   padding-top: var(--spacing-3);
   font-size: var(--text-small);
   font-weight: var(--font-weight-semibold);
-  color: var(--creator-accent);
+  color: var(--creator-fg-muted);
 }
 
 .rates thead th:not(:first-child),
@@ -210,7 +210,7 @@
 }
 
 .price svg {
-  color: var(--creator-accent);
+  color: var(--burnished);
 }
 
 .menu:has([value="all"]:checked) .rates:has(thead) [data-place="studio"] .price {
@@ -218,7 +218,7 @@
 }
 
 .price:is(:focus-visible, :active) {
-  color: var(--creator-accent);
+  color: var(--creator-fg-muted);
 }
 
 @container (width < 22.5rem) {
@@ -302,7 +302,7 @@
   }
 
   .price:hover {
-    color: var(--creator-accent);
+    color: var(--creator-fg-muted);
   }
 }
 

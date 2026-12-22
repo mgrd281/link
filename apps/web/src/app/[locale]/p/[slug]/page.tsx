@@ -1,5 +1,5 @@
 import { hasImage } from "@linkyo/blocks/rules";
-import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
+import { colorSchemeOf } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -14,6 +14,7 @@ import { kitFooterLink } from "@/features/media-kit/entry";
 import { renderChiliSection } from "@/features/previews/chili-sections";
 import { ChiliHeader, studioPrefix } from "@/features/previews/chili-header";
 import { renderChiliList } from "@/features/previews/chili-prices";
+import { resolvePreviewTheme } from "@/features/previews/chili-theme";
 import studio from "@/features/previews/chili.module.css";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome, sampleLabel } from "@/features/previews/preview-chrome";
@@ -94,7 +95,7 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
   const { locale, slug } = await params;
   const found = previewPage(slug, locale);
   if (!found) return {};
-  const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
+  const theme = resolvePreviewTheme(slug, found.preview.theme, locale);
   // The page's color, or on phones and tablets the bleed hero's own (features/directions/poster/browser-top.ts).
   return { themeColor: browserThemeColor(found.page.profile, theme), colorScheme: colorSchemeOf(theme.palette.mode) };
 }
@@ -115,7 +116,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
     notFound();
   }
   setRequestLocale(locale);
-  const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
+  const theme = resolvePreviewTheme(slug, found.preview.theme, locale);
   // Linkyo's label (with the photographers' credit on a portfolio) and dock: features/previews/preview-chrome.tsx.
   const chili = slug === "chilimassage";
   const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme, compact: chili });

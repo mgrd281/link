@@ -60,7 +60,7 @@
 
 .source span[aria-hidden] {
   font-size: var(--text-body-lg);
-  color: var(--brass);
+  color: var(--burnished);
 }
 
 .source bdi {
@@ -141,7 +141,7 @@
   padding: var(--spacing-4) var(--spacing-4) var(--spacing-3);
   border: var(--rule);
   border-radius: var(--radius-lg);
-  background: var(--creator-surface);
+  background: linear-gradient(155deg, var(--paper), var(--creator-surface) 58%);
   scroll-snap-align: center;
   scroll-snap-stop: always;
   overflow-wrap: anywhere;
@@ -153,7 +153,7 @@
 
 .stars {
   width: var(--spacing-20);
-  color: var(--brass);
+  color: var(--burnished);
 }
 
 .stars:dir(rtl) {

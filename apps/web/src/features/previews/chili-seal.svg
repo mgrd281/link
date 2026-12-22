@@ -1,12 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" fill="currentColor">
-  <defs>
-    <path d="M17 70a53 53 0 1 1 106 0" id="top"/>
-    <path d="M8 70a62 62 0 0 0 124 0" id="bottom"/>
-  </defs>
-  <g font-family="sans-serif" font-size="12" font-weight="500" letter-spacing="3.3" text-anchor="middle">
-    <text><textPath href="#top" startOffset="50%">CHILI MASSAGE</textPath></text>
-    <text><textPath href="#bottom" startOffset="50%">HAMBURG</textPath></text>
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <title>Chili Massage</title>
+  <circle cx="60" cy="60" r="60" fill="#193D32"/>
+  <circle cx="60" cy="60" r="54.5" fill="none" stroke="#B49A67" stroke-width="1.5"/>
+  <path fill="#FAF7F2" d="M92 48C82 25 61 19 45 32C30 44 29 73 43 86C57 99 82 92 97 71C89 94 61 108 38 92C14 75 17 42 39 27C57 15 79 21 91 31Z"/>
+  <g fill="#B49A67">
+    <path d="M65 70C53 57 59 47 65 40C72 49 75 58 65 70Z"/>
+    <path d="M62 75C46 72 43 64 41 52C55 56 56 65 62 75ZM68 75C72 62 78 55 92 52C89 65 82 72 68 75Z"/>
+    <path d="M43 72Q64 85 89 71Q67 94 43 72Z"/>
   </g>
-  <circle cx="70" cy="70" r="44" stroke="currentColor" stroke-width=".8" fill="none"/>
-  <path d="M13 68Q13 75 19 75Q13 75 13 82Q13 75 7 75Q13 75 13 68M127 68Q127 75 133 75Q127 75 127 82Q127 75 121 75Q127 75 127 68"/>
 </svg>

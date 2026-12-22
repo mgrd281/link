@@ -148,8 +148,8 @@
   min-height: var(--spacing-control-lg);
   gap: var(--spacing-2);
   border-radius: var(--radius-full);
-  background-color: color-mix(in srgb, var(--pine) 8%, var(--creator-surface));
-  border: var(--border-width-hairline) solid color-mix(in srgb, var(--pine) 18%, var(--creator-surface));
+  background-color: var(--sage);
+  border: var(--border-width-hairline) solid transparent;
   font-size: var(--text-small);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
