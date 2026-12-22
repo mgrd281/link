@@ -68,7 +68,9 @@ describe("an e-mail's state in words", () => {
     expect(pick("queued")).toEqual(["Wartet", "Waiting", "بالانتظار"]);
     expect(pick("accepted")).toEqual(["Unterwegs", "On its way", "في الطريق"]);
     expect(pick("expired")).toEqual(["Nicht gesendet (zu spät)", "Not sent (too late)", "لم تُرسل (فات الأوان)"]);
-    expect(pick("unknown")).toEqual(["Unklar", "Unclear", "غير مؤكَّد"]);
+    expect(pick("unknown")).toEqual(["Unklar", "Unclear", "غير معروف"]);
+    // Beside a booking chip that reads "مؤكد" (confirmed), the unclear e-mail never reads "unconfirmed" (B5 review F8).
+    expect(pick("unknown")[2]?.replace(/[\u064b-\u0652]/g, "")).not.toContain(ar.booking.status.confirmed.replace(/[\u064b-\u0652]/g, ""));
     for (const messages of [de, en, ar]) {
       const text = JSON.stringify(messages.app.bookings.mail);
       expect(text).not.toMatch(/\bTEM\b|outbox|Scaleway|Postausgang/i);
