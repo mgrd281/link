@@ -105,6 +105,10 @@ them the demo store runs. Both must keep working (ADR 0030).
   in place any more**: every change is a new migration. The project is not connected to Vercel yet (Auth e-mails
   need custom SMTP, which needs a domain; `docs/SUPABASE_SETUP.md`). Never run anything against the
   hosted project without the founder's go-ahead.
+- **One version per migration.** A file is `<14-digit version>_<name>.sql`, and `schema_migrations` keys by the
+  version alone: two files with the same version stop `db reset` and any hosted apply at the second. Lanes that work
+  in parallel check the release's `supabase/migrations` before they merge and move the later file to a free version
+  (`git mv`, then every reference); `apps/web/src/lib/supabase/migrations.test.ts` fails on a duplicate.
 - **Files are deleted only through the Storage API.** SQL never deletes from `storage.objects`;
   queue a folder or object in `public.storage_purge` (service only) and let
   `/api/maintenance/storage-purge` (bearer `MAINTENANCE_SECRET`) or the account-deletion routes
