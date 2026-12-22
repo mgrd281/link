@@ -52,7 +52,7 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(bookings).toMatch(/playwright test [^\n]*e2e\/kit-v3-pickers-app\.spec\.ts[^\n]*--project desktop --project mobile/);
     // Buchungen with the demo's client: their tests skip without the flag, so no other job runs them (review of B4 and
     // B6, finding 20).
-    for (const spec of ["bookings-setup-app", "bookings-dashboard-app", "console-theme-app", "palette-app"]) {
+    for (const spec of ["bookings-setup-app", "bookings-dashboard-app", "bookings-calendars-app", "console-theme-app", "palette-app"]) {
       expect(bookings, spec).toMatch(new RegExp(`playwright test [^\\n]*e2e/${spec}\\.spec\\.ts[^\\n]*--project desktop --project mobile`));
     }
     expect(bookings).toContain('playwright test e2e/dashboard-polish.spec.ts --grep "Buchungen \\(|G\\.3: every /app address" --project desktop');
@@ -74,8 +74,13 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(job).toContain('grep -rlF -- "$BOOKING_TOKEN_SECRET" apps/web/.next/static');
     expect(job).toMatch(/playwright test e2e\/bookings- e2e\/booking-flow-app e2e\/booking-manage-app e2e\/booking-action-real --grep @real --project desktop/);
     // The visitor's flow, the manage page and the setup from the welcome flow once more on a phone (plan B4 items 1 and
-    // 2, plan B6 items 3 and 7; review of B4 and B6, finding 19).
-    expect(job).toMatch(/playwright test e2e\/booking-flow-app e2e\/booking-manage-app e2e\/bookings-setup-real-app --grep @real --project mobile/);
+    // 2, plan B6 items 3 and 7; review of B4 and B6, finding 19), and Optionen › Kalender (plan B7).
+    expect(job).toMatch(/playwright test e2e\/booking-flow-app e2e\/booking-manage-app e2e\/bookings-setup-real-app e2e\/bookings-calendars-real-app --grep @real --project mobile/);
+    // The calendar specs skip without the stand-in, and the server reads calendars from it on the port it listens on.
+    expect(job).toMatch(/^ {6}E2E_MOCKS: 1$/m);
+    const port = /^ {6}MOCK_CALENDAR_PORT: (\d+)$/m.exec(job)?.[1];
+    expect(port).toBeDefined();
+    expect(/^ {6}BOOKING_CALENDAR_TEST_PORT: (\d+)$/m.exec(job)?.[1]).toBe(port);
     // The block and the example flows need the flag only (plan B4 items 3 and 4).
     expect(job).toMatch(/playwright test e2e\/booking-block e2e\/booking-examples-app --project desktop --project mobile/);
     // SA-7's positive path: a server started with LINKYO_BOOKING_REMINDERS=on runs the "reminders on" tests, alone (B5

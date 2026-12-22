@@ -91,7 +91,7 @@ jobs:
         run: pnpm --filter @linkyo/web... build
       - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
       - name: The booking pickers, the design system page and Buchungen in the dashboard, desktop and mobile
-        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts e2e/bookings-setup-app.spec.ts e2e/bookings-dashboard-app.spec.ts e2e/console-theme-app.spec.ts e2e/palette-app.spec.ts --project desktop --project mobile
+        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts e2e/bookings-setup-app.spec.ts e2e/bookings-dashboard-app.spec.ts e2e/bookings-calendars-app.spec.ts e2e/console-theme-app.spec.ts e2e/palette-app.spec.ts --project desktop --project mobile
       # The dashboard's polish guards that cover Buchungen: its controls at 44 px and every /app address at 320 px.
       - name: Buchungen's 44 px controls and the dashboard at 320 px with bookings on
         run: |
@@ -293,8 +293,9 @@ jobs:
   real-e2e-bookings:
     # Bookings end to end with real accounts (ADR 0110, plan phase B3): a build with the flag and what its guard asks for
     # (the local stack's keys, dummies for the secrets), the visitor routes over HTTP against the local stack, the slot
-    # API's p95, the account deletion with 500 bookings and the server's log. The real-e2e job above runs the same specs
-    # without the flag (every booking address a 404). The secret never reaches the files the browser loads.
+    # API's p95 (with connected calendars too), the account deletion with 500 bookings, the calendars the job reads
+    # (plan B7; the local stand-in's) and the server's log. The real-e2e job above runs the same specs without the flag
+    # (every booking address a 404). The secret never reaches the files the browser loads.
     name: E2E with real accounts and bookings on (local Supabase)
     needs: quality
     runs-on: ubuntu-latest
@@ -309,6 +310,11 @@ jobs:
       MAINTENANCE_SECRET: local-maint
       AI_IP_SALT_SECRET: local-test
       EMAIL_TRANSPORT: capture
+      # The local mocks run beside the server, which reads every connected calendar from the calendar stand-in among them
+      # (features/bookings/server/calendar-fetch.ts; ignored on Vercel).
+      E2E_MOCKS: 1
+      MOCK_CALENDAR_PORT: 54396
+      BOOKING_CALENDAR_TEST_PORT: 54396
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -344,9 +350,10 @@ jobs:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
       # The visitor's booking flow and the manage page on a phone as well (plan B4 items 1 and 2): taps, widths, the
-      # step-2 bar and the keyboard; and the setup from the welcome flow (plan B6 items 3 and 7), phone first.
-      - name: The booking flow, the manage page and the setup on a phone against the local stack
-        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app e2e/booking-manage-app e2e/bookings-setup-real-app --grep @real --project mobile
+      # step-2 bar and the keyboard; the setup from the welcome flow (plan B6 items 3 and 7), phone first; and Optionen ›
+      # Kalender (plan B7).
+      - name: The booking flow, the manage page, the setup and the calendars on a phone against the local stack
+        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app e2e/booking-manage-app e2e/bookings-setup-real-app e2e/bookings-calendars-real-app --grep @real --project mobile
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
