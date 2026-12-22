@@ -59,6 +59,8 @@ export const HELP_ARTICLES = [
   // Manual publishing (ADR 0098): only where the build has it.
   { slug: "veroeffentlichen", group: "page", requires: "publishing" },
   { slug: "sprachen", group: "page" },
+  // Bookings in the creator's own calendar and its busy times (ADR 0110 §13): only where bookings are live.
+  { slug: "kalender", group: "page", requires: "bookings" },
   // QR scans count as their own source: said after both QR paragraphs (the downloadable code, then the one a page
   // shows on computers, ADR 0101), only while pages are counted.
   { slug: "teilen", group: "share", counting: { after: 3 } },

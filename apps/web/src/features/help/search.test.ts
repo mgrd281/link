@@ -20,7 +20,7 @@ import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./s
 const FILES = { de, en, ar } as const;
 type Locale = keyof typeof FILES;
 
-function articlesIn(locale: Locale, statistics = true, publishing = true, tourDates = true): SearchableArticle[] {
+function articlesIn(locale: Locale, statistics = true, publishing = true, tourDates = true, bookings = true): SearchableArticle[] {
   const t = createTranslator({
     locale,
     messages: FILES[locale],
@@ -30,7 +30,7 @@ function articlesIn(locale: Locale, statistics = true, publishing = true, tourDa
   });
   const plain = (key: string) => t.markup(key as never, { ...SITE_NUMBERS, ...plainTags } as never);
   // As the help page lists them: an article that follows a switch (`requires`) shows only while it is on.
-  return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing })).map((article) => {
+  return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing, bookings })).map((article) => {
     const base = `help.articles.${article.slug}`;
     const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, { statistics, tourDates });
     return { slug: article.slug, title: plain(`${base}.title`), summary: plain(summary), body: body.map(plain) };
@@ -51,6 +51,7 @@ describe("help articles", () => {
       "design",
       "veroeffentlichen",
       "sprachen",
+      "kalender",
       "teilen",
       "statistik",
       "datenschutz-seite",
@@ -114,6 +115,22 @@ describe("help articles", () => {
     expect(matchArticles(articlesIn("de", true, false), "verwerfen")).toEqual([]);
     expect(matchArticles(articlesIn("en", true, true), "discard").map((entry) => entry.slug)).toEqual(["veroeffentlichen"]);
     expect(matchArticles(articlesIn("ar", true, true), "تجاهل التغييرات").map((entry) => entry.slug)).toEqual(["veroeffentlichen"]);
+  });
+
+  it("lists the article about bookings and the own calendar only where bookings are live (ADR 0110 §13, plan B7)", () => {
+    const article = HELP_ARTICLES.find((entry) => entry.slug === "kalender");
+    expect(article).toEqual({ slug: "kalender", group: "page", requires: "bookings" });
+    for (const locale of ["de", "en", "ar"] as const) {
+      const listed = (bookings: boolean) => articlesIn(locale, true, true, true, bookings);
+      expect(listed(true).find((entry) => entry.slug === "kalender")?.body, locale).toHaveLength(5);
+      expect(listed(false).map((entry) => entry.slug), locale).toEqual(listed(true).map((entry) => entry.slug).filter((slug) => slug !== "kalender"));
+      // Found by its words only while it is listed.
+      expect(matchArticles(listed(true), "iCal").map((entry) => entry.slug), locale).toEqual(["kalender"]);
+      expect(matchArticles(listed(false), "iCal"), locale).toEqual([]);
+    }
+    // It says what stays out of the calendar, how often a calendar is read, and when an e-mail comes.
+    const body = articlesIn("de").find((entry) => entry.slug === "kalender")?.body.join(" ") ?? "";
+    for (const words of ["ohne E-Mail-Adressen, Telefonnummern oder Anschriften", "alle 15 Minuten", "länger als 30 Minuten", "Nach 6 Stunden"]) expect(body).toContain(words);
   });
 
   it("says in the manual publishing article what always applies at once, and that it is in every plan", () => {
