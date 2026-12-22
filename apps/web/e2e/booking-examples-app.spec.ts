@@ -5,7 +5,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
-import { arrowThroughTimes, bookingsOn, inOrder } from "./bookings";
+import { arrowThroughTimes, bookingsOn, chooseWholeDay, inOrder } from "./bookings";
 import { axe } from "./matrix";
 
 /**
@@ -521,6 +521,9 @@ test.describe("example flows with bookings on", () => {
       const cdp = await context.newCDPSession(page);
       await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
       await toStep2(page, slug, "de");
+      // A whole day: today's times end at the clock, and an afternoon's few fit the window.
+      await chooseWholeDay(page);
+      await hydrated(page);
       await times(page).first().click();
       await expect(bar(page)).toBeVisible();
       const walk = await arrowThroughTimes(page);

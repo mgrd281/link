@@ -301,6 +301,34 @@ select 'zone', coalesce(visitor_time_zone, '') from public.bookings where refere
   return { id: field(read, "id"), status: field(read, "status"), startsAt: field(read, "starts"), zone: field(read, "zone"), key: field(read, "key") };
 }
 
+/**
+ * Makes step 2 show a day whose times all lie ahead, and returns it (`YYYY-MM-DD`). Today's times end at the clock: in
+ * the afternoon a day partly over holds a few only, short enough to fit the window. When the chosen day is today, the
+ * strip's next open day is taken, from the next week if this one has none left (`nextWeek` is the link's name; the
+ * callers read the flow in German). Days are the creator's, in Europe/Berlin, as the examples and the seeded accounts.
+ */
+export async function chooseWholeDay(page: Tab, nextWeek = "Nächste Woche"): Promise<string> {
+  const strip = page.locator("[data-booking-strip]");
+  const chosen = strip.locator("a[aria-current=date]");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  for (let week = 0; week < 3; week += 1) {
+    const current = (await chosen.count()) > 0 ? ((await chosen.getAttribute("data-day")) ?? "") : "";
+    if (current > today) return current;
+    const open = await strip.locator("a[data-day]").evaluateAll((links) => links.filter((link) => !link.querySelector(".line-through")).map((link) => link.getAttribute("data-day") ?? ""));
+    const later = open.find((day) => day > today);
+    if (later) {
+      await strip.locator(`a[data-day="${later}"]`).click();
+      await expect(chosen).toHaveAttribute("data-day", later);
+      await expect(page.locator("[data-booking-times] label").first()).toBeVisible();
+      return later;
+    }
+    const first = (await strip.locator("a[data-day]").first().getAttribute("data-day")) ?? "";
+    await strip.getByRole("link", { name: nextWeek }).click();
+    await expect(strip.locator("a[data-day]").first()).not.toHaveAttribute("data-day", first);
+  }
+  throw new Error(`no open day after ${today} within three weeks`);
+}
+
 /** What `arrowThroughTimes` saw: the times the arrow keys reached, those left under the bar, and whether it had to scroll. */
 export interface TimesWalk {
   reached: number;
