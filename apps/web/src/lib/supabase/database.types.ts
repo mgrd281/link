@@ -1286,6 +1286,7 @@ export type Database = {
           profile_id: string;
           provider: string;
           read_zone: string | null;
+          reading_since: string | null;
           refreshed_at: string | null;
           scopes: string[];
           state: string;
@@ -1310,6 +1311,7 @@ export type Database = {
           profile_id: string;
           provider: string;
           read_zone?: string | null;
+          reading_since?: string | null;
           refreshed_at?: string | null;
           scopes?: string[];
           state?: string;
@@ -1333,6 +1335,7 @@ export type Database = {
           profile_id?: string;
           provider?: string;
           read_zone?: string | null;
+          reading_since?: string | null;
           refreshed_at?: string | null;
           scopes?: string[];
           state?: string;
@@ -2880,6 +2883,7 @@ export type Database = {
           window_to: string;
         }[];
       };
+      booking_calendars_outdated: { Args: { account: string }; Returns: undefined };
       booking_cancel_all_future: { Args: { account: string; reason: string }; Returns: number };
       booking_clock: { Args: Record<PropertyKey, never>; Returns: string };
       booking_code: { Args: { code?: string; code_action: string; hold_id: string }; Returns: Json };

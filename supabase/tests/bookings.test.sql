@@ -269,7 +269,8 @@ select is(
     and p.proname in ('booking_clock', 'booking_limit', 'booking_offer_for', 'booking_hours_for', 'booking_slot_problems',
       'booking_time_problems', 'booking_notify', 'booking_snapshot', 'booking_forget', 'booking_settings_lock',
       'booking_expire_due', 'bookings_tick', 'booking_purge', 'booking_profile_deleted', 'booking_rename_project_slugs',
-      'booking_owner_of', 'booking_mail_take', 'booking_owner_contact', 'booking_calendar_secret_clear')
+      'booking_owner_of', 'booking_mail_take', 'booking_owner_contact', 'booking_calendar_secret_clear',
+      'booking_calendars_outdated', 'booking_service_reads_further')
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
   0, 'the internal functions and the jobs run for nobody from outside');
 select is(

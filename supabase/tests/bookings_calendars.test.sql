@@ -22,6 +22,7 @@ language sql immutable as $$
     when 'mona' then 'b7000000-0000-4000-8000-000000000002'
     when 'olaf' then 'b7000000-0000-4000-8000-000000000003'
     when 'gerd' then 'b7000000-0000-4000-8000-000000000004'
+    when 'nele' then 'b7000000-0000-4000-8000-000000000005'
   end)::uuid;
 $$;
 
@@ -199,7 +200,7 @@ select ok(not has_sequence_privilege('authenticated', 'public.booking_busy_id_se
     and not has_sequence_privilege('anon', 'public.booking_busy_id_seq', 'usage'), 'nor on booking_busy''s identity sequence');
 select columns_are('public', 'connections', array['id', 'profile_id', 'provider', 'vault_secret_id', 'scopes',
   'refreshed_at', 'label', 'host', 'url_hash', 'state', 'last_read_at', 'last_ok_at', 'last_error', 'etag',
-  'last_modified', 'window_end', 'read_zone', 'events', 'claim', 'claimed_until', 'created_at'],
+  'last_modified', 'window_end', 'read_zone', 'events', 'claim', 'claimed_until', 'created_at', 'reading_since'],
   'connections has exactly its columns');
 select hasnt_column('public', 'connections', 'url', 'and no URL column: the address lives in Vault only');
 select columns_are('public', 'booking_busy', array['id', 'profile_id', 'connection_id', 'span', 'all_day', 'synced_at'],
@@ -284,9 +285,10 @@ select is(
     'booking_calendar_store(uuid,uuid,jsonb,text,text,timestamp with time zone,text)',
     'booking_calendars_claim(integer,integer,integer,text,uuid,uuid)', 'booking_feed(text)'],
   'the job''s and the feed''s five functions run for the service role only');
-select is((select count(*)::int from unnest(array['public.booking_owner_contact(uuid)', 'public.booking_calendar_secret_clear()']) f,
+select is((select count(*)::int from unnest(array['public.booking_owner_contact(uuid)', 'public.booking_calendar_secret_clear()',
+      'public.booking_calendars_outdated(uuid)', 'public.booking_service_reads_further()']) f,
     unnest(array['anon', 'authenticated', 'service_role']) r where has_function_privilege(r, f, 'execute')), 0,
-  'booking_owner_contact and the Vault clean-up trigger run for nobody');
+  'booking_owner_contact, booking_calendars_outdated and the two triggers run for nobody');
 select ok(not has_function_privilege('service_role', 'public.worker_call(public.worker_job)', 'execute')
     and not has_function_privilege('authenticated', 'public.worker_call(public.worker_job)', 'execute'),
   'worker_call still runs for nobody but its owner');
@@ -607,16 +609,27 @@ select is(pg_temp.conditional('2027-03-01 14:03'), '- -', 'not when the last rea
 update public.connections set state = 'ok' where id = pg_temp.conn('kalle', 'Google');
 select is(pg_temp.conditional('2027-03-01 14:04'), '"v1" Mon, 01 Mar 2027 12:00:00 GMT', 'and again once all three hold');
 
--- The account's own bookings are named, so their invites never block the owner's own moves.
+-- The account's own bookings are named, so their invites never block the owner's own moves. Those that are over too: a
+-- booking moved to an earlier date may have left its old copy, with the same UID, on a later one.
 create temporary table kalle_bookings as select
   pg_temp.raw_booking('kalle', pg_temp.berlin('2027-03-10 10:00'), 60, 'confirmed') as upcoming,
   pg_temp.raw_booking('kalle', pg_temp.berlin('2027-02-28 09:00'), 60, 'cancelled_visitor') as yesterday,
-  pg_temp.raw_booking('kalle', pg_temp.berlin('2027-02-25 09:00'), 60, 'completed') as old;
-select ok((select c.own_ids @> array[(select upcoming from pg_temp.kalle_bookings), (select yesterday from pg_temp.kalle_bookings)]
-    and not (select old from pg_temp.kalle_bookings) = any (c.own_ids)
-    from public.booking_calendars_claim(1, 60, 0, null, pg_temp.conn('kalle', 'iCloud'), null) c),
-  'own_ids holds the account''s bookings that end within a day of the window, any status, and not older ones');
-delete from public.bookings where profile_id = pg_temp.uid('kalle');
+  pg_temp.raw_booking('kalle', pg_temp.berlin('2026-02-25 09:00'), 60, 'completed') as old,
+  pg_temp.raw_booking('mona', pg_temp.berlin('2027-03-10 10:00'), 60, 'confirmed') as mona;
+select is((select array_agg(o order by o) from public.booking_calendars_claim(1, 60, 0, null, pg_temp.conn('kalle', 'iCloud'), null) c,
+    unnest(c.own_ids) o),
+  (select array_agg(o order by o) from pg_temp.kalle_bookings b, unnest(array[b.upcoming, b.yesterday, b.old]) o),
+  'own_ids holds the account''s bookings, any status and any age, and nobody else''s');
+insert into public.bookings (reference, profile_id, service_title, minutes, price_mode, price_cents, currency, place_kind,
+    place_label, place_detail, starts_at, ends_at, status, source, idempotency_key, request_hash)
+  select 'LY-' || lpad(i::text, 6, '0'), pg_temp.uid('kalle'), 'Massage 60', 60, 'fixed', 6000, 'EUR', 'visit', 'Hausbesuch',
+    'Berlin', x.starts, x.starts + interval '1 hour', 'completed', 'visitor', gen_random_uuid(), repeat('a', 64)
+  from generate_series(1, 4999) i, lateral (select pg_temp.berlin('2026-12-01 10:00') - make_interval(hours => i) as starts) x;
+select pg_temp.clock('2027-03-01 14:10');
+select ok((select cardinality(c.own_ids) = 5000 and c.own_ids @> array[b.upcoming, b.yesterday] and not b.old = any (c.own_ids)
+    from pg_temp.kalle_bookings b, public.booking_calendars_claim(1, 60, 0, null, pg_temp.conn('kalle', 'iCloud'), null) c),
+  'at most 5000, the latest ones');
+delete from public.bookings where profile_id in (pg_temp.uid('kalle'), pg_temp.uid('mona'));
 
 -- ── 8. Store, not modified, failed ──────────────────────────────────────────────────────────
 select pg_temp.clock('2027-03-01 15:00');
@@ -686,6 +699,11 @@ select is(pg_temp.error_of(format($$select public.booking_calendar_store(%L, %L,
 select is((select c.events from public.connections c where c.id = pg_temp.conn('kalle', 'Google')), 5000, 'a refused store changes nothing');
 delete from public.booking_busy where connection_id = pg_temp.conn('kalle', 'Google');
 
+select ok((select strpos(p.prosrc, 'from public.profiles p') between 1 and strpos(p.prosrc, 'for update')
+      and strpos(p.prosrc, 'for key share') between 1 and strpos(p.prosrc, 'for update')
+    from pg_proc p where p.oid = 'public.booking_calendar_store(uuid,uuid,jsonb,text,text,timestamptz,text)'::regprocedure),
+  'a store takes the profile in key share before the calendar''s row, the order of an account''s deletion (B7 review)');
+
 -- Not modified (304): a good read that keeps the spans.
 select pg_temp.clock('2027-03-01 15:30');
 select pg_temp.busy(pg_temp.conn('kalle', 'Google'), '2027-03-03 10:00', '2027-03-03 11:00');
@@ -719,8 +737,12 @@ select is((select count(*)::int from public.booking_busy y where y.connection_id
 -- ── 9. The 6-hour alert: one outbox row per calendar and Berlin day ────────────────────────
 delete from public.booking_notifications where profile_id = pg_temp.uid('kalle');
 update public.connections set claim = null, claimed_until = null, state = 'ok', last_error = null where profile_id = pg_temp.uid('kalle');
+/** A failed read by a job that has been trying every 15 minutes. */
 create function pg_temp.fail(connection uuid) returns text
-language sql as $$ select public.booking_calendar_failed(connection, pg_temp.claim_of(connection), 'http_error', false); $$;
+language sql as $$
+  update public.connections set last_read_at = public.booking_clock() - interval '15 minutes' where id = connection;
+  select public.booking_calendar_failed(connection, pg_temp.claim_of(connection), 'http_error', false);
+$$;
 create function pg_temp.alerts(connection uuid) returns integer
 language sql stable as $$
   select count(*)::int from public.booking_notifications n where n.kind = 'calendar_stale' and n.dedupe_key like 'calendar_stale:' || connection || ':%';
@@ -967,6 +989,16 @@ select is((select array_agg(coalesce(e ->> 'service', '-') || ' · ' || coalesce
   array['Massage 60 · Lena', 'Massage 60 · Lena', 'Massage 60 · -', 'Massage 60 · Lena', 'Massage 60 · Jo'],
   'names on: the service and the first word of the name; an erased name gives none');
 select is(pg_temp.feed() -> 'names', 'true'::jsonb, 'and names says so');
+-- An owner may paste a name whose words a no-break space or a tab holds together.
+create function pg_temp.first_name(name text) returns text
+language sql as $$
+  update public.bookings set visitor_name = name where id = (select confirmed from pg_temp.feed_rows);
+  select e ->> 'firstName' from jsonb_array_elements(pg_temp.feed() -> 'events') e
+    where e ->> 'id' = (select confirmed::text from pg_temp.feed_rows);
+$$;
+select is((select array_agg(pg_temp.first_name(n) order by i) from unnest(array['Lena' || chr(160) || 'Muster',
+      'Lena' || chr(8239) || 'Muster', 'Lena' || chr(9) || 'Muster', chr(160) || 'Lena Muster', 'Lena']) with ordinality as t (n, i)),
+  array['Lena', 'Lena', 'Lena', 'Lena', 'Lena'], 'the first word ends at any white space, not only at an ordinary one');
 select is(public.booking_feed(pg_temp.hex('unknown')), null, 'an unknown hash answers null');
 select is(public.booking_feed('XYZ'), null, 'a malformed one too');
 select is(public.booking_feed(upper(pg_temp.hex((select token from pg_temp.feed_token)))), null, 'upper-case hex too');
@@ -1042,6 +1074,225 @@ select is(public.booking_owner_contact(pg_temp.uid('kalle')),
   'booking_owner_contact equals booking_snapshot''s owner on displayName, email, locale, timeZone and discreet');
 select is(public.booking_owner_contact(pg_temp.uid('kalle')) ->> 'locale', 'ar', 'the owner''s mail language (owner_locale)');
 select is(public.booking_owner_contact(gen_random_uuid()), null, 'an unknown account has none');
+
+-- ── 16. Who is read, in which order and since when (B7 review) ──────────────────────────────
+-- Nele has two calendars and bookings on; the others' are held, so the job's claims below are hers.
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at, email_confirmed_at) values
+  (pg_temp.uid('nele'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'nele@example.com', '{"username":"nele-b7","locale":"de"}', '{}', now(), now(), now());
+update public.connections set claim = gen_random_uuid(), claimed_until = 'infinity';
+select pg_temp.clock('2027-04-01 08:00');
+/** Saves Nele's settings on whatever revision they are. */
+create function pg_temp.nele_saves(patch jsonb) returns void
+language sql as $$
+  select pg_temp.act_as('nele');
+  select public.booking_settings_save(patch, coalesce((select revision from public.booking_settings where profile_id = pg_temp.uid('nele')), 0));
+$$;
+/** The job's claims now, by label, in the order it takes them one at a time; each is read well at once. */
+create function pg_temp.job_reads(good boolean default true) returns text[]
+language plpgsql as $$
+declare
+  taken text[] := '{}';
+  c record;
+begin
+  loop
+    select j.id, j.claim, x.label, j.window_to, j.time_zone into c
+      from public.booking_calendars_claim(1, 60, 840) j join public.connections x on x.id = j.id;
+    exit when c.id is null or cardinality(taken) >= 20;
+    taken := taken || c.label;
+    if good then
+      perform public.booking_calendar_store(c.id, c.claim, '[]'::jsonb, null, null, c.window_to, c.time_zone);
+    else
+      perform public.booking_calendar_failed(c.id, c.claim, 'timeout', false);
+    end if;
+  end loop;
+  return taken;
+end;
+$$;
+create function pg_temp.nele_last_read(conn_label text) returns text
+language sql stable as $$
+  select coalesce(to_char(c.last_read_at at time zone 'Europe/Berlin', 'MM-DD HH24:MI'), 'due')
+  from public.connections c where c.id = pg_temp.conn('nele', conn_label);
+$$;
+select pg_temp.nele_saves('{"enabled": true}');
+select public.booking_calendar_add('https://nele.example.org/a.ics', 'A');
+select pg_temp.clock('2027-04-01 08:01');
+select public.booking_calendar_add('https://nele.example.org/b.ics', 'B');
+select is(pg_temp.job_reads(), array['A', 'B'], 'fixture: the job reads both of Nele''s calendars');
+
+-- A calendar whose last read failed waits behind the healthy ones: one that never answers holds a reader for 15 s.
+update public.connections set state = 'stale', last_error = 'timeout', last_read_at = pg_temp.berlin('2027-04-01 07:00')
+  where id = pg_temp.conn('nele', 'A');
+select pg_temp.clock('2027-04-01 08:16');
+select is(pg_temp.job_reads(), array['B', 'A'], 'a calendar whose last read failed comes after the healthy ones, however long ago that was');
+
+-- A suspended account's calendars are not read, whoever asks.
+update public.profiles set status = 'suspended' where id = pg_temp.uid('nele');
+select pg_temp.clock('2027-04-01 08:31');
+select is(pg_temp.job_reads(), '{}'::text[], 'the job reads no calendar of a suspended account');
+select is((select count(*)::int from public.booking_calendars_claim(10, 60, 0, 'nele-b7') c), 0, 'nor does a visitor''s refresh');
+select is((select count(*)::int from public.booking_calendars_claim(1, 60, 60, null, pg_temp.conn('nele', 'A'), pg_temp.uid('nele')) c), 0,
+  'nor the owner''s own read');
+update public.profiles set status = 'active' where id = pg_temp.uid('nele');
+select pg_temp.clock('2027-04-03 08:00');
+select is(pg_temp.job_reads(false), array['A', 'B'], 'active again two days later, both are read, and both time out');
+select is(pg_temp.alerts(pg_temp.conn('nele', 'A')) + pg_temp.alerts(pg_temp.conn('nele', 'B')), 0,
+  'which sends no e-mail: nobody had tried for two days, so the 6 hours begin with this read');
+do $$
+begin
+  for i in 1 .. 23 loop
+    perform pg_temp.clock_at(pg_temp.berlin('2027-04-03 08:00') + make_interval(mins => 15 * i));
+    perform pg_temp.job_reads(false);
+  end loop;
+end;
+$$;
+select is(pg_temp.alerts(pg_temp.conn('nele', 'A')), 0, 'nor after 5 h 45 min of failed reads');
+select pg_temp.clock('2027-04-03 14:00');
+select is(pg_temp.job_reads(false), array['A', 'B'], 'after 6 hours of them');
+select is((select n.snapshot -> 'calendar' ->> 'since' from public.booking_notifications n
+    where n.dedupe_key = 'calendar_stale:' || pg_temp.conn('nele', 'A') || ':2027-04-03'),
+  (select to_jsonb(pg_temp.berlin('2027-04-03 08:00')) #>> '{}'), 'the owner hears of it, since the first of them');
+
+-- Bookings switched on: the calendars are due at once, and the 6 hours begin.
+select pg_temp.clock('2027-04-03 14:15');
+select is(pg_temp.job_reads(), array['A', 'B'], 'fixture: both read well again');
+update public.connections set state = 'broken', last_error = 'gone' where id = pg_temp.conn('nele', 'B');
+select pg_temp.nele_saves('{"enabled": false}');
+select pg_temp.clock('2027-04-03 19:00');
+select is(pg_temp.job_reads(), '{}'::text[], 'with bookings off nothing is read (D-14)');
+select pg_temp.clock('2027-04-03 19:05');
+select is(public.booking_calendar_failed(pg_temp.conn('nele', 'A'), pg_temp.claim_of(pg_temp.conn('nele', 'A')), 'timeout', false), 'stale',
+  'fixture: the owner''s own read of A fails meanwhile');
+select is(public.booking_calendar_failed(pg_temp.conn('nele', 'B'), pg_temp.claim_of(pg_temp.conn('nele', 'B')), 'gone', true), 'broken',
+  'fixture: and that of B');
+select pg_temp.clock('2027-04-03 19:10');
+select pg_temp.nele_saves('{"min_notice_minutes": 60}');
+select is(array[pg_temp.nele_last_read('A'), pg_temp.nele_last_read('B')], array['04-03 19:05', '04-03 19:05'],
+  'any other save leaves the calendars alone');
+select pg_temp.nele_saves('{"enabled": true}');
+select is(array[pg_temp.nele_last_read('A'), pg_temp.nele_last_read('B')], array['due', 'due'],
+  'switching bookings on makes every calendar due at once, a broken one too');
+select pg_temp.nele_saves('{"enabled": true}');
+select pg_temp.clock('2027-04-03 20:20');
+delete from public.booking_notifications where profile_id = pg_temp.uid('nele');
+select is(pg_temp.job_reads(false), array['B', 'A'], 'fixture: the next run fails on both, the broken one first');
+select is(pg_temp.alerts(pg_temp.conn('nele', 'A')), 0,
+  'over 6 hours after the last good read, but one after bookings came on: no e-mail yet');
+select is(pg_temp.job_reads(false), '{}'::text[], 'and a calendar that fails is not claimed again in the same run');
+
+-- A change that outdates the stored copy brings the next read forward: the zone (all-day events) and more days ahead.
+select pg_temp.clock('2027-04-03 20:35');
+select is(pg_temp.job_reads(), array['A', 'B'], 'fixture: both read well, 69 days ahead');
+select pg_temp.clock('2027-04-03 20:36');
+select pg_temp.nele_saves('{"max_days_ahead": 67}');
+select is(pg_temp.nele_last_read('A'), '04-03 20:35', 'more days ahead that were read already need no new read');
+select pg_temp.nele_saves('{"max_days_ahead": 180}');
+select is(pg_temp.nele_last_read('A'), 'due', 'days nobody has read make the calendar due at once');
+select is((select count(*)::int from public.booking_calendars_claim(1, 60, 900, 'nele-b7') c), 1, 'for the visitors'' refresh too');
+update public.connections set claim = null, claimed_until = null, last_read_at = null where profile_id = pg_temp.uid('nele');
+select is(pg_temp.job_reads(false), array['A', 'B'], 'fixture: that read fails');
+select is(pg_temp.job_reads(false), '{}'::text[],
+  'a copy that falls short does not make a failing calendar due again: one try, then the next run');
+select pg_temp.nele_saves('{"max_days_ahead": 180, "policy": "Bitte pünktlich."}');
+select is(pg_temp.nele_last_read('A'), '04-03 20:36', 'nor does a save that raises nothing');
+select pg_temp.clock('2027-04-03 20:51');
+select is(pg_temp.job_reads(), array['A', 'B'], 'fixture: both read well, 189 days ahead');
+select pg_temp.nele_saves('{"max_days_ahead": 60}');
+select is(pg_temp.nele_last_read('A'), '04-03 20:51', 'fewer days need no new read');
+update public.connections set state = 'broken', last_error = 'gone' where id = pg_temp.conn('nele', 'B');
+select pg_temp.nele_saves('{"time_zone": "America/New_York"}');
+select is(array[pg_temp.nele_last_read('A'), pg_temp.nele_last_read('B')], array['due', '04-03 20:51'],
+  'another zone does: an all-day event is another day there; a broken calendar keeps its hour');
+select is(pg_temp.job_reads(), array['A'], 'fixture: read in the new zone');
+update public.connections set state = 'ok', last_error = null, read_zone = 'America/New_York' where id = pg_temp.conn('nele', 'B');
+-- The same for a service of its own: a new one, one that is raised, and one that is only renamed.
+insert into public.booking_services (profile_id, title, max_days_ahead) values (pg_temp.uid('nele'), 'Kurz', 60), (pg_temp.uid('nele'), 'Ohne', null);
+select is(pg_temp.nele_last_read('A'), '04-03 20:51', 'a service within the days read needs no new read');
+insert into public.booking_services (profile_id, title, max_days_ahead) values (pg_temp.uid('nele'), 'Weit', 120);
+select is(array[pg_temp.nele_last_read('A'), pg_temp.nele_last_read('B')], array['due', '04-03 20:51'],
+  'a new one that books further ahead makes the short calendar due (B was read 189 days ahead)');
+select is(pg_temp.job_reads(), array['A'], 'fixture: read 129 days ahead');
+update public.booking_services set max_days_ahead = 121 where profile_id = pg_temp.uid('nele') and title = 'Weit';
+select is(pg_temp.nele_last_read('A'), '04-03 20:51', 'raised within the days read: nothing');
+update public.booking_services set max_days_ahead = 200 where profile_id = pg_temp.uid('nele') and title = 'Weit';
+select is(array[pg_temp.nele_last_read('A'), pg_temp.nele_last_read('B')], array['due', 'due'], 'raised past them: both are due');
+select is(pg_temp.job_reads(false), array['A', 'B'], 'fixture: which fails');
+update public.booking_services set max_days_ahead = 200, title = 'Weiter' where profile_id = pg_temp.uid('nele') and title = 'Weit';
+select is(pg_temp.nele_last_read('A'), '04-03 20:51', 'a save that raises nothing leaves a failing calendar to its next run');
+
+-- ── 17. The purge: busy times nobody reads any more, and cancelled bookings (B7 review; ADR §17) ────────
+delete from public.booking_services where profile_id = pg_temp.uid('nele');
+delete from public.booking_busy;
+update public.connections set claim = null, claimed_until = null, state = 'ok', last_error = null, etag = '"v1"', last_modified = 'x',
+    window_end = pg_temp.berlin('2027-07-01 00:00'), events = 2, last_ok_at = pg_temp.berlin('2027-05-02 05:00')
+  where profile_id = pg_temp.uid('nele');
+select pg_temp.busy(pg_temp.conn('nele', l), d || ' 10:00', d || ' 11:00')
+  from unnest(array['A', 'B']) l, unnest(array['2027-05-30', '2027-05-31', '2027-06-20']) d;
+create function pg_temp.left_of(conn_label text) returns text
+language sql stable as $$
+  select (select count(*) from public.booking_busy y where y.connection_id = c.id) || ' ' || coalesce(c.etag, '-') || ' '
+    || coalesce(c.last_modified, '-') || ' ' || coalesce(c.window_end::date::text, '-') || ' ' || coalesce(c.events::text, '-')
+  from public.connections c where c.id = pg_temp.conn('nele', conn_label);
+$$;
+select pg_temp.clock('2027-06-01 05:00');
+select lives_ok($$select public.booking_purge()$$, 'the purge, 30 days to the hour after the last good read');
+select is(pg_temp.left_of('A'), '3 "v1" x 2027-06-30 2', 'leaves the copy');
+update public.connections set last_ok_at = last_ok_at - interval '1 minute' where id = pg_temp.conn('nele', 'A');
+update public.connections set last_ok_at = null, created_at = pg_temp.berlin('2027-04-01 08:00'), claim = gen_random_uuid(),
+  claimed_until = pg_temp.berlin('2027-06-01 05:01') where id = pg_temp.conn('nele', 'B');
+select is((public.booking_purge() ->> 'busy')::int, 3, 'a minute later its busy times go');
+select is(pg_temp.left_of('A'), '0 - - - 2',
+  'with the etag, last-modified and the window: an unchanged file (304) would leave the calendar empty (what the last read found stays said)');
+select is(pg_temp.left_of('B'), '3 "v1" x 2027-06-30 2', 'one that is being read right now is left to its reader');
+update public.connections set claimed_until = pg_temp.berlin('2027-06-01 04:59') where id = pg_temp.conn('nele', 'B');
+select public.booking_purge();
+select is(pg_temp.left_of('B'), '0 - - - 2', 'after a lapsed claim it goes too, counted from the add when nothing was ever read');
+select is((select s.decrypted_secret from vault.decrypted_secrets s where s.name = 'calendar:' || pg_temp.conn('nele', 'A')),
+  'https://nele.example.org/a.ics', 'the address stays until the owner removes the calendar');
+-- Busy times that are over go two days later, whatever becomes of the calendar.
+update public.connections set last_ok_at = pg_temp.berlin('2027-06-01 04:00') where id = pg_temp.conn('nele', 'A');
+select pg_temp.busy(pg_temp.conn('nele', 'A'), '2027-05-30 04:00', '2027-05-30 04:59');
+select pg_temp.busy(pg_temp.conn('nele', 'A'), '2027-05-30 04:00', '2027-05-30 05:00');
+select pg_temp.busy(pg_temp.conn('nele', 'A'), '2027-05-01 04:00', '2027-06-20 05:00');
+select is((public.booking_purge() ->> 'busy')::int, 1, 'busy times that ended more than two days ago go');
+select is((select count(*)::int from public.booking_busy y where y.connection_id = pg_temp.conn('nele', 'A')), 2, 'the others stay');
+
+-- A cancelled booking keeps its row until its date: the creator's calendar may still hold its event, known by the id.
+create temporary table closed_rows as select
+  pg_temp.raw_booking('nele', pg_temp.berlin('2027-07-20 10:00'), 60, 'cancelled_visitor') as by_visitor,
+  pg_temp.raw_booking('nele', pg_temp.berlin('2027-07-21 10:00'), 60, 'cancelled_owner') as by_owner,
+  pg_temp.raw_booking('nele', pg_temp.berlin('2027-07-22 10:00'), 60, 'declined') as declined,
+  pg_temp.raw_booking('nele', pg_temp.berlin('2027-07-23 10:00'), 60, 'cancelled_owner') as lately,
+  pg_temp.raw_booking('nele', pg_temp.berlin('2027-05-20 10:00'), 60, 'cancelled_owner') as over;
+update public.bookings set cancelled_at = pg_temp.berlin('2027-05-02 04:59'), updated_at = pg_temp.berlin('2027-05-02 04:59'),
+    cancel_reason = 'Krank', email_hmac = pg_temp.hex('a'), email_global_hmac = pg_temp.hex('b'), visitor_time_zone = 'Europe/Berlin'
+  where profile_id = pg_temp.uid('nele');
+update public.bookings set cancelled_at = pg_temp.berlin('2027-05-02 05:01') where id = (select lately from pg_temp.closed_rows);
+insert into public.booking_notifications (booking_id, profile_id, kind, recipient, sequence, nth, due_at, expires_at, state, snapshot)
+  select by_visitor, pg_temp.uid('nele'), 'cancelled', 'visitor', 1, 0, pg_temp.berlin('2027-05-02 05:00'), pg_temp.berlin('2027-07-20 11:00'),
+    'sent', '{}'::jsonb from pg_temp.closed_rows;
+create function pg_temp.nele_bookings() returns text[]
+language sql stable as $$
+  select array_agg(k.name || ':' || case when b.visitor_name is null and b.visitor_email is null and b.visitor_phone is null
+        and b.visitor_address is null and b.visitor_note is null and b.cancel_reason is null and b.email_hmac is null
+        and b.email_global_hmac is null and b.visitor_time_zone is null and b.request_hash = repeat('0', 64) then 'empty'
+      when b.visitor_name is not null and b.cancel_reason is not null and b.request_hash <> repeat('0', 64) then 'whole' else 'partly' end
+      order by k.name)
+  from pg_temp.closed_rows r, jsonb_each_text(to_jsonb(r)) k (name, id) join public.bookings b on b.id = k.id::uuid;
+$$;
+select is((public.booking_purge() ->> 'closed')::int, 2, '30 days after they closed, a declined booking and a cancelled one whose date is past go');
+select is(pg_temp.nele_bookings(), array['by_owner:empty', 'by_visitor:empty', 'lately:whole'],
+  'one cancelled for a date still ahead stays without a trace of the visitor; a cancellation younger than that is untouched');
+select is((select count(*)::int from public.booking_notifications n where n.booking_id = (select by_visitor from pg_temp.closed_rows)), 0,
+  'its settled e-mails go');
+select ok((select c.own_ids @> array[r.by_visitor, r.by_owner] from pg_temp.closed_rows r,
+    public.booking_calendars_claim(1, 60, 0, null, pg_temp.conn('nele', 'A'), null) c),
+  'so its leftover event in the creator''s calendar still blocks nothing');
+select pg_temp.clock('2027-07-20 10:59');
+select public.booking_purge();
+select is(pg_temp.nele_bookings(), array['by_owner:empty', 'by_visitor:empty', 'lately:empty'], 'until its end');
+select pg_temp.clock('2027-07-23 11:01');
+select public.booking_purge();
+select is(pg_temp.nele_bookings(), null, 'then the rows go');
 
 select * from finish();
 rollback;
