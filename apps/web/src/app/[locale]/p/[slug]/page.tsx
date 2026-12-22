@@ -116,7 +116,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
   // Linkyo's label (with the photographers' credit on a portfolio) and dock: features/previews/preview-chrome.tsx.
   const chili = slug === "chilimassage";
-  const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme });
+  const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme, compact: chili });
   // A page that takes turns with clips (Sevag's) shows the clip its address names and names the next
   // one there once it has loaded, so a refresh brings the next clip (features/previews/rotation.ts).
   // Only such a page reads the address, so it alone is rendered per visit; every other preview stays

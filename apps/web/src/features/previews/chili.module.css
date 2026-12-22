@@ -11,7 +11,7 @@
 .masthead {
   display: flex;
   align-items: center;
-  justify-content: center;
+  width: 100%;
 }
 
 .brand,
@@ -20,17 +20,28 @@
 }
 
 .masthead [data-preview-badge] {
-  background: var(--creator-surface);
-  border-color: var(--creator-line);
+  --color-focus: var(--pine);
+
+  flex: 1;
+  justify-content: space-between;
+  background: transparent;
+  border: none;
+  padding: 0;
   color: var(--pine);
+  font-weight: var(--font-weight-medium);
 }
 
 .masthead [data-preview-badge] > button {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding-inline: var(--spacing-1);
   color: inherit;
 }
 
 .masthead [data-preview-badge] > button:hover {
-  background: var(--creator-surface-2);
+  background: var(--creator-surface);
 }
 
 .page [data-poster-bar] [data-bar-action],
@@ -332,10 +343,14 @@
 
 @container (width >= 70rem) {
   .masthead {
-    width: 100%;
     justify-content: space-between;
     padding-bottom: var(--spacing-4);
     border-bottom: var(--rule);
+  }
+
+  .masthead [data-preview-badge] {
+    flex: none;
+    gap: var(--spacing-4);
   }
 
   .brand,

@@ -1,6 +1,6 @@
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { cn, Icon, LogoGlyph } from "@linkyo/ui";
-import { CalendarDays, Check, Eye, Info, Languages } from "lucide-react";
+import { CalendarDays, Check, Eye, Globe, Info, Languages } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -55,6 +55,7 @@ export async function previewChrome({
   slug,
   locale,
   theme,
+  compact = false,
   path = "",
 }: {
   preview: Preview;
@@ -64,6 +65,8 @@ export async function previewChrome({
   theme: ResolvedCreatorTheme;
   /** What follows "/p/<slug>" in the language menu's links (a project page's "/<project>"). */
   path?: string | undefined;
+  /** A studio masthead already names the business. Keep the full label inside the info popover. */
+  compact?: boolean;
 }): Promise<PreviewChrome> {
   // The person's own page (an application page sent to an employer): no Linkyo label, no Linkyo bar.
   if (preview.bare) return { overlay: undefined, above: null, badge: null, dock: null };
@@ -86,19 +89,24 @@ export async function previewChrome({
   const badge = (
     // Linkyo's own chrome (not the creator's theme): dark, Geist, Linkyo Teal.
     <aside data-theme="dark" data-preview-badge aria-label={t("label")} className="border-line bg-surface text-caption text-fg flex items-center gap-2 rounded-full border py-0.5 ps-0.5 pe-1 font-sans">
-      <span className="size-icon-lg bg-primary text-primary-fg grid place-items-center rounded-full">
-        <LogoGlyph className="size-icon-xs" />
-      </span>
-      <span className="font-semibold">{label}</span>
+      {compact ? null : (
+        <>
+          <span className="size-icon-lg bg-primary text-primary-fg grid place-items-center rounded-full">
+            <LogoGlyph className="size-icon-xs" />
+          </span>
+          <span className="font-semibold">{label}</span>
+        </>
+      )}
       {languages.length > 1 ? (
         <>
           <button
             type="button"
             popoverTarget="preview-language"
-            aria-label={t("languageMenu")}
+            aria-label={compact ? `${t("languageMenu")} · ${locale.toUpperCase()}` : t("languageMenu")}
             className={pillButton}
           >
-            <Icon icon={Languages} size="sm" />
+            <Icon icon={compact ? Globe : Languages} size="sm" />
+            {compact ? <span>{locale.toUpperCase()}</span> : null}
           </button>
           <div
             id="preview-language"
@@ -128,6 +136,7 @@ export async function previewChrome({
       ) : null}
       {/* After the language button the two sit 12 px apart on a touch screen (8 otherwise), so that their 6 px extensions meet without overlapping. */}
       <button type="button" popoverTarget="preview-info" aria-label={t("more")} className={cn(pillButton, languages.length > 1 && "pointer-coarse:ms-3")}>
+        {compact ? <span>{t("previewBadge")}</span> : null}
         <Icon icon={Info} size="sm" />
       </button>
       <div

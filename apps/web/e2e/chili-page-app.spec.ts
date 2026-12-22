@@ -206,6 +206,17 @@ test.describe("Chili Massage's prepared page", () => {
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chili Massage");
 
+      // Only the language and a short preview label sit above the portrait. The full title opens on tap.
+      const badge = page.locator("[data-preview-badge]");
+      const note = badge.locator('button[popovertarget="preview-info"]');
+      await expect(badge.locator('button[popovertarget="preview-language"]')).toHaveText(locale.toUpperCase());
+      await expect(note).toHaveText(MESSAGES[locale].preview.previewBadge);
+      await expect(badge.getByText(/Chili Massage/u).first()).toBeHidden();
+      await note.tap();
+      await expect(page.locator("#preview-info")).toBeVisible();
+      await expect(page.locator("#preview-info")).toContainText("Chili Massage");
+      await page.keyboard.press("Escape");
+
       // His portrait opens the page: from the top edge, the phone's whole width, above the name.
       const hero = await heroBoxes(page);
       expect(hero.photo?.x).toBe(0);
