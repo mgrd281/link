@@ -908,17 +908,21 @@ row cuts ends where the column's words end: with 4 px at both ends it ran 4 px p
 row of shorts (the 34 poster captures at 1440 of the picture baseline, the music sample's shorts), and the release
 check of 2026-12-22 caught it. On the canvas from layout.work, where the cards stand whole, the 4 px stand at both ends
 of the list (a margin after the last card would make a full row scroll by 4 px). `e2e/cards-rails-app.spec.ts`
-measures both at 768 to 1440 px in de and ar. On a phone the row's own focus ring is drawn inside it (`railFrame`),
-which runs to the screen's edges. The buttons' names are drawn on the server and reach the island as props, so the
-creator and site words leave out `creator.clipPlay`, `clipPause`, `motionPlay` and `motionPause` (43 to 52 B gzip less
-in the words of every creator page and website page). Their stills are served beside their clips (`/media/motion/<key>.<hash>.jpg`,
-`features/examples/clip-stills.ts`), known by their size alone, so no blurred preview of them travels in the
-dashboard's first load; `MediaImage` draws a sample picture without a blur placeholder when it has none. Each name
-carries the first 8 hex digits of the file's SHA-256, so a new still is a new address: `next.config.ts` serves such a
-name as immutable for a year, and the image optimizer keeps its sizes of it as long (a public file without the rule
-gets its 4 h). Next matches the rule's source without regard to case, so `clip-stills.test.ts` checks every file in
-`public/media/motion` the rule takes, in any case (`.41350CCA.JPG`, a date such as `.20261222.jpg`): each must be a
-registered still whose name carries its own hash. Each clip is at most 250 KB (PROGRAMME.md H1 item 6).
+measures both in de and ar: the column with the poster sample's shorts at 768 and 1440 px, and Chili's clips on the
+canvas below layout.work at 768 and 1024 px, where the row scrolls, and from it at 1280 and 1440 px, where the list
+reaches 4 px past the column at both ends, its last card ends on the column's edge and the row does not scroll (a
+build without the list's `@work:-me-1 @work:pe-1`, or without the last card's `@work:last:me-0`, fails these four cases
+and no other). On a phone the row's own focus ring is drawn inside it (`railFrame`), which runs to the screen's edges.
+The buttons' names are drawn on the server and reach the island as props, so the creator and site words leave out
+`creator.clipPlay`, `clipPause`, `motionPlay` and `motionPause` (43 to 52 B gzip less in the words of every creator page
+and website page). Their stills are served beside their clips (`/media/motion/<key>.<hash>.jpg`,
+`features/examples/clip-stills.ts`), known by their size alone, so no blurred preview of them travels in the dashboard's
+first load; `MediaImage` draws a sample picture without a blur placeholder when it has none. Each name carries the first
+8 hex digits of the file's SHA-256, so a new still is a new address: `next.config.ts` serves such a name as immutable
+for a year, and the image optimizer keeps its sizes of it as long (a public file without the rule gets its 4 h). Next
+matches the rule's source without regard to case, so `clip-stills.test.ts` checks every file in `public/media/motion`
+the rule takes, in any case (`.41350CCA.JPG`, a date such as `.20261222.jpg`): each must be a registered still whose
+name carries its own hash. Each clip is at most 250 KB (PROGRAMME.md H1 item 6).
 
 **Chili's map credit, shortened (2026-12-22).** The owner found the line under Chili Massage's map too long and wanted
 it gone; it stays while the map picture (drawn from OpenStreetMap data) does, so on 22 Dec 2026 the owner chose to

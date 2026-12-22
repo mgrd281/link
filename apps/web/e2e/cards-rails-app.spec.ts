@@ -169,6 +169,29 @@ for (const { path, block, widths, what } of [
   }
 }
 
+// From layout.work the canvas row stands whole (Chili's three own clips share the canvas in thirds), so the 4 px for
+// the first and last cards' focus rings stand at both ends of the list: it reaches 4 px past the column on each side,
+// and the last card keeps no margin after it, which would make the whole row scroll by 4 px (ADR 0094).
+for (const locale of ["de", "ar"] as const) {
+  for (const width of [1280, 1440]) {
+    test(`${locale} at ${String(width)} px: a canvas page's own clips stand whole from layout.work, with 4 px for the focus rings at both ends of the list`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${locale}/p/chilimassage`);
+      const row = await shortsRow(page, "clips");
+      if (!row?.atStart.first || !row.atEnd.last) throw new Error('no row of shorts "clips"');
+      expect(row.atStart.scrolls, "the row stands whole, it does not scroll").toBe(false);
+      // The list reaches 4 px past the column at both ends: room for the first and the last card's focus ring.
+      expect(Math.abs(row.atStart.list.start + 4), `the list's start against the column's start (${String(row.atStart.list.start)})`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(row.atStart.list.end - row.width - 4), `the list's end against the column's end (${String(row.atStart.list.end)} of ${String(row.width)})`).toBeLessThanOrEqual(0.5);
+      // The cards stand on the column's edges: the first on its start, the last on its end, 4 px inside the list's end.
+      expect(Math.abs(row.atStart.first.start)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(row.atEnd.last.end - row.width)).toBeLessThanOrEqual(0.5);
+      expect(row.atEnd.list.end - row.atEnd.last.end).toBeGreaterThanOrEqual(3.5);
+      expect(row.atEnd.list.end - row.atEnd.last.end).toBeLessThanOrEqual(4.5);
+    });
+  }
+}
+
 test("a short's view count is heard once, as words", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/de/p/nizar");
