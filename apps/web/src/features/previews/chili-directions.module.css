@@ -27,20 +27,54 @@
   min-width: 0;
   border-start-start-radius: var(--round);
   border-start-end-radius: var(--round);
-  background: var(--pine);
+  background: var(--creator-surface-2) url("./chili-streets.svg") center / cover no-repeat;
 }
 
 .route {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.frame > svg {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: inherit;
-  overflow: hidden;
+  direction: ltr;
+}
+
+/* SVG strokes scale with the street plan, including the white keyline behind the names. */
+.landmarks,
+.pin text,
+.stop {
+  paint-order: stroke;
+  stroke: var(--creator-surface);
+  stroke-width: 9;
+}
+
+.landmarks {
+  fill: color-mix(in srgb, var(--pine) 76%, var(--creator-fg-muted));
+}
+
+.trail {
+  stroke: var(--pine);
+  stroke-dasharray: 1 19;
+}
+
+.time {
+  fill: var(--creator-surface);
+  stroke: var(--pine);
+  stroke-width: 2;
+}
+
+.station,
+.pin > path {
+  stroke: var(--creator-surface);
+  stroke-width: 5;
 }
 
 .route:focus-visible {
-  outline: var(--border-width-focus) solid var(--creator-surface);
+  outline: var(--border-width-focus) solid var(--pine);
   outline-offset: calc(-1 * var(--spacing-1));
 }
 
@@ -85,6 +119,7 @@
   width: var(--spacing-touch-target);
   aspect-ratio: 1;
   border-radius: var(--radius-full);
+  background-color: var(--creator-surface-2);
   color: var(--pine);
 }
 
@@ -99,20 +134,10 @@
 }
 
 .apps {
-  position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding-block: var(--spacing-1);
-  border-block-start: var(--rule);
-}
-
-.apps::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 50%;
-  align-self: center;
-  height: var(--spacing-5);
-  border-inline-start: var(--rule);
+  padding: 0 var(--edge) var(--edge);
+  gap: var(--spacing-2);
 }
 
 .provider {
@@ -121,8 +146,9 @@
   justify-content: center;
   min-height: var(--spacing-control-lg);
   gap: var(--spacing-2);
-  margin-inline: var(--spacing-1);
   border-radius: var(--radius-full);
+  background-color: color-mix(in srgb, var(--pine) 8%, var(--creator-surface));
+  border: var(--border-width-hairline) solid color-mix(in srgb, var(--pine) 18%, var(--creator-surface));
   font-size: var(--text-small);
   font-weight: var(--font-weight-semibold);
   line-height: var(--leading-snug);
@@ -138,8 +164,22 @@
 }
 
 @media (hover: hover) {
-  .copy:hover {
-    background: var(--creator-surface-2);
+  .copy:hover,
+  .provider:hover {
+    background-color: var(--pine);
+    color: var(--creator-surface);
+  }
+}
+
+@keyframes arrive {
+  from {
+    transform: translateY(-2%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  section:has(h2[data-chili-reveal="shown"]) .pin {
+    animation: arrive var(--duration-reveal) var(--ease-glide);
   }
 }
 
@@ -150,6 +190,17 @@
 
   .provider {
     gap: var(--spacing-1);
+  }
+
+  .provider svg {
+    width: var(--spacing-icon-sm);
+    height: var(--spacing-icon-sm);
+  }
+}
+
+@container (width < 22rem) {
+  .apps {
+    padding-inline: var(--spacing-3);
   }
 }
 
@@ -196,8 +247,7 @@
 
   .apps {
     align-self: start;
-    margin-inline: var(--edge);
-    padding-block-start: var(--spacing-4);
+    padding-block-end: 0;
   }
 
   .credit {

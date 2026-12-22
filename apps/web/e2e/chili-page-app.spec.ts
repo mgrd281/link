@@ -685,13 +685,27 @@ test.describe("Chili Massage's prepared page", () => {
     await page.context().close();
   });
 
-  test("directions let visitors copy the studio address, enlarge the walking map and return to it", async ({ browser }) => {
+  test("directions show the walking route, let visitors copy the address and open the detailed map", async ({ browser }) => {
     const address = "Wexstraße 36, 20355 Hamburg";
+    const walks = { de: "4 Min.", en: "4 min", ar: "٤ دقائق" };
     for (const locale of LOCALES) {
       const page = await phone(browser);
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.goto(`/${locale}/p/chilimassage#studio-directions`);
       const map = page.locator('[data-block="map"]');
+      const walk = map.locator("[data-walking-map]");
+      await expect(walk).toBeVisible();
+      await expect(walk).toContainText(walks[locale]);
+      await expect(walk).toContainText("Stadthausbrücke");
+      await expect(walk).toHaveCSS("direction", "ltr");
+      // The control sits over an unlabelled corner, even when the page itself runs right to left.
+      const control = await map.locator("[data-map-expand]").boundingBox();
+      if (!control) throw new Error(locale);
+      for (const label of await walk.locator("text").all()) {
+        const bounds = await label.boundingBox();
+        if (!bounds) throw new Error(locale);
+        expect(bounds.x + bounds.width < control.x || bounds.y > control.y + control.height, locale).toBe(true);
+      }
       await expect(map.locator("a")).toHaveAttribute("href", `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`);
       // The walk is drawn on the map. Its description also conveys the station and duration to screen readers.
       await expect(map.locator("a")).toHaveAccessibleDescription(/Stadthausbrücke.*4|4.*Stadthausbrücke/u);
