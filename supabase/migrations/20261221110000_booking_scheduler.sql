@@ -32,7 +32,7 @@
 -- row that had left 'queued' clears the marker.
 --
 -- Tests: supabase/tests/bookings_scheduler.test.sql; ai.test.sql's list of cron jobs gains the two jobs here.
--- Hosted: docs/SUPABASE_SETUP.md entry 23 and the Vault snippet (O.7d). Never apply it to the hosted project without the
+-- Hosted: docs/SUPABASE_SETUP.md entry 24 and the Vault snippet (O.7d). Never apply it to the hosted project without the
 -- founder's go-ahead.
 --
 -- Rollback (pg_net stays; booking_limit keeps its send_tries entry, which nothing reads then; rows in state 'unknown'

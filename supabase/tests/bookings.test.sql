@@ -1348,7 +1348,7 @@ select is((select n.state || ':' || n.last_error from public.booking_notificatio
 select is((select count(*)::int from pg_temp.claimed_off c where c.kind = 'reminder'), 0, 'none is claimed');
 select is((select array_agg(c.kind order by c.kind) from pg_temp.claimed_off c where c.booking_id = pg_temp.id('two')),
   array['confirmation', 'owner_new'], 'the rest are');
--- B5 (20261221100000_booking_scheduler.sql): the code row was written claimed, an attempt no sender closed here, so at
+-- B5 (20261221110000_booking_scheduler.sql): the code row was written claimed, an attempt no sender closed here, so at
 -- its expiry nobody can say it did not go: 'unknown', not 'expired' (MAIL-1b).
 select is((select n.state from public.booking_notifications n where n.booking_id = pg_temp.id('flood-13') and n.kind = 'code'),
   'unknown', 'a hold''s code ends with its hold (unknown: its first send was claimed and never closed)');

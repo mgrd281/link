@@ -1,4 +1,4 @@
--- Appointment booking, slice 5: the scheduler and the sender side of the outbox (20261221100000_booking_scheduler.sql,
+-- Appointment booking, slice 5: the scheduler and the sender side of the outbox (20261221110000_booking_scheduler.sql,
 -- ADR 0110 §12; plan phase B5 items 1, 3, 7 (MAIL-1) and 9 (MAIL-1b)). Outbox rows are inserted directly (as the
 -- booking functions write them, claimed or not) so each case stands alone; bookings.test.sql covers the writers.
 -- The clock is replaced inside this transaction, as bookings.test.sql does. Run: pnpm db:test (rolled back).

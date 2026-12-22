@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase/server", () => ({ serviceSupabase: () => null }));
  * The outbox's sender (ADR 0110 §12; plan B5 items 3, 7 and 9) against a fake clock, a fake TEM (the real
  * TemEmailSender and TemEmailLister over a fetch that plays TEM) and an in-memory outbox that keeps the SQL's rules
  * (claims and leases, `booking_notification_done`'s outcomes and backoff, the attempt marker of MAIL-1b), as
- * 20261221100000_booking_scheduler.sql does; pgTAP proves the SQL itself (bookings_scheduler.test.sql).
+ * 20261221110000_booking_scheduler.sql does; pgTAP proves the SQL itself (bookings_scheduler.test.sql).
  */
 
 const MINUTE = 60_000;
