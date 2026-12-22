@@ -31,8 +31,8 @@ function PlainScreen({ copy, locale, retry, app }: { copy: Copy; locale: Locale;
           </button>
           <a
             href={out.href}
-            {...(out.appHide ? { "data-app-hide": "" } : {})}
-            className="inline-flex min-h-touch-target items-center justify-center rounded-full px-4 font-semibold text-link hover:text-fg focus-visible:focus-ring"
+            data-app-hide={out.appHide ? "" : undefined}
+            className="inline-flex items-center justify-center min-h-touch-target rounded-full px-4 font-semibold text-link hover:text-fg focus-visible:focus-ring"
           >
             {out.label}
           </a>
@@ -56,19 +56,20 @@ const Screen = lazy(() =>
  * the address's language, the styles and the fonts. Linkyo's logo, one sentence, "try again" and the
  * way home (a plain link: the router may be what failed). Inside Linkyo's iPhone app (ADR 0087) the
  * new <html> has lost the app's `data-app`: it is put back before the browser paints, and the only
- * way out is back to the dashboard (or "try again"), never the website.
+ * way out is back to the dashboard (or "try again"), never the website. This file comes with every page, so both
+ * screens take one props object: the error costs the creator pages nothing (their ratchet, ADR 0110 §24).
  */
-export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
+export default function GlobalError(props: { error: unknown; retry: () => void }) {
   const locale = localeOfPath(usePathname());
   const copy = GLOBAL_COPY[locale];
   useKeepAppSignal();
-  const app = useAppMode();
+  const screen = { copy, locale, app: useAppMode(), ...props };
   return (
     <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={fontVariables}>
       <body className="min-h-dvh bg-canvas text-fg">
         <title>{copy.title}</title>
-        <Suspense fallback={<PlainScreen copy={copy} locale={locale} retry={retry} app={app} />}>
-          <Screen copy={copy} locale={locale} retry={retry} app={app} error={error} />
+        <Suspense fallback={<PlainScreen {...screen} />}>
+          <Screen {...screen} />
         </Suspense>
       </body>
     </html>
