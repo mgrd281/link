@@ -50,7 +50,9 @@
         "$TURBO_ROOT$/.env.example",
         "$TURBO_ROOT$/turbo.json",
         "$TURBO_ROOT$/.github/workflows/**",
-        "$TURBO_ROOT$/docs/**"
+        "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/.claude/skills/**",
+        "$TURBO_ROOT$/.gitignore"
       ],
       "outputs": ["coverage/**"]
     },
