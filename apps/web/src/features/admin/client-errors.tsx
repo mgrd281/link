@@ -39,12 +39,13 @@ function Failure({ row, now }: { row: ClientErrorRow; now: number }) {
   return (
     <li className="grid min-w-0 grid-cols-1 gap-1 border-t border-line pt-4 first:border-t-0 first:pt-0">
       <p id={`${id}-title`} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-small">
-        <span className="font-medium">{t(`kind.${row.kind}`)}</span>
+        <span className="font-medium">{t(`kind.${row.kind}`)}</span>{" "}
         <span className="min-w-0 wrap-anywhere text-fg-secondary">
           <bdi dir="ltr">{row.route}</bdi>
         </span>
       </p>
-      <code dir="ltr" className="min-w-0 text-start font-mono text-caption break-words">
+      {/* As wide as its text, so in Arabic a short message starts where the reader does. */}
+      <code dir="ltr" className="w-fit max-w-full min-w-0 text-start font-mono text-caption break-words">
         {row.name}: {row.message}
       </code>
       <p className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-fg-secondary">
@@ -63,7 +64,7 @@ function Failure({ row, now }: { row: ClientErrorRow; now: number }) {
             aria-expanded={open}
             aria-controls={`${id}-stack`}
             onClick={() => setOpen((value) => !value)}
-            className="justify-self-start"
+            className="h-auto min-h-control-sm max-w-full justify-self-start py-1 text-start whitespace-normal"
           >
             <Icon icon={icons.expand} size="sm" className={cn("transition-transform duration-standard ease-standard motion-reduce:transition-none", open && "rotate-180")} />
             {t("details")}

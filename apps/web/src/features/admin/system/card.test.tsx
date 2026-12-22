@@ -143,6 +143,10 @@ describe("SystemView: the summary and the details", () => {
     expect(text(html)).not.toMatch(/[{}]|bdi/);
   });
 
+  it("keep both tables within the card, so a phone never scrolls sideways", () => {
+    expect(draw(on()).match(/<div class="[^"]*\bmin-w-0 grid-cols-1\b[^"]*"><button type="button" aria-expanded="true"/g)).toHaveLength(2);
+  });
+
   it("show nothing of bookings where their tables are missing", () => {
     const html = draw(sampleSystem(NOW, false));
     expect(html.match(/<caption/g)).toHaveLength(1);

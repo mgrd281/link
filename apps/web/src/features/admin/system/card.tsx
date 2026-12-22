@@ -23,6 +23,8 @@ const LOOK: Record<Level, { icon: LucideIcon; tint: string; tile: string }> = {
   unknown: { icon: icons.help, tint: "text-fg-secondary", tile: "bg-canvas-muted" },
 };
 const TONE = { ok: "success", look: "warning", act: "danger" } as const;
+/** A small button whose words wrap instead of leaving a narrow screen or large text (as the media kit's `FIX_BUTTON`). */
+const WRAPPING_BUTTON = "h-auto min-h-control-sm max-w-full justify-self-start py-1 text-start whitespace-normal";
 /** A figure nobody can read here: a dash, never a 0. */
 const DASH = "–";
 
@@ -38,9 +40,10 @@ const clock = (iso: string, locale: string) => new Intl.DateTimeFormat(locale, {
 
 function LevelWord({ level, children }: { level: Level; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1">
-      <Icon icon={LOOK[level].icon} size="sm" className={LOOK[level].tint} />
-      {children}
+    // The word gives the line its baseline, not the glyph: it then sits level with the label beside it.
+    <span className="inline-flex max-w-full items-baseline gap-1">
+      <Icon icon={LOOK[level].icon} size="sm" className={cn("shrink-0 self-center", LOOK[level].tint)} />
+      <span className="min-w-0 break-words">{children}</span>
     </span>
   );
 }
@@ -49,9 +52,9 @@ function Tile({ check, level, label, value }: { check: string; level: Level; lab
   const t = useWords();
   return (
     // Three rows of the grid, shared with the tiles beside it: a label of two lines moves its row's figures down together.
-    <div data-system-check={check} data-level={level} className={cn("row-span-3 grid min-w-0 grid-rows-subgrid content-start gap-1 rounded-md p-3", LOOK[level].tile)}>
-      <dt className={cn("text-caption text-pretty", LOOK[level].tile === "bg-canvas-muted" ? "text-fg-secondary" : "text-fg")}>{label}</dt>
-      <dd className="text-title wrap-anywhere tabular-nums">{value}</dd>
+    <div data-system-check={check} data-level={level} className={cn("row-span-3 grid min-w-0 grid-cols-1 grid-rows-subgrid content-start gap-1 rounded-md p-3", LOOK[level].tile)}>
+      <dt className={cn("text-caption text-pretty break-words", LOOK[level].tile === "bg-canvas-muted" ? "text-fg-secondary" : "text-fg")}>{label}</dt>
+      <dd className="text-title break-words tabular-nums">{value}</dd>
       <dd className="text-caption text-fg">
         <LevelWord level={level}>{t(`level.${level}`)}</LevelWord>
       </dd>
@@ -69,34 +72,37 @@ function Tiles({ answer, judged, at }: SystemReading) {
   const outbox = db?.outbox ?? null;
   const known = (level: Level, value: string) => (level === "unknown" ? DASH : value);
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Tile check="bookings-job" level={tiles.job} label={t("tiles.job")} value={known(tiles.job, lastOkAt === null ? t("tiles.jobNever") : timeAgo(lastOkAt, Date.parse(at), locale))} />
-      <Tile
-        check="booking-mails"
-        level={tiles.mails}
-        label={t.rich("tiles.mails", { bdi })}
-        value={
-          outbox === null
-            ? DASH
-            : // Switched off with e-mails still queued: they wait there, whatever a rehearsed heartbeat says.
-              tiles.mails === "idle" && outbox.queued > 0
-              ? t("tiles.mailsQueued", { count: outbox.queued })
-              : known(tiles.mails, t("tiles.mailsValue", { count: count(outbox.day.sent, locale) }))
-        }
-      />
-      <Tile
-        check="cron"
-        level={tiles.cron}
-        label={t("tiles.cron")}
-        value={cronAll === 0 ? DASH : t("tiles.cronValue", { fine: count(cronFine, locale), all: count(cronAll, locale) })}
-      />
-      <Tile
-        check="client-errors"
-        level={tiles.errors}
-        label={t("tiles.errors")}
-        value={site.errorReports ? known(tiles.errors, count(db?.clientErrors?.sinceYesterday ?? 0, locale)) : t("states.off")}
-      />
-    </dl>
+    // Two tiles side by side need 14 rem: with text at 200 % on a phone they stand one below the other.
+    <div className="@container">
+      <dl className="grid grid-cols-2 gap-3 @max-menu:grid-cols-1 lg:grid-cols-4">
+        <Tile check="bookings-job" level={tiles.job} label={t("tiles.job")} value={known(tiles.job, lastOkAt === null ? t("tiles.jobNever") : timeAgo(lastOkAt, Date.parse(at), locale))} />
+        <Tile
+          check="booking-mails"
+          level={tiles.mails}
+          label={t.rich("tiles.mails", { bdi })}
+          value={
+            outbox === null
+              ? DASH
+              : // Switched off with e-mails still queued: they wait there, whatever a rehearsed heartbeat says.
+                tiles.mails === "idle" && outbox.queued > 0
+                ? t("tiles.mailsQueued", { count: outbox.queued })
+                : known(tiles.mails, t("tiles.mailsValue", { count: count(outbox.day.sent, locale) }))
+          }
+        />
+        <Tile
+          check="cron"
+          level={tiles.cron}
+          label={t("tiles.cron")}
+          value={cronAll === 0 ? DASH : t("tiles.cronValue", { fine: count(cronFine, locale), all: count(cronAll, locale) })}
+        />
+        <Tile
+          check="client-errors"
+          level={tiles.errors}
+          label={t("tiles.errors")}
+          value={site.errorReports ? known(tiles.errors, count(db?.clientErrors?.sinceYesterday ?? 0, locale)) : t("states.off")}
+        />
+      </dl>
+    </div>
   );
 }
 
@@ -125,7 +131,7 @@ function Problems({ problems, at }: { problems: readonly Problem[]; at: string }
           <span className={cn("grid size-control-sm shrink-0 place-items-center rounded-md", LOOK[problem.level].tile, LOOK[problem.level].tint)}>
             <Icon icon={LOOK[problem.level].icon} size="sm" />
           </span>
-          <div className="grid min-w-0 flex-1 gap-1 break-words">
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-1 break-words">
             <p className="text-small font-medium">
               <span className="sr-only">{t(`level.${problem.level}`)}: </span>
               {t.rich(`problems.${problem.id}.what`, values(problem))}
@@ -147,14 +153,17 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Label and value on one line each; a long label wraps, the value keeps its place at the end. */
+/** The kit's table in a column no wider than the card: on a phone it scrolls inside its frame, never the page. */
+const WITHIN = "min-w-0 grid-cols-1";
+
+/** Label and value on one line each; where both do not fit (large text), the value goes below, still at the end. */
 function Rows({ rows }: { rows: readonly { key: string; label: ReactNode; value: ReactNode }[] }) {
   return (
     <dl className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
       {rows.map(({ key, label, value }) => (
-        <div key={key} className="flex min-w-0 items-baseline justify-between gap-3 border-b border-line py-2 text-small">
+        <div key={key} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line py-2 text-small">
           <dt className="min-w-0 break-words text-fg-secondary">{label}</dt>
-          <dd className="shrink-0 text-end tabular-nums">{value}</dd>
+          <dd className="ms-auto max-w-full text-end tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
@@ -196,6 +205,7 @@ function Bookings({ db, at }: { db: SystemDatabase; at: string }) {
           showLabel={t("mails.show")}
           hideLabel={t("mails.hide")}
           defaultOpen
+          className={WITHIN}
           rowKey={(result) => result}
           rows={RESULTS}
           columns={[
@@ -219,6 +229,7 @@ function Runs({ readable, jobs, at }: { readable: boolean; jobs: Judged["cron"];
       showLabel={t("runs.show")}
       hideLabel={t("runs.hide")}
       defaultOpen
+      className={WITHIN}
       rowKey={(job) => job.job}
       rows={jobs}
       columns={[
@@ -226,7 +237,8 @@ function Runs({ readable, jobs, at }: { readable: boolean; jobs: Judged["cron"];
           key: "job",
           label: t("runs.job"),
           cell: ({ job }) => (
-            <span className="grid">
+            // The kit keeps a row's name on one line; here it wraps, so a phone shows the state beside it.
+            <span className="grid whitespace-normal">
               {t.has(`jobs.${job}`) ? <span>{t(`jobs.${job}`)}</span> : null}
               <span className="text-caption text-fg-secondary">
                 <bdi dir="ltr">{job}</bdi>
@@ -262,7 +274,7 @@ export function SystemView({ answer, judged, at }: SystemReading) {
       </div>
       <Tiles answer={answer} judged={judged} at={at} />
       {problems.length > 0 ? <Problems problems={problems} at={at} /> : null}
-      <Button variant="ghost" size="sm" className="justify-self-start" aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>
+      <Button variant="ghost" size="sm" className={WRAPPING_BUTTON} aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>
         <Icon icon={icons.expand} size="sm" className={cn("transition-transform duration-standard ease-standard motion-reduce:transition-none", open && "rotate-180")} />
         {t(open ? "details.hide" : "details.show")}
       </Button>
