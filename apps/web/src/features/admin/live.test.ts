@@ -1,0 +1,152 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/*
+ * The console's two stores against a stand-in for the browser's client: which database functions they call with and
+ * without the second step (H2.1), and that an older answer never covers a newer one.
+ */
+
+interface Answer { data: unknown; error: { code?: string; message: string } | null }
+const db = vi.hoisted(() => ({ user: "u1", calls: [] as string[], answer: (_name: string): unknown => null }));
+vi.mock("@/lib/supabase/browser", () => ({
+  loadBrowserSupabase: () => Promise.resolve({}),
+  browserSupabase: () => ({
+    auth: { getSession: () => Promise.resolve({ data: { session: db.user ? { user: { id: db.user } } : null }, error: null }) },
+    rpc: (name: string) => {
+      db.calls.push(name);
+      return Promise.resolve(db.answer(name) as Answer);
+    },
+  }),
+}));
+
+const TEAM = [
+  { id: "u1", email: "elke@example.com", name: "Elke", role: "owner", addedAt: "2026-11-01T00:00:00Z", mfa: "registered", mfaSince: "2026-12-24T10:00:00Z" },
+  { id: "u2", email: "omar@example.com", name: "Omar", role: "editor", addedAt: "2026-11-02T00:00:00Z", mfa: "none", mfaSince: null },
+];
+const OLD_TEAM = TEAM.map(({ mfa: _mfa, mfaSince: _since, ...row }) => row);
+const PERMISSIONS = ["activity.view", "customers.view", "orders.view", "team.manage"];
+const me = (patch: Record<string, unknown> = {}) => ({ role: "owner", email: "elke@example.com", permissions: PERMISSIONS, ...patch });
+const mfa = (patch: Record<string, unknown> = {}) => ({ required: false, ok: true, here: false, state: "none", factor: null, mailFresh: false, ...patch });
+const fine = (data: unknown): Answer => ({ data, error: null });
+const answers = (table: Record<string, Answer>) => (name: string) => table[name] ?? fine([]);
+
+/** The stores of a page just loaded. */
+async function fresh() {
+  vi.resetModules();
+  return import("./live");
+}
+
+beforeEach(() => {
+  db.user = "u1";
+  db.calls = [];
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const ALL = ["admin_activity", "admin_blocked_ips", "admin_customers", "admin_me", "admin_me", "admin_page_stats", "admin_team"];
+
+describe("the console's reads and the second step", () => {
+  it("reads as before on a database without it", async () => {
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    const live = await fresh();
+    expect(await live.refreshLive()).toBe(true);
+    expect([...db.calls].sort()).toEqual(ALL);
+    const team = live.liveTeam();
+    if (team.status !== "ready") throw new Error(team.status);
+    expect(team.mfa).toBeNull();
+    // Absent keys stay absent: the Team screen then has no line about the second step.
+    expect(team.members.every((member) => !("mfa" in member) && !("mfaSince" in member))).toBe(true);
+    expect(live.liveCustomers().ready).toBe(true);
+  });
+
+  it("makes the same calls while the session may use the team area", async () => {
+    db.answer = answers({ admin_me: fine(me({ mfa: mfa() })), admin_team: fine(TEAM) });
+    const live = await fresh();
+    await live.refreshLive();
+    expect([...db.calls].sort()).toEqual(ALL);
+    const team = live.liveTeam();
+    if (team.status !== "ready") throw new Error(team.status);
+    expect(team.mfa).toEqual({ required: false, ok: true, here: false, step: "none", factor: null, mailFresh: false });
+    expect(team.members.map((member) => [member.mfa, member.mfaSince])).toEqual([
+      ["registered", "2026-12-24T10:00:00Z"],
+      ["none", null],
+    ]);
+  });
+
+  it("asks for nothing but who this is while the second step is missing", async () => {
+    db.answer = answers({ admin_me: fine(me({ permissions: [], mfa: mfa({ required: true, ok: false, state: "registered", factor: "f1" }) })) });
+    const live = await fresh();
+    await live.refreshLive();
+    expect([...db.calls].sort()).toEqual(["admin_me", "admin_me"]);
+    const team = live.liveTeam();
+    // Still a member: the account menu keeps the way into the team area, and the gate knows the role.
+    expect(team).toMatchObject({ status: "ready", me: { email: "elke@example.com", role: "owner" }, members: [], activity: [], mfa: { ok: false, step: "registered", factor: "f1" } });
+    // Not an old database: empty permissions there would read as one (customers/access.ts).
+    expect(live.liveCustomers()).toMatchObject({ ready: true, customers: [], access: { legacy: false, withheld: false } });
+  });
+
+  it("knows nobody off the team", async () => {
+    db.answer = answers({ admin_me: fine(null) });
+    const live = await fresh();
+    await live.refreshLive();
+    expect(live.liveTeam()).toEqual({ status: "none" });
+  });
+});
+
+describe("a read that fails", () => {
+  const offline: Answer = { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
+
+  it("keeps what the same member saw, and says so", async () => {
+    db.answer = answers({ admin_me: fine(me({ mfa: mfa({ here: true, state: "registered", factor: "f1" }) })), admin_team: fine(TEAM) });
+    const live = await fresh();
+    await live.refreshLive();
+    const before = live.liveTeam();
+    db.answer = answers({ admin_me: offline });
+    expect(await live.refreshLive()).toBe(false);
+    // Never "no access to the team area" because the network was away for a moment.
+    expect(live.liveTeam()).toBe(before);
+  });
+
+  it("keeps nothing for another account", async () => {
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    const live = await fresh();
+    await live.refreshLive();
+    db.user = "u9";
+    db.answer = answers({ admin_me: offline });
+    await live.refreshLive();
+    expect(live.liveTeam()).toEqual({ status: "none" });
+  });
+});
+
+describe("two reads at once", () => {
+  it("shows the newer one, also when the older one answers last", async () => {
+    const waiting: ((answer: Answer) => void)[] = [];
+    db.answer = (name) => (name === "admin_me" ? new Promise<Answer>((resolve) => waiting.push(resolve)) : fine(name === "admin_team" ? TEAM : []));
+    const live = await fresh();
+    const settle = (from: number, answer: Answer) => {
+      for (const resolve of waiting.slice(from, from + 2)) resolve(answer);
+    };
+    const until = (count: number) => vi.waitFor(() => { expect(waiting).toHaveLength(count); });
+    const old = live.refreshLive();
+    await until(2);
+    const recent = live.refreshLive();
+    await until(4);
+    settle(2, fine(me({ mfa: mfa({ required: true, here: true, state: "registered", factor: "f1" }) })));
+    await recent;
+    settle(0, fine(me({ permissions: [], mfa: mfa({ required: true, ok: false, state: "registered", factor: "f1" }) })));
+    await old;
+    // The code was accepted: an answer from before it must not bring the code card back.
+    expect(live.liveTeam()).toMatchObject({ status: "ready", mfa: { here: true } });
+  });
+});
+
+describe("signing out", () => {
+  it("forgets what the last session read", async () => {
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    const live = await fresh();
+    await live.refreshLive();
+    live.forgetLive();
+    expect(live.liveTeam()).toEqual({ status: "loading" });
+    expect(live.liveCustomers().ready).toBe(false);
+  });
+});
