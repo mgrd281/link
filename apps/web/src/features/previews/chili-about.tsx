@@ -2,12 +2,14 @@ import type { BlockOf, Profile } from "@linkyo/blocks";
 
 import { chiliAbout } from "./chili";
 import styles from "./chili-about.module.css";
+import { ChiliReveals } from "./chili-reveals";
 
 /** Decorative lettering of the first name already given in the section heading. */
 function Vitalii() {
   return (
     <svg
       className={styles.ink}
+      data-chili-ink
       aria-hidden="true"
       viewBox="0 0 202 86"
       fill="none"
@@ -34,6 +36,7 @@ export function renderChiliAbout(block: BlockOf<"about">, locale: Profile["local
   const facts = [...(block.facts ?? []), languages];
   return (
     <div className={styles.bio}>
+      <ChiliReveals />
       <blockquote className={styles.motto}>
         <p dir="auto">{motto}</p>
         <Vitalii />

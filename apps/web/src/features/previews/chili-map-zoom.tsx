@@ -72,7 +72,6 @@ export function ChiliMapZoom({ children, address, labels, icons }: Props) {
             expand.current?.focus({ preventScroll: true });
           }}
         >
-          <style>{"html:has(dialog[data-map-viewer][open]){overflow:hidden}"}</style>
           <div className={styles.bar}>
             <h3 id={title} dir="ltr">
               {address}

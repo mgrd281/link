@@ -3,7 +3,7 @@ import { cn, Icon, icons } from "@linkyo/ui";
 
 import { pressable } from "@/features/directions/poster/styles";
 
-import { CHILI_OFFER, chiliRates, type ChiliTreatmentId } from "./chili";
+import { CHILI_OFFER, chiliRates, chiliServiceUrl, type ChiliPlace, type ChiliTreatmentId } from "./chili";
 import styles from "./chili-prices.module.css";
 
 type Locale = Profile["locale"];
@@ -15,6 +15,7 @@ const labels = {
     visit: "Hausbesuch",
     duration: "Dauer",
     price: "Preis",
+    book: "Buchen",
   },
   en: {
     place: "Massage location",
@@ -23,6 +24,7 @@ const labels = {
     visit: "Home visit",
     duration: "Duration",
     price: "Price",
+    book: "Book",
   },
   ar: {
     place: "مكان المساج",
@@ -31,6 +33,7 @@ const labels = {
     visit: "زيارة منزلية",
     duration: "المدة",
     price: "السعر",
+    book: "احجز",
   },
 };
 
@@ -39,64 +42,75 @@ function Treatment({ link, id, locale }: { link: BlockOf<"link">; id: ChiliTreat
   const rates = chiliRates(locale, id);
   const { visits } = rates;
   const lead = visits ? undefined : link.subtitle?.split("\n")[0];
-  return (
-    <li data-studio-only={!visits || undefined}>
+  const priceLink = (
+    place: ChiliPlace,
+    price: string | undefined,
+    row?: { minutes: number; duration: string },
+  ) => {
+    if (!price) return null;
+    const label = [words.book, link.title, row?.duration, words[place], price].filter(Boolean).join(" · ");
+    return (
       <a
         className={cn(
-          styles.treatment,
+          styles.price,
           pressable,
           "motion-reduce:transition-none motion-reduce:after:transition-none",
         )}
-        href={link.url}
-        data-block={link.id}
+        aria-label={label}
+        href={chiliServiceUrl(id, place, row?.minutes)}
       >
-        <span className={styles.title}>
-          <i className={styles.drawing} aria-hidden="true" />
-          <span dir="auto">{link.title}</span>
-          <Icon icon={icons.external} size="sm" />
-        </span>
-        {lead ? (
-          <span data-link-lead className={styles.lead}>
-            <span>{lead}</span>
-          </span>
-        ) : null}
-        <table className={styles.rates}>
-          {visits && rates.rows.length > 0 ? (
-            <thead>
-              <tr>
-                <th scope="col">{words.duration}</th>
-                <th scope="col" data-place="studio">
-                  {words.studio}
-                </th>
-                <th scope="col" data-place="visit">
-                  {words.visit}
-                </th>
-              </tr>
-            </thead>
-          ) : null}
-          <tbody>
-            {rates.studio ? (
-              <tr data-place="studio">
-                <th scope="row">{visits ? words.studio : words.price}</th>
-                <td>{rates.studio}</td>
-              </tr>
-            ) : null}
-            {rates.visit ? (
-              <tr data-place="visit">
-                <th scope="row">{words.visit}</th>
-                <td>{rates.visit}</td>
-              </tr>
-            ) : null}
-            {rates.rows.map((rate) => (
-              <tr key={rate.duration}>
-                <th scope="row">{rate.duration}</th>
-                <td data-place="studio">{rate.studio}</td>
-                {visits ? <td data-place="visit">{rate.visit}</td> : null}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {price}
+        <Icon icon={icons.external} size="sm" className="shrink-0 rtl:-scale-x-100" />
       </a>
+    );
+  };
+  return (
+    <li className={styles.treatment} data-block={link.id} data-studio-only={!visits || undefined}>
+      <h3 className={styles.title}>
+        <i className={styles.drawing} aria-hidden="true" />
+        <span dir="auto">{link.title}</span>
+      </h3>
+      {lead ? (
+        <span data-link-lead className={styles.lead}>
+          <span>{lead}</span>
+        </span>
+      ) : null}
+      <table className={styles.rates} aria-label={link.title}>
+        {visits && rates.rows.length > 0 ? (
+          <thead>
+            <tr>
+              <th scope="col">{words.duration}</th>
+              <th scope="col" data-place="studio">
+                {words.studio}
+              </th>
+              <th scope="col" data-place="visit">
+                {words.visit}
+              </th>
+            </tr>
+          </thead>
+        ) : null}
+        <tbody>
+          {rates.studio ? (
+            <tr data-place="studio">
+              <th scope="row">{visits ? words.studio : words.price}</th>
+              <td>{priceLink("studio", rates.studio)}</td>
+            </tr>
+          ) : null}
+          {rates.visit ? (
+            <tr data-place="visit">
+              <th scope="row">{words.visit}</th>
+              <td>{priceLink("visit", rates.visit)}</td>
+            </tr>
+          ) : null}
+          {rates.rows.map((rate) => (
+            <tr key={rate.duration}>
+              <th scope="row">{rate.duration}</th>
+              <td data-place="studio">{priceLink("studio", rate.studio, rate)}</td>
+              {visits ? <td data-place="visit">{priceLink("visit", rate.visit, rate)}</td> : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </li>
   );
 }

@@ -84,8 +84,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   They stand as the page's own clips (a shorts block whose items carry a poster and a motion, ADR 0094; the renderer's
  *   ShortsRail): each loops silently only while it is in view, visitors who prefer less motion or save data keep its
  *   still, and a button pauses it. Each still carries the description of what its still shows (frame 0: all that a
- *   visitor with reduced motion or data saver sees), and each clip's title is its link, named by where it leads: his
- *   booking on yipi, in the page's own words for it ("Online buchen", as in the compact bar and the closing band). A
+ *   visitor with reduced motion or data saver sees), and one booking action serves the whole section. The
+ *   default clip links remain available in the block data, but the prepared page omits all three duplicates. A
  *   clip stands for no treatment of his: strangers' footage under "Hot-Stone-Massage buchen" would say what that
  *   treatment involves and who gives it, and the oil clip shows a massage candle his listing never names, the calm one
  *   no treatment at all, the hands in the stones and oil clips read as a woman's, and he works alone (§ 5 Abs. 1 S. 2
@@ -238,6 +238,27 @@ export const CHILI_OFFER: Readonly<Record<ChiliTreatmentId, ChiliOffer>> = {
   lymph: { stated: [[90, "studio", 109]], unstated: { studio: 99 }, entries: { 90: "90 min Limpodrenage" } },
 };
 
+// The public "Buchen" destinations on Vitalii’s yipi profile. Key by the displayed duration,
+// never by row order or price. A standard entry has no advertised duration on the menu.
+const YIPI_SERVICES: Record<ChiliTreatmentId, Partial<Record<number | "standard", string>>> = {
+  classic: { 60: "f5bdf699ac3b4399b63f8a6ed590731b", 90: "77486b5261cc4514af9032829c997d71" },
+  back: { 30: "069f65e3a58c4ecd867b9c432716a0e9", 60: "3976ba4801cb46f7ae10c043d57e08e1" },
+  "hot-stone": { standard: "b18b985efbc243508433461cff87a10a" },
+  "lomi-lomi": { 60: "06f7d6d4e8b1412f81183307166610bd", 90: "72c4fb429ed34a069786af35a8c9203d" },
+  "brazilian-lymph": { standard: "9f718d98e03c42d89b8af25fc68c0055" },
+  lymph: { standard: "88180dad66b54b5aa49fc363040ed60d", 90: "ee39d1c4f58e438ea397ddd54c18df4c" },
+};
+
+export function chiliServiceUrl(id: ChiliTreatmentId, place: ChiliPlace, minutes?: number): string {
+  const service = YIPI_SERVICES[id][minutes ?? "standard"];
+  const booking = `${CHILI_BOOKING_URL}/booking`;
+  if (!service) return `${booking}/services`;
+  // Home visits require a venue selection and address on yipi before it can offer dates.
+  return place === "studio"
+    ? `${booking}/date?serviceId=${service}&serviceLocationType=STUDIO`
+    : `${booking}/location?serviceId=${service}`;
+}
+
 /** Left-to-right isolate, for a Latin run (a price, an address) inside Arabic text. */
 const ltr = (text: string) => `\u2066${text}\u2069`;
 /** An Arabic line that opens with a Latin run: U+200F first, so `dir="auto"` reads it right to left. */
@@ -344,6 +365,7 @@ export function chiliRates(locale: Locale, id: ChiliTreatmentId) {
     const price = (place: ChiliPlace) =>
       offer.stated.find(([length, where]) => length === minutes && where === place)?.[2];
     return {
+      minutes,
       duration: words.minutes(minutes),
       studio: amounts(price("studio")),
       visit: amounts(price("visit")),
@@ -661,10 +683,8 @@ function chiliPage(locale: Locale): Page {
     { id: "route", type: "link", visible: true, highlight: false, title: copy.route.title, subtitle: copy.route.subtitle, url: DIRECTIONS, icon: "map" },
     // 01 Massagen & Preise: the row of three clips (the page's own, untitled, so it stays in this section and is named
     // "Clips"), then their "Symbolvideos" line right under it, then each treatment as his booking profile lists it,
-    // every row to the booking; the section's action is the same booking ("free times"). Each clip's
-    // words are its link, named by where it leads (WCAG 2.4.4): his booking, in the words the compact bar and the band
-    // give it, never a treatment (stock footage stands for none of his). The line is a text block of its own (a clip
-    // has no caption): words everybody sees, not only the descriptions screen readers hear.
+    // each price opening its service in the prepared view. The default renderer still has the profile
+    // URL on each treatment and clip. The gallery shares one booking action in the prepared view.
     { id: "treatments", type: "header", visible: true, highlight: false, title: copy.sections.treatments, action: { label: copy.treatments.action, url: CHILI_BOOKING_URL } },
     {
       id: "clips",

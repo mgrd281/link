@@ -176,33 +176,30 @@
   }
 }
 
-/* Only the decorative lettering follows the scroll. The quote remains fully readable at rest. */
+/* Three strokes, timed to the initial V, joined letters and finishing marks. */
 @keyframes write {
   from {
-    stroke-dashoffset: 1;
+    stroke-dashoffset: 1.04;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 100%) {
-    .motto {
-      view-timeline-name: --motto;
-      view-timeline-inset: 0 var(--spacing-20);
-    }
+  .ink[data-chili-reveal="waiting"] {
+    visibility: hidden;
+  }
 
-    .ink path {
-      stroke-dasharray: 1;
-      animation: write auto linear both;
-      animation-timeline: --motto;
-      animation-range: entry 60% entry 80%;
-    }
+  .ink[data-chili-reveal="shown"] path {
+    stroke-dasharray: 1 2;
+    animation: write var(--duration-slow) linear backwards;
+  }
 
-    .ink path:nth-child(2) {
-      animation-range: entry 80% entry 110%;
-    }
+  .ink[data-chili-reveal="shown"] path:nth-child(2) {
+    animation-duration: var(--duration-reveal);
+    animation-delay: var(--duration-slow);
+  }
 
-    .ink path:last-child {
-      animation-range: entry 110% entry 120%;
-    }
+  .ink[data-chili-reveal="shown"] path:last-child {
+    animation-duration: var(--duration-standard);
+    animation-delay: calc(var(--duration-slow) + var(--duration-reveal));
   }
 }

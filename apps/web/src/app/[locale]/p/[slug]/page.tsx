@@ -148,7 +148,8 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         renderSection={chili ? renderChiliSection : undefined}
         renderLinkList={chili ? renderChiliList : undefined}
         overlay={chili ? <ChiliHeader page={page}>{chrome.overlay}</ChiliHeader> : chrome.overlay}
-        dock={chrome.dock}
+        showClipLinks={!chili}
+        dock={chili ? undefined : chrome.dock}
         projectBase={`/${locale}/p/${slug}`}
         documents={documents}
         // The same real footer links as a creator's own page (audit item 44); no imprint until the handover.
@@ -157,7 +158,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         verifiedExample={found.preview.verified !== true}
       />
       {/* On computers, a QR code of this page (ADR 0101), right after it, as on a creator's own page: its own /p address
-          with no marker (examples are never counted), and room at its end for Linkyo's dock. */}
+          with no marker (examples are never counted). Chili uses the normal footer credit instead of a dock. */}
       {desktopQrShown(page.profile) ? (
         <DesktopQrBox
           url={exampleQrUrl(siteUrl().origin, page.profile.locale, slug)}
@@ -165,7 +166,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
           theme={theme}
           locale={page.profile.locale}
           fit={desktopQrFit(theme.layout, { photo: hasImage(page.profile.hero ?? page.profile.avatar), project: false })}
-          foot="dock"
+          foot={chili ? "plain" : "dock"}
         />
       ) : null}
       {turn ? <RotationAddress next={turn.next.key} /> : null}

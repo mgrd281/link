@@ -79,7 +79,8 @@ for (const { slug, top, blur } of PAGES) {
     await page.setViewportSize({ width: 1024, height: 900 });
     await page.goto(`/de/p/${slug}`);
     const frame = await page.locator("header .poster-hero-fade").first().evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element).backgroundImage]);
-    expect(frame).toEqual([TRANSPARENT, "none"]);
+    // Chili's own light falls behind the portrait, without tinting the page or the browser bar.
+    expect(frame).toEqual([TRANSPARENT, slug === "chilimassage" ? expect.stringMatching(/^radial-gradient\(/u) : "none"]);
     const away = await bar(page);
     expect(away.visibility).toBe("hidden");
     expect(away.fill).toBe(away.page);

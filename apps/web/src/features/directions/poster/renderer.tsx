@@ -111,6 +111,7 @@ export function PosterRenderer({
   sectionAnchorPrefix,
   renderLinkList,
   renderSection,
+  showClipLinks = true,
   page,
   theme,
   preview = false,
@@ -132,6 +133,8 @@ export function PosterRenderer({
   renderLinkList?: ((section: string, links: readonly BlockOf<"link">[], locale: Profile["locale"]) => ReactNode) | undefined;
   /** Prepared layouts can replace the body of a section. Its heading, navigation and place on the page stay shared. */
   renderSection?: ((section: Section, locale: Profile["locale"]) => ReactNode) | undefined;
+  /** A prepared gallery can use the section's own action once for all of its clips. */
+  showClipLinks?: boolean;
   page: Page;
   theme: ResolvedCreatorTheme;
   preview?: boolean;
@@ -305,6 +308,7 @@ export function PosterRenderer({
     : undefined;
   const portfolio: PortfolioContext = {
     theme,
+    showClipLinks,
     locale: profile.locale,
     ownerName: profile.displayName,
     projects,
@@ -915,6 +919,7 @@ function TitleRow({ action, block, children }: { action: Action | undefined; blo
 
 /** What a portfolio's blocks need from their page: its projects and quotes, where project pages live, the canvas. */
 interface PortfolioContext {
+  showClipLinks: boolean;
   theme: ResolvedCreatorTheme;
   locale: Profile["locale"];
   ownerName: string;
@@ -1100,7 +1105,7 @@ function PosterBlock({
     case "events":
       return <EventTabs items={block.items} surface={surface} fold={!preview} />;
     case "shorts":
-      return <ShortsRail block={block} {...(portfolio.desk ? { desk: true } : {})} {...(portfolio.apart?.has(block.id) ? { apart: true } : {})} />;
+      return <ShortsRail block={block} showClipLinks={portfolio.showClipLinks} {...(portfolio.desk ? { desk: true } : {})} {...(portfolio.apart?.has(block.id) ? { apart: true } : {})} />;
     case "brands":
       // Partners with logos are tiles; clients without any logo are a list of names.
       return block.items.some((item) => hasImage(item.logo)) ? <BrandGrid block={block} {...(portfolio.desk ? { desk: true } : {})} /> : <BrandNames block={block} wide={portfolio.wide} />;

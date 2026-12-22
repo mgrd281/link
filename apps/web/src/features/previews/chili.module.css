@@ -57,7 +57,29 @@
 }
 
 .page header > div:first-child {
+  --portrait-light: radial-gradient(ellipse at 38% 30%, var(--creator-surface) 0%, var(--creator-bg) 40%,
+    color-mix(in srgb, var(--creator-surface-2) 85%, var(--brass)) 100%);
+
   max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32));
+  isolation: isolate;
+  background-image: var(--portrait-light);
+}
+
+/* Soften the portrait's flat studio backdrop without changing the source photograph. */
+.page header img {
+  mix-blend-mode: multiply;
+  filter: brightness(1.075) saturate(0.94);
+}
+
+/* Let the very top meet Safari's sampled toolbar colour before the light reaches the portrait. */
+@media (width < 40rem) {
+  .page header > div:first-child {
+    background-image: linear-gradient(var(--hero-top), transparent 18%), var(--portrait-light);
+  }
+
+  .page header img {
+    mask-image: linear-gradient(transparent, var(--pine) 7%);
+  }
 }
 
 .page header > div:first-child::before,
@@ -75,7 +97,7 @@
   width: 26%;
   aspect-ratio: 23 / 44;
   z-index: var(--z-raised);
-  opacity: 0.62;
+  opacity: 0.45;
 }
 
 .page:dir(rtl) header > div:first-child::before,
@@ -86,11 +108,11 @@
 .page header > div:first-child::after {
   content: "";
   position: absolute;
-  width: 21%;
+  width: 18%;
   max-width: var(--spacing-32);
   aspect-ratio: 1;
   inset-inline-start: 5%;
-  bottom: 24%;
+  bottom: 26%;
   border-radius: var(--radius-full);
   outline: var(--border-width-hairline) solid var(--brass);
   outline-offset: calc(-1 * var(--spacing-1));
@@ -153,7 +175,7 @@
   padding-inline: var(--spacing-1) var(--spacing-3);
   border-radius: var(--radius-full);
   background-color: var(--creator-surface);
-  border-color: color-mix(in srgb, var(--pine) 72%, var(--creator-surface));
+  border-color: color-mix(in srgb, var(--pine) 42%, var(--creator-surface));
   color: var(--pine);
   letter-spacing: var(--tracking-snug);
 }
@@ -309,12 +331,9 @@
     object-position: center top !important;
   }
 
-  /* When jumping to the booking band, leave room for both the sticky bar and the map actions.
-     Shorter screens need that space for the band's own links above the bottom dock. */
-  @media (height >= 41rem) {
-    .page [data-block="contact"] section {
-      scroll-margin-block-start: var(--spacing-32);
-    }
+  /* Leave room for the sticky bar and the map actions when jumping to the booking band. */
+  .page [data-block="contact"] section {
+    scroll-margin-block-start: calc(var(--spacing-32) + var(--spacing-8));
   }
 }
 
@@ -430,7 +449,7 @@
     inset-inline-end: -30%;
     inset-block-start: 20%;
     z-index: auto;
-    opacity: 0.82;
+    opacity: 0.65;
   }
 
   .page header > div:first-child::after {
@@ -528,7 +547,41 @@
   }
 }
 
+@keyframes enter-heading {
+  from {
+    opacity: 0.5;
+    translate: 0 var(--spacing-2);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .page h2[data-chili-reveal="shown"] {
+    animation: enter-heading var(--duration-slow) var(--ease-glide);
+  }
+
+  .page :is([data-hero-links], [data-block="contact"]) a,
+  .page :is([data-bar-action], [data-section-action]) {
+    transition: scale var(--duration-standard) var(--ease-emphasized),
+      background-color var(--duration-standard) var(--ease-standard),
+      border-color var(--duration-standard) var(--ease-standard);
+  }
+
+  .page :is([data-hero-links], [data-block="contact"]) a:active,
+  .page :is([data-bar-action], [data-section-action]):active {
+    scale: var(--scale-pressed);
+    transition-duration: var(--duration-micro);
+  }
+
+  .page [data-block="booking"] a > svg,
+  .page [data-section-action] > svg {
+    transition: translate var(--duration-standard) var(--ease-glide);
+  }
+
+  .page [data-block="booking"] a:is(:active, :focus-visible) > svg,
+  .page [data-section-action]:is(:active, :focus-visible) > svg {
+    translate: var(--spacing-0_5) calc(-1 * var(--spacing-0_5));
+  }
+
   .page header > div:first-child::before {
     animation: sprig var(--duration-reveal) var(--ease-glide);
   }
@@ -539,10 +592,6 @@
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .page [data-hero-pair] a {
-    transition-property: scale, border-color;
-  }
-
   .page [data-hero-pair] svg {
     transition: rotate var(--duration-standard) var(--ease-standard), translate var(--duration-standard) var(--ease-standard);
   }
@@ -551,6 +600,8 @@
     rotate: -12deg;
   }
 
+  .page [data-block="booking"] a:hover > svg,
+  .page [data-section-action]:hover > svg,
   .page [data-hero-pair] [data-block="route"]:is(:hover, :focus-visible) svg {
     translate: var(--spacing-0_5) calc(-1 * var(--spacing-0_5));
   }

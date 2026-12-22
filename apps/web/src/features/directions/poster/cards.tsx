@@ -438,8 +438,10 @@ export function ShortsRail({
   block,
   desk = false,
   apart = false,
+  showClipLinks = true,
 }: {
   block: BlockOf<"shorts">;
+  showClipLinks?: boolean;
   /** A canvas page (ADR 0093): six to a row from layout.work, a longer row with buttons. */
   desk?: boolean | undefined;
   /** On a canvas page, the row's section shows no products: three own clips share the canvas in thirds. */
@@ -517,16 +519,18 @@ export function ShortsRail({
                   describedBy={`${block.id}-clip-${String(index + 1)}`}
                 />
               </span>
-              <a
-                href={item.url}
-                dir="auto"
-                className={cn(
-                  pageSide,
-                  "rounded-xs text-small leading-snug font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none",
-                )}
-              >
-                {ltrIslands(item.title)} <Icon icon={ArrowUpRight} size="sm" className="inline rtl:-scale-x-100" />
-              </a>
+              {showClipLinks ? (
+                <a
+                  href={item.url}
+                  dir="auto"
+                  className={cn(
+                    pageSide,
+                    "rounded-xs text-small leading-snug font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none",
+                  )}
+                >
+                  {ltrIslands(item.title)} <Icon icon={ArrowUpRight} size="sm" className="inline rtl:-scale-x-100" />
+                </a>
+              ) : null}
             </>
           ) : (
             <>
