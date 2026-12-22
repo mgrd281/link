@@ -501,10 +501,12 @@ export type Database = {
           last_error: string | null;
           nth: number;
           permanent: boolean;
+          previous_provider_ids: string[];
           profile_id: string;
           provider_id: string | null;
           recipient: string;
           sent_at: string | null;
+          sent_subject: string | null;
           sequence: number;
           settle_looks: number;
           snapshot: NonNullable<Json>;
@@ -529,10 +531,12 @@ export type Database = {
           last_error?: string | null;
           nth?: number;
           permanent?: boolean;
+          previous_provider_ids?: string[];
           profile_id: string;
           provider_id?: string | null;
           recipient: string;
           sent_at?: string | null;
+          sent_subject?: string | null;
           sequence?: number;
           settle_looks?: number;
           snapshot?: NonNullable<Json>;
@@ -556,10 +560,12 @@ export type Database = {
           last_error?: string | null;
           nth?: number;
           permanent?: boolean;
+          previous_provider_ids?: string[];
           profile_id?: string;
           provider_id?: string | null;
           recipient?: string;
           sent_at?: string | null;
+          sent_subject?: string | null;
           sequence?: number;
           settle_looks?: number;
           snapshot?: NonNullable<Json>;
@@ -2776,6 +2782,11 @@ export type Database = {
         };
         Returns: string;
       };
+      booking_notification_owned: { Args: { ids: string[] }; Returns: string[] };
+      booking_notification_start: {
+        Args: { margin_seconds: number; notification: string; start_claim: string; subject: string };
+        Returns: boolean;
+      };
       booking_notifications_claim: {
         Args: { lease_seconds: number; max_rows: number; reminders_on: boolean };
         Returns: {
@@ -2821,6 +2832,7 @@ export type Database = {
           nth: number;
           profile_id: string;
           recipient: string;
+          sent_subject: string;
           sequence: number;
           settle_looks: number;
           snapshot: Json;
@@ -2886,6 +2898,7 @@ export type Database = {
       booking_owner_of: { Args: { account: string }; Returns: string };
       booking_owner_resend: { Args: { account: string; notification: string }; Returns: Json };
       booking_places_save: { Args: { expected_revision: number; places: Json }; Returns: Json };
+      booking_provider_ids_with: { Args: { id: string; ids: string[] }; Returns: string[] };
       booking_purge: { Args: Record<PropertyKey, never>; Returns: Json };
       booking_reference_new: { Args: Record<PropertyKey, never>; Returns: string };
       booking_reminders: {

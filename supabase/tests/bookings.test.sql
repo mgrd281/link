@@ -984,7 +984,7 @@ select is(
   (select count(*)::int from pg_proc p
     where p.pronamespace = 'public'::regnamespace and 'lock_timeout=3s' = any (p.proconfig)
       and strpos(p.prosrc, 'booking_clock()') > 0),
-  22, 'the 22 of them that judge by the time');
+  23, 'the 23 of them that judge by the time (booking_notification_start of the B5 review is the 23rd)');
 
 -- ── A hold and its code (EG8, ADR §8) ───────────────────────────────────────────────────────
 /** A code that is surely not the hold's. */
@@ -1348,6 +1348,30 @@ select is((select n.state || ':' || n.last_error from public.booking_notificatio
 select is((select count(*)::int from pg_temp.claimed_off c where c.kind = 'reminder'), 0, 'none is claimed');
 select is((select array_agg(c.kind order by c.kind) from pg_temp.claimed_off c where c.booking_id = pg_temp.id('two')),
   array['confirmation', 'owner_new'], 'the rest are');
+-- EW19 (B5 test review F7): the flow's status poll reads "queued" ("wird gesendet") while the first send is claimed and
+-- "accepted" ("gesendet") only once the transport took it; a bounce reads "failed".
+create function pg_temp.mail_of_two() returns text
+language sql stable as $$
+  select public.booking_status('chili-b2', (pg_temp.booking(pg_temp.id('two'))).idempotency_key) ->> 'mail';
+$$;
+select is(pg_temp.mail_of_two(), 'queued', 'a claimed first send reads queued');
+select is((select public.booking_notification_done(c.id, c.claim, 'sent', 'rv-two') from pg_temp.claimed_off c
+    where c.booking_id = pg_temp.id('two') and c.kind = 'confirmation'), 'sent', '(the transport takes it)');
+select is(pg_temp.mail_of_two(), 'accepted', 'then accepted');
+select public.booking_notification_delivery('rv-two', 'delivered');
+select is(pg_temp.mail_of_two(), 'accepted', 'delivered still reads accepted');
+update public.booking_notifications set delivery = 'undeliverable' where provider_id = 'rv-two';
+select is(pg_temp.mail_of_two(), 'failed', 'a bounce reads failed');
+-- B5-R3: right before a reminder goes, booking_notification_start reads the booking again.
+create temporary table two_reminder as select * from public.booking_notifications_claim_ids(array(
+  select n.id from public.booking_notifications n where n.booking_id = pg_temp.id('two') and n.kind = 'reminder' and n.nth = 1), 60);
+select ok(public.booking_notification_start((select r.id from pg_temp.two_reminder r), (select r.claim from pg_temp.two_reminder r),
+  'Erinnerung', 15), 'a confirmed booking''s reminder may go');
+update public.bookings set sequence = sequence + 1 where id = pg_temp.id('two');
+select ok(not public.booking_notification_start((select r.id from pg_temp.two_reminder r), (select r.claim from pg_temp.two_reminder r),
+  'Erinnerung', 15), 'not once the booking moved on between the claim and the send');
+update public.bookings set sequence = sequence - 1 where id = pg_temp.id('two');
+select public.booking_notification_done(r.id, r.claim, 'released') from pg_temp.two_reminder r;
 -- B5 (20261221110000_booking_scheduler.sql): the code row was written claimed, an attempt no sender closed here, so at
 -- its expiry nobody can say it did not go: 'unknown', not 'expired' (MAIL-1b).
 select is((select n.state from public.booking_notifications n where n.booking_id = pg_temp.id('flood-13') and n.kind = 'code'),
@@ -1446,6 +1470,12 @@ select pg_temp.keep('ref-1-off', public.booking_visitor_cancel(pg_temp.id('ref-1
 select is((pg_temp.answer('ref-1-off') ->> 'status') || ':' || (pg_temp.answer('ref-1-off') ->> 'sequence'), 'cancelled_visitor:1',
   'the visitor cancels: cancelled_visitor with sequence + 1');
 select is((pg_temp.booking(pg_temp.id('ref-1'))).cancel_reason, 'Krank', 'the reason is kept, trimmed');
+select is((select n.snapshot ->> 'visitorReason' from public.booking_notifications n
+    where n.booking_id = pg_temp.id('ref-1') and n.kind = 'owner_cancelled' and n.state = 'queued'), 'Krank',
+  'the creator''s copy carries the visitor''s reason (B5 review F3: the manage page says the creator sees it)');
+select is((select n.snapshot ? 'visitorReason' from public.booking_notifications n
+    where n.booking_id = pg_temp.id('ref-1') and n.kind = 'cancelled' and n.state = 'queued'), false,
+  'the visitor''s own copy does not');
 select is((select array_agg(n.kind || ':' || (n.claim = (pg_temp.answer('ref-1-off') ->> 'claim')::uuid) order by n.kind)
     from public.booking_notifications n where n.booking_id = pg_temp.id('ref-1') and n.state = 'queued'),
   array['cancelled:true', 'owner_cancelled:true'], 'both cancellations are written claimed; reminders and the rest superseded');
@@ -1703,6 +1733,22 @@ select is(pg_temp.error_of(format($$ select public.booking_owner_resend(%L, %L) 
 reset role;
 select is((select count(*)::int from public.booking_events e where e.booking_id = pg_temp.id('gina-1') and e.action = 'resent'), 3,
   'three resends in the history');
+-- B5 review R7: an e-mail nobody could settle ('unknown') may have gone out, so "Erneut senden" is refused for it in the
+-- database too, not only hidden by the dashboard.
+select set_config('test.gina2_row', (select n.id::text from public.booking_notifications n
+  where n.booking_id = pg_temp.id('gina-2') and n.kind = 'confirmation'), true);
+select set_config('test.gina2_state', (select n.state from public.booking_notifications n
+  where n.id = current_setting('test.gina2_row')::uuid), true);
+update public.booking_notifications set state = 'unknown', last_error = 'list_failed', claim = null, claimed_until = null
+  where id = current_setting('test.gina2_row')::uuid;
+set local role service_role;
+select is(pg_temp.error_of(format($$ select public.booking_owner_resend(%L, %L) $$, pg_temp.uid('nova'),
+    current_setting('test.gina2_row'))), 'P0001 linkyo:state unknown', 'an unknown e-mail is never reset to queued');
+reset role;
+select is((select n.state from public.booking_notifications n where n.id = current_setting('test.gina2_row')::uuid), 'unknown',
+  'it stays unknown');
+update public.booking_notifications set state = current_setting('test.gina2_state'), last_error = null
+  where id = current_setting('test.gina2_row')::uuid;
 select is((select count(*)::int from public.booking_limits l where l.scope = 'booking_email'
     and l.key = pg_temp.hex('global:gina@example.org')), 6, 'and each counted against the address''s cap, with the three bookings');
 insert into public.booking_limits (key, profile_id, scope, at)

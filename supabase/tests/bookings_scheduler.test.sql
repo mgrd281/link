@@ -362,6 +362,55 @@ select pg_temp.clock('2027-03-03 12:31+00');
 select is((select count(*)::int from public.booking_notifications_polling(50) p where p.provider_id like 'tem-%'), 0,
   'after 48 hours nothing is polled');
 
+-- ── The B5 review (20261222100000_booking_send_review.sql) ──────────────────────────────────
+-- B5-R3 and B5-R4: the sender's last word right before a send, under the row's lock. It answers true only while the
+-- row is still queued under this claim with the margin left, starts the attempt now and keeps the subject it sends.
+select pg_temp.clock('2027-03-04 09:00+00');
+select pg_temp.keep('go', pg_temp.row_of('go', null, '2027-03-04 09:00+00', '2027-03-05 09:00+00'));
+create temporary table go_claim as select * from public.booking_notifications_claim_ids(array[pg_temp.r('go')], 60);
+select pg_temp.clock('2027-03-04 09:00:20+00');
+select ok(public.booking_notification_start(pg_temp.r('go'), (select c.claim from pg_temp.go_claim c), 'Neue Buchung: Massage', 15),
+  'start: a row queued under its claim with 15 s left may go');
+select ok((select n.sent_subject = 'Neue Buchung: Massage' and n.attempted_at = '2027-03-04 09:00:20+00'::timestamptz
+    from public.booking_notifications n where n.id = pg_temp.r('go')), 'the attempt starts now, with the exact subject kept (B5-R6)');
+select ok(not public.booking_notification_start(pg_temp.r('go'), gen_random_uuid(), 'x', 15), 'never under another claim');
+select pg_temp.clock('2027-03-04 09:00:50+00');
+select ok(not public.booking_notification_start(pg_temp.r('go'), (select c.claim from pg_temp.go_claim c), 'x', 15),
+  'never with less than the margin left on the lease (B5-R4)');
+select pg_temp.clock('2027-03-04 09:00:20+00');
+update public.booking_notifications set state = 'superseded', last_error = 'cancelled' where id = pg_temp.r('go');
+select ok(not public.booking_notification_start(pg_temp.r('go'), (select c.claim from pg_temp.go_claim c), 'x', 15),
+  'never once a cancel or a move superseded it between the load and the send (B5-R3)');
+select is((select n.sent_subject from public.booking_notifications n where n.id = pg_temp.r('go')), null,
+  'the subject goes with the row leaving queued');
+
+-- B5-R5: an id an attempt leaves behind is never taken for a later attempt's e-mail.
+select is((select public.booking_notification_done(c.id, c.claim, 'sent', 'rv-lost') from pg_temp.go_claim c), null,
+  'a send whose row a cancel superseded changes no state');
+select is((select n.previous_provider_ids from public.booking_notifications n where n.id = pg_temp.r('go')), array['rv-lost'],
+  'but the row keeps its id');
+select pg_temp.keep('again', pg_temp.row_of('again', null, '2027-03-04 09:00+00', '2027-03-05 09:00+00'));
+select public.booking_notification_done(c.id, c.claim, 'sent', 'rv-again-1')
+  from public.booking_notifications_claim_ids(array[pg_temp.r('again')], 60) c;
+update public.booking_notifications set state = 'queued', provider_id = null, delivery = null, sent_at = null, finished_at = null,
+    attempts = 0, snapshot = '{"label": "again"}'
+  where id = pg_temp.r('again');
+select is((select n.previous_provider_ids from public.booking_notifications n where n.id = pg_temp.r('again')), array['rv-again-1'],
+  'a reset (the owner''s resend) keeps the id it drops');
+select is((select array_agg(o order by o) from public.booking_notification_owned(array['rv-lost', 'rv-again-1', 'rv-free']) o),
+  array['rv-again-1', 'rv-lost'], 'booking_notification_owned names both, and not an id no row holds');
+select is((select array_agg(o order by o) from public.booking_notification_owned(array['tem-1']) o), array['tem-1'],
+  'and an id a sent row holds');
+
+-- The EG1 race of the test review: a row sent this minute is not asked about yet (TEM's state is not final that fast).
+select public.booking_notification_done(c.id, c.claim, 'sent', 'rv-fresh')
+  from public.booking_notifications_claim_ids(array[pg_temp.r('again')], 60) c;
+select is((select count(*)::int from public.booking_notifications_polling(50) p where p.provider_id = 'rv-fresh'), 0,
+  'a row sent within the last minute is not polled');
+select pg_temp.clock('2027-03-04 09:01:30+00');
+select is((select count(*)::int from public.booking_notifications_polling(50) p where p.provider_id = 'rv-fresh'), 1,
+  'a minute later it is');
+
 select ok(not public.booking_job_fresh('bookings', 15), 'no heartbeat: not fresh');
 select public.booking_heartbeat_beat('bookings', false);
 select ok(not public.booking_job_fresh('bookings', 15), 'a run that failed is not fresh');
@@ -374,7 +423,8 @@ select ok(not public.booking_job_fresh('bookings', 15), 'one older than 15 minut
 select is((select array_agg(f order by f) from unnest(array[
     'booking_notifications_load(uuid[])', 'booking_notification_done(uuid,uuid,text,text,text,boolean)',
     'booking_notifications_polling(integer)', 'booking_notification_delivery(text,text)',
-    'booking_heartbeat_beat(text,boolean)']) f
+    'booking_heartbeat_beat(text,boolean)', 'booking_notification_start(uuid,uuid,text,integer)',
+    'booking_notification_owned(text[])']) f
     where has_function_privilege('anon', ('public.' || f)::regprocedure, 'execute')
       or has_function_privilege('authenticated', ('public.' || f)::regprocedure, 'execute')), null,
   'the sender''s functions are the service role''s alone');
@@ -384,7 +434,8 @@ select ok(has_function_privilege('anon', 'public.booking_job_fresh(text,integer)
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and p.proname in ('booking_notifications_load', 'booking_notification_done',
       'booking_notifications_polling', 'booking_notification_delivery', 'booking_heartbeat_beat', 'booking_job_fresh',
-      'worker_call', 'worker_origin_ok', 'booking_notification_attempt')
+      'worker_call', 'worker_origin_ok', 'booking_notification_attempt', 'booking_notification_start',
+      'booking_notification_owned', 'booking_provider_ids_with')
       and not ('search_path=""' = any (coalesce(p.proconfig, '{}')))), null, 'every new function sets search_path = ''''');
 
 select * from finish();
