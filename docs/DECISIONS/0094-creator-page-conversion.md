@@ -920,6 +920,16 @@ gets its 4 h). Next matches the rule's source without regard to case, so `clip-s
 `public/media/motion` the rule takes, in any case (`.41350CCA.JPG`, a date such as `.20261222.jpg`): each must be a
 registered still whose name carries its own hash. Each clip is at most 250 KB (PROGRAMME.md H1 item 6).
 
+**Chili's map credit, shortened (2026-12-22).** The owner found the line under Chili Massage's map too long and wanted
+it gone; it stays while the map picture (drawn from OpenStreetMap data) does, so on 22 Dec 2026 the owner chose to
+shorten it to the minimum the OSMF Attribution Guidelines (osmfoundation.org/wiki/Licence/Attribution_Guidelines,
+adopted 2021-06-25) allow: "© OpenStreetMap · openstreetmap.org/copyright", the same in every language (Arabic with
+each Latin run isolated), with no "Karte:", no "Mitwirkende" and no "ODbL". The guidelines accept "the historical forms
+of attribution “© OpenStreetMap contributors” or “© OpenStreetMap”" and ask that the licence be made clear, by making
+"OpenStreetMap" a link to openstreetmap.org/copyright or, where no link is possible, as in print, because "the URL to
+openstreetmap.org/copyright must be printed out". A text block holds no link and the map's own link goes to Google Maps,
+so the address is printed; the picture keeps its corner credit too, too small to read on a phone.
+
 ## The browser's top over a portrait photo (`hero.top`, 2026-12-19)
 
 A hero picture may carry the colour along its top edge (`hero.top`, #RRGGBB, `packages/blocks` schema). Below

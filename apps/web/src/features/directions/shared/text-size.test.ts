@@ -26,7 +26,7 @@ const html = (element: ReactNode): string => renderToStaticMarkup(createElement(
 const text = (id: string, words: string, size?: "small"): BlockOf<"text"> => ({ id, type: "text", visible: true, highlight: false, text: words, ...(size ? { size } : {}) });
 const page = (): Page => ({
   profile: { username: "chili", displayName: "Chili Massage", bio: "", avatar: { src: "sample:mila-avatar", alt: "" }, verified: false, locale: "de" },
-  blocks: [text("body", "Ein Absatz."), text("small", "Karte: © OpenStreetMap-Mitwirkende.", "small")],
+  blocks: [text("body", "Ein Absatz."), text("small", "© OpenStreetMap · openstreetmap.org/copyright", "small")],
 });
 const theme = resolveCreatorTheme({ template: "atelier" });
 
@@ -48,7 +48,7 @@ const RENDERERS = {
 describe("a text block's size", () => {
   it.each(Object.keys(RENDERERS) as (keyof typeof RENDERERS)[])("%s: small print in the small size, muted; other text as before", (name) => {
     const markup = RENDERERS[name]();
-    const small = classOf(markup, "Karte: ©");
+    const small = classOf(markup, "© OpenStreetMap");
     expect(small).toContain("text-small");
     expect(small).toContain("text-creator-fg-muted");
     expect(small).not.toContain("text-body");
@@ -58,6 +58,6 @@ describe("a text block's size", () => {
   });
 
   it("keeps the line breaks the owner typed in the small print on Poster", () => {
-    expect(classOf(RENDERERS.poster(), "Karte: ©")).toContain("whitespace-pre-line");
+    expect(classOf(RENDERERS.poster(), "© OpenStreetMap")).toContain("whitespace-pre-line");
   });
 });

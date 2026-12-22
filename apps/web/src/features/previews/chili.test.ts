@@ -386,7 +386,11 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("credits OpenStreetMap under the map, in words a phone can read (ODbL), outside the map's link", () => {
+  it("credits OpenStreetMap under the map in the shortest form its guidelines accept, the licence's address printed, outside the map's link", () => {
+    // The owner's choice (22 Dec 2026): the OSMF Attribution Guidelines' minimum. "© OpenStreetMap" is an accepted
+    // form; a line that cannot link "OpenStreetMap" to openstreetmap.org/copyright prints that address instead. No
+    // "Karte:"/"Map:"/"الخريطة:", no contributors, no "ODbL": the line is the same in every language.
+    const bare = (text: string) => text.replaceAll(/[\u200E\u200F\u2066-\u2069]/gu, "");
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];
       const map = blocks.find((block) => block.id === "map");
@@ -395,11 +399,23 @@ describe("Chili Massage's preview", () => {
       expect(map.description, locale).not.toMatch(/OpenStreetMap|ODbL/u);
       // The credit closes Anfahrt, under the map's two links, in the same section.
       const credit = blocks.find((block) => block.id === "map-credit");
-      expect(credit?.type === "text" && credit.text, locale).toMatch(/©\s.*OpenStreetMap.*ODbL.*openstreetmap\.org\/copyright/u);
+      if (credit?.type !== "text") throw new Error(locale);
+      // A no-break space keeps "©" with "OpenStreetMap".
+      expect(bare(credit.text), locale).toBe("©\u00A0OpenStreetMap · openstreetmap.org/copyright");
+      expect(credit.text, locale).not.toMatch(/Karte|Map:|الخريطة|Mitwirkende|contributors|مساهم|ODbL/u);
+      expect(credit.size, locale).toBe("small");
       const ids = blocks.map((block) => block.id);
       expect(ids.slice(ids.indexOf("map"), ids.indexOf("map-credit") + 1), locale).toEqual(["map", "google-maps", "apple-maps", "map-credit"]);
       const section = groupSections(blocks).find((candidate) => candidate.items.some((item) => item.kind === "block" && item.block.id === "map"));
       expect(section?.items.some((item) => item.kind === "block" && item.block.id === "map-credit"), locale).toBe(true);
+    }
+    // Arabic: two Latin runs, each isolated, so "©" stays in front of OpenStreetMap and the line reads right to left
+    // (U+200F first: the text block's dir="auto" finds no Arabic letter in it).
+    const ar = pages.ar?.blocks.find((block) => block.id === "map-credit");
+    expect(ar?.type === "text" && ar.text).toBe("\u200F\u2066©\u00A0OpenStreetMap\u2069 · \u2066openstreetmap.org/copyright\u2069");
+    for (const locale of ["de", "en"] as const) {
+      const credit = pages[locale]?.blocks.find((block) => block.id === "map-credit");
+      expect(credit?.type === "text" && credit.text, locale).toBe("©\u00A0OpenStreetMap · openstreetmap.org/copyright");
     }
   });
 

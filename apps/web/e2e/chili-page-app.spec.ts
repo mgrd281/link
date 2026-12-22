@@ -279,8 +279,12 @@ test.describe("Chili Massage's prepared page", () => {
 
       // No icon row under the actions: Instagram is linked twice, each account by its handle in the closing band.
       await expect(page.locator('main a[href^="https://www.instagram.com/"]')).toHaveCount(2);
-      // The map's credit stands in words under the map's links, not in the map's own link.
-      await expect(page.locator('[data-block="map-credit"]')).toContainText("OpenStreetMap");
+      // The map's credit stands in words under the map's links, not in the map's own link: "© OpenStreetMap" and the
+      // licence page's address, nothing more (the owner's choice of 22 Dec 2026, the OSMF guidelines' minimum).
+      const credit = page.locator('[data-block="map-credit"]');
+      await expect(credit).toContainText("OpenStreetMap");
+      await expect(credit).toContainText("openstreetmap.org/copyright");
+      await expect(credit).not.toContainText(/ODbL|Karte|Map:|الخريطة|Mitwirkende|contributors|مساهم/u);
       await expect(page.locator('[data-block="map"] a')).not.toContainText("OpenStreetMap");
       // A studio, not an application: no generated Lebenslauf or Anschreiben anywhere on the page.
       await expect(page.locator('a[href$="/cv"], a[href$="/letter"], a[href$="/application"]')).toHaveCount(0);

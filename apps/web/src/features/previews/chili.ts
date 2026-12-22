@@ -34,10 +34,14 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   Michaelisstraße (323 m on the street network, about 4 minutes at 80 m a minute); Großneumarkt about 100 m away;
  *   the Michel (Hauptkirche St. Michaelis) about 340 m in a straight line. The map is a picture of ours, drawn from
  *   that data in his studio's colours, dark green and candlelight (src/assets/previews/chili-map.png, with its two
- *   labels in German and Arabic in chili-map-de.png and chili-map-ar.png), so no map service is loaded; the credit,
- *   the licence and its address stand in words in a note of their own under the map's links (not in the map's card,
- *   whose link would read them out as part of its name). The map and "Route planen" ask Google Maps for the way to
- *   the address his listings give, "In Apple Karten öffnen" Apple Maps.
+ *   labels in German and Arabic in chili-map-de.png and chili-map-ar.png), so no map service is loaded. The picture
+ *   carries its credit in a corner, too small to read on a phone; so a note of its own under the map's links (not in
+ *   the map's card, whose link would read it out as part of its name) says
+ *   "© OpenStreetMap · openstreetmap.org/copyright", the same in every language: the shortest form the OSMF
+ *   Attribution Guidelines (2021-06-25) accept, with the licence page's address printed out, as they ask where
+ *   "OpenStreetMap" cannot be a link to it (a text block holds no link, and the map's goes to Google Maps). The
+ *   owner's choice of 22 Dec 2026 (ADR 0094); the line stays as long as the picture does. The map and "Route planen"
+ *   ask Google Maps for the way to the address his listings give, "In Apple Karten öffnen" Apple Maps.
  *
  * Design: Atelier, set like Elijah Buchan's page (CHILI_THEME below; the founder on 19 Dec 2026: "Elijah Buchan's
  * design is much better", with Vitalii's photo at the top of the page). His portrait opens the page edge to edge on a
@@ -468,7 +472,7 @@ const COPY: Record<Locale, Copy> = {
     directions: {
       place: "Wexstraße 36, 20355 Hamburg",
       description: `Nahe Großneumarkt und Michel. Von der S${NBH}Bahn Stadthausbrücke etwa 4${NB}Minuten zu Fuß.`,
-      credit: `Karte: ©${NB}OpenStreetMap${NBH}Mitwirkende, ODbL (openstreetmap.org/copyright).`,
+      credit: `©${NB}OpenStreetMap · openstreetmap.org/copyright`,
       // Short: the link's name starts with it, and the description says the rest.
       mapAlt: "Karte mit dem Fußweg zum Studio",
       google: { title: "In Google Maps öffnen", subtitle: "Eintrag des Studios" },
@@ -524,7 +528,7 @@ const COPY: Record<Locale, Copy> = {
     directions: {
       place: "Wexstraße 36, 20355 Hamburg",
       description: `Near Großneumarkt and St Michael’s Church (the Michel). About 4${NB}minutes on foot from Stadthausbrücke S${NBH}Bahn station.`,
-      credit: `Map: ©${NB}OpenStreetMap contributors, ODbL (openstreetmap.org/copyright).`,
+      credit: `©${NB}OpenStreetMap · openstreetmap.org/copyright`,
       mapAlt: "Map of the walk to the studio",
       google: { title: "Open in Google Maps", subtitle: "The studio’s listing" },
       apple: { title: "Open in Apple Maps", subtitle: "Directions to the studio" },
@@ -580,7 +584,7 @@ const COPY: Record<Locale, Copy> = {
       place: "Wexstraße 36, 20355 Hamburg",
       // The church as Arabic names it, with the name the map prints.
       description: `قرب ساحة${NB}${ltr("Großneumarkt")} وكنيسة القديس ميخائيل (${ltr("Michel")})، وعلى بُعد نحو 4${NB}دقائق سيرًا من محطة ${ltr(`S${NBH}Bahn Stadthausbrücke`)}.`,
-      credit: `الخريطة: ©${NB}مساهمو${NB}${ltr("OpenStreetMap")}، بترخيص ${ltr("ODbL")} (${ltr("openstreetmap.org/copyright")}).`,
+      credit: rtlLine(`${ltr(`©${NB}OpenStreetMap`)} · ${ltr("openstreetmap.org/copyright")}`),
       mapAlt: "خريطة طريق المشي إلى الاستوديو",
       google: { title: "افتح في خرائط Google", subtitle: "ملف الاستوديو" },
       apple: { title: "افتح في خرائط Apple", subtitle: "الطريق إلى الاستوديو" },
@@ -612,7 +616,8 @@ const CLIP_SIZE = { w: 360, h: 640 } as const;
  * language: the English picture (src/assets/previews/chili-map.png) says "4 min" and "© OpenStreetMap contributors";
  * the German and the Arabic ones (chili-map-de.png, chili-map-ar.png) are the same picture with those two labels set
  * again in their words, the same size and colour ("4 Min.", "© OpenStreetMap-Mitwirkende"; "4 دقائق", "© مساهمو
- * OpenStreetMap").
+ * OpenStreetMap"). That corner credit is too small to read on a phone, so the text line under the map's links
+ * (`map-credit`) gives "© OpenStreetMap" and the licence page's address in words (header).
  */
 const MAP = { src: { de: "sample:pv-chili-map-de", en: "sample:pv-chili-map", ar: "sample:pv-chili-map-ar" }, focal: [0.5, 0.5], w: 1600, h: 900 } as const;
 
@@ -665,8 +670,9 @@ function chiliPage(locale: Locale): Page {
     },
     // 03 Anfahrt: the neighbourhood drawn from OpenStreetMap (a picture of ours, so the page still loads nothing from
     // elsewhere) with the walk from the S-Bahn, opening the way there in Google Maps. Under it his Google Maps listing
-    // and the way in Apple Maps, each named, then the map's credit in words (ODbL), outside the map's link so its
-    // name stays the address. "Route planen" is already among the page's actions.
+    // and the way in Apple Maps, each named, then the map's credit in words ("© OpenStreetMap" and the address of its
+    // licence page, printed out: a text block holds no link), outside the map's link so its name stays the address.
+    // "Route planen" is already among the page's actions.
     { id: "directions", type: "header", visible: true, highlight: false, title: copy.sections.directions },
     {
       id: "map",
