@@ -154,7 +154,7 @@ test.describe("Optionen › Kalender with a real account @real", () => {
       timeZone: "Europe/Berlin",
       day: "numeric",
       month: "long",
-      hour: "numeric",
+      hour: "2-digit",
       minute: "2-digit",
     }).format(new Date((await connection(id))?.last_ok_at ?? ""));
     await readUntil(page, "unread", WORDS.errors.http_error);
