@@ -102,7 +102,10 @@ const DAY_MS = 86_400_000;
  * least(now + 24 h, from − 30 min), and is refused when that is under 15 minutes after `now`.
  */
 const requestTooSoon = (from: number, now: number) =>
-  Math.min(now + BOOKING_LIMITS.requestHours * HOUR_MS, from - BOOKING_LIMITS.requestMarginMinutes * MINUTE_MS) <
+  Math.min(
+    now + BOOKING_LIMITS.requestHours * HOUR_MS,
+    from - BOOKING_LIMITS.requestMarginMinutes * MINUTE_MS,
+  ) <
   now + BOOKING_LIMITS.requestMinMinutes * MINUTE_MS;
 
 /** The local date and minutes of a start of `minutes` minutes in `zone`, as booking_time_problems computes them. */
@@ -110,11 +113,18 @@ export function localSpan(zone: string, start: Date, minutes: number): LocalSpan
   const clock = wallClock(zone, start);
   const startMinute = clock.hour * 60 + clock.minute;
   const end = start.getTime() + minutes * MINUTE_MS;
-  return { day: dayIn(zone, start), lastDay: dayIn(zone, new Date(end - 1)), startMinute, endMinute: startMinute + minutes };
+  return {
+    day: dayIn(zone, start),
+    lastDay: dayIn(zone, new Date(end - 1)),
+    startMinute,
+    endMinute: startMinute + minutes,
+  };
 }
 
-const periodOf = (minute: number): Period => (minute < 720 ? "morning" : minute < 1020 ? "afternoon" : "evening");
-const label = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+const periodOf = (minute: number): Period =>
+  minute < 720 ? "morning" : minute < 1020 ? "afternoon" : "evening";
+const label = (minute: number) =>
+  `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
 interface Prepared {
   zone: string;
@@ -132,9 +142,11 @@ interface Prepared {
 
 function prepare(rows: AvailabilityRows): Prepared {
   const weekly = new Map<number, { start: number; end: number }[]>();
-  for (const row of rows.hours) weekly.set(row.weekday, [...(weekly.get(row.weekday) ?? []), { start: row.start, end: row.end }]);
+  for (const row of rows.hours)
+    weekly.set(row.weekday, [...(weekly.get(row.weekday) ?? []), { start: row.start, end: row.end }]);
   const overrides = new Map<Day, { start: number; end: number }[]>();
-  for (const row of rows.overrides) overrides.set(row.day, [...(overrides.get(row.day) ?? []), { start: row.start, end: row.end }]);
+  for (const row of rows.overrides)
+    overrides.set(row.day, [...(overrides.get(row.day) ?? []), { start: row.start, end: row.end }]);
   const byStart = (a: { start: number }, b: { start: number }) => a.start - b.start;
   for (const list of [...weekly.values(), ...overrides.values()]) list.sort(byStart);
   return {
@@ -144,16 +156,24 @@ function prepare(rows: AvailabilityRows): Prepared {
     weekly,
     overrides,
     offDays: rows.timeOff.flatMap((row) => ("fromDay" in row ? [{ from: row.fromDay, to: row.toDay }] : [])),
-    offSpans: rows.timeOff.flatMap((row) => ("from" in row ? [{ from: Date.parse(row.from), to: Date.parse(row.to) }] : [])),
+    offSpans: rows.timeOff.flatMap((row) =>
+      "from" in row ? [{ from: Date.parse(row.from), to: Date.parse(row.to) }] : [],
+    ),
     closedHolidays: new Set(rows.holidays.filter((row) => row.closed).map((row) => row.day)),
-    bookings: rows.bookings.map((row) => ({ start: Date.parse(row.start), end: Date.parse(row.end), before: row.before, after: row.after })),
+    bookings: rows.bookings.map((row) => ({
+      start: Date.parse(row.start),
+      end: Date.parse(row.end),
+      before: row.before,
+      after: row.after,
+    })),
     counts: new Map(rows.counts.map((row) => [row.day, row.count])),
     options: new Map(rows.options.map((option) => [option.id, option])),
   };
 }
 
 /** The ranges of a local date: its other hours if it has any, else its weekday's. */
-const rangesOf = (rows: Prepared, day: Day) => rows.overrides.get(day) ?? rows.weekly.get(isoWeekday(day)) ?? [];
+const rangesOf = (rows: Prepared, day: Day) =>
+  rows.overrides.get(day) ?? rows.weekly.get(isoWeekday(day)) ?? [];
 
 export interface SlotEngine {
   /** Every reason a start of the option is not bookable at `now`, in SQL's order; [] when it is. */
@@ -174,11 +194,21 @@ export function slotEngine(rows: AvailabilityRows, range: { fromDay: Day; toDay:
     const from = start.getTime();
     const to = from + option.minutes * MINUTE_MS;
     const problems: SlotProblem[] = [];
-    if (from < now.getTime() + option.minNoticeMinutes * MINUTE_MS || (option.approval === "manual" && requestTooSoon(from, now.getTime())))
+    if (
+      from < now.getTime() + option.minNoticeMinutes * MINUTE_MS ||
+      (option.approval === "manual" && requestTooSoon(from, now.getTime()))
+    )
       problems.push("notice");
-    const fits = span.endMinute <= 1440 && rangesOf(data, span.day).some((range) => range.start <= span.startMinute && span.endMinute <= range.end);
+    const fits =
+      span.endMinute <= 1440 &&
+      rangesOf(data, span.day).some(
+        (range) => range.start <= span.startMinute && span.endMinute <= range.end,
+      );
     if (!fits) problems.push("hours");
-    if (data.offDays.some((off) => off.from <= span.lastDay && span.day <= off.to) || data.offSpans.some((off) => off.from < to && from < off.to))
+    if (
+      data.offDays.some((off) => off.from <= span.lastDay && span.day <= off.to) ||
+      data.offSpans.some((off) => off.from < to && from < off.to)
+    )
       problems.push("time_off");
     for (let day = span.day; day <= span.lastDay; day = addDays(day, 1))
       if (data.closedHolidays.has(day)) {
@@ -188,7 +218,11 @@ export function slotEngine(rows: AvailabilityRows, range: { fromDay: Day; toDay:
     if (from > now.getTime() + option.maxDaysAhead * DAY_MS) problems.push("window");
     if (data.cap !== null && (data.counts.get(span.day) ?? 0) >= data.cap) problems.push("cap");
     const taken = data.bookings.some(
-      (booking) => !(from >= booking.end + Math.max(booking.after, option.before) * MINUTE_MS || booking.start >= to + Math.max(option.after, booking.before) * MINUTE_MS),
+      (booking) =>
+        !(
+          from >= booking.end + Math.max(booking.after, option.before) * MINUTE_MS ||
+          booking.start >= to + Math.max(option.after, booking.before) * MINUTE_MS
+        ),
     );
     if (taken) problems.push("taken");
     return problems;
@@ -198,7 +232,8 @@ export function slotEngine(rows: AvailabilityRows, range: { fromDay: Day; toDay:
     const option = data.options.get(optionId);
     if (!option) return ["option"];
     const span = localSpan(data.zone, start, option.minutes);
-    if (!inRange(span.day) || !inRange(span.lastDay)) throw new RangeError(`${start.toISOString()} lies outside ${range.fromDay}–${range.toDay}`);
+    if (!inRange(span.day) || !inRange(span.lastDay))
+      throw new RangeError(`${start.toISOString()} lies outside ${range.fromDay}–${range.toDay}`);
     return judge(option, start, now, span);
   }
 
@@ -245,7 +280,13 @@ export function slotEngine(rows: AvailabilityRows, range: { fromDay: Day; toDay:
 }
 
 /** The slots of each local date from `fromDay` to `toDay` for one option at `now`. */
-export function availableSlots(input: { availability: AvailabilityRows; optionId: string; now: Date; fromDay: Day; toDay: Day }): DaySlots[] {
+export function availableSlots(input: {
+  availability: AvailabilityRows;
+  optionId: string;
+  now: Date;
+  fromDay: Day;
+  toDay: Day;
+}): DaySlots[] {
   return slotEngine(input.availability, input).days(input.optionId, input.now);
 }
 

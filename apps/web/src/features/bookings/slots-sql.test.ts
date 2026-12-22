@@ -82,7 +82,9 @@ interface Ranged {
 /** Up to `count` ranges of a day, sorted, never overlapping (touching allowed), on a random grid of minutes. */
 function ranges(r: Random, count: number): Ranged[] {
   const grid = r.pick([1, 5, 15, 30, 60]);
-  const points = Array.from({ length: count * 2 }, () => Math.min(1440, Math.round(r.int(0, 1440) / grid) * grid)).sort((a, b) => a - b);
+  const points = Array.from({ length: count * 2 }, () =>
+    Math.min(1440, Math.round(r.int(0, 1440) / grid) * grid),
+  ).sort((a, b) => a - b);
   const found: Ranged[] = [];
   for (let index = 0; index + 1 < points.length; index += 2) {
     const start = points[index] ?? 0;
@@ -98,7 +100,8 @@ function rangeStart(r: Random, zone: string): Day {
     const changes: Day[] = [];
     for (let day: Day = "2027-01-01"; day < "2028-12-31"; day = addDays(day, 1)) {
       const noon = new Date(`${day}T12:00:00Z`);
-      if (offsetMinutes(zone, noon) !== offsetMinutes(zone, new Date(noon.getTime() + 86_400_000))) changes.push(addDays(day, 1));
+      if (offsetMinutes(zone, noon) !== offsetMinutes(zone, new Date(noon.getTime() + 86_400_000)))
+        changes.push(addDays(day, 1));
     }
     if (changes.length > 0) return addDays(r.pick(changes), -r.int(0, 6));
   }
@@ -179,26 +182,39 @@ function account(r: Random, index: number): Account {
   // The week, other hours on a few dates, time off.
   for (let weekday = 1; weekday <= 7; weekday++)
     for (const range of ranges(r, r.pick([0, 1, 1, 2, 2, 3])))
-      lines.push(`insert into public.booking_hours (profile_id, weekday, start_minute, end_minute) values (${user}, ${String(weekday)}, ${String(range.start)}, ${String(range.end)});`);
-  for (let count = r.int(0, 3), done = new Set<Day>(); done.size < count; ) {
+      lines.push(
+        `insert into public.booking_hours (profile_id, weekday, start_minute, end_minute) values (${user}, ${String(weekday)}, ${String(range.start)}, ${String(range.end)});`,
+      );
+  for (let count = r.int(0, 3), done = new Set<Day>(); done.size < count;) {
     const day = addDays(fromDay, r.int(-1, 13));
     if (done.has(day)) continue;
     done.add(day);
     const list = ranges(r, r.int(1, 2));
     for (const range of list.length > 0 ? list : [{ start: 600, end: 660 }])
-      lines.push(`insert into public.booking_day_overrides (profile_id, day, start_minute, end_minute) values (${user}, ${literal(day)}, ${String(range.start)}, ${String(range.end)});`);
+      lines.push(
+        `insert into public.booking_day_overrides (profile_id, day, start_minute, end_minute) values (${user}, ${literal(day)}, ${String(range.start)}, ${String(range.end)});`,
+      );
   }
   for (let count = r.int(0, 2); count > 0; count--) {
     const first = addDays(fromDay, r.int(-1, 12));
-    lines.push(`insert into public.booking_time_off (profile_id, days) values (${user}, daterange(${literal(first)}, ${literal(addDays(first, r.int(1, 3)))}, '[)'));`);
+    lines.push(
+      `insert into public.booking_time_off (profile_id, days) values (${user}, daterange(${literal(first)}, ${literal(addDays(first, r.int(1, 3)))}, '[)'));`,
+    );
   }
   for (let count = r.int(0, 2); count > 0; count--) {
     const from = start + r.int(-1440, 12 * 1440) * 60_000;
     const to = from + r.int(15, 2 * 1440) * 60_000;
-    lines.push(`insert into public.booking_time_off (profile_id, span) values (${user}, tstzrange(${literal(new Date(from).toISOString())}, ${literal(new Date(to).toISOString())}, '[)'));`);
+    lines.push(
+      `insert into public.booking_time_off (profile_id, span) values (${user}, tstzrange(${literal(new Date(from).toISOString())}, ${literal(new Date(to).toISOString())}, '[)'));`,
+    );
   }
-  for (const day of new Set(holidaysBetween(region, addDays(fromDay, -1), addDays(toDay, 1)).map((holiday) => holiday.day)))
-    if (r.chance(0.4)) lines.push(`insert into public.booking_holiday_overrides (profile_id, day, open) values (${user}, ${literal(day)}, ${String(r.chance(0.5))});`);
+  for (const day of new Set(
+    holidaysBetween(region, addDays(fromDay, -1), addDays(toDay, 1)).map((holiday) => holiday.day),
+  ))
+    if (r.chance(0.4))
+      lines.push(
+        `insert into public.booking_holiday_overrides (profile_id, day, open) values (${user}, ${literal(day)}, ${String(r.chance(0.5))});`,
+      );
   // Bookings: live ones never overlap each other (bookings_no_overlap); ended ones may.
   const liveBookings: string[] = [];
   const taken: Ranged[] = [];
@@ -206,7 +222,15 @@ function account(r: Random, index: number): Account {
     const from = Math.floor((start + r.int(-1440, 13 * 1440) * 60_000) / 300_000) * 300_000;
     const minutes = r.pick([15, 30, 45, 60, 90, 120, 180]);
     const to = from + minutes * 60_000;
-    const status = r.pick(["confirmed", "confirmed", "requested", "pending_code", "cancelled_owner", "declined", "completed"]);
+    const status = r.pick([
+      "confirmed",
+      "confirmed",
+      "requested",
+      "pending_code",
+      "cancelled_owner",
+      "declined",
+      "completed",
+    ]);
     const live = ["confirmed", "requested", "pending_code"].includes(status);
     if (live && taken.some((other) => from < other.end && other.start < to)) continue;
     const bookingId = r.uuid();
@@ -290,14 +314,22 @@ end;
 $$;`;
 
 describe.skipIf(!ENABLED)("the slot engine and SQL agree (property test, local stack)", () => {
-  it(`10,000 random starts and every option's edges: the same answer from slots.ts, booking_slot_allowed and booking_slot_problems (seed ${String(SEED)})`, { timeout: 600_000 }, async () => {
-    const r = random(SEED);
-    const accounts = Array.from({ length: ACCOUNTS }, (_, index) => account(r, index));
-    const exceptOf = new Map(accounts.map((entry) => [entry.id, entry.liveBookings.length > 0 && r.chance(0.3) ? r.pick(entry.liveBookings) : null]));
-    const seed = accounts.map((entry) => entry.sql).join("\n");
+  it(
+    `10,000 random starts and every option's edges: the same answer from slots.ts, booking_slot_allowed and booking_slot_problems (seed ${String(SEED)})`,
+    { timeout: 600_000 },
+    async () => {
+      const r = random(SEED);
+      const accounts = Array.from({ length: ACCOUNTS }, (_, index) => account(r, index));
+      const exceptOf = new Map(
+        accounts.map((entry) => [
+          entry.id,
+          entry.liveBookings.length > 0 && r.chance(0.3) ? r.pick(entry.liveBookings) : null,
+        ]),
+      );
+      const seed = accounts.map((entry) => entry.sql).join("\n");
 
-    // 1. The engine's read, in a transaction of its own that is rolled back.
-    const read = await session(`begin;
+      // 1. The engine's read, in a transaction of its own that is rolled back.
+      const read = await session(`begin;
 ${seed}
 ${accounts
   .map((entry) => {
@@ -306,62 +338,77 @@ ${accounts
   })
   .join("\n")}
 rollback;`);
-    expect(read.code, read.messages).toBe(0);
+      expect(read.code, read.messages).toBe(0);
 
-    // 2. The engine judges random starts.
-    const cases: Case[] = [];
-    const expected: SlotProblem[][] = [];
-    let offered = 0;
-    for (const entry of accounts) {
-      const rows = JSON.parse(field(read, `avail-${String(entry.index)}`)) as AvailabilityRows | null;
-      expect(rows, `account ${String(entry.index)} has an offer`).not.toBeNull();
-      if (!rows) continue;
-      const engine = slotEngine(rows, { fromDay: addDays(entry.fromDay, -1), toDay: addDays(entry.toDay, 1) });
-      const except = exceptOf.get(entry.id) ?? null;
-      const listed = new Map(entry.options.map((option) => [option, engine.days(option, entry.now).filter((day) => day.day >= entry.fromDay && day.day <= entry.toDay).flatMap((day) => day.slots)]));
-      for (let count = 0; count < CASES_PER_ACCOUNT; count++) {
-        // Unknown options are part of the answer map too, once in a while.
-        const option = r.chance(0.01) ? r.uuid() : r.pick(entry.options);
-        const slots = listed.get(option) ?? [];
-        let start: Date;
-        const kind = r.next();
-        if (kind < 0.35 && slots.length > 0) start = new Date(r.pick(slots).start);
-        else if (kind < 0.7) {
-          // A wall time on a step of 5 minutes, either instant of a repeated hour.
-          const day = addDays(entry.fromDay, r.int(0, Math.round((Date.parse(entry.toDay) - Date.parse(entry.fromDay)) / 86_400_000)));
-          const minute = r.int(0, 287) * 5;
-          const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
-          const wall = wallToInstant(entry.zone, year, month, date, Math.floor(minute / 60), minute % 60);
-          start = r.chance(0.5) ? wall.earlier : wall.later;
-        } else {
-          const from = startOfDayIn(entry.zone, entry.fromDay).getTime();
-          const to = startOfDayIn(entry.zone, addDays(entry.toDay, 1)).getTime();
-          start = new Date(Math.floor((from + r.next() * (to - from)) / 60_000) * 60_000);
+      // 2. The engine judges random starts.
+      const cases: Case[] = [];
+      const expected: SlotProblem[][] = [];
+      let offered = 0;
+      for (const entry of accounts) {
+        const rows = JSON.parse(field(read, `avail-${String(entry.index)}`)) as AvailabilityRows | null;
+        expect(rows, `account ${String(entry.index)} has an offer`).not.toBeNull();
+        if (!rows) continue;
+        const engine = slotEngine(rows, {
+          fromDay: addDays(entry.fromDay, -1),
+          toDay: addDays(entry.toDay, 1),
+        });
+        const except = exceptOf.get(entry.id) ?? null;
+        const listed = new Map(
+          entry.options.map((option) => [
+            option,
+            engine
+              .days(option, entry.now)
+              .filter((day) => day.day >= entry.fromDay && day.day <= entry.toDay)
+              .flatMap((day) => day.slots),
+          ]),
+        );
+        for (let count = 0; count < CASES_PER_ACCOUNT; count++) {
+          // Unknown options are part of the answer map too, once in a while.
+          const option = r.chance(0.01) ? r.uuid() : r.pick(entry.options);
+          const slots = listed.get(option) ?? [];
+          let start: Date;
+          const kind = r.next();
+          if (kind < 0.35 && slots.length > 0) start = new Date(r.pick(slots).start);
+          else if (kind < 0.7) {
+            // A wall time on a step of 5 minutes, either instant of a repeated hour.
+            const day = addDays(
+              entry.fromDay,
+              r.int(0, Math.round((Date.parse(entry.toDay) - Date.parse(entry.fromDay)) / 86_400_000)),
+            );
+            const minute = r.int(0, 287) * 5;
+            const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
+            const wall = wallToInstant(entry.zone, year, month, date, Math.floor(minute / 60), minute % 60);
+            start = r.chance(0.5) ? wall.earlier : wall.later;
+          } else {
+            const from = startOfDayIn(entry.zone, entry.fromDay).getTime();
+            const to = startOfDayIn(entry.zone, addDays(entry.toDay, 1)).getTime();
+            start = new Date(Math.floor((from + r.next() * (to - from)) / 60_000) * 60_000);
+          }
+          const day = dayIn(entry.zone, start);
+          if (day < entry.fromDay || day > entry.toDay) {
+            count--;
+            continue;
+          }
+          const problems = engine.problems(option, start, entry.now);
+          if (problems.length === 0) offered++;
+          cases.push({ account: entry, option, start, except, edge: null });
+          expected.push(problems);
         }
-        const day = dayIn(entry.zone, start);
-        if (day < entry.fromDay || day > entry.toDay) {
-          count--;
-          continue;
-        }
-        const problems = engine.problems(option, start, entry.now);
-        if (problems.length === 0) offered++;
-        cases.push({ account: entry, option, start, except, edge: null });
-        expected.push(problems);
       }
-    }
-    expect(cases).toHaveLength(ACCOUNTS * CASES_PER_ACCOUNT);
+      expect(cases).toHaveLength(ACCOUNTS * CASES_PER_ACCOUNT);
 
-    // 2b. Every option's edges, each judged from a read of the three local dates around it (the edges of the window lie
-    // beyond the random range), in another transaction over the same writes.
-    const edges: { entry: Account; option: EngineOption; edge: string; start: Date; day: Day }[] = [];
-    for (const entry of accounts) {
-      const rows = JSON.parse(field(read, `avail-${String(entry.index)}`)) as AvailabilityRows;
-      for (const option of rows.options)
-        for (const { edge, start } of edgesOf(option, entry.now)) edges.push({ entry, option, edge, start, day: dayIn(entry.zone, start) });
-    }
-    const readKey = (entry: Account, day: Day) => `edge-${String(entry.index)}-${day}`;
-    const edgeReads = new Map(edges.map((edge) => [readKey(edge.entry, edge.day), edge]));
-    const edgeRead = await session(`begin;
+      // 2b. Every option's edges, each judged from a read of the three local dates around it (the edges of the window lie
+      // beyond the random range), in another transaction over the same writes.
+      const edges: { entry: Account; option: EngineOption; edge: string; start: Date; day: Day }[] = [];
+      for (const entry of accounts) {
+        const rows = JSON.parse(field(read, `avail-${String(entry.index)}`)) as AvailabilityRows;
+        for (const option of rows.options)
+          for (const { edge, start } of edgesOf(option, entry.now))
+            edges.push({ entry, option, edge, start, day: dayIn(entry.zone, start) });
+      }
+      const readKey = (entry: Account, day: Day) => `edge-${String(entry.index)}-${day}`;
+      const edgeReads = new Map(edges.map((edge) => [readKey(edge.entry, edge.day), edge]));
+      const edgeRead = await session(`begin;
 ${seed}
 ${[...edgeReads.entries()]
   .map(([key, { entry, day }]) => {
@@ -370,25 +417,37 @@ ${[...edgeReads.entries()]
   })
   .join("\n")}
 rollback;`);
-    expect(edgeRead.code, edgeRead.messages).toBe(0);
-    const edgeEngines = new Map(
-      [...edgeReads.entries()].map(([key, { day }]) => [key, slotEngine(JSON.parse(field(edgeRead, key)) as AvailabilityRows, { fromDay: addDays(day, -1), toDay: addDays(day, 1) })]),
-    );
-    const edgeKinds = new Map<string, number>();
-    for (const { entry, option, edge, start, day } of edges) {
-      const engine = edgeEngines.get(readKey(entry, day));
-      if (!engine) throw new Error(`no read for ${readKey(entry, day)}`);
-      cases.push({ account: entry, option: option.id, start, except: exceptOf.get(entry.id) ?? null, edge });
-      expected.push(engine.problems(option.id, start, entry.now));
-      edgeKinds.set(edge, (edgeKinds.get(edge) ?? 0) + 1);
-    }
-    // Every option has its four edges, and some options ask for approval.
-    expect(edgeKinds.get("notice"), "notice edges").toBeGreaterThanOrEqual(ACCOUNTS);
-    expect(edgeKinds.get("window + 1 min"), "window edges").toBe(edgeKinds.get("notice"));
-    expect(edgeKinds.get("request") ?? 0, "request edges").toBeGreaterThan(0);
+      expect(edgeRead.code, edgeRead.messages).toBe(0);
+      const edgeEngines = new Map(
+        [...edgeReads.entries()].map(([key, { day }]) => [
+          key,
+          slotEngine(JSON.parse(field(edgeRead, key)) as AvailabilityRows, {
+            fromDay: addDays(day, -1),
+            toDay: addDays(day, 1),
+          }),
+        ]),
+      );
+      const edgeKinds = new Map<string, number>();
+      for (const { entry, option, edge, start, day } of edges) {
+        const engine = edgeEngines.get(readKey(entry, day));
+        if (!engine) throw new Error(`no read for ${readKey(entry, day)}`);
+        cases.push({
+          account: entry,
+          option: option.id,
+          start,
+          except: exceptOf.get(entry.id) ?? null,
+          edge,
+        });
+        expected.push(engine.problems(option.id, start, entry.now));
+        edgeKinds.set(edge, (edgeKinds.get(edge) ?? 0) + 1);
+      }
+      // Every option has its four edges, and some options ask for approval.
+      expect(edgeKinds.get("notice"), "notice edges").toBeGreaterThanOrEqual(ACCOUNTS);
+      expect(edgeKinds.get("window + 1 min"), "window edges").toBe(edgeKinds.get("notice"));
+      expect(edgeKinds.get("request") ?? 0, "request edges").toBeGreaterThan(0);
 
-    // 3. SQL judges the same starts at the same clock, after the same writes, rolled back again.
-    const judged = await session(`begin;
+      // 3. SQL judges the same starts at the same clock, after the same writes, rolled back again.
+      const judged = await session(`begin;
 ${seed}
 ${FIXED_CLOCK}
 ${cases
@@ -398,35 +457,44 @@ ${cases
   )
   .join("\n")}
 rollback;`);
-    expect(judged.code, judged.messages).toBe(0);
+      expect(judged.code, judged.messages).toBe(0);
 
-    const answers = new Map(judged.rows.map((row) => [row.slice(0, row.indexOf("|")), row.slice(row.indexOf("|") + 1)]));
-    const differences: string[] = [];
-    cases.forEach((entry, index) => {
-      const answer = answers.get(`case-${String(index)}`);
-      expect(answer, `case ${String(index)} has an answer`).toBeDefined();
-      const [allowed = "", problems = ""] = (answer ?? "").split("|");
-      const sql = problems === "" ? [] : problems.split(",");
-      const engine = expected[index] ?? [];
-      // booking_slot_problems answers 'option' alone for an unknown option, as the engine does.
-      if (sql.join(",") !== engine.join(",") || (allowed === "true") !== (engine.length === 0))
-        differences.push(
-          `account ${String(entry.account.index)} (${entry.account.zone}, clock ${entry.account.now.toISOString()}) option ${entry.option} at ${entry.start.toISOString()}${entry.edge ? ` (${entry.edge})` : ""}: engine [${engine.join(",")}], SQL ${allowed} [${sql.join(",")}]`,
-        );
-    });
-    process.stdout.write(
-      `slot parity, seed ${String(SEED)}: ${String(ACCOUNTS * CASES_PER_ACCOUNT)} random cases (${String(offered)} bookable) and ${String(edges.length)} edges, ${String(differences.length)} differ\n`,
-    );
-    // Both kinds of answer must be well represented, or the test proves little.
-    expect(offered, "bookable starts among the cases").toBeGreaterThan(1000);
-    expect(cases.length - offered, "refused starts among the cases").toBeGreaterThan(1000);
-    expect(differences.slice(0, 20), `seed ${String(SEED)}: ${String(differences.length)} of ${String(cases.length)} differ`).toEqual([]);
-    // And the edges decide (both sides agree, so either may be asked): a minute before the notice edge is refused for
-    // notice, a minute after the window edge for window, the window edge itself is inside the window.
-    cases.forEach((entry, index) => {
-      if (entry.edge === "notice − 1 min" || entry.edge === "request − 1 min") expect(expected[index], `${entry.edge} of ${entry.option}`).toContain("notice");
-      if (entry.edge === "window + 1 min") expect(expected[index], `${entry.edge} of ${entry.option}`).toContain("window");
-      if (entry.edge === "window") expect(expected[index], `${entry.edge} of ${entry.option}`).not.toContain("window");
-    });
-  });
+      const answers = new Map(
+        judged.rows.map((row) => [row.slice(0, row.indexOf("|")), row.slice(row.indexOf("|") + 1)]),
+      );
+      const differences: string[] = [];
+      cases.forEach((entry, index) => {
+        const answer = answers.get(`case-${String(index)}`);
+        expect(answer, `case ${String(index)} has an answer`).toBeDefined();
+        const [allowed = "", problems = ""] = (answer ?? "").split("|");
+        const sql = problems === "" ? [] : problems.split(",");
+        const engine = expected[index] ?? [];
+        // booking_slot_problems answers 'option' alone for an unknown option, as the engine does.
+        if (sql.join(",") !== engine.join(",") || (allowed === "true") !== (engine.length === 0))
+          differences.push(
+            `account ${String(entry.account.index)} (${entry.account.zone}, clock ${entry.account.now.toISOString()}) option ${entry.option} at ${entry.start.toISOString()}${entry.edge ? ` (${entry.edge})` : ""}: engine [${engine.join(",")}], SQL ${allowed} [${sql.join(",")}]`,
+          );
+      });
+      process.stdout.write(
+        `slot parity, seed ${String(SEED)}: ${String(ACCOUNTS * CASES_PER_ACCOUNT)} random cases (${String(offered)} bookable) and ${String(edges.length)} edges, ${String(differences.length)} differ\n`,
+      );
+      // Both kinds of answer must be well represented, or the test proves little.
+      expect(offered, "bookable starts among the cases").toBeGreaterThan(1000);
+      expect(cases.length - offered, "refused starts among the cases").toBeGreaterThan(1000);
+      expect(
+        differences.slice(0, 20),
+        `seed ${String(SEED)}: ${String(differences.length)} of ${String(cases.length)} differ`,
+      ).toEqual([]);
+      // And the edges decide (both sides agree, so either may be asked): a minute before the notice edge is refused for
+      // notice, a minute after the window edge for window, the window edge itself is inside the window.
+      cases.forEach((entry, index) => {
+        if (entry.edge === "notice − 1 min" || entry.edge === "request − 1 min")
+          expect(expected[index], `${entry.edge} of ${entry.option}`).toContain("notice");
+        if (entry.edge === "window + 1 min")
+          expect(expected[index], `${entry.edge} of ${entry.option}`).toContain("window");
+        if (entry.edge === "window")
+          expect(expected[index], `${entry.edge} of ${entry.option}`).not.toContain("window");
+      });
+    },
+  );
 });
