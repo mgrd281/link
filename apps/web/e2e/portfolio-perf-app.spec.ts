@@ -186,6 +186,12 @@ test.describe("example creator pages under /p", () => {
     // The media kit (ADR 0095): its own route within the same budget, and every word it reads on the page.
     { address: "/de/p/elijahbuchan/media-kit", locale: "de" },
     { address: "/ar/p/elijahbuchan/media-kit", locale: "ar" },
+    // Moving pictures: their buttons' names are drawn on the server and reach the island as props, so the creator
+    // and site words leave them out (client-messages.ts); a wrong exclusion would log MISSING_MESSAGE here. Chili's
+    // row of own clips (clipPlay, clipPause) and Lina's hero clip (motionPlay, motionPause).
+    { address: "/de/p/chilimassage", locale: "de" },
+    { address: "/ar/p/chilimassage", locale: "ar" },
+    { address: "/ar/p/lina-beauty", locale: "ar" },
   ] as const) {
     test(`${address} loads at most 35 KB of page code and misses no word`, async ({ page, baseURL }, testInfo) => {
       const watched = watch(page, new URL(baseURL ?? "").origin);

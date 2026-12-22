@@ -38,6 +38,13 @@ const CREATOR_ISLANDS = [
   // The QR code of the page on computers is drawn on the server, its words with it (ADR 0101): no island reads
   // them, so creator pages ship none of them. The dashboard's previews get them from their routes.
   "!creator.desktopQr",
+  // The moving pictures' play/pause names (a hero's or an image block's, and a clip's by its place in a row) are drawn
+  // on the server (shared/motion.tsx, poster/cards.tsx) and handed to the island as props; the island reads no words.
+  // The dashboard's previews, the team console and the prototypes draw them in the browser from their own groups.
+  "!creator.motionPlay",
+  "!creator.motionPause",
+  "!creator.clipPlay",
+  "!creator.clipPause",
 ] as const;
 
 /**

@@ -207,6 +207,25 @@ describe("client messages per route group (E-03)", () => {
     for (const group of ["creator", "site"] as const) expect(clientMessages(without as AbstractIntlMessages, group), group).toEqual(clientMessages(DE, group));
   });
 
+  it("keeps the moving pictures' button words on the server: the island takes them as props (ADR 0024, ADR 0094)", () => {
+    // motion.tsx and cards.tsx name the play/pause buttons (a hero's or an image block's moving picture, a clip by its
+    // place in a row) and hand the names to HeroMotionIsland, which reads no translations: on creator pages and on the
+    // website they are drawn on the server, so no page ships them in its words (they travel once, as the island's props).
+    const KEYS = ["motionPlay", "motionPause", "clipPlay", "clipPause"];
+    for (const locale of ["de", "en", "ar"] as const) {
+      for (const key of KEYS) expect(has(CATALOGUES[locale], `creator.${key}`), `${locale}: ${key}`).toBe(true);
+      for (const group of ["creator", "site"] as const) {
+        const messages = clientMessages(CATALOGUES[locale], group);
+        for (const key of KEYS) expect(has(messages, `creator.${key}`), `${group} in ${locale}: ${key}`).toBe(false);
+        // The rest of the creator words still travel.
+        expect(has(messages, "creator.privacyAllow"), `${group} in ${locale}`).toBe(true);
+      }
+    }
+    // Areas that draw the renderer in the browser (the dashboard's preview, the team console, the design system and the
+    // prototypes) keep them.
+    for (const group of ["app", "admin", "design", "directions"] as const) for (const key of KEYS) expect(has(clientMessages(DE, group), `creator.${key}`), `${group}: ${key}`).toBe(true);
+  });
+
   it("gives creator pages their islands' words and not the portfolio's server-rendered ones", () => {
     const creator = clientMessages(DE, "creator");
     expect(has(creator, "creator.portfolio.viewer")).toBe(true);
