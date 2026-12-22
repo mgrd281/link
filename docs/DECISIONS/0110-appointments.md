@@ -2844,6 +2844,14 @@ the flag.
 - **Open risks:** whether TEM keeps U+2068/U+2069 in a stored subject is unverified (settling ignores them either way);
   the §17 wording waits for the lawyer; a reminder's lead time shorter than `cancel_until_minutes` is allowed and only
   the e-mail adapts.
+- **After the merge with the release `1cf312b`** (2026-12-22, `rel-b5`, merge `513a8cd`): `/[locale]/app`'s ratchet is
+  339,228 B (§24: 339,198 B and Chili's 30 B of clip stills), not the 339,198 B that the B5 entries under "Verified"
+  name; with the still addresses written out whole (§24) Home measures 339,160 B on the demo build with bookings on,
+  339,177 B without them and 339,198 B on the production shape. Lint and git leave out every `.next-*` build folder (the
+  release's `aa6415e`: `.next-*/**` in `apps/web/eslint.config.js`, `.next-*/` in `/.gitignore`), so the caveat there
+  that `eslint .` reads any `.next-*` folder but `.next` and `.next-production`, and that lint ran once the build
+  folders were removed, no longer applies. Turbo's `test` task also hashes `/.gitignore` and `.claude/skills/**`, which
+  `build-folders.test.ts` and the ADR tests read.
 
 ## Verified
 

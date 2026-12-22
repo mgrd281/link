@@ -55,7 +55,7 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 | Calendar file | `lib/ics.ts` (`buildCalendar`, `bookingInvite`, `parseCalendar`, `foldLine`, `escapeText`), `lib/ics.test.ts`; kit `AddToCalendar` in `packages/ui/src/add-to-calendar.tsx` |
 | Flag and guard | `lib/flags.ts` (`readBookings`, `bookingsEnabled`, `readBookingsLive`), `features/bookings/build-guard.ts` in `BUILD_GUARDS` (`next.config.ts`), `features/marketing/site-state.ts` (`bookings: await bookingsLive()`); `next.config.ts` `BOOKING_CSP_SOURCES` (enforced CSP and `Referrer-Policy: strict-origin`) |
 | Messages | `src/messages/{de,en,ar}.json`: `booking.*` (flow, ics, action, block, steps, status, submit, example, manage) and `app.bookings.*`; `messages/booking-words.test.ts` (no booking string equals a checkout string, and more) |
-| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the ratchets `FIRST_LOAD_RATCHETS` (`/[locale]/app` 339,198 B: ADR 0110 §24's +600 B over the first load before bookings) and `PAGE_CODE_RATCHETS` (the creator page's +0 B: `/u/[username]` 32,100 B, `/[locale]/p/[slug]` 33,900 B); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
+| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the ratchets `FIRST_LOAD_RATCHETS` (`/[locale]/app` 339,228 B: ADR 0110 §24's +600 B over the first load before bookings, which since 22 Dec holds Chili's 30 B of clip stills) and `PAGE_CODE_RATCHETS` (the creator page's +0 B: `/u/[username]` 32,100 B, `/[locale]/p/[slug]` 33,900 B); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
 | E2E | `e2e/bookings.ts` (SQL-seeded accounts, `formStartFor`, `manageCodeFor`, `receiptFor`, `ownPage`, `outboxOf`), `e2e/bookings-dashboard.ts`, `e2e/bookings-setup.ts`; specs listed under "Testing" |
 
 ## The database
@@ -449,8 +449,12 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 - `manage`, `ics` and `owner` usernames unreserved (above); `cron.job_run_details` unpurged; without JavaScript a
   failing flow render is a 500 with an empty page; step 3's island is 10.9 KB of 12 (step 2's 9.5, the manage
   page's 9.4).
-- `/[locale]/app`'s first load is 339,139 B (demo) and 339,143 B (real accounts) against its 339,198 B ratchet on the
-  flag builds of 22 Dec (ADR 0110 §24 explains the ratchet): a change that grows it needs a measured raise there first.
+- `/[locale]/app`'s first load after the merge with the release (`rel-b5`, 22 Dec) is 339,160 B on the demo build with
+  bookings on, 339,177 B without them and 339,198 B on the production shape (about 20 B heavier than the demo build),
+  against its 339,228 B ratchet (ADR 0110 §24 explains the ratchet; B5's own flag builds measured 339,139 B demo and
+  339,143 B real against 339,198 B, before Chili's stills): a change that grows it needs a measured raise there first,
+  and the production shape (`NEXT_DIST_DIR=.next-production node scripts/check-route-budgets.mjs`) is the tightest
+  build.
 - The real-send check through TEM (`text/calendar; method=REQUEST`, From name, Reply-To) waits for O.3.
 
 ## Acceptance for a change here
