@@ -11,10 +11,11 @@
   cursor: pointer;
 }
 
+/* The street plan keeps its north-up layout in both reading directions. */
 .control[data-map-expand] {
   position: absolute;
   inset-block-start: var(--spacing-3);
-  inset-inline-end: var(--spacing-3);
+  right: var(--spacing-3);
   z-index: var(--z-raised);
 }
 
@@ -30,7 +31,7 @@
 }
 
 .control[data-map-expand]:focus-visible {
-  outline-color: var(--creator-surface);
+  outline-color: var(--pine);
   border: var(--border-width-focus) solid var(--pine);
 }
 
