@@ -5,7 +5,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
-import { arrowThroughTimes, bookingsOn, chooseWholeDay, inOrder } from "./bookings";
+import { arrowThroughTimes, bookingsOn, chooseWholeDay, inOrder, otherOpenDay } from "./bookings";
 import { axe } from "./matrix";
 
 /**
@@ -536,8 +536,7 @@ test.describe("example flows with bookings on", () => {
   test("a day picked in the strip stays across the language switch (DG1)", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await toStep2(page, "moritz-albrecht", "de");
-    const other = page.locator("[data-booking-strip] a[data-day]:not([aria-current])").filter({ hasNot: page.locator(".line-through") }).last();
-    const day = (await other.getAttribute("data-day")) ?? "";
+    const { link: other, day } = await otherOpenDay(page);
     await other.click();
     await expect(page.locator("[data-booking-strip] a[aria-current=date]")).toHaveAttribute("data-day", day);
     // Below 640 px the languages sit behind their summary.

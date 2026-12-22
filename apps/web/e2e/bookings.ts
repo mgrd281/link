@@ -322,11 +322,34 @@ export async function chooseWholeDay(page: Tab, nextWeek = "Nächste Woche"): Pr
       await expect(page.locator("[data-booking-times] label").first()).toBeVisible();
       return later;
     }
-    const first = (await strip.locator("a[data-day]").first().getAttribute("data-day")) ?? "";
-    await strip.getByRole("link", { name: nextWeek }).click();
-    await expect(strip.locator("a[data-day]").first()).not.toHaveAttribute("data-day", first);
+    await toNextWeek(page, nextWeek);
   }
   throw new Error(`no open day after ${today} within three weeks`);
+}
+
+/**
+ * An open day in step 2's strip other than the chosen one, the strip's last, and its date. When this week has none
+ * left (late in a short week, such as the one before Christmas), the strip moves to the next week first.
+ */
+export async function otherOpenDay(page: Tab, nextWeek = "Nächste Woche"): Promise<{ link: Locator; day: string }> {
+  const strip = page.locator("[data-booking-strip]");
+  for (let week = 0; week < 3; week += 1) {
+    const others = strip.locator("a[data-day]:not([aria-current])").filter({ hasNot: page.locator(".line-through") });
+    if ((await others.count()) > 0) {
+      const link = others.last();
+      return { link, day: (await link.getAttribute("data-day")) ?? "" };
+    }
+    await toNextWeek(page, nextWeek);
+  }
+  throw new Error("no other open day within three weeks");
+}
+
+/** Step 2's strip one week on, through its "next week" link; waits until its days have changed. */
+async function toNextWeek(page: Tab, nextWeek: string): Promise<void> {
+  const strip = page.locator("[data-booking-strip]");
+  const first = (await strip.locator("a[data-day]").first().getAttribute("data-day")) ?? "";
+  await strip.getByRole("link", { name: nextWeek }).click();
+  await expect(strip.locator("a[data-day]").first()).not.toHaveAttribute("data-day", first);
 }
 
 /** What `arrowThroughTimes` saw: the times the arrow keys reached, those left under the bar, and whether it had to scroll. */
