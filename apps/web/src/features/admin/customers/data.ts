@@ -9,7 +9,7 @@ import { useNow } from "@/features/directions/poster/live";
 import { useReferralQueue } from "@/features/referrals/team";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
-import { useLiveCustomers } from "../live";
+import { useLiveCustomers } from "../live-customers";
 import type { Role } from "../types";
 
 import { figuresWithheld } from "./access";

@@ -45,7 +45,7 @@ describe("team console controls", () => {
     for (const file of screens) expect(readFileSync(file, "utf8"), relative(ROOT, file)).toMatch(/\bviewsMeasured\b[^}]*\} = useCustomers\(\)/);
     // The demo's sample customers carry numbers; the live data says itself.
     expect(readFileSync(join(ROOT, "customers/data.ts"), "utf8")).toContain("viewsMeasured: true");
-    expect(readFileSync(join(ROOT, "live.ts"), "utf8")).toMatch(/viewsMeasured: counted/);
+    expect(readFileSync(join(ROOT, "live-customers.ts"), "utf8")).toMatch(/viewsMeasured: counted/);
   });
 
   it("draws the shell's glyphs from the icon registry, not straight from lucide (polish pass, K3)", () => {

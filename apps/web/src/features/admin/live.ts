@@ -3,16 +3,11 @@
 import { useSyncExternalStore } from "react";
 
 import { accountStore } from "@/features/account/store";
-import { parseConsoleStats, type ConsoleStats } from "@/features/analytics/answer";
-import { measured, withPageStats } from "@/features/analytics/console";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { fromJson } from "@/lib/supabase/json";
 
-import { customerAccess, type CustomerAccess } from "./customers/access";
-import type { Customer } from "./customers/model";
-import type { BlockedIp } from "./customers/overrides";
-import { mfaPassed, readMfa, type MfaState, type MfaStep } from "./mfa/answers";
+import { readMfa, type MfaState, type MfaStep } from "./mfa/answers";
 import { useAdminDb } from "./store";
 import type { ActivityEvent, Member, Permission, Role } from "./types";
 
@@ -20,6 +15,9 @@ import type { ActivityEvent, Member, Permission, Role } from "./types";
  * The team console on real data (Supabase): every read goes through a team-only database function
  * that checks the caller's permission (supabase/migrations/…_team.sql). Small stores with an
  * explicit refresh: after each action the console reloads what it shows.
+ *
+ * This file comes with every dashboard screen (`useOnTeam`), so it holds the team alone; the customers are in
+ * live-customers.ts, which only the console loads.
  */
 
 export type LiveMember = Member & {
@@ -39,25 +37,7 @@ export type LiveTeam =
    */
   | { status: "ready"; account: string | null; me: LiveMember; permissions: readonly Permission[]; mfa: MfaState | null; members: LiveMember[]; activity: ActivityEvent[] };
 
-export interface LiveCustomers {
-  ready: boolean;
-  now: number;
-  customers: Customer[];
-  blockedIps: BlockedIp[];
-  /** Whether admin_customers() was called for this member, and how old the database is. */
-  access: CustomerAccess;
-  /**
-   * Whether page views are counted (cookie-free statistics, `admin_page_stats`): only then do
-   * `usage.views30` and `usage.clicks30` hold measured numbers. False on a database without the
-   * statistics and while nothing has been counted anywhere (the server switch is off): the console
-   * then says "not measured yet", never 0.
-   */
-  viewsMeasured: boolean;
-  /** The last 30 days' totals (views per day for a chart), when measured. */
-  pageViews: ConsoleStats | null;
-}
-
-function liveStore<T>(initial: T, load: (shown: T) => Promise<T>) {
+export function liveStore<T>(initial: T, load: (shown: T) => Promise<T>) {
   let value = initial;
   let started = false;
   let newest: Promise<void> | null = null;
@@ -108,6 +88,13 @@ interface TeamRow {
   mfaSince?: string | null;
 }
 
+/** The stores that read and forget together with the team (live-customers.ts puts itself in). */
+const together: { refresh: () => Promise<void>; forget: () => void }[] = [];
+export function withTeam<T extends (typeof together)[number]>(store: T): T {
+  together.push(store);
+  return store;
+}
+
 /** A sign-out anywhere in this tab ends what was read: the next session starts from what the database says then. */
 let watching = false;
 function forgetOnSignOut() {
@@ -118,7 +105,7 @@ function forgetOnSignOut() {
   });
 }
 
-const team = liveStore<LiveTeam>({ status: "loading" }, async (shown) => {
+const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) => {
   forgetOnSignOut();
   const supabase = browserSupabase();
   const { data: session } = await supabase.auth.getSession();
@@ -157,52 +144,14 @@ const team = liveStore<LiveTeam>({ status: "loading" }, async (shown) => {
     })),
     activity,
   };
-});
-
-const NO_CUSTOMERS: LiveCustomers = { ready: false, now: 0, customers: [], blockedIps: [], access: { legacy: false, withheld: false }, viewsMeasured: false, pageViews: null };
-
-const customers = liveStore<LiveCustomers>(NO_CUSTOMERS, async () => {
-  const supabase = browserSupabase();
-  // First the member's role and the database's permissions: on a database without
-  // 20261124100100_admin_money.sql, admin_customers() would hand editors people (customers/access.ts).
-  const me = await supabase.rpc("admin_me");
-  // Without the second step the permissions are empty, which would read as an old database below; the gate is up.
-  if (!me.error && !mfaPassed(me.data)) return { ...NO_CUSTOMERS, ready: true, now: Date.now() };
-  const access = customerAccess(me.error ? null : me.data);
-  if (access.withheld) return { ...NO_CUSTOMERS, ready: true, now: Date.now(), access };
-  const [list, blocked, stats] = await Promise.all([
-    supabase.rpc("admin_customers"),
-    supabase.rpc("admin_blocked_ips"),
-    // Page views and taps (20261125100000_page_stats.sql). A database without it refuses (function
-    // not found): views stay "not measured", as before.
-    supabase.rpc("admin_page_stats", { days: 30 }),
-  ]);
-  const rows = (fromJson<Omit<Customer, "source">[] | null>(list.data ?? null) ?? []).map((row) => ({ ...row, source: "live" as const }));
-  const pageViews = stats.error ? null : parseConsoleStats(stats.data);
-  const counted = measured(pageViews);
-  return {
-    ready: true,
-    now: Date.now(),
-    customers: counted ? withPageStats(rows, pageViews) : rows,
-    // Without "security.view" the database refuses; the console then shows no blocked addresses.
-    blockedIps: blocked.error ? [] : (fromJson<BlockedIp[] | null>(blocked.data ?? null) ?? []),
-    access,
-    viewsMeasured: counted,
-    pageViews: counted ? pageViews : null,
-  };
-});
+}));
 
 export function useLiveTeam(): LiveTeam {
   return useSyncExternalStore(team.subscribe, team.get, team.initial);
 }
 
-export function useLiveCustomers(): LiveCustomers {
-  return useSyncExternalStore(customers.subscribe, customers.get, customers.initial);
-}
-
-/** The two stores outside React (the gate asks after a refresh what it brought). */
+/** The store outside React: the gate asks after a refresh what it brought. */
 export const liveTeam = (): LiveTeam => team.get();
-export const liveCustomers = (): LiveCustomers => customers.get();
 
 /**
  * Reload what the console shows after a change (the activity log is written by the database). False when the team could
@@ -210,14 +159,13 @@ export const liveCustomers = (): LiveCustomers => customers.get();
  */
 export async function refreshLive(): Promise<boolean> {
   const shown = team.get();
-  await Promise.all([team.refresh(), customers.refresh()]);
+  await Promise.all(together.map((store) => store.refresh()));
   return team.get() !== shown;
 }
 
 /** Back to nothing read: team, customers and second step of the session that ended. */
 function forgetLive(): void {
-  team.forget();
-  customers.forget();
+  for (const store of together) store.forget();
 }
 
 /** Whether this account is on the team (shows the way into the console in the account menu). */

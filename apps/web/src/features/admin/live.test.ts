@@ -42,7 +42,7 @@ const answers = (table: Record<string, Answer>) => (name: string) => table[name]
 /** The stores of a page just loaded. */
 async function fresh() {
   vi.resetModules();
-  return import("./live");
+  return { ...(await import("./live")), ...(await import("./live-customers")) };
 }
 
 beforeEach(() => {
