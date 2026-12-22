@@ -41,7 +41,80 @@ const page = (locale: Locale, items: BlockOf<"shorts">["items"]): Page => ({
 const render = (locale: Locale, items: BlockOf<"shorts">["items"]) =>
   html(createElement(PosterRenderer, { page: page(locale, items), theme: resolveCreatorTheme({ template: "atelier" }, { rtlScript: locale === "ar" }) }), locale);
 
+/** A canvas page (Atelier with the canvas key and a photo) with a titled section of the given blocks. */
+const canvas = (locale: Locale, blocks: Page["blocks"]) =>
+  html(
+    createElement(PosterRenderer, {
+      page: {
+        profile: { username: "mila", displayName: "Mila Aurel", bio: "", avatar: { src: "sample:mila-avatar", alt: "" }, hero: { src: "sample:mila-avatar", alt: "" }, verified: false, locale },
+        blocks: [{ id: "prices", type: "header", visible: true, highlight: false, title: "Prices" }, ...blocks],
+      },
+      theme: resolveCreatorTheme({ template: "atelier", desktop: "canvas" }, { rtlScript: locale === "ar" }),
+    }),
+    locale,
+  );
+/** The canvas width classes of a row's clips, one per clip. */
+const widths = (markup: string) => [...markup.matchAll(/<li class="[^"]*(@work:w-\[[^\]]+\])[^"]*"><span data-own-clip/gu)].map((match) => match[1]);
+
 describe("a creator's own clips in a row of shorts", () => {
+  it("stand on the products' four columns on a canvas page, and three share the canvas in thirds where no products stand in their section", () => {
+    const three = [clip("a", "One"), clip("b", "Two"), clip("c", "Three")];
+    const row = { id: "clips", type: "shorts" as const, visible: true, highlight: false, items: three };
+    const words = { id: "note", type: "text" as const, visible: true, highlight: false, text: "Stock footage." };
+    const product = { id: "p", type: "product" as const, visible: true, highlight: false, title: "Jacket", price: 139, currency: "EUR" as const, url: "https://shop.example/p", image: { src: "sample:mila-avatar", alt: "Jacket" } };
+    const FOUR = "@work:w-[calc((100%-3*var(--spacing-6))/4)]";
+    const THIRDS = "@work:w-[calc((100%-2*var(--spacing-6))/3)]";
+    // With words after them and no products: thirds, so no column stands empty at the row's end; sized for a third;
+    // never taller than a short window less its bar and the link's line, so a clip and its link stand in one view.
+    const alone = canvas("en", [row, words]);
+    expect(widths(alone)).toEqual([THIRDS, THIRDS, THIRDS]);
+    expect(alone.match(/@work:max-w-\[calc\(\(100svh-var\(--spacing-32\)\)\*var\(--aspect-short\)\)\]/gu)).toHaveLength(3);
+    expect(alone).toContain('sizes="(min-width: 1120px) 357px,');
+    expect(canvas("ar", [row, words])).toContain(THIRDS);
+    // Beside products in the same section, they keep the products' four columns (Elijah's shop).
+    expect(widths(canvas("en", [row, product]))).toEqual([FOUR, FOUR, FOUR]);
+    // Two or four clips keep the four columns too; on a page without the canvas none of these classes is set.
+    expect(widths(canvas("en", [{ ...row, items: three.slice(0, 2) }, words]))).toEqual([FOUR, FOUR]);
+    expect(widths(canvas("en", [{ ...row, items: [...three, clip("d", "Four")] }, words]))).toEqual([FOUR, FOUR, FOUR, FOUR]);
+    expect(widths(render("en", three))).toEqual([]);
+  });
+
+  it("give each clip's button its place in the row for a name, its still for a description, the two-tone ring, the bottom end corner and a finger's reach, whatever the clip's tone", () => {
+    const dark = { ...clip("a", "Dark"), poster: { src: "sample:ex-clip-buchan-rain", alt: "Video: Dark", tone: "dark" as const } };
+    const light = { ...clip("b", "Light"), poster: { src: "sample:ex-clip-buchan-rain", alt: "Video: Light", tone: "light" as const } };
+    for (const [locale, names] of [
+      ["en", ["Play video 1", "Play video 2", "Play video 3"]],
+      ["de", ["Video 1 abspielen", "Video 2 abspielen", "Video 3 abspielen"]],
+      ["ar", ["تشغيل الفيديو 1", "تشغيل الفيديو 2", "تشغيل الفيديو 3"]],
+    ] as const) {
+      const markup = render(locale, [dark, light, clip("c", "Unmeasured")]);
+      const buttons = [...markup.matchAll(/<button type="button" aria-label="([^"]*)" aria-describedby="([^"]*)" class="([^"]*)"/gu)].map((match) => ({ name: match[1], describedBy: match[2], classes: match[3] ?? "" }));
+      expect(buttons.map((button) => button.name), locale).toEqual(names);
+      for (const [index, button] of buttons.entries()) {
+        // Described by its still, which carries what the clip shows.
+        expect(button.describedBy, locale).toBe(`clips-clip-${String(index + 1)}`);
+        expect(markup, locale).toMatch(new RegExp(`<img [^>]*id="${button.describedBy}"[^>]*>|<img [^>]*alt="Video: [^"]*"[^>]*id="${button.describedBy}"`, "u"));
+        // A clip's colours change under its button as it plays: white outside, ink inside, on every clip.
+        expect(button.classes, locale).toContain("focus-visible:focus-ring-duo");
+        expect(button.classes, locale).not.toMatch(/focus-ring(?:-inverse)?(?:\s|$)/u);
+        // Beside the clip's link, so a clip's two stops stand together; a 32 px disc that takes a finger at 46 px.
+        expect(button.classes.split(" "), locale).toEqual(expect.arrayContaining(["absolute", "end-3", "bottom-3", "size-control-sm", "before:absolute", "before:inset-0", "pointer-coarse:before:-inset-2"]));
+        expect(button.classes, locale).not.toContain("top-3");
+      }
+    }
+  });
+
+  it("show each link's words whole, and keep 4 px around the cards wherever the row stands in the column, so no word and no focus ring is cut", () => {
+    for (const markup of [render("en", [clip("a", "A long name that runs on over three lines in a narrow column"), clip("b", "Two")]), canvas("en", [{ id: "clips", type: "shorts", visible: true, highlight: false, items: [clip("a", "One"), clip("b", "Two"), clip("c", "Three")] }])]) {
+      const links = [...markup.matchAll(/<a href="https:\/\/shop\.example\/products\/[a-z]+" dir="auto" class="([^"]*)"/gu)].map((match) => match[1] ?? "");
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link).not.toMatch(/line-clamp/u);
+      const track = /<ul [^>]*class="([^"]*)"[^>]*><li[^>]*><span data-own-clip/u.exec(markup)?.[1] ?? "";
+      expect(track.split(" ")).toEqual(expect.arrayContaining(["@prose:-mx-1", "@prose:-mt-1", "@prose:scroll-px-1", "@prose:px-1", "@prose:pt-1"]));
+      expect(track.split(" ")).not.toEqual(expect.arrayContaining(["@prose:px-0"]));
+    }
+  });
+
   it("loop from /media/motion over their first frame, each with a link to what it shows", () => {
     const markup = render("en", [clip("buchan-rain", "Pink Rain Jacket in the rain"), clip("buchan-puffer", "Brown Puffer in the rain")]);
     expect(markup.match(/data-own-clip/g)).toHaveLength(2);

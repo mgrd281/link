@@ -19,7 +19,9 @@ export type { CreatorFooterLinks };
  * A picture for sample assets (resolved here, on the server for a public page, so no picture records
  * reach the visitor's browser) and remote URLs, through our image optimizer. Always fills its box (no
  * CLS). next/image's attributes without its client code (`PlainImage`, ADR 0008); a bundled picture
- * keeps next/image's blur placeholder while it loads, and `Unblur` takes it away once it has.
+ * keeps next/image's blur placeholder while it loads, and `Unblur` takes it away once it has. A sample
+ * picture known by its size alone (a clip's still beside its clip, examples/clip-stills.ts) has no blur
+ * to show: its frame's own fill stands in for it.
  */
 export function MediaImage({
   src,
@@ -28,6 +30,7 @@ export function MediaImage({
   className,
   priority = false,
   focal,
+  id,
 }: {
   src: string;
   alt: string;
@@ -36,6 +39,8 @@ export function MediaImage({
   priority?: boolean;
   /** Where the subject is (0-1, 0-1): cropping keeps it in view. Centered when not given. */
   focal?: readonly [number, number] | undefined;
+  /** The picture's id, for a control it describes (an own clip's button, `aria-describedby`). */
+  id?: string | undefined;
 }) {
   // No picture yet (new creators, links pasted before metadata arrives), or one on someone else's
   // server that our optimizer does not re-serve: a calm tile, never a broken image and never a
@@ -43,6 +48,7 @@ export function MediaImage({
   if (!hasImage({ src }) || isForeignImage(src)) {
     return (
       <span
+        id={id}
         role={alt ? "img" : undefined}
         aria-label={alt || undefined}
         className={cn(
@@ -57,6 +63,7 @@ export function MediaImage({
   const resolved = resolveMedia(src);
   return (
     <PlainImage
+      id={id}
       src={resolved}
       alt={alt}
       fill
@@ -64,7 +71,7 @@ export function MediaImage({
       preload={priority}
       fetchPriority={priority ? "high" : "auto"}
       loading={priority ? "eager" : "lazy"}
-      placeholder={typeof resolved === "string" ? "empty" : "blur"}
+      placeholder={typeof resolved === "string" || resolved.blurDataURL === undefined ? "empty" : "blur"}
       // Platform pictures (thumbnails, covers) and Storage uploads go through our optimizer, so
       // visitors never contact the platform; foreign addresses never get here (above).
       referrerPolicy="no-referrer"

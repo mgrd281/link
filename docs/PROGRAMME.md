@@ -1502,7 +1502,8 @@ de/en/ar, light/dark), SA-3, SA-4 for tabs; SA-6 real-mode console suite with TO
 5. CSS split: `globals.css` base and kit; `marketing.css` (mk-*), `creator.css` (poster-*, lb-*) imported by their
    layouts with scoped `@source`; a CSS budget in the budget script.
 6. Motion clips: phone renditions ≤ 250 KB with `poster` and play after load (`features/directions/shared/motion-island.tsx`),
-   a byte cap for motion clips; Chili's page (now Atelier with its own film) re-measured first.
+   a byte cap for motion clips; Chili's page (now Atelier with its own clips: a row of three since 22 Dec 2026, in
+   place of its film, 173 to 236 KB each, held to 250 KB by their recipe and tests) re-measured first.
 7. Console: `admin_bootstrap()`; `next/dynamic` charts and editors; a 1.0 MB list-screen budget.
 8. Flip G's ratchets to targets and `/de`, `/de/templates` to Lighthouse errors.
 
@@ -1768,7 +1769,8 @@ this plan builds and proves it.
 - `.env.example` is at the repository root, not in `apps/web`.
 - `e2e/home-speed-app.spec.ts` already exists; G.1 extends it.
 - Chili's preview now renders Atelier, not Laufbahn; phase L measures on `jonas-brandt`, `karim-nasser` and
-  `sevag-ghazarian-2131af`, and H1 re-measures Chili's page with its film.
+  `sevag-ghazarian-2131af`, and H1 re-measures Chili's page with its row of three clips (its film left the page on
+  22 Dec 2026).
 - Line numbers drifted since the audits: `mk-rise` `:910`, `mk-reveal` `:1859`, `poster-reveal` `:467`, the loops
   `:485`, `:528`, `:540`, `:600`; `HeroActions` `hero.tsx:477`; Laufbahn's action row `laufbahn-hero.tsx:448-464`;
   `StatusPill` `:134-137`; `startByDefault` `welcome-screen.tsx:260`; `csvCell` `features/app/stats.ts:172`.

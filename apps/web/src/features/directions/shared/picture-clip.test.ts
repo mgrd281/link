@@ -81,7 +81,7 @@ describe("an image block's moving picture on Poster", () => {
     expect(block).toMatch(/<span data-picture-clip="true" class="relative block aspect-portrait overflow-hidden rounded-creator-card bg-creator-surface-2">/);
     // The button: the hero's glass disc at the inline end (it mirrors in Arabic), 32 px, a 44 px hit area on touch, its own ring.
     const button = /<button type="button" aria-label="Play the moving picture" class="([^"]*)"/.exec(block)?.[1] ?? "";
-    for (const name of ["absolute", "end-3", "top-3", "size-control-sm", "before:absolute", "before:inset-0", "pointer-coarse:before:-inset-2", "focus-visible:focus-ring", "rounded-full", "border-creator-line", "bg-creator-glass"]) {
+    for (const name of ["absolute", "end-3", "top-3", "size-control-sm", "before:absolute", "before:inset-0", "pointer-coarse:before:-inset-2", "focus-visible:focus-ring-duo", "rounded-full", "border-creator-line", "bg-creator-glass"]) {
       expect(button.split(" "), name).toContain(name);
     }
     // Fades in on its first frame; for reduced motion it never starts on its own (the island) and appears without a fade.
@@ -109,18 +109,17 @@ describe("an image block's moving picture on Poster", () => {
     expect(block.match(/<button\b/g)).toHaveLength(1);
   });
 
-  it("gives the button the white ring on a dark picture, where the page's accent ring would be under 3 : 1", () => {
+  it("gives the button the two-tone ring on any picture, light or dark: one colour fell under 3 : 1 where the picture turned that colour", () => {
     const ring = (tone?: "light" | "dark", url?: string): string[] => {
       const image = { src: "sample:ex-motion-lina", alt: ALT, w: 720, h: 900, ...(tone ? { tone } : {}) };
       const block = blockOf(poster("en", [film({ image, ...(url ? { url } : {}) })]), "film");
       return (/<button type="button" aria-label="Play the moving picture" class="([^"]*)"/.exec(block)?.[1] ?? "").split(" ");
     };
     for (const url of [undefined, "https://example.com/book"]) {
-      expect(ring("dark", url), `dark ${String(url)}`).toContain("focus-visible:focus-ring-inverse");
-      expect(ring("dark", url), `dark ${String(url)}`).not.toContain("focus-visible:focus-ring");
-      for (const tone of ["light", undefined] as const) {
-        expect(ring(tone, url), `${String(tone)} ${String(url)}`).toContain("focus-visible:focus-ring");
-        expect(ring(tone, url), `${String(tone)} ${String(url)}`).not.toContain("focus-visible:focus-ring-inverse");
+      for (const tone of ["dark", "light", undefined] as const) {
+        const classes = ring(tone, url);
+        expect(classes, `${String(tone)} ${String(url)}`).toContain("focus-visible:focus-ring-duo");
+        expect(classes.filter((name) => name.startsWith("focus-visible:focus-ring")), `${String(tone)} ${String(url)}`).toEqual(["focus-visible:focus-ring-duo"]);
       }
     }
   });

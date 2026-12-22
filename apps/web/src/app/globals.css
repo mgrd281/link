@@ -748,6 +748,18 @@
   outline-offset: var(--border-width-focus-offset);
 }
 
+/* The focus ring over a moving picture, whose colours change under it as it plays (a creator's own clip's button,
+   ADR 0094): two tones, white outside and ink inside, each the focus width. A ring of one colour falls under 3 : 1
+   wherever the picture turns that colour (white on a candle's flame); white and ink stand 19 : 1 apart, so one of
+   them always stands at least 3 : 1 against what lies beside it (WCAG 1.4.11, technique C40). The inner tone is the
+   control's own border, widened, and the outline sits right on it: no shadow, and the control keeps its size. */
+@utility focus-ring-duo {
+  outline: var(--border-width-focus) solid var(--color-white);
+  outline-offset: 0;
+  border-width: var(--border-width-focus);
+  border-color: var(--color-ink);
+}
+
 /* A signposted section (the page's scroll padding below keys on it). On the wide canvas its title
    hangs beside it and sticks at top-24 (the 64 px bar and 32 px of air): a jump from the contents, the
    hero or an address lands the section there too (the document's scroll padding, control-xl + 4, and

@@ -113,13 +113,62 @@ pause button (4:5 on Poster, Gallery and Stage, a square crop at the picture's f
 the picture stays the link and the button sits beside it. On a canvas page it keeps the creator column (560 × 700 px).
 Public pages keep a block's clip only as `sample:motion-<key>` with a key of `[a-z0-9-]+`, as the hero's.
 
-## A licensed real-footage film for one page
+## Licensed real footage for one page
 
-When a page needs the real atmosphere of its trade that no drawing gives (Chili Massage's prices open
-with candlelight, oiled hands and rolled towels), cut one film from licensed clips for that page only,
-outside the motion library. The worked example is `scripts/film_chili.sh <sources> <work> <out>` with
+When a page needs the real atmosphere of its trade that no drawing gives, cut it from licensed clips for
+that page only, outside the motion library: one film, or a row of short clips (below).
+
+### A row of short clips (Chili Massage's prices, now)
+
+Chili Massage's prices open with three short clips, a row of the page's own clips (a `shorts` block whose
+items each carry a poster and a motion, ADR 0094), as Elijah Buchan's shop does. The recipe is
+`scripts/clips_chili.sh <sources> <work> <motion_out>` with `scripts/clips_chili.py` (every crop path,
+push-in and balance in its `CLIPS`, the sources in `SOURCES`; it imports `film_chili.py` for the shared
+grade below; about 10 minutes, 3.6 GB of work files): `apps/web/public/media/motion/chili-clip-{oil,stones,calm}.mp4`.
+
+- **Sources.** One Pexels clip each (Pexels License, read on each clip page; the pages answer 403 to curl,
+  the web-fetch agent reads them), never the film's Mixkit clips. Same rules for what it may show (below).
+- **Look.** Each clip is one shot: a 9:16 crop of the full-resolution source whose centre follows the
+  subject, a slow push-in (3 %), the film's shared grade after a per-clip balance, and a closed ring (its
+  last second dissolves into its first). Mastered at 720 × 1280, shipped at 360 × 640 (a clip is 40 % of a
+  phone's row, a quarter of the canvas), 24 fps, 6 to 8 s.
+- **Encode.** H.264 High, yuv420p, no sound, faststart, no metadata, one keyframe per loop, CRF from 23 up
+  in steps of 0.5 only while the file is over 250 KB, the phone rendition's cap for motion clips
+  (PROGRAMME.md H1 item 6). `clips_chili.py check`
+  gates size, fps, keyframes, seam and sound and writes a frame sheet: look at it.
+- **Deliver.** The still is the clip's own frame 0 (`clips_chili.py still`), served beside its clip as
+  `public/media/motion/<key>.<hash>.jpg` (the first 8 hex digits of its SHA-256, which `clips_chili.sh` prints:
+  a new still is a new address, so `next.config.ts` serves it as immutable for a year; rename its CREDITS.md
+  row with it) and registered by size alone in `features/examples/clip-stills.ts`
+  (`sample:ex-clip-<key>`), not as a bundled picture: a static import's blurred preview (about 100 B gzip
+  each) lands in the dashboard's first load, which `scripts/check-route-budgets.mjs` ratchets. In
+  CREDITS.md one row per clip (creator, clip id and title, the crop, the clip page, the licence).
+- **Placement.** `{ id: "clips", type: "shorts", items: […] }`, each item `{ title, url, poster, motion }` with
+  `poster: { src: "sample:ex-clip-<key>", alt, tone, w: 360, h: 640 }` and `motion: { src: "sample:motion-<key>" }`.
+  `tone` is the still's measured tone. Each clip's pause button stands in its bottom end corner, beside its link, and
+  draws a two-tone focus ring (white outside, ink inside), which keeps 3 : 1 against whatever the clip shows under it,
+  a candle's flame or a dark stone (WCAG 1.4.11, technique C40); it is named for its place ("Video 2 anhalten") and
+  described by its still's alt. On a canvas page three clips in a section without products share the canvas in thirds,
+  each no wider than the window's height allows, so a clip and its link fit a short laptop screen together.
+  Each title is the clip's link and is named by where it leads (WCAG 2.4.4), not by what the clip shows. A
+  stock clip never stands for one of the creator's products or treatments: its link takes the page's own
+  booking words ("Online buchen", as the compact bar says), because strangers' footage under
+  "Hot-Stone-Massage buchen" says what that treatment involves and who gives it (§ 5 Abs. 1 S. 2 Nr. 1 and 3
+  UWG), which a "Symbolvideo" label does not undo; only a creator's own footage of their own product leads to
+  that product (Elijah's). Ask at the handover whether the creator approves the clips (whose hands they show,
+  tools such as a massage candle he may not use). The alt, opening "Video:", says what the still shows: the
+  clip's frame 0, all that a visitor with reduced motion or data saver gets, so nothing that enters later.
+- **Label it as stock footage, visibly**, in a small text block right under the row: "Symbolvideos" (en
+  "Stock footage", ar "فيديوهات تعبيرية"), then only what is shown (below).
+
+### One film (Chili Massage's film, retired)
+
+The worked example of a single film is `scripts/film_chili.sh <sources> <work> <out>` with
 `scripts/film_chili.py` (every shot, crop, push-in and grade value in its `SHOTS`, `ORDER` and `LOOK`;
-about 10 minutes, 4 GB of work files): `apps/web/public/media/motion/chili-film.mp4` and its still.
+about 10 minutes, 4 GB of work files). It made the candlelit film that opened Chili Massage's prices
+(`chili-film.mp4` and its still `ex-film-chili.jpg`); the film was retired from the page, and both files
+from the repository, on 22 Dec 2026, when the row of three clips above took its place. The recipe stays
+as the worked recipe for a film, and its `LOOK` is the grade `clips_chili.py` shares.
 
 - **Licence: read the badge, not the metadata.** Mixkit's clip pages carry a JSON-LD `license` of
   `…/license/#videoFree` even on restricted clips. Only the visible badge says which it is:

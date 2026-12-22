@@ -881,6 +881,35 @@ lettering, and served from `/media/motion/buchan-*.mp4` like every sample clip; 
 (`sample:ex-clip-buchan-*`), credited in `src/assets/examples/CREDITS.md`. Follow-up: the dashboard's shorts editor
 has no field for an own clip yet (a creator's upload would go to Storage, as the hero's clip will).
 
+**A row of own clips without products (2026-12-22).** Chili Massage's prices now open with three own clips (licensed
+stock footage, labelled as such, each one's words a link to his booking in the page's own booking words, "Online
+buchen") in place of one film. A stock clip stands for no product or treatment of the creator's: strangers' footage
+under "Hot-Stone-Massage buchen" would say what that treatment involves and who gives it (§ 5 Abs. 1 S. 2 Nr. 1 and 3
+UWG), and a "Symbolvideo" label does not undo that. Only a creator's own footage of their own product leads to that
+product (Elijah's). On the canvas, own clips stand on the products' four columns so that they line up with a shop's products
+(Elijah's Shop); a section with no products has nothing to line up with, and three clips there left the row's last
+column empty. So a row of three own clips whose section shows no products shares the canvas in thirds (`ShortsRail`'s
+`apart`, worked out per section by the poster renderer); beside products, and for any other count, the four columns
+stay, and every other page's markup is unchanged. A third is never wider than the window's height allows (less the
+bar and the link: `(100svh − spacing-32) × 9 / 16`), so on a short laptop screen a clip and its link stand in one view
+and Tab does not send the page up and down between them.
+
+An own clip's pause button (`ClipMotion`) stands in the clip's bottom end corner, next to its link, so the keyboard's
+stops go down the clip and on, and its ring is two-tone: a white outline right on an ink border, each the focus width
+(`focus-ring-duo`, globals.css; WCAG technique C40). One tone stands 3 : 1 against anything the clip shows beside the
+button; a ring of one colour cannot (the white ring the dark stills had fell under 3 : 1 on the oil clip's candle
+flame, the page's accent ring to 1.2 : 1 on the stones). The button takes a finger 46 px across on a touch screen
+(WCAG 2.5.8), is named for its place in the row ("Video 2 anhalten", `creator.clipPlay`/`clipPause`) and described by
+its still's alt (WCAG 2.4.6). The clip's words are shown whole, never clamped, so no link loses its end at 320 px or
+with WCAG 1.4.12's text spacing; the row's track keeps 4 px round its clips from layout.prose, so no focus ring is cut
+by the scrolling row, and on a phone the row's own focus ring is drawn inside it (`railFrame`), which runs to the
+screen's edges. Their stills are served beside their clips (`/media/motion/<key>.<hash>.jpg`,
+`features/examples/clip-stills.ts`), known by their size alone, so no blurred preview of them travels in the
+dashboard's first load; `MediaImage` draws a sample picture without a blur placeholder when it has none. Each name
+carries the first 8 hex digits of the file's SHA-256, so a new still is a new address: `next.config.ts` serves such a
+name as immutable for a year, and the image optimizer keeps its sizes of it as long (a public file without the rule
+gets its 4 h). Each clip is at most 250 KB (PROGRAMME.md H1 item 6).
+
 ## The browser's top over a portrait photo (`hero.top`, 2026-12-19)
 
 A hero picture may carry the colour along its top edge (`hero.top`, #RRGGBB, `packages/blocks` schema). Below

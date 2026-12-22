@@ -1,6 +1,5 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 /** Visitors who asked for less motion or less data start with the still photo (they can press play). */
@@ -24,6 +23,10 @@ function startsOnItsOwn(): boolean {
  *
  * A picture that is a link (an image block with an address, ADR 0024) passes `link`: the island then draws the link
  * with the picture (`link.children`) and the clip inside it, and the button after it, so no button sits inside a link.
+ *
+ * The button's names come drawn with the rest (`names`: the moving picture's, or a clip's in a row of clips, its place
+ * in the row), so the island carries no translations of its own; a clip in a row also passes `describedBy`, the id of
+ * its still, so each button of the row is told apart.
  */
 export function HeroMotionIsland({
   url,
@@ -31,6 +34,8 @@ export function HeroMotionIsland({
   icons,
   position,
   link,
+  names,
+  describedBy,
 }: {
   url: string;
   /** The video's classes while it plays and while it stands, and the play/pause button's. */
@@ -40,8 +45,11 @@ export function HeroMotionIsland({
   position?: string | undefined;
   /** The picture is a link: its address and classes, its frame's classes and the still (the clip's first frame). */
   link?: { href: string; className: string; frame: string; children: ReactNode } | undefined;
+  /** The button's names: while the clip stands (play) and while it plays (pause). */
+  names: { play: string; pause: string };
+  /** The id of what describes the clip (its still). */
+  describedBy?: string | undefined;
 }) {
-  const t = useTranslations("creator");
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   // The visitor's own choice wins over autoplay and over coming back into view.
@@ -129,7 +137,8 @@ export function HeroMotionIsland({
     <button
       type="button"
       onClick={toggle}
-      aria-label={playing ? t("motionPause") : t("motionPlay")}
+      aria-label={playing ? names.pause : names.play}
+      aria-describedby={describedBy}
       className={classes.button}
     >
       <Fragment key={playing ? "pause" : "play"}>{playing ? icons.pause : icons.play}</Fragment>

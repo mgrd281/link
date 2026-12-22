@@ -282,6 +282,16 @@ export function PosterRenderer({
   // The position applied for (and the employer): the head shows them, About no longer repeats them.
   const head: HeadFacts = signposted ? targetFacts({ ...page, blocks }) : { target: null, employer: null };
   const projects = blocks.filter((block): block is BlockOf<"project"> => block.type === "project");
+  // A canvas page's rows of shorts whose section shows no products (`ShortsRail`): with nothing to align with, three
+  // own clips share the canvas in thirds (Chili Massage's prices) where the products' four columns would leave the
+  // row's last column empty; beside products (Elijah's shop) they keep the four.
+  const apart = desk
+    ? new Set(
+        sections.flatMap((section) =>
+          section.items.some((item) => item.kind === "products") ? [] : section.items.flatMap((item) => (item.kind === "block" && item.block.type === "shorts" ? [item.block.id] : [])),
+        ),
+      )
+    : undefined;
   const portfolio: PortfolioContext = {
     theme,
     locale: profile.locale,
@@ -298,6 +308,7 @@ export function PosterRenderer({
     sales,
     wide: wide || desk,
     ...(desk ? { desk: true } : {}),
+    ...(apart && apart.size > 0 ? { apart } : {}),
     ...(signposted ? { documents, head, paper: theme.palette.mode === "light" ? ("light" as const) : ("dark" as const) } : {}),
   };
   // One titled section (or an untitled run) as the page shows it; the same element on every page. The opening
@@ -907,6 +918,8 @@ interface PortfolioContext {
   wide: boolean;
   /** A canvas page (ADR 0093): runs of videos and products, shorts, the card, galleries and brands stand across the canvas from layout.work. */
   desk?: boolean;
+  /** A canvas page: its rows of shorts (block ids) whose section shows no products (`ShortsRail`'s `apart`). */
+  apart?: ReadonlySet<string>;
   /** Signposted templates: the section's title (a note's icon comes from it) and the page's cover letter block. */
   section?: { title: string | null; letter: string | undefined };
   /** Signposted templates: the documents the page offers, the head's facts (About leaves them out) and the letter's paper. */
@@ -1070,7 +1083,7 @@ function PosterBlock({
     case "events":
       return <EventTabs items={block.items} surface={surface} fold={!preview} />;
     case "shorts":
-      return <ShortsRail block={block} {...(portfolio.desk ? { desk: true } : {})} />;
+      return <ShortsRail block={block} {...(portfolio.desk ? { desk: true } : {})} {...(portfolio.apart?.has(block.id) ? { apart: true } : {})} />;
     case "brands":
       // Partners with logos are tiles; clients without any logo are a list of names.
       return block.items.some((item) => hasImage(item.logo)) ? <BrandGrid block={block} {...(portfolio.desk ? { desk: true } : {})} /> : <BrandNames block={block} wide={portfolio.wide} />;
@@ -1159,14 +1172,13 @@ function PosterBlock({
             <BlockMotion
               src={block.motion.src}
               focal={block.image.focal}
-              tone={block.image.tone}
               link={{ href: block.url, className: cn("block rounded-creator-card", pressable), frame, children: still }}
             />
           </div>
         ) : (
           <span data-picture-clip className={frame}>
             {still}
-            <BlockMotion src={block.motion.src} focal={block.image.focal} tone={block.image.tone} />
+            <BlockMotion src={block.motion.src} focal={block.image.focal} />
           </span>
         );
       }

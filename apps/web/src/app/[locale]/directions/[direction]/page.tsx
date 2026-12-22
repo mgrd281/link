@@ -11,6 +11,7 @@ import { browserThemeColor, rootBackground } from "@/features/directions/poster/
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { portfolioSample, portfolioSampleLong } from "@/features/directions/poster/sample";
 import { longListsSample } from "@/features/directions/poster/sample-long-lists";
+import { pictureClipSample } from "@/features/directions/poster/sample-picture-clip";
 import { isCreatorPreset } from "@/features/directions/preset";
 import { documentsView } from "@/features/documents/view";
 import { rollShows } from "@/features/examples/rolling-dates";
@@ -47,7 +48,9 @@ interface RouteProps {
  * `?page=application-long` the same page with a 40-character e-mail address and a long fact, for the
  * reflow checks (withLongValues); `?page=application-portrait` with a drawn still beside About's facts.
  * `?page=long-lists` (Poster only) shows the sample with both blocks full: 100 dates over ten months and a
- * gallery of 50 photos (ADR 0096, features/directions/poster/sample-long-lists.ts), no account needed. The music
+ * gallery of 50 photos (ADR 0096, features/directions/poster/sample-long-lists.ts), no account needed.
+ * `?page=picture-clip` (Poster only) adds an image block with a moving picture after the tour (ADR 0024,
+ * features/directions/poster/sample-picture-clip.ts), the only page that carries one. The music
  * sample's show dates, the long lists' too, roll forward by whole months (ADR 0097); the portfolio and application
  * samples hold no shows. `?page=booking` (any direction, only while bookings are switched on; 404 otherwise) shows the
  * music sample with a booking block and the derived "Termin buchen" from a fictional offer
@@ -61,6 +64,7 @@ async function resolveRoute({ params, searchParams }: RouteProps) {
   const application = direction === "poster" && ["application", "application-no-contact", "application-long", "application-portrait"].includes(sample ?? "");
   const language = locale === "ar" || locale === "en" ? locale : "de";
   const longLists = direction === "poster" && sample === "long-lists";
+  const pictureClip = direction === "poster" && sample === "picture-clip";
   const booking = sample === "booking";
   if (booking && !bookingsEnabled) notFound();
   // One instant per render: the fictional dates roll to it by whole months (ADR 0097), the long-lists ones too (they
@@ -80,9 +84,11 @@ async function resolveRoute({ params, searchParams }: RouteProps) {
         : portfolioSample(locale)
       : longLists
         ? rollShows(longListsSample(await loadSamplePage(locale, "poster", now), locale), now, "month")
-        : booking
-          ? await withSampleBooking(await loadSamplePage(locale, direction, now), locale, now)
-          : await loadSamplePage(locale, direction, now);
+        : pictureClip
+          ? pictureClipSample(await loadSamplePage(locale, "poster", now), locale)
+          : booking
+            ? await withSampleBooking(await loadSamplePage(locale, direction, now), locale, now)
+            : await loadSamplePage(locale, direction, now);
   const look = isTemplate(template) ? { template } : isCreatorPreset(preset) ? { preset } : defaultTheme(direction, page);
   const config = portfolio && isProjectsStyle(projects) ? { ...look, projects } : look;
   const theme = resolveCreatorTheme(isThemeMode(mode) ? { ...config, mode } : config, { rtlScript: locale === "ar" });

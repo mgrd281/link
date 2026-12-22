@@ -1,5 +1,6 @@
 import { cn, Icon } from "@linkyo/ui";
 import { Pause, Play } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { HeroMotionIsland } from "./motion-island";
@@ -7,11 +8,20 @@ import { resolveMotion } from "./motion-source";
 
 export { resolveMotion };
 
-/** The play/pause button over the clip: glass, in the corner. */
-const BUTTON = "absolute end-3 top-3 grid place-items-center rounded-full border border-creator-line bg-creator-glass text-creator-fg backdrop-blur-glass";
+/** The play/pause button's disc: glass, round, a hairline border. */
+const DISC = "grid place-items-center rounded-full border border-creator-line bg-creator-glass text-creator-fg backdrop-blur-glass";
+
+/** The play/pause button over the clip: the disc in the top end corner. */
+const BUTTON = `absolute end-3 top-3 ${DISC}`;
 
 /** The clip over its still: it fills the still's frame and fades in on its first frame. */
 const VIDEO = "absolute inset-0 size-full object-cover transition-opacity duration-slow ease-standard";
+
+/** The moving picture's button names, drawn here so the island carries no translations. */
+function useMotionNames(): { play: string; pause: string } {
+  const t = useTranslations("creator");
+  return { play: t("motionPlay"), pause: t("motionPause") };
+}
 
 const icons = (size: "sm" | "md") => ({ pause: <Icon icon={Pause} size={size} solid />, play: <Icon icon={Play} size={size} solid className="translate-x-px" /> });
 
@@ -23,6 +33,7 @@ const icons = (size: "sm" | "md") => ({ pause: <Icon icon={Pause} size={size} so
  * focus ring (the accent ring is under 3 : 1 on ink) and the hero's 48 px target.
  */
 export function HeroMotion({ src, className, tone = "page" }: { src: string; className?: string | undefined; tone?: "page" | "ink" }) {
+  const names = useMotionNames();
   const url = resolveMotion(src);
   if (!url) return null;
   const ink = tone === "ink";
@@ -32,9 +43,44 @@ export function HeroMotion({ src, className, tone = "page" }: { src: string; cla
       classes={{
         playing: cn(VIDEO, "opacity-100", className),
         paused: cn(VIDEO, "opacity-0", className),
-        button: cn(BUTTON, ink ? "size-control-lg focus-visible:focus-ring-inverse" : "size-control-sm focus-visible:focus-ring"),
+        button: cn(BUTTON, ink ? "size-control-lg" : "size-control-sm", ink ? "focus-visible:focus-ring-inverse" : "focus-visible:focus-ring"),
       }}
       icons={icons(ink ? "md" : "sm")}
+      names={names}
+    />
+  );
+}
+
+/**
+ * A creator's own clip in a row of clips (a shorts item with `motion`, ADR 0094): the hero's clip over the clip's
+ * still, which carries the description, with its own play/pause button.
+ *
+ * - The button stands in the bottom end corner, right above the clip's link, so a clip's two Tab stops stand together:
+ *   on a canvas a clip is taller than many laptop windows, and a button at its top sent the page up and down by a
+ *   clip's height at every stop.
+ * - Its ring has two tones (`focus-ring-duo`: white outside, ink inside, each 2 px): a clip's colours change under its
+ *   button as it plays, and a ring of one colour fell under 3 : 1 wherever the clip turned that colour (white on a
+ *   candle's flame). Of white and ink one always stands out from what lies beside it (WCAG 1.4.11, technique C40).
+ * - The 32 px disc takes a finger at 46 px (the extension starts inside its border and stays inside the clip, the
+ *   button standing 12 px in from its corner), as an image block's moving picture does.
+ * - `names` name it for its clip (its place in the row, `creator.clipPlay` and `clipPause`), so the buttons of a row
+ *   differ in a list of buttons and to voice control, and `describedBy` points at the clip's still, whose description
+ *   says what it shows.
+ */
+export function ClipMotion({ src, names, describedBy }: { src: string; names: { play: string; pause: string }; describedBy: string }) {
+  const url = resolveMotion(src);
+  if (!url) return null;
+  return (
+    <HeroMotionIsland
+      url={url}
+      classes={{
+        playing: cn(VIDEO, "opacity-100"),
+        paused: cn(VIDEO, "opacity-0"),
+        button: cn("absolute end-3 bottom-3 size-control-sm before:absolute before:inset-0 pointer-coarse:before:-inset-2", DISC, "focus-visible:focus-ring-duo"),
+      }}
+      icons={icons("sm")}
+      names={names}
+      describedBy={describedBy}
     />
   );
 }
@@ -51,20 +97,20 @@ export function HeroMotion({ src, className, tone = "page" }: { src: string; cla
  * link: its own Tab stop and focus ring). The clip lets every tap through to the link. The element around it must be
  * `relative`, the frame of the button's corner.
  *
- * `tone="dark"` (the picture's measured tone, `image.tone`): the button's focus ring stands on the dark picture, where
- * the page's accent ring can fall under 3 : 1 (WCAG 1.4.11), so it takes the white ring, as on Laufbahn's ink band.
+ * Its focus ring has two tones (`focus-ring-duo`), as a clip's in a row of clips: one colour fell under 3 : 1 where
+ * the picture turned that colour (the page's accent ring on a dark picture, a light ring on a pale sky), and of white
+ * and ink one always stands out from what lies beside it (WCAG 1.4.11, technique C40).
  */
 export function BlockMotion({
   src,
   focal,
   link,
-  tone,
 }: {
   src: string;
   focal?: readonly [number, number] | undefined;
   link?: { href: string; className: string; frame: string; children: ReactNode } | undefined;
-  tone?: "light" | "dark" | undefined;
 }) {
+  const names = useMotionNames();
   const url = resolveMotion(src);
   if (!url) {
     return link ? (
@@ -81,16 +127,12 @@ export function BlockMotion({
       classes={{
         playing: cn(VIDEO, "opacity-100", own),
         paused: cn(VIDEO, "opacity-0", own),
-        button: cn(
-          BUTTON,
-          "size-control-sm before:absolute before:inset-0",
-          tone === "dark" ? "focus-visible:focus-ring-inverse" : "focus-visible:focus-ring",
-          "pointer-coarse:before:-inset-2",
-        ),
+        button: cn(BUTTON, "size-control-sm before:absolute before:inset-0 focus-visible:focus-ring-duo pointer-coarse:before:-inset-2"),
       }}
       icons={icons("sm")}
       position={focal ? `${String(focal[0] * 100)}% ${String(focal[1] * 100)}%` : undefined}
       link={link}
+      names={names}
     />
   );
 }

@@ -4,7 +4,9 @@ film_chili.py - the film that opens "Massagen & Preise" on Chili Massage's previ
 License, each clip page's badge read):
   candles (41741) -> hands knead an oiled shoulder (4744) -> one hand glides up the back (4744)
   -> rolled towels in a wooden rack (43230) -> one flame in a glass votive (41731) -> back to the candles
-The page shows it as an image block with a moving picture (frame 0 is the still), labelled "Symbolvideo".
+The page showed it as an image block with a moving picture (frame 0 is the still), labelled "Symbolvideo", until
+22 Dec 2026, when three short clips took its place (clips_chili.py, which imports this file's LOOK); the film left the
+page and the repository then, and this recipe stays as the worked example of a film.
 
 Sources: <srcroot>/<id>/<file>, the files Mixkit serves at https://assets.mixkit.co/videos/<id>/<file>
 (SOURCES below lists each clip's page and file; film_chili.sh fetches them). Every value that shapes the film

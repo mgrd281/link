@@ -737,6 +737,8 @@
     "watchOn": "„{title}“ auf {provider} ansehen",
     "motionPause": "Bewegtes Bild anhalten",
     "motionPlay": "Bewegtes Bild abspielen",
+    "clipPlay": "Video {position} abspielen",
+    "clipPause": "Video {position} anhalten",
     "get": "Laden",
     "open": "Öffnen",
     "getApp": "{store, select, appstore {{app} im App Store laden} googleplay {{app} bei Google Play laden} other {{app} im Web öffnen}}",
