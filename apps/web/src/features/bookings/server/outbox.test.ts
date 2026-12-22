@@ -670,6 +670,29 @@ describe("the B5 review", () => {
     error.mockRestore();
   });
 
+  it("R9: code ahead of the database (no booking_notification_start yet) sends nothing, loses nothing, and the run is not ok", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const row = addRow("code", "visitor", { extra: { code: "123456" } });
+    const behind = { ...db, rpc: (name: string, args: Record<string, unknown>) => (name === "booking_notification_start" ? Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) : db.rpc(name, args)) };
+    const result = await job({ db: behind as unknown as OutboxEnv["db"] });
+    expect(result.ok).toBe(false);
+    expect([row.state, row.attempts, row.claim, row.attempted_at, posts]).toEqual(["queued", 0, null, null, 0]);
+    expect(error.mock.calls.flat().join(" ")).toContain("db_missing");
+    error.mockRestore();
+  });
+
+  it("R9: without booking_notification_owned an unsettled row waits, released, instead of becoming unknown", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const row = addRow("confirmation", "visitor");
+    plans = ["acceptThenTimeout"];
+    await job();
+    clock += MINUTE;
+    const behind = { ...db, rpc: (name: string, args: Record<string, unknown>) => (name === "booking_notification_owned" ? Promise.resolve({ data: null, error: { code: "42883", message: "function does not exist" } }) : db.rpc(name, args)) };
+    expect((await job({ db: behind as unknown as OutboxEnv["db"] })).ok).toBe(false);
+    expect([row.state, row.unsettled_at !== null, row.claim]).toEqual(["queued", true, null]);
+    error.mockRestore();
+  });
+
   it("R3: a row a cancel superseded after the batch was loaded is never sent", async () => {
     const owner = addRow("owner_new", "owner");
     const reminder = addRow("reminder", "visitor", { extra: { reminderMinutes: 1440 } });

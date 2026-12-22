@@ -129,6 +129,12 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     Rollback: the header of the file lists it, in order (`pg_net` stays). Supabase grants schema `net` to `anon` and
     `authenticated` itself (as `supabase_admin`); the migration cannot revoke that, and the Data API does not expose
     `net` (PGRST106).
+25. `20261222100000_booking_send_review.sql` (ADR 0110 §12, the B5 review: `booking_notification_start`, the sender's
+    last word under the row's lock before each send; `sent_subject` and `previous_provider_ids` with
+    `booking_notification_owned`, so settling matches the subject sent and never takes an earlier attempt's e-mail;
+    the delivery polling's first minute; `booking_owner_resend` refuses an `unknown` row; the creator's copy of a
+    visitor's cancellation carries the reason) — local only. Needs migration 24. Rollback: the header of the file
+    lists it, in order.
 
 #### The Vault entries of the bookings job (O.7d)
 
@@ -185,6 +191,12 @@ check fails stops the order.
 | 11 | `20261220120000_booking_review.sql` (ADR 0110, the B2 and B3 review), right after step 10 in the same O.7b window; pending (phase O) | `select to_regprocedure('public.booking_owner_add(uuid,jsonb)') is not null;`, `select to_regprocedure('public.booking_owner_add(jsonb)') is null;`, `select not has_function_privilege('authenticated', 'public.booking_owner_add(uuid,jsonb)', 'execute');`, `select to_regclass('public.bookings_visitor_created') is not null;` and `select not has_column_privilege('authenticated', 'public.bookings', 'request_hash', 'select');` |
 | 12 | `20261221100000_booking_home.sql` (ADR 0110 §14, plan B6 item 4), right after step 11 in the same O.7b window | `select prosrc like '%''next''%' from pg_proc where oid = 'public.my_bookings_state()'::regprocedure;` and `select provolatile = 'v' from pg_proc where oid = 'public.my_bookings_state()'::regprocedure;` |
 | 13 | `20261221110000_booking_scheduler.sql` (ADR 0110 §12, plan B5), right after step 12 in the same O.7b window; then O.7d's Vault entries (below) | `select to_regprocedure('public.worker_call(public.worker_job)') is not null;`, `select to_regprocedure('public.booking_notification_done(uuid,uuid,text,text,text,boolean)') is not null;`, `select not has_function_privilege('service_role', 'public.worker_call(public.worker_job)', 'execute');`, `select public.booking_limit('send_tries') = 6;` and `select count(*) = 2 from cron.job where jobname in ('linkyo-booking-notify', 'linkyo-cron-history');` |
+| 14 | `20261222100000_booking_send_review.sql` (ADR 0110 §12, the B5 review), right after step 13 in the same O.7b window | `select to_regprocedure('public.booking_notification_start(uuid,uuid,text,integer)') is not null;`, `select to_regprocedure('public.booking_notification_owned(text[])') is not null;`, `select not has_function_privilege('anon', 'public.booking_notification_start(uuid,uuid,text,integer)', 'execute');` and `select prosrc like '%interval ''1 minute''%' from pg_proc where oid = 'public.booking_notifications_polling(integer)'::regprocedure;` |
+
+Steps 13 and 14 come before `NEXT_PUBLIC_BOOKINGS=1` on production: without them no booking e-mail leaves, not even a
+hold's code. `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
+booking line off until both answer (B5 review R9); the job and the inline sends stop with `db_missing`, releasing every
+row untried, until step 14 is there.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims

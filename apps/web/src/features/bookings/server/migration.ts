@@ -11,9 +11,11 @@ import { anonServerSupabase, type Db } from "@/lib/supabase/server";
  * may say bookings are there before their functions are. Asked only with real accounts and the flag on: the demo and
  * a build with the flag off make no call at all.
  *
- * The probe calls `booking_offer()` (granted to anon) for a name nobody can have: any answer without an error means the
- * migration is there; `missingInDatabase()` means it is not. A probe that fails otherwise (the network, a timeout) says
- * "not yet" too, so a doubt never shows a booking line. Answers are kept per server process (a found migration for
+ * The probe calls `booking_offer()` (granted to anon) for a name nobody can have, and `booking_job_fresh()` (granted to
+ * anon, from 20261221110000_booking_scheduler.sql): without the scheduler's functions no e-mail leaves, not even a
+ * hold's code, so bookings are not live on a database that stops before it (B5 review R9). Both answering without an
+ * error means the migrations are there; `missingInDatabase()` means they are not. A probe that fails otherwise (the
+ * network, a timeout) says "not yet" too, so a doubt never shows a booking line. Answers are kept per server process (a found migration for
  * five minutes, anything else for one); callers at the same moment share one probe.
  */
 export const PROBE_PRESENT_MS = 5 * 60_000;
@@ -33,7 +35,12 @@ let probe: Probe | null = null;
 
 async function ask(client: Db): Promise<boolean> {
   try {
-    const { error } = await client.rpc("booking_offer", { handle: NOBODY }).abortSignal(AbortSignal.timeout(PROBE_TIMEOUT_MS));
+    const signal = AbortSignal.timeout(PROBE_TIMEOUT_MS);
+    const answers = await Promise.all([
+      client.rpc("booking_offer", { handle: NOBODY }).abortSignal(signal),
+      client.rpc("booking_job_fresh", { job: "bookings", minutes: 15 }).abortSignal(signal),
+    ]);
+    const error = answers.find((answer) => answer.error !== null)?.error ?? null;
     if (error === null) return true;
     if (!missingInDatabase(error)) console.error(`bookings: migration probe failed ${error.code === "" ? "unknown" : error.code}`);
     return false;

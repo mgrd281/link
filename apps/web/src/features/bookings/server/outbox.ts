@@ -6,6 +6,7 @@ import { EmailSendError, type EmailMessage } from "@/features/email/types";
 import { BookingMailError, bookingEmail, bookingMailLocale, isBookingMailKind, type BookingMailInput, type ManageAccess } from "@/features/email/templates/booking-mail";
 import { emailTranslator, type EmailLocale, type EmailT } from "@/features/email/templates/render";
 import { siteUrl } from "@/lib/site-url";
+import { missingInDatabase } from "@/lib/supabase/missing";
 import { serviceSupabase, type Db } from "@/lib/supabase/server";
 
 import { manageLink } from "./invite";
@@ -29,7 +30,8 @@ import { bookingSecrets, manageCode, manageToken, type BookingSecrets } from "./
  *   row is still queued under this claim with the margin left (a reminder: its booking still confirmed, unmoved, before
  *   the cut-off). It starts the attempt and keeps the exact subject, which settling matches against (R6). No: released;
  * - a refusal of the account rather than the message (TEM's 401, 403 or 404, its quota) fails no row (R2): every held
- *   row is released untried and the run stops, not ok, so the heartbeat goes stale and the reminder settings hide.
+ *   row is released untried and the run stops, not ok, so the heartbeat goes stale and the reminder settings hide. So
+ *   does a database without the sender's functions (code deployed ahead of 20261222100000; R9).
  * Logs hold counts and codes only: never an address, a name, a code or a subject.
  */
 
@@ -157,21 +159,25 @@ export function renderRow(env: Pick<OutboxEnv, "secrets" | "site" | "ownHosts" |
   return bookingEmail({ ...base, manage, manageFor, site: env.site, sender, ownHosts: env.ownHosts, now: env.now() }, t);
 }
 
-/** The transport refused the account, not the message (B5-R2): its key, its permissions, its quota or its path. */
-export class TransportRefused extends Error {
-  constructor(readonly code: "tem_auth" | "tem_quota" | "tem_path") {
+/**
+ * Nothing can be sent right now, whatever the row: the transport refused the account, not the message (B5-R2: its key,
+ * its permissions, its quota or its path), or the database lacks the sender's functions (B5-R9). The held rows are
+ * released untried and the run stops, not ok.
+ */
+export class RunStopped extends Error {
+  constructor(readonly code: "tem_auth" | "tem_quota" | "tem_path" | "db_missing") {
     super(code);
-    this.name = "TransportRefused";
+    this.name = "RunStopped";
   }
 }
 
 /** A 401, a 403 (TEM's "quotas_exceeded" among them) or a 404 on TEM's project or region path. Releasing the row is
  * safe: TEM took nothing it answered with these. */
-function refusal(error: unknown): TransportRefused | null {
+function refusal(error: unknown): RunStopped | null {
   if (!(error instanceof EmailSendError)) return null;
-  if (error.status === 401) return new TransportRefused("tem_auth");
-  if (error.status === 403) return new TransportRefused(error.providerCode === "quotas_exceeded" ? "tem_quota" : "tem_auth");
-  if (error.status === 404) return new TransportRefused("tem_path");
+  if (error.status === 401) return new RunStopped("tem_auth");
+  if (error.status === 403) return new RunStopped(error.providerCode === "quotas_exceeded" ? "tem_quota" : "tem_auth");
+  if (error.status === 404) return new RunStopped("tem_path");
   return null;
 }
 
@@ -243,6 +249,10 @@ async function settle(env: OutboxEnv, row: OutboxRow, message: EmailMessage): Pr
   if (ids.length === 0) owned = new Set();
   else {
     const { data, error } = await env.db.rpc("booking_notification_owned", { ids });
+    if (error && missingInDatabase(error)) {
+      await done(env, row, "released");
+      throw new RunStopped("db_missing");
+    }
     if (error) return done(env, row, "unknown", { code: "list_failed" });
     owned = new Set(data);
   }
@@ -254,7 +264,7 @@ async function settle(env: OutboxEnv, row: OutboxRow, message: EmailMessage): Pr
 
 /**
  * One held row: settle it if an earlier attempt is unanswered, else send it, then mark it. Answers its new state. Throws
- * `TransportRefused` (after releasing the row) when the transport refuses the account.
+ * `RunStopped` (after releasing the row) when nothing can be sent right now.
  */
 export async function processRow(env: OutboxEnv, row: OutboxRow): Promise<string | null> {
   const transport = env.transport;
@@ -278,6 +288,10 @@ export async function processRow(env: OutboxEnv, row: OutboxRow): Promise<string
     subject: message.subject,
     margin_seconds: SEND_MARGIN_MS / 1000,
   });
+  if (notStarted && missingInDatabase(notStarted)) {
+    await done(env, row, "released");
+    throw new RunStopped("db_missing");
+  }
   if (notStarted || !go) return done(env, row, "released");
   try {
     const result = await transport.sender.send(message);
@@ -305,7 +319,7 @@ async function heldRows(env: OutboxEnv, claims: ReadonlyMap<string, string>): Pr
 }
 
 /** Processes the held rows one after the other; answers how many reached each state. Past `stopAt` (a clock value)
- * the rest are released untried; so are they when the transport refuses the account, and the refusal is thrown on. */
+ * the rest are released untried; so are they when nothing can be sent right now (`RunStopped`, thrown on). */
 async function processAll(env: OutboxEnv, claims: ReadonlyMap<string, string>, stopAt?: () => boolean): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   const held = await heldRows(env, claims);
@@ -314,7 +328,7 @@ async function processAll(env: OutboxEnv, claims: ReadonlyMap<string, string>, s
     try {
       state = stopAt?.() === true ? await done(env, row, "released") : await processRow(env, row);
     } catch (error) {
-      if (error instanceof TransportRefused) for (const rest of held.slice(index + 1)) await done(env, rest, "released");
+      if (error instanceof RunStopped) for (const rest of held.slice(index + 1)) await done(env, rest, "released");
       throw error;
     }
     counts[state ?? "left"] = (counts[state ?? "left"] ?? 0) + 1;
@@ -323,7 +337,7 @@ async function processAll(env: OutboxEnv, claims: ReadonlyMap<string, string>, s
 }
 
 /** What a log line may say about a failed send: a refusal's code, else the error's name. */
-const failureName = (error: unknown) => (error instanceof TransportRefused ? error.code : error instanceof Error ? error.name : "unknown");
+const failureName = (error: unknown) => (error instanceof RunStopped ? error.code : error instanceof Error ? error.name : "unknown");
 
 /** The first sends one answer listed under its claim (`{ claim, notifications: [{ id }] }`), sent now. */
 export function sendHeld(env: OutboxEnv, claim: string, ids: readonly string[]): Promise<Record<string, number>> {
