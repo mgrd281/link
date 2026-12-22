@@ -1205,9 +1205,10 @@ the offset).
 **Owner.** Nothing in the accounts (Google and Microsoft are B9). Item 5 needs a person: three exports from throwaway
 calendars.
 
-**Status (2026-12-22, branch `claude/busy-darwin-5ybtm0`).** Items 1 to 4 are built; item 5 is open. Behind
-`NEXT_PUBLIC_BOOKINGS`, not yet published. Where the build differs from the text, and the open risks, are in ADR 0110
-(merge notes, plan B7); the runs are under "Verified" there.
+**Status (2026-12-22).** Items 1 to 4 are built, reviewed and published (`4baf6840`) behind `NEXT_PUBLIC_BOOKINGS`,
+which is unset on the live site; item 5 is open. SA-7: the production-shape table has 95 rows, and 94 of them fail with
+the flags forced on. Where the build differs from the text, and the open risks, are in ADR 0110 (merge notes, plan B7);
+the runs are under "Verified" there.
 
 - **Item 1, built:** `supabase/migrations/20261223100000_booking_calendars.sql` (`docs/SUPABASE_SETUP.md` entry 26,
   go-live step 15) and `bookings_calendars.test.sql`. Added to the plan: `booking_settings.busy_all_day` and

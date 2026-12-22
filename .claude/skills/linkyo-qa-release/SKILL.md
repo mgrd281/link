@@ -174,7 +174,7 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   with the flag alone and with the flag and everything but `BOOKING_TOKEN_SECRET`, then builds with payments (test),
   manual publishing and bookings (`NEXT_PUBLIC_BOOKINGS=1`, with `EMAIL_TRANSPORT=tem` and dummy booking secrets so its
   build guard lets the build through) forced on and fails unless every row but the build check fails (21 Dec 2026,
-  after plan B4 items 2, 3 and 6: 78 of 79; after plan B5's job route row: 79 of 80; the flow's pages add no row, they read the creator's page first, but the
+  after plan B4 items 2, 3 and 6: 78 of 79; after plan B5's job route row: 79 of 80; after plan B7: 94 of 95; the flow's pages add no row, they read the creator's page first, but the
   manage page, the example flows, their slots route and the example pages' links into them do). The words
   column takes its words from the messages, per locale (what the pages render only with payments on). Every phase that
   ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. The forced run

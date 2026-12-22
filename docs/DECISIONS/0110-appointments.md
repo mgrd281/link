@@ -2929,6 +2929,20 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
 - **For the tests:** `BOOKING_CALENDAR_TEST_PORT` sends every calendar read to a stand-in on `127.0.0.1`, whatever the
   host, so a test adds an address with the shape of a real one. The server ignores it while `VERCEL` or `VERCEL_ENV` is
   set.
+- **The reviews** (security, correctness, the pane) gave 27 findings, some of them the same defect seen twice; two
+  attackers then tried the fixes and found more of the kind. The main ones, closed with tests:
+  - a pasted file of about 100 KiB could hold the server process far past the parser's 3 s: the clock is now looked at
+    for every event, zone and long list, and one formatter a zone is kept (`734ee76d`, `27464e80`);
+  - a file cut off in the middle counted as a complete read and freed the missing times: only a whole one counts, and
+    the last good copy stands (`734ee76d`);
+  - one event ending in the year 10000 made the database refuse the calendar without a failure or an alert: such a
+    refusal is recorded (`c2049249`);
+  - `safe-fetch.ts` went on downloading the body of an error, a redirect or a 304: the connection closes as soon as the
+    answer is known (`581a8171`);
+  - a suspended account's calendars were still read, and copies stayed without a limit: such calendars are not claimed,
+    busy times go 2 days after they are over, and all of a calendar's after 30 days without a good read (`7e6079be`);
+  - a surname after a no-break space reached the feed, and an empty feed had no component (`e220cb4c`);
+  - with bookings off the pane warned of calendars nobody reads, and a failed "Neu lesen" said nothing (`4edf804d`).
 - **A route's own `Referrer-Policy` did not reach the browser:** a header in `next.config.ts` for all addresses won over
   the one the feed's route set. A later rule there now sends `no-referrer` for the feed and `/api/bookings/ics`, and
   `csp.test.ts` holds it (`bc250c5`). The route's unit test had passed all along.
@@ -3655,3 +3669,25 @@ reviews and the full gates:
 - **Budget:** Optionen's first load is 394,303 B of 420,000 (demo build, bookings on).
 - **Not run:** anything against the hosted project; a real calendar provider or calendar app; the client matrix (O.3);
   Lighthouse and SA-8 (no creator or visitor page changed); iOS.
+
+**Release of plan B7 (calendars), 2026-12-22**, published as `4baf6840` with `NEXT_PUBLIC_BOOKINGS` unset. These are the
+runs after the reviews. The browser and database suites ran on `fcd545df`, all units on `ca70a887`; the two merges in
+between and after bring only the live site's Chili Massage page. On `4baf6840` lint, types, the builds, their budgets,
+the production shape and the Chili page's own units and specs ran again:
+
+- **Code:** lint, types and token drift clean. Units: blocks 635, config 95, tokens 102, ui 133, web 5,502 passed. Two
+  web tests fail, and fail on the live site's own commit too (`desktop-qr-imports.test.ts` and `markup-golden.test.ts`,
+  both about the Chili page). Seven of the passed ones ran past a time limit on the busy machine and passed alone.
+- **Database:** `db:test` 18 files and 2,499 tests, PASS; `db:lint` clean.
+- **Browser, bookings off** (demo build, desktop and mobile, 12 parts): 3,341 passed, none failed, 1,104 skipped.
+- **Real accounts:** sign-up 14 passed; the `@real` suite 235 passed; the `@global` tests 2 passed. The account deletion
+  with 500 bookings took 1,146 ms of 1,000 ms in the suite and 782 ms alone.
+- **Real accounts, bookings on:** CI's booking list 115 passed on desktop and 50 on a phone, 5 skipped; reminders on 1
+  passed. `BOOKING_TOKEN_SECRET` is in no browser file.
+- **Demo, bookings on** (`ca70a887`): 497 passed and 119 skipped. 28 failed, all in `chili-booking-preview-app.spec.ts`
+  for one link on that page (openstreetmap.org), as on the live site's own commit.
+- **Production shape:** 95 passed; with the flags forced on, 94 of 95 rows fail as they must.
+- **Budgets:** all kept but the page code of `/[locale]/p/[slug]`, 35.0 KB of 33.9 KB, which the Chili page adds.
+- **Live site:** 12 pages (home and Chili, three languages, desktop and phone) answer 200 with no third party, no cookie
+  and axe at 0; the booking pages, both job routes, the feed and the help article `kalender` answer 404.
+- **Not run:** as in the entry above.
