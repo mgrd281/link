@@ -106,6 +106,7 @@ function database(due: Row[], answers: Record<string, (args: Record<string, unkn
     booking_calendar_not_modified: () => answerOf(true),
     booking_calendar_failed: (args) => answerOf(args.permanent === true ? "broken" : "stale"),
     booking_heartbeat_beat: () => answerOf(null),
+    is_active: () => answerOf(true),
   };
   const rows = { connections: null as { id: string } | null, asked: [] as [string, unknown][] };
   const db = {
@@ -345,6 +346,32 @@ describe("runCalendarJob", () => {
     });
   });
 
+  it("records a list the database refuses as unreadable for now, under the same claim: its owner must hear of it", async () => {
+    const refused: Answer = {
+      data: null,
+      error: { code: "P0001", message: "linkyo:invalid", details: "spans" },
+    };
+    const base = database([row("odd"), row("b")], {
+      booking_calendar_store: (args) => (args.connection === "calendar-odd" ? refused : answerOf(true)),
+    });
+    const run = await runCalendarJob({
+      db: base.db,
+      fetcher: answers(body(calendar(DENTIST))),
+      now: Date.now,
+    });
+    expect(base.of("booking_calendar_failed")).toEqual([
+      { connection: "calendar-odd", claim: "claim-odd", code: "parse_timeout", permanent: false },
+    ]);
+    // Our reader wrote what the database cannot take: that is a fault of ours, so the run is not ok.
+    expect(run).toMatchObject({
+      ok: false,
+      read: 1,
+      spans: 1,
+      failed: { parse_timeout: 1 },
+      errors: { invalid: 1 },
+    });
+  });
+
   it("writes a failed heartbeat when nothing can be claimed", async () => {
     const base = database([], { booking_calendars_claim: () => DOWN });
     const run = await runCalendarJob({ db: base.db, fetcher: answers(NOT_MODIFIED), now: Date.now });
@@ -450,6 +477,16 @@ describe("readOneForOwner", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("a suspended account's calendar is not read: forbidden, whether the calendar is there or not", async () => {
+    const base = database([], { is_active: () => answerOf(false) });
+    const env = { db: base.db, fetcher: answers(NOT_MODIFIED), now: Date.now };
+    base.rows.connections = { id: CONNECTION };
+    expect(await readOneForOwner(env, ACCOUNT, CONNECTION)).toBe("forbidden");
+    base.rows.connections = null;
+    expect(await readOneForOwner(env, ACCOUNT, CONNECTION)).toBe("forbidden");
+    expect(base.of("is_active")).toEqual([{ account: ACCOUNT }, { account: ACCOUNT }]);
+  });
+
   it("a calendar removed while it was read is not found", async () => {
     const base = database([row("a")], { booking_calendar_not_modified: () => answerOf(false) });
     const env = { db: base.db, fetcher: answers(NOT_MODIFIED), now: Date.now };
@@ -457,8 +494,14 @@ describe("readOneForOwner", () => {
   });
 
   it("throws what the database answered, for the route's own map", async () => {
-    for (const name of ["booking_calendars_claim", "booking_calendar_not_modified", "connections"]) {
-      const base = database(name === "connections" ? [] : [row("a")], { [name]: () => DOWN });
+    for (const name of [
+      "booking_calendars_claim",
+      "booking_calendar_not_modified",
+      "is_active",
+      "connections",
+    ]) {
+      const claimable = name.startsWith("booking_");
+      const base = database(claimable ? [row("a")] : [], { [name]: () => DOWN });
       const env = { db: base.db, fetcher: answers(NOT_MODIFIED), now: Date.now };
       const error: unknown = await readOneForOwner(env, ACCOUNT, CONNECTION).catch(
         (thrown: unknown) => thrown,
