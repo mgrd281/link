@@ -1,6 +1,6 @@
 import type { BlockOf, Profile } from "@linkyo/blocks";
 import { cn, Icon, PlatformIcon } from "@linkyo/ui";
-import { Maximize, Minus, Plus, X } from "lucide-react";
+import { Info, Maximize, Minus, Plus, X } from "lucide-react";
 import { useId } from "react";
 import { siApple, siGooglemaps } from "simple-icons";
 
@@ -144,6 +144,16 @@ export function Directions({ map, google, apple, credit, locale }: Props) {
                 sizes={map.image.w ? `${map.image.w}px` : mediaSizes.wide}
               />
             </ChiliMapZoom>
+            <a
+              data-block={credit.id}
+              className={styles.credit}
+              href="https://www.openstreetmap.org/copyright"
+              dir="ltr"
+              aria-label="© OpenStreetMap"
+            >
+              <span>© OpenStreetMap&nbsp;</span>
+              <Icon icon={Info} size="sm" />
+            </a>
           </div>
           <div className={styles.location}>
             <address>
@@ -180,11 +190,6 @@ export function Directions({ map, google, apple, credit, locale }: Props) {
             <span>{text.apple}</span>
           </a>
         </div>
-      </div>
-      <div data-block={credit.id}>
-        <p dir="auto" className={styles.credit}>
-          {credit.text}
-        </p>
       </div>
     </div>
   );

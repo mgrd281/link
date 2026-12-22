@@ -5,7 +5,6 @@
 
   display: grid;
   min-width: 0;
-  gap: var(--spacing-3);
   color: var(--pine);
 }
 
@@ -159,10 +158,31 @@
 }
 
 .credit {
+  position: absolute;
+  right: var(--spacing-3);
+  bottom: var(--spacing-3);
+  display: flex;
+  align-items: center;
+  padding: var(--spacing-2);
+  border-radius: var(--radius-full);
+  background-color: var(--creator-bg);
   color: var(--creator-fg-muted);
   font-size: var(--text-caption);
-  text-align: center;
-  overflow-wrap: anywhere;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+/* OSMF attribution guidelines allow a corner credit to fold after five seconds.
+   The link and its accessible name stay available. Changing state involves no motion. */
+@keyframes fold {
+  to {
+    width: 0;
+    visibility: hidden;
+  }
+}
+
+.credit[data-in-view]:not(:hover, :focus) span {
+  animation: fold 0s step-end 5s forwards;
 }
 
 @media (hover: hover) {
@@ -210,6 +230,16 @@
   }
 }
 
+@container (22rem <= width < 40rem) {
+  section:has(.directions) {
+    margin-block-start: var(--spacing-5);
+  }
+
+  .credit {
+    bottom: var(--spacing-2);
+  }
+}
+
 @container (width >= 40rem) {
   .location {
     padding-block: var(--spacing-6);
@@ -254,9 +284,5 @@
   .apps {
     align-self: start;
     padding-block-end: 0;
-  }
-
-  .credit {
-    text-align: start;
   }
 }

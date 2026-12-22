@@ -932,6 +932,13 @@ to openstreetmap.org/copyright or, where no link is possible, as in print, becau
 openstreetmap.org/copyright must be printed out". A text block holds no link and the map's own link goes to Google Maps,
 so the address is printed; the picture keeps its corner credit too, too small to read on a phone.
 
+**Chili’s illustrated walking map.** The prepared page can place an independent “© OpenStreetMap” link in the
+corner of the map. This replaces the printed URL in that view. In line with the
+[OSMF guidelines for interactive maps](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines#Interactive_maps),
+the name folds into an information icon after five seconds in view. Focus or hover shows the name again.
+The link always opens the copyright page. Without JavaScript the name stays visible. The standard block renderer
+retains the printed URL for layouts that cannot show a separate link inside the map.
+
 ## The browser's top over a portrait photo (`hero.top`, 2026-12-19)
 
 A hero picture may carry the colour along its top edge (`hero.top`, #RRGGBB, `packages/blocks` schema). Below

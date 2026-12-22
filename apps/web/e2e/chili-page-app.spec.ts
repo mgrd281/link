@@ -313,14 +313,11 @@ test.describe("Chili Massage's prepared page", () => {
 
       // No icon row under the actions: Instagram is linked twice, each account by its handle in the closing band.
       await expect(page.locator('main a[href^="https://www.instagram.com/"]')).toHaveCount(2);
-      // The map's credit stands in words under the map's links, not in the map's own link: "© OpenStreetMap" and the
-      // licence page's address, nothing more (the owner's choice of 22 Dec 2026, a short form the OSMF guidelines
-      // accept).
-      const credit = page.locator('[data-block="map-credit"]');
-      await expect(credit).toContainText("OpenStreetMap");
-      await expect(credit).toContainText("openstreetmap.org/copyright");
-      await expect(credit).not.toContainText(/ODbL|Karte|Map:|الخريطة|Mitwirkende|contributors|مساهم/u);
-      await expect(page.locator('[data-block="map"] a')).not.toContainText("OpenStreetMap");
+      // The credit links to the licence inside the diagram, independently of the directions link.
+      const credit = page.locator('[data-block="map"] a[data-block="map-credit"]');
+      await expect(credit).toHaveAccessibleName("© OpenStreetMap");
+      await expect(credit).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+      await expect(page.locator("#studio-directions")).not.toContainText("openstreetmap.org/copyright");
       // A studio, not an application: no generated Lebenslauf or Anschreiben anywhere on the page.
       await expect(page.locator('a[href$="/cv"], a[href$="/letter"], a[href$="/application"]')).toHaveCount(0);
       // His face opens the page and is not repeated in About.
@@ -685,6 +682,25 @@ test.describe("Chili Massage's prepared page", () => {
     await page.context().close();
   });
 
+  test("the map credit folds only after five seconds in view and reopens for keyboard users", async ({ browser }) => {
+    const page = await phone(browser);
+    await page.goto("/de/p/chilimassage");
+    const credit = page.locator('[data-block="map-credit"]');
+    const name = credit.locator("span");
+    await expect(credit).not.toBeInViewport();
+    await credit.scrollIntoViewIfNeeded();
+    await expect(credit).toHaveAttribute("data-in-view", "");
+    await expect(name).toBeVisible();
+    await page.waitForTimeout(4200);
+    await expect(name).toBeVisible();
+    await expect(name).toBeHidden();
+    await expect(credit).toBeVisible();
+    await expect(credit).toHaveAccessibleName("© OpenStreetMap");
+    await credit.focus();
+    await expect(name).toBeVisible();
+    await page.context().close();
+  });
+
   test("directions show the walking route, let visitors copy the address and open the detailed map", async ({ browser }) => {
     const address = "Wexstraße 36, 20355 Hamburg";
     const walks = { de: "4 Min.", en: "4 min", ar: "٤ دقائق" };
@@ -706,9 +722,10 @@ test.describe("Chili Massage's prepared page", () => {
         if (!bounds) throw new Error(locale);
         expect(bounds.x + bounds.width < control.x || bounds.y > control.y + control.height, locale).toBe(true);
       }
-      await expect(map.locator("a")).toHaveAttribute("href", `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`);
+      const route = map.locator("a[aria-describedby]");
+      await expect(route).toHaveAttribute("href", `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`);
       // The walk is drawn on the map. Its description also conveys the station and duration to screen readers.
-      await expect(map.locator("a")).toHaveAccessibleDescription(/Stadthausbrücke.*4|4.*Stadthausbrücke/u);
+      await expect(route).toHaveAccessibleDescription(/Stadthausbrücke.*4|4.*Stadthausbrücke/u);
       await expect(page.locator('[data-block="google-maps"]')).toHaveAttribute("href", "https://maps.app.goo.gl/C9MPUHa6MuaKneYc9");
       await expect(page.locator('[data-block="apple-maps"]')).toHaveAttribute("href", `https://maps.apple.com/?daddr=${encodeURIComponent(address)}`);
       await map.locator("address + button").tap();
@@ -1185,9 +1202,9 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         }
 
         // Small print (P7): the clips' line and the map's credit, smaller than About's words.
-        for (const id of ["clips-caption", "map-credit"]) {
-          const small = await page.locator(`[data-block="${id}"] p`).evaluate((paragraph) => parseFloat(getComputedStyle(paragraph).fontSize));
-          expect(small, `${at} ${id}`).toBeLessThan(motto.body);
+        for (const selector of ['[data-block="clips-caption"] p', 'a[data-block="map-credit"]']) {
+          const small = await page.locator(selector).evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+          expect(small, `${at} ${selector}`).toBeLessThan(motto.body);
         }
 
         // The closing band (P6), the page's last block: his hours from CHILI_HOURS (Sunday too, P1), the booking first,
@@ -1314,14 +1331,14 @@ test.describe("Chili Massage's section navigation", () => {
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * booking, calling him, directions and the three playback buttons (with a scroll region on a phone), the location
- * selector, all 15 rate links, the section's action, the map, zoom and copy buttons, the two map apps, the band's
+ * selector, all 15 rate links, the section's action, the map, zoom, map credit, copy button, the two map apps, the band's
  * four links, then the credit, privacy and report links. On the canvas the treatment action comes before the clips.
  * No stop is covered by the compact bar.
  */
 const START = ["badge", "badge", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips"];
 const PRICES = RATES.map((rate) => rate.block);
-const END = ["map", "map", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
+const END = ["map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
 const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "treatments", ...END];
 const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, ...END];
 

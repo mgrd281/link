@@ -34,14 +34,9 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   Michaelisstraße (323 m on the street network, about 4 minutes at 80 m a minute); Großneumarkt about 100 m away;
  *   the Michel (Hauptkirche St. Michaelis) about 340 m in a straight line. The map is a picture of ours, drawn from
  *   that data in his studio's colours, dark green and candlelight (src/assets/previews/chili-map.png, with its two
- *   labels in German and Arabic in chili-map-de.png and chili-map-ar.png), so no map service is loaded. The picture
- *   carries its credit in a corner, too small to read on a phone; so a note of its own under the map's links (not in
- *   the map's card, whose link would read it out as part of its name) says
- *   "© OpenStreetMap · openstreetmap.org/copyright", the same in every language: a short form the OSMF Attribution
- *   Guidelines (2021-06-25) accept ("© OpenStreetMap" is one of their historical forms; what they ask for is
- *   attribution to "OpenStreetMap"), with the licence page's address printed out, as they ask where
- *   "OpenStreetMap" cannot be a link to it (a text block holds no link, and the map's goes to Google Maps). The
- *   owner's choice of 22 Dec 2026 (ADR 0094); the line stays as long as the picture does. The map and "Route planen"
+ *   labels in German and Arabic in chili-map-de.png and chili-map-ar.png), so no map service is loaded. The
+ *   prepared walking map links “© OpenStreetMap” to the licence in its corner (ADR 0094). The standard renderer
+ *   retains the printed address in the credit block because a text block cannot carry that link. The map and "Route planen"
  *   ask Google Maps for the way to the address his listings give, "In Apple Karten öffnen" Apple Maps.
  *
  * Design: Atelier, set like Elijah Buchan's page (CHILI_THEME below; the founder on 19 Dec 2026: "Elijah Buchan's
@@ -655,8 +650,7 @@ const CLIP_SIZE = { w: 360, h: 640 } as const;
  * language: the English picture (src/assets/previews/chili-map.png) says "4 min" and "© OpenStreetMap contributors";
  * the German and the Arabic ones (chili-map-de.png, chili-map-ar.png) are the same picture with those two labels set
  * again in their words, the same size and colour ("4 Min.", "© OpenStreetMap-Mitwirkende"; "4 دقائق", "© مساهمو
- * OpenStreetMap"). That corner credit is too small to read on a phone, so the text line under the map's links
- * (`map-credit`) gives "© OpenStreetMap" and the licence page's address in words (header).
+ * OpenStreetMap"). The walking map also has its own legible credit (see above).
  */
 const MAP = { src: { de: "sample:pv-chili-map-de", en: "sample:pv-chili-map", ar: "sample:pv-chili-map-ar" }, focal: [0.5, 0.5], w: 1600, h: 900 } as const;
 
