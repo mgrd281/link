@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bookingLocale } from "@/features/bookings/format";
+import { bookingLocale, formatTime } from "@/features/bookings/format";
 
 import { calendarSince, calendarStatus, feedSince } from "./calendar-status";
 
@@ -55,6 +55,21 @@ describe("since when", () => {
     expect(calendarSince(bookingLocale("de"), "Asia/Dubai", AT)).toMatch(/17:05$/);
     expect(calendarSince(bookingLocale("en"), "Europe/Berlin", AT)).toContain("December");
     expect(calendarSince(bookingLocale("ar"), "Europe/Berlin", AT)).toMatch(/^22 ديسمبر/);
+  });
+
+  it("writes the time as the row's own time of a good read, whatever the language", () => {
+    const morning = "2027-05-10T07:20:00.000Z";
+    expect(calendarSince(bookingLocale("de"), "Europe/Berlin", morning)).toBe("10. Mai um 09:20");
+    for (const locale of [
+      bookingLocale("de"),
+      bookingLocale("en"),
+      bookingLocale("en", "US"),
+      bookingLocale("en", "GB"),
+      bookingLocale("ar"),
+    ]) {
+      const time = formatTime(locale, "Europe/Berlin", new Date(morning));
+      expect(calendarSince(locale, "Europe/Berlin", morning).endsWith(` ${time}`), locale).toBe(true);
+    }
   });
 
   it("names the day the feed began with its year, in the account's zone", () => {

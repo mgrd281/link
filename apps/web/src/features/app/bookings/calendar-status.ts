@@ -31,12 +31,15 @@ export function calendarStatus(
   return { kind: "read", at: lastOkAt, count: events ?? 0 };
 }
 
-/** The day and time of a calendar's last good read ("22. Dezember um 14:05"), in the account's zone. */
+/**
+ * The day and time of a calendar's last good read ("10. Mai um 09:20"), in the account's zone; the hour as `formatTime`
+ * writes it, which gives the time of a good read in the same row.
+ */
 export function calendarSince(locale: string, zone: string, at: string): string {
   return formatterIn(locale, zone, {
     day: "numeric",
     month: "long",
-    hour: "numeric",
+    hour: new Intl.Locale(locale).hourCycle === "h12" ? "numeric" : "2-digit",
     minute: "2-digit",
   }).format(new Date(at));
 }
