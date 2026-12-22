@@ -277,6 +277,49 @@ export type Database = {
         };
         Relationships: [];
       };
+      booking_busy: {
+        Row: {
+          all_day: boolean;
+          connection_id: string;
+          id: number;
+          profile_id: string;
+          span: unknown;
+          synced_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          all_day?: boolean;
+          connection_id: string;
+          id?: never;
+          profile_id: string;
+          span: unknown;
+          synced_at?: string;
+        };
+        Update: {
+          all_day?: boolean;
+          connection_id?: string;
+          id?: never;
+          profile_id?: string;
+          span?: unknown;
+          synced_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_busy_connection_id_fkey";
+            columns: ["connection_id"];
+            isOneToOne: false;
+            referencedRelation: "connections";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_busy_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       booking_day_overrides: {
         Row: {
           day: string;
@@ -745,6 +788,7 @@ export type Database = {
       booking_settings: {
         Row: {
           approval: string;
+          busy_all_day: boolean;
           busy_stale: string;
           cancel_until_minutes: number;
           created_at: string;
@@ -754,6 +798,7 @@ export type Database = {
           dpa_version: string | null;
           enabled: boolean;
           feed_includes_names: boolean;
+          feed_rotated_at: string | null;
           feed_token_hash: string | null;
           health_answer: string | null;
           health_answered_at: string | null;
@@ -785,6 +830,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           approval?: string;
+          busy_all_day?: boolean;
           busy_stale?: string;
           cancel_until_minutes?: number;
           created_at?: string;
@@ -794,6 +840,7 @@ export type Database = {
           dpa_version?: string | null;
           enabled?: boolean;
           feed_includes_names?: boolean;
+          feed_rotated_at?: string | null;
           feed_token_hash?: string | null;
           health_answer?: string | null;
           health_answered_at?: string | null;
@@ -824,6 +871,7 @@ export type Database = {
         };
         Update: {
           approval?: string;
+          busy_all_day?: boolean;
           busy_stale?: string;
           cancel_until_minutes?: number;
           created_at?: string;
@@ -833,6 +881,7 @@ export type Database = {
           dpa_version?: string | null;
           enabled?: boolean;
           feed_includes_names?: boolean;
+          feed_rotated_at?: string | null;
           feed_token_hash?: string | null;
           health_answer?: string | null;
           health_answered_at?: string | null;
@@ -1213,6 +1262,87 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "checkout_intents_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      connections: {
+        Row: {
+          claim: string | null;
+          claimed_until: string | null;
+          created_at: string;
+          etag: string | null;
+          events: number | null;
+          host: string;
+          id: string;
+          label: string;
+          last_error: string | null;
+          last_modified: string | null;
+          last_ok_at: string | null;
+          last_read_at: string | null;
+          profile_id: string;
+          provider: string;
+          read_zone: string | null;
+          refreshed_at: string | null;
+          scopes: string[];
+          state: string;
+          url_hash: string;
+          vault_secret_id: string;
+          window_end: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          claim?: string | null;
+          claimed_until?: string | null;
+          created_at?: string;
+          etag?: string | null;
+          events?: number | null;
+          host: string;
+          id?: string;
+          label: string;
+          last_error?: string | null;
+          last_modified?: string | null;
+          last_ok_at?: string | null;
+          last_read_at?: string | null;
+          profile_id: string;
+          provider: string;
+          read_zone?: string | null;
+          refreshed_at?: string | null;
+          scopes?: string[];
+          state?: string;
+          url_hash: string;
+          vault_secret_id: string;
+          window_end?: string | null;
+        };
+        Update: {
+          claim?: string | null;
+          claimed_until?: string | null;
+          created_at?: string;
+          etag?: string | null;
+          events?: number | null;
+          host?: string;
+          id?: string;
+          label?: string;
+          last_error?: string | null;
+          last_modified?: string | null;
+          last_ok_at?: string | null;
+          last_read_at?: string | null;
+          profile_id?: string;
+          provider?: string;
+          read_zone?: string | null;
+          refreshed_at?: string | null;
+          scopes?: string[];
+          state?: string;
+          url_hash?: string;
+          vault_secret_id?: string;
+          window_end?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "connections_profile_id_fkey";
             columns: ["profile_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -2709,6 +2839,47 @@ export type Database = {
         Args: { except_booking?: string; from_day: string; handle: string; to_day: string };
         Returns: Json;
       };
+      booking_calendar_add: { Args: { label: string; url: string }; Returns: Json };
+      booking_calendar_failed: {
+        Args: { claim: string; code: string; connection: string; permanent: boolean };
+        Returns: string;
+      };
+      booking_calendar_not_modified: { Args: { claim: string; connection: string }; Returns: boolean };
+      booking_calendar_remove: { Args: { connection: string }; Returns: undefined };
+      booking_calendar_store: {
+        Args: {
+          claim: string;
+          connection: string;
+          etag: string;
+          last_modified: string;
+          read_zone: string;
+          spans: Json;
+          window_end: string;
+        };
+        Returns: boolean;
+      };
+      booking_calendars_claim: {
+        Args: {
+          account?: string;
+          connection?: string;
+          handle?: string;
+          lease_seconds: number;
+          max_rows: number;
+          min_age_seconds: number;
+        };
+        Returns: {
+          claim: string;
+          etag: string;
+          id: string;
+          last_modified: string;
+          own_ids: string[];
+          profile_id: string;
+          time_zone: string;
+          url: string;
+          window_from: string;
+          window_to: string;
+        }[];
+      };
       booking_cancel_all_future: { Args: { account: string; reason: string }; Returns: number };
       booking_clock: { Args: Record<PropertyKey, never>; Returns: string };
       booking_code: { Args: { code?: string; code_action: string; hold_id: string }; Returns: Json };
@@ -2730,7 +2901,9 @@ export type Database = {
         Returns: Json;
       };
       booking_expire_due: { Args: { account: string; moment: string }; Returns: number };
+      booking_feed: { Args: { token_hash: string }; Returns: Json };
       booking_feed_rotate: { Args: Record<PropertyKey, never>; Returns: string };
+      booking_feed_stop: { Args: Record<PropertyKey, never>; Returns: undefined };
       booking_flag_outside: { Args: { account: string; moment: string }; Returns: undefined };
       booking_for_manage: { Args: { manage_id: string; manage_version: number }; Returns: Json };
       booking_forget: { Args: { actor: string; ids: string[]; moment: string }; Returns: number };
@@ -2876,6 +3049,7 @@ export type Database = {
       };
       booking_owner_add: { Args: { account: string; input: Json }; Returns: Json };
       booking_owner_cancel: { Args: { account: string; booking: string; message?: string }; Returns: Json };
+      booking_owner_contact: { Args: { account: string }; Returns: Json };
       booking_owner_decide: {
         Args: { accept: boolean; account: string; booking: string; message?: string };
         Returns: Json;
@@ -2919,6 +3093,7 @@ export type Database = {
         Args: { account: string };
         Returns: {
           approval: string;
+          busy_all_day: boolean;
           busy_stale: string;
           cancel_until_minutes: number;
           created_at: string;
@@ -2928,6 +3103,7 @@ export type Database = {
           dpa_version: string | null;
           enabled: boolean;
           feed_includes_names: boolean;
+          feed_rotated_at: string | null;
           feed_token_hash: string | null;
           health_answer: string | null;
           health_answered_at: string | null;
@@ -3108,6 +3284,29 @@ export type Database = {
       moderation_purge: { Args: Record<PropertyKey, never>; Returns: number };
       my_ai_quota: { Args: Record<PropertyKey, never>; Returns: Json };
       my_booking: { Args: { booking: string }; Returns: Json };
+      my_booking_busy: {
+        Args: { from_at: string; to_at: string };
+        Returns: {
+          all_day: boolean;
+          end_at: string;
+          start_at: string;
+        }[];
+      };
+      my_booking_calendars: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          created_at: string;
+          events: number;
+          host: string;
+          id: string;
+          label: string;
+          last_error: string;
+          last_ok_at: string;
+          last_read_at: string;
+          stale: boolean;
+          state: string;
+        }[];
+      };
       my_booking_export: { Args: Record<PropertyKey, never>; Returns: Json };
       my_booking_notifications: { Args: { booking: string }; Returns: Json };
       my_booking_stats: { Args: { from_day: string; to_day: string }; Returns: Json };
@@ -3335,7 +3534,7 @@ export type Database = {
       subscription_status: "active" | "trialing" | "past_due" | "canceled";
       team_role: "owner" | "admin" | "editor" | "viewer";
       verification_state: "requested" | "approved" | "declined";
-      worker_job: "bookings";
+      worker_job: "bookings" | "booking-calendars";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -3469,7 +3668,7 @@ export const Constants = {
       subscription_status: ["active", "trialing", "past_due", "canceled"],
       team_role: ["owner", "admin", "editor", "viewer"],
       verification_state: ["requested", "approved", "declined"],
-      worker_job: ["bookings"],
+      worker_job: ["bookings", "booking-calendars"],
     },
   },
 } as const;

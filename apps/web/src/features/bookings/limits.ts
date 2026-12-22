@@ -1,7 +1,7 @@
 /**
  * The numbers of bookings (ADR 0110 §3, §5, §8, §10–§12, §17): caps, windows and lifetimes. The database enforces
  * them; its function public.booking_limit(name) holds the same table under the same names in snake_case
- * (supabase/migrations/20261220100000_bookings.sql, last replaced in 20261220120000_booking_review.sql). The app reads
+ * (supabase/migrations/20261220100000_bookings.sql, last replaced in 20261223100000_booking_calendars.sql). The app reads
  * them from here, never from a literal of its own: the forms' counters, the routes' limits that only the server counts
  * (`manageCodeTriesHour`), the words that name a time ("the code is valid for 10 minutes"). limits.test.ts compares
  * this table with the newest migration that defines booking_limit, so a change lands in both in one commit.
@@ -83,6 +83,25 @@ export const BOOKING_LIMITS = {
   purgeClosedDays: 30,
   purgeOutboxDays: 7,
   purgeLimitsDays: 1,
+  // Busy calendars and the feed (§13).
+  /** Calendars of one account. */
+  maxCalendars: 3,
+  /** Calendars added a day (24 hours) by one account, removals or not. */
+  calendarAddsDay: 10,
+  /** The job reads every calendar this often; a visitor's slot read schedules a refresh once it is this old. */
+  calendarReadMinutes: 15,
+  /** A calendar without a good read this long is stale (the note; with busy_stale "closed" every slot closes). */
+  calendarStaleMinutes: 30,
+  /** The owner gets one e-mail a day once a calendar has had no good read this long. */
+  calendarAlertHours: 6,
+  /** The owner's "Neu lesen" of one calendar at most this often. */
+  calendarManualReadSeconds: 60,
+  /** Busy times kept of one calendar. */
+  calendarMaxSpans: 5000,
+  /** The read window reaches this many days past the furthest bookable day. */
+  calendarWindowExtraDays: 8,
+  /** The feed holds everything upcoming and the bookings of this many past days. */
+  feedPastDays: 30,
 } as const satisfies Record<string, number>;
 
 export type BookingLimit = keyof typeof BOOKING_LIMITS;
