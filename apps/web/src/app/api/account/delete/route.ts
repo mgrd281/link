@@ -24,7 +24,7 @@ const noStore = { "Cache-Control": "no-store" };
  * in `after()` (phase B5) while bookings are on: a POST to `/api/maintenance/bookings`, which answers 202 at once. It
  * wakes the canonical site's job (`siteUrl()`, where pg_cron's Vault entry points), and only when this request came to
  * that site: a preview sharing the hosted database never runs the shared outbox with its own reminders switch and its
- * own address in the manage links (B5 review R10). It sends BOOKING_WORKER_SECRET, which opens the bookings job only,
+ * own address in the manage links (B5 review R10). It sends BOOKING_WORKER_SECRET, which opens the booking jobs only,
  * or MAINTENANCE_SECRET where that is not set.
  */
 export async function POST(request: Request) {

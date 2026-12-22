@@ -64,7 +64,7 @@ describe("POST /api/account/delete and the bookings job", () => {
     expect(init).toMatchObject({ method: "POST", headers: { authorization: "Bearer local-maint" } });
   });
 
-  it("sends BOOKING_WORKER_SECRET when it is set (it opens the bookings job only)", async () => {
+  it("sends BOOKING_WORKER_SECRET when it is set (it opens the booking jobs only)", async () => {
     vi.stubEnv("BOOKING_WORKER_SECRET", "local-worker");
     await route.POST(post("https://linkyo.test"));
     await afterwards();
