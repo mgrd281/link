@@ -14,7 +14,7 @@ import { servePreviewDocument } from "@/features/documents/serve";
 import { clipStills } from "@/features/examples/clip-stills";
 import { exampleMedia } from "@/features/examples/media";
 
-import { CHILI_BOOKING_URL, CHILI_CLIPS, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, type ChiliTreatmentId } from "./chili";
+import { CHILI_BOOKING_URL, CHILI_CLIPS, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, chiliMonthlyPlan, type ChiliTreatmentId } from "./chili";
 import { resolvePreviewTheme } from "./chili-theme";
 import { forClaim } from "./claim";
 import { previewMedia } from "./preview-media";
@@ -459,6 +459,15 @@ describe("Chili Massage's preview", () => {
       "treatment-lymph:90",
     ]);
     expect(lengths(pages.en)).toEqual(lengths(pages.de));
+  });
+
+  it.each([
+    ["de", "60\u00A0Min.", "10\u00A0%", "69\u00A0€", "62,10\u00A0€", "6,90\u00A0€"],
+    ["en", "60\u00A0min", "10%", "€69", "€62.10", "€6.90"],
+    ["ar", "60\u00A0دقيقة", "10%", "69\u00A0€", "62.10\u00A0€", "6.90\u00A0€"],
+  ] as const)("shows the 10% monthly discount on one studio session in %s", (locale, duration, percent, single, monthly, saving) => {
+    expect(chiliMonthlyPlan(locale)).toEqual({ duration, percent, single, monthly, saving });
+    expect(JSON.stringify(pages[locale])).not.toContain(monthly);
   });
 
   it("keeps his facts in one exported source, as yipi listed them on 21 Dec 2026", () => {
