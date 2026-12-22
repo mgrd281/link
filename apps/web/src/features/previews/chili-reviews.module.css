@@ -6,19 +6,16 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-2);
   margin-top: var(--spacing-4);
-  padding: var(--spacing-5) var(--spacing-5) var(--spacing-2);
-  border: var(--rule);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--creator-surface-2) 60%, var(--creator-surface));
   color: var(--pine);
   font-size: var(--text-small);
   line-height: var(--leading-snug);
   scroll-margin-block-start: var(--spacing-2);
 }
 
-.overview,
+.heading,
 .source,
 .note > div,
+.lead,
 .action,
 .action a {
   display: flex;
@@ -26,30 +23,48 @@
   gap: var(--spacing-2);
 }
 
-.overview,
 .note > div,
+.lead,
 .action {
   justify-content: space-between;
 }
 
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.heading {
+  gap: 0;
+}
+
+.heading h3,
+.lead h4 {
+  font-family: var(--display);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--tracking-snug);
+  line-height: var(--leading-tight);
+}
+
+.heading h3 {
+  font-size: var(--text-h2);
+}
+
 .source {
-  gap: var(--spacing-3);
+  width: fit-content;
+  min-height: var(--spacing-touch-target);
+  gap: var(--spacing-1);
   font-weight: var(--font-weight-medium);
 }
 
-.source bdi {
-  font: var(--font-weight-regular) var(--text-display-sm) / var(--leading-none) var(--display);
-  letter-spacing: var(--tracking-snug);
-}
-
-.stars {
-  width: var(--spacing-24);
-  margin-block-end: var(--spacing-1);
+.source span[aria-hidden] {
+  font-size: var(--text-body-lg);
   color: var(--brass);
 }
 
-.stars:dir(rtl) {
-  transform: scaleX(-1);
+.source bdi {
+  font-weight: var(--font-weight-semibold);
 }
 
 .info {
@@ -64,7 +79,7 @@
 }
 
 .info:is(:hover, :focus-visible) {
-  background: var(--creator-surface);
+  background: var(--creator-surface-2);
 }
 
 .note {
@@ -85,92 +100,67 @@
   color: var(--creator-fg);
 }
 
-.selection {
-  min-width: 0;
+/* Tapping the arrows works alongside swiping, including on narrow screens. */
+.overview [data-rail-buttons] {
+  display: flex;
+  grid-area: 1 / 2 / 3 / 3;
 }
 
-.choices {
+.overview [data-rail-buttons] button {
+  background: var(--creator-surface);
+  border: var(--rule);
+  color: var(--pine);
+}
+
+.overview [data-rail-buttons] button:not([aria-disabled]):is(:hover, :focus-visible) {
+  color: var(--creator-surface);
+  background: var(--pine);
+}
+
+/* Native panning and snapping work in either reading direction, even before hydration. */
+.track {
   display: flex;
   gap: var(--spacing-3);
-  justify-content: space-between;
   min-width: 0;
-  border-bottom: var(--rule);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
 
-.choices label {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: var(--spacing-touch-target);
-  padding-inline: var(--spacing-1);
-  color: var(--creator-fg-muted);
-  font-weight: var(--font-weight-medium);
+.track::-webkit-scrollbar {
+  display: none;
 }
 
-.choices input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.choices label:has(:checked) {
-  color: var(--pine);
-  font-weight: var(--font-weight-semibold);
-}
-
-.choices label:has(:checked)::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: var(--border-width-focus);
-  background: var(--pine);
-  pointer-events: none;
-}
-
-.choices label:has(:focus-visible) {
-  outline: var(--border-width-focus) solid var(--pine);
-  outline-offset: var(--border-width-focus-offset);
-}
-
-/* Stack the summaries so the card and the next section stay still on a change. */
-.summaries {
-  display: grid;
-}
-
-.summaries > div {
+.card {
   display: flex;
+  flex: 0 0 calc(100% - var(--spacing-10));
+  min-width: 0;
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--spacing-2);
-  padding-block-start: var(--spacing-4);
+  gap: var(--spacing-3);
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-3);
+  border: var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--creator-surface);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  overflow-wrap: anywhere;
 }
 
-@supports selector(:has(*)) {
-  .summaries > div {
-    grid-area: 1 / 1;
-    visibility: hidden;
-    opacity: 0;
-  }
-
-  .selection:has([value="stones"]:checked) [data-review="stones"],
-  .selection:has([value="technique"]:checked) [data-review="technique"],
-  .selection:has([value="studio"]:checked) [data-review="studio"] {
-    visibility: visible;
-    opacity: 1;
-  }
+.lead h4 {
+  font-size: var(--text-h3);
 }
 
-@supports not selector(:has(*)) {
-  .choices {
-    display: none;
-  }
+.stars {
+  width: var(--spacing-20);
+  color: var(--brass);
 }
 
-.summaries p {
+.stars:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+.card p {
   line-height: var(--leading-normal);
   font-size: var(--text-body);
   text-wrap: pretty;
@@ -178,10 +168,15 @@
 }
 
 .action {
-  flex-wrap: wrap;
-  row-gap: 0;
+  margin-top: auto;
+  padding-top: var(--spacing-2);
+  border-top: var(--rule);
   font-size: var(--text-caption);
   color: var(--creator-fg-muted);
+}
+
+.action time {
+  display: block;
 }
 
 .action a {
@@ -190,73 +185,72 @@
   font-size: var(--text-small);
   font-weight: var(--font-weight-semibold);
   color: var(--pine);
+  text-align: end;
 }
 
-.source:hover > span:last-child,
+.source:hover,
 .action a:hover {
   color: var(--creator-fg);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .summaries > div {
-    transition: opacity var(--duration-standard) var(--ease-emphasized);
+/* Soften only the sliver of the adjacent review, leaving the full card clear. */
+@container (width < 70rem) {
+  .track {
+    --flow: to right;
+
+    mask-image: linear-gradient(var(--flow), transparent, currentcolor var(--start, 0%), currentcolor calc(100% - var(--end, 0%)), transparent);
+  }
+
+  .track:dir(rtl) {
+    --flow: to left;
+  }
+
+  .panel:has([data-rail-buttons] button:first-child:not([aria-disabled])) .track {
+    --start: var(--spacing-5);
+  }
+
+  .panel:has([data-rail-buttons] button:last-child:not([aria-disabled])) .track {
+    --end: var(--spacing-5);
   }
 }
 
 @container (width < 24rem) {
-  .panel {
-    padding: var(--spacing-4) var(--spacing-4) var(--spacing-2);
+  .overview [data-rail-buttons] {
+    grid-row: 1;
+    gap: var(--spacing-1);
   }
 
   .source {
+    grid-column: 1 / -1;
     font-size: var(--text-caption);
-    gap: var(--spacing-2);
   }
 
-  .choices {
-    gap: var(--spacing-1);
-  }
-}
-
-@container (width < 22rem) {
-  .panel {
-    padding-block-end: var(--spacing-4);
-  }
-
-  .overview {
-    gap: var(--spacing-1);
-    margin-inline-end: calc(-1 * var(--spacing-2));
-  }
-
-  .source {
-    gap: var(--spacing-1);
+  .card {
+    flex-basis: calc(100% - var(--spacing-8));
+    padding-inline: var(--spacing-3);
   }
 }
 
 @container (width >= 70rem) {
   .panel {
-    grid-template-columns: 1fr 2fr;
-    align-items: center;
-    gap: var(--spacing-10);
-    padding: var(--spacing-5) var(--spacing-10);
-    border-radius: var(--radius-xl);
+    gap: var(--spacing-4);
   }
 
-  .overview {
-    border-inline-end: var(--rule);
-    padding-inline-end: var(--spacing-6);
+  .track {
+    gap: var(--spacing-5);
   }
 
-  .source bdi {
-    font-size: calc(var(--text-display-sm) + var(--spacing-4));
+  .card {
+    flex-basis: calc((100% - var(--spacing-5)) / 2);
+    scroll-snap-align: start;
+    padding: var(--spacing-6) var(--spacing-6) var(--spacing-4);
   }
 
-  .choices {
-    justify-content: start;
-    gap: var(--spacing-8);
-  }
-
-  .summaries p {
+  .card p {
     font-size: var(--text-body-lg);
+  }
+
+  .lead h4 {
+    font-size: var(--text-h2);
   }
 }

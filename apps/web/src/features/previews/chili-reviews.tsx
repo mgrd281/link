@@ -1,6 +1,8 @@
 import type { Profile } from "@linkyo/blocks";
 import { Icon, icons } from "@linkyo/ui";
 
+import { RailButtons } from "@/features/directions/shared/rail-buttons";
+
 import { CHILI_BOOKING_URL, chiliServiceUrl } from "./chili";
 import styles from "./chili-reviews.module.css";
 
@@ -10,9 +12,9 @@ import styles from "./chili-reviews.module.css";
 // Eligibility: https://yipi-gmbh.de/terms-and-conditions § 12.
 const rating = { score: 4.8, count: 16 } as const;
 const topics = [
-  { id: "stones", date: "2026-12-16", book: chiliServiceUrl("hot-stone", "studio") },
-  { id: "technique", date: "2026-12-11", book: CHILI_BOOKING_URL },
-  { id: "studio", date: "2026-12-09", book: CHILI_BOOKING_URL },
+  { id: "stones", stars: 5, date: "2026-12-16", book: chiliServiceUrl("hot-stone", "studio") },
+  { id: "technique", stars: 5, date: "2026-12-11", book: CHILI_BOOKING_URL },
+  { id: "studio", stars: 5, date: "2026-12-09", book: CHILI_BOOKING_URL },
 ] as const;
 
 const copy = {
@@ -51,20 +53,16 @@ const copy = {
   },
 } as const;
 
-/** A fractional last star illustrates the same 4.8 the booking page displays. */
-function Stars() {
-  const fraction = rating.score % 1;
+function Stars({ count, scale }: { count: number; scale: string }) {
   return (
-    <svg aria-hidden="true" className={styles.stars} viewBox="0 0 98 18">
-      <defs>
-        <linearGradient id="yipi-score">
-          <stop offset={fraction} stopColor="currentColor" />
-          <stop offset={fraction} stopColor="var(--creator-line)" />
-        </linearGradient>
-      </defs>
-      {[0, 20, 40, 60, 80].map((x) => (
-        <path key={x} transform={`translate(${String(x)})`} fill={x + 20 <= rating.score * 20 ? "currentColor" : x < rating.score * 20 ? "url(#yipi-score)" : "var(--creator-line)"}
-          d="m9 0 2.64 5.64L18 6.7l-4.57 4.46L14.56 18 9 14.76 3.44 18l1.13-6.84L0 6.7l6.36-1.06Z" />
+    <svg role="img" aria-label={`${String(count)} ${scale}`} className={styles.stars} viewBox="0 0 98 18">
+      {[0, 1, 2, 3, 4].map((index) => (
+        <path
+          key={index}
+          transform={`translate(${String(index * 20)})`}
+          fill={index < count ? "currentColor" : "var(--creator-line)"}
+          d="m9 0 2.64 5.64L18 6.7l-4.57 4.46L14.56 18 9 14.76 3.44 18l1.13-6.84L0 6.7l6.36-1.06Z"
+        />
       ))}
     </svg>
   );
@@ -75,19 +73,22 @@ export function ChiliReviews({ locale }: { locale: Profile["locale"] }) {
   const score = rating.score.toLocaleString(locale === "de" ? "de" : "en");
   const format = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : locale, { dateStyle: "medium", timeZone: "UTC" });
   return (
-    <section className={styles.panel} id="studio-reviews" aria-label={words.title}>
+    <section className={styles.panel} id="studio-reviews" aria-labelledby="guest-reviews-title" data-rail-group>
       <div className={styles.overview}>
+        <div className={styles.heading}>
+          <h3 id="guest-reviews-title">{words.title}</h3>
+          <button type="button" className={styles.info} aria-label={words.more} popoverTarget="chili-review-source">
+            <Icon icon={icons.info} size="sm" />
+          </button>
+        </div>
         <a className={styles.source} href={CHILI_BOOKING_URL}>
+          <span aria-hidden="true">★</span>
           <bdi dir="ltr">{score}</bdi>
           <span className="sr-only"> {words.scale} </span>
-          <span>
-            <Stars />
-            {words.source} <Icon icon={icons.external} size="sm" className="inline rtl:-scale-x-100" />
-          </span>
+          <span>· {words.source}</span>
+          <Icon icon={icons.external} size="sm" className="shrink-0 rtl:-scale-x-100" />
         </a>
-        <button type="button" className={styles.info} aria-label={words.more} popoverTarget="chili-review-source">
-          <Icon icon={icons.info} size="sm" />
-        </button>
+        <RailButtons from="work" />
         <div id="chili-review-source" popover="auto" className={styles.note}>
           <div>
             <strong>{words.more}</strong>
@@ -98,31 +99,24 @@ export function ChiliReviews({ locale }: { locale: Profile["locale"] }) {
           <p>{words.note}</p>
         </div>
       </div>
-      <div className={styles.selection}>
-        <fieldset className={styles.choices}>
-          <legend className="sr-only">{words.title}</legend>
-          {topics.map(({ id }, index) => (
-            <label key={id}>
-              <input type="radio" name="chili-review" value={id} defaultChecked={index === 0} aria-controls={`summary-${id}`} />
-              {words.choices[id][0]}
-            </label>
-          ))}
-        </fieldset>
-        <div aria-live="polite" aria-atomic="true" className={styles.summaries}>
-          {topics.map(({ id, date, book }) => (
-            <div key={id} id={`summary-${id}`} data-review={id}>
-              <p>{words.choices[id][1]}</p>
-              <div className={styles.action}>
-                <span>{words.summary} · <time dateTime={date}>{format.format(new Date(date))}</time></span>
-                <a href={book}>
-                  {id === "stones" ? words.stones : words.book}
-                  <Icon icon={icons.external} size="sm" className="shrink-0 rtl:-scale-x-100" />
-                </a>
-              </div>
+      <ul className={styles.track} data-rail-track data-reviews-track>
+        {topics.map(({ id, date, stars, book }) => (
+          <li key={id} className={styles.card} data-review={id}>
+            <div className={styles.lead}>
+              <h4>{words.choices[id][0]}</h4>
+              <Stars count={stars} scale={words.scale} />
             </div>
-          ))}
-        </div>
-      </div>
+            <p>{words.choices[id][1]}</p>
+            <div className={styles.action}>
+              <span>{words.summary} <time dateTime={date}>{format.format(new Date(date))}</time></span>
+              <a href={book}>
+                {id === "stones" ? words.stones : words.book}
+                <Icon icon={icons.external} size="sm" className="shrink-0 rtl:-scale-x-100" />
+              </a>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
