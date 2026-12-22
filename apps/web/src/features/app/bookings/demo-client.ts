@@ -2,12 +2,15 @@
 
 import { holidayClosed, holidaysBetween } from "@/features/bookings/holidays";
 import { slotEngine, type AvailabilityRows, type EngineOption } from "@/features/bookings/slots";
-import { addDays, dayIn, wallToInstant, type Day } from "@/lib/time/zoned";
+import { isoWeekday } from "@/features/bookings/week";
+import { addDays, dayIn, startOfDayIn, wallToInstant, type Day } from "@/lib/time/zoned";
 
+import { calendarLabel, MAX_LABEL, readCalendarAddress } from "./calendar-address";
 import { defaultSettings } from "./read";
 import { validReminders } from "./reminder-choice";
 import {
   BookingsError,
+  MAX_CALENDARS,
   type AddInput,
   type BookingDetail,
   type BookingEvent,
@@ -16,6 +19,8 @@ import {
   type BookingsClient,
   type BookingSettings,
   type BookingsState,
+  type BusySpan,
+  type CalendarConnection,
   type CalendarData,
   type ExportRow,
   type GateReason,
@@ -49,6 +54,11 @@ interface DemoBooking extends Omit<BookingDetail, "mails" | "events" | "noShows"
   visitorKey: string | null;
 }
 
+/** A calendar of the demo: its address is not kept, only a mark that tells the same address again. */
+interface DemoCalendar extends Omit<CalendarConnection, "stale"> {
+  mark: string;
+}
+
 interface DemoData {
   version: 1;
   settings: BookingSettings;
@@ -60,6 +70,9 @@ interface DemoData {
   bookings: DemoBooking[];
   ownerMails: string[];
   seq: number;
+  calendars: DemoCalendar[];
+  /** When calendars were added: ten within 24 hours at most, removed ones too. */
+  calendarAdds: string[];
 }
 
 /** The sample's words, in the dashboard's language. */
@@ -118,10 +131,10 @@ const textOrNull = (value: string | null | undefined): string | null => {
   return text.length > 0 ? text : null;
 };
 
-/** A wall clock in Berlin on a local date, as an instant. */
-function at(day: Day, hour: number, minute = 0): number {
+/** A wall clock on a local date (in Berlin, or in another zone), as an instant. */
+function at(day: Day, hour: number, minute = 0, zone: string = ZONE): number {
   const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
-  const wall = wallToInstant(ZONE, year, month, date, hour, minute);
+  const wall = wallToInstant(zone, year, month, date, hour, minute);
   return (wall.status === "overlap" ? wall.earlier : wall.instant).getTime();
 }
 
@@ -238,8 +251,16 @@ export function seedDemo(locale: OwnerLocale, now: number): DemoData {
     make({ name: 4, option: talkStudio, start: at(addDays(today, -1), 16), status: "confirmed", createdAt: now - 6 * 24 * HOUR }),
     make({ name: 5, option: first, start: at(addDays(today, -3), 11), status: "cancelled_visitor", createdAt: now - 8 * 24 * HOUR }),
   ];
-  return { version: 1, settings, dpaAccepted: DEMO_DPA, notify: { address: null, verified: false, code: null, expiresAt: null }, places, services, calendar, bookings, ownerMails: [], seq: 0 };
+  return { version: 1, settings, dpaAccepted: DEMO_DPA, notify: { address: null, verified: false, code: null, expiresAt: null }, places, services, calendar, bookings, ownerMails: [], seq: 0, calendars: [], calendarAdds: [] };
 }
+
+/** A sample stored before the calendars existed has none, and their settings' defaults. */
+const withCalendars = (data: Omit<DemoData, "calendars" | "calendarAdds"> & Partial<DemoData>): DemoData => ({
+  ...data,
+  settings: { ...defaultSettings(), ...data.settings },
+  calendars: data.calendars ?? [],
+  calendarAdds: data.calendarAdds ?? [],
+});
 
 const LIVE: readonly BookingRow["status"][] = ["pending_code", "requested", "confirmed"];
 const storageKey = (account: string) => `linkyo.demoBookings.${account}`;
@@ -257,6 +278,8 @@ export function emptyDemo(locale: OwnerLocale): DemoData {
     bookings: [],
     ownerMails: [],
     seq: 0,
+    calendars: [],
+    calendarAdds: [],
   };
 }
 
@@ -273,6 +296,65 @@ export function startEmptyDemo(account: string, locale: OwnerLocale, storage: St
     // Storage blocked: the demo shows its sample.
   }
 }
+
+/** The job reads every calendar each quarter of an hour; 30 minutes without a good read make it stale. */
+const READ_EVERY = 15 * MINUTE;
+const STALE_AFTER = 30 * MINUTE;
+const READ_BREAK = MINUTE;
+const ADDS_A_DAY = 10;
+const DEMO_EVENTS = 12;
+
+/** A calendar whose host contains "fail" answers its first read and none after it, so the demo can show the stale note. */
+const answers = (calendar: DemoCalendar) => !calendar.host.includes("fail") || calendar.lastOkAt === null;
+
+function readDemoCalendar(calendar: DemoCalendar, now: number): void {
+  const good = answers(calendar);
+  calendar.lastReadAt = iso(now);
+  calendar.state = good ? "ok" : "stale";
+  calendar.lastError = good ? null : "timeout";
+  if (!good) return;
+  calendar.lastOkAt = iso(now);
+  calendar.events = DEMO_EVENTS;
+}
+
+/** The job's reads since the last one, up to `now`. */
+function runCalendarJob(data: DemoData, now: number): void {
+  for (const calendar of data.calendars) {
+    const last = Date.parse(calendar.lastReadAt ?? calendar.createdAt);
+    const due = Math.floor((now - last) / READ_EVERY);
+    if (due < 1) continue;
+    readDemoCalendar(calendar, last + READ_EVERY);
+    if (due > 1) readDemoCalendar(calendar, last + due * READ_EVERY);
+  }
+}
+
+const isStale = (calendar: Pick<DemoCalendar, "lastOkAt" | "createdAt">, now: number) => Date.parse(calendar.lastOkAt ?? calendar.createdAt) <= now - STALE_AFTER;
+
+/** The busy times of the demo's calendars that touch [from, to): every week a Thursday hour and a whole Saturday. */
+function demoBusy(data: DemoData, from: number, to: number): BusySpan[] {
+  if (!data.calendars.some((calendar) => calendar.lastOkAt !== null)) return [];
+  const zone = data.settings.timeZone;
+  const spans: BusySpan[] = [];
+  for (let day = dayIn(zone, new Date(from)); startOfDayIn(zone, day).getTime() < to; day = addDays(day, 1)) {
+    if (isoWeekday(day) === 4) spans.push({ start: iso(at(day, 16, 30, zone)), end: iso(at(day, 17, 30, zone)), allDay: false });
+    if (isoWeekday(day) === 6) spans.push({ start: startOfDayIn(zone, day).toISOString(), end: startOfDayIn(zone, addDays(day, 1)).toISOString(), allDay: true });
+  }
+  return spans.filter((span) => Date.parse(span.end) > from && Date.parse(span.start) < to);
+}
+
+/** A short mark of an address (FNV-1a, twice): enough to tell it apart again, never the address. */
+function markOf(address: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let index = 0; index < address.length; index++) {
+    a = Math.imul(a ^ address.charCodeAt(index), 0x01000193);
+    b = Math.imul(b ^ address.charCodeAt(address.length - 1 - index), 0x01000193);
+  }
+  return `${(a >>> 0).toString(16)}${(b >>> 0).toString(16)}`;
+}
+
+/** 64 hexadecimal characters, as the database's feed token. */
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 function rowOf(booking: DemoBooking): BookingRow {
   const { serviceId: _service, optionId: _option, placeDetail: _detail, visitorAddress: _address, visitorNote: _note, visitorTimeZone: _zone, visitorLocale: _locale, cancelReason: _reason, sequence: _sequence, reschedules: _moves, mailed: _mailed, events: _events, mails: _mails, visitorKey: _key, ...row } = booking;
@@ -308,7 +390,7 @@ export function createDemoClient({
       const raw = storage?.getItem(storageKey(account));
       if (raw) {
         const parsed = JSON.parse(raw) as { version?: unknown };
-        if (parsed.version === 1) memory = parsed as DemoData;
+        if (parsed.version === 1) memory = withCalendars(parsed as DemoData);
       }
     } catch {
       // A broken or full storage: keep the copy in memory.
@@ -354,6 +436,7 @@ export function createDemoClient({
 
   /** The slot engine's input for this account (as booking_availability), without `except`. */
   const rows = (data: DemoData, fromDay: Day, toDay: Day, except?: string): AvailabilityRows => {
+    runCalendarJob(data, clock());
     const s = data.settings;
     const placeOf = (id: string) => data.places.find((place) => place.id === id);
     const options: EngineOption[] = data.services.flatMap((service) =>
@@ -392,6 +475,10 @@ export function createDemoClient({
         const option = optionOf(booking.optionId);
         return { start: booking.startsAt, end: booking.endsAt, before: option?.before ?? 0, after: option?.after ?? 0 };
       }),
+      busy: demoBusy(data, startOfDayIn(s.timeZone, addDays(fromDay, -1)).getTime(), startOfDayIn(s.timeZone, addDays(toDay, 2)).getTime())
+        .filter((span) => s.busyAllDay || !span.allDay)
+        .map(({ start, end }) => ({ start, end })),
+      busyClosed: s.busyStale === "closed" && data.calendars.some((calendar) => isStale(calendar, clock())),
       counts: [...counts].map(([day, count]) => ({ day, count })),
       options,
     };
@@ -816,8 +903,72 @@ export function createDemoClient({
     async rotateFeed() {
       return change((data) => {
         data.settings.feed = true;
+        data.settings.feedSince = iso(clock());
         bump(data);
-        return newId().replaceAll("-", "");
+        return newToken();
+      });
+    },
+
+    async stopFeed() {
+      change((data) => {
+        data.settings.feed = false;
+        data.settings.feedSince = null;
+        bump(data);
+      });
+    },
+
+    async calendars() {
+      return change((data) => {
+        const now = clock();
+        runCalendarJob(data, now);
+        return data.calendars.map(({ mark: _mark, ...calendar }) => ({ ...calendar, stale: isStale(calendar, now) }));
+      });
+    },
+
+    // As booking_calendar_add: the address, the label, then the same address, three calendars, ten adds a day.
+    async addCalendar(url, typedLabel) {
+      return change((data) => {
+        const now = clock();
+        const read = readCalendarAddress(url);
+        if (!read) throw new BookingsError("invalid", "url");
+        const label = (typedLabel ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim() || calendarLabel(read.host);
+        if (label.length > MAX_LABEL) throw new BookingsError("invalid", "label");
+        const mark = markOf(read.address);
+        if (data.calendars.some((calendar) => calendar.mark === mark)) throw new BookingsError("conflict", "duplicate");
+        if (data.calendars.length >= MAX_CALENDARS) throw new BookingsError("limit", "calendars");
+        const recent = data.calendarAdds.filter((added) => Date.parse(added) > now - 24 * HOUR);
+        if (recent.length >= ADDS_A_DAY) throw new BookingsError("limit", "calendar_adds");
+        const id = newId();
+        data.calendars.push({ id, label, host: read.host, mark, state: "new", lastReadAt: null, lastOkAt: null, lastError: null, events: null, createdAt: iso(now) });
+        data.calendarAdds = [...recent, iso(now)];
+        bump(data);
+        return { id, label, host: read.host };
+      });
+    },
+
+    async removeCalendar(id) {
+      change((data) => {
+        if (!data.calendars.some((calendar) => calendar.id === id)) throw new BookingsError("notFound");
+        data.calendars = data.calendars.filter((calendar) => calendar.id !== id);
+        bump(data);
+      });
+    },
+
+    async readCalendar(id) {
+      return change((data) => {
+        const now = clock();
+        const calendar = data.calendars.find((entry) => entry.id === id);
+        if (!calendar) throw new BookingsError("notFound");
+        if (calendar.lastReadAt !== null && now - Date.parse(calendar.lastReadAt) < READ_BREAK) return "tooSoon";
+        readDemoCalendar(calendar, now);
+        return "read";
+      });
+    },
+
+    async busy(from, to) {
+      return change((data) => {
+        runCalendarJob(data, clock());
+        return demoBusy(data, Date.parse(from), Date.parse(to));
       });
     },
   };

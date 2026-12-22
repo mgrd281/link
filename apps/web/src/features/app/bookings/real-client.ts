@@ -5,7 +5,7 @@ import { accessToken } from "@/lib/supabase/access-token";
 import { loadBrowserSupabase } from "@/lib/supabase/browser";
 import { missingInDatabase } from "@/lib/supabase/missing";
 
-import { defaultSettings, readDetail, readExportRow, readMail, readRow, readState } from "./read";
+import { defaultSettings, readBusySpan, readCalendarRow, readDetail, readExportRow, readMail, readRow, readState } from "./read";
 import {
   BookingsError,
   type AddInput,
@@ -66,6 +66,8 @@ async function select<T>(table: string, columns: string, order?: string): Promis
   return (Array.isArray(data) ? data : []) as T[];
 }
 
+const TOO_SOON = "tooSoon";
+
 /** The route's answers: `{ ok: true, … }` or `{ ok: false, error, reason? }` (the same codes as the database's). */
 async function owner<T extends object>(body: Record<string, unknown>): Promise<T> {
   const token = await accessToken();
@@ -83,6 +85,8 @@ async function owner<T extends object>(body: Record<string, unknown>): Promise<T
   }
   const answer = (await response.json().catch(() => null)) as (T & { ok?: boolean; error?: string; reason?: string; field?: string }) | null;
   if (response.ok && answer?.ok === true) return answer;
+  // A calendar read less than a minute ago (`calendarRead`): its own detail, so `readCalendar` can tell it apart.
+  if (answer?.error === TOO_SOON) throw new BookingsError("limit", TOO_SOON);
   const known = KNOWN.find((entry) => entry === answer?.error);
   // The route's own refusals: the burst brake (429 rateLimited) waits like a limit, a lost session is forbidden.
   const code = known ?? (response.status === 429 ? "limit" : response.status === 503 ? "busy_retry" : response.status === 401 || response.status === 403 ? "forbidden" : "failed");
@@ -142,6 +146,7 @@ const SETTING_COLUMNS: Readonly<Record<string, string>> = {
   pageAction: "page_action",
   hoursAreOpening: "hours_are_opening",
   busyStale: "busy_stale",
+  busyAllDay: "busy_all_day",
   retentionDays: "retention_days",
   feedIncludesNames: "feed_includes_names",
 };
@@ -382,5 +387,39 @@ export const realClient: BookingsClient = {
   async rotateFeed() {
     const token = await rpc<unknown>("booking_feed_rotate");
     return typeof token === "string" ? token : "";
+  },
+
+  async stopFeed() {
+    await rpc("booking_feed_stop");
+  },
+
+  async calendars() {
+    const rows = await rpc<unknown>("my_booking_calendars");
+    return Array.isArray(rows) ? rows.map(readCalendarRow).filter((row) => row !== null) : [];
+  },
+
+  async addCalendar(url, label) {
+    const answer = await rpc<{ id?: unknown; label?: unknown; host?: unknown } | null>("booking_calendar_add", { url, label });
+    const word = (value: unknown) => (typeof value === "string" ? value : "");
+    return { id: word(answer?.id), label: word(answer?.label), host: word(answer?.host) };
+  },
+
+  async removeCalendar(id) {
+    await rpc("booking_calendar_remove", { connection: id });
+  },
+
+  async readCalendar(id) {
+    try {
+      await owner({ action: "calendarRead", connection: id });
+      return "read";
+    } catch (error) {
+      if (error instanceof BookingsError && error.detail === TOO_SOON) return "tooSoon";
+      throw error;
+    }
+  },
+
+  async busy(from, to) {
+    const rows = await rpc<unknown>("my_booking_busy", { from_at: from, to_at: to });
+    return Array.isArray(rows) ? rows.map(readBusySpan).filter((span) => span !== null) : [];
   },
 };

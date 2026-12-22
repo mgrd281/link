@@ -128,8 +128,12 @@ export interface BookingSettings {
   busyStale: "open" | "closed";
   retentionDays: 30 | 90 | 365;
   healthAnswer: "no" | "yes" | null;
+  /** All-day events of connected calendars block their days. */
+  busyAllDay: boolean;
   /** Whether a calendar feed address exists (its token is never read back). */
   feed: boolean;
+  /** When the feed's address was made, null without one. */
+  feedSince: string | null;
   feedIncludesNames: boolean;
   revision: number;
 }
@@ -301,6 +305,39 @@ export interface BookingPage {
   next: string | null;
 }
 
+/** Why a calendar's last read failed (`connections.last_error`), each with its words in Optionen › Kalender. */
+export type CalendarError = "blocked" | "not_found" | "gone" | "not_calendar" | "too_large" | "timeout" | "http_error" | "parse_timeout";
+export const CALENDAR_ERRORS: readonly CalendarError[] = ["blocked", "not_found", "gone", "not_calendar", "too_large", "timeout", "http_error", "parse_timeout"];
+
+export type CalendarConnectionState = "new" | "ok" | "stale" | "broken";
+
+/** A calendar whose busy times close the page's times (`my_booking_calendars`): never its address. */
+export interface CalendarConnection {
+  id: string;
+  label: string;
+  host: string;
+  /** The last read: none yet, a good one, one that may work the next time, one that needs a new address. */
+  state: CalendarConnectionState;
+  /** 30 minutes without a good read. */
+  stale: boolean;
+  lastReadAt: string | null;
+  lastOkAt: string | null;
+  lastError: CalendarError | null;
+  /** How many busy times the last good read found. */
+  events: number | null;
+  createdAt: string;
+}
+
+/** A busy time from a connected calendar (`my_booking_busy`): when, never what. */
+export interface BusySpan {
+  start: string;
+  end: string;
+  allDay: boolean;
+}
+
+/** An account holds at most this many calendars (the database's `max_calendars`). */
+export const MAX_CALENDARS = 3;
+
 /** A refusal the screens word: the database's code (`linkyo:<code>`), the route's error, or the network. */
 export type BookingsErrorCode =
   | "taken"
@@ -322,7 +359,7 @@ export type BookingsErrorCode =
 
 export class BookingsError extends Error {
   readonly code: BookingsErrorCode;
-  /** The limit's reason ("email", "resend", "notify_code") or the invalid field. */
+  /** The limit's reason ("email", "resend", "notify_code", "calendars", "calendar_adds") or the invalid field. */
   readonly detail: string | null;
   constructor(code: BookingsErrorCode, detail: string | null = null) {
     super(`bookings: ${code}${detail ? ` (${detail})` : ""}`);
@@ -365,7 +402,7 @@ export interface BookingsClient {
   forget(booking: string, allOfVisitor: boolean): Promise<number>;
   exportRows(): Promise<ExportRow[]>;
   notifyEmailConfirm(code: string): Promise<{ ok: true } | { ok: false; reason: "expired" | "tries" | "wrong" }>;
-  saveSettings(patch: Partial<Omit<BookingSettings, "revision" | "feed" | "healthAnswer">>, revision: number): Promise<number>;
+  saveSettings(patch: Partial<Omit<BookingSettings, "revision" | "feed" | "feedSince" | "healthAnswer">>, revision: number): Promise<number>;
   savePlaces(places: PlaceInput[], revision: number): Promise<{ revision: number; ids: string[] }>;
   saveServices(services: ServiceInput[], revision: number): Promise<{ revision: number; ids: string[] }>;
   saveHours(week: HoursRange[], revision: number): Promise<number>;
@@ -377,4 +414,16 @@ export interface BookingsClient {
   answerHealth(answer: "no" | "yes"): Promise<void>;
   /** A new calendar feed address (the old one stops working); answers its token once. */
   rotateFeed(): Promise<string>;
+  /** Ends the feed: its address stops working. */
+  stopFeed(): Promise<void>;
+
+  // The owner's own calendars, whose busy times close the page's times (ADR 0110 §13).
+  calendars(): Promise<CalendarConnection[]>;
+  /** Adds one by its secret iCal address, which is never read back; its first read is `readCalendar`'s. */
+  addCalendar(url: string, label: string | null): Promise<{ id: string; label: string; host: string }>;
+  removeCalendar(id: string): Promise<void>;
+  /** Reads one now, at most once a minute. A read that fails is "read" too: the calendar's state says how it went. */
+  readCalendar(id: string): Promise<"read" | "tooSoon">;
+  /** The busy times that touch [from, to), at most 31 days: the week view. All-day ones too, counted or not. */
+  busy(from: string, to: string): Promise<BusySpan[]>;
 }

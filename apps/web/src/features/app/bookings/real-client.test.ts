@@ -1,0 +1,192 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { readBusySpan, readCalendarRow, readSettings } from "./read";
+import { realClient, settingsPatch } from "./real-client";
+import { BookingsError } from "./types";
+
+/*
+ * The real client's calendars (ADR 0110 §13; plan B7, D.1): which function each call names and with which arguments,
+ * the rows read field by field, and the refusals the screens word. The functions themselves are proven in
+ * supabase/tests/bookings_calendars.test.sql.
+ */
+
+const rpc = vi.hoisted(() =>
+  vi.fn<(name: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>>(),
+);
+vi.mock("@/lib/supabase/browser", () => ({ loadBrowserSupabase: () => Promise.resolve({ rpc }) }));
+vi.mock("@/lib/supabase/access-token", () => ({ accessToken: () => Promise.resolve("token") }));
+
+const answer = (data: unknown) => rpc.mockResolvedValueOnce({ data, error: null });
+const refuse = (error: { code: string; message?: string; details?: string }) =>
+  rpc.mockResolvedValueOnce({ data: null, error });
+const refusal = (work: Promise<unknown>) =>
+  work.then(
+    () => null,
+    (error: unknown) => (error instanceof BookingsError ? [error.code, error.detail] : error),
+  );
+
+const ID = "6b0b6f0e-1111-4222-8333-444455556666";
+const ROW = {
+  id: ID,
+  label: "Privat",
+  host: "calendar.google.com",
+  state: "stale",
+  stale: true,
+  last_read_at: "2026-12-22T09:15:00+00:00",
+  last_ok_at: "2026-12-22T08:00:00+00:00",
+  last_error: "timeout",
+  events: 7,
+  created_at: "2026-12-20T08:00:00+00:00",
+};
+
+beforeEach(() => rpc.mockReset());
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the calendars of a real account", () => {
+  it("lists them from my_booking_calendars, field by field", async () => {
+    answer([ROW, { ...ROW, id: null }, "nonsense"]);
+    expect(await realClient.calendars()).toEqual([
+      {
+        id: ID,
+        label: "Privat",
+        host: "calendar.google.com",
+        state: "stale",
+        stale: true,
+        lastReadAt: "2026-12-22T09:15:00.000Z",
+        lastOkAt: "2026-12-22T08:00:00.000Z",
+        lastError: "timeout",
+        events: 7,
+        createdAt: "2026-12-20T08:00:00.000Z",
+      },
+    ]);
+    expect(rpc).toHaveBeenCalledWith("my_booking_calendars", undefined);
+  });
+
+  it("adds one with booking_calendar_add and removes it with booking_calendar_remove", async () => {
+    answer({ id: ID, label: "Google", host: "calendar.google.com" });
+    expect(await realClient.addCalendar("webcal://calendar.google.com/x.ics", null)).toEqual({
+      id: ID,
+      label: "Google",
+      host: "calendar.google.com",
+    });
+    expect(rpc).toHaveBeenLastCalledWith("booking_calendar_add", {
+      url: "webcal://calendar.google.com/x.ics",
+      label: null,
+    });
+    answer(null);
+    await realClient.removeCalendar(ID);
+    expect(rpc).toHaveBeenLastCalledWith("booking_calendar_remove", { connection: ID });
+  });
+
+  it("words the database's refusals with their detail", async () => {
+    for (const [code, detail] of [
+      ["invalid", "url"],
+      ["invalid", "label"],
+      ["conflict", "duplicate"],
+      ["limit", "calendars"],
+      ["limit", "calendar_adds"],
+    ] as const) {
+      refuse({ code: "P0001", message: `linkyo:${code}`, details: detail });
+      expect(await refusal(realClient.addCalendar("https://example.org/x.ics", null))).toEqual([
+        code,
+        detail,
+      ]);
+    }
+    refuse({ code: "P0001", message: "linkyo:notFound" });
+    expect(await refusal(realClient.removeCalendar(ID))).toEqual(["notFound", null]);
+  });
+
+  it("says that calendars are not there yet while the database lacks them", async () => {
+    refuse({ code: "PGRST202", message: "Could not find the function public.my_booking_calendars" });
+    expect(await refusal(realClient.calendars())).toEqual(["unavailable", null]);
+  });
+
+  it("reads the week's busy times from my_booking_busy", async () => {
+    answer([
+      { start_at: "2026-12-22T09:00:00+00:00", end_at: "2026-12-22T10:00:00+00:00", all_day: false },
+      { start_at: null },
+    ]);
+    expect(await realClient.busy("2026-12-21T00:00:00.000Z", "2026-12-28T00:00:00.000Z")).toEqual([
+      { start: "2026-12-22T09:00:00.000Z", end: "2026-12-22T10:00:00.000Z", allDay: false },
+    ]);
+    expect(rpc).toHaveBeenCalledWith("my_booking_busy", {
+      from_at: "2026-12-21T00:00:00.000Z",
+      to_at: "2026-12-28T00:00:00.000Z",
+    });
+  });
+
+  it("ends the feed with booking_feed_stop and saves the all-day choice as busy_all_day", async () => {
+    answer(null);
+    await realClient.stopFeed();
+    expect(rpc).toHaveBeenCalledWith("booking_feed_stop", undefined);
+    expect(settingsPatch({ busyAllDay: false, busyStale: "closed", feedIncludesNames: true })).toEqual({
+      busy_all_day: false,
+      busy_stale: "closed",
+      feed_includes_names: true,
+    });
+  });
+});
+
+describe("reading a calendar now", () => {
+  const route = (status: number, body: unknown) => {
+    const call = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(() =>
+      Promise.resolve(new Response(JSON.stringify(body), { status })),
+    );
+    vi.stubGlobal("fetch", call);
+    return call;
+  };
+
+  it("asks the owner route for one calendar", async () => {
+    const call = route(200, { ok: true });
+    expect(await realClient.readCalendar(ID)).toBe("read");
+    expect(call.mock.calls[0]?.[0]).toBe("/api/bookings/owner");
+    expect(JSON.parse(call.mock.calls[0]?.[1]?.body as string)).toEqual({
+      action: "calendarRead",
+      connection: ID,
+    });
+  });
+
+  it("tells a read less than a minute ago from the route's own brake and from a calendar that is gone", async () => {
+    route(429, { ok: false, error: "tooSoon" });
+    expect(await realClient.readCalendar(ID)).toBe("tooSoon");
+    route(429, { ok: false, error: "rateLimited" });
+    expect(await refusal(realClient.readCalendar(ID))).toEqual(["limit", null]);
+    route(404, { ok: false, error: "notFound" });
+    expect(await refusal(realClient.readCalendar(ID))).toEqual(["notFound", null]);
+  });
+});
+
+describe("the rows", () => {
+  it("read an unknown state, error or count as missing, never guessed", () => {
+    expect(
+      readCalendarRow({
+        ...ROW,
+        state: "odd",
+        last_error: "odd",
+        events: "7",
+        label: null,
+        last_ok_at: "soon",
+      }),
+    ).toMatchObject({
+      state: "new",
+      lastError: null,
+      events: null,
+      label: "calendar.google.com",
+      lastOkAt: null,
+    });
+    expect(readCalendarRow({ ...ROW, created_at: null })).toBeNull();
+    expect(
+      readBusySpan({ start_at: "2026-12-22T09:00:00Z", end_at: "2026-12-23T09:00:00Z", all_day: true })
+        ?.allDay,
+    ).toBe(true);
+    expect(readBusySpan(null)).toBeNull();
+  });
+
+  it("read the settings' all-day choice (on by default) and since when the feed runs", () => {
+    expect(readSettings({})).toMatchObject({ busyAllDay: true, feedSince: null });
+    expect(readSettings(null)).toMatchObject({ busyAllDay: true, feedSince: null });
+    expect(
+      readSettings({ busy_all_day: false, feed: true, feed_rotated_at: "2026-12-22T09:00:00+00:00" }),
+    ).toMatchObject({ busyAllDay: false, feed: true, feedSince: "2026-12-22T09:00:00.000Z" });
+  });
+});

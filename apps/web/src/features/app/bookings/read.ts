@@ -1,6 +1,7 @@
 import type { Day } from "@/lib/time/zoned";
 
 import {
+  CALENDAR_ERRORS,
   GATE_REASONS,
   PLACE_KINDS,
   PRICE_MODES,
@@ -11,6 +12,10 @@ import {
   type BookingSettings,
   type BookingsState,
   type BookingStatus,
+  type BusySpan,
+  type CalendarConnection,
+  type CalendarConnectionState,
+  type CalendarError,
   type Currency,
   type ExportRow,
   type GateReason,
@@ -70,7 +75,9 @@ export function defaultSettings(): BookingSettings {
     busyStale: "open",
     retentionDays: 90,
     healthAnswer: null,
+    busyAllDay: true,
     feed: false,
+    feedSince: null,
     feedIncludesNames: false,
     revision: 0,
   };
@@ -104,7 +111,9 @@ export function readSettings(value: unknown): BookingSettings {
     busyStale: value.busy_stale === "closed" ? "closed" : "open",
     retentionDays: retention === 30 || retention === 365 ? retention : 90,
     healthAnswer: value.health_answer === "no" || value.health_answer === "yes" ? value.health_answer : null,
+    busyAllDay: bool(value.busy_all_day, true),
     feed: bool(value.feed),
+    feedSince: instant(value.feed_rotated_at),
     feedIncludesNames: bool(value.feed_includes_names),
     revision: num(value.revision),
   };
@@ -253,6 +262,37 @@ export function readExportRow(value: unknown): ExportRow | null {
     confirmedAt: instant(value.confirmed_at),
     cancelledAt: instant(value.cancelled_at),
   };
+}
+
+const CALENDAR_STATES: readonly CalendarConnectionState[] = ["new", "ok", "stale", "broken"];
+
+/** One of `my_booking_calendars`' rows. */
+export function readCalendarRow(value: unknown): CalendarConnection | null {
+  if (!isRecord(value)) return null;
+  const id = text(value.id);
+  const createdAt = instant(value.created_at);
+  if (!id || !createdAt) return null;
+  const host = text(value.host) ?? "";
+  return {
+    id,
+    label: text(value.label) ?? host,
+    host,
+    state: oneOf(CALENDAR_STATES, value.state, "new"),
+    stale: bool(value.stale),
+    lastReadAt: instant(value.last_read_at),
+    lastOkAt: instant(value.last_ok_at),
+    lastError: CALENDAR_ERRORS.includes(value.last_error as CalendarError) ? (value.last_error as CalendarError) : null,
+    events: numOrNull(value.events),
+    createdAt,
+  };
+}
+
+/** One of `my_booking_busy`'s rows. */
+export function readBusySpan(value: unknown): BusySpan | null {
+  if (!isRecord(value)) return null;
+  const start = instant(value.start_at);
+  const end = instant(value.end_at);
+  return start && end ? { start, end, allDay: bool(value.all_day) } : null;
 }
 
 /** A local date from a database `date` ("2026-12-24"). */
