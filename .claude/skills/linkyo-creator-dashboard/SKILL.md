@@ -216,6 +216,15 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   (`connection()` with real accounts; the demo stays static and off) and hands `reminders` to `BookingsProvider`.
   Off: Optionen has no reminder group and the detail hides `reminder` rows (`reminder-choice.ts` `shownMails`); on:
   `reminders-group.tsx` saves `reminderMinutes` (none, or one or two of the presets; `validReminders` mirrors SQL).
+- **Optionen › Kalender** (`calendars-group.tsx`; anchor `#kalender`, where the e-mail about an unread calendar leads).
+  Two directions, no account at Google or Microsoft: the creator's own bookings as a feed address
+  (`webcal://…/api/booking-feed/<token>`), shown once after it is made or replaced and kept in component state only,
+  and up to three calendars (`MAX_CALENDARS`) whose busy times block the booking times, each by its secret iCal address
+  (`calendar-add-sheet.tsx`, a chunk of its own; `calendar-address.ts` checks what was pasted). Such an address is a
+  password: never in a log, a toast, an `Error` or the browser's storage. `calendar-status.ts` decides what a row says;
+  30 minutes without a good read is "unread", and the creator chooses whether times stay open or close then. The group
+  stays away while the database has no calendars (`unavailable`). Tests: `bookings-calendars-app.spec.ts` (demo),
+  `bookings-calendars-real-app.spec.ts` (`@real`).
 - **Absagen** goes through `cancel.ts` `cancelBooking` only: one `POST /api/bookings/owner` per client and booking
   at a time (a second confirm joins the running one; the dialog does not open while it runs). The route takes no key
   for a cancel: `booking_owner_cancel` refuses a booking no longer live with `state` and writes nothing, so the state is
@@ -314,6 +323,19 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 
 - Pill (`size="cta"`) only for flow footers (welcome, AI builder) and the website's lone CTA. In a
   card or an empty state buttons are rounded (`size="lg"` / `md`). Quiet partners are `tinted`.
+
+## Errors and failure reports (ADR 0128)
+
+- **Never put a user's words into an `Error`:** no username, title, address or file name, only codes, statuses and names
+  of ours. An error nobody catches in `/app` or `/admin` becomes a failure report, and scrubbing cannot recognise a
+  plain name. `features/errors/interpolated-errors.test.ts` counts every message put together from values, by file
+  (`KNOWN`); raise a count only after looking at what the value can be. Such a value belongs in a field of the error
+  (`BookingsError` keeps the database's detail that way).
+- The listener (`ClientErrorIsland`, `features/errors/client-error/`) is in the layouts of `/app` and `/admin` alone,
+  behind `NEXT_PUBLIC_ERROR_REPORTS=1`. Never import it anywhere else: `check-route-budgets.mjs` fails a build whose
+  other routes carry it. A crash of one screen reports itself through `error-screen.tsx`.
+- The dashboard's "not found" screen loads when it is shown (`features/errors/lazy-shell.tsx`); a static import of
+  `shell-screens.tsx` puts it back on `/app`'s first load.
 
 ## Long lists and many pictures (ADR 0096)
 

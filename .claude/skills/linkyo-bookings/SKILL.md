@@ -45,7 +45,7 @@ are not built. **Production shows nothing of bookings** until the owner's go-liv
 | Server | `features/bookings/server/`: `guard.ts` (checks, `ROUTE_LIMITS`, `MAX_BODY`, `bookingRoutesOn`, `actionPost`), `respond.ts` (ADR §5's answer map), `tokens.ts`, `keys.ts`, `normalise.ts`, `receipt.ts`, `create.ts` (`createBooking`, `requestHash`), `availability.ts`, `manage.ts`, `manage-run.ts` (shared by the manage page's action and `POST /api/bookings/manage`), `visitor-calls.ts`, `owner.ts` (the owner route's work, `claimMails`, `sendClaimed`), `invite.ts` (the visitor's `.ics`), `view.ts`, `address-route.ts` (`bookingRoute`), `migration.ts` (the probe behind `siteState().bookings`), and for B7 `calendars.ts`, `calendar-fetch.ts`, `ical-import.ts`, `windows-zones.ts`, `feed.ts` |
 | Visitor routes | `app/api/bookings/[username]/{route,slots,status,code,link,email}/route.ts`, `app/api/bookings/{manage,ics}/route.ts` |
 | Owner route | `app/api/bookings/owner/route.ts`: add, move, cancel, decide, resend, notifyEmail, times, calendarRead |
-| Job routes and feed | `app/api/maintenance/bookings/route.ts` (outbox), `app/api/maintenance/booking-calendars/route.ts` (busy calendars), `app/api/booking-feed/[token]/route.ts` (the creator's private feed) |
+| Job routes and feed | `app/api/maintenance/bookings/route.ts` (outbox), `app/api/maintenance/booking-calendars/route.ts` (busy calendars), `features/bookings/server/rehearsal.ts` (what both do while bookings are off), `app/api/booking-feed/[token]/route.ts` (the creator's private feed) |
 | Visitor flow | `/<name>/termin` → `lib/creator-path.ts` `bookingRewrite` (whatever the flag says) → `app/b/[key]/{page,layout,error}.tsx`, `flow.css`; `/<name>/termine` → `app/b/[key]/termine` (only a renamed project's 308); `features/bookings/visitor/` (`flow.ts` model, `flow-view.tsx` and `parts.tsx` drawn on the server, `server/actions.ts` `flowAction`, `island/` with one island per step through `island/steps.tsx`, each step at most 12 KB gzip; the month grid replaces the server's table only on a tap in it); `src/creator-font-preload.ts` preloads the pairing's faces (a pairing face without files there fails `creator-font-preload.test.ts`) |
 | Manage page | `app/[locale]/termin/page.tsx`, `features/bookings/manage/` (`model.ts`, `screens.ts`, `actions.ts`, `view.tsx`, `island.tsx`; the island never imports `@linkyo/ui` or the tokens) |
 | Example flows | `app/[locale]/p/[slug]/termin/page.tsx` and `slots/route.ts`; `features/bookings/examples.ts` (moritz-albrecht, coach-yara, mira-sol, sarah-neumann), `visitor/server/example-action.ts` (books, stores and sends nothing) |
@@ -378,7 +378,14 @@ are not built. **Production shows nothing of bookings** until the owner's go-liv
 - **pg_cron's secret.** Vault's `worker_secret` holds `BOOKING_WORKER_SECRET`, which only `/api/maintenance/bookings`
   and `/api/maintenance/booking-calendars` accept (beside `MAINTENANCE_SECRET`): `pg_net` keeps each request with its
   header in tables of schema `net`, so the secret it sends must open nothing else. `bookingsMigrated` needs both
-  `booking_offer` and `booking_job_fresh`.
+  `booking_offer` and `booking_job_fresh`. The build guard does not ask for `BOOKING_WORKER_SECRET`: without it a flag
+  build passes, and pg_cron gets a 404 and sends nothing.
+- **Rehearsal while the flag is off (ADR 0128).** With real accounts and `BOOKING_WORKER_SECRET`, and only that secret,
+  both job routes answer 202 and `rehearseJob()` writes one heartbeat (`booking_heartbeat_beat`) and one log line
+  (`bookings_rehearsal`). It claims, sends, polls, reads and compares nothing. The bookings heartbeat is good only when
+  e-mails could go out (transport `tem`, any off Vercel, and `bookingSecrets()`); the calendars' one always is.
+  Everybody else gets the 404 without a body, as in the demo. The owner sees it on the System card (O.7d), which is
+  the green heartbeat go-live waits for (ADR 0110 §26 step 7). Never give the rehearsal real work.
 - **SA-7 (production shape).** `e2e/production-shape.spec.ts` `BOOKINGS_ABSENT` lists every booking route (404 with no
   body; the owner route and the feed too; the two job routes have rows of their own) plus the manage page, the example
   flows and their slots route, the dashboard panes and the example pages' links. The flow's pages (`/<name>/termin`,
@@ -514,7 +521,10 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 ## Open items (22 Dec 2026)
 
 - `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26 and go-live steps 9 to 15 (O.7b's window,
-  pending).
+  pending); steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1`.
+- B8's `admin_booking_contact`, `admin_booking_cancel` and `admin_booking_find` are to call
+  `perform public.require_step_up(true);` right after `require_permission()`: always strict, whatever the team's switch
+  says (ADR 0110 §15, ADR 0128 D5, skill `linkyo-team-console`).
 - B7: real provider exports for the fixtures (plan B7 item 5); the feed has not been subscribed to from a real calendar
   app; removed calendars leave emptied Vault entries (`calendar-removed:<id>`, for B8's purge); one run of the job reads
   about 50 calendars at 2 s each.

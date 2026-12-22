@@ -177,7 +177,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   after plan B4 items 2, 3 and 6: 78 of 79; after plan B5's job route row: 79 of 80; the flow's pages add no row, they read the creator's page first, but the
   manage page, the example flows, their slots route and the example pages' links into them do). The words
   column takes its words from the messages, per locale (what the pages render only with payments on). Every phase that
-  ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. The forced run
+  ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. ADR 0128 added two
+  rows (no failure reports: the route, the Datenschutz section) and `NEXT_PUBLIC_ERROR_REPORTS=1` to the forced flags;
+  that forced run has not been counted yet, so write its number here after the next one. The forced run
   overwrites `.next-production`; clean up with `rm -rf apps/web/.next-production`.
 - **Lighthouse.** `lighthouserc.json` (mobile) also measures `/de/p/taylor-swift` (a concept page: errors on
   accessibility and best practices at 1.0 and on performance at 0.75, its value on 2026-12-19: 0.76, 0.91 and 0.85 in
@@ -190,6 +192,10 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
 - **Lanes.** The rules for parallel lanes (integration branch, `flock` for the local stack, ports) are in
   `docs/LANES.md`.
+
+- **Failure reports (ADR 0128).** CI builds and runs with `NEXT_PUBLIC_ERROR_REPORTS=1`; export it for every gate build
+  and for Playwright (the first load of `/app` is measured with the listener in it), and leave it out of the production
+  shape, which drops every `NEXT_PUBLIC_*` flag itself.
 
 ## Picture baselines (existing pages never change)
 
@@ -262,7 +268,7 @@ pnpm db:start && pnpm db:reset && pnpm db:test && pnpm db:lint
 cd apps/web && fuser -k "$PORT/tcp"
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local> \
   SUPABASE_SECRET_KEY=<local> NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 \
-  TICKETMASTER_API_KEY=tm-local-test \
+  TICKETMASTER_API_KEY=tm-local-test NEXT_PUBLIC_ERROR_REPORTS=1 \
   npx next build                                     # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
 mkdir -p .mail
 
@@ -278,7 +284,7 @@ REAL="E2E_SUPABASE=1 E2E_MOCKS=1 SUPABASE_SECRET_KEY=<local> AI_ENABLED=1 ANTHRO
   TICKETMASTER_API_KEY=tm-local-test MOCK_TICKETMASTER_PORT=$MOCK_TICKETMASTER_PORT \
   TICKETMASTER_API_BASE=http://127.0.0.1:$MOCK_TICKETMASTER_PORT/discovery/v2"
 env $REAL npx playwright test --grep @real --grep-invert @global --project desktop --project mobile
-env $REAL npx playwright test --grep @global --workers=1 --project desktop   # global state: the AI switch
+env $REAL npx playwright test --grep @global --workers=1 --project desktop   # global state: the AI switch, the team's second step
 ```
 
 - `<local>` keys come from `db:start` (or `npx supabase status -o env`); they are the CLI's fixed
@@ -299,6 +305,13 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
 - `@real` specs import `test` from `e2e/real.ts` (a per-test `x-forwarded-for` and mock tag);
   `@global` tests change shared state and run alone with one worker. Use `--workers=2` if the machine
   swaps.
+- **The team's second step (ADR 0128).** A member made with `addTeamMember` has none, which is fine while the switch is
+  off. For one with an authenticator app use `createTeamMember` and `signInTeam`, `teamClientAs` or `teamTokenOf`
+  (`e2e/real.ts`; `totp` makes the code, `minutesAgo` an older one for the fresh-code checks). Every typed code ends the
+  member's sessions without one, so never mix `clientAs` and `teamClientAs` of one member. `setMfaRequired(true)` is for
+  the whole team: `@global` specs only, off again in `afterAll`. A key or a code never goes into an assertion's
+  message. The local Auth needs `[auth.mfa.totp]` from `supabase/config.toml`: after pulling that change, run
+  `pnpm db:stop && pnpm db:start` from a checkout that has it.
 - All test values above are dummies: the app only ever talks to the local mocks, and no e-mail leaves
   the machine (`EMAIL_TRANSPORT=capture` writes JSON files to `.mail`).
 - Then stop your server, rebuild **without** the Supabase variables and run the regular suite: the
