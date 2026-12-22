@@ -6,6 +6,7 @@ import { withNearest } from "./availability";
 import { visitorBooking, type VisitorBooking } from "./create";
 import type { VisitorCall } from "./guard";
 import { authorise, isRefusal } from "./manage";
+import { sendInline } from "./outbox";
 import { databaseRefusal, isTimeRefusal, refusal, type Refusal } from "./respond";
 import { isManageRow, stillOpens, type ManageRow } from "./view";
 
@@ -58,6 +59,7 @@ export async function runManage(call: VisitorCall, input: ManageInput): Promise<
       request_key: (input.idempotencyKey ?? null) as unknown as string,
     });
     if (cancelled.error) return databaseRefusal(cancelled.error, call.now);
+    sendInline(cancelled.data);
     return { kind: "changed", id, row, booking: visitorBooking(cancelled.data as unknown as Parameters<typeof visitorBooking>[0]) };
   }
 
@@ -84,5 +86,6 @@ export async function runManage(call: VisitorCall, input: ManageInput): Promise<
     if (!isTimeRefusal(outcome.error)) return outcome;
     return withNearest(outcome, { client: call.client, username: row.account.username, optionId, start, now: call.now, exceptBooking: id });
   }
+  sendInline(moved.data);
   return { kind: "changed", id, row, booking: visitorBooking(moved.data as unknown as Parameters<typeof visitorBooking>[0]) };
 }

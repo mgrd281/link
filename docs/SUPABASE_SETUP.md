@@ -116,6 +116,30 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     profile row before the settings row; the request margin of manual options in `booking_slot_allowed` and
     `booking_availability`) — local only. Needs migrations 20 and 21. Rollback: the header of the file lists it, in
     order.
+23. `20261221100000_booking_scheduler.sql` (ADR 0110 §12, plan B5: `pg_net`, the enum `worker_job` and `worker_call(job)`
+    that wakes `/api/maintenance/bookings` from the Vault entries below, the outbox's sender side
+    (`booking_notification_done`, the state `unknown`, the attempt marker of MAIL-1b, delivery polling, the heartbeat,
+    `booking_job_fresh`), `booking_limit('send_tries')`, and the pg_cron jobs `linkyo-booking-notify` and
+    `linkyo-cron-history`) — local only. Needs migrations 20 and 22. Rollback: the header of the file lists it, in
+    order (`pg_net` stays). Supabase grants schema `net` to `anon` and `authenticated` itself (as `supabase_admin`);
+    the migration cannot revoke that, and the Data API does not expose `net` (PGRST106).
+
+#### The Vault entries of the bookings job (O.7d)
+
+Run once in the SQL editor of the hosted project, after migration 23, with the site's address (`https://…`, no path,
+no trailing slash) and the same `MAINTENANCE_SECRET` Vercel has. Never add `worker_env` there: only the local script
+(`apps/web/scripts/local-booking-vault.mjs`) writes it, and with it `worker_call` would post the secret to an `http`
+address.
+
+```sql
+select vault.create_secret('https://<site address>', 'worker_origin');
+select vault.create_secret('<MAINTENANCE_SECRET>', 'worker_secret');
+-- check (prints a request id; Database → Cron Jobs then shows linkyo-booking-notify succeeding every 5 minutes):
+select public.worker_call('bookings');
+```
+
+To change one later: `select vault.update_secret((select id from vault.decrypted_secrets where name = 'worker_origin'),
+'https://<new address>');`.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -200,7 +224,7 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6, 1 more with migration 19 and 2 more with migration 20)
+### Scheduled jobs (6, 1 more with migration 19, 2 more with migration 20 and 2 more with migration 23)
 
 The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
 Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
@@ -216,6 +240,8 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
 | `linkyo-booking-tick` (migration 20) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
 | `linkyo-booking-purge` (migration 20) | daily 03:57 | bookings (ADR 0110 §17): clears the personal fields of bookings that ended more than the account's retention (default 90 days) ago, deletes holds that were never confirmed after 1 day and cancelled, declined and expired bookings 30 days after they closed, the limits' counters after 1 day and the e-mail rows without a booking 7 days after they finished; e-mail rows past their expiry stop waiting |
+| `linkyo-booking-notify` (migration 23) | every 5 minutes | bookings (ADR 0110 §12): `worker_call('bookings')` posts to `/api/maintenance/bookings` (5 s timeout; the route answers 202 and sends the outbox, polls delivery and writes the heartbeat); posts nothing until the Vault entries above exist |
+| `linkyo-cron-history` (migration 23) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
 
 ### Storage buckets
 

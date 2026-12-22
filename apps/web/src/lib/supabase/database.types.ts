@@ -485,6 +485,7 @@ export type Database = {
       };
       booking_notifications: {
         Row: {
+          attempted_at: string | null;
           attempts: number;
           booking_id: string | null;
           claim: string | null;
@@ -505,11 +506,14 @@ export type Database = {
           recipient: string;
           sent_at: string | null;
           sequence: number;
+          settle_looks: number;
           snapshot: NonNullable<Json>;
           state: string;
+          unsettled_at: string | null;
         };
         ComputedFields: never;
         Insert: {
+          attempted_at?: string | null;
           attempts?: number;
           booking_id?: string | null;
           claim?: string | null;
@@ -530,10 +534,13 @@ export type Database = {
           recipient: string;
           sent_at?: string | null;
           sequence?: number;
+          settle_looks?: number;
           snapshot?: NonNullable<Json>;
           state?: string;
+          unsettled_at?: string | null;
         };
         Update: {
+          attempted_at?: string | null;
           attempts?: number;
           booking_id?: string | null;
           claim?: string | null;
@@ -554,8 +561,10 @@ export type Database = {
           recipient?: string;
           sent_at?: string | null;
           sequence?: number;
+          settle_looks?: number;
           snapshot?: NonNullable<Json>;
           state?: string;
+          unsettled_at?: string | null;
         };
         Relationships: [
           {
@@ -2720,6 +2729,7 @@ export type Database = {
       booking_for_manage: { Args: { manage_id: string; manage_version: number }; Returns: Json };
       booking_forget: { Args: { actor: string; ids: string[]; moment: string }; Returns: number };
       booking_health_answer: { Args: { answer: string }; Returns: Json };
+      booking_heartbeat_beat: { Args: { job: string; ok: boolean }; Returns: undefined };
       booking_hidden: { Args: { account: string }; Returns: boolean };
       booking_holiday_override_save: {
         Args: { expected_revision: number; is_open: boolean; override_day: string };
@@ -2736,6 +2746,7 @@ export type Database = {
       booking_hours_for: { Args: { account: string; shown: Json }; Returns: Json };
       booking_hours_save: { Args: { expected_revision: number; week: Json }; Returns: Json };
       booking_id_by_reference: { Args: { ref: string }; Returns: Json };
+      booking_job_fresh: { Args: { job: string; minutes: number }; Returns: boolean };
       booking_limit: { Args: { limit_name: string }; Returns: number };
       booking_limit_take: {
         Args: {
@@ -2753,6 +2764,18 @@ export type Database = {
         Returns: boolean;
       };
       booking_mailed: { Args: { booking: string }; Returns: boolean };
+      booking_notification_delivery: { Args: { delivery: string; sent_id: string }; Returns: number };
+      booking_notification_done: {
+        Args: {
+          done_claim: string;
+          error_code?: string;
+          notification: string;
+          outcome: string;
+          permanent?: boolean;
+          provider_id?: string;
+        };
+        Returns: string;
+      };
       booking_notifications_claim: {
         Args: { lease_seconds: number; max_rows: number; reminders_on: boolean };
         Returns: {
@@ -2781,6 +2804,35 @@ export type Database = {
           recipient: string;
           sequence: number;
           snapshot: Json;
+        }[];
+      };
+      booking_notifications_load: {
+        Args: { ids: string[] };
+        Returns: {
+          attempted_at: string;
+          attempts: number;
+          booking_id: string;
+          claim: string;
+          claimed_until: string;
+          due_at: string;
+          expires_at: string;
+          id: string;
+          kind: string;
+          nth: number;
+          profile_id: string;
+          recipient: string;
+          sequence: number;
+          settle_looks: number;
+          snapshot: Json;
+          state: string;
+          unsettled_at: string;
+        }[];
+      };
+      booking_notifications_polling: {
+        Args: { max_rows: number };
+        Returns: {
+          id: string;
+          provider_id: string;
         }[];
       };
       booking_notify: {
@@ -3244,6 +3296,8 @@ export type Database = {
       };
       username_status: { Args: { candidate: string }; Returns: string };
       voluntary_refund_available: { Args: { target: string }; Returns: boolean };
+      worker_call: { Args: { job: Database["public"]["Enums"]["worker_job"] }; Returns: number };
+      worker_origin_ok: { Args: { env: string; origin: string }; Returns: boolean };
     };
     Enums: {
       account_status: "active" | "suspended";
@@ -3268,6 +3322,7 @@ export type Database = {
       subscription_status: "active" | "trialing" | "past_due" | "canceled";
       team_role: "owner" | "admin" | "editor" | "viewer";
       verification_state: "requested" | "approved" | "declined";
+      worker_job: "bookings";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -3401,6 +3456,7 @@ export const Constants = {
       subscription_status: ["active", "trialing", "past_due", "canceled"],
       team_role: ["owner", "admin", "editor", "viewer"],
       verification_state: ["requested", "approved", "declined"],
+      worker_job: ["bookings"],
     },
   },
 } as const;

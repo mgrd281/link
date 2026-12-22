@@ -12,6 +12,7 @@ import { addDays } from "@/lib/time/zoned";
 
 import { readAvailability, readDay, MAX_RANGE_DAYS } from "./availability";
 import { emailKeys } from "./keys";
+import { outboxEnv, sendClaimed as sendOutboxClaimed } from "./outbox";
 import { BUSY_RETRY_SECONDS, limitWait, secondsToNextBerlinDay, sqlCode, type DatabaseError } from "./respond";
 import type { BookingSecrets } from "./tokens";
 
@@ -245,11 +246,11 @@ export async function claimMails(service: Db, ids: readonly string[]): Promise<C
 }
 
 /**
- * Sends the claimed e-mails, after the answer has gone (`after()`). The booking e-mails' templates and the outbox
- * sender are plan B5's: until they land, this hands nothing to the transport and the rows stay queued; their lease
- * lapses after `CLAIM_LEASE_SECONDS` and the outbox job sends them (or they expire), so the dashboard reads "Wartet".
- * Nothing is logged but how many there were: never an address, a name or a code.
+ * Sends the claimed e-mails, after the answer has gone (`after()`), through the outbox (plan B5): each under its own
+ * claim, marked with `booking_notification_done`. Answers how many were held. Nothing is logged but counts and codes:
+ * never an address, a name or a code.
  */
-export function sendClaimed(mails: readonly ClaimedMail[]): Promise<number> {
-  return Promise.resolve(mails.length);
+export async function sendClaimed(mails: readonly ClaimedMail[]): Promise<number> {
+  const states = await sendOutboxClaimed(outboxEnv(), mails);
+  return Object.values(states).reduce((sum, count) => sum + count, 0);
 }

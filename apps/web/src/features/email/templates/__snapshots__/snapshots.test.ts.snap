@@ -4,9 +4,9 @@ exports[`every e-mail template (snapshot) > cancellation-combined · ar 1`] = `
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تأكيد الإلغاء بتاريخ 23‏/11‏/2026، الساعة 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تأكيد الإلغاء بتاريخ 23‏/11‏/2026، الساعة 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila Muster،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">استلمنا طلب الإلغاء في 23‏/11‏/2026 الساعة 10:15.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">المضمون: إلغاء عادي، العقد Linkyo Pro (شهري)، الموعد المطلوب أقرب موعد ممكن. الاسم: Mila Muster. الحساب: mila@example.com.</p>
@@ -46,9 +46,9 @@ exports[`every e-mail template (snapshot) > cancellation-combined · de 1`] = `
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Kündigungsbestätigung vom 23.11.2026, 10:15 Uhr</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Kündigungsbestätigung vom 23.11.2026, 10:15 Uhr</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila Muster,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben deine Kündigung erhalten am 23.11.2026 um 10:15 Uhr.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt: Ordentliche Kündigung, Vertrag Linkyo Pro (monatlich), gewünscht zum nächstmöglichen Zeitpunkt. Name: Mila Muster. Konto: mila@example.com.</p>
@@ -88,9 +88,9 @@ exports[`every e-mail template (snapshot) > cancellation-combined · en 1`] = `
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Cancellation confirmation of 11/23/2026, 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Cancellation confirmation of 11/23/2026, 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila Muster,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We received your cancellation on 11/23/2026 at 10:15.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content: Ordinary cancellation, contract Linkyo Pro (monthly), requested the earliest possible date. Name: Mila Muster. Account: mila@example.com.</p>
@@ -130,9 +130,9 @@ exports[`every e-mail template (snapshot) > cancellation-confirmation (under rev
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>إلغاء اشتراكك في Linkyo Pro (23‏/11‏/2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>إلغاء اشتراكك في Linkyo Pro (23‏/11‏/2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">أعلنت إلغاءً استثنائيًا، ونحن نراجعه وسنراسلك بقرارنا.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">لم تطلب الإلغاء؟ ردّ على هذه الرسالة وسنتراجع عنه.</p>
@@ -163,9 +163,9 @@ exports[`every e-mail template (snapshot) > cancellation-confirmation (under rev
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Kündigung von Linkyo Pro (23.11.2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Kündigung von Linkyo Pro (23.11.2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Du hast eine außerordentliche Kündigung erklärt. Wir prüfen sie und schreiben dir unsere Entscheidung.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Du hast nicht gekündigt? Antworte auf diese E-Mail, dann nehmen wir die Kündigung zurück.</p>
@@ -196,9 +196,9 @@ exports[`every e-mail template (snapshot) > cancellation-confirmation (under rev
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo Pro cancellation (11/23/2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo Pro cancellation (11/23/2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">You declared an extraordinary cancellation. We&#39;re reviewing it and will write to you with our decision.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">You didn&#39;t cancel? Reply to this email and we&#39;ll undo the cancellation.</p>
@@ -229,9 +229,9 @@ exports[`every e-mail template (snapshot) > cancellation-confirmation · ar 1`] 
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>إلغاء اشتراكك في Linkyo Pro (23‏/11‏/2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>إلغاء اشتراكك في Linkyo Pro (23‏/11‏/2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">ينتهي Linkyo Pro في الثلاثاء، 24 نوفمبر 2026.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">لم تطلب الإلغاء؟ ردّ على هذه الرسالة وسنتراجع عنه.</p>
@@ -262,9 +262,9 @@ exports[`every e-mail template (snapshot) > cancellation-confirmation · de 1`] 
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Kündigung von Linkyo Pro (23.11.2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Kündigung von Linkyo Pro (23.11.2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo Pro endet am Dienstag, 24. November 2026.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Du hast nicht gekündigt? Antworte auf diese E-Mail, dann nehmen wir die Kündigung zurück.</p>
@@ -295,9 +295,9 @@ exports[`every e-mail template (snapshot) > cancellation-confirmation · en 1`] 
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo Pro cancellation (11/23/2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo Pro cancellation (11/23/2026)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo Pro ends on Tuesday, November 24, 2026.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">You didn&#39;t cancel? Reply to this email and we&#39;ll undo the cancellation.</p>
@@ -328,9 +328,9 @@ exports[`every e-mail template (snapshot) > cancellation-receipt (extraordinary)
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تأكيد الإلغاء بتاريخ 02‏/07‏/2027، الساعة 18:30</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تأكيد الإلغاء بتاريخ 02‏/07‏/2027، الساعة 18:30</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila Muster،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">استلمنا طلب الإلغاء في 02‏/07‏/2027 الساعة 18:30.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">المضمون: إلغاء استثنائي، العقد Linkyo Pro (شهري)، الموعد المطلوب أقرب موعد ممكن. الاسم: Mila Muster. الحساب: mila@example.com.</p>
@@ -364,9 +364,9 @@ exports[`every e-mail template (snapshot) > cancellation-receipt (extraordinary)
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Kündigungsbestätigung vom 02.07.2027, 18:30 Uhr</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Kündigungsbestätigung vom 02.07.2027, 18:30 Uhr</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila Muster,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben deine Kündigung erhalten am 02.07.2027 um 18:30 Uhr.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt: Außerordentliche Kündigung, Vertrag Linkyo Pro (monatlich), gewünscht zum nächstmöglichen Zeitpunkt. Name: Mila Muster. Konto: mila@example.com.</p>
@@ -400,9 +400,9 @@ exports[`every e-mail template (snapshot) > cancellation-receipt (extraordinary)
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Cancellation confirmation of 07/02/2027, 18:30</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Cancellation confirmation of 07/02/2027, 18:30</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila Muster,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We received your cancellation on 07/02/2027 at 18:30.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content: Extraordinary cancellation, contract Linkyo Pro (monthly), requested the earliest possible date. Name: Mila Muster. Account: mila@example.com.</p>
@@ -436,9 +436,9 @@ exports[`every e-mail template (snapshot) > cancellation-receipt (ordinary) · a
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تأكيد الإلغاء بتاريخ 23‏/11‏/2026، الساعة 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تأكيد الإلغاء بتاريخ 23‏/11‏/2026، الساعة 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila Muster،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">استلمنا طلب الإلغاء في 23‏/11‏/2026 الساعة 10:15.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">المضمون: إلغاء عادي، العقد Linkyo Pro (شهري)، الموعد المطلوب 31‏/01‏/2027. الاسم: Mila Muster. الحساب: mila@example.com.</p>
@@ -472,9 +472,9 @@ exports[`every e-mail template (snapshot) > cancellation-receipt (ordinary) · d
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Kündigungsbestätigung vom 23.11.2026, 10:15 Uhr</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Kündigungsbestätigung vom 23.11.2026, 10:15 Uhr</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila Muster,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben deine Kündigung erhalten am 23.11.2026 um 10:15 Uhr.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt: Ordentliche Kündigung, Vertrag Linkyo Pro (monatlich), gewünscht 31.01.2027. Name: Mila Muster. Konto: mila@example.com.</p>
@@ -508,9 +508,9 @@ exports[`every e-mail template (snapshot) > cancellation-receipt (ordinary) · e
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Cancellation confirmation of 11/23/2026, 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Cancellation confirmation of 11/23/2026, 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila Muster,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We received your cancellation on 11/23/2026 at 10:15.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content: Ordinary cancellation, contract Linkyo Pro (monthly), requested 01/31/2027. Name: Mila Muster. Account: mila@example.com.</p>
@@ -544,9 +544,9 @@ exports[`every e-mail template (snapshot) > contract-decision (cancellationEnded
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">قبلنا إلغاءك الاستثنائي، وينتهي Linkyo Pro بأثر فوري في الثلاثاء، 24 نوفمبر 2026.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
@@ -574,9 +574,9 @@ exports[`every e-mail template (snapshot) > contract-decision (cancellationEnded
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben deine außerordentliche Kündigung angenommen. Linkyo Pro endet mit sofortiger Wirkung am Dienstag, 24. November 2026.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
@@ -604,9 +604,9 @@ exports[`every e-mail template (snapshot) > contract-decision (cancellationEnded
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We accepted your extraordinary cancellation. Linkyo Pro ends with immediate effect on Tuesday, November 24, 2026.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
@@ -634,9 +634,9 @@ exports[`every e-mail template (snapshot) > contract-decision (cancellationRejec
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">لا يمكننا قبول إلغائك الاستثنائي. السبب: Kein wichtiger Grund genannt. يمكنك الإلغاء العادي في أي وقت عبر «إلغاء العقود من هنا»، وينتهي Pro عندها في نهاية الشهر المدفوع.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/kuendigen" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">إلغاء العقود من هنا</a></p>
@@ -667,9 +667,9 @@ exports[`every e-mail template (snapshot) > contract-decision (cancellationRejec
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir können deine außerordentliche Kündigung nicht annehmen. Grund: Kein wichtiger Grund genannt. Ordentlich kündigen kannst du jederzeit unter „Verträge hier kündigen“; Pro endet dann am Ende des bezahlten Monats.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/kuendigen" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Verträge hier kündigen</a></p>
@@ -700,9 +700,9 @@ exports[`every e-mail template (snapshot) > contract-decision (cancellationRejec
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We can&#39;t accept your extraordinary cancellation. Reason: Kein wichtiger Grund genannt. You can cancel ordinarily at any time under &quot;Cancel contracts here&quot;; Pro then ends at the end of the paid month.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/kuendigen" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Cancel contracts here</a></p>
@@ -733,9 +733,9 @@ exports[`every e-mail template (snapshot) > contract-decision (resumed) · ar 1`
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">وضع الاختبار – لا يوجد دفع حقيقي.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">بناءً على طلبك تراجعنا عن الإلغاء. يستمر Linkyo Pro، والخصم التالي في الجمعة، 2 يوليو 2027.</p>
@@ -766,9 +766,9 @@ exports[`every e-mail template (snapshot) > contract-decision (resumed) · de 1`
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">TESTMODUS – keine echte Zahlung.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wie von dir gewünscht, haben wir deine Kündigung zurückgenommen. Linkyo Pro läuft weiter; nächste Abbuchung am Freitag, 2. Juli 2027.</p>
@@ -799,9 +799,9 @@ exports[`every e-mail template (snapshot) > contract-decision (resumed) · en 1`
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">TEST MODE – no real payment.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">As you asked, we undid your cancellation. Linkyo Pro continues; next charge on Friday, July 2, 2027.</p>
@@ -832,9 +832,9 @@ exports[`every e-mail template (snapshot) > contract-decision (withdrawalAccepte
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">قبلنا انسحابك من LNK-2026-000123 ورددنا ‏24.99 €. قد يستغرق ظهور المبلغ بضعة أيام حسب مصرفك.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
@@ -862,9 +862,9 @@ exports[`every e-mail template (snapshot) > contract-decision (withdrawalAccepte
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben deinen Widerruf für LNK-2026-000123 angenommen und 24,99 € erstattet. Je nach Bank dauert es ein paar Tage, bis du das Geld siehst.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
@@ -892,9 +892,9 @@ exports[`every e-mail template (snapshot) > contract-decision (withdrawalAccepte
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We accepted your withdrawal from LNK-2026-000123 and refunded €24.99. Depending on your bank it takes a few days until you see the money.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
@@ -922,9 +922,9 @@ exports[`every e-mail template (snapshot) > contract-decision (withdrawalRejecte
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك بتاريخ 23‏/11‏/2026: قرارنا</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">لا يمكننا قبول انسحابك من LNK-2026-000123. السبب: Die Frist war schon vorbei.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
@@ -952,9 +952,9 @@ exports[`every e-mail template (snapshot) > contract-decision (withdrawalRejecte
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Anfrage vom 23.11.2026: unsere Entscheidung</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir können deinen Widerruf für LNK-2026-000123 nicht annehmen. Grund: Die Frist war schon vorbei.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
@@ -982,9 +982,9 @@ exports[`every e-mail template (snapshot) > contract-decision (withdrawalRejecte
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your request of 11/23/2026: our decision</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We can&#39;t accept your withdrawal from LNK-2026-000123. Reason: Die Frist war schon vorbei.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
@@ -1012,9 +1012,9 @@ exports[`every e-mail template (snapshot) > order-confirmation (premium, after t
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك من Linkyo: خدمة الصفحة Premium (LNK-2026-000124)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك من Linkyo: خدمة الصفحة Premium (LNK-2026-000124)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">شكرًا على طلبك. إليك كل ما يهمك باختصار.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">من نحن</h2>
@@ -1263,9 +1263,9 @@ exports[`every e-mail template (snapshot) > order-confirmation (premium, after t
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Bestellung bei Linkyo: Seitenservice Premium (LNK-2026-000124)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Bestellung bei Linkyo: Seitenservice Premium (LNK-2026-000124)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Danke für deine Bestellung. Hier ist alles Wichtige auf einen Blick.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Wer wir sind</h2>
@@ -1514,9 +1514,9 @@ exports[`every e-mail template (snapshot) > order-confirmation (premium, after t
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo order: page service Premium (LNK-2026-000124)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo order: page service Premium (LNK-2026-000124)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Thank you for your order. Here is everything important at a glance.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Who we are</h2>
@@ -1765,9 +1765,9 @@ exports[`every e-mail template (snapshot) > order-confirmation (start, early sta
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك من Linkyo: خدمة الصفحة Start (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك من Linkyo: خدمة الصفحة Start (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">وضع الاختبار – لا يوجد دفع حقيقي.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">شكرًا على طلبك. إليك كل ما يهمك باختصار.</p>
@@ -2021,9 +2021,9 @@ exports[`every e-mail template (snapshot) > order-confirmation (start, early sta
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Bestellung bei Linkyo: Seitenservice Start (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Bestellung bei Linkyo: Seitenservice Start (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">TESTMODUS – keine echte Zahlung.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Danke für deine Bestellung. Hier ist alles Wichtige auf einen Blick.</p>
@@ -2277,9 +2277,9 @@ exports[`every e-mail template (snapshot) > order-confirmation (start, early sta
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo order: page service Start (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo order: page service Start (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">TEST MODE – no real payment.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Thank you for your order. Here is everything important at a glance.</p>
@@ -2533,9 +2533,9 @@ exports[`every e-mail template (snapshot) > pro-confirmation · ar 1`] = `
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك من Linkyo: Linkyo Pro</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>طلبك من Linkyo: Linkyo Pro</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">وضع الاختبار – لا يوجد دفع حقيقي.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">شكرًا! تم تفعيل Linkyo Pro.</p>
@@ -2765,9 +2765,9 @@ exports[`every e-mail template (snapshot) > pro-confirmation · de 1`] = `
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Bestellung bei Linkyo: Linkyo Pro</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Bestellung bei Linkyo: Linkyo Pro</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">TESTMODUS – keine echte Zahlung.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Danke! Linkyo Pro ist aktiv.</p>
@@ -2997,9 +2997,9 @@ exports[`every e-mail template (snapshot) > pro-confirmation · en 1`] = `
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo order: Linkyo Pro</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo order: Linkyo Pro</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">TEST MODE – no real payment.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Thank you! Linkyo Pro is active.</p>
@@ -3229,9 +3229,9 @@ exports[`every e-mail template (snapshot) > proposal-delivered (expired) · ar 1
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصل اقتراح صفحتك (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصل اقتراح صفحتك (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">صمّم فريقنا صفحتك. ألقِ نظرة وطبّقها بنقرة واحدة.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">انتهت مدة الأربعة عشر يومًا المخصصة للتعديلات.</p>
@@ -3265,9 +3265,9 @@ exports[`every e-mail template (snapshot) > proposal-delivered (expired) · de 1
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Dein Seitenvorschlag ist da (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Dein Seitenvorschlag ist da (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Unser Team hat deine Seite gestaltet. Schau sie dir an und übernimm sie mit einem Klick.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die 14 Tage für Änderungen sind vorbei.</p>
@@ -3301,9 +3301,9 @@ exports[`every e-mail template (snapshot) > proposal-delivered (expired) · en 1
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your page proposal is here (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your page proposal is here (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Our team designed your page. Have a look and apply it with one click.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">The 14 days for changes are over.</p>
@@ -3337,9 +3337,9 @@ exports[`every e-mail template (snapshot) > proposal-delivered (rounds left) · 
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصل اقتراح صفحتك (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصل اقتراح صفحتك (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">صمّم الذكاء الاصطناعي مسودة صفحتك، ثم راجعها فريقنا وحسّنها. ألقِ نظرة، وطبّقها بنقرة واحدة أو اطلب تعديلات.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">جولات التعديل المتبقية: 2، حتى الجمعة، 2 يوليو 2027.</p>
@@ -3376,9 +3376,9 @@ exports[`every e-mail template (snapshot) > proposal-delivered (rounds left) · 
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Dein Seitenvorschlag ist da (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Dein Seitenvorschlag ist da (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Unsere KI hat deine Seite entworfen, unser Team hat sie geprüft und verfeinert. Schau sie dir an, übernimm sie mit einem Klick oder frag Änderungen an.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Noch 2 Änderungsrunden bis Freitag, 2. Juli 2027.</p>
@@ -3415,9 +3415,9 @@ exports[`every e-mail template (snapshot) > proposal-delivered (rounds left) · 
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your page proposal is here (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your page proposal is here (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Our AI drafted your page, and our team checked and refined it. Have a look, apply it with one click or request changes.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">2 revision rounds left until Friday, July 2, 2027.</p>
@@ -3454,9 +3454,9 @@ exports[`every e-mail template (snapshot) > refund-issued · ar 1`] = `
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>ردّ المبلغ للطلب LNK-2026-000123</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>ردّ المبلغ للطلب LNK-2026-000123</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">وضع الاختبار – لا يوجد دفع حقيقي.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">رددنا ‏24.99 €. قد يستغرق ظهور المبلغ بضعة أيام حسب مصرفك.</p>
@@ -3487,9 +3487,9 @@ exports[`every e-mail template (snapshot) > refund-issued · de 1`] = `
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Erstattung für LNK-2026-000123</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Erstattung für LNK-2026-000123</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">TESTMODUS – keine echte Zahlung.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben 24,99 € erstattet. Je nach Bank dauert es ein paar Tage, bis du das Geld siehst.</p>
@@ -3520,9 +3520,9 @@ exports[`every e-mail template (snapshot) > refund-issued · en 1`] = `
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Refund for LNK-2026-000123</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Refund for LNK-2026-000123</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">TEST MODE – no real payment.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We refunded €24.99. Depending on your bank it takes a few days until you see the money.</p>
@@ -3553,9 +3553,9 @@ exports[`every e-mail template (snapshot) > report-decision (dismiss) · ar 1`] 
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>قرارنا بشأن بلاغك بتاريخ 02‏/07‏/2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>قرارنا بشأن بلاغك بتاريخ 02‏/07‏/2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">فحصنا بلاغك بشأن الصفحة linkyo.app/mila ولم نقيّد شيئًا. أسبابنا:</p>
 <blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Kein Verstoß.</blockquote>
@@ -3592,9 +3592,9 @@ exports[`every e-mail template (snapshot) > report-decision (dismiss) · de 1`] 
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Unsere Entscheidung zu deiner Meldung vom 02.07.2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Unsere Entscheidung zu deiner Meldung vom 02.07.2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben deine Meldung zur Seite linkyo.app/mila geprüft und nichts eingeschränkt. Unsere Begründung:</p>
 <blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Kein Verstoß.</blockquote>
@@ -3631,9 +3631,9 @@ exports[`every e-mail template (snapshot) > report-decision (dismiss) · en 1`] 
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Our decision on your report of 07/02/2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Our decision on your report of 07/02/2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We reviewed your report about the page linkyo.app/mila and restricted nothing. Our reasons:</p>
 <blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Kein Verstoß.</blockquote>
@@ -3670,9 +3670,9 @@ exports[`every e-mail template (snapshot) > report-decision (unpublish) · ar 1`
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>قرارنا بشأن بلاغك بتاريخ 02‏/07‏/2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>قرارنا بشأن بلاغك بتاريخ 02‏/07‏/2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Rita،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">فحصنا بلاغك بشأن الصفحة linkyo.app/mila وأوقفنا الصفحة.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">اتخذ هذا القرار شخص من فريقنا، دون وسائل آلية.</p>
@@ -3706,9 +3706,9 @@ exports[`every e-mail template (snapshot) > report-decision (unpublish) · de 1`
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Unsere Entscheidung zu deiner Meldung vom 02.07.2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Unsere Entscheidung zu deiner Meldung vom 02.07.2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Rita,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben deine Meldung zur Seite linkyo.app/mila geprüft und die Seite offline genommen.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Diese Entscheidung hat ein Mensch aus unserem Team getroffen, ohne automatisierte Mittel.</p>
@@ -3742,9 +3742,9 @@ exports[`every e-mail template (snapshot) > report-decision (unpublish) · en 1`
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Our decision on your report of 07/02/2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Our decision on your report of 07/02/2027 (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Rita,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We reviewed your report about the page linkyo.app/mila and took the page offline.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">A person on our team took this decision, without automated means.</p>
@@ -3778,9 +3778,9 @@ exports[`every e-mail template (snapshot) > report-receipt · ar 1`] = `
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصلنا بلاغك (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصلنا بلاغك (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Rita،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">تلقينا بلاغك بشأن الصفحة linkyo.app/mila في 02‏/07‏/2027 الساعة 18:30. رقمه: 33333333.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">يفحصه شخص من فريقنا بعناية ودون تحيز، دون قرار آلي، ثم يكتب إليك بما قررناه. [vom Anwalt zu prüfen]</p>
@@ -3811,9 +3811,9 @@ exports[`every e-mail template (snapshot) > report-receipt · de 1`] = `
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Meldung ist eingegangen (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Deine Meldung ist eingegangen (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Rita,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben deine Meldung zur Seite linkyo.app/mila am 02.07.2027 um 18:30 Uhr erhalten. Ihre Nummer: 33333333.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ein Mensch aus unserem Team prüft sie sorgfältig und unvoreingenommen, ohne automatische Entscheidung, und schreibt dir dann, was wir entschieden haben. [vom Anwalt zu prüfen]</p>
@@ -3844,9 +3844,9 @@ exports[`every e-mail template (snapshot) > report-receipt · en 1`] = `
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your report has arrived (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your report has arrived (33333333)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Rita,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We received your report about the page linkyo.app/mila on 07/02/2027 at 18:30. Its number: 33333333.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">A person on our team reviews it carefully and impartially, without an automated decision, and then writes to you with what we decided. [vom Anwalt zu prüfen]</p>
@@ -3877,9 +3877,9 @@ exports[`every e-mail template (snapshot) > revision-received · ar 1`] = `
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصلتنا طلبات التعديل (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصلتنا طلبات التعديل (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">سنسلّم التعديلات بحلول الثلاثاء، 24 نوفمبر 2026، الساعة 18:00.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
@@ -3907,9 +3907,9 @@ exports[`every e-mail template (snapshot) > revision-received · de 1`] = `
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Wir haben deine Änderungswünsche (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Wir haben deine Änderungswünsche (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir liefern die Änderungen bis Dienstag, 24. November 2026, 18:00 Uhr.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
@@ -3937,9 +3937,9 @@ exports[`every e-mail template (snapshot) > revision-received · en 1`] = `
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>We have your change requests (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>We have your change requests (LNK-2026-000123)</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We deliver the changes by Tuesday, November 24, 2026, 18:00.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
@@ -3967,9 +3967,9 @@ exports[`every e-mail template (snapshot) > statement-of-reasons (hide_block aft
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>أُخفي محتوى على صفحتك في Linkyo</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>أُخفي محتوى على صفحتك في Linkyo</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">في 02‏/07‏/2027 أخفينا المحتوى «Mein Shop» على صفحتك linkyo.app/mila عن الزوار، في كل مكان وإلى أن نرفع القرار. يبقى باقي صفحتك متاحًا.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">السبب</h2>
@@ -4018,9 +4018,9 @@ exports[`every e-mail template (snapshot) > statement-of-reasons (hide_block aft
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ein Inhalt deiner Linkyo-Seite ist ausgeblendet</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ein Inhalt deiner Linkyo-Seite ist ausgeblendet</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben am 02.07.2027 den Inhalt „Mein Shop“ auf deiner Seite linkyo.app/mila für Besucher ausgeblendet, überall und bis wir die Entscheidung aufheben. Der Rest deiner Seite bleibt online.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Warum</h2>
@@ -4069,9 +4069,9 @@ exports[`every e-mail template (snapshot) > statement-of-reasons (hide_block aft
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Content on your Linkyo page is hidden</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Content on your Linkyo page is hidden</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">On 07/02/2027 we hid the content “Mein Shop” on your page linkyo.app/mila from visitors, everywhere and until we lift the decision. The rest of your page stays online.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Why</h2>
@@ -4120,9 +4120,9 @@ exports[`every e-mail template (snapshot) > statement-of-reasons (media kit, own
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>أُخفي محتوى على صفحتك في Linkyo</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>أُخفي محتوى على صفحتك في Linkyo</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">في 02‏/07‏/2027 أخفينا المحتوى «الملف الإعلامي» على صفحتك linkyo.app/mila عن الزوار، في كل مكان وإلى أن نرفع القرار. يبقى باقي صفحتك متاحًا.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">السبب</h2>
@@ -4171,9 +4171,9 @@ exports[`every e-mail template (snapshot) > statement-of-reasons (media kit, own
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ein Inhalt deiner Linkyo-Seite ist ausgeblendet</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ein Inhalt deiner Linkyo-Seite ist ausgeblendet</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben am 02.07.2027 den Inhalt „Media-Kit“ auf deiner Seite linkyo.app/mila für Besucher ausgeblendet, überall und bis wir die Entscheidung aufheben. Der Rest deiner Seite bleibt online.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Warum</h2>
@@ -4222,9 +4222,9 @@ exports[`every e-mail template (snapshot) > statement-of-reasons (media kit, own
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Content on your Linkyo page is hidden</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Content on your Linkyo page is hidden</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">On 07/02/2027 we hid the content “Media kit” on your page linkyo.app/mila from visitors, everywhere and until we lift the decision. The rest of your page stays online.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Why</h2>
@@ -4273,9 +4273,9 @@ exports[`every e-mail template (snapshot) > statement-of-reasons (suspend) · ar
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>حسابك في Linkyo موقوف</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>حسابك في Linkyo موقوف</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">في 24‏/11‏/2026 أوقفنا حسابك. صفحتك linkyo.app/mila غير متاحة، ولا يمكنك تسجيل الدخول إلى أن نرفع الإيقاف.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">السبب</h2>
@@ -4324,9 +4324,9 @@ exports[`every e-mail template (snapshot) > statement-of-reasons (suspend) · de
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Dein Linkyo-Konto ist gesperrt</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Dein Linkyo-Konto ist gesperrt</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben dein Konto am 24.11.2026 gesperrt. Deine Seite linkyo.app/mila ist offline, und du kannst dich nicht anmelden, bis wir die Sperre aufheben.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Warum</h2>
@@ -4375,9 +4375,9 @@ exports[`every e-mail template (snapshot) > statement-of-reasons (suspend) · en
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo account is suspended</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Your Linkyo account is suspended</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">On 11/24/2026 we suspended your account. Your page linkyo.app/mila is offline, and you can&#39;t sign in until we lift the suspension.</p>
 <h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Why</h2>
@@ -4426,9 +4426,9 @@ exports[`every e-mail template (snapshot) > team-digest · ar 1`] = `
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>فريق Linkyo: 3 بلاغات تنتظر</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>فريق Linkyo: 3 بلاغات تنتظر</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">تنتظر 3 بلاغات قرارًا.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">تجاوز واحد منها مهلتنا.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">وصل أقدمها في الاثنين، 23 نوفمبر 2026.</p>
@@ -4462,9 +4462,9 @@ exports[`every e-mail template (snapshot) > team-digest · de 1`] = `
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Linkyo-Team: 3 Meldungen warten</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Linkyo-Team: 3 Meldungen warten</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">3 Meldungen warten auf eine Entscheidung.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Eine davon ist über unserem Ziel.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die älteste kam am Montag, 23. November 2026.</p>
@@ -4498,9 +4498,9 @@ exports[`every e-mail template (snapshot) > team-digest · en 1`] = `
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Linkyo team: 3 reports wait</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Linkyo team: 3 reports wait</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">3 reports wait for a decision.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">One of them is past our target.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">The oldest arrived on Monday, November 23, 2026.</p>
@@ -4534,9 +4534,9 @@ exports[`every e-mail template (snapshot) > withdrawal-receipt · ar 1`] = `
 {
   "html": "<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تأكيد استلام: طلب انسحابك بتاريخ 23‏/11‏/2026، الساعة 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تأكيد استلام: طلب انسحابك بتاريخ 23‏/11‏/2026، الساعة 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا Mila Muster،</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">استلمنا طلب انسحابك في 23‏/11‏/2026 الساعة 10:15.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">مضمون إقرارك: Mila Muster ينسحب من العقد LNK-2026-000123. يُرسل التأكيد إلى: mila@example.com.</p>
@@ -4570,9 +4570,9 @@ exports[`every e-mail template (snapshot) > withdrawal-receipt · de 1`] = `
 {
   "html": "<!doctype html>
 <html lang="de" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Eingangsbestätigung: dein Widerruf vom 23.11.2026, 10:15 Uhr</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Eingangsbestätigung: dein Widerruf vom 23.11.2026, 10:15 Uhr</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo Mila Muster,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben deinen Widerruf erhalten am 23.11.2026 um 10:15 Uhr.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt deiner Erklärung: Mila Muster widerruft den Vertrag LNK-2026-000123. Bestätigung an: mila@example.com.</p>
@@ -4606,9 +4606,9 @@ exports[`every e-mail template (snapshot) > withdrawal-receipt · en 1`] = `
 {
   "html": "<!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Receipt: your withdrawal of 11/23/2026, 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Receipt: your withdrawal of 11/23/2026, 10:15</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
-<div style="max-width:640px;margin:0 auto">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi Mila Muster,</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">We received your withdrawal on 11/23/2026 at 10:15.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content of your declaration: Mila Muster withdraws from the contract LNK-2026-000123. Confirmation to: mila@example.com.</p>

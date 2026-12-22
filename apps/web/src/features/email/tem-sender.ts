@@ -1,3 +1,4 @@
+import { sameEmail, type DeliveryState, type EmailLister, type ListedEmail, type SentQuery } from "./lister";
 import { assertSafeMessage, EmailSendError, failureOfStatus, type EmailMessage, type EmailSender, type EmailSendResult } from "./types";
 
 /**
@@ -75,5 +76,62 @@ export class TemEmailSender implements EmailSender {
     const sent = body.emails?.[0];
     if (!sent?.id) throw new EmailSendError("Transactional e-mail answered without an id", "permanent", response.status);
     return sent.message_id ? { id: sent.id, messageId: sent.message_id } : { id: sent.id };
+  }
+}
+
+/** TEM's states (`Email.status`): `sent` is handed to the receiving server, `failed` and `canceled` will never arrive. */
+export function deliveryOfStatus(status: unknown): DeliveryState {
+  if (status === "sent") return "delivered";
+  if (status === "failed" || status === "canceled") return "undeliverable";
+  return "accepted";
+}
+
+/** The most e-mails one look asks for: a recipient gets few booking e-mails with one subject within minutes. */
+const LIST_PAGE_SIZE = 20;
+
+/**
+ * TEM's "List emails" and "Get an email" (MAIL-1): `GET …/regions/{region}/emails` with `project_id`, `mail_rcpt`,
+ * `since`, `until` and `subject`, then an exact match on recipient and subject here, since TEM's subject filter may
+ * match loosely. Each call aborts after TEM_TIMEOUT_MS; any failure (no answer, a non-2xx status, a body that is not a
+ * list) throws, and the outbox then marks the row 'unknown' instead of guessing.
+ */
+export class TemEmailLister implements EmailLister {
+  constructor(
+    private readonly config: Pick<TemConfig, "secretKey" | "projectId" | "region">,
+    private readonly fetcher: typeof fetch = fetch,
+  ) {}
+
+  private async get(path: string, query: Record<string, string>): Promise<unknown> {
+    const { secretKey, region } = this.config;
+    const url = new URL(`https://api.scaleway.com/transactional-email/v1alpha1/regions/${encodeURIComponent(region)}/${path}`);
+    for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+    const response = await this.fetcher(url, { method: "GET", headers: { "X-Auth-Token": secretKey }, signal: AbortSignal.timeout(TEM_TIMEOUT_MS) });
+    if (!response.ok) throw new EmailSendError(`Transactional e-mail list failed with status ${String(response.status)}`, failureOfStatus(response.status), response.status);
+    return response.json();
+  }
+
+  async find(query: SentQuery): Promise<ListedEmail[]> {
+    const body = (await this.get("emails", {
+      project_id: this.config.projectId,
+      mail_rcpt: query.to,
+      since: query.since.toISOString(),
+      until: query.until.toISOString(),
+      subject: query.subject,
+      page_size: String(LIST_PAGE_SIZE),
+    })) as { emails?: unknown; total_count?: unknown };
+    if (!Array.isArray(body.emails)) throw new EmailSendError("Transactional e-mail list answered without a list", "transient");
+    if (typeof body.total_count === "number" && body.total_count > LIST_PAGE_SIZE) throw new EmailSendError("Transactional e-mail list too long to tell", "transient");
+    return (body.emails as { id?: unknown; mail_rcpt?: unknown; rcpt_to?: unknown; subject?: unknown }[])
+      .map((email) => ({
+        id: typeof email.id === "string" ? email.id : "",
+        to: typeof email.mail_rcpt === "string" ? email.mail_rcpt : typeof email.rcpt_to === "string" ? email.rcpt_to : "",
+        subject: typeof email.subject === "string" ? email.subject : "",
+      }))
+      .filter((email) => email.id !== "" && sameEmail(email, query));
+  }
+
+  async delivery(id: string): Promise<DeliveryState> {
+    const body = (await this.get(`emails/${encodeURIComponent(id)}`, {})) as { status?: unknown };
+    return deliveryOfStatus(body.status);
   }
 }

@@ -202,7 +202,7 @@ select is((select array_agg(u.username::text order by u.username) from public.re
   array['appointments', 'booking', 'bookings', 'termin', 'termine'], 'the five booking words are reserved usernames (ADR §1)');
 select is(public.username_status('termin'), 'reservedUsername', 'so nobody can own linkyo.app/termin');
 select is((select array_agg(j.jobname || ' | ' || j.schedule || ' | ' || j.command order by j.jobname) from cron.job j
-    where j.jobname like 'linkyo-booking-%'),
+    where j.jobname like 'linkyo-booking-%' and j.jobname <> 'linkyo-booking-notify'),
   array['linkyo-booking-purge | 57 3 * * * | select public.booking_purge()',
     'linkyo-booking-tick | * * * * * | select public.bookings_tick()'], 'the tick runs every minute, the purge daily at 03:57');
 select has_trigger('public', 'profiles', 'bookings_cancel_on_account_delete', 'a profile''s deletion cancels its bookings first');
@@ -1348,8 +1348,10 @@ select is((select n.state || ':' || n.last_error from public.booking_notificatio
 select is((select count(*)::int from pg_temp.claimed_off c where c.kind = 'reminder'), 0, 'none is claimed');
 select is((select array_agg(c.kind order by c.kind) from pg_temp.claimed_off c where c.booking_id = pg_temp.id('two')),
   array['confirmation', 'owner_new'], 'the rest are');
+-- B5 (20261221100000_booking_scheduler.sql): the code row was written claimed, an attempt no sender closed here, so at
+-- its expiry nobody can say it did not go: 'unknown', not 'expired' (MAIL-1b).
 select is((select n.state from public.booking_notifications n where n.booking_id = pg_temp.id('flood-13') and n.kind = 'code'),
-  'expired', 'a hold''s code expired with its hold');
+  'unknown', 'a hold''s code ends with its hold (unknown: its first send was claimed and never closed)');
 select is((select count(*)::int from public.booking_notifications n where n.state = 'queued' and n.expires_at <= public.booking_clock()
     and (n.claimed_until is null or n.claimed_until < public.booking_clock())), 0, 'no row past its expiry stays queued');
 select pg_temp.clock('2027-03-01 08:00');

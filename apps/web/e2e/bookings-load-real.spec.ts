@@ -114,11 +114,12 @@ select 'n', count(*) from public.bookings where profile_id = ${user} and starts_
 
     const after = await session(`
 select 'bookings', count(*) from public.bookings where profile_id = ${user};
-select 'queued', count(*) from public.booking_notifications where profile_id = ${user} and kind = 'cancelled' and recipient = 'visitor' and state = 'queued';
+select 'queued', count(*) from public.booking_notifications where profile_id = ${user} and kind = 'cancelled' and recipient = 'visitor' and state in ('queued', 'sent');
 select 'sequence', count(*) from public.booking_notifications where profile_id = ${user} and kind = 'cancelled' and sequence = 1
-  and (snapshot -> 'booking' ->> 'sequence')::int = 1;`);
+  and ((snapshot -> 'booking' ->> 'sequence')::int = 1 or (state = 'sent' and snapshot = '{}'::jsonb));`);
     expect(after.code, after.messages).toBe(0);
     expect(field(after, "bookings")).toBe("0");
+    // The route wakes the outbox job in after() (plan B5): some may already be sent, with their snapshots emptied.
     expect(field(after, "queued")).toBe("500");
     // RFC 5546: each CANCEL carries a higher SEQUENCE than the invite the visitor has.
     expect(field(after, "sequence")).toBe("500");

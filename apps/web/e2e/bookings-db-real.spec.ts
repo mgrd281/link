@@ -109,7 +109,8 @@ async function outcome(id: string) {
   const read = await session(`
 select 'status', status from public.bookings where id = ${booking};
 select 'events', string_agg(actor || ':' || action, ',' order by at, id) from public.booking_events where booking_id = ${booking};
-select 'mails', string_agg(kind || ':' || state, ',' order by created_at, kind) from public.booking_notifications
+-- "written": queued, or already sent by an outbox job another spec woke (B5's job takes any account's due rows).
+select 'mails', string_agg(kind || ':' || case when state in ('queued', 'sent') then 'written' else state end, ',' order by created_at, kind) from public.booking_notifications
   where booking_id = ${booking} and recipient = 'visitor' and kind in ('confirmation', 'declined');
 `);
   expect(read.code, read.messages).toBe(0);
@@ -159,7 +160,7 @@ commit;
     expect(await outcome(id)).toEqual({
       status: "declined",
       events: "visitor:created,system:declined",
-      mails: "declined:queued",
+      mails: "declined:written",
     });
   } finally {
     await removeAccount(account);
@@ -212,7 +213,7 @@ select 'after', extract(epoch from clock_timestamp());
     expect(await outcome(id)).toEqual({
       status: "confirmed",
       events: "visitor:created,owner:accepted",
-      mails: "confirmation:queued",
+      mails: "confirmation:written",
     });
   } finally {
     await removeAccount(account);

@@ -18,7 +18,21 @@ export type EmailTag =
   | "report-receipt"
   | "report-decision"
   | "statement-of-reasons"
-  | "report-digest";
+  | "report-digest"
+  // Bookings (ADR 0110 §11; features/email/templates/booking-mail.ts).
+  | "booking-confirmation"
+  | "booking-request"
+  | "booking-code"
+  | "booking-updated"
+  | "booking-cancelled"
+  | "booking-declined"
+  | "booking-reminder"
+  | "booking-link"
+  | "booking-owner-new"
+  | "booking-owner-request"
+  | "booking-owner-changed"
+  | "booking-owner-cancelled"
+  | "booking-notify-code";
 
 /** A file sent with an e-mail (a booking's calendar invite). */
 export interface EmailAttachment {

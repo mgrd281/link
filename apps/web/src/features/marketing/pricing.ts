@@ -24,6 +24,12 @@ export interface SiteState {
    * Every booking line of the site (pricing, help, /funktionen, the gallery category, the home section) follows it.
    */
   bookings: boolean;
+  /**
+   * Booking reminders are sent (ADR 0110 §12 "Honest reminders"): bookings live, LINKYO_BOOKING_REMINDERS=on and the
+   * bookings job's heartbeat under 15 minutes old. Reminder settings and every reminder sentence follow it; absent means
+   * off (the states built before plan B5 do not name it).
+   */
+  bookingReminders?: boolean;
 }
 
 /** One switch of `SiteState`: what a help article may follow (`HelpArticle.requires`). */
