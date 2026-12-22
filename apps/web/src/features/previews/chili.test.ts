@@ -513,9 +513,9 @@ describe("Chili Massage's preview", () => {
 
   it("says where the booking is made and where he comes, and calls each link by what it does", () => {
     const wanted = {
-      de: { bio: "Druck und Schwerpunkt nach Ihrem Wunsch\u00A0– im Studio oder bei Ihnen zu Hause.", booking: "Auf yipi · Studio oder Hausbesuch", bar: "Online buchen", call: "Anrufen" },
-      en: { bio: "Pressure and focus the way you like them\u00A0– in the studio or in your own home.", booking: "On yipi · studio or home visit", bar: "Book online", call: "Call" },
-      ar: { bio: "الضغط ومناطق التركيز كما تحب، في الاستوديو أو في منزلك.", booking: "عبر \u2066yipi\u2069 · في الاستوديو أو في\u00A0منزلك", bar: "احجز موعدًا", call: "اتصل" },
+      de: { bio: "30\u00A0Minuten für den Rücken oder 90 für den ganzen Körper?", booking: "Auf yipi · Studio oder Hausbesuch", bar: "Online buchen", call: "Anrufen" },
+      en: { bio: "30\u00A0minutes for your back or 90 for a full-body massage?", booking: "On yipi · studio or home visit", bar: "Book online", call: "Call" },
+      ar: { bio: "نصف ساعة للظهر أم 90 دقيقة للجسم كله؟", booking: "عبر \u2066yipi\u2069 · في الاستوديو أو في\u00A0منزلك", bar: "احجز موعدًا", call: "اتصل" },
     };
     for (const locale of LOCALES) {
       const page = pages[locale];
@@ -587,7 +587,7 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("shows no rating without its number of reviews", () => {
+  it("keeps the dated yipi snapshot out of reusable profile data", () => {
     for (const page of Object.values(pages)) {
       expect(JSON.stringify(page)).not.toMatch(/★|4[.,][79]/);
     }
@@ -605,8 +605,8 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("leaves out what his listings do not state or is not his to say: ratings, review counts or words, benefit claims, self-praise, terms", () => {
-    // Every word the page shows or reads out (no addresses, picture keys or focal points).
+  it("keeps the editable profile free of third-party ratings, review text, unsupported claims and terms", () => {
+    // Every word in the reusable profile (no addresses, picture keys or focal points).
     const words = (value: unknown, key = ""): string[] =>
       typeof value === "string"
         ? ["url", "src", "top"].includes(key)
@@ -620,8 +620,7 @@ describe("Chili Massage's preview", () => {
     for (const [locale, page] of Object.entries(pages)) {
       const text = words(page).join("\n");
       expect(text, locale).toContain(locale === "ar" ? "مساج" : "Massage");
-      // No rating in any form (Google 4.9, yipi 4.8 or 4.75 from 16): neither states its period nor whether the
-      // reviewers used the service (§ 5b (3) UWG), and yipi's figure moved within days. No count of reviews either.
+      // The dated yipi selection and source link belong together on the prepared preview only.
       expect(text, locale).not.toMatch(/\b[1-5][.,]\d{1,2}\b|★|☆|Sterne|\bstars?\b|نجوم|Bewertung|Rezension|\breviews?\b|تقييم|مراجعات/iu);
       // Nothing from other people's reviews (the rooms, the tea, the red light): their words, without their consent.
       expect(text, locale).not.toMatch(/\bTee\b|\btea\b|شاي|rotes Licht|red light|ضوء أحمر/iu);

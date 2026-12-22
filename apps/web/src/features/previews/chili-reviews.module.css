@@ -1,0 +1,256 @@
+.panel {
+  --color-focus: var(--pine);
+
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-4);
+  color: var(--pine);
+  font-size: var(--text-small);
+  line-height: var(--leading-snug);
+  scroll-margin-block-start: var(--spacing-2);
+}
+
+.heading,
+.source,
+.note > div,
+.lead,
+.action,
+.action a {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.note > div,
+.lead,
+.action {
+  justify-content: space-between;
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.heading {
+  gap: 0;
+}
+
+.heading h3,
+.lead h4 {
+  font-family: var(--display);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--tracking-snug);
+  line-height: var(--leading-tight);
+}
+
+.heading h3 {
+  font-size: var(--text-h2);
+}
+
+.source {
+  width: fit-content;
+  min-height: var(--spacing-touch-target);
+  gap: var(--spacing-1);
+  font-weight: var(--font-weight-medium);
+}
+
+.source span[aria-hidden] {
+  font-size: var(--text-body-lg);
+  color: var(--brass);
+}
+
+.source bdi {
+  font-weight: var(--font-weight-semibold);
+}
+
+.info {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-touch-target);
+  height: var(--spacing-touch-target);
+  border-radius: var(--radius-full);
+  color: var(--pine);
+  cursor: pointer;
+}
+
+.info:is(:hover, :focus-visible) {
+  background: var(--creator-surface-2);
+}
+
+.note {
+  margin: auto;
+  width: min(90%, var(--container-preview));
+  padding: var(--spacing-4) var(--spacing-5) var(--spacing-5);
+  border-radius: var(--radius-lg);
+  background: var(--creator-surface);
+  color: var(--pine);
+  line-height: var(--leading-normal);
+}
+
+.note::backdrop {
+  background: var(--color-scrim);
+}
+
+.note p {
+  color: var(--creator-fg);
+}
+
+/* Tapping the arrows works alongside swiping, including on narrow screens. */
+.overview [data-rail-buttons] {
+  display: flex;
+  grid-area: 1 / 2 / 3 / 3;
+}
+
+.overview [data-rail-buttons] button {
+  background: var(--creator-surface);
+  border: var(--rule);
+  color: var(--pine);
+}
+
+.overview [data-rail-buttons] button:not([aria-disabled]):is(:hover, :focus-visible) {
+  color: var(--creator-surface);
+  background: var(--pine);
+}
+
+/* Native panning and snapping work in either reading direction, even before hydration. */
+.track {
+  display: flex;
+  gap: var(--spacing-3);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.card {
+  display: flex;
+  flex: 0 0 calc(100% - var(--spacing-10));
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-3);
+  border: var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--creator-surface);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  overflow-wrap: anywhere;
+}
+
+.lead h4 {
+  font-size: var(--text-h3);
+}
+
+.stars {
+  width: var(--spacing-20);
+  color: var(--brass);
+}
+
+.stars:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+.card p {
+  line-height: var(--leading-normal);
+  font-size: var(--text-body);
+  text-wrap: pretty;
+  color: var(--creator-fg);
+}
+
+.action {
+  margin-top: auto;
+  padding-top: var(--spacing-2);
+  border-top: var(--rule);
+  font-size: var(--text-caption);
+  color: var(--creator-fg-muted);
+}
+
+.action time {
+  display: block;
+}
+
+.action a {
+  min-height: var(--spacing-touch-target);
+  gap: var(--spacing-1);
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-semibold);
+  color: var(--pine);
+  text-align: end;
+}
+
+.source:hover,
+.action a:hover {
+  color: var(--creator-fg);
+}
+
+/* Soften only the sliver of the adjacent review, leaving the full card clear. */
+@container (width < 70rem) {
+  .track {
+    --flow: to right;
+
+    mask-image: linear-gradient(var(--flow), transparent, currentcolor var(--start, 0%), currentcolor calc(100% - var(--end, 0%)), transparent);
+  }
+
+  .track:dir(rtl) {
+    --flow: to left;
+  }
+
+  .panel:has([data-rail-buttons] button:first-child:not([aria-disabled])) .track {
+    --start: var(--spacing-5);
+  }
+
+  .panel:has([data-rail-buttons] button:last-child:not([aria-disabled])) .track {
+    --end: var(--spacing-5);
+  }
+}
+
+@container (width < 24rem) {
+  .overview [data-rail-buttons] {
+    grid-row: 1;
+    gap: var(--spacing-1);
+  }
+
+  .source {
+    grid-column: 1 / -1;
+    font-size: var(--text-caption);
+  }
+
+  .card {
+    flex-basis: calc(100% - var(--spacing-8));
+    padding-inline: var(--spacing-3);
+  }
+}
+
+@container (width >= 70rem) {
+  .panel {
+    gap: var(--spacing-4);
+  }
+
+  .track {
+    gap: var(--spacing-5);
+  }
+
+  .card {
+    flex-basis: calc((100% - var(--spacing-5)) / 2);
+    scroll-snap-align: start;
+    padding: var(--spacing-6) var(--spacing-6) var(--spacing-4);
+  }
+
+  .card p {
+    font-size: var(--text-body-lg);
+  }
+
+  .lead h4 {
+    font-size: var(--text-h2);
+  }
+}

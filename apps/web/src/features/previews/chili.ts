@@ -23,25 +23,17 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * - Google Maps (maps.app.goo.gl/C9MPUHa6MuaKneYc9): "chilimassage", Masseur, Wexstraße 36, 20355 Hamburg, the phone
  *   number +49 176 41412161 and his Instagram as the listing's website.
  * - Instagram: the two handles only. Instagram shows neither profile without signing in, so no follower counts.
- * - Ratings, not shown: yipi 4.8 shown, average 4.75 from 16 reviews, read 21 Dec 2026 (4.7 from 15 on 18 Dec);
- *   Google 4.9, count not re-checked (without signing in Google names neither the number of reviews nor their
- *   period). Three reasons keep them off the page: neither names its period; neither platform says whether the
- *   reviewers used the service (§ 5b(3) UWG), so the page could not say it either; and the figure changes week by
- *   week, so a number on the page would soon be wrong (§ 5a UWG).
+ * - Guest feedback in the prepared view only (chili-reviews.tsx). The yipi rating, count and three summaries
+ *   are attributed and dated. The Google reviews link remains separate because we have no current Google count.
  *
  * - OpenStreetMap (© OpenStreetMap contributors, ODbL), read on 19 Dec 2026, for the map and the way there: the
  *   streets and buildings around Wexstraße 36; the walk to the S-Bahn station Stadthausbrücke's entrance on
  *   Michaelisstraße (323 m on the street network, about 4 minutes at 80 m a minute); Großneumarkt about 100 m away;
  *   the Michel (Hauptkirche St. Michaelis) about 340 m in a straight line. The map is a picture of ours, drawn from
  *   that data in his studio's colours, dark green and candlelight (src/assets/previews/chili-map.png, with its two
- *   labels in German and Arabic in chili-map-de.png and chili-map-ar.png), so no map service is loaded. The picture
- *   carries its credit in a corner, too small to read on a phone; so a note of its own under the map's links (not in
- *   the map's card, whose link would read it out as part of its name) says
- *   "© OpenStreetMap · openstreetmap.org/copyright", the same in every language: a short form the OSMF Attribution
- *   Guidelines (2021-06-25) accept ("© OpenStreetMap" is one of their historical forms; what they ask for is
- *   attribution to "OpenStreetMap"), with the licence page's address printed out, as they ask where
- *   "OpenStreetMap" cannot be a link to it (a text block holds no link, and the map's goes to Google Maps). The
- *   owner's choice of 22 Dec 2026 (ADR 0094); the line stays as long as the picture does. The map and "Route planen"
+ *   labels in German and Arabic in chili-map-de.png and chili-map-ar.png), so no map service is loaded. The
+ *   prepared walking map links “© OpenStreetMap” to the licence in its corner (ADR 0094). The standard renderer
+ *   retains the printed address in the credit block because a text block cannot carry that link. The map and "Route planen"
  *   ask Google Maps for the way to the address his listings give, "In Apple Karten öffnen" Apple Maps.
  *
  * Design: Atelier, set like Elijah Buchan's page (CHILI_THEME below; the founder on 19 Dec 2026: "Elijah Buchan's
@@ -109,7 +101,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * certificate photo with other people.
  *
  * Left out on purpose: his surname (yipi names him "Perfiliev", its address says "quandt": not settled), the
- * reviews' words and their writers' names (quotes need the writers' consent, which the page cannot have), any
+ * reviewers' own words and identities, any
  * health claim (the treatments are named as his listing names them, both lymphatic massages as "Wellness"),
  * any professional title for him: "Masseur" (his Google listing's category) and "Physiotherapeut" are protected in Germany (MPhG), and
  * "Therapeut" would promise a treatment; the page says he studied physiotherapy in Poland, as he does, and names
@@ -171,6 +163,10 @@ type Locale = "de" | "en" | "ar";
 export const CHILI_BOOKING_URL = "https://yipi.life/p/vitaliiquandt";
 /** His Google Maps listing, as the founder sent it (without the share parameter): "In Google Maps öffnen" opens it. */
 const MAPS = "https://maps.app.goo.gl/C9MPUHa6MuaKneYc9";
+/** Google Maps' read-reviews link for the feature ID in the studio's shared listing above.
+ * The directions card keeps the original listing link for visitors using the Maps app. */
+export const CHILI_REVIEWS_URL =
+  "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1";
 /** Google Maps with the way to the studio already asked for (Maps URLs, `api=1`): "Route planen" and the map open it. */
 const DIRECTIONS = "https://www.google.com/maps/dir/?api=1&destination=Wexstra%C3%9Fe%2036%2C%2020355%20Hamburg";
 /** The same way in Apple Maps, for iPhones. */
@@ -439,6 +435,7 @@ interface Copy {
   treatments: { action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment] };
   about: {
     title: string;
+    reviews: string;
     motto: string;
     approach: string;
     languages: { label: string; lead: string; value: string };
@@ -460,7 +457,7 @@ const COPY: Record<Locale, Copy> = {
   de: {
     tagline: "Massage in Hamburg · mit Vitalii",
     // The name and the line say "Massage" already.
-    bio: `Druck und Schwerpunkt nach Ihrem Wunsch${NB}– im Studio oder bei Ihnen zu Hause.`,
+    bio: `30${NB}Minuten für den Rücken oder 90 für den ganzen Körper?`,
     location: "Hamburg-Neustadt",
     stats: [
       [`ab ${String(FROM)}${NB}€`, "pro Massage"],
@@ -498,6 +495,7 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "Über Vitalii",
+      reviews: "Google-Bewertungen lesen",
       motto: "„Den Menschen zu dienen ist die höchste Belohnung.“",
       approach: "Vor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab.",
       languages: { label: "Sprachen", lead: "Ich spreche", value: "Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch" },
@@ -520,7 +518,7 @@ const COPY: Record<Locale, Copy> = {
   },
   en: {
     tagline: "Massage in Hamburg · with Vitalii",
-    bio: `Pressure and focus the way you like them${NB}– in the studio or in your own home.`,
+    bio: `30${NB}minutes for your back or 90 for a full-body massage?`,
     location: "Hamburg-Neustadt, Germany",
     stats: [
       [`from €${String(FROM)}`, "per massage"],
@@ -555,6 +553,7 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "About Vitalii",
+      reviews: "Read Google reviews",
       motto: "“Serving people is the highest reward.”",
       approach: "Before each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you.",
       languages: { label: "Languages", lead: "I speak", value: "German, English, Ukrainian, Russian, Polish and Spanish" },
@@ -575,7 +574,7 @@ const COPY: Record<Locale, Copy> = {
   },
   ar: {
     tagline: "مساج في هامبورغ · مع فيتالي",
-    bio: "الضغط ومناطق التركيز كما تحب، في الاستوديو أو في منزلك.",
+    bio: "نصف ساعة للظهر أم 90 دقيقة للجسم كله؟",
     location: "هامبورغ-نويشتات، ألمانيا",
     // The price as it stands in the prices (an isolated "39 €"), the radius in Arabic letters.
     stats: [
@@ -611,6 +610,7 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "عن فيتالي",
+      reviews: "اقرأ التقييمات على Google",
       motto: "«خدمة الناس هي أعظم مكافأة.»",
       approach: "قبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك.",
       languages: { label: "اللغات", lead: "أتحدث", value: "الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية" },
@@ -655,8 +655,7 @@ const CLIP_SIZE = { w: 360, h: 640 } as const;
  * language: the English picture (src/assets/previews/chili-map.png) says "4 min" and "© OpenStreetMap contributors";
  * the German and the Arabic ones (chili-map-de.png, chili-map-ar.png) are the same picture with those two labels set
  * again in their words, the same size and colour ("4 Min.", "© OpenStreetMap-Mitwirkende"; "4 دقائق", "© مساهمو
- * OpenStreetMap"). That corner credit is too small to read on a phone, so the text line under the map's links
- * (`map-credit`) gives "© OpenStreetMap" and the licence page's address in words (header).
+ * OpenStreetMap"). The walking map also has its own legible credit (see above).
  */
 const MAP = { src: { de: "sample:pv-chili-map-de", en: "sample:pv-chili-map", ar: "sample:pv-chili-map-ar" }, focal: [0.5, 0.5], w: 1600, h: 900 } as const;
 

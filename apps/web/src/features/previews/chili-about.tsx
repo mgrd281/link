@@ -1,6 +1,7 @@
 import type { BlockOf, Profile } from "@linkyo/blocks";
+import { Icon, icons } from "@linkyo/ui";
 
-import { chiliAbout } from "./chili";
+import { CHILI_REVIEWS_URL, chiliAbout } from "./chili";
 import styles from "./chili-about.module.css";
 import { ChiliReveals } from "./chili-reveals";
 
@@ -30,9 +31,32 @@ function Vitalii() {
   );
 }
 
+function ReviewIcon() {
+  return (
+    <svg
+      className={styles.reviewIcon}
+      viewBox="0 0 40 40"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="var(--icon-stroke)"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="20" cy="20" r="18" fill="var(--creator-surface-2)" stroke="none" />
+      <path d="M7 23a12 12 0 0 1-2-6C5 10 11 5 20 5s15 5 15 13-7 13-15 13q-3 0-5-1l-9 5 2-9" />
+      <path
+        fill="var(--brass)"
+        strokeWidth="1.2"
+        d="m20 10 2.3 5.2 5.7.6-4.2 3.8 1.1 5.4-4.9-2.8-4.9 2.8 1.1-5.4-4.2-3.8 5.7-.6Z"
+      />
+    </svg>
+  );
+}
+
 export function renderChiliAbout(block: BlockOf<"about">, locale: Profile["locale"]) {
   if (block.id !== "about") return null;
-  const { motto, approach, languages } = chiliAbout(locale);
+  const { motto, approach, languages, reviews } = chiliAbout(locale);
   const facts = [...(block.facts ?? []), languages];
   return (
     <div className={styles.bio}>
@@ -51,6 +75,11 @@ export function renderChiliAbout(block: BlockOf<"about">, locale: Profile["local
             </div>
           ))}
         </dl>
+        <a id="studio-google-reviews" className={styles.reviews} href={CHILI_REVIEWS_URL}>
+          <ReviewIcon />
+          <span>{reviews}</span>
+          <Icon icon={icons.external} size="sm" className="shrink-0 rtl:-scale-x-100" />
+        </a>
       </div>
     </div>
   );
