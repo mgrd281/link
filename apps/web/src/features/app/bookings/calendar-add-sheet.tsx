@@ -9,7 +9,13 @@ import { haptic } from "@/lib/haptics";
 import { Disclosure } from "../disclosure";
 import { TextInput } from "../form";
 
-import { isIcloudAddress, MAX_LABEL, readCalendarAddress, withSchemes } from "./calendar-address";
+import {
+  addressProblem,
+  isIcloudAddress,
+  MAX_LABEL,
+  readCalendarAddress,
+  withSchemes,
+} from "./calendar-address";
 import { useBookings } from "./context";
 import { errorCode, type BookingsError } from "./types";
 import { useBookingWords } from "./words";
@@ -55,11 +61,13 @@ export function CalendarAddSheet({
     setProblem(null);
   }
 
+  /** Why the typed address cannot be taken, whoever refused it: this sheet or the database. */
+  const urlProblem = () => withSchemes(lang, t(`sheet.errors.${addressProblem(url)}`));
   const refuse = (error: unknown) => {
     const code = errorCode(error);
     const detail = code === "invalid" || code === "limit" ? (error as BookingsError).detail : null;
     if (code === "invalid" && detail === "label") setErrors({ label: t("sheet.labelHelp") });
-    else if (code === "invalid") setErrors({ url: withSchemes(lang, t("sheet.errors.url")) });
+    else if (code === "invalid") setErrors({ url: urlProblem() });
     else if (code === "conflict") setErrors({ url: t("sheet.errors.duplicate") });
     else if (detail === "calendars") setProblem(t("max"));
     else if (detail === "calendar_adds") setProblem(t("sheet.errors.limit"));
@@ -71,7 +79,7 @@ export function CalendarAddSheet({
     if (!client || busy) return;
     setProblem(null);
     if (!readCalendarAddress(url)) {
-      setErrors({ url: withSchemes(lang, t("sheet.errors.url")) });
+      setErrors({ url: urlProblem() });
       focusProblem();
       return;
     }

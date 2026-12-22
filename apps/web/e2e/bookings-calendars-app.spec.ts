@@ -502,7 +502,7 @@ test.describe("Deine Buchungen in deinem Kalender", () => {
     await expect(field).toBeFocused();
     const address = await field.inputValue();
     expect(address).toMatch(
-      new RegExp(`^webcal://${new URL(page.url()).host}/api/booking-feed/[0-9a-f]{64}$`),
+      new RegExp(`^https://${new URL(page.url()).host}/api/booking-feed/[0-9a-f]{64}$`),
     );
     await expect(field).toHaveAccessibleDescription(words.feedOnce);
     await expect(field).not.toBeEditable();
@@ -514,9 +514,10 @@ test.describe("Deine Buchungen in deinem Kalender", () => {
           element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1,
       ),
     ).toBe(true);
+    // Copied with https; only the link that opens a calendar app has webcal.
     await expect(feed(page).getByRole("link", { name: words.feedOpen, exact: true })).toHaveAttribute(
       "href",
-      address,
+      address.replace(/^https:/, "webcal:"),
     );
     await feed(page).getByRole("button", { name: words.feedCopy, exact: true }).click();
     await expect(page.locator("[data-bookings-live]")).toHaveText(words.feedCopied);

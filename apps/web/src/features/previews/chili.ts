@@ -23,8 +23,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * - Google Maps (maps.app.goo.gl/C9MPUHa6MuaKneYc9): "chilimassage", Masseur, Wexstraße 36, 20355 Hamburg, the phone
  *   number +49 176 41412161 and his Instagram as the listing's website.
  * - Instagram: the two handles only. Instagram shows neither profile without signing in, so no follower counts.
- * - Guest feedback in the prepared view only (chili-reviews.tsx). The yipi rating, count and three summaries
- *   are attributed and dated. The Google reviews link remains separate because we have no current Google count.
+ * - Guest feedback in the prepared view only (chili-reviews.tsx). Google Maps supplies the rating and reviews.
+ *   Without a live response, show only the aggregate supplied in the studio's Google Maps screenshot.
  *
  * - OpenStreetMap (© OpenStreetMap contributors, ODbL), read on 19 Dec 2026, for the map and the way there: the
  *   streets and buildings around Wexstraße 36; the walk to the S-Bahn station Stadthausbrücke's entrance on
@@ -42,7 +42,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * actions: the booking on yipi first (filled, and the compact bar's action once the photo has gone), calling him, the
  * way there; then three figures. Three numbered sections follow, as on Elijah's page, then the closing band:
  * - 01 Massagen & Preise opens with a row of three short clips (below), their "Symbolvideos" line right under it, then
- *   the six treatments. On a computer the section runs across the canvas under its title (the booking at
+ *   the six treatments and a phone enquiry for the monthly studio offer. The plan is separate from the
+ *   single appointments booked through yipi. On a computer the section runs across the canvas under its title (the booking at
  *   the end of the title's row, as on Elijah's Shop): the three clips in thirds of the canvas (no products stand in the
  *   section to align with, so none of the products' four columns is left empty: `ShortsRail`'s `apart`), the line
  *   under them in the reading column, the six prices in two columns across the canvas.
@@ -100,8 +101,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * a client whose back tattoo makes her recognisable; they wait for her consent (KUG § 22), and so does the
  * certificate photo with other people.
  *
- * Left out on purpose: his surname (yipi names him "Perfiliev", its address says "quandt": not settled), the
- * reviewers' own words and identities, any
+ * Left out on purpose: his surname (yipi names him "Perfiliev", its address says "quandt": not settled), reviews in the reusable profile, any
  * health claim (the treatments are named as his listing names them, both lymphatic massages as "Wellness"),
  * any professional title for him: "Masseur" (his Google listing's category) and "Physiotherapeut" are protected in Germany (MPhG), and
  * "Therapeut" would promise a treatment; the page says he studied physiotherapy in Poland, as he does, and names
@@ -350,6 +350,29 @@ const MENU: Record<Locale, { minutes: (n: number) => string; euros: (n: number) 
     line: (text) => (text.startsWith("\u2066") ? rtlLine(text) : text),
   },
 };
+
+/** One 60-minute studio massage a month. Use the single-session price for comparison
+ * and keep the discount calculation in cents. This is an enquiry, not a yipi service. */
+export function chiliMonthlyPlan(locale: Locale) {
+  const session = CHILI_OFFER.classic.stated.find(([minutes, place]) => minutes === 60 && place === "studio");
+  if (!session) return null;
+  const [minutes, , euros] = session;
+  const discount = 10;
+  const cents = Math.round(euros * 100);
+  const saving = Math.round((cents * discount) / 100);
+  const money = (amount: number) => {
+    const value = (amount / 100).toFixed(amount % 100 ? 2 : 0);
+    if (locale === "en") return `€${value}`;
+    return `${locale === "de" ? value.replace(".", ",") : value}${NB}€`;
+  };
+  return {
+    duration: MENU[locale].minutes(minutes),
+    percent: `${String(discount)}${locale === "de" ? NB : ""}%`,
+    single: money(cents),
+    monthly: money(cents - saving),
+    saving: money(saving),
+  };
+}
 
 /** Both the plain link and the illustrated menu use these rows. An unnamed length stays unnamed. */
 export function chiliRates(locale: Locale, id: ChiliTreatmentId) {

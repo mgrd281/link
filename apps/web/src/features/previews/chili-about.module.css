@@ -8,7 +8,7 @@
 }
 
 .motto {
-  --ink: color-mix(in srgb, var(--brass) 38%, var(--creator-surface));
+  --ink: color-mix(in srgb, var(--brass) 60%, var(--creator-surface));
 
   position: relative;
   overflow: hidden;
@@ -19,7 +19,7 @@
   gap: var(--spacing-5);
   padding: var(--spacing-6);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--pine);
+  background: var(--forest);
   color: var(--creator-surface);
 }
 
@@ -63,7 +63,7 @@
 
 .details {
   min-width: 0;
-  padding: var(--spacing-5) var(--spacing-5) var(--spacing-2);
+  padding: var(--spacing-5);
   border: var(--rule);
   border-block-start: none;
   border-end-start-radius: var(--radius-lg);
@@ -124,49 +124,6 @@
   line-height: var(--leading-snug);
 }
 
-.reviews {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-3);
-  margin-block-start: var(--spacing-3);
-  min-height: var(--spacing-control-xl);
-  border-block-start: var(--rule);
-  color: var(--pine);
-  font-size: clamp(var(--text-small), 3.8cqi, var(--text-body));
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  scroll-margin-block-start: var(--spacing-16);
-}
-
-.reviewIcon {
-  flex: none;
-  width: var(--spacing-10);
-  aspect-ratio: 1;
-}
-
-.reviews span {
-  margin-inline-end: auto;
-  text-wrap: balance;
-}
-
-.reviews:is(:hover, :focus-visible) {
-  color: var(--creator-fg);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .reviews .reviewIcon {
-    transition: scale var(--duration-standard) var(--ease-emphasized);
-  }
-
-  .reviews:is(:hover, :focus-visible) .reviewIcon {
-    scale: 1.08;
-  }
-
-  .reviews:active .reviewIcon {
-    scale: var(--scale-pressed);
-  }
-}
-
 @container (width < 24rem) {
   .motto,
   .details {
@@ -175,14 +132,6 @@
 
   .details dl > div {
     grid-template-columns: var(--spacing-8) minmax(0, 1fr);
-  }
-
-  .reviewIcon {
-    width: var(--spacing-8);
-  }
-
-  .reviews {
-    gap: var(--spacing-2);
   }
 }
 
@@ -208,7 +157,7 @@
   }
 
   .details {
-    padding: var(--spacing-8) var(--spacing-10) var(--spacing-4);
+    padding: var(--spacing-8) var(--spacing-10);
     border-block-start: var(--rule);
     border-inline-start: none;
     border-radius: 0;
@@ -223,12 +172,6 @@
 
   .details dl > div {
     gap: var(--spacing-1) var(--spacing-4);
-    padding-block: var(--spacing-4);
-  }
-
-  .reviews {
-    gap: var(--spacing-4);
-    margin-block-start: var(--spacing-4);
     padding-block: var(--spacing-4);
   }
 }

@@ -439,8 +439,9 @@ migration that ships that text (the bookings migration writes the first). §17's
 daily) and `booking_heartbeat` (`job` text pk, `last_run_at`, `last_ok_at`).
 
 **Slice 7:** `public.connections` (ARCHITECTURE §4; `provider` `ics` now, `google` and `microsoft` in wave 2; `label`,
-`vault_secret_id`, `state` `ok` \| `stale` \| `broken`, `last_read_at`, `last_ok_at`, `reading_since` (since when Linkyo
-tries again after a pause, §13), `last_error` code, `etag`, at most 3 `ics` rows per account) and `booking_busy`
+`vault_secret_id`, `state` `ok` \| `stale` \| `broken`, `last_read_at` (the last attempt), `last_ok_at`, `reread` (a save
+asks for another read, §13), `reading_since` (since when Linkyo tries again after a pause, §13), `last_error` code,
+`etag`, at most 3 `ics` rows per account) and `booking_busy`
 (`profile_id`, `connection_id` on delete cascade, `span` tstzrange, `synced_at`; start and end only, never a title).
 
 **RLS.** Owners `select` their own rows of settings, places, services, options, hours, overrides, time off, holiday
@@ -1129,13 +1130,15 @@ form with one e-mail field (§9).
    the pages, the `.ics` form of §9 (POST, the token in the body); in e-mails, the attached invite and no `.ics` link,
    because a link there would either expire or put the file behind a GET. In the iPhone app the owner's "Zu meinem
    Kalender" goes through the bridge's `download`, as `remind()` does. Never for a request that is not accepted.
-3. **The creator's private feed:** `webcal://<host>/api/booking-feed/<token>` (outside `/api/bookings/`, where `feed`
+3. **The creator's private feed:** `https://<host>/api/booking-feed/<token>` (outside `/api/bookings/`, where `feed`
    would be a creator's name; `text/calendar`, everything upcoming plus the last 30 days,
    `REFRESH-INTERVAL;VALUE=DURATION:PT1H`, `X-PUBLISHED-TTL:PT1H`, ETag and 304, `Cache-Control: private, max-age=300`,
-   rate limited). The token is stored hashed, so the address is shown once, rotates in one tap and can be ended. The
-   feed carries service and first name only with `feed_includes_names`; never an e-mail, phone, address or manage link
-   (the calendar provider, often in the US, receives it). The dashboard says plainly that Google refreshes subscribed
-   calendars on its own schedule, often hours later, so the feed is for viewing, never for conflict checks.
+   rate limited). That address is shown to copy; `webcal://` stands only in the button that opens a calendar app, as a
+   program that reads `webcal` over http would send the token unencrypted. The token is stored hashed, so the address is
+   shown once, rotates in one tap and can be ended. The feed carries service and first name only with
+   `feed_includes_names`; never an e-mail, phone, address or manage link (the calendar provider, often in the US,
+   receives it). The dashboard says plainly that Google refreshes subscribed calendars on its own schedule, often hours
+   later, so the feed is for viewing, never for conflict checks.
 4. **Busy times from the creator's own calendars (slice 7):** the creator pastes the secret iCal address of a Google,
    Outlook or iCloud calendar (iCloud with a warning that its link is public); at most three. The address is a secret
    in Vault (`public.connections`, `provider = 'ics'`); the dashboard shows only its label and host.
@@ -1154,19 +1157,24 @@ form with one e-mail field (§9).
    - **Store:** start and end only in `booking_busy`, replaced per read.
    - **Schedule:** the `booking-calendars` job reads each calendar every 15 minutes. A slot request never fetches: when
      the copy is older than 15 minutes the slot route schedules a refresh in `after()` and serves the last copy, so the
-     300 ms p95 holds. Calendars whose last read failed come after the others, so a few that never answer cannot use up
-     a run. A suspended account's calendars are not read, whoever asks. A calendar is due at once when bookings are
-     switched on, and when its copy no longer fits what can be booked: another time zone (an all-day event is another
-     day there), or days further ahead than it was read (the settings', or a service's own). Each such save brings one
-     read forward; a read that fails then waits for its turn as ever.
+     300 ms p95 holds. The longest unread comes first, and a read that failed or took over 5 seconds counts as an hour
+     younger than it is: a few calendars that never answer, or slowly, cannot use up a run, and one timeout shuts none
+     out for good when runs are full. A suspended account's calendars are not read, whoever asks. A save asks for
+     another read (`reread`) when it switches bookings on, and when the copy no longer fits what can be booked: another
+     time zone (an all-day event is another day there), or days further ahead than it was read (the settings', or a
+     service's own). The calendar is then due a minute after its last attempt instead of 15, once: the attempt is kept,
+     so no number of saves makes Linkyo read a calendar more than once a minute, and a read that fails waits for its turn
+     as ever.
    - **Buffers** apply against busy spans (§5).
    - **A stale calendar** (older than 30 minutes) shows "Kalender seit … nicht gelesen"; after 6 hours the creator gets
      an e-mail through the outbox (kind `calendar_stale`, `dedupe_key` per connection and Berlin day, so at most once a
      day while it lasts). The 6 hours are hours in which Linkyo tried: they begin with the last good read, or later,
-     when bookings were switched on or the reads began again after a suspension (`reading_since`). What happens to
-     bookings is the creator's choice (`busy_stale`): `open` (default) keeps using the last copy; `closed` makes that
-     calendar's days unbookable until it reads again. A provider's hiccup never takes the page offline unless the
-     creator chose so.
+     when bookings were switched on or the reads began again after a suspension (`reading_since`). The e-mail says that
+     new and changed events are missing, or, when no copy is left (never read, or deleted after 30 days, §17), that none
+     of the busy times is known. What happens to bookings is the creator's choice (`busy_stale`): `open` (default) keeps
+     using the last copy; `closed` offers no time on the whole account until every calendar reads again (only while
+     bookings are on: off, nothing reads the calendars and only the owner sets a time). A provider's hiccup never takes the page
+     offline unless the creator chose so.
 
 **Wave 2, designed now, built only after the owner registers and verifies both apps (plan B9):** Google Calendar API and
 Microsoft Graph through server-side OAuth (PKCE, a state row of 10 minutes), refresh tokens in Vault (`connections`
@@ -2949,6 +2957,20 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
 - **For the tests:** `BOOKING_CALENDAR_TEST_PORT` sends every calendar read to a stand-in on `127.0.0.1`, whatever the
   host, so a test adds an address with the shape of a real one. The server ignores it while `VERCEL` or `VERCEL_ENV` is
   set.
+- **The reviews** (security, correctness, the pane) gave 27 findings, some of them the same defect seen twice; two
+  attackers then tried the fixes and found more of the kind. The main ones, closed with tests:
+  - a pasted file of about 100 KiB could hold the server process far past the parser's 3 s: the clock is now looked at
+    for every event, zone and long list, and one formatter a zone is kept (`734ee76d`, `27464e80`);
+  - a file cut off in the middle counted as a complete read and freed the missing times: only a whole one counts, and
+    the last good copy stands (`734ee76d`);
+  - one event ending in the year 10000 made the database refuse the calendar without a failure or an alert: such a
+    refusal is recorded (`c2049249`);
+  - `safe-fetch.ts` went on downloading the body of an error, a redirect or a 304: the connection closes as soon as the
+    answer is known (`581a8171`);
+  - a suspended account's calendars were still read, and copies stayed without a limit: such calendars are not claimed,
+    busy times go 2 days after they are over, and all of a calendar's after 30 days without a good read (`7e6079be`);
+  - a surname after a no-break space reached the feed, and an empty feed had no component (`e220cb4c`);
+  - with bookings off the pane warned of calendars nobody reads, and a failed "Neu lesen" said nothing (`4edf804d`).
 - **A route's own `Referrer-Policy` did not reach the browser:** a header in `next.config.ts` for all addresses won over
   the one the feed's route set. A later rule there now sends `no-referrer` for the feed and `/api/bookings/ics`, and
   `csp.test.ts` holds it (`bc250c5`). The route's unit test had passed all along.
@@ -3675,3 +3697,25 @@ reviews and the full gates:
 - **Budget:** Optionen's first load is 394,303 B of 420,000 (demo build, bookings on).
 - **Not run:** anything against the hosted project; a real calendar provider or calendar app; the client matrix (O.3);
   Lighthouse and SA-8 (no creator or visitor page changed); iOS.
+
+**Release of plan B7 (calendars), 2026-12-22**, published as `4baf6840` with `NEXT_PUBLIC_BOOKINGS` unset. These are the
+runs after the reviews. The browser and database suites ran on `fcd545df`, all units on `ca70a887`; the two merges in
+between and after bring only the live site's Chili Massage page. On `4baf6840` lint, types, the builds, their budgets,
+the production shape and the Chili page's own units and specs ran again:
+
+- **Code:** lint, types and token drift clean. Units: blocks 635, config 95, tokens 102, ui 133, web 5,502 passed. Two
+  web tests fail, and fail on the live site's own commit too (`desktop-qr-imports.test.ts` and `markup-golden.test.ts`,
+  both about the Chili page). Seven of the passed ones ran past a time limit on the busy machine and passed alone.
+- **Database:** `db:test` 18 files and 2,499 tests, PASS; `db:lint` clean.
+- **Browser, bookings off** (demo build, desktop and mobile, 12 parts): 3,341 passed, none failed, 1,104 skipped.
+- **Real accounts:** sign-up 14 passed; the `@real` suite 235 passed; the `@global` tests 2 passed. The account deletion
+  with 500 bookings took 1,146 ms of 1,000 ms in the suite and 782 ms alone.
+- **Real accounts, bookings on:** CI's booking list 115 passed on desktop and 50 on a phone, 5 skipped; reminders on 1
+  passed. `BOOKING_TOKEN_SECRET` is in no browser file.
+- **Demo, bookings on** (`ca70a887`): 497 passed and 119 skipped. 28 failed, all in `chili-booking-preview-app.spec.ts`
+  for one link on that page (openstreetmap.org), as on the live site's own commit.
+- **Production shape:** 95 passed; with the flags forced on, 94 of 95 rows fail as they must.
+- **Budgets:** all kept but the page code of `/[locale]/p/[slug]`, 35.0 KB of 33.9 KB, which the Chili page adds.
+- **Live site:** 12 pages (home and Chili, three languages, desktop and phone) answer 200 with no third party, no cookie
+  and axe at 0; the booking pages, both job routes, the feed and the help article `kalender` answer 404.
+- **Not run:** as in the entry above.

@@ -3374,6 +3374,7 @@
           "reading": "Reading …",
           "readAt": "Read at {time} · {count, plural, =0 {no busy times} one {# busy time} other {# busy times}}",
           "readOn": "Read on {since} · {count, plural, =0 {no busy times} one {# busy time} other {# busy times}}",
+          "readOnDay": "Read on {since}",
           "stale": "Calendar not read since {since}",
           "staleNever": "Calendar not read yet",
           "staleOpen": "Until it is read again, someone can book a time that is busy there.",
@@ -7495,7 +7496,8 @@
         "owner_changed": "{visitor} moved the appointment.",
         "owner_cancelled": "{visitor} cancelled the appointment.",
         "notify_email_code": "Use this code to confirm the address for your booking emails:",
-        "calendar_stale": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not see new or changed events in it."
+        "calendar_stale": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not see new or changed events in it.",
+        "calendarStaleUnknown": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not know its busy times."
       },
       "codeValid": "The code is valid until {time}, {zone}. Do not share it with anyone.",
       "codeIgnore": "Did not ask for anything? Then simply ignore this email.",
@@ -8213,7 +8215,7 @@
           "Under Bookings › Options › Calendars you create an address for a calendar subscription. Your calendar then shows your bookings, without e-mail addresses, phone numbers or postal addresses. It shows the service and first name only if you switch that on.",
           "Google Calendar reads subscriptions only every few hours. Linkyo therefore always checks with its own data whether a time is free.",
           "Busy times: add the secret iCal address of up to three calendars, for example from Google Calendar, Outlook or iCloud. While you accept bookings, Linkyo reads them every 15 minutes. It keeps only start and end, never titles. At those times your page offers nothing, with your buffers and travel times before and after. Events marked “free” in your calendar do not count.",
-          "If a calendar cannot be read for more than 30 minutes, you see a note. You decide whether your page keeps offering times then. After 6 hours you get an e-mail, at most one a day per calendar.",
+          "If a calendar cannot be read for more than 30 minutes, you see a note. You decide whether your page keeps offering times then. After 6 hours you get an e-mail, at most one a day per calendar. After 30 days without a read, Linkyo deletes the times it kept.",
           "The address is stored encrypted and never shown again. An iCloud link is public: anyone who has it sees your events."
         ]
       },

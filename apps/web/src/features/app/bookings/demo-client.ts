@@ -317,8 +317,9 @@ function readDemoCalendar(calendar: DemoCalendar, now: number): void {
   calendar.events = DEMO_EVENTS;
 }
 
-/** The job's reads since the last one, up to `now`. */
+/** The job's reads since the last one, up to `now`; none while bookings are off, as `booking_calendars_claim` (D-14). */
 function runCalendarJob(data: DemoData, now: number): void {
+  if (!data.settings.enabled) return;
   for (const calendar of data.calendars) {
     const last = Date.parse(calendar.lastReadAt ?? calendar.createdAt);
     const due = Math.floor((now - last) / READ_EVERY);
@@ -478,7 +479,8 @@ export function createDemoClient({
       busy: demoBusy(data, startOfDayIn(s.timeZone, addDays(fromDay, -1)).getTime(), startOfDayIn(s.timeZone, addDays(toDay, 2)).getTime())
         .filter((span) => s.busyAllDay || !span.allDay)
         .map(({ start, end }) => ({ start, end })),
-      busyClosed: s.busyStale === "closed" && data.calendars.some((calendar) => isStale(calendar, clock())),
+      // Nothing reads the calendars while bookings are off, so their age closes nothing then (as booking_slot_problems).
+      busyClosed: s.enabled && s.busyStale === "closed" && data.calendars.some((calendar) => isStale(calendar, clock())),
       counts: [...counts].map(([day, count]) => ({ day, count })),
       options,
     };

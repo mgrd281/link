@@ -14,7 +14,8 @@ import { servePreviewDocument } from "@/features/documents/serve";
 import { clipStills } from "@/features/examples/clip-stills";
 import { exampleMedia } from "@/features/examples/media";
 
-import { CHILI_BOOKING_URL, CHILI_CLIPS, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, type ChiliTreatmentId } from "./chili";
+import { CHILI_BOOKING_URL, CHILI_CLIPS, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, chiliMonthlyPlan, type ChiliTreatmentId } from "./chili";
+import { resolvePreviewTheme } from "./chili-theme";
 import { forClaim } from "./claim";
 import { previewMedia } from "./preview-media";
 import { PREVIEWS, previewPage } from "./registry";
@@ -113,6 +114,20 @@ function jpegSize(file: Buffer): [number, number] {
 }
 
 describe("Chili Massage's preview", () => {
+  it.each(LOCALES)("keeps the studio colours legible and scoped to Chili in %s", (locale) => {
+    const base = resolveCreatorTheme(CHILI_THEME, { rtlScript: locale === "ar" });
+    expect(resolvePreviewTheme("another-studio", CHILI_THEME, locale)).toEqual(base);
+
+    const { cssVars, palette } = resolvePreviewTheme("chilimassage", CHILI_THEME, locale);
+    expect(palette.bg).not.toBe(base.palette.bg);
+    expect(cssVars["--creator-portrait-bg"]).toBe(base.palette.bg);
+    expect(cssVars["--creator-portrait-ink"]).toBe(base.palette.accent);
+    expect(cssVars["--creator-bg"]).toBe(palette.bg);
+    expect(cssVars["--creator-accent"]).toBe(palette.accent);
+    expect(cssVars["--creator-surface-2"]).toBe(palette.surface2);
+    expect(auditPalette(palette).filter((check) => !check.pass)).toEqual([]);
+  });
+
   it("is valid in German, English and Arabic; Arabic only on the Arabic page", () => {
     for (const locale of LOCALES) {
       const page = pages[locale];
@@ -446,6 +461,15 @@ describe("Chili Massage's preview", () => {
     expect(lengths(pages.en)).toEqual(lengths(pages.de));
   });
 
+  it.each([
+    ["de", "60\u00A0Min.", "10\u00A0%", "69\u00A0€", "62,10\u00A0€", "6,90\u00A0€"],
+    ["en", "60\u00A0min", "10%", "€69", "€62.10", "€6.90"],
+    ["ar", "60\u00A0دقيقة", "10%", "69\u00A0€", "62.10\u00A0€", "6.90\u00A0€"],
+  ] as const)("shows the 10% monthly discount on one studio session in %s", (locale, duration, percent, single, monthly, saving) => {
+    expect(chiliMonthlyPlan(locale)).toEqual({ duration, percent, single, monthly, saving });
+    expect(JSON.stringify(pages[locale])).not.toContain(monthly);
+  });
+
   it("keeps his facts in one exported source, as yipi listed them on 21 Dec 2026", () => {
     expect(CHILI_BOOKING_URL).toBe(BOOKING);
     expect(CHILI_PHONE).toBe("tel:+49%20176%2041412161");
@@ -587,7 +611,7 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("keeps the dated yipi snapshot out of reusable profile data", () => {
+  it("keeps the Google Maps rating out of reusable profile data", () => {
     for (const page of Object.values(pages)) {
       expect(JSON.stringify(page)).not.toMatch(/★|4[.,][79]/);
     }
@@ -620,7 +644,7 @@ describe("Chili Massage's preview", () => {
     for (const [locale, page] of Object.entries(pages)) {
       const text = words(page).join("\n");
       expect(text, locale).toContain(locale === "ar" ? "مساج" : "Massage");
-      // The dated yipi selection and source link belong together on the prepared preview only.
+      // The Google Maps rating and source link belong together on the prepared preview only.
       expect(text, locale).not.toMatch(/\b[1-5][.,]\d{1,2}\b|★|☆|Sterne|\bstars?\b|نجوم|Bewertung|Rezension|\breviews?\b|تقييم|مراجعات/iu);
       // Nothing from other people's reviews (the rooms, the tea, the red light): their words, without their consent.
       expect(text, locale).not.toMatch(/\bTee\b|\btea\b|شاي|rotes Licht|red light|ضوء أحمر/iu);

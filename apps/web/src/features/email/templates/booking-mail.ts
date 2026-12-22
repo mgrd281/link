@@ -573,8 +573,10 @@ function staleMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): Ema
   const time = clock(since, locale, owner.zone);
   const at = locale === "ar" ? `${day}، ${time}` : locale === "de" ? `${day}, ${time} Uhr` : `${day}, ${time}`;
   const meanwhile = t(`email.booking.calendarStale.${textAt(snapshot, "busyStale") === "closed" ? "closed" : "open"}`);
+  // Never read, or not for 30 days, when the purge deletes the copy (`booking_purge`): not only what is new is missing then.
+  const lead = calendar?.known === false ? "calendarStaleUnknown" : "calendar_stale";
   const blocks: EmailBlock[] = [
-    { kind: "text", text: t("email.booking.lead.calendar_stale", { since: at, label, host: unlinked(host) }) },
+    { kind: "text", text: t(`email.booking.lead.${lead}`, { since: at, label, host: unlinked(host) }) },
     { kind: "text", text: meanwhile },
     { kind: "text", text: t("email.booking.calendarStale.action") },
     // The options' calendar group; its anchor is the same in every language.

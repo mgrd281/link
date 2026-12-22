@@ -1,9 +1,10 @@
 import type { BlockOf, Profile } from "@linkyo/blocks";
 import { cn, Icon, icons } from "@linkyo/ui";
+import { CalendarHeart } from "lucide-react";
 
 import { pressable } from "@/features/directions/poster/styles";
 
-import { CHILI_OFFER, chiliRates, chiliServiceUrl, type ChiliPlace, type ChiliTreatmentId } from "./chili";
+import { CHILI_OFFER, CHILI_PHONE, chiliMonthlyPlan, chiliRates, chiliServiceUrl, type ChiliPlace, type ChiliTreatmentId } from "./chili";
 import styles from "./chili-prices.module.css";
 
 type Locale = Profile["locale"];
@@ -16,6 +17,14 @@ const labels = {
     duration: "Dauer",
     price: "Preis",
     book: "Buchen",
+    plan: "Monatsabo",
+    session: "1 Massage pro Monat",
+    venue: "im Studio",
+    discount: "Rabatt",
+    single: "Einzelpreis",
+    period: "/ Monat",
+    saving: "gespart",
+    enquire: "Abo anfragen",
   },
   en: {
     place: "Massage location",
@@ -25,6 +34,14 @@ const labels = {
     duration: "Duration",
     price: "Price",
     book: "Book",
+    plan: "Monthly plan",
+    session: "1 massage per month",
+    venue: "in the studio",
+    discount: "off",
+    single: "Single session",
+    period: "/ month",
+    saving: "saved",
+    enquire: "Ask about the plan",
   },
   ar: {
     place: "مكان المساج",
@@ -34,6 +51,14 @@ const labels = {
     duration: "المدة",
     price: "السعر",
     book: "احجز",
+    plan: "اشتراك شهري",
+    session: "جلسة مساج واحدة شهريًا",
+    venue: "في الاستوديو",
+    discount: "خصم",
+    single: "سعر الجلسة",
+    period: "شهريًا",
+    saving: "توفّر",
+    enquire: "استفسر عن الاشتراك",
   },
 };
 
@@ -115,6 +140,42 @@ function Treatment({ link, id, locale }: { link: BlockOf<"link">; id: ChiliTreat
   );
 }
 
+function MonthlyPlan({ locale }: { locale: Locale }) {
+  const offer = chiliMonthlyPlan(locale);
+  if (!offer) return null;
+  const words = labels[locale];
+  const rtl = locale === "ar";
+  return (
+    <section id="studio-abo" data-block="monthly-offer" data-studio-only className={styles.plan} aria-labelledby="studio-abo-title">
+      <div>
+        <div className={styles.planHeading}>
+          <Icon icon={CalendarHeart} size="lg" className="shrink-0" />
+          <h3 id="studio-abo-title">{words.plan}</h3>
+          <span className={styles.discount}>
+            {rtl && words.discount} <bdi dir="ltr">{offer.percent}</bdi> {!rtl && words.discount}
+          </span>
+        </div>
+        <p>{words.session}&nbsp;· {offer.duration} {words.venue}</p>
+      </div>
+      <div className={styles.planRate}>
+        <div>
+          <strong dir="ltr">{offer.monthly}</strong>
+          <span>{words.period}</span>
+        </div>
+        <div>
+          <span className="sr-only">{words.single}</span>
+          <s dir="ltr">{offer.single}</s>
+          <span>{rtl && words.saving} <bdi dir="ltr">{offer.saving}</bdi> {!rtl && words.saving}</span>
+        </div>
+      </div>
+      <a href={CHILI_PHONE} className={cn(styles.enquire, pressable, "motion-reduce:transition-none motion-reduce:after:transition-none")}>
+        <Icon icon={icons.phone} size="md" />
+        {words.enquire}
+      </a>
+    </section>
+  );
+}
+
 /** A native radio group keeps both the full menu and the venue filters usable without hydration. */
 export function renderChiliList(section: string, links: readonly BlockOf<"link">[], locale: Locale) {
   if (section !== "treatments") return null;
@@ -138,6 +199,7 @@ export function renderChiliList(section: string, links: readonly BlockOf<"link">
         ))}
       </fieldset>
       <ul className={styles.list}>{cards}</ul>
+      {links.some((link) => link.id === "treatment-classic") && <MonthlyPlan locale={locale} />}
     </div>
   );
 }

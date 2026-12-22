@@ -13,7 +13,7 @@
   display: grid;
   grid-template-columns: auto auto auto;
   min-width: 0;
-  background-color: var(--creator-surface-2);
+  background-color: var(--paper);
   padding: var(--spacing-1);
   border-radius: var(--radius-full);
   font-size: var(--text-small);
@@ -108,14 +108,14 @@
 }
 
 .drawing::before {
-  width: 84%;
-  height: 84%;
-  border-radius: 72% 45% 60% 48%;
-  background: color-mix(in srgb, var(--brass) 14%, var(--creator-surface));
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--paper);
 }
 
 .drawing::after {
-  inset: 0;
+  inset: 8%;
   background-color: var(--pine);
   mask: var(--treatment-art) center / contain no-repeat;
 }
@@ -171,7 +171,7 @@
   padding-top: var(--spacing-3);
   font-size: var(--text-small);
   font-weight: var(--font-weight-semibold);
-  color: var(--creator-accent);
+  color: var(--creator-fg-muted);
 }
 
 .rates thead th:not(:first-child),
@@ -210,7 +210,7 @@
 }
 
 .price svg {
-  color: var(--creator-accent);
+  color: var(--burnished);
 }
 
 .menu:has([value="all"]:checked) .rates:has(thead) [data-place="studio"] .price {
@@ -218,7 +218,7 @@
 }
 
 .price:is(:focus-visible, :active) {
-  color: var(--creator-accent);
+  color: var(--creator-fg-muted);
 }
 
 @container (width < 22.5rem) {
@@ -302,7 +302,7 @@
   }
 
   .price:hover {
-    color: var(--creator-accent);
+    color: var(--creator-fg-muted);
   }
 }
 
@@ -337,5 +337,152 @@
   .places label:has(:checked) {
     outline: var(--border-width-focus) solid Highlight;
     outline-offset: calc(-1 * var(--spacing-1));
+  }
+}
+
+/* A separate enquiry for studio visits, outside the list of single-session bookings. */
+.plan {
+  --color-focus: var(--creator-bg);
+  --gold: color-mix(in srgb, var(--brass) 52%, var(--creator-bg));
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-4);
+  padding: var(--spacing-5);
+  scroll-margin-block-start: var(--spacing-20);
+  background: var(--forest);
+  border-radius: var(--radius-lg);
+  color: var(--creator-bg);
+  font-size: var(--text-small);
+  line-height: var(--leading-snug);
+}
+
+.planHeading,
+.planRate,
+.planRate > div:first-child,
+.enquire {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.planHeading {
+  flex-wrap: wrap;
+  margin-bottom: var(--spacing-2);
+}
+
+.planHeading svg {
+  color: var(--gold);
+  stroke-width: 1.65;
+}
+
+.planHeading h3 {
+  font-family: var(--display);
+  font-size: var(--text-h2);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--tracking-snug);
+  line-height: var(--leading-tight);
+}
+
+.discount {
+  margin-inline-start: auto;
+  padding: var(--spacing-1) var(--spacing-3);
+  border-radius: var(--radius-full);
+  background-color: var(--gold);
+  color: var(--pine);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.plan p {
+  color: var(--sage);
+  text-wrap: balance;
+}
+
+.planRate {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-top: var(--spacing-3);
+  border-top: var(--border-width-hairline) solid color-mix(in srgb, var(--gold) 32%, transparent);
+}
+
+.planRate > div:first-child {
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.planRate strong {
+  font-family: var(--display);
+  font-size: var(--text-display-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-tight);
+}
+
+.planRate > div:last-child {
+  display: grid;
+  text-align: end;
+  font-size: var(--text-caption);
+  color: var(--gold);
+}
+
+.planRate s {
+  justify-self: end;
+  color: var(--sage);
+  font-size: var(--text-body);
+  text-decoration: line-through;
+}
+
+.enquire {
+  justify-content: center;
+  min-height: var(--spacing-control-lg);
+  padding-inline: var(--spacing-5);
+  background: var(--creator-bg);
+  border-radius: var(--radius-full);
+  color: var(--pine);
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+
+@container (width < 24rem) {
+  .plan {
+    padding-inline: var(--spacing-4);
+  }
+
+  .discount {
+    padding-inline: var(--spacing-2);
+  }
+
+  .planHeading h3 {
+    font-size: var(--text-h3);
+  }
+}
+
+@container (width >= 70rem) {
+  .plan {
+    grid-template-columns: auto 1fr auto;
+    gap: var(--spacing-10);
+    padding: var(--spacing-8);
+  }
+
+  .planHeading {
+    gap: var(--spacing-3);
+  }
+
+  .plan p {
+    font-size: var(--text-body);
+  }
+
+  .planRate {
+    padding: 0 var(--spacing-10);
+    border-block-start: none;
+    border-inline: var(--border-width-hairline) solid color-mix(in srgb, var(--gold) 32%, transparent);
+    justify-content: space-evenly;
+  }
+
+  .enquire {
+    padding-inline: var(--spacing-8);
   }
 }

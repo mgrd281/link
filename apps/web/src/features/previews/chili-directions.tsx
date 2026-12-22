@@ -1,6 +1,7 @@
 import type { BlockOf, Profile } from "@linkyo/blocks";
 import { cn, Icon, PlatformIcon } from "@linkyo/ui";
 import { Info, Maximize, Minus, Plus, X } from "lucide-react";
+import type { StaticImageData } from "next/image";
 import { useId } from "react";
 import { siApple, siGooglemaps } from "simple-icons";
 
@@ -11,6 +12,7 @@ import { MediaImage, mediaSizes } from "@/features/directions/shared/creator-kit
 import { chiliRouteTitle } from "./chili";
 import styles from "./chili-directions.module.css";
 import { ChiliMapZoom } from "./chili-map-zoom";
+import seal from "./chili-seal.svg";
 
 const words = {
   de: {
@@ -99,10 +101,7 @@ function WalkingMap({ locale }: Pick<Props, "locale">) {
           Chili Massage
         </text>
         <path d="M355 118C344 106 309 84 309 59a46 46 0 1 1 92 0c0 25-35 47-46 59Z" />
-        <g transform="translate(323 28)" fill="none" stroke="var(--creator-surface)" strokeWidth="3">
-          <circle cx="32" cy="8" r="3" fill="var(--creator-surface)" stroke="none" />
-          <path d="M32 46Q17 30 32 15Q47 30 32 46ZM32 46Q12 44 12 19Q20 22 24 28M32 46Q52 44 52 19Q44 22 40 28M32 46Q13 52 3 32L14 34M32 46Q51 52 61 32L50 34M20 53Q27 53 32 49Q37 53 44 53" />
-        </g>
+        <image href={(seal as StaticImageData).src} x="315" y="14" width="10%" height="20%" />
       </g>
     </svg>
   );

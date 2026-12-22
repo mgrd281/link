@@ -9,6 +9,8 @@ const MAX_ADDRESS = 2048;
 /** The longest label. */
 export const MAX_LABEL = 40;
 
+/** The schemes an address can have: webcal:// and webcals:// are https by another name. */
+const SCHEME = /^(?:webcals?|https):\/\//i;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const BLANK = /[\s\p{Cc}]/u;
 
@@ -17,7 +19,7 @@ const BLANK = /[\s\p{Cc}]/u;
  * scheme, blanks inside, user info, a port, an IP address, a host without a dot, or more than 2048 characters.
  */
 export function readCalendarAddress(typed: string): { address: string; host: string } | null {
-  const scheme = /^(?:webcals?|https):\/\//i.exec(typed.trim());
+  const scheme = SCHEME.exec(typed.trim());
   if (!scheme) return null;
   const rest = typed.trim().slice(scheme[0].length);
   if (BLANK.test(rest)) return null;
@@ -27,6 +29,23 @@ export function readCalendarAddress(typed: string): { address: string; host: str
   if (/^[0-9.]+$/.test(host) || host.length > 253 || !HOST.test(host)) return null;
   const address = `https://${host}${parts[2] ?? ""}`;
   return address.length > MAX_ADDRESS ? null : { address, host };
+}
+
+/**
+ * What to say of an address that is refused: "url" asks for one that starts with https:// or webcal://; "unreadable" is
+ * said of one that does, so the message never asks for what is already there.
+ */
+export const addressProblem = (typed: string): "url" | "unreadable" =>
+  SCHEME.test(typed.trim()) ? "unreadable" : "url";
+
+/**
+ * The address of the owner's own feed, in two forms. `copy`, the one that is shown and copied, has https: some calendar
+ * apps ask for a webcal address over plain http first, which would send the token in it unencrypted. `open` has webcal,
+ * the only scheme that opens a calendar app.
+ */
+export function feedAddresses(host: string, token: string): { copy: string; open: string } {
+  const address = `${host}/api/booking-feed/${token}`;
+  return { copy: `https://${address}`, open: `webcal://${address}` };
 }
 
 const under = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);

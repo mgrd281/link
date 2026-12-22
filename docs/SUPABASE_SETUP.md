@@ -259,7 +259,7 @@ a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) bes
 booking line off until both answer (B5 review R9), and the job and the inline sends stop with `db_missing`, releasing
 every row untried, until step 14 is there. Without 15 bookings would work but Optionen would show no Kalender group: no
 calendar could be connected and no feed made, so a time already taken in a creator's own calendar would still be
-offered.
+offered. Nothing probes step 15.
 
 Steps 16 to 18 come in the same O.7b window, in timestamp order like every other. The site and the console work without
 them: no card of the second step appears, a failure report is dropped, and the System card shows only what the server
