@@ -8,8 +8,9 @@ description: How Linkyo's appointment bookings ("Buchungen", ADR 0110) work and 
 Visitors book a creator's time on `/<username>/termin` without an account; the creator runs it in the dashboard place
 Buchungen. The decision record is [ADR 0110](../../../docs/DECISIONS/0110-appointments.md) ("The fourteen the build
 rests on", then §1–§26); its **Merge notes** say where the build differs from the text, and its **Verified** entries
-hold the numbers. The plan is `docs/PROGRAMME.md`, phases B1–B9. Built and verified so far: B1, B2, B3, B4 and B6.
-B5 (e-mails, outbox sender, scheduler), B7 (calendars), B8 (team, legal, launch) and B9 (Google and Microsoft) are not
+hold the numbers. The plan is `docs/PROGRAMME.md`, phases B1–B9. Built and verified so far: B1, B2, B3, B4 and B6;
+B5 (e-mails, outbox sender, scheduler) on its lane, merged with the release and wired into the dashboard (ADR 0110,
+merge notes), not yet released. B7 (calendars), B8 (team, legal, launch) and B9 (Google and Microsoft) are not
 built. **Production shows nothing of bookings** until the owner's go-live steps (ADR §26, phase O).
 
 ## Rules that never bend
@@ -54,7 +55,7 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 | Calendar file | `lib/ics.ts` (`buildCalendar`, `bookingInvite`, `parseCalendar`, `foldLine`, `escapeText`), `lib/ics.test.ts`; kit `AddToCalendar` in `packages/ui/src/add-to-calendar.tsx` |
 | Flag and guard | `lib/flags.ts` (`readBookings`, `bookingsEnabled`, `readBookingsLive`), `features/bookings/build-guard.ts` in `BUILD_GUARDS` (`next.config.ts`), `features/marketing/site-state.ts` (`bookings: await bookingsLive()`); `next.config.ts` `BOOKING_CSP_SOURCES` (enforced CSP and `Referrer-Policy: strict-origin`) |
 | Messages | `src/messages/{de,en,ar}.json`: `booking.*` (flow, ics, action, block, steps, status, submit, example, manage) and `app.bookings.*`; `messages/booking-words.test.ts` (no booking string equals a checkout string, and more) |
-| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the ratchets `FIRST_LOAD_RATCHETS` (`/[locale]/app` 338,900 B: ADR 0110's +600 B) and `PAGE_CODE_RATCHETS` (the creator page's +0 B: `/u/[username]` 32,100 B, `/[locale]/p/[slug]` 33,900 B); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
+| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the ratchets `FIRST_LOAD_RATCHETS` (`/[locale]/app` 339,198 B: ADR 0110 §24's +600 B over the first load before bookings) and `PAGE_CODE_RATCHETS` (the creator page's +0 B: `/u/[username]` 32,100 B, `/[locale]/p/[slug]` 33,900 B); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
 | E2E | `e2e/bookings.ts` (SQL-seeded accounts, `formStartFor`, `manageCodeFor`, `receiptFor`, `ownPage`, `outboxOf`), `e2e/bookings-dashboard.ts`, `e2e/bookings-setup.ts`; specs listed under "Testing" |
 
 ## The database
@@ -175,8 +176,8 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 ## The outbox, claims and leases (facts for B5)
 
 - **Table** `booking_notifications`: `kind` (14 kinds, ADR §3), `recipient`, `sequence`, `nth`, `state` (`queued`,
-  `sent`, `failed`, `expired`, `superseded`: there is **no** `unknown` yet; MAIL-1 needs it, so B5's migration widens
-  `state_known`), `delivery` (`accepted`, `delivered`, `undeliverable`), `provider_id`, `attempts`, `last_error` (a
+  `sent`, `failed`, `expired`, `superseded`, and B5's `unknown`: an attempt nobody can settle, never resent, a manual
+  check), `delivery` (`accepted`, `delivered`, `undeliverable`), `provider_id`, `attempts`, `last_error` (a
   code matching `^[a-z0-9_]{1,40}$`, never an address), `claim`, `claimed_until`, `snapshot` (emptied once the row
   leaves `queued`), `finished_at`, `dedupe_key` (only on rows without a booking). Unique
   `(booking_id, kind, recipient, sequence, nth)`: a repeat **resets** the existing row (`booking_notify`), never
@@ -194,11 +195,16 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
     unleased rows `for update skip locked`.
   - Both claim functions skip a row while `claimed_until` lies ahead, so an inline send and the job never take one row
     at once.
-- **Today nothing sends.** `sendClaimed` is a stub that returns the count; the claimed rows stay `queued`, their lease
-  lapses and **the B5 job must pick them up** (if it skipped leased rows for ever, those e-mails would never go). The
-  dashboard reads them as "Wartet". Not built yet: `booking_notification_done`, `booking_notification_delivery`,
-  `booking_heartbeat_beat`, `worker_call`, `/api/maintenance/bookings`, `features/bookings/server/outbox.ts`, the
-  `booking-*` templates, From-name sanitising (§10) and the local Vault script (plan B5 items 1–6).
+- **The sender (B5).** `features/bookings/server/outbox.ts` sends claimed rows inline in `after()` (`sendInline`,
+  `sendClaimedAfter`; `owner.ts` `sendClaimed`), and `/api/maintenance/bookings` (`runOutboxJob`, called by
+  `linkyo-booking-notify` through `worker_call`) takes whatever a lapsed lease left. `booking_notification_done`
+  marks a row `sent` with `delivery = 'accepted'` only while it is still `queued` under the same claim; an expired row
+  with an open attempt becomes `unknown` (`last_error = 'unsettled'`).
+- **The dashboard's words** for a row (`features/app/bookings/ui.ts` `mailWord`): `queued` Wartet, `sent` with
+  `accepted` Unterwegs, `delivered` Zugestellt, `undeliverable` Nicht zustellbar, `failed` Fehlgeschlagen, `expired`
+  "Nicht gesendet (zu spät)", `superseded` Ersetzt, `unknown` Unklar (with a line asking the owner to check, and no
+  "Erneut senden"). `booking_owner_resend` itself does not refuse an `unknown` row whose expiry lies ahead: only the
+  dashboard keeps it back.
 - **TEM has no idempotency key (MAIL-1).** `features/email/tem-sender.ts` classes a timeout or a lost connection as
   `transient`, and TEM may already have taken the mail. So after a timeout or lost connection the outbox **never resends
   blind**: it reconciles through TEM's "List emails" (`GET …/regions/{region}/emails` with `mail_rcpt` = the recipient,
@@ -354,6 +360,11 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   notice and pause. `startEmptyDemo` starts an empty one (the welcome flow's bookings choice).
 - **Real** (`real-client.ts`): the account's own functions as the user; add, move, cancel, decide, resend and the
   notification address through `POST /api/bookings/owner`. `read.ts` reads every database answer field by field.
+- **Cancel** goes through `cancel.ts` `cancelBooking` in both modes: one request per client and booking at a time, and
+  a lost or refused answer settled by reading the booking. The owner route takes no key for a cancel (a body with one
+  is 400): `booking_owner_cancel` answers `state` (409) for a booking no longer live and writes no second e-mail.
+- **Reminders** are offered (Optionen) and listed (the detail) only while `siteState().bookingReminders` is true, read
+  by the place's layout at request time; the demo has no job, so it never offers them.
 - A new capability goes into the interface, both clients and `demo-client.test.ts`; no screen branches on `mode`
   for behaviour.
 
@@ -426,9 +437,8 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 - `manage`, `ics` and `owner` usernames unreserved (above); `cron.job_run_details` unpurged; without JavaScript a
   failing flow render is a 500 with an empty page; step 3's island is 10.9 KB of 12 (step 2's 9.5, the manage
   page's 9.4).
-- `/[locale]/app`'s first load is 338,866 B against its 338,900 B ratchet on the demo build without bookings (CI's
-  quality job) and 338,885 B in the production shape: a change that grows it needs a measured raise in ADR 0110 §24
-  first.
+- `/[locale]/app`'s first load is 339,139 B (demo) and 339,143 B (real accounts) against its 339,198 B ratchet on the
+  flag builds of 22 Dec (ADR 0110 §24 explains the ratchet): a change that grows it needs a measured raise there first.
 - The real-send check through TEM (`text/calendar; method=REQUEST`, From name, Reply-To) waits for O.3.
 
 ## Acceptance for a change here

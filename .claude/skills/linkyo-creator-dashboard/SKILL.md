@@ -206,6 +206,22 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   service-role functions with the account's id first). `read.ts` reads the database's answers field by field; a
   search travels in the RPC body only. Files (the CSV, a booking's `.ics`) leave through `saveFile` (`ui.ts`), which
   hands them to the iPhone app's bridge first (ADR 0087; `app-mode-guard.test.ts` fails on a download without it).
+- **E-mails in the detail** (`ui.ts` `mailWord`, `MAIL_LOOK`, `canResend`): each row of `my_booking_notifications`
+  reads Wartet, Unterwegs (sent and taken by the mail service), Zugestellt, Nicht zustellbar, Fehlgeschlagen,
+  "Nicht gesendet (zu spät)", Ersetzt or Unklar; `read.ts` keeps `unknown` (before, it fell back to `queued`). An
+  unclear row says it cannot be told whether it went and asks the owner to check with the person (or their own inbox),
+  and never offers "Erneut senden"; `canResend` mirrors `booking_owner_resend` (same sequence, an address, expiry
+  ahead). No word names the provider, the outbox or a state code (`mail-state.test.ts`).
+- **Reminders only while sent:** the place's layout reads `siteState().bookingReminders` at request time
+  (`connection()` with real accounts; the demo stays static and off) and hands `reminders` to `BookingsProvider`.
+  Off: Optionen has no reminder group and the detail hides `reminder` rows (`reminder-choice.ts` `shownMails`); on:
+  `reminders-group.tsx` saves `reminderMinutes` (none, or one or two of the presets; `validReminders` mirrors SQL).
+- **Absagen** goes through `cancel.ts` `cancelBooking` only: one `POST /api/bookings/owner` per client and booking
+  at a time (a second confirm joins the running one; the dialog does not open while it runs). The route takes no key
+  for a cancel: `booking_owner_cancel` refuses a booking no longer live with `state` and writes nothing, so the state is
+  the guard. A lost or refused answer is settled by reading the booking: cancelled by the owner means done (mailed when
+  the visitor's `cancelled` row of this sequence exists); anything else is the error, and the sheet shows the booking
+  as it now stands.
 - **Budgets (`/app` ≤ +0.6 KB, each pane ≤ 420 KB first load):** the place's layout must not import the account store,
   the site context's module or `routes.ts` statically: each re-cuts the dashboard's shared chunks and grows `/app`.
   `panes.ts` holds the addresses and `context.tsx` loads the store when the place opens. Never import the

@@ -1146,6 +1146,13 @@ words for `sent` + `accepted` ("Angenommen"), `expired` ("Nicht gesendet (zu sp√
 `POST /api/bookings/owner` is proven over HTTP here (the dashboard's button is B6's). The team console's view of
 `unknown` rows is B8's (`admin_booking`).
 
+**Wired into the dashboard (2026-12-22, after the merge with the release).** The detail's e-mail words come from
+`my_booking_notifications` with `unknown` as "Unklar" (a line asks the owner to check; nothing offers to send it again)
+and `sent` + `accepted` as "Unterwegs", not "Angenommen" (beside "Annehmen" it read as the booking accepted; ADR 0110,
+merge notes); Optionen offers reminders, and the detail lists them, only while `siteState().bookingReminders` is on;
+"Absagen" goes through `POST /api/bookings/owner` alone, once per booking, the booking's state being the guard (the
+route takes no key for a cancel). Proven on the flag builds, demo and `@real`, desktop and phone (ADR 0110, Verified).
+
 **Merge with the release (2026-12-22).** Item 1's migration is
 `supabase/migrations/20261221110000_booking_scheduler.sql`: written as `20261221100000_‚Ä¶`, the version B6's
 `booking_home.sql` already had, it moved one version on, after `booking_home`, which neither builds on it nor is built

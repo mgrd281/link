@@ -2766,6 +2766,30 @@ the flag.
   17 files (`ai.test.sql`'s 13 jobs are exactly what the migrations schedule), `db:lint` is clean; `pnpm typecheck` is
   clean and `apps/web`'s units pass (4990 passed, 6 skipped; `app-mode-guard.test.ts` passes since the release's review
   fixes).
+- **B5 wired into B6's dashboard** (2026-12-22, after the release merge, `0cbaf45..`): the three open items above.
+  - **The e-mail words** (`features/app/bookings/ui.ts` `mailWord`): §12's "Angenommen" became **"Unterwegs"** (en
+    "On its way", ar "في الطريق"): in Buchungen "Annehmen" answers a request, so "Angenommen" beside a booking read as
+    the person's booking being accepted. The other words are §12's; `unknown` reads "Unklar" with a line saying it
+    cannot be told whether the e-mail went, that it is not sent again, and to check with the person (the owner's own
+    copy: their inbox). `read.ts` had read `unknown` as `queued` ("Wartet"); it keeps it now. An unclear row never
+    offers "Erneut senden"; `canResend` mirrors `booking_owner_resend` (same sequence, an address, expiry ahead).
+    `booking_owner_resend` itself does not refuse an `unknown` row whose expiry lies ahead: only the dashboard keeps it
+    back (open, B8's console or a migration). The overview list shows no e-mail state (`my_bookings` has none); the
+    detail does.
+  - **Reminders** (`reminders-group.tsx`, `reminder-choice.ts`): the place's layout reads
+    `siteState().bookingReminders` at request time (`connection()` with real accounts, so the four panes are dynamic
+    there; the demo build stays static and off) and passes it down. Off: Optionen has no reminder group and the detail
+    lists no `reminder` row, though `booking_create` still writes one that the job supersedes. On: none, or one or two
+    lead times from 30 minutes to 7 days, saved as `reminder_minutes` (the presets keep a stored other value).
+  - **Absagen** (`cancel.ts`): the owner route's cancel body takes no idempotency key (a body with one is 400), so the
+    booking's state is the guard: `booking_owner_cancel` answers `state` (409) for a booking no longer live and writes
+    no second e-mail (`route.test.ts`). The client sends one request per booking at a time (a second confirm joins it,
+    the dialog does not open while it runs) and settles a lost or refused answer by reading the booking: cancelled by
+    the owner is success (mailed when the visitor's `cancelled` row of this sequence exists), anything else the error,
+    with the sheet showing the booking as it now stands.
+  - **Specs:** the B6 `@real` assertions that expected rows to stay `queued` (nothing sent before B5) accept `sent` now:
+    the owner route sends inline in `after()`. A cancellation's message is checked in its snapshot while it waits and
+    in the captured e-mail once sent, since the snapshot is emptied then.
 - **Open risks:** the cancellation e-mail of a request that was never accepted still attaches a CANCEL; the
   notification-address code e-mail prints Berlin times and the link resend the creator's zone (neither snapshot
   carries the reader's zone); the delivery polling keeps asking about rows TEM cannot answer for until 48 hours
@@ -3420,3 +3444,31 @@ December 2026 (Berlin), local stack only.
   project; the dashboard's B6 assertions (after the merge); item 5 (owner decision 24); Lighthouse (no page changed);
   iOS.
 
+**B5 wired into the dashboard, 2026-12-22** (`b5-int`, `0cbaf45..9717a14` on the release merge `dd08724`, Chromium, the
+local stack for real accounts; ADR merge note "B5 wired into B6's dashboard"):
+
+- **Units:** `apps/web` 405 files, 5015 passed and 6 skipped; new `mail-state.test.ts` (every state read, its word in
+  de, en and ar, no word naming the provider or the outbox, the unclear lines, `canResend`), `reminders.test.tsx`
+  (the SQL rule mirrored, slots, the group drawn in de, en and ar with Latin digits, the demo refusing a bad list),
+  `cancel.test.ts` (7: one request, a second call joining it, a lost answer settled by reading, `state` settled only
+  for the owner's cancellation) and the owner route's "cancels once" (a key is 400; the second cancel is 409 `state`
+  with no second e-mail). `pnpm typecheck` clean; `pnpm lint` 7 of 7 with the token guard clean (run once the build
+  folders below were removed: `eslint .` reads any `.next-*` folder but `.next` and `.next-production`).
+- **Builds:** flag on, demo (`NEXT_DIST_DIR=.next-bookings-b5`, 3 min 23 s) and real accounts against the local stack
+  (`.next-bookings-b5-real`, the four panes now dynamic); no `BOOKING_TOKEN_SECRET` in the real build's static files.
+  Route budgets pass on both: the panes 388.6–390.4 KB of 420; `/[locale]/app` 339,139 B (demo) and 339,143 B (real)
+  of the 339,198 B ratchet, not raised.
+- **Demo spec** (`bookings-dashboard-app`, desktop and mobile, 2 workers): 45 passed, 9 skipped (the matrix's mobile
+  cells and SA-7, which needs the flag off). The first run found two spec errors (an `expired` row with its expiry
+  still ahead, which the database never writes, offered "Erneut senden"; a toast counted from the test before), fixed
+  in `c82df7d`.
+- **Real spec** (`bookings-dashboard-real-app --grep @real`, desktop and mobile): 34 passed, 2 skipped ("reminders on"
+  without the switch); with `LINKYO_BOOKING_REMINDERS=on`, `--grep "reminders on"`: 2 passed. The first run failed the
+  B6 assertions that expected rows to stay `queued` (B5 sends inline now): adapted in `5dcb191` and `9717a14`.
+  MAIL-1 over the database's own rows (Unterwegs, "Nicht gesendet (zu spät)", Fehlgeschlagen, Unklar with its line;
+  "Erneut senden" leaves the unclear row `unknown`); the cancel held in the browser, sent twice and its answer lost:
+  one cancellation, the repeat 409, one e-mail, the toast "Abgesagt" with "… wird per E-Mail informiert.".
+- **Looked at** (de and ar, Pixel 7 and 1440 px; local only): the detail with every e-mail state, the cancel dialog,
+  the pending Absagen, Optionen without reminders (demo) and with two (real, switch on); axe 0 on the detail, the
+  dialog and the reminder group.
+- **Not run:** anything against the hosted project; Lighthouse (no visitor page changed); iOS.
