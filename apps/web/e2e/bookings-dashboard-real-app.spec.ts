@@ -257,7 +257,8 @@ test.describe("Buchungen with a real account @real", () => {
     // The message goes to her with the cancellation (booking_owner_cancel); the reason stays hers to give.
     expect(await row(lea.id)).toMatchObject({ status: "cancelled_owner", cancelReason: "", sequence: 1 });
     const toLea = (await outboxOf(lea.id)).filter((entry) => entry.recipient === "visitor").map((entry) => `${entry.kind}:${entry.state}`);
-    expect(toLea).toContain("cancelled:queued");
+    // Written for her, and sent by the route right after its answer (plan B5) or by the job.
+    expect(toLea.filter((entry) => /^cancelled:(queued|sent)$/.test(entry))).toHaveLength(1);
     expect(toLea).toContain("confirmation:superseded");
     const told = await sql(`select 'told', count(*) from public.booking_notifications where booking_id = ${literal(lea.id)} and kind = 'cancelled' and snapshot::text like '%Ich bin leider krank.%';`);
     expect(field(told, "told")).toBe("1");
@@ -517,12 +518,14 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     await expect(page.locator("[data-bookings-live]")).toHaveText("Eine neue Buchung ist eingegangen.");
   });
 
-  test("EG1: the detail shows Gebucht von (a tap copies) and the status history; the e-mails read Wartet @real", async ({ page, context, request, baseURL }) => {
+  test("EG1: the detail shows Gebucht von (a tap copies) and the status history; an e-mail reads Wartet until the sender takes it, then Unterwegs @real", async ({ page, context, request, baseURL }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const account = await seed({ approval: "manual" });
     await sql(`update public.booking_settings set phone_field = 'optional', note_field = true where profile_id = ${literal(account.id)};`);
     const email = `jonas-${String(Date.now())}@example.org`;
-    await book(request, baseURL, account, berlinAt(dayAhead(2), "10:00"), "Jonas Meier", { email, phone: "+49 170 5550101", note: "Bitte klingeln bei Meier." });
+    const jonas = await book(request, baseURL, account, berlinAt(dayAhead(2), "10:00"), "Jonas Meier", { email, phone: "+49 170 5550101", note: "Bitte klingeln bei Meier." });
+    // The route sends his first e-mail right after its answer (plan B5; the capture transport here takes it).
+    await expect.poll(async () => (await outboxOf(jonas.id)).find((entry) => entry.kind === "request_received")?.state).toBe("sent");
     await openReal(page, account);
     let sheet = await openBooking(page, "Jonas Meier");
     const person = sheet.getByRole("region", { name: "Gebucht von" });
@@ -536,13 +539,13 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     const toJonas = sheet.locator("[data-mails] li").filter({ hasText: "an Jonas Meier" });
     await expect(toJonas).toHaveCount(1);
     await expect(toJonas.first()).toContainText("Anfrage erhalten");
-    await expect(toJonas.first().locator("[data-mail-state]")).toHaveText("Wartet");
+    await expect(toJonas.first().locator("[data-mail-state]")).toHaveText("Unterwegs");
     await actions(sheet).getByRole("button", { name: "Annehmen", exact: true }).click();
     await expect(history).toHaveCount(2);
     await expect(history.nth(1)).toContainText("Angenommen · von dir");
-    // The confirmation now, and the reminder the job sends later (both wait for the sender, plan B5).
+    // The confirmation now: waiting while the route's sender still has it, on its way once the transport took it.
     await expect(toJonas.filter({ hasText: "Bestätigung" })).toHaveCount(1);
-    await expect(toJonas.filter({ hasText: "Bestätigung" }).locator("[data-mail-state]")).toHaveText("Wartet");
+    await expect(toJonas.filter({ hasText: "Bestätigung" }).locator("[data-mail-state]")).toHaveText(/^(Wartet|Unterwegs)$/);
     await closeSheet(sheet);
 
     // One the owner entered says so, and that no e-mail goes out without an address.
@@ -554,6 +557,43 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     await expect(sheet).toContainText("Von dir eingetragen");
     await expect(sheet.locator("[data-history] li").first()).toContainText("Gebucht · von dir");
     await expect(sheet).toContainText("Ohne E-Mail-Adresse gehen keine E-Mails raus.");
+  });
+
+  test("MAIL-1: each e-mail's state from my_booking_notifications in plain words; an unclear one asks to check and is never offered again @real", async ({ page, request, baseURL }) => {
+    const account = await seed();
+    const lea = await book(request, baseURL, account, berlinAt(dayAhead(3), "10:00"), "Lea Brandt");
+    // The states the sender writes (plan B5), set in SQL so each word is there whatever the capture transport did
+    // meanwhile: a claim-less row is one booking_notification_done no longer touches.
+    const settled = `claim = null, claimed_until = null, snapshot = '{}'::jsonb, finished_at = now()`;
+    const extra = (kind: string, recipient: string, state: string, delivery: string | null, minutes: number) => `
+insert into public.booking_notifications (booking_id, profile_id, kind, recipient, sequence, due_at, expires_at, state, delivery, finished_at, created_at)
+  select id, profile_id, ${literal(kind)}, ${literal(recipient)}, 0, now(), starts_at, ${literal(state)}, ${delivery === null ? "null" : literal(delivery)}, now(), now() + make_interval(mins => ${String(minutes)})
+  from public.bookings where id = ${literal(lea.id)};`;
+    await sql(`
+update public.booking_notifications set state = 'unknown', last_error = 'unsettled', ${settled} where booking_id = ${literal(lea.id)} and kind = 'confirmation' and recipient = 'visitor';
+${extra("updated", "visitor", "sent", "accepted", 1)}
+${extra("cancelled", "visitor", "expired", null, 2)}
+${extra("declined", "visitor", "failed", null, 3)}
+${extra("owner_changed", "owner", "unknown", null, 4)}
+`);
+    await openReal(page, account);
+    const sheet = await openBooking(page, "Lea Brandt");
+    const mails = sheet.locator("[data-mails] li");
+    const state = (kind: string) => mails.filter({ hasText: kind }).locator("[data-mail-state]");
+    await expect(state("Bestätigung")).toHaveText("Unklar");
+    await expect(state("Änderung")).toHaveText("Unterwegs");
+    await expect(state("Absage")).toHaveText("Nicht gesendet (zu spät)");
+    await expect(state("Ablehnung")).toHaveText("Fehlgeschlagen");
+    await expect(state("Buchung geändert")).toHaveText("Unklar");
+    const unclear = mails.filter({ hasText: "Bestätigung" });
+    await expect(unclear.locator("[data-mail-hint]")).toHaveText("Ob diese E-Mail rausging, lässt sich nicht sicher sagen. Sie wird nicht noch einmal gesendet. Frag am besten bei Lea Brandt nach.");
+    await expect(unclear.getByRole("button")).toHaveCount(0);
+    await expect(mails.filter({ hasText: "Buchung geändert" }).locator("[data-mail-hint]")).toHaveText(/Schau am besten in dein Postfach\.$/);
+    // Only the failed one offers to go again (through the owner route); the unclear one stays as it is.
+    await expect(sheet.getByRole("button", { name: "Erneut senden" })).toHaveCount(1);
+    await mails.filter({ hasText: "Ablehnung" }).getByRole("button", { name: "Erneut senden" }).click();
+    await expect(toasts(page).filter({ hasText: "Erneut senden angefordert" })).toBeVisible();
+    await expect.poll(async () => (await outboxOf(lea.id)).filter((entry) => entry.kind === "confirmation").map((entry) => entry.state)).toEqual(["unknown"]);
   });
 
   test("EG18a: Angaben löschen (booking_owner_forget) clears one booking or all of the person's past ones, never one still to come @real", async ({ page, request, baseURL }) => {

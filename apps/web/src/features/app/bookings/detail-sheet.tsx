@@ -17,14 +17,14 @@ import { useBookings } from "./context";
 import { MoveView } from "./move-view";
 import { FreshChip, MailChip, StatusChip } from "./status";
 import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
-import { isLive, newKey, RESENDABLE, saveFile } from "./ui";
+import { canResend, isLive, newKey, saveFile } from "./ui";
 import { useBookingWords } from "./words";
 
 /*
  * A booking's detail (ADR 0110 §14): a sheet on phones and tablets, the kit Sheet's side pane from `lg`. Reference,
  * service, place, the time in the account's zone with the visitor's zone line, "Gebucht von" (tap to copy), the status
- * history, the state of each e-mail ("Wartet" until plan B5) with "Erneut senden" where it failed, and the actions
- * the booking's state allows. "Verschieben" is a view pushed inside the same sheet, with "‹ Zurück" at each level.
+ * history, the state of each e-mail (`mailWord`: "Wartet", "Unterwegs", "Zugestellt", … and "Unklar" with what to do)
+ * with "Erneut senden" where it failed, and the actions the booking's state allows. "Verschieben" is a view pushed inside the same sheet, with "‹ Zurück" at each level.
  */
 
 type Dialog = "cancel" | "decline" | "noShow" | "forget" | null;
@@ -539,15 +539,9 @@ function DetailBody({
           // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
           <ul role="list" className="grid gap-2" data-mails>
             {detail.mails.map((mail) => {
-              const resendable =
-                mail.recipient === "visitor" &&
-                RESENDABLE.includes(mail.kind) &&
-                mail.sequence === detail.sequence &&
-                detail.visitorEmail !== null &&
-                (mail.state === "failed" || mail.state === "expired" || mail.delivery === "undeliverable") &&
-                Date.parse(mail.expiresAt) > now;
+              const resendable = canResend(mail, detail, now);
               return (
-                <li key={mail.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <li key={mail.id} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-mail={mail.kind}>
                   <span className="min-w-0 flex-1 text-small">
                     {t(`mail.kinds.${KNOWN_KINDS.includes(mail.kind) ? mail.kind : "other"}`)}
                     <span className="text-fg-secondary"> · {t(mail.recipient === "owner" ? "mail.toYou" : "mail.toThem", { name })} · {stamp(mail.createdAt)}</span>
@@ -557,6 +551,12 @@ function DetailBody({
                     <Button size="sm" variant="secondary" icon={icons.send} loading={busy === `resend-${mail.id}`} onClick={() => onResend(mail)}>
                       {t("mail.resend")}
                     </Button>
+                  ) : null}
+                  {/* MAIL-1: an attempt nobody could settle is never sent again; the owner is told to check. */}
+                  {mail.state === "unknown" ? (
+                    <p className="basis-full text-caption text-fg-secondary" data-mail-hint>
+                      {mail.recipient === "owner" ? t("mail.unknown.you") : t("mail.unknown.them", { name })}
+                    </p>
                   ) : null}
                 </li>
               );

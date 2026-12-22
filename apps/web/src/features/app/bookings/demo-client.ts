@@ -29,7 +29,8 @@ import {
 /*
  * The demo's Buchungen (ADR 0110 §14): the same rules as the database, on a sample account kept in this browser
  * (local storage, one key per demo account), so a booking added in one tab appears in another on its next read, as
- * the real place does. Nothing leaves the browser: no e-mail is sent, every e-mail reads "Wartet". The owner's own rules
+ * the real place does. Nothing leaves the browser: no e-mail is sent, so every e-mail reads "Wartet" (or "Ersetzt" once a
+ * change replaced it), never a state only a mail service can give. The owner's own rules
  * are the database's (§5): only the overlap and the buffers are hard (the slot engine's `taken`), the rest are warnings
  * unless confirmed. The sample starts from the moment the demo first opens Buchungen, in Berlin.
  */

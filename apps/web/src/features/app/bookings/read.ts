@@ -206,7 +206,7 @@ export function readDetail(value: unknown): Omit<BookingDetail, "mails"> & { mai
   };
 }
 
-const MAIL_STATES: readonly BookingMail["state"][] = ["queued", "sent", "failed", "expired", "superseded"];
+const MAIL_STATES: readonly BookingMail["state"][] = ["queued", "sent", "failed", "expired", "superseded", "unknown"];
 
 export function readMail(value: unknown): BookingMail | null {
   if (!isRecord(value)) return null;

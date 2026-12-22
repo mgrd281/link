@@ -2880,11 +2880,17 @@
         "state": {
           "queued": "Wartet",
           "sent": "Gesendet",
+          "accepted": "Unterwegs",
           "delivered": "Zugestellt",
           "undeliverable": "Nicht zustellbar",
           "failed": "Fehlgeschlagen",
-          "expired": "Verfallen",
-          "superseded": "Ersetzt"
+          "expired": "Nicht gesendet (zu spät)",
+          "superseded": "Ersetzt",
+          "unknown": "Unklar"
+        },
+        "unknown": {
+          "them": "Ob diese E-Mail rausging, lässt sich nicht sicher sagen. Sie wird nicht noch einmal gesendet. Frag am besten bei {name} nach.",
+          "you": "Ob diese E-Mail rausging, lässt sich nicht sicher sagen. Sie wird nicht noch einmal gesendet. Schau am besten in dein Postfach."
         },
         "kinds": {
           "confirmation": "Bestätigung",

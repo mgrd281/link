@@ -2880,11 +2880,17 @@
         "state": {
           "queued": "Waiting",
           "sent": "Sent",
+          "accepted": "On its way",
           "delivered": "Delivered",
           "undeliverable": "Undeliverable",
           "failed": "Failed",
-          "expired": "Lapsed",
-          "superseded": "Replaced"
+          "expired": "Not sent (too late)",
+          "superseded": "Replaced",
+          "unknown": "Unclear"
+        },
+        "unknown": {
+          "them": "We can't tell for sure whether this email went out. It won't be sent again. Best check with {name}.",
+          "you": "We can't tell for sure whether this email went out. It won't be sent again. Best check your inbox."
         },
         "kinds": {
           "confirmation": "Confirmation",
