@@ -1503,7 +1503,7 @@ de/en/ar, light/dark), SA-3, SA-4 for tabs; SA-6 real-mode console suite with TO
    layouts with scoped `@source`; a CSS budget in the budget script.
 6. Motion clips: phone renditions ≤ 250 KB with `poster` and play after load (`features/directions/shared/motion-island.tsx`),
    a byte cap for motion clips; Chili's page (now Atelier with its own clips: a row of three since 22 Dec 2026, in
-   place of its film) re-measured first.
+   place of its film, 173 to 236 KB each, held to 250 KB by their recipe and tests) re-measured first.
 7. Console: `admin_bootstrap()`; `next/dynamic` charts and editors; a 1.0 MB list-screen budget.
 8. Flip G's ratchets to targets and `/de`, `/de/templates` to Lighthouse errors.
 

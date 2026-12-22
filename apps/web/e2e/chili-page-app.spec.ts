@@ -133,6 +133,9 @@ const contrast = (a: readonly number[], b: readonly number[]): number => {
   return (light + 0.05) / (dark + 0.05);
 };
 
+/** The most a clip's file may weigh: a phone rendition of a motion clip (docs/PROGRAMME.md H1 item 6). */
+const CLIP_CAP = 250_000;
+
 /**
  * A round button's focus ring read all round it on a 2× screenshot: at every 10° its outer tone (the outline, at the
  * middle of its band), its inner tone (the button's border, at the middle of its band) and what lies 4 px beyond the
@@ -231,7 +234,7 @@ test.describe("Chili Massage's prepared page", () => {
       for (const [index, item] of ITEMS[locale].entries()) {
         const clip = own.nth(index);
         await expect(clip.locator("img")).toHaveAttribute("alt", item.alt);
-        await expect(clip.locator("img")).toHaveAttribute("src", new RegExp(`${CHILI_CLIPS[index]?.key ?? "-"}\\.jpg`, "u"));
+        await expect(clip.locator("img")).toHaveAttribute("src", new RegExp(`${CHILI_CLIPS[index]?.key ?? "-"}\\.[0-9a-f]{8}\\.jpg`, "u"));
         await expect(clip.locator("video")).toHaveAttribute("src", CLIPS[index] ?? "");
         await expect(clip.locator("video")).toHaveAttribute("preload", "none");
         // Its button is named for its place in the row and described by its still, so the three are told apart.
@@ -608,12 +611,12 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("the clips: each a 360 × 640 file of at most 0.7 MB, and a frame with a fill before its still arrives", async ({ browser, request }) => {
+  test("the clips: each a 360 × 640 file of at most 250 KB, and a frame with a fill before its still arrives", async ({ browser, request }) => {
     for (const clip of CLIPS) {
       const file = await request.get(clip);
       expect(file.status(), clip).toBe(200);
       expect(file.headers()["content-type"], clip).toMatch(/^video\/mp4/u);
-      expect((await file.body()).length, clip).toBeLessThanOrEqual(700_000);
+      expect((await file.body()).length, clip).toBeLessThanOrEqual(CLIP_CAP);
     }
     for (const locale of ["de", "ar"] as const) {
       const page = await phone(browser);
@@ -629,6 +632,23 @@ test.describe("Chili Massage's prepared page", () => {
       }
       await page.context().close();
     }
+  });
+
+  test("the clips' stills: named by their content and kept a year, through the image optimizer too", async ({ request }) => {
+    const page = await request.get("/de/p/chilimassage");
+    const stills = [...new Set([...(await page.text()).matchAll(/\/_next\/image\?url=(%2Fmedia%2Fmotion%2Fchili-clip-[a-z]+\.[0-9a-f]{8}\.jpg)&amp;/gu)].map((match) => match[1] ?? ""))];
+    expect(stills).toHaveLength(3);
+    for (const encoded of stills) {
+      const file = await request.get(decodeURIComponent(encoded));
+      expect(file.status(), encoded).toBe(200);
+      expect(file.headers()["cache-control"], encoded).toBe("public, max-age=31536000, immutable");
+      const optimized = await request.get(`/_next/image?url=${encoded}&w=384&q=75`);
+      const entry = `${encoded} at 384 px`;
+      expect(optimized.status(), entry).toBe(200);
+      expect(optimized.headers()["cache-control"], entry).toMatch(/^public, max-age=31536000\b/u);
+    }
+    // A clip keeps the default: its name does not change with its content.
+    expect((await request.get(CLIPS[0] ?? "")).headers()["cache-control"]).not.toMatch(/immutable/u);
   });
 
   test("the clips' buttons: a two-tone focus ring all round each one, on its still and while it plays, at 320 and 390 px (de and ar)", async ({ browser }) => {

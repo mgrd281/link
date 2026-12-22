@@ -17,7 +17,8 @@ frame (no dissolve), and it is the still.
 
 Sources: <srcroot>/<id>/<file>, the files Pexels serves (SOURCES lists each clip's page and file; clips_chili.sh
 fetches them with FETCH=1). Every value that shapes a clip lives in CLIPS. Needs ffmpeg/ffprobe 6, python3 with numpy
-and Pillow; imports film_chili.py from this folder for the shared look.
+and Pillow; imports film_chili.py from this folder for the shared look. Disk: prep writes 1.0 to 1.2 GB of float16
+frames a clip into the work folder (about 3.4 GB for the three, kept for re-runs of master), master 50 to 60 MB a clip.
 
 usage (run with python3 -I; clips_chili.sh runs the steps in order):
   python3 -I clips_chili.py sources                                  <id> <page> <file> <url>, one clip a line
@@ -358,7 +359,7 @@ def check(clip, outdir):
         size_360_x_640=(w, h) == (360, 640),
         fps_24=v['r_frame_rate'] == '24/1',
         loop_6_to_10_s=6.0 <= n / FPS <= 10.0,
-        at_most_0_7_mb=res['bytes'] <= 700_000,
+        at_most_250_kb=res['bytes'] <= 250_000,
         one_keyframe=keys == [0],
         faststart=res['faststart'],
         silent=not res['audio'],

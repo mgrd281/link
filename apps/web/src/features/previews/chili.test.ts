@@ -305,14 +305,14 @@ describe("Chili Massage's preview", () => {
     expect(pages.ar?.blocks.find((block) => block.id === "clips-caption")).toMatchObject({ text: "فيديوهات تعبيرية: ضوء الشموع والزيت والأحجار والأيدي." });
   });
 
-  it("ships each clip as a 9:16 silent loop of 360 × 640 and at most 0.7 MB that starts at once, its still frame 0 beside it, credited", () => {
+  it("ships each clip as a 9:16 silent loop of 360 × 640 and at most 250 KB that starts at once, its still frame 0 beside it, credited", () => {
     const credits = readFileSync(web("src", "assets", "examples", "CREDITS.md"), "utf8");
     const pexels = { "chili-clip-oil": "6629846", "chili-clip-stones": "6629947", "chili-clip-calm": "6187882" } as Record<string, string>;
     for (const clip of CLIPS) {
       const file = readFileSync(web("public", "media", "motion", `${clip.key}.mp4`));
       // 360 × 640: a clip is at most 40 % of a phone's row and a quarter of the canvas, so a larger file would only
-      // cost a phone's data.
-      expect(file.length, clip.key).toBeLessThanOrEqual(700_000);
+      // cost a phone's data. At most 250 KB, the phone rendition's cap for motion clips (docs/PROGRAMME.md H1 item 6).
+      expect(file.length, clip.key).toBeLessThanOrEqual(250_000);
       const { order, handlers, size } = mp4Boxes(file);
       expect(size, clip.key).toEqual([360, 640]);
       // faststart: the index before the frames, so a phone starts playing before the whole file has come.
@@ -321,10 +321,13 @@ describe("Chili Massage's preview", () => {
       // One picture track and no sound.
       expect(handlers.filter((handler) => handler === "vide"), clip.key).toHaveLength(1);
       expect(handlers, clip.key).not.toContain("soun");
-      // Its still: the clip's frame 0, beside it, of the size the registry states.
-      const still = readFileSync(web("public", "media", "motion", `${clip.key}.jpg`));
+      // Its still: the clip's frame 0, beside it (named by its content, examples/clip-stills.ts), of the size the
+      // registry states.
+      const registered = clipStills[clip.still as keyof typeof clipStills];
+      expect(registered.src, clip.key).toMatch(new RegExp(`^/media/motion/${clip.key}\\.[0-9a-f]{8}\\.jpg$`, "u"));
+      expect([registered.width, registered.height], clip.key).toEqual([360, 640]);
+      const still = readFileSync(web("public", ...registered.src.split("/").filter(Boolean)));
       expect(jpegSize(still), clip.key).toEqual([360, 640]);
-      expect(clipStills[clip.still as keyof typeof clipStills], clip.key).toEqual({ src: `/media/motion/${clip.key}.jpg`, width: 360, height: 640 });
       // The clip is shown to its frame's edges: no band of near black in the outer 2 % on either side.
       const blocks = lumaBlocks(still);
       for (const side of ["left", "right"] as const) {
@@ -333,7 +336,7 @@ describe("Chili Massage's preview", () => {
         for (const value of columns) expect(value, `${clip.key}, ${side} edge`).toBeGreaterThan(NEAR_BLACK);
       }
       // Credited under its still's name: the Pexels clip it is cut from, under the Pexels License.
-      const rows = credits.split("\n").filter((line) => line.startsWith(`| ${clip.key}.jpg |`));
+      const rows = credits.split("\n").filter((line) => line.startsWith(`| ${registered.src.split("/").at(-1) ?? ""} |`));
       expect(rows, clip.key).toHaveLength(1);
       expect(rows[0], clip.key).toMatch(new RegExp(`\\| https://www\\.pexels\\.com/video/[a-z0-9-]+-${pexels[clip.key]}/ \\| Pexels License \\|$`, "u"));
     }

@@ -62,17 +62,18 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * - The clips: stock footage, not his studio. The founder asked on 22 Dec 2026 for three videos in place of the one
  *   film that stood here, so the prices open with a row of three, as Elijah Buchan's shop opens with his clips: each a
  *   silent 9:16 loop at 360 × 640, 24 fps (public/media/motion/chili-clip-*.mp4), with its frame 0 beside it as its
- *   still (chili-clip-*.jpg, 360 × 640, examples/clip-stills.ts: served by size alone, so no blurred preview travels
- *   in the dashboard's bundle). Each is cut from one Pexels clip under the Pexels License (each clip page read on
- *   22 Dec 2026; credited in assets/examples/CREDITS.md; the recipe is the media-assets skill's
- *   scripts/clips_chili.py, which shares the old film's grade, so the three keep its warm, dark light):
+ *   still (chili-clip-*.<hash>.jpg, 360 × 640, examples/clip-stills.ts: served by size alone, so no blurred preview
+ *   travels in the dashboard's bundle, and named by its content, so it is kept a year). Each is cut from one Pexels
+ *   clip under the Pexels License (each clip page read on 22 Dec 2026; credited in assets/examples/CREDITS.md; the
+ *   recipe is the media-assets skill's scripts/clips_chili.py, which shares the old film's grade, so the three keep
+ *   its warm, dark light):
  *   - chili-clip-oil, Pexels 6629846 (kaboompics): warm oil poured from a massage candle into an open palm (tealights
  *     glow out of focus behind it later in the loop, not in its still); an 8 s loop, 173 KB;
  *   - chili-clip-stones, Pexels 6629947 (kaboompics): two hands press smooth black stones onto an oiled back; the
- *     crop keeps the client's hair, head and tattoo out of shot; an 8 s loop, 269 KB;
+ *     crop keeps the client's hair, head and tattoo out of shot; an 8 s loop, 236 KB;
  *   - chili-clip-calm, Pexels 6187882 (Tima Miroshnichenko): a still life with no one in it, a red flower, a small
  *     bowl, a wooden stick and green leaves on a wooden plate (a dry stalk sways in from 2 s, not in its still); a
- *     6.7 s loop, 254 KB.
+ *     6.7 s loop, 236 KB. Each at most 250 KB (docs/PROGRAMME.md H1 item 6).
  *   None is cut from the old film's Mixkit clips. Nobody in them could be taken for him or a client: no face, no logo,
  *   no lettering, nothing clinical; only anonymous hands.
  *   They stand as the page's own clips (a shorts block whose items carry a poster and a motion, ADR 0094; the renderer's

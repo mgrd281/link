@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { BlockOf, Page } from "@linkyo/blocks";
@@ -14,8 +15,9 @@ import en from "@/messages/en.json";
 
 import { clipStills } from "./clip-stills";
 
-// A clip's still served beside its clip (/media/motion/<key>.jpg next to <key>.mp4): known by its size alone, so no
-// blurred preview travels in the bundles that hold the sample pictures, and the creator page draws it without one.
+// A clip's still served beside its clip (/media/motion/<key>.<hash>.jpg next to <key>.mp4): known by its size alone, so
+// no blurred preview travels in the bundles that hold the sample pictures, and the creator page draws it without one.
+// Named by its content, it is served for a year (next.config.ts).
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, ...rest }: { href: string; children?: unknown }) => createElement("a", { href, ...rest }, children as never),
@@ -33,20 +35,36 @@ function jpegSize(file: Buffer): [number, number] {
 }
 
 describe("clip stills served beside their clips", () => {
-  it("are JPEGs of their stated size in /media/motion, each beside the clip of the same name, with no blurred preview", () => {
+  it("are JPEGs of their stated size in /media/motion, each named by its content and beside the clip of the same name, with no blurred preview", () => {
     const entries = Object.entries(clipStills);
     expect(entries.length).toBeGreaterThan(0);
     for (const [key, still] of entries) {
       expect(key, key).toMatch(/^sample:ex-clip-[a-z0-9-]+$/u);
-      expect(still.src, key).toMatch(/^\/media\/motion\/[a-z0-9-]+\.jpg$/u);
+      expect(still.src, key).toMatch(/^\/media\/motion\/[a-z0-9-]+\.[0-9a-f]{8}\.jpg$/u);
       expect(still.blurDataURL, key).toBeUndefined();
       const file = readFileSync(publicFile(still.src));
       expect(jpegSize(file), key).toEqual([still.width, still.height]);
-      expect(existsSync(publicFile(still.src.replace(/\.jpg$/u, ".mp4"))), key).toBe(true);
+      // Its name carries the start of its SHA-256: a new still is a new address, so a year's cache never serves an old one.
+      expect(still.src.split(".").at(-2), key).toBe(createHash("sha256").update(file).digest("hex").slice(0, 8));
+      expect(existsSync(publicFile(still.src.replace(/\.[0-9a-f]{8}\.jpg$/u, ".mp4"))), key).toBe(true);
       // The sample registry resolves the key to it, as any sample picture.
       expect(resolveMedia(key), key).toBe(still);
       expect(Object.hasOwn(sampleMedia, key), key).toBe(true);
     }
+  });
+
+  it("leave no older still of theirs beside them, and only such named stills are served for a year", () => {
+    const named = new Set(Object.values(clipStills).map((still) => still.src.split("/").at(-1)));
+    const keys = new Set([...named].map((name) => name?.replace(/\.[0-9a-f]{8}\.jpg$/u, "")));
+    const beside = readdirSync(publicFile("/media/motion")).filter((name) => name.endsWith(".jpg") && keys.has(name.replace(/(\.[0-9a-f]{8})?\.jpg$/u, "")));
+    expect(beside.sort()).toEqual([...named].sort());
+    const config = readFileSync(join(process.cwd(), "next.config.ts"), "utf8");
+    const rule = /source: "(\/media\/motion\/[^"]+)", headers: \[\{ key: "Cache-Control", value: "([^"]+)" \}\]/u.exec(config);
+    expect(rule?.[2]).toBe("public, max-age=31536000, immutable");
+    // The rule's pattern takes the named stills and nothing else in the folder: no clip, no still without its hash.
+    const pattern = new RegExp(`^${(rule?.[1] ?? "").replace(":still(", "(").replaceAll("\\\\", "\\")}$`, "u");
+    for (const name of named) expect(`/media/motion/${name ?? ""}`).toMatch(pattern);
+    for (const name of ["chili-clip-oil.jpg", "chili-clip-oil.mp4", "lina.mp4", "chili-clip-oil.41350cca.mp4"]) expect(`/media/motion/${name}`).not.toMatch(pattern);
   });
 
   it("is drawn on a creator page through the optimizer without a blur placeholder", () => {

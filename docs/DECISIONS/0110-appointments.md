@@ -1532,7 +1532,7 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 | Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked by a ratchet, `PAGE_CODE_RATCHETS` in `scripts/check-route-budgets.mjs` (32,100 B and 33,900 B) |
 | `/b/[key]` and `/[locale]/p/[slug]/termin` page code | ≤ 35 KB (ADR 0008's creator budget); each step's island (the entry and that step's chunk) ≤ 12 KB gzip; no `zod`, no `@linkyo/blocks` root value import, no date library (an import-graph test that follows dynamic `import()`, and the budget script for every chunk after the first load) |
 | `/[locale]/termin` (manage) first load | ≤ the checkout pages' budget; a new entry in `scripts/check-route-budgets.mjs` |
-| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 339,198 B; see the note under this table) |
+| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 339,228 B; see the note under this table) |
 | `/app/bookings` first load | ≤ 420 KB gzip, a new entry in `scripts/check-route-budgets.mjs` |
 | Slot API | p95 ≤ 300 ms in fra1 for 7 days |
 | `/termin` LCP | ≤ 1.8 s on Lighthouse mobile; CLS 0 |
@@ -1544,6 +1544,13 @@ list look in the creator theme (`@linkyo/tokens/creator`). Neither is bookings. 
 338,598 B, and the ratchet stands at 338,598 B plus the 600 B allowed: 339,198 B, not rounded down. Measured with
 `check-route-budgets.mjs --json`, chunk by chunk, on the release build against the dev build at `90f688b` (338,866 B
 there, 339,156 B with Chili's work; the framework the same to the byte).
+
+It moved a second time without bookings on 22 December 2026, by 30 B: Chili Massage's three clip stills are named by
+their content (`chili-clip-oil.41350cca.jpg`, ADR 0094), so they can be served for a year and a new still is a new
+address, and the names sit in the sample registry Home loads (`features/examples/clip-stills.ts`). Measured the same
+way: 339,195 B before, 339,223 B after. The registry's chunk grows by 35 B (22 B of them the three hashes, which do
+not compress, the rest the helper that builds the addresses), two other chunks shrink by 7 B, the framework is the same
+to the byte. So the ratchet stands at 339,228 B (339,198 B and 30 B).
 
 ### 25. Tests
 

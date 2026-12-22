@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds the three short clips that take the film's place on Chili Massage's preview, as shipped in
-# apps/web/public/media/motion/chili-clip-{stones,oil,calm}.mp4 with their stills beside them (chili-clip-*.jpg, served
-# by size alone: apps/web/src/features/examples/clip-stills.ts): silent 9:16 loops of 6.7 to 8 s, 360 x 640 from a
-# 720 x 1280 master, 24 fps, H.264 High, faststart, one keyframe per loop, at most 0.7 MB each.
+# apps/web/public/media/motion/chili-clip-{stones,oil,calm}.mp4 with their stills beside them (chili-clip-*.<hash>.jpg,
+# served by size alone: apps/web/src/features/examples/clip-stills.ts): silent 9:16 loops of 6.7 to 8 s, 360 x 640 from
+# a 720 x 1280 master, 24 fps, H.264 High, faststart, one keyframe per loop, at most 250 KB each (the phone rendition's
+# cap for motion clips, docs/PROGRAMME.md H1 item 6).
 #   stones  hands press two black stones onto an oiled back                (Pexels 6629947, kaboompics)
 #   oil     warm oil poured from a massage candle into an open palm         (Pexels 6629846, kaboompics)
 #   calm    red flower, small bowl, wooden plate and aroma lamp, still life (Pexels 6187882, Tima Miroshnichenko)
@@ -15,9 +16,12 @@
 #                 Read each page's licence ("License: Free", the Pexels License) and creator before using a clip; the
 #                 site's pages answer 403 to curl, the web-fetch agent reads them. With FETCH=1 the missing files are
 #                 downloaded from videos.pexels.com (https://www.pexels.com/download/video/<id>/ redirects there).
-#   <work>        scratch space: about 2.5 GB of float16 frames, the lossless masters, review files and check.json
-#   <motion_out>  receives chili-clip-<name>.mp4 and beside it chili-clip-<name>.jpg, the mp4's own frame 0
-#                 (apps/web/public/media/motion)
+#   <work>        scratch space: about 3.6 GB (3.4 GB of float16 frames, 1.0 to 1.2 GB a clip, which a re-run with
+#                 CLIPS_TO_PREP="" reads again; 170 MB of lossless masters; review files and check.json)
+#   <motion_out>  receives chili-clip-<name>.mp4 and beside it chili-clip-<name>.<hash>.jpg, the mp4's own frame 0,
+#                 named by the first 8 hex digits of its SHA-256 (apps/web/public/media/motion): the address changes
+#                 with the picture, so it is served as immutable (next.config.ts); put each printed hash into
+#                 apps/web/src/features/examples/clip-stills.ts
 #
 # Needs ffmpeg/ffprobe 6, python3 with numpy and Pillow, curl for FETCH=1. About 10 minutes on 4 cores.
 # Every crop, path, push-in and balance lives in clips_chili.py (CLIPS); the shared look in film_chili.py (LOOK).
@@ -32,7 +36,7 @@ WORK=$(realpath -m "$2")
 MOTION=$(realpath -m "$3")
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=(python3 -I "$HERE/clips_chili.py")
-CAP=700000                        # bytes: each clip may be at most 0.7 MB
+CAP=250000                        # bytes: each clip may be at most 250 KB (PROGRAMME.md H1 item 6)
 mkdir -p "$SRC" "$WORK" "$MOTION"
 
 # 0. the sources: each clip's file in its own folder (fetched on request), never run or opened from there
@@ -66,7 +70,7 @@ for name in stones oil calm; do
   P=$("${PY[@]}" period "$WORK" "$name")
   # 3. 360 x 640 (spline, accurate rounding, full chroma), H.264 High, yuv420p, silent, faststart, no metadata, one
   #    keyframe per loop (-g = the loop's frame count, no scene-cut keyframes), CRF from 23 up in steps of 0.5 only
-  #    while the file is over 0.7 MB
+  #    while the file is over 250 KB
   out="$WORK/$key.mp4"
   encode() {
     nice -n 10 ffmpeg -nostdin -v error -y -i "$WORK/$name.mkv" -vf "scale=360:640:flags=spline+accurate_rnd+full_chroma_int" \
@@ -87,8 +91,12 @@ for name in stones oil calm; do
   #    frame sheet and the last and first frames side by side. Stops here when a gate fails. Look at the sheet
   #    yourself: no face, no logo or lettering, nothing clinical, nobody who could be taken for the creator.
   "${PY[@]}" check "$out" "$WORK/review"
-  # 5. delivery: the clip, and its still: the clip's own frame 0 (checked against it after JPEG)
+  # 5. delivery: the clip, and its still: the clip's own frame 0 (checked against it after JPEG), named by its hash
   cp "$out" "$MOTION/$key.mp4"
-  "${PY[@]}" still "$MOTION/$key.mp4" "$MOTION/$key.jpg"
+  "${PY[@]}" still "$MOTION/$key.mp4" "$WORK/$key.jpg"
+  hash=$(sha256sum "$WORK/$key.jpg" | cut -c1-8)
+  rm -f "$MOTION/$key".*.jpg "$MOTION/$key.jpg"
+  cp "$WORK/$key.jpg" "$MOTION/$key.$hash.jpg"
+  echo "$key: still $key.$hash.jpg (clip-stills.ts: still(\"$key\", \"$hash\"))"
 done
 ls -l "$MOTION"/chili-clip-*.mp4 "$MOTION"/chili-clip-*.jpg

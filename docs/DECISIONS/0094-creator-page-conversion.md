@@ -903,9 +903,12 @@ flame, the page's accent ring to 1.2 : 1 on the stones). The button takes a fing
 its still's alt (WCAG 2.4.6). The clip's words are shown whole, never clamped, so no link loses its end at 320 px or
 with WCAG 1.4.12's text spacing; the row's track keeps 4 px round its clips from layout.prose, so no focus ring is cut
 by the scrolling row, and on a phone the row's own focus ring is drawn inside it (`railFrame`), which runs to the
-screen's edges. Their stills are served beside their clips (`/media/motion/<key>.jpg`,
+screen's edges. Their stills are served beside their clips (`/media/motion/<key>.<hash>.jpg`,
 `features/examples/clip-stills.ts`), known by their size alone, so no blurred preview of them travels in the
-dashboard's first load; `MediaImage` draws a sample picture without a blur placeholder when it has none.
+dashboard's first load; `MediaImage` draws a sample picture without a blur placeholder when it has none. Each name
+carries the first 8 hex digits of the file's SHA-256, so a new still is a new address: `next.config.ts` serves such a
+name as immutable for a year, and the image optimizer keeps its sizes of it as long (a public file without the rule
+gets its 4 h). Each clip is at most 250 KB (PROGRAMME.md H1 item 6).
 
 ## The browser's top over a portrait photo (`hero.top`, 2026-12-19)
 
