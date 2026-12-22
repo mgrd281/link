@@ -1,4 +1,5 @@
 import { daysOf, offersOption, readAvailability, readDay, MAX_RANGE_DAYS } from "@/features/bookings/server/availability";
+import { scheduleCalendarRefresh } from "@/features/bookings/server/calendars";
 import { routeUsername } from "@/features/bookings/server/create";
 import { visitorCall } from "@/features/bookings/server/guard";
 import { answer, databaseRefusal, failSafe, refuse, refusal } from "@/features/bookings/server/respond";
@@ -6,6 +7,8 @@ import { addDays } from "@/lib/time/zoned";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** The answer takes a fraction of a second; the read of old calendars after it (`scheduleCalendarRefresh`) the rest. */
+export const maxDuration = 30;
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,6 +20,9 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * `from` is a date in the creator's zone, `days` 1–31 (7 when left out). 400 `invalid` (+ field), 404 (no account or
  * no public page), 410 `option` (the option is gone), 423 `unavailable` (no offer), 429 `rateLimited` (20 a minute per
  * address), 503 `busy_retry` / `unavailable`, 502 `failed`.
+ *
+ * It never fetches a calendar (§13): the times are judged against the last copy of the creator's connected ones, and an
+ * old copy is read again after the answer has gone.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ username: string }> }) {
   const call = visitorCall(request, "slots");
@@ -42,6 +48,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
     }
     const id = option.toLowerCase();
     if (!offersOption(read.rows, id)) return refuse(refusal(410, "option"));
+    scheduleCalendarRefresh(username, read.rows);
     return answer({ ok: true, timeZone: read.rows.timeZone, option: id, from, days: daysOf(read.rows, id, from, days, call.now) });
   });
 }

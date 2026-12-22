@@ -12,7 +12,7 @@ const noStore = { "Cache-Control": "no-store" };
 
 /**
  * The bookings job (ADR 0110 §12; plan B5 item 2). pg_cron's `linkyo-booking-notify` posts here every 5 minutes through
- * `worker_call('bookings')` (5 s timeout) with `BOOKING_WORKER_SECRET`, which only this route accepts (B5-R8); tests and
+ * `worker_call('bookings')` (5 s timeout) with `BOOKING_WORKER_SECRET`, which only the bookings' jobs accept (B5-R8); tests and
  * the local timer call it with `MAINTENANCE_SECRET`. A caller without one of BOOKING_WORKER_SECRET, MAINTENANCE_SECRET or
  * CRON_SECRET, and any call while bookings are off (the demo, a build without the flag), gets a 404 with no body, as if
  * the route did not exist (ADR 0097). Allowed, it answers **202 at once** and does the work in

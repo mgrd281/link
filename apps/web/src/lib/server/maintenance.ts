@@ -10,10 +10,10 @@ import { bearer } from "@/lib/server/user";
  *  - `MAINTENANCE_SECRET`: manual calls, e2e runs and, later, the database's own scheduler.
  *  - `CRON_SECRET`: Vercel Cron sends `Authorization: Bearer <CRON_SECRET>` with its GET when the
  *    project has this variable (it may equal MAINTENANCE_SECRET).
- * A route may name one more secret that only it accepts: `/api/maintenance/bookings` takes
- * `BOOKING_WORKER_SECRET`, the token pg_cron's `worker_call` sends from Vault (B5-R8). pg_net keeps
+ * A route may name one more secret: `/api/maintenance/bookings` and `/api/maintenance/booking-calendars`
+ * take `BOOKING_WORKER_SECRET`, the token pg_cron's `worker_call` sends from Vault (B5-R8). pg_net keeps
  * each queued request, its Authorization header included, in tables Supabase lets `anon` read; a
- * leak of that token must open the bookings job only, never the other maintenance routes.
+ * leak of that token must open the bookings' own jobs only, never the other maintenance routes.
  * A secret counts only when it is set and not empty, so an empty or missing one never lets anyone
  * in. Tokens are compared in constant time over their SHA-256 digests (same length whatever was
  * sent), and the environment is read on every call. A route answers 404 when this says no, as if

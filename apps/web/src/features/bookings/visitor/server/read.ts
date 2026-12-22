@@ -1,6 +1,7 @@
 import "server-only";
 
 import { nearestFree, nearestFreeTimes, nearRange, offersOption, readAvailability } from "@/features/bookings/server/availability";
+import { scheduleCalendarRefresh } from "@/features/bookings/server/calendars";
 import { slotEngine, type AvailabilityRows, type DaySlots, type Slot } from "@/features/bookings/slots";
 import { serviceSupabase, type Db } from "@/lib/supabase/server";
 import { addDays, type Day } from "@/lib/time/zoned";
@@ -22,11 +23,15 @@ export type DaysRead =
   | { kind: "none" }
   | { kind: "error" };
 
-/** The slots of one option for the local dates `fromDay` to `toDay` (both included, at most 31). */
+/**
+ * The slots of one option for the local dates `fromDay` to `toDay` (both included, at most 31), judged against the last
+ * copy of the creator's connected calendars; an old copy is read again after the page has gone (§13).
+ */
 export async function readDays(client: Db, username: string, optionId: string, fromDay: Day, toDay: Day, now: Date): Promise<DaysRead> {
   const read = await readAvailability(client, username, fromDay, toDay);
   if (read.kind === "error") return { kind: "error" };
   if (read.kind === "none") return { kind: "none" };
+  scheduleCalendarRefresh(username, read.rows);
   return daysFromRows(read.rows, optionId, fromDay, toDay, now);
 }
 

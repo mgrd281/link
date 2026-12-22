@@ -1,3 +1,6 @@
+import { globSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { maintenanceAllowed } from "./maintenance";
@@ -68,17 +71,24 @@ describe("maintenanceAllowed", () => {
     expect(call("Bearer other")).toBe(false);
   });
 
-  it("takes BOOKING_WORKER_SECRET only where a route names it (B5-R8: pg_net's queue must not open every route)", () => {
+  it("takes BOOKING_WORKER_SECRET only where a route names it: the bookings job and the calendars job (B5-R8: pg_net's queue must not open every route)", () => {
     secrets("maint-secret", "");
     vi.stubEnv("BOOKING_WORKER_SECRET", "worker-secret");
     expect(call("Bearer worker-secret")).toBe(false);
-    const bookings = (authorization: string) => maintenanceAllowed(new Request("http://localhost/api/maintenance/bookings", { headers: { authorization } }), ["BOOKING_WORKER_SECRET"]);
-    expect(bookings("Bearer worker-secret")).toBe(true);
-    expect(bookings("Bearer maint-secret")).toBe(true);
-    expect(bookings("Bearer wrong")).toBe(false);
-    vi.stubEnv("BOOKING_WORKER_SECRET", "");
-    expect(bookings("Bearer ")).toBe(false);
-    expect(bookings("Bearer worker-secret")).toBe(false);
+    for (const job of ["bookings", "booking-calendars"]) {
+      vi.stubEnv("BOOKING_WORKER_SECRET", "worker-secret");
+      const allowed = (authorization: string) => maintenanceAllowed(new Request(`http://localhost/api/maintenance/${job}`, { headers: { authorization } }), ["BOOKING_WORKER_SECRET"]);
+      expect(allowed("Bearer worker-secret")).toBe(true);
+      expect(allowed("Bearer maint-secret")).toBe(true);
+      expect(allowed("Bearer wrong")).toBe(false);
+      vi.stubEnv("BOOKING_WORKER_SECRET", "");
+      expect(allowed("Bearer ")).toBe(false);
+      expect(allowed("Bearer worker-secret")).toBe(false);
+    }
+    // The two jobs worker_call wakes, and no other route of the app.
+    const app = path.resolve(import.meta.dirname, "../../app");
+    const named = globSync("**/route.ts", { cwd: app }).filter((file) => readFileSync(path.join(app, file), "utf8").includes('maintenanceAllowed(request, ["BOOKING_WORKER_SECRET"])'));
+    expect(named.sort()).toEqual(["api/maintenance/booking-calendars/route.ts", "api/maintenance/bookings/route.ts"]);
   });
 
   it("reads the environment at call time", () => {
