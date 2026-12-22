@@ -43,6 +43,15 @@
     },
     "test": {
       "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/supabase/migrations/**",
+        "$TURBO_ROOT$/supabase/config.toml",
+        "$TURBO_ROOT$/.env.example",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/.github/workflows/**",
+        "$TURBO_ROOT$/docs/**"
+      ],
       "outputs": ["coverage/**"]
     },
     "e2e": {
