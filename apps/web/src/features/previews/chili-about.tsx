@@ -75,7 +75,7 @@ export function renderChiliAbout(block: BlockOf<"about">, locale: Profile["local
             </div>
           ))}
         </dl>
-        <a id="studio-reviews" className={styles.reviews} href={CHILI_REVIEWS_URL}>
+        <a id="studio-google-reviews" className={styles.reviews} href={CHILI_REVIEWS_URL}>
           <ReviewIcon />
           <span>{reviews}</span>
           <Icon icon={icons.external} size="sm" className="shrink-0 rtl:-scale-x-100" />

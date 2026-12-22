@@ -663,6 +663,40 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
+  test("guest summaries name yipi separately from Google and only hot stone preselects a service", async ({ browser }) => {
+    for (const locale of LOCALES) {
+      const page = await phone(browser, "reduce");
+      await page.goto(`/${locale}/p/chilimassage#studio-reviews`);
+      await page.evaluate(() => document.fonts.ready);
+      const panel = page.locator("#studio-reviews");
+      await expect(panel).toBeInViewport();
+      await expect(panel.locator("a").first()).toHaveAttribute("href", BOOKING);
+      await expect(panel.locator("a").first()).toContainText(/4[.,]8.*16.*yipi/u);
+      await expect(panel).not.toContainText("Google");
+      await panel.getByRole("button").click();
+      const note = panel.locator("[popover]");
+      await expect(note).toBeVisible();
+      await expect(note).toContainText("2026");
+      await page.keyboard.press("Escape");
+      await expect(note).toBeHidden();
+
+      const firstHeight = await panel.evaluate((node) => node.clientHeight);
+      const choices = panel.getByRole("radio");
+      await expect(choices).toHaveCount(3);
+      await expect(choices.first()).toBeChecked();
+      for (const [index, day] of [[1, "11"], [2, "09"], [0, "16"]] as const) {
+        await choices.nth(index).check();
+        const summary = panel.locator("[data-review]:visible");
+        await expect(summary).toHaveCount(1);
+        await expect(summary.locator("time")).toHaveAttribute("datetime", `2026-12-${day}`);
+        const target = index === 0 ? `${BOOKING}/booking/date?serviceId=b18b985efbc243508433461cff87a10a&serviceLocationType=STUDIO` : BOOKING;
+        await expect(summary.getByRole("link")).toHaveAttribute("href", target);
+        expect(await panel.evaluate((node) => node.clientHeight)).toBe(firstHeight);
+      }
+      await page.context().close();
+    }
+  });
+
   test("the signature draws once, stays still on return, and needs no animation to be visible", async ({ browser }) => {
     const page = await phone(browser, "no-preference");
     await page.goto("/de/p/chilimassage");
@@ -1340,14 +1374,14 @@ test.describe("Chili Massage's section navigation", () => {
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * booking, calling him, directions and the three playback buttons (with a scroll region on a phone), the location
- * selector, all 15 rate links, the section's action, Google reviews, the map, zoom, map credit, copy button, the two map apps, the band's
+ * selector, all 15 rate links, the section's action, Google reviews, the yipi source, note, topic and booking, the map, zoom, map credit, copy button, the two map apps, the band's
  * four links, then the credit, privacy and report links. On the canvas the treatment action comes before the clips.
  * No stop is covered by the compact bar.
  */
 const START = ["badge", "badge", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips"];
 const PRICES = RATES.map((rate) => rate.block);
-const END = ["about", "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
+const END = ["about", "about", "about", "about", "about", "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
 const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "treatments", ...END];
 const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, ...END];
 

@@ -4,6 +4,7 @@ import type { PosterSection } from "@/features/directions/poster/sections";
 
 import { renderChiliAbout } from "./chili-about";
 import { Directions } from "./chili-directions";
+import { ChiliReviews } from "./chili-reviews";
 
 /** Fall back to the standard Poster layout if the creator changes the structure of a prepared section. */
 export function renderChiliSection(section: PosterSection, locale: Profile["locale"]) {
@@ -15,6 +16,7 @@ export function renderChiliSection(section: PosterSection, locale: Profile["loca
     return (
       <div className="contents" data-block={first.id}>
         {renderChiliAbout(first, locale)}
+        <ChiliReviews locale={locale} />
       </div>
     );
   }
