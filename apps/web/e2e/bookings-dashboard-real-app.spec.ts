@@ -5,7 +5,7 @@ import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { bookingByReference, bookingRequest, bookingSecretKnown, bookingsOn, nextAddress, outboxOf, ownPage, removeBookingAccount, seedBookingAccount, type BookingAccount, type SeedOptions } from "./bookings";
 import { actions, closeSheet, CSV_COLUMNS, csvCells, fillAdd, focusAgain, fromMore, openAdd, openBooking, ready, rows, toasts, visibleButton } from "./bookings-dashboard";
 import { field, literal, session, type Session } from "./db";
-import { expect, realEnabled, signIn, test } from "./real";
+import { expect, readCapturedMail, realEnabled, signIn, test } from "./real";
 
 /**
  * Buchungen in the dashboard with a real account (ADR 0110 §4, §14; plan B6 items 1, 2 and 2a): the reads go to the
@@ -211,7 +211,9 @@ test.describe("Buchungen with a real account @real", () => {
     await expect(actions(sheet)).toBeVisible();
     const moved = await row(sara.id);
     expect(moved).toMatchObject({ startsAt: later, reschedules: 0, sequence: 1, flagged: false, status: "confirmed" });
-    expect((await outboxOf(sara.id)).filter((entry) => entry.recipient === "visitor").map((entry) => `${entry.kind}:${entry.state}`)).toContain("updated:queued");
+    // One update for her, waiting or already sent by the route right after its answer (plan B5).
+    const toSara = (await outboxOf(sara.id)).filter((entry) => entry.recipient === "visitor").map((entry) => `${entry.kind}:${entry.state}`);
+    expect(toSara.filter((entry) => /^updated:(queued|sent)$/.test(entry))).toHaveLength(1);
   });
 
   test("a move outside the hours saves after its warning; the visitor's reschedules stay unchanged @real", async ({ page, request, baseURL }) => {
@@ -259,9 +261,22 @@ test.describe("Buchungen with a real account @real", () => {
     const toLea = (await outboxOf(lea.id)).filter((entry) => entry.recipient === "visitor").map((entry) => `${entry.kind}:${entry.state}`);
     // Written for her, and sent by the route right after its answer (plan B5) or by the job.
     expect(toLea.filter((entry) => /^cancelled:(queued|sent)$/.test(entry))).toHaveLength(1);
-    expect(toLea).toContain("confirmation:superseded");
-    const told = await sql(`select 'told', count(*) from public.booking_notifications where booking_id = ${literal(lea.id)} and kind = 'cancelled' and snapshot::text like '%Ich bin leider krank.%';`);
-    expect(field(told, "told")).toBe("1");
+    // Her confirmation went before (sent) or is withdrawn (superseded); none goes after the cancellation.
+    expect(toLea.filter((entry) => /^confirmation:(sent|superseded)$/.test(entry))).toHaveLength(1);
+    // The message is in her cancellation: in its snapshot while it waits, in the e-mail itself once sent (the
+    // snapshot is emptied then; the capture file carries the provider id).
+    await expect(async () => {
+      const read = await sql(`select 'told', state || '|' || coalesce(provider_id, '') || '|' || (snapshot::text like '%Ich bin leider krank.%')::text
+        from public.booking_notifications where booking_id = ${literal(lea.id)} and kind = 'cancelled' and recipient = 'visitor';`);
+      const [state = "", provider = "", inSnapshot = ""] = field(read, "told").split("|");
+      if (state === "queued") {
+        expect(inSnapshot).toBe("true");
+        return;
+      }
+      expect(state).toBe("sent");
+      const mail = (await readCapturedMail()).find((entry) => provider !== "" && entry.file.includes(provider));
+      expect(mail?.text).toContain("Ich bin leider krank.");
+    }).toPass({ timeout: 15_000 });
   });
 
   test("Absagen: one POST to the owner route, pending on the button; a repeat is refused, a lost answer is settled by reading, and one cancellation e-mail is written @real", async ({ page, request, baseURL }) => {
