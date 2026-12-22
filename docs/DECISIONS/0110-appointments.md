@@ -1018,6 +1018,14 @@ form with one e-mail field (§9).
   batches of 5 with a 60-second lease (`for update skip locked`), stops claiming after 45 seconds, polls TEM for the
   delivery state of up to 50 rows accepted in the last 48 hours, runs the daily zone parity check once a day, and writes
   `booking_heartbeat`.
+  *Note of 2026-12-22 (the B5 review, R8, and [ADR 0128](0128-before-the-bookings-flag.md)):* pg_cron calls this route
+  and the calendars' one with a secret of their own, `BOOKING_WORKER_SECRET`, which opens these two routes only;
+  `MAINTENANCE_SECRET` and `CRON_SECRET` still work for calls by hand and in tests. **While bookings are off,** with
+  real accounts, `BOOKING_WORKER_SECRET` alone gets a 202 and the job only *rehearses*
+  (`features/bookings/server/rehearsal.ts`): one heartbeat, no claim, no e-mail, no polling, no calendar read, no zone
+  comparison. The bookings heartbeat is good only when booking e-mails could go out (the transport, `BOOKING_EMAIL_FROM`
+  and `BOOKING_TOKEN_SECRET`). Every other caller keeps the 404. Without it the heartbeat §26 step 7 asks for could not
+  exist before step 12.
 - **Reminders** are written when a booking becomes `confirmed` (at `booking_create` for auto bookings, at the code
   confirmation, at the owner's acceptance) and rewritten on every move: one row per `reminder_minutes` value (`nth` 0
   or 1) whose `due_at` is at least 5 minutes ahead. A reminder is sent only while the booking is `confirmed`, its
@@ -1063,7 +1071,8 @@ form with one e-mail field (§9).
   No Vercel cron and no `CRON_SECRET` are needed for bookings.
 - **`worker_call(job public.worker_job)`** takes an enum, never a path: `bookings` → `/api/maintenance/bookings`,
   `booking-calendars` → `/api/maintenance/booking-calendars`, a constant map inside the function. It reads the origin and
-  `MAINTENANCE_SECRET` from Supabase Vault, checks the origin against `^https://[a-z0-9.-]+$`, and calls `net.http_post` with
+  the worker's secret (Vault's `worker_secret`: the value of `BOOKING_WORKER_SECRET`, not `MAINTENANCE_SECRET`; note of
+  2026-12-22) from Supabase Vault, checks the origin against `^https://[a-z0-9.-]+$`, and calls `net.http_post` with
   `timeout_milliseconds := 5000`; the route has answered 202 long before. Execute is revoked from `public`, `anon`,
   `authenticated` and `service_role`; only the cron jobs, as its owner, call it. The migration also revokes `usage` on
   schema `net` and `execute` on its functions from `anon` and `authenticated` (no migration in this repository uses
@@ -1311,6 +1320,11 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   `auth.jwt()->>'aal' = 'aal2'` and a TOTP verification within the last 10 minutes (from `amr`), in SQL. Team MFA does not
   exist yet; plan item H2.1 builds it and is a go-live step (§26). Until then these functions refuse, and the console
   shows "Erfordert Zwei-Faktor-Anmeldung" as text where their buttons would be.
+  *Note of 2026-12-22 (H2.1, [ADR 0128](0128-before-the-bookings-flag.md)):* it is built. Each of the three is to call
+  `perform public.require_step_up(true);` right after `require_permission()`, before it reads or locks anything. With
+  `true` the check is strict whatever the team's switch says: a session of the member's own registered factor and a code
+  typed in the last 10 minutes, else `linkyo:mfaRequired` or `linkyo:stepUpRequired`. The console's actions already ask
+  for that code and run once more (`withStepUp`).
 - `admin_booking_contact` audits `booking.contact_viewed` with the reference only; visitor addresses never enter
   `audit_log`. New `ActivityEvent` actions: `booking.cancel`, `booking.resend`, `booking.contact_viewed`,
   `booking.find`, `calendar.disconnect`.
@@ -1373,6 +1387,9 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   `{ ok: true, skipped: "migration" }` (`missingInDatabase()`, `lib/supabase/missing.ts:10`), and the block is not
   drawn.
 - **Missing scheduler** (a stale heartbeat): reminders are not offered (§12).
+- **Flag off, real accounts** (note of 2026-12-22): the two job routes are a 404 to everybody but pg_cron. A caller with
+  `BOOKING_WORKER_SECRET` gets 202 and one rehearsed heartbeat (§12), so the owner's System card can show it green
+  before the flag goes on. The demo answers 404 always.
 - **Build guard** `features/bookings/build-guard.ts`, appended to `BUILD_GUARDS` (`next.config.ts:19-33`): with real
   accounts and the flag on, the build fails unless `BOOKING_TOKEN_SECRET` (≥ 32 bytes; subkeys by HKDF for `manage`,
   `code`, `receipt`, `form`, `email`), `MAINTENANCE_SECRET`, `AI_IP_SALT_SECRET`, `BOOKING_EMAIL_FROM`, the service-role
@@ -1574,6 +1591,13 @@ on: 339,139 B, B6's 338,849 B and Chili's 290 B). Instead of a raise, the three 
 44 B off every `/app` route's first load: Home is 339,177 B on the demo build without bookings and 339,198 B on
 the production shape, against the same 339,228 B.
 
+It did not move with H2.1, H3.1 and H3.3 either (22 December 2026, [ADR 0128](0128-before-the-bookings-flag.md)). The
+listener for failure reports is paid for by the dashboard's "not found" screen, which now loads when it is shown, and
+the team console's customers no longer come with every dashboard screen: Home is 338,662 B on the demo build and
+338,649 B with real accounts (at `9c79091c`; the production shape was not measured there). Creator pages:
+`/u/[username]` 32,095 B of page code, `/[locale]/p/[slug]` 34,972 B, over its 33,900 B before this phase as well
+(Chili Massage).
+
 ### 25. Tests
 
 - **Unit (vitest):**
@@ -1716,14 +1740,18 @@ the production shape, against the same 339,228 B.
      it is the owner's decision with its own check (a sign-up on production receives its code; `/<username>` of a test
      account renders). Without it `siteState().bookings` stays false and the launch check refuses (§16);
   6. Vercel variables: `EMAIL_TRANSPORT=tem`, `SCW_*`, `EMAIL_FROM`, `BOOKING_EMAIL_FROM`, `BOOKING_TOKEN_SECRET`,
-     `MAINTENANCE_SECRET`, `AI_IP_SALT_SECRET`;
-  7. Vault: the origin and the maintenance secret (never `worker_env`); one fresh heartbeat per job;
+     `BOOKING_WORKER_SECRET` (added 2026-12-22), `MAINTENANCE_SECRET`, `AI_IP_SALT_SECRET`;
+  7. Vault: the origin and `BOOKING_WORKER_SECRET` as `worker_secret` (corrected 2026-12-22: not the maintenance secret,
+     B5 review R8; never `worker_env`); one fresh heartbeat per job, which the jobs' rehearsal writes while bookings are
+     still off (§12);
   8. the zone parity check against the hosted project;
   9. the lawyer's review of the AVV, the notice, the Datenschutz and AGB passages and the § 312j words (the launch guard
      counts the markers);
-  10. team MFA: every team member enrols, then the owner switches enforcement on with the one-line SQL snippet in
-      `docs/SUPABASE_SETUP.md` (`team_settings.mfa_required = true`); the client error beacon (H3.1) and the System card
-      with the booking heartbeat (H3.3) live;
+  10. team MFA: every team member enrols, then the owner switches enforcement on with
+      `select public.team_mfa_require(true);`, which refuses while anybody is missing
+      ([TEAM_MFA.md](../TEAM_MFA.md); it sets `team_settings.mfa_required`); the failure reports (H3.1, once the owner
+      has approved their Datenschutz section: `NEXT_PUBLIC_ERROR_REPORTS=1`) and the System card with the booking
+      heartbeat (H3.3) live ([ADR 0128](0128-before-the-bookings-flag.md));
   11. `node scripts/check-bookings-live.mjs` prints "ready": migrations, heartbeats, Vault, parity, legal markers, and a
       production build with real accounts (it fails on a demo build);
   12. `NEXT_PUBLIC_BOOKINGS=1`, a redeploy, and a smoke test on a test account (book, receive, move, cancel);
@@ -2913,7 +2941,7 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
   - **The refresh after a slot read** (the slots route and the booking page) runs at most once a minute per account and
     server process. The times read for a move on the manage page start none: the job covers them.
   - **`worker_call`** sends Vault's `worker_secret` here too, so both job routes accept `BOOKING_WORKER_SECRET` (the B5
-    review; §12 still names `MAINTENANCE_SECRET`).
+    review; §12 carries a note).
   - **`busy` in the engine** comes after `taken` on both sides. A day whose times all fail for `busy` reads as booked
     out, like `taken`. An owner's entry or move over a busy time is a warning, saved only with `override`.
   - **The week view** reads its own busy times (`my_booking_busy`, at most 31 days) and draws them apart from bookings.
