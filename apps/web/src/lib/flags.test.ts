@@ -80,10 +80,9 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(job).toMatch(/playwright test e2e\/booking-block e2e\/booking-examples-app --project desktop --project mobile/);
     // SA-7's positive path: a server started with LINKYO_BOOKING_REMINDERS=on runs the "reminders on" tests, alone (B5
     // review F5: they skip without it, and no step set it).
-    const reminders = job.slice(job.search(/^ {6}- name: .*reminders on/m));
-    expect(reminders).toMatch(/^ {6}- name: .*reminders on/m);
-    expect(reminders).toMatch(/playwright test e2e\/bookings-dashboard-real-app --grep "reminders on" --project desktop --workers=1/);
-    expect(reminders.slice(0, reminders.indexOf("\n      - ", 10) === -1 ? undefined : reminders.indexOf("\n      - ", 10))).toMatch(/^ {10}LINKYO_BOOKING_REMINDERS: "on"$/m);
+    const step = /^ {6}- name: [^\n]*reminders on[^\n]*\n((?: {8}[^\n]*\n)+)/m.exec(job)?.[1] ?? "";
+    expect(step).toMatch(/playwright test e2e\/bookings-dashboard-real-app --grep "reminders on" --project desktop --workers=1/);
+    expect(step).toMatch(/^ {10}LINKYO_BOOKING_REMINDERS: "on"$/m);
   });
 
   it("is listed in .env.example and declared for the build task in turbo.json", () => {
