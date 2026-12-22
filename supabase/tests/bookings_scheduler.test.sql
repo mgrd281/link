@@ -75,6 +75,9 @@ select is(pg_temp.error_of($$select public.worker_call('storage-purge')$$),
 select is((select array_agg(e.enumlabel::text order by e.enumsortorder) from pg_enum e where e.enumtypid = 'public.worker_job'::regtype),
   array['bookings'], 'the enum holds bookings only (booking-calendars comes with slice 7)');
 
+-- The local Vault script (apps/web/scripts/local-booking-vault.mjs) may have left these names on a shared stack (its
+-- --clear only empties them), and vault.secrets keeps names unique: this transaction starts without them.
+delete from vault.secrets where name in ('worker_origin', 'worker_secret', 'worker_env');
 select is(public.worker_call('bookings'), null, 'without Vault entries worker_call posts nothing');
 select vault.create_secret('http://localhost:3100', 'worker_origin');
 select vault.create_secret('local-maint', 'worker_secret');
@@ -99,7 +102,7 @@ select is((select pg_get_userbyid(p.proowner) from pg_proc p where p.oid = 'publ
 
 -- pg_net (EW3). Supabase grants schema net to anon and authenticated as supabase_admin, which this migration cannot
 -- revoke (see its header); what holds instead: no function a client can execute calls net.*, and schema net is not
--- exposed by the Data API (config.toml; PGRST106, proven over HTTP in bookings-scheduler-real.spec.ts).
+-- exposed by the Data API (config.toml; PGRST106, proven over HTTP in bookings-mail-real.spec.ts).
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and p.prosrc ~* '\mnet\.'
       and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
