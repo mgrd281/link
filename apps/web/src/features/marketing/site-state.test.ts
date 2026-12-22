@@ -8,7 +8,7 @@ import type * as Flags from "@/lib/flags";
  * only sample artists, says "planned" (spec §14 D12), and so do its pricing, help and changelog. Bookings (ADR 0110 §16)
  * count only with real accounts, the flag and the bookings migration on the database.
  */
-const build = vi.hoisted(() => ({ accounts: false, feeds: false, bookings: false, migrated: true, probes: 0 }));
+const build = vi.hoisted(() => ({ accounts: false, feeds: false, bookings: false, migrated: true, probes: 0, fresh: false }));
 vi.mock("@/lib/supabase/config", () => ({
   get supabaseEnabled() {
     return build.accounts;
@@ -26,8 +26,10 @@ vi.mock("@/lib/flags", async (importOriginal) => ({
 // The probe's database: `booking_offer()` answers, or is missing (PGRST202) when the migration is not there.
 vi.mock("@/lib/supabase/server", () => ({
   anonServerSupabase: () => ({
-    rpc: () => ({
+    rpc: (name: string) => ({
       abortSignal: () => {
+        // booking_job_fresh: the bookings job's heartbeat (reminders); every other call is the migration probe.
+        if (name === "booking_job_fresh") return Promise.resolve({ data: build.fresh, error: null });
         build.probes += 1;
         return Promise.resolve(
           build.migrated ? { data: null, error: null } : { data: null, error: { code: "PGRST202", message: "Could not find the function public.booking_offer" } },
@@ -63,7 +65,7 @@ describe("siteState", () => {
 
   it("keeps the other switches as they were: the demo counts its sample pages and has manual publishing", async () => {
     const demo = await stateOf(false, true);
-    expect(demo).toEqual({ payments: false, statistics: true, publishing: true, tourDates: false, bookings: false });
+    expect(demo).toEqual({ payments: false, statistics: true, publishing: true, tourDates: false, bookings: false, bookingReminders: false });
   });
 
   it("says bookings are live only with real accounts, the flag and the bookings migration (ADR 0110 §16)", async () => {
@@ -76,5 +78,19 @@ describe("siteState", () => {
     expect((await stateOf(true, false, false, true)).bookings).toBe(false);
     expect((await stateOf(false, false, true, true)).bookings).toBe(false);
     expect(build.probes).toBe(0);
+  });
+
+  it("offers reminders only with bookings live, LINKYO_BOOKING_REMINDERS=on and a fresh heartbeat (SA-7, ADR 0110 §12)", async () => {
+    vi.stubEnv("LINKYO_BOOKING_REMINDERS", "");
+    expect((await stateOf(true, false, true, true)).bookingReminders).toBe(false);
+    vi.stubEnv("LINKYO_BOOKING_REMINDERS", "on");
+    build.fresh = false;
+    expect((await stateOf(true, false, true, true)).bookingReminders).toBe(false);
+    build.fresh = true;
+    expect((await stateOf(true, false, true, true)).bookingReminders).toBe(true);
+    // Switched on, but bookings are not live (the demo, or the flag off): no reminder sentence anywhere.
+    expect((await stateOf(false, false, true, true)).bookingReminders).toBe(false);
+    expect((await stateOf(true, false, false, true)).bookingReminders).toBe(false);
+    vi.unstubAllEnvs();
   });
 });

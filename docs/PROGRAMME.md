@@ -1063,19 +1063,36 @@ flow's and the dashboard's mail assertions run here.
    and `search` narrowing to this row's subject and reference). One match proves the send: the row takes its id and
    goes on as sent. No match after TEM's listing has caught up (a second look after a minute) proves nothing sent:
    then, and only then, the row is retried. Anything else (the listing fails, several matches, no way to tell) marks
-   the row `unknown` for a manual check in the console and never resends it. The other transient cases (a 5xx or 429
-   answer, where TEM said it did not take the mail) keep their backoff.
+   the row `unknown` for a manual check in the console and never resends it. Only a 429 or a 503 (TEM said it did not
+   take the mail) keeps the backoff; a 500, 502, 504 or 408 can come after TEM stored the mail and is settled like a
+   timeout (B5 review R1).
 8. **MAIL-2 (minor): right-to-left survives Gmail.** `features/email/templates/render.ts:216` puts `lang` and `dir`
    only on `<html>`, which Gmail drops, so an Arabic e-mail would read left to right there. Every template sets `lang`
    and `dir` on the body's first wrapper too (the column `div`), and the booking templates of item 4 inherit it.
+9. **MAIL-1b (major, found 2026-12-21): a sender that stops between TEM and its mark.** MAIL-1 covers a send that
+   timed out, not a sender that stops after TEM accepted the e-mail and before `booking_notification_done` (a function
+   frozen in `after()`, a crash): the row stays `queued` under a claim whose lease runs out, and the next claim would
+   send it again without asking. Every claim is recorded as an attempt when it is taken (the pre-send marker
+   `attempted_at`, written by a trigger for every path: rows inserted claimed, the job's claim, the claim by id, a reset
+   with a claim). A claim taken over a row whose earlier claim no `done` cleared moves that attempt into `unsettled_at`,
+   and the sender settles it through TEM's List emails before anything goes again, under MAIL-1's rules (one match:
+   sent with that id; nothing on two looks a minute apart: due again; a failing list or several matches: `unknown`).
+   A row that reaches its expiry while unsettled becomes `unknown`, never `expired`. A deliberate reset of a row that
+   had left `queued` (the owner's resend, the visitor's correction) starts clean.
 
 **Acceptance** (SA-1, SA-6, SA-7; plus the B4 and B6 assertions that need mail)
 
 - MAIL-1 units with a fake TEM: a send that times out after TEM accepted it is found through "List emails" and never
   sent again; one TEM did not take is retried once the second look finds nothing; a failing listing or two matches
-  leave the row `unknown`, shown in the console, with no second send; a 5xx or 429 keeps its backoff.
+  leave the row `unknown`, shown in the console, with no second send; a 429 or 503 keeps its backoff, a 500, 502, 504
+  or 408 is settled like a timeout.
 - MAIL-2: every rendered e-mail in ar carries `dir="rtl"` and `lang="ar"` on `<html>` and on the body's first wrapper
   (a unit over every template), in de and en `ltr`.
+- MAIL-1b units with a fake TEM and a fake clock: a first send claimed at insert whose sender stopped after TEM took it
+  is, once its lease lapses, found through "List emails" and marked sent with TEM's id, with no second send; one that
+  never reached TEM is sent once after two empty looks a minute apart. pgTAP: every claim path records `attempted_at`;
+  a claim over a lapsed claim marks the earlier attempt unsettled; an unsettled row past its expiry is `unknown`; a
+  reset of a finished row starts clean.
 - Outbox units with a fake clock: each row sent once; two reminder values give two reminders (EW1); a move supersedes
   the old reminders; no reminder after the start when the job resumes late; none for a booking that is not confirmed,
   and none while `reminders_on` is false (EW12); backoff never past
@@ -1120,6 +1137,28 @@ harmless).
 and dark), Apple Mail on macOS and iOS (light and dark), Outlook.com (light and dark) and Outlook desktop (invite
 accepted, moved, cancelled) and one corporate link rewriter (the manage code works), and records it in ADR 0110 (EG13e,
 EG17, DG3). It is a precondition of B8's launch, not of this merge.
+
+**Status (2026-12-21, lane `claude/blissful-maxwell-b5-emails`, before the merge with B4 and B6).** Items 1–4 and 6–9
+built and proven on the local stack (ADR 0110 "Verified", plan B5); item 5 waits for owner decision 24. Where the build
+differs: the revoke of schema `net` from `anon` and `authenticated` cannot run (Supabase grants it as `supabase_admin`;
+the Data API's schema list and no client-executable caller keep clients out, proven by pgTAP and over HTTP);
+`siteState().bookingReminders` is optional in `SiteState` (absent = off). After the merge with B6: the dashboard's
+words for `sent` + `accepted` ("Angenommen"), `expired` ("Nicht gesendet (zu spät)") and the new `unknown` from
+`my_booking_notifications`, and the reminder settings shown only with `bookingReminders`; the owner's cancel through
+`POST /api/bookings/owner` is proven over HTTP here (the dashboard's button is B6's). The team console's view of
+`unknown` rows is B8's (`admin_booking`).
+
+**Wired into the dashboard (2026-12-22, after the merge with the release).** The detail's e-mail words come from
+`my_booking_notifications` with `unknown` as "Unklar" (a line asks the owner to check; nothing offers to send it again)
+and `sent` + `accepted` as "Unterwegs", not "Angenommen" (beside "Annehmen" it read as the booking accepted; ADR 0110,
+merge notes); Optionen offers reminders, and the detail lists them, only while `siteState().bookingReminders` is on;
+"Absagen" goes through `POST /api/bookings/owner` alone, once per booking, the booking's state being the guard (the
+route takes no key for a cancel). Proven on the flag builds, demo and `@real`, desktop and phone (ADR 0110, Verified).
+
+**Merge with the release (2026-12-22).** Item 1's migration is
+`supabase/migrations/20261221110000_booking_scheduler.sql`: written as `20261221100000_…`, the version B6's
+`booking_home.sql` already had, it moved one version on, after `booking_home`, which neither builds on it nor is built
+on by it (`docs/SUPABASE_SETUP.md` entries 23 and 24, go-live steps 12 and 13).
 
 ---
 

@@ -5,7 +5,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
-import { applyCell, axe, AXE_TAGS, capture, cellName, matrix, settle, type Cell, type MatrixLocale } from "./matrix";
+import { applyCell, axe, AXE_TAGS, capture, cellName, hydrated, matrix, settle, type Cell, type MatrixLocale } from "./matrix";
 
 /**
  * Kit v3 (ADR 0127, D2.2) on /design, section 11: the field shell, the textarea, tabs on the segmented track, the
@@ -35,6 +35,7 @@ async function openKit(page: Page, cell: Cell, options: { console?: boolean } = 
   await expect(section.getByRole("tablist")).toBeVisible();
   // The specimens are an island of their own: wait for its code, so keys and clicks reach React.
   await page.waitForLoadState("networkidle");
+  await hydrated(page, "#kitV3");
   if (options.console) await page.locator("main").evaluate((main) => main.setAttribute("data-console", "frame"));
   await settle(page);
   return section;

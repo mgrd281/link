@@ -5,7 +5,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
-import { arrowThroughTimes, bookingsOn, inOrder } from "./bookings";
+import { arrowThroughTimes, bookingsOn, chooseWholeDay, inOrder, otherOpenDay } from "./bookings";
 import { axe } from "./matrix";
 
 /**
@@ -364,20 +364,21 @@ test.describe("example flows with bookings on", () => {
     });
   }
 
-  test("widths 320, 360×640, 390, 768, 1024 and 1440 in de and ar: no sideways scrolling on any step; axe 0", async ({ page }) => {
-    const sizes = [
+  // Widths 320, 360×640, 390, 768, 1024 and 1440 in de and ar, a test each: twelve sizes with two pages and two axe
+  // runs each did not fit one test's 60 s while another worker was busy.
+  for (const lang of ["de", "ar"] as const) {
+    for (const size of [
       { width: 320, height: 640 },
       { width: 360, height: 640 },
       { width: 390, height: 844 },
       { width: 768, height: 1024 },
       { width: 1024, height: 768 },
       { width: 1440, height: 900 },
-    ];
-    for (const lang of ["de", "ar"] as const) {
-      for (const size of sizes) {
+    ]) {
+      const where = `${lang} ${String(size.width)}×${String(size.height)}`;
+      test(`${where}: no sideways scrolling on any step; axe 0`, async ({ page }) => {
         await page.setViewportSize(size);
         await page.goto(flowPath("moritz-albrecht", lang));
-        const where = `${lang} ${String(size.width)}×${String(size.height)}`;
         expect(await fits(page), `${where}, step 1`).toBe(true);
         await toStep3(page, true);
         expect(await fits(page), `${where}, step 3`).toBe(true);
@@ -386,9 +387,9 @@ test.describe("example flows with bookings on", () => {
         await expect(times(page).first()).toBeVisible();
         expect(await fits(page), `${where}, step 2`).toBe(true);
         expect(await axeSettled(page), where).toEqual([]);
-      }
+      });
     }
-  });
+  }
 
   test("360×640 with the keyboard open (360×350 left): every field of step 3 and its button come into view when focused", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
@@ -520,6 +521,9 @@ test.describe("example flows with bookings on", () => {
       const cdp = await context.newCDPSession(page);
       await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
       await toStep2(page, slug, "de");
+      // A whole day: today's times end at the clock, and an afternoon's few fit the window.
+      await chooseWholeDay(page);
+      await hydrated(page);
       await times(page).first().click();
       await expect(bar(page)).toBeVisible();
       const walk = await arrowThroughTimes(page);
@@ -532,8 +536,7 @@ test.describe("example flows with bookings on", () => {
   test("a day picked in the strip stays across the language switch (DG1)", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await toStep2(page, "moritz-albrecht", "de");
-    const other = page.locator("[data-booking-strip] a[data-day]:not([aria-current])").filter({ hasNot: page.locator(".line-through") }).last();
-    const day = (await other.getAttribute("data-day")) ?? "";
+    const { link: other, day } = await otherOpenDay(page);
     await other.click();
     await expect(page.locator("[data-booking-strip] a[aria-current=date]")).toHaveAttribute("data-day", day);
     // Below 640 px the languages sit behind their summary.

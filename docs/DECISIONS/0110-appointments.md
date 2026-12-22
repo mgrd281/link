@@ -2702,6 +2702,140 @@ reachable, and the production shape is unchanged.
     page, whose scores `lighthouserc.json` asserts but not its CLS) at CLS 0.126 in 2 of 3 runs: the carry-over's
     Arabic font shift, not new.
 
+**Plan B5 (e-mails, outbox, reminders and the scheduler), 2026-12-21**, lane `claude/blissful-maxwell-b5-emails` from
+`591c46e` (`db993f8` to the documentation commit). Items 1–4 and 6–8 of the plan's B5 and item 9 (MAIL-1b); item 5 (the
+two old maintenance jobs) waits for owner decision 24. With `NEXT_PUBLIC_BOOKINGS` unset nothing new is reachable: the
+job route answers 404 (a production-shape row says so), the inline sends run only after a booking write, which needs
+the flag.
+
+- **Where it lives:** `supabase/migrations/20261221110000_booking_scheduler.sql` (hosted: `docs/SUPABASE_SETUP.md`
+  entry 24 and the Vault snippet of O.7d) with `supabase/tests/bookings_scheduler.test.sql`;
+  `features/bookings/server/outbox.ts` (inline, by id, the job; settling; delivery polling), `mail-transport.ts`,
+  `reminders.ts` (`siteState().bookingReminders`), `zone-parity.ts`; `features/email/lister.ts` with
+  `TemEmailLister` (`tem-sender.ts`) and `CaptureEmailLister` (`capture-sender.ts`);
+  `features/email/templates/booking-mail.ts` and `booking-parts.ts`, `email.booking.*` in de, en and ar;
+  `app/api/maintenance/bookings/route.ts`; `scripts/local-booking-vault.mjs` and `scripts/local-booking-timer.mjs`;
+  `e2e/bookings-mail-real.spec.ts`.
+- **Where the build differs from the text above:**
+  - **The `net` revoke cannot run.** Supabase grants usage on schema `net` and execute on its functions to `anon` and
+    `authenticated` as `supabase_admin` (event trigger `issue_pg_net_access`) and its tables to `PUBLIC`; the
+    migration role is not that grantor ("no privileges could be revoked"). What keeps clients out: the Data API
+    exposes only `public` and `graphql_public` (PGRST106 for `net`, proven over HTTP), and no function a client or the
+    server role may execute calls `net.*` (pgTAP scans `pg_proc`); `worker_call` runs for its owner only. Whether the
+    hosted project's role may revoke is the owner's question (Supabase support).
+  - **Vault names:** `worker_origin`, `worker_secret`, `worker_env`. `worker_call` lower-cases the origin, drops a
+    trailing slash and posts nothing (a notice) while the first two are missing.
+  - **The outbox's new columns:** `attempted_at` (the pre-send marker, written by the trigger
+    `booking_notification_attempt` on every claim path), `unsettled_at`, `settle_looks`; the state `unknown`.
+    `booking_notification_done` takes the outcomes `sent`, `failed`, `uncertain`, `found`, `not_found`, `unknown`
+    and `released` (a row a run never tried), and every outcome that leaves a row queued closes its attempt. A row
+    whose attempt is still open (a claim no done closed) becomes `unknown` at its expiry, so B2's pgTAP case of a
+    hold's code that nobody sent now reads `unknown`.
+  - **Settling (MAIL-1, MAIL-1b):** the list asks TEM for the recipient (`mail_rcpt`), the exact subject (`subject`,
+    then an exact match here) and the window from a minute before the attempt to five minutes after it, without
+    `search` (the reference is not in every subject; TEM's `search` semantics are to be checked at O.3). An e-mail
+    another row already owns (its `provider_id`) is not counted. A 2xx whose body never arrived is settled like a
+    timeout. A settled "not sent" waits the backoff of its tries and fails after 6.
+  - **What remains (transactional-email rule 6):** at least once, with duplicates made rare. A duplicate can still go
+    out if TEM accepts a request more than five minutes after the attempt, or if two rows with the same recipient and
+    subject are both unsettled in the same window (then neither is taken as sent: `unknown`, or a resend of the one
+    that did not go). Nothing in the product's copy promises more.
+  - **Reminders:** the job passes `reminders_on` from `LINKYO_BOOKING_REMINDERS` alone, not from
+    `siteState().bookingReminders`: the latter also needs a fresh heartbeat, which is the job itself, and a job that
+    restarted after a pause would otherwise supersede every due reminder as `reminders_off`. The site's sentences
+    follow `bookingReminders` (switch, bookings live, heartbeat under 15 minutes), which is optional in `SiteState`
+    (absent = off) so the 42 state literals elsewhere stay as they are.
+  - **The job's time:** batches of 5 under a 60-second lease, no batch claimed after 45 s, no send started after 46 s
+    (the rest released untried), the polling (50 rows) and the daily parity only within the first 30 s. The account
+    deletion wakes the job by a POST to its route in `after()`, never runs it in its own function. The daily
+    parity compares the zones accounts use (at most 30) for 400 days; its own heartbeat row is `bookings-parity`.
+  - **`linkyo-cron-history`** (daily 04:13) deletes `cron.job_run_details` rows older than 7 days: B2's open risk.
+  - **Arabic e-mails** set every value put into a sentence apart with FSI … PDI (a phone number read
+    "1234567 170 49+" without it), except URLs and e-mail addresses, which a mail client's autolinker would extend
+    over the mark; the From name and the invite stay clean.
+  - **No `.ics` for a request:** `request_received`, `owner_request`, `declined`, codes, reminders and link resends
+    carry no invite; a cancellation always carries a CANCEL (for a request that never got an invite the calendar
+    finds nothing to remove).
+- **After the merge with B6** (the B6 code is not in this lane): the dashboard's words for a sent row with
+  `delivery = accepted` ("Angenommen"), `expired` ("Nicht gesendet (zu spät)") and the new `unknown` read from
+  `my_booking_notifications` (the SQL already returns them); the reminder settings shown only with
+  `siteState().bookingReminders`; the dashboard's cancel button (the route it calls is proven here over HTTP). The team
+  console's list of `unknown` rows is B8's (`admin_booking`).
+- **After the merge with the release `6965554`** (2026-12-22, B4, B6 and their review): B6's
+  `20261221100000_booking_home.sql` and this lane's scheduler migration had the same version, and Supabase keys
+  `schema_migrations` by the version alone, so `db reset` and a hosted apply would have stopped at the second. The
+  scheduler moved to `20261221110000_booking_scheduler.sql`, after `booking_home`. Neither builds on the other
+  (`booking_home` replaces only `my_bookings_state()`, which the scheduler does not touch; the scheduler's precondition
+  names migrations 20 and 22), and no function, grant, trigger or cron job is defined in both, so no body had to be
+  joined. `docs/SUPABASE_SETUP.md` lists them as entries 23 and 24 and go-live steps 12 and 13 (their read-only checks
+  answer `true` on the local stack); `lib/supabase/migrations.test.ts` fails on a shared version. On the local stack:
+  `db:reset` applies both in that order, `db:types` leaves `database.types.ts` unchanged, `db:test` passes 2145 tests in
+  17 files (`ai.test.sql`'s 13 jobs are exactly what the migrations schedule), `db:lint` is clean; `pnpm typecheck` is
+  clean and `apps/web`'s units pass (4990 passed, 6 skipped; `app-mode-guard.test.ts` passes since the release's review
+  fixes).
+- **B5 wired into B6's dashboard** (2026-12-22, after the release merge, `0cbaf45..`): the three open items above.
+  - **The e-mail words** (`features/app/bookings/ui.ts` `mailWord`): §12's "Angenommen" became **"Unterwegs"** (en
+    "On its way", ar "في الطريق"): in Buchungen "Annehmen" answers a request, so "Angenommen" beside a booking read as
+    the person's booking being accepted. The other words are §12's; `unknown` reads "Unklar" with a line saying it
+    cannot be told whether the e-mail went, that it is not sent again, and to check with the person (the owner's own
+    copy: their inbox). `read.ts` had read `unknown` as `queued` ("Wartet"); it keeps it now. An unclear row never
+    offers "Erneut senden"; `canResend` mirrors `booking_owner_resend` (same sequence, an address, expiry ahead).
+    `booking_owner_resend` itself does not refuse an `unknown` row whose expiry lies ahead: only the dashboard keeps it
+    back (open, B8's console or a migration). The overview list shows no e-mail state (`my_bookings` has none); the
+    detail does.
+  - **Reminders** (`reminders-group.tsx`, `reminder-choice.ts`): the place's layout reads
+    `siteState().bookingReminders` at request time (`connection()` with real accounts, so the four panes are dynamic
+    there; the demo build stays static and off) and passes it down. Off: Optionen has no reminder group and the detail
+    lists no `reminder` row, though `booking_create` still writes one that the job supersedes. On: none, or one or two
+    lead times from 30 minutes to 7 days, saved as `reminder_minutes` (the presets keep a stored other value).
+  - **Absagen** (`cancel.ts`): the owner route's cancel body takes no idempotency key (a body with one is 400), so the
+    booking's state is the guard: `booking_owner_cancel` answers `state` (409) for a booking no longer live and writes
+    no second e-mail (`route.test.ts`). The client sends one request per booking at a time (a second confirm joins it,
+    the dialog does not open while it runs) and settles a lost or refused answer by reading the booking: cancelled by
+    the owner is success (mailed when the visitor's `cancelled` row of this sequence exists), anything else the error,
+    with the sheet showing the booking as it now stands.
+  - **Specs:** the B6 `@real` assertions that expected rows to stay `queued` (nothing sent before B5) accept `sent` now:
+    the owner route sends inline in `after()`. A cancellation's message is checked in its snapshot while it waits and
+    in the captured e-mail once sent, since the snapshot is emptied then.
+- **Open risks:** the cancellation e-mail of a request that was never accepted still attaches a CANCEL; the
+  notification-address code e-mail prints Berlin times and the link resend the creator's zone (neither snapshot
+  carries the reader's zone); the delivery polling keeps asking about rows TEM cannot answer for until 48 hours
+  have passed; `app-mode-guard.test.ts` fails on `features/app/bookings/ui.ts:99` (B6's file, failing at `591c46e`
+  as well).
+
+- **The B5 review** (2026-12-22, `cc591d4..`): 34 findings, each checked against the code; every one held.
+  - **Sending (R1–R6):** only a 429 or 503 backs off unsettled (`NOT_TAKEN`); a 500, 502, 504 or 408 is settled
+    through the list like a timeout. A 401, 403 or 404 releases every held row untried and stops the run (`tem_auth`,
+    `tem_quota`, `tem_path`), as a list refused that way leaves its row unsettled. The new migration
+    `20261222100000_booking_send_review.sql` gives the sender a last word before each send
+    (`booking_notification_start`: still claimed with 15 s left, no open attempt, a reminder's booking still confirmed,
+    unmoved and before its cut-off; it stores `sent_subject`), keeps ids a reset or a superseded send drops
+    (`previous_provider_ids`, named by `booking_notification_owned`), and settling reads the list from 5 s before the
+    attempt and matches the stored subject without bidi marks. Code deployed before the migration releases the run's
+    rows and stops with `db_missing`.
+  - **SQL and setup (R7–R10):** `booking_owner_resend` refuses `unknown` (`linkyo:state`). Vault's `worker_secret` is
+    `BOOKING_WORKER_SECRET`, which only the bookings job route accepts (pg_net keeps the header in schema `net`; the
+    hosted revoke on that schema needs `supabase_admin`, owner step). `bookingsMigrated` also asks `booking_job_fresh`.
+    The account deletion wakes `siteUrl()`'s job only on that site. Polling skips the first minute after a send.
+  - **E-mails (F1–F7, F12–F14):** a discreet e-mail opens with a hidden preheader and puts the service after time,
+    place and price; cancelled and declined e-mails offer only the booking, a reminder past the cut-off says changes
+    go through the creator, a lapsed request has its own subject, the creator reads the visitor's cancellation reason
+    (snapshot `visitorReason`) and, for a request, by when to answer; the button and the invite open the booking
+    (`?booking=`); Arabic leads are neutral; English says "booking number" and "email"; the invite's file name follows
+    the language. The §17 notice's wording (de "in deren Auftrag", ar "نيابةً عنه") is queued for the lawyer in
+    `REVIEWED_WORDS`, unchanged.
+  - **Dashboard (F3, F8–F11):** a cancelled-by-the-person booking shows "Grund der Absage"; Arabic `unknown` reads
+    "غير معروف"; an accepted row older than 48 hours reads "Gesendet"; each row says when it goes out or went out
+    (`due_at`, `sent_at`); the two reminder pickers keep their order and the footer says "Keine" in the first removes
+    both.
+  - **Tests and CI:** turbo's `test` task hashes the migrations and the root files the units read; the scheduler's
+    pgTAP runs beside the local Vault script; EW19's mapping is pgTAP; the "bookings off" @real test and the production
+    shape call the job route with a real secret; the reminders-on tests run in `real-e2e-bookings` with the switch on;
+    a code confirmed under manual approval is an @real line; the heartbeat restore only undoes its own write.
+- **Open risks:** whether TEM keeps U+2068/U+2069 in a stored subject is unverified (settling ignores them either way);
+  the §17 wording waits for the lawyer; a reminder's lead time shorter than `cancel_until_minutes` is allowed and only
+  the e-mail adapts.
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -3298,3 +3432,83 @@ December 2026 (Berlin), local stack only.
   font shift.
 - **Not run:** anything against the hosted project (owner, phase O); iOS (no Swift changed); SA-8's picture baselines
   (no creator page changed).
+
+**Plan B5 (e-mails, outbox, reminders and the scheduler), 2026-12-21**, lane `claude/blissful-maxwell-b5-emails` from
+`591c46e` (Chromium, the local stack; no request to `api.scaleway.com`, `EMAIL_TRANSPORT=capture` and a fake TEM):
+
+- **Database:** `pnpm db:test` 2141 tests in 17 files, all passed (`bookings_scheduler.test.sql`: `worker_origin_ok`
+  and `worker_call` with and without `worker_env = local`, owner-only execute, no client-executable caller of
+  `net.*`, the cron jobs; claims and leases, a stale `done`, backoff 1/5/15/60/60 and 6 tries, permanent, expiry;
+  MAIL-1's settling, MAIL-1b's attempt marker on every claim path, an open attempt that expires or is reset without a
+  claim, the cap of unanswered tries, `released`; delivery polling; the heartbeat and `booking_job_fresh`; grants and
+  `search_path`). `pnpm db:lint` clean. The rollback round trip: the header's statements in one transaction remove the
+  functions, jobs and columns, the migration then applies again, and `db:test` passes after it. Types regenerated.
+- **Units:** lint (with the token guard) and typecheck clean; `apps/web` 4830 passed, 6 skipped, 1 failed:
+  `app-mode-guard.test.ts` on `features/app/bookings/ui.ts:99`, B6's file, unchanged in this lane and failing at
+  `591c46e` too. Among them: the outbox with a fake TEM and clock (27: inline against the job, stale claims, 4xx at
+  once, 5xx and 429 backoff, expiry, a 2xx without a body, MAIL-1 found / not found twice / failing list / two matches
+  / no list, MAIL-1b found and not found, an e-mail another row owns, two reminders, reminders off, a late reminder,
+  the 45 s and 46 s limits, delivery polling, the heartbeat); TEM's and the capture folder's lists; the job route (404
+  without or with a wrong secret and while bookings are off, 202 for GET and POST); `siteState().bookingReminders`
+  (SA-7); the templates (every kind in de, en and ar; an ar `owner_new`; MAIL-2 on every template, old and new; links
+  stripped from creator texts, the place, the visit address and the notice; the From name's fallback; the invite's
+  METHOD, SEQUENCE, UID, ORGANIZER and one ATTENDEE; no manage link in the creator's copy; allowed links only; no
+  `.ics` link; no underline; Arabic bidi isolation and plurals).
+- **Real accounts, bookings on (production build), desktop:** `bookings-*`, `booking-flow-app`, `booking-manage-app`
+  and `booking-action-real`: 79 passed, 4 skipped (SA-7's cases that need bookings off, SA-8 without `E2E_SA8`).
+  `bookings-mail-real` (13): the confirmation in de, en and ar with a parsed invite (`METHOD:REQUEST`, `SEQUENCE:0`,
+  the bare UUID, ORGANIZER the booking sender with CN "<Name> über Linkyo", one ATTENDEE), the creator's copy with the
+  dashboard link and no manage link, the status POST's `mail` turning `accepted` only after the transport took it
+  (EW19); a move with the same UID and `SEQUENCE:1`, a cancel with `METHOD:CANCEL` and `SEQUENCE:2`; the create route's
+  inline send and job runs at the same moment giving one e-mail (EW2); the code e-mail completing the code screen and
+  the confirmation following; "Link erneut senden" and "Korrigieren" (the old link dead); the owner's cancel through
+  `POST /api/bookings/owner` in the capture mailbox within 10 s with "[Link entfernt]" and the From name's fallback
+  (EG9); an Arabic owner's `owner_new` on a German page; the notification address's code arriving and confirming
+  it; account deletion mailing every future visitor a CANCEL with `SEQUENCE` one above (EG19); the job route's 404 and
+  202 within 1 s with a fresh heartbeat (EW18); schema `net` refused by the Data API (PGRST106). Mobile (Pixel 7),
+  `booking-flow-app` and `booking-manage-app` with `@real`: 40 passed (the HTTP specs run on desktop only, as the
+  mobile project's `testMatch` has it).
+- **pg_cron → the route:** `host.docker.internal` resolves from the database container here, so
+  `local-booking-vault.mjs` wrote the Vault; the 14:10:00 UTC run of `linkyo-booking-notify` succeeded, pg_net
+  recorded 202 without a timeout, and the heartbeat was written 0.1 s later. The fallback timer was not needed.
+- **Builds and budgets:** production builds with the flag off (demo) and on (real accounts): both built; route budgets
+  27 ok on the flag-off build and 26 ok on the flag-on build, none failed. Production shape: 80 passed (one new row:
+  the job route is absent without the flag). Forced: the bookings guard stops both builds it must, then 79 of 80 rows
+  fail, every row but the build check.
+- **E-mails looked at:** all 13 kinds in de, en and ar, light and dark, at 390 and 1280 px (156 pictures, local
+  only); an Arabic phone number read "1234567 170 49+" before the isolation fix and reads correctly after it.
+- **Review:** an independent four-dimension review with a separate verify pass (SQL, sender, mails, wiring) found 27
+  issues (21 confirmed, 4 plausible, 2 refuted); every confirmed important one is fixed and a second verifier checked the fixes (11 fixed, 5 partly, the
+  rest named under "Open risks" in the merge notes and the lane's report).
+- **Not run:** the client matrix and the real-send check (O.3; a launch precondition); anything against the hosted
+  project; the dashboard's B6 assertions (after the merge); item 5 (owner decision 24); Lighthouse (no page changed);
+  iOS.
+
+**B5 wired into the dashboard, 2026-12-22** (`b5-int`, `0cbaf45..9717a14` on the release merge `dd08724`, Chromium, the
+local stack for real accounts; ADR merge note "B5 wired into B6's dashboard"):
+
+- **Units:** `apps/web` 405 files, 5015 passed and 6 skipped; new `mail-state.test.ts` (every state read, its word in
+  de, en and ar, no word naming the provider or the outbox, the unclear lines, `canResend`), `reminders.test.tsx`
+  (the SQL rule mirrored, slots, the group drawn in de, en and ar with Latin digits, the demo refusing a bad list),
+  `cancel.test.ts` (7: one request, a second call joining it, a lost answer settled by reading, `state` settled only
+  for the owner's cancellation) and the owner route's "cancels once" (a key is 400; the second cancel is 409 `state`
+  with no second e-mail). `pnpm typecheck` clean; `pnpm lint` 7 of 7 with the token guard clean (run once the build
+  folders below were removed: `eslint .` reads any `.next-*` folder but `.next` and `.next-production`).
+- **Builds:** flag on, demo (`NEXT_DIST_DIR=.next-bookings-b5`, 3 min 23 s) and real accounts against the local stack
+  (`.next-bookings-b5-real`, the four panes now dynamic); no `BOOKING_TOKEN_SECRET` in the real build's static files.
+  Route budgets pass on both: the panes 388.6–390.4 KB of 420; `/[locale]/app` 339,139 B (demo) and 339,143 B (real)
+  of the 339,198 B ratchet, not raised.
+- **Demo spec** (`bookings-dashboard-app`, desktop and mobile, 2 workers): 45 passed, 9 skipped (the matrix's mobile
+  cells and SA-7, which needs the flag off). The first run found two spec errors (an `expired` row with its expiry
+  still ahead, which the database never writes, offered "Erneut senden"; a toast counted from the test before), fixed
+  in `c82df7d`.
+- **Real spec** (`bookings-dashboard-real-app --grep @real`, desktop and mobile): 34 passed, 2 skipped ("reminders on"
+  without the switch); with `LINKYO_BOOKING_REMINDERS=on`, `--grep "reminders on"`: 2 passed. The first run failed the
+  B6 assertions that expected rows to stay `queued` (B5 sends inline now): adapted in `5dcb191` and `9717a14`.
+  MAIL-1 over the database's own rows (Unterwegs, "Nicht gesendet (zu spät)", Fehlgeschlagen, Unklar with its line;
+  "Erneut senden" leaves the unclear row `unknown`); the cancel held in the browser, sent twice and its answer lost:
+  one cancellation, the repeat 409, one e-mail, the toast "Abgesagt" with "… wird per E-Mail informiert.".
+- **Looked at** (de and ar, Pixel 7 and 1440 px; local only): the detail with every e-mail state, the cancel dialog,
+  the pending Absagen, Optionen without reminders (demo) and with two (real, switch on); axe 0 on the detail, the
+  dialog and the reminder group.
+- **Not run:** anything against the hosted project; Lighthouse (no visitor page changed); iOS.

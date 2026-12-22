@@ -249,6 +249,28 @@ describe("POST /api/bookings/owner: the actions", () => {
     expect(calledWith("booking_owner_decide")[0]).toEqual({ account: ACCOUNT, booking: BOOKING, accept: true });
   });
 
+  it("cancels once: the body carries no key (the booking's state is the guard), and a second cancellation is 409 state with no e-mail", async () => {
+    // The dashboard's "Absagen" (features/app/bookings/cancel.ts): booking_owner_cancel refuses a booking that has ended.
+    let live = true;
+    db.rpcs.set("booking_owner_cancel", () => {
+      if (!live) return raise("state");
+      live = false;
+      return { data: { ...answerRow({ status: "cancelled_owner", sequence: 2, notifications: [{ id: MAIL, kind: "cancelled", recipient: "visitor" }] }), mailed: true }, error: null };
+    });
+    db.rpcs.set("booking_notifications_claim_ids", () => ({ data: [{ id: MAIL }], error: null }));
+    const keyed = await route.POST(post({ action: "cancel", booking: BOOKING, key: KEY }));
+    expect(keyed.status).toBe(400);
+    expect(calledWith("booking_owner_cancel")).toHaveLength(0);
+    const first = await route.POST(post({ action: "cancel", booking: BOOKING }));
+    expect(await json(first)).toMatchObject({ ok: true, status: "cancelled_owner", mailed: true });
+    expect(afterQueue).toHaveLength(1);
+    const again = await route.POST(post({ action: "cancel", booking: BOOKING }));
+    expect(again.status).toBe(409);
+    expect(await json(again)).toEqual({ ok: false, error: "state" });
+    expect(afterQueue).toHaveLength(1);
+    expect(calledWith("booking_owner_cancel")).toHaveLength(2);
+  });
+
   it("resends: the fourth of a Berlin day is 429 limit 'resend' with the wait until Berlin midnight", async () => {
     db.rpcs.set("booking_owner_resend", () => raise("limit", "resend"));
     const response = await route.POST(post({ action: "resend", notification: MAIL }));
@@ -257,6 +279,15 @@ describe("POST /api/bookings/owner: the actions", () => {
     // 2027-02-26 07:00 UTC is 08:00 in Berlin: 16 hours to midnight.
     expect(response.headers.get("retry-after")).toBe(String(16 * 60 * 60));
     expect(calledWith("booking_owner_resend")[0]).toEqual({ account: ACCOUNT, notification: MAIL });
+  });
+
+  it("resends: an e-mail nobody could settle ('unknown') is refused by the database, 409 state, nothing is sent (B5-R7)", async () => {
+    db.rpcs.set("booking_owner_resend", () => raise("state", "unknown"));
+    const response = await route.POST(post({ action: "resend", notification: MAIL }));
+    expect(response.status).toBe(409);
+    expect(await json(response)).toEqual({ ok: false, error: "state" });
+    expect(afterQueue).toHaveLength(0);
+    expect(calledWith("booking_notifications_claim_ids")).toEqual([]);
   });
 
   it("the notification address: only the global HMAC goes to the database, the code limit is 429 'notify_code'", async () => {

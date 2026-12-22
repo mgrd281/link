@@ -1,11 +1,11 @@
 import { icons } from "@linkyo/ui";
-import { Ban, CheckCheck, CircleCheck, CircleHelp, Clock, Hourglass, MailCheck, MailWarning, MailX, Send, TimerOff, UserX, type LucideIcon } from "lucide-react";
+import { Ban, CheckCheck, CircleCheck, CircleHelp, Clock, Hourglass, MailCheck, MailQuestion, MailWarning, MailX, Send, TimerOff, UserX, type LucideIcon } from "lucide-react";
 
 import { bridgeAvailable } from "@/features/app-mode/bridge";
 import { appDownload } from "@/features/app-mode/bridge-files";
 import { formatterIn, type Day } from "@/lib/time/zoned";
 
-import type { BookingMail, BookingStatus, Currency, PriceMode } from "./types";
+import type { BookingDetail, BookingMail, BookingStatus, Currency, PriceMode } from "./types";
 
 /*
  * Buchungen's small shared pieces (ADR 0110 §14): how a status and an e-mail state look (a glyph and a word, never a
@@ -33,26 +33,71 @@ export const statusWord = (status: BookingStatus) => (status === "cancelled_visi
 /** A booking that holds its time. */
 export const isLive = (status: BookingStatus) => status === "pending_code" || status === "requested" || status === "confirmed";
 
-export type MailWord = "queued" | "sent" | "delivered" | "undeliverable" | "failed" | "expired" | "superseded";
+/** Every word an e-mail's state can take, in the order of its life: `app.bookings.mail.state.<word>`. */
+export const MAIL_WORDS = ["queued", "sent", "accepted", "delivered", "undeliverable", "failed", "expired", "superseded", "unknown"] as const;
+export type MailWord = (typeof MAIL_WORDS)[number];
 
-/** An e-mail's state as one word: "Wartet" until plan B5 sends them, then what the provider said. */
-export function mailWord(mail: Pick<BookingMail, "state" | "delivery">): MailWord {
-  if (mail.state === "sent") return mail.delivery === "delivered" ? "delivered" : mail.delivery === "undeliverable" ? "undeliverable" : "sent";
-  return mail.state;
+/**
+ * How long the job asks the mail service what became of a sent e-mail (`booking_notifications_polling` reads rows sent
+ * in the last 48 hours). After that no final word comes any more.
+ */
+export const POLLING_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * An e-mail's state as one word (ADR 0110 §12): "Wartet" until the sender took it; "Unterwegs" once the mail service
+ * accepted it, and "Gesendet" once the window for its final word has closed without one (B5 review F9: never "on its
+ * way" for good); "Zugestellt" or "Nicht zustellbar" only when the mail service says so; "Nicht gesendet (zu spät)" past
+ * its time; "Unklar" when nobody can tell whether it went out (MAIL-1): it is not sent again, the owner is asked to check.
+ */
+export function mailWord(mail: Pick<BookingMail, "state" | "delivery"> & Partial<Pick<BookingMail, "sentAt">>, now?: number): MailWord {
+  if (mail.state !== "sent") return mail.state;
+  if (mail.delivery === "accepted") {
+    const sentAt = mail.sentAt ? Date.parse(mail.sentAt) : Number.NaN;
+    return now !== undefined && now - sentAt > POLLING_WINDOW_MS ? "sent" : "accepted";
+  }
+  return mail.delivery === "delivered" ? "delivered" : mail.delivery === "undeliverable" ? "undeliverable" : "sent";
+}
+
+/**
+ * The time an e-mail's row shows (B5 review F10): a waiting one's due time ("geht am … raus", a reminder's weeks ahead),
+ * a sent one's send time, else when it was written.
+ */
+export function mailStamp(mail: Pick<BookingMail, "state" | "createdAt" | "dueAt" | "sentAt">): { word: "due" | "sent" | "created"; at: string } {
+  if (mail.state === "queued" && mail.dueAt) return { word: "due", at: mail.dueAt };
+  if (mail.sentAt) return { word: "sent", at: mail.sentAt };
+  return { word: "created", at: mail.createdAt };
 }
 
 export const MAIL_LOOK: Readonly<Record<MailWord, { icon: LucideIcon; tone: ChipTone }>> = {
   queued: { icon: Clock, tone: "outline" },
   sent: { icon: Send, tone: "neutral" },
+  accepted: { icon: Send, tone: "neutral" },
   delivered: { icon: MailCheck, tone: "success" },
   undeliverable: { icon: MailX, tone: "danger" },
   failed: { icon: MailWarning, tone: "danger" },
   expired: { icon: TimerOff, tone: "neutral" },
   superseded: { icon: icons.unchanged, tone: "neutral" },
+  unknown: { icon: MailQuestion, tone: "warning" },
 };
 
 /** The kinds of a visitor's e-mail that "Erneut senden" can send again (booking_owner_resend). */
 export const RESENDABLE: readonly string[] = ["confirmation", "request_received", "updated", "cancelled", "declined"];
+
+/**
+ * Whether "Erneut senden" is offered: a visitor's e-mail of this booking's current state that failed, came too late or
+ * bounced, while its time has not passed and the person has an address. Never for one that is unclear: it may have gone
+ * out, and sending it again could reach the person twice (MAIL-1).
+ */
+export function canResend(mail: BookingMail, detail: Pick<BookingDetail, "sequence" | "visitorEmail">, now: number): boolean {
+  return (
+    mail.recipient === "visitor" &&
+    RESENDABLE.includes(mail.kind) &&
+    mail.sequence === detail.sequence &&
+    detail.visitorEmail !== null &&
+    (mail.state === "failed" || mail.state === "expired" || (mail.state === "sent" && mail.delivery === "undeliverable")) &&
+    Date.parse(mail.expiresAt) > now
+  );
+}
 
 /** A day's local noon, so a calendar day never moves with the zone it is formatted in. */
 const noon = (day: Day) => new Date(`${day}T12:00:00Z`);

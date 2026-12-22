@@ -21,10 +21,10 @@ export function StatusChip({ status, className }: { status: BookingStatus; class
   );
 }
 
-/** An e-mail's state: "Wartet" until plan B5 sends them, then "Gesendet", "Zugestellt", "Nicht zustellbar", … */
-export function MailChip({ mail }: { mail: Pick<BookingMail, "state" | "delivery"> }) {
+/** An e-mail's state (`mailWord`): "Wartet", "Unterwegs", "Zugestellt", "Nicht zustellbar", "Nicht gesendet (zu spät)", "Unklar", … */
+export function MailChip({ mail, now }: { mail: Pick<BookingMail, "state" | "delivery" | "sentAt">; now: number }) {
   const t = useTranslations("app.bookings.mail.state");
-  const word = mailWord(mail);
+  const word = mailWord(mail, now);
   const look = MAIL_LOOK[word];
   return (
     <Badge tone={look.tone} size="sm" data-mail-state={word} className="shrink-0">

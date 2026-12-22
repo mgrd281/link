@@ -5,7 +5,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
-import { applyCell, axe, AXE_TAGS, capture, cellName, matrix, settle, type Cell, type MatrixLocale } from "./matrix";
+import { applyCell, axe, AXE_TAGS, capture, cellName, hydrated, matrix, settle, type Cell, type MatrixLocale } from "./matrix";
 
 /**
  * Kit v3, second half (ADR 0127, D2.2) on /design: the combobox in every build; the booking pickers (steps with the
@@ -40,8 +40,10 @@ async function openKit(page: Page, cell: Cell, options: { console?: boolean } = 
   await page.goto(`/${cell.locale}/design#kitV3`);
   const section = page.locator("#kitV3");
   await expect(section.locator('[data-kit-piece="combobox"]')).toBeVisible();
-  // The specimens are an island of their own: wait for its code, so keys and clicks reach React.
+  // The specimens are an island of their own: wait for its code, so keys and clicks reach React (and a copy a test
+  // adds is not thrown away by a hydration that comes after it).
   await page.waitForLoadState("networkidle");
+  await hydrated(page, "#kitV3");
   if (options.console) await page.locator("main").evaluate((main) => main.setAttribute("data-console", "frame"));
   await settle(page);
   return section;
@@ -431,14 +433,16 @@ test.describe("kit v3 pickers: keyboard", () => {
     test.skip(!BOOKINGS, "The times are a booking picker: only in a build with bookings on");
     const section = await openKit(page, { locale: "de", scheme: "light", motion: "reduce" });
     // A copy of the server's markup with no React behind it is what a form without JavaScript gets: the browser alone
-    // moves the choice. (Without JavaScript /design keeps the kit's island in its hidden streaming slot.)
+    // moves the choice. (Without JavaScript /design keeps the kit's island in its hidden streaming slot.) The copy goes
+    // to the end of <body>, outside every element React renders: placed beside the specimen, inside React's tree, it
+    // was gone again a moment later in two busy full runs, before the test could tap it.
     await section.locator('[data-kit-piece="times"]').evaluate((specimen) => {
       const copy = specimen.cloneNode(true) as HTMLElement;
       copy.setAttribute("data-kit-piece", "times-copy");
       for (const radio of copy.querySelectorAll("input[type=radio]")) radio.setAttribute("name", "time-copy");
-      specimen.after(copy);
+      document.body.append(copy);
     });
-    const copy = section.locator('[data-kit-piece="times-copy"]');
+    const copy = page.locator('[data-kit-piece="times-copy"]');
     const look = (value: string) =>
       copy.locator(`label:has(input[value="${value}"])`).evaluate((label) => [parseFloat(getComputedStyle(label).borderTopWidth), [...label.querySelectorAll("svg")].some((svg) => getComputedStyle(svg).display !== "none")]);
     await expect(copy.locator('input[value="10:30"]')).toBeChecked();

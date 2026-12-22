@@ -5,6 +5,7 @@ import { slotEngine, type AvailabilityRows, type EngineOption } from "@/features
 import { addDays, dayIn, wallToInstant, type Day } from "@/lib/time/zoned";
 
 import { defaultSettings } from "./read";
+import { validReminders } from "./reminder-choice";
 import {
   BookingsError,
   type AddInput,
@@ -29,7 +30,8 @@ import {
 /*
  * The demo's Buchungen (ADR 0110 §14): the same rules as the database, on a sample account kept in this browser
  * (local storage, one key per demo account), so a booking added in one tab appears in another on its next read, as
- * the real place does. Nothing leaves the browser: no e-mail is sent, every e-mail reads "Wartet". The owner's own rules
+ * the real place does. Nothing leaves the browser: no e-mail is sent, so every e-mail reads "Wartet" (or "Ersetzt" once a
+ * change replaced it), never a state only a mail service can give. The owner's own rules
  * are the database's (§5): only the overlap and the buffers are hard (the slot engine's `taken`), the rest are warnings
  * unless confirmed. The sample starts from the moment the demo first opens Buchungen, in Berlin.
  */
@@ -186,7 +188,7 @@ export function seedDemo(locale: OwnerLocale, now: number): DemoData {
     const mails: BookingMail[] =
       email === null
         ? []
-        : [{ id: newId(), kind: input.status === "requested" ? "request_received" : "confirmation", recipient: "visitor", state: "queued", delivery: null, sequence: 0, createdAt: iso(created), expiresAt: iso(input.start) }];
+        : [{ id: newId(), kind: input.status === "requested" ? "request_received" : "confirmation", recipient: "visitor", state: "queued", delivery: null, sequence: 0, createdAt: iso(created), expiresAt: iso(input.start), dueAt: iso(created), sentAt: null }];
     return {
       id: newId(),
       reference: reference(),
@@ -418,7 +420,7 @@ export function createDemoClient({
   };
 
   const queueMail = (booking: DemoBooking, kind: string, now: number) => {
-    booking.mails.push({ id: newId(), kind, recipient: "visitor", state: "queued", delivery: null, sequence: booking.sequence, createdAt: iso(now), expiresAt: iso(Math.max(now + HOUR, Date.parse(booking.startsAt))) });
+    booking.mails.push({ id: newId(), kind, recipient: "visitor", state: "queued", delivery: null, sequence: booking.sequence, createdAt: iso(now), expiresAt: iso(Math.max(now + HOUR, Date.parse(booking.startsAt))), dueAt: iso(now), sentAt: null });
   };
 
   /* eslint-disable @typescript-eslint/require-await -- the demo answers at once; `async` keeps a thrown BookingsError a
@@ -726,6 +728,8 @@ export function createDemoClient({
 
     async saveSettings(patch, revision) {
       return change((data) => {
+        // As the constraint reminder_minutes_valid: at most two distinct lead times of 30 minutes to 7 days.
+        if (patch.reminderMinutes !== undefined && !validReminders(patch.reminderMinutes)) throw new BookingsError("invalid", "reminder_minutes");
         const next = bump(data, revision);
         data.settings = { ...data.settings, ...patch, revision: next };
         return next;

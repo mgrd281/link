@@ -68,6 +68,19 @@ describe("maintenanceAllowed", () => {
     expect(call("Bearer other")).toBe(false);
   });
 
+  it("takes BOOKING_WORKER_SECRET only where a route names it (B5-R8: pg_net's queue must not open every route)", () => {
+    secrets("maint-secret", "");
+    vi.stubEnv("BOOKING_WORKER_SECRET", "worker-secret");
+    expect(call("Bearer worker-secret")).toBe(false);
+    const bookings = (authorization: string) => maintenanceAllowed(new Request("http://localhost/api/maintenance/bookings", { headers: { authorization } }), ["BOOKING_WORKER_SECRET"]);
+    expect(bookings("Bearer worker-secret")).toBe(true);
+    expect(bookings("Bearer maint-secret")).toBe(true);
+    expect(bookings("Bearer wrong")).toBe(false);
+    vi.stubEnv("BOOKING_WORKER_SECRET", "");
+    expect(bookings("Bearer ")).toBe(false);
+    expect(bookings("Bearer worker-secret")).toBe(false);
+  });
+
   it("reads the environment at call time", () => {
     secrets(undefined, undefined);
     expect(call("Bearer late-secret")).toBe(false);

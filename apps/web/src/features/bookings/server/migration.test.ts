@@ -4,9 +4,10 @@ import type * as Flags from "@/lib/flags";
 import type { Db } from "@/lib/supabase/server";
 
 /**
- * The third condition of `siteState().bookings` (ADR 0110 §16): the bookings migration on the database. The probe asks
- * `booking_offer()` only with real accounts and the flag, keeps a found migration five minutes and anything else one,
- * shares one call between callers at the same moment and treats a failure as "not yet".
+ * The third condition of `siteState().bookings` (ADR 0110 §16): the bookings migrations on the database. The probe asks
+ * `booking_offer()` (B2) and `booking_job_fresh()` (B5: no e-mail leaves without the scheduler's functions) only with
+ * real accounts and the flag, keeps a found migration five minutes and anything else one, shares one call between
+ * callers at the same moment and treats a failure as "not yet".
  */
 const build = vi.hoisted(() => ({ accounts: true, bookings: true }));
 vi.mock("@/lib/supabase/config", () => ({
@@ -27,19 +28,29 @@ const { bookingsLive, bookingsMigrated, forgetProbe, PROBE_ABSENT_MS, PROBE_PRES
 type Answer = { data: null; error: { code?: string; message?: string } | null } | Error;
 const MISSING = { data: null, error: { code: "PGRST202", message: "Could not find the function public.booking_offer(handle) in the schema cache" } };
 
-/** A client whose `booking_offer()` gives the next answer; it records each call. */
+/** A client whose `booking_offer()` gives the next answer and whose `booking_job_fresh()` gives `fresh`; it records
+ * each call (`calls` holds booking_offer's, `all` every one). */
 function database(...answers: Answer[]) {
-  const calls: { name: string; args: unknown; signal: AbortSignal }[] = [];
+  return databaseWith(answers, { data: null, error: null });
+}
+function databaseWith(answers: Answer[], fresh: Answer) {
+  const all: { name: string; args: unknown; signal: AbortSignal }[] = [];
   const client = {
     rpc: (name: string, args: unknown) => ({
       abortSignal: (signal: AbortSignal) => {
-        calls.push({ name, args, signal });
-        const answer = answers.length > 1 ? answers.shift() : answers[0];
+        all.push({ name, args, signal });
+        const answer = name === "booking_job_fresh" ? fresh : answers.length > 1 ? answers.shift() : answers[0];
         return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
       },
     }),
   };
-  return { calls, client: () => client as unknown as Db };
+  return {
+    all,
+    get calls() {
+      return all.filter((call) => call.name === "booking_offer");
+    },
+    client: () => client as unknown as Db,
+  };
 }
 
 describe("the bookings migration probe", () => {
@@ -76,6 +87,18 @@ describe("the bookings migration probe", () => {
     expect(await bookingsMigrated(now, database(new DOMException("The operation timed out.", "TimeoutError")).client)).toBe(false);
     const logged = vi.mocked(console.error).mock.calls.map((call) => String(call[0]));
     expect(logged).toEqual(["bookings: migration probe failed 57014", "bookings: migration probe failed TimeoutError"]);
+  });
+
+  it("also asks booking_job_fresh(): without B5's scheduler no e-mail leaves, so bookings are not live (B5-R9)", async () => {
+    const db = databaseWith([{ data: null, error: null }], { data: null, error: { code: "PGRST202", message: "Could not find the function public.booking_job_fresh(job, minutes) in the schema cache" } });
+    expect(await bookingsMigrated(now, db.client)).toBe(false);
+    expect(db.all.map((call) => call.name).sort()).toEqual(["booking_job_fresh", "booking_offer"]);
+    expect(db.all.find((call) => call.name === "booking_job_fresh")?.args).toEqual({ job: "bookings", minutes: 15 });
+    expect(vi.mocked(console.error)).not.toHaveBeenCalled();
+    forgetProbe();
+    expect(await bookingsMigrated(now, databaseWith([{ data: null, error: null }], new DOMException("The operation timed out.", "TimeoutError")).client)).toBe(false);
+    forgetProbe();
+    expect(await bookingsMigrated(now, databaseWith([{ data: null, error: null }], { data: null, error: null }).client)).toBe(true);
   });
 
   it("keeps a found migration five minutes, and a missing one one minute", async () => {

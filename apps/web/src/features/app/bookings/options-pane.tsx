@@ -19,6 +19,8 @@ import { useSite } from "../site-context";
 import { useBookings } from "./context";
 import { takeBookingNotice } from "./notice";
 import { bookingsPaneHref } from "./panes";
+import { RemindersGroup } from "./reminders-group";
+import { spanText } from "./span";
 import type { BookingSettings, BookingsState, GateReason } from "./types";
 import { dayWords } from "./ui";
 import { useSave } from "./use-save";
@@ -29,8 +31,9 @@ import { useBookingWords } from "./words";
  * action; the rules (notice, window, step, daily cap, cut-off, reschedules, approval); the fields (phone, note); the
  * texts (cancellation terms, payment note); the messages (the notification address with its code check, "Antworten an
  * mich weiterleiten", "Diskrete E-Mails"); the legal state (legal notice, AVV, the health question); retention; "Auf
- * meiner Seite zeigen". Reminders wait for the scheduler (plan B5) and the calendars for the feed route (plan B7): no
- * control shows before it works.
+ * meiner Seite zeigen"; and the reminders (`RemindersGroup`), only while `siteState().bookingReminders` is on (the switch
+ * LINKYO_BOOKING_REMINDERS and a fresh job heartbeat, read by the place's layout): while it is off nothing here speaks of
+ * reminders. The calendars wait for the feed route (plan B7): no control shows before it works.
  */
 
 const NOTICES = [0, 60, 120, 240, 720, 1440, 2880, 10080];
@@ -45,16 +48,11 @@ const SETTINGS_VISIBILITY_HREF = "/app/settings/visibility";
 /** A choice that keeps a stored value that is not among the presets. */
 const withCurrent = (presets: readonly number[], current: number | null) => [...new Set(current === null ? presets : [...presets, current])].sort((a, b) => a - b);
 
-/** "2 Stunden", "1 Tag", "30 Minuten": a span in the largest whole unit, with Latin digits. */
-export function spanText(locale: string, minutes: number): string {
-  const [value, unit] = minutes % 1440 === 0 ? [minutes / 1440, "day"] : minutes % 60 === 0 ? [minutes / 60, "hour"] : [minutes, "minute"];
-  return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long", numberingSystem: "latn" }).format(value);
-}
 
 export function OptionsPane() {
   const t = useTranslations("app.bookings");
   const words = useBookingWords();
-  const { state, failure, refresh } = useBookings();
+  const { state, failure, refresh, reminders } = useBookings();
   if (!state) {
     return failure ? (
       <Banner
@@ -82,6 +80,7 @@ export function OptionsPane() {
       {/* Keyed by the saved texts: a save elsewhere starts the draft over. */}
       <TextsGroup key={`${state.settings.policy}\u0000${state.settings.paymentNote}`} settings={state.settings} />
       <MessagesGroup state={state} />
+      {reminders ? <Reminders settings={state.settings} /> : null}
       <LegalGroup state={state} />
       <RetentionGroup settings={state.settings} />
       <PageGroup settings={state.settings} />
@@ -470,6 +469,22 @@ function TextsGroup({ settings }: { settings: BookingSettings }) {
         </Button>
       </FormActions>
     </FieldGroup>
+  );
+}
+
+/** The reminders, saved as one list (`reminderMinutes`) with the settings' revision. */
+function Reminders({ settings }: { settings: BookingSettings }) {
+  const t = useTranslations("app.bookings.options.reminders");
+  const { client, locale } = useBookings();
+  const { run } = useSave();
+  return (
+    <RemindersGroup
+      minutes={settings.reminderMinutes}
+      locale={locale}
+      onSave={(reminderMinutes) => {
+        if (client) void run((revision) => client.saveSettings({ reminderMinutes }, revision), t("saved"));
+      }}
+    />
   );
 }
 

@@ -69,6 +69,8 @@ export const BOOKING_LIMITS = {
   reminderCutoffMinutes: 15,
   /** The visitor may correct the e-mail address this long after booking. */
   correctMinutes: 15,
+  /** At most this many tries of one e-mail; a transient failure waits 1, 5, 15, 60 and 60 minutes in between. */
+  sendTries: 6,
   /** A resent link's e-mail expires after this. */
   linkResendExpiryMinutes: 60,
   /** One availability request spans fewer days than this. */

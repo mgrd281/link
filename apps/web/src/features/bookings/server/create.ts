@@ -11,6 +11,7 @@ import type { Db } from "@/lib/supabase/server";
 import { withNearest } from "./availability";
 import { bookingIpKey, emailKeys } from "./keys";
 import { normaliseEmail } from "./normalise";
+import { sendInline } from "./outbox";
 import { makeReceipt } from "./receipt";
 import { databaseRefusal, isTimeRefusal, refusal, type Refusal } from "./respond";
 import { formStartHuman, manageToken, type BookingSecrets } from "./tokens";
@@ -270,6 +271,7 @@ export async function createBooking({ client, secrets, username: segment, body, 
   if (!isAnswer(data)) return refusal(502, "failed");
   // A first answer always carries the token; a repeat only while the booking is new (a lost answer, not a found key).
   const token = data.claim !== null || (await madeLately(client, data.id, now));
+  sendInline(data);
   return {
     ok: true,
     status: data.claim === null ? 200 : 201,

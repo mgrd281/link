@@ -8,6 +8,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { settle } from "./matrix";
 
 /**
  * The dashboard on laptops (WP2.4): the section panel only where a place has four or more parts, the
@@ -305,6 +306,9 @@ test.describe("Arbeiten", () => {
       await expect(heading(page)).toHaveText(MESSAGES[locale].app.work.title);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+        // Colours ease into the new scheme even with reduced motion (about 55 transitions here): axe reads the page
+        // once they are over. Read too early, the heading still had light mode's ink on dark mode's ground.
+        await settle(page);
         expect(await axe(page), `${locale} ${scheme}`).toEqual([]);
       }
     });

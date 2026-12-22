@@ -5,7 +5,7 @@ import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { bookingByReference, bookingRequest, bookingSecretKnown, bookingsOn, nextAddress, outboxOf, ownPage, removeBookingAccount, seedBookingAccount, type BookingAccount, type SeedOptions } from "./bookings";
 import { actions, closeSheet, CSV_COLUMNS, csvCells, fillAdd, focusAgain, fromMore, openAdd, openBooking, ready, rows, toasts, visibleButton } from "./bookings-dashboard";
 import { field, literal, session, type Session } from "./db";
-import { expect, realEnabled, signIn, test } from "./real";
+import { expect, readCapturedMail, realEnabled, signIn, test } from "./real";
 
 /**
  * Buchungen in the dashboard with a real account (ADR 0110 §4, §14; plan B6 items 1, 2 and 2a): the reads go to the
@@ -211,7 +211,9 @@ test.describe("Buchungen with a real account @real", () => {
     await expect(actions(sheet)).toBeVisible();
     const moved = await row(sara.id);
     expect(moved).toMatchObject({ startsAt: later, reschedules: 0, sequence: 1, flagged: false, status: "confirmed" });
-    expect((await outboxOf(sara.id)).filter((entry) => entry.recipient === "visitor").map((entry) => `${entry.kind}:${entry.state}`)).toContain("updated:queued");
+    // One update for her, waiting or already sent by the route right after its answer (plan B5).
+    const toSara = (await outboxOf(sara.id)).filter((entry) => entry.recipient === "visitor").map((entry) => `${entry.kind}:${entry.state}`);
+    expect(toSara.filter((entry) => /^updated:(queued|sent)$/.test(entry))).toHaveLength(1);
   });
 
   test("a move outside the hours saves after its warning; the visitor's reschedules stay unchanged @real", async ({ page, request, baseURL }) => {
@@ -257,10 +259,67 @@ test.describe("Buchungen with a real account @real", () => {
     // The message goes to her with the cancellation (booking_owner_cancel); the reason stays hers to give.
     expect(await row(lea.id)).toMatchObject({ status: "cancelled_owner", cancelReason: "", sequence: 1 });
     const toLea = (await outboxOf(lea.id)).filter((entry) => entry.recipient === "visitor").map((entry) => `${entry.kind}:${entry.state}`);
-    expect(toLea).toContain("cancelled:queued");
-    expect(toLea).toContain("confirmation:superseded");
-    const told = await sql(`select 'told', count(*) from public.booking_notifications where booking_id = ${literal(lea.id)} and kind = 'cancelled' and snapshot::text like '%Ich bin leider krank.%';`);
-    expect(field(told, "told")).toBe("1");
+    // Written for her, and sent by the route right after its answer (plan B5) or by the job.
+    expect(toLea.filter((entry) => /^cancelled:(queued|sent)$/.test(entry))).toHaveLength(1);
+    // Her confirmation went before (sent) or is withdrawn (superseded); none goes after the cancellation.
+    expect(toLea.filter((entry) => /^confirmation:(sent|superseded)$/.test(entry))).toHaveLength(1);
+    // The message is in her cancellation: in its snapshot while it waits, in the e-mail itself once sent (the
+    // snapshot is emptied then; the capture file carries the provider id).
+    await expect(async () => {
+      const read = await sql(`select 'told', state || '|' || coalesce(provider_id, '') || '|' || (snapshot::text like '%Ich bin leider krank.%')::text
+        from public.booking_notifications where booking_id = ${literal(lea.id)} and kind = 'cancelled' and recipient = 'visitor';`);
+      const [state = "", provider = "", inSnapshot = ""] = field(read, "told").split("|");
+      if (state === "queued") {
+        expect(inSnapshot).toBe("true");
+        return;
+      }
+      expect(state).toBe("sent");
+      const mail = (await readCapturedMail()).find((entry) => provider !== "" && entry.file.includes(provider));
+      expect(mail?.text).toContain("Ich bin leider krank.");
+    }).toPass({ timeout: 15_000 });
+  });
+
+  test("Absagen: one POST to the owner route, pending on the button; a repeat is refused, a lost answer is settled by reading, and one cancellation e-mail is written @real", async ({ page, request, baseURL }) => {
+    const account = await seed();
+    const lea = await book(request, baseURL, account, berlinAt(dayAhead(3), "10:00"), "Lea Brandt");
+    await openReal(page, account);
+    const sheet = await openBooking(page, "Lea Brandt");
+
+    // The browser's cancellation is held, sent twice by the test (as a second tap or a retry would), and its answer then
+    // lost: the server must cancel once, and the dashboard must find out by reading the booking.
+    const sent: string[] = [];
+    const repeats: number[] = [];
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api\/bookings\/owner$/, async (route) => {
+      const body = route.request().postDataJSON() as { action?: string } | null;
+      if (body?.action !== "cancel") return route.continue();
+      sent.push(body.action);
+      await held;
+      await route.fetch();
+      repeats.push((await route.fetch()).status());
+      await route.abort("connectionreset");
+    });
+
+    const cancel = actions(sheet).getByRole("button", { name: "Absagen", exact: true });
+    await cancel.click();
+    await page.getByRole("alertdialog", { name: "Buchung absagen?" }).getByRole("button", { name: "Absagen", exact: true }).click();
+    // Pending: the button says so, and a second press does not even open the dialog.
+    await expect(cancel).toHaveAttribute("aria-busy", "true");
+    await cancel.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    release();
+
+    const toast = toasts(page).filter({ hasText: "Abgesagt" });
+    await expect(toast).toContainText("Lea Brandt wird per E-Mail informiert.");
+    await expect(sheet.locator("[data-status=cancelled_owner]")).toBeVisible();
+    await expect(sheet.getByText("Das hat nicht geklappt.")).toHaveCount(0);
+    expect(sent).toEqual(["cancel"]);
+    expect(repeats).toEqual([409]);
+    expect(await row(lea.id)).toMatchObject({ status: "cancelled_owner", sequence: 1 });
+    const cancellations = (await outboxOf(lea.id)).filter((entry) => entry.kind === "cancelled" && entry.recipient === "visitor");
+    expect(cancellations).toHaveLength(1);
   });
 
   test("Annehmen and Ablehnen answer a request, with the toast naming the person @real", async ({ page, request, baseURL }) => {
@@ -517,12 +576,14 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     await expect(page.locator("[data-bookings-live]")).toHaveText("Eine neue Buchung ist eingegangen.");
   });
 
-  test("EG1: the detail shows Gebucht von (a tap copies) and the status history; the e-mails read Wartet @real", async ({ page, context, request, baseURL }) => {
+  test("EG1: the detail shows Gebucht von (a tap copies) and the status history; an e-mail reads Wartet until the sender takes it, then Unterwegs @real", async ({ page, context, request, baseURL }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const account = await seed({ approval: "manual" });
     await sql(`update public.booking_settings set phone_field = 'optional', note_field = true where profile_id = ${literal(account.id)};`);
     const email = `jonas-${String(Date.now())}@example.org`;
-    await book(request, baseURL, account, berlinAt(dayAhead(2), "10:00"), "Jonas Meier", { email, phone: "+49 170 5550101", note: "Bitte klingeln bei Meier." });
+    const jonas = await book(request, baseURL, account, berlinAt(dayAhead(2), "10:00"), "Jonas Meier", { email, phone: "+49 170 5550101", note: "Bitte klingeln bei Meier." });
+    // The route sends his first e-mail right after its answer (plan B5; the capture transport here takes it).
+    await expect.poll(async () => (await outboxOf(jonas.id)).find((entry) => entry.kind === "request_received")?.state).toBe("sent");
     await openReal(page, account);
     let sheet = await openBooking(page, "Jonas Meier");
     const person = sheet.getByRole("region", { name: "Gebucht von" });
@@ -536,13 +597,15 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     const toJonas = sheet.locator("[data-mails] li").filter({ hasText: "an Jonas Meier" });
     await expect(toJonas).toHaveCount(1);
     await expect(toJonas.first()).toContainText("Anfrage erhalten");
-    await expect(toJonas.first().locator("[data-mail-state]")).toHaveText("Wartet");
+    // Polling asks about a sent e-mail only after a minute (B5 review): a job run meanwhile leaves it "Unterwegs". A slow
+    // run past that minute may already read the capture lister's "Zugestellt".
+    await expect(toJonas.first().locator("[data-mail-state]")).toHaveText(/^(Unterwegs|Zugestellt)$/);
     await actions(sheet).getByRole("button", { name: "Annehmen", exact: true }).click();
     await expect(history).toHaveCount(2);
     await expect(history.nth(1)).toContainText("Angenommen · von dir");
-    // The confirmation now, and the reminder the job sends later (both wait for the sender, plan B5).
+    // The confirmation now: waiting while the route's sender still has it, on its way once the transport took it.
     await expect(toJonas.filter({ hasText: "Bestätigung" })).toHaveCount(1);
-    await expect(toJonas.filter({ hasText: "Bestätigung" }).locator("[data-mail-state]")).toHaveText("Wartet");
+    await expect(toJonas.filter({ hasText: "Bestätigung" }).locator("[data-mail-state]")).toHaveText(/^(Wartet|Unterwegs|Zugestellt)$/);
     await closeSheet(sheet);
 
     // One the owner entered says so, and that no e-mail goes out without an address.
@@ -554,6 +617,43 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     await expect(sheet).toContainText("Von dir eingetragen");
     await expect(sheet.locator("[data-history] li").first()).toContainText("Gebucht · von dir");
     await expect(sheet).toContainText("Ohne E-Mail-Adresse gehen keine E-Mails raus.");
+  });
+
+  test("MAIL-1: each e-mail's state from my_booking_notifications in plain words; an unclear one asks to check and is never offered again @real", async ({ page, request, baseURL }) => {
+    const account = await seed();
+    const lea = await book(request, baseURL, account, berlinAt(dayAhead(3), "10:00"), "Lea Brandt");
+    // The states the sender writes (plan B5), set in SQL so each word is there whatever the capture transport did
+    // meanwhile: a claim-less row is one booking_notification_done no longer touches.
+    const settled = `claim = null, claimed_until = null, snapshot = '{}'::jsonb, finished_at = now()`;
+    const extra = (kind: string, recipient: string, state: string, delivery: string | null, minutes: number) => `
+insert into public.booking_notifications (booking_id, profile_id, kind, recipient, sequence, due_at, expires_at, state, delivery, finished_at, created_at)
+  select id, profile_id, ${literal(kind)}, ${literal(recipient)}, 0, now(), ${state === "expired" ? "now() - interval '1 minute'" : "starts_at"}, ${literal(state)}, ${delivery === null ? "null" : literal(delivery)}, now(), now() + make_interval(mins => ${String(minutes)})
+  from public.bookings where id = ${literal(lea.id)};`;
+    await sql(`
+update public.booking_notifications set state = 'unknown', last_error = 'unsettled', ${settled} where booking_id = ${literal(lea.id)} and kind = 'confirmation' and recipient = 'visitor';
+${extra("updated", "visitor", "sent", "accepted", 1)}
+${extra("cancelled", "visitor", "expired", null, 2)}
+${extra("declined", "visitor", "failed", null, 3)}
+${extra("owner_changed", "owner", "unknown", null, 4)}
+`);
+    await openReal(page, account);
+    const sheet = await openBooking(page, "Lea Brandt");
+    const mails = sheet.locator("[data-mails] li");
+    const state = (kind: string) => mails.filter({ hasText: kind }).locator("[data-mail-state]");
+    await expect(state("Bestätigung")).toHaveText("Unklar");
+    await expect(state("Änderung")).toHaveText("Unterwegs");
+    await expect(state("Absage")).toHaveText("Nicht gesendet (zu spät)");
+    await expect(state("Ablehnung")).toHaveText("Fehlgeschlagen");
+    await expect(state("Buchung geändert")).toHaveText("Unklar");
+    const unclear = mails.filter({ hasText: "Bestätigung" });
+    await expect(unclear.locator("[data-mail-hint]")).toHaveText("Ob diese E-Mail rausging, lässt sich nicht sicher sagen. Sie wird nicht noch einmal gesendet. Frag am besten bei Lea Brandt nach.");
+    await expect(unclear.getByRole("button")).toHaveCount(0);
+    await expect(mails.filter({ hasText: "Buchung geändert" }).locator("[data-mail-hint]")).toHaveText(/Schau am besten in dein Postfach\.$/);
+    // Only the failed one offers to go again (through the owner route); the unclear one stays as it is.
+    await expect(sheet.getByRole("button", { name: "Erneut senden" })).toHaveCount(1);
+    await mails.filter({ hasText: "Ablehnung" }).getByRole("button", { name: "Erneut senden" }).click();
+    await expect(toasts(page).filter({ hasText: "Erneut senden angefordert" })).toBeVisible();
+    await expect.poll(async () => (await outboxOf(lea.id)).filter((entry) => entry.kind === "confirmation").map((entry) => entry.state)).toEqual(["unknown"]);
   });
 
   test("EG18a: Angaben löschen (booking_owner_forget) clears one booking or all of the person's past ones, never one still to come @real", async ({ page, request, baseURL }) => {
@@ -588,6 +688,114 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     // The personal fields go, the booking stays as it stood.
     for (const past of [first, second]) expect(await row(past.id)).toMatchObject({ name: "", email: "", status: "completed" });
     expect(await row(coming.id)).toMatchObject({ name: "Nora Weiss", email });
+  });
+});
+
+/**
+ * Honest reminders (ADR 0110 §12; plan B5 item 6): the dashboard speaks of reminders only while
+ * `siteState().bookingReminders` is on, which needs the server's LINKYO_BOOKING_REMINDERS=on and the bookings job's
+ * heartbeat within 15 minutes. The run's own environment is the server's: the default run has the switch off; a run with
+ * LINKYO_BOOKING_REMINDERS=on proves the setting (`--grep "reminders on"`, alone, since the server keeps its answer a
+ * minute and the heartbeat written here would turn reminders on for the tests after it).
+ */
+const remindersSwitch = process.env.LINKYO_BOOKING_REMINDERS?.trim() === "on";
+
+/**
+ * The bookings job's heartbeat as just ended well, given back as it was after the test, but only while it still holds
+ * what this test wrote: the job runs in other specs of the same run (bookings-mail-real's job test asserts its own fresh
+ * heartbeat), and a restore over the job's newer write would make that test fail (B5 review F8).
+ */
+async function freshHeartbeat(): Promise<() => Promise<void>> {
+  const stamp = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+  const before = await sql(`select 'ok', coalesce(${stamp("last_ok_at")}, 'none') from public.booking_heartbeat where job = 'bookings';`);
+  const previous = before.rows.some((line) => line.startsWith("ok|")) ? field(before, "ok") : null;
+  const written = field(
+    await sql(`insert into public.booking_heartbeat (job, last_run_at, last_ok_at) values ('bookings', now(), now())
+  on conflict (job) do update set last_run_at = excluded.last_run_at, last_ok_at = excluded.last_ok_at
+  returning 'wrote', ${stamp("last_ok_at")};`),
+    "wrote",
+  );
+  return async () => {
+    const ours = `job = 'bookings' and last_ok_at = ${literal(written)}::timestamptz`;
+    await sql(
+      previous === null
+        ? `delete from public.booking_heartbeat where ${ours};`
+        : `update public.booking_heartbeat set last_ok_at = ${previous === "none" ? "null" : `${literal(previous)}::timestamptz`} where ${ours};`,
+    );
+  };
+}
+
+/** The account's reminder lead times as stored. */
+async function reminderMinutes(account: BookingAccount): Promise<string> {
+  return field(await sql(`select 'minutes', reminder_minutes::text from public.booking_settings where profile_id = ${literal(account.id)};`), "minutes");
+}
+
+test.describe("Buchungen: honest reminders @real", () => {
+  test("reminders off: with the switch off (even with a fresh heartbeat) Optionen offers no reminder and the detail lists no reminder e-mail @real", async ({ page, request, baseURL }) => {
+    test.skip(remindersSwitch, "This run has LINKYO_BOOKING_REMINDERS=on.");
+    const restore = await freshHeartbeat();
+    try {
+      const account = await seed();
+      const lea = await book(request, baseURL, account, berlinAt(dayAhead(3), "10:00"), "Lea Brandt");
+      // The database keeps the default reminder of a confirmed booking (booking_create); the job supersedes it while off.
+      expect((await outboxOf(lea.id)).some((entry) => entry.kind === "reminder")).toBe(true);
+      await openReal(page, account);
+      const sheet = await openBooking(page, "Lea Brandt");
+      await expect(sheet.locator("[data-mails]")).toContainText("Bestätigung");
+      await expect(sheet).not.toContainText(/Erinnerung/);
+      await closeSheet(sheet);
+      await page.goto("/de/app/bookings/options");
+      await ready(page, "options");
+      await expect(page.locator("[data-reminders]")).toHaveCount(0);
+      await expect(page.locator("[data-bookings-options]")).not.toContainText(/Erinnerung/);
+    } finally {
+      await restore();
+    }
+  });
+
+  test("reminders on: Optionen sets the first and a second reminder, saved as reminder_minutes; a new booking gets them and the detail lists them @real", async ({ page, request, baseURL }) => {
+    test.skip(!remindersSwitch, "Needs a run with LINKYO_BOOKING_REMINDERS=on (the server's switch).");
+    test.setTimeout(180_000);
+    const restore = await freshHeartbeat();
+    try {
+      const account = await seed();
+      // A new account has no booking yet, so its overview draws no agenda to wait for: start on Optionen.
+      await signIn(page, account.email, "/de/app/bookings/options");
+      await page.waitForURL("**/de/app/bookings/options");
+      await ready(page, "options");
+      // The server asks the heartbeat at most once a minute: a page drawn before it was fresh says "off" until then.
+      await expect(async () => {
+        await page.reload();
+        await ready(page, "options");
+        await expect(page.locator("[data-reminders]")).toBeVisible({ timeout: 2000 });
+      }).toPass({ timeout: 90_000, intervals: [5000] });
+      const group = page.locator("[data-reminders]");
+      await expect(group.getByRole("heading", { name: "Erinnerungen" })).toBeVisible();
+      const first = group.getByLabel("Erinnerung per E-Mail", { exact: true });
+      const second = group.getByLabel("Zweite Erinnerung", { exact: true });
+      // The default: one reminder a day before.
+      await expect(first).toHaveValue("1440");
+      await first.selectOption("120");
+      await expect(toasts(page).filter({ hasText: "Gespeichert" }).first()).toBeVisible();
+      await expect.poll(() => reminderMinutes(account)).toBe("{120}");
+      await second.selectOption("30");
+      await expect.poll(() => reminderMinutes(account)).toBe("{120,30}");
+      await expect(second.locator("option[value='120']")).toHaveCount(0);
+      await first.selectOption("none");
+      await expect.poll(() => reminderMinutes(account)).toBe("{}");
+      await expect(group.getByLabel("Zweite Erinnerung", { exact: true })).toHaveCount(0);
+      await first.selectOption("1440");
+      await expect.poll(() => reminderMinutes(account)).toBe("{1440}");
+
+      const lea = await book(request, baseURL, account, berlinAt(dayAhead(3), "10:00"), "Lea Brandt");
+      expect((await outboxOf(lea.id)).filter((entry) => entry.kind === "reminder")).toHaveLength(1);
+      await page.goto("/de/app/bookings");
+      await ready(page, "overview");
+      const sheet = await openBooking(page, "Lea Brandt");
+      await expect(sheet.locator("[data-mails] li").filter({ hasText: "Erinnerung · an Lea Brandt" })).toHaveCount(1);
+    } finally {
+      await restore();
+    }
   });
 });
 

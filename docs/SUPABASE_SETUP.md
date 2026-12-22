@@ -116,6 +116,50 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     profile row before the settings row; the request margin of manual options in `booking_slot_allowed` and
     `booking_availability`) — local only. Needs migrations 20 and 21. Rollback: the header of the file lists it, in
     order.
+23. `20261221100000_booking_home.sql` (ADR 0110 §14, plan B6 item 4: `my_bookings_state()` gains `next`, Home's card
+    "Nächste Buchungen": the account's next two live bookings within 7 days; the function turns volatile, its grants
+    stay) — local only. Needs migration 20. Rollback: run the definition of `my_bookings_state()` from migration 20
+    again.
+24. `20261221110000_booking_scheduler.sql` (ADR 0110 §12, plan B5: `pg_net`, the enum `worker_job` and `worker_call(job)`
+    that wakes `/api/maintenance/bookings` from the Vault entries below, the outbox's sender side
+    (`booking_notification_done`, the state `unknown`, the attempt marker of MAIL-1b, delivery polling, the heartbeat,
+    `booking_job_fresh`), `booking_limit('send_tries')`, and the pg_cron jobs `linkyo-booking-notify` and
+    `linkyo-cron-history`) — local only. Needs migrations 20 and 22; independent of 23 (it was written as
+    `20261221100000_…`, the same version as 23, and renamed at the merge, since `schema_migrations` keys by version).
+    Rollback: the header of the file lists it, in order (`pg_net` stays). Supabase grants schema `net` to `anon` and
+    `authenticated` itself (as `supabase_admin`); the migration cannot revoke that, and the Data API does not expose
+    `net` (PGRST106).
+25. `20261222100000_booking_send_review.sql` (ADR 0110 §12, the B5 review: `booking_notification_start`, the sender's
+    last word under the row's lock before each send; `sent_subject` and `previous_provider_ids` with
+    `booking_notification_owned`, so settling matches the subject sent and never takes an earlier attempt's e-mail;
+    the delivery polling's first minute; `booking_owner_resend` refuses an `unknown` row; the creator's copy of a
+    visitor's cancellation carries the reason) — local only. Needs migration 24. Rollback: the header of the file
+    lists it, in order.
+
+#### The Vault entries of the bookings job (O.7d)
+
+Run once in the SQL editor of the hosted project, after migration 24, with the site's address (`https://…`, no path,
+no trailing slash) and the same `BOOKING_WORKER_SECRET` Vercel has (a value of its own, `openssl rand -base64 48`,
+never `MAINTENANCE_SECRET`: only `/api/maintenance/bookings` accepts it, B5 review R8). Never add `worker_env` there:
+only the local script (`apps/web/scripts/local-booking-vault.mjs`) writes it, and with it `worker_call` would post the
+secret to an `http` address.
+
+pg_net keeps each request it has not sent yet, with its `Authorization` header, in `net.http_request_queue`, and
+Supabase grants `anon` and `authenticated` usage on schema `net` and select on its tables (as `supabase_admin`; a
+migration cannot revoke that). Only the Data API's exposed schemas keep clients out. Before the Vault entries go in,
+check in the dashboard (Project Settings › Data API › Exposed schemas) that `net` is not listed, and ask Supabase
+support (or run as `supabase_admin` where the plan allows) `revoke usage on schema net from anon, authenticated;`.
+A leaked worker secret opens the bookings job only.
+
+```sql
+select vault.create_secret('https://<site address>', 'worker_origin');
+select vault.create_secret('<BOOKING_WORKER_SECRET>', 'worker_secret');
+-- check (prints a request id; Database → Cron Jobs then shows linkyo-booking-notify succeeding every 5 minutes):
+select public.worker_call('bookings');
+```
+
+To change one later: `select vault.update_secret((select id from vault.decrypted_secrets where name = 'worker_origin'),
+'https://<new address>');`.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -145,6 +189,14 @@ check fails stops the order.
 | 9 | `20261220100000_bookings.sql` ([ADR 0110](DECISIONS/0110-appointments.md)), only in O.7b's order (after phase B8, with every pending migration before it, in timestamp order); it refuses to run before steps 4 and 7 or while an account holds one of the five names. O.7a's counts (below) come first | Before it: O.7a's query answers `accounts = 0`. After it: `select to_regclass('public.bookings') is not null;`, `select to_regprocedure('public.booking_create(jsonb)') is not null;`, `select count(*) = 2 from cron.job where jobname in ('linkyo-booking-tick', 'linkyo-booking-purge');`, `select count(*) = 5 from public.reserved_usernames where username in ('termin', 'termine', 'appointments', 'booking', 'bookings');` and `select count(*) = 1 from pg_trigger where tgname = 'bookings_cancel_on_account_delete' and tgrelid = 'public.profiles'::regclass;`; O.7a's query then answers 0 for both kinds of projects |
 | 10 | `20261220110000_booking_engine.sql` (ADR 0110 §6), right after step 9 in the same O.7b window | `select prosrc like '%''options''%' from pg_proc where oid = 'public.booking_availability(text,date,date,uuid)'::regprocedure;` |
 | 11 | `20261220120000_booking_review.sql` (ADR 0110, the B2 and B3 review), right after step 10 in the same O.7b window; pending (phase O) | `select to_regprocedure('public.booking_owner_add(uuid,jsonb)') is not null;`, `select to_regprocedure('public.booking_owner_add(jsonb)') is null;`, `select not has_function_privilege('authenticated', 'public.booking_owner_add(uuid,jsonb)', 'execute');`, `select to_regclass('public.bookings_visitor_created') is not null;` and `select not has_column_privilege('authenticated', 'public.bookings', 'request_hash', 'select');` |
+| 12 | `20261221100000_booking_home.sql` (ADR 0110 §14, plan B6 item 4), right after step 11 in the same O.7b window | `select prosrc like '%''next''%' from pg_proc where oid = 'public.my_bookings_state()'::regprocedure;` and `select provolatile = 'v' from pg_proc where oid = 'public.my_bookings_state()'::regprocedure;` |
+| 13 | `20261221110000_booking_scheduler.sql` (ADR 0110 §12, plan B5), right after step 12 in the same O.7b window; then O.7d's Vault entries (below) | `select to_regprocedure('public.worker_call(public.worker_job)') is not null;`, `select to_regprocedure('public.booking_notification_done(uuid,uuid,text,text,text,boolean)') is not null;`, `select not has_function_privilege('service_role', 'public.worker_call(public.worker_job)', 'execute');`, `select public.booking_limit('send_tries') = 6;` and `select count(*) = 2 from cron.job where jobname in ('linkyo-booking-notify', 'linkyo-cron-history');` |
+| 14 | `20261222100000_booking_send_review.sql` (ADR 0110 §12, the B5 review), right after step 13 in the same O.7b window | `select to_regprocedure('public.booking_notification_start(uuid,uuid,text,integer)') is not null;`, `select to_regprocedure('public.booking_notification_owned(text[])') is not null;`, `select not has_function_privilege('anon', 'public.booking_notification_start(uuid,uuid,text,integer)', 'execute');` and `select prosrc like '%interval ''1 minute''%' from pg_proc where oid = 'public.booking_notifications_polling(integer)'::regprocedure;` |
+
+Steps 13 and 14 come before `NEXT_PUBLIC_BOOKINGS=1` on production: without them no booking e-mail leaves, not even a
+hold's code. `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
+booking line off until both answer (B5 review R9); the job and the inline sends stop with `db_missing`, releasing every
+row untried, until step 14 is there.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
@@ -200,7 +252,7 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6, 1 more with migration 19 and 2 more with migration 20)
+### Scheduled jobs (6, 1 more with migration 19, 2 more with migration 20 and 2 more with migration 24)
 
 The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
 Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
@@ -216,6 +268,8 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
 | `linkyo-booking-tick` (migration 20) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
 | `linkyo-booking-purge` (migration 20) | daily 03:57 | bookings (ADR 0110 §17): clears the personal fields of bookings that ended more than the account's retention (default 90 days) ago, deletes holds that were never confirmed after 1 day and cancelled, declined and expired bookings 30 days after they closed, the limits' counters after 1 day and the e-mail rows without a booking 7 days after they finished; e-mail rows past their expiry stop waiting |
+| `linkyo-booking-notify` (migration 24) | every 5 minutes | bookings (ADR 0110 §12): `worker_call('bookings')` posts to `/api/maintenance/bookings` (5 s timeout; the route answers 202 and sends the outbox, polls delivery and writes the heartbeat); posts nothing until the Vault entries above exist |
+| `linkyo-cron-history` (migration 24) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
 
 ### Storage buckets
 

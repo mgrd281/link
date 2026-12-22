@@ -65,16 +65,23 @@ export interface BookingEvent {
   newStartsAt: string | null;
 }
 
-/** One e-mail of a booking (`my_booking_notifications`). Until plan B5 sends them, every one reads "Wartet". */
+/**
+ * One e-mail of a booking (`my_booking_notifications`): waiting, sent (and what the mail service said since), failed,
+ * too late, replaced, or `unknown` (an attempt nobody can settle: it may have gone out, so it is never sent again and the
+ * owner is asked to check, plan B5 MAIL-1). The demo sends nothing: its e-mails wait or are replaced.
+ */
 export interface BookingMail {
   id: string;
   kind: string;
   recipient: "visitor" | "owner";
-  state: "queued" | "sent" | "failed" | "expired" | "superseded";
+  state: "queued" | "sent" | "failed" | "expired" | "superseded" | "unknown";
   delivery: "accepted" | "delivered" | "undeliverable" | null;
   sequence: number;
   createdAt: string;
   expiresAt: string;
+  /** When it is to go out (a reminder: its lead before the start), and when it went out (B5 review F10). */
+  dueAt: string | null;
+  sentAt: string | null;
 }
 
 /** The detail (`my_booking` with `my_booking_notifications`). */

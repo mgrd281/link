@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { sameEmail, type DeliveryState, type EmailLister, type ListedEmail, type SentQuery } from "./lister";
 import { assertSafeMessage, type EmailMessage, type EmailSender, type EmailSendResult } from "./types";
 
 /** An attachment as the capture file names it: the file beside the JSON, relative to the capture folder. */
@@ -49,5 +50,44 @@ export class CaptureEmailSender implements EmailSender {
     const record = { id, ...rest, ...(files ? { attachments: files } : {}) };
     await writeFile(path.join(this.dir, `${base}.json`), `${JSON.stringify(record, null, 2)}\n`, "utf8");
     return { id };
+  }
+}
+
+/** A capture file's time back as an instant: `2026-12-21T10-00-00-000Z-…` → 2026-12-21T10:00:00.000Z. */
+export function captureTime(file: string): Date | null {
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z-/.exec(file);
+  if (!match) return null;
+  const at = new Date(`${match[1] ?? ""}T${match[2] ?? ""}:${match[3] ?? ""}:${match[4] ?? ""}.${match[5] ?? ""}Z`);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/**
+ * Tests only: the capture folder as the transport's list (MAIL-1's search, against what tests "sent"), so the outbox's
+ * settling runs end to end without TEM. Every captured e-mail counts as delivered.
+ */
+export class CaptureEmailLister implements EmailLister {
+  constructor(private readonly dir: string) {}
+
+  async find(query: SentQuery): Promise<ListedEmail[]> {
+    if (process.env.VERCEL) throw new Error("The capture e-mail transport is for local tests only");
+    let files: string[];
+    try {
+      files = await readdir(this.dir);
+    } catch {
+      return [];
+    }
+    const found: ListedEmail[] = [];
+    for (const file of files) {
+      const at = file.endsWith(".json") ? captureTime(file) : null;
+      if (at === null || at < query.since || at > query.until) continue;
+      const record = JSON.parse(await readFile(path.join(this.dir, file), "utf8")) as { id?: unknown; to?: unknown; subject?: unknown };
+      const listed = { id: typeof record.id === "string" ? record.id : "", to: typeof record.to === "string" ? record.to : "", subject: typeof record.subject === "string" ? record.subject : "" };
+      if (listed.id !== "" && sameEmail(listed, query)) found.push(listed);
+    }
+    return found;
+  }
+
+  delivery(): Promise<DeliveryState> {
+    return Promise.resolve("delivered");
   }
 }

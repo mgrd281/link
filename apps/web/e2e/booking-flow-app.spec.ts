@@ -8,6 +8,7 @@ import {
   bookingRequest,
   bookingSecretKnown,
   bookingsOn,
+  chooseWholeDay,
   hourIn,
   inOrder,
   nextAddress,
@@ -1175,6 +1176,9 @@ test.describe("widths, motion and colours @real", () => {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
     await page.goto(`/${studio.username}/termin`);
+    await hydrated(page);
+    // A whole day of 24 times: today's end at the clock, and an afternoon's few fit the window.
+    await chooseWholeDay(page);
     await hydrated(page);
     await times(page).first().click();
     await expect(bar(page)).toBeVisible();

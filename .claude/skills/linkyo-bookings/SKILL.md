@@ -8,8 +8,9 @@ description: How Linkyo's appointment bookings ("Buchungen", ADR 0110) work and 
 Visitors book a creator's time on `/<username>/termin` without an account; the creator runs it in the dashboard place
 Buchungen. The decision record is [ADR 0110](../../../docs/DECISIONS/0110-appointments.md) ("The fourteen the build
 rests on", then §1–§26); its **Merge notes** say where the build differs from the text, and its **Verified** entries
-hold the numbers. The plan is `docs/PROGRAMME.md`, phases B1–B9. Built and verified so far: B1, B2, B3, B4 and B6.
-B5 (e-mails, outbox sender, scheduler), B7 (calendars), B8 (team, legal, launch) and B9 (Google and Microsoft) are not
+hold the numbers. The plan is `docs/PROGRAMME.md`, phases B1–B9. Built and verified so far: B1, B2, B3, B4 and B6;
+B5 (e-mails, outbox sender, scheduler) on its lane, merged with the release and wired into the dashboard (ADR 0110,
+merge notes), not yet released. B7 (calendars), B8 (team, legal, launch) and B9 (Google and Microsoft) are not
 built. **Production shows nothing of bookings** until the owner's go-live steps (ADR §26, phase O).
 
 ## Rules that never bend
@@ -38,9 +39,9 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 
 | Part | Where |
 |---|---|
-| Migrations | `supabase/migrations/20261220100000_bookings.sql` (B2: tables, RLS, every function, `bookings_no_overlap`, the outbox, limits, tick and purge on pg_cron, the deletion trigger, reserved names and the slug rename), `20261220110000_booking_engine.sql` (`booking_availability` gains `options`), `20261220120000_booking_review.sql` (the B2/B3 review: owner mail writes service-role only, the reschedule gate, erasure of `request_hash`, lock order, `email_global_hmac`), `20261221100000_booking_home.sql` (`my_bookings_state()` with Home's `next` rows) |
-| pgTAP | `supabase/tests/bookings.test.sql` (its fixture block between `-- <bookings-fixtures>` and `-- </bookings-fixtures>` is generated); `ai.test.sql` lists every `linkyo-%` cron job (`linkyo-booking-tick`, `linkyo-booking-purge`) |
-| Numbers | `features/bookings/limits.ts` (`BOOKING_LIMITS`, camelCase) mirrors `booking_limit(name)` (snake_case, newest definition in `booking_review.sql`); `limits.test.ts` reads the newest migration that defines it |
+| Migrations | `supabase/migrations/20261220100000_bookings.sql` (B2: tables, RLS, every function, `bookings_no_overlap`, the outbox, limits, tick and purge on pg_cron, the deletion trigger, reserved names and the slug rename), `20261220110000_booking_engine.sql` (`booking_availability` gains `options`), `20261220120000_booking_review.sql` (the B2/B3 review: owner mail writes service-role only, the reschedule gate, erasure of `request_hash`, lock order, `email_global_hmac`), `20261221100000_booking_home.sql` (`my_bookings_state()` with Home's `next` rows), `20261221110000_booking_scheduler.sql` (B5: `pg_net`, `worker_job` and `worker_call`, the outbox's sender side with the state `unknown` and MAIL-1b's attempt trigger, `send_tries`, the jobs `linkyo-booking-notify` and `linkyo-cron-history`; written as `20261221100000_…` and renamed at the merge, since every file needs its own version) |
+| pgTAP | `supabase/tests/bookings.test.sql` (its fixture block between `-- <bookings-fixtures>` and `-- </bookings-fixtures>` is generated), `bookings_scheduler.test.sql` (B5); `ai.test.sql` lists every `linkyo-%` cron job (`linkyo-booking-tick`, `linkyo-booking-purge`, `linkyo-booking-notify`, `linkyo-cron-history`) |
+| Numbers | `features/bookings/limits.ts` (`BOOKING_LIMITS`, camelCase) mirrors `booking_limit(name)` (snake_case, newest definition in `booking_scheduler.sql`, which adds `send_tries`); `limits.test.ts` reads the newest migration that defines it |
 | Engine | `features/bookings/slots.ts` (pure), `holidays.ts`, `zones.ts` (`canonicalZone`, 18 legacy aliases), `zone-names.ts` (107 zones, de/en/ar), `week.ts`, `format.ts` (pinned `-u-ca-gregory-nu-latn` formatters), `lib/time/zoned.ts` over `zoned-core.ts` |
 | Server | `features/bookings/server/`: `guard.ts` (checks, `ROUTE_LIMITS`, `MAX_BODY`, `bookingRoutesOn`, `actionPost`), `respond.ts` (ADR §5's answer map), `tokens.ts`, `keys.ts`, `normalise.ts`, `receipt.ts`, `create.ts` (`createBooking`, `requestHash`), `availability.ts`, `manage.ts`, `manage-run.ts` (shared by the manage page's action and `POST /api/bookings/manage`), `visitor-calls.ts`, `owner.ts` (the owner route's work, `claimMails`, `sendClaimed`), `invite.ts` (the visitor's `.ics`), `view.ts`, `address-route.ts` (`bookingRoute`), `migration.ts` (the probe behind `siteState().bookings`) |
 | Visitor routes | `app/api/bookings/[username]/{route,slots,status,code,link,email}/route.ts`, `app/api/bookings/{manage,ics}/route.ts` |
@@ -54,7 +55,7 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 | Calendar file | `lib/ics.ts` (`buildCalendar`, `bookingInvite`, `parseCalendar`, `foldLine`, `escapeText`), `lib/ics.test.ts`; kit `AddToCalendar` in `packages/ui/src/add-to-calendar.tsx` |
 | Flag and guard | `lib/flags.ts` (`readBookings`, `bookingsEnabled`, `readBookingsLive`), `features/bookings/build-guard.ts` in `BUILD_GUARDS` (`next.config.ts`), `features/marketing/site-state.ts` (`bookings: await bookingsLive()`); `next.config.ts` `BOOKING_CSP_SOURCES` (enforced CSP and `Referrer-Policy: strict-origin`) |
 | Messages | `src/messages/{de,en,ar}.json`: `booking.*` (flow, ics, action, block, steps, status, submit, example, manage) and `app.bookings.*`; `messages/booking-words.test.ts` (no booking string equals a checkout string, and more) |
-| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the ratchets `FIRST_LOAD_RATCHETS` (`/[locale]/app` 338,900 B: ADR 0110's +600 B) and `PAGE_CODE_RATCHETS` (the creator page's +0 B: `/u/[username]` 32,100 B, `/[locale]/p/[slug]` 33,900 B); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
+| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the ratchets `FIRST_LOAD_RATCHETS` (`/[locale]/app` 339,198 B: ADR 0110 §24's +600 B over the first load before bookings) and `PAGE_CODE_RATCHETS` (the creator page's +0 B: `/u/[username]` 32,100 B, `/[locale]/p/[slug]` 33,900 B); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
 | E2E | `e2e/bookings.ts` (SQL-seeded accounts, `formStartFor`, `manageCodeFor`, `receiptFor`, `ownPage`, `outboxOf`), `e2e/bookings-dashboard.ts`, `e2e/bookings-setup.ts`; specs listed under "Testing" |
 
 ## The database
@@ -175,8 +176,8 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 ## The outbox, claims and leases (facts for B5)
 
 - **Table** `booking_notifications`: `kind` (14 kinds, ADR §3), `recipient`, `sequence`, `nth`, `state` (`queued`,
-  `sent`, `failed`, `expired`, `superseded`: there is **no** `unknown` yet; MAIL-1 needs it, so B5's migration widens
-  `state_known`), `delivery` (`accepted`, `delivered`, `undeliverable`), `provider_id`, `attempts`, `last_error` (a
+  `sent`, `failed`, `expired`, `superseded`, and B5's `unknown`: an attempt nobody can settle, never resent, a manual
+  check), `delivery` (`accepted`, `delivered`, `undeliverable`), `provider_id`, `attempts`, `last_error` (a
   code matching `^[a-z0-9_]{1,40}$`, never an address), `claim`, `claimed_until`, `snapshot` (emptied once the row
   leaves `queued`), `finished_at`, `dedupe_key` (only on rows without a booking). Unique
   `(booking_id, kind, recipient, sequence, nth)`: a repeat **resets** the existing row (`booking_notify`), never
@@ -194,19 +195,33 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
     unleased rows `for update skip locked`.
   - Both claim functions skip a row while `claimed_until` lies ahead, so an inline send and the job never take one row
     at once.
-- **Today nothing sends.** `sendClaimed` is a stub that returns the count; the claimed rows stay `queued`, their lease
-  lapses and **the B5 job must pick them up** (if it skipped leased rows for ever, those e-mails would never go). The
-  dashboard reads them as "Wartet". Not built yet: `booking_notification_done`, `booking_notification_delivery`,
-  `booking_heartbeat_beat`, `worker_call`, `/api/maintenance/bookings`, `features/bookings/server/outbox.ts`, the
-  `booking-*` templates, From-name sanitising (§10) and the local Vault script (plan B5 items 1–6).
+- **The sender (B5).** `features/bookings/server/outbox.ts` sends claimed rows inline in `after()` (`sendInline`,
+  `sendClaimedAfter`; `owner.ts` `sendClaimed`), and `/api/maintenance/bookings` (`runOutboxJob`, called by
+  `linkyo-booking-notify` through `worker_call`) takes whatever a lapsed lease left. `booking_notification_done`
+  marks a row `sent` with `delivery = 'accepted'` only while it is still `queued` under the same claim; an expired row
+  with an open attempt becomes `unknown` (`last_error = 'unsettled'`).
+- **The dashboard's words** for a row (`features/app/bookings/ui.ts` `mailWord`): `queued` Wartet, `sent` with
+  `accepted` Unterwegs, `delivered` Zugestellt, `undeliverable` Nicht zustellbar, `failed` Fehlgeschlagen, `expired`
+  "Nicht gesendet (zu spät)", `superseded` Ersetzt, `unknown` Unklar (with a line asking the owner to check, and no
+  "Erneut senden"). `booking_owner_resend` itself does not refuse an `unknown` row whose expiry lies ahead: only the
+  dashboard keeps it back.
 - **TEM has no idempotency key (MAIL-1).** `features/email/tem-sender.ts` classes a timeout or a lost connection as
   `transient`, and TEM may already have taken the mail. So after a timeout or lost connection the outbox **never resends
   blind**: it reconciles through TEM's "List emails" (`GET …/regions/{region}/emails` with `mail_rcpt` = the recipient,
   `since`/`until` around the attempt, `subject` and `search` narrowed to the row's subject and reference). One match:
   take its id, the row is sent. No match after a second look a minute later: then, and only then, retry. Anything else
-  (the listing fails, several matches): mark the row `unknown` for a manual check in the console, never resend. A 5xx
-  or 429 (TEM said it did not take it) keeps the backoff of 1, 5, 15 and 60 minutes, at most 6 tries, never past
-  `expires_at`; a permanent 4xx fails at once. An answer without an id is already `permanent` in the sender.
+  (the listing fails, several matches): mark the row `unknown` for a manual check in the console, never resend. Only a
+  429 or 503 (`NOT_TAKEN` in `outbox.ts`: TEM said it did not take it) keeps the backoff of 1, 5, 15 and 60 minutes, at
+  most 6 tries, never past `expires_at`; a 500, 502, 504 or 408 may come after TEM stored the mail and is settled like
+  a timeout. A 401, 403 or 404 refuses the account, not the message: the run releases every held row untried and stops
+  (`tem_auth`, `tem_quota`, `tem_path`). Any other 4xx fails at once. An answer without an id is already `permanent`.
+- **The sender's last word (B5 review).** Right before each send `booking_notification_start(id, claim, subject,
+  margin)` checks under the row's lock that the row is still queued under this claim with the margin left on the lease
+  and no open attempt, and that a reminder's booking is still confirmed, unmoved and before its cut-off; it starts the
+  attempt and stores the exact subject sent (`sent_subject`). A no releases the row untried. Settling matches that
+  stored subject (bidi marks ignored), reads the list from 5 s before the attempt, and skips ids the database names
+  through `booking_notification_owned` (`provider_id` plus `previous_provider_ids`). Polling skips the first minute
+  after a send; the dashboard reads an accepted row older than 48 hours as "Gesendet".
 - **Right to left survives Gmail (MAIL-2).** `features/email/templates/render.ts` puts `lang` and `dir` only on
   `<html>`, which Gmail drops. Every template sets them on the body's first wrapper too (the column `div`); a unit
   renders every e-mail in ar (`rtl`) and de/en (`ltr`).
@@ -296,6 +311,9 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   accounts it needs a sending transport (`tem`, or `capture` off Vercel and outside production; `console` never),
   `SUPABASE_SECRET_KEY`, `BOOKING_TOKEN_SECRET` (≥ 32 bytes), `MAINTENANCE_SECRET`, `AI_IP_SALT_SECRET`,
   `BOOKING_EMAIL_FROM`, and `SCW_*` for production with `tem`. Every variable it reads is in `turbo.json`.
+- **pg_cron's secret.** Vault's `worker_secret` holds `BOOKING_WORKER_SECRET`, which only `/api/maintenance/bookings`
+  accepts (beside `MAINTENANCE_SECRET`): `pg_net` keeps each request with its header in tables of schema `net`, so the
+  secret it sends must open nothing else. `bookingsMigrated` needs both `booking_offer` and `booking_job_fresh`.
 - **SA-7 (production shape).** `e2e/production-shape.spec.ts` `BOOKINGS_ABSENT` lists every booking route (404 with no
   body; the owner route too) plus the manage page, the example flows and their slots route, the dashboard panes and the
   example pages' links. The flow's pages (`/<name>/termin`, `/b/<name>`) cannot be rows: they read the creator's page
@@ -354,6 +372,11 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   notice and pause. `startEmptyDemo` starts an empty one (the welcome flow's bookings choice).
 - **Real** (`real-client.ts`): the account's own functions as the user; add, move, cancel, decide, resend and the
   notification address through `POST /api/bookings/owner`. `read.ts` reads every database answer field by field.
+- **Cancel** goes through `cancel.ts` `cancelBooking` in both modes: one request per client and booking at a time, and
+  a lost or refused answer settled by reading the booking. The owner route takes no key for a cancel (a body with one
+  is 400): `booking_owner_cancel` answers `state` (409) for a booking no longer live and writes no second e-mail.
+- **Reminders** are offered (Optionen) and listed (the detail) only while `siteState().bookingReminders` is true, read
+  by the place's layout at request time; the demo has no job, so it never offers them.
 - A new capability goes into the interface, both clients and `demo-client.test.ts`; no screen branches on `mode`
   for behaviour.
 
@@ -421,14 +444,13 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 
 ## Open items (21 Dec 2026)
 
-- `20261221100000_booking_home.sql` is not yet listed in `docs/SUPABASE_SETUP.md`'s go-live table (steps 9–11 list the
-  first three booking migrations); add it to O.7b's window.
+- `docs/SUPABASE_SETUP.md` lists `booking_home` and the scheduler as entries 23 and 24 and go-live steps 12 and 13
+  (O.7b's window, pending).
 - `manage`, `ics` and `owner` usernames unreserved (above); `cron.job_run_details` unpurged; without JavaScript a
   failing flow render is a 500 with an empty page; step 3's island is 10.9 KB of 12 (step 2's 9.5, the manage
   page's 9.4).
-- `/[locale]/app`'s first load is 338,866 B against its 338,900 B ratchet on the demo build without bookings (CI's
-  quality job) and 338,885 B in the production shape: a change that grows it needs a measured raise in ADR 0110 §24
-  first.
+- `/[locale]/app`'s first load is 339,139 B (demo) and 339,143 B (real accounts) against its 339,198 B ratchet on the
+  flag builds of 22 Dec (ADR 0110 §24 explains the ratchet): a change that grows it needs a measured raise there first.
 - The real-send check through TEM (`text/calendar; method=REQUEST`, From name, Reply-To) waits for O.3.
 
 ## Acceptance for a change here

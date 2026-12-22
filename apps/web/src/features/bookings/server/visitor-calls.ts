@@ -5,6 +5,7 @@ import type { Db } from "@/lib/supabase/server";
 import { visitorBooking, type VisitorBooking } from "./create";
 import type { VisitorCall } from "./guard";
 import { bookingIpKey, emailKeys, emailKeysUnder } from "./keys";
+import { sendInline } from "./outbox";
 import { authoriseToken, isRefusal } from "./manage";
 import { databaseRefusal, refusal, type Refusal } from "./respond";
 import { manageToken } from "./tokens";
@@ -49,6 +50,7 @@ export async function holdCode(call: VisitorCall, token: string, action: CodeAct
     ...(code === undefined ? {} : { code: code.trim() }),
   });
   if (error) return databaseRefusal(error, call.now);
+  sendInline(data);
   const row = data as { ok?: unknown; tries_left?: unknown; answer?: unknown; reference: string; status: string; starts_at: string; ends_at: string; expires_at: string | null };
   return {
     accepted: row.ok === true,
@@ -76,6 +78,7 @@ export async function correctEmail(call: VisitorCall, token: string, address: st
     global_hmac: keys.global,
   });
   if (error) return databaseRefusal(error, call.now);
+  sendInline(data);
   const row = data as { id: string; token_version: number; reference: string; status: string; starts_at: string; ends_at: string; expires_at: string | null };
   return { booking: visitorBooking(row), manageToken: manageToken(call.secrets, row.id, row.token_version) };
 }
@@ -95,6 +98,7 @@ export async function resendLink(call: VisitorCall, username: string, email: str
     if (keys === null) break;
     const { data, error } = await call.client.rpc("booking_link_resend", { handle: username, hmac: keys.account, ...(index === 0 && ipKey !== null ? { ip_key: ipKey } : {}) });
     if (error) return databaseRefusal(error, call.now);
+    sendInline(data);
     if ((data as { sent?: unknown } | null)?.sent === true) break;
   }
   return { ok: true };

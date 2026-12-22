@@ -248,6 +248,65 @@ test.describe("Buchungen with the demo's sample", () => {
     expect((await storedBooking(page, named("Tom Becker"))).status).toBe("cancelled_owner");
   });
 
+  test("Absagen cancels once however often it is confirmed, and says honestly what a booking changed elsewhere came to", async ({ page }) => {
+    await openDemo(page);
+    /** Sets a booking's status behind the open sheet, as another tab or the person would. */
+    const elsewhere = (visitorName: string, status: string) =>
+      page.evaluate(
+        ([who, next]) => {
+          const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
+          const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
+          const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { visitorName: string; status: string; sequence: number }[] };
+          const found = data.bookings.find((booking) => booking.visitorName === who);
+          if (!found) throw new Error("no such booking in the sample");
+          found.status = next;
+          found.sequence += 1;
+          localStorage.setItem(key, JSON.stringify(data));
+        },
+        [visitorName, status] as const,
+      );
+
+    // Two taps on the dialog's Absagen within one moment (before the dialog has closed): one cancellation, one e-mail,
+    // one toast.
+    let sheet = await openBooking(page, "Lea Brandt");
+    await actions(sheet).getByRole("button", { name: "Absagen", exact: true }).click();
+    await page
+      .getByRole("alertdialog", { name: "Buchung absagen?" })
+      .getByRole("button", { name: "Absagen", exact: true })
+      .evaluate((button: HTMLElement) => {
+        button.click();
+        button.click();
+      });
+    await expect(toasts(page).filter({ hasText: "Abgesagt" })).toHaveCount(1);
+    await expect(sheet.locator("[data-status=cancelled_owner]")).toBeVisible();
+    const lea = await storedBooking(page, named("Lea Brandt"));
+    expect(lea.events.filter((event) => event.action === "cancelled")).toHaveLength(1);
+    expect(lea.mails.filter((mail) => mail.kind === "cancelled")).toHaveLength(1);
+    await closeSheet(sheet);
+
+    // Sara cancelled herself while her sheet was open: the refusal is said, and the sheet shows how it stands now.
+    sheet = await openBooking(page, "Sara Haddad");
+    await elsewhere("Sara Haddad", "cancelled_visitor");
+    await actions(sheet).getByRole("button", { name: "Absagen", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Buchung absagen?" }).getByRole("button", { name: "Absagen", exact: true }).click();
+    await expect(sheet.getByText("Diese Buchung hat sich inzwischen geändert.")).toBeVisible();
+    await expect(sheet.locator("[data-status=cancelled_visitor]")).toBeVisible();
+    await expect(toasts(page).filter({ hasText: "Sara Haddad" })).toHaveCount(0);
+    expect((await storedBooking(page, named("Sara Haddad"))).events.filter((event) => event.action === "cancelled")).toHaveLength(0);
+    await closeSheet(sheet);
+
+    // Tom's was already cancelled by the owner in another tab: that is what happened, so it says Abgesagt, and nothing
+    // is cancelled a second time.
+    sheet = await openBooking(page, "Tom Becker");
+    await elsewhere("Tom Becker", "cancelled_owner");
+    await actions(sheet).getByRole("button", { name: "Absagen", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Buchung absagen?" }).getByRole("button", { name: "Absagen", exact: true }).click();
+    await expect(toasts(page).filter({ hasText: "Ohne E-Mail · bitte Tom Becker selbst informieren" })).toBeVisible();
+    await expect(sheet.locator("[data-status=cancelled_owner]")).toBeVisible();
+    await expect(sheet.getByText("Diese Buchung hat sich inzwischen geändert.")).toHaveCount(0);
+    expect((await storedBooking(page, named("Tom Becker"))).events.filter((event) => event.action === "cancelled")).toHaveLength(0);
+  });
+
   test("Annehmen and Ablehnen answer a request, with the toast naming the person", async ({ page }) => {
     await openDemo(page);
     // Two open requests, counted in the filter.
@@ -540,6 +599,94 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(sheet).toContainText("Von dir eingetragen");
     await expect(sheet.locator("[data-history] li").first()).toContainText("Gebucht · von dir");
     await expect(sheet).toContainText("Ohne E-Mail-Adresse gehen keine E-Mails raus.");
+  });
+
+  test("MAIL-1: each e-mail says where it is in plain words; an unclear one asks to check and is never offered again", async ({ page }) => {
+    await openDemo(page);
+    // The demo sends nothing, so its e-mails only wait or are replaced. Here the states the sender writes (plan B5) are
+    // put into the store as my_booking_notifications would answer them, to see every word the owner can meet.
+    await page.evaluate(([stamp, old]) => {
+      const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
+      const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
+      const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { visitorName: string; startsAt: string; mails: unknown[] }[] };
+      const lea = data.bookings.find((booking) => booking.visitorName === "Lea Brandt");
+      if (!lea) throw new Error("no Lea in the sample");
+      const mail = (id: string, kind: string, recipient: string, state: string, delivery: string | null, at = stamp) => ({ id, kind, recipient, state, delivery, sequence: 0, createdAt: at, expiresAt: state === "expired" ? stamp : lea.startsAt, dueAt: at, sentAt: state === "sent" ? at : null });
+      lea.mails = [
+        mail("m-accepted", "confirmation", "visitor", "sent", "accepted"),
+        mail("m-delivered", "updated", "visitor", "sent", "delivered"),
+        mail("m-late", "request_received", "visitor", "expired", null),
+        mail("m-failed", "declined", "visitor", "failed", null),
+        mail("m-unknown", "cancelled", "visitor", "unknown", null),
+        mail("m-owner", "owner_new", "owner", "unknown", null),
+        // Sent three days ago and no final word since: past the 48 hours the job asks, so "Gesendet", not "Unterwegs" (F9).
+        mail("m-old", "link_resend", "visitor", "sent", "accepted", old),
+      ];
+      localStorage.setItem(key, JSON.stringify(data));
+    }, [new Date(PINNED.getTime() - 60 * MINUTE).toISOString(), new Date(PINNED.getTime() - 72 * 60 * MINUTE).toISOString()]);
+    await page.reload();
+    await ready(page, "overview");
+    const sheet = await openBooking(page, "Lea Brandt");
+    const mails = sheet.locator("[data-mails] li");
+    await expect(mails.locator("[data-mail-state]")).toHaveText(["Unterwegs", "Zugestellt", "Nicht gesendet (zu spät)", "Fehlgeschlagen", "Unklar", "Unklar", "Gesendet"]);
+    await expect(mails.nth(0).locator("[data-mail-state]")).toHaveAttribute("data-mail-state", "accepted");
+    // A sent row shows when it went out (F10).
+    await expect(mails.nth(0)).toContainText("gesendet am");
+    // Unclear: it may have gone out, so nothing offers to send it again; the owner is told what to do.
+    const unclear = mails.filter({ hasText: "Absage" });
+    await expect(unclear.locator("[data-mail-hint]")).toHaveText("Ob diese E-Mail rausging, lässt sich nicht sicher sagen. Sie wird nicht noch einmal gesendet. Frag am besten bei Lea Brandt nach.");
+    await expect(unclear.getByRole("button")).toHaveCount(0);
+    await expect(mails.filter({ hasText: "an dich" }).locator("[data-mail-hint]")).toHaveText(/Schau am besten in dein Postfach\.$/);
+    // A failed one can go again; one on its way or delivered cannot.
+    await expect(sheet.getByRole("button", { name: "Erneut senden" })).toHaveCount(1);
+    await expect(mails.filter({ hasText: "Ablehnung" }).getByRole("button", { name: "Erneut senden" })).toBeVisible();
+    await expect(sheet).not.toContainText(/TEM|Outbox|Postausgang/);
+  });
+
+  test("F3: a booking the person cancelled shows the reason they gave, as the manage page promised them; the creator e-mail's ?booking= opens it", async ({ page }) => {
+    await openDemo(page);
+    const id = await page.evaluate(() => {
+      const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
+      const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
+      const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { id: string; visitorName: string; status: string; cancelReason: string | null }[] };
+      const lea = data.bookings.find((booking) => booking.visitorName === "Lea Brandt");
+      if (!lea) throw new Error("no Lea in the sample");
+      lea.status = "cancelled_visitor";
+      lea.cancelReason = "Ich bin leider krank.";
+      localStorage.setItem(key, JSON.stringify(data));
+      return lea.id;
+    });
+    // A cancelled booking leaves the agenda; the creator's e-mail links to it (`?booking=`, B5 review F12).
+    await page.goto(`/de/app/bookings?booking=${encodeURIComponent(id)}`);
+    const sheet = detailSheet(page);
+    await expect(sheet.getByRole("heading", { name: "Lea Brandt", exact: true })).toBeVisible();
+    await expect(sheet.locator("[data-status=cancelled_visitor]")).toBeVisible();
+    const reason = sheet.locator("[data-cancel-reason]");
+    await expect(reason).toContainText("Grund der Absage");
+    await expect(reason).toContainText("Ich bin leider krank.");
+  });
+
+  test("Honest reminders: the demo has no job, so Optionen offers no reminder and the detail lists no reminder e-mail", async ({ page }) => {
+    await openDemo(page, { pane: "options" });
+    await expect(page.locator("[data-accept]")).toBeVisible();
+    await expect(page.locator("[data-reminders]")).toHaveCount(0);
+    await expect(page.locator("[data-bookings-options]")).not.toContainText(/Erinnerung/);
+    // A reminder row the store keeps (the database writes one for every confirmed booking) is not shown either.
+    await page.evaluate((stamp) => {
+      const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
+      const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
+      const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { visitorName: string; startsAt: string; mails: unknown[] }[] };
+      const lea = data.bookings.find((booking) => booking.visitorName === "Lea Brandt");
+      if (!lea) throw new Error("no Lea in the sample");
+      lea.mails.push({ id: "m-reminder", kind: "reminder", recipient: "visitor", state: "queued", delivery: null, sequence: 0, createdAt: stamp, expiresAt: lea.startsAt });
+      localStorage.setItem(key, JSON.stringify(data));
+    }, PINNED.toISOString());
+    await page.goto("/de/app/bookings");
+    await ready(page, "overview");
+    const sheet = await openBooking(page, "Lea Brandt");
+    await expect(sheet.locator("[data-mails] li")).toHaveCount(1);
+    await expect(sheet.locator("[data-mails]")).toContainText("Bestätigung");
+    await expect(sheet).not.toContainText(/Erinnerung/);
   });
 
   test("EG18a: Angaben löschen clears one booking or all of the person's, never one still to come", async ({ page }) => {

@@ -1,9 +1,9 @@
 "use client";
 
-import { Badge, Banner, Button, ConfirmDialog, Icon, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
+import { Badge, Banner, Button, cn, ConfirmDialog, Icon, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
 import { UserX } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { zoneLabel } from "@/features/bookings/format";
 import { buildCalendar } from "@/lib/ics";
@@ -13,18 +13,21 @@ import { formatterIn, offsetMinutes } from "@/lib/time/zoned";
 import { SwitchRow, TextArea } from "../form";
 
 import { ownerCalendarEvent } from "./calendar-file";
+import { cancelBooking } from "./cancel";
 import { useBookings } from "./context";
 import { MoveView } from "./move-view";
+import { shownMails } from "./reminder-choice";
 import { FreshChip, MailChip, StatusChip } from "./status";
 import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
-import { isLive, newKey, RESENDABLE, saveFile } from "./ui";
+import { canResend, isLive, mailStamp, newKey, saveFile } from "./ui";
 import { useBookingWords } from "./words";
 
 /*
  * A booking's detail (ADR 0110 §14): a sheet on phones and tablets, the kit Sheet's side pane from `lg`. Reference,
  * service, place, the time in the account's zone with the visitor's zone line, "Gebucht von" (tap to copy), the status
- * history, the state of each e-mail ("Wartet" until plan B5) with "Erneut senden" where it failed, and the actions
- * the booking's state allows. "Verschieben" is a view pushed inside the same sheet, with "‹ Zurück" at each level.
+ * history, the state of each e-mail (`mailWord`: "Wartet", "Unterwegs", "Zugestellt", … and "Unklar" with what to do)
+ * with "Erneut senden" where it failed, and the actions the booking's state allows. "Verschieben" is a view pushed
+ * inside the same sheet, with "‹ Zurück" at each level. "Absagen" goes through `cancelBooking` (cancel.ts) only.
  */
 
 type Dialog = "cancel" | "decline" | "noShow" | "forget" | null;
@@ -52,6 +55,8 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
   const [dateOpen, setDateOpen] = useState(false);
 
   const [attempt, setAttempt] = useState(0);
+  // A cancellation in flight: the dialog does not open again and a second confirm sends nothing (cancel.ts).
+  const cancelling = useRef(false);
 
   // A new booking opens at its detail.
   const [shownId, setShownId] = useState(id);
@@ -94,8 +99,11 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
   };
   const name = detail ? words.name(detail) : "";
 
-  /** Runs an action, says what happened, reads the booking and the place again. */
-  async function act(label: string, work: () => Promise<void>) {
+  /**
+   * Runs an action, says what happened, reads the booking and the place again. With `refreshOnError` a refusal reads
+   * them too, so the sheet shows how the booking stands now (someone else may have changed it).
+   */
+  async function act(label: string, work: () => Promise<void>, { refreshOnError = false } = {}) {
     setBusy(label);
     setProblem(null);
     try {
@@ -104,6 +112,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
       refresh();
     } catch (error) {
       setProblem(words.errorText(error));
+      if (refreshOnError) refresh();
     } finally {
       setBusy(null);
     }
@@ -130,11 +139,21 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
     const which = dialog;
     setDialog(null);
     setMessage("");
-    if (which === "cancel")
-      void act("cancel", async () => {
-        const answer = await client.cancel(detail.id, text);
-        toast({ title: t("toast.cancelled"), description: mailNote(answer.mailed) });
+    if (which === "cancel" && !cancelling.current) {
+      cancelling.current = true;
+      // One request to POST /api/bookings/owner, which writes the person's cancellation e-mail (plan B5). Pending shows
+      // on "Absagen"; a lost answer is settled by reading the booking, never by cancelling again.
+      void act(
+        "cancel",
+        async () => {
+          const answer = await cancelBooking(client, detail.id, text);
+          toast({ title: t("toast.cancelled"), description: mailNote(answer.mailed) });
+        },
+        { refreshOnError: true },
+      ).finally(() => {
+        cancelling.current = false;
       });
+    }
     if (which === "decline")
       void act("decline", async () => {
         const answer = await client.decide(detail.id, false, text);
@@ -270,6 +289,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
               }}
               onAccept={() => void accept()}
               onDialog={(which) => {
+                if (which === "cancel" && cancelling.current) return;
                 setMessage("");
                 setForgetAll(false);
                 setDialog(which);
@@ -320,10 +340,10 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
   );
 }
 
-/** One fact of the booking: a label and its value, as a definition list's pair. */
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+/** One fact of the booking: a label and its value, as a definition list's pair (`wide`: across both columns). */
+function Fact({ label, children, wide = false, marker }: { label: string; children: ReactNode; wide?: boolean; marker?: string }) {
   return (
-    <div className="grid gap-0.5">
+    <div className={cn("grid gap-0.5", wide && "sm:col-span-2")} {...(marker ? { [`data-${marker}`]: "" } : {})}>
       <dt className="text-caption text-fg-secondary">{label}</dt>
       <dd className="text-body wrap-anywhere">{children}</dd>
     </div>
@@ -383,9 +403,11 @@ function DetailBody({
 }) {
   const t = useTranslations("app.bookings");
   const words = useBookingWords();
-  const { zone, locale, now } = useBookings();
+  const { zone, locale, now, reminders } = useBookings();
   const historyId = useId();
   const mailsId = useId();
+  // Reminder rows only while reminders are on: the database keeps them either way (ADR 0110 §12, honest reminders).
+  const mails = shownMails(detail.mails, reminders);
   const start = new Date(detail.startsAt);
   const started = start.getTime() <= now;
   const ended = Date.parse(detail.endsAt) <= now;
@@ -394,6 +416,11 @@ function DetailBody({
   const visitorZone = detail.visitorTimeZone && offsetMinutes(detail.visitorTimeZone, start) !== offsetMinutes(zone, start) ? detail.visitorTimeZone : null;
   const theirs = visitorZone ? formatterIn(locale, visitorZone, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).formatRange(start, new Date(detail.endsAt)) : null;
   const stamp = (at: string) => formatterIn(locale, zone, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(at));
+  // A waiting e-mail's due time, a sent one's send time (a reminder written weeks ahead never looks stuck, F10).
+  const mailTime = (mail: BookingMail) => {
+    const { word, at } = mailStamp(mail);
+    return word === "created" ? stamp(at) : t(`mail.at.${word}`, { time: stamp(at) });
+  };
   const hasPerson = [detail.visitorName, detail.visitorEmail, detail.visitorPhone, detail.visitorAddress, detail.visitorNote].some(Boolean);
 
   const canDecide = detail.status === "requested";
@@ -455,6 +482,14 @@ function DetailBody({
           <bdi dir="ltr">{detail.reference}</bdi>
         </Fact>
         {detail.source === "owner" ? <Fact label={t("detail.source")}>{t("detail.byYou")}</Fact> : null}
+        {/* The manage page tells the person "{name} sieht, was du hier schreibst" (B5 review F3). */}
+        {detail.status === "cancelled_visitor" && detail.cancelReason ? (
+          <Fact label={t("detail.cancelReason")} wide marker="cancel-reason">
+            <span dir="auto" className="whitespace-pre-line">
+              {detail.cancelReason}
+            </span>
+          </Fact>
+        ) : null}
       </dl>
 
       <section aria-labelledby={`${historyId}-person`} className="grid gap-3">
@@ -533,30 +568,33 @@ function DetailBody({
         <h3 id={mailsId} className="text-small font-semibold text-fg-secondary">
           {t("mail.title")}
         </h3>
-        {detail.mails.length === 0 ? (
+        {mails.length === 0 ? (
           <p className="text-small text-fg-secondary">{detail.visitorEmail ? t("mail.none") : t("mail.noAddress")}</p>
         ) : (
           // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
           <ul role="list" className="grid gap-2" data-mails>
-            {detail.mails.map((mail) => {
-              const resendable =
-                mail.recipient === "visitor" &&
-                RESENDABLE.includes(mail.kind) &&
-                mail.sequence === detail.sequence &&
-                detail.visitorEmail !== null &&
-                (mail.state === "failed" || mail.state === "expired" || mail.delivery === "undeliverable") &&
-                Date.parse(mail.expiresAt) > now;
+            {mails.map((mail) => {
+              const resendable = canResend(mail, detail, now);
               return (
-                <li key={mail.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <li key={mail.id} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-mail={mail.kind}>
                   <span className="min-w-0 flex-1 text-small">
                     {t(`mail.kinds.${KNOWN_KINDS.includes(mail.kind) ? mail.kind : "other"}`)}
-                    <span className="text-fg-secondary"> · {t(mail.recipient === "owner" ? "mail.toYou" : "mail.toThem", { name })} · {stamp(mail.createdAt)}</span>
+                    <span className="text-fg-secondary">
+                      {" "}
+                      · {t(mail.recipient === "owner" ? "mail.toYou" : "mail.toThem", { name })} · {mailTime(mail)}
+                    </span>
                   </span>
-                  <MailChip mail={mail} />
+                  <MailChip mail={mail} now={now} />
                   {resendable ? (
                     <Button size="sm" variant="secondary" icon={icons.send} loading={busy === `resend-${mail.id}`} onClick={() => onResend(mail)}>
                       {t("mail.resend")}
                     </Button>
+                  ) : null}
+                  {/* MAIL-1: an attempt nobody could settle is never sent again; the owner is told to check. */}
+                  {mail.state === "unknown" ? (
+                    <p className="basis-full text-caption text-fg-secondary" data-mail-hint>
+                      {mail.recipient === "owner" ? t("mail.unknown.you") : t("mail.unknown.them", { name })}
+                    </p>
                   ) : null}
                 </li>
               );

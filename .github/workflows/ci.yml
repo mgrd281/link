@@ -350,6 +350,14 @@ jobs:
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
+      # SA-7's positive path (ADR 0110 §12, honest reminders): a server started with the switch on shows the reminder
+      # settings and saves them. Alone, since the server keeps its answer a minute and the test writes the heartbeat.
+      - name: Buchungen's reminders on, with LINKYO_BOOKING_REMINDERS=on
+        run: pnpm --filter @linkyo/web exec playwright test e2e/bookings-dashboard-real-app --grep "reminders on" --project desktop --workers=1
+        env:
+          E2E_SUPABASE: 1
+          EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
+          LINKYO_BOOKING_REMINDERS: "on"
       # The block in every template and the examples' flows (plan B4 items 3 and 4): both need the flag, not the stack.
       - name: The booking block and the example flows
         run: pnpm --filter @linkyo/web exec playwright test e2e/booking-block e2e/booking-examples-app --project desktop --project mobile

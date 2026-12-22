@@ -69,8 +69,10 @@ export type EmailBlock =
   | { kind: "list"; items: readonly string[] }
   /** Words the customer agreed to, repeated verbatim. */
   | { kind: "quote"; text: string }
-  /** A link that looks like a button (the only links in our e-mails). */
+  /** A link that looks like a button. */
   | { kind: "button"; label: string; href: string }
+  /** A plain link in a line of its own, bold and coloured, never underlined (ADR 0041): "Videolink: meet.example.com". */
+  | { kind: "link"; label: string; href: string; before?: string | undefined }
   /** A highlighted note (test mode). */
   | { kind: "note"; text: string }
   /** One of our legal texts (features/legal/texts.ts), in full. */
@@ -92,9 +94,18 @@ const STYLE = {
   small: `margin:0 0 ${px(tokens.spacing[2])};font-size:${px(tokens.text.small.fontSize)};line-height:${String(tokens.text.small.lineHeight)};color:${color.gray["600"]}`,
   quote: `margin:0 0 ${px(tokens.spacing[3])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[4])};border:${px(tokens.borderWidth.hairline)} solid ${color.gray["200"]};border-radius:${px(tokens.radius.md)};font-size:${px(tokens.text.body.fontSize)};line-height:${String(tokens.leading.normal)}`,
   note: `margin:0 0 ${px(tokens.spacing[4])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[4])};background:${color.teal["50"]};border-radius:${px(tokens.radius.md)};font-weight:${String(tokens.font.weight.semibold)}`,
+  link: `color:${color.teal["700"]};font-weight:${String(tokens.font.weight.semibold)};text-decoration:none`,
   button: `display:inline-block;margin:${px(tokens.spacing[2])} 0 ${px(tokens.spacing[4])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[5])};background:${color.teal["700"]};color:${color.white};border-radius:${px(tokens.radius.full)};font-weight:${String(tokens.font.weight.semibold)};text-decoration:none`,
   footer: `margin:${px(tokens.spacing[8])} 0 0;padding-top:${px(tokens.spacing[4])};border-top:${px(tokens.borderWidth.hairline)} solid ${color.gray["200"]};font-size:${px(tokens.text.small.fontSize)};color:${color.gray["600"]}`,
+  /** The preheader: read by the inbox and the lock screen as the preview, never shown in the e-mail itself. */
+  preheader: "display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all",
 } as const;
+
+/**
+ * After the preheader, zero-width non-joiners and no-break spaces fill the rest of the preview, so a client does not
+ * go on with the body's first lines (a discreet booking e-mail keeps the service out of the preview, ADR 0110 §11).
+ */
+const PREHEADER_FILL = "&zwnj;&nbsp;".repeat(120);
 
 /**
  * The shell's dark block (ADR 0110 §11): mail clients that honour `prefers-color-scheme` get the tokens' dark colours,
@@ -109,6 +120,7 @@ const DARK = [
   `p[style*="color:"]{color:${color.gray["300"]}!important}`,
   `p[style*="border-top"],blockquote{border-color:${color.night["400"]}!important}`,
   `p[style*="background"]{background:${color.teal["950"]}!important;color:${color.paper}!important}`,
+  `a[style^="color:"]{color:${color.teal["350"]}!important}`,
   "}",
 ].join("");
 
@@ -169,6 +181,8 @@ function blockText(block: EmailBlock): string[] {
       return [`„${block.text}“`, ""];
     case "button":
       return [`${block.label}: ${block.href}`, ""];
+    case "link":
+      return [`${block.before ?? ""}${block.label}${block.label === block.href ? "" : ` (${block.href})`}`, ""];
     case "legal":
       return legalText(block.doc);
   }
@@ -190,6 +204,8 @@ function blockHtml(block: EmailBlock): string {
       return `<blockquote style="${STYLE.quote}">${escape(block.text)}</blockquote>`;
     case "button":
       return `<p style="${STYLE.text}"><a href="${escape(block.href)}" style="${STYLE.button}">${escape(block.label)}</a></p>`;
+    case "link":
+      return `<p style="${STYLE.text}">${escape(block.before ?? "")}<a href="${escape(block.href)}" style="${STYLE.link}">${escape(block.label)}</a></p>`;
     case "legal":
       return legalHtml(block.doc);
   }
@@ -206,8 +222,25 @@ export function greeting(t: EmailT, name: string | null | undefined): string {
 }
 
 /** Text and HTML of one e-mail from its blocks (the test-mode note first when set). */
-export function renderEmail(input: { to: string; subject: string; locale: EmailLocale; tag: EmailTag; blocks: readonly EmailBlock[]; t: EmailT; testMode?: boolean }): EmailMessage {
-  const { signature, footer } = closing(input.t);
+export function renderEmail(input: {
+  to: string;
+  subject: string;
+  locale: EmailLocale;
+  tag: EmailTag;
+  blocks: readonly EmailBlock[];
+  t: EmailT;
+  testMode?: boolean;
+  /** The closing line in place of "Dein Linkyo-Team" (booking e-mails: on whose behalf Linkyo sends). */
+  signature?: string | undefined;
+  /**
+   * The inbox and lock-screen preview, hidden in the e-mail (a discreet booking e-mail: its lead). The text part needs
+   * no copy: it starts with the same lead.
+   */
+  preheader?: string | undefined;
+}): EmailMessage {
+  const closed = closing(input.t);
+  const signature = input.signature ?? closed.signature;
+  const { footer } = closed;
   const blocks: EmailBlock[] = [...(input.testMode ? [{ kind: "note", text: input.t("email.common.testMode") } as const] : []), ...input.blocks];
   const text = [...blocks.flatMap(blockText), signature, "", "--", footer].join("\n").replace(/\n{3,}/g, "\n\n").trim();
   const dir = input.locale === "ar" ? "rtl" : "ltr";
@@ -216,7 +249,10 @@ export function renderEmail(input: { to: string; subject: string; locale: EmailL
     `<html lang="${input.locale}" dir="${dir}">`,
     `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${SHELL_HEAD_ADDITIONS.colorScheme}${SHELL_HEAD_ADDITIONS.supportedColorSchemes}<title>${escape(input.subject)}</title>${SHELL_HEAD_ADDITIONS.darkBlock}</head>`,
     `<body style="${STYLE.body}">`,
-    `<div style="${STYLE.column}">`,
+    // lang and dir again on the first wrapper (MAIL-2): Gmail drops the <html> element's, so an Arabic e-mail would read
+    // left to right there. The hidden preheader, when there is one, comes first and carries them too.
+    ...(input.preheader === undefined ? [] : [`<div lang="${input.locale}" dir="${dir}" style="${STYLE.preheader}">${escape(input.preheader)}${PREHEADER_FILL}</div>`]),
+    `<div lang="${input.locale}" dir="${dir}" style="${STYLE.column}">`,
     ...blocks.map(blockHtml),
     `<p style="${STYLE.text}">${escape(signature)}</p>`,
     `<p style="${STYLE.footer}">${escape(footer)}</p>`,

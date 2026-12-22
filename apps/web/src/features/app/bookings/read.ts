@@ -206,7 +206,7 @@ export function readDetail(value: unknown): Omit<BookingDetail, "mails"> & { mai
   };
 }
 
-const MAIL_STATES: readonly BookingMail["state"][] = ["queued", "sent", "failed", "expired", "superseded"];
+const MAIL_STATES: readonly BookingMail["state"][] = ["queued", "sent", "failed", "expired", "superseded", "unknown"];
 
 export function readMail(value: unknown): BookingMail | null {
   if (!isRecord(value)) return null;
@@ -222,6 +222,8 @@ export function readMail(value: unknown): BookingMail | null {
     sequence: num(value.sequence),
     createdAt: instant(value.created_at) ?? new Date(0).toISOString(),
     expiresAt: instant(value.expires_at) ?? new Date(0).toISOString(),
+    dueAt: instant(value.due_at),
+    sentAt: instant(value.sent_at),
   };
 }
 

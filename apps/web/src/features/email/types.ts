@@ -18,7 +18,21 @@ export type EmailTag =
   | "report-receipt"
   | "report-decision"
   | "statement-of-reasons"
-  | "report-digest";
+  | "report-digest"
+  // Bookings (ADR 0110 §11; features/email/templates/booking-mail.ts).
+  | "booking-confirmation"
+  | "booking-request"
+  | "booking-code"
+  | "booking-updated"
+  | "booking-cancelled"
+  | "booking-declined"
+  | "booking-reminder"
+  | "booking-link"
+  | "booking-owner-new"
+  | "booking-owner-request"
+  | "booking-owner-changed"
+  | "booking-owner-cancelled"
+  | "booking-notify-code";
 
 /** A file sent with an e-mail (a booking's calendar invite). */
 export interface EmailAttachment {
@@ -59,14 +73,18 @@ export interface EmailSendResult {
 export type EmailFailure = "permanent" | "transient";
 
 export class EmailSendError extends Error {
+  /** The transport's own word for a refusal, when its answer says (TEM's `type`, e.g. "quotas_exceeded"). */
+  readonly providerCode: string | undefined;
+
   constructor(
     message: string,
     readonly failure: EmailFailure,
     readonly status?: number,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; providerCode?: string | undefined },
   ) {
-    super(message, options);
+    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = "EmailSendError";
+    this.providerCode = options?.providerCode;
   }
 }
 
