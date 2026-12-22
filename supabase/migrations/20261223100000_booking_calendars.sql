@@ -10,8 +10,8 @@
 --   address: the normalised https:// address lives in Vault as 'calendar:<id>' (vault_secret_id), the row keeps its
 --   SHA-256 (one address once per account), a label, the host, the read state, the last good read, the conditional
 --   read's etag and last-modified, how far the stored spans reach (window_end) and the zone they were read in, the
---   job's claim, and since when Linkyo tries again after a pause (reading_since). At most 3 per account
---   (booking_limit('max_calendars'), checked under the settings lock);
+--   job's claim, whether a save asks for another read (reread), and since when Linkyo tries again after a pause
+--   (reading_since). At most 3 per account (booking_limit('max_calendars'), checked under the settings lock);
 -- - public.booking_busy: the busy spans, [start, end) and an all-day flag, nothing else (no title, UID or description);
 -- - both tables: row level security with no policy, nothing granted to anon or authenticated (functions only);
 -- - the trigger booking_calendar_secret_clear (before delete on connections): empties the address in Vault and renames
@@ -28,7 +28,7 @@
 --   the 6-hour alert: one outbox row 'calendar_stale' per calendar and Berlin day, only while bookings are on) and
 --   booking_feed(token_hash) (never an address, phone, note, place or reference; names only with feed_includes_names);
 -- - internal: booking_owner_contact(account) (the owner object of booking_snapshot: name, address, language, zone,
---   discretion); booking_calendars_outdated(account) (makes a calendar due at once when its copy no longer fits the
+--   discretion); booking_calendars_outdated(account) (asks for another read of a calendar whose copy no longer fits the
 --   zone or the days ahead), called by booking_settings_save and by the trigger booking_service_reads_further (after
 --   insert or update of max_days_ahead on booking_services).
 --
@@ -40,14 +40,15 @@
 -- - worker_call(job) from 20261221110000_booking_scheduler.sql: the path of 'booking-calendars';
 -- - booking_slot_problems(account, slot_option, from_at, moment, except_booking) from 20261220100000_bookings.sql:
 --   'busy' after 'taken' (a busy span of the account, all-day only with busy_all_day, overlapping the option's time
---   widened by its buffers and travel, edges touching allowed; or busy_stale 'closed' while a calendar has had no good
---   read for 30 minutes); a busy span has no buffers of its own and except_booking does not apply to it;
+--   widened by its buffers and travel, edges touching allowed; or, with bookings on, busy_stale 'closed' while a
+--   calendar has had no good read for 30 minutes); a busy span has no buffers of its own and except_booking does not
+--   apply to it;
 -- - booking_availability(handle, from_day, to_day, except_booking) from 20261220120000_booking_review.sql: 'busy'
 --   ([{start, end}] around the dates), 'busyClosed' and 'calendarsDue' (a calendar the visitor's read should have
---   refreshed: not read for 15 minutes, not under a live claim, a broken one only after an hour); now volatile, as it
---   reads booking_clock() (the server calls it by POST);
+--   refreshed: not read for 15 minutes, or for one when a save asks for it, not under a live claim, a broken one only
+--   after an hour); now volatile, as it reads booking_clock() (the server calls it by POST);
 -- - booking_settings_save(patch, expected_revision) from 20261220100000_bookings.sql: the key busy_all_day; switching
---   bookings on, another zone and more days ahead make the calendars due at once;
+--   bookings on, another zone and more days ahead ask for another read of the calendars;
 -- - booking_feed_rotate() from 20261220100000_bookings.sql: sets feed_rotated_at;
 -- - booking_purge() from 20261220120000_booking_review.sql: busy times that are over, and every busy time of a calendar
 --   without a good read for 30 days, go; a cancelled booking keeps its row, emptied of the visitor, until its date (its
@@ -142,13 +143,14 @@ create table public.connections (
   claim uuid,
   claimed_until timestamptz,
   created_at timestamptz not null default now(),
+  -- The owner saved something the copy does not fit (bookings on again, another zone, more days ahead): due again a
+  -- minute after the last attempt. The attempt itself stays, so no save makes Linkyo read more often than that.
+  reread boolean not null default false,
   -- Since when Linkyo tries again after a pause (bookings came on, a suspension ended): the alert's hours count from
   -- here when it is later than the last good read. Null: never paused.
   reading_since timestamptz,
   constraint one_url_per_account unique (profile_id, url_hash)
 );
--- The claim's order: a calendar whose last read failed waits behind the others.
-create index connections_due on public.connections ((state = 'stale'), last_read_at nulls first) where provider = 'ics';
 
 create table public.booking_busy (
   id bigint generated always as identity primary key,
@@ -511,22 +513,23 @@ $$;
 
 -- ── What outdates a calendar's copy ─────────────────────────────────────────────────────────
 /**
- * Makes the account's calendars due at once (no last attempt) whose copy no longer fits what can be booked: read in
+ * Asks for another read (reread) of the account's calendars whose copy no longer fits what can be booked: read in
  * another zone (an all-day event is another day there), or not as far ahead as the furthest bookable day of any service
- * + 1 (the rule of the conditional read in booking_calendars_claim). Without it, times the calendar says are busy were
- * offered until the next run. Called once per change, never by a read: the claim marks the attempt, so a calendar that
- * cannot be read, whose copy stays short, is tried once more and not again and again. A broken one keeps its hour.
+ * + 1 (the rule of the conditional read in booking_calendars_claim), or not known yet (its first read may be on its way,
+ * with the zone and the days as they were). Without it, times the calendar says are busy were offered until the next
+ * run. Called once per change, never by a read: the claim takes the mark off, so a calendar that cannot be read, whose
+ * copy stays short, is tried once more and not again and again. A broken one keeps its hour.
  */
 create function public.booking_calendars_outdated(account uuid) returns void
 language sql security definer set search_path = '' as $$
-  update public.connections x set last_read_at = null
+  update public.connections x set reread = true
     from (
       select s.time_zone, greatest(s.max_days_ahead, coalesce((
           select max(v.max_days_ahead) from public.booking_services v where v.profile_id = s.profile_id), 0)) as horizon
       from public.booking_settings s where s.profile_id = account) now_booked
     where x.profile_id = account and x.provider = 'ics' and x.state <> 'broken'
-      and (x.read_zone <> now_booked.time_zone
-        or x.window_end < public.booking_clock() + make_interval(days => now_booked.horizon + 1));
+      and (x.read_zone is distinct from now_booked.time_zone
+        or x.window_end is null or x.window_end < public.booking_clock() + make_interval(days => now_booked.horizon + 1));
 $$;
 
 /** A service that is new, or whose own days ahead changed, may be booked further ahead than the calendars were read. */
@@ -549,9 +552,9 @@ create trigger booking_service_reads_further after insert or update of max_days_
  * Saves the settings named in `patch` (unknown keys: 'linkyo:invalid' with the key as detail; an outdated
  * `expected_revision`: 'linkyo:conflict'). The zone is checked against pg_timezone_names (features/bookings/zones.ts
  * canonicalises it first); a change of zone or holiday region re-flags future bookings, never moves them. The
- * notification address, the AVV and the health answer have functions of their own. Switching bookings on makes every
- * calendar due at once (none was read meanwhile) and starts the alert's hours; another zone or more days ahead does so
- * for the calendars whose copy no longer fits (booking_calendars_outdated).
+ * notification address, the AVV and the health answer have functions of their own. Switching bookings on asks for
+ * another read of every calendar (none was read meanwhile) and starts the alert's hours; another zone or more days ahead
+ * does so for the calendars whose copy no longer fits (booking_calendars_outdated).
  */
 create or replace function public.booking_settings_save(patch jsonb, expected_revision integer) returns jsonb
 language plpgsql security definer set search_path = '' set lock_timeout = '3s' as $$
@@ -623,7 +626,7 @@ begin
     perform public.booking_flag_outside(me, public.booking_clock());
   end if;
   if s.enabled and not before.enabled then
-    update public.connections c set last_read_at = null, reading_since = public.booking_clock()
+    update public.connections c set reread = true, reading_since = public.booking_clock()
       where c.profile_id = me and c.provider = 'ics';
   elsif s.time_zone <> before.time_zone or s.max_days_ahead > before.max_days_ahead then
     perform public.booking_calendars_outdated(me);
@@ -640,14 +643,17 @@ $$;
  * service + 1 + 8 days) and the ids of the account's bookings (the latest 5000, any status, over or not: a moved
  * booking may have left its old event on a later day), so their events in the creator's calendar never block the
  * creator. At most `max_rows` (0 to 10); a row is due when no live claim holds it and its last attempt is
- * `min_age_seconds` (0 to 3600) old. Calendars whose last read failed come after the others, so a few that never answer
- * cannot use up a run; then the longest unread first. Scope: everything (the job), the account of a username (`handle`,
- * the visitors' refresh), an account, or one calendar (`connection`, the owner's "Neu lesen", with `account` that
+ * `min_age_seconds` (0 to 3600) old, or a minute (calendar_manual_read_seconds) when a save asked for another read; the
+ * claim takes that mark off. So a calendar is read at most once a minute and once a run, whatever its owner saves. The
+ * longest unread comes first, and a read that failed or took over 5 seconds counts as an hour younger than it is: a few
+ * that never answer, or slowly, cannot use up a run, and one bad moment shuts none out for good. No index helps this
+ * order; the claim sorts the few that are due. Scope: everything (the job), the account of a username (`handle`, the
+ * visitors' refresh), an account, or one calendar (`connection`, the owner's "Neu lesen", with `account` that
  * account's). Never an account that is not active. The job and the visitors' refresh read only accounts with bookings
- * on and a broken calendar only an hour after its last attempt; the owner's read of one calendar works whatever
- * `enabled` says and whatever the state (its minimum age is its brake). A last attempt longer ago than the alert's 6
- * hours means that nobody tried (a suspension, a job that stood still): reading_since starts again. A calendar whose
- * Vault entry is empty is never handed out: it turns broken ('not_found').
+ * on, and a broken calendar only an hour after its last attempt or when a save asks; the owner's read of one calendar
+ * works whatever `enabled` says and whatever the state (its minimum age is its brake). A last attempt longer ago than
+ * the alert's 6 hours means that nobody tried (a suspension, a job that stood still): reading_since starts again. A
+ * calendar whose Vault entry is empty is never handed out: it turns broken ('not_found').
  */
 create function public.booking_calendars_claim(max_rows integer, lease_seconds integer, min_age_seconds integer,
   handle text default null, connection uuid default null, account uuid default null)
@@ -660,6 +666,7 @@ declare
   take integer := least(greatest(coalesce(max_rows, 0), 0), 10);
   lease integer := least(greatest(coalesce(lease_seconds, 60), 10), 120);
   min_age integer := least(greatest(coalesce(min_age_seconds, 0), 0), 3600);
+  reread_age integer := least(min_age, public.booking_limit('calendar_manual_read_seconds'));
   owner_read boolean := connection is not null;
   target uuid;
   r record;
@@ -686,20 +693,26 @@ begin
       join public.profiles p on p.id = c.profile_id and p.status = 'active'
       where c.provider = 'ics'
         and (c.claimed_until is null or c.claimed_until < moment)
-        and (c.last_read_at is null or c.last_read_at <= moment - make_interval(secs => min_age))
-        and (owner_read or c.state <> 'broken' or c.last_read_at is null or c.last_read_at <= moment - interval '1 hour')
+        and (c.last_read_at is null
+          or c.last_read_at <= moment - make_interval(secs => case when c.reread then reread_age else min_age end))
+        and (owner_read or c.reread or c.state <> 'broken' or c.last_read_at is null
+          or c.last_read_at <= moment - interval '1 hour')
         and (owner_read or s.enabled)
         and (connection is null or c.id = connection)
         and (account is null or c.profile_id = account)
         and (target is null or c.profile_id = target)
-      order by (c.state = 'stale'), c.last_read_at nulls first, c.created_at, c.id
+      -- A good read ran from last_read_at to last_ok_at.
+      order by c.last_read_at + case
+          when c.state = 'stale' or (c.state = 'ok' and c.last_ok_at - c.last_read_at > interval '5 seconds')
+          then interval '1 hour' else interval '0' end nulls first,
+        c.created_at, c.id
       limit take
       for update of c skip locked
   loop
     select ds.decrypted_secret into address from vault.decrypted_secrets ds where ds.id = r.vault_secret_id;
     if coalesce(address, '') = '' then
-      update public.connections x set state = 'broken', last_error = 'not_found', last_read_at = moment, claim = null,
-          claimed_until = null
+      update public.connections x set state = 'broken', last_error = 'not_found', last_read_at = moment, reread = false,
+          claim = null, claimed_until = null
         where x.id = r.row_id;
       continue;
     end if;
@@ -710,7 +723,7 @@ begin
       group by s.max_days_ahead, s.time_zone;
     new_claim := gen_random_uuid();
     update public.connections x set claim = new_claim, claimed_until = moment + make_interval(secs => lease),
-        last_read_at = moment,
+        last_read_at = moment, reread = false,
         reading_since = case when r.row_read < moment - make_interval(hours => public.booking_limit('calendar_alert_hours'))
           then moment else x.reading_since end
       where x.id = r.row_id;
@@ -929,7 +942,8 @@ $$;
  * A.ends_at + greatest(after(A), before(B)) or the same with A and B swapped) and 'busy' (slice 7: a busy span of the
  * creator's calendars, all-day ones only with busy_all_day, overlaps the start's time widened by the option's buffers
  * and travel, a span having none of its own: fine when from_at >= span end + before or span start >= to_at + after;
- * or busy_stale 'closed' while a calendar has had no good read for 30 minutes). `except_booking` leaves a booking out,
+ * or busy_stale 'closed' while a calendar has had no good read for 30 minutes, only while bookings are on: nothing reads
+ * the calendars otherwise, and only the owner sets a time then). `except_booking` leaves a booking out,
  * so a move is never refused for overlapping its own old time; it does not apply to busy spans (the import drops the
  * creator's own bookings by their UID).
  */
@@ -983,7 +997,7 @@ begin
   ) then
     problems := problems || 'taken'::text;
   end if;
-  if (s.busy_stale = 'closed' and exists (
+  if (s.enabled and s.busy_stale = 'closed' and exists (
       select 1 from public.connections c
       where c.profile_id = account and c.provider = 'ics'
         and coalesce(c.last_ok_at, c.created_at) <= moment - make_interval(mins => public.booking_limit('calendar_stale_minutes'))))
@@ -1006,10 +1020,11 @@ revoke execute on function public.booking_slot_problems(uuid, uuid, timestamptz,
  * (at most 31): hours, overrides, time off, holidays with the account's overrides, live bookings with their buffers and
  * travel times (minus `except_booking`), busy spans (slice 7: around the dates as the bookings, all-day ones only with
  * busy_all_day; busyClosed while busy_stale is 'closed' and a calendar has had no good read for 30 minutes;
- * calendarsDue when a calendar should be read again: no live claim, its last attempt 15 minutes old, a broken one's an
- * hour, so the route schedules a refresh and never fetches), the live bookings per local day and the options of the
- * active services with their duration, buffers plus travel, notice, window and approval (place, service, settings: a
- * manual option's start needs booking_create's request margin too). Null while the account has no offer.
+ * calendarsDue when a calendar should be read again, as booking_calendars_claim judges: no live claim, its last attempt
+ * 15 minutes old, or one when a save asked for another read, a broken one's an hour; the route schedules a refresh then
+ * and never fetches), the live bookings per local day and the options of the active services with their duration, buffers
+ * plus travel, notice, window and approval (place, service, settings: a manual option's start needs booking_create's
+ * request margin too). Null while the account has no offer.
  */
 create or replace function public.booking_availability(handle text, from_day date, to_day date, except_booking uuid default null)
 returns jsonb
@@ -1081,8 +1096,9 @@ begin
       where c.profile_id = account and c.provider = 'ics'
         and (c.claimed_until is null or c.claimed_until < moment)
         and (c.last_read_at is null
-          or c.last_read_at <= moment - make_interval(mins => public.booking_limit('calendar_read_minutes')))
-        and (c.state <> 'broken' or c.last_read_at is null or c.last_read_at <= moment - interval '1 hour')),
+          or c.last_read_at <= moment - make_interval(secs => case when c.reread
+            then public.booking_limit('calendar_manual_read_seconds') else 60 * public.booking_limit('calendar_read_minutes') end))
+        and (c.reread or c.state <> 'broken' or c.last_read_at is null or c.last_read_at <= moment - interval '1 hour')),
     'options', coalesce((
       select jsonb_agg(jsonb_build_object('id', so.id, 'serviceId', v.id, 'minutes', so.minutes,
           'before', v.buffer_before + p.travel_before, 'after', v.buffer_after + p.travel_after,
@@ -1184,12 +1200,12 @@ begin
 
   -- A calendar that is being read, or whose rows another session holds, is left for tomorrow: the purge never waits for
   -- a reader that may be waiting for it. Without the etag, last-modified and window the next read is a full one: an
-  -- unchanged file (304) would leave the calendar without its busy times.
+  -- unchanged file (304) would leave the calendar without its busy times. The count goes with the times it counted.
   select array_agg(old.id) into ids from (
     select c.id from public.connections c
       where coalesce(c.last_ok_at, c.created_at) < closed_before and (c.claimed_until is null or c.claimed_until < moment)
       for update skip locked) old;
-  update public.connections c set etag = null, last_modified = null, window_end = null
+  update public.connections c set etag = null, last_modified = null, window_end = null, events = null
     where c.id = any (coalesce(ids, '{}'));
   delete from public.booking_busy y where y.id in (
     select x.id from public.booking_busy x

@@ -1287,6 +1287,7 @@ export type Database = {
           provider: string;
           read_zone: string | null;
           reading_since: string | null;
+          reread: boolean;
           refreshed_at: string | null;
           scopes: string[];
           state: string;
@@ -1312,6 +1313,7 @@ export type Database = {
           provider: string;
           read_zone?: string | null;
           reading_since?: string | null;
+          reread?: boolean;
           refreshed_at?: string | null;
           scopes?: string[];
           state?: string;
@@ -1336,6 +1338,7 @@ export type Database = {
           provider?: string;
           read_zone?: string | null;
           reading_since?: string | null;
+          reread?: boolean;
           refreshed_at?: string | null;
           scopes?: string[];
           state?: string;
