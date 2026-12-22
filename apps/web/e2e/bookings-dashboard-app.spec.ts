@@ -291,7 +291,7 @@ test.describe("Buchungen with the demo's sample", () => {
     await page.getByRole("alertdialog", { name: "Buchung absagen?" }).getByRole("button", { name: "Absagen", exact: true }).click();
     await expect(sheet.getByText("Diese Buchung hat sich inzwischen geändert.")).toBeVisible();
     await expect(sheet.locator("[data-status=cancelled_visitor]")).toBeVisible();
-    await expect(toasts(page).filter({ hasText: "Abgesagt" })).toHaveCount(1);
+    await expect(toasts(page).filter({ hasText: "Sara Haddad" })).toHaveCount(0);
     expect((await storedBooking(page, named("Sara Haddad"))).events.filter((event) => event.action === "cancelled")).toHaveLength(0);
     await closeSheet(sheet);
 
@@ -611,7 +611,7 @@ test.describe("Buchungen with the demo's sample", () => {
       const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { visitorName: string; startsAt: string; mails: unknown[] }[] };
       const lea = data.bookings.find((booking) => booking.visitorName === "Lea Brandt");
       if (!lea) throw new Error("no Lea in the sample");
-      const mail = (id: string, kind: string, recipient: string, state: string, delivery: string | null) => ({ id, kind, recipient, state, delivery, sequence: 0, createdAt: stamp, expiresAt: lea.startsAt });
+      const mail = (id: string, kind: string, recipient: string, state: string, delivery: string | null) => ({ id, kind, recipient, state, delivery, sequence: 0, createdAt: stamp, expiresAt: state === "expired" ? stamp : lea.startsAt });
       lea.mails = [
         mail("m-accepted", "confirmation", "visitor", "sent", "accepted"),
         mail("m-delivered", "updated", "visitor", "sent", "delivered"),

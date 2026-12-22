@@ -610,7 +610,7 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     const settled = `claim = null, claimed_until = null, snapshot = '{}'::jsonb, finished_at = now()`;
     const extra = (kind: string, recipient: string, state: string, delivery: string | null, minutes: number) => `
 insert into public.booking_notifications (booking_id, profile_id, kind, recipient, sequence, due_at, expires_at, state, delivery, finished_at, created_at)
-  select id, profile_id, ${literal(kind)}, ${literal(recipient)}, 0, now(), starts_at, ${literal(state)}, ${delivery === null ? "null" : literal(delivery)}, now(), now() + make_interval(mins => ${String(minutes)})
+  select id, profile_id, ${literal(kind)}, ${literal(recipient)}, 0, now(), ${state === "expired" ? "now() - interval '1 minute'" : "starts_at"}, ${literal(state)}, ${delivery === null ? "null" : literal(delivery)}, now(), now() + make_interval(mins => ${String(minutes)})
   from public.bookings where id = ${literal(lea.id)};`;
     await sql(`
 update public.booking_notifications set state = 'unknown', last_error = 'unsettled', ${settled} where booking_id = ${literal(lea.id)} and kind = 'confirmation' and recipient = 'visitor';
