@@ -135,12 +135,25 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     the delivery polling's first minute; `booking_owner_resend` refuses an `unknown` row; the creator's copy of a
     visitor's cancellation carries the reason) — local only. Needs migration 24. Rollback: the header of the file
     lists it, in order.
+26. `20261223100000_booking_calendars.sql` (ADR 0110 §3, §5 step 7, §12, §13, §14, plan B7 items 1–4: busy calendars
+    without credentials. The tables `connections` (one row per secret iCal address; the address itself lives only in
+    Vault as `calendar:<id>`, and a trigger empties it when the row goes, also inside an account's deletion) and
+    `booking_busy` (the start and end of each busy time, nothing else), both reachable through functions only;
+    `booking_settings.busy_all_day` and `feed_rotated_at`; for owners `booking_calendar_add`, `booking_calendar_remove`,
+    `my_booking_calendars`, `my_booking_busy` and `booking_feed_stop`; for the server `booking_calendars_claim`,
+    `booking_calendar_store`, `booking_calendar_not_modified`, `booking_calendar_failed` (with the 6-hour
+    `calendar_stale` e-mail to the owner) and `booking_feed`; `busy` in `booking_slot_problems` and
+    `booking_availability`; nine `booking_limit` names; the enum value `booking-calendars` and the pg_cron job
+    `linkyo-booking-calendars`) — local only. Needs migrations 24 and 25. It adds the enum value inside its own
+    transaction (fine on Postgres 12 or later, as nothing uses the value before the commit). Rollback: the header of the
+    file lists it, in order (the enum value stays: Postgres cannot drop one).
 
 #### The Vault entries of the bookings job (O.7d)
 
 Run once in the SQL editor of the hosted project, after migration 24, with the site's address (`https://…`, no path,
 no trailing slash) and the same `BOOKING_WORKER_SECRET` Vercel has (a value of its own, `openssl rand -base64 48`,
-never `MAINTENANCE_SECRET`: only `/api/maintenance/bookings` accepts it, B5 review R8). Never add `worker_env` there:
+never `MAINTENANCE_SECRET`: only the booking routes accept it, B5 review R8: `/api/maintenance/bookings` and, from
+migration 26 on, `/api/maintenance/booking-calendars`). Never add `worker_env` there:
 only the local script (`apps/web/scripts/local-booking-vault.mjs`) writes it, and with it `worker_call` would post the
 secret to an `http` address.
 
@@ -149,7 +162,7 @@ Supabase grants `anon` and `authenticated` usage on schema `net` and select on i
 migration cannot revoke that). Only the Data API's exposed schemas keep clients out. Before the Vault entries go in,
 check in the dashboard (Project Settings › Data API › Exposed schemas) that `net` is not listed, and ask Supabase
 support (or run as `supabase_admin` where the plan allows) `revoke usage on schema net from anon, authenticated;`.
-A leaked worker secret opens the bookings job only.
+A leaked worker secret opens the two booking jobs only (the outbox and, from migration 26 on, the calendars' reads).
 
 ```sql
 select vault.create_secret('https://<site address>', 'worker_origin');
@@ -160,6 +173,12 @@ select public.worker_call('bookings');
 
 To change one later: `select vault.update_secret((select id from vault.decrypted_secrets where name = 'worker_origin'),
 'https://<new address>');`.
+
+Migration 26 needs nothing new in Vault: `linkyo-booking-calendars` wakes its route with the same `worker_origin` and
+`worker_secret`. Check it once after the migration with `select public.worker_call('booking-calendars');` (a request
+id; Database → Cron Jobs then shows `linkyo-booking-calendars` every 15 minutes). The creators' calendar addresses are
+Vault entries of their own, named `calendar:<connection id>`, written only by `booking_calendar_add` and emptied (renamed
+`calendar-removed:<id>`) when the calendar or the account goes; never read, copy or log them.
 
 Applied either with `npx supabase@2.122.1 link --project-ref <ref>` and
 `npx supabase@2.122.1 db push`, or with the Management API
@@ -192,6 +211,7 @@ check fails stops the order.
 | 12 | `20261221100000_booking_home.sql` (ADR 0110 §14, plan B6 item 4), right after step 11 in the same O.7b window | `select prosrc like '%''next''%' from pg_proc where oid = 'public.my_bookings_state()'::regprocedure;` and `select provolatile = 'v' from pg_proc where oid = 'public.my_bookings_state()'::regprocedure;` |
 | 13 | `20261221110000_booking_scheduler.sql` (ADR 0110 §12, plan B5), right after step 12 in the same O.7b window; then O.7d's Vault entries (below) | `select to_regprocedure('public.worker_call(public.worker_job)') is not null;`, `select to_regprocedure('public.booking_notification_done(uuid,uuid,text,text,text,boolean)') is not null;`, `select not has_function_privilege('service_role', 'public.worker_call(public.worker_job)', 'execute');`, `select public.booking_limit('send_tries') = 6;` and `select count(*) = 2 from cron.job where jobname in ('linkyo-booking-notify', 'linkyo-cron-history');` |
 | 14 | `20261222100000_booking_send_review.sql` (ADR 0110 §12, the B5 review), right after step 13 in the same O.7b window | `select to_regprocedure('public.booking_notification_start(uuid,uuid,text,integer)') is not null;`, `select to_regprocedure('public.booking_notification_owned(text[])') is not null;`, `select not has_function_privilege('anon', 'public.booking_notification_start(uuid,uuid,text,integer)', 'execute');` and `select prosrc like '%interval ''1 minute''%' from pg_proc where oid = 'public.booking_notifications_polling(integer)'::regprocedure;` |
+| 15 | `20261223100000_booking_calendars.sql` (ADR 0110 §13, plan B7), right after step 14 in the same O.7b window; it refuses to run before step 14. Nothing new in Vault (O.7d's two entries serve its job too) | `select to_regclass('public.connections') is not null;`, `select not has_table_privilege('authenticated', 'public.connections', 'select');`, `select to_regprocedure('public.booking_calendars_claim(integer,integer,integer,text,uuid,uuid)') is not null;`, `select not has_function_privilege('authenticated', 'public.booking_feed(text)', 'execute');`, `select 'booking-calendars' = any (enum_range(null::public.worker_job)::text[]);`, `select public.booking_limit('max_calendars') = 3;` and `select count(*) = 1 from cron.job where jobname = 'linkyo-booking-calendars';`; then `select public.worker_call('booking-calendars');` prints a request id |
 
 Steps 13 and 14 come before `NEXT_PUBLIC_BOOKINGS=1` on production: without them no booking e-mail leaves, not even a
 hold's code. `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -252,7 +272,7 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6, 1 more with migration 19, 2 more with migration 20 and 2 more with migration 24)
+### Scheduled jobs (6, 1 more with migration 19, 2 more with migration 20, 2 more with migration 24 and 1 more with migration 26)
 
 The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
 Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
@@ -270,6 +290,7 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-booking-purge` (migration 20) | daily 03:57 | bookings (ADR 0110 §17): clears the personal fields of bookings that ended more than the account's retention (default 90 days) ago, deletes holds that were never confirmed after 1 day and cancelled, declined and expired bookings 30 days after they closed, the limits' counters after 1 day and the e-mail rows without a booking 7 days after they finished; e-mail rows past their expiry stop waiting |
 | `linkyo-booking-notify` (migration 24) | every 5 minutes | bookings (ADR 0110 §12): `worker_call('bookings')` posts to `/api/maintenance/bookings` (5 s timeout; the route answers 202 and sends the outbox, polls delivery and writes the heartbeat); posts nothing until the Vault entries above exist |
 | `linkyo-cron-history` (migration 24) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
+| `linkyo-booking-calendars` (migration 26) | every 15 minutes | busy calendars (ADR 0110 §13): `worker_call('booking-calendars')` posts to `/api/maintenance/booking-calendars` with the same worker secret (5 s timeout; the route answers 202, reads the due calendars of accounts with bookings on, stores their busy times and writes the heartbeat `booking-calendars`); posts nothing until the Vault entries above exist |
 
 ### Storage buckets
 
