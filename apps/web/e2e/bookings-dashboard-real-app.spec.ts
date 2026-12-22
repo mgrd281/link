@@ -747,8 +747,9 @@ test.describe("Buchungen: honest reminders @real", () => {
     const restore = await freshHeartbeat();
     try {
       const account = await seed();
-      await openReal(page, account);
-      await page.goto("/de/app/bookings/options");
+      // A new account has no booking yet, so its overview draws no agenda to wait for: start on Optionen.
+      await signIn(page, account.email, "/de/app/bookings/options");
+      await page.waitForURL("**/de/app/bookings/options");
       await ready(page, "options");
       // The server asks the heartbeat at most once a minute: a page drawn before it was fresh says "off" until then.
       await expect(async () => {
