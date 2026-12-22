@@ -4,8 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
-import { actions, closeSheet, CSV_COLUMNS, csvCells, detailSheet, fillAdd, focusAgain, fromMore, openAdd, openBooking, PANE_PATH, PANES, ready, rows, toasts, visibleButton, type Pane } from "./bookings-dashboard";
-import { applyCell, axe, capture, MATRIX_LOCALES, MATRIX_SCHEMES, runningAnimations, settle, type Cell, type MatrixLocale } from "./matrix";
+import { actions, closeSheet, CSV_COLUMNS, csvCells, detailSheet, fillAdd, focusAgain, fromMore, openAdd, openBooking, openDemo, PANE_PATH, PANES, PINNED, ready, rows, sideways, SKIP, smallTargets, toasts, unique, visibleButton } from "./bookings-dashboard";
+import { applyCell, axe, capture, MATRIX_LOCALES, MATRIX_SCHEMES, runningAnimations, settle, type Cell } from "./matrix";
 import { realEnabled } from "./real";
 
 /**
@@ -28,38 +28,10 @@ const BOOKINGS_ON = "Needs a build and a run with NEXT_PUBLIC_BOOKINGS=1.";
 
 test.use({ locale: "de-DE", timezoneId: "Europe/Berlin" });
 
-/**
- * Monday 10 May 2027, 09:20 in Berlin. The clock runs on from there (timers fire as they would), so the sample, drawn a
- * few seconds later, has Lea at 11:00 (the next half hour 90 minutes ahead), Mia at 09:00 and Ali's request lapsing
- * ten minutes after it was drawn.
- */
-const PINNED = new Date("2027-05-10T07:20:00Z");
 const TODAY = "2027-05-10";
 const MINUTE = 60_000;
 /** A Berlin wall clock in May 2027 (summer time, UTC+2) as the ISO instant the demo stores. */
 const berlin = (day: string, time: string) => new Date(`${day}T${time}:00+02:00`).toISOString();
-
-const SKIP: Record<MatrixLocale, string> = { de: "Später", en: "Skip for now", ar: "لاحقًا" };
-
-let counter = 0;
-const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
-
-/** Signs up a demo account with the clock pinned (as console-theme-app.spec.ts does), skips the welcome flow, opens Buchungen. */
-async function openDemo(page: Page, { locale = "de", pane = "overview" }: { locale?: MatrixLocale; pane?: Pane } = {}): Promise<void> {
-  await page.clock.install({ time: PINNED });
-  const name = `bk-${unique()}`;
-  await page.goto(`/${locale}/signup?name=${name}`);
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByText(`linkyo.app/${name}`)).toBeVisible();
-  await page.locator("#signup-email").fill(`${name}@example.com`);
-  await page.locator("form button[type=submit]").click();
-  await enterDemoCode(page);
-  await page.waitForURL(`**/${locale}/app/welcome`);
-  await page.getByRole("button", { name: SKIP[locale] }).click();
-  await page.waitForURL(`**/${locale}/app`);
-  await page.goto(`/${locale}/app/bookings${PANE_PATH[pane]}`);
-  await ready(page, pane);
-}
 
 interface StoredBooking {
   id: string;
@@ -712,43 +684,6 @@ test.describe("Buchungen with the demo's sample", () => {
     expect(nora).toMatchObject({ visitorName: null, visitorEmail: null, visitorPhone: null, visitorAddress: null, visitorNote: null, status: "confirmed" });
   });
 });
-
-/** Every visible control in the place and its open sheet: at least 24 × 24 px, or a hidden input inside its label (WCAG 2.5.8). */
-async function smallTargets(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const scopes = [document.querySelector("[data-bookings-place]"), ...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter((scope): scope is Element => scope !== null);
-    const found: string[] = [];
-    for (const scope of scopes) {
-      for (const element of scope.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, [role=tab], [role=radio], [role=switch]")) {
-        const box = element.getBoundingClientRect();
-        if (box.width === 0 && box.height === 0) continue;
-        if (getComputedStyle(element).visibility === "hidden") continue;
-        // The week's bookings repeat the agenda's rows beside it, which open the same detail at full size (WCAG 2.5.8's
-        // "Equivalent" exception): a quarter of an hour is 12 px tall there.
-        if (element.hasAttribute("data-grid-booking") && document.querySelector("[data-agenda]")) continue;
-        // A radio's target is its label, whether its dot is drawn (RadioCard) or hidden; a row's title button covers its
-        // row (DataList's ::after).
-        const after = getComputedStyle(element, "::after");
-        const target =
-          (box.width <= 1 && box.height <= 1) || element.matches("label input[type=radio]")
-            ? element.closest("label")?.getBoundingClientRect()
-            : after.position === "absolute" && after.content !== "none"
-              ? (element.offsetParent ?? element).getBoundingClientRect()
-              : box;
-        if (!target || target.width < 24 || target.height < 24) found.push(`${element.tagName.toLowerCase()} "${(element.getAttribute("aria-label") ?? element.textContent).trim().slice(0, 40)}" ${String(Math.round(target?.width ?? 0))}×${String(Math.round(target?.height ?? 0))}`);
-      }
-    }
-    return found;
-  });
-}
-
-/** Wider than the window: a reader at 320 px would scroll sideways (WCAG 1.4.10). */
-const sideways = (page: Page) =>
-  page.evaluate(() => {
-    const over = (element: Element) => element.scrollWidth > element.clientWidth + 1;
-    const sheet = document.querySelector("[data-sheet-body]");
-    return { page: document.documentElement.scrollWidth > window.innerWidth + 1, sheet: sheet ? over(sheet) : false };
-  });
 
 /** The phone first, the tablet both ways, then the desks (SA-2; 1024 × 768 is the 768 tablet in landscape). */
 const SIZES = [

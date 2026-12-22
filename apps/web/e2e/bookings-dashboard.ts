@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { enterDemoCode } from "./auth";
+import type { MatrixLocale } from "./matrix";
+
 /**
  * Helpers for the specs of Buchungen in the dashboard (plan B6 items 1, 2 and 2a): the demo's
  * (e2e/bookings-dashboard-app.spec.ts) and the real accounts' (e2e/bookings-dashboard-real-app.spec.ts). Both drive
@@ -9,6 +12,37 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export type Pane = "overview" | "services" | "hours" | "options";
 export const PANE_PATH: Record<Pane, string> = { overview: "", services: "/services", hours: "/hours", options: "/options" };
 export const PANES = Object.keys(PANE_PATH) as Pane[];
+
+/**
+ * Monday 10 May 2027, 09:20 in Berlin. The clock runs on from there (timers fire as they would), so the sample, drawn a
+ * few seconds later, has Lea at 11:00 (the next half hour 90 minutes ahead), Mia at 09:00 and Ali's request lapsing
+ * ten minutes after it was drawn.
+ */
+export const PINNED = new Date("2027-05-10T07:20:00Z");
+
+/** The welcome flow's way past it. */
+export const SKIP: Record<MatrixLocale, string> = { de: "Später", en: "Skip for now", ar: "لاحقًا" };
+
+let counter = 0;
+/** A name no other test of the run uses. */
+export const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
+
+/** Signs up a demo account with the clock pinned (as console-theme-app.spec.ts does), skips the welcome flow, opens Buchungen. */
+export async function openDemo(page: Page, { locale = "de", pane = "overview" }: { locale?: MatrixLocale; pane?: Pane } = {}): Promise<void> {
+  await page.clock.install({ time: PINNED });
+  const name = `bk-${unique()}`;
+  await page.goto(`/${locale}/signup?name=${name}`);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText(`linkyo.app/${name}`)).toBeVisible();
+  await page.locator("#signup-email").fill(`${name}@example.com`);
+  await page.locator("form button[type=submit]").click();
+  await enterDemoCode(page);
+  await page.waitForURL(`**/${locale}/app/welcome`);
+  await page.getByRole("button", { name: SKIP[locale] }).click();
+  await page.waitForURL(`**/${locale}/app`);
+  await page.goto(`/${locale}/app/bookings${PANE_PATH[pane]}`);
+  await ready(page, pane);
+}
 
 /** The pane has read its data: no skeleton left in the place. */
 export async function ready(page: Page, pane: Pane): Promise<void> {
@@ -102,3 +136,40 @@ export const CSV_COLUMNS = [
   "Bestätigt am",
   "Abgesagt am",
 ] as const;
+
+/** Every visible control in the place and its open sheet: at least 24 × 24 px, or a hidden input inside its label (WCAG 2.5.8). */
+export async function smallTargets(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const scopes = [document.querySelector("[data-bookings-place]"), ...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter((scope): scope is Element => scope !== null);
+    const found: string[] = [];
+    for (const scope of scopes) {
+      for (const element of scope.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, [role=tab], [role=radio], [role=switch]")) {
+        const box = element.getBoundingClientRect();
+        if (box.width === 0 && box.height === 0) continue;
+        if (getComputedStyle(element).visibility === "hidden") continue;
+        // The week's bookings repeat the agenda's rows beside it, which open the same detail at full size (WCAG 2.5.8's
+        // "Equivalent" exception): a quarter of an hour is 12 px tall there.
+        if (element.hasAttribute("data-grid-booking") && document.querySelector("[data-agenda]")) continue;
+        // A radio's target is its label, whether its dot is drawn (RadioCard) or hidden; a row's title button covers its
+        // row (DataList's ::after).
+        const after = getComputedStyle(element, "::after");
+        const target =
+          (box.width <= 1 && box.height <= 1) || element.matches("label input[type=radio]")
+            ? element.closest("label")?.getBoundingClientRect()
+            : after.position === "absolute" && after.content !== "none"
+              ? (element.offsetParent ?? element).getBoundingClientRect()
+              : box;
+        if (!target || target.width < 24 || target.height < 24) found.push(`${element.tagName.toLowerCase()} "${(element.getAttribute("aria-label") ?? element.textContent).trim().slice(0, 40)}" ${String(Math.round(target?.width ?? 0))}×${String(Math.round(target?.height ?? 0))}`);
+      }
+    }
+    return found;
+  });
+}
+
+/** Wider than the window: a reader at 320 px would scroll sideways (WCAG 1.4.10). */
+export const sideways = (page: Page) =>
+  page.evaluate(() => {
+    const over = (element: Element) => element.scrollWidth > element.clientWidth + 1;
+    const sheet = document.querySelector("[data-sheet-body]");
+    return { page: document.documentElement.scrollWidth > window.innerWidth + 1, sheet: sheet ? over(sheet) : false };
+  });
