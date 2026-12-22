@@ -23,8 +23,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * - Google Maps (maps.app.goo.gl/C9MPUHa6MuaKneYc9): "chilimassage", Masseur, Wexstraße 36, 20355 Hamburg, the phone
  *   number +49 176 41412161 and his Instagram as the listing's website.
  * - Instagram: the two handles only. Instagram shows neither profile without signing in, so no follower counts.
- * - Guest feedback in the prepared view only (chili-reviews.tsx). The yipi rating, count and three summaries
- *   are attributed and dated. The Google reviews link remains separate because we have no current Google count.
+ * - Guest feedback in the prepared view only (chili-reviews.tsx). Google Maps supplies the rating and reviews.
+ *   Without a live response, show only the aggregate supplied in the studio's Google Maps screenshot.
  *
  * - OpenStreetMap (© OpenStreetMap contributors, ODbL), read on 19 Dec 2026, for the map and the way there: the
  *   streets and buildings around Wexstraße 36; the walk to the S-Bahn station Stadthausbrücke's entrance on
@@ -100,8 +100,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * a client whose back tattoo makes her recognisable; they wait for her consent (KUG § 22), and so does the
  * certificate photo with other people.
  *
- * Left out on purpose: his surname (yipi names him "Perfiliev", its address says "quandt": not settled), the
- * reviewers' own words and identities, any
+ * Left out on purpose: his surname (yipi names him "Perfiliev", its address says "quandt": not settled), reviews in the reusable profile, any
  * health claim (the treatments are named as his listing names them, both lymphatic massages as "Wellness"),
  * any professional title for him: "Masseur" (his Google listing's category) and "Physiotherapeut" are protected in Germany (MPhG), and
  * "Therapeut" would promise a treatment; the page says he studied physiotherapy in Poland, as he does, and names
