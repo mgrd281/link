@@ -28,6 +28,11 @@ const REVIEWS = {
   en: "4.9 58 reviews Google Maps",
   ar: "4.9 58 تقييمًا Google Maps",
 };
+const MONTHLY = {
+  de: { title: "Monatsabo", details: "1 Massage pro Monat · 60 Min. im Studio", price: "62,10 €", regular: "69 €", saving: "6,90 €", action: "Abo anfragen" },
+  en: { title: "Monthly plan", details: "1 massage per month · 60 min in the studio", price: "€62.10", regular: "€69", saving: "€6.90", action: "Ask about the plan" },
+  ar: { title: "اشتراك شهري", details: "جلسة مساج واحدة شهريًا · 60 دقيقة في الاستوديو", price: "62.10 €", regular: "69 €", saving: "6.90 €", action: "استفسر عن الاشتراك" },
+};
 /** Yipi's entries in display order. A home visit uses the same service as the corresponding studio length. */
 const SERVICES = [
   ["classic", 60, "f5bdf699ac3b4399b63f8a6ed590731b"],
@@ -516,7 +521,7 @@ test.describe("Chili Massage's prepared page", () => {
     await context.close();
   });
 
-  test("the price list at 320, 360, 375, 390 and 1440 px (de, en, ar): six cards, every line whole, the wellness words visible and 15 direct booking links", async ({ browser }) => {
+  test("the price list at 320, 360, 375, 390 and 1440 px (de, en, ar): six cards, every line whole, the wellness words visible, 15 direct booking links and one monthly plan enquiry", async ({ browser }) => {
     for (const locale of LOCALES) {
       for (const size of SIZES) {
         const at = `${locale} ${String(size.width)}`;
@@ -526,15 +531,33 @@ test.describe("Chili Massage's prepared page", () => {
         const rows = page.locator('li[data-block^="treatment-"]');
         await expect(rows, at).toHaveCount(6);
         await expect(page.locator('[data-block="treatments-note"]'), at).toHaveCount(0);
+        const plan = MONTHLY[locale];
+        const offer = page.locator('[data-treatment-menu] > ul + section#studio-abo[data-block="monthly-offer"][data-studio-only]');
+        await expect(offer, at).toBeVisible();
+        await expect(offer.getByRole("heading", { level: 3, name: plan.title, exact: true }), at).toBeVisible();
+        expect(plain(await offer.locator("strong").innerText()), at).toBe(plan.price);
+        expect(plain(await offer.locator("s").innerText()), at).toBe(plan.regular);
+        const terms = plain(await offer.innerText());
+        expect(terms, at).toContain(plan.details);
+        expect(terms, at).toMatch(/10\s*[%٪]/u);
+        expect(terms, at).toContain(plan.saving);
+        const enquiry = offer.getByRole("link");
+        await expect(enquiry, at).toHaveAccessibleName(plan.action);
+        await expect(enquiry, at).toHaveAttribute("href", "tel:+49%20176%2041412161");
+        const enquiryBox = await enquiry.boundingBox();
+        if (!enquiryBox) throw new Error(at);
+        expect(Math.min(enquiryBox.width, enquiryBox.height), at).toBeGreaterThanOrEqual(44);
         if (size.width < 1120) {
           const last = await rows.last().boundingBox();
+          const monthly = await offer.boundingBox();
           const book = page.locator('[data-section-action="foot"][data-block="treatments"]');
           await expect(book, at).toHaveAttribute("href", BOOKING);
           const action = await book.boundingBox();
-          if (!last || !action) throw new Error(at);
-          const gap = action.y - last.y - last.height;
-          expect(gap, at).toBeGreaterThan(0);
-          expect(gap, at).toBeLessThanOrEqual(32);
+          if (!last || !monthly || !action) throw new Error(at);
+          for (const gap of [monthly.y - last.y - last.height, action.y - monthly.y - monthly.height]) {
+            expect(gap, at).toBeGreaterThan(0);
+            expect(gap, at).toBeLessThanOrEqual(32);
+          }
         }
         const links = rows.locator("td a");
         await expect(links, at).toHaveCount(15);
@@ -615,7 +638,8 @@ test.describe("Chili Massage's prepared page", () => {
       await page.goto(`/${locale}/p/chilimassage#studio-prices`);
       const menu = page.locator("[data-treatment-menu]");
       const cards = menu.getByRole("listitem");
-      const links = menu.getByRole("link");
+      const links = cards.getByRole("link");
+      const offer = menu.locator("#studio-abo");
       const prices = () =>
         cards.evaluateAll((items) =>
           items.map((card) => [
@@ -627,6 +651,7 @@ test.describe("Chili Massage's prepared page", () => {
         );
       await expect(menu.getByRole("radio")).toHaveCount(3);
       await expect(menu.locator('[value="all"]')).toBeChecked();
+      await expect(offer).toBeVisible();
       const all = await prices();
       expect(all).toEqual([
         ["treatment-classic", 69, 99, 89, 119],
@@ -637,6 +662,8 @@ test.describe("Chili Massage's prepared page", () => {
         ["treatment-lymph", 99, 109],
       ]);
       await menu.locator('[value="visit"]').check();
+      await expect(offer).toBeHidden();
+      await expect(menu.getByRole("link")).toHaveCount(5);
       expect(await prices()).toEqual([
         ["treatment-classic", 99, 119],
         ["treatment-back", 99, 99],
@@ -646,6 +673,8 @@ test.describe("Chili Massage's prepared page", () => {
       expect(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")))).toEqual(RATES.filter((rate) => rate.place === "visit").map((rate) => rate.href));
       await expect(links.first()).not.toHaveAccessibleName(/69|89/u);
       await menu.locator('[value="studio"]').check();
+      await expect(offer).toBeVisible();
+      await expect(menu.getByRole("link")).toHaveCount(11);
       await expect(links).toHaveCount(10);
       expect(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")))).toEqual(RATES.filter((rate) => rate.place === "studio").map((rate) => rate.href));
       expect(await prices()).toEqual([
@@ -657,6 +686,8 @@ test.describe("Chili Massage's prepared page", () => {
         ["treatment-lymph", 99, 109],
       ]);
       await menu.locator('[value="all"]').check();
+      await expect(offer).toBeVisible();
+      await expect(menu.getByRole("link")).toHaveCount(16);
       await expect(links).toHaveCount(15);
       expect(await prices()).toEqual(all);
       await page.context().close();
@@ -1367,7 +1398,7 @@ test.describe("Chili Massage's section navigation", () => {
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * booking, calling him, directions and the three playback buttons (with a scroll region on a phone), the location
- * selector, all 15 rate links, the section's action, the Google rating source note and reviews link, the map, zoom,
+ * selector, all 15 rate links, the monthly plan enquiry, the section's action, the Google rating source note and reviews link, the map, zoom,
  * map credit, copy button, the two map apps, the band's
  * four links, then the credit, privacy and report links. On the canvas the treatment action comes before the clips.
  * No stop is covered by the compact bar.
@@ -1376,8 +1407,8 @@ const START = ["badge", "badge", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips"];
 const PRICES = RATES.map((rate) => rate.block);
 const END = ["about", "about", "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
-const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "treatments", ...END];
-const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, ...END];
+const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "monthly-offer", "treatments", ...END];
+const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, "monthly-offer", ...END];
 
 test.describe("Chili Massage's prepared page by keyboard", () => {
   for (const locale of LOCALES) {

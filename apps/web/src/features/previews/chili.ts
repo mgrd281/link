@@ -42,7 +42,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * actions: the booking on yipi first (filled, and the compact bar's action once the photo has gone), calling him, the
  * way there; then three figures. Three numbered sections follow, as on Elijah's page, then the closing band:
  * - 01 Massagen & Preise opens with a row of three short clips (below), their "Symbolvideos" line right under it, then
- *   the six treatments. On a computer the section runs across the canvas under its title (the booking at
+ *   the six treatments and a phone enquiry for the monthly studio offer. The plan is separate from the
+ *   single appointments booked through yipi. On a computer the section runs across the canvas under its title (the booking at
  *   the end of the title's row, as on Elijah's Shop): the three clips in thirds of the canvas (no products stand in the
  *   section to align with, so none of the products' four columns is left empty: `ShortsRail`'s `apart`), the line
  *   under them in the reading column, the six prices in two columns across the canvas.
@@ -349,6 +350,29 @@ const MENU: Record<Locale, { minutes: (n: number) => string; euros: (n: number) 
     line: (text) => (text.startsWith("\u2066") ? rtlLine(text) : text),
   },
 };
+
+/** One 60-minute studio massage a month. Use the single-session price for comparison
+ * and keep the discount calculation in cents. This is an enquiry, not a yipi service. */
+export function chiliMonthlyPlan(locale: Locale) {
+  const session = CHILI_OFFER.classic.stated.find(([minutes, place]) => minutes === 60 && place === "studio");
+  if (!session) return null;
+  const [minutes, , euros] = session;
+  const discount = 10;
+  const cents = Math.round(euros * 100);
+  const saving = Math.round((cents * discount) / 100);
+  const money = (amount: number) => {
+    const value = (amount / 100).toFixed(amount % 100 ? 2 : 0);
+    if (locale === "en") return `€${value}`;
+    return `${locale === "de" ? value.replace(".", ",") : value}${NB}€`;
+  };
+  return {
+    duration: MENU[locale].minutes(minutes),
+    percent: `${String(discount)}${locale === "de" ? NB : ""}%`,
+    single: money(cents),
+    monthly: money(cents - saving),
+    saving: money(saving),
+  };
+}
 
 /** Both the plain link and the illustrated menu use these rows. An unnamed length stays unnamed. */
 export function chiliRates(locale: Locale, id: ChiliTreatmentId) {
