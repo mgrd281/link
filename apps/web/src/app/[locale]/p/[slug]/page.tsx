@@ -11,6 +11,10 @@ import { browserThemeColor, rootBackground } from "@/features/directions/poster/
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { documentsView } from "@/features/documents/view";
 import { kitFooterLink } from "@/features/media-kit/entry";
+import { renderChiliSection } from "@/features/previews/chili-sections";
+import { ChiliHeader, studioPrefix } from "@/features/previews/chili-header";
+import { renderChiliList } from "@/features/previews/chili-prices";
+import studio from "@/features/previews/chili.module.css";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome, sampleLabel } from "@/features/previews/preview-chrome";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
@@ -113,7 +117,8 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
   // Linkyo's label (with the photographers' credit on a portfolio) and dock: features/previews/preview-chrome.tsx.
-  const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme });
+  const chili = slug === "chilimassage";
+  const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme, compact: chili });
   // A page that takes turns with clips (Sevag's) shows the clip its address names and names the next
   // one there once it has loaded, so a refresh brings the next clip (features/previews/rotation.ts).
   // Only such a page reads the address, so it alone is rendered per visit; every other preview stays
@@ -138,8 +143,13 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         page={page}
         theme={theme}
         now={now}
-        overlay={chrome.overlay}
-        dock={chrome.dock}
+        className={chili ? studio.page : undefined}
+        sectionAnchorPrefix={chili ? studioPrefix : undefined}
+        renderSection={chili ? renderChiliSection : undefined}
+        renderLinkList={chili ? renderChiliList : undefined}
+        overlay={chili ? <ChiliHeader page={page}>{chrome.overlay}</ChiliHeader> : chrome.overlay}
+        showClipLinks={!chili}
+        dock={chili ? undefined : chrome.dock}
         projectBase={`/${locale}/p/${slug}`}
         documents={documents}
         // The same real footer links as a creator's own page (audit item 44); no imprint until the handover.
@@ -148,7 +158,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         verifiedExample={found.preview.verified !== true}
       />
       {/* On computers, a QR code of this page (ADR 0101), right after it, as on a creator's own page: its own /p address
-          with no marker (examples are never counted), and room at its end for Linkyo's dock. */}
+          with no marker (examples are never counted). Chili uses the normal footer credit instead of a dock. */}
       {desktopQrShown(page.profile) ? (
         <DesktopQrBox
           url={exampleQrUrl(siteUrl().origin, page.profile.locale, slug)}
@@ -156,7 +166,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
           theme={theme}
           locale={page.profile.locale}
           fit={desktopQrFit(theme.layout, { photo: hasImage(page.profile.hero ?? page.profile.avatar), project: false })}
-          foot="dock"
+          foot={chili ? "plain" : "dock"}
         />
       ) : null}
       {turn ? <RotationAddress next={turn.next.key} /> : null}

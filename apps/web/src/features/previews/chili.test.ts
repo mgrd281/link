@@ -245,8 +245,8 @@ describe("Chili Massage's preview", () => {
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];
       const ids = blocks.map((block) => block.id);
-      // Right under the section's title: the clips, their line, the six treatments, the note.
-      expect(ids.slice(ids.indexOf("treatments"), ids.indexOf("treatments-note") + 1), locale).toEqual([
+      // Right under the section's title: the clips, their line and the six treatments.
+      expect(ids.slice(ids.indexOf("treatments"), ids.indexOf("about")), locale).toEqual([
         "treatments",
         "clips",
         "clips-caption",
@@ -256,7 +256,6 @@ describe("Chili Massage's preview", () => {
         "treatment-lomi-lomi",
         "treatment-brazilian-lymph",
         "treatment-lymph",
-        "treatments-note",
       ]);
       const row = blocks.find((block) => block.id === "clips");
       if (row?.type !== "shorts") throw new Error(locale);
@@ -497,27 +496,26 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("names the lymphatic massages as wellness, with his note that they replace no medical treatment", () => {
-    const words = { de: ["Wellness", "ersetzen keine medizinische"], en: ["wellness", "do not replace medical"], ar: ["للعناية والاسترخاء", "لا يغني عن التصريف اللمفاوي الطبي"] };
+  it("keeps wellness in both lymphatic massage titles without a separate paragraph below the prices", () => {
+    const words = { de: "Wellness", en: "wellness", ar: "للعناية والاسترخاء" };
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];
       for (const id of ["treatment-brazilian-lymph", "treatment-lymph"]) {
         const block = blocks.find((candidate) => candidate.id === id);
-        expect(block?.type === "link" && block.title, `${locale} ${id}`).toContain(words[locale][0]);
+        expect(block?.type === "link" && block.title, `${locale} ${id}`).toContain(words[locale]);
         // The dash keeps to the word before it, so no line on a phone starts with it.
         expect(block?.type === "link" && block.title, `${locale} ${id}`).toContain("\u00A0– ");
         expect(block?.type === "link" && block.title, `${locale} ${id}`).not.toContain(" – ");
       }
-      const note = blocks.find((block) => block.id === "treatments-note");
-      expect(note?.type === "text" && note.text, locale).toContain(words[locale][1]);
+      expect(blocks.some((block) => block.id === "treatments-note"), locale).toBe(false);
     }
   });
 
-  it("says where the booking is made and where he comes, opens his note with the prices, and calls each link by what it does", () => {
+  it("says where the booking is made and where he comes, and calls each link by what it does", () => {
     const wanted = {
-      de: { bio: "Druck und Schwerpunkt nach Ihrem Wunsch\u00A0– im Studio oder bei Ihnen zu Hause.", booking: "Auf yipi · Studio oder Hausbesuch", bar: "Online buchen", call: "Anrufen", note: /^Beide Lymphmassagen sind reine Wellnessbehandlungen /u },
-      en: { bio: "Pressure and focus the way you like them\u00A0– in the studio or in your own home.", booking: "On yipi · studio or home visit", bar: "Book online", call: "Call", note: /^Both lymphatic massages /u },
-      ar: { bio: "الضغط ومناطق التركيز كما تحب، في الاستوديو أو في منزلك.", booking: "عبر \u2066yipi\u2069 · في الاستوديو أو في\u00A0منزلك", bar: "احجز موعدًا", call: "اتصل", note: /^\p{Script=Arabic}/u },
+      de: { bio: "Druck und Schwerpunkt nach Ihrem Wunsch\u00A0– im Studio oder bei Ihnen zu Hause.", booking: "Auf yipi · Studio oder Hausbesuch", bar: "Online buchen", call: "Anrufen" },
+      en: { bio: "Pressure and focus the way you like them\u00A0– in the studio or in your own home.", booking: "On yipi · studio or home visit", bar: "Book online", call: "Call" },
+      ar: { bio: "الضغط ومناطق التركيز كما تحب، في الاستوديو أو في منزلك.", booking: "عبر \u2066yipi\u2069 · في الاستوديو أو في\u00A0منزلك", bar: "احجز موعدًا", call: "اتصل" },
     };
     for (const locale of LOCALES) {
       const page = pages[locale];
@@ -534,11 +532,9 @@ describe("Chili Massage's preview", () => {
       // online buchen" (compact-bar-target-height).
       expect(link("booking").title.toLocaleLowerCase(), locale).toContain(wanted[locale].bar.toLocaleLowerCase());
       expect(link("call").title, locale).toBe(wanted[locale].call);
-      const note = blocks.find((block) => block.id === "treatments-note");
-      expect(note?.type === "text" && note.text, locale).toMatch(wanted[locale].note);
-      // His listing says nothing about VAT, totals or what a price includes (handover question 2), so the note
-      // claims none of it (TRUTH-3).
-      expect(note?.type === "text" && note.text, locale).not.toMatch(/Endpreis|MwSt|inkl|Mehrwertsteuer|total|final|VAT|includ|نهائي|المبلغ الكامل|ضريبة/iu);
+      // His listing makes no claim about VAT, totals or included costs (handover question 2).
+      const prices = blocks.filter((block) => block.id.startsWith("treatment-"));
+      expect(JSON.stringify(prices), locale).not.toMatch(/Endpreis|MwSt|inkl|Mehrwertsteuer|total|final|VAT|includ|نهائي|المبلغ الكامل|ضريبة/iu);
       // The dash keeps to the word before it, so no line on a phone starts with it.
       expect(page?.profile.bio, locale).not.toContain(" – ");
     }
@@ -581,12 +577,11 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("sets its small print small: the clips' line, the note under the prices and the map's credit", () => {
+  it("sets its small print small: the clips' line and the map's credit", () => {
     for (const locale of LOCALES) {
       const texts = (pages[locale]?.blocks ?? []).filter((block) => block.type === "text");
       expect(texts.map((block) => [block.id, block.size]), locale).toEqual([
         ["clips-caption", "small"],
-        ["treatments-note", "small"],
         ["map-credit", "small"],
       ]);
     }

@@ -79,7 +79,7 @@ const VISIT_AREA: Record<FlowLang, string> = {
 
 /**
  * A service's line under its title: the lymphatic drainage keeps his wellness note (his own words on the Brazilian
- * entry, extended to both lymphatic massages as on his page); Lomi Lomi its page descriptor. No benefit, no claim.
+ * entry, shortened for this booking preview); Lomi Lomi its page descriptor. No benefit, no claim.
  */
 const DESCRIPTIONS: Partial<Record<ChiliTreatmentId, Record<FlowLang, string>>> = {
   "lomi-lomi": { de: "Hawaiianisch", en: "Hawaiian", ar: "من هاواي" },

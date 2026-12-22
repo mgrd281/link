@@ -17,8 +17,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   a massage course in Thailand and short courses elsewhere), his six languages. A length is given only where his
  *   listing names one in the treatment's name: Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic
  *   drainage name none, and their booking slot also holds the time between appointments, so they show their price
- *   alone. The 90-minute line is his entry "90 min Limpodrenage" (gentle, light pressure); his note stands on the
- *   Brazilian entry and is extended to both lymphatic massages here. The page's words and the booking preview read
+ *   alone. The 90-minute line is his entry "90 min Limpodrenage" (gentle, light pressure); his wellness note is on the
+ *   Brazilian entry. Both price cards carry the wellness label in their titles. The page's words and the booking preview read
  *   hours and prices from the same exports, so the two can never disagree.
  * - Google Maps (maps.app.goo.gl/C9MPUHa6MuaKneYc9): "chilimassage", Masseur, Wexstraße 36, 20355 Hamburg, the phone
  *   number +49 176 41412161 and his Instagram as the listing's website.
@@ -50,10 +50,10 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * actions: the booking on yipi first (filled, and the compact bar's action once the photo has gone), calling him, the
  * way there; then three figures. Three numbered sections follow, as on Elijah's page, then the closing band:
  * - 01 Massagen & Preise opens with a row of three short clips (below), their "Symbolvideos" line right under it, then
- *   the six treatments and the note. On a computer the section runs across the canvas under its title (the booking at
+ *   the six treatments. On a computer the section runs across the canvas under its title (the booking at
  *   the end of the title's row, as on Elijah's Shop): the three clips in thirds of the canvas (no products stand in the
  *   section to align with, so none of the products' four columns is left empty: `ShortsRail`'s `apart`), the line
- *   under them in the reading column, the six prices in two columns across the canvas, the note under them.
+ *   under them in the reading column, the six prices in two columns across the canvas.
  * - 02 Über Vitalii: his motto, set as a quotation, then how a massage begins and his six languages, after his
  *   listing's words, for him to approve; beside them two facts (his studies, his massage courses). The home visits
  *   stand in the figures and the prices.
@@ -84,8 +84,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   They stand as the page's own clips (a shorts block whose items carry a poster and a motion, ADR 0094; the renderer's
  *   ShortsRail): each loops silently only while it is in view, visitors who prefer less motion or save data keep its
  *   still, and a button pauses it. Each still carries the description of what its still shows (frame 0: all that a
- *   visitor with reduced motion or data saver sees), and each clip's title is its link, named by where it leads: his
- *   booking on yipi, in the page's own words for it ("Online buchen", as in the compact bar and the closing band). A
+ *   visitor with reduced motion or data saver sees), and one booking action serves the whole section. The
+ *   default clip links remain available in the block data, but the prepared page omits all three duplicates. A
  *   clip stands for no treatment of his: strangers' footage under "Hot-Stone-Massage buchen" would say what that
  *   treatment involves and who gives it, and the oil clip shows a massage candle his listing never names, the calm one
  *   no treatment at all, the hands in the stones and oil clips read as a woman's, and he works alone (§ 5 Abs. 1 S. 2
@@ -110,16 +110,13 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *
  * Left out on purpose: his surname (yipi names him "Perfiliev", its address says "quandt": not settled), the
  * reviews' words and their writers' names (quotes need the writers' consent, which the page cannot have), any
- * health claim (the treatments are named as his listing names them, the lymphatic massages as "Wellness", with his
- * own note that they replace neither medical lymphatic drainage nor medical treatment), any professional title for
- * him: "Masseur" (his Google listing's category) and "Physiotherapeut" are protected in Germany (MPhG), and
+ * health claim (the treatments are named as his listing names them, both lymphatic massages as "Wellness"),
+ * any professional title for him: "Masseur" (his Google listing's category) and "Physiotherapeut" are protected in Germany (MPhG), and
  * "Therapeut" would promise a treatment; the page says he studied physiotherapy in Poland, as he does, and names
  * him by his first name. Also left out: the yipi entry named as a copy of another
  * (its price and length are the back massage's 60-minute line), and chili-massage.de, an unrelated business with the
- * same name elsewhere in Germany. The note under the prices says nothing about what they include: his listing names no
- * VAT, no total and no travel costs, so whether they include VAT (or none is charged under § 19 UStG) is his to say at
- * the handover (question 2); until then the note carries only his wellness note. Not listed anywhere, not indexed,
- * removed on request.
+ * same name elsewhere in Germany. His listing names no VAT, total or travel costs. The prices make no
+ * claims about those pending the handover (question 2). Not listed anywhere, not indexed, removed on request.
  *
  * Questions for the handover (his answers decide; until then the page claims nothing beyond his listing as read on
  * 21 Dec 2026):
@@ -127,8 +124,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *    the band and the booking preview show his hours as yipi listed them on 21 Dec, Sunday included.
  * 2. Prices: do they include VAT, or is none charged (§ 19 UStG)? Which payment methods, which cancellation terms,
  *    and does he sell gift vouchers?
- * 3. Words: does he approve About and the price lines, written after his listing's words, and his wellness note
- *    extended from the Brazilian entry to both lymphatic massages?
+ * 3. Words: does he approve About and the price lines, written after his listing's words?
  * 4. Name: which surname, if any (yipi says Perfiliev, its address quandt), or his first name alone?
  * 5. Photos: may the four photos with his client and the certificate photo be shown (her consent and theirs,
  *    KUG § 22)? Until then only his portrait is.
@@ -242,6 +238,27 @@ export const CHILI_OFFER: Readonly<Record<ChiliTreatmentId, ChiliOffer>> = {
   lymph: { stated: [[90, "studio", 109]], unstated: { studio: 99 }, entries: { 90: "90 min Limpodrenage" } },
 };
 
+// The public "Buchen" destinations on Vitalii’s yipi profile. Key by the displayed duration,
+// never by row order or price. A standard entry has no advertised duration on the menu.
+const YIPI_SERVICES: Record<ChiliTreatmentId, Partial<Record<number | "standard", string>>> = {
+  classic: { 60: "f5bdf699ac3b4399b63f8a6ed590731b", 90: "77486b5261cc4514af9032829c997d71" },
+  back: { 30: "069f65e3a58c4ecd867b9c432716a0e9", 60: "3976ba4801cb46f7ae10c043d57e08e1" },
+  "hot-stone": { standard: "b18b985efbc243508433461cff87a10a" },
+  "lomi-lomi": { 60: "06f7d6d4e8b1412f81183307166610bd", 90: "72c4fb429ed34a069786af35a8c9203d" },
+  "brazilian-lymph": { standard: "9f718d98e03c42d89b8af25fc68c0055" },
+  lymph: { standard: "88180dad66b54b5aa49fc363040ed60d", 90: "ee39d1c4f58e438ea397ddd54c18df4c" },
+};
+
+export function chiliServiceUrl(id: ChiliTreatmentId, place: ChiliPlace, minutes?: number): string {
+  const service = YIPI_SERVICES[id][minutes ?? "standard"];
+  const booking = `${CHILI_BOOKING_URL}/booking`;
+  if (!service) return `${booking}/services`;
+  // Home visits require a venue selection and address on yipi before it can offer dates.
+  return place === "studio"
+    ? `${booking}/date?serviceId=${service}&serviceLocationType=STUDIO`
+    : `${booking}/location?serviceId=${service}`;
+}
+
 /** Left-to-right isolate, for a Latin run (a price, an address) inside Arabic text. */
 const ltr = (text: string) => `\u2066${text}\u2069`;
 /** An Arabic line that opens with a Latin run: U+200F first, so `dir="auto"` reads it right to left. */
@@ -338,28 +355,43 @@ const MENU: Record<Locale, { minutes: (n: number) => string; euros: (n: number) 
   },
 };
 
-/**
- * A treatment's lines as the price list shows them, from CHILI_OFFER: a price without a length first, then one line
- * per length his listing names (the studio's price, and the home visit's beside it), then a home visit without a
- * length. A treatment he gives only in his studio says so on the line that opens it: beside its descriptor ("Mit warmen
- * Basaltsteinen · nur im Studio"), else alone ("Nur im Studio"). `descriptor` opens the lines.
- */
-function menu(locale: Locale, id: ChiliTreatmentId, descriptor?: string): string {
+/** Both the plain link and the illustrated menu use these rows. An unnamed length stays unnamed. */
+export function chiliRates(locale: Locale, id: ChiliTreatmentId) {
   const words = MENU[locale];
   const offer = CHILI_OFFER[id];
-  const price = (minutes: number, place: ChiliPlace) => offer.stated.find(([length, where]) => length === minutes && where === place)?.[2];
+  const amounts = (euros?: number) => (euros === undefined ? undefined : words.euros(euros));
+  const durations = [...new Set(offer.stated.map(([length]) => length))].sort((a, b) => a - b);
+  const rows = durations.map((minutes) => {
+    const price = (place: ChiliPlace) =>
+      offer.stated.find(([length, where]) => length === minutes && where === place)?.[2];
+    return {
+      minutes,
+      duration: words.minutes(minutes),
+      studio: amounts(price("studio")),
+      visit: amounts(price("visit")),
+    };
+  });
+  const visits = offer.unstated?.visit !== undefined || rows.some((row) => row.visit !== undefined);
+  return { rows, visits, studio: amounts(offer.unstated?.studio), visit: amounts(offer.unstated?.visit) };
+}
+
+/** Plain text for places that render the treatment as a standard creator link. */
+function menu(locale: Locale, id: ChiliTreatmentId, descriptor?: string): string {
+  const words = MENU[locale];
+  const rates = chiliRates(locale, id);
   const lines: string[] = [];
-  if (offer.unstated?.studio !== undefined) lines.push(words.euros(offer.unstated.studio));
-  for (const minutes of [...new Set(offer.stated.map(([length]) => length))].sort((a, b) => a - b)) {
-    const studio = price(minutes, "studio");
-    const visit = price(minutes, "visit");
-    lines.push([words.minutes(minutes), ...(studio === undefined ? [] : [words.euros(studio)]), ...(visit === undefined ? [] : [words.visit(words.euros(visit), false)])].join(" · "));
+  if (rates.studio) lines.push(rates.studio);
+  for (const { duration, studio, visit } of rates.rows) {
+    lines.push([duration, studio, visit && words.visit(visit, false)].filter(Boolean).join(" · "));
   }
-  if (offer.unstated?.visit !== undefined) lines.push(words.visit(words.euros(offer.unstated.visit), true));
-  const visits = offer.stated.some(([, place]) => place === "visit") || offer.unstated?.visit !== undefined;
+  if (rates.visit) lines.push(words.visit(rates.visit, true));
   // "Nur im Studio" has one place in every row: the line that opens it, beside the descriptor or alone, never among
   // the prices (on the canvas that line stands under the treatment's name, the prices at the end).
-  const studio = visits ? undefined : descriptor === undefined ? words.studioOnly(true) : `${descriptor} · ${words.studioOnly(false)}`;
+  const studio = rates.visits
+    ? undefined
+    : descriptor === undefined
+      ? words.studioOnly(true)
+      : `${descriptor} · ${words.studioOnly(false)}`;
   const head = studio ?? descriptor;
   return [...(head === undefined ? [] : [head]), ...lines].map(words.line).join("\n");
 }
@@ -404,8 +436,14 @@ interface Copy {
    * (`booking.bar`): stock footage stands for no treatment of his.
    */
   clips: { alts: [string, string, string]; caption: string };
-  treatments: { action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment]; note: string };
-  about: { title: string; text: string; facts: [string, string][] };
+  treatments: { action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment] };
+  about: {
+    title: string;
+    motto: string;
+    approach: string;
+    languages: { label: string; lead: string; value: string };
+    facts: [string, string][];
+  };
   /**
    * The way there: the drawn map (to the route), then his Google Maps listing and the way in Apple Maps, each named,
    * then the map's credit in words.
@@ -457,14 +495,12 @@ const COPY: Record<Locale, Copy> = {
         { id: "brazilian-lymph", title: `Brasilianische Lymphmassage${NB}– Wellness`, subtitle: menu("de", "brazilian-lymph") },
         { id: "lymph", title: `Lymphdrainage-Massage${NB}– Wellness`, subtitle: menu("de", "lymph") },
       ],
-      // His wellness note only: his listing says nothing about VAT or totals (handover question 2).
-      note: "Beide Lymphmassagen sind reine Wellnessbehandlungen und ersetzen keine medizinische Lymphdrainage oder ärztliche Behandlung.",
     },
     about: {
       title: "Über Vitalii",
-      text: "„Den Menschen zu dienen ist die höchste Belohnung.“\n\nVor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab. Ich spreche Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch.",
-      // A fact's value holds at most 40 letters (packages/blocks): the six languages stand in the words above, the home
-      // visits in the figures and the prices.
+      motto: "„Den Menschen zu dienen ist die höchste Belohnung.“",
+      approach: "Vor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab.",
+      languages: { label: "Sprachen", lead: "Ich spreche", value: "Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch" },
       facts: [
         ["Studium", "Physiotherapie in Polen"],
         ["Massagekurse", "Thailand und weitere Länder"],
@@ -516,11 +552,12 @@ const COPY: Record<Locale, Copy> = {
         { id: "brazilian-lymph", title: `Brazilian lymphatic massage${NB}– wellness`, subtitle: menu("en", "brazilian-lymph") },
         { id: "lymph", title: `Lymphatic drainage massage${NB}– wellness`, subtitle: menu("en", "lymph") },
       ],
-      note: "Both lymphatic massages are wellness treatments only and do not replace medical lymphatic drainage or treatment by a doctor.",
     },
     about: {
       title: "About Vitalii",
-      text: "“Serving people is the highest reward.”\n\nBefore each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you. I speak German, English, Ukrainian, Russian, Polish and Spanish.",
+      motto: "“Serving people is the highest reward.”",
+      approach: "Before each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you.",
+      languages: { label: "Languages", lead: "I speak", value: "German, English, Ukrainian, Russian, Polish and Spanish" },
       facts: [
         ["Education", "Physiotherapy in Poland"],
         ["Massage courses", "Thailand and other countries"],
@@ -571,11 +608,12 @@ const COPY: Record<Locale, Copy> = {
         { id: "brazilian-lymph", title: `مساج لمفاوي برازيلي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "brazilian-lymph") },
         { id: "lymph", title: `مساج التصريف اللمفاوي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "lymph") },
       ],
-      note: "المساج اللمفاوي بنوعيه جلسة استرخاء وعناية بالجسم فقط، ولا يغني عن التصريف اللمفاوي الطبي أو أي علاج طبي.",
     },
     about: {
       title: "عن فيتالي",
-      text: "«خدمة الناس هي أعظم مكافأة.»\n\nقبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك. أتحدث الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية.",
+      motto: "«خدمة الناس هي أعظم مكافأة.»",
+      approach: "قبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك.",
+      languages: { label: "اللغات", lead: "أتحدث", value: "الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية" },
       facts: [
         ["الدراسة", "العلاج الطبيعي في بولندا"],
         ["دورات المساج", "تايلاند وبلدان أخرى"],
@@ -622,8 +660,18 @@ const CLIP_SIZE = { w: 360, h: 640 } as const;
  */
 const MAP = { src: { de: "sample:pv-chili-map-de", en: "sample:pv-chili-map", ar: "sample:pv-chili-map-ar" }, focal: [0.5, 0.5], w: 1600, h: 900 } as const;
 
+/** The illustrated bio and the standard about block share the same words, including all six languages. */
+export function chiliAbout(locale: Locale) {
+  return COPY[locale].about;
+}
+
+export function chiliRouteTitle(locale: Locale) {
+  return COPY[locale].route.title;
+}
+
 function chiliPage(locale: Locale): Page {
   const copy = COPY[locale];
+  const { motto, approach, languages } = copy.about;
   const blocks: Block[] = [
     // No icon row: one Instagram icon alone under the actions said neither which account it was nor why it stood
     // there; both accounts, each by its handle, close the page, so the figures follow the actions directly.
@@ -635,10 +683,8 @@ function chiliPage(locale: Locale): Page {
     { id: "route", type: "link", visible: true, highlight: false, title: copy.route.title, subtitle: copy.route.subtitle, url: DIRECTIONS, icon: "map" },
     // 01 Massagen & Preise: the row of three clips (the page's own, untitled, so it stays in this section and is named
     // "Clips"), then their "Symbolvideos" line right under it, then each treatment as his booking profile lists it,
-    // every row to the booking, then the note; the section's action is the same booking ("free times"). Each clip's
-    // words are its link, named by where it leads (WCAG 2.4.4): his booking, in the words the compact bar and the band
-    // give it, never a treatment (stock footage stands for none of his). The line is a text block of its own (a clip
-    // has no caption): words everybody sees, not only the descriptions screen readers hear.
+    // each price opening its service in the prepared view. The default renderer still has the profile
+    // URL on each treatment and clip. The gallery shares one booking action in the prepared view.
     { id: "treatments", type: "header", visible: true, highlight: false, title: copy.sections.treatments, action: { label: copy.treatments.action, url: CHILI_BOOKING_URL } },
     {
       id: "clips",
@@ -656,17 +702,15 @@ function chiliPage(locale: Locale): Page {
     ...copy.treatments.items.map(
       (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
     ),
-    { id: "treatments-note", type: "text", visible: true, highlight: false, text: copy.treatments.note, size: "small" },
-    // 02 Über Vitalii: his motto, a paragraph of its own that the section sets as a quotation (AboutSection, `isMotto`),
-    // then how a massage begins and his languages, after his listing. The facts: his studies and his massage courses. No
-    // photo: the page opens with his.
+    // 02 Über Vitalii. A standard fact holds at most 40 letters, so the language list stays in the text here.
+    // The prepared page draws it as a third fact next to his studies and courses. The hero already shows his portrait.
     {
       id: "about",
       type: "about",
       visible: true,
       highlight: false,
       title: copy.about.title,
-      text: copy.about.text,
+      text: `${motto}\n\n${approach} ${languages.lead} ${languages.value}.`,
       facts: copy.about.facts.map(([label, value]) => ({ label, value })),
     },
     // 03 Anfahrt: the neighbourhood drawn from OpenStreetMap (a picture of ours, so the page still loads nothing from

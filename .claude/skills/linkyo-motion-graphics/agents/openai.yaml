@@ -1,0 +1,4 @@
+interface:
+  display_name: "Linkyo Motion Graphics"
+  short_description: "Animate creator artwork and check motion on mobile and desktop"
+  default_prompt: "Use $linkyo-motion-graphics to add subtle branded motion to this creator page and verify its resting state and reduced-motion behavior."

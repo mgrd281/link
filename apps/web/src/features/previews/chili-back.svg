@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <g id="shoulder">
+    <path d="M18 4V8C18 12 13 13 8 15C4 17 3 21 3 27M11 22C11 29 17 32 13 43"/>
+    <path d="M13 18C17 18 20 17 21 14M15 22C16 26 18 27 19 29" stroke-width="1.35"/>
+    <path d="M5 22C8 16 16 17 20 11L18 6C18 12 13 13 8 15C4 17 3 21 3 27Z" fill="currentColor" stroke="none" fill-opacity=".17"/>
+  </g>
+  <use href="#shoulder" transform="translate(48) scale(-1 1)"/>
+  <path d="M24 13V36" stroke-width="3" stroke-dasharray=".1 5.4"/>
+</svg>

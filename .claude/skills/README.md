@@ -7,6 +7,7 @@ Claude Code loads these skills automatically in this repository. They come in tw
 | Skill | Use it for |
 |---|---|
 | `linkyo-design-tokens` | Any UI work: token-only values, creator colors, swatches, lint rule |
+| [`linkyo-motion-graphics`](linkyo-motion-graphics/SKILL.md) | Animate creator illustrations and icons, then check key frames, layout stability and reduced motion on phones and desktops |
 | `linkyo-example-page` | New or improved fictional example pages in /templates (photos, clips, buttons) |
 | `linkyo-concept-page` | Pages for well-known people: sources, licenses, one language per page |
 | `linkyo-page-kind` | New page kinds in the welcome flow ("What describes you best?") |

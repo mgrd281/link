@@ -1,0 +1,341 @@
+/* A spa menu in the studio's own colours. The controls work on the server-rendered page. */
+.menu {
+  --color-focus: var(--pine);
+
+  display: grid;
+  min-width: 0;
+  gap: var(--spacing-4);
+  padding-block: var(--spacing-2);
+  color: var(--pine);
+}
+
+.places {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  min-width: 0;
+  background-color: var(--creator-surface-2);
+  padding: var(--spacing-1);
+  border-radius: var(--radius-full);
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-semibold);
+}
+
+@supports not selector(:has(*)) {
+  .places {
+    display: none;
+  }
+}
+
+.places label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--spacing-touch-target);
+  gap: var(--spacing-1);
+  padding-inline: var(--spacing-2);
+  border-radius: inherit;
+}
+
+.places input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border-radius: inherit;
+}
+
+.places label:has(:checked) {
+  background: var(--pine);
+  color: var(--creator-accent-fg);
+}
+
+.places label:has(:focus-visible) {
+  outline: var(--border-width-focus) solid var(--pine);
+  outline-offset: var(--border-width-focus-offset);
+}
+
+.menu:has([value="studio"]:checked) [data-place="visit"],
+.menu:has([value="visit"]:checked) :is([data-studio-only], [data-place="studio"]) {
+  display: none;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-3);
+}
+
+.treatment {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-2);
+  border: var(--rule);
+  border-radius: var(--radius-lg);
+  background-color: var(--creator-surface);
+  color: var(--pine);
+}
+
+.title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-3);
+  padding-bottom: var(--spacing-3);
+  font-family: var(--display);
+  font-size: clamp(var(--text-h3), 7cqi, var(--text-h2));
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-snug);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.drawing {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--spacing-12);
+  aspect-ratio: 1;
+}
+
+.drawing::before,
+.drawing::after {
+  content: "";
+  position: absolute;
+}
+
+.drawing::before {
+  width: 84%;
+  height: 84%;
+  border-radius: 72% 45% 60% 48%;
+  background: color-mix(in srgb, var(--brass) 14%, var(--creator-surface));
+}
+
+.drawing::after {
+  inset: 0;
+  background-color: var(--pine);
+  mask: var(--treatment-art) center / contain no-repeat;
+}
+
+.treatment[data-block="treatment-classic"] {
+  --treatment-art: url("./chili-classic.svg");
+}
+
+.treatment[data-block="treatment-back"] {
+  --treatment-art: url("./chili-back.svg");
+}
+
+.treatment[data-block="treatment-hot-stone"] {
+  --treatment-art: url("./chili-hot-stone.svg");
+}
+
+.treatment[data-block="treatment-lomi-lomi"] {
+  --treatment-art: url("./chili-lomi-lomi.svg");
+}
+
+.treatment[data-block="treatment-brazilian-lymph"] {
+  --treatment-art: url("./chili-brazilian-lymph.svg");
+}
+
+.treatment[data-block="treatment-lymph"] {
+  --treatment-art: url("./chili-lymph.svg");
+}
+
+.lead {
+  margin-bottom: var(--spacing-3);
+  font-size: var(--text-small);
+  color: var(--creator-fg-muted);
+  text-wrap: pretty;
+}
+
+.rates {
+  margin-top: auto;
+  width: 100%;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+  border-top: var(--rule);
+  line-height: var(--leading-snug);
+}
+
+.rates th {
+  font-size: var(--text-body);
+  text-align: start;
+  color: var(--creator-fg-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+.rates thead th {
+  padding-top: var(--spacing-3);
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-semibold);
+  color: var(--creator-accent);
+}
+
+.rates thead th:not(:first-child),
+.rates td {
+  text-align: end;
+}
+
+/* Keep the middle price under its heading. A single venue always aligns at the outer edge. */
+.menu:has([value="all"]:checked) .rates:has(thead) :is(th, td)[data-place="studio"] {
+  text-align: center;
+}
+
+.rates td {
+  font-size: var(--text-body-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-snug);
+}
+
+.rates tbody :is(th, td) {
+  vertical-align: middle;
+}
+
+.rates tbody tr + tr {
+  border-top: var(--border-width-hairline) solid color-mix(in srgb, var(--creator-line) 55%, transparent);
+}
+
+.price {
+  display: inline-flex;
+  min-height: var(--spacing-touch-target);
+  min-width: var(--spacing-touch-target);
+  align-items: center;
+  justify-content: flex-end;
+  border-radius: var(--radius-sm);
+  gap: var(--spacing-1);
+  white-space: nowrap;
+}
+
+.price svg {
+  color: var(--creator-accent);
+}
+
+.menu:has([value="all"]:checked) .rates:has(thead) [data-place="studio"] .price {
+  justify-content: center;
+}
+
+.price:is(:focus-visible, :active) {
+  color: var(--creator-accent);
+}
+
+@container (width < 22.5rem) {
+  .treatment {
+    padding: var(--spacing-3) var(--spacing-3) var(--spacing-1);
+  }
+
+  .title {
+    gap: var(--spacing-2);
+  }
+
+  .places label {
+    padding-inline: var(--spacing-1);
+  }
+}
+
+@container (width < 24rem) {
+  .drawing {
+    width: var(--spacing-10);
+  }
+
+  .rates th {
+    font-size: var(--text-small);
+  }
+
+  .rates thead th {
+    font-size: var(--text-caption);
+  }
+}
+
+@container (width >= 70rem) {
+  .menu {
+    gap: var(--spacing-6);
+    padding-block: var(--spacing-4);
+  }
+
+  .places {
+    justify-self: center;
+  }
+
+  .places label {
+    gap: var(--spacing-2);
+    padding-inline: var(--spacing-6);
+  }
+
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-5) var(--spacing-6);
+  }
+
+  .menu:has([value="visit"]:checked) .list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .menu:has([value="visit"]:checked) .title {
+    gap: var(--spacing-2);
+    font-size: var(--text-h3);
+  }
+
+  .treatment {
+    padding: var(--spacing-5) var(--spacing-6) var(--spacing-3);
+  }
+
+  .title {
+    gap: var(--spacing-4);
+    padding-bottom: var(--spacing-4);
+  }
+
+  .rates td {
+    font-size: var(--text-h3);
+  }
+}
+
+@media (hover: hover) {
+  .places label:not(:has(:checked)):hover {
+    background: var(--creator-surface);
+  }
+
+  .treatment:has(.price:is(:hover, :focus-visible)) {
+    border-color: var(--creator-accent);
+  }
+
+  .price:hover {
+    color: var(--creator-accent);
+  }
+}
+
+@keyframes compare {
+  from {
+    translate: 0 var(--spacing-1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The selected rates settle without delaying the native radio filter or moving its hit targets. */
+  .menu:has([value="studio"]:checked) [data-place="studio"],
+  .menu:has([value="visit"]:checked) [data-place="visit"],
+  .menu:has([value="all"]:checked:focus) .rates {
+    animation: compare var(--duration-standard) var(--ease-standard);
+  }
+
+  .price {
+    transition-property: scale, color;
+  }
+
+  .price svg {
+    transition: translate var(--duration-standard) var(--ease-glide);
+  }
+
+  .price:is(:hover, :focus-visible) svg {
+    translate: 0 calc(-1 * var(--spacing-0_5));
+  }
+}
+
+@media (forced-colors: active) {
+  .places label:has(:checked) {
+    outline: var(--border-width-focus) solid Highlight;
+    outline-offset: calc(-1 * var(--spacing-1));
+  }
+}

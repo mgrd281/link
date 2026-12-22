@@ -107,6 +107,11 @@ export function stripProjects(run: readonly BlockOf<"project">[]): BlockOf<"proj
  * blocks) are not marked. block-marks.test.ts holds every sample and example page to this.
  */
 export function PosterRenderer({
+  className,
+  sectionAnchorPrefix,
+  renderLinkList,
+  renderSection,
+  showClipLinks = true,
   page,
   theme,
   preview = false,
@@ -121,6 +126,15 @@ export function PosterRenderer({
   verifiedExample = false,
   now: nowProp,
 }: {
+  /** Optional styling and named destinations for a prepared canvas page with section navigation. */
+  className?: string | undefined;
+  sectionAnchorPrefix?: string | undefined;
+  /** Prepared pages may give a section's links a specialised layout. Other lists keep the standard rows. */
+  renderLinkList?: ((section: string, links: readonly BlockOf<"link">[], locale: Profile["locale"]) => ReactNode) | undefined;
+  /** Prepared layouts can replace the body of a section. Its heading, navigation and place on the page stay shared. */
+  renderSection?: ((section: Section, locale: Profile["locale"]) => ReactNode) | undefined;
+  /** A prepared gallery can use the section's own action once for all of its clips. */
+  showClipLinks?: boolean;
   page: Page;
   theme: ResolvedCreatorTheme;
   preview?: boolean;
@@ -294,6 +308,7 @@ export function PosterRenderer({
     : undefined;
   const portfolio: PortfolioContext = {
     theme,
+    showClipLinks,
     locale: profile.locale,
     ownerName: profile.displayName,
     projects,
@@ -316,7 +331,9 @@ export function PosterRenderer({
   // The list look of a section's links (`layout.links` "list", a page key like `desktop`): consecutive plain links stand
   // as one list (./link-list.tsx). Every page without the key takes the tiles path below, whose markup is unchanged.
   const listLook = layout.links === "list";
-  const listSection = (section: Section): ReactNode[] => {
+  const listSection = (section: Section): ReactNode => {
+    const prepared = renderSection?.(section, profile.locale);
+    if (prepared !== null && prepared !== undefined) return prepared;
     const view = (item: PosterItem) => (
       <PosterItemView
         key={itemKey(item)}
@@ -343,7 +360,7 @@ export function PosterRenderer({
       listParts(items).map((part) => {
         if (part.kind === "item") return column(part.item) ? narrow(itemKey(part.item), view(part.item)) : view(part.item);
         const key = `list-${part.links[0]?.id ?? ""}`;
-        const list = <LinkList key={key} links={part.links} desk={desk} columns={columns} preview={preview} />;
+        const list = renderLinkList?.(section.id, part.links, profile.locale) ?? <LinkList key={key} links={part.links} desk={desk} columns={columns} preview={preview} />;
         return columns === 1 && column(null) ? narrow(key, list) : list;
       });
     // A section beside its title on a canvas page: the list takes the eight columns, the other items the creator column.
@@ -390,6 +407,7 @@ export function PosterRenderer({
       span={spanOf(section)}
       action={section.action}
       sectionId={section.id}
+      anchor={sectionAnchorPrefix && section.title ? sectionAnchorPrefix + section.id : undefined}
       // A section of work says how many projects it holds, the hero plate's project included.
       projects={section.items.reduce((count, item) => (item.kind === "projects" ? count + item.blocks.length : count), 0)}
       {...(listLook && desk && spanOf(section) !== "wide" ? { free: true } : {})}
@@ -560,7 +578,7 @@ export function PosterRenderer({
       data-desktop={desk ? "canvas" : undefined}
       // The focus ring takes the page's accent text colour (AA on the page's own background, also on
       // dark templates); Linkyo's own chrome inside (`data-theme`) keeps its ring.
-      className={cn("poster-scope @container relative isolate overflow-clip bg-creator-bg font-creator-body text-creator-fg [--color-focus:var(--creator-accent-text)]", preview ? "min-h-full" : "min-h-dvh")}
+      className={cn("poster-scope @container relative isolate overflow-clip bg-creator-bg font-creator-body text-creator-fg [--color-focus:var(--creator-accent-text)]", preview ? "min-h-full" : "min-h-dvh", className)}
     >
       {/* One slot for the glow and the compact bar, so the parts after them keep their places in React's tree (and
           their ids): a template without the bar (Laufbahn) renders as it did. */}
@@ -738,6 +756,7 @@ function PosterSection({
   ruled = false,
   action,
   sectionId,
+  anchor,
   free = false,
   children,
 }: {
@@ -763,6 +782,7 @@ function PosterSection({
   /** The section's one action (ADR 0094, audit item 25), from its header block (`sectionId`). */
   action?: Action | undefined;
   sectionId: string;
+  anchor?: string | undefined;
   /** Beside its title, the content takes the eight columns and its items keep their own widths (the list look). */
   free?: boolean | undefined;
   children: ReactNode;
@@ -782,6 +802,7 @@ function PosterSection({
     const foot = action ? <SectionAction action={action} block={sectionId} place="foot" className={head ? "@work:hidden" : undefined} /> : null;
     return (
       <Box
+        id={anchor}
         aria-labelledby={title === null ? undefined : id}
         data-block-ids={blockIds}
         className={cn(
@@ -898,6 +919,7 @@ function TitleRow({ action, block, children }: { action: Action | undefined; blo
 
 /** What a portfolio's blocks need from their page: its projects and quotes, where project pages live, the canvas. */
 interface PortfolioContext {
+  showClipLinks: boolean;
   theme: ResolvedCreatorTheme;
   locale: Profile["locale"];
   ownerName: string;
@@ -1083,7 +1105,7 @@ function PosterBlock({
     case "events":
       return <EventTabs items={block.items} surface={surface} fold={!preview} />;
     case "shorts":
-      return <ShortsRail block={block} {...(portfolio.desk ? { desk: true } : {})} {...(portfolio.apart?.has(block.id) ? { apart: true } : {})} />;
+      return <ShortsRail block={block} showClipLinks={portfolio.showClipLinks} {...(portfolio.desk ? { desk: true } : {})} {...(portfolio.apart?.has(block.id) ? { apart: true } : {})} />;
     case "brands":
       // Partners with logos are tiles; clients without any logo are a list of names.
       return block.items.some((item) => hasImage(item.logo)) ? <BrandGrid block={block} {...(portfolio.desk ? { desk: true } : {})} /> : <BrandNames block={block} wide={portfolio.wide} />;

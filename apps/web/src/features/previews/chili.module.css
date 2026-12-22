@@ -1,0 +1,630 @@
+/* A studio identity on the prepared preview only. All colours follow its sand and pine palette. */
+.page {
+  --pine: color-mix(in srgb, var(--creator-accent) 60%, var(--creator-fg));
+  --brass: color-mix(in srgb, var(--color-warning-600) 55%, var(--creator-line-strong));
+  --display: var(--font-face-instrument-serif), var(--font-face-arabic-amiri), var(--creator-font-body);
+  --lotus: url("./chili-lotus.svg");
+  --sprig: url("./chili-sprig.svg");
+  --rule: var(--border-width-hairline) solid var(--creator-line);
+}
+
+.masthead {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.brand,
+.menu {
+  display: none;
+}
+
+.masthead [data-preview-badge] {
+  --color-focus: var(--pine);
+
+  flex: 1;
+  justify-content: space-between;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--pine);
+  font-weight: var(--font-weight-medium);
+}
+
+.masthead [data-preview-badge] > button {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding-inline: var(--spacing-1);
+  color: inherit;
+}
+
+.masthead [data-preview-badge] > button:hover {
+  background: var(--creator-surface);
+}
+
+.page [data-poster-bar] [data-bar-action],
+.page [data-block="booking"] a {
+  background-color: var(--pine);
+  border-radius: var(--radius-full);
+}
+
+/* Portrait, signature and booking */
+.page header {
+  --creator-display-weight: var(--font-weight-regular);
+  --creator-display-tracking: var(--tracking-tight);
+}
+
+.page header > div:first-child {
+  --portrait-light: radial-gradient(ellipse at 38% 30%, var(--creator-surface) 0%, var(--creator-bg) 40%,
+    color-mix(in srgb, var(--creator-surface-2) 85%, var(--brass)) 100%);
+
+  max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32));
+  isolation: isolate;
+  background-image: var(--portrait-light);
+}
+
+/* Soften the portrait's flat studio backdrop without changing the source photograph. */
+.page header img {
+  mix-blend-mode: multiply;
+  filter: brightness(1.075) saturate(0.94);
+}
+
+/* Let the very top meet Safari's sampled toolbar colour before the light reaches the portrait. */
+@media (width < 40rem) {
+  .page header > div:first-child {
+    background-image: linear-gradient(var(--hero-top), transparent 18%), var(--portrait-light);
+  }
+
+  .page header img {
+    mask-image: linear-gradient(transparent, var(--pine) 7%);
+  }
+}
+
+.page header > div:first-child::before,
+.page [data-block="contact"] section::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  mask: var(--sprig) center / contain no-repeat;
+  background-color: var(--creator-accent);
+}
+
+.page header > div:first-child::before {
+  inset-block-start: 12%;
+  inset-inline-end: -4%;
+  width: 26%;
+  aspect-ratio: 23 / 44;
+  z-index: var(--z-raised);
+  opacity: 0.45;
+}
+
+.page:dir(rtl) header > div:first-child::before,
+.page:dir(rtl) [data-block="contact"] section::before {
+  transform: scaleX(-1);
+}
+
+.page header > div:first-child::after {
+  content: "";
+  position: absolute;
+  width: 18%;
+  max-width: var(--spacing-32);
+  aspect-ratio: 1;
+  inset-inline-start: 5%;
+  bottom: 26%;
+  border-radius: var(--radius-full);
+  outline: var(--border-width-hairline) solid var(--brass);
+  outline-offset: calc(-1 * var(--spacing-1));
+  background: url("./chili-seal.svg") center / 89% no-repeat, var(--lotus) center / 40% no-repeat, var(--creator-bg);
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+
+.page h1,
+.page h2 {
+  font-family: var(--display);
+  color: var(--pine);
+  line-height: var(--leading-tight);
+}
+
+.page h1 {
+  font-size: min(16cqi, var(--text-display-xl));
+  line-height: var(--leading-none);
+}
+
+.page header p:first-of-type {
+  color: var(--creator-accent);
+  font-size: var(--text-caption);
+  letter-spacing: calc(3 * var(--tracking-wide));
+}
+
+.page header p + p {
+  font-size: var(--text-body);
+  max-width: 39ch;
+  margin-top: var(--spacing-3);
+}
+
+.page [data-hero-links] {
+  margin-top: var(--spacing-5);
+}
+
+.page [data-block="booking"] a {
+  padding-inline-end: var(--spacing-6);
+  gap: var(--spacing-3);
+}
+
+.page [data-block="booking"] a > span:first-child {
+  border-radius: var(--radius-full);
+}
+
+.page [data-block="booking"] a > svg {
+  width: var(--spacing-icon-md);
+  height: var(--spacing-icon-md);
+}
+
+/* Share the spare room evenly, letting the longer directions label take the width it needs. */
+.page [data-hero-pair] {
+  grid-template-columns: auto auto;
+}
+
+.page [data-hero-pair] a {
+  --mark-size: calc(var(--spacing-8) + var(--spacing-1));
+
+  min-height: calc(var(--spacing-control-lg) + var(--spacing-1));
+  padding-inline: var(--spacing-1) var(--spacing-3);
+  border-radius: var(--radius-full);
+  background-color: var(--creator-surface);
+  border-color: color-mix(in srgb, var(--pine) 42%, var(--creator-surface));
+  color: var(--pine);
+  letter-spacing: var(--tracking-snug);
+}
+
+.page [data-hero-pair] svg {
+  width: var(--spacing-icon-md);
+  height: var(--spacing-icon-md);
+  color: inherit;
+}
+
+/* Cut the handset and arrow out of pine discs. Keep the original line icons in forced colours. */
+@media (forced-colors: none) {
+  .page [data-hero-pair] [data-block="call"] {
+    --mark: url("./chili-call.svg");
+  }
+
+  .page [data-hero-pair] [data-block="route"] {
+    --mark: url("./chili-route.svg");
+  }
+
+  @supports (mask-composite: exclude) {
+    .page [data-hero-pair] :is([data-block="call"], [data-block="route"]) > svg {
+      width: var(--mark-size);
+      height: var(--mark-size);
+      border-radius: var(--radius-full);
+      background-color: currentcolor;
+      mask: linear-gradient(currentcolor 0 0), var(--mark) center / contain no-repeat;
+      mask-composite: exclude;
+    }
+  }
+}
+
+.page [data-section-action="foot"] {
+  border-radius: var(--radius-full);
+  color: var(--pine);
+  border-color: color-mix(in srgb, var(--pine) 46%, var(--creator-bg));
+  font-weight: var(--font-weight-medium);
+}
+
+.page [data-block="treatments"][data-section-action] {
+  --color-focus: var(--pine);
+
+  min-height: var(--spacing-touch-target);
+  gap: var(--spacing-2);
+  padding-inline: var(--spacing-5);
+  border-radius: var(--radius-full);
+  background-color: var(--pine);
+  color: var(--creator-accent-fg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.page [data-block="treatments"][data-section-action="head"]::before {
+  content: none;
+}
+
+.page header dl {
+  width: 100%;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.page header dl > div {
+  padding-inline: var(--spacing-1);
+  align-items: center;
+  text-align: center;
+}
+
+.page header dd {
+  font-size: var(--text-h3);
+  color: var(--pine);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* Section headings, price list and profile */
+.page [data-desk-body] > section {
+  scroll-margin-block-start: var(--spacing-16);
+  border-top: var(--rule);
+  padding-top: var(--spacing-5);
+  gap: var(--spacing-5);
+}
+
+/* The sticky header already reserves space at the top of a direct link. */
+.page [data-desk-body] > section:has([data-block="about"], [data-block="map"]) {
+  scroll-margin-block-start: 0;
+}
+
+.page [data-desk-body] > section > div:has(> h2) {
+  align-items: center;
+}
+
+.page h2 {
+  --creator-display-weight: var(--font-weight-regular);
+  --creator-display-tracking: var(--tracking-snug);
+
+  text-transform: none;
+  font-size: var(--text-h1);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--tracking-snug);
+}
+
+.page h2 span[aria-hidden] {
+  font-family: var(--creator-font-body);
+  font-size: var(--text-small);
+  letter-spacing: var(--tracking-wide);
+  color: var(--creator-accent);
+  vertical-align: middle;
+}
+
+.page [data-own-clip] {
+  border-radius: var(--radius-lg);
+}
+
+/* The closing band repeats the botanical engraving and reverses the booking colours. */
+.page [data-block="contact"] section {
+  --creator-fg-muted: var(--creator-surface-2);
+  --creator-accent-text: var(--creator-surface);
+  --color-focus: var(--creator-surface);
+
+  position: relative;
+  color: var(--creator-surface);
+  background-color: var(--pine);
+  border-radius: var(--radius-lg);
+}
+
+.page [data-block="contact"] section::before {
+  inset-inline-end: 0;
+  top: 0;
+  height: 100%;
+  aspect-ratio: 23 / 44;
+  opacity: 0.13;
+  background-color: var(--creator-bg);
+}
+
+.page [data-block="contact"] section > * {
+  position: relative;
+}
+
+.page [data-block="contact"] h2,
+.page [data-block="contact"] li a {
+  color: inherit;
+}
+
+.page [data-block="contact"] section > a {
+  border-radius: var(--radius-full);
+  background-color: var(--creator-bg);
+  color: var(--pine);
+}
+
+
+/* Short screens crop from below the face, keeping the hair clear of the preview badge. */
+@container (width < 70rem) {
+  .page header img {
+    object-position: center top !important;
+  }
+
+  /* Leave room for the sticky bar and the map actions when jumping to the booking band. */
+  .page [data-block="contact"] section {
+    scroll-margin-block-start: calc(var(--spacing-32) + var(--spacing-8));
+  }
+}
+
+/* Let the short booking note stay on one line on compact phones. */
+@container (width < 24.375rem) {
+  .page [data-block="booking"] a {
+    padding-inline-end: var(--spacing-4);
+    gap: var(--spacing-2);
+  }
+
+  .page [data-block="booking"] a > span + span > span:last-child {
+    font-size: var(--text-caption);
+  }
+}
+
+@container (width < 22.5rem) {
+  .page [data-hero-pair] a {
+    --mark-size: var(--spacing-8);
+
+    font-size: var(--text-small);
+  }
+
+  .page [data-block="booking"] a {
+    padding-inline: var(--spacing-5);
+  }
+
+  .page [data-block="booking"] a > span:first-child {
+    display: none;
+  }
+
+  .page header p:first-of-type {
+    letter-spacing: var(--tracking-wide);
+  }
+}
+
+@container (width >= 40rem) {
+  .page header > div:first-child {
+    max-width: 52svh;
+    max-height: min(115cqi, 55svh, 100svh - 3 * var(--spacing-24));
+    border-start-start-radius: var(--radius-full);
+    border-start-end-radius: var(--radius-full);
+  }
+
+  .page h2 {
+    font-size: var(--text-display-sm);
+  }
+}
+
+@container (width >= 70rem) {
+  .masthead {
+    justify-content: space-between;
+    padding-bottom: var(--spacing-4);
+    border-bottom: var(--rule);
+  }
+
+  .masthead [data-preview-badge] {
+    flex: none;
+    gap: var(--spacing-4);
+  }
+
+  .brand,
+  .menu {
+    display: flex;
+    align-items: center;
+    color: var(--pine);
+  }
+
+  .brand {
+    font-family: var(--display);
+    font-size: var(--text-h2);
+    gap: var(--spacing-3);
+  }
+
+  .brand::before {
+    content: "";
+    background: var(--pine);
+    mask: var(--lotus) center / contain no-repeat;
+    width: var(--spacing-10);
+    aspect-ratio: 1;
+  }
+
+  .menu {
+    gap: var(--spacing-10);
+    font-size: var(--text-small);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .menu a {
+    padding-block: var(--spacing-3);
+  }
+
+  .page [data-desk-hero] {
+    padding-top: var(--spacing-24);
+  }
+
+  .page header > div:first-child {
+    width: 82%;
+    max-width: none;
+    place-self: center;
+    max-height: max(4 * var(--spacing-24), 100svh - 2 * var(--spacing-32));
+    border-radius: var(--radius-full) var(--radius-full) var(--radius-lg) var(--radius-lg);
+    overflow: visible;
+  }
+
+  .page header img {
+    border-radius: inherit;
+    outline: var(--border-width-hairline) solid color-mix(in srgb, var(--brass) 65%, transparent);
+    outline-offset: var(--spacing-3);
+  }
+
+  .page header > div:first-child::before {
+    width: 43%;
+    inset-inline-end: -30%;
+    inset-block-start: 20%;
+    z-index: auto;
+    opacity: 0.65;
+  }
+
+  .page header > div:first-child::after {
+    width: 29%;
+    inset-inline-start: -14%;
+    bottom: 9%;
+  }
+
+  .page header > div:last-child {
+    grid-column: 1 / span 6;
+  }
+
+  .page h1 {
+    font-size: calc(var(--text-display-2xl) - var(--spacing-2));
+  }
+
+  .page header p:first-of-type {
+    order: -1;
+    margin: 0 0 var(--spacing-4);
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+  }
+
+  .page header p:first-of-type::before {
+    content: "";
+    background-color: var(--brass);
+    width: var(--spacing-10);
+    height: var(--border-width-hairline);
+  }
+
+  .page header p + p {
+    font-size: var(--text-body-lg);
+    margin-block-start: var(--spacing-5);
+    max-width: 82%;
+  }
+
+  .page [data-hero-links],
+  .page header dl {
+    max-width: 82%;
+  }
+
+  .page [data-hero-links] {
+    margin-top: var(--spacing-8);
+  }
+
+  .page [data-block="booking"] a {
+    padding-inline-start: var(--spacing-4);
+    gap: var(--spacing-4);
+  }
+
+  .page [data-hero-pair] a {
+    --mark-size: var(--spacing-control-md);
+
+    min-height: var(--spacing-control-xl);
+    gap: var(--spacing-3);
+  }
+
+  .page header dd {
+    font-size: var(--text-h2);
+  }
+
+  .page [data-desk-body] {
+    padding-top: var(--spacing-20);
+    gap: var(--spacing-20);
+  }
+
+  .page [data-desk-body] > section {
+    padding-top: var(--spacing-8);
+    gap: var(--spacing-8);
+  }
+
+  .page h2 {
+    font-size: calc(var(--text-display-sm) + var(--spacing-2));
+  }
+}
+
+/* The stem starts at (18, 435) in the sprig's 230 × 440 drawing. Its RTL mirror also mirrors the reveal. */
+@keyframes sprig {
+  from {
+    clip-path: circle(0% at 8% 99%);
+    opacity: 0;
+  }
+
+  to {
+    clip-path: circle(140% at 8% 99%);
+  }
+}
+
+@keyframes seal {
+  from {
+    rotate: -9deg;
+    scale: 0.88;
+    opacity: 0;
+  }
+}
+
+@keyframes enter-heading {
+  from {
+    opacity: 0.5;
+    translate: 0 var(--spacing-2);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page h2[data-chili-reveal="shown"] {
+    animation: enter-heading var(--duration-slow) var(--ease-glide);
+  }
+
+  .page :is([data-hero-links], [data-block="contact"]) a,
+  .page :is([data-bar-action], [data-section-action]) {
+    transition: scale var(--duration-standard) var(--ease-emphasized),
+      background-color var(--duration-standard) var(--ease-standard),
+      border-color var(--duration-standard) var(--ease-standard);
+  }
+
+  .page :is([data-hero-links], [data-block="contact"]) a:active,
+  .page :is([data-bar-action], [data-section-action]):active {
+    scale: var(--scale-pressed);
+    transition-duration: var(--duration-micro);
+  }
+
+  .page [data-block="booking"] a > svg,
+  .page [data-section-action] > svg {
+    transition: translate var(--duration-standard) var(--ease-glide);
+  }
+
+  .page [data-block="booking"] a:is(:active, :focus-visible) > svg,
+  .page [data-section-action]:is(:active, :focus-visible) > svg {
+    translate: var(--spacing-0_5) calc(-1 * var(--spacing-0_5));
+  }
+
+  .page header > div:first-child::before {
+    animation: sprig var(--duration-reveal) var(--ease-glide);
+  }
+
+  .page header > div:first-child::after {
+    animation: seal var(--duration-slow) var(--ease-emphasized) calc(var(--duration-micro) / 2) backwards;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .page [data-hero-pair] svg {
+    transition: rotate var(--duration-standard) var(--ease-standard), translate var(--duration-standard) var(--ease-standard);
+  }
+
+  .page [data-hero-pair] [data-block="call"]:is(:hover, :focus-visible) svg {
+    rotate: -12deg;
+  }
+
+  .page [data-block="booking"] a:hover > svg,
+  .page [data-section-action]:hover > svg,
+  .page [data-hero-pair] [data-block="route"]:is(:hover, :focus-visible) svg {
+    translate: var(--spacing-0_5) calc(-1 * var(--spacing-0_5));
+  }
+}
+
+@media (hover: hover) {
+  .page [data-block="booking"] a:hover {
+    background-color: var(--creator-accent);
+  }
+
+  .page [data-hero-pair] a:hover {
+    border-color: var(--pine);
+  }
+
+  .page [data-section-action="foot"]:hover {
+    background-color: var(--creator-surface-2);
+  }
+
+  .page [data-block="treatments"][data-section-action]:hover {
+    background-color: var(--creator-accent);
+  }
+
+  .page .menu a:hover {
+    color: var(--creator-accent);
+  }
+}
