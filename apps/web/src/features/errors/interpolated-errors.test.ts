@@ -90,15 +90,22 @@ describe("errors put together from values", () => {
         // Tests and what runs on the server only: neither ever reports from a browser.
         .filter((file) => /\.tsx?$/.test(file) && !/\.(?:test|vitest|d)\.tsx?$/.test(file) && !file.includes("/server/")),
     )
-      .map((name) => parse(name, readFileSync(path.join(ROOT, name), "utf8")))
-      .filter((file) => !/["']server-only["']/.test(file.text));
+      .map((name) => ({ name, text: readFileSync(path.join(ROOT, name), "utf8") }))
+      .filter(({ text }) => !/["']server-only["']/.test(text));
     expect(files.length).toBeGreaterThan(700);
-    const classes = errorClasses(files);
+    // Only the files that can hold one are parsed: the test takes a second, not the whole suite's patience.
+    const classes = errorClasses(files.filter(({ text }) => /\bextends\s+[\w$.]*Error\b/.test(text)).map(({ name, text }) => parse(name, text)));
     expect([...classes]).toEqual(expect.arrayContaining(["ApiError", "BookingsError", "NotRecorded"]));
-    const found = new Map(files.map((file) => [file.fileName, interpolated(file, classes)] as const).filter(([, hits]) => hits.length > 0));
+    const candidate = new RegExp(`\\bnew\\s+(?:[\\w$.]*Error|${[...classes].join("|")})\\b|\\bsuper\\(\\s*\``);
+    const found = new Map(
+      files
+        .filter(({ text }) => candidate.test(text))
+        .map(({ name, text }) => [name, interpolated(parse(name, text), classes)] as const)
+        .filter(([, hits]) => hits.length > 0),
+    );
     const changed = [...new Set([...found.keys(), ...Object.keys(KNOWN)])].filter((name) => (found.get(name)?.length ?? 0) !== (KNOWN[name]?.[0] ?? 0));
     expect(Object.fromEntries(changed.map((name) => [name, { known: KNOWN[name]?.[0] ?? 0, now: found.get(name) ?? [] }]))).toEqual({});
-  });
+  }, 20_000);
 
   it("are found however they are written, and plain sentences are not", () => {
     const hits = (text: string) => interpolated(parse("x.ts", text), new Set(["NotRecorded"]));
