@@ -362,7 +362,9 @@ export class BookingsError extends Error {
   /** The limit's reason ("email", "resend", "notify_code", "calendars", "calendar_adds") or the invalid field. */
   readonly detail: string | null;
   constructor(code: BookingsErrorCode, detail: string | null = null) {
-    super(`bookings: ${code}${detail ? ` (${detail})` : ""}`);
+    // Only a word of our own: the detail can be Postgres' DETAIL with a person's data, and a message can end in a
+    // failure report (ADR 0128). The field keeps it all.
+    super(`bookings: ${code}${detail && /^[A-Za-z_]+$/.test(detail) ? ` (${detail})` : ""}`);
     this.name = "BookingsError";
     this.code = code;
     this.detail = detail;
