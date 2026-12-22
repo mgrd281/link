@@ -35,6 +35,8 @@ export const ROUTE_LIMITS = {
   email: { max: 10, windowMs: 10 * MINUTE },
   manage: { max: 30, windowMs: 10 * MINUTE },
   ics: { max: 20, windowMs: 10 * MINUTE },
+  /** The calendar feed (§13): a calendar service reads many creators' feeds from few addresses. */
+  feed: { max: 30, windowMs: MINUTE },
 } as const;
 
 export type BookingRoute = keyof typeof ROUTE_LIMITS;
@@ -74,11 +76,26 @@ export interface VisitorPost extends VisitorCall {
   body: unknown;
 }
 
+/** Step 3: the refusal of an address that used up its share of a route, or null. */
+function braked(place: RequestPlace, route: BookingRoute): Refusal | null {
+  const brake = brakeOf(route).take(addressKey(place.ip));
+  return brake.ok ? null : refusal(429, "rateLimited", undefined, { "Retry-After": String(brake.retryAfter) });
+}
+
+/**
+ * Step 3 alone, for the calendar feed: a calendar app reads it, not a page of ours, and its token is a random one kept
+ * hashed in the database, so neither the origin nor the booking secret says anything about it. Null: go on.
+ */
+export function feedBrake(request: Request): Response | null {
+  const refused = braked(requestPlace(request.headers), "feed");
+  return refused === null ? null : refuse(refused);
+}
+
 /** Steps 3 and 4 on a request's headers: the call's parts, or the refusal that ends it. */
 function checkCall(headers: Headers, route: BookingRoute): VisitorCall | Refusal {
   const place = requestPlace(headers);
-  const brake = brakeOf(route).take(addressKey(place.ip));
-  if (!brake.ok) return refusal(429, "rateLimited", undefined, { "Retry-After": String(brake.retryAfter) });
+  const refused = braked(place, route);
+  if (refused !== null) return refused;
   const secrets = bookingSecrets();
   if (secrets === null) {
     console.error("bookings: BOOKING_TOKEN_SECRET is not set (or shorter than 32 bytes)");

@@ -61,6 +61,7 @@ const bookingLink = await import("./bookings/[username]/link/route");
 const bookingEmail = await import("./bookings/[username]/email/route");
 const bookingManage = await import("./bookings/manage/route");
 const bookingIcs = await import("./bookings/ics/route");
+const bookingFeed = await import("./booking-feed/[token]/route");
 
 const post = (path: string, body: unknown, from: string | null) =>
   new Request(`http://localhost${path}`, {
@@ -91,6 +92,7 @@ const ownPage = (path: string, body: unknown, from: string | null) =>
   });
 const mila = { params: Promise.resolve({ username: "mila" }) };
 const BOOKING_KEY = "0b1e7a52-63d4-4f0e-8e0b-4d9f1d3c8a77";
+const FEED_TOKEN = "a1".repeat(32);
 
 interface Case {
   name: string;
@@ -261,6 +263,15 @@ const CASES: Case[] = [
     max: 20,
     window: 600,
     send: (from) => bookingIcs.POST(ownPage("/api/bookings/ics", { token: "x" }, from)),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/booking-feed/<token>",
+    max: 30,
+    window: 60,
+    // A well-formed token the stubbed database does not know: 404 after the brake has counted.
+    send: (from) =>
+      bookingFeed.GET(new Request(`http://localhost/api/booking-feed/${FEED_TOKEN}`, { headers: from === null ? {} : { "x-forwarded-for": from } }), { params: Promise.resolve({ token: FEED_TOKEN }) }),
     refusal: { ok: false, error: "rateLimited" },
   },
 ];
