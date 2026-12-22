@@ -36,10 +36,11 @@ import en from "../src/messages/en.json" with { type: "json" };
  * both shapes and could not fail here; e2e/bookings-http-real.spec.ts ("bookings off") proves them against the local
  * stack. The phases that add booking screens (B4, B6, B8) add their 404s, refusals and words here, and the forced run
  * then proves each of them fails: B4's manage page (`/<locale>/termin`) and the examples' flows with their times,
- * the example pages' booking links, which lead into the flows only with the flag, and B6's Buchungen in the dashboard
- * (its four panes, a 404 like every gated dashboard route) and the owner's route (`/api/bookings/owner`). D2.2's
- * booking pickers (calendar, times, stepper, add to calendar) render on /design only with the flag: the last test
- * below checks that /design shows none of them. `siteState().bookings` is false
+ * the example pages' booking links, which lead into the flows only with the flag, B6's Buchungen in the dashboard
+ * (its four panes, a 404 like every gated dashboard route) and the owner's route (`/api/bookings/owner`), and B7's
+ * calendar feed (`/api/booking-feed/<token>`) and calendars job. D2.2's booking pickers (calendar, times, stepper, add
+ * to calendar) render on /design only with the flag: the last test below checks that /design shows none of them.
+ * `siteState().bookings` is false
  * here without a call to the database (features/bookings/server/migration.ts asks only with the flag on).
  *
  * Each row must be able to fail on its own: the server has a (dummy) service key, so the publish route answers
@@ -96,6 +97,9 @@ const BOOKINGS_ABSENT: readonly { method: "GET" | "POST"; path: string; body?: u
   { method: "POST", path: "/api/bookings/ics", body: {} },
   // The owner's actions that send mail (plan B6 item 2a): with the flag, a call without a sign-in is refused (401).
   { method: "POST", path: "/api/bookings/owner", body: { action: "cancel", booking: "00000000-0000-4000-8000-000000000000" } },
+  // The bookings as a calendar to subscribe to (plan B7 item 1): with the flag, the token is looked up in the absent
+  // database (503).
+  { method: "GET", path: `/api/booking-feed/${"a".repeat(64)}` },
 ];
 
 const MESSAGES = { de, en, ar } as const;
@@ -170,14 +174,20 @@ for (const row of BOOKINGS_ABSENT) {
   });
 }
 
-// Plan B5: the bookings job (pg_cron's worker_call) is absent without the flag, even for a caller with the server's own
-// maintenance secret (the shape sets one, as production has after O.7, so the 404 is the flag's; with the flag the
-// route answers 202, so this row fails in check-production-shape-forced.mjs as it must).
-test("no bookings job: POST /api/maintenance/bookings with a maintenance secret", async ({ request }) => {
-  const response = await request.post("/api/maintenance/bookings", { headers: { authorization: "Bearer production-shape-forced" }, maxRedirects: 0 });
-  expect(response.status(), "the bookings job needs NEXT_PUBLIC_BOOKINGS").toBe(404);
-  expect(await response.text()).toBe("");
-});
+// Plans B5 and B7: the jobs pg_cron's worker_call posts to, the bookings' and the calendars', are absent without the flag,
+// even for a caller with the server's own maintenance secret (the shape sets one, as production has after O.7, so the 404
+// is the flag's; with the flag each route answers 202, so these rows fail in check-production-shape-forced.mjs as they
+// must).
+for (const [job, path] of [
+  ["bookings", "/api/maintenance/bookings"],
+  ["calendars", "/api/maintenance/booking-calendars"],
+] as const) {
+  test(`no ${job} job: POST ${path} with a maintenance secret`, async ({ request }) => {
+    const response = await request.post(path, { headers: { authorization: "Bearer production-shape-forced" }, maxRedirects: 0 });
+    expect(response.status(), `the ${job} job needs NEXT_PUBLIC_BOOKINGS`).toBe(404);
+    expect(await response.text()).toBe("");
+  });
+}
 
 for (const row of MUST_NOT_SHOW) {
   test(`nothing of it on ${row.path || "/"}`, async ({ page }) => {

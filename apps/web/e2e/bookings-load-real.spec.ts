@@ -1,13 +1,15 @@
+import type { APIRequestContext } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 import { field, literal, session } from "./db";
-import { bookingsOn, removeBookingAccount, seedBookingAccount } from "./bookings";
+import { bookingsOn, removeBookingAccount, seedBookingAccount, type BookingAccount } from "./bookings";
 import { createRealAccount, expect, realEnabled, service, test, uniqueName } from "./real";
 
 /**
- * Two numbers of plan phase B3 against the local stack:
+ * Three numbers against the local stack (plan phases B3 and B7):
  *
  * - The slot API answers 7 days of a 30-minute option with 200 bookings in range at p95 ≤ 300 ms (bookings on).
+ * - The same with three connected calendars of 1,500 busy times each on top (ADR 0110 §24): p95 ≤ 300 ms as well.
  * - `/api/account/delete` answers within 1 s for an account with 500 future bookings, every one already mailed to its
  *   visitor: the database trigger queues the 500 cancellations, and the route sends nothing itself (EG19).
  *
@@ -35,48 +37,114 @@ insert into public.bookings (reference, profile_id, option_id, service_title, mi
     lateral (select date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + make_interval(days => ${String(days)})
       + n * make_interval(mins => ${String(minutes)}) as t) x;`;
 
+/** The busy times of each connected calendar below. */
+const CALENDAR_SPANS = 1500;
+/**
+ * Three connected calendars of CALENDAR_SPANS busy times each, just read (so no slot read schedules another), written as the job
+ * leaves them. Each holds five minutes of every hour for 62 days, from 00:00 UTC tomorrow: the first calendar's start on
+ * the hour, the second's ten and the third's twenty minutes later. So the first half of every hour is busy and the
+ * second is not. One busy time in twenty counts as a whole day.
+ */
+const calendars = (profile: string) => `
+insert into public.connections (profile_id, provider, vault_secret_id, label, host, url_hash, state, last_read_at, last_ok_at,
+    window_end, read_zone, events)
+  select ${literal(profile)}, 'ics', vault.create_secret('https://k' || k || '.example.org/c/last.ics', 'calendar-load:' || gen_random_uuid()),
+    'Kalender ' || k, 'k' || k || '.example.org', encode(sha256(convert_to(k || gen_random_uuid()::text, 'UTF8')), 'hex'),
+    'ok', now(), now(), now() + interval '70 days', 'Europe/Berlin', ${String(CALENDAR_SPANS)}
+  from generate_series(0, 2) k;
+insert into public.booking_busy (profile_id, connection_id, span, all_day)
+  select c.profile_id, c.id, tstzrange(x.t, x.t + interval '5 minutes', '[)'), n % 20 = 19
+  from public.connections c, generate_series(0, ${String(CALENDAR_SPANS - 1)}) n,
+    lateral (select date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '1 day'
+      + make_interval(mins => n * 60 + right(c.label, 1)::integer * 10) as t) x
+  where c.profile_id = ${literal(profile)};`;
+
 /** The value below which `share` of the sorted samples fall (nearest rank). */
 function percentile(samples: readonly number[], share: number): number {
   const sorted = [...samples].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil(share * sorted.length) - 1)] ?? Number.NaN;
 }
 
+/** 40 slot reads after a warm-up of two: how many free times the last one held, and the samples in milliseconds. */
+async function measure(freeTimes: () => Promise<number>): Promise<{ free: number; samples: number[] }> {
+  for (let round = 0; round < 2; round += 1) await freeTimes();
+  const samples: number[] = [];
+  let free = 0;
+  for (let round = 0; round < 40; round += 1) {
+    const started = performance.now();
+    free = await freeTimes();
+    samples.push(performance.now() - started);
+  }
+  return { free, samples };
+}
+
+/** "p50 12.3 ms, p95 45.6 ms, max 78.9 ms (40 calls)". */
+const summary = (samples: readonly number[]) =>
+  `p50 ${percentile(samples, 0.5).toFixed(1)} ms, p95 ${percentile(samples, 0.95).toFixed(1)} ms, max ${Math.max(...samples).toFixed(1)} ms (${String(samples.length)} calls)`;
+
+/** How many times the account's option is offered in the 7 days from `from`. */
+const freeTimesOf = (request: APIRequestContext, account: BookingAccount, from: string) => async (): Promise<number> => {
+  const response = await request.get(`/api/bookings/${account.username}/slots?option=${account.option}&from=${from}&days=7`);
+  expect(response.status()).toBe(200);
+  const body = (await response.json()) as { days: { slots: unknown[] }[] };
+  return body.days.reduce((sum, day) => sum + day.slots.length, 0);
+};
+
+/**
+ * Two days ahead in UTC is never today in the creator's zone (Europe/Berlin), so no time of the range passes while a
+ * test runs; the seeded bookings start at its 00:00 UTC.
+ */
+const rangeStart = () => new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+
 test("the slot API answers 7 days with 200 bookings in range at p95 ≤ 300 ms @real", async ({ request }) => {
   test.skip(!bookingsOn, "Needs a build and a run with NEXT_PUBLIC_BOOKINGS=1.");
   const account = await seedBookingAccount({ prefix: "bk-p95", minutes: 30 });
   try {
-    // Two days ahead in UTC is never today in the creator's zone (Europe/Berlin), so no time of the range passes
-    // while the test runs; the bookings start at its 00:00 UTC and fill 100 hours of the 7 days.
-    const from = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
-    const path = `/api/bookings/${account.username}/slots?option=${account.option}&from=${from}&days=7`;
-    const freeTimes = async () => {
-      const response = await request.get(path);
-      expect(response.status()).toBe(200);
-      const body = (await response.json()) as { days: { slots: unknown[] }[] };
-      return body.days.reduce((sum, day) => sum + day.slots.length, 0);
-    };
+    const freeTimes = freeTimesOf(request, account, rangeStart());
     // Every half hour of the 7 days is free before the bookings (a day of 23 or 25 hours included).
     const open = await freeTimes();
+    // The bookings fill 100 hours of the 7 days.
     const seeded = await session(`${bookings(account.id, 200, 30, account.option, 2)}
 select 'n', count(*) from public.bookings where profile_id = ${literal(account.id)};`);
     expect(seeded.code, seeded.messages).toBe(0);
     expect(field(seeded, "n")).toBe("200");
-    // Warm-up beyond the first call above.
-    for (let round = 0; round < 2; round += 1) await freeTimes();
-    const samples: number[] = [];
-    let free = 0;
-    for (let round = 0; round < 40; round += 1) {
-      const started = performance.now();
-      free = await freeTimes();
-      samples.push(performance.now() - started);
-    }
-    const p95 = percentile(samples, 0.95);
-    console.warn(
-      `[bookings] slots for 7 days with 200 bookings: p50 ${percentile(samples, 0.5).toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, max ${Math.max(...samples).toFixed(1)} ms (${String(samples.length)} calls; ${String(open)} free times before, ${String(free)} after)`,
-    );
+    const { free, samples } = await measure(freeTimes);
+    console.warn(`[bookings] slots for 7 days with 200 bookings: ${summary(samples)}; ${String(open)} free times before, ${String(free)} after`);
     // Each booking takes exactly one half hour of the range.
     expect(free).toBe(open - 200);
-    expect(p95).toBeLessThanOrEqual(300);
+    expect(percentile(samples, 0.95)).toBeLessThanOrEqual(300);
+  } finally {
+    await removeBookingAccount(account);
+  }
+});
+
+test("the slot API answers 7 days with 200 bookings in range and three connected calendars at p95 ≤ 300 ms @real", async ({ request }) => {
+  test.skip(!bookingsOn, "Needs a build and a run with NEXT_PUBLIC_BOOKINGS=1.");
+  const account = await seedBookingAccount({ prefix: "bk-p95cal", minutes: 30 });
+  try {
+    const freeTimes = freeTimesOf(request, account, rangeStart());
+    const open = await freeTimes();
+    const booked = await session(bookings(account.id, 200, 30, account.option, 2));
+    expect(booked.code, booked.messages).toBe(0);
+    const without = await measure(freeTimes);
+    expect(without.free).toBe(open - 200);
+    const connected = await session(`${calendars(account.id)}
+select 'connections', count(*) from public.connections where profile_id = ${literal(account.id)};
+select 'spans', count(*) from public.booking_busy where profile_id = ${literal(account.id)};
+select 'inRange', count(*) from public.booking_busy where profile_id = ${literal(account.id)}
+  and span && tstzrange(date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '2 days',
+    date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '9 days', '[)');`);
+    expect(connected.code, connected.messages).toBe(0);
+    expect(field(connected, "connections")).toBe("3");
+    expect(field(connected, "spans")).toBe("4500");
+    expect(field(connected, "inRange")).toBe("504");
+    const { free, samples } = await measure(freeTimes);
+    console.warn(
+      `[bookings] slots for 7 days with 200 bookings: ${summary(without.samples)}; with three calendars of ${String(CALENDAR_SPANS)} busy times each: ${summary(samples)}; ${String(without.free)} free times before the calendars, ${String(free)} after`,
+    );
+    // The bookings took whole hours; of every other hour the second half stays free.
+    expect(free).toBe(without.free / 2);
+    expect(percentile(samples, 0.95)).toBeLessThanOrEqual(300);
   } finally {
     await removeBookingAccount(account);
   }
