@@ -79,6 +79,14 @@ const slotValue = (at: number) => new Date(at).toISOString();
 
 const screen = (page: Page) => page.locator("[data-manage-screen]");
 
+/** The Monday (a Berlin calendar date) of the week an instant falls in: the move view's weeks start on Monday. */
+function mondayOf(iso: string): string {
+  const at = new Date(iso);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", weekday: "short" }).format(at));
+  return new Date(Date.parse(`${day}T00:00:00Z`) - weekday * 86_400_000).toISOString().slice(0, 10);
+}
+
 async function openByLink(page: Page, booked: Booked, lang = "de") {
   await page.goto(`/${lang}/termin#${booked.token}`);
   await expect(screen(page)).toHaveAttribute("data-manage-screen", "booking");
@@ -225,11 +233,15 @@ test.describe("the manage page @real", () => {
     await plain.getByRole("button", { name: "Termin öffnen" }).click();
     await plain.getByRole("button", { name: "Verschieben" }).click();
     await expect(plain.locator("[data-manage-pinned]")).toBeVisible();
+    const shown = await plain.locator('input[name="startsAt"]').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
     await plain.getByRole("button", { name: "Nächste Woche" }).click();
     await expect(screen(plain)).toHaveAttribute("data-manage-screen", "move");
     const first = plain.locator('input[name="startsAt"]').first();
     const value = (await first.getAttribute("value")) ?? "";
-    expect(Date.parse(value)).toBeGreaterThan(Date.parse(booked.startsAt) + 3 * 86_400_000);
+    // The next calendar week, whatever weekday the booking (three days from today) falls on: a booking on a Friday has
+    // next Monday's first time less than three days after it.
+    expect(mondayOf(value) > mondayOf(booked.startsAt)).toBe(true);
+    expect(Date.parse(value)).toBeGreaterThan(Math.max(Date.parse(booked.startsAt), ...shown.map((shownAt) => Date.parse(shownAt))));
     await plain.locator(`label:has(input[name="startsAt"][value="${value}"])`).click();
     await plain.getByRole("button", { name: "Auf diese Zeit verschieben" }).click();
     await expect(plain.locator("[data-manage-done=moved]")).toBeVisible();
