@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 
 import { useAdmin } from "../session";
 
-import { loadAiStatus, setAiEnabled, type AiStatus } from "./orders-data";
+import { isCancelled, loadAiStatus, setAiEnabled, type AiStatus } from "./orders-data";
 
 /** Today's AI spend in US dollars (the API bills in dollars), from micro-dollars. */
 const dollars = (micros: number, locale: string) => new Intl.NumberFormat(locale, { style: "currency", currency: "USD", numberingSystem: "latn" }).format(micros / 1_000_000);
@@ -54,8 +54,8 @@ export function AiSwitch() {
     try {
       await setAiEnabled(next);
       await refresh();
-    } catch {
-      toast({ title: tErrors("server"), tone: "danger" });
+    } catch (error) {
+      if (!isCancelled(error)) toast({ title: tErrors("server"), tone: "danger" });
     } finally {
       setBusy(false);
     }

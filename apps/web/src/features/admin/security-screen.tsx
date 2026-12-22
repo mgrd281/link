@@ -17,6 +17,7 @@ import { useCustomers } from "./customers/data";
 import { daysAgo, riskFlags, type Customer, type RiskFlag } from "./customers/model";
 import { BlockButton, DemoNote, DeviceGlyph, DeviceLabel, RiskBadges } from "./customers/ui";
 import { count, country, dateTime, PAGE_SIZE, timeAgo } from "./format";
+import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { useAdmin } from "./session";
 
 type Pane = "all" | "failed" | "risky" | "blocked";
@@ -197,9 +198,10 @@ export function SecurityScreen() {
   const burst = day.some((row) => row.flags.includes("failed-burst"));
 
   const block = (address: string, why: string) => {
-    void actions
-      .blockIp(address, why)
-      .then((done) => toast(done ? { title: t("blockedToast", { ip: address }), tone: "success" } : { title: tCustomer("toast.failed"), tone: "danger" }));
+    void actions.blockIp(address, why).then((done) => {
+      if (done === STEP_UP_CANCELLED) return;
+      toast(done ? { title: t("blockedToast", { ip: address }), tone: "success" } : { title: tCustomer("toast.failed"), tone: "danger" });
+    });
   };
 
   return (
@@ -297,9 +299,10 @@ export function SecurityScreen() {
                             size="sm"
                             icon={ShieldOff}
                             onClick={() => {
-                              void actions
-                                .unblockIp(entry.ip)
-                                .then((done) => toast(done ? { title: t("unblockedToast", { ip: entry.ip }), tone: "success" } : { title: tCustomer("toast.failed"), tone: "danger" }));
+                              void actions.unblockIp(entry.ip).then((done) => {
+                                if (done === STEP_UP_CANCELLED) return;
+                                toast(done ? { title: t("unblockedToast", { ip: entry.ip }), tone: "success" } : { title: tCustomer("toast.failed"), tone: "danger" });
+                              });
                             }}
                           >
                             {t("unblock")}

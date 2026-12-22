@@ -16,6 +16,7 @@ import { touchSegmented } from "@/lib/touch";
 
 import { count, date } from "./format";
 import { bdi, isolate } from "./bidi";
+import { STEP_UP_CANCELLED, type StepUpCancelled } from "./mfa/step-up";
 import { useAdmin } from "./session";
 
 /*
@@ -278,8 +279,10 @@ export function ReferralsScreen() {
     setWhy("");
     setDeclineReason("profileNotLinked");
   };
-  const report = (worked: boolean, message: string) =>
+  const report = (worked: boolean | StepUpCancelled, message: string) => {
+    if (worked === STEP_UP_CANCELLED) return;
     toast(worked ? { title: message, tone: "success" } : { title: tCustomer("toast.failed"), tone: "danger" });
+  };
 
   const confirm = () => {
     if (!pending) return;

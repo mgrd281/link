@@ -8,6 +8,10 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import type { Json } from "@/lib/supabase/database.types";
 import { signPaths, type PrivateBucket } from "@/lib/supabase/signed";
 
+import { mfaRefusal } from "../mfa/answers";
+import { refusalWord } from "../mfa/route-refusal";
+import { backToGate, STEP_UP_CANCELLED, withStepUp } from "../mfa/step-up";
+
 /**
  * The team console's orders, proposals and contract requests on real data: reads go through the
  * team functions of the billing migration (each checks the caller's permission in SQL); actions that
@@ -321,11 +325,32 @@ export function readContracts(value: Json | null): ContractRequest[] {
   });
 }
 
+/** An action or a read our server or the database refused: the word it gave. */
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+  ) {
+    super(code);
+    this.name = "ApiError";
+  }
+}
+
+/** The member closed the code dialog, or the gate took over (H2.1): that said it already, so the screen says nothing. */
+export const isCancelled = (error: unknown): boolean => error instanceof ApiError && error.code === STEP_UP_CANCELLED;
+
+/** A refused team function: throws its message, and lets the gate take over when the second step is missing. */
+async function refuse(error: { message: string }): Promise<never> {
+  if (mfaRefusal(error) !== "mfaRequired") throw new Error(error.message);
+  await backToGate();
+  throw new ApiError(STEP_UP_CANCELLED, 403);
+}
+
 // ─── Reads ──────────────────────────────────────────────────────────────────────────────────
 
 export async function loadQueue(scope: OrderScope): Promise<QueueOrder[]> {
   const { data, error } = await browserSupabase().rpc("admin_orders", { scope });
-  if (error) throw new Error(error.message);
+  if (error) return refuse(error);
   return readQueue(data);
 }
 
@@ -333,14 +358,14 @@ export async function loadOrder(id: string): Promise<TeamOrder | null> {
   const { data, error } = await browserSupabase().rpc("admin_order", { target: id });
   if (error) {
     if (error.message.includes("linkyo:notFound")) return null;
-    throw new Error(error.message);
+    return refuse(error);
   }
   return readOrder(data);
 }
 
 export async function loadContracts(): Promise<ContractRequest[]> {
   const { data, error } = await browserSupabase().rpc("admin_contract_requests");
-  if (error) throw new Error(error.message);
+  if (error) return refuse(error);
   return readContracts(data);
 }
 
@@ -352,7 +377,7 @@ export interface AiStatus {
 
 export async function loadAiStatus(): Promise<AiStatus> {
   const { data, error } = await browserSupabase().rpc("admin_ai_status");
-  if (error) throw new Error(error.message);
+  if (error) return refuse(error);
   const row = obj(data);
   const today = obj(row.today);
   return { enabled: row.enabled === true, runs: num(today.runs), spentMicros: num(today.spentMicros) };
@@ -375,12 +400,12 @@ export async function removeStoryFile(path: string): Promise<void> {
 /** "Assign to me": the database checks `pages.edit` and moves a queued order to "in progress". */
 export async function assignToMe(id: string): Promise<void> {
   const { error } = await browserSupabase().rpc("admin_assign_order", { target: id });
-  if (error) throw new Error(error.message);
+  if (error) return refuse(error);
 }
 
 export async function setAiEnabled(enabled: boolean): Promise<void> {
   const { error } = await browserSupabase().rpc("admin_set_ai_enabled", { enabled });
-  if (error) throw new Error(error.message);
+  if (error) return refuse(error);
 }
 
 /** Saves the round's draft proposal (never the customer's page). */
@@ -402,31 +427,33 @@ export async function saveProposal(input: {
     ...(input.extras ? { extras: input.extras as unknown as Json } : {}),
     ...(input.stories ? { stories: [...input.stories] } : {}),
   });
-  if (error) throw new Error(error.message);
+  if (error) return refuse(error);
   return data;
 }
 
-export class ApiError extends Error {
-  constructor(
-    readonly code: string,
-    readonly status: number,
-  ) {
-    super(code);
-    this.name = "ApiError";
-  }
-}
-
-/** A POST to one of our routes with the session's token; throws ApiError with the route's code. */
-export async function post(path: string, body: object = {}): Promise<Record<string, unknown>> {
+/** One POST to one of our routes with the token the session has now (a fresh code raises it). */
+async function send(path: string, body: object): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const token = await accessToken();
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   });
-  const data = obj(await response.json().catch(() => ({})));
-  if (!response.ok) throw new ApiError(str(data.error) ?? "server", response.status);
-  return data;
+  return { ok: response.ok, status: response.status, data: obj(await response.json().catch(() => ({}))) };
+}
+
+/**
+ * An action through one of our routes; throws ApiError with the route's code. If it wants a fresh code first, the
+ * member types it and the same request goes out once more.
+ */
+export async function post(path: string, body: object = {}): Promise<Record<string, unknown>> {
+  const answer = await withStepUp(
+    () => send(path, body),
+    (sent) => (sent.ok ? null : refusalWord(sent.data.error)),
+  );
+  if (answer === STEP_UP_CANCELLED) throw new ApiError(STEP_UP_CANCELLED, 403);
+  if (!answer.ok) throw new ApiError(str(answer.data.error) ?? "server", answer.status);
+  return answer.data;
 }
 
 export const deliverProposal = (orderId: string, proposalId: string) => post(`/api/admin/orders/${orderId}/deliver`, { proposalId });

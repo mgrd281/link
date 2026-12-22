@@ -61,4 +61,15 @@ describe("suspending a customer from the console", () => {
     expect(await sendCustomerStatus(ID, "active", null, { token: () => Promise.resolve(null), send })).toEqual({ ok: false });
     expect(called).toBe(false);
   });
+
+  it("says what the database wants first when the second step is missing or a fresh code is due", async () => {
+    const token = () => Promise.resolve("t");
+    const refused = (body: unknown) => () => Promise.resolve({ ok: false, json: () => Promise.resolve(body) });
+    for (const error of ["mfaRequired", "stepUpRequired"] as const) {
+      expect(await sendCustomerStatus(ID, "active", null, { token, send: refused({ ok: false, error }) })).toEqual({ ok: false, error });
+    }
+    expect(await sendCustomerStatus(ID, "active", null, { token, send: refused({ ok: false, error: "forbidden" }) })).toEqual({ ok: false });
+    // An answer that is no JSON (a proxy's error page) is a failure like any other.
+    expect(await sendCustomerStatus(ID, "active", null, { token, send: () => Promise.resolve({ ok: false, json: () => Promise.reject(new SyntaxError("<")) }) })).toEqual({ ok: false });
+  });
 });

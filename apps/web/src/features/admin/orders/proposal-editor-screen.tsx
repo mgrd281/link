@@ -24,7 +24,7 @@ import { useAdmin } from "../session";
 
 import { LoadFailed, settle } from "./load";
 import { currentDraft, storyRemovable, withIdea, withKit, withMessage, withoutStory, withStory, type MetaChange, type ProposalMeta } from "./order-rules";
-import { ApiError, deliverProposal, kitComplete, loadOrder, removeStoryFile, saveProposal, signedUrls, type Kit, type TeamOrder } from "./orders-data";
+import { ApiError, deliverProposal, isCancelled, kitComplete, loadOrder, removeStoryFile, saveProposal, signedUrls, type Kit, type TeamOrder } from "./orders-data";
 import { teamEditorMessages } from "./team-words";
 
 const EMPTY_LEGAL = { name: "", address: "", email: "", phone: "" };
@@ -197,8 +197,9 @@ function ProposalTools({
       toast(answer.mailed === false ? { title: t("deliveredNoMail"), tone: "danger" } : { title: t("delivered"), tone: "success" });
       router.push(`/admin/orders/${order.id}`);
     } catch (error) {
-      toast({ title: error instanceof ApiError && error.code === "incomplete" ? t.markup("kit.incomplete", { bdi: isolate }) : tErrors("server"), tone: "danger" });
       setBusy(false);
+      if (isCancelled(error)) return;
+      toast({ title: error instanceof ApiError && error.code === "incomplete" ? t.markup("kit.incomplete", { bdi: isolate }) : tErrors("server"), tone: "danger" });
     }
   };
 
@@ -295,8 +296,8 @@ export function ProposalEditorScreen({ orderId }: { orderId: string }) {
             message: current?.message ?? "",
             ...(premium && current ? { extras: current.kit, stories: current.stories } : {}),
           });
-        } catch {
-          toast({ title: tErrors("server"), tone: "danger" });
+        } catch (error) {
+          if (!isCancelled(error)) toast({ title: tErrors("server"), tone: "danger" });
           return null;
         }
       });

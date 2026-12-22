@@ -14,7 +14,7 @@ import { useAdmin } from "../session";
 
 import { actionsFor, contractEnded, NOTE_REQUIRED, parseCents, refundOpen, routeAction, type ContractAction } from "./contract-rules";
 import { LoadFailed, useLoad } from "./load";
-import { ApiError, decideContract, loadContracts, type ContractRequest } from "./orders-data";
+import { ApiError, decideContract, isCancelled, loadContracts, type ContractRequest } from "./orders-data";
 import { slaChip } from "./sla";
 
 export { actionsFor, parseCents } from "./contract-rules";
@@ -59,6 +59,7 @@ function Decide({ item, action, onDone, onClose }: { item: ContractRequest; acti
       if (answer.mailed === false) toast({ title: t("mailFailed"), tone: "danger" });
       else toast({ title: WEIGHTY.has(action) && item.kind === "withdrawal" ? t("refunded") : t("contracts.handled"), tone: "success" });
     } catch (error) {
+      if (isCancelled(error)) return;
       const code = error instanceof ApiError ? error.code : "server";
       toast({ title: code === "noteRequired" ? t("actions.noteRequired") : code === "locked" ? t("changed") : tErrors("server"), tone: "danger" });
     } finally {

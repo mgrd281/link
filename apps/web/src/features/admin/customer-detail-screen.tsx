@@ -45,7 +45,7 @@ import { pageAddress } from "@/lib/page-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { touchSegmented } from "@/lib/touch";
 
-import { useConsoleActions } from "./actions";
+import { useConsoleActions, type Done } from "./actions";
 import { bdi, isolate } from "./bidi";
 import { billingActions, scheduledEnd, type BillingAnswer } from "./billing";
 import { CustomersHidden } from "./customers-list-screen";
@@ -53,6 +53,7 @@ import { sessionsOf, useCustomers } from "./customers/data";
 import { DAY, hasProForLife, isPaying, monthlyRevenue, riskFlags, subscriptionSource, type Customer } from "./customers/model";
 import { BlockButton, DemoNote, DeviceLabel, PlanBadge, RiskBadges, StatusBadges } from "./customers/ui";
 import { count, date, dateTime, money, timeAgo } from "./format";
+import { STEP_UP_CANCELLED, type StepUpCancelled } from "./mfa/step-up";
 import { bare, CustomerLink, ProfileLinks, SignalChips, useReasonLabel, WHY_MAX } from "./referrals-screen";
 import { Place } from "./security-screen";
 import { useAdmin } from "./session";
@@ -122,13 +123,16 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const source = subscriptionSource(customer);
   const ends = scheduledEnd(customer);
   /** Runs a console action, then says how it went. */
-  const run = async (work: Promise<boolean>, message: string) => {
-    if (await work) toast({ title: message, tone: "success" });
-    else toast({ title: t("toast.failed"), tone: "danger" });
+  const run = async (work: Promise<Done>, message: string) => {
+    const done = await work;
+    // The member closed the code dialog, or the gate took over: that said it already.
+    if (done === STEP_UP_CANCELLED) return;
+    toast(done ? { title: message, tone: "success" } : { title: t("toast.failed"), tone: "danger" });
   };
   /** A money action: "done" only once Stripe did it and it is on record; otherwise why not. */
-  const runBilling = async (work: Promise<BillingAnswer>, message: (answer: BillingAnswer & { ok: true }) => string, mails: boolean) => {
+  const runBilling = async (work: Promise<BillingAnswer | StepUpCancelled>, message: (answer: BillingAnswer & { ok: true }) => string, mails: boolean) => {
     const answer = await work;
+    if (answer === STEP_UP_CANCELLED) return;
     if (!answer.ok) {
       toast({ title: t.markup(`billingErrors.${answer.error}`, { bdi: isolate }), tone: "danger" });
       return;
@@ -171,6 +175,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
     if (pending.kind === "suspend") {
       const next = customer.status === "suspended" ? "active" : "suspended";
       void actions.status(customer, next, next === "suspended" ? { reason: suspendWhy.trim(), ground: suspendGround } : null).then((answer) => {
+        if (answer === STEP_UP_CANCELLED) return;
         if (!answer.ok) {
           toast({ title: t("toast.failed"), tone: "danger" });
           return;
@@ -206,6 +211,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
       void run(actions.blockIp(pending.ip, customer.username), t("toast.blocked", { ip: pending.ip }));
     } else {
       void actions.remove(customer).then((removed) => {
+        if (removed === STEP_UP_CANCELLED) return;
         toast(removed ? { title: t("toast.deleted"), tone: "success" } : { title: t("toast.failed"), tone: "danger" });
         if (removed) router.push("/admin/customers");
       });
@@ -643,6 +649,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                   event.preventDefault();
                   if (!note.trim()) return;
                   void actions.note(customer, note.trim()).then((saved) => {
+                    if (saved === STEP_UP_CANCELLED) return;
                     if (saved) setNote("");
                     else toast({ title: t("toast.failed"), tone: "danger" });
                   });
@@ -855,8 +862,10 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
     setPending(null);
     setWhy("");
   };
-  const report = (worked: boolean, message: string) =>
+  const report = (worked: Done, message: string) => {
+    if (worked === STEP_UP_CANCELLED) return;
     toast(worked ? { title: message, tone: "success" } : { title: t("toast.failed"), tone: "danger" });
+  };
   const confirm = () => {
     if (!pending) return;
     const reason = why.trim();

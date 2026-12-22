@@ -21,7 +21,7 @@ import { useAdmin } from "../session";
 import { SlaBadge } from "./contracts-panel";
 import { LoadFailed, useLoad } from "./load";
 import { aiStart, currentDraft, orderLocked, refundState } from "./order-rules";
-import { ApiError, assignToMe, deliverProposal, kitComplete, loadOrder, refundOrder, type OrderEvent, type TeamOrder } from "./orders-data";
+import { ApiError, assignToMe, deliverProposal, isCancelled, kitComplete, loadOrder, refundOrder, type OrderEvent, type TeamOrder } from "./orders-data";
 import { PackageBadge, StatusBadge, useMinuteClock, WithdrawalBadge } from "./orders-screen";
 import { partialRefund } from "./team-words";
 
@@ -193,6 +193,7 @@ function RefundButton({ order, onDone }: { order: TeamOrder; onDone: () => void 
       const answer = await refundOrder(order.id);
       toast(answer.mailed === false ? { title: t("mailFailed"), tone: "danger" } : { title: t("refunded"), tone: "success" });
     } catch (error) {
+      if (isCancelled(error)) return;
       // "locked": a withdrawal arrived, or someone else refunded it, while this screen was open.
       // "notAvailable": the database lacks the refund function yet; nothing was sent to Stripe.
       const code = error instanceof ApiError ? error.code : "";
@@ -298,8 +299,8 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
     try {
       await assignToMe(order.id);
       await refresh();
-    } catch {
-      toast({ title: tErrors("server"), tone: "danger" });
+    } catch (error) {
+      if (!isCancelled(error)) toast({ title: tErrors("server"), tone: "danger" });
     } finally {
       setBusy(null);
     }
@@ -313,6 +314,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
       toast(answer.mailed === false ? { title: t("deliveredNoMail"), tone: "danger" } : { title: t("delivered"), tone: "success" });
       await refresh();
     } catch (error) {
+      if (isCancelled(error)) return;
       toast({ title: error instanceof ApiError && error.code === "incomplete" ? t.markup("kit.incomplete", { bdi: isolate }) : tErrors("server"), tone: "danger" });
     } finally {
       setBusy(null);

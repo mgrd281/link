@@ -1,6 +1,9 @@
 import type { Ground } from "@/features/moderation/types";
 import { accessToken } from "@/lib/supabase/access-token";
 
+import type { MfaRefusal } from "./mfa/answers";
+import { routeRefusal } from "./mfa/route-refusal";
+
 /** What `sendCustomerStatus` needs from its surroundings (the browser's own in the console, stubs in tests). */
 export interface StatusDeps {
   token: () => Promise<string | null>;
@@ -18,9 +21,9 @@ export interface Statement {
 /**
  * How a status change went. `recorded` is false when the database does not keep reasons yet (the
  * account is suspended all the same); `mailed` is true only when a delivering transport took the
- * statement of reasons.
+ * statement of reasons. `error`: the member's second step is missing, or a fresh code is asked for first (H2.1).
  */
-export type StatusAnswer = { ok: true; recorded: boolean; mailed: boolean } | { ok: false };
+export type StatusAnswer = { ok: true; recorded: boolean; mailed: boolean } | { ok: false; error?: MfaRefusal };
 
 /**
  * Suspends a customer or lets them back in through our server (`/api/admin/customers/<id>/status`),
@@ -38,7 +41,10 @@ export async function sendCustomerStatus(customerId: string, next: "active" | "s
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(next === "suspended" && statement ? { next, reason: statement.reason, ground: statement.ground } : { next }),
     });
-    if (!response.ok) return { ok: false };
+    if (!response.ok) {
+      const error = await routeRefusal(response);
+      return error ? { ok: false, error } : { ok: false };
+    }
     const data = ((await response.json?.().catch(() => null)) ?? {}) as { recorded?: unknown; creatorMailed?: unknown };
     return { ok: true, recorded: data.recorded !== false, mailed: data.creatorMailed === true };
   } catch {

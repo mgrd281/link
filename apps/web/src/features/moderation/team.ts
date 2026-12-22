@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { refreshLive } from "@/features/admin/live";
+import { mfaRefusal } from "@/features/admin/mfa/answers";
+import { routeRefusal } from "@/features/admin/mfa/route-refusal";
+import { backToGate, STEP_UP_CANCELLED, type StepUpCancelled } from "@/features/admin/mfa/step-up";
 import { adminStore } from "@/features/admin/store";
 import type { ActivityEvent } from "@/features/admin/types";
 import { accessToken } from "@/lib/supabase/access-token";
@@ -90,6 +93,7 @@ async function rpc(call: PromiseLike<{ data: unknown; error: { code?: string; me
   const { data, error } = await call;
   if (error) {
     if (missingFunction(error)) return { status: "unavailable", data: null };
+    if (mfaRefusal(error) === "mfaRequired") await backToGate();
     throw new Error(error.message);
   }
   return { status: "ready", data: fromJson(data as never) };
@@ -171,6 +175,7 @@ const KNOWN_ERRORS = new Set<DecideError>([
   "invalid",
   "unauthorized",
   "forbidden",
+  "mfaRequired",
   "notFound",
   "alreadyDecided",
   "alreadyDone",
@@ -268,12 +273,15 @@ export const moderationTeam = {
     if (answer.ok) {
       await refreshLive();
       changed();
-    }
+    } else if (answer.error === "mfaRequired") await backToGate();
     return answer;
   },
 
-  /** Lifts a restriction in force (`decision`: the decision that put it in force). */
-  async lift(input: { customer: string; decision: string; action: Exclude<Decision, "dismiss">; reason: string; actor: string; username: string }): Promise<boolean> {
+  /**
+   * Lifts a restriction in force (`decision`: the decision that put it in force). STEP_UP_CANCELLED: the second step is
+   * missing and the gate took over, so the screen says nothing.
+   */
+  async lift(input: { customer: string; decision: string; action: Exclude<Decision, "dismiss">; reason: string; actor: string; username: string }): Promise<boolean | StepUpCancelled> {
     if (!supabaseEnabled) {
       const state = demoState();
       const target = state.targets.get(input.customer);
@@ -292,7 +300,12 @@ export const moderationTeam = {
       return true;
     }
     const response = await bearerPost("/api/admin/moderation/lift", { decision: input.decision, reason: input.reason });
-    if (!response?.ok) return false;
+    if (!response) return false;
+    if (!response.ok) {
+      if ((await routeRefusal(response)) !== "mfaRequired") return false;
+      await backToGate();
+      return STEP_UP_CANCELLED;
+    }
     await refreshLive();
     changed();
     return true;

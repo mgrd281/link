@@ -19,6 +19,7 @@ import { hasProForLife, monthlyRevenue, type Customer } from "./customers/model"
 import { customersCsv } from "./customers/stats";
 import { DemoNote, PlanBadge, StatusBadges } from "./customers/ui";
 import { count, country, date, money, PAGE_SIZE, timeAgo } from "./format";
+import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { useAdmin } from "./session";
 
 const STATUSES = ["active", "trialing", "past_due", "canceled", "suspended", "device"] as const;
@@ -156,7 +157,9 @@ function CustomersList() {
 
   /** Logged first (who exported how many rows); no log, no file. Cells a spreadsheet would run stay text. */
   const exportCsv = async () => {
-    if (!(await actions.exported(filtered.length))) {
+    const logged = await actions.exported(filtered.length);
+    if (logged === STEP_UP_CANCELLED) return;
+    if (!logged) {
       toast({ title: t("exportFailed"), tone: "danger" });
       return;
     }

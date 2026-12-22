@@ -18,6 +18,7 @@ import { haptic } from "@/lib/haptics";
 
 import { bdi, isolate } from "./bidi";
 import { count, dateTime, timeAgo } from "./format";
+import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { useAdmin } from "./session";
 
 /*
@@ -77,6 +78,8 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
     });
     setBusy(false);
     if (!answer.ok) {
+      // The second step is missing: the gate took over.
+      if (answer.error === "mfaRequired") return;
       const known: DecideError[] = ["alreadyDecided", "alreadyDone", "blockNotFound", "mismatch", "notYourself", "forbidden", "unavailable"];
       toast({ title: known.includes(answer.error) ? t(`toast.${answer.error}`) : t("toast.failed"), tone: "danger" });
       return;
@@ -194,6 +197,7 @@ function LiftDialog({ report, onClose }: { report: Report; onClose: () => void }
     setBusy(true);
     const lifted = await moderationTeam.lift({ customer: account.id, decision: decision.id, action, reason: reason.trim(), actor: me.email, username: account.username });
     setBusy(false);
+    if (lifted === STEP_UP_CANCELLED) return;
     toast(lifted ? { title: t("toast.lifted"), tone: "success" } : { title: t("toast.failed"), tone: "danger" });
     if (lifted) onClose();
   };
