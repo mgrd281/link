@@ -643,21 +643,24 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(sheet).not.toContainText(/TEM|Outbox|Postausgang/);
   });
 
-  test("F3: a booking the person cancelled shows the reason they gave, as the manage page promised them", async ({ page }) => {
+  test("F3: a booking the person cancelled shows the reason they gave, as the manage page promised them; the creator e-mail's ?booking= opens it", async ({ page }) => {
     await openDemo(page);
-    await page.evaluate(() => {
+    const id = await page.evaluate(() => {
       const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
       const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
-      const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { visitorName: string; status: string; cancelReason: string | null }[] };
+      const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { id: string; visitorName: string; status: string; cancelReason: string | null }[] };
       const lea = data.bookings.find((booking) => booking.visitorName === "Lea Brandt");
       if (!lea) throw new Error("no Lea in the sample");
       lea.status = "cancelled_visitor";
       lea.cancelReason = "Ich bin leider krank.";
       localStorage.setItem(key, JSON.stringify(data));
+      return lea.id;
     });
-    await page.reload();
-    await ready(page, "overview");
-    const sheet = await openBooking(page, "Lea Brandt");
+    // A cancelled booking leaves the agenda; the creator's e-mail links to it (`?booking=`, B5 review F12).
+    await page.goto(`/de/app/bookings?booking=${encodeURIComponent(id)}`);
+    const sheet = detailSheet(page);
+    await expect(sheet.getByRole("heading", { name: "Lea Brandt", exact: true })).toBeVisible();
+    await expect(sheet.locator("[data-status=cancelled_visitor]")).toBeVisible();
     const reason = sheet.locator("[data-cancel-reason]");
     await expect(reason).toContainText("Grund der Absage");
     await expect(reason).toContainText("Ich bin leider krank.");
