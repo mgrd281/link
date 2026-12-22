@@ -602,7 +602,7 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("keeps the dated yipi snapshot out of reusable profile data", () => {
+  it("keeps the Google Maps rating out of reusable profile data", () => {
     for (const page of Object.values(pages)) {
       expect(JSON.stringify(page)).not.toMatch(/★|4[.,][79]/);
     }
@@ -635,7 +635,7 @@ describe("Chili Massage's preview", () => {
     for (const [locale, page] of Object.entries(pages)) {
       const text = words(page).join("\n");
       expect(text, locale).toContain(locale === "ar" ? "مساج" : "Massage");
-      // The dated yipi selection and source link belong together on the prepared preview only.
+      // The Google Maps rating and source link belong together on the prepared preview only.
       expect(text, locale).not.toMatch(/\b[1-5][.,]\d{1,2}\b|★|☆|Sterne|\bstars?\b|نجوم|Bewertung|Rezension|\breviews?\b|تقييم|مراجعات/iu);
       // Nothing from other people's reviews (the rooms, the tea, the red light): their words, without their consent.
       expect(text, locale).not.toMatch(/\bTee\b|\btea\b|شاي|rotes Licht|red light|ضوء أحمر/iu);

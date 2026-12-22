@@ -13,6 +13,7 @@
         "VERCEL",
         "VERCEL_ENV",
         "LINKYO_ANALYTICS",
+        "CHILI_GOOGLE_PLACES_API_KEY",
         "TICKETMASTER_API_KEY",
         "TICKETMASTER_API_BASE",
         "NEXT_DIST_DIR",

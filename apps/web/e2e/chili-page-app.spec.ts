@@ -24,9 +24,9 @@ const LOCALES = ["de", "en", "ar"] as const satisfies readonly Locale[];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const BOOKING = "https://yipi.life/p/vitaliiquandt";
 const REVIEWS = {
-  de: "Google-Bewertungen lesen",
-  en: "Read Google reviews",
-  ar: "اقرأ التقييمات على Google",
+  de: "4,9 58 Rezensionen Google Maps",
+  en: "4.9 58 reviews Google Maps",
+  ar: "4.9 58 تقييمًا Google Maps",
 };
 /** Yipi's entries in display order. A home visit uses the same service as the corresponding studio length. */
 const SERVICES = [
@@ -663,46 +663,29 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("the three yipi reviews scroll one card at a time in either direction and only hot stone preselects a service", async ({ browser }) => {
+  test("Google Maps supplies the guest rating and reviews link, booking stays on yipi", async ({ browser }) => {
     for (const locale of LOCALES) {
       const page = await phone(browser, "reduce");
       await page.goto(`/${locale}/p/chilimassage#studio-reviews`);
       await page.evaluate(() => document.fonts.ready);
       const panel = page.locator("#studio-reviews");
       await expect(panel).toBeInViewport();
-      await expect(panel.locator("a").first()).toHaveAttribute("href", BOOKING);
-      await expect(panel.locator("a").first()).toContainText(/4[.,]8.*16.*yipi/u);
-      await expect(panel).not.toContainText("Google");
+      const reviews = panel.getByRole("link", { name: REVIEWS[locale], exact: true });
+      await expect(reviews).toHaveAttribute("id", "studio-google-reviews");
+      await expect(reviews).toHaveAccessibleDescription(/Google.*4[.,]9.*5/u);
+      await expect(reviews).toHaveAttribute("href", "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1");
+      await expect(reviews.locator("bdi")).toHaveText(locale === "de" ? "4,9" : "4.9");
+      await expect(reviews.locator("#chili-count")).toContainText("58");
+      await expect(reviews).toContainText("Google Maps");
+      await expect(panel).not.toContainText(/yipi|4[.,]8/iu);
+      await expect(panel.locator("[data-review], [data-reviews-track], [data-rail-buttons], a[href*='yipi.life']")).toHaveCount(0);
+      await expect(page.locator('[data-block="booking"] a').first()).toHaveAttribute("href", BOOKING);
       await panel.locator('button[popovertarget="chili-review-source"]').first().click();
       const note = panel.locator("[popover]");
       await expect(note).toBeVisible();
-      await expect(note).toContainText("2026");
+      await expect(note).toContainText(/Momentaufnahme|snapshot|لا يتحدّث تلقائيًا/u);
       await page.keyboard.press("Escape");
       await expect(note).toBeHidden();
-
-      const firstHeight = await panel.evaluate((node) => node.clientHeight);
-      const track = panel.locator("[data-reviews-track]");
-      const cards = track.locator("[data-review]");
-      const buttons = panel.locator("[data-rail-buttons] button");
-      const back = buttons.first();
-      const next = buttons.last();
-      await expect(cards).toHaveCount(3);
-      await expect(cards.first()).toBeInViewport({ ratio: 0.99 });
-      await expect(cards.nth(1)).toBeInViewport();
-      await expect(cards.nth(1)).not.toBeInViewport({ ratio: 0.5 });
-      await expect(back).toBeDisabled();
-      await expect(next).toBeEnabled();
-      for (const [index, day, button] of [[1, "11", next], [2, "09", next], [1, "11", back], [0, "16", back]] as const) {
-        await button.tap();
-        const summary = cards.nth(index);
-        await expect(summary).toBeInViewport({ ratio: 0.99 });
-        await expect(summary.locator("time")).toHaveAttribute("datetime", `2026-12-${day}`);
-        const target = index === 0 ? `${BOOKING}/booking/date?serviceId=b18b985efbc243508433461cff87a10a&serviceLocationType=STUDIO` : BOOKING;
-        await expect(summary.getByRole("link")).toHaveAttribute("href", target);
-        if (index === 2) await expect(next).toBeDisabled();
-        expect(await panel.evaluate((node) => node.clientHeight)).toBe(firstHeight);
-      }
-      await expect(back).toBeDisabled();
       await page.context().close();
     }
   });
@@ -1384,7 +1367,7 @@ test.describe("Chili Massage's section navigation", () => {
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * booking, calling him, directions and the three playback buttons (with a scroll region on a phone), the location
- * selector, all 15 rate links, the section's action, Google reviews, the yipi note, source, two arrows and three booking links, the map, zoom,
+ * selector, all 15 rate links, the section's action, the Google rating source note and reviews link, the map, zoom,
  * map credit, copy button, the two map apps, the band's
  * four links, then the credit, privacy and report links. On the canvas the treatment action comes before the clips.
  * No stop is covered by the compact bar.
@@ -1392,7 +1375,7 @@ test.describe("Chili Massage's section navigation", () => {
 const START = ["badge", "badge", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips"];
 const PRICES = RATES.map((rate) => rate.block);
-const END = [...Array<string>(8).fill("about"), "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
+const END = ["about", "about", "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
 const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "treatments", ...END];
 const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, ...END];
 
