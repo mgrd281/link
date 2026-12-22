@@ -7,11 +7,12 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import { WhyNoTimes } from "./move-view";
+import { useStruckWords, WhyNoTimes } from "./move-view";
 
 /*
- * "Verschieben" (ADR 0110 §14): why a week has no times at all, when that is not because they are taken. The view itself
- * is driven in e2e/bookings-dashboard-app.spec.ts and, with calendars, in e2e/bookings-calendars-app.spec.ts.
+ * "Verschieben" (ADR 0110 §14): why a week has no times at all, when that is not because they are taken, and what a
+ * struck-through day says then. The view itself is driven in e2e/bookings-dashboard-app.spec.ts and, with calendars, in
+ * e2e/bookings-calendars-app.spec.ts.
  */
 
 const FILES = { de, en, ar } as const;
@@ -35,5 +36,29 @@ describe("why the week has no times", () => {
 
   it("needs no word otherwise", () => {
     expect(text(rows(false))).toBe("");
+  });
+});
+
+describe("a struck-through day and the legend under the month", () => {
+  function Words({ found }: { found: AvailabilityRows | null | undefined }) {
+    const { full, legend } = useStruckWords(found);
+    return `${full} | ${legend}`;
+  }
+  const words = (found: AvailabilityRows | null | undefined, lang: keyof typeof FILES) =>
+    renderToStaticMarkup(
+      <NextIntlClientProvider locale={lang} messages={FILES[lang]} timeZone="Europe/Berlin">
+        <Words found={found} />
+      </NextIntlClientProvider>,
+    );
+
+  it("say booked out or closed", () => {
+    for (const lang of ["de", "en", "ar"] as const)
+      for (const found of [rows(false), null, undefined]) expect(words(found, lang)).toBe(`${FILES[lang].app.bookings.move.full} | ${FILES[lang].booking.flow.legend}`);
+  });
+
+  it("say only that no time is free while a calendar was not read: nobody has booked the days out", () => {
+    expect(words(rows(true), "de")).toBe("keine freie Zeit | keine freie Zeit");
+    expect(words(rows(true), "en")).toBe("no free times | no free times");
+    for (const lang of ["de", "en", "ar"] as const) expect(words(rows(true), lang)).not.toContain(FILES[lang].booking.flow.legend);
   });
 });
