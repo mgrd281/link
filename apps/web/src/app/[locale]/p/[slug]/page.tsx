@@ -11,6 +11,8 @@ import { browserThemeColor, rootBackground } from "@/features/directions/poster/
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { documentsView } from "@/features/documents/view";
 import { kitFooterLink } from "@/features/media-kit/entry";
+import { ChiliHeader, studioPrefix } from "@/features/previews/chili-header";
+import studio from "@/features/previews/chili.module.css";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome, sampleLabel } from "@/features/previews/preview-chrome";
 import { previewPage, PREVIEWS } from "@/features/previews/registry";
@@ -113,6 +115,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
   // Linkyo's label (with the photographers' credit on a portfolio) and dock: features/previews/preview-chrome.tsx.
+  const chili = slug === "chilimassage";
   const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme });
   // A page that takes turns with clips (Sevag's) shows the clip its address names and names the next
   // one there once it has loaded, so a refresh brings the next clip (features/previews/rotation.ts).
@@ -138,7 +141,9 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         page={page}
         theme={theme}
         now={now}
-        overlay={chrome.overlay}
+        className={chili ? studio.page : undefined}
+        sectionAnchorPrefix={chili ? studioPrefix : undefined}
+        overlay={chili ? <ChiliHeader page={page}>{chrome.overlay}</ChiliHeader> : chrome.overlay}
         dock={chrome.dock}
         projectBase={`/${locale}/p/${slug}`}
         documents={documents}

@@ -8,7 +8,8 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 /**
  * Chili Massage's prepared page (features/previews/chili.ts) on Atelier, like Elijah Buchan's: his portrait opens the
- * page edge to edge on a phone and the booking is its first action. "Massagen & Preise" opens with a row of three own
+ * page edge to edge on a phone and the booking is its first action. On desktop the three section links precede
+ * the preview badge. "Massagen & Preise" opens with a row of three own
  * clips (licensed stock footage, a shorts block of own clips, ADR 0094), each one's words a link to his booking in the
  * page's booking words (no treatment: stock footage stands for none of his), labelled "Symbolvideos" right under them,
  * then the six treatments; no generated documents
@@ -1061,8 +1062,48 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
   }
 });
 
+const STUDIO_LINKS = ["#studio-treatments", "#studio-about", "#studio-directions"] as const;
+
+test.describe("Chili Massage's section navigation", () => {
+  for (const locale of ["de", "ar"] as const) {
+    test(`${locale}: desktop links land on their own headings clear of the bar and stay hidden below the canvas`, async ({ browser }) => {
+      const page = await bare(browser, SIZES[4]);
+      await page.goto(`/${locale}/p/chilimassage`);
+      await page.evaluate(() => document.fonts.ready);
+      const url = page.url();
+      const nav = page.locator('nav:has(a[href^="#studio-"])');
+      const links = nav.getByRole("link");
+      await expect(links).toHaveCount(STUDIO_LINKS.length);
+      for (const [index, hash] of STUDIO_LINKS.entries()) {
+        const link = links.nth(index);
+        await expect(link).toHaveAttribute("href", hash);
+        await link.click();
+        await expect(page).toHaveURL(url + hash);
+
+        const heading = page.locator(hash).getByRole("heading", { level: 2 });
+        await expect(heading).toHaveAccessibleName((await link.textContent()) ?? "");
+        await expect(heading).toBeVisible();
+        await expect(heading).toBeInViewport({ ratio: 1 });
+        const bar = page.locator("[data-poster-bar]");
+        await expect(bar).toHaveAttribute("data-bar-shown", "");
+        const bottom = await bar.evaluate((element) => element.getBoundingClientRect().bottom);
+        expect(await heading.evaluate((element) => element.getBoundingClientRect().top), hash).toBeGreaterThanOrEqual(bottom);
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
+
+      await page.setViewportSize({ width: 1120, height: 900 });
+      await expect(nav).toBeVisible();
+      await page.setViewportSize({ width: 1119, height: 900 });
+      await expect(nav).toBeHidden();
+      await page.setViewportSize(PHONE.viewport);
+      await expect(nav).toBeHidden();
+      await page.context().close();
+    });
+  }
+});
+
 /**
- * The keyboard's way through the page, as the audit walked it: the preview's badge (language, about the preview), the
+ * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * booking, calling him, the way there, the row of clips (a scroll region on a phone) and each clip's button and link,
  * the six price rows, the section's action, the map, its two links, the band's four links, the footer's two, then
  * Linkyo's dock. On the canvas the section's action stands at the end of its title's row, so it comes before the clips,
@@ -1073,13 +1114,13 @@ const CLIP_STOPS = ["clips", "clips", "clips", "clips", "clips", "clips"];
 const PRICES = ["treatment-classic", "treatment-back", "treatment-hot-stone", "treatment-lomi-lomi", "treatment-brazilian-lymph", "treatment-lymph"];
 const END = ["map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "footer", "footer", "dock", "dock"];
 const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, ...PRICES, "treatments", ...END];
-const KEYBOARD_CANVAS = [...START, "treatments", ...CLIP_STOPS, ...PRICES, ...END];
+const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, ...PRICES, ...END];
 
 test.describe("Chili Massage's prepared page by keyboard", () => {
   for (const locale of LOCALES) {
     for (const size of [SIZES[3], SIZES[4]]) {
       const at = `${locale} ${String(size.width)}`;
-      test(`${at}: Tab goes badge, booking, call, route, clips, prices, section action, map, map links, band, footer, dock; no stop covered`, async ({ browser }) => {
+      test(`${at}: Tab follows the page from ${size.width >= 1120 ? "section links" : "the badge"} to the dock with no stop covered`, async ({ browser }) => {
         const page = await bare(browser, size);
         await page.goto(`/${locale}/p/chilimassage`);
         await page.evaluate(() => document.fonts.ready);
@@ -1132,7 +1173,8 @@ test.describe("Chili Massage's prepared page by keyboard", () => {
               const by = hit.closest("[data-poster-bar]") ? "the bar" : hit.closest("[data-dock]") ? "the dock" : `${hit.tagName.toLowerCase()}.${(hit.getAttribute("class") ?? "").split(" ").slice(0, 2).join(".")}`;
               return [`covered by ${by} at ${String(Math.round(x))},${String(Math.round(y))}`];
             });
-            return { where, name: (element.getAttribute("aria-label") ?? element.textContent).replace(/\s+/gu, " ").trim().slice(0, 40), covered };
+            const link = element.closest<HTMLAnchorElement>('nav a[href^="#studio-"]');
+            return { where: link?.hash ?? where, name: (element.getAttribute("aria-label") ?? element.textContent).replace(/\s+/gu, " ").trim().slice(0, 40), covered };
           });
           if (!stop) break;
           stops.push(stop);
