@@ -265,7 +265,7 @@ function FeedAddress({ address, field }: { address: string; field: RefObject<HTM
           value={address}
           aria-describedby={`${id}-once`}
           onFocus={(event) => event.currentTarget.select()}
-          className="border-line-input bg-surface-elevated text-small text-fg focus-visible:focus-field field-sizing-content w-full min-w-0 resize-none rounded-md border px-3 py-2 text-start font-mono wrap-anywhere outline-none"
+          className="border-line-input bg-surface-elevated text-small text-fg focus-visible:focus-field field-sizing-content w-full min-w-0 resize-none rounded-md border px-3 py-2 text-start font-mono break-all outline-none"
         />
         <p id={`${id}-once`} className="text-small text-fg flex items-start gap-2 text-pretty">
           <Icon icon={icons.warning} size="sm" className="mt-0.5 shrink-0" />
@@ -522,9 +522,12 @@ function CalendarRow({
             <p className="text-body leading-snug font-semibold wrap-anywhere">
               <bdi>{calendar.label}</bdi>
             </p>
-            <p className="text-small text-fg-secondary wrap-anywhere">
-              <bdi dir="ltr">{calendar.host}</bdi>
-            </p>
+            {/* A calendar the owner gave no name carries its server's already. */}
+            {calendar.label === calendar.host ? null : (
+              <p className="text-small text-fg-secondary wrap-anywhere">
+                <bdi dir="ltr">{calendar.host}</bdi>
+              </p>
+            )}
           </div>
           {status.kind === "unread" ? null : (
             <p className="text-small text-fg-secondary tabular-nums">{text}</p>

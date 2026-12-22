@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calendarLabel, isIcloudAddress, readCalendarAddress } from "./calendar-address";
+import { calendarLabel, isIcloudAddress, readCalendarAddress, withSchemes } from "./calendar-address";
 
 /* The rules of booking_calendar_add (supabase/tests/bookings_calendars.test.sql proves the database's side). */
 
@@ -61,6 +61,18 @@ describe("a calendar's name without one", () => {
     expect(calendarLabel("outlook.live.com")).toBe("Outlook");
     expect(calendarLabel("p12-caldav.icloud.com")).toBe("iCloud");
     expect(calendarLabel(`${"a".repeat(50)}.example.org`)).toBe("a".repeat(40));
+  });
+});
+
+describe("an address's scheme in a sentence", () => {
+  it("keeps its slashes on its right in Arabic, and leaves German and English as they are", () => {
+    expect(withSchemes("ar", "يبدأ بـ https:// أو webcal://")).toBe(
+      "يبدأ بـ \u2066https://\u2069 أو \u2066webcal://\u2069",
+    );
+    for (const lang of ["de", "en"])
+      expect(withSchemes(lang, "Beginnt mit https:// oder webcal://")).toBe(
+        "Beginnt mit https:// oder webcal://",
+      );
   });
 });
 

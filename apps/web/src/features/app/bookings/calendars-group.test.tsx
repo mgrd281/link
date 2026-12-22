@@ -116,6 +116,11 @@ describe("a calendar's row", () => {
     }
   });
 
+  it("names the server once when the owner gave the calendar no name", () => {
+    const html = busy([calendar({ label: "cal.example.org", host: "cal.example.org" })]);
+    expect(html.split("cal.example.org")).toHaveLength(2);
+  });
+
   it("says when it was read and what was found", () => {
     expect(text(busy([calendar()]))).toContain("Gelesen um 14:05 · 12 belegte Zeiten");
     expect(text(busy([calendar({ events: 0 })]))).toContain("Gelesen um 14:05 · keine belegten Zeiten");

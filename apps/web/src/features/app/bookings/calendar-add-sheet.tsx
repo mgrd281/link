@@ -9,7 +9,7 @@ import { haptic } from "@/lib/haptics";
 import { Disclosure } from "../disclosure";
 import { TextInput } from "../form";
 
-import { isIcloudAddress, MAX_LABEL, readCalendarAddress } from "./calendar-address";
+import { isIcloudAddress, MAX_LABEL, readCalendarAddress, withSchemes } from "./calendar-address";
 import { useBookings } from "./context";
 import { errorCode, type BookingsError } from "./types";
 import { useBookingWords } from "./words";
@@ -38,7 +38,7 @@ export function CalendarAddSheet({
   const t = useTranslations("app.bookings.options.calendars");
   const tEdit = useTranslations("app.edit");
   const words = useBookingWords();
-  const { client, revision, setRevision, refresh } = useBookings();
+  const { client, lang, revision, setRevision, refresh } = useBookings();
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
   const [errors, setErrors] = useState<{ url?: string; label?: string }>({});
@@ -59,7 +59,7 @@ export function CalendarAddSheet({
     const code = errorCode(error);
     const detail = code === "invalid" || code === "limit" ? (error as BookingsError).detail : null;
     if (code === "invalid" && detail === "label") setErrors({ label: t("sheet.labelHelp") });
-    else if (code === "invalid") setErrors({ url: t("sheet.errors.url") });
+    else if (code === "invalid") setErrors({ url: withSchemes(lang, t("sheet.errors.url")) });
     else if (code === "conflict") setErrors({ url: t("sheet.errors.duplicate") });
     else if (detail === "calendars") setProblem(t("max"));
     else if (detail === "calendar_adds") setProblem(t("sheet.errors.limit"));
@@ -71,7 +71,7 @@ export function CalendarAddSheet({
     if (!client || busy) return;
     setProblem(null);
     if (!readCalendarAddress(url)) {
-      setErrors({ url: t("sheet.errors.url") });
+      setErrors({ url: withSchemes(lang, t("sheet.errors.url")) });
       focusProblem();
       return;
     }
@@ -127,7 +127,7 @@ export function CalendarAddSheet({
         {problem ? <Banner status="danger" title={problem} announce="assertive" /> : null}
         <TextInput
           label={t("sheet.url")}
-          hint={t("sheet.urlHelp")}
+          hint={withSchemes(lang, t("sheet.urlHelp"))}
           value={url}
           onValue={setUrl}
           error={errors.url}

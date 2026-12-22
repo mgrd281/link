@@ -44,3 +44,11 @@ export function isIcloudAddress(typed: string): boolean {
   const host = /^(?:[a-z]+:\/\/)?([^/?#\s@:]+)/i.exec(typed.trim())?.[1];
   return host !== undefined && under(host.toLowerCase(), "icloud.com");
 }
+
+/**
+ * A sentence that names "https://" or "webcal://" as it can be read: in Arabic the slashes would move to the scheme's
+ * other side, so each scheme is an island of its own (LRI … PDI). For texts that go where no `<bdi>` can (an error).
+ */
+export function withSchemes(lang: string, text: string): string {
+  return lang === "ar" ? text.replace(/(?:https|webcal):\/\//g, "\u2066$&\u2069") : text;
+}
