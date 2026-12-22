@@ -28,6 +28,19 @@ import { applyCell, axe, AXE_TAGS, capture, cellName, matrix, settle, type Cell,
 const WORDS = { de: de.design.kitV3, en: en.design.kitV3, ar: ar.design.kitV3 } as const;
 const PHASE = "d2-kit-v3";
 
+/**
+ * Waits until React has hydrated the whole kit: every element in the section carries React's fiber, then two frames,
+ * so the hydration has been committed. Before that a click is the browser's alone. The network going quiet is not
+ * enough on a busy machine: the sheet's button took the focus and the sheet stayed shut in 2 of 32 runs.
+ */
+async function hydrated(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const elements = [...document.querySelectorAll("#kitV3 *")];
+    return elements.length > 0 && elements.every((element) => Object.keys(element).some((key) => key.startsWith("__reactFiber")));
+  });
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
 async function openKit(page: Page, cell: Cell, options: { console?: boolean } = {}): Promise<Locator> {
   await applyCell(page, cell);
   await page.goto(`/${cell.locale}/design#kitV3`);
@@ -35,6 +48,7 @@ async function openKit(page: Page, cell: Cell, options: { console?: boolean } = 
   await expect(section.getByRole("tablist")).toBeVisible();
   // The specimens are an island of their own: wait for its code, so keys and clicks reach React.
   await page.waitForLoadState("networkidle");
+  await hydrated(page);
   if (options.console) await page.locator("main").evaluate((main) => main.setAttribute("data-console", "frame"));
   await settle(page);
   return section;
