@@ -13,6 +13,7 @@ import { createDnsResolve, createSafeFetcher, DEFAULTS, DNS_TIMEOUT_MS, isPublic
 let server: Server;
 let port = 0;
 const MiB = 1_048_576;
+const CALENDAR = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:probe@example.org\r\nSUMMARY:Probe für Linkyo\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -85,6 +86,19 @@ beforeAll(async () => {
         res.writeHead(200, { "content-type": "image/png" });
         res.end("png");
         return;
+      case "/calendar":
+        // A calendar subscription (B7): the type as providers send it, or as ?type= says.
+        res.writeHead(200, { "content-type": url.searchParams.get("type") ?? "text/calendar; charset=UTF-8" });
+        res.end(CALENDAR);
+        return;
+      case "/calendar-8mib": {
+        // Exactly 8 MiB of calendar, or one byte more with ?over.
+        const body = Buffer.alloc(8 * MiB + (url.searchParams.has("over") ? 1 : 0), "x");
+        body.write(CALENDAR);
+        res.writeHead(200, { "content-type": "text/calendar; charset=UTF-8" });
+        res.end(body);
+        return;
+      }
       case "/missing":
         res.writeHead(404, { "content-type": "text/html" });
         res.end("gone");
@@ -293,6 +307,40 @@ describe("safe fetcher", () => {
 
   it("reads only HTML", async () => {
     expect(await fetcher()(at("site.test", "/png"), { accept: "text/html" })).toEqual({ ok: false, reason: "type", status: 200 });
+  });
+
+  it("reads a calendar sent as text/calendar; charset=UTF-8 when asked for text/calendar, umlauts intact (B7)", async () => {
+    const result = await fetcher()(at("site.test", "/calendar"), { accept: "text/calendar" });
+    expect(result).toMatchObject({ ok: true, status: 200, contentType: "text/calendar", url: at("site.test", "/calendar") });
+    if (!result.ok) return;
+    expect(result.body).toBe(CALENDAR);
+    expect(result.body).toContain("SUMMARY:Probe für Linkyo");
+  });
+
+  it.each(["TEXT/Calendar;charset=utf-8", "text/calendar", 'text/calendar; method=PUBLISH; charset="UTF-8"'])("reads a calendar whose type is written %s", async (type) => {
+    const result = await fetcher()(at("site.test", `/calendar?type=${encodeURIComponent(type)}`), { accept: "text/calendar" });
+    expect(result).toMatchObject({ ok: true, contentType: "text/calendar", body: CALENDAR });
+  });
+
+  it("refuses anything but text/calendar when asked for a calendar, and a calendar when asked for HTML", async () => {
+    expect(await fetcher()(at("site.test", "/page"), { accept: "text/calendar" })).toEqual({ ok: false, reason: "type", status: 200 });
+    const plain = at("site.test", `/calendar?type=${encodeURIComponent("text/plain; charset=UTF-8")}`);
+    expect(await fetcher()(plain, { accept: "text/calendar" })).toEqual({ ok: false, reason: "type", status: 200 });
+    expect(await fetcher()(at("site.test", "/calendar"), { accept: "text/html" })).toEqual({ ok: false, reason: "type", status: 200 });
+  });
+
+  it("reads a calendar of exactly 8 MiB with maxBytes 8 MiB, and refuses one byte more (B7)", async () => {
+    const calendars = fetcher({ totalTimeoutMs: 15_000 });
+    const full = await calendars(at("site.test", "/calendar-8mib"), { accept: "text/calendar", maxBytes: 8 * MiB });
+    expect(full).toMatchObject({ ok: true, contentType: "text/calendar" });
+    if (full.ok) {
+      expect(Buffer.byteLength(full.body)).toBe(8 * MiB);
+      expect(full.body.startsWith(CALENDAR)).toBe(true);
+    }
+    const over = await calendars(at("site.test", "/calendar-8mib?over"), { accept: "text/calendar", maxBytes: 8 * MiB });
+    expect(over).toEqual({ ok: false, reason: "tooLarge", status: 200 });
+    // Without its own limit a calendar gets the 1 MiB default.
+    expect(await calendars(at("site.test", "/calendar-8mib"), { accept: "text/calendar" })).toEqual({ ok: false, reason: "tooLarge", status: 200 });
   });
 
   it("reports a missing page", async () => {
