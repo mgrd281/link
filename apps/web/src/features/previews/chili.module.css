@@ -209,12 +209,6 @@
   content: none;
 }
 
-.page [data-block="treatments-note"] p {
-  border-inline-start: var(--border-width-focus) solid var(--brass);
-  padding-inline-start: var(--spacing-3);
-  text-wrap: pretty;
-}
-
 .page header dl {
   width: 100%;
   grid-auto-columns: minmax(0, 1fr);

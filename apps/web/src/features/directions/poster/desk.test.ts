@@ -67,11 +67,11 @@ describe("canvas desktop (ADR 0093)", () => {
     if (!treatments) throw new Error("treatments");
     // Across the canvas under its title (so its booking stands at the end of the title's row), not beside it.
     expect(deskSpan(treatments)).toBe("wide");
-    // Chili Massage's prices open with a row of three own clips on the canvas's columns; their line, the six prices
-    // and the note follow under them (the prices in two columns across the canvas, the renderer's linkList).
+    // Chili Massage's prices open with a row of three own clips on the canvas's columns; their line and the six prices
+    // follow under them, with two columns of prices across the canvas.
     expect(plan(treatments.items)).toEqual([
       "media:clips",
-      "column:clips-caption,treatment-classic,treatment-back,treatment-hot-stone,treatment-lomi-lomi,treatment-brazilian-lymph,treatment-lymph,treatments-note",
+      "column:clips-caption,treatment-classic,treatment-back,treatment-hot-stone,treatment-lomi-lomi,treatment-brazilian-lymph,treatment-lymph",
     ]);
 
     const image = { id: "f", type: "image" as const, visible: true, highlight: false, image: { src: "/f.jpg", alt: "F" } };

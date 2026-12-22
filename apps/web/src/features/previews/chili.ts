@@ -17,8 +17,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   a massage course in Thailand and short courses elsewhere), his six languages. A length is given only where his
  *   listing names one in the treatment's name: Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic
  *   drainage name none, and their booking slot also holds the time between appointments, so they show their price
- *   alone. The 90-minute line is his entry "90 min Limpodrenage" (gentle, light pressure); his note stands on the
- *   Brazilian entry and is extended to both lymphatic massages here. The page's words and the booking preview read
+ *   alone. The 90-minute line is his entry "90 min Limpodrenage" (gentle, light pressure); his wellness note is on the
+ *   Brazilian entry. Both price cards carry the wellness label in their titles. The page's words and the booking preview read
  *   hours and prices from the same exports, so the two can never disagree.
  * - Google Maps (maps.app.goo.gl/C9MPUHa6MuaKneYc9): "chilimassage", Masseur, Wexstraße 36, 20355 Hamburg, the phone
  *   number +49 176 41412161 and his Instagram as the listing's website.
@@ -50,10 +50,10 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * actions: the booking on yipi first (filled, and the compact bar's action once the photo has gone), calling him, the
  * way there; then three figures. Three numbered sections follow, as on Elijah's page, then the closing band:
  * - 01 Massagen & Preise opens with a row of three short clips (below), their "Symbolvideos" line right under it, then
- *   the six treatments and the note. On a computer the section runs across the canvas under its title (the booking at
+ *   the six treatments. On a computer the section runs across the canvas under its title (the booking at
  *   the end of the title's row, as on Elijah's Shop): the three clips in thirds of the canvas (no products stand in the
  *   section to align with, so none of the products' four columns is left empty: `ShortsRail`'s `apart`), the line
- *   under them in the reading column, the six prices in two columns across the canvas, the note under them.
+ *   under them in the reading column, the six prices in two columns across the canvas.
  * - 02 Über Vitalii: his motto, set as a quotation, then how a massage begins and his six languages, after his
  *   listing's words, for him to approve; beside them two facts (his studies, his massage courses). The home visits
  *   stand in the figures and the prices.
@@ -110,16 +110,13 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *
  * Left out on purpose: his surname (yipi names him "Perfiliev", its address says "quandt": not settled), the
  * reviews' words and their writers' names (quotes need the writers' consent, which the page cannot have), any
- * health claim (the treatments are named as his listing names them, the lymphatic massages as "Wellness", with his
- * own note that they replace neither medical lymphatic drainage nor medical treatment), any professional title for
- * him: "Masseur" (his Google listing's category) and "Physiotherapeut" are protected in Germany (MPhG), and
+ * health claim (the treatments are named as his listing names them, both lymphatic massages as "Wellness"),
+ * any professional title for him: "Masseur" (his Google listing's category) and "Physiotherapeut" are protected in Germany (MPhG), and
  * "Therapeut" would promise a treatment; the page says he studied physiotherapy in Poland, as he does, and names
  * him by his first name. Also left out: the yipi entry named as a copy of another
  * (its price and length are the back massage's 60-minute line), and chili-massage.de, an unrelated business with the
- * same name elsewhere in Germany. The note under the prices says nothing about what they include: his listing names no
- * VAT, no total and no travel costs, so whether they include VAT (or none is charged under § 19 UStG) is his to say at
- * the handover (question 2); until then the note carries only his wellness note. Not listed anywhere, not indexed,
- * removed on request.
+ * same name elsewhere in Germany. His listing names no VAT, total or travel costs. The prices make no
+ * claims about those pending the handover (question 2). Not listed anywhere, not indexed, removed on request.
  *
  * Questions for the handover (his answers decide; until then the page claims nothing beyond his listing as read on
  * 21 Dec 2026):
@@ -127,8 +124,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *    the band and the booking preview show his hours as yipi listed them on 21 Dec, Sunday included.
  * 2. Prices: do they include VAT, or is none charged (§ 19 UStG)? Which payment methods, which cancellation terms,
  *    and does he sell gift vouchers?
- * 3. Words: does he approve About and the price lines, written after his listing's words, and his wellness note
- *    extended from the Brazilian entry to both lymphatic massages?
+ * 3. Words: does he approve About and the price lines, written after his listing's words?
  * 4. Name: which surname, if any (yipi says Perfiliev, its address quandt), or his first name alone?
  * 5. Photos: may the four photos with his client and the certificate photo be shown (her consent and theirs,
  *    KUG § 22)? Until then only his portrait is.
@@ -418,7 +414,7 @@ interface Copy {
    * (`booking.bar`): stock footage stands for no treatment of his.
    */
   clips: { alts: [string, string, string]; caption: string };
-  treatments: { action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment]; note: string };
+  treatments: { action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment] };
   about: {
     title: string;
     motto: string;
@@ -477,8 +473,6 @@ const COPY: Record<Locale, Copy> = {
         { id: "brazilian-lymph", title: `Brasilianische Lymphmassage${NB}– Wellness`, subtitle: menu("de", "brazilian-lymph") },
         { id: "lymph", title: `Lymphdrainage-Massage${NB}– Wellness`, subtitle: menu("de", "lymph") },
       ],
-      // His wellness note only: his listing says nothing about VAT or totals (handover question 2).
-      note: "Beide Lymphmassagen sind reine Wellnessbehandlungen und ersetzen keine medizinische Lymphdrainage oder ärztliche Behandlung.",
     },
     about: {
       title: "Über Vitalii",
@@ -536,7 +530,6 @@ const COPY: Record<Locale, Copy> = {
         { id: "brazilian-lymph", title: `Brazilian lymphatic massage${NB}– wellness`, subtitle: menu("en", "brazilian-lymph") },
         { id: "lymph", title: `Lymphatic drainage massage${NB}– wellness`, subtitle: menu("en", "lymph") },
       ],
-      note: "Both lymphatic massages are wellness treatments only and do not replace medical lymphatic drainage or treatment by a doctor.",
     },
     about: {
       title: "About Vitalii",
@@ -593,7 +586,6 @@ const COPY: Record<Locale, Copy> = {
         { id: "brazilian-lymph", title: `مساج لمفاوي برازيلي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "brazilian-lymph") },
         { id: "lymph", title: `مساج التصريف اللمفاوي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "lymph") },
       ],
-      note: "المساج اللمفاوي بنوعيه جلسة استرخاء وعناية بالجسم فقط، ولا يغني عن التصريف اللمفاوي الطبي أو أي علاج طبي.",
     },
     about: {
       title: "عن فيتالي",
@@ -665,7 +657,7 @@ function chiliPage(locale: Locale): Page {
     { id: "route", type: "link", visible: true, highlight: false, title: copy.route.title, subtitle: copy.route.subtitle, url: DIRECTIONS, icon: "map" },
     // 01 Massagen & Preise: the row of three clips (the page's own, untitled, so it stays in this section and is named
     // "Clips"), then their "Symbolvideos" line right under it, then each treatment as his booking profile lists it,
-    // every row to the booking, then the note; the section's action is the same booking ("free times"). Each clip's
+    // every row to the booking; the section's action is the same booking ("free times"). Each clip's
     // words are its link, named by where it leads (WCAG 2.4.4): his booking, in the words the compact bar and the band
     // give it, never a treatment (stock footage stands for none of his). The line is a text block of its own (a clip
     // has no caption): words everybody sees, not only the descriptions screen readers hear.
@@ -686,7 +678,6 @@ function chiliPage(locale: Locale): Page {
     ...copy.treatments.items.map(
       (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
     ),
-    { id: "treatments-note", type: "text", visible: true, highlight: false, text: copy.treatments.note, size: "small" },
     // 02 Über Vitalii. A standard fact holds at most 40 letters, so the language list stays in the text here.
     // The prepared page draws it as a third fact next to his studies and courses. The hero already shows his portrait.
     {
