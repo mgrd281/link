@@ -34,9 +34,13 @@ import { renderEmail, type EmailBlock, type EmailLocale, type EmailT } from "./r
  * - E-mails to the creator are in `owner_locale` and the creator's zone, from "Linkyo", with the visitor's details and
  *   the dashboard link; never a manage link.
  * - Every creator text and the visitor's name go through `stripLinks`; the only creator address is a checked video
- *   link. "Diskrete E-Mails" keep the service out of the subject and the first line. No promotional line, no remote
- *   content, no tracking, no `.ics` link: the invite is attached (REQUEST on confirm and move, CANCEL on cancel), and
- *   the add-to-calendar links carry title, time and place only.
+ *   link. "Diskrete E-Mails" keep the service out of the subject and the preview: a hidden preheader (the lead) opens
+ *   the body, and the "What" line comes after the time, the place and the price. No promotional line, no remote
+ *   content, no tracking, no `.ics` link: the invite is attached (REQUEST on confirm and move, CANCEL on cancel), named
+ *   in the mail's language, and the add-to-calendar links carry title, time and place only.
+ * - A cancelled or declined appointment is no longer offered for a change: its button opens the booking, and the
+ *   place is named without the creator's promise to call or send a link. A reminder sent after the cut-off says the
+ *   change goes through the creator now (B5 review F2, F4).
  * - Nothing depends on the clock but the invite's DTSTAMP, so the subject of a row is the same every time it is
  *   rendered (the outbox searches TEM by it, MAIL-1).
  */
@@ -254,9 +258,13 @@ function invitePlace(booking: Booking, visitor: Visitor, t: EmailT, locale: Emai
   }
 }
 
-/** Where it happens, for the visitor (`who: "visitor"`) or the creator. */
-function whereBlocks(input: { booking: Booking; visitor: Visitor; name: string; visitorName: string; locale: EmailLocale; t: EmailT; ownHosts: readonly string[]; who: "visitor" | "owner" }): EmailBlock[] {
+/**
+ * Where it happens, for the visitor (`who: "visitor"`) or the creator. `over`: the appointment no longer takes place
+ * (cancelled, declined), so the place is only named, without a video link or the creator's promise to call.
+ */
+function whereBlocks(input: { booking: Booking; visitor: Visitor; name: string; visitorName: string; locale: EmailLocale; t: EmailT; ownHosts: readonly string[]; who: "visitor" | "owner"; over?: boolean }): EmailBlock[] {
   const { booking, visitor, name, visitorName, locale, t, ownHosts, who } = input;
+  if (input.over === true) return [{ kind: "text", text: t("email.booking.where", { place: invitePlace(booking, visitor, t, locale) }) }];
   const label = plain(booking.placeLabel ?? "", locale);
   const detail = booking.placeDetail === null ? null : plain(booking.placeDetail, locale);
   const line = (place: string): EmailBlock => ({ kind: "text", text: t("email.booking.where", { place }) });
@@ -288,23 +296,35 @@ function duration(booking: Booking, t: EmailT): string {
   return t("email.booking.duration", { duration: span(t, booking.minutes) });
 }
 
-function subjectOf(kind: BookingMailKind, booking: Booking, owner: Owner, locale: EmailLocale, zone: string, t: EmailT): string {
+/** The subject; a request that lapsed has its own, since the creator never declined it (B5 review F5). */
+function subjectOf(kind: BookingMailKind, booking: Booking, owner: Owner, locale: EmailLocale, zone: string, t: EmailT, lapsed = false): string {
   const date = shortDay(booking.start, locale, zone);
-  if (owner.discreet) return t(`email.booking.subjectDiscreet.${kind}`, { date });
-  return t(`email.booking.subject.${kind}`, { service: plain(booking.service, locale), date });
+  const key = lapsed ? "declinedLapsed" : kind;
+  if (owner.discreet) return t(`email.booking.subjectDiscreet.${key}`, { date });
+  return t(`email.booking.subject.${key}`, { service: plain(booking.service, locale), date });
 }
 
-function attachment(ics: string, method: "REQUEST" | "CANCEL"): EmailAttachment {
-  return { name: method === "CANCEL" ? "absage.ics" : "termin.ics", type: `text/calendar; method=${method}; charset=UTF-8`, content: new TextEncoder().encode(ics) };
+/** The invite's file name in the mail's language, ASCII only (B5 review F14). */
+const FILE_NAMES: Record<EmailLocale, Record<"REQUEST" | "CANCEL", string>> = {
+  de: { REQUEST: "termin.ics", CANCEL: "absage.ics" },
+  en: { REQUEST: "appointment.ics", CANCEL: "cancellation.ics" },
+  ar: { REQUEST: "appointment.ics", CANCEL: "cancellation.ics" },
+};
+
+function attachment(ics: string, method: "REQUEST" | "CANCEL", locale: EmailLocale): EmailAttachment {
+  return { name: FILE_NAMES[locale][method], type: `text/calendar; method=${method}; charset=UTF-8`, content: new TextEncoder().encode(ics) };
 }
 
-/** The visitor's closing parts: the reference, the manage link and code, the contact and §17's notice. */
-function visitorClose(input: { booking: Pick<Booking, "reference"> | null; owner: Owner; name: string; manage: ManageAccess | undefined; site: string; locale: EmailLocale; t: EmailT }): EmailBlock[] {
+/**
+ * The visitor's closing parts: the reference, the manage link and code, the contact and §17's notice. `open`: the
+ * button only opens the booking (it is over, or past the cut-off), never "change or cancel".
+ */
+function visitorClose(input: { booking: Pick<Booking, "reference"> | null; owner: Owner; name: string; manage: ManageAccess | undefined; site: string; locale: EmailLocale; t: EmailT; open?: boolean }): EmailBlock[] {
   const { booking, owner, name, manage, site, locale, t } = input;
   const blocks: EmailBlock[] = [];
   if (booking !== null) blocks.push({ kind: "text", text: t("email.booking.reference", { reference: booking.reference }) });
   if (manage !== undefined) {
-    blocks.push({ kind: "button", label: t("email.booking.manage"), href: manage.link });
+    blocks.push({ kind: "button", label: t(input.open === true ? "email.booking.manageOpen" : "email.booking.manage"), href: manage.link });
     blocks.push({ kind: "lines", lines: [t("email.booking.manageCode", { code: manage.code }), t("email.booking.manageWithout", { address: `${site.replace(/\/$/, "")}/${locale}/termin` })] });
   }
   blocks.push(...contactBlocks(owner, name, locale, t));
@@ -360,16 +380,23 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
     }
   })();
 
+  const what = t("email.booking.what", { service });
+  const over = kind === "cancelled" || kind === "declined";
+  const live = !over;
+  // A reminder that goes out after the cut-off (a short lead, a long cut-off) no longer invites a change (F4).
+  const reminderMinutes = numberAt(snapshot, "reminderMinutes");
+  const pastCutoff = kind === "reminder" && reminderMinutes !== null && owner.cancelUntil !== null && reminderMinutes <= owner.cancelUntil;
   const blocks: EmailBlock[] = [{ kind: "text", text: lead }];
   if (message !== null) blocks.push({ kind: "text", text: t("email.booking.message", { name }) }, { kind: "quote", text: plain(message, locale) });
-  blocks.push({ kind: "lines", lines: [t("email.booking.what", { service }), ...whenLines(booking, locale, zone, t), duration(booking, t), t("email.booking.with", { name })] });
-  blocks.push(...whereBlocks({ booking, visitor, name, visitorName, locale, t, ownHosts: input.ownHosts, who: "visitor" }));
-  const live = kind === "confirmation" || kind === "request_received" || kind === "updated" || kind === "reminder";
+  // Discreet: the service comes after the time, the place and the price, out of the preview (F1).
+  blocks.push({ kind: "lines", lines: [...(owner.discreet ? [] : [what]), ...whenLines(booking, locale, zone, t), duration(booking, t), t("email.booking.with", { name })] });
+  blocks.push(...whereBlocks({ booking, visitor, name, visitorName, locale, t, ownHosts: input.ownHosts, who: "visitor", over }));
   if (live) {
     const price = priceWords(booking, locale, t);
     const lines = [...(price === null ? [] : [t("email.booking.price", { price })]), ...(owner.paymentNote === null ? [] : [t("email.booking.payment", { note: plain(owner.paymentNote, locale) })]), t("email.booking.paidDirect", { name })];
     blocks.push({ kind: "lines", lines });
   }
+  if (owner.discreet) blocks.push({ kind: "text", text: what });
 
   const attachments: EmailAttachment[] = [];
   const location = invitePlace(booking, visitor, t, locale);
@@ -389,7 +416,7 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
       organizer: { name: t("booking.ics.organizer", { name: senderName(owner.displayName, owner.username) ?? "Linkyo" }), email: input.sender },
       attendee: { ...(visitorName !== "" ? { name: visitorName } : {}), email: to },
     });
-    attachments.push(attachment(ics, method));
+    attachments.push(attachment(ics, method, locale));
   }
   if (kind === "confirmation" || kind === "updated") {
     const links = calendarLinks({ title: `${service} · ${name}`, start: booking.start, end: booking.end, location });
@@ -404,11 +431,13 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
   if (kind === "cancelled") blocks.push({ kind: "text", text: t("email.booking.calendarCancel") });
   if (live) {
     if (owner.policy !== null) blocks.push({ kind: "text", text: t("email.booking.policy", { name }) }, { kind: "quote", text: plain(owner.policy, locale) });
-    if (owner.cancelUntil !== null) blocks.push({ kind: "text", text: owner.cancelUntil > 0 ? t("email.booking.cutoff", { span: span(t, owner.cancelUntil) }) : t("email.booking.cutoffNone") });
+    if (pastCutoff) blocks.push({ kind: "text", text: t("email.booking.cutoffPassed", { name }) });
+    else if (owner.cancelUntil !== null) blocks.push({ kind: "text", text: owner.cancelUntil > 0 ? t("email.booking.cutoff", { span: span(t, owner.cancelUntil) }) : t("email.booking.cutoffNone") });
   }
-  blocks.push(...visitorClose({ booking, owner, name, manage: input.manage, site: input.site, locale, t }));
+  blocks.push(...visitorClose({ booking, owner, name, manage: input.manage, site: input.site, locale, t, open: over || pastCutoff }));
 
-  const mail = renderEmail({ to, subject: subjectOf(kind, booking, owner, locale, zone, t), locale, tag: TAGS[kind], blocks, t, signature: t("email.booking.signature", { name }) });
+  const subject = subjectOf(kind, booking, owner, locale, zone, t, kind === "declined" && reason === "lapsed");
+  const mail = renderEmail({ to, subject, locale, tag: TAGS[kind], blocks, t, signature: t("email.booking.signature", { name }), ...(owner.discreet ? { preheader: lead } : {}) });
   return { ...mail, ...visitorHeaders(owner, t), ...(attachments.length > 0 ? { attachments } : {}) };
 }
 
@@ -422,13 +451,21 @@ function ownerMail(input: BookingMailInput, kind: "owner_new" | "owner_request" 
   const name = creatorName(owner, locale);
   const visitorName = visitor.name === null ? (visitor.email ?? "—") : plain(visitor.name, locale);
   const service = plain(booking.service, locale);
-  const dashboard = `${input.site.replace(/\/$/, "")}/${locale}/app/bookings`;
+  // The button and the invite open this booking in the dashboard (`?booking=`, F12).
+  const dashboard = `${input.site.replace(/\/$/, "")}/${locale}/app/bookings?booking=${encodeURIComponent(booking.id)}`;
+  const lead = t(`email.booking.lead.${kind}`, { visitor: visitorName });
+  const what = t("email.booking.what", { service });
 
-  const blocks: EmailBlock[] = [{ kind: "text", text: t(`email.booking.lead.${kind}`, { visitor: visitorName }) }];
-  blocks.push({ kind: "lines", lines: [t("email.booking.what", { service }), ...whenLines(booking, locale, zone, t), duration(booking, t)] });
+  const blocks: EmailBlock[] = [{ kind: "text", text: lead }];
+  blocks.push({ kind: "lines", lines: [...(owner.discreet ? [] : [what]), ...whenLines(booking, locale, zone, t), duration(booking, t)] });
   blocks.push(...whereBlocks({ booking, visitor, name, visitorName, locale, t, ownHosts: input.ownHosts, who: "owner" }));
   const price = priceWords(booking, locale, t);
   if (price !== null) blocks.push({ kind: "text", text: t("email.booking.price", { price }) });
+  if (owner.discreet) blocks.push({ kind: "text", text: what });
+  // A request lapses on its own: say by when to answer, in the creator's zone (named above).
+  if (kind === "owner_request" && booking.expiresAt !== null) {
+    blocks.push({ kind: "text", text: t("email.booking.answerBy", { date: longDay(booking.expiresAt, locale, zone), time: clock(booking.expiresAt, locale, zone) }) });
+  }
   const details = [
     ...(visitor.name === null ? [] : [t("email.booking.visitorName", { name: visitor.name.trim() })]),
     ...(visitor.email === null ? [] : [t("email.booking.visitorEmail", { email: visitor.email })]),
@@ -437,6 +474,9 @@ function ownerMail(input: BookingMailInput, kind: "owner_new" | "owner_request" 
     ...(visitor.note === null ? [] : [t("email.booking.visitorNote", { note: visitor.note.trim() })]),
   ];
   if (details.length > 0) blocks.push({ kind: "heading", text: t("email.booking.visitorHeading") }, { kind: "lines", lines: details });
+  // The reason the visitor gave on the manage page ("{name} sieht, was du hier schreibst"), without its links (F3).
+  const visitorReason = kind === "owner_cancelled" ? textAt(snapshot, "visitorReason") : null;
+  if (visitorReason !== null) blocks.push({ kind: "text", text: t("email.booking.visitorReason", { visitor: visitorName }) }, { kind: "quote", text: plain(visitorReason, locale) });
   blocks.push({ kind: "text", text: t("email.booking.reference", { reference: booking.reference }) });
   blocks.push({ kind: "button", label: t("email.booking.dashboard"), href: dashboard });
 
@@ -457,10 +497,10 @@ function ownerMail(input: BookingMailInput, kind: "owner_new" | "owner_request" 
       organizer: { name: t("booking.ics.organizer", { name: senderName(owner.displayName, owner.username) ?? "Linkyo" }), email: input.sender },
       attendee: { email: to },
     });
-    attachments.push(attachment(ics, method));
+    attachments.push(attachment(ics, method, locale));
   }
 
-  const mail = renderEmail({ to, subject: subjectOf(kind, booking, owner, locale, zone, t), locale, tag: TAGS[kind], blocks, t, signature: t("email.booking.signatureOwner") });
+  const mail = renderEmail({ to, subject: subjectOf(kind, booking, owner, locale, zone, t), locale, tag: TAGS[kind], blocks, t, signature: t("email.booking.signatureOwner"), ...(owner.discreet ? { preheader: lead } : {}) });
   return { ...mail, fromName: t("email.booking.fromOwner"), headers: HEADERS, ...(attachments.length > 0 ? { attachments } : {}) };
 }
 
@@ -476,7 +516,8 @@ function codeMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): Emai
   const name = creatorName(owner, locale);
   const blocks: EmailBlock[] = [{ kind: "text", text: t("email.booking.lead.code", { name }) }, { kind: "heading", text: code }];
   if (booking.expiresAt !== null) blocks.push({ kind: "text", text: t("email.booking.codeValid", { time: clock(booking.expiresAt, locale, zone), zone: zoneName(booking.expiresAt, locale, zone) }) });
-  blocks.push({ kind: "lines", lines: [t("email.booking.what", { service: plain(booking.service, locale) }), ...whenLines(booking, locale, zone, t)] });
+  const what = t("email.booking.what", { service: plain(booking.service, locale) });
+  blocks.push({ kind: "lines", lines: owner.discreet ? [...whenLines(booking, locale, zone, t), what] : [what, ...whenLines(booking, locale, zone, t)] });
   blocks.push({ kind: "text", text: t("email.booking.codeIgnore") });
   blocks.push(...visitorClose({ booking, owner, name, manage: undefined, site: input.site, locale, t }));
   const mail = renderEmail({ to, subject: t("email.booking.subject.code", { name }), locale, tag: TAGS.code, blocks, t, signature: t("email.booking.signature", { name }) });

@@ -97,7 +97,15 @@ const STYLE = {
   link: `color:${color.teal["700"]};font-weight:${String(tokens.font.weight.semibold)};text-decoration:none`,
   button: `display:inline-block;margin:${px(tokens.spacing[2])} 0 ${px(tokens.spacing[4])};padding:${px(tokens.spacing[3])} ${px(tokens.spacing[5])};background:${color.teal["700"]};color:${color.white};border-radius:${px(tokens.radius.full)};font-weight:${String(tokens.font.weight.semibold)};text-decoration:none`,
   footer: `margin:${px(tokens.spacing[8])} 0 0;padding-top:${px(tokens.spacing[4])};border-top:${px(tokens.borderWidth.hairline)} solid ${color.gray["200"]};font-size:${px(tokens.text.small.fontSize)};color:${color.gray["600"]}`,
+  /** The preheader: read by the inbox and the lock screen as the preview, never shown in the e-mail itself. */
+  preheader: "display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all",
 } as const;
+
+/**
+ * After the preheader, zero-width non-joiners and no-break spaces fill the rest of the preview, so a client does not
+ * go on with the body's first lines (a discreet booking e-mail keeps the service out of the preview, ADR 0110 §11).
+ */
+const PREHEADER_FILL = "&zwnj;&nbsp;".repeat(120);
 
 /**
  * The shell's dark block (ADR 0110 §11): mail clients that honour `prefers-color-scheme` get the tokens' dark colours,
@@ -224,6 +232,11 @@ export function renderEmail(input: {
   testMode?: boolean;
   /** The closing line in place of "Dein Linkyo-Team" (booking e-mails: on whose behalf Linkyo sends). */
   signature?: string | undefined;
+  /**
+   * The inbox and lock-screen preview, hidden in the e-mail (a discreet booking e-mail: its lead). The text part needs
+   * no copy: it starts with the same lead.
+   */
+  preheader?: string | undefined;
 }): EmailMessage {
   const closed = closing(input.t);
   const signature = input.signature ?? closed.signature;
@@ -237,7 +250,8 @@ export function renderEmail(input: {
     `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${SHELL_HEAD_ADDITIONS.colorScheme}${SHELL_HEAD_ADDITIONS.supportedColorSchemes}<title>${escape(input.subject)}</title>${SHELL_HEAD_ADDITIONS.darkBlock}</head>`,
     `<body style="${STYLE.body}">`,
     // lang and dir again on the first wrapper (MAIL-2): Gmail drops the <html> element's, so an Arabic e-mail would read
-    // left to right there.
+    // left to right there. The hidden preheader, when there is one, comes first and carries them too.
+    ...(input.preheader === undefined ? [] : [`<div lang="${input.locale}" dir="${dir}" style="${STYLE.preheader}">${escape(input.preheader)}${PREHEADER_FILL}</div>`]),
     `<div lang="${input.locale}" dir="${dir}" style="${STYLE.column}">`,
     ...blocks.map(blockHtml),
     `<p style="${STYLE.text}">${escape(signature)}</p>`,

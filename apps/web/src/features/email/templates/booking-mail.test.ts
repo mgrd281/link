@@ -118,7 +118,7 @@ describe("every booking e-mail kind in de, en and ar", () => {
         expect(mail.text + mail.html).not.toMatch(/\.ics\b(?!")/);
         for (const href of hrefs(mail.html)) {
           const url = new URL(href);
-          const allowed = href === MANAGE.link || href.startsWith(`${SITE}/${locale}/termin#`) || href === `${SITE}/${locale}/app/bookings` || (CALENDAR_HOSTS as readonly string[]).includes(url.hostname);
+          const allowed = href === MANAGE.link || href.startsWith(`${SITE}/${locale}/termin#`) || href === `${SITE}/${locale}/app/bookings?booking=${ID}` || (CALENDAR_HOSTS as readonly string[]).includes(url.hostname);
           expect(allowed, href).toBe(true);
         }
         // The subject is the same whenever the row is rendered (MAIL-1 searches TEM by it).
@@ -257,7 +257,7 @@ describe("invites (ADR 0110 §13, EW13–EW15)", () => {
     expect(cancelled.file?.type).toBe("text/calendar; method=CANCEL; charset=UTF-8");
     expect(prop(cancelled.calendar ?? undefined, "METHOD")?.value).toBe("CANCEL");
     expect(prop(vevent(cancelled.calendar!), "SEQUENCE")?.value).toBe("2");
-    expect(cancelled.mail.text.replace(/[\u2068\u2069]/g, "")).toContain("لم يعد Chili Massagen يقدّم مواعيد عبر Linkyo");
+    expect(cancelled.mail.text.replace(/[\u2068\u2069]/g, "")).toContain("لم تعد المواعيد لدى Chili Massagen متاحة عبر Linkyo");
   });
 
   it("the creator's copy has the dashboard link, the creator as the one attendee and never a manage link (EW13)", () => {
@@ -355,5 +355,140 @@ describe("Arabic plurals in spans", () => {
     expect(words(11 * 60)).toContain("11 ساعة");
     expect(words(45)).toContain("45 دقيقة");
     expect(words(0)).toBe("يمكنك التغيير أو الإلغاء حتى موعد البدء.");
+  });
+});
+
+describe("the B5 review's mail fixes", () => {
+  const LOCALES = ["de", "en", "ar"] as const;
+  const DISCREET_KINDS = ["confirmation", "request_received", "updated", "cancelled", "declined", "reminder", "owner_new", "owner_request", "owner_changed", "owner_cancelled"] as const;
+  const discreet = (kind: BookingMailKind, locale: EmailLocale) => {
+    const base = inputFor(kind, locale);
+    return bookingEmail({ ...base, snapshot: { ...base.snapshot, owner: { ...(base.snapshot.owner as object), discreet: true } } }, t(locale));
+  };
+  /** What a mail client shows as the preview: the body's text, tags and the padding's invisible characters gone. */
+  const entities = (html: string) => html.replaceAll("&zwnj;", "\u200c").replaceAll("&nbsp;", "\u00a0").replaceAll("&amp;", "&").replaceAll("&#39;", "'").replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">");
+  const bodyText = (html: string) => entities((html.split(/<body[^>]*>/)[1] ?? "").replace(/<[^>]+>/g, " ")).replace(/[\u200c\u00a0\u2068\u2069]/g, " ").replace(/\s+/g, " ").trim();
+  const visible = (html: string) => bodyText(html.replace(/<div[^>]*display:none[^>]*>[\s\S]*?<\/div>/, ""));
+  const plainText = (text: string) => text.replace(/[\u2068\u2069]/g, "").replace(/\s+/g, " ");
+
+  it("F1: a discreet mail keeps the service out of the preview: a preheader, and no 'What' line in the first 200 characters", () => {
+    for (const kind of DISCREET_KINDS) {
+      for (const locale of LOCALES) {
+        const mail = discreet(kind, locale);
+        const where = `${kind} · ${locale}`;
+        // The preheader: hidden, at the top of the body, the lead and then padding, so the preview holds nothing else.
+        const dir = locale === "ar" ? "rtl" : "ltr";
+        expect(mail.html, where).toMatch(new RegExp(`<body[^>]*>\\n<div lang="${locale}" dir="${dir}" style="display:none;[^"]*">[^<]+(&zwnj;&nbsp;){50,}</div>\\n<div lang="${locale}" dir="${dir}"`));
+        expect(bodyText(mail.html).slice(0, 200), where).not.toContain("Klassische");
+        expect(visible(mail.html).slice(0, 200), where).not.toContain("Klassische");
+        expect(plainText(mail.text).slice(0, 200), where).not.toContain("Klassische");
+        // The service is still in the mail, further down.
+        expect(mail.text, where).toContain("Klassische Massage");
+      }
+    }
+    // Not discreet: no preheader, the 'What' line where it was.
+    const open = bookingEmail(inputFor("confirmation", "de"), t("de"));
+    expect(open.html).not.toContain("display:none");
+    expect(open.text.split("\n")[2]).toBe("Was: Klassische Massage");
+  });
+
+  it("F2: a cancelled or declined mail does not offer to change the appointment or promise a call or a link", () => {
+    for (const locale of LOCALES) {
+      const words = t(locale);
+      for (const placeKind of ["phone", "video"] as const) {
+        for (const [kind, reason] of [["cancelled", "owner"], ["declined", "owner"], ["declined", "lapsed"]] as const) {
+          const base = inputFor(kind, locale);
+          const mail = bookingEmail({ ...base, snapshot: snapshot(kind, "visitor", locale, { reason }, {}, { placeKind, placeLabel: placeKind, placeDetail: null }) }, words);
+          const text = plainText(mail.text);
+          const where = `${kind} ${reason} ${placeKind} · ${locale}`;
+          expect(text, where).not.toContain(plainText(words("email.booking.manage")));
+          expect(text, where).toContain(plainText(words("email.booking.manageOpen")));
+          for (const key of ["videoLater", "phoneVisitor", "phoneVisitorNoNumber"]) expect(text, `${where} ${key}`).not.toContain(plainText(words(`email.booking.${key}`, { name: "Chili Massagen" })));
+        }
+      }
+    }
+  });
+
+  it("F3: the creator reads the visitor's reason in owner_cancelled, without its links", () => {
+    const base = inputFor("owner_cancelled", "de");
+    const mail = bookingEmail({ ...base, snapshot: { ...base.snapshot, visitorReason: "Ich bin krank, siehe evil.example/x" } }, t("de"));
+    expect(mail.text).toContain("Grund von Ana Lima:");
+    expect(mail.text).toContain("„Ich bin krank, siehe [Link entfernt]“");
+    expect(mail.text + mail.html).not.toContain("evil.example");
+    expect(bookingEmail(base, t("de")).text).not.toContain("Grund von");
+  });
+
+  it("F4: a reminder after the cut-off neither invites a change nor names the cut-off, and points to the creator", () => {
+    const late = (locale: EmailLocale, minutes: number) => bookingEmail({ ...inputFor("reminder", locale), snapshot: snapshot("reminder", "visitor", locale, { reminderMinutes: minutes }) }, t(locale));
+    const after = late("de", 120);
+    expect(after.text).not.toContain("Ändern oder absagen kannst du bis");
+    expect(after.text).not.toContain("Termin ändern oder absagen:");
+    expect(after.text).toContain(`Diesen Termin öffnen: ${MANAGE.link}`);
+    expect(after.text).toContain("Ändern oder absagen geht jetzt nur noch direkt bei Chili Massagen.");
+    const before = late("de", 2880);
+    expect(before.text).toContain("Ändern oder absagen kannst du bis 1 Tag vor Beginn.");
+    expect(before.text).toContain(`Termin ändern oder absagen: ${MANAGE.link}`);
+    for (const locale of ["en", "ar"] as const) expect(late(locale, 60).text).not.toContain(t(locale)("email.booking.manage"));
+  });
+
+  it("F5: a lapsed request has its own subject, never 'declined'", () => {
+    const lapsed = (locale: EmailLocale, discreetOn: boolean) => bookingEmail({ ...inputFor("declined", locale), snapshot: snapshot("declined", "visitor", locale, { reason: "lapsed" }, { discreet: discreetOn }) }, t(locale));
+    expect(lapsed("de", false).subject).toBe("Anfrage abgelaufen: Klassische Massage, Mi., 10. März");
+    expect(lapsed("en", false).subject).toMatch(/^Request lapsed: Klassische Massage, /);
+    expect(lapsed("ar", false).subject).toMatch(/^انتهت صلاحية الطلب: /);
+    expect(lapsed("de", true).subject).toBe("Deine Anfrage für den Mi., 10. März ist abgelaufen");
+    expect(bookingEmail(inputFor("declined", "de"), t("de")).subject).toMatch(/^Anfrage abgelehnt: /);
+  });
+
+  it("F6: the code's validity names the zone without nested parentheses", () => {
+    for (const kind of ["code", "notify_email_code"] as const) {
+      for (const locale of LOCALES) {
+        const line = plainText(bookingEmail(inputFor(kind, locale), t(locale)).text);
+        expect(line, `${kind} · ${locale}`).not.toMatch(/\([^)]*\(/);
+      }
+    }
+    expect(bookingEmail(inputFor("code", "de"), t("de")).text).toContain("Der Code gilt bis 09:10, Mitteleuropäische Zeit (UTC+1). Teile ihn mit niemandem.");
+  });
+
+  it("F7: the Arabic leads name the creator and the visitor without a gendered verb", () => {
+    const masculine = /(قبِل|سجّل|ألغى|رفض|لم يقبل|لم يعد|سيرسل لك|سيتصل بك|سيخبرك|يطلب|نقل|لم يذكر) \u2068/;
+    for (const kind of BOOKING_MAIL_KINDS) {
+      const reasons = kind === "cancelled" ? ["owner", "account_deleted", "team", null] : kind === "declined" ? ["owner", "lapsed"] : [null];
+      for (const reason of reasons) {
+        for (const placeKind of ["phone", "video", "studio"] as const) {
+          const base = inputFor(kind, "ar");
+          const input = base.snapshot.booking === undefined ? base : { ...base, snapshot: snapshot(kind, base.recipient, "ar", { ...EXTRAS[kind], reason, ...(kind === "confirmation" ? { message: "أهلًا" } : {}) }, {}, { placeKind, placeDetail: null }) };
+          const mail = bookingEmail(input, t("ar"));
+          expect(mail.text, `${kind} ${String(reason)} ${placeKind}`).not.toMatch(masculine);
+        }
+      }
+    }
+  });
+
+  it("F12: the creator's button and invite open the booking itself, and a request says by when to answer", () => {
+    const request = bookingEmail(inputFor("owner_request", "de"), t("de"));
+    expect(hrefs(request.html)).toContain(`${SITE}/de/app/bookings?booking=${ID}`);
+    expect(request.text).toContain("Antworte bis Montag, 1. März 2027, 09:10, sonst läuft die Anfrage ab.");
+    const ownerNew = bookingEmail(inputFor("owner_new", "en"), t("en"));
+    expect(prop(vevent(parseCalendar(decode(ownerNew.attachments?.[0]?.content ?? new Uint8Array()))), "DESCRIPTION")?.value).toContain(`${SITE}/en/app/bookings?booking=${ID}`);
+    expect(ownerNew.text).not.toContain("Answer by");
+    for (const locale of ["en", "ar"] as const) expect(plainText(bookingEmail(inputFor("owner_request", locale), t(locale)).text), locale).toContain("09:10");
+  });
+
+  it("F13: English mails say 'booking number' like the manage page, and 'email' like the dashboard", () => {
+    const visitor = bookingEmail(inputFor("confirmation", "en"), t("en"));
+    expect(visitor.text).toContain("Booking number: LY-7K2M9Q");
+    expect(visitor.text).toContain("enter the booking number and the code.");
+    for (const kind of BOOKING_MAIL_KINDS) {
+      const mail = bookingEmail(inputFor(kind, "en"), t("en"));
+      expect(mail.subject + mail.text, kind).not.toMatch(/e-mail|booking reference/i);
+    }
+  });
+
+  it("F14: the invite's file name is in the mail's language", () => {
+    const name = (kind: BookingMailKind, locale: EmailLocale) => bookingEmail(inputFor(kind, locale), t(locale)).attachments?.[0]?.name;
+    expect([name("confirmation", "de"), name("cancelled", "de")]).toEqual(["termin.ics", "absage.ics"]);
+    expect([name("confirmation", "en"), name("cancelled", "en")]).toEqual(["appointment.ics", "cancellation.ics"]);
+    expect([name("confirmation", "ar"), name("cancelled", "ar")]).toEqual(["appointment.ics", "cancellation.ics"]);
   });
 });

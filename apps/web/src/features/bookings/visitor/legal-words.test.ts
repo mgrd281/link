@@ -23,6 +23,11 @@ describe("the flow's reviewed words (ADR 0110 §8, §17)", () => {
     }
   });
 
+  it("sends the e-mails' §17 notice to the lawyer with the flow's (B5 review F7)", () => {
+    expect(REVIEWED_WORDS["email.booking.notice"]).toBe(LAWYER_REVIEW);
+    expect(REVIEWED_WORDS["email.booking.noticeAddress"]).toBe(LAWYER_REVIEW);
+  });
+
   it("holds ADR §8's table: the § 312j words by price and approval", () => {
     expect(de.booking.submit).toEqual({ book: "Termin buchen", request: "Anfrage senden", bookPaid: "Zahlungspflichtig buchen", requestPaid: "Zahlungspflichtig anfragen" });
     expect(en.booking.submit).toEqual({ book: "Book", request: "Send request", bookPaid: "Book with obligation to pay", requestPaid: "Request with obligation to pay" });
