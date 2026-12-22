@@ -23,6 +23,11 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const LOCALES = ["de", "en", "ar"] as const satisfies readonly Locale[];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const BOOKING = "https://yipi.life/p/vitaliiquandt";
+const BOOKING_LABELS = {
+  de: { hero: "Termin online buchen", short: "Online buchen" },
+  en: { hero: "Book online", short: "Book online" },
+  ar: { hero: "احجز موعدًا عبر الإنترنت", short: "احجز موعدًا" },
+};
 const REVIEWS = {
   de: "4,9 58 Rezensionen Google Maps",
   en: "4.9 58 reviews Google Maps",
@@ -562,13 +567,23 @@ test.describe("Chili Massage's prepared page", () => {
         const enquiryBox = await enquiry.boundingBox();
         if (!enquiryBox) throw new Error(at);
         expect(Math.min(enquiryBox.width, enquiryBox.height), at).toBeGreaterThanOrEqual(44);
+        // One outlined booking link, by the heading on a computer or below the plan on a phone.
+        const book = page.locator('[data-section-action][data-block="treatments"]:visible');
+        await expect(book, at).toHaveAttribute("data-section-action", size.width < 1120 ? "foot" : "head");
+        await expect(book, at).toHaveAttribute("href", BOOKING);
+        await expect(book, at).toHaveText(BOOKING_LABELS[locale].short);
+        await expect(book, at).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        await expect(book, at).toHaveCSS("background-image", "none");
+        await expect(book, at).toHaveCSS("border-top-style", "solid");
+        await expect(book, at).not.toHaveCSS("border-top-width", "0px");
+        await expect(book, at).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+        const action = await book.boundingBox();
+        if (!action) throw new Error(at);
+        expect(action.height, at).toBeGreaterThanOrEqual(44);
         if (size.width < 1120) {
           const last = await rows.last().boundingBox();
           const monthly = await offer.boundingBox();
-          const book = page.locator('[data-section-action="foot"][data-block="treatments"]');
-          await expect(book, at).toHaveAttribute("href", BOOKING);
-          const action = await book.boundingBox();
-          if (!last || !monthly || !action) throw new Error(at);
+          if (!last || !monthly) throw new Error(at);
           for (const gap of [monthly.y - last.y - last.height, action.y - monthly.y - monthly.height]) {
             expect(gap, at).toBeGreaterThan(0);
             expect(gap, at).toBeLessThanOrEqual(32);
@@ -1232,10 +1247,14 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         await expect(page.locator("html"), at).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
 
         // The first view: nothing runs sideways, and the booking ends inside it.
-        const first = await page.evaluate(() => {
-          const booking = document.querySelector("[data-hero-links] a")?.getBoundingClientRect();
-          return { top: booking?.top ?? Number.NaN, bottom: booking?.bottom ?? Number.NaN, wide: document.documentElement.scrollWidth - window.innerWidth };
-        });
+        const labels = BOOKING_LABELS[locale];
+        const heroBooking = page.locator("[data-hero-links] a").first();
+        await expect(heroBooking, at).toHaveAttribute("href", BOOKING);
+        await expect(heroBooking.getByText(labels.hero, { exact: true }), at).toBeVisible();
+        const first = await heroBooking.evaluate((link) => ({
+          bottom: link.getBoundingClientRect().bottom,
+          wide: document.documentElement.scrollWidth - window.innerWidth,
+        }));
         expect(first.wide, `${at}: sideways at the top`).toBeLessThanOrEqual(0);
         expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
 
@@ -1293,6 +1312,7 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         // The closing band (P6), the page's last block: his hours from CHILI_HOURS (Sunday too, P1), the booking first,
         // then his number and both Instagram accounts.
         const band = page.locator('[data-block="contact"]');
+        await expect(band.locator("a").first(), at).toHaveText(labels.short);
         expect(plain((await band.textContent()) ?? ""), at).toContain(plain(chiliHours(locale)));
         expect(await band.locator("a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))), at).toEqual([
           BOOKING,
@@ -1317,6 +1337,13 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         await scrollThrough(page);
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
         await expect(page.locator("[data-poster-bar]"), at).toHaveAttribute("data-bar-shown", "");
+        const barBooking = page.locator("[data-poster-bar] [data-bar-action]");
+        await expect(barBooking, at).toHaveAttribute("href", BOOKING);
+        await expect(barBooking, at).toHaveText(labels.short);
+        await expect(barBooking, at).toHaveAccessibleName(labels.hero);
+        const barLabel = barBooking.locator("span[dir]");
+        await expect(barLabel, at).toHaveCSS("clip-path", "none");
+        expect(await barLabel.evaluate((node) => node.clientWidth >= node.scrollWidth), at).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${at}: sideways mid-page`).toBeLessThanOrEqual(0);
         expect(await settledAxe(page), `${at}: axe mid-page under the bar`).toEqual([]);
         await shot("middle");
