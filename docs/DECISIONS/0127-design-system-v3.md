@@ -530,7 +530,8 @@ Chromium, against a copy of `/root/linkyo-s4m-baseline` (`sha256sum -c`: 102 OK)
   - **The row of shorts, 4 px past the column** (`f79431e`, from the clips): the 17 German poster templates at 1440,
     where the row's cut card ran 4 px further (to x 1003 for most), and the 17 Arabic ones at 1440 moved by the same
     4 px, mirrored (they are among the 54, but no longer equal to the live release's captures). The list of every row
-    of shorts reached 4 px out on both sides from `layout.prose`. Fixed in `7ba92d9` (ADR 0094, "Own clips"): the list
+    of shorts reached 4 px out on both sides from `layout.prose`. Fixed in `7ba92d9` (ADR 0094, "The founder's look
+    at the preview", the paragraph on an own clip's pause button after "A row of own clips without products"): the list
     reaches out only on its start side and the last card keeps the 4 px as its margin, so the row ends on the column's
     edge.
   - **The hero's figures pack from the top** (`0a77f2c`, already in the live release): the 6 German portfolio
