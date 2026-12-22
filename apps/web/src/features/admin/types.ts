@@ -91,6 +91,11 @@ export interface ActivityEvent {
     | "member.add"
     | "member.role"
     | "member.remove"
+    // The second step (H2.1, ADR 0128): set up, reset by an owner, made a must for the team or no longer. The database's.
+    | "member.mfa"
+    | "member.mfa_reset"
+    | "team.mfa_on"
+    | "team.mfa_off"
     | "page.create"
     | "page.copy"
     | "page.edit"

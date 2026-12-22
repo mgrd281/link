@@ -555,6 +555,8 @@ export class SupabaseAccountStore implements AccountStore {
     if (!error) return { ok: true, pending: "confirmEmail" };
     if (error.code === "email_exists") return { ok: false, error: "emailTaken" };
     if (error.code === "validation_failed" || error.code === "email_address_invalid") return { ok: false, error: "invalidEmail" };
+    // A team member with a second step (H2.1): Supabase changes the address only in a session raised by its code.
+    if (error.code === "insufficient_aal") return { ok: false, error: "secondStepFirst" };
     return { ok: false, error: error.status === 429 ? "tooManyAttempts" : "serverError" };
   }
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { Avatar, Button, ConfirmDialog, Icon, IconButton, Select, Sheet, TextField, toast } from "@linkyo/ui";
-import { Check, Mail, Minus, Trash2, UserPlus } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { Check, KeyRound, Mail, Minus, Trash2, UserPlus } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type SubmitEvent } from "react";
 import { z } from "zod";
 
@@ -12,6 +12,9 @@ import { haptic } from "@/lib/haptics";
 
 import { useConsoleActions } from "./actions";
 import { bdi, isolate } from "./bidi";
+import { date } from "./format";
+import type { LiveMember } from "./live";
+import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { useAdmin } from "./session";
 import { RoleBadge } from "./shell";
 import { PERMISSIONS, ROLE_PERMISSIONS, ROLES, type Member, type Role } from "./types";
@@ -74,6 +77,7 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
         <span dir="ltr" className="truncate text-start text-small text-fg-secondary">
           {member.email}
         </span>
+        <SecondStep member={member} />
       </span>
       {editable ? (
         <>
@@ -83,13 +87,14 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
             hideLabel
             value={member.role}
             onValueChange={(next) => {
-              void actions.setRole(member.email, next).then((changed) =>
+              void actions.setRole(member.email, next).then((changed) => {
+                if (changed === STEP_UP_CANCELLED) return;
                 toast(
                   changed
                     ? { title: t("roleChanged", { name: member.name, role: tRoles(`${next}.name`) }), tone: "success" }
                     : { title: t("failed"), tone: "danger" },
-                ),
-              );
+                );
+              });
             }}
             options={ROLES.map((role) => ({ value: role, label: tRoles(`${role}.name`) }))}
             className="w-auto"
@@ -113,7 +118,57 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
       ) : (
         <RoleBadge role={member.role} size="md" />
       )}
+      <ResetSecondStep member={member} />
     </li>
+  );
+}
+
+/** Real accounts carry the member's second step (H2.1); the demo and a database without it do not. */
+const secondStepOf = (member: Member) => member as Partial<Pick<LiveMember, "mfa" | "mfaSince">>;
+
+/** Where a member's second step stands, in a line of its own; nothing where there is none to speak of. */
+function SecondStep({ member }: { member: Member }) {
+  const t = useTranslations("admin.team");
+  const locale = useLocale();
+  const { mfa, mfaSince } = secondStepOf(member);
+  if (!mfa) return null;
+  const words = { registered: mfaSince ? t("mfaSince", { date: date(mfaSince, locale) }) : null, none: t("mfaMissing"), foreign: t("mfaForeign"), lost: t("mfaLost") };
+  return <span className="text-small text-fg-secondary">{words[mfa]}</span>;
+}
+
+/**
+ * Releases a second step, so the member can set it up again: for owners, for everybody who has one (also one nobody
+ * confirmed, and one that is gone), and for themselves. The database asks for a fresh code and ends every session of
+ * that member.
+ */
+function ResetSecondStep({ member }: { member: Member }) {
+  const t = useTranslations("admin.team");
+  const { me, can } = useAdmin();
+  const actions = useConsoleActions();
+  const [asking, setAsking] = useState(false);
+  const { mfa } = secondStepOf(member);
+  if (!mfa || mfa === "none" || !can("team.manage")) return null;
+  const { name, email } = member;
+  return (
+    <>
+      <IconButton icon={KeyRound} label={t("mfaReset", { name })} onClick={() => setAsking(true)} />
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={t("mfaResetTitle", { name })}
+        description={email === me.email ? t("mfaResetSelf") : t("mfaResetBody")}
+        confirmLabel={t("mfaResetConfirm")}
+        cancelLabel={t("cancel")}
+        onConfirm={() => {
+          setAsking(false);
+          void actions.resetMember(email).then((reset) => {
+            // Your own: this browser is signing out already.
+            if (reset === STEP_UP_CANCELLED || (reset && email === me.email)) return;
+            toast(reset ? { title: t("mfaResetDone", { name }), tone: "success" } : { title: t("failed"), tone: "danger" });
+          });
+        }}
+      />
+    </>
   );
 }
 
@@ -223,6 +278,7 @@ function AddMemberSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (
       return;
     }
     void actions.addMember({ name: name.trim(), email: normalized, role }).then((added) => {
+      if (added === STEP_UP_CANCELLED) return;
       if (added === true) {
         toast({ title: t("added", { name: name.trim() }), tone: "success" });
         close();

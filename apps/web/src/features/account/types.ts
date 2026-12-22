@@ -160,7 +160,9 @@ export type AuthError =
   /** Real accounts: the server could not be reached or answered with an error. */
   | "serverError"
   /** Real accounts: a link from one of our emails expired or was used already. */
-  | "linkExpired";
+  | "linkExpired"
+  /** Real accounts, team members with a second step (H2.1): the code of their app comes first. */
+  | "secondStepFirst";
 
 /**
  * `pending: "confirmEmail"`: done, but it counts only after the link we emailed is opened.
