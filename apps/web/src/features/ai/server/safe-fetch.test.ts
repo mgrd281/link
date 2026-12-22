@@ -1,6 +1,6 @@
 import { createSocket, type Socket } from "node:dgram";
 import { readFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 
@@ -18,6 +18,9 @@ const seen: { path: string; accept: string | undefined; ifNoneMatch: string | un
 const ETAG = '"cal-7"';
 const MODIFIED = "Tue, 22 Dec 2026 18:00:00 GMT";
 const CALENDAR = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:probe@example.org\r\nSUMMARY:Probe für Linkyo\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+
+/** The answers of /endless that are still being sent, by what was asked. */
+const endless = new Map<string, ServerResponse>();
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -140,6 +143,30 @@ beforeAll(async () => {
         res.writeHead(404, { "content-type": "text/html" });
         res.end("gone");
         return;
+      case "/endless": {
+        // The status, encoding and first bytes as asked, then a body that never ends while anybody reads it.
+        const status = Number(url.searchParams.get("status") ?? "200");
+        const encoding = url.searchParams.get("encoding");
+        res.writeHead(status, {
+          "content-type": "text/html",
+          ...(status < 400 && status >= 300 ? { location: `http://site.test:${String(port)}/page` } : {}),
+          ...(encoding ? { "content-encoding": encoding } : {}),
+        });
+        endless.set(url.search, res);
+        res.once("close", () => endless.delete(url.search));
+        // Behind a whole gzip body, zeros are padding: the page is read, and they go on.
+        const padded = url.searchParams.has("padded");
+        if (padded) res.write(gzipSync(Buffer.from("<p>hello</p>")));
+        const chunk = Buffer.alloc(16 * 1024, padded ? 0 : "a");
+        const more = () => {
+          if (res.destroyed) return;
+          // A pause between two pieces: the test must stop at the socket, not at a busy machine.
+          if (res.write(chunk)) setTimeout(more, 5);
+          else res.once("drain", more);
+        };
+        more();
+        return;
+      }
       case "/slow":
         // Never answers: the fetcher's total time limit must end it.
         return;
@@ -507,6 +534,23 @@ describe("safe fetcher", () => {
 
   it("reports a missing page", async () => {
     expect(await fetcher()(at("site.test", "/missing"), { accept: "text/html" })).toEqual({ ok: false, reason: "notFound", status: 404 });
+  });
+
+  // B7: the calendar job asks addresses its users chose, every 15 minutes. What is left of an answer is nobody's to pay for.
+  it.each([
+    ["a redirect", "status=302", { ok: true, status: 200 }],
+    ["a redirect it does not follow", "status=302&far", { ok: false, reason: "failed" }],
+    ["404", "status=404", { ok: false, reason: "notFound", status: 404 }],
+    ["410", "status=410", { ok: false, reason: "notFound", status: 410 }],
+    ["500", "status=500", { ok: false, reason: "failed", status: 500 }],
+    ["a body in an encoding it does not read", "encoding=compress", { ok: false, reason: "failed", status: 200 }],
+    ["a body that is not gzip as it says", "encoding=gzip", { ok: false, reason: "failed", status: 200 }],
+    ["a gzip body with an endless rest", "encoding=gzip&padded", { ok: true, body: "<p>hello</p>" }],
+    ["a body above the limit", "status=200", { ok: false, reason: "tooLarge", status: 200 }],
+  ])("closes the connection once it has answered: %s", async (_name, query, expected) => {
+    const read = fetcher({ maxRedirects: query.endsWith("far") ? 0 : 3 });
+    expect(await read(at("site.test", `/endless?${query}`), { accept: "text/html", maxBytes: 64 * 1024 })).toMatchObject(expected);
+    await vi.waitFor(() => expect([...endless.keys()]).not.toContain(`?${query}`), { timeout: 1_000 });
   });
 
   it("gives up at its total time limit", async () => {
