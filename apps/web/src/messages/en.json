@@ -3366,6 +3366,15 @@
           "discreetHint": "Subject and preview don't name the service.",
           "saved": "Saved"
         },
+        "reminders": {
+          "title": "Reminders",
+          "first": "Email reminder",
+          "second": "Second reminder",
+          "none": "None",
+          "before": "{span} before",
+          "footer": "The person who booked gets an email. Applies to bookings made or moved from now on.",
+          "saved": "Saved"
+        },
         "notify": {
           "title": "Notifications go to",
           "current": "New bookings and changes go to {email}.",

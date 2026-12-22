@@ -3366,6 +3366,15 @@
           "discreetHint": "Betreff und Vorschau nennen die Leistung nicht.",
           "saved": "Gespeichert"
         },
+        "reminders": {
+          "title": "Erinnerungen",
+          "first": "Erinnerung per E-Mail",
+          "second": "Zweite Erinnerung",
+          "none": "Keine",
+          "before": "{span} vorher",
+          "footer": "Die Person, die gebucht hat, bekommt eine E-Mail. Gilt für Buchungen, die ab jetzt eingehen oder verschoben werden.",
+          "saved": "Gespeichert"
+        },
         "notify": {
           "title": "Benachrichtigungen an",
           "current": "Neue Buchungen und Änderungen gehen an {email}.",

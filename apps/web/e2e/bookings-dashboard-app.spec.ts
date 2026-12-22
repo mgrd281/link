@@ -580,6 +580,29 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(sheet).not.toContainText(/TEM|Outbox|Postausgang/);
   });
 
+  test("Honest reminders: the demo has no job, so Optionen offers no reminder and the detail lists no reminder e-mail", async ({ page }) => {
+    await openDemo(page, { pane: "options" });
+    await expect(page.locator("[data-accept]")).toBeVisible();
+    await expect(page.locator("[data-reminders]")).toHaveCount(0);
+    await expect(page.locator("[data-bookings-options]")).not.toContainText(/Erinnerung/);
+    // A reminder row the store keeps (the database writes one for every confirmed booking) is not shown either.
+    await page.evaluate((stamp) => {
+      const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
+      const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
+      const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { visitorName: string; startsAt: string; mails: unknown[] }[] };
+      const lea = data.bookings.find((booking) => booking.visitorName === "Lea Brandt");
+      if (!lea) throw new Error("no Lea in the sample");
+      lea.mails.push({ id: "m-reminder", kind: "reminder", recipient: "visitor", state: "queued", delivery: null, sequence: 0, createdAt: stamp, expiresAt: lea.startsAt });
+      localStorage.setItem(key, JSON.stringify(data));
+    }, PINNED.toISOString());
+    await page.goto("/de/app/bookings");
+    await ready(page, "overview");
+    const sheet = await openBooking(page, "Lea Brandt");
+    await expect(sheet.locator("[data-mails] li")).toHaveCount(1);
+    await expect(sheet.locator("[data-mails]")).toContainText("Bestätigung");
+    await expect(sheet).not.toContainText(/Erinnerung/);
+  });
+
   test("EG18a: Angaben löschen clears one booking or all of the person's, never one still to come", async ({ page }) => {
     await openDemo(page);
     let sheet = await openBooking(page, "Lea Brandt");

@@ -631,6 +631,103 @@ ${extra("owner_changed", "owner", "unknown", null, 4)}
   });
 });
 
+/**
+ * Honest reminders (ADR 0110 §12; plan B5 item 6): the dashboard speaks of reminders only while
+ * `siteState().bookingReminders` is on, which needs the server's LINKYO_BOOKING_REMINDERS=on and the bookings job's
+ * heartbeat within 15 minutes. The run's own environment is the server's: the default run has the switch off; a run with
+ * LINKYO_BOOKING_REMINDERS=on proves the setting (`--grep "reminders on"`, alone, since the server keeps its answer a
+ * minute and the heartbeat written here would turn reminders on for the tests after it).
+ */
+const remindersSwitch = process.env.LINKYO_BOOKING_REMINDERS?.trim() === "on";
+
+/** The bookings job's heartbeat as just ended well, given back as it was after the test. */
+async function freshHeartbeat(): Promise<() => Promise<void>> {
+  const before = await sql(`select 'ok', coalesce(to_char(last_ok_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'none') from public.booking_heartbeat where job = 'bookings';`);
+  const previous = before.rows.some((line) => line.startsWith("ok|")) ? field(before, "ok") : null;
+  await sql(`insert into public.booking_heartbeat (job, last_run_at, last_ok_at) values ('bookings', now(), now())
+  on conflict (job) do update set last_run_at = excluded.last_run_at, last_ok_at = excluded.last_ok_at;`);
+  return async () => {
+    await sql(
+      previous === null
+        ? "delete from public.booking_heartbeat where job = 'bookings';"
+        : `update public.booking_heartbeat set last_ok_at = ${previous === "none" ? "null" : `${literal(previous)}::timestamptz`} where job = 'bookings';`,
+    );
+  };
+}
+
+/** The account's reminder lead times as stored. */
+async function reminderMinutes(account: BookingAccount): Promise<string> {
+  return field(await sql(`select 'minutes', reminder_minutes::text from public.booking_settings where profile_id = ${literal(account.id)};`), "minutes");
+}
+
+test.describe("Buchungen: honest reminders @real", () => {
+  test("reminders off: with the switch off (even with a fresh heartbeat) Optionen offers no reminder and the detail lists no reminder e-mail @real", async ({ page, request, baseURL }) => {
+    test.skip(remindersSwitch, "This run has LINKYO_BOOKING_REMINDERS=on.");
+    const restore = await freshHeartbeat();
+    try {
+      const account = await seed();
+      const lea = await book(request, baseURL, account, berlinAt(dayAhead(3), "10:00"), "Lea Brandt");
+      // The database keeps the default reminder of a confirmed booking (booking_create); the job supersedes it while off.
+      expect((await outboxOf(lea.id)).some((entry) => entry.kind === "reminder")).toBe(true);
+      await openReal(page, account);
+      const sheet = await openBooking(page, "Lea Brandt");
+      await expect(sheet.locator("[data-mails]")).toContainText("Bestätigung");
+      await expect(sheet).not.toContainText(/Erinnerung/);
+      await closeSheet(sheet);
+      await page.goto("/de/app/bookings/options");
+      await ready(page, "options");
+      await expect(page.locator("[data-reminders]")).toHaveCount(0);
+      await expect(page.locator("[data-bookings-options]")).not.toContainText(/Erinnerung/);
+    } finally {
+      await restore();
+    }
+  });
+
+  test("reminders on: Optionen sets the first and a second reminder, saved as reminder_minutes; a new booking gets them and the detail lists them @real", async ({ page, request, baseURL }) => {
+    test.skip(!remindersSwitch, "Needs a run with LINKYO_BOOKING_REMINDERS=on (the server's switch).");
+    test.setTimeout(180_000);
+    const restore = await freshHeartbeat();
+    try {
+      const account = await seed();
+      await openReal(page, account);
+      await page.goto("/de/app/bookings/options");
+      await ready(page, "options");
+      // The server asks the heartbeat at most once a minute: a page drawn before it was fresh says "off" until then.
+      await expect(async () => {
+        await page.reload();
+        await ready(page, "options");
+        await expect(page.locator("[data-reminders]")).toBeVisible({ timeout: 2000 });
+      }).toPass({ timeout: 90_000, intervals: [5000] });
+      const group = page.locator("[data-reminders]");
+      await expect(group.getByRole("heading", { name: "Erinnerungen" })).toBeVisible();
+      const first = group.getByLabel("Erinnerung per E-Mail", { exact: true });
+      const second = group.getByLabel("Zweite Erinnerung", { exact: true });
+      // The default: one reminder a day before.
+      await expect(first).toHaveValue("1440");
+      await first.selectOption("120");
+      await expect(toasts(page).filter({ hasText: "Gespeichert" }).first()).toBeVisible();
+      await expect.poll(() => reminderMinutes(account)).toBe("{120}");
+      await second.selectOption("30");
+      await expect.poll(() => reminderMinutes(account)).toBe("{120,30}");
+      await expect(second.locator("option[value='120']")).toHaveCount(0);
+      await first.selectOption("none");
+      await expect.poll(() => reminderMinutes(account)).toBe("{}");
+      await expect(group.getByLabel("Zweite Erinnerung", { exact: true })).toHaveCount(0);
+      await first.selectOption("1440");
+      await expect.poll(() => reminderMinutes(account)).toBe("{1440}");
+
+      const lea = await book(request, baseURL, account, berlinAt(dayAhead(3), "10:00"), "Lea Brandt");
+      expect((await outboxOf(lea.id)).filter((entry) => entry.kind === "reminder")).toHaveLength(1);
+      await page.goto("/de/app/bookings");
+      await ready(page, "overview");
+      const sheet = await openBooking(page, "Lea Brandt");
+      await expect(sheet.locator("[data-mails] li").filter({ hasText: "Erinnerung · an Lea Brandt" })).toHaveCount(1);
+    } finally {
+      await restore();
+    }
+  });
+});
+
 /** Gehe zu Datum: the month sheet, turned to the day's month, then the day. */
 async function pickDay(page: Page, day: string): Promise<void> {
   await page.getByRole("button", { name: "Gehe zu Datum" }).click();

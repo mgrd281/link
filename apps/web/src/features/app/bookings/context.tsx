@@ -50,6 +50,11 @@ export interface BookingsContextValue {
   spoken: string;
   sheet: SheetRequest;
   open: (request: SheetRequest) => void;
+  /**
+   * `siteState().bookingReminders`, read by the place's layout when the page was asked for: the reminder settings and
+   * the reminder e-mails show only while it is on (ADR 0110 §12, "Honest reminders").
+   */
+  reminders: boolean;
 }
 
 const BookingsContext = createContext<BookingsContextValue | null>(null);
@@ -60,7 +65,7 @@ export function useBookings(): BookingsContextValue {
   return value;
 }
 
-export function BookingsProvider({ children, onFresh }: { children: ReactNode; onFresh: (count: number) => string }) {
+export function BookingsProvider({ children, onFresh, reminders = false }: { children: ReactNode; onFresh: (count: number) => string; reminders?: boolean }) {
   const lang = useLocale() as OwnerLocale;
   const locale = useMemo(() => bookingLocale(lang), [lang]);
   const [client, setClient] = useState<BookingsClient | null>(null);
@@ -180,8 +185,9 @@ export function BookingsProvider({ children, onFresh }: { children: ReactNode; o
       spoken,
       sheet,
       open: setSheet,
+      reminders,
     }),
-    [client, state, failure, lang, locale, version, now, refresh, revision, fresh, noticeRows, ownRow, say, spoken, sheet],
+    [client, state, failure, lang, locale, version, now, refresh, revision, fresh, noticeRows, ownRow, say, spoken, sheet, reminders],
   );
   return <BookingsContext.Provider value={value}>{children}</BookingsContext.Provider>;
 }

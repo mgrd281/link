@@ -15,6 +15,7 @@ import { SwitchRow, TextArea } from "../form";
 import { ownerCalendarEvent } from "./calendar-file";
 import { useBookings } from "./context";
 import { MoveView } from "./move-view";
+import { shownMails } from "./reminder-choice";
 import { FreshChip, MailChip, StatusChip } from "./status";
 import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
 import { canResend, isLive, newKey, saveFile } from "./ui";
@@ -383,9 +384,11 @@ function DetailBody({
 }) {
   const t = useTranslations("app.bookings");
   const words = useBookingWords();
-  const { zone, locale, now } = useBookings();
+  const { zone, locale, now, reminders } = useBookings();
   const historyId = useId();
   const mailsId = useId();
+  // Reminder rows only while reminders are on: the database keeps them either way (ADR 0110 §12, honest reminders).
+  const mails = shownMails(detail.mails, reminders);
   const start = new Date(detail.startsAt);
   const started = start.getTime() <= now;
   const ended = Date.parse(detail.endsAt) <= now;
@@ -533,12 +536,12 @@ function DetailBody({
         <h3 id={mailsId} className="text-small font-semibold text-fg-secondary">
           {t("mail.title")}
         </h3>
-        {detail.mails.length === 0 ? (
+        {mails.length === 0 ? (
           <p className="text-small text-fg-secondary">{detail.visitorEmail ? t("mail.none") : t("mail.noAddress")}</p>
         ) : (
           // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
           <ul role="list" className="grid gap-2" data-mails>
-            {detail.mails.map((mail) => {
+            {mails.map((mail) => {
               const resendable = canResend(mail, detail, now);
               return (
                 <li key={mail.id} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-mail={mail.kind}>

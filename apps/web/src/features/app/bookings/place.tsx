@@ -33,11 +33,12 @@ const BookingSetupSheet = dynamic(() => import("./setup-sheet").then((module) =>
  * `/app`'s first load (plan B6 budgets).
  */
 
-export function BookingsPlace({ children }: { children: ReactNode }) {
+/** `reminders`: `siteState().bookingReminders` as the layout read it (the reminder settings and e-mails show only then). */
+export function BookingsPlace({ children, reminders }: { children: ReactNode; reminders: boolean }) {
   const t = useTranslations("app.bookings");
   const onFresh = useCallback((count: number) => t("fresh.arrived", { count }), [t]);
   return (
-    <BookingsProvider onFresh={onFresh}>
+    <BookingsProvider onFresh={onFresh} reminders={reminders}>
       <Place>{children}</Place>
     </BookingsProvider>
   );

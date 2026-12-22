@@ -5,6 +5,7 @@ import { slotEngine, type AvailabilityRows, type EngineOption } from "@/features
 import { addDays, dayIn, wallToInstant, type Day } from "@/lib/time/zoned";
 
 import { defaultSettings } from "./read";
+import { validReminders } from "./reminder-choice";
 import {
   BookingsError,
   type AddInput,
@@ -727,6 +728,8 @@ export function createDemoClient({
 
     async saveSettings(patch, revision) {
       return change((data) => {
+        // As the constraint reminder_minutes_valid: at most two distinct lead times of 30 minutes to 7 days.
+        if (patch.reminderMinutes !== undefined && !validReminders(patch.reminderMinutes)) throw new BookingsError("invalid", "reminder_minutes");
         const next = bump(data, revision);
         data.settings = { ...data.settings, ...patch, revision: next };
         return next;
