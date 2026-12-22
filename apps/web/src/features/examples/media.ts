@@ -14,7 +14,6 @@ import exComedian from "@/assets/examples/ex-comedian.jpg";
 import exCouncillor from "@/assets/examples/ex-councillor.jpg";
 import exDentist from "@/assets/examples/ex-dentist.jpg";
 import exEngineer from "@/assets/examples/ex-engineer.jpg";
-import exFilmChili from "@/assets/examples/ex-film-chili.jpg";
 import exFitness from "@/assets/examples/ex-fitness.jpg";
 import exFoodCreator from "@/assets/examples/ex-food-creator.jpg";
 import exFootballClub from "@/assets/examples/ex-football-club.jpg";
@@ -285,9 +284,6 @@ export const exampleMedia = {
   "sample:ex-councillor": exCouncillor,
   "sample:ex-dentist": exDentist,
   "sample:ex-engineer": exEngineer,
-  // Frame 0 of the film that opens Chili Massage's "Massagen & Preise" (/media/motion/chili-film.mp4, 4:5, 720 × 900; the still 1080 × 1350):
-  // licensed Mixkit footage cut for his page only (not in the motion library), shown with its "Symbolvideo" label.
-  "sample:ex-film-chili": exFilmChili,
   "sample:ex-fitness": exFitness,
   "sample:ex-food-creator": exFoodCreator,
   "sample:ex-football-club": exFootballClub,

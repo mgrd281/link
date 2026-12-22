@@ -1,5 +1,6 @@
 import type { StaticImageData } from "next/image";
 
+import { clipStills } from "@/features/examples/clip-stills";
 import { exampleMedia } from "@/features/examples/media";
 import { previewMedia } from "@/features/previews/preview-media";
 import { starMedia } from "@/features/previews/stars-media";
@@ -76,6 +77,7 @@ export const sampleMedia = {
   "sample:journalist-avatar": journalistAvatar,
   "sample:journalist-hero": journalistHero,
   ...exampleMedia,
+  ...clipStills,
   ...starMedia,
   ...previewMedia,
 } satisfies Record<string, StaticImageData>;

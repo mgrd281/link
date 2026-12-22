@@ -19,7 +19,9 @@ export type { CreatorFooterLinks };
  * A picture for sample assets (resolved here, on the server for a public page, so no picture records
  * reach the visitor's browser) and remote URLs, through our image optimizer. Always fills its box (no
  * CLS). next/image's attributes without its client code (`PlainImage`, ADR 0008); a bundled picture
- * keeps next/image's blur placeholder while it loads, and `Unblur` takes it away once it has.
+ * keeps next/image's blur placeholder while it loads, and `Unblur` takes it away once it has. A sample
+ * picture known by its size alone (a clip's still beside its clip, examples/clip-stills.ts) has no blur
+ * to show: its frame's own fill stands in for it.
  */
 export function MediaImage({
   src,
@@ -64,7 +66,7 @@ export function MediaImage({
       preload={priority}
       fetchPriority={priority ? "high" : "auto"}
       loading={priority ? "eager" : "lazy"}
-      placeholder={typeof resolved === "string" ? "empty" : "blur"}
+      placeholder={typeof resolved === "string" || resolved.blurDataURL === undefined ? "empty" : "blur"}
       // Platform pictures (thumbnails, covers) and Storage uploads go through our optimizer, so
       // visitors never contact the platform; foreign addresses never get here (above).
       referrerPolicy="no-referrer"

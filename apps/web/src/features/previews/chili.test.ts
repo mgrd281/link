@@ -11,9 +11,10 @@ import { canvasDesktop, profileLinks } from "@/features/directions/poster/desk";
 import { groupSections, paragraphs } from "@/features/directions/poster/sections";
 import { documentEligibility, documentLinks } from "@/features/documents/offer";
 import { servePreviewDocument } from "@/features/documents/serve";
+import { clipStills } from "@/features/examples/clip-stills";
 import { exampleMedia } from "@/features/examples/media";
 
-import { CHILI_BOOKING_URL, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, type ChiliTreatmentId } from "./chili";
+import { CHILI_BOOKING_URL, CHILI_CLIPS, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, type ChiliTreatmentId } from "./chili";
 import { forClaim } from "./claim";
 import { previewMedia } from "./preview-media";
 import { PREVIEWS, previewPage } from "./registry";
@@ -21,8 +22,10 @@ import { PREVIEWS, previewPage } from "./registry";
 const LOCALES = ["de", "en", "ar"] as const;
 const pages = Object.fromEntries(LOCALES.map((locale) => [locale, previewPage("chilimassage", locale)?.page])) as Record<(typeof LOCALES)[number], Page | undefined>;
 const BOOKING = "https://yipi.life/p/vitaliiquandt";
-/** The film that opens Massagen & Preise: its still (frame 0) and its loop. */
-const FILM = { still: "sample:ex-film-chili", motion: "sample:motion-chili-film" } as const;
+/** The three clips that open Massagen & Preise, in the price list's order: each one's still (frame 0) and its loop. */
+const CLIPS = ["chili-clip-oil", "chili-clip-stones", "chili-clip-calm"].map((key) => ({ key, still: `sample:ex-clip-${key}`, motion: `sample:motion-${key}` }));
+/** The candlelit film that stood there before them: gone from the page and from the repository. */
+const FILM = { still: "ex-film-chili", motion: "chili-film" } as const;
 /** The drawn hot-stone card and clips that stood there before: gone from the page and from the repository. */
 const DRAWN = ["ex-chili-scene", "ex-clip-chili-stones", "ex-clip-chili-candles", "ex-clip-chili-bowl", "motion-chili-stones", "motion-chili-candles", "motion-chili-bowl"] as const;
 const web = (...parts: string[]) => join(process.cwd(), ...parts);
@@ -182,15 +185,15 @@ describe("Chili Massage's preview", () => {
     expect(pages.ar?.profile.avatar.alt).toMatch(/^فيتالي، /u);
   });
 
-  it("shows only his own photo, the map we drew and the film's still, served by Linkyo, and none in which a client can be recognised", () => {
+  it("shows only his own photo, the map we drew and the clips' stills, served by Linkyo, and none in which a client can be recognised", () => {
     // The map in the page's language: its walk and its credit in German, English or Arabic (map-image-english-only).
     const maps = { de: "sample:pv-chili-map-de", en: "sample:pv-chili-map", ar: "sample:pv-chili-map-ar" } as const;
     for (const locale of LOCALES) {
       const page = pages[locale];
-      expect(page ? pictures(page) : [], locale).toEqual(["sample:pv-chili-avatar", "sample:pv-chili-portrait", FILM.still, maps[locale]]);
+      expect(page ? pictures(page) : [], locale).toEqual(["sample:pv-chili-avatar", "sample:pv-chili-portrait", ...CLIPS.map((clip) => clip.still), maps[locale]]);
       expect(page?.profile.avatar).toMatchObject({ w: 512, h: 512 });
-      // Nothing of the drawn hot-stone card and clips is left on the page.
-      for (const key of DRAWN) expect(JSON.stringify(page), key).not.toContain(key);
+      // Nothing of the drawn hot-stone card and clips, nor of the film, is left on the page.
+      for (const key of [...DRAWN, FILM.still, FILM.motion]) expect(JSON.stringify(page), key).not.toContain(key);
     }
     for (const src of ["sample:pv-chili-avatar", "sample:pv-chili-portrait", ...Object.values(maps)]) expect(Object.hasOwn(previewMedia, src), src).toBe(true);
     // The three maps are one drawing: the same size (a PNG's width and height stand at bytes 16 and 20).
@@ -198,9 +201,16 @@ describe("Chili Massage's preview", () => {
       const png = readFileSync(web("src", "assets", "previews", name));
       expect([png.readUInt32BE(16), png.readUInt32BE(20)], name).toEqual([1600, 900]);
     }
-    // The film is licensed stock footage, not his photos: it lives with the example pictures, never with his own.
-    expect(Object.hasOwn(exampleMedia, FILM.still)).toBe(true);
-    expect(Object.hasOwn(previewMedia, FILM.still)).toBe(false);
+    // The clips are licensed stock footage, not his photos: their stills live with the example clips' stills, never
+    // with his own pictures.
+    for (const clip of CLIPS) {
+      expect(Object.hasOwn(clipStills, clip.still), clip.key).toBe(true);
+      expect(Object.hasOwn(previewMedia, clip.still), clip.key).toBe(false);
+    }
+    // The film left the repository with its still: no file and no key of it remain.
+    expect(Object.hasOwn(exampleMedia, `sample:${FILM.still}`)).toBe(false);
+    expect(existsSync(web("src", "assets", "examples", `${FILM.still}.jpg`))).toBe(false);
+    expect(existsSync(web("public", "media", "motion", `${FILM.motion}.mp4`))).toBe(false);
     // The drawn card and clips left the repository with the page (their scene stays in the media-assets skill), and
     // so did the 4:5 header clip of the Laufbahn version.
     for (const key of ["ex-chili-scene", "ex-clip-chili-stones", "ex-clip-chili-candles", "ex-clip-chili-bowl", "ex-clip-chili-massage"]) {
@@ -218,21 +228,26 @@ describe("Chili Massage's preview", () => {
     ]);
   });
 
-  it("opens Massagen & Preise with the film, without an address, and labels it as stock footage right under it, before the six treatments", () => {
-    const alts = {
-      de: "Kerzen leuchten im Dunkeln, Hände massieren einen geölten Rücken, gerollte Handtücher liegen in einem Holzregal, eine Flamme brennt in einem Glas.",
-      en: "Candles glow in the dark, hands massage an oiled back, rolled towels rest in a wooden rack, and a flame burns in a glass.",
-      ar: "شموع مضاءة في العتمة، ويدان تدلّكان ظهرًا مدهونًا بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
+  it("opens Massagen & Preise with three own clips, each a link named by where it leads, and labels them as stock footage right under them, before the six treatments", () => {
+    const titles = {
+      de: ["Klassische Massage buchen", "Hot-Stone-Massage buchen", "Lomi-Lomi-Massage buchen"],
+      en: ["Book a classic massage", "Book a hot stone massage", "Book a Lomi Lomi massage"],
+      ar: ["احجز مساجًا كلاسيكيًا", "احجز مساجًا بالأحجار الساخنة", "احجز مساج لومي لومي"],
     };
-    const labels = { de: /^Symbolvideo: /u, en: /^Stock footage: /u, ar: /^فيديو تعبيري: /u };
+    const labels = { de: /^Symbolvideos: /u, en: /^Stock footage: /u, ar: /^فيديوهات تعبيرية: /u };
+    const said = { de: /^Video: /u, en: /^Video: /u, ar: /^فيديو: /u };
+    // The treatment each clip's link books, as the price list names it (the row's title, its first word in German).
+    const treatments = { de: ["Klassische", "Hot-Stone", "Lomi-Lomi"], en: ["classic", "hot stone", "Lomi Lomi"], ar: ["كلاسيكي", "بالأحجار الساخنة", "لومي لومي"] };
+    // No role, no place, no "your massage", no health claim: nothing says the hands are his or the room his studio.
+    const notHis = /Vitalii|Studio|Chili|Ihre?\b|\byour\b|bei\s|Masseur|Therapeut|therapist|masseuse|entspann|relax|heil|cure|فيتالي|الاستوديو|مساجك|جلستك|مدلك|معالج|استرخاء/iu;
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];
       const ids = blocks.map((block) => block.id);
-      // Right under the section's title: the film, its line, the six treatments, the note.
+      // Right under the section's title: the clips, their line, the six treatments, the note.
       expect(ids.slice(ids.indexOf("treatments"), ids.indexOf("treatments-note") + 1), locale).toEqual([
         "treatments",
-        "film",
-        "film-caption",
+        "clips",
+        "clips-caption",
         "treatment-classic",
         "treatment-back",
         "treatment-hot-stone",
@@ -241,62 +256,88 @@ describe("Chili Massage's preview", () => {
         "treatment-lymph",
         "treatments-note",
       ]);
-      const film = blocks.find((block) => block.id === "film");
-      if (film?.type !== "image") throw new Error(locale);
-      expect(film, locale).toEqual({
-        id: "film",
-        type: "image",
-        visible: true,
-        highlight: false,
-        image: { src: FILM.still, alt: alts[locale], tone: "dark", w: 1080, h: 1350 },
-        motion: { src: FILM.motion },
+      const row = blocks.find((block) => block.id === "clips");
+      if (row?.type !== "shorts") throw new Error(locale);
+      // Untitled: the row stays in Massagen & Preise and is named "Clips" by the renderer, not a section of its own.
+      expect(row.title, locale).toBeUndefined();
+      expect(row.items, locale).toHaveLength(3);
+      row.items.forEach((item, index) => {
+        const clip = CLIPS[index];
+        if (!clip) throw new Error(`${locale} ${index}`);
+        // The page's own clip: its still and its loop, both served by Linkyo, 9:16 at 360 × 640.
+        expect(item.poster, `${locale} ${clip.key}`).toEqual({ src: clip.still, alt: item.poster.alt, tone: "dark", w: 360, h: 640 });
+        expect(item.motion, `${locale} ${clip.key}`).toEqual({ src: clip.motion });
+        expect(item.views, `${locale} ${clip.key}`).toBeUndefined();
+        // Its words are its link: the booking of the treatment it stands for, named by where it leads (WCAG 2.4.4).
+        expect(item.url, `${locale} ${clip.key}`).toBe(BOOKING);
+        expect(item.title, `${locale} ${clip.key}`).toBe(titles[locale][index]);
+        expect(item.title, `${locale} ${clip.key}`).toContain(treatments[locale][index]);
+        const price = blocks.find((block) => block.id === `treatment-${CHILI_CLIPS[index]?.treatment}`);
+        expect(price?.type === "link" && price.title.toLocaleLowerCase(locale), `${locale} ${clip.key}`).toContain((treatments[locale][index] ?? "").toLocaleLowerCase(locale));
+        // Its still says what the clip shows, as a video, and says nothing of him or his studio.
+        expect(item.poster.alt, `${locale} ${clip.key}`).toMatch(said[locale]);
+        expect(item.poster.alt.length, `${locale} ${clip.key}`).toBeGreaterThan(30);
+        expect(item.poster.alt, `${locale} ${clip.key}`).not.toMatch(notHis);
       });
-      // No address: a linked picture's name would be its description, not where it leads (WCAG 2.4.4).
-      expect(film.url, locale).toBeUndefined();
-      // Its line is words everybody sees, in the same section: stock footage first, then only what is shown.
-      const caption = blocks[ids.indexOf("film") + 1];
+      // Three different names and three different descriptions.
+      expect(new Set(row.items.map((item) => item.title)).size, locale).toBe(3);
+      expect(new Set(row.items.map((item) => item.poster.alt)).size, locale).toBe(3);
+      // Their line is words everybody sees, in the same section: stock footage first, then only what is shown.
+      const caption = blocks[ids.indexOf("clips") + 1];
       if (caption?.type !== "text") throw new Error(locale);
       expect(caption.text, locale).toMatch(labels[locale]);
       expect(caption.text.length, locale).toBeLessThan(80);
-      // No role, no place, no "your massage", no health claim: nothing says the hands are his or the room his studio.
-      expect(caption.text, locale).not.toMatch(/Vitalii|Studio|Chili|Ihre?\b|\byour\b|bei\s|Masseur|Therapeut|therapist|masseuse|entspann|relax|heil|cure|فيتالي|الاستوديو|مساجك|جلستك|مدلك|معالج|استرخاء/iu);
+      expect(caption.text, locale).not.toMatch(notHis);
       const section = groupSections(blocks).find((candidate) => candidate.id === "treatments");
-      expect(section?.items.flatMap((item) => (item.kind === "block" ? [item.block.id] : [])).slice(0, 2), locale).toEqual(["film", "film-caption"]);
-      // The drawn card and the row of clips are gone: no card and no shorts in this section, none on the page but the map.
-      expect(blocks.some((block) => block.type === "shorts"), locale).toBe(false);
+      expect(section?.items.flatMap((item) => (item.kind === "block" ? [item.block.id] : [])).slice(0, 2), locale).toEqual(["clips", "clips-caption"]);
+      // The film and the drawn card are gone: one row of clips, no other moving picture, no card but the map.
+      expect(blocks.filter((block) => block.type === "shorts").map((block) => block.id), locale).toEqual(["clips"]);
+      expect(blocks.some((block) => block.type === "image" && block.motion), locale).toBe(false);
       expect(blocks.filter((block) => block.type === "card").map((block) => block.id), locale).toEqual(["map"]);
+      // Arabic: the tanween on the letter before the alif ("مساجًا"), never on the alif ("مساجاً").
+      if (locale === "ar") expect(JSON.stringify(row), locale).not.toMatch(/\u0627\u064B/u);
     }
-    expect(pages.de?.blocks.find((block) => block.id === "film-caption")).toMatchObject({ text: "Symbolvideo: Kerzenlicht, Öl, Hände und Handtücher." });
+    expect(pages.de?.blocks.find((block) => block.id === "clips-caption")).toMatchObject({ text: "Symbolvideos: Kerzenlicht, Öl, Steine und Hände." });
+    expect(pages.en?.blocks.find((block) => block.id === "clips-caption")).toMatchObject({ text: "Stock footage: candlelight, oil, stones and hands." });
+    expect(pages.ar?.blocks.find((block) => block.id === "clips-caption")).toMatchObject({ text: "فيديوهات تعبيرية: ضوء الشموع والزيت والأحجار والأيدي." });
   });
 
-  it("ships the film as a 4:5 silent loop of at most 1.2 MB that starts at once, its still frame 0 with no black band at a side", () => {
-    const file = readFileSync(web("public", "media", "motion", "chili-film.mp4"));
-    // 720 × 900: the frame is at most 560 px wide (the creator column; 350 on a 390 px phone, 453 in the canvas's five
-    // columns), so a larger file would only cost a phone's data.
-    expect(file.length).toBeLessThanOrEqual(1_200_000);
-    const { order, handlers, size } = mp4Boxes(file);
-    expect(size).toEqual([720, 900]);
-    // faststart: the index before the frames, so a phone starts playing before the whole file has come.
-    expect(order.indexOf("moov")).toBeGreaterThanOrEqual(0);
-    expect(order.indexOf("moov")).toBeLessThan(order.indexOf("mdat"));
-    // One picture track and no sound.
-    expect(handlers.filter((handler) => handler === "vide")).toHaveLength(1);
-    expect(handlers).not.toContain("soun");
-    const still = readFileSync(web("src", "assets", "examples", "ex-film-chili.jpg"));
-    expect(jpegSize(still)).toEqual([1080, 1350]);
-    // The film is shown to its frame's edges: no band of near black in the outer 2 % on either side.
-    const blocks = lumaBlocks(still);
-    for (const side of ["left", "right"] as const) {
-      const columns = edgeColumns(blocks, side, 0.02);
-      expect(columns.length, side).toBeGreaterThan(0);
-      for (const value of columns) expect(value, `${side} edge`).toBeGreaterThan(NEAR_BLACK);
-    }
-    // Credited, clip by clip, under Mixkit's free licence; the drawn pictures' rows left with them.
+  it("ships each clip as a 9:16 silent loop of 360 × 640 and at most 0.7 MB that starts at once, its still frame 0 beside it, credited", () => {
     const credits = readFileSync(web("src", "assets", "examples", "CREDITS.md"), "utf8");
-    const rows = credits.split("\n").filter((line) => line.startsWith("| ex-film-chili.jpg |"));
-    expect(rows.map((row) => /mixkit\.co\/free-stock-video\/[a-z0-9-]+-(\d+)\//u.exec(row)?.[1])).toEqual(["41741", "4744", "43230", "41731"]);
-    for (const row of rows) expect(row, row).toMatch(/\| Mixkit Stock Video Free License \|$/u);
-    expect(credits).not.toMatch(/ex-chili-scene|ex-clip-chili-/u);
+    const pexels = { "chili-clip-oil": "6629846", "chili-clip-stones": "6629947", "chili-clip-calm": "6187882" } as Record<string, string>;
+    for (const clip of CLIPS) {
+      const file = readFileSync(web("public", "media", "motion", `${clip.key}.mp4`));
+      // 360 × 640: a clip is at most 40 % of a phone's row and a quarter of the canvas, so a larger file would only
+      // cost a phone's data.
+      expect(file.length, clip.key).toBeLessThanOrEqual(700_000);
+      const { order, handlers, size } = mp4Boxes(file);
+      expect(size, clip.key).toEqual([360, 640]);
+      // faststart: the index before the frames, so a phone starts playing before the whole file has come.
+      expect(order.indexOf("moov"), clip.key).toBeGreaterThanOrEqual(0);
+      expect(order.indexOf("moov"), clip.key).toBeLessThan(order.indexOf("mdat"));
+      // One picture track and no sound.
+      expect(handlers.filter((handler) => handler === "vide"), clip.key).toHaveLength(1);
+      expect(handlers, clip.key).not.toContain("soun");
+      // Its still: the clip's frame 0, beside it, of the size the registry states.
+      const still = readFileSync(web("public", "media", "motion", `${clip.key}.jpg`));
+      expect(jpegSize(still), clip.key).toEqual([360, 640]);
+      expect(clipStills[clip.still as keyof typeof clipStills], clip.key).toEqual({ src: `/media/motion/${clip.key}.jpg`, width: 360, height: 640 });
+      // The clip is shown to its frame's edges: no band of near black in the outer 2 % on either side.
+      const blocks = lumaBlocks(still);
+      for (const side of ["left", "right"] as const) {
+        const columns = edgeColumns(blocks, side, 0.02);
+        expect(columns.length, `${clip.key} ${side}`).toBeGreaterThan(0);
+        for (const value of columns) expect(value, `${clip.key}, ${side} edge`).toBeGreaterThan(NEAR_BLACK);
+      }
+      // Credited under its still's name: the Pexels clip it is cut from, under the Pexels License.
+      const rows = credits.split("\n").filter((line) => line.startsWith(`| ${clip.key}.jpg |`));
+      expect(rows, clip.key).toHaveLength(1);
+      expect(rows[0], clip.key).toMatch(new RegExp(`\\| https://www\\.pexels\\.com/video/[a-z0-9-]+-${pexels[clip.key]}/ \\| Pexels License \\|$`, "u"));
+    }
+    // No file of the film is left, and no credit of it or of the drawn pictures.
+    expect(existsSync(web("public", "media", "motion", `${FILM.motion}.mp4`))).toBe(false);
+    expect(existsSync(web("src", "assets", "examples", `${FILM.still}.jpg`))).toBe(false);
+    expect(credits).not.toMatch(/ex-film-chili|chili-film|ex-chili-scene|ex-clip-chili-(stones|candles|bowl|massage)/u);
   });
 
   it("opens with the booking, then calling him and the way there, and the compact bar offers the booking", () => {
@@ -517,11 +558,11 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("sets its small print small: the film's line, the note under the prices and the map's credit", () => {
+  it("sets its small print small: the clips' line, the note under the prices and the map's credit", () => {
     for (const locale of LOCALES) {
       const texts = (pages[locale]?.blocks ?? []).filter((block) => block.type === "text");
       expect(texts.map((block) => [block.id, block.size]), locale).toEqual([
-        ["film-caption", "small"],
+        ["clips-caption", "small"],
         ["treatments-note", "small"],
         ["map-credit", "small"],
       ]);

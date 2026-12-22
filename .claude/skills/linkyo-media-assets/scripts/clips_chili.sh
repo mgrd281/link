@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds the three short clips that take the film's place on Chili Massage's preview, as shipped in
-# apps/web/public/media/motion/chili-clip-{stones,oil,calm}.mp4 with their stills
-# apps/web/src/assets/examples/ex-clip-chili-clip-{stones,oil,calm}.jpg: silent 9:16 loops of 6.7 to 8 s, 360 x 640 from
-# a 720 x 1280 master, 24 fps, H.264 High, faststart, one keyframe per loop, at most 0.7 MB each.
+# apps/web/public/media/motion/chili-clip-{stones,oil,calm}.mp4 with their stills beside them (chili-clip-*.jpg, served
+# by size alone: apps/web/src/features/examples/clip-stills.ts): silent 9:16 loops of 6.7 to 8 s, 360 x 640 from a
+# 720 x 1280 master, 24 fps, H.264 High, faststart, one keyframe per loop, at most 0.7 MB each.
 #   stones  hands press two black stones onto an oiled back                (Pexels 6629947, kaboompics)
 #   oil     warm oil poured from a massage candle into an open palm         (Pexels 6629846, kaboompics)
 #   calm    red flower, small bowl, wooden plate and aroma lamp, still life (Pexels 6187882, Tima Miroshnichenko)
 #
-# usage: bash clips_chili.sh <sources> <work> <motion_out> <stills_out>
+# usage: bash clips_chili.sh <sources> <work> <motion_out>
 #   <sources>     a folder with one subfolder per clip, <sources>/<id>/<file>:
 #                   6629947/6629947-uhd_4096_2160_25fps.mp4  https://www.pexels.com/video/using-stones-to-massage-the-back-6629947/
 #                   6629846/6629846-uhd_4096_2160_25fps.mp4  https://www.pexels.com/video/pouring-massage-into-the-palm-6629846/
@@ -16,25 +16,24 @@
 #                 site's pages answer 403 to curl, the web-fetch agent reads them. With FETCH=1 the missing files are
 #                 downloaded from videos.pexels.com (https://www.pexels.com/download/video/<id>/ redirects there).
 #   <work>        scratch space: about 2.5 GB of float16 frames, the lossless masters, review files and check.json
-#   <motion_out>  receives chili-clip-<name>.mp4 (apps/web/public/media/motion)
-#   <stills_out>  receives ex-clip-chili-clip-<name>.jpg, each its mp4's own frame 0 (apps/web/src/assets/examples)
+#   <motion_out>  receives chili-clip-<name>.mp4 and beside it chili-clip-<name>.jpg, the mp4's own frame 0
+#                 (apps/web/public/media/motion)
 #
 # Needs ffmpeg/ffprobe 6, python3 with numpy and Pillow, curl for FETCH=1. About 10 minutes on 4 cores.
 # Every crop, path, push-in and balance lives in clips_chili.py (CLIPS); the shared look in film_chili.py (LOOK).
 # To redo some clips while tuning: CLIPS_TO_PREP="oil" bash clips_chili.sh ... (CLIPS_TO_PREP="" skips the prep).
 set -euo pipefail
-if [ "$#" -ne 4 ]; then
-  sed -n '2,25p' "$0" >&2
+if [ "$#" -ne 3 ]; then
+  sed -n '2,24p' "$0" >&2
   exit 2
 fi
 SRC=$(realpath -m "$1")
 WORK=$(realpath -m "$2")
 MOTION=$(realpath -m "$3")
-STILLS=$(realpath -m "$4")
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=(python3 -I "$HERE/clips_chili.py")
 CAP=700000                        # bytes: each clip may be at most 0.7 MB
-mkdir -p "$SRC" "$WORK" "$MOTION" "$STILLS"
+mkdir -p "$SRC" "$WORK" "$MOTION"
 
 # 0. the sources: each clip's file in its own folder (fetched on request), never run or opened from there
 while read -r id page file url; do
@@ -90,6 +89,6 @@ for name in stones oil calm; do
   "${PY[@]}" check "$out" "$WORK/review"
   # 5. delivery: the clip, and its still: the clip's own frame 0 (checked against it after JPEG)
   cp "$out" "$MOTION/$key.mp4"
-  "${PY[@]}" still "$MOTION/$key.mp4" "$STILLS/ex-clip-$key.jpg"
+  "${PY[@]}" still "$MOTION/$key.mp4" "$MOTION/$key.jpg"
 done
-ls -l "$MOTION"/chili-clip-*.mp4 "$STILLS"/ex-clip-chili-clip-*.jpg
+ls -l "$MOTION"/chili-clip-*.mp4 "$MOTION"/chili-clip-*.jpg

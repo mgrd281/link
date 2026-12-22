@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Builds the film that opens "Massagen & Preise" on Chili Massage's preview from four Mixkit clips, as shipped in
+# Retired from the page on 22 Dec 2026: three short clips took the film's place (clips_chili.sh, which shares this
+# film's grade), and chili-film.mp4 and ex-film-chili.jpg left the repository. Kept as the worked recipe for a film.
+# Builds the film that opened "Massagen & Preise" on Chili Massage's preview from four Mixkit clips, as it shipped in
 # apps/web/public/media/motion/chili-film.mp4 with its still apps/web/src/assets/examples/ex-film-chili.jpg:
 # a 14.6 s silent 4:5 loop, 720 x 900 from a 1080 x 1350 master, 24 fps, H.264 High, faststart, at most 1.2 MB.
 # (The page shows it at most 560 CSS px wide, 350 on a 390 px phone; 720 x 900 halves the file a phone loads.)
@@ -25,7 +27,7 @@
 # tuning: SHOTS_TO_PREP="glide towels" bash film_chili.sh ...
 set -euo pipefail
 if [ "$#" -ne 3 ]; then
-  sed -n '2,25p' "$0" >&2
+  sed -n '2,28p' "$0" >&2
   exit 2
 fi
 SRC=$(realpath -m "$1")

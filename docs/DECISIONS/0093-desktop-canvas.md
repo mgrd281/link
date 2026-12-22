@@ -93,7 +93,8 @@ portfolio's division.
    - a moving picture (an image block with a clip, ADR 0024) with words or links after it is a feature
      (`deskRuns`): the film and the text right after it (its line) in the first five columns, the column's items
      that follow (up to the next media) beside them in the other seven, both from the top, so a price list
-     stands beside its film (Chili Massage's Massagen & Preise). A film with nothing after it keeps the column.
+     stands beside its film (as Chili Massage's Massagen & Preise did until 22 Dec 2026, when a row of three
+     short clips took the film's place). A film with nothing after it keeps the column.
 
    A grid that does not scroll is no scroll region (`ScrollRegion`). Product and card pictures lean in (1.03)
    under the pointer, never with reduced motion. `sizes` gain a leading `(min-width: 1120px)` clause

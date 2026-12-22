@@ -59,25 +59,27 @@ describe("canvas desktop (ADR 0093)", () => {
     expect(isCanvasMedia({ kind: "projects", blocks: [] })).toBe(false);
   });
 
-  it("runs a section that opens with a moving picture across the canvas, the film and its line beside what follows", () => {
+  it("runs a section that opens with a row of clips or a moving picture across the canvas, a film and its line beside what follows", () => {
+    const ids = (items: readonly PosterItem[]) => items.map((item) => (item.kind === "block" ? item.block.id : item.kind));
+    const plan = (items: readonly PosterItem[]) => deskRuns(items, (one) => !isCanvasMedia(one)).map((run) => `${run.lead === undefined ? (run.column ? "column" : "media") : `feature/${String(run.lead)}`}:${ids(run.items).join(",")}`);
     const sections = groupSections(chiliDe.blocks.filter((block) => isBlockActive(block, NOW)));
     const treatments = sections.find((section) => section.id === "treatments");
     if (!treatments) throw new Error("treatments");
     // Across the canvas under its title (so its booking stands at the end of the title's row), not beside it.
     expect(deskSpan(treatments)).toBe("wide");
-    const ids = (items: readonly PosterItem[]) => items.map((item) => (item.kind === "block" ? item.block.id : item.kind));
-    const runs = deskRuns(treatments.items, (item) => !isCanvasMedia(item));
-    // One feature: the film and its line lead, the six prices and the note stand beside them.
-    expect(runs).toHaveLength(1);
-    expect(runs[0]?.lead).toBe(2);
-    expect(ids(runs[0]?.items.slice(0, 2) ?? [])).toEqual(["film", "film-caption"]);
-    expect(ids(runs[0]?.items.slice(2) ?? [])).toHaveLength(7);
+    // Chili Massage's prices open with a row of three own clips on the canvas's columns; their line, the six prices
+    // and the note follow under them (the prices in two columns across the canvas, the renderer's linkList).
+    expect(plan(treatments.items)).toEqual([
+      "media:clips",
+      "column:clips-caption,treatment-classic,treatment-back,treatment-hot-stone,treatment-lomi-lomi,treatment-brazilian-lymph,treatment-lymph,treatments-note",
+    ]);
 
     const image = { id: "f", type: "image" as const, visible: true, highlight: false, image: { src: "/f.jpg", alt: "F" } };
     const text = (id: string) => ({ id, type: "text" as const, text: id, visible: true, highlight: false });
     const item = (block: Parameters<typeof groupSections>[0][number]): PosterItem => ({ kind: "block", block });
     const film = item({ ...image, motion: { src: "sample:motion-x" } });
-    const plan = (items: PosterItem[]) => deskRuns(items, (one) => !isCanvasMedia(one)).map((run) => `${run.lead === undefined ? (run.column ? "column" : "media") : `feature/${String(run.lead)}`}:${ids(run.items).join(",")}`);
+    // A film with its line and what follows: one feature, the film and its line leading, the rest beside them.
+    expect(plan([film, item(text("a")), ...["b", "c", "d"].map((id) => item(link(id)))])).toEqual(["feature/2:f,a,b,c,d"]);
     // A still picture is no feature: it keeps the creator column with the words around it.
     expect(isCanvasMedia(item(image))).toBe(false);
     expect(isCanvasMedia(film)).toBe(false);

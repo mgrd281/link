@@ -44,10 +44,11 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * phone and fades into it; under it his studio's name, its line in capitals, one sentence, then the page's three
  * actions: the booking on yipi first (filled, and the compact bar's action once the photo has gone), calling him, the
  * way there; then three figures. Three numbered sections follow, as on Elijah's page, then the closing band:
- * - 01 Massagen & Preise opens with the film (below), its "Symbolvideo" line right under it, then the six treatments
- *   and the note. On a computer the section runs across the canvas under its title (the booking at the end of the
- *   title's row, as on Elijah's Shop): the film and its line in the first five columns, the prices and the note beside
- *   them in the other seven (the poster renderer's `deskRuns`).
+ * - 01 Massagen & Preise opens with a row of three short clips (below), their "Symbolvideos" line right under it, then
+ *   the six treatments and the note. On a computer the section runs across the canvas under its title (the booking at
+ *   the end of the title's row, as on Elijah's Shop): the three clips in thirds of the canvas (no products stand in the
+ *   section to align with, so none of the products' four columns is left empty: `ShortsRail`'s `apart`), the line
+ *   under them in the reading column, the six prices in two columns across the canvas, the note under them.
  * - 02 Über Vitalii: his motto, set as a quotation, then how a massage begins and his six languages, after his
  *   listing's words, for him to approve; beside them two facts (his studies, his massage courses). The home visits
  *   stand in the figures and the prices.
@@ -58,25 +59,31 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * On a computer the words stand beside his photo (the canvas desktop layout, ADR 0093, asked for in the registry like
  * Elijah's). A business page, never an application: the page offers no generated Lebenslauf or Anschreiben (the
  * profile's `documents: false`, packages/blocks: it stays with the page when he claims it).
- * - The film: stock footage, not his studio. A 14.6 s silent loop (public/media/motion/chili-film.mp4, 720 × 900,
- *   24 fps, 1.19 MB) with its frame 0 at 1080 × 1350 as its still (src/assets/examples/ex-film-chili.jpg), so it stays
- *   sharp while the film loads; the frame is at most 560 px wide (350 on a 390 px phone). Cut from four Mixkit clips
- *   under the Mixkit Stock Video Free License (each clip page's licence badge re-checked on 19 Dec 2026; credited in
- *   that folder's CREDITS.md; the recipe is the media-assets skill's scripts/film_chili.py):
- *   - 41741, lit pillar candles: the opening shot, the still, and where the loop returns;
- *   - 4744, two crops to hands and back: kneading an oiled shoulder, one hand gliding up the back (no face shown);
- *   - 43230, a cropped detail of rolled towels in a wooden rack;
- *   - 41731, a cropped macro of one flame in a glass votive.
- *   Nobody in it could be taken for him or a client: no face, no logo, no lettering, nothing clinical.
- *   It opens Massagen & Preise as an image block with a moving picture (ADR 0024), its first frame the still and the
- *   one that carries the description; visitors who prefer less motion keep the still, and a button pauses it. It
- *   carries no address: a linked picture's name would be its description, not where it leads (WCAG 2.4.4), and the
- *   booking stands in the hero, the bar and every price row. Under it, visible to everyone, a line in words begins
- *   "Symbolvideo" ("Stock footage", "فيديو تعبيري") and names only what is shown (candlelight, warm oil, hands,
- *   towels): no role, no place, no "your massage", no health claim, so nobody takes the film for his studio, his hands
- *   or his clients (§ 5 UWG). The drawn hot-stone card and the three drawn clips that stood here before left with it:
- *   beside real footage drawings read as a second, lesser look, the card repeated the hot-stone row's price, and one
- *   moving picture is enough above a price list. Their scene stays in the skill as the worked example of drawing.
+ * - The clips: stock footage, not his studio. The founder asked on 22 Dec 2026 for three videos in place of the one
+ *   film that stood here, so the prices open with a row of three, as Elijah Buchan's shop opens with his clips: each a
+ *   silent 9:16 loop at 360 × 640, 24 fps (public/media/motion/chili-clip-*.mp4), with its frame 0 beside it as its
+ *   still (chili-clip-*.jpg, 360 × 640, examples/clip-stills.ts: served by size alone, so no blurred preview travels
+ *   in the dashboard's bundle). Each is cut from one Pexels clip under the Pexels License (each clip page read on
+ *   22 Dec 2026; credited in assets/examples/CREDITS.md; the recipe is the media-assets skill's
+ *   scripts/clips_chili.py, which shares the old film's grade, so the three keep its warm, dark light):
+ *   - chili-clip-oil, Pexels 6629846 (kaboompics): warm oil poured from a massage candle into an open palm, tealights
+ *     out of focus behind; an 8 s loop, 173 KB;
+ *   - chili-clip-stones, Pexels 6629947 (kaboompics): two hands press smooth black stones onto an oiled back; the
+ *     crop keeps the client's hair, head and tattoo out of shot; an 8 s loop, 269 KB;
+ *   - chili-clip-calm, Pexels 6187882 (Tima Miroshnichenko): a still life with no one in it, a red flower, a small
+ *     bowl, a wooden stick and green leaves on a wooden plate, a dry stalk swaying in front; a 6.7 s loop, 254 KB.
+ *   None is cut from the old film's Mixkit clips. Nobody in them could be taken for him or a client: no face, no logo,
+ *   no lettering, nothing clinical; only anonymous hands.
+ *   They stand as the page's own clips (a shorts block whose items carry a poster and a motion, ADR 0094; the renderer's
+ *   ShortsRail): each loops silently only while it is in view, visitors who prefer less motion or save data keep its
+ *   still, and a button pauses it. Each still carries the description of what its clip shows, and each clip's title is
+ *   its link, named by where it leads: the booking on yipi of the treatment it stands for ("Klassische Massage buchen",
+ *   "Hot-Stone-Massage buchen", "Lomi-Lomi-Massage buchen"), in the price list's order. Under the row, visible to
+ *   everyone, a line in words begins "Symbolvideos" ("Stock footage", "فيديوهات تعبيرية") and names only what is shown
+ *   (candlelight, oil, stones, hands): no role, no place, no "your massage", no health claim, so nobody takes the clips
+ *   for his studio, his hands or his clients (§ 5 UWG): the hands are strangers'. The candlelit film that stood here
+ *   before (cut from four Mixkit clips by scripts/film_chili.py, which stays in the skill as the worked recipe) left
+ *   the page and the repository on 22 Dec 2026, and so did the drawn hot-stone card and clips before it.
  *
  * Photos: his own portrait from his yipi profile, the one photo of his in which nobody but him can be seen, copied
  * without its metadata so the page loads nothing from elsewhere, and prepared from that one file (1200 × 1200, as
@@ -377,10 +384,11 @@ interface Copy {
   /** The three sections' own titles (About brings its own with its block). */
   sections: { treatments: string; directions: string };
   /**
-   * The film that opens Massagen & Preise: what it shows (its still's description, read for the whole film), and the
-   * line under it that says it is stock footage ("Symbolvideo") and names only what is shown.
+   * The three clips that open Massagen & Preise, in CHILI_CLIPS' order: each one's link (named by where it leads, the
+   * booking of the treatment it stands for), what each one shows (its still's description, read for the whole clip),
+   * and the line under the row that says they are stock footage ("Symbolvideos") and names only what is shown.
    */
-  film: { alt: string; caption: string };
+  clips: { titles: [string, string, string]; alts: [string, string, string]; caption: string };
   treatments: { action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment]; note: string };
   about: { title: string; text: string; facts: [string, string][] };
   /**
@@ -415,9 +423,15 @@ const COPY: Record<Locale, Copy> = {
     call: { title: "Anrufen", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Route planen", subtitle: `Wexstraße 36 · nahe Großneumarkt` },
     sections: { treatments: "Massagen & Preise", directions: "Anfahrt" },
-    film: {
-      alt: "Kerzen leuchten im Dunkeln, Hände massieren einen geölten Rücken, gerollte Handtücher liegen in einem Holzregal, eine Flamme brennt in einem Glas.",
-      caption: "Symbolvideo: Kerzenlicht, Öl, Hände und Handtücher.",
+    // Each link says where it leads: the booking of the treatment its clip stands for (WCAG 2.4.4).
+    clips: {
+      titles: ["Klassische Massage buchen", "Hot-Stone-Massage buchen", "Lomi-Lomi-Massage buchen"],
+      alts: [
+        "Video: Aus einer Massagekerze fließt warmes Öl in eine offene Hand, dahinter brennen Teelichter.",
+        "Video: Zwei Hände drücken glatte schwarze Steine auf einen geölten Rücken.",
+        "Video: Eine rote Blüte, eine kleine Schale, ein Holzstab und grüne Blätter auf einem Holzteller, davor wiegt sich ein trockener Halm.",
+      ],
+      caption: "Symbolvideos: Kerzenlicht, Öl, Steine und Hände.",
     },
     treatments: {
       action: "Freie Termine ansehen",
@@ -470,9 +484,14 @@ const COPY: Record<Locale, Copy> = {
     call: { title: "Call", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Get directions", subtitle: "Wexstraße 36 · near Großneumarkt" },
     sections: { treatments: "Massages & prices", directions: "Finding the studio" },
-    film: {
-      alt: "Candles glow in the dark, hands massage an oiled back, rolled towels rest in a wooden rack, and a flame burns in a glass.",
-      caption: "Stock footage: candlelight, oil, hands and towels.",
+    clips: {
+      titles: ["Book a classic massage", "Book a hot stone massage", "Book a Lomi Lomi massage"],
+      alts: [
+        "Video: warm oil pours from a massage candle into an open palm, with tealights burning behind.",
+        "Video: two hands press smooth black stones onto an oiled back.",
+        "Video: a red flower, a small bowl, a wooden stick and green leaves on a wooden plate, with a dry stalk swaying in front.",
+      ],
+      caption: "Stock footage: candlelight, oil, stones and hands.",
     },
     treatments: {
       action: "See available times",
@@ -521,9 +540,15 @@ const COPY: Record<Locale, Copy> = {
     // The square's name keeps to "قرب ساحة", so a narrow line never opens with it.
     route: { title: "الاتجاهات", subtitle: rtlLine(`${ltr("Wexstraße 36")} · ${keep("قرب ساحة")}${NB}${ltr("Großneumarkt")}`) },
     sections: { treatments: "أنواع المساج والأسعار", directions: "الوصول إلى الاستوديو" },
-    film: {
-      alt: "شموع مضاءة في العتمة، ويدان تدلّكان ظهرًا مدهونًا بالزيت، ومناشف ملفوفة على رفّ خشبي، ولهب شمعة داخل كأس زجاجي.",
-      caption: "فيديو تعبيري: ضوء الشموع والزيت والأيدي والمناشف.",
+    // The treatments as the price rows name them, each after its verb.
+    clips: {
+      titles: ["احجز مساجًا كلاسيكيًا", "احجز مساجًا بالأحجار الساخنة", "احجز مساج لومي لومي"],
+      alts: [
+        "فيديو: زيت دافئ ينساب من شمعة مساج إلى كفّ مفتوحة، وخلفها شموع صغيرة مضاءة.",
+        "فيديو: يدان تضغطان أحجارًا سوداء ملساء على ظهر مدهون بالزيت.",
+        "فيديو: زهرة حمراء ووعاء صغير وعصا خشبية وأوراق خضراء على طبق خشبي، وأمامها عود عشب جاف يتمايل.",
+      ],
+      caption: "فيديوهات تعبيرية: ضوء الشموع والزيت والأحجار والأيدي.",
     },
     treatments: {
       action: "اعرض المواعيد المتاحة",
@@ -570,10 +595,16 @@ const COPY: Record<Locale, Copy> = {
 const PORTRAIT = { src: "sample:pv-chili-portrait", focal: [0.45, 0.3], w: 960, h: 1200, top: "#EFE8E2" } as const;
 const AVATAR = { src: "sample:pv-chili-avatar", w: 512, h: 512 } as const;
 /**
- * The film that opens Massagen & Preise (stock footage, see the header): 4:5, its frame 0 the still at 1080 × 1350
- * (`sample:ex-film-chili`, the candles), the loop `sample:motion-chili-film`, dark like the studio.
+ * The three clips that open Massagen & Preise (stock footage, see the header), in the price list's order of the
+ * treatments their links book: each 9:16 at 360 × 640, its frame 0 the still (`sample:ex-clip-<key>`,
+ * examples/clip-stills.ts), the loop `sample:motion-<key>`, dark like the studio.
  */
-const FILM = { src: "sample:ex-film-chili", motion: "sample:motion-chili-film", w: 1080, h: 1350 } as const;
+export const CHILI_CLIPS = [
+  { key: "chili-clip-oil", treatment: "classic" },
+  { key: "chili-clip-stones", treatment: "hot-stone" },
+  { key: "chili-clip-calm", treatment: "lomi-lomi" },
+] as const satisfies readonly { key: string; treatment: ChiliTreatmentId }[];
+const CLIP_SIZE = { w: 360, h: 640 } as const;
 /**
  * The neighbourhood drawn from OpenStreetMap in his studio's colours, dark green and candlelight, in the page's
  * language: the English picture (src/assets/previews/chili-map.png) says "4 min" and "© OpenStreetMap contributors";
@@ -594,21 +625,26 @@ function chiliPage(locale: Locale): Page {
     { id: "booking", type: "link", visible: true, highlight: true, title: copy.booking.title, subtitle: copy.booking.subtitle, url: CHILI_BOOKING_URL, icon: "calendar", barLabel: copy.booking.bar },
     { id: "call", type: "link", visible: true, highlight: false, title: copy.call.title, subtitle: copy.call.subtitle, url: CHILI_PHONE, icon: "phone" },
     { id: "route", type: "link", visible: true, highlight: false, title: copy.route.title, subtitle: copy.route.subtitle, url: DIRECTIONS, icon: "map" },
-    // 01 Massagen & Preise: the film, then its "Symbolvideo" line right under it, then each treatment as his booking
-    // profile lists it, every row to the booking, then the note; the section's action is the same booking ("free
-    // times"). The film has no address: a linked picture would be named by its description, not by where it leads
-    // (WCAG 2.4.4), and the booking is offered in the hero, the bar and every row under it. The line is a text block of
-    // its own (an image block has no caption): words everybody sees, not only the description screen readers hear.
+    // 01 Massagen & Preise: the row of three clips (the page's own, untitled, so it stays in this section and is named
+    // "Clips"), then their "Symbolvideos" line right under it, then each treatment as his booking profile lists it,
+    // every row to the booking, then the note; the section's action is the same booking ("free times"). Each clip's
+    // words are its link, named by where it leads: the booking of the treatment it stands for (WCAG 2.4.4). The line is
+    // a text block of its own (a clip has no caption): words everybody sees, not only the descriptions screen readers
+    // hear.
     { id: "treatments", type: "header", visible: true, highlight: false, title: copy.sections.treatments, action: { label: copy.treatments.action, url: CHILI_BOOKING_URL } },
     {
-      id: "film",
-      type: "image",
+      id: "clips",
+      type: "shorts",
       visible: true,
       highlight: false,
-      image: { src: FILM.src, alt: copy.film.alt, tone: "dark", w: FILM.w, h: FILM.h },
-      motion: { src: FILM.motion },
+      items: CHILI_CLIPS.map((clip, index) => ({
+        title: copy.clips.titles[index] ?? clip.key,
+        url: CHILI_BOOKING_URL,
+        poster: { src: `sample:ex-clip-${clip.key}`, alt: copy.clips.alts[index] ?? "", tone: "dark" as const, w: CLIP_SIZE.w, h: CLIP_SIZE.h },
+        motion: { src: `sample:motion-${clip.key}` },
+      })),
     },
-    { id: "film-caption", type: "text", visible: true, highlight: false, text: copy.film.caption, size: "small" },
+    { id: "clips-caption", type: "text", visible: true, highlight: false, text: copy.clips.caption, size: "small" },
     ...copy.treatments.items.map(
       (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
     ),

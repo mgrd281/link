@@ -1,7 +1,7 @@
 """
 clips_chili.py - the three short clips that take the film's place on Chili Massage's preview: three silent 9:16 loops
 (mastered at 720 x 1280, shipped at 360 x 640, 24 fps), each cut from one Pexels clip (Pexels License, each clip page
-read on 2026-12-22; no attribution required, to be credited in CREDITS.md all the same once the page uses them):
+read on 2026-12-22; no attribution required, credited in apps/web/src/assets/examples/CREDITS.md all the same):
   chili-clip-stones  hands press two smooth black stones onto an oiled back   (Pexels 6629947, kaboompics)
   chili-clip-oil     warm oil poured from a massage candle into an open palm  (Pexels 6629846, kaboompics)
   chili-clip-calm    a still life: red flower, small bowl, wooden plate, aroma lamp (Pexels 6187882, Tima Miroshnichenko)

@@ -881,6 +881,18 @@ lettering, and served from `/media/motion/buchan-*.mp4` like every sample clip; 
 (`sample:ex-clip-buchan-*`), credited in `src/assets/examples/CREDITS.md`. Follow-up: the dashboard's shorts editor
 has no field for an own clip yet (a creator's upload would go to Storage, as the hero's clip will).
 
+**A row of own clips without products (2026-12-22).** Chili Massage's prices now open with three own clips (licensed
+stock footage, each labelled as such, each one's words a link to the booking of the treatment it shows) in place of
+one film. On the canvas, own clips stand on the products' four columns so that they line up with a shop's products
+(Elijah's Shop); a section with no products has nothing to line up with, and three clips there left the row's last
+column empty. So a row of three own clips whose section shows no products shares the canvas in thirds (`ShortsRail`'s
+`apart`, worked out per section by the poster renderer); beside products, and for any other count, the four columns
+stay, and every other page's markup is unchanged. An own clip whose first frame measures dark (`poster.tone`) gives
+its pause button the white focus ring, as a dark image block's moving picture does: the page's accent ring fell to
+1.2 : 1 on such a clip (WCAG 1.4.11). Their stills are served beside their clips (`/media/motion/<key>.jpg`,
+`features/examples/clip-stills.ts`), known by their size alone, so no blurred preview of them travels in the
+dashboard's first load; `MediaImage` draws a sample picture without a blur placeholder when it has none.
+
 ## The browser's top over a portrait photo (`hero.top`, 2026-12-19)
 
 A hero picture may carry the colour along its top edge (`hero.top`, #RRGGBB, `packages/blocks` schema). Below
