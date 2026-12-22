@@ -12,6 +12,8 @@ import {
   BUDGETS,
   DATE_LIBRARIES,
   dynamicChunks,
+  FAILURE_REPORT_MARKERS,
+  failureReportResults,
   FIRST_LOAD_RATCHETS,
   gzipSize,
   LAUFBAHN_PAGE,
@@ -19,6 +21,7 @@ import {
   ratchetResults,
   readIsland,
   readPageScripts,
+  readRoutes,
   STEP_ISLANDS,
 } from "../../scripts/check-route-budgets.mjs";
 
@@ -232,6 +235,62 @@ describe("check-route-budgets: the booking flow's island", () => {
       expect(read?.gzip).toBe(size("entry.js"));
       expect(DATE_LIBRARIES).toEqual(["_isAMomentObject", "$isDayjsObject", "isLuxonDateTime", "Format string contains an unescaped latin alphabet character"]);
     });
+  });
+});
+
+/**
+ * The failure reports (ADR 0128): the island and the crash screens belong to the dashboard and the team area, and what
+ * sends a report loads with the first failure only. Read over all first-load files, the framework's included: the pages
+ * drawn without a layout (global-error.tsx) come with every route.
+ */
+describe("check-route-budgets: the failure reports", () => {
+  const app = mkdtempSync(path.join(tmpdir(), "linkyo-failure-budget-"));
+  const dist = path.join(app, ".next");
+  for (const folder of ["static/chunks", "diagnostics", "server"]) mkdirSync(path.join(dist, folder), { recursive: true });
+  const write = (name: string, text: string) => writeFileSync(path.join(dist, name), text, "utf8");
+  afterAll(() => rmSync(app, { recursive: true, force: true }));
+  write("server/app-paths-manifest.json", "{}");
+  write("static/chunks/plain.js", "export const plain = 1;");
+  write("static/chunks/island.js", 'addEventListener("linkyo:crash",f);e.v(t=>Promise.all(["static/chunks/report.js"].map(t)))');
+  write("static/chunks/report.js", 'fetch("/api/client-error")');
+  const build = (framework: string[], routes: Record<string, string[]>) => {
+    write("build-manifest.json", JSON.stringify({ rootMainFiles: framework.map((file) => `static/chunks/${file}`) }));
+    write("diagnostics/route-bundle-stats.json", JSON.stringify(Object.entries(routes).map(([route, files]) => ({ route, firstLoadChunkPaths: [...framework, ...files].map((file) => `.next/static/chunks/${file}`) }))));
+    return failureReportResults(readRoutes(app)).map((row) => [row.ok, row.value, row.budget, row.count, row.detail ?? null]);
+  };
+
+  it("lets the dashboard and the team area carry the crash event, and nobody the address before a failure", () => {
+    expect(build(["plain.js"], { "/[locale]/app": ["island.js"], "/[locale]/app/orders/[id]": ["island.js"], "/[locale]/admin": ["island.js"], "/[locale]/admin/team": ["island.js"], "/u/[username]": ["plain.js"], "/[locale]": [] })).toEqual([
+      [true, 0, 0, true, null],
+      [true, 0, 0, true, null],
+    ]);
+  });
+
+  it("names every other route that carries the crash event", () => {
+    expect(build(["plain.js"], { "/[locale]/app": ["island.js"], "/u/[username]": ["island.js"], "/[locale]/apple": ["island.js"], "/[locale]": [] })).toEqual([
+      [false, 2, 0, true, "/u/[username]: static/chunks/island.js; /[locale]/apple: static/chunks/island.js"],
+      [true, 0, 0, true, null],
+    ]);
+  });
+
+  it("names every route that loads what sends a report at once, the dashboard's own too", () => {
+    expect(build(["plain.js"], { "/[locale]/app": ["island.js", "report.js"], "/b/[key]": ["report.js"] })).toEqual([
+      [true, 0, 0, true, null],
+      [false, 2, 0, true, "/[locale]/app: static/chunks/report.js; /b/[key]: static/chunks/report.js"],
+    ]);
+  });
+
+  it("reads the framework's files too: what every route loads is on every route", () => {
+    expect(build(["island.js"], { "/[locale]/app": ["plain.js"], "/u/[username]": ["plain.js"] })[0]).toEqual([false, 1, 0, true, "/u/[username]: static/chunks/island.js"]);
+    expect(build(["report.js"], { "/[locale]/app": [], "/u/[username]": [] })[1]?.slice(0, 2)).toEqual([false, 2]);
+  });
+
+  it("looks for the very strings the code has, so a renamed event or address cannot pass unseen", () => {
+    const source = (name: string) => readFileSync(path.join(import.meta.dirname, "../features/errors", name), "utf8");
+    expect(FAILURE_REPORT_MARKERS).toEqual({ crash: "linkyo:crash", send: "/api/client-error" });
+    expect(source("client-error/island.tsx")).toContain(`"${FAILURE_REPORT_MARKERS.crash}"`);
+    expect(source("shell-screens.tsx")).toContain(`"${FAILURE_REPORT_MARKERS.crash}"`);
+    expect(source("client-error/report.ts")).toContain(`"${FAILURE_REPORT_MARKERS.send}"`);
   });
 });
 

@@ -24,6 +24,23 @@ export declare function ratchetResults(routes: Readonly<Record<string, { total: 
 /** The chunks the given first-load files can load later through dynamic imports, followed to the end (absolute paths). */
 export declare function dynamicChunks(distDir: string, files: string[], textOf: (file: string) => string): string[];
 
+/** What a route's first load is, as far as TypeScript code reads it (the unit test hands it on to `failureReportResults`). */
+export interface RouteStats {
+  total: { raw: number; gzip: number };
+  page: { raw: number; gzip: number };
+  /** The first-load files that carry the failure reports' crash event and address (`FAILURE_REPORT_MARKERS`). */
+  failureChunks: { crash: string[]; send: string[] };
+}
+
+/** The first load of every route in the build, by route. */
+export declare function readRoutes(appDir: string): Record<string, RouteStats>;
+
+/** The failure reports' strings in the browser's code (ADR 0128): the crash event and the address reports go to. */
+export declare const FAILURE_REPORT_MARKERS: Readonly<{ crash: string; send: string }>;
+
+/** The failure reports' two rows: other routes with the crash event, and all routes with the address, both budgeted at none. */
+export declare function failureReportResults(routes: Readonly<Record<string, Pick<RouteStats, "failureChunks">>>): { name: string; value: number; budget: number; ok: boolean; count: boolean; detail?: string }[];
+
 /** The prerendered Laufbahn page whose scripts are budgeted (programme phase L). */
 export declare const LAUFBAHN_PAGE: Readonly<{ route: string; html: string }>;
 

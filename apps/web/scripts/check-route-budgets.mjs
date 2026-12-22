@@ -54,6 +54,9 @@
  * - Buchungen in the dashboard (`/<locale>/app/bookings` and its panes Leistungen, Zeiten and Optionen, ADR 0110 §14,
  *   plan B6): first load (framework and page code) at most 420 KB each. The routes are in every build (the flag decides
  *   per request), so they are measured with bookings on and off.
+ * - Failure reports (ADR 0128), read over all first-load files, the framework's included: no route outside the dashboard
+ *   and the team area carries the crash event (`linkyo:crash`: the island and the crash screens), and no route at all
+ *   carries the address reports go to (`/api/client-error`), which loads with the first failure.
  *
  * And one check of the server's files: every route that lays out or writes a Lebenslauf or an
  * Anschreiben (the six PDF routes and the two creator page routes that show the miniature) lists the
@@ -178,6 +181,13 @@ export const STEP_ISLANDS = Object.freeze([
 export const HOME_HTML = "server/app/de.html";
 /** Strings only Supabase's browser libraries carry (their client headers and the auth client's name). */
 export const SUPABASE_SIGNATURE = /supabase-js|supabase-ssr|GoTrueClient/;
+/**
+ * The failure reports' strings in the browser's code (ADR 0128, features/errors/client-error): the event a crash screen
+ * hands to the island, and the address of the reporter, which loads with the first failure.
+ */
+export const FAILURE_REPORT_MARKERS = Object.freeze({ crash: "linkyo:crash", send: "/api/client-error" });
+/** A route of the dashboard or the team area, the only two whose pages report their failures. */
+const REPORTING_ROUTE = /^\/\[locale\]\/(?:app|admin)(?:\/|$)/;
 
 /** The faces the documents read at run time (features/documents/pdf/fonts.ts). */
 export const DOCUMENT_FONTS = Object.freeze(["Geist-Regular.ttf", "Geist-SemiBold.ttf", "Geist-Bold.ttf"]);
@@ -333,6 +343,10 @@ function summarize(files, framework, sizeOf, appDir, dynamic) {
     framework: part(files.filter((file) => framework.has(file))),
     page: part(own),
     supabaseChunks: files.filter((file) => sizeOf(file).supabase).map((file) => relative(appDir, file)),
+    failureChunks: {
+      crash: files.filter((file) => sizeOf(file).text.includes(FAILURE_REPORT_MARKERS.crash)).map((file) => relative(join(appDir, DIST), file)),
+      send: files.filter((file) => sizeOf(file).text.includes(FAILURE_REPORT_MARKERS.send)).map((file) => relative(join(appDir, DIST), file)),
+    },
     pageChunks: own.map(entry),
     dynamic: { chunks: dynamic.length, ...part(dynamic), list: dynamic.map(entry) },
   };
@@ -495,6 +509,24 @@ export function ratchetResults(routes) {
 }
 
 /**
+ * The failure reports' rows (ADR 0128): the routes outside the dashboard and the team area whose first load carries the
+ * crash event, and all routes whose first load carries the address reports go to. Both must be none.
+ * @param {Record<string, { failureChunks: { crash: string[], send: string[] } }>} routes
+ */
+export function failureReportResults(routes) {
+  /** @param {string} name @param {"crash" | "send"} part @param {(route: string) => boolean} allowed */
+  const row = (name, part, allowed) => {
+    const found = Object.entries(routes).filter(([route, stats]) => !allowed(route) && stats.failureChunks[part].length > 0);
+    const detail = found.map(([route, stats]) => `${route}: ${stats.failureChunks[part].join(", ")}`).join("; ");
+    return { name, value: found.length, budget: 0, ok: found.length === 0, count: true, ...(detail ? { detail } : {}) };
+  };
+  return [
+    row("routes outside /app and /admin whose first load carries the crash event", "crash", (route) => REPORTING_ROUTE.test(route)),
+    row("routes whose first load carries the failure reports' address", "send", () => false),
+  ];
+}
+
+/**
  * Every budget with its measured value.
  * @param {string} appDir
  * @param {{ demo: boolean }} options a demo build must ship no Supabase code to the dashboard
@@ -528,7 +560,7 @@ export function checkBudgets(appDir, { demo }) {
         : { name: `first load ${route}`, value: Number.NaN, budget, ok: false, detail: "route missing from the build" },
     );
   }
-  results.push(...ratchetResults(routes));
+  results.push(...ratchetResults(routes), ...failureReportResults(routes));
   if (demo) {
     const appRoutes = Object.entries(routes).filter(([route]) => route === APP_ROUTE || route.startsWith(`${APP_ROUTE}/`));
     const shipping = appRoutes.filter(([, stats]) => stats.supabaseChunks.length > 0).map(([route]) => route);
