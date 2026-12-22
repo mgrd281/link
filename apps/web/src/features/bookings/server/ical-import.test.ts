@@ -459,6 +459,38 @@ describe("EXDATE", () => {
       busy("2027-03-14T23:00", "2027-03-15T23:00", true),
     ]);
   });
+
+  it("removes an all-day instance named by midnight of its date in any zone, and no other day", () => {
+    const weekly = (exdate: string) =>
+      startsOf(
+        calendar(
+          vevent(
+            "DTSTART;VALUE=DATE:20270301",
+            "DTEND;VALUE=DATE:20270302",
+            "RRULE:FREQ=WEEKLY;COUNT=3",
+            exdate,
+          ),
+        ),
+      );
+    const left = [utc("2027-02-28T23:00"), utc("2027-03-14T23:00")];
+    expect(weekly("EXDATE:20270308T000000Z")).toEqual(left);
+    expect(weekly("EXDATE;TZID=Eastern Standard Time:20270308T000000")).toEqual(left);
+    expect(weekly("EXDATE;TZID=Europe/Berlin:20270308T000000")).toEqual(left);
+    expect(weekly("EXDATE:20270308T000000")).toEqual(left);
+    // Midnight in Berlin written in UTC names the 8th alone: the 7th of a daily series stays busy.
+    const daily = calendar(
+      vevent(
+        "DTSTART;VALUE=DATE:20270306",
+        "DTEND;VALUE=DATE:20270307",
+        "RRULE:FREQ=DAILY;COUNT=5",
+        "EXDATE:20270307T230000Z",
+      ),
+    );
+    expect(spansOf(daily)).toEqual([
+      busy("2027-03-05T23:00", "2027-03-07T23:00", true),
+      busy("2027-03-08T23:00", "2027-03-10T23:00", true),
+    ]);
+  });
 });
 
 // ── 3. RECURRENCE-ID ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -552,6 +584,25 @@ describe("RECURRENCE-ID", () => {
       utc("2027-03-02T10:00"),
       utc("2027-03-03T08:00"),
     ]);
+  });
+
+  it("moves an all-day instance that RECURRENCE-ID names by midnight of its date in UTC: the old day is free", () => {
+    const uid = "allday-utc@example.org";
+    const text = calendar(
+      veventWithUid(
+        uid,
+        "DTSTART;VALUE=DATE:20270301",
+        "DTEND;VALUE=DATE:20270302",
+        "RRULE:FREQ=WEEKLY;COUNT=2",
+      ),
+      veventWithUid(
+        uid,
+        "RECURRENCE-ID:20270308T000000Z",
+        "DTSTART;VALUE=DATE:20270309",
+        "DTEND;VALUE=DATE:20270310",
+      ),
+    );
+    expect(startsOf(text)).toEqual([utc("2027-02-28T23:00"), utc("2027-03-08T23:00")]);
   });
 });
 
@@ -831,6 +882,36 @@ describe("DURATION and lengths", () => {
     expect(spans).toEqual([]);
     expect(stats).toMatchObject({ events: 1, skipped: 1, instances: 0 });
   });
+
+  it("ends every event by the year 9999, the last the database can store, and keeps the good one beside it", () => {
+    const LAST = "9999-12-31T23:59:59.000Z";
+    const good = vevent("DTSTART:20270302T100000Z", "DTEND:20270302T110000Z");
+    const start = "DTSTART:20270310T100000Z";
+    const berlin = "DTSTART;TZID=Europe/Berlin:20270310T110000";
+    const odd: [string, string[]][] = [
+      [
+        "an event for ever, west of UTC",
+        ["DTSTART;TZID=America/New_York:20270310T050000", "DTEND;TZID=America/New_York:99991231T235959"],
+      ],
+      ["a duration of 3 million days", [start, "DURATION:P3000000D"]],
+      ["of more weeks than Date knows", [start, "DURATION:P99999999999W"]],
+      ["the same in a zone", [berlin, "DURATION:P99999999999W"]],
+      ["of more hours than Date knows", [start, "DURATION:PT99999999999H"]],
+      ["of a number without an end", [berlin, `DURATION:P${"9".repeat(400)}D`]],
+      // Each period follows its event's one second at once, so the two are one span.
+      ["a period that long", [start, "DURATION:PT1S", "RDATE;VALUE=PERIOD:20270310T100001Z/P99999999999W"]],
+      [
+        "a period that long in a zone",
+        [berlin, "DURATION:PT1S", "RDATE;TZID=Europe/Berlin:20270310T110001/P99999999999D"],
+      ],
+    ];
+    for (const [name, props] of odd) {
+      expect(spansOf(calendar(good, vevent(...props))), name).toEqual([
+        busy("2027-03-02T10:00", "2027-03-02T11:00"),
+        { start: utc("2027-03-10T10:00"), end: LAST, allDay: false },
+      ]);
+    }
+  });
 });
 
 // ── 11. Unsupported RRULE parts ──────────────────────────────────────────────────────────────────────────────────────
@@ -1076,6 +1157,180 @@ describe("the deadline", () => {
   });
 });
 
+// ── Files made to keep the parser busy (each shape once needed seconds to minutes, or hundreds of MB) ──────────────────
+
+describe("a file made to take long", () => {
+  const BUDGET = 1_000;
+  /** How long parseBusy took on the real clock with a budget of 1 s (not 3: the tests wait for it), and what came of it. */
+  const timed = (text: string) => {
+    const started = performance.now();
+    let outcome: ReturnType<typeof parseBusy> | string;
+    try {
+      outcome = parseBusy(text, { zone: ZONE, ...WINDOW, ownIds: OWN, deadline: Date.now() + BUDGET });
+    } catch (error) {
+      outcome = error instanceof CalendarParseError ? error.code : String(error);
+    }
+    return { elapsed: performance.now() - started, outcome };
+  };
+  /** Ends in time: with a result, or with parse_timeout, at most a second after its budget. */
+  const inTime = (text: string) => {
+    const { elapsed, outcome } = timed(text);
+    expect(elapsed).toBeLessThan(BUDGET + 1_000);
+    if (typeof outcome === "string") expect(outcome).toBe("parse_timeout");
+    return outcome;
+  };
+  const many = <T>(length: number, make: (index: number) => T): T[] =>
+    Array.from({ length }, (_, index) => make(index));
+  const times = (length: number, from: number, step: number) =>
+    many(length, (index) => new Date(from + index * step).toISOString().replace(/[-:]|\.000Z/g, ""));
+  const slot = ["DTSTART:20270302T100000Z", "DTEND:20270302T110000Z"];
+  const YEARS = many(200, (index) => `${String(1900 + index)}0601T000000`).join(",");
+
+  it("TZIDs of thousands of path parts are read in the account's zone, at once", () => {
+    const events = many(8, (index) =>
+      vevent(`DTSTART;TZID=/${String(index)}${"/a".repeat(8_192)}:20270302T110000`, "DURATION:PT1H"),
+    );
+    expect(inTime(calendar(...events))).toMatchObject({
+      spans: [busy("2027-03-02T10:00", "2027-03-02T11:00")],
+      stats: { zoneGuessed: 8 },
+    });
+  });
+
+  it("an X-LIC-LOCATION of thousands of path parts names no zone", () => {
+    const zone = ["BEGIN:VTIMEZONE", "TZID:Odd", `X-LIC-LOCATION:${"/a".repeat(20_000)}`, "END:VTIMEZONE"];
+    expect(inTime(calendar(zone, vevent("DTSTART;TZID=Odd:20270302T110000", "DURATION:PT1H")))).toMatchObject(
+      { stats: { zoneGuessed: 1 } },
+    );
+  });
+
+  it("40,000 events, each with a TZID of its own", () => {
+    inTime(
+      calendar(
+        many(40_000, (index) =>
+          vevent(`DTSTART;TZID=/a/${String(index)}/c/d:20270302T110000`, "DURATION:PT1H"),
+        ).flat(),
+      ),
+    );
+  });
+
+  it("one zone in hundreds of spellings: a formatter is kept for the zone, not for each of them", () => {
+    // lib/time/zoned.ts keeps a formatter (28 KB) for every name it is asked about, for as long as the server runs.
+    const made = vi.spyOn(Intl, "DateTimeFormat");
+    const name = "america/argentina/salta";
+    const spelled = (index: number) =>
+      Array.from(name, (char, at) => ((index >> at) & 1 ? char.toUpperCase() : char)).join("");
+    const outcome = inTime(
+      calendar(
+        many(500, (index) =>
+          vevent(`DTSTART;TZID=${spelled(index)}:20270302T070000`, "DURATION:PT1H"),
+        ).flat(),
+      ),
+    );
+    const kept = new Set(
+      made.mock.calls
+        .filter(([, options]) => options?.hourCycle === "h23")
+        .map(([, options]) => options?.timeZone),
+    );
+    made.mockRestore();
+    expect(outcome).toMatchObject({
+      spans: [busy("2027-03-02T10:00", "2027-03-02T11:00")],
+      stats: { zoneGuessed: 0 },
+    });
+    expect([...kept].filter((zone) => zone?.toLowerCase() === name).length).toBeLessThanOrEqual(1);
+  });
+
+  it("a VALUE and a TZID as long as a file, in front of a long list", () => {
+    const list = "a,".repeat(100_000);
+    for (const param of [`VALUE=${"x".repeat(2 * MiB)}`, `TZID="${" ".repeat(2 * MiB)}Odd"`])
+      inTime(calendar(vevent(...slot, "RRULE:FREQ=DAILY", `EXDATE;${param}:${list}`)));
+  });
+
+  it("a BYDAY of 500,000 Tuesdays is one Tuesday, not gone through again in every week", () => {
+    const weekly = (days: string) =>
+      calendar(
+        vevent(
+          "DTSTART:20260106T100000Z",
+          "DTEND:20260106T110000Z",
+          `RRULE:FREQ=WEEKLY;COUNT=200;BYDAY=${days}`,
+        ),
+      );
+    const { elapsed, outcome } = timed(weekly(many(500_000, () => "TU").join(",")));
+    expect(outcome).toEqual(read(weekly("TU")));
+    expect(elapsed).toBeLessThan(BUDGET + 1_000);
+  });
+
+  it("a VTIMEZONE of 200,000 RDATEs, asked about 200 years", () => {
+    const zone = [
+      "BEGIN:VTIMEZONE",
+      "TZID:Odd",
+      "BEGIN:STANDARD",
+      "DTSTART:19000101T000000",
+      "TZOFFSETFROM:+0100",
+      "TZOFFSETTO:+0200",
+      `RDATE:${times(200_000, Date.UTC(1900, 0, 2), 8 * 3_600_000).join(",")}`,
+      "END:STANDARD",
+      "END:VTIMEZONE",
+    ];
+    inTime(calendar(zone, vevent(...slot, "RRULE:FREQ=DAILY;COUNT=2", `EXDATE;TZID=Odd:${YEARS}`)));
+  });
+
+  it("150,000 components inside each other, then as many ENDs of what was never open", () => {
+    const name = "X".repeat(20);
+    inTime(
+      calendar(
+        many(150_000, () => `BEGIN:${name}A`),
+        many(150_000, () => `END:${name}B`),
+      ),
+    );
+  });
+
+  it("looks at the clock once for every event, however little there is to read", () => {
+    let clock = 0;
+    const text = calendar(many(200, () => vevent("DTSTART:20270302T100000Z", "DURATION:PT1H")).flat());
+    expect(thrownBy(() => read(text, { now: () => (clock += 1), deadline: 100 }))).toMatchObject({
+      code: "parse_timeout",
+    });
+  });
+
+  it("keeps an event of 150,000 single dates: a long list is never too long to add", () => {
+    const text = calendar(
+      vevent(
+        "DTSTART:20270301T000000Z",
+        "DURATION:PT1S",
+        `RDATE:${times(150_000, Date.UTC(2027, 2, 1), 1_000)
+          .map((time) => `${time}Z`)
+          .join(",")}`,
+      ),
+    );
+    const { spans, stats } = read(text);
+    expect(stats).toMatchObject({ instances: 150_000, skipped: 0 });
+    expect(spans).toEqual([
+      { start: "2027-03-01T00:00:00.000Z", end: "2027-03-02T17:40:00.000Z", allDay: false },
+    ]);
+  });
+
+  it("merges as it reads: a million instances of the same hours are those hours", () => {
+    const series = ["DTSTART:20260101T100000Z", "DTEND:20260101T110000Z", "RRULE:FREQ=DAILY"];
+    const one = read(calendar(vevent(...series)));
+    const { spans, stats } = read(calendar(many(11_000, () => vevent(...series)).flat()));
+    expect(spans).toEqual(one.spans);
+    expect(stats.instances).toBe(11_000 * one.stats.instances);
+    expect(stats.instances).toBeGreaterThan(1_000_000);
+  });
+
+  it("says parse_timeout for more busy times apart from each other than anybody has", () => {
+    const daily = many(8_000, (index) =>
+      vevent(
+        `DTSTART:${times(1, Date.UTC(2027, 1, 1) + index * 10_000, 0).join("")}Z`,
+        "DURATION:PT1S",
+        "RRULE:FREQ=DAILY",
+      ),
+    );
+    // The clock stands still: it is the number (8,000 a day) that ends it.
+    expect(thrownBy(() => read(calendar(daily.flat())))).toMatchObject({ code: "parse_timeout" });
+  });
+});
+
 // ── 15. Not a calendar ───────────────────────────────────────────────────────────────────────────────────────────────
 
 describe("not a calendar", () => {
@@ -1108,6 +1363,37 @@ describe("not a calendar", () => {
       spans: [],
       stats: { events: 0, instances: 0, skipped: 0, unsupported: 0, zoneGuessed: 0, truncated: false },
     });
+  });
+});
+
+describe("a file cut off in the middle", () => {
+  const whole = calendar(
+    vevent("DTSTART:20270302T100000Z", "DTEND:20270302T110000Z"),
+    vevent("DTSTART:20270303T100000Z", "DTEND:20270303T110000Z"),
+  ).trimEnd();
+
+  it("is incomplete wherever the cut is, never a shorter list of busy times", () => {
+    const cuts = [
+      "BEGIN:VCALENDAR".length,
+      whole.indexOf("BEGIN:VEVENT"),
+      whole.indexOf("DTEND"),
+      whole.lastIndexOf("BEGIN:VEVENT"),
+      whole.lastIndexOf("END:VCALENDAR"),
+      whole.length - 1,
+    ];
+    for (const cut of cuts) {
+      const thrown = thrownBy(() => read(whole.slice(0, cut)));
+      expect(thrown, String(cut)).toBeInstanceOf(CalendarParseError);
+      expect(thrown, String(cut)).toMatchObject({ code: "incomplete" });
+    }
+    // A second calendar in the file, cut: the first alone is not all of it.
+    expect(thrownBy(() => read(`${whole}${CRLF}BEGIN:VCALENDAR${CRLF}`))).toMatchObject({
+      code: "incomplete",
+    });
+  });
+
+  it("is whole with END:VCALENDAR as its last characters: the line end after it may be missing", () => {
+    expect(spansOf(whole)).toHaveLength(2);
   });
 });
 
@@ -1226,6 +1512,7 @@ describe("reading lines", () => {
       "UID:unclosed@example.org",
       "DTSTART:20270303T100000Z",
       "DTEND:20270303T110000Z",
+      "END:VCALENDAR",
     ].join(CRLF);
     expect(spansOf(text)).toEqual(one);
   });
