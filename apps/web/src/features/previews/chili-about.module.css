@@ -8,7 +8,7 @@
 }
 
 .motto {
-  --ink: color-mix(in srgb, var(--brass) 38%, var(--creator-surface));
+  --ink: color-mix(in srgb, var(--brass) 60%, var(--creator-surface));
 
   position: relative;
   overflow: hidden;
@@ -19,7 +19,7 @@
   gap: var(--spacing-5);
   padding: var(--spacing-6);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--pine);
+  background: var(--forest);
   color: var(--creator-surface);
 }
 

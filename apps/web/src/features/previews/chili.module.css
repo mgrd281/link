@@ -1,11 +1,25 @@
-/* A studio identity on the prepared preview only. All colours follow its sand and pine palette. */
+/* Local to the studio. The server applies the same palette to the canvas and browser chrome. */
 .page {
-  --pine: color-mix(in srgb, var(--creator-accent) 60%, var(--creator-fg));
-  --brass: color-mix(in srgb, var(--color-warning-600) 55%, var(--creator-line-strong));
+  --pine: var(--creator-accent);
+  --sage: var(--creator-surface-2);
+  --brass: var(--creator-champagne);
+  --burnished: color-mix(in srgb, var(--brass) 78%, var(--creator-fg));
+  --paper: color-mix(in srgb, var(--sage) 55%, var(--creator-bg));
+  --forest: linear-gradient(115deg, color-mix(in srgb, var(--pine) 87%, var(--sage)), var(--pine) 65%);
   --display: var(--font-face-instrument-serif), var(--font-face-arabic-amiri), var(--creator-font-body);
-  --lotus: url("./chili-lotus.svg");
+  --seal: url("./chili-seal.svg");
   --sprig: url("./chili-sprig.svg");
-  --rule: var(--border-width-hairline) solid var(--creator-line);
+  --rule: var(--border-width-hairline) solid color-mix(in srgb, var(--pine) 16%, var(--creator-bg));
+}
+
+.page main {
+  --creator-fg-muted: color-mix(in srgb, var(--pine) 65%, var(--creator-line-strong));
+}
+
+.page:lang(ar) {
+  --tracking-snug: 0;
+  --tracking-tight: 0;
+  --tracking-wide: 0;
 }
 
 .masthead {
@@ -57,8 +71,9 @@
 }
 
 .page header > div:first-child {
-  --portrait-light: radial-gradient(ellipse at 38% 30%, var(--creator-surface) 0%, var(--creator-bg) 40%,
-    color-mix(in srgb, var(--creator-surface-2) 85%, var(--brass)) 100%);
+  --portrait-brass: color-mix(in srgb, var(--color-warning-600) 55%, var(--creator-line-strong));
+  --portrait-light: radial-gradient(ellipse at 38% 30%, var(--creator-surface) 0%, var(--creator-portrait-bg) 40%,
+    color-mix(in srgb, var(--hero-top) 85%, var(--portrait-brass)) 100%);
 
   max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32));
   isolation: isolate;
@@ -88,10 +103,10 @@
   position: absolute;
   pointer-events: none;
   mask: var(--sprig) center / contain no-repeat;
-  background-color: var(--creator-accent);
 }
 
 .page header > div:first-child::before {
+  background-color: var(--creator-portrait-ink);
   inset-block-start: 12%;
   inset-inline-end: -4%;
   width: 26%;
@@ -108,16 +123,14 @@
 .page header > div:first-child::after {
   content: "";
   position: absolute;
-  width: 18%;
+  width: 19%;
   max-width: var(--spacing-32);
   aspect-ratio: 1;
   inset-inline-start: 5%;
   bottom: 26%;
   border-radius: var(--radius-full);
-  outline: var(--border-width-hairline) solid var(--brass);
-  outline-offset: calc(-1 * var(--spacing-1));
-  background: url("./chili-seal.svg") center / 89% no-repeat, var(--lotus) center / 40% no-repeat, var(--creator-bg);
-  transform: rotate(-12deg);
+  background: var(--seal) center / contain no-repeat;
+  outline: var(--border-width-focus) solid var(--creator-bg);
   pointer-events: none;
 }
 
@@ -134,7 +147,7 @@
 }
 
 .page header p:first-of-type {
-  color: var(--creator-accent);
+  color: var(--pine);
   font-size: var(--text-caption);
   letter-spacing: calc(3 * var(--tracking-wide));
 }
@@ -150,12 +163,19 @@
 }
 
 .page [data-block="booking"] a {
+  background-image: var(--forest);
   padding-inline-end: var(--spacing-6);
   gap: var(--spacing-3);
 }
 
 .page [data-block="booking"] a > span:first-child {
   border-radius: var(--radius-full);
+  background: var(--creator-bg);
+  color: var(--pine);
+}
+
+.page [data-block="booking"] a > span:first-child > span {
+  display: none;
 }
 
 .page [data-block="booking"] a > svg {
@@ -169,43 +189,20 @@
 }
 
 .page [data-hero-pair] a {
-  --mark-size: calc(var(--spacing-8) + var(--spacing-1));
-
   min-height: calc(var(--spacing-control-lg) + var(--spacing-1));
-  padding-inline: var(--spacing-1) var(--spacing-3);
+  padding-inline: var(--spacing-2);
   border-radius: var(--radius-full);
-  background-color: var(--creator-surface);
-  border-color: color-mix(in srgb, var(--pine) 42%, var(--creator-surface));
+  background-color: var(--sage);
+  border-color: transparent;
   color: var(--pine);
   letter-spacing: var(--tracking-snug);
 }
 
 .page [data-hero-pair] svg {
-  width: var(--spacing-icon-md);
-  height: var(--spacing-icon-md);
+  width: var(--spacing-icon-lg);
+  height: var(--spacing-icon-lg);
+  stroke-width: 1.7;
   color: inherit;
-}
-
-/* Cut the handset and arrow out of pine discs. Keep the original line icons in forced colours. */
-@media (forced-colors: none) {
-  .page [data-hero-pair] [data-block="call"] {
-    --mark: url("./chili-call.svg");
-  }
-
-  .page [data-hero-pair] [data-block="route"] {
-    --mark: url("./chili-route.svg");
-  }
-
-  @supports (mask-composite: exclude) {
-    .page [data-hero-pair] :is([data-block="call"], [data-block="route"]) > svg {
-      width: var(--mark-size);
-      height: var(--mark-size);
-      border-radius: var(--radius-full);
-      background-color: currentcolor;
-      mask: linear-gradient(currentcolor 0 0), var(--mark) center / contain no-repeat;
-      mask-composite: exclude;
-    }
-  }
 }
 
 .page [data-section-action="foot"] {
@@ -233,7 +230,7 @@
 
 .page header dl {
   width: 100%;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
 }
 
 .page header dl > div {
@@ -296,7 +293,7 @@
 
   position: relative;
   color: var(--creator-surface);
-  background-color: var(--pine);
+  background: var(--forest);
   border-radius: var(--radius-lg);
 }
 
@@ -305,8 +302,8 @@
   top: 0;
   height: 100%;
   aspect-ratio: 23 / 44;
-  opacity: 0.13;
-  background-color: var(--creator-bg);
+  opacity: 0.24;
+  background-color: var(--brass);
 }
 
 .page [data-block="contact"] section > * {
@@ -351,9 +348,11 @@
 
 @container (width < 22.5rem) {
   .page [data-hero-pair] a {
-    --mark-size: var(--spacing-8);
-
     font-size: var(--text-small);
+  }
+
+  .page header dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .page [data-block="booking"] a {
@@ -409,8 +408,7 @@
 
   .brand::before {
     content: "";
-    background: var(--pine);
-    mask: var(--lotus) center / contain no-repeat;
+    background: var(--seal) center / contain no-repeat;
     width: var(--spacing-10);
     aspect-ratio: 1;
   }
@@ -453,9 +451,10 @@
   }
 
   .page header > div:first-child::after {
-    width: 29%;
-    inset-inline-start: -14%;
-    bottom: 9%;
+    width: 24%;
+    inset-inline-start: -12%;
+    bottom: 10%;
+    outline-width: var(--spacing-1);
   }
 
   .page header > div:last-child {
@@ -502,8 +501,6 @@
   }
 
   .page [data-hero-pair] a {
-    --mark-size: var(--spacing-control-md);
-
     min-height: var(--spacing-control-xl);
     gap: var(--spacing-3);
   }
@@ -592,6 +589,14 @@
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .page [data-block="booking"] a > span:first-child {
+    transition: background-color var(--duration-standard) var(--ease-standard);
+  }
+
+  .page [data-block="booking"] a:is(:hover, :focus-visible) > span:first-child {
+    background-color: var(--sage);
+  }
+
   .page [data-hero-pair] svg {
     transition: rotate var(--duration-standard) var(--ease-standard), translate var(--duration-standard) var(--ease-standard);
   }
@@ -608,10 +613,6 @@
 }
 
 @media (hover: hover) {
-  .page [data-block="booking"] a:hover {
-    background-color: var(--creator-accent);
-  }
-
   .page [data-hero-pair] a:hover {
     border-color: var(--pine);
   }
@@ -621,10 +622,10 @@
   }
 
   .page [data-block="treatments"][data-section-action]:hover {
-    background-color: var(--creator-accent);
+    background-color: color-mix(in srgb, var(--pine) 87%, var(--sage));
   }
 
   .page .menu a:hover {
-    color: var(--creator-accent);
+    color: var(--creator-fg-muted);
   }
 }

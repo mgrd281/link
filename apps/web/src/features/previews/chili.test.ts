@@ -15,6 +15,7 @@ import { clipStills } from "@/features/examples/clip-stills";
 import { exampleMedia } from "@/features/examples/media";
 
 import { CHILI_BOOKING_URL, CHILI_CLIPS, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, type ChiliTreatmentId } from "./chili";
+import { resolvePreviewTheme } from "./chili-theme";
 import { forClaim } from "./claim";
 import { previewMedia } from "./preview-media";
 import { PREVIEWS, previewPage } from "./registry";
@@ -113,6 +114,20 @@ function jpegSize(file: Buffer): [number, number] {
 }
 
 describe("Chili Massage's preview", () => {
+  it.each(LOCALES)("keeps the studio colours legible and scoped to Chili in %s", (locale) => {
+    const base = resolveCreatorTheme(CHILI_THEME, { rtlScript: locale === "ar" });
+    expect(resolvePreviewTheme("another-studio", CHILI_THEME, locale)).toEqual(base);
+
+    const { cssVars, palette } = resolvePreviewTheme("chilimassage", CHILI_THEME, locale);
+    expect(palette.bg).not.toBe(base.palette.bg);
+    expect(cssVars["--creator-portrait-bg"]).toBe(base.palette.bg);
+    expect(cssVars["--creator-portrait-ink"]).toBe(base.palette.accent);
+    expect(cssVars["--creator-bg"]).toBe(palette.bg);
+    expect(cssVars["--creator-accent"]).toBe(palette.accent);
+    expect(cssVars["--creator-surface-2"]).toBe(palette.surface2);
+    expect(auditPalette(palette).filter((check) => !check.pass)).toEqual([]);
+  });
+
   it("is valid in German, English and Arabic; Arabic only on the Arabic page", () => {
     for (const locale of LOCALES) {
       const page = pages[locale];
