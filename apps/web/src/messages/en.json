@@ -3378,6 +3378,7 @@
           "none": "None",
           "before": "{span} before",
           "footer": "The person who booked gets an email. Applies to bookings made or moved from now on.",
+          "noneBoth": "“None” in the first reminder removes both.",
           "saved": "Saved"
         },
         "notify": {

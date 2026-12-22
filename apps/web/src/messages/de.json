@@ -3378,6 +3378,7 @@
           "none": "Keine",
           "before": "{span} vorher",
           "footer": "Die Person, die gebucht hat, bekommt eine E-Mail. Gilt für Buchungen, die ab jetzt eingehen oder verschoben werden.",
+          "noneBoth": "„Keine“ bei der ersten Erinnerung entfernt beide.",
           "saved": "Gespeichert"
         },
         "notify": {

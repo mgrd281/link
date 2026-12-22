@@ -67,6 +67,25 @@ describe("Erinnerungen in Optionen", () => {
     expect(one).toContain('<option value="none">Keine</option>');
   });
 
+  it("offers the second row only times closer to the start, and the first only earlier ones, so the rows never swap (F11)", () => {
+    const values = (html: string) => [...html.matchAll(/<option value="(\d+)"/g)].map((match) => Number(match[1]));
+    const one = render([1440]);
+    const secondOfOne = one.slice(one.lastIndexOf("<select"));
+    expect(values(secondOfOne).length).toBeGreaterThan(0);
+    expect(values(secondOfOne).every((minutes) => minutes < 1440), values(secondOfOne).join()).toBe(true);
+    const two = render([1440, 60]);
+    const firstOfTwo = two.slice(two.indexOf("<select"), two.lastIndexOf("<select"));
+    expect(values(firstOfTwo).every((minutes) => minutes > 60), values(firstOfTwo).join()).toBe(true);
+    expect(values(firstOfTwo)).toContain(1440);
+    expect(values(two.slice(two.lastIndexOf("<select"))).every((minutes) => minutes < 1440)).toBe(true);
+  });
+
+  it("says that Keine in the first row removes both, once there are two (F11)", () => {
+    expect(text(render([1440, 60]))).toContain("„Keine“ bei der ersten Erinnerung entfernt beide.");
+    expect(text(render([1440]))).not.toContain("entfernt beide");
+    for (const [messages, locale] of [[en, "en"], [ar, "ar"]] as const) expect(text(render([1440, 60], messages, locale))).toContain(messages.app.bookings.options.reminders.noneBoth);
+  });
+
   it("does not offer the first reminder's time as the second", () => {
     const html = render([1440]);
     const second = html.slice(html.lastIndexOf("<select"));
