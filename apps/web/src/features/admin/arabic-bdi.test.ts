@@ -54,6 +54,8 @@ const SCOPE = [
   "admin.orders",
   "admin.preview",
   "admin.reports",
+  "admin.mfa",
+  "admin.clientErrors",
 ];
 
 it("leaves out only the namespaces it names", () => {
