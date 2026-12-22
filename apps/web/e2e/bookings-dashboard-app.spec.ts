@@ -248,6 +248,65 @@ test.describe("Buchungen with the demo's sample", () => {
     expect((await storedBooking(page, named("Tom Becker"))).status).toBe("cancelled_owner");
   });
 
+  test("Absagen cancels once however often it is confirmed, and says honestly what a booking changed elsewhere came to", async ({ page }) => {
+    await openDemo(page);
+    /** Sets a booking's status behind the open sheet, as another tab or the person would. */
+    const elsewhere = (visitorName: string, status: string) =>
+      page.evaluate(
+        ([who, next]) => {
+          const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
+          const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
+          const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { visitorName: string; status: string; sequence: number }[] };
+          const found = data.bookings.find((booking) => booking.visitorName === who);
+          if (!found) throw new Error("no such booking in the sample");
+          found.status = next;
+          found.sequence += 1;
+          localStorage.setItem(key, JSON.stringify(data));
+        },
+        [visitorName, status] as const,
+      );
+
+    // Two taps on the dialog's Absagen within one moment (before the dialog has closed): one cancellation, one e-mail,
+    // one toast.
+    let sheet = await openBooking(page, "Lea Brandt");
+    await actions(sheet).getByRole("button", { name: "Absagen", exact: true }).click();
+    await page
+      .getByRole("alertdialog", { name: "Buchung absagen?" })
+      .getByRole("button", { name: "Absagen", exact: true })
+      .evaluate((button: HTMLElement) => {
+        button.click();
+        button.click();
+      });
+    await expect(toasts(page).filter({ hasText: "Abgesagt" })).toHaveCount(1);
+    await expect(sheet.locator("[data-status=cancelled_owner]")).toBeVisible();
+    const lea = await storedBooking(page, named("Lea Brandt"));
+    expect(lea.events.filter((event) => event.action === "cancelled")).toHaveLength(1);
+    expect(lea.mails.filter((mail) => mail.kind === "cancelled")).toHaveLength(1);
+    await closeSheet(sheet);
+
+    // Sara cancelled herself while her sheet was open: the refusal is said, and the sheet shows how it stands now.
+    sheet = await openBooking(page, "Sara Haddad");
+    await elsewhere("Sara Haddad", "cancelled_visitor");
+    await actions(sheet).getByRole("button", { name: "Absagen", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Buchung absagen?" }).getByRole("button", { name: "Absagen", exact: true }).click();
+    await expect(sheet.getByText("Diese Buchung hat sich inzwischen geändert.")).toBeVisible();
+    await expect(sheet.locator("[data-status=cancelled_visitor]")).toBeVisible();
+    await expect(toasts(page).filter({ hasText: "Abgesagt" })).toHaveCount(1);
+    expect((await storedBooking(page, named("Sara Haddad"))).events.filter((event) => event.action === "cancelled")).toHaveLength(0);
+    await closeSheet(sheet);
+
+    // Tom's was already cancelled by the owner in another tab: that is what happened, so it says Abgesagt, and nothing
+    // is cancelled a second time.
+    sheet = await openBooking(page, "Tom Becker");
+    await elsewhere("Tom Becker", "cancelled_owner");
+    await actions(sheet).getByRole("button", { name: "Absagen", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Buchung absagen?" }).getByRole("button", { name: "Absagen", exact: true }).click();
+    await expect(toasts(page).filter({ hasText: "Ohne E-Mail · bitte Tom Becker selbst informieren" })).toBeVisible();
+    await expect(sheet.locator("[data-status=cancelled_owner]")).toBeVisible();
+    await expect(sheet.getByText("Diese Buchung hat sich inzwischen geändert.")).toHaveCount(0);
+    expect((await storedBooking(page, named("Tom Becker"))).events.filter((event) => event.action === "cancelled")).toHaveLength(0);
+  });
+
   test("Annehmen and Ablehnen answer a request, with the toast naming the person", async ({ page }) => {
     await openDemo(page);
     // Two open requests, counted in the filter.

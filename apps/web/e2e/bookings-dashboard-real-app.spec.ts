@@ -264,6 +264,49 @@ test.describe("Buchungen with a real account @real", () => {
     expect(field(told, "told")).toBe("1");
   });
 
+  test("Absagen: one POST to the owner route, pending on the button; a repeat is refused, a lost answer is settled by reading, and one cancellation e-mail is written @real", async ({ page, request, baseURL }) => {
+    const account = await seed();
+    const lea = await book(request, baseURL, account, berlinAt(dayAhead(3), "10:00"), "Lea Brandt");
+    await openReal(page, account);
+    const sheet = await openBooking(page, "Lea Brandt");
+
+    // The browser's cancellation is held, sent twice by the test (as a second tap or a retry would), and its answer then
+    // lost: the server must cancel once, and the dashboard must find out by reading the booking.
+    const sent: string[] = [];
+    const repeats: number[] = [];
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api\/bookings\/owner$/, async (route) => {
+      const body = route.request().postDataJSON() as { action?: string } | null;
+      if (body?.action !== "cancel") return route.continue();
+      sent.push(body.action);
+      await held;
+      await route.fetch();
+      repeats.push((await route.fetch()).status());
+      await route.abort("connectionreset");
+    });
+
+    const cancel = actions(sheet).getByRole("button", { name: "Absagen", exact: true });
+    await cancel.click();
+    await page.getByRole("alertdialog", { name: "Buchung absagen?" }).getByRole("button", { name: "Absagen", exact: true }).click();
+    // Pending: the button says so, and a second press does not even open the dialog.
+    await expect(cancel).toHaveAttribute("aria-busy", "true");
+    await cancel.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    release();
+
+    const toast = toasts(page).filter({ hasText: "Abgesagt" });
+    await expect(toast).toContainText("Lea Brandt wird per E-Mail informiert.");
+    await expect(sheet.locator("[data-status=cancelled_owner]")).toBeVisible();
+    await expect(sheet.getByText("Das hat nicht geklappt.")).toHaveCount(0);
+    expect(sent).toEqual(["cancel"]);
+    expect(repeats).toEqual([409]);
+    expect(await row(lea.id)).toMatchObject({ status: "cancelled_owner", sequence: 1 });
+    const cancellations = (await outboxOf(lea.id)).filter((entry) => entry.kind === "cancelled" && entry.recipient === "visitor");
+    expect(cancellations).toHaveLength(1);
+  });
+
   test("Annehmen and Ablehnen answer a request, with the toast naming the person @real", async ({ page, request, baseURL }) => {
     const account = await seed({ approval: "manual" });
     const jonas = await book(request, baseURL, account, berlinAt(dayAhead(2), "10:00"), "Jonas Meier");

@@ -3,7 +3,7 @@
 import { Badge, Banner, Button, ConfirmDialog, Icon, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
 import { UserX } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { zoneLabel } from "@/features/bookings/format";
 import { buildCalendar } from "@/lib/ics";
@@ -13,6 +13,7 @@ import { formatterIn, offsetMinutes } from "@/lib/time/zoned";
 import { SwitchRow, TextArea } from "../form";
 
 import { ownerCalendarEvent } from "./calendar-file";
+import { cancelBooking } from "./cancel";
 import { useBookings } from "./context";
 import { MoveView } from "./move-view";
 import { shownMails } from "./reminder-choice";
@@ -25,7 +26,8 @@ import { useBookingWords } from "./words";
  * A booking's detail (ADR 0110 §14): a sheet on phones and tablets, the kit Sheet's side pane from `lg`. Reference,
  * service, place, the time in the account's zone with the visitor's zone line, "Gebucht von" (tap to copy), the status
  * history, the state of each e-mail (`mailWord`: "Wartet", "Unterwegs", "Zugestellt", … and "Unklar" with what to do)
- * with "Erneut senden" where it failed, and the actions the booking's state allows. "Verschieben" is a view pushed inside the same sheet, with "‹ Zurück" at each level.
+ * with "Erneut senden" where it failed, and the actions the booking's state allows. "Verschieben" is a view pushed
+ * inside the same sheet, with "‹ Zurück" at each level. "Absagen" goes through `cancelBooking` (cancel.ts) only.
  */
 
 type Dialog = "cancel" | "decline" | "noShow" | "forget" | null;
@@ -53,6 +55,8 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
   const [dateOpen, setDateOpen] = useState(false);
 
   const [attempt, setAttempt] = useState(0);
+  // A cancellation in flight: the dialog does not open again and a second confirm sends nothing (cancel.ts).
+  const cancelling = useRef(false);
 
   // A new booking opens at its detail.
   const [shownId, setShownId] = useState(id);
@@ -95,8 +99,11 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
   };
   const name = detail ? words.name(detail) : "";
 
-  /** Runs an action, says what happened, reads the booking and the place again. */
-  async function act(label: string, work: () => Promise<void>) {
+  /**
+   * Runs an action, says what happened, reads the booking and the place again. With `refreshOnError` a refusal reads
+   * them too, so the sheet shows how the booking stands now (someone else may have changed it).
+   */
+  async function act(label: string, work: () => Promise<void>, { refreshOnError = false } = {}) {
     setBusy(label);
     setProblem(null);
     try {
@@ -105,6 +112,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
       refresh();
     } catch (error) {
       setProblem(words.errorText(error));
+      if (refreshOnError) refresh();
     } finally {
       setBusy(null);
     }
@@ -131,11 +139,21 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
     const which = dialog;
     setDialog(null);
     setMessage("");
-    if (which === "cancel")
-      void act("cancel", async () => {
-        const answer = await client.cancel(detail.id, text);
-        toast({ title: t("toast.cancelled"), description: mailNote(answer.mailed) });
+    if (which === "cancel" && !cancelling.current) {
+      cancelling.current = true;
+      // One request to POST /api/bookings/owner, which writes the person's cancellation e-mail (plan B5). Pending shows
+      // on "Absagen"; a lost answer is settled by reading the booking, never by cancelling again.
+      void act(
+        "cancel",
+        async () => {
+          const answer = await cancelBooking(client, detail.id, text);
+          toast({ title: t("toast.cancelled"), description: mailNote(answer.mailed) });
+        },
+        { refreshOnError: true },
+      ).finally(() => {
+        cancelling.current = false;
       });
+    }
     if (which === "decline")
       void act("decline", async () => {
         const answer = await client.decide(detail.id, false, text);
@@ -271,6 +289,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
               }}
               onAccept={() => void accept()}
               onDialog={(which) => {
+                if (which === "cancel" && cancelling.current) return;
                 setMessage("");
                 setForgetAll(false);
                 setDialog(which);
