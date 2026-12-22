@@ -1,4 +1,4 @@
-import { ShellNotFound } from "@/features/errors/shell-screens";
+import { ShellNotFound } from "@/features/errors/lazy-shell";
 
 /**
  * A dashboard screen that called `notFound()`: the message inside the dashboard's frame (black and

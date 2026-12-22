@@ -4,8 +4,10 @@ import type { ReactNode } from "react";
 
 import { Providers } from "@/components/providers";
 import { AdminGate } from "@/features/admin/session";
+import { ClientErrorIsland } from "@/features/errors/client-error/island";
 import { GatedRouteCheck } from "@/features/errors/gated-route-check";
 import { ClientMessages } from "@/i18n/client-messages-provider";
+import { errorReportsEnabled } from "@/lib/flags";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -21,6 +23,7 @@ export default async function AdminLayout({ children, params }: { children: Reac
     <ClientMessages group="admin">
       <Providers>
         <GatedRouteCheck area="admin" />
+        {errorReportsEnabled ? <ClientErrorIsland /> : null}
         <AdminGate>{children}</AdminGate>
       </Providers>
     </ClientMessages>

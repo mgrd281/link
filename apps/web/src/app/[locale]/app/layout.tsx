@@ -7,8 +7,10 @@ import { AppModeIsland } from "@/features/app-mode/app-mode-island";
 import { AppGate } from "@/features/app/gate";
 import { ServiceWorkerIsland } from "@/features/app/install/service-worker-island";
 import { StoreBridge } from "@/features/app-mode/store-bridge";
+import { ClientErrorIsland } from "@/features/errors/client-error/island";
 import { GatedRouteCheck } from "@/features/errors/gated-route-check";
 import { ClientMessages } from "@/i18n/client-messages-provider";
+import { errorReportsEnabled } from "@/lib/flags";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -26,6 +28,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
     <ClientMessages group="app">
       <Providers console>
         <GatedRouteCheck area="app" />
+        {errorReportsEnabled ? <ClientErrorIsland /> : null}
         {/* The dashboard's offline page (features/pwa); nothing else on the site registers a worker. */}
         <ServiceWorkerIsland />
         {/* The iPhone app's flush, reload and signOut (app mode only, ADR 0088). */}

@@ -2,10 +2,11 @@
 
 import { Button, cn, Logo } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { useAppMode, useKeepAppSignal } from "@/features/app-mode/use-app-mode";
 import { Link, usePathname } from "@/i18n/navigation";
+import { errorReportsEnabled } from "@/lib/flags";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { AREA_HOME, areaOf, isOrderPath, type ErrorArea } from "./area";
@@ -139,6 +140,12 @@ export function ErrorScreen({ error, retry }: { error: unknown; retry: () => voi
   const t = useTranslations("errors");
   const area = areaOf(usePathname());
   const digest = digestOf(error);
+  // Shown where the layout with its listener is gone or never was, so this page reports by itself, and only for the
+  // dashboard and the team area: checked before the import, so no other page loads anything more.
+  useEffect(() => {
+    if (!errorReportsEnabled || area === "site") return;
+    import("./client-error/report").then((module) => { module.report("page", error); }).catch(() => undefined);
+  }, [area, error]);
   return (
     <ErrorFrame area={area}>
       <Message title={t("error.title")} body={t("error.body")}>

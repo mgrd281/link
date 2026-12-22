@@ -16,7 +16,7 @@ type Copy = (typeof GLOBAL_COPY)[keyof typeof GLOBAL_COPY];
  * The same words and ways out without the UI kit: what shows while the full screen loads, and for
  * good when it cannot load (offline, or the failure was a missing file).
  */
-function PlainScreen({ copy, locale, retry, app }: { copy: Copy; locale: Locale; retry: () => void; app: boolean }) {
+function PlainScreen({ copy, locale, retry, app }: { copy: Copy; locale: Locale; retry: () => void; app: boolean; error?: unknown }) {
   const out = wayOut(locale, app);
   return (
     <main id="main" className="grid min-h-dvh place-items-center px-4 pt-16 pb-16">
@@ -58,7 +58,7 @@ const Screen = lazy(() =>
  * new <html> has lost the app's `data-app`: it is put back before the browser paints, and the only
  * way out is back to the dashboard (or "try again"), never the website.
  */
-export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
+export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   const locale = localeOfPath(usePathname());
   const copy = GLOBAL_COPY[locale];
   useKeepAppSignal();
@@ -68,7 +68,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
       <body className="min-h-dvh bg-canvas text-fg">
         <title>{copy.title}</title>
         <Suspense fallback={<PlainScreen copy={copy} locale={locale} retry={retry} app={app} />}>
-          <Screen copy={copy} locale={locale} retry={retry} app={app} />
+          <Screen copy={copy} locale={locale} retry={retry} app={app} error={error} />
         </Suspense>
       </body>
     </html>

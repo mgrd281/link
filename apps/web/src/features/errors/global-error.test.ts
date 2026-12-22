@@ -75,9 +75,9 @@ describe("the root layout's error page (app/global-error.tsx)", () => {
 describe("its full screen (features/errors/global-error-screen.tsx)", () => {
   it("in the app: only the dashboard; in a browser: the home page, hidden by the app's CSS", () => {
     for (const locale of ["de", "en", "ar"] as const) {
-      const app = renderToStaticMarkup(createElement(GlobalErrorScreen, { copy: GLOBAL_COPY[locale], locale, retry: () => undefined, app: true }));
+      const app = renderToStaticMarkup(createElement(GlobalErrorScreen, { copy: GLOBAL_COPY[locale], locale, retry: () => undefined, app: true, error: new Error("x") }));
       expect(links(app), locale).toEqual([{ href: `/${locale}/app`, words: GLOBAL_COPY[locale].dashboard, hidden: false }]);
-      const browser = renderToStaticMarkup(createElement(GlobalErrorScreen, { copy: GLOBAL_COPY[locale], locale, retry: () => undefined, app: false }));
+      const browser = renderToStaticMarkup(createElement(GlobalErrorScreen, { copy: GLOBAL_COPY[locale], locale, retry: () => undefined, app: false, error: new Error("x") }));
       expect(links(browser), locale).toEqual([{ href: `/${locale}`, words: GLOBAL_COPY[locale].home, hidden: true }]);
     }
   });

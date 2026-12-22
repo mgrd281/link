@@ -3,7 +3,7 @@
 import { Button, Icon } from "@linkyo/ui";
 import { CircleAlert, SearchX, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { Link } from "@/i18n/navigation";
 
@@ -39,8 +39,12 @@ export function ShellNotFound({ area }: { area: "app" | "admin" }) {
   );
 }
 
-export function ShellError({ retry }: { retry: () => void }) {
+export function ShellError({ error, retry }: { error: unknown; retry: () => void }) {
   const t = useTranslations("errors");
+  // The boundary keeps the error to itself: hand it to the layout's island (features/errors/client-error).
+  useEffect(() => {
+    dispatchEvent(new ErrorEvent("linkyo:crash", { error }));
+  }, [error]);
   return (
     <ShellMessage icon={CircleAlert} title={t("error.title")} body={t("error.body")}>
       <Button variant="primary" onClick={retry}>
