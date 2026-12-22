@@ -205,6 +205,22 @@ describe("the demo's calendars (plan B7, D.1)", () => {
     expect((await rows())?.busyClosed).toBe(true);
   });
 
+  it("closes nothing for a calendar's age while bookings are off: nothing reads it then, and only the owner sets a time", async () => {
+    const { client, time } = pinned();
+    const { id } = await client.addCalendar("https://example.org/x.ics", null);
+    await client.readCalendar(id);
+    await client.saveSettings({ enabled: false, busyStale: "closed" }, (await client.state()).settings.revision);
+    time.now += 31 * MINUTE;
+    const booking = (await client.list({ filter: "upcoming" })).items[0]?.id ?? "";
+    const rows = await client.times(booking, "2027-05-10", "2027-05-16");
+    expect(rows?.busyClosed).toBe(false);
+    // The busy times of the last copy still count.
+    expect(rows?.busy).toHaveLength(2);
+    const optionId = (await client.offer()).services[0]?.options[0]?.id ?? "";
+    const asked = await client.add({ key: "k", optionId, startsAt: "2027-05-12T10:00:00.000Z", name: "Ada", override: false });
+    expect(asked.warnings).not.toContain("busy");
+  });
+
   it("makes a feed address of 64 hexadecimal characters, remembers only since when, and ends it", async () => {
     const { client, storage } = pinned();
     expect((await client.state()).settings).toMatchObject({ feed: false, feedSince: null });

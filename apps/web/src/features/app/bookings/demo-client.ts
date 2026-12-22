@@ -479,7 +479,8 @@ export function createDemoClient({
       busy: demoBusy(data, startOfDayIn(s.timeZone, addDays(fromDay, -1)).getTime(), startOfDayIn(s.timeZone, addDays(toDay, 2)).getTime())
         .filter((span) => s.busyAllDay || !span.allDay)
         .map(({ start, end }) => ({ start, end })),
-      busyClosed: s.busyStale === "closed" && data.calendars.some((calendar) => isStale(calendar, clock())),
+      // Nothing reads the calendars while bookings are off, so their age closes nothing then (as booking_slot_problems).
+      busyClosed: s.enabled && s.busyStale === "closed" && data.calendars.some((calendar) => isStale(calendar, clock())),
       counts: [...counts].map(([day, count]) => ({ day, count })),
       options,
     };
