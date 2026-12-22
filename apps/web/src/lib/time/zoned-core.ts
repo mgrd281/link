@@ -28,10 +28,12 @@ export interface WallClock {
  * which a device can report as its own zone).
  */
 const OFFSET = /^\s*[+-]/;
+/** One formatter a zone, whatever the case it is written in: a visitor's zone is unchecked, and a formatter stays. */
 const clockFormatters = new Map<string, Intl.DateTimeFormat>();
 
 function clockFormatter(zone: string): Intl.DateTimeFormat {
-  let formatter = clockFormatters.get(zone);
+  const key = zone.toLowerCase();
+  let formatter = clockFormatters.get(key);
   if (!formatter) {
     if (zone.trim() === "" || OFFSET.test(zone)) throw new RangeError(`Not an IANA time zone: ${zone}`);
     // Intl throws a RangeError for a name it does not know: that is the answer.
@@ -47,7 +49,7 @@ function clockFormatter(zone: string): Intl.DateTimeFormat {
       minute: "2-digit",
       second: "2-digit",
     });
-    clockFormatters.set(zone, formatter);
+    clockFormatters.set(key, formatter);
   }
   return formatter;
 }

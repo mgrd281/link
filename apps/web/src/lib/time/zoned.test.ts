@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { addDays, dayIn, formatRangeIn, formatterIn, isTimeZone, offsetMinutes, pinnedLocale, startOfDayIn, wallClock, wallToInstant, weekdayOf, weekStart } from "./zoned";
 
@@ -104,6 +104,17 @@ describe("zones", () => {
     for (const zone of ["Europe/Berlin", "Africa/Cairo", "Asia/Kolkata", "Australia/Lord_Howe", "America/Sao_Paulo", "UTC"]) expect(isTimeZone(zone), zone).toBe(true);
     for (const zone of ["", " ", "Europe/Nowhere", "Berlin", "+01:00", "-0500", " +01:00", "../etc"]) expect(isTimeZone(zone), zone).toBe(false);
     expect(() => dayIn("Europe/Nowhere", new Date())).toThrow(RangeError);
+  });
+
+  it("keeps one formatter a zone, however it is written: a visitor's zone is unchecked input", () => {
+    isTimeZone("Pacific/Chatham");
+    const made = vi.spyOn(Intl, "DateTimeFormat");
+    try {
+      for (const zone of ["pacific/chatham", "PACIFIC/CHATHAM", "pAcific/Chatham"]) expect(isTimeZone(zone), zone).toBe(true);
+      expect(made).not.toHaveBeenCalled();
+    } finally {
+      made.mockRestore();
+    }
   });
 
   it("takes the legacy names a device can report as its own zone (a digit or a hyphen in the first part)", () => {
