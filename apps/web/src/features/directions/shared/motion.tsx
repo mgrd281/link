@@ -21,8 +21,11 @@ const icons = (size: "sm" | "md") => ({ pause: <Icon icon={Pause} size={size} so
  * page, so the visitor's browser loads no icon kit and no class merging for it (ADR 0008).
  * `tone="ink"`: the clip stands in an ink band (Laufbahn's head), so its button takes the band's white
  * focus ring (the accent ring is under 3 : 1 on ink) and the hero's 48 px target.
+ * `tone="dark"`: the clip is dark (a creator's own clip whose first frame measures dark, `poster.tone`), so its
+ * button keeps its 32 px disc and takes the white ring, where the page's accent ring can fall under 3 : 1 on the
+ * clip beside it (WCAG 1.4.11), as an image block's dark moving picture does (`BlockMotion`).
  */
-export function HeroMotion({ src, className, tone = "page" }: { src: string; className?: string | undefined; tone?: "page" | "ink" }) {
+export function HeroMotion({ src, className, tone = "page" }: { src: string; className?: string | undefined; tone?: "page" | "ink" | "dark" }) {
   const url = resolveMotion(src);
   if (!url) return null;
   const ink = tone === "ink";
@@ -32,7 +35,7 @@ export function HeroMotion({ src, className, tone = "page" }: { src: string; cla
       classes={{
         playing: cn(VIDEO, "opacity-100", className),
         paused: cn(VIDEO, "opacity-0", className),
-        button: cn(BUTTON, ink ? "size-control-lg focus-visible:focus-ring-inverse" : "size-control-sm focus-visible:focus-ring"),
+        button: cn(BUTTON, ink ? "size-control-lg" : "size-control-sm", tone === "page" ? "focus-visible:focus-ring" : "focus-visible:focus-ring-inverse"),
       }}
       icons={icons(ink ? "md" : "sm")}
     />

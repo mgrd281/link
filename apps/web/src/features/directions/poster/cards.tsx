@@ -434,7 +434,17 @@ function VideoDesk({ videos }: { videos: BlockOf<"video">[] }) {
 }
 
 /** Vertical clips: poster, platform mark, view count, title underneath. */
-export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; /** A canvas page (ADR 0093): six to a row from layout.work, a longer row with buttons. */ desk?: boolean | undefined }) {
+export function ShortsRail({
+  block,
+  desk = false,
+  apart = false,
+}: {
+  block: BlockOf<"shorts">;
+  /** A canvas page (ADR 0093): six to a row from layout.work, a longer row with buttons. */
+  desk?: boolean | undefined;
+  /** On a canvas page, the row's section shows no products: three own clips share the canvas in thirds. */
+  apart?: boolean | undefined;
+}) {
   const t = useTranslations("creator");
   const locale = useLocale();
   const f = useCreatorFormat(locale);
@@ -443,8 +453,10 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
   const own = block.items.every((item) => item.motion);
   const label = t("scroller", { title: block.title?.trim() ? block.title : t(own ? "clips" : "shorts") });
   // A canvas page: up to four own clips stand on the products' four columns (their gap too), not a sixth each with
-  // half the row left empty.
+  // half the row left empty. Where their section shows no products to align with (`apart`), three share the canvas
+  // in thirds, so the row's last column does not stand empty (Chili Massage's prices).
   const columns = desk && own && block.items.length <= 4;
+  const thirds = columns && apart && block.items.length === 3;
   // A canvas page (ADR 0093): six stand whole across the canvas, so up to six the row is a scroll region
   // only while it scrolls (ScrollRegion: below layout.work, as on every page), and from there no screen
   // reader hears of a scrollable row. A longer row shows six and a half, so the cut card says there is
@@ -468,7 +480,9 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
             "grid w-2/5 shrink-0 snap-start content-start gap-2",
             desk &&
               (columns
-                ? "@work:w-[calc((100%-3*var(--spacing-6))/4)]"
+                ? thirds
+                  ? "@work:w-[calc((100%-2*var(--spacing-6))/3)]"
+                  : "@work:w-[calc((100%-3*var(--spacing-6))/4)]"
                 : pages
                   ? "@work:w-[calc((100%-6*var(--spacing-3))/6.5)]"
                   : "@work:w-[calc((100%-5*var(--spacing-3))/6)]"),
@@ -480,8 +494,9 @@ export function ShortsRail({ block, desk = false }: { block: BlockOf<"shorts">; 
             // It loads nothing from elsewhere, so the privacy notice does not speak of it.
             <>
               <span data-own-clip className="relative block aspect-short overflow-hidden rounded-creator-card bg-creator-surface-2">
-                <MediaImage src={item.poster.src} focal={item.poster.focal} alt={item.poster.alt} sizes={columns ? deskRow(4, "6", mediaSizes.short) : desk ? deskRow(SHORTS_ROW, "3", mediaSizes.short) : mediaSizes.short} />
-                <HeroMotion src={item.motion.src} />
+                <MediaImage src={item.poster.src} focal={item.poster.focal} alt={item.poster.alt} sizes={columns ? deskRow(thirds ? 3 : 4, "6", mediaSizes.short) : desk ? deskRow(SHORTS_ROW, "3", mediaSizes.short) : mediaSizes.short} />
+                {/* A dark clip's button takes the white focus ring (the accent ring can fall under 3 : 1 on it). */}
+                <HeroMotion src={item.motion.src} {...(item.poster.tone === "dark" ? { tone: "dark" as const } : {})} />
               </span>
               <a
                 href={item.url}
