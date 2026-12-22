@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import { literal, session } from "./db";
@@ -15,6 +15,20 @@ import {
   removeBookingAccount,
   seedBookingAccount,
 } from "./bookings";
+import {
+  addCalendar,
+  ageCalendar,
+  answered,
+  berlinEvent,
+  busyRows,
+  calendarMode,
+  calendarsMocked,
+  connection,
+  dayAhead,
+  mockCalendar,
+  ownerClient,
+  serveCalendar,
+} from "./calendars";
 import { expect, realEnabled, test } from "./real";
 
 /**
@@ -29,6 +43,11 @@ import { expect, realEnabled, test } from "./real";
  *
  * The flow's own forms (plan B4 item 1a) go the same way: a browser without JavaScript takes step 3's language switch
  * (the step's form, posted to the server action) and books; no field value or token is in the log or in an address.
+ *
+ * The creator's side of calendars without credentials (plan B7) as well: a calendar that is read and one that fails, both
+ * after a visitor's slot read, and the feed under a live, an unknown and an ended address. The job is left out, since a
+ * run of it would read the calendars of the specs beside this one; its one line of counts is pinned by
+ * src/features/bookings/server/calendars.test.ts.
  */
 
 test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
@@ -228,4 +247,44 @@ test("the flow's own forms without JavaScript: a language switch on step 3 and a
       `a field value in an address: ${value.slice(0, 4)}…`,
     ).toEqual([]);
   }
+});
+
+test("no calendar's address, server or name and no feed address of a creator reaches the server's logs @real", async ({ request }) => {
+  test.skip(!calendarsMocked, "Needs E2E_MOCKS=1 and BOOKING_CALENDAR_TEST_PORT on the stand-in's port.");
+  test.setTimeout(120_000);
+  const before = output.length;
+  const secret: string[] = [];
+  const accounts = [await seedBookingAccount({ prefix: "bk-logs3" }), await seedBookingAccount({ prefix: "bk-logs4" })];
+  const get = (path: string) => request.get(`${BASE}${path}`, { headers: { "x-forwarded-for": nextAddress() } });
+  try {
+    for (const [index, account] of accounts.entries()) {
+      const owner = await ownerClient(account);
+      const calendar = mockCalendar();
+      const label = `Protokoll ${randomUUID().slice(0, 8)}`;
+      const title = `Zahnarzt ${randomUUID().slice(0, 8)}`;
+      await serveCalendar(calendar, berlinEvent(dayAhead(5), "10:00", "11:00", `SUMMARY:${title}`));
+      // The first account's calendar is read; the second's server answers with an error.
+      if (index === 1) await calendarMode(calendar, { status: 500 });
+      const id = await addCalendar(owner, calendar, label);
+      await ageCalendar(id, 20);
+      expect((await get(`/api/bookings/${account.username}/slots?option=${account.option}&from=${dayAhead(5)}`)).status()).toBe(200);
+      await expect
+        .poll(async () => (await connection(id))?.last_error ?? (await busyRows(id)).length, { timeout: 10_000 })
+        .toBe(index === 0 ? 1 : "http_error");
+
+      const token = await answered(owner.rpc("booking_feed_rotate"));
+      const unknown = createHash("sha256").update(randomUUID()).digest("hex");
+      expect((await get(`/api/booking-feed/${token}`)).status()).toBe(200);
+      expect((await get(`/api/booking-feed/${unknown}`)).status()).toBe(404);
+      expect((await owner.rpc("booking_feed_stop")).error).toBeNull();
+      expect((await get(`/api/booking-feed/${token}`)).status()).toBe(404);
+      secret.push(calendar.host, calendar.name, calendar.url, label, title, account.username, account.id, account.email, id);
+      for (const value of [token, unknown]) secret.push(value, createHash("sha256").update(value).digest("hex"));
+    }
+  } finally {
+    for (const account of accounts) await removeBookingAccount(account);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  const written = output.slice(before);
+  for (const value of secret) expect(written.includes(value), `a creator's value in the server's log: ${value.slice(0, 4)}…`).toBe(false);
 });
