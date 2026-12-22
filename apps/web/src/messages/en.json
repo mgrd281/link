@@ -3342,6 +3342,82 @@
           "approvalAuto": "Confirmed at once",
           "approvalManual": "As a request first"
         },
+        "calendars": {
+          "title": "Calendars",
+          "feedTitle": "Your bookings in your calendar",
+          "feedLead": "Subscribe to an address and your calendar shows your bookings. No contact details.",
+          "feedCreate": "Create address",
+          "feedAddress": "Calendar address",
+          "feedOnce": "Copy the address now. You only see it this once.",
+          "feedCopy": "Copy",
+          "feedCopied": "Copied",
+          "feedOpen": "Open in calendar app",
+          "feedActive": "Subscription active since {date}",
+          "feedRotate": "Create new address",
+          "feedRotateTitle": "Create a new address?",
+          "feedRotateText": "The old address stops working at once. Calendars subscribed to it show no new bookings.",
+          "feedStop": "End subscription",
+          "feedStopTitle": "End the subscription?",
+          "feedStopText": "The address stops working at once.",
+          "feedNames": "Show service and first name",
+          "feedNamesHelp": "Off: your calendar only says “Booking”.",
+          "feedDelay": "Google Calendar reads subscriptions only every few hours. Linkyo always checks for itself whether a time is free.",
+          "busyTitle": "Busy times from your calendars",
+          "busyLead": "Add a calendar's secret iCal address. Where it has an event, Linkyo offers no times. Linkyo reads only start and end, never titles.",
+          "add": "Add calendar",
+          "max": "Three calendars at most.",
+          "empty": "No calendar yet.",
+          "reading": "Reading …",
+          "readAt": "Read at {time} · {count, plural, =0 {no busy times} one {# busy time} other {# busy times}}",
+          "stale": "Calendar not read since {since}",
+          "staleNever": "Calendar not read yet",
+          "staleOpen": "Until it is read again, someone can book a time that is busy there.",
+          "staleClosed": "Until it is read again, your page offers no times.",
+          "errors": {
+            "gone": "The address no longer works. Copy it again from your calendar.",
+            "not_found": "This address does not exist.",
+            "not_calendar": "There is no calendar at this address.",
+            "blocked": "Linkyo cannot read this address.",
+            "too_large": "The calendar is too large (over 8 MB).",
+            "timeout": "The calendar took too long to answer.",
+            "http_error": "The calendar answered with an error.",
+            "parse_timeout": "The calendar holds too much to read."
+          },
+          "readAgain": "Read again",
+          "readTooSoon": "Just read. Try again in a minute.",
+          "remove": "Remove",
+          "removeTitle": "Remove “{label}”?",
+          "removeText": "Linkyo deletes the address and the times it read.",
+          "removed": "Calendar removed",
+          "added": "Calendar added",
+          "allDay": "All-day events block the day",
+          "allDayHelp": "For example a holiday. Off: Linkyo only counts events with a time.",
+          "staleChoice": "When a calendar cannot be read",
+          "staleChoiceOpen": "Keep offering times",
+          "staleChoiceClosed": "Offer no times",
+          "staleChoiceHelp": "After 30 minutes without a read, a calendar counts as out of date. After 6 hours you get an e-mail, at most one a day.",
+          "saved": "Saved",
+          "helpLink": "More in Help",
+          "sheet": {
+            "title": "Add calendar",
+            "url": "Secret iCal address",
+            "urlHelp": "Starts with https:// or webcal://",
+            "label": "Name (optional)",
+            "labelHelp": "For example “Private”. 40 characters at most.",
+            "where": "Where do I find the address?",
+            "whereGoogle": "Google Calendar on a computer: Settings › your calendar › Integrate calendar › Secret address in iCal format.",
+            "whereOutlook": "Outlook on the web: Settings › Calendar › Shared calendars › Publish a calendar › ICS link.",
+            "whereIcloud": "iCloud: in the Calendar app, share the calendar › Public calendar › copy the link.",
+            "icloudWarning": "An iCloud link is public: anyone who has it sees your events. Linkyo never shows it again.",
+            "secretNote": "Linkyo stores the address encrypted and afterwards shows only the name and the server.",
+            "submit": "Add",
+            "errors": {
+              "url": "Paste an address that starts with https:// or webcal://.",
+              "duplicate": "You have already added this calendar.",
+              "limit": "You have added calendars many times today. Try again tomorrow."
+            }
+          }
+        },
         "fields": {
           "title": "Details",
           "footer": "Name and email are always asked. Ask only for what you need.",
@@ -7066,7 +7142,8 @@
         "owner_request": "New request: {service}, {date}",
         "owner_changed": "Booking moved: {service}, {date}",
         "owner_cancelled": "Booking cancelled: {service}, {date}",
-        "notify_email_code": "Your code for booking emails"
+        "notify_email_code": "Your code for booking emails",
+        "calendar_stale": "We cannot read your calendar"
       },
       "subjectDiscreet": {
         "confirmation": "Your appointment on {date}",
@@ -7100,7 +7177,8 @@
         "owner_request": "{visitor} is asking for an appointment. Accept or decline the request in your dashboard.",
         "owner_changed": "{visitor} moved the appointment.",
         "owner_cancelled": "{visitor} cancelled the appointment.",
-        "notify_email_code": "Use this code to confirm the address for your booking emails:"
+        "notify_email_code": "Use this code to confirm the address for your booking emails:",
+        "calendar_stale": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not know its busy times."
       },
       "codeValid": "The code is valid until {time}, {zone}. Do not share it with anyone.",
       "codeIgnore": "Did not ask for anything? Then simply ignore this email.",
@@ -7171,6 +7249,13 @@
         "days": "{count, plural, one {# day} other {# days}}",
         "hours": "{count, plural, one {# hour} other {# hours}}",
         "minutes": "{count, plural, one {# minute} other {# minutes}}"
+      },
+      "calendarStale": {
+        "open": "Your page keeps offering times. One of them may already be busy in that calendar.",
+        "closed": "Until we can read it again, your page offers no times.",
+        "action": "Check the address under Bookings › Options › Calendars. If you made a new address in your calendar, remove the calendar and add the new one.",
+        "button": "View calendars",
+        "once": "We write to you about this at most once a day."
       }
     }
   },
@@ -7804,6 +7889,17 @@
           "“App language” applies only to you, in this browser."
         ]
       },
+      "kalender": {
+        "title": "Bookings and your calendar",
+        "summary": "See bookings in your own calendar and block busy times.",
+        "body": [
+          "Under Bookings › Options › Calendars you create an address for a calendar subscription. Your calendar then shows your bookings, without e-mail addresses, phone numbers or postal addresses. It shows the service and first name only if you switch that on.",
+          "Google Calendar reads subscriptions only every few hours. Linkyo therefore always checks with its own data whether a time is free.",
+          "Busy times: add the secret iCal address of up to three calendars, for example from Google Calendar, Outlook or iCloud. Linkyo reads them every 15 minutes and keeps only start and end, never titles. At those times your page offers nothing, with your buffers and travel times before and after.",
+          "If a calendar cannot be read for more than 30 minutes, you see a note. You decide whether your page keeps offering times then. After 6 hours you get an e-mail, at most one a day.",
+          "The address is stored encrypted and never shown again. An iCloud link is public: anyone who has it sees your events."
+        ]
+      },
       "teilen": {
         "title": "Sharing your page",
         "summary": "Copy the link, get the QR code or make a picture for stories and posts.",
@@ -8151,7 +8247,9 @@
       "manage": "Change or cancel the appointment: {link}",
       "reference": "Booking number: {reference}",
       "video": "Video",
-      "phone": "Phone"
+      "phone": "Phone",
+      "feedTitle": "Linkyo bookings",
+      "feedEvent": "Booking"
     },
     "action": {
       "title": "Book an appointment",
