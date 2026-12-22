@@ -176,7 +176,11 @@ export async function readCalendar(fetcher: SafeFetch, input: CalendarReadInput)
       stats,
     };
   } catch (error) {
-    if (error instanceof CalendarParseError) return failed(error.code);
+    if (error instanceof CalendarParseError) {
+      // Cut off on its way: the server's trouble, like a body that broke off. The last good copy stands, and the next
+      // read asks for the whole file again.
+      return failed(error.code === "incomplete" ? "http_error" : error.code);
+    }
     throw error;
   }
 }

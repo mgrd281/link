@@ -376,27 +376,29 @@ function request(url: URL, address: ResolvedAddress, port: number, config: Fetch
       { once: true },
     );
 
+    // Every way out closes the connection (`res.destroy()`): a body nobody reads any more is under no limit, neither of
+    // size nor of time, and a server that goes on sending it would have us receive it for as long as we run.
     req.on("response", (res: IncomingMessage) => {
       const status = res.statusCode ?? 0;
       if (REDIRECTS.has(status)) {
         const location = res.headers.location;
-        res.resume();
+        res.destroy();
         if (!location) fail("failed", status);
         else finish({ kind: "redirect", location });
         return;
       }
       if (status === 304 && (ifNoneMatch ?? ifModifiedSince)) {
-        res.resume();
+        res.destroy();
         finish({ kind: "done", result: { ok: true, notModified: true, url: url.toString(), status, contentType: "", body: "" } });
         return;
       }
       if (status === 404 || status === 410) {
-        res.resume();
+        res.destroy();
         fail("notFound", status);
         return;
       }
       if (status < 200 || status >= 300) {
-        res.resume();
+        res.destroy();
         fail("failed", status);
         return;
       }
@@ -436,6 +438,7 @@ function request(url: URL, address: ResolvedAddress, port: number, config: Fetch
       });
       body.on("error", () => {
         fail(signal.aborted ? "timeout" : "failed", status);
+        res.destroy();
       });
       let received = false;
       res.on("end", () => {
@@ -456,6 +459,8 @@ function request(url: URL, address: ResolvedAddress, port: number, config: Fetch
           kind: "done",
           result: { ok: true, url: url.toString(), status, contentType, body: text, ...(etag ? { etag } : {}), ...(lastModified ? { lastModified } : {}) },
         });
+        // A packed body can end before the answer does.
+        res.destroy();
       });
     });
 

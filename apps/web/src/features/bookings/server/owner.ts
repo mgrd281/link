@@ -239,13 +239,14 @@ export async function runOwnerAction(service: Db, account: string, body: OwnerBo
       return { ok: true, status: 200, body: { ok: true, rows }, mails: [] };
     }
     case "calendarRead": {
-      let outcome: "read" | "tooSoon" | "notFound";
+      let outcome: Awaited<ReturnType<typeof readOneForOwner>>;
       try {
         outcome = await readOneForOwner(calendarEnv(service), account, body.connection);
       } catch (error) {
         if (error instanceof CalendarDatabaseError) return ownerRefusal(error.database, now);
         throw error;
       }
+      if (outcome === "forbidden") return refused(403, "forbidden");
       if (outcome === "notFound") return refused(404, "notFound");
       if (outcome === "tooSoon") return refused(429, "tooSoon", {}, { "Retry-After": String(BOOKING_LIMITS.calendarManualReadSeconds) });
       // The calendar's own state (`my_booking_calendars`) says whether it could be read.

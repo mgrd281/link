@@ -9,8 +9,9 @@
 -- - public.connections: one row per calendar (wave 1: provider 'ics' only; B9 adds Google and Microsoft). It holds no
 --   address: the normalised https:// address lives in Vault as 'calendar:<id>' (vault_secret_id), the row keeps its
 --   SHA-256 (one address once per account), a label, the host, the read state, the last good read, the conditional
---   read's etag and last-modified, how far the stored spans reach (window_end) and the zone they were read in, and the
---   job's claim. At most 3 per account (booking_limit('max_calendars'), checked under the settings lock);
+--   read's etag and last-modified, how far the stored spans reach (window_end) and the zone they were read in, the
+--   job's claim, and since when Linkyo tries again after a pause (reading_since). At most 3 per account
+--   (booking_limit('max_calendars'), checked under the settings lock);
 -- - public.booking_busy: the busy spans, [start, end) and an all-day flag, nothing else (no title, UID or description);
 -- - both tables: row level security with no policy, nothing granted to anon or authenticated (functions only);
 -- - the trigger booking_calendar_secret_clear (before delete on connections): empties the address in Vault and renames
@@ -27,7 +28,9 @@
 --   the 6-hour alert: one outbox row 'calendar_stale' per calendar and Berlin day, only while bookings are on) and
 --   booking_feed(token_hash) (never an address, phone, note, place or reference; names only with feed_includes_names);
 -- - internal: booking_owner_contact(account) (the owner object of booking_snapshot: name, address, language, zone,
---   discretion).
+--   discretion); booking_calendars_outdated(account) (makes a calendar due at once when its copy no longer fits the
+--   zone or the days ahead), called by booking_settings_save and by the trigger booking_service_reads_further (after
+--   insert or update of max_days_ahead on booking_services).
 --
 -- Changed (each copied whole, same signature and grants):
 -- - booking_limit(name) from 20261221110000_booking_scheduler.sql: max_calendars 3, calendar_adds_day 10,
@@ -43,8 +46,12 @@
 --   ([{start, end}] around the dates), 'busyClosed' and 'calendarsDue' (a calendar the visitor's read should have
 --   refreshed: not read for 15 minutes, not under a live claim, a broken one only after an hour); now volatile, as it
 --   reads booking_clock() (the server calls it by POST);
--- - booking_settings_save(patch, expected_revision) from 20261220100000_bookings.sql: the key busy_all_day;
--- - booking_feed_rotate() from 20261220100000_bookings.sql: sets feed_rotated_at.
+-- - booking_settings_save(patch, expected_revision) from 20261220100000_bookings.sql: the key busy_all_day; switching
+--   bookings on, another zone and more days ahead make the calendars due at once;
+-- - booking_feed_rotate() from 20261220100000_bookings.sql: sets feed_rotated_at;
+-- - booking_purge() from 20261220120000_booking_review.sql: busy times that are over, and every busy time of a calendar
+--   without a good read for 30 days, go; a cancelled booking keeps its row, emptied of the visitor, until its date (its
+--   id is how a leftover event in the creator's calendar is known).
 --
 -- The new enum value is not used inside this transaction (no cast, no SQL-language body, no default names it):
 -- worker_call is plpgsql, parsed at its first call, and cron.schedule stores text.
@@ -58,17 +65,19 @@
 --   select cron.unschedule('linkyo-booking-calendars');
 --   select vault.update_secret(s.id, '', null, null) from vault.secrets s where s.name like 'calendar:%';
 --   drop trigger booking_calendar_secret_clear on public.connections;
+--   drop trigger booking_service_reads_further on public.booking_services;
 --   drop function public.booking_calendar_add(text, text), public.booking_calendar_remove(uuid),
 --     public.my_booking_calendars(), public.my_booking_busy(timestamptz, timestamptz), public.booking_feed_stop(),
 --     public.booking_calendars_claim(integer, integer, integer, text, uuid, uuid),
 --     public.booking_calendar_store(uuid, uuid, jsonb, text, text, timestamptz, text),
 --     public.booking_calendar_not_modified(uuid, uuid), public.booking_calendar_failed(uuid, uuid, text, boolean),
---     public.booking_feed(text), public.booking_owner_contact(uuid), public.booking_calendar_secret_clear();
+--     public.booking_feed(text), public.booking_owner_contact(uuid), public.booking_calendar_secret_clear(),
+--     public.booking_service_reads_further(), public.booking_calendars_outdated(uuid);
 --   drop table public.booking_busy, public.connections;
 --   alter table public.booking_settings drop column busy_all_day, drop column feed_rotated_at;
 --   -- restore booking_limit and worker_call from 20261221110000_booking_scheduler.sql, booking_slot_problems,
---   -- booking_settings_save and booking_feed_rotate from 20261220100000_bookings.sql and booking_availability from
---   -- 20261220120000_booking_review.sql (create or replace, whole);
+--   -- booking_settings_save and booking_feed_rotate from 20261220100000_bookings.sql, booking_availability and
+--   -- booking_purge from 20261220120000_booking_review.sql (create or replace, whole);
 --   delete from public.booking_limits where scope = 'calendar_add';
 --   alter table public.booking_limits drop constraint scope_known, add constraint scope_known check (scope in (
 --     'booking_ip', 'booking_email', 'owner_email', 'link_resend', 'link_resend_ip', 'notify_code', 'manage_code'));
@@ -133,9 +142,13 @@ create table public.connections (
   claim uuid,
   claimed_until timestamptz,
   created_at timestamptz not null default now(),
+  -- Since when Linkyo tries again after a pause (bookings came on, a suspension ended): the alert's hours count from
+  -- here when it is later than the last good read. Null: never paused.
+  reading_since timestamptz,
   constraint one_url_per_account unique (profile_id, url_hash)
 );
-create index connections_due on public.connections (last_read_at nulls first) where provider = 'ics';
+-- The claim's order: a calendar whose last read failed waits behind the others.
+create index connections_due on public.connections ((state = 'stale'), last_read_at nulls first) where provider = 'ics';
 
 create table public.booking_busy (
   id bigint generated always as identity primary key,
@@ -496,13 +509,49 @@ begin
 end;
 $$;
 
+-- ── What outdates a calendar's copy ─────────────────────────────────────────────────────────
+/**
+ * Makes the account's calendars due at once (no last attempt) whose copy no longer fits what can be booked: read in
+ * another zone (an all-day event is another day there), or not as far ahead as the furthest bookable day of any service
+ * + 1 (the rule of the conditional read in booking_calendars_claim). Without it, times the calendar says are busy were
+ * offered until the next run. Called once per change, never by a read: the claim marks the attempt, so a calendar that
+ * cannot be read, whose copy stays short, is tried once more and not again and again. A broken one keeps its hour.
+ */
+create function public.booking_calendars_outdated(account uuid) returns void
+language sql security definer set search_path = '' as $$
+  update public.connections x set last_read_at = null
+    from (
+      select s.time_zone, greatest(s.max_days_ahead, coalesce((
+          select max(v.max_days_ahead) from public.booking_services v where v.profile_id = s.profile_id), 0)) as horizon
+      from public.booking_settings s where s.profile_id = account) now_booked
+    where x.profile_id = account and x.provider = 'ics' and x.state <> 'broken'
+      and (x.read_zone <> now_booked.time_zone
+        or x.window_end < public.booking_clock() + make_interval(days => now_booked.horizon + 1));
+$$;
+
+/** A service that is new, or whose own days ahead changed, may be booked further ahead than the calendars were read. */
+create function public.booking_service_reads_further() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' or new.max_days_ahead is distinct from old.max_days_ahead then
+    perform public.booking_calendars_outdated(new.profile_id);
+  end if;
+  return null;
+end;
+$$;
+create trigger booking_service_reads_further after insert or update of max_days_ahead on public.booking_services
+  for each row when (new.max_days_ahead is not null) execute function public.booking_service_reads_further();
+
 -- ── For owners: the settings, with busy_all_day ─────────────────────────────────────────────
--- booking_settings_save() is replaced whole (copied from 20261220100000_bookings.sql) with the key busy_all_day.
+-- booking_settings_save() is replaced whole (copied from 20261220100000_bookings.sql) with the key busy_all_day and
+-- what a save changes for the calendars.
 /**
  * Saves the settings named in `patch` (unknown keys: 'linkyo:invalid' with the key as detail; an outdated
  * `expected_revision`: 'linkyo:conflict'). The zone is checked against pg_timezone_names (features/bookings/zones.ts
  * canonicalises it first); a change of zone or holiday region re-flags future bookings, never moves them. The
- * notification address, the AVV and the health answer have functions of their own.
+ * notification address, the AVV and the health answer have functions of their own. Switching bookings on makes every
+ * calendar due at once (none was read meanwhile) and starts the alert's hours; another zone or more days ahead does so
+ * for the calendars whose copy no longer fits (booking_calendars_outdated).
  */
 create or replace function public.booking_settings_save(patch jsonb, expected_revision integer) returns jsonb
 language plpgsql security definer set search_path = '' set lock_timeout = '3s' as $$
@@ -511,6 +560,7 @@ declare
   s public.booking_settings;
   unknown text;
   calendar_changed boolean;
+  before public.booking_settings;
 begin
   if jsonb_typeof(patch) is distinct from 'object' then
     raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'patch';
@@ -533,6 +583,7 @@ begin
   end if;
   calendar_changed := (patch ? 'time_zone' and patch ->> 'time_zone' is distinct from s.time_zone)
     or (patch ? 'holiday_region' and patch ->> 'holiday_region' is distinct from s.holiday_region);
+  before := s;
   begin
     update public.booking_settings x set
       enabled = case when patch ? 'enabled' then (patch ->> 'enabled')::boolean else x.enabled end,
@@ -571,6 +622,12 @@ begin
   if calendar_changed then
     perform public.booking_flag_outside(me, public.booking_clock());
   end if;
+  if s.enabled and not before.enabled then
+    update public.connections c set last_read_at = null, reading_since = public.booking_clock()
+      where c.profile_id = me and c.provider = 'ics';
+  elsif s.time_zone <> before.time_zone or s.max_days_ahead > before.max_days_ahead then
+    perform public.booking_calendars_outdated(me);
+  end if;
   return jsonb_build_object('revision', s.revision);
 end;
 $$;
@@ -580,14 +637,17 @@ $$;
  * Claims calendars to read for `lease_seconds` (10 to 120) and answers each with its address (from Vault), the
  * conditional read's etag and last-modified (only after a good read in the account's current zone whose spans reach
  * the furthest bookable day + 1), the account's zone, the read window (a day back to the furthest bookable day of any
- * service + 1 + 8 days) and the ids of the account's bookings (any status) that end after a day before the window, so
- * their invitations in the creator's calendar never block the creator. At most `max_rows` (0 to 10); a row is due when
- * no live claim holds it and its last attempt is `min_age_seconds` (0 to 3600) old. Scope: everything (the job), the
- * account of a username (`handle`, the visitors' refresh), an account, or one calendar (`connection`, the owner's
- * "Neu lesen", with `account` that account's). The job and the visitors' refresh read only accounts with bookings on
- * and a broken calendar only an hour after its last attempt; the owner's read of one calendar works whatever `enabled`
- * says and whatever the state (its minimum age is its brake). A calendar whose Vault entry is empty is never handed
- * out: it turns broken ('not_found').
+ * service + 1 + 8 days) and the ids of the account's bookings (the latest 5000, any status, over or not: a moved
+ * booking may have left its old event on a later day), so their events in the creator's calendar never block the
+ * creator. At most `max_rows` (0 to 10); a row is due when no live claim holds it and its last attempt is
+ * `min_age_seconds` (0 to 3600) old. Calendars whose last read failed come after the others, so a few that never answer
+ * cannot use up a run; then the longest unread first. Scope: everything (the job), the account of a username (`handle`,
+ * the visitors' refresh), an account, or one calendar (`connection`, the owner's "Neu lesen", with `account` that
+ * account's). Never an account that is not active. The job and the visitors' refresh read only accounts with bookings
+ * on and a broken calendar only an hour after its last attempt; the owner's read of one calendar works whatever
+ * `enabled` says and whatever the state (its minimum age is its brake). A last attempt longer ago than the alert's 6
+ * hours means that nobody tried (a suspension, a job that stood still): reading_since starts again. A calendar whose
+ * Vault entry is empty is never handed out: it turns broken ('not_found').
  */
 create function public.booking_calendars_claim(max_rows integer, lease_seconds integer, min_age_seconds integer,
   handle text default null, connection uuid default null, account uuid default null)
@@ -620,9 +680,10 @@ begin
   end if;
   for r in
     select c.id as row_id, c.profile_id as row_profile, c.vault_secret_id, c.state as row_state, c.etag as row_etag,
-        c.last_modified as row_modified, c.window_end as row_window_end, c.read_zone as row_zone
+        c.last_modified as row_modified, c.window_end as row_window_end, c.read_zone as row_zone, c.last_read_at as row_read
       from public.connections c
       join public.booking_settings s on s.profile_id = c.profile_id
+      join public.profiles p on p.id = c.profile_id and p.status = 'active'
       where c.provider = 'ics'
         and (c.claimed_until is null or c.claimed_until < moment)
         and (c.last_read_at is null or c.last_read_at <= moment - make_interval(secs => min_age))
@@ -631,7 +692,7 @@ begin
         and (connection is null or c.id = connection)
         and (account is null or c.profile_id = account)
         and (target is null or c.profile_id = target)
-      order by c.last_read_at nulls first, c.created_at, c.id
+      order by (c.state = 'stale'), c.last_read_at nulls first, c.created_at, c.id
       limit take
       for update of c skip locked
   loop
@@ -649,7 +710,9 @@ begin
       group by s.max_days_ahead, s.time_zone;
     new_claim := gen_random_uuid();
     update public.connections x set claim = new_claim, claimed_until = moment + make_interval(secs => lease),
-        last_read_at = moment
+        last_read_at = moment,
+        reading_since = case when r.row_read < moment - make_interval(hours => public.booking_limit('calendar_alert_hours'))
+          then moment else x.reading_since end
       where x.id = r.row_id;
     conditional := coalesce(r.row_state = 'ok' and r.row_window_end >= moment + make_interval(days => horizon + 1)
       and r.row_zone = zone, false);
@@ -664,8 +727,8 @@ begin
     window_to := moment + make_interval(days => horizon + 1 + public.booking_limit('calendar_window_extra_days'));
     own_ids := array(
       select b.id from public.bookings b
-      where b.profile_id = r.row_profile and b.ends_at >= moment - interval '2 days'
-      order by b.starts_at, b.id
+      where b.profile_id = r.row_profile
+      order by b.starts_at desc, b.id
       limit 5000);
     return next;
   end loop;
@@ -677,7 +740,9 @@ $$;
  * before its end, else 'linkyo:invalid' detail 'spans'), the calendar is ok with the read's etag and last-modified
  * (null when blank or not printable, cut to the columns), how far the spans reach, the zone they were read in and their
  * count; the claim is released and its queued alert that no sender holds is superseded. False, with nothing changed,
- * unless the row still holds this claim.
+ * unless the row still holds this claim. Takes the profile row in key share before the calendar's (as
+ * booking_settings_lock does): an account's deletion holds the profile and then reaches the calendar, while the spans'
+ * foreign key needs the profile, so the other order could end in a deadlock (40P01) that fails the deletion.
  */
 create function public.booking_calendar_store(connection uuid, claim uuid, spans jsonb, etag text, last_modified text,
   window_end timestamptz, read_zone text) returns boolean
@@ -691,6 +756,8 @@ declare
   clean_etag text := nullif(left(btrim(coalesce(etag, '')), 200), '');
   clean_modified text := nullif(left(btrim(coalesce(last_modified, '')), 64), '');
 begin
+  perform 1 from public.profiles p where p.id = (select x.profile_id from public.connections x where x.id = connection)
+    for key share;
   select * into c from public.connections x where x.id = connection for update;
   if c.id is null or claim is null or c.claim is distinct from claim then
     return false;
@@ -765,9 +832,10 @@ $$;
 /**
  * A failed read: 'stale' (transient) or 'broken' (`permanent`) with its code ('linkyo:invalid' detail 'code' for an
  * unknown one), the claim released and the last copy of the spans kept; null unless the row still holds this claim.
- * The alert (ADR §12, §13; EG16b): when bookings are on and the calendar has had no good read for 6 hours (since it was
- * added when there never was one), one outbox row 'calendar_stale' to the owner, due now and expiring in 24 hours, at
- * most one per calendar and Berlin day (its dedupe key), with the calendar by id, label and host (never its address).
+ * The alert (ADR §12, §13; EG16b): when bookings are on and Linkyo has tried for 6 hours without a good read (since the
+ * last one, since the add when there never was one, or since reading_since when nobody tried before that), one outbox
+ * row 'calendar_stale' to the owner, due now and expiring in 24 hours, at most one per calendar and Berlin day (its
+ * dedupe key), with the calendar by id, label and host (never its address) and since when it could not be read.
  */
 create function public.booking_calendar_failed(connection uuid, claim uuid, code text, permanent boolean) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -776,6 +844,7 @@ declare
   moment timestamptz := public.booking_clock();
   c public.connections;
   s public.booking_settings;
+  unread_since timestamptz;
   new_state text := case when coalesce(permanent, false) then 'broken' else 'stale' end;
 begin
   if code is null or code not in ('blocked', 'not_found', 'gone', 'not_calendar', 'too_large', 'timeout', 'http_error',
@@ -790,8 +859,10 @@ begin
     where x.id = c.id
     returning * into c;
   select * into s from public.booking_settings x where x.profile_id = c.profile_id;
+  -- greatest() leaves a null out: a calendar whose reads were never paused counts from its last good one.
+  unread_since := greatest(coalesce(c.last_ok_at, c.created_at), c.reading_since);
   if coalesce(s.enabled, false)
-    and coalesce(c.last_ok_at, c.created_at) <= moment - make_interval(hours => public.booking_limit('calendar_alert_hours')) then
+    and unread_since <= moment - make_interval(hours => public.booking_limit('calendar_alert_hours')) then
     insert into public.booking_notifications (booking_id, profile_id, kind, recipient, sequence, nth, due_at, expires_at,
         dedupe_key, snapshot)
       values (null, c.profile_id, 'calendar_stale', 'owner', 0, 0, moment, moment + interval '24 hours',
@@ -799,7 +870,7 @@ begin
         jsonb_build_object('kind', 'calendar_stale', 'recipient', 'owner',
           'owner', public.booking_owner_contact(c.profile_id),
           'calendar', jsonb_build_object('id', c.id, 'label', c.label, 'host', c.host, 'lastOkAt', c.last_ok_at,
-            'since', coalesce(c.last_ok_at, c.created_at)),
+            'since', unread_since),
           'busyStale', s.busy_stale))
     on conflict on constraint dedupe_key_unique do nothing;
   end if;
@@ -812,8 +883,9 @@ $$;
  * lower-case hex, an unknown one or an account that is not active; else the owner's language and zone, whether names
  * are on, and the account's bookings that end within the last 30 days or later: requested and confirmed ones, completed
  * and no-shows; never holds, cancelled, declined or expired ones. Each: id, sequence, status, start, end, updatedAt and,
- * only with feed_includes_names, the service's title and the first word of the visitor's name. Nothing else of the
- * visitor or the place leaves. By start, at most 2000.
+ * only with feed_includes_names, the service's title and the first word of the visitor's name (up to any white space:
+ * a name pasted by the owner may hold a no-break space). Nothing else of the visitor or the place leaves. By start, at
+ * most 2000.
  */
 create function public.booking_feed(token_hash text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -835,7 +907,7 @@ begin
       select jsonb_agg(jsonb_build_object('id', e.id, 'sequence', e.sequence, 'status', e.status, 'start', e.starts_at,
           'end', e.ends_at, 'updatedAt', e.updated_at,
           'service', case when s.feed_includes_names then e.service_title end,
-          'firstName', case when s.feed_includes_names then nullif(split_part(btrim(e.visitor_name), ' ', 1), '') end)
+          'firstName', case when s.feed_includes_names then substring(e.visitor_name from '\S+') end)
         order by e.starts_at, e.id)
       from (
         select b.id, b.sequence, b.status, b.starts_at, b.ends_at, b.updated_at, b.service_title, b.visitor_name
@@ -1034,6 +1106,101 @@ begin
 end;
 $$;
 
+-- ── The purge: busy times nobody reads any more, and cancelled bookings (ADR §17) ───────────
+-- booking_purge() is replaced whole (copied from 20261220120000_booking_review.sql) with the busy times and with the
+-- cancelled bookings kept, emptied, until their date.
+/**
+ * Daily at 03:57 UTC (ADR §12, §17), with the clock of booking_clock(): queued rows past their expiry → expired;
+ * snapshots of rows no longer queued emptied; the personal fields of bookings that ended more than retention_days ago
+ * (default 90), or were cancelled more than 30 days ago, cleared (both HMACs too, and the request hash zeroed), with
+ * their outbox rows; holds that expired without ever being confirmed deleted after 1 day; declined and other expired
+ * bookings deleted 30 days after they closed, cancelled ones then too once their date is past (until it is, the creator's
+ * calendar may still hold the event, which only the booking's id tells from a busy time); booking_limits after 1 day;
+ * rows without a booking 7 days after they were sent, failed or expired; busy times that ended more than 2 days ago, and
+ * all of a calendar that has had no good read for 30 days (bookings are off, the account is suspended, the calendar is
+ * broken), whose next read is then a full one.
+ */
+create or replace function public.booking_purge() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  moment timestamptz := public.booking_clock();
+  closed_before timestamptz := moment - make_interval(hours => 24 * public.booking_limit('purge_closed_days'));
+  ids uuid[];
+  expired_rows integer;
+  emptied integer;
+  purged integer;
+  holds integer;
+  closed integer;
+  limits integer;
+  outbox integer;
+  busy integer;
+begin
+  update public.booking_notifications n set state = 'expired', snapshot = '{}'::jsonb, finished_at = moment
+    where n.state = 'queued' and n.expires_at <= moment and (n.claimed_until is null or n.claimed_until < moment);
+  get diagnostics expired_rows = row_count;
+  update public.booking_notifications n set snapshot = '{}'::jsonb
+    where n.state <> 'queued' and n.snapshot <> '{}'::jsonb;
+  get diagnostics emptied = row_count;
+
+  select array_agg(b.id) into ids
+    from public.bookings b
+    left join public.booking_settings s on s.profile_id = b.profile_id
+    where (b.ends_at < moment - make_interval(hours => 24 * coalesce(s.retention_days, 90))
+        or (b.status in ('cancelled_visitor', 'cancelled_owner') and coalesce(b.cancelled_at, b.updated_at) < closed_before))
+      and (b.visitor_name is not null or b.visitor_email is not null or b.visitor_phone is not null
+        or b.visitor_address is not null or b.visitor_note is not null or b.cancel_reason is not null
+        or b.email_hmac is not null or b.email_global_hmac is not null or b.visitor_time_zone is not null
+        or b.request_hash <> repeat('0', 64));
+  update public.bookings b set visitor_name = null, visitor_email = null, visitor_phone = null, visitor_address = null,
+      visitor_note = null, cancel_reason = null, email_hmac = null, email_global_hmac = null, visitor_time_zone = null,
+      request_hash = repeat('0', 64), updated_at = moment
+    where b.id = any (coalesce(ids, '{}'));
+  get diagnostics purged = row_count;
+  delete from public.booking_notifications n where n.booking_id = any (coalesce(ids, '{}')) and n.state <> 'queued';
+
+  select array_agg(b.id) into ids
+    from public.bookings b
+    where b.status = 'expired' and b.source = 'visitor' and b.confirmed_at is null
+      and coalesce(b.expires_at, b.updated_at) < moment - make_interval(hours => 24 * public.booking_limit('purge_hold_days'))
+      and not exists (select 1 from public.booking_events e where e.booking_id = b.id and e.action = 'code_confirmed');
+  delete from public.booking_notifications n where n.booking_id = any (coalesce(ids, '{}'));
+  delete from public.bookings b where b.id = any (coalesce(ids, '{}'));
+  get diagnostics holds = row_count;
+
+  select array_agg(b.id) into ids
+    from public.bookings b
+    where (b.status in ('declined', 'expired') or (b.status in ('cancelled_visitor', 'cancelled_owner') and b.ends_at <= moment))
+      and coalesce(b.cancelled_at, b.updated_at) < closed_before;
+  delete from public.booking_notifications n where n.booking_id = any (coalesce(ids, '{}')) and n.state <> 'queued';
+  delete from public.bookings b where b.id = any (coalesce(ids, '{}'));
+  get diagnostics closed = row_count;
+
+  delete from public.booking_limits l where l.at < moment - make_interval(hours => 24 * public.booking_limit('purge_limits_days'));
+  get diagnostics limits = row_count;
+  delete from public.booking_notifications n
+    where n.booking_id is null and n.state <> 'queued'
+      and coalesce(n.finished_at, n.sent_at, n.created_at) < moment - make_interval(hours => 24 * public.booking_limit('purge_outbox_days'));
+  get diagnostics outbox = row_count;
+
+  -- A calendar that is being read, or whose rows another session holds, is left for tomorrow: the purge never waits for
+  -- a reader that may be waiting for it. Without the etag, last-modified and window the next read is a full one: an
+  -- unchanged file (304) would leave the calendar without its busy times.
+  select array_agg(old.id) into ids from (
+    select c.id from public.connections c
+      where coalesce(c.last_ok_at, c.created_at) < closed_before and (c.claimed_until is null or c.claimed_until < moment)
+      for update skip locked) old;
+  update public.connections c set etag = null, last_modified = null, window_end = null
+    where c.id = any (coalesce(ids, '{}'));
+  delete from public.booking_busy y where y.id in (
+    select x.id from public.booking_busy x
+      where x.connection_id = any (coalesce(ids, '{}')) or upper(x.span) < moment - interval '48 hours'
+      for update skip locked);
+  get diagnostics busy = row_count;
+  return jsonb_build_object('expired', expired_rows, 'emptied', emptied, 'purged', purged, 'holds', holds,
+    'closed', closed, 'limits', limits, 'outbox', outbox, 'busy', busy);
+end;
+$$;
+
 -- ── Grants ──────────────────────────────────────────────────────────────────────────────────
 revoke execute on function public.booking_calendar_add(text, text), public.booking_calendar_remove(uuid),
   public.my_booking_calendars(), public.my_booking_busy(timestamptz, timestamptz), public.booking_feed_stop(),
@@ -1053,7 +1220,8 @@ grant execute on function public.booking_calendars_claim(integer, integer, integ
   public.booking_calendar_not_modified(uuid, uuid), public.booking_calendar_failed(uuid, uuid, text, boolean),
   public.booking_feed(text)
   to service_role;
-revoke execute on function public.booking_owner_contact(uuid), public.booking_calendar_secret_clear()
+revoke execute on function public.booking_owner_contact(uuid), public.booking_calendar_secret_clear(),
+  public.booking_calendars_outdated(uuid), public.booking_service_reads_further()
   from public, anon, authenticated, service_role;
 
 -- ── pg_cron (as postgres): the calendars every 15 minutes ───────────────────────────────────

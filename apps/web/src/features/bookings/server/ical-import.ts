@@ -11,21 +11,26 @@ import { windowsZone } from "./windows-zones";
  * I/O, no clock but the one passed in, and nothing kept but start, end and whether the day is all-day (never a title,
  * UID, description, place or attendee).
  *
- * One linear pass over the lines (no streaming, no regular expression across lines): at the 8 MiB fetch cap that is
- * bounded, and a deadline (3 s by default) is checked every 1,000 lines and every 1,000 steps of a series.
+ * One linear pass over the lines (no streaming, no regular expression across lines), and a deadline (3 s by default):
+ * the file is a stranger's, and while it is read the whole server process stands still. So every loop whose length the
+ * file decides looks at the clock (`Clock`): once per event, zone and 1,000 lines, and else every 1,000 steps, where a
+ * step that goes through a long list counts as many. What the file could make us keep is bounded too: one formatter per
+ * zone, the clock changes of a VTIMEZONE, the busy times in the window. ical-import.test.ts holds the shapes.
  *
  * - Lines: a BOM is dropped; CRLF, LF and CR all end a line; a line starting with a space or tab continues the one
  *   before; names are read in any case; parameters are split outside double quotes. Only the properties below are
  *   unfolded and kept, so a long DESCRIPTION costs one look at its first line.
  * - Components: VEVENTs directly inside VCALENDAR; VTIMEZONEs for their rules; nothing inside a VALARM; VTODO,
- *   VJOURNAL and VFREEBUSY are ignored. No BEGIN:VCALENDAR before the first VEVENT, or none at all: `not_calendar`.
+ *   VJOURNAL and VFREEBUSY are ignored. No BEGIN:VCALENDAR before the first VEVENT, or none at all: `not_calendar`. A
+ *   VCALENDAR that never ends was cut off on its way: `incomplete`, for the events after the cut would read as free.
  * - Times: `Z` is UTC; a TZID is resolved (IANA name, a `/vendor/…/` prefix cut; a Windows name; the VTIMEZONE's
  *   X-LIC-LOCATION; the VTIMEZONE's own STANDARD/DAYLIGHT rules; else the account's zone, counted as guessed); no TZID
  *   is floating, read in the account's zone; a DATE is all-day, from local midnight in the account's zone. A wall clock
  *   becomes an instant as lib/time/zoned.ts `wallToInstant` says: in a gap the clock moves forward, in an overlap the
  *   earlier instant.
  * - Lengths: DTEND (its exact distance from DTSTART, for every instance), else DURATION (days in wall time, the rest
- *   exact), else a day for a DATE and nothing for a time (skipped). An end at or before the start is skipped.
+ *   exact), else a day for a DATE and nothing for a time (skipped). An end at or before the start is skipped; one past
+ *   the year 9999 is the end of that year, the last the database can store.
  * - Free: TRANSP:TRANSPARENT, STATUS:CANCELLED or X-MICROSOFT-CDO-BUSYSTATUS:FREE (any one of them). Tentative and
  *   out-of-office block.
  * - The account's own bookings: an event whose UID (trimmed, lower case) is one of `ownIds` is dropped with all its
@@ -33,9 +38,10 @@ import { windowsZone } from "./windows-zones";
  * - Series: RRULE (FREQ DAILY, WEEKLY, MONTHLY, YEARLY; INTERVAL, COUNT, UNTIL, BYDAY with ordinals for MONTHLY and
  *   YEARLY, BYMONTHDAY, BYMONTH, WKST, BYSETPOS with a monthly BYDAY) expanded in the event's wall time, so an
  *   instance keeps its clock across a change of summer time; EXDATE and RDATE (DATE-TIME, DATE, PERIOD); an override
- *   with RECURRENCE-ID (the same UID) replaces its instance, RANGE=THISANDFUTURE as one instance. Any other rule part
- *   leaves only the first instance, counted in `unsupported`. A series stops past the window, at COUNT, at UNTIL, or
- *   after 10,000 periods; without COUNT it starts at the window rather than at DTSTART.
+ *   with RECURRENCE-ID (the same UID) replaces its instance, RANGE=THISANDFUTURE as one instance. In an all-day series
+ *   EXDATE and RECURRENCE-ID may name a day by its midnight in any zone. Any other rule part leaves only the first
+ *   instance, counted in `unsupported`. A series stops past the window, at COUNT, at UNTIL, or after 10,000 periods;
+ *   without COUNT it starts at the window rather than at DTSTART.
  * - Output: instances overlapping [windowFrom, windowTo), kept whole; overlapping and touching spans merged (timed and
  *   all-day apart), sorted by start, at most `maxSpans` (the earliest; `truncated`).
  */
@@ -64,18 +70,20 @@ export interface ImportStats {
   truncated: boolean;
 }
 
-export type CalendarParseCode = "not_calendar" | "parse_timeout";
+export type CalendarParseCode = "not_calendar" | "incomplete" | "parse_timeout";
 
-/** The file is no calendar, or reading it ran past the deadline. Carries no part of the file and no address. */
+const PARSE_MESSAGES: Readonly<Record<CalendarParseCode, string>> = {
+  not_calendar: "The answer is not an iCalendar file.",
+  incomplete: "The calendar was cut off before its end.",
+  parse_timeout: "The calendar holds too much to read in time.",
+};
+
+/** The file is no calendar, was cut off, or holds more than the deadline allows. No part of it, and no address. */
 export class CalendarParseError extends Error {
   readonly code: CalendarParseCode;
 
   constructor(code: CalendarParseCode) {
-    super(
-      code === "not_calendar"
-        ? "The answer is not an iCalendar file."
-        : "Reading the calendar took too long.",
-    );
+    super(PARSE_MESSAGES[code]);
     this.name = "CalendarParseError";
     this.code = code;
   }
@@ -111,8 +119,23 @@ const DAY = 86_400_000;
 const MARGIN = DAY;
 /** Periods (days, weeks, months or years) one series may step through. */
 const MAX_STEPS = 10_000;
-/** Lines, or series steps, between two looks at the clock. */
+/** Lines, or steps (`Clock.tick`), between two looks at the clock. */
 const CHECK_EVERY = 1_000;
+/** The last instant that reaches the database as a time: `toISOString` writes the year 10000 as "+010000". */
+const LAST_INSTANT = Date.UTC(9999, 11, 31, 23, 59, 59);
+/** Busy instances kept before they are merged. */
+const MERGE_EVERY = 200_000;
+/** Busy times apart from each other in the window: more than 1,000 a day for a year are nobody's calendar. */
+const MAX_BUSY = 500_000;
+/** The longest TZID read as an IANA name (the longest there is has 32 characters, before it a vendor's prefix). */
+const MAX_TZID = 128;
+/** Clock changes read of one VTIMEZONE: its observances, their RDATEs, and those its rules make around one year. */
+const MAX_ZONE_ONSETS = 500;
+/** Years whose clock changes are remembered, over all VTIMEZONEs of a file. */
+const MAX_ZONE_YEARS = 500;
+
+/** Counts one step, or `cost` of them, of a loop whose length the file decides; throws `parse_timeout` past the deadline. */
+type Tick = (cost?: number) => void;
 
 const mod = (value: number, by: number) => ((value % by) + by) % by;
 
@@ -175,10 +198,9 @@ function readDay(year: string, month: string, date: string): number | null {
   return dayNumber(y, m, d);
 }
 
-/** `YYYYMMDD` or `YYYYMMDDTHHMM[SS][Z]`; `VALUE=DATE` reads the date of either. */
-function parseStamp(raw: string, valueType: string | undefined): Stamp | null {
+/** `YYYYMMDD` or `YYYYMMDDTHHMM[SS][Z]`; `dateOnly` (VALUE=DATE) reads the date of either. */
+function parseStamp(raw: string, dateOnly = false): Stamp | null {
   const text = raw.trim().toUpperCase();
-  const dateOnly = valueType?.trim().toUpperCase() === "DATE";
   const date = DATE.exec(dateOnly ? text.slice(0, 8) : text);
   if (date) {
     const day = readDay(date[1] ?? "", date[2] ?? "", date[3] ?? "");
@@ -266,21 +288,23 @@ const BY_DAY = /^([+-]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/;
 const INTEGER = /^[+-]?\d{1,7}$/;
 const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-function integers(text: string, min: number, max: number, signed: boolean): number[] | null {
-  const values: number[] = [];
+function integers(text: string, min: number, max: number, signed: boolean, tick: Tick): number[] | null {
+  const values = new Set<number>();
   for (const part of text.split(",")) {
+    tick();
     if (!INTEGER.test(part)) return null;
     const value = Number(part);
     if (Math.abs(value) < min || Math.abs(value) > max || (!signed && value < 0)) return null;
-    values.push(value);
+    values.add(value);
   }
-  return [...new Set(values)].sort((a, b) => a - b);
+  return [...values].sort((a, b) => a - b);
 }
 
 /** The rule, or null when it uses anything outside the subset or is malformed (then only DTSTART blocks). */
-function parseRule(text: string): Rule | null {
+function parseRule(text: string, tick: Tick): Rule | null {
   const parts = new Map<string, string>();
   for (const piece of text.split(";")) {
+    tick();
     if (piece.trim() === "") continue;
     const at = piece.indexOf("=");
     const key = piece.slice(0, Math.max(at, 0)).trim().toUpperCase();
@@ -317,7 +341,7 @@ function parseRule(text: string): Rule | null {
         break;
       }
       case "UNTIL": {
-        const stamp = parseStamp(value, undefined);
+        const stamp = parseStamp(value);
         if (!stamp) return null;
         rule.until = stamp.date
           ? { kind: "date", day: stamp.day }
@@ -327,27 +351,30 @@ function parseRule(text: string): Rule | null {
         break;
       }
       case "BYDAY": {
-        const days: ByDay[] = [];
+        // Each named day once: every step of the series goes through this list.
+        const days = new Map<string, ByDay>();
         for (const part of value.split(",")) {
+          tick();
           const match = BY_DAY.exec(part);
           const n = Number(match?.[1] ?? 0);
           if (!match || Math.abs(n) > 53 || (match[1] !== undefined && n === 0)) return null;
           if (n !== 0 && (rule.freq === "DAILY" || rule.freq === "WEEKLY")) return null;
-          days.push({ n, weekday: WEEKDAYS[match[2] ?? ""] ?? 1 });
+          const weekday = WEEKDAYS[match[2] ?? ""] ?? 1;
+          days.set(`${String(n)}/${String(weekday)}`, { n, weekday });
         }
-        rule.byDay = days;
+        rule.byDay = [...days.values()];
         break;
       }
       case "BYMONTHDAY":
-        rule.byMonthDay = integers(value, 1, 31, true);
+        rule.byMonthDay = integers(value, 1, 31, true, tick);
         if (!rule.byMonthDay) return null;
         break;
       case "BYMONTH":
-        rule.byMonth = integers(value, 1, 12, false);
+        rule.byMonth = integers(value, 1, 12, false, tick);
         if (!rule.byMonth) return null;
         break;
       case "BYSETPOS":
-        rule.bySetPos = integers(value, 1, 366, true);
+        rule.bySetPos = integers(value, 1, 366, true, tick);
         if (!rule.bySetPos) return null;
         break;
       case "WKST": {
@@ -493,15 +520,18 @@ function expand(
   to: number,
   pastUntil: (wall: number) => boolean,
   visit: (wall: number) => void,
-  tick: () => void,
+  tick: Tick,
 ): void {
+  // A step goes through the rule's lists, once for each of up to twelve months.
+  const lists = (rule.byDay?.length ?? 0) + (rule.byMonthDay?.length ?? 0) + (rule.bySetPos?.length ?? 0);
+  const cost = 1 + lists * 12;
   const startDay = Math.floor(start / DAY);
   const ofDay = start - startDay * DAY;
   const startCivil = civil(startDay);
   let produced = 1;
   let k = rule.count === null ? firstPeriod(rule, startDay, startCivil, Math.floor(from / DAY)) : 0;
   for (let steps = 0; steps < MAX_STEPS; steps += 1, k += 1) {
-    tick();
+    tick(cost);
     const { first, days } = period(rule, k, startDay, startCivil);
     if (first * DAY + ofDay > to) return;
     for (const day of days) {
@@ -532,7 +562,7 @@ class IanaZone implements Zone {
 
   constructor(
     readonly name: string,
-    private readonly tick: () => void,
+    private readonly tick: Tick,
   ) {}
 
   toInstant(wall: number): number {
@@ -563,6 +593,7 @@ interface RawObservance {
   from: string | null;
   to: string | null;
   rrule: string | null;
+  /** Whole property values: comma lists. */
   rdates: string[];
 }
 
@@ -586,45 +617,74 @@ interface Onset {
   offset: number;
 }
 
+/** The clock changes around a year, per year and zone, for all VTIMEZONEs of a file: too many, and it starts afresh. */
+class ZoneYears {
+  private readonly lists = new Map<RuleZone, Map<number, Onset[]>>();
+  private size = 0;
+
+  get(zone: RuleZone, year: number): Onset[] | undefined {
+    return this.lists.get(zone)?.get(year);
+  }
+
+  set(zone: RuleZone, year: number, onsets: Onset[]): void {
+    if (this.size >= MAX_ZONE_YEARS) {
+      this.lists.clear();
+      this.size = 0;
+    }
+    const years = this.lists.get(zone) ?? new Map<number, Onset[]>();
+    this.lists.set(zone, years.set(year, onsets));
+    this.size += 1;
+  }
+}
+
 /** A zone from a VTIMEZONE's STANDARD/DAYLIGHT rules alone (spec B.3 #4, step 4). */
 class RuleZone implements Zone {
   private readonly instants = new Map<number, number>();
-  private readonly years = new Map<number, Onset[]>();
   private readonly base: number;
 
   private constructor(
     private readonly observances: readonly Observance[],
     private readonly fixed: readonly Onset[],
-    private readonly tick: () => void,
+    private readonly years: ZoneYears,
+    private readonly tick: Tick,
   ) {
     const earliest = observances.reduce((a, b) => (b.start - b.from < a.start - a.from ? b : a));
     this.base = earliest.from;
   }
 
-  static from(raw: RawZone, tick: () => void): RuleZone | null {
+  static from(raw: RawZone, years: ZoneYears, tick: Tick): RuleZone | null {
     const observances: Observance[] = [];
     const fixed: Onset[] = [];
-    for (const item of raw.observances) {
-      const stamp = item.dtstart === null ? null : parseStamp(item.dtstart, undefined);
+    /** RDATEs that may still be read. */
+    let left = MAX_ZONE_ONSETS;
+    for (const item of raw.observances.slice(0, MAX_ZONE_ONSETS)) {
+      tick();
+      const stamp = item.dtstart === null ? null : parseStamp(item.dtstart);
       const from = item.from === null ? null : parseOffset(item.from);
       const to = item.to === null ? null : parseOffset(item.to);
       if (!stamp || from === null || to === null) continue;
       const start = stamp.date ? stamp.day * DAY : stamp.wall;
-      observances.push({ from, to, start, rule: item.rrule === null ? null : parseRule(item.rrule) });
+      observances.push({ from, to, start, rule: item.rrule === null ? null : parseRule(item.rrule, tick) });
       fixed.push({ at: start - from, offset: to });
-      for (const value of item.rdates) {
-        const rdate = parseStamp(value.split("/")[0] ?? "", undefined);
-        if (rdate) fixed.push({ at: (rdate.date ? rdate.day * DAY : rdate.wall) - from, offset: to });
+      for (const list of item.rdates) {
+        if (left === 0) break;
+        for (const value of list.split(",", left)) {
+          left -= 1;
+          const rdate = parseStamp(value.split("/", 1)[0] ?? "");
+          if (rdate) fixed.push({ at: (rdate.date ? rdate.day * DAY : rdate.wall) - from, offset: to });
+        }
       }
     }
-    return observances.length === 0 ? null : new RuleZone(observances, fixed, tick);
+    return observances.length === 0 ? null : new RuleZone(observances, fixed, years, tick);
   }
 
   /** Every onset of the years around `year`, ascending. */
   private onsets(year: number): Onset[] {
-    let onsets = this.years.get(year);
+    let onsets = this.years.get(this, year);
     if (!onsets) {
+      this.tick(CHECK_EVERY);
       const list = [...this.fixed];
+      const most = list.length + MAX_ZONE_ONSETS;
       const from = dayNumber(year - 1, 1, 1) * DAY;
       const to = dayNumber(year + 2, 1, 1) * DAY - 1;
       for (const observance of this.observances) {
@@ -642,12 +702,14 @@ class RuleZone implements Zone {
           from,
           to,
           pastUntil,
-          (wall) => list.push({ at: wall - observance.from, offset: observance.to }),
+          (wall) => {
+            if (list.length < most) list.push({ at: wall - observance.from, offset: observance.to });
+          },
           this.tick,
         );
       }
       onsets = list.sort((a, b) => a.at - b.at);
-      this.years.set(year, onsets);
+      this.years.set(this, year, onsets);
     }
     return onsets;
   }
@@ -679,17 +741,46 @@ class RuleZone implements Zone {
   }
 }
 
+/** A TZID as it is compared and kept: trimmed, and cut just past the length of any that is read as a name. */
+const zoneId = (text: string): string => text.trim().slice(0, MAX_TZID + 1);
+
+/** Every IANA name has this shape; whatever else a file writes is not worth asking Intl about. */
+const ZONE_SHAPE = /^[A-Za-z][A-Za-z0-9_+\-/]*$/;
+
+/** The platform's spelling of a zone by its lower-case name: at most one entry per zone there is. */
+const spellings = new Map<string, string>();
+
+/**
+ * The platform's own spelling of an IANA zone ("europe/BERLIN" → "Europe/Berlin"), or null. lib/time/zoned.ts keeps a
+ * formatter of 28 KB for every name it is asked about, for as long as the server runs: a file's own spelling of a zone
+ * never gets there, or a file of spellings would fill the memory for good.
+ */
+function platformZone(name: string): string | null {
+  if (!ZONE_SHAPE.test(name)) return null;
+  const key = name.toLowerCase();
+  let zone = spellings.get(key);
+  if (zone === undefined) {
+    try {
+      zone = new Intl.DateTimeFormat("en-US", { timeZone: name }).resolvedOptions().timeZone;
+    } catch {
+      return null;
+    }
+    if (!isTimeZone(zone)) return null;
+    spellings.set(key, zone);
+  }
+  return zone;
+}
+
 /** The IANA name in a TZID: as it stands, or after a `/vendor/version/` prefix ("/mozilla.org/20070129_1/Europe/Berlin"). */
 function ianaName(tzid: string): string | null {
   const name = tzid.trim();
-  if (name === "") return null;
-  if (isTimeZone(name)) return name;
-  if (name.startsWith("/")) {
-    const parts = name.split("/").filter((part) => part !== "");
-    for (let index = 1; index < parts.length; index += 1) {
-      const candidate = parts.slice(index).join("/");
-      if (isTimeZone(candidate)) return candidate;
-    }
+  if (name === "" || name.length > MAX_TZID) return null;
+  if (!name.startsWith("/")) return platformZone(name);
+  const parts = name.split("/").filter((part) => part !== "");
+  // An IANA name has at most three parts (America/Argentina/Buenos_Aires).
+  for (let index = Math.max(1, parts.length - 3); index < parts.length; index += 1) {
+    const zone = platformZone(parts.slice(index).join("/"));
+    if (zone !== null) return zone;
   }
   return null;
 }
@@ -702,12 +793,13 @@ interface Resolved {
 class Zones {
   private readonly iana = new Map<string, IanaZone>();
   private readonly resolved = new Map<string, Resolved>();
+  private readonly years = new ZoneYears();
   readonly account: IanaZone;
 
   constructor(
     accountZone: string,
     private readonly vtimezones: ReadonlyMap<string, RawZone>,
-    private readonly tick: () => void,
+    private readonly tick: Tick,
   ) {
     this.account = this.ianaZone(accountZone);
   }
@@ -721,14 +813,15 @@ class Zones {
     return zone;
   }
 
-  /** IANA name; Windows name; the VTIMEZONE's X-LIC-LOCATION; its rules; else the account's zone (guessed). */
+  /** Of a `zoneId`: IANA name; Windows name; X-LIC-LOCATION; the VTIMEZONE's rules; else the account's zone (guessed). */
   resolve(tzid: string): Resolved {
     let resolved = this.resolved.get(tzid);
     if (!resolved) {
-      const definition = this.vtimezones.get(tzid.trim());
+      this.tick(CHECK_EVERY);
+      const definition = this.vtimezones.get(tzid);
       const name =
         ianaName(tzid) ?? windowsZone(tzid) ?? (definition?.location ? ianaName(definition.location) : null);
-      const rules = name === null && definition ? RuleZone.from(definition, this.tick) : null;
+      const rules = name === null && definition ? RuleZone.from(definition, this.years, this.tick) : null;
       resolved =
         name !== null
           ? { zone: this.ianaZone(name), guessed: false }
@@ -743,8 +836,12 @@ class Zones {
 
 // ── Reading lines ────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** A property's value with the two parameters that count, read once: a list has one of each for all its values. */
 interface Prop {
-  params: ReadonlyMap<string, string>;
+  /** TZID as a `zoneId`; "" for none. */
+  tzid: string;
+  /** VALUE=DATE. */
+  dateOnly: boolean;
   value: string;
 }
 
@@ -811,7 +908,8 @@ function parseLine(line: string): (Prop & { name: string }) | null {
     index += 1;
   if (index >= length) return null;
   const name = line.slice(0, index).trim().toUpperCase();
-  const params = new Map<string, string>();
+  let tzid: string | null = null;
+  let type: string | null = null;
   while (line.charCodeAt(index) === SEMICOLON) {
     index += 1;
     const keyStart = index;
@@ -848,10 +946,12 @@ function parseLine(line: string): (Prop & { name: string }) | null {
         index += 1;
       }
     }
-    if (key !== "" && !params.has(key)) params.set(key, values.join(","));
+    // The first of each counts.
+    if (key === "TZID") tzid ??= zoneId(values.join(","));
+    else if (key === "VALUE") type ??= values.join(",").trim().toUpperCase();
   }
   if (line.charCodeAt(index) !== COLON) return null;
-  return { name, params, value: line.slice(index + 1) };
+  return { name, tzid: tzid ?? "", dateOnly: type === "DATE", value: line.slice(index + 1) };
 }
 
 class Clock {
@@ -866,17 +966,17 @@ class Clock {
     if (this.now() > this.deadline) throw new CalendarParseError("parse_timeout");
   }
 
-  /** One step of a series: the clock is read every CHECK_EVERY steps. */
-  readonly tick = (): void => {
-    this.ticks += 1;
-    if (this.ticks % CHECK_EVERY === 0) this.check();
+  /** The clock is read every CHECK_EVERY steps. */
+  readonly tick: Tick = (cost = 1) => {
+    this.ticks += cost;
+    if (this.ticks < CHECK_EVERY) return;
+    this.ticks = 0;
+    this.check();
   };
 }
 
 /** The file's VEVENTs (directly inside VCALENDAR, closed) and VTIMEZONEs, in one pass. */
 function readFile(text: string, clock: Clock): { events: RawEvent[]; zones: Map<string, RawZone> } {
-  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  const lines = body.split(/\r\n|\n|\r/);
   const events: RawEvent[] = [];
   const zones = new Map<string, RawZone>();
   const stack: string[] = [];
@@ -892,7 +992,7 @@ function readFile(text: string, clock: Clock): { events: RawEvent[]; zones: Map<
   const handle = (line: string) => {
     const property = parseLine(line);
     if (!property) return;
-    const { name, params, value } = property;
+    const { name, value } = property;
     if (name === "BEGIN") {
       const kind = value.trim().toUpperCase();
       if (kind === "VCALENDAR") seen.calendar = true;
@@ -928,7 +1028,10 @@ function readFile(text: string, clock: Clock): { events: RawEvent[]; zones: Map<
     if (name === "END") {
       const kind = value.trim().toUpperCase();
       const at = stack.lastIndexOf(kind);
-      if (at < 0) return;
+      if (at < 0) {
+        clock.tick(stack.length);
+        return;
+      }
       // Close everything down to the named component; only a component closed by its own END is kept.
       while (stack.length > at) {
         const depth = stack.length;
@@ -948,23 +1051,29 @@ function readFile(text: string, clock: Clock): { events: RawEvent[]; zones: Map<
     }
     const depth = stack.length;
     if (event && depth === eventDepth) {
-      readEventProperty(event, name, params, value);
+      readEventProperty(event, name, property);
     } else if (observance && depth === observanceDepth) {
       if (name === "DTSTART") observance.dtstart ??= value;
       else if (name === "TZOFFSETFROM") observance.from ??= value;
       else if (name === "TZOFFSETTO") observance.to ??= value;
       else if (name === "RRULE") observance.rrule ??= value;
-      else if (name === "RDATE") observance.rdates.push(...value.split(","));
+      else if (name === "RDATE") observance.rdates.push(value);
     } else if (zone && depth === zoneDepth) {
-      if (name === "TZID" && zone.tzid === "") zone.tzid = value.trim();
-      else if (name === "X-LIC-LOCATION") zone.location ??= value.trim();
+      if (name === "TZID" && zone.tzid === "") zone.tzid = zoneId(value);
+      else if (name === "X-LIC-LOCATION") zone.location ??= zoneId(value);
     }
   };
 
+  // Line by line, not split at once: a file of 8 million line ends would be 8 million strings.
+  const lineEnd = /\r\n?|\n/g;
   let pending: string | null = null;
-  for (let index = 0; index < lines.length; index += 1) {
+  let next: number | null = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  for (let index = 0; next !== null; index += 1) {
     if (index % CHECK_EVERY === 0) clock.check();
-    const line = lines[index] ?? "";
+    lineEnd.lastIndex = next;
+    const end = lineEnd.exec(text);
+    const line: string = text.slice(next, end?.index);
+    next = end ? lineEnd.lastIndex : null;
     const first = line.charCodeAt(0);
     if (first === SPACE || first === TAB) {
       if (pending !== null) pending += line.slice(1);
@@ -978,25 +1087,23 @@ function readFile(text: string, clock: Clock): { events: RawEvent[]; zones: Map<
   }
   if (pending !== null) handle(pending);
   if (!seen.calendar) throw new CalendarParseError("not_calendar");
+  // A server that stopped halfway: what is missing would be offered as free.
+  if (stack.includes("VCALENDAR")) throw new CalendarParseError("incomplete");
   return { events, zones };
 }
 
-function readEventProperty(
-  event: RawEvent,
-  name: string,
-  params: ReadonlyMap<string, string>,
-  value: string,
-): void {
+function readEventProperty(event: RawEvent, name: string, property: Prop): void {
+  const { value } = property;
   const word = value.trim().toUpperCase();
   switch (name) {
     case "UID":
       event.uid ??= value.trim();
       break;
     case "DTSTART":
-      event.dtstart ??= { params, value };
+      event.dtstart ??= property;
       break;
     case "DTEND":
-      event.dtend ??= { params, value };
+      event.dtend ??= property;
       break;
     case "DURATION":
       event.duration ??= value;
@@ -1005,13 +1112,13 @@ function readEventProperty(
       event.rrules.push(value);
       break;
     case "RDATE":
-      event.rdates.push({ params, value });
+      event.rdates.push(property);
       break;
     case "EXDATE":
-      event.exdates.push({ params, value });
+      event.exdates.push(property);
       break;
     case "RECURRENCE-ID":
-      event.recurrenceId ??= { params, value };
+      event.recurrenceId ??= property;
       break;
     case "STATUS":
       if (word === "CANCELLED") event.free = true;
@@ -1060,8 +1167,10 @@ interface Instance {
 const emptyKeys = (): Keys => ({ instants: new Set(), days: new Set() });
 
 class Importer {
-  readonly timed: Instance[] = [];
-  readonly allDay: Instance[] = [];
+  private timed: Instance[] = [];
+  private allDay: Instance[] = [];
+  /** How many of both are kept before the next merge. */
+  private mergeAt = MERGE_EVERY;
   private readonly from: number;
   private readonly to: number;
 
@@ -1076,27 +1185,19 @@ class Importer {
   }
 
   /** A DATE-TIME or DATE property value; a floating time is read in `floating`. */
-  private time(
-    raw: string,
-    params: ReadonlyMap<string, string>,
-    floating: Zone,
-    event: RawEvent,
-  ): Time | null {
-    const stamp = parseStamp(raw, params.get("VALUE"));
+  private time(raw: string, prop: Prop, floating: Zone, event: RawEvent): Time | null {
+    const stamp = parseStamp(raw, prop.dateOnly);
     if (!stamp) return null;
     if (stamp.date) return { wall: stamp.day * DAY, zone: this.zones.account, date: true };
     if (stamp.utc) return { wall: stamp.wall, zone: UTC_ZONE, date: false };
-    const tzid = params.get("TZID");
-    if (tzid === undefined || tzid.trim() === "") return { wall: stamp.wall, zone: floating, date: false };
-    const resolved = this.zones.resolve(tzid);
+    if (prop.tzid === "") return { wall: stamp.wall, zone: floating, date: false };
+    const resolved = this.zones.resolve(prop.tzid);
     if (resolved.guessed) event.guessed = true;
     return { wall: stamp.wall, zone: resolved.zone, date: false };
   }
 
   private start(event: RawEvent): Time | null {
-    return event.dtstart
-      ? this.time(event.dtstart.value, event.dtstart.params, this.zones.account, event)
-      : null;
+    return event.dtstart ? this.time(event.dtstart.value, event.dtstart, this.zones.account, event) : null;
   }
 
   /** DTEND as an exact distance (dates: whole days), else DURATION, else `fallback`, else a day (DATE) or nothing. */
@@ -1104,7 +1205,7 @@ class Importer {
     if (event.dtend) {
       const end = this.time(
         event.dtend.value,
-        event.dtend.params,
+        event.dtend,
         start.date ? this.zones.account : start.zone,
         event,
       );
@@ -1123,7 +1224,7 @@ class Importer {
   private static end(length: Length, frame: Frame, wall: number, startInstant: number): number {
     return length.kind === "exact"
       ? startInstant + length.ms
-      : frame.zone.toInstant(wall + length.days * DAY) + length.ms;
+      : frame.zone.toInstant(Math.min(wall + length.days * DAY, LAST_INSTANT + MARGIN)) + length.ms;
   }
 
   /** How far an instance can reach past its start, wall clocks and summer time included. */
@@ -1131,26 +1232,49 @@ class Importer {
     return length.kind === "exact" ? length.ms : length.days * DAY + length.ms + 3 * HOUR;
   }
 
-  private keep(instance: Instance, allDay: boolean, into: Instance[][]): void {
-    if (instance.start < this.to && instance.end > this.from) (allDay ? into[1] : into[0])?.push(instance);
+  /** The start stays whole; an end the database could not store would lose it the whole calendar. */
+  private keep(start: number, end: number, allDay: boolean, into: Instance[][]): void {
+    if (start < this.to && end > this.from)
+      (allDay ? into[1] : into[0])?.push({ start, end: Math.min(end, LAST_INSTANT) });
   }
 
+  /**
+   * One event's instances. They are merged whenever many have piled up: a file of open series makes millions, which are
+   * the same few busy times again and again.
+   */
   private commit(found: Instance[][]): void {
     const [timed = [], allDay = []] = found;
-    this.timed.push(...timed);
-    this.allDay.push(...allDay);
+    // Loops, not push(...found): a call takes no more than some 100,000 arguments.
+    for (const instance of timed) this.timed.push(instance);
+    for (const instance of allDay) this.allDay.push(instance);
     this.stats.instances += timed.length + allDay.length;
+    if (this.timed.length + this.allDay.length < this.mergeAt) return;
+    const busy = this.busy();
+    this.timed = busy.timed;
+    this.allDay = busy.allDay;
+    const kept = busy.timed.length + busy.allDay.length;
+    if (kept > MAX_BUSY) throw new CalendarParseError("parse_timeout");
+    this.mergeAt = kept + MERGE_EVERY;
   }
 
-  /** The keys of a property list (EXDATE, RECURRENCE-ID): instants, and days for DATE values. */
+  /** The busy times so far, merged and sorted, timed and all-day apart. */
+  busy(): { timed: Instance[]; allDay: Instance[] } {
+    return { timed: merge(this.timed, this.clock.tick), allDay: merge(this.allDay, this.clock.tick) };
+  }
+
+  /**
+   * The keys of a property list (EXDATE, RECURRENCE-ID): instants, and days for DATE values. For an all-day series a
+   * time at midnight names its date as well: files write it in UTC or in the mailbox's zone, whose midnight is not ours.
+   */
   private keys(props: readonly Prop[], frame: Frame, event: RawEvent, into: Keys): void {
     for (const prop of props) {
       for (const value of prop.value.split(",")) {
         this.clock.tick();
-        const time = this.time(value, prop.params, frame.zone, event);
+        const time = this.time(value, prop, frame.zone, event);
         if (!time) continue;
-        if (time.date) into.days.add(Math.floor(time.wall / DAY));
-        else {
+        if (time.date || (frame.date && mod(time.wall, DAY) === 0))
+          into.days.add(Math.floor(time.wall / DAY));
+        if (!time.date) {
           try {
             into.instants.add(time.zone.toInstant(time.wall));
           } catch (error) {
@@ -1193,6 +1317,7 @@ class Importer {
     const found: Instance[][] = [[], []];
     const seen = new Set<number>();
     const add = (wall: number, zone: Zone, end: number | null) => {
+      this.clock.tick();
       const instant = zone.toInstant(wall);
       const day = Math.floor(wall / DAY);
       if (
@@ -1205,14 +1330,15 @@ class Importer {
         return;
       seen.add(instant);
       this.keep(
-        { start: instant, end: end ?? Importer.end(length, { zone, date: frame.date }, wall, instant) },
+        instant,
+        end ?? Importer.end(length, { zone, date: frame.date }, wall, instant),
         allDay,
         found,
       );
     };
     add(start.wall, frame.zone, null);
     for (const text of event.rrules) {
-      const rule = parseRule(text);
+      const rule = parseRule(text, this.clock.tick);
       if (!rule) {
         event.unsupported = true;
         continue;
@@ -1232,15 +1358,15 @@ class Importer {
     for (const prop of event.rdates) {
       for (const value of prop.value.split(",")) {
         this.clock.tick();
-        const [first = "", second] = value.split("/");
-        const time = this.time(first, prop.params, frame.zone, event);
+        const [first = "", second] = value.split("/", 2);
+        const time = this.time(first, prop, frame.zone, event);
         if (!time) continue;
         let end: number | null = null;
         if (second !== undefined) {
-          const until = parseStamp(second, undefined);
+          const until = parseStamp(second);
           const duration = until ? null : parseDuration(second);
           if (until && !until.date) end = until.utc ? until.wall : time.zone.toInstant(until.wall);
-          else if (duration) end = time.zone.toInstant(time.wall + duration.days * DAY) + duration.ms;
+          else if (duration) end = Importer.end({ kind: "nominal", ...duration }, time, time.wall, 0);
           else continue;
         }
         add(time.wall, time.zone, end);
@@ -1267,14 +1393,14 @@ class Importer {
       return;
     }
     const found: Instance[][] = [[], []];
-    this.keep({ start: startInstant, end }, start.date || event.allDayFlag, found);
+    this.keep(startInstant, end, start.date || event.allDayFlag, found);
     this.commit(found);
   }
 
   /** Whether a lone event surely ends before the window, judged from wall clocks with room for any offset. */
   private endsBefore(event: RawEvent, start: Time): boolean {
     let endWall = start.wall + DAY;
-    const end = event.dtend ? parseStamp(event.dtend.value, event.dtend.params.get("VALUE")) : null;
+    const end = event.dtend ? parseStamp(event.dtend.value, event.dtend.dateOnly) : null;
     const duration = event.duration === null ? null : parseDuration(event.duration);
     if (end) endWall = end.date ? end.day * DAY : end.wall;
     else if (duration) endWall = start.wall + duration.days * DAY + duration.ms;
@@ -1309,8 +1435,9 @@ class Importer {
     for (const override of overrides) this.guard(override, () => this.single(override, fallback));
   }
 
-  /** Runs one event's work; a date no zone can place (a RangeError) skips that event alone. */
+  /** Runs one event's work, the clock looked at first; a date no zone can place (a RangeError) skips that event alone. */
   guard<T>(event: RawEvent, work: () => T): T | null {
+    this.clock.check();
     try {
       return work();
     } catch (error) {
@@ -1324,9 +1451,12 @@ class Importer {
   }
 }
 
-/** Overlapping or touching instances become one; sorted by start. */
-function merge(instances: Instance[]): Instance[] {
-  const sorted = [...instances].sort((a, b) => a.start - b.start || a.end - b.end);
+/** Overlapping or touching instances become one; sorted by start. Sorting is the longest loop of all: it ticks as well. */
+function merge(instances: Instance[], tick: Tick): Instance[] {
+  const sorted = [...instances].sort((a, b) => {
+    tick();
+    return a.start - b.start || a.end - b.end;
+  });
   const merged: Instance[] = [];
   for (const instance of sorted) {
     const last = merged[merged.length - 1];
@@ -1390,9 +1520,10 @@ export function parseBusy(text: string, options: ParseOptions): { spans: BusySpa
     if (event.unsupported) stats.unsupported += 1;
   }
 
+  const { timed, allDay } = importer.busy();
   const spans = [
-    ...merge(importer.timed).map((instance) => ({ ...instance, allDay: false })),
-    ...merge(importer.allDay).map((instance) => ({ ...instance, allDay: true })),
+    ...timed.map((instance) => ({ ...instance, allDay: false })),
+    ...allDay.map((instance) => ({ ...instance, allDay: true })),
   ].sort((a, b) => a.start - b.start || Number(a.allDay) - Number(b.allDay) || a.end - b.end);
   stats.truncated = spans.length > maxSpans;
   return {

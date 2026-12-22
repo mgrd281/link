@@ -2942,7 +2942,7 @@
         "hours": "Außerhalb deiner Zeiten",
         "time_off": "In einer Abwesenheit",
         "holiday": "An einem Feiertag",
-        "busy": "Belegt in deinem Kalender"
+        "busy": "Belegt in deinem Kalender, oder ein Kalender wurde nicht gelesen"
       },
       "add": {
         "title": "Buchung eintragen",
@@ -2989,6 +2989,7 @@
         "times": "Freie Zeiten am {day}",
         "noTimes": "An diesem Tag ist keine Zeit frei.",
         "noCalendar": "Deine Zeiten ließen sich gerade nicht lesen. Unter „Auch außerhalb meiner Zeiten“ kannst du trotzdem eine Zeit wählen.",
+        "calendarUnread": "Gerade bietet deine Seite keine Zeiten an: Ein Kalender wurde nicht gelesen. Unter „Auch außerhalb meiner Zeiten“ kannst du trotzdem eine Zeit wählen.",
         "outside": "Auch außerhalb meiner Zeiten",
         "outsideHint": "Ausgeschlossen sind nur Überschneidungen und Puffer.",
         "outsideTimes": "Weitere Zeiten",
@@ -3268,6 +3269,7 @@
           "title": "Buchungen",
           "label": "Buchungen annehmen",
           "open": "Alle können über deine Seite buchen.",
+          "unread": "An, aber gerade bietet deine Seite keine Zeiten an: Ein Kalender wurde nicht gelesen.",
           "waiting": "An, aber noch kann niemand buchen: siehe unten.",
           "off": "Aus: Niemand kann buchen. Bestehende Buchungen bleiben.",
           "savedOn": "Buchungen sind an",
@@ -3367,14 +3369,16 @@
           "add": "Kalender hinzufügen",
           "max": "Höchstens drei Kalender.",
           "empty": "Noch kein Kalender.",
+          "off": "Solange Buchungen aus sind, liest Linkyo deine Kalender nicht von selbst.",
           "reading": "Wird gelesen …",
           "readAt": "Gelesen um {time} · {count, plural, =0 {keine belegten Zeiten} one {# belegte Zeit} other {# belegte Zeiten}}",
+          "readOn": "Gelesen am {since} · {count, plural, =0 {keine belegten Zeiten} one {# belegte Zeit} other {# belegte Zeiten}}",
           "stale": "Kalender seit {since} nicht gelesen",
           "staleNever": "Kalender noch nicht gelesen",
           "staleOpen": "Bis er wieder gelesen wird, kann jemand eine Zeit buchen, die dort belegt ist.",
           "staleClosed": "Bis er wieder gelesen wird, bietet deine Seite keine Zeiten an.",
           "errors": {
-            "gone": "Die Adresse gilt nicht mehr. Kopier sie neu aus deinem Kalender.",
+            "gone": "Die Adresse gilt nicht mehr. Entfern den Kalender und füg ihn mit der neuen Adresse wieder hinzu.",
             "not_found": "Diese Adresse gibt es nicht.",
             "not_calendar": "Unter dieser Adresse liegt kein Kalender.",
             "blocked": "Diese Adresse kann Linkyo nicht lesen.",
@@ -3391,11 +3395,11 @@
           "removed": "Kalender entfernt",
           "added": "Kalender hinzugefügt",
           "allDay": "Ganztägige Termine blockieren den Tag",
-          "allDayHelp": "Zum Beispiel Urlaub. Aus: Linkyo beachtet nur Termine mit Uhrzeit.",
+          "allDayHelp": "Zum Beispiel Urlaub. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht. Aus: Linkyo beachtet nur Termine mit Uhrzeit.",
           "staleChoice": "Wenn ein Kalender nicht gelesen werden kann",
           "staleChoiceOpen": "Weiter Zeiten anbieten",
           "staleChoiceClosed": "Keine Zeiten anbieten",
-          "staleChoiceHelp": "Nach 30 Minuten ohne Lesen gilt ein Kalender als veraltet. Nach 6 Stunden bekommst du eine E-Mail, höchstens eine am Tag.",
+          "staleChoiceHelp": "Nach 30 Minuten ohne Lesen gilt ein Kalender als veraltet. Nach 6 Stunden bekommst du eine E-Mail, höchstens eine am Tag je Kalender.",
           "saved": "Gespeichert",
           "helpLink": "Mehr in der Hilfe",
           "sheet": {
@@ -3413,6 +3417,7 @@
             "submit": "Hinzufügen",
             "errors": {
               "url": "Bitte eine Adresse einfügen, die mit https:// oder webcal:// beginnt.",
+              "unreadable": "Diese Adresse kann Linkyo nicht lesen. Adressen mit Port, Passwort oder IP-Adresse gehen nicht.",
               "duplicate": "Diesen Kalender hast du schon hinzugefügt.",
               "limit": "Du hast heute schon oft Kalender hinzugefügt. Versuch es morgen wieder."
             }
@@ -7178,7 +7183,7 @@
         "owner_changed": "{visitor} hat den Termin verschoben.",
         "owner_cancelled": "{visitor} hat den Termin abgesagt.",
         "notify_email_code": "Mit diesem Code bestätigst du die Adresse für deine Buchungs-E-Mails:",
-        "calendar_stale": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, kennen wir die belegten Zeiten darin nicht."
+        "calendar_stale": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, sehen wir neue und geänderte Termine darin nicht."
       },
       "codeValid": "Der Code gilt bis {time}, {zone}. Teile ihn mit niemandem.",
       "codeIgnore": "Du hast nichts angefragt? Dann ignoriere diese E-Mail einfach.",
@@ -7253,7 +7258,7 @@
       "calendarStale": {
         "open": "Deine Seite bietet weiter Zeiten an. Eine davon kann in diesem Kalender schon belegt sein.",
         "closed": "Bis wir ihn wieder lesen können, bietet deine Seite keine Zeiten an.",
-        "action": "Prüf die Adresse unter Buchungen › Optionen › Kalender. Hast du in deinem Kalender eine neue Adresse erstellt, entfern den Kalender und füg die neue hinzu.",
+        "action": "Unter Buchungen › Optionen › Kalender siehst du, woran es liegt. Hast du in deinem Kalender eine neue Adresse erstellt, entfern den Kalender und füg die neue hinzu.",
         "button": "Kalender ansehen",
         "once": "Wir schreiben dir dazu höchstens einmal am Tag."
       }
@@ -7895,8 +7900,8 @@
         "body": [
           "Unter Buchungen › Optionen › Kalender erstellst du eine Adresse für dein Kalender-Abo. Dein Kalender zeigt dann deine Buchungen, ohne E-Mail-Adressen, Telefonnummern oder Anschriften. Leistung und Vorname zeigt er nur, wenn du das einschaltest.",
           "Google Kalender liest Abos nur alle paar Stunden. Ob eine Zeit frei ist, prüft Linkyo deshalb immer mit seinen eigenen Daten.",
-          "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Linkyo liest sie alle 15 Minuten und merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach.",
-          "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-Mail, höchstens eine am Tag.",
+          "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten. Es merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht.",
+          "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-Mail, höchstens eine am Tag je Kalender.",
           "Die Adresse wird verschlüsselt gespeichert und nie wieder angezeigt. Ein iCloud-Link ist öffentlich: Wer ihn kennt, sieht deine Termine."
         ]
       },

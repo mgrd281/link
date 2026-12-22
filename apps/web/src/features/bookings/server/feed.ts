@@ -80,7 +80,8 @@ function readEvent(value: unknown): FeedEvent | null {
     end,
     updatedAt,
     service: text(value.service),
-    firstName: text(value.firstName),
+    // The database hands out the first word; a word may also end at a no-break space, which an owner pastes unseen.
+    firstName: text(value.firstName)?.split(/\s+/u)[0] ?? null,
   };
 }
 

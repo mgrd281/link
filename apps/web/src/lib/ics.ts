@@ -154,6 +154,21 @@ function eventLines(event: IcsEvent): string[] {
   return lines;
 }
 
+/**
+ * RFC 5545 §3.6: a calendar holds at least one component, and a subscription may have no event yet. UTC as a time zone
+ * shows nothing, and it never changes, so a feed's ETag holds.
+ */
+const EMPTY = [
+  "BEGIN:VTIMEZONE",
+  "TZID:Etc/UTC",
+  "BEGIN:STANDARD",
+  "DTSTART:19700101T000000",
+  "TZOFFSETFROM:+0000",
+  "TZOFFSETTO:+0000",
+  "END:STANDARD",
+  "END:VTIMEZONE",
+] as const;
+
 /** A whole calendar file: every line folded, each ending with CRLF. */
 export function buildCalendar(calendar: IcsCalendar): string {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:${escapeText(calendar.prodId)}`];
@@ -165,6 +180,7 @@ export function buildCalendar(calendar: IcsCalendar): string {
     lines.push(`REFRESH-INTERVAL;VALUE=DURATION:${calendar.refresh}`, `X-PUBLISHED-TTL:${calendar.refresh}`);
   }
   for (const event of calendar.events) lines.push(...eventLines(event));
+  if (calendar.events.length === 0) lines.push(...EMPTY);
   lines.push("END:VCALENDAR");
   return lines.map((line) => `${foldLine(line)}${CRLF}`).join("");
 }

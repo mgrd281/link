@@ -203,6 +203,41 @@ describe("readCalendar", () => {
     }
   });
 
+  it("is http_error, and tried again, for a file cut off in the middle: never a shorter list of busy times", async () => {
+    const cuts = [
+      CALENDAR.indexOf("BEGIN:VEVENT"),
+      CALENDAR.lastIndexOf("BEGIN:VEVENT"),
+      CALENDAR.length - 5,
+    ];
+    for (const cut of cuts) {
+      const read = await readCalendar(answers(body(CALENDAR.slice(0, cut), { etag: '"v1"' })), input());
+      expect(read, String(cut)).toEqual({ kind: "failed", code: "http_error", permanent: false });
+    }
+  });
+
+  it("stores the good times beside an event that never ends: no end is past the year 9999", async () => {
+    const odd = (...lines: string[]) =>
+      CALENDAR.replace(
+        "END:VCALENDAR",
+        ["BEGIN:VEVENT", ...lines, "END:VEVENT", "END:VCALENDAR"].join("\r\n"),
+      );
+    const forever = "DTSTART:20270310T100000Z";
+    const ends = [
+      ["DTSTART;TZID=America/New_York:20270310T050000", "DTEND;TZID=America/New_York:99991231T235959"],
+      [forever, "DURATION:P3000000D"],
+      [forever, "DURATION:PT99999999999H"],
+    ];
+    for (const lines of ends) {
+      expect(await readCalendar(answers(body(odd(...lines))), input()), lines.join()).toMatchObject({
+        kind: "ok",
+        spans: [
+          DENTIST,
+          { start: "2027-03-10T10:00:00.000Z", end: "9999-12-31T23:59:59.000Z", allDay: false },
+        ],
+      });
+    }
+  });
+
   it("is parse_timeout, and tried again, when reading runs past its time", async () => {
     const event = "BEGIN:VEVENT\r\nDTSTART:20270301T090000Z\r\nDTEND:20270301T100000Z\r\nEND:VEVENT\r\n";
     const long = `BEGIN:VCALENDAR\r\n${event.repeat(2_000)}END:VCALENDAR\r\n`;
@@ -308,6 +343,13 @@ describe("calendarFetcher", () => {
         res.end();
         return;
       }
+      if (req.url === "/cut.ics") {
+        // No Content-Length and no chunks: the end of the connection is the end of the file, wherever it comes.
+        res.useChunkedEncodingByDefault = false;
+        res.writeHead(200, { "content-type": "text/calendar", etag: '"v1"', connection: "close" });
+        res.end(CALENDAR.slice(0, CALENDAR.lastIndexOf("BEGIN:VEVENT")));
+        return;
+      }
       if (req.headers["if-none-match"] === '"v1"') {
         res.writeHead(304);
         res.end();
@@ -346,6 +388,15 @@ describe("calendarFetcher", () => {
     expect(await readCalendar(fetcher, input({ url: `https://${SECRET_HOST}/away.ics` }))).toMatchObject({
       kind: "ok",
       spans: [DENTIST],
+    });
+  });
+
+  it("takes no answer for a calendar that stops before its end", async () => {
+    const fetcher = calendarFetcher({ BOOKING_CALENDAR_TEST_PORT: port });
+    expect(await readCalendar(fetcher, input({ url: `https://${SECRET_HOST}/cut.ics` }))).toEqual({
+      kind: "failed",
+      code: "http_error",
+      permanent: false,
     });
   });
 

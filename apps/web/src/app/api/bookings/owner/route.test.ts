@@ -380,6 +380,7 @@ describe("POST /api/bookings/owner: calendarRead (plan B7)", () => {
     calendarSite.mockResolvedValue({ ok: true, url: ADDRESS, status: 200, contentType: "text/calendar", body: file, etag: '"v1"' });
     db.rpcs.set("booking_calendars_claim", () => ({ data: [claimed], error: null }));
     db.rpcs.set("booking_calendar_store", () => ({ data: true, error: null }));
+    db.rpcs.set("is_active", () => ({ data: true, error: null }));
   });
 
   it("reads the signed-in account's calendar before it answers and stores it; the answer holds nothing of the address", async () => {
@@ -412,6 +413,16 @@ describe("POST /api/bookings/owner: calendarRead (plan B7)", () => {
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("60");
     expect(await json(response)).toEqual({ ok: false, error: "tooSoon" });
+    expect(calendarSite).not.toHaveBeenCalled();
+  });
+
+  it("403 forbidden for a suspended account: the claim hands out none of its calendars", async () => {
+    db.rpcs.set("booking_calendars_claim", () => ({ data: [], error: null }));
+    db.rpcs.set("is_active", () => ({ data: false, error: null }));
+    db.tables.set("connections", { data: { id: CONNECTION }, error: null });
+    const response = await readNow();
+    expect([response.status, await json(response)]).toEqual([403, { ok: false, error: "forbidden" }]);
+    expect(calledWith("is_active")).toEqual([{ account: ACCOUNT }]);
     expect(calendarSite).not.toHaveBeenCalled();
   });
 

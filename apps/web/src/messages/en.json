@@ -2942,7 +2942,7 @@
         "hours": "Outside your hours",
         "time_off": "During time off",
         "holiday": "On a public holiday",
-        "busy": "Busy in your calendar"
+        "busy": "Busy in your calendar, or a calendar was not read"
       },
       "add": {
         "title": "Add a booking",
@@ -2989,6 +2989,7 @@
         "times": "Free times on {day}",
         "noTimes": "No free time on this day.",
         "noCalendar": "Your hours couldn't be read right now. You can still choose a time under “Also outside my hours”.",
+        "calendarUnread": "Your page offers no times right now: a calendar was not read. You can still choose a time under “Also outside my hours”.",
         "outside": "Also outside my hours",
         "outsideHint": "Only overlaps and buffers are ruled out.",
         "outsideTimes": "More times",
@@ -3268,6 +3269,7 @@
           "title": "Bookings",
           "label": "Accept bookings",
           "open": "Anyone can book through your page.",
+          "unread": "On, but your page offers no times right now: a calendar was not read.",
           "waiting": "On, but nobody can book yet: see below.",
           "off": "Off: nobody can book. Existing bookings stay.",
           "savedOn": "Bookings are on",
@@ -3367,14 +3369,16 @@
           "add": "Add calendar",
           "max": "Three calendars at most.",
           "empty": "No calendar yet.",
+          "off": "While bookings are off, Linkyo does not read your calendars by itself.",
           "reading": "Reading …",
           "readAt": "Read at {time} · {count, plural, =0 {no busy times} one {# busy time} other {# busy times}}",
+          "readOn": "Read on {since} · {count, plural, =0 {no busy times} one {# busy time} other {# busy times}}",
           "stale": "Calendar not read since {since}",
           "staleNever": "Calendar not read yet",
           "staleOpen": "Until it is read again, someone can book a time that is busy there.",
           "staleClosed": "Until it is read again, your page offers no times.",
           "errors": {
-            "gone": "The address no longer works. Copy it again from your calendar.",
+            "gone": "The address no longer works. Remove the calendar and add it again with its new address.",
             "not_found": "This address does not exist.",
             "not_calendar": "There is no calendar at this address.",
             "blocked": "Linkyo cannot read this address.",
@@ -3391,11 +3395,11 @@
           "removed": "Calendar removed",
           "added": "Calendar added",
           "allDay": "All-day events block the day",
-          "allDayHelp": "For example a holiday. Off: Linkyo only counts events with a time.",
+          "allDayHelp": "For example a holiday. Events marked “free” in your calendar do not count. Off: Linkyo only counts events with a time.",
           "staleChoice": "When a calendar cannot be read",
           "staleChoiceOpen": "Keep offering times",
           "staleChoiceClosed": "Offer no times",
-          "staleChoiceHelp": "After 30 minutes without a read, a calendar counts as out of date. After 6 hours you get an e-mail, at most one a day.",
+          "staleChoiceHelp": "After 30 minutes without a read, a calendar counts as out of date. After 6 hours you get an e-mail, at most one a day per calendar.",
           "saved": "Saved",
           "helpLink": "More in Help",
           "sheet": {
@@ -3413,6 +3417,7 @@
             "submit": "Add",
             "errors": {
               "url": "Paste an address that starts with https:// or webcal://.",
+              "unreadable": "Linkyo cannot read this address. Addresses with a port, a password or an IP address do not work.",
               "duplicate": "You have already added this calendar.",
               "limit": "You have added calendars many times today. Try again tomorrow."
             }
@@ -7178,7 +7183,7 @@
         "owner_changed": "{visitor} moved the appointment.",
         "owner_cancelled": "{visitor} cancelled the appointment.",
         "notify_email_code": "Use this code to confirm the address for your booking emails:",
-        "calendar_stale": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not know its busy times."
+        "calendar_stale": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not see new or changed events in it."
       },
       "codeValid": "The code is valid until {time}, {zone}. Do not share it with anyone.",
       "codeIgnore": "Did not ask for anything? Then simply ignore this email.",
@@ -7253,7 +7258,7 @@
       "calendarStale": {
         "open": "Your page keeps offering times. One of them may already be busy in that calendar.",
         "closed": "Until we can read it again, your page offers no times.",
-        "action": "Check the address under Bookings › Options › Calendars. If you made a new address in your calendar, remove the calendar and add the new one.",
+        "action": "Under Bookings › Options › Calendars you see what is wrong. If you made a new address in your calendar, remove the calendar and add the new one.",
         "button": "View calendars",
         "once": "We write to you about this at most once a day."
       }
@@ -7895,8 +7900,8 @@
         "body": [
           "Under Bookings › Options › Calendars you create an address for a calendar subscription. Your calendar then shows your bookings, without e-mail addresses, phone numbers or postal addresses. It shows the service and first name only if you switch that on.",
           "Google Calendar reads subscriptions only every few hours. Linkyo therefore always checks with its own data whether a time is free.",
-          "Busy times: add the secret iCal address of up to three calendars, for example from Google Calendar, Outlook or iCloud. Linkyo reads them every 15 minutes and keeps only start and end, never titles. At those times your page offers nothing, with your buffers and travel times before and after.",
-          "If a calendar cannot be read for more than 30 minutes, you see a note. You decide whether your page keeps offering times then. After 6 hours you get an e-mail, at most one a day.",
+          "Busy times: add the secret iCal address of up to three calendars, for example from Google Calendar, Outlook or iCloud. While you accept bookings, Linkyo reads them every 15 minutes. It keeps only start and end, never titles. At those times your page offers nothing, with your buffers and travel times before and after. Events marked “free” in your calendar do not count.",
+          "If a calendar cannot be read for more than 30 minutes, you see a note. You decide whether your page keeps offering times then. After 6 hours you get an e-mail, at most one a day per calendar.",
           "The address is stored encrypted and never shown again. An iCloud link is public: anyone who has it sees your events."
         ]
       },

@@ -16,10 +16,11 @@ import { sqlCode, type DatabaseError } from "./respond";
  * claim (`booking_calendars_claim`): fetched and parsed (calendar-fetch.ts), then written under that claim as its busy
  * times, as unchanged or as failed with a code. Three callers:
  * - the job (`runCalendarJob`, /api/maintenance/booking-calendars, woken by pg_cron every 15 minutes): every calendar of
- *   an account whose bookings are on, CALENDAR_PARALLEL at a time;
+ *   an account whose bookings are on, CALENDAR_PARALLEL at a time, those whose last read failed after the others;
  * - a visitor's slot read whose copy is old (`scheduleCalendarRefresh`): the answer is made from the copy, and the
  *   calendars are read after it has gone. A slot request never waits for a calendar;
  * - the owner's "Neu lesen" (`readOneForOwner`): one calendar, at once, at most once a minute.
+ * A suspended account's calendars are read by none of them (the claim hands none out).
  *
  * A calendar is claimed only when its read starts, so a claim never lapses while it waits for a turn. The parser blocks
  * the thread for up to CALENDAR_PARSE_MS, so the longest a read can take is its fetch and the parsing of everything read
@@ -139,6 +140,9 @@ async function claimCalendars(
   return data;
 }
 
+/** Our own code failed on this file, so it counts as one that could not be parsed this time. */
+const UNREADABLE: CalendarRead = { kind: "failed", code: "parse_timeout", permanent: false };
+
 /** Fetches and parses one claimed calendar. */
 async function read(env: CalendarEnv, row: ClaimedCalendar, run: CalendarRun): Promise<CalendarRead> {
   try {
@@ -152,10 +156,30 @@ async function read(env: CalendarEnv, row: ClaimedCalendar, run: CalendarRun): P
       ownIds: new Set(row.own_ids),
     });
   } catch (error) {
-    // Our own code failed on this file. Its owner must still hear that it is not being read, so it counts as a file
-    // that could not be parsed this time.
+    // Its owner must still hear that it is not being read.
     countError(run, error);
-    return { kind: "failed", code: "parse_timeout", permanent: false };
+    return UNREADABLE;
+  }
+}
+
+/** Writes what came of a read, under its claim. */
+function write(db: Db, row: ClaimedCalendar, found: CalendarRead) {
+  const claim = { connection: row.id, claim: row.claim };
+  switch (found.kind) {
+    case "ok":
+      return db.rpc("booking_calendar_store", {
+        ...claim,
+        spans: found.spans as unknown as Json,
+        // The database keeps an empty one as none.
+        etag: found.etag ?? "",
+        last_modified: found.lastModified ?? "",
+        window_end: row.window_to,
+        read_zone: row.time_zone,
+      });
+    case "notModified":
+      return db.rpc("booking_calendar_not_modified", claim);
+    case "failed":
+      return db.rpc("booking_calendar_failed", { ...claim, code: found.code, permanent: found.permanent });
   }
 }
 
@@ -165,30 +189,15 @@ async function read(env: CalendarEnv, row: ClaimedCalendar, run: CalendarRun): P
  * the calendar again).
  */
 async function readClaimed(env: CalendarEnv, row: ClaimedCalendar, run: CalendarRun): Promise<boolean> {
-  const found = await read(env, row, run);
-  const claim = { connection: row.id, claim: row.claim };
-  const written = await (() => {
-    switch (found.kind) {
-      case "ok":
-        return env.db.rpc("booking_calendar_store", {
-          ...claim,
-          spans: found.spans as unknown as Json,
-          // The database keeps an empty one as none.
-          etag: found.etag ?? "",
-          last_modified: found.lastModified ?? "",
-          window_end: row.window_to,
-          read_zone: row.time_zone,
-        });
-      case "notModified":
-        return env.db.rpc("booking_calendar_not_modified", claim);
-      case "failed":
-        return env.db.rpc("booking_calendar_failed", {
-          ...claim,
-          code: found.code,
-          permanent: found.permanent,
-        });
-    }
-  })();
+  let found = await read(env, row, run);
+  let written = await write(env.db, row, found);
+  if (found.kind === "ok" && written.error !== null && sqlCode(written.error) === "invalid") {
+    // The list itself is refused, and so would be the next one from the same file. Left at that, the calendar would
+    // never be stored again, without an error on its row and without the owner's e-mail.
+    countError(run, new CalendarDatabaseError(written.error));
+    found = UNREADABLE;
+    written = await write(env.db, row, found);
+  }
   if (written.error) throw new CalendarDatabaseError(written.error);
   // The store and the unchanged read answer false, the failed one null, when another claim has the row.
   if (!written.data) {
@@ -264,13 +273,13 @@ export async function refreshForVisitor(env: CalendarEnv, username: string): Pro
  * The owner's "Neu lesen", and the first read of a calendar just added: at once, whether bookings are on or not. "read"
  * says that it was tried: what came of it is the calendar's own state (`my_booking_calendars`). "tooSoon": its last
  * attempt is less than a minute old, or somebody is reading it now. "notFound": the account has no such calendar.
- * Throws CalendarDatabaseError.
+ * "forbidden": the account is suspended, so nothing of it is read. Throws CalendarDatabaseError.
  */
 export async function readOneForOwner(
   env: CalendarEnv,
   account: string,
   connection: string,
-): Promise<"read" | "tooSoon" | "notFound"> {
+): Promise<"read" | "tooSoon" | "notFound" | "forbidden"> {
   const [row] = await claimCalendars(env.db, 1, BOOKING_LIMITS.calendarManualReadSeconds, {
     connection,
     account,
@@ -281,6 +290,9 @@ export async function readOneForOwner(
     logErrors(run);
     if (written) return "read";
   }
+  const active = await env.db.rpc("is_active", { account });
+  if (active.error) throw new CalendarDatabaseError(active.error);
+  if (!active.data) return "forbidden";
   const { data, error } = await env.db
     .from("connections")
     .select("id")

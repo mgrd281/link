@@ -439,9 +439,9 @@ migration that ships that text (the bookings migration writes the first). §17's
 daily) and `booking_heartbeat` (`job` text pk, `last_run_at`, `last_ok_at`).
 
 **Slice 7:** `public.connections` (ARCHITECTURE §4; `provider` `ics` now, `google` and `microsoft` in wave 2; `label`,
-`vault_secret_id`, `state` `ok` \| `stale` \| `broken`, `last_read_at`, `last_ok_at`, `last_error` code, `etag`, at most
-3 `ics` rows per account) and `booking_busy` (`profile_id`, `connection_id` on delete cascade, `span` tstzrange,
-`synced_at`; start and end only, never a title).
+`vault_secret_id`, `state` `ok` \| `stale` \| `broken`, `last_read_at`, `last_ok_at`, `reading_since` (since when Linkyo
+tries again after a pause, §13), `last_error` code, `etag`, at most 3 `ics` rows per account) and `booking_busy`
+(`profile_id`, `connection_id` on delete cascade, `span` tstzrange, `synced_at`; start and end only, never a title).
 
 **RLS.** Owners `select` their own rows of settings, places, services, options, hours, overrides, time off, holiday
 overrides, bookings and booking events (`profile_id = auth.uid()`). Notifications and connections are read through
@@ -1139,17 +1139,25 @@ form with one e-mail field (§9).
      linear pass over lines (no streaming parser) that keeps only VEVENTs that can touch the booking window, expands
      RRULE, EXDATE and RECURRENCE-ID over it, treats `TRANSP:TRANSPARENT` and `STATUS:CANCELLED` as free and all-day
      events as busy (a setting), maps Windows zone names through a table, and drops every event whose UID is one of the
-     account's booking ids (so the creator's own Linkyo invites never block their own moves).
+     account's booking ids (so the creator's own Linkyo invites never block their own moves). The ids are those of the
+     latest 5,000 bookings, whatever their status and date: a booking that was cancelled, or moved to an earlier day,
+     may have left its event on the old day.
    - **Store:** start and end only in `booking_busy`, replaced per read.
    - **Schedule:** the `booking-calendars` job reads each calendar every 15 minutes. A slot request never fetches: when
      the copy is older than 15 minutes the slot route schedules a refresh in `after()` and serves the last copy, so the
-     300 ms p95 holds.
+     300 ms p95 holds. Calendars whose last read failed come after the others, so a few that never answer cannot use up
+     a run. A suspended account's calendars are not read, whoever asks. A calendar is due at once when bookings are
+     switched on, and when its copy no longer fits what can be booked: another time zone (an all-day event is another
+     day there), or days further ahead than it was read (the settings', or a service's own). Each such save brings one
+     read forward; a read that fails then waits for its turn as ever.
    - **Buffers** apply against busy spans (§5).
    - **A stale calendar** (older than 30 minutes) shows "Kalender seit … nicht gelesen"; after 6 hours the creator gets
      an e-mail through the outbox (kind `calendar_stale`, `dedupe_key` per connection and Berlin day, so at most once a
-     day while it lasts). What happens to bookings is the creator's choice (`busy_stale`):
-     `open` (default) keeps using the last copy; `closed` makes that calendar's days unbookable until it reads again. A
-     provider's hiccup never takes the page offline unless the creator chose so.
+     day while it lasts). The 6 hours are hours in which Linkyo tried: they begin with the last good read, or later,
+     when bookings were switched on or the reads began again after a suspension (`reading_since`). What happens to
+     bookings is the creator's choice (`busy_stale`): `open` (default) keeps using the last copy; `closed` makes that
+     calendar's days unbookable until it reads again. A provider's hiccup never takes the page offline unless the
+     creator chose so.
 
 **Wave 2, designed now, built only after the owner registers and verifies both apps (plan B9):** Google Calendar API and
 Microsoft Graph through server-side OAuth (PKCE, a state row of 10 minutes), refresh tokens in Vault (`connections`
@@ -1413,11 +1421,14 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   `visitor_time_zone`) cleared `retention_days` (30, 90 default, 365) after `ends_at`. `cancel_reason` is the visitor's
   free text (up to 300 characters, which can hold health or other private details), so it is personal and goes with
   every purge and forget path (pgTAP for each). Rows that expired without ever leaving `pending_code` (unverified, and
-  the address may be a third party's typed by a squatter) are deleted after 1 day; cancelled, declined and other expired
-  rows after 30 days;
+  the address may be a third party's typed by a squatter) are deleted after 1 day; declined and other expired rows
+  after 30 days. Cancelled rows lose the personal fields after 30 days and go once their date is past: until then the
+  row, without a trace of the visitor, is how a leftover event in the creator's calendar is known as Linkyo's own (§13);
   `booking_limits` after one day; outbox snapshots emptied once sent, failed or expired, rows deleted as §12 says;
-  `booking_events` hold no personal data and go with their booking; busy spans replaced on each read. pg_cron
-  `linkyo-booking-purge` daily at 03:57.
+  `booking_events` hold no personal data and go with their booking; busy spans are replaced on each read, go 2 days
+  after they are over, and all of a calendar's go when it has had no good read for 30 days (bookings off, the account
+  suspended, the address gone), even where `busy_stale` is `open`: a copy that old says little about the days ahead. The
+  next read is then a full one. pg_cron `linkyo-booking-purge` daily at 03:57.
 - **Erasure.** The visitor: "Meine Angaben löschen" (§9). The creator, as controller, on a visitor's request before the
   retention ends: `booking_owner_forget` (one booking, or every booking of that address with them), which also empties
   matching outbox snapshots and clears `cancel_reason`. Linkyo's privacy contact: `admin_booking_find` (a lookup of

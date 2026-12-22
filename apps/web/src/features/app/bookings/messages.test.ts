@@ -199,6 +199,57 @@ describe("the words about calendars", () => {
         for (const [key, message] of leaves(at(locale, place), place)) for (const pattern of offers) expect(message, `${locale} ${key}`).not.toMatch(pattern);
   });
 
+  /** Every place that says something, for the three languages: the word it has to hold (or must not). */
+  const say = (path: string, pattern: Record<(typeof LOCALES)[number], RegExp>) => {
+    for (const locale of LOCALES) expect(at(locale, path), `${locale} ${path}`).toMatch(pattern[locale]);
+  };
+  const sayNot = (path: string, pattern: Record<(typeof LOCALES)[number], RegExp>) => {
+    for (const locale of LOCALES) expect(at(locale, path), `${locale} ${path}`).not.toMatch(pattern[locale]);
+  };
+  const GROUP = "app.bookings.options.calendars";
+  const HELP = "help.articles.kalender.body";
+  const STALE = "email.booking.calendarStale";
+
+  it("say wherever all-day events and busy times are promised that an event marked free does not count (ADR 0110 §13)", () => {
+    const free = { de: /„Frei“ stehen, zählen nicht\./, en: /marked “free” in your calendar do not count\./, ar: /«متاح» لا تُحتسب\./ };
+    say(`${GROUP}.allDayHelp`, free);
+    say(`${HELP}.2`, free);
+    say(`${GROUP}.allDayHelp`, { de: /Aus: Linkyo beachtet nur Termine mit Uhrzeit\.$/, en: /Off: Linkyo only counts events with a time\.$/, ar: /عند الإيقاف: يراعي Linkyo المواعيد ذات الوقت المحدد فقط\.$/ });
+  });
+
+  it("never say in Arabic that the addresses are not kept, and call buffers what their setting calls them", () => {
+    for (const path of [`${GROUP}.busyLead`, `${HELP}.2`]) {
+      expect(at("ar", path), path).not.toContain("دون العناوين");
+      expect(at("ar", path), path).toContain("دون أسماء المواعيد");
+    }
+    expect(at("ar", `${HELP}.2`)).not.toContain("استراحة");
+    expect(at("ar", `${HELP}.2`)).toContain("الفواصل الزمنية");
+  });
+
+  it("give advice for a dead address that can be followed: it is never shown, so the calendar is removed and added again", () => {
+    say(`${GROUP}.errors.gone`, { de: /Entfern den Kalender und füg ihn mit der neuen Adresse wieder hinzu\./, en: /Remove the calendar and add it again with its new address\./, ar: /أزل التقويم ثم أضفه من جديد بعنوانه الجديد\./ });
+    sayNot(`${STALE}.action`, { de: /Prüf die Adresse/, en: /Check the address/, ar: /تحقق من العنوان/ });
+  });
+
+  it("say what is missing while a calendar cannot be read: its new and changed events, not all of them (the last copy still counts)", () => {
+    say("email.booking.lead.calendar_stale", { de: /sehen wir neue und geänderte Termine darin nicht\.$/, en: /we do not see new or changed events in it\.$/, ar: /لا نرى المواعيد الجديدة أو المعدّلة فيه\.$/ });
+  });
+
+  it("promise one e-mail a day per calendar, as the database writes them", () => {
+    const each = { de: /höchstens eine am Tag je Kalender\./, en: /at most one a day per calendar\./, ar: /رسالة واحدة في اليوم على الأكثر لكل تقويم\./ };
+    say(`${GROUP}.staleChoiceHelp`, each);
+    say(`${HELP}.3`, each);
+  });
+
+  it("say that Linkyo reads the calendars by itself only while bookings are on", () => {
+    say(`${GROUP}.off`, { de: /Solange Buchungen aus sind/, en: /While bookings are off/, ar: /ما دامت الحجوزات متوقفة/ });
+    say(`${HELP}.2`, { de: /Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten/, en: /While you accept bookings, Linkyo reads them every 15 minutes/, ar: /ما دمت تستقبل الحجوزات، يقرأها Linkyo كل 15 دقيقة/ });
+  });
+
+  it("name both reasons why a time is refused: the calendar holds it, or it could not be read", () => {
+    say("app.bookings.warnings.busy", { de: /, oder ein Kalender wurde nicht gelesen$/, en: /, or a calendar was not read$/, ar: /، أو لم يُقرأ أحد التقويمات$/ });
+  });
+
   it("never speak of connecting in Optionen › Kalender", () => {
     for (const locale of LOCALES)
       for (const [key, message] of leaves(at(locale, "app.bookings.options.calendars"), "calendars")) expect(message, `${locale} ${key}`).not.toMatch(/verbind|verbund|connect|ربط/iu);
