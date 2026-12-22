@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contractTexts } from "@/features/email/templates/order-confirmation";
 import { emailTranslator } from "@/features/email/templates/render";
+import type * as Flags from "@/lib/flags";
 import { manualPublishingEnabled } from "@/lib/flags";
+import type * as SupabaseConfig from "@/lib/supabase/config";
 import de from "@/messages/de.json";
 
 import { COMPANY } from "./company";
@@ -13,6 +15,20 @@ import { agb, ALLOWED_PLACEHOLDERS, datenschutz, impressum, LEGAL_TEXT_LOCALES, 
 /** Tour dates' switch (ADR 0104), set per test: `eventFeedsEnabled()` reads the key and real accounts. */
 const feeds = vi.hoisted(() => ({ on: false }));
 vi.mock("@/features/event-feeds/server/config", () => ({ eventFeedsEnabled: () => feeds.on }));
+/** The failure reports' two switches (ADR 0128), set per test: their build flag, and real accounts. */
+const reports = vi.hoisted(() => ({ flag: false, accounts: false }));
+vi.mock("@/lib/flags", async (original) => ({
+  ...(await original<typeof Flags>()),
+  get errorReportsEnabled() {
+    return reports.flag;
+  },
+}));
+vi.mock("@/lib/supabase/config", async (original) => ({
+  ...(await original<typeof SupabaseConfig>()),
+  get supabaseEnabled() {
+    return reports.accounts;
+  },
+}));
 
 /** Anlage 2 zu Art. 246a § 1 Abs. 2 Satz 1 Nr. 1 EGBGB, as quoted in the legal report (r3 §4.5). */
 const MUSTER_VERBATIM = [
@@ -165,19 +181,32 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     feeds.on = false;
+    Object.assign(reports, { flag: false, accounts: false });
   });
 
   it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled()", () => {
     vi.stubEnv("LINKYO_ANALYTICS", undefined);
-    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false });
+    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false, errorReports: false });
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false, errorReports: false });
     feeds.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, errorReports: false });
+  });
+
+  it("describe the failure reports only while they are sent: their flag and real accounts (ADR 0128)", () => {
+    for (const [flag, accounts, on] of [
+      [false, false, false],
+      [true, false, false],
+      [false, true, false],
+      [true, true, true],
+    ] as const) {
+      Object.assign(reports, { flag, accounts });
+      expect(legalOptions().errorReports, JSON.stringify({ flag, accounts })).toBe(on);
+    }
   });
 
   it("render the Datenschutz and the AGB as before: no options is every switch off", () => {
-    expect(datenschutz({ statistics: false, publishing: false, tourDates: false })).toEqual(datenschutz());
+    expect(datenschutz({ statistics: false, publishing: false, tourDates: false, errorReports: false })).toEqual(datenschutz());
     expect(agb({ publishing: false, tourDates: false })).toEqual(agb());
     vi.stubEnv("LINKYO_ANALYTICS", "on");
     expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled }));
@@ -278,6 +307,54 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     expect(on.match(/\[[^\]]*\]/g)).toEqual(expect.arrayContaining([REVIEW.provider, REVIEW.transfer]));
     expect(Object.values(REVIEW)).toContain(REVIEW.provider);
     expect(ALLOWED_PLACEHOLDERS).toContain(REVIEW.provider);
+  });
+
+  it("describe the failure reports in the Datenschutz only while they are sent, and change nothing else (ADR 0128)", () => {
+    const anchor = (doc: LegalDoc) => doc.findIndex((block) => block.kind === "h2" && block.id === "fehlerberichte");
+    const retention = "Fehlerberichte aus dem Dashboard: 30 Tage.";
+    const others = { statistics: true, publishing: true, tourDates: true };
+    for (const options of [{}, others, { errorReports: false }]) {
+      expect(anchor(datenschutz(options)), JSON.stringify(options)).toBe(-1);
+      expect(textOf(datenschutz(options)), JSON.stringify(options)).not.toMatch(/Fehlerbericht/);
+    }
+
+    for (const rest of [{}, others]) {
+      const off = datenschutz(rest);
+      const doc = datenschutz({ ...rest, errorReports: true });
+      const at = anchor(doc);
+      expect(doc[at]).toEqual({ kind: "h2", text: "Fehlerberichte aus dem Dashboard", id: "fehlerberichte" });
+      // After the accounts' second paragraph (the cookies), right before the e-mails.
+      expect(doc[at - 1]).toMatchObject({ kind: "p", text: expect.stringMatching(/^Für die Anmeldung setzen wir ausschließlich technisch notwendige Cookies/) as string });
+      expect(doc[at + 6]).toEqual({ kind: "h2", text: "E-Mails" });
+      // The retention line stands right after the sign-in log's; without the section and the line it is today's text.
+      const list = doc.find((block) => block.kind === "list" && block.items.includes(retention));
+      const items = list?.kind === "list" ? list.items : [];
+      expect(items[items.indexOf(retention) - 1]).toBe("Anmeldeprotokolle: 30 Tage.");
+      const without = doc.filter((_, index) => index < at || index > at + 5).map((block) => (block.kind === "list" ? { ...block, items: block.items.filter((item) => item !== retention) } : block));
+      expect(without).toEqual(off);
+    }
+
+    // It says what the code does (shape.ts, scrub.ts, server/receive.ts, the client_errors migration).
+    const doc = datenschutz({ errorReports: true });
+    const section = textOf(doc.slice(anchor(doc), anchor(doc) + 6));
+    for (const needle of [
+      "Creator-Seiten und Buchungsseiten senden keine Fehlerberichte.",
+      "ersetzt es vor dem Senden und noch einmal vor dem Speichern durch Platzhalter",
+      "nie die vollständige Adresse",
+      "den Namen des Browsers ohne Version",
+      "Ihr Konto, Ihre IP-Adresse und die vollständige Browserangabe speichern wir dabei nicht",
+      "Nach 30 Tagen löschen wir die Berichte.",
+      "Art. 6 Abs. 1 lit. f DSGVO",
+      "Art. 21 DSGVO",
+      "„Do Not Track“ oder „Global Privacy Control“",
+    ]) {
+      expect(section, needle).toContain(needle);
+    }
+    // It never claims more than the code can hold: no "anonym", no "alle". Its only bracket is the lawyer's note.
+    expect(section).not.toMatch(/anonym|garantier|\balle\b/i);
+    expect(section.match(/\[[^\]]*\]/g)).toEqual([REVIEW.check]);
+    // The contract terms do not follow it.
+    expect(agb({ errorReports: true })).toEqual(agb());
   });
 
   it("keep the AGB's § 3 paragraph on dates from connected services in every build, with or without tour dates (ADR 0104)", () => {

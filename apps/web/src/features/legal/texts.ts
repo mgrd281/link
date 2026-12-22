@@ -149,16 +149,51 @@ function tourdaten(): LegalBlock[] {
 }
 
 /**
+ * The failure reports of the dashboard and the team area (ADR 0128), as the code does it. Part of the privacy statement
+ * only while they are on (NEXT_PUBLIC_ERROR_REPORTS with real accounts). Keep in step with features/errors/client-error
+ * (shape.ts, scrub.ts, server/receive.ts) and the client_errors migration.
+ */
+function fehlerberichte(): LegalBlock[] {
+  return [
+    h2("Fehlerberichte aus dem Dashboard", "fehlerberichte"),
+    p(
+      "Stürzt im Dashboard oder im Teambereich etwas ab, sendet Ihr Browser einen kurzen Fehlerbericht an unseren eigenen Server, damit wir den Fehler finden und beheben können. " +
+        "Creator-Seiten und Buchungsseiten senden keine Fehlerberichte.",
+    ),
+    p("Ein Fehlerbericht enthält:"),
+    list(
+      "die Art des Fehlers und die technische Fehlermeldung; E-Mail-Adressen, Telefonnummern, IP-Adressen, Kennungen, Internetadressen und Texte in Anführungszeichen, die unser Programm darin erkennt, ersetzt es vor dem Senden und noch einmal vor dem Speichern durch Platzhalter;",
+      "die Stelle in unserem Programm (Dateiname und Zeile), die Programmversion und, wenn vorhanden, die Fehlernummer;",
+      "den Bereich des Dashboards, zum Beispiel die Einstellungen, nie die vollständige Adresse;",
+      "die Sprache der Seite, den Namen des Browsers ohne Version und die Geräteart (Smartphone, Tablet oder Computer);",
+      "den Zeitpunkt, zu dem der Fehler an einem Tag zum ersten und zum letzten Mal auftrat.",
+    ),
+    p(
+      "Ihr Konto, Ihre IP-Adresse und die vollständige Browserangabe speichern wir dabei nicht; die IP-Adresse nutzen wir nur kurz im Arbeitsspeicher des Servers, um Missbrauch zu begrenzen. " +
+        "Gleiche Fehler eines Tages zählen wir zusammen. Wir setzen dafür keine Cookies und speichern nichts auf Ihrem Gerät. Nach 30 Tagen löschen wir die Berichte.",
+    ),
+    p(
+      "Rechtsgrundlage ist unser berechtigtes Interesse an einem fehlerfreien Dashboard (Art. 6 Abs. 1 lit. f DSGVO). " +
+        "Sie können dieser Verarbeitung jederzeit widersprechen (Art. 21 DSGVO), am einfachsten, indem Sie „Do Not Track“ oder „Global Privacy Control“ in Ihrem Browser einschalten: " +
+        `Dann sendet er keine Fehlerberichte. ${REVIEW.check}`,
+    ),
+  ];
+}
+
+/**
  * Datenschutzerklärung (Art. 13 DSGVO), including creator pages, the AI provider and the paid service.
  * `statistics`: the cookie-free counting of creator-page visits runs (the server switch), so the text
  * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
  * the text names the published copy it keeps, and for how long. `tourDates`: tour dates from Ticketmaster
  * run, so the text describes them (#ticketmaster, after the creator pages) and how long they are kept.
+ * `errorReports`: the dashboard reports its failures, so the text says what a report holds (#fehlerberichte,
+ * after the accounts) and how long it is kept.
  */
 export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
   const publishing = options.publishing === true;
   const tourDates = options.tourDates === true;
+  const errorReports = options.errorReports === true;
   return [
     h2("Verantwortlicher"),
     lines(COMPANY.name, COMPANY.address, `E-Mail: ${COMPANY.email}`),
@@ -180,6 +215,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         "Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO), für die Anmeldeprotokolle unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).",
     ),
     p("Für die Anmeldung setzen wir ausschließlich technisch notwendige Cookies, die Ihre Sitzung halten. Die Sprache steckt in der Adresse, dafür gibt es kein Cookie."),
+    ...(errorReports ? fehlerberichte() : []),
 
     h2("E-Mails"),
     p(
@@ -242,6 +278,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Bestell- und Rechnungsdaten: 10 Jahre (§ 147 Abgabenordnung).",
       "KI-Entwürfe: 7 Tage; Protokoll der KI-Läufe ohne Inhalte: 30 Tage.",
       "Anmeldeprotokolle: 30 Tage.",
+      ...(errorReports ? ["Fehlerberichte aus dem Dashboard: 30 Tage."] : []),
       ...(counting
         ? ["Zählung der Creator-Seiten: Prüfwerte und Tagesschlüssel bis zum Ende des jeweiligen Tages (Europe/Berlin); Tageszahlen je Seite, solange das Konto besteht."]
         : []),
