@@ -1,6 +1,6 @@
 ---
 name: linkyo-bookings
-description: How Linkyo's appointment bookings ("Buchungen", ADR 0110) work and how to change them safely - the four booking migrations and who may call which SQL function, the slot engine and its parity with SQL, the exclusion constraint, idempotency keys and request hashes, the outbox with claims and leases (and what B5 must know about TEM), manage tokens and codes, the .ics rules for B7, the abuse guards, the flag with its build guard and SA-7, the local stack and the @real specs, the demo and real BookingsClient, and checklists for a new field, place kind, string or route. Use when touching supabase/migrations/*booking*, supabase/tests/bookings.test.sql, apps/web/src/features/bookings/**, features/app/bookings/**, app/b/**, app/api/bookings/**, app/[locale]/termin, app/[locale]/p/[slug]/termin, @linkyo/blocks/booking or booking-merge, lib/ics.ts, the booking.* or app.bookings.* messages, NEXT_PUBLIC_BOOKINGS or BOOKING_* variables.
+description: How Linkyo's appointment bookings ("Buchungen", ADR 0110) work and how to change them safely - the booking migrations and who may call which SQL function, the slot engine and its parity with SQL, the exclusion constraint, idempotency keys and request hashes, the outbox with claims and leases, manage tokens and codes, calendar files (.ics), connected busy calendars and the private feed, the abuse guards, the flag with its build guard and SA-7, the local stack and the @real specs, the demo and real BookingsClient, and checklists for a new field, place kind, string or route. Use when touching supabase/migrations/*booking*, supabase/tests/bookings*.test.sql, apps/web/src/features/bookings/**, features/app/bookings/**, app/b/**, app/api/bookings/**, app/api/booking-feed/**, app/api/maintenance/booking*, app/[locale]/termin, app/[locale]/p/[slug]/termin, @linkyo/blocks/booking or booking-merge, lib/ics.ts, the booking.* or app.bookings.* messages, NEXT_PUBLIC_BOOKINGS or BOOKING_* variables.
 ---
 
 # Linkyo bookings (Buchungen)
@@ -8,10 +8,9 @@ description: How Linkyo's appointment bookings ("Buchungen", ADR 0110) work and 
 Visitors book a creator's time on `/<username>/termin` without an account; the creator runs it in the dashboard place
 Buchungen. The decision record is [ADR 0110](../../../docs/DECISIONS/0110-appointments.md) ("The fourteen the build
 rests on", then §1–§26); its **Merge notes** say where the build differs from the text, and its **Verified** entries
-hold the numbers. The plan is `docs/PROGRAMME.md`, phases B1–B9. Built and verified so far: B1, B2, B3, B4 and B6;
-B5 (e-mails, outbox sender, scheduler) on its lane, merged with the release and wired into the dashboard (ADR 0110,
-merge notes), not yet released. B7 (calendars), B8 (team, legal, launch) and B9 (Google and Microsoft) are not
-built. **Production shows nothing of bookings** until the owner's go-live steps (ADR §26, phase O).
+hold the numbers. The plan is `docs/PROGRAMME.md`, phases B1–B9. On the production branch: B1 to B6. B7 (calendars
+without credentials) is built and not yet published. B8 (team, legal, launch) and B9 (Google and Microsoft accounts)
+are not built. **Production shows nothing of bookings** until the owner's go-live steps (ADR §26, phase O).
 
 ## Rules that never bend
 
@@ -39,24 +38,25 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 
 | Part | Where |
 |---|---|
-| Migrations | `supabase/migrations/20261220100000_bookings.sql` (B2: tables, RLS, every function, `bookings_no_overlap`, the outbox, limits, tick and purge on pg_cron, the deletion trigger, reserved names and the slug rename), `20261220110000_booking_engine.sql` (`booking_availability` gains `options`), `20261220120000_booking_review.sql` (the B2/B3 review: owner mail writes service-role only, the reschedule gate, erasure of `request_hash`, lock order, `email_global_hmac`), `20261221100000_booking_home.sql` (`my_bookings_state()` with Home's `next` rows), `20261221110000_booking_scheduler.sql` (B5: `pg_net`, `worker_job` and `worker_call`, the outbox's sender side with the state `unknown` and MAIL-1b's attempt trigger, `send_tries`, the jobs `linkyo-booking-notify` and `linkyo-cron-history`; written as `20261221100000_…` and renamed at the merge, since every file needs its own version) |
-| pgTAP | `supabase/tests/bookings.test.sql` (its fixture block between `-- <bookings-fixtures>` and `-- </bookings-fixtures>` is generated), `bookings_scheduler.test.sql` (B5); `ai.test.sql` lists every `linkyo-%` cron job (`linkyo-booking-tick`, `linkyo-booking-purge`, `linkyo-booking-notify`, `linkyo-cron-history`) |
-| Numbers | `features/bookings/limits.ts` (`BOOKING_LIMITS`, camelCase) mirrors `booking_limit(name)` (snake_case, newest definition in `booking_scheduler.sql`, which adds `send_tries`); `limits.test.ts` reads the newest migration that defines it |
+| Migrations | `supabase/migrations/20261220100000_bookings.sql` (B2: tables, RLS, every function, `bookings_no_overlap`, the outbox, limits, tick and purge on pg_cron, the deletion trigger, reserved names and the slug rename), `20261220110000_booking_engine.sql` (`booking_availability` gains `options`), `20261220120000_booking_review.sql` (the B2/B3 review: owner mail writes service-role only, the reschedule gate, erasure of `request_hash`, lock order, `email_global_hmac`), `20261221100000_booking_home.sql` (`my_bookings_state()` with Home's `next` rows), `20261221110000_booking_scheduler.sql` (B5: `pg_net`, `worker_job` and `worker_call`, the outbox's sender side with the state `unknown` and MAIL-1b's attempt trigger, `send_tries`, the jobs `linkyo-booking-notify` and `linkyo-cron-history`; written as `20261221100000_…` and renamed at the merge, since every file needs its own version), `20261222100000_booking_send_review.sql` (the B5 review: `booking_notification_start`, `sent_subject`), `20261223100000_booking_calendars.sql` (B7: `connections`, `booking_busy`, the owner's and the server's calendar functions, `booking_feed`, `busy` in `booking_slot_problems` and `booking_availability`, the job `linkyo-booking-calendars`) |
+| pgTAP | `supabase/tests/bookings.test.sql` (its fixture block between `-- <bookings-fixtures>` and `-- </bookings-fixtures>` is generated), `bookings_scheduler.test.sql` (B5), `bookings_calendars.test.sql` (B7); `ai.test.sql` lists every `linkyo-%` cron job (of bookings `linkyo-booking-tick`, `linkyo-booking-purge`, `linkyo-booking-notify`, `linkyo-booking-calendars`, `linkyo-cron-history`) |
+| Numbers | `features/bookings/limits.ts` (`BOOKING_LIMITS`, camelCase) mirrors `booking_limit(name)` (snake_case, newest definition in `booking_calendars.sql`, which adds the nine numbers of calendars and the feed); `limits.test.ts` reads the newest migration that defines it |
 | Engine | `features/bookings/slots.ts` (pure), `holidays.ts`, `zones.ts` (`canonicalZone`, 18 legacy aliases), `zone-names.ts` (107 zones, de/en/ar), `week.ts`, `format.ts` (pinned `-u-ca-gregory-nu-latn` formatters), `lib/time/zoned.ts` over `zoned-core.ts` |
-| Server | `features/bookings/server/`: `guard.ts` (checks, `ROUTE_LIMITS`, `MAX_BODY`, `bookingRoutesOn`, `actionPost`), `respond.ts` (ADR §5's answer map), `tokens.ts`, `keys.ts`, `normalise.ts`, `receipt.ts`, `create.ts` (`createBooking`, `requestHash`), `availability.ts`, `manage.ts`, `manage-run.ts` (shared by the manage page's action and `POST /api/bookings/manage`), `visitor-calls.ts`, `owner.ts` (the owner route's work, `claimMails`, `sendClaimed`), `invite.ts` (the visitor's `.ics`), `view.ts`, `address-route.ts` (`bookingRoute`), `migration.ts` (the probe behind `siteState().bookings`) |
+| Server | `features/bookings/server/`: `guard.ts` (checks, `ROUTE_LIMITS`, `MAX_BODY`, `bookingRoutesOn`, `actionPost`), `respond.ts` (ADR §5's answer map), `tokens.ts`, `keys.ts`, `normalise.ts`, `receipt.ts`, `create.ts` (`createBooking`, `requestHash`), `availability.ts`, `manage.ts`, `manage-run.ts` (shared by the manage page's action and `POST /api/bookings/manage`), `visitor-calls.ts`, `owner.ts` (the owner route's work, `claimMails`, `sendClaimed`), `invite.ts` (the visitor's `.ics`), `view.ts`, `address-route.ts` (`bookingRoute`), `migration.ts` (the probe behind `siteState().bookings`), and for B7 `calendars.ts`, `calendar-fetch.ts`, `ical-import.ts`, `windows-zones.ts`, `feed.ts` |
 | Visitor routes | `app/api/bookings/[username]/{route,slots,status,code,link,email}/route.ts`, `app/api/bookings/{manage,ics}/route.ts` |
-| Owner route | `app/api/bookings/owner/route.ts`: add, move, cancel, decide, resend, notifyEmail, times |
+| Owner route | `app/api/bookings/owner/route.ts`: add, move, cancel, decide, resend, notifyEmail, times, calendarRead |
+| Job routes and feed | `app/api/maintenance/bookings/route.ts` (outbox), `app/api/maintenance/booking-calendars/route.ts` (busy calendars), `app/api/booking-feed/[token]/route.ts` (the creator's private feed) |
 | Visitor flow | `/<name>/termin` → `lib/creator-path.ts` `bookingRewrite` (whatever the flag says) → `app/b/[key]/{page,layout,error}.tsx`, `flow.css`; `/<name>/termine` → `app/b/[key]/termine` (only a renamed project's 308); `features/bookings/visitor/` (`flow.ts` model, `flow-view.tsx` and `parts.tsx` drawn on the server, `server/actions.ts` `flowAction`, `island/` with one island per step through `island/steps.tsx`, each step at most 12 KB gzip; the month grid replaces the server's table only on a tap in it); `src/creator-font-preload.ts` preloads the pairing's faces (a pairing face without files there fails `creator-font-preload.test.ts`) |
 | Manage page | `app/[locale]/termin/page.tsx`, `features/bookings/manage/` (`model.ts`, `screens.ts`, `actions.ts`, `view.tsx`, `island.tsx`; the island never imports `@linkyo/ui` or the tokens) |
 | Example flows | `app/[locale]/p/[slug]/termin/page.tsx` and `slots/route.ts`; `features/bookings/examples.ts` (moritz-albrecht, coach-yara, mira-sol, sarah-neumann), `visitor/server/example-action.ts` (books, stores and sends nothing) |
 | Block and action | `packages/blocks/src/schema.ts` (`booking` block, one per page), `rules.ts` (`BOOKING_SEGMENTS`, `BOOKING_ACTION_ID` `booking-action`, `BOOKING_PATH` `termin`, reserved names), `booking.ts` (subpath `@linkyo/blocks/booking`: offer and hours readers, `bookingView`, `bookingBarLink`), `booking-merge.ts` (`@linkyo/blocks/booking-merge`: `withBookingOffer`, `hoursGroups`, `bookingHref`, `isBookingAddress`); drawn by `features/directions/poster/booking.tsx` and `shared/booking-parts.tsx`; texts `features/bookings/block-text.ts`, `page-words.ts` |
 | Creator page | `features/creator/public-page.ts`: with the flag `loadPublicPage` reads `public_page_extras(handle, stale_days)` (feeds, offer, hours) and falls back to `public_event_feeds` on PGRST202; `toPublicPage`'s 5th parameter `BookingPageContext` applies the offer |
-| Dashboard | `app/[locale]/app/(shell)/bookings/**`, `features/app/bookings/` (details in skill `linkyo-creator-dashboard`, "Buchungen"); `live.ts` and `preview-merge.ts` for Home, the setup sheet, the editor and the previews |
-| Calendar file | `lib/ics.ts` (`buildCalendar`, `bookingInvite`, `parseCalendar`, `foldLine`, `escapeText`), `lib/ics.test.ts`; kit `AddToCalendar` in `packages/ui/src/add-to-calendar.tsx` |
+| Dashboard | `app/[locale]/app/(shell)/bookings/**`, `features/app/bookings/` (details in skill `linkyo-creator-dashboard`, "Buchungen"); `live.ts` and `preview-merge.ts` for Home, the setup sheet, the editor and the previews; Optionen › Kalender (`#kalender`): `calendars-group.tsx`, `calendar-add-sheet.tsx`, `calendar-address.ts`, `calendar-status.ts` |
+| Calendar file | `lib/ics.ts` (`buildCalendar`, also with `METHOD:PUBLISH` for the feed, `bookingInvite`, `parseCalendar`, `foldLine`, `escapeText`), `lib/ics.test.ts`; kit `AddToCalendar` in `packages/ui/src/add-to-calendar.tsx` |
 | Flag and guard | `lib/flags.ts` (`readBookings`, `bookingsEnabled`, `readBookingsLive`), `features/bookings/build-guard.ts` in `BUILD_GUARDS` (`next.config.ts`), `features/marketing/site-state.ts` (`bookings: await bookingsLive()`); `next.config.ts` `BOOKING_CSP_SOURCES` (enforced CSP and `Referrer-Policy: strict-origin`) |
 | Messages | `src/messages/{de,en,ar}.json`: `booking.*` (flow, ics, action, block, steps, status, submit, example, manage) and `app.bookings.*`; `messages/booking-words.test.ts` (no booking string equals a checkout string, and more) |
 | Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the ratchets `FIRST_LOAD_RATCHETS` (`/[locale]/app` 339,228 B: ADR 0110 §24's +600 B over the first load before bookings, which since 22 Dec holds Chili's 30 B of clip stills) and `PAGE_CODE_RATCHETS` (the creator page's +0 B: `/u/[username]` 32,100 B, `/[locale]/p/[slug]` 33,900 B); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
-| E2E | `e2e/bookings.ts` (SQL-seeded accounts, `formStartFor`, `manageCodeFor`, `receiptFor`, `ownPage`, `outboxOf`), `e2e/bookings-dashboard.ts`, `e2e/bookings-setup.ts`; specs listed under "Testing" |
+| E2E | `e2e/bookings.ts` (SQL-seeded accounts, `formStartFor`, `manageCodeFor`, `receiptFor`, `ownPage`, `outboxOf`), `e2e/bookings-dashboard.ts`, `e2e/bookings-setup.ts`, `e2e/calendars.ts`; specs listed under "Local stack and tests" |
 
 ## The database
 
@@ -66,27 +66,31 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   errors as P0001 `linkyo:<code>`. A later migration that changes a function **copies its whole body** with
   `create or replace` (same signature keeps the grants); it never edits an earlier file. The review migration's header
   is the model: it lists each copied function and its rollback.
-- **Who may call what** (the grants as they stand after `booking_review.sql`):
+- **Who may call what** (the grants as they stand after `booking_calendars.sql`):
   - `anon`: `public_page_extras(handle, stale_days)`, `booking_offer(handle)`; nothing else, and no table.
   - `service_role` only (the server, with `serviceSupabase`): `booking_availability`, `booking_slot_allowed`,
     `booking_create`, `booking_status`, `booking_code`, `booking_id_by_reference`, `booking_token_version`,
     `booking_for_manage`, `booking_visitor_cancel`, `booking_visitor_reschedule`, `booking_visitor_forget`,
     `booking_email_correct`, `booking_link_resend`, `booking_limit_take`, `booking_notifications_claim`,
-    `booking_notifications_claim_ids`, `booking_cancel_all_future`, `booking_holidays`, `booking_zone_offsets`, and the
-    six owner writes that send mail: `booking_owner_add`, `_move`, `_cancel`, `_decide`, `_resend` and
-    `booking_notify_email_start`. These six take the **account id first** (`account uuid`, checked by
+    `booking_notifications_claim_ids`, `booking_cancel_all_future`, `booking_holidays`, `booking_zone_offsets`,
+    `booking_calendars_claim`, `booking_calendar_store`, `booking_calendar_not_modified`, `booking_calendar_failed`,
+    `booking_feed`, and the six owner writes that send mail: `booking_owner_add`, `_move`, `_cancel`, `_decide`,
+    `_resend` and `booking_notify_email_start`. These six take the **account id first** (`account uuid`, checked by
     `booking_owner_of`: active, else `linkyo:forbidden`) and are called only by `POST /api/bookings/owner` after
     `requireUser`, with both e-mail HMACs computed on the server. Before the review they were granted to
     `authenticated`, so any signed-in account could mail any address; never grant them back.
   - `authenticated` (owners, `auth.uid()`): the configuration saves (`booking_settings_save`, `_places_save`,
-    `_services_save`, `_hours_save`, `_overrides_save`, `_time_off_save`, `_time_off_delete`,
-    `_holiday_override_save`), `booking_dpa_accept`, `booking_health_answer`, `booking_notify_email_confirm`,
-    `booking_feed_rotate`, `booking_owner_no_show`, `booking_owner_forget`, and the reads `my_bookings_state()`,
-    `my_bookings`, `my_booking`, `my_booking_notifications`, `my_booking_stats`, `my_booking_export`. Each save checks
-    `expected_revision` (`linkyo:conflict`) and bumps `revision`.
+    `_services_save`, `_hours_save`, `_overrides_save`, `_time_off_save`, `_time_off_delete`, `_holiday_override_save`),
+    `booking_dpa_accept`, `booking_health_answer`, `booking_notify_email_confirm`, `booking_feed_rotate`,
+    `booking_feed_stop`, `booking_calendar_add`, `booking_calendar_remove`, `booking_owner_no_show`,
+    `booking_owner_forget`, and the reads `my_bookings_state()`, `my_bookings`, `my_booking`,
+    `my_booking_notifications`, `my_booking_stats`, `my_booking_export`, `my_booking_calendars()` (volatile: by
+    POST, never `get: true`) and `my_booking_busy(from, to)`. Each save checks `expected_revision` (`linkyo:conflict`)
+    and bumps `revision`.
   - Owners `select` their own rows of the ten configuration and booking tables under RLS, but column grants keep out
     `notify_code_*`, `hold_code_*`, `feed_token_hash`, `idempotency_key`, `request_hash` and `email_global_hmac`.
-    Nobody inserts, updates or deletes from a client. `booking_limits` and `booking_heartbeat` are service only.
+    Nobody inserts, updates or deletes from a client. `booking_limits` and `booking_heartbeat` are service only;
+    `connections` and `booking_busy` are closed to every client, reads included.
   - Internal (never granted): `booking_offer_for`, `booking_slot_problems`, `booking_time_problems`, `booking_notify`,
     `booking_snapshot`, `booking_forget`, `booking_settings_lock`, `booking_revision_bump` and the other helpers.
 - **The clock.** Writes and jobs read `public.booking_clock()` (`clock_timestamp()`) after taking their lock, never
@@ -102,7 +106,8 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   `extend` and `release`.
 - **Cron.** `linkyo-booking-tick` every minute (`bookings_tick()`: holds past expiry → `expired`, requests past expiry
   → `declined` with reason `lapsed`, finished → `completed`), `linkyo-booking-purge` at 03:57 UTC. A new job updates
-  `ai.test.sql`'s list in the same change. `cron.job_run_details` is not purged yet (ADR merge note, open).
+  `ai.test.sql`'s list in the same change. `linkyo-booking-notify` and `linkyo-booking-calendars` wake a route through
+  `worker_call`; `linkyo-cron-history` deletes `cron.job_run_details` rows older than 7 days.
 - **Account deletion.** The trigger `bookings_cancel_on_account_delete` (`booking_profile_deleted`) queues one
   cancellation per future booking with `sequence + 1`; `/api/account/delete` sends nothing itself.
 
@@ -147,9 +152,10 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 
 - **One rule, two sides.** `slots.ts` (`slotEngine(availability, {fromDay, toDay})` with `problems(optionId, start,
   now)` and `days(optionId, now)`) judges a start exactly as `booking_slot_problems` does, in the same order: notice;
-  hours, time off, holiday; window; cap; taken; plus `booking_create`'s request rule for options that ask for approval
-  (a request lapses at `least(t + 24 h, start − 30 min)` and is refused as `notice` under 15 minutes away). Its input
-  is one read of `booking_availability` (at most 31 days, options with `before`/`after` = buffer + travel).
+  hours, time off, holiday; window; cap; taken; busy (a connected calendar's time, widened by the option's buffers and
+  travel, or `busyClosed`); plus `booking_create`'s request rule for options that ask for approval (a request lapses at
+  `least(t + 24 h, start − 30 min)` and is refused as `notice` under 15 minutes away). Its input is one read of
+  `booking_availability` (at most 31 days, options with `before`/`after` = buffer + travel).
 - **Integer hours rule.** The local date and the start's wall minute come from the instant in the account's zone; the
   end minute is the start minute plus elapsed minutes (never the end's wall clock); `end ≤ 1440`. Wall time to instant
   happens only in TypeScript (`lib/time/zoned.ts`): spring-forward gaps are dropped, the fall-back hour is offered
@@ -164,8 +170,9 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   into `bookings.test.sql`'s marked block; `--check` and `bookings-fixtures.test.ts` (every `pnpm test`) fail when they
   drift. After changing a fixture: run the script, then `pnpm db:test`.
 - **The property test.** `src/features/bookings/slots-sql.test.ts`: 40 random accounts × 250 starts = 10,000 cases plus
-  each option's edges, written to the local stack in a rolled-back transaction and judged by both sides at a fixed
-  clock. Runs only with `LINKYO_LOCAL_DB=1`; each run prints its seed, `SLOT_PARITY_SEED=<n>` repeats it.
+  each option's edges, half of the accounts with a connected calendar, written to the local stack in a rolled-back
+  transaction and judged by both sides at a fixed clock. Runs only with `LINKYO_LOCAL_DB=1`; each run prints its seed,
+  `SLOT_PARITY_SEED=<n>` repeats it.
 - **Zone parity.** `node apps/web/scripts/check-zone-parity.mjs [--from=YYYY-MM-DD] [--days=400]` compares Node's
   offsets with `booking_zone_offsets` for every offered zone over 400 days, read-only through `psql` on the local
   stack (`--remote` is the owner's launch check, O.7f). CI's database job runs it and the property test after
@@ -249,7 +256,7 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   the full address. The manage token never enters an address. The form start (`formStart`) is a signed time; under
   3 seconds or missing it makes the booking `pending_code`, never a refusal.
 
-## Calendar files (.ics) and the rules for B7
+## Calendar files (.ics)
 
 - `lib/ics.ts` writes RFC 5545 by hand: CRLF line ends; every line folded at 75 octets without splitting a UTF-8
   character (`foldLine`, continuation lines start with a space); TEXT values escape `\`, `;`, `,` and line breaks
@@ -269,12 +276,58 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   the dashboard link. Add-to-calendar links (Google, Outlook.com, Microsoft 365) carry title, time and place, never the
   manage link or reference. No e-mail carries an `.ics` link: the invite is attached. `POST /api/bookings/ics` (token
   in the body, `no-store`, only a confirmed booking) is the download; there is no GET.
-- **B7's feed** (`/api/bookings/feed/<token>`, not built): upcoming plus the last 30 days, `REFRESH-INTERVAL` and
+- **The feed** (`/api/booking-feed/<token>`, next section): upcoming plus the last 30 days, `REFRESH-INTERVAL` and
   `X-PUBLISHED-TTL` PT1H, ETag and 304, `private, max-age=300`, rate limited; the token stored hashed and rotated
   (`booking_feed_rotate`, `BookingsClient.rotateFeed()`); names only with `feed_includes_names`; never an e-mail,
   phone, address or manage link. The busy-calendar reader drops events whose UID is one of the account's booking ids.
 - Tests: `lib/ics.test.ts` (folding, escaping, injection, REQUEST/CANCEL, a round trip through `parseCalendar`);
   `@real` specs parse captured invites (same UID, SEQUENCE 1 after a move, METHOD:CANCEL with SEQUENCE 2).
+
+## Connected calendars and the feed (B7)
+
+- **Two directions, no account link.** Out: the creator's private feed of their bookings, to subscribe to. In: busy
+  times from at most three calendars of the creator, read through their secret iCal addresses. Google and Microsoft
+  accounts are B9; until `calendarProviders()` returns one, no screen, help text or message may offer "Verbinden" for
+  them (`messages.test.ts`, `calendar-providers.test.ts`, both dashboard specs).
+- **Tables.** `connections` (one row per calendar: `label`, `host`, `url_hash`, `state` `new`, `ok`, `stale` or
+  `broken`, `last_read_at` = last try, `last_ok_at` = last good read, `last_error`, the condition for the next request,
+  the claim) and `booking_busy` (`span`, `all_day`; start and end only). No client reads either. The address is a Vault
+  entry `calendar:<id>`; a trigger empties and renames it when the row goes, by removal or account deletion.
+- **Never log or return** a calendar's address, the feed's token or its hash. Logs hold counts and codes, no host
+  either: a host goes only to its owner (Optionen, the stale e-mail). `booking_calendars_claim` alone hands out an
+  address, to the server; `booking_feed_rotate()` alone returns a token, once. `bookings-logs-real` greps the server
+  log, `calendars.test.ts` and `calendar-fetch.test.ts` watch `console`.
+- **One read** (`features/bookings/server/calendars.ts`): claim → `readCalendar` (`calendar-fetch.ts`: safe-fetch with 8
+  MiB, 15 s and `If-None-Match` / `If-Modified-Since`, then `parseBusy`, at most 3 s) → `booking_calendar_store`,
+  `_not_modified` or `_failed` under the same claim; a claim that was taken over writes nothing. Three callers: the job
+  (`runCalendarJob`, every 15 minutes, 4 at a time), `scheduleCalendarRefresh` after a visitor's slot read, and
+  `readOneForOwner` ("Neu lesen", the owner route's `calendarRead`, at most once a minute: 429 `tooSoon`).
+- **A slot request never fetches.** `booking_availability` says `calendarsDue`; the refresh runs in `after()`. Keep it
+  so: §24's 300 ms p95 rests on it (`slots/route.test.ts`, `bookings-load-real` with three calendars).
+- **The parser** (`ical-import.ts`) blocks the thread, so it runs only in these reads, never in a slot request. What it
+  reads of RFC 5545 stands at its top; an RRULE part outside that list blocks the first date only and is counted as
+  `unsupported`. It drops the account's own bookings by UID. A new error code goes into `booking_calendar_failed`, the
+  type `CalendarError` on both sides (`calendar-fetch.ts`, `features/app/bookings/types.ts`) and
+  `app.bookings.options.calendars.errors`.
+- **Two ages.** 30 minutes without a good read (`calendar_stale_minutes`): the note in Optionen, and with
+  `busy_stale = 'closed'` no time at all on the account; `open` (the default) goes on with the last copy. 6 hours
+  (`calendar_alert_hours`): one `calendar_stale` e-mail per calendar and Berlin day, through the outbox.
+- **All-day events** are stored with `all_day` and left out where times are judged while `busy_all_day` is off, so the
+  switch needs no new read.
+- **The feed** (`app/api/booking-feed/[token]/route.ts`, `feed.ts`): GET and HEAD only; 404 without a body for a wrong,
+  replaced or ended token and while bookings are off. `buildFeed` gives service and first name only with
+  `feed_includes_names`, else the word for a booking in the owner's language. The dashboard shows the address once,
+  right after `rotateFeed()`; `stopFeed()` ends it.
+- **A header of `next.config.ts` beats a route's own.** `headers()` sets the site's `Referrer-Policy` for every address,
+  and the feed's own `no-referrer` never reached the browser until a later rule there named it. A unit of the route
+  cannot see this: hold such a header in `csp.test.ts` and read it over HTTP in an `@real` spec.
+- **Tests without the internet.** With `BOOKING_CALENDAR_TEST_PORT` the server reads every calendar address from
+  `127.0.0.1` on that port (ignored while `VERCEL` or `VERCEL_ENV` is set). `e2e/mocks/calendar.handler.mjs` is the
+  stand-in (serve, status, hold, count, one name per test), `e2e/calendars.ts` its helpers (`mockCalendar`,
+  `berlinEvent`, `allDayEvent`). The provider files in `__fixtures__/ical/` are synthetic until a person exports real
+  ones (plan B7 item 5).
+- **The demo** (`demo-client.ts`) invents a week of busy times and reads nothing; a host containing "fail" answers once
+  and then stops, which is how the specs reach the stale note. It keeps no address.
 
 ## Abuse guards
 
@@ -312,15 +365,17 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   `SUPABASE_SECRET_KEY`, `BOOKING_TOKEN_SECRET` (≥ 32 bytes), `MAINTENANCE_SECRET`, `AI_IP_SALT_SECRET`,
   `BOOKING_EMAIL_FROM`, and `SCW_*` for production with `tem`. Every variable it reads is in `turbo.json`.
 - **pg_cron's secret.** Vault's `worker_secret` holds `BOOKING_WORKER_SECRET`, which only `/api/maintenance/bookings`
-  accepts (beside `MAINTENANCE_SECRET`): `pg_net` keeps each request with its header in tables of schema `net`, so the
-  secret it sends must open nothing else. `bookingsMigrated` needs both `booking_offer` and `booking_job_fresh`.
+  and `/api/maintenance/booking-calendars` accept (beside `MAINTENANCE_SECRET`): `pg_net` keeps each request with its
+  header in tables of schema `net`, so the secret it sends must open nothing else. `bookingsMigrated` needs both
+  `booking_offer` and `booking_job_fresh`.
 - **SA-7 (production shape).** `e2e/production-shape.spec.ts` `BOOKINGS_ABSENT` lists every booking route (404 with no
-  body; the owner route too) plus the manage page, the example flows and their slots route, the dashboard panes and the
-  example pages' links. The flow's pages (`/<name>/termin`, `/b/<name>`) cannot be rows: they read the creator's page
-  first and answer 500 without a database; `bookings-http-real.spec.ts` ("bookings off") proves them on the local
-  stack. `check-production-shape-forced.mjs` first proves the guard stops a flag build without accounts, then forces
-  the flags and expects every row but the build check to fail. A phase that ships something behind the flag adds its
-  rows and updates the count in skill `linkyo-qa-release`.
+  body; the owner route and the feed too; the two job routes have rows of their own) plus the manage page, the example
+  flows and their slots route, the dashboard panes and the example pages' links. The flow's pages (`/<name>/termin`,
+  `/b/<name>`) cannot be rows: they read the creator's page first and answer 500 without a database;
+  `bookings-http-real.spec.ts` ("bookings off") proves them on the local stack. `check-production-shape-forced.mjs`
+  first proves the guard stops a flag build without accounts, then forces the flags and expects every row but the build
+  check to fail. A phase that ships something behind the flag adds its rows and updates the count in skill
+  `linkyo-qa-release`.
 
 ## Local stack and tests
 
@@ -340,25 +395,28 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 ```
 
 - **The `@real` booking specs** need a build with the flag and real accounts, and the runner shares the server's
-  environment (it signs form starts with the secret). CI's `real-e2e-bookings` job is the template: `NEXT_PUBLIC_BOOKINGS=1`,
-  `NEXT_PUBLIC_PAYMENTS=test`, `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, `BOOKING_TOKEN_SECRET` (any ≥ 32 bytes),
-  `BOOKING_EMAIL_FROM=termine@linkyo.test`, `MAINTENANCE_SECRET=local-maint`, `AI_IP_SALT_SECRET=local-test`,
-  `EMAIL_TRANSPORT=capture`, `EMAIL_CAPTURE_DIR`, the local stack's URL and keys (`supabase status -o env`), then
-  `E2E_SUPABASE=1 playwright test e2e/bookings- e2e/booking-flow-app e2e/booking-manage-app e2e/booking-action-real
-  --grep @real --project desktop`, then `e2e/booking-flow-app e2e/booking-manage-app e2e/bookings-setup-real-app
-  --grep @real --project mobile`, and `e2e/booking-block` `e2e/booking-examples-app` (flag only, no stack) on both
-  projects. Wrap every `@real` run in the same `flock`. `--grep @real` drops any test without the tag, silently:
-  every test of a `*-real*.spec.ts` carries it in its own title or a describe's (`src/lib/real-spec-tags.test.ts`
-  fails otherwise). The demo specs of the dashboard (`bookings-setup-app`, `bookings-dashboard-app`,
-  `console-theme-app`, `palette-app`, and `dashboard-polish --grep "Buchungen \(|G\.3: every /app address"`) need a
-  flag-on build without the stack: CI's `e2e-bookings` job.
+  environment (it signs form starts with the secret). CI's `real-e2e-bookings` job is the template:
+  `NEXT_PUBLIC_BOOKINGS=1`, `NEXT_PUBLIC_PAYMENTS=test`, `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, `BOOKING_TOKEN_SECRET` (any
+  ≥ 32 bytes), `BOOKING_EMAIL_FROM=termine@linkyo.test`, `MAINTENANCE_SECRET=local-maint`,
+  `AI_IP_SALT_SECRET=local-test`, `EMAIL_TRANSPORT=capture`, `EMAIL_CAPTURE_DIR`, for the calendars `E2E_MOCKS=1` with
+  `MOCK_CALENDAR_PORT` and `BOOKING_CALENDAR_TEST_PORT` on one port (54396 in CI), the local stack's URL and keys
+  (`supabase status -o env`), then `E2E_SUPABASE=1 playwright test e2e/bookings- e2e/booking-flow-app
+  e2e/booking-manage-app e2e/booking-action-real --grep @real --project desktop`, then `e2e/booking-flow-app
+  e2e/booking-manage-app e2e/bookings-setup-real-app e2e/bookings-calendars-real-app --grep @real --project mobile`, and
+  `e2e/booking-block` `e2e/booking-examples-app` (flag only, no stack) on both projects. Wrap every `@real` run in the
+  same `flock`. `--grep @real` drops any test without the tag, silently: every test of a `*-real*.spec.ts` carries it in
+  its own title or a describe's (`src/lib/real-spec-tags.test.ts` fails otherwise). The demo specs of the dashboard
+  (`bookings-setup-app`, `bookings-dashboard-app`, `bookings-calendars-app`, `console-theme-app`, `palette-app`, and
+  `dashboard-polish --grep "Buchungen \(|G\.3: every /app address"`) need a flag-on build without the stack: CI's
+  `e2e-bookings` job.
 - **Specs:** `bookings-db-real` (two connections: tick vs decision, 55P03, deletion vs a held settings row),
-  `bookings-http-real` (the routes over HTTP, 20 parallel POSTs, flag off), `bookings-load-real` (slots p95),
-  `bookings-logs-real` (no token, code or address in the log), `bookings-sa8-real` (only with `E2E_SA8=1` on a database
-  reset to `20261207100000`), `booking-flow-app` (34 `@real` tests: taps, widths, no JS, keyboard),
-  `booking-manage-app`, `booking-action-real`, `booking-block`, `booking-examples-app`, `bookings-dashboard-app` and
-  `-real-app`, `bookings-setup-app` and `-real-app`. The real publishing run leaves a report row: `db:reset` before
-  `db:test`.
+  `bookings-http-real` (the routes over HTTP, 20 parallel POSTs, flag off), `bookings-load-real` (slots p95, also with
+  three calendars), `bookings-logs-real` (no token, code or address in the log, no calendar's address either),
+  `bookings-calendars-real` (busy times, conditional reads, the feed, the stale alert), `bookings-calendars-app` and
+  `-real-app` (Optionen › Kalender, the week view), `bookings-sa8-real` (only with `E2E_SA8=1` on a database reset to
+  `20261207100000`), `booking-flow-app` (34 `@real` tests: taps, widths, no JS, keyboard), `booking-manage-app`,
+  `booking-action-real`, `booking-block`, `booking-examples-app`, `bookings-dashboard-app` and `-real-app`,
+  `bookings-setup-app` and `-real-app`. The real publishing run leaves a report row: `db:reset` before `db:test`.
 - Playwright: `unset ANTHROPIC_BASE_URL PW_REUSE_SERVER`, `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`, `--trace off`;
   never `page.unroute` the last route in these specs (flip a flag and use RegExp matchers).
 
@@ -425,7 +483,7 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 2. **Never another static segment beside `[username]`** without reserving the name: `manage`, `ics` and `owner` are
    static routes today and none is in `RESERVED_USERNAMES`, so a creator with one of those names cannot book through the
    island's JSON route (open risk; reserving needs the owner's hosted count first, as O.7a). Prefer a segment no name
-   can take.
+   can take, or a folder beside `/api/bookings/`, as the feed has (`/api/booking-feed/<token>`: "feed" is a free name).
 3. `app/api/bookings/routes.test.ts` (stubbed database, every answer of ADR §5's map), an `@real` case in
    `bookings-http-real.spec.ts`, a row in `production-shape.spec.ts` `BOOKINGS_ABSENT` and the forced run's count.
 4. A page: add it to `BOOKING_CSP_SOURCES` (`next.config.ts`; `csp.test.ts` checks the rules and their order),
@@ -442,13 +500,15 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
    drawn 44 px high, the two rows had put Chili's first time 1.7 px below the screen. `booking-examples-app`'s rings
    test measures where a finger lands (after the pages' cross-fade).
 
-## Open items (21 Dec 2026)
+## Open items (22 Dec 2026)
 
-- `docs/SUPABASE_SETUP.md` lists `booking_home` and the scheduler as entries 23 and 24 and go-live steps 12 and 13
-  (O.7b's window, pending).
-- `manage`, `ics` and `owner` usernames unreserved (above); `cron.job_run_details` unpurged; without JavaScript a
-  failing flow render is a 500 with an empty page; step 3's island is 10.9 KB of 12 (step 2's 9.5, the manage
-  page's 9.4).
+- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26 and go-live steps 9 to 15 (O.7b's window,
+  pending).
+- B7: real provider exports for the fixtures (plan B7 item 5); the feed has not been subscribed to from a real calendar
+  app; removed calendars leave emptied Vault entries (`calendar-removed:<id>`, for B8's purge); one run of the job reads
+  about 50 calendars at 2 s each.
+- `manage`, `ics` and `owner` usernames unreserved (above); without JavaScript a failing flow render is a 500 with an
+  empty page; step 3's island is 10.9 KB of 12 (step 2's 9.5, the manage page's 9.4).
 - `/[locale]/app`'s first load after the merge with the release (`rel-b5`, 22 Dec) is 339,160 B on the demo build with
   bookings on, 339,177 B without them and 339,198 B on the production shape (about 20 B heavier than the demo build),
   against its 339,228 B ratchet (ADR 0110 §24 explains the ratchet; B5's own flag builds measured 339,139 B demo and
