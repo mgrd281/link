@@ -57,7 +57,16 @@ and motion as layout options).
   in-page `#…` that names nothing.
 - A creator's own second line on a link button takes two lines (`line-clamp-2`); only the address Linkyo writes is
   `truncate`. A short with `motion` (the creator's own clip, ADR 0094) is drawn by `ShortsRail` as a silent loop over its
-  first frame (`HeroMotion`) with its words as a link to `url`, never a player. A link's `code` is drawn by `LinkCode` (`poster/link-code.tsx`) under the button, in its middle, outside the `<a>`:
+  first frame with `ClipMotion` (`shared/motion.tsx`), never `HeroMotion` and never a player: its play/pause button in the
+  clip's bottom end corner, beside the clip's link, with `focus-visible:focus-ring-duo` (white and ink, so one tone
+  stands 3 : 1 on whatever the clip shows) and a 46 px reach on coarse pointers; named by its place in the row on the
+  server (`creator.clipPlay`/`clipPause` with `position`, passed as `names`; the island reads no words, and the creator
+  and site words leave these out) and described by its still (`describedBy` = the `MediaImage` `id`, whose alt says
+  what the clip shows). Its words are a link to `url`, shown whole (never clamped). From layout.prose the track keeps
+  4 px for focus rings above the cards, before the first and after the last (the last card's margin), and its end on
+  the column's edge, so the card the row cuts never runs past the column; only the canvas from layout.work keeps 4 px
+  at both ends. An image block's moving picture (`BlockMotion`) takes the same duo ring and no `tone`. A link's `code`
+  is drawn by `LinkCode` (`poster/link-code.tsx`) under the button, in its middle, outside the `<a>`:
   never put a control inside a link. It is the spot's place (`bg-creator-spot` + `text-creator-spot-fg` +
   `border-creator-line-strong`).
 
@@ -125,7 +134,10 @@ and motion as layout options).
   L's code (ADR 0069). Check it with `sha256sum -c SHA256SUMS`, then compare against a copy:
   `PORT=<port> V8_BASELINE_DIR=<copy> npx playwright test e2e/laufbahn-baseline.review.spec.ts --project review`.
   The set was written on 20 Dec 2026, and the cover letter's miniature greeks the day's date: on another day build and
-  serve under that day's clock with `faketime` (the spec's header), or 35 top captures differ by that bar alone.
+  serve under that day's clock with `faketime` (the spec's header), or 35 top captures differ by that bar alone. The
+  set was written on port 3100, and from 1024 px the example pages show a QR code of their address (`siteUrl()`, from
+  the port): on another port build and serve with `NEXT_PUBLIC_SITE_URL=http://localhost:3100`, or 8 top captures
+  differ by the code alone.
 
 ## Cards and rows to swipe (ADR 0094)
 

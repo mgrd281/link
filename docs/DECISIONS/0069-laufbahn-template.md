@@ -681,3 +681,15 @@ skills say how to compare on another day.
 **Verified** (21 Dec 2026, demo build at `2265c48`): the set 120 of 120 under the clock of 20 Dec; Lighthouse mobile on
 `/de/p/jonas-brandt`, three runs: performance 0.89, 0.94 and 0.93, accessibility 1.0, best practices 1.0, TBT 170, 124
 and 115 ms (`lhci assert` passes); 14 scripts, 183.7 KB transferred (172.8 KB gzip by the budget script).
+
+## Update, 22 Dec 2026: the picture set holds an address
+
+From 1024 px the example pages (Jonas Brandt de and en, Karim Nasser, Sevag) show a QR code of their own address, and
+`siteUrl()` (`lib/site-url.ts`) builds it from `NEXT_PUBLIC_SITE_URL` or, without it, from the port. The set was
+written on port 3100. The release check of the clips compared it from port 3108 under the clock of 20 Dec: 107 of 120
+byte-equal, and 8 of the 13 that differ were these pages' top captures at 1024 and 1440, by the code alone (every
+differing pixel inside the code, a box of at most 100 by 104 px). Built and served on port 3108 with
+`NEXT_PUBLIC_SITE_URL=http://localhost:3100`, the same tree with the shorts fix (ADR 0094) gives 115 of 120: the 8 are
+byte-equal, and the 5 left are `en-sample-portfolio` at its five widths (one line of text 15 px high), byte-equal to
+that check's captures and allowed there. No page changed; the spec's header and the poster skill now name the address
+with the date.

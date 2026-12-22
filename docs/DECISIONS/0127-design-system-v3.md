@@ -517,3 +517,31 @@ Chromium (`/opt/pw-browsers/chromium`), against a copy of the s3 set written fro
 - **The set is stored.** `/root/linkyo-s4m-baseline` holds this s3 set from `eada1ac` (102 PNGs, README and
   `SHA256SUMS`; `sha256sum -c`: 102 OK). The folder the programme names for SA-8 was not on this machine, so the
   earlier run compared against a scratch copy. Compare against a copy, never the folder.
+
+## SA-8 rerun (2026-12-22, release of the clips)
+
+Run on `live-int` (the live release `6965554` merged with the clips at `2301ae4`), demo build, the same machine and
+Chromium, against a copy of `/root/linkyo-s4m-baseline` (`sha256sum -c`: 102 OK), on port 3108:
+
+    PORT=3108 BASELINE_SET=s3 V8_BASELINE_DIR=<copy> PW_CHROMIUM_PATH=/opt/pw-browsers/chromium \
+      npx playwright test e2e/portfolio-baseline.review.spec.ts --project review --workers=2 --trace off
+
+- **At the merge (`cbc2a40`): 25 of 102 byte-equal, 77 differ.** The 54 named above, and 23 more:
+  - **The row of shorts, 4 px past the column** (`f79431e`, from the clips): the 17 German poster templates at 1440,
+    where the row's cut card ran 4 px further (to x 1003 for most), and the 17 Arabic ones at 1440 moved by the same
+    4 px, mirrored (they are among the 54, but no longer equal to the live release's captures). The list of every row
+    of shorts reached 4 px out on both sides from `layout.prose`. Fixed in `7ba92d9` (ADR 0094, "Own clips"): the list
+    reaches out only on its start side and the last card keeps the 4 px as its margin, so the row ends on the column's
+    edge.
+  - **The hero's figures pack from the top** (`0a77f2c`, already in the live release): the 6 German portfolio
+    templates at 390 that set figures under a label which wraps (`folio`, `grundriss`, `leuchttisch`, `logbuch`,
+    `tiefdruck`, `werkbogen`). A label that wraps no longer lifts its value above the others: 1,083 to 1,144
+    pixels in one figure's box of about 48 by 55 px, and 2,858 pixels across `logbuch`'s row (191 by 71 px). This is
+    the intended change ("the values share one line") and was not recorded here before. The live release's captures
+    of these six are byte-equal to the merge's.
+- **After the fix (`7ba92d9`): 42 of 102 byte-equal, 60 differ**: the 54 named above and the 6 portfolio captures of
+  `0a77f2c`. All 60 are byte-equal to the captures the same run made on the live release `6965554`, so the clips
+  change no picture of this set. The 17 German poster captures at 1440 are byte-equal to `eada1ac` again.
+- **Ports.** The set was written on port 3100, and both runs here (the merge and the live release) used 3108. In
+  Laufbahn's own set the port shows, in the example pages' QR code from 1024 px (ADR 0069, update of 22 Dec 2026).
+- The stored set is unchanged; the comparison ran on a copy.

@@ -901,14 +901,24 @@ button; a ring of one colour cannot (the white ring the dark stills had fell und
 flame, the page's accent ring to 1.2 : 1 on the stones). The button takes a finger 46 px across on a touch screen
 (WCAG 2.5.8), is named for its place in the row ("Video 2 anhalten", `creator.clipPlay`/`clipPause`) and described by
 its still's alt (WCAG 2.4.6). The clip's words are shown whole, never clamped, so no link loses its end at 320 px or
-with WCAG 1.4.12's text spacing; the row's track keeps 4 px round its clips from layout.prose, so no focus ring is cut
-by the scrolling row, and on a phone the row's own focus ring is drawn inside it (`railFrame`), which runs to the
-screen's edges. Their stills are served beside their clips (`/media/motion/<key>.<hash>.jpg`,
+with WCAG 1.4.12's text spacing; from layout.prose the row's track keeps 4 px for its cards' focus rings, so none is
+cut by the scrolling row: above them, before the first card (the list reaches 4 px out on its start side) and after
+the last (the last card's margin, which the scroll reaches). The list's end stays on the column's edge, so the card the
+row cuts ends where the column's words end: with 4 px at both ends it ran 4 px past the column on every page with a
+row of shorts (the 34 poster captures at 1440 of the picture baseline, the music sample's shorts), and the release
+check of 2026-12-22 caught it. On the canvas from layout.work, where the cards stand whole, the 4 px stand at both ends
+of the list (a margin after the last card would make a full row scroll by 4 px). `e2e/cards-rails-app.spec.ts`
+measures both at 768 to 1440 px in de and ar. On a phone the row's own focus ring is drawn inside it (`railFrame`),
+which runs to the screen's edges. The buttons' names are drawn on the server and reach the island as props, so the
+creator and site words leave out `creator.clipPlay`, `clipPause`, `motionPlay` and `motionPause` (43 to 52 B gzip less
+in the words of every creator page and website page). Their stills are served beside their clips (`/media/motion/<key>.<hash>.jpg`,
 `features/examples/clip-stills.ts`), known by their size alone, so no blurred preview of them travels in the
 dashboard's first load; `MediaImage` draws a sample picture without a blur placeholder when it has none. Each name
 carries the first 8 hex digits of the file's SHA-256, so a new still is a new address: `next.config.ts` serves such a
 name as immutable for a year, and the image optimizer keeps its sizes of it as long (a public file without the rule
-gets its 4 h). Each clip is at most 250 KB (PROGRAMME.md H1 item 6).
+gets its 4 h). Next matches the rule's source without regard to case, so `clip-stills.test.ts` checks every file in
+`public/media/motion` the rule takes, in any case (`.41350CCA.JPG`, a date such as `.20261222.jpg`): each must be a
+registered still whose name carries its own hash. Each clip is at most 250 KB (PROGRAMME.md H1 item 6).
 
 ## The browser's top over a portrait photo (`hero.top`, 2026-12-19)
 

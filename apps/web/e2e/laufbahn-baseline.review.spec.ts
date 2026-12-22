@@ -27,6 +27,11 @@ import { expect, test, type Page } from "@playwright/test";
  * a bar a pixel or two longer or shorter. Compare on the day the set was written (its README), or build and serve under
  * that day's clock: `FAKETIME_DONT_FAKE_MONOTONIC=1 faketime -f "@<day> 12:00:00"` before `next build` (the /p pages
  * are prerendered) and before `next start` on your port, then this spec with PW_REUSE_SERVER=1 against that server.
+ *
+ * The set holds one address too: from 1024 px the example pages (Jonas Brandt de and en, Karim Nasser, Sevag) show a
+ * QR code of their own address, which `siteUrl()` takes from NEXT_PUBLIC_SITE_URL or, without it, from the port
+ * (lib/site-url.ts). The set was written on port 3100. On another port give the build and the server
+ * NEXT_PUBLIC_SITE_URL=http://localhost:3100, or those 8 top captures differ by the code alone.
  */
 const DIR = process.env.V8_BASELINE_DIR ? path.resolve(process.env.V8_BASELINE_DIR) : null;
 const WRITE = process.env.V8_BASELINE === "write";
