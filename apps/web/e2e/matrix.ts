@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { test, type Page } from "@playwright/test";
+import { test, type Locator, type Page } from "@playwright/test";
 
 /**
  * The screen matrix of the 2027 programme (docs/PROGRAMME.md, phase G.8): one helper for its standard acceptance
@@ -110,12 +110,26 @@ export async function keyboardOpen(page: Page): Promise<void> {
   await page.setViewportSize({ width: 360, height: 380 });
 }
 
-/** Writes a full-page (or viewport) capture of the cell to `test-results/matrix/<phase>/<name>--<cell>.png`. */
-export async function capture(page: Page, phase: string, name: string, cell: Cell, options: { fullPage?: boolean } = {}): Promise<string> {
+/**
+ * Writes a capture of the cell to `test-results/matrix/<phase>/<name>--<cell>.png`: the full page, the viewport
+ * (`fullPage: false`) or one part of a long page (`of`). For a part the window grows to its height and shrinks back, so
+ * no sticky header or tab bar lies across it.
+ */
+export async function capture(page: Page, phase: string, name: string, cell: Cell, options: { fullPage?: boolean; of?: Locator } = {}): Promise<string> {
   const dir = path.join(import.meta.dirname, "..", "test-results", "matrix", phase);
   mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${name.replace(/[^\w.-]+/g, "_")}--${cellName(cell)}.png`);
-  await page.screenshot({ path: file, fullPage: options.fullPage ?? true, animations: cell.motion === "reduce" ? "disabled" : "allow" });
+  const animations = cell.motion === "reduce" ? "disabled" : "allow";
+  if (!options.of) {
+    await page.screenshot({ path: file, fullPage: options.fullPage ?? true, animations });
+    return file;
+  }
+  const size = page.viewportSize();
+  const height = (await options.of.boundingBox())?.height ?? 0;
+  if (size) await page.setViewportSize({ width: size.width, height: Math.ceil(height) + 2 * size.height });
+  await options.of.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await options.of.screenshot({ path: file, animations });
+  if (size) await page.setViewportSize(size);
   return file;
 }
 
