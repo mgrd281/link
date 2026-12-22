@@ -66,7 +66,7 @@ const DRAWN: readonly BookingStatus[] = [...LIVE_STATUSES, "completed", "no_show
 
 /**
  * What a stretch of a day is, told apart in the grid by a fill step, the hatch and a word: open hours, a break between
- * two ranges, closed time, time off, a holiday that closes the day, busy time from a connected calendar (slice 7).
+ * two ranges, closed time, time off, a holiday that closes the day, busy time from a connected calendar.
  */
 export type CellKind = "open" | "break" | "closed" | "timeOff" | "holiday" | "busy";
 

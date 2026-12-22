@@ -10,7 +10,7 @@ import { addDays, dayIn, formatterIn, startOfDayIn, type Day } from "@/lib/time/
 
 import { weekGrid, type CellKind, type GridDay } from "./agenda";
 import { useBookings } from "./context";
-import type { BookingRow, CalendarData } from "./types";
+import { errorCode, type BookingRow, type BusySpan, type CalendarData } from "./types";
 import { STATUS_LOOK, statusWord } from "./ui";
 
 /*
@@ -46,7 +46,7 @@ export function WeekView({ anchor, onAnchor }: { anchor: Day; onAnchor: (day: Da
   const start = weekStart(locale);
   const days = useMemo(() => weekOf(anchor, start), [anchor, start]);
   const [calendar, setCalendar] = useState<CalendarData | null>(null);
-  const [rows, setRows] = useState<{ key: string; items: BookingRow[] } | null>(null);
+  const [rows, setRows] = useState<{ key: string; items: BookingRow[]; busy: BusySpan[] } | null>(null);
   // The week whose read failed: a new week or version reads again without a reset.
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -55,15 +55,23 @@ export function WeekView({ anchor, onAnchor }: { anchor: Day; onAnchor: (day: Da
   const key = `${first}:${String(version)}:${String(attempt)}`;
   const failed = failedKey === key;
   const holidayRegion = state?.settings.holidayRegion ?? null;
+  const allDay = state?.settings.busyAllDay ?? true;
 
   useEffect(() => {
     if (!client) return undefined;
     let live = true;
-    Promise.all([client.calendar(), client.span(startOfDayIn(zone, first).toISOString(), startOfDayIn(zone, addDays(last, 1)).toISOString())]).then(
-      ([nextCalendar, items]) => {
+    const from = startOfDayIn(zone, first).toISOString();
+    const to = startOfDayIn(zone, addDays(last, 1)).toISOString();
+    // While the database has no connected calendars yet, a week has no busy times; any other failure is the week's.
+    const busyTimes = client.busy(from, to).catch((error: unknown): BusySpan[] => {
+      if (errorCode(error) === "unavailable") return [];
+      throw error;
+    });
+    Promise.all([client.calendar(), client.span(from, to), busyTimes]).then(
+      ([nextCalendar, items, busy]) => {
         if (!live) return;
         setCalendar(nextCalendar);
-        setRows({ key, items });
+        setRows({ key, items, busy });
       },
       () => {
         if (live) setFailedKey(key);
@@ -74,7 +82,12 @@ export function WeekView({ anchor, onAnchor }: { anchor: Day; onAnchor: (day: Da
     };
   }, [client, zone, first, last, key]);
 
-  const grid = useMemo(() => (calendar && rows ? weekGrid({ days, zone, holidayRegion, calendar, bookings: rows.items }) : null), [calendar, rows, days, zone, holidayRegion]);
+  const grid = useMemo(() => {
+    if (!calendar || !rows) return null;
+    // All-day times show only while they block their days, as the slots count them.
+    const busy = rows.busy.filter((span) => allDay || !span.allDay).map((span) => ({ from: span.start, to: span.end }));
+    return weekGrid({ days, zone, holidayRegion, calendar, bookings: rows.items, busy });
+  }, [calendar, rows, days, zone, holidayRegion, allDay]);
   const today = dayIn(zone, new Date(now));
   const range = formatterIn(locale, "UTC", { day: "numeric", month: "long" }).formatRange(new Date(`${first}T12:00:00Z`), new Date(`${last}T12:00:00Z`));
   const cellWord = (kind: CellKind, label: string | null) => {
