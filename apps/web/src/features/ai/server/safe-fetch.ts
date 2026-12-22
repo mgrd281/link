@@ -25,19 +25,47 @@ import { createRobots, ROBOTS_MAX_BYTES, type Robots } from "./robots";
  * - 3 s to connect and 8 s in all: one clock for the whole call, every name lookup, every redirect
  *   and every robots.txt on the way included (a lookup is one 2 s try, asked of the DNS servers
  *   directly and cancelled when the time is up);
- * - HTML only, and the decoded body is streamed and cut at 1 MiB.
+ * - HTML only (or the one other type the caller asks for), and the decoded body is streamed and cut at 1 MiB (or the
+ *   caller's `maxBytes`).
  * No cookies, no credentials; an honest user agent with a contact address.
  */
 
 export type SafeFetchReason = "blocked" | "robots" | "tooLarge" | "timeout" | "notFound" | "type" | "failed";
 
 export type SafeFetchResult =
-  | { ok: true; /** The final address, after redirects: the base for relative links. */ url: string; status: number; contentType: string; body: string }
-  | { ok: false; reason: SafeFetchReason; /** The HTTP status, when the server answered with an error. */ status?: number };
+  | {
+      ok: true;
+      /** The final address, after redirects: the base for relative links. */
+      url: string;
+      status: number;
+      contentType: string;
+      body: string;
+      /** Only for a call with `conditional`: the server answered 304, the file is the one the caller read last (`body` is empty). */
+      notModified?: true;
+      /** The answer's ETag and Last-Modified, for the next call's `conditional`: printable ASCII, at most 200 and 64 characters. */
+      etag?: string;
+      lastModified?: string;
+    }
+  | {
+      ok: false;
+      reason: SafeFetchReason;
+      /** The HTTP status, when the server answered with an error. */
+      status?: number;
+      /**
+       * Only with `notFound` and no status: the name servers failed to answer (SERVFAIL, REFUSED …), so the name may
+       * well exist. Without it they said that the name, or an address for it, does not exist.
+       */
+      unanswered?: true;
+    };
 
 export interface SafeFetchOptions {
-  /** "text/html" (pages) or "text/plain" (robots.txt). */
+  /** "text/html" (pages), "text/plain" (robots.txt) or "text/calendar" (also takes the types servers without one for .ics files send). */
   accept: string;
+  /**
+   * What the caller kept of its last read, sent as If-None-Match and If-Modified-Since on every hop (never for a
+   * robots.txt). A value a header cannot carry is left out; with none left a 304 is an error like any other.
+   */
+  conditional?: { etag?: string | null; lastModified?: string | null };
   maxBytes?: number;
   /** Asked for every hop's host: false refuses the address (`blocked`). */
   allowHost?: (host: string) => boolean;
@@ -230,10 +258,24 @@ type Hop = { kind: "redirect"; location: string } | { kind: "done"; result: Safe
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
+/** What servers without a type for .ics files send ("": none at all). The caller reads the text itself and refuses what is no calendar. */
+const CALENDAR_TYPES = new Set(["text/calendar", "text/x-vcalendar", "application/ics", "application/x-ics", "text/plain", "application/octet-stream", "binary/octet-stream", ""]);
+
 const acceptable = (accept: string, contentType: string): boolean => {
   if (accept === "text/html") return contentType === "text/html" || contentType === "application/xhtml+xml";
   if (accept === "text/plain") return contentType === "" || contentType.startsWith("text/");
+  if (accept === "text/calendar") return CALENDAR_TYPES.has(contentType);
   return contentType === accept;
+};
+
+/** The Accept header. Some servers answer 406 to "text/calendar" alone when they know no type for the file. */
+const acceptHeader = (accept: string): string => (accept === "text/calendar" ? "text/calendar, text/plain;q=0.5, */*;q=0.1" : accept);
+
+/** An ETag or Last-Modified as we keep and send it back: printable ASCII (an ETag has no spaces) of a bounded length, else none. */
+const validator = (kind: "etag" | "lastModified", value: string | null | undefined): string | undefined => {
+  const text = value?.trim() ?? "";
+  if (kind === "etag") return text.length <= 200 && /^[\x21-\x7e]+$/.test(text) ? text : undefined;
+  return text.length <= 64 && /^[\x20-\x7e]+$/.test(text) ? text : undefined;
 };
 
 const decoderFor = (charset: string | undefined) => {
@@ -269,6 +311,12 @@ const lookupTimedOut = (error: unknown): boolean => {
   return code === "ETIMEOUT" || code === "ECANCELLED";
 };
 
+/** The answers that settle it: no such name, no address for it, not a name at all. */
+const NO_SUCH_NAME = new Set(["ENOTFOUND", "ENODATA", "EBADNAME"]);
+
+/** A name lookup the servers could not answer (SERVFAIL, REFUSED, a broken reply): it says nothing about the name. */
+const lookupUnanswered = (error: unknown): boolean => error instanceof Error && "code" in error && typeof error.code === "string" && !NO_SUCH_NAME.has(error.code);
+
 function request(url: URL, address: ResolvedAddress, port: number, config: FetcherConfig, options: SafeFetchOptions, signal: AbortSignal): Promise<Hop> {
   return new Promise<Hop>((resolve) => {
     let settled = false;
@@ -280,6 +328,8 @@ function request(url: URL, address: ResolvedAddress, port: number, config: Fetch
     const fail = (reason: SafeFetchReason, status?: number) => {
       finish({ kind: "done", result: status === undefined ? { ok: false, reason } : { ok: false, reason, status } });
     };
+    const ifNoneMatch = validator("etag", options.conditional?.etag);
+    const ifModifiedSince = validator("lastModified", options.conditional?.lastModified);
     const secure = url.protocol === "https:";
     const transport = secure ? https : http;
     // `autoSelectFamily: false`: connect to the one address we checked, never race other families.
@@ -294,9 +344,11 @@ function request(url: URL, address: ResolvedAddress, port: number, config: Fetch
       ...(secure ? { servername: url.hostname } : {}),
       headers: {
         "User-Agent": config.userAgent(),
-        Accept: options.accept,
+        Accept: acceptHeader(options.accept),
         "Accept-Language": options.locale ?? "de",
         "Accept-Encoding": "gzip, deflate, br",
+        ...(ifNoneMatch ? { "If-None-Match": ifNoneMatch } : {}),
+        ...(ifModifiedSince ? { "If-Modified-Since": ifModifiedSince } : {}),
       },
       signal,
     };
@@ -331,6 +383,11 @@ function request(url: URL, address: ResolvedAddress, port: number, config: Fetch
         res.resume();
         if (!location) fail("failed", status);
         else finish({ kind: "redirect", location });
+        return;
+      }
+      if (status === 304 && (ifNoneMatch ?? ifModifiedSince)) {
+        res.resume();
+        finish({ kind: "done", result: { ok: true, notModified: true, url: url.toString(), status, contentType: "", body: "" } });
         return;
       }
       if (status === 404 || status === 410) {
@@ -393,7 +450,12 @@ function request(url: URL, address: ResolvedAddress, port: number, config: Fetch
       });
       body.on("end", () => {
         const text = decoderFor(charset).decode(Buffer.concat(chunks));
-        finish({ kind: "done", result: { ok: true, url: url.toString(), status, contentType, body: text } });
+        const etag = validator("etag", res.headers.etag);
+        const lastModified = validator("lastModified", res.headers["last-modified"]);
+        finish({
+          kind: "done",
+          result: { ok: true, url: url.toString(), status, contentType, body: text, ...(etag ? { etag } : {}), ...(lastModified ? { lastModified } : {}) },
+        });
       });
     });
 
@@ -403,7 +465,7 @@ function request(url: URL, address: ResolvedAddress, port: number, config: Fetch
 
 // ── The fetcher ──────────────────────────────────────────────────────────────
 
-type Checked = { ok: true; url: URL; host: string; address: ResolvedAddress; port: number } | { ok: false; reason: SafeFetchReason };
+type Checked = { ok: true; url: URL; host: string; address: ResolvedAddress; port: number } | { ok: false; reason: SafeFetchReason; unanswered?: true };
 
 const BLOCKED_SUFFIXES = [".local", ".internal", ".localhost"];
 
@@ -432,7 +494,8 @@ export function createSafeFetcher(overrides: Partial<FetcherConfig> = {}): SafeF
     try {
       addresses = await beforeTimeout(config.resolve(host, signal), signal);
     } catch (error) {
-      return { ok: false, reason: lookupTimedOut(error) ? "timeout" : "notFound" };
+      if (lookupTimedOut(error)) return { ok: false, reason: "timeout" };
+      return { ok: false, reason: "notFound", ...(lookupUnanswered(error) ? { unanswered: true as const } : {}) };
     }
     if (addresses.length === 0) return { ok: false, reason: "notFound" };
     const allowed = (ip: string) => isPublicAddress(ip) || (config.allowLoopbackForTests === true && isLoopbackAddress(ip));
@@ -451,7 +514,7 @@ export function createSafeFetcher(overrides: Partial<FetcherConfig> = {}): SafeF
       for (let redirects = 0; ; redirects += 1) {
         if (expired()) return { ok: false, reason: "timeout" };
         const checked = await check(next, signal);
-        if (!checked.ok) return { ok: false, reason: checked.reason };
+        if (!checked.ok) return checked;
         if (options.allowHost && !options.allowHost(checked.host)) return { ok: false, reason: "blocked" };
         if (options.robots) {
           // robots.txt is read on this call's clock: it gets no time of its own.

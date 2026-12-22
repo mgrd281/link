@@ -13,12 +13,17 @@ import { createDnsResolve, createSafeFetcher, DEFAULTS, DNS_TIMEOUT_MS, isPublic
 let server: Server;
 let port = 0;
 const MiB = 1_048_576;
+/** Every request the server got: its path and the headers a condition or a type is asked for with. */
+const seen: { path: string; accept: string | undefined; ifNoneMatch: string | undefined; ifModifiedSince: string | undefined }[] = [];
+const ETAG = '"cal-7"';
+const MODIFIED = "Tue, 22 Dec 2026 18:00:00 GMT";
 const CALENDAR = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:probe@example.org\r\nSUMMARY:Probe für Linkyo\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 
 beforeAll(async () => {
   server = createServer((req, res) => {
     const host = (req.headers.host ?? "").split(":")[0];
     const url = new URL(req.url ?? "/", "http://x");
+    seen.push({ path: url.pathname, accept: req.headers.accept, ifNoneMatch: req.headers["if-none-match"], ifModifiedSince: req.headers["if-modified-since"] });
     const html = (body: string) => {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(body);
@@ -90,6 +95,38 @@ beforeAll(async () => {
         // A calendar subscription (B7): the type as providers send it, or as ?type= says.
         res.writeHead(200, { "content-type": url.searchParams.get("type") ?? "text/calendar; charset=UTF-8" });
         res.end(CALENDAR);
+        return;
+      case "/calendar-untyped":
+        res.writeHead(200);
+        res.end(CALENDAR);
+        return;
+      case "/calendar-latin1":
+        res.writeHead(200, { "content-type": "text/plain; charset=ISO-8859-1" });
+        res.end(Buffer.from(CALENDAR, "latin1"));
+        return;
+      case "/validators":
+        // A page that can be asked "changed since?": 304 to its own validators, else the page with them.
+        if (req.headers["if-none-match"] === ETAG || (!req.headers["if-none-match"] && req.headers["if-modified-since"] === MODIFIED)) {
+          res.writeHead(304, { etag: ETAG, "last-modified": MODIFIED });
+          res.end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "text/calendar; charset=UTF-8", etag: ETAG, "last-modified": MODIFIED });
+        res.end(CALENDAR);
+        return;
+      case "/validators-given":
+        // The validators as ?etag= and ?modified= say (latin1, as they travel).
+        res.writeHead(200, { "content-type": "text/calendar", etag: url.searchParams.get("etag") ?? "", "last-modified": url.searchParams.get("modified") ?? "" });
+        res.end(CALENDAR);
+        return;
+      case "/redirect-validators":
+        res.writeHead(302, { location: `http://other.test:${String(port)}/validators`, etag: '"of-the-redirect"' });
+        res.end();
+        return;
+      case "/not-modified":
+        // Answers 304 whatever it is asked.
+        res.writeHead(304);
+        res.end();
         return;
       case "/calendar-8mib": {
         // Exactly 8 MiB of calendar, or one byte more with ?over.
@@ -322,11 +359,47 @@ describe("safe fetcher", () => {
     expect(result).toMatchObject({ ok: true, contentType: "text/calendar", body: CALENDAR });
   });
 
-  it("refuses anything but text/calendar when asked for a calendar, and a calendar when asked for HTML", async () => {
-    expect(await fetcher()(at("site.test", "/page"), { accept: "text/calendar" })).toEqual({ ok: false, reason: "type", status: 200 });
-    const plain = at("site.test", `/calendar?type=${encodeURIComponent("text/plain; charset=UTF-8")}`);
-    expect(await fetcher()(plain, { accept: "text/calendar" })).toEqual({ ok: false, reason: "type", status: 200 });
+  // Many servers know no type for .ics files. Whoever asks for a calendar checks the text itself (parseBusy refuses
+  // what is no calendar), so the types such a server falls back to pass too.
+  it.each([
+    "text/plain",
+    "text/plain; charset=UTF-8",
+    "application/octet-stream",
+    "binary/octet-stream",
+    "application/ics",
+    "application/x-ics",
+    "text/x-vcalendar",
+    "Text/X-vCalendar; charset=utf-8",
+  ])("reads a calendar served as %s when asked for a calendar", async (type) => {
+    const result = await fetcher()(at("site.test", `/calendar?type=${encodeURIComponent(type)}`), { accept: "text/calendar" });
+    expect(result).toMatchObject({ ok: true, contentType: type.split(";")[0]?.toLowerCase(), body: CALENDAR });
+  });
+
+  it("reads a calendar without a type, and one in the charset its type names", async () => {
+    expect(await fetcher()(at("site.test", "/calendar-untyped"), { accept: "text/calendar" })).toMatchObject({ ok: true, contentType: "", body: CALENDAR });
+    expect(await fetcher()(at("site.test", "/calendar-latin1"), { accept: "text/calendar" })).toMatchObject({ ok: true, contentType: "text/plain", body: CALENDAR });
+  });
+
+  it.each(["text/html", "text/html; charset=utf-8", "application/xhtml+xml", "application/json", "text/csv", "image/png"])("refuses %s when asked for a calendar", async (type) => {
+    const url = at("site.test", `/calendar?type=${encodeURIComponent(type)}`);
+    expect(await fetcher()(url, { accept: "text/calendar" })).toEqual({ ok: false, reason: "type", status: 200 });
+  });
+
+  it("refuses a calendar, a plain text and a page without a type when asked for HTML", async () => {
     expect(await fetcher()(at("site.test", "/calendar"), { accept: "text/html" })).toEqual({ ok: false, reason: "type", status: 200 });
+    expect(await fetcher()(at("site.test", "/calendar?type=text/plain"), { accept: "text/html" })).toEqual({ ok: false, reason: "type", status: 200 });
+    expect(await fetcher()(at("site.test", "/calendar-untyped"), { accept: "text/html" })).toEqual({ ok: false, reason: "type", status: 200 });
+  });
+
+  it("says in Accept what it takes: a calendar first, the rest behind it; any other type alone", async () => {
+    seen.length = 0;
+    await fetcher()(at("site.test", "/calendar"), { accept: "text/calendar" });
+    await fetcher()(at("site.test", "/page"), { accept: "text/html", robots: true });
+    expect(seen.map(({ path, accept }) => ({ path, accept }))).toEqual([
+      { path: "/calendar", accept: "text/calendar, text/plain;q=0.5, */*;q=0.1" },
+      { path: "/robots.txt", accept: "text/plain" },
+      { path: "/page", accept: "text/html" },
+    ]);
   });
 
   it("reads a calendar of exactly 8 MiB with maxBytes 8 MiB, and refuses one byte more (B7)", async () => {
@@ -341,6 +414,95 @@ describe("safe fetcher", () => {
     expect(over).toEqual({ ok: false, reason: "tooLarge", status: 200 });
     // Without its own limit a calendar gets the 1 MiB default.
     expect(await calendars(at("site.test", "/calendar-8mib"), { accept: "text/calendar" })).toEqual({ ok: false, reason: "tooLarge", status: 200 });
+  });
+
+  describe("asked whether a file changed (`conditional`, B7)", () => {
+    const ask = (path: string, conditional?: { etag?: string | null; lastModified?: string | null }, host = "site.test") => {
+      seen.length = 0;
+      return fetcher()(at(host, path), { accept: "text/calendar", ...(conditional ? { conditional } : {}) });
+    };
+
+    it("returns the ETag and Last-Modified of an answer", async () => {
+      expect(await ask("/validators")).toEqual({
+        ok: true,
+        url: at("site.test", "/validators"),
+        status: 200,
+        contentType: "text/calendar",
+        body: CALENDAR,
+        etag: ETAG,
+        lastModified: MODIFIED,
+      });
+      expect(seen).toEqual([expect.objectContaining({ path: "/validators", ifNoneMatch: undefined, ifModifiedSince: undefined })]);
+      expect(await ask("/calendar")).not.toHaveProperty("etag");
+      expect(await ask("/calendar")).not.toHaveProperty("lastModified");
+    });
+
+    it("sends If-None-Match and If-Modified-Since, and turns a 304 into notModified", async () => {
+      const notModified = { ok: true, notModified: true, url: at("site.test", "/validators"), status: 304, contentType: "", body: "" };
+      expect(await ask("/validators", { etag: ETAG, lastModified: MODIFIED })).toEqual(notModified);
+      expect(seen).toEqual([expect.objectContaining({ ifNoneMatch: ETAG, ifModifiedSince: MODIFIED })]);
+      expect(await ask("/validators", { etag: ETAG })).toEqual(notModified);
+      expect(seen).toEqual([expect.objectContaining({ ifNoneMatch: ETAG, ifModifiedSince: undefined })]);
+      expect(await ask("/validators", { etag: null, lastModified: MODIFIED })).toEqual(notModified);
+      expect(seen).toEqual([expect.objectContaining({ ifNoneMatch: undefined, ifModifiedSince: MODIFIED })]);
+    });
+
+    it("reads the file again when it changed", async () => {
+      expect(await ask("/validators", { etag: '"cal-6"', lastModified: MODIFIED })).toMatchObject({ ok: true, status: 200, body: CALENDAR, etag: ETAG });
+      expect(await ask("/validators", { etag: '"cal-6"' })).not.toHaveProperty("notModified");
+    });
+
+    it("asks on every hop, and never for a robots.txt", async () => {
+      seen.length = 0;
+      const result = await fetcher()(at("site.test", "/redirect-validators"), { accept: "text/calendar", robots: true, conditional: { etag: ETAG } });
+      expect(result).toEqual({ ok: true, notModified: true, url: at("other.test", "/validators"), status: 304, contentType: "", body: "" });
+      expect(seen.map(({ path, ifNoneMatch }) => ({ path, ifNoneMatch }))).toEqual([
+        { path: "/robots.txt", ifNoneMatch: undefined },
+        { path: "/redirect-validators", ifNoneMatch: ETAG },
+        { path: "/robots.txt", ifNoneMatch: undefined },
+        { path: "/validators", ifNoneMatch: ETAG },
+      ]);
+      // A redirect's own ETag is not the file's.
+      expect(await ask("/redirect-validators")).toMatchObject({ ok: true, status: 200, etag: ETAG });
+    });
+
+    it("takes a 304 nobody asked for as a failure, as ever", async () => {
+      const failed = { ok: false, reason: "failed", status: 304 };
+      expect(await ask("/not-modified")).toEqual(failed);
+      expect(await ask("/not-modified", {})).toEqual(failed);
+      expect(await ask("/not-modified", { etag: null, lastModified: null })).toEqual(failed);
+      // Nothing usable to send: nothing was asked.
+      expect(await ask("/not-modified", { etag: "", lastModified: " " })).toEqual(failed);
+      expect(await ask("/not-modified", { etag: ETAG })).toMatchObject({ ok: true, notModified: true });
+    });
+
+    it("sends only values a header can carry", async () => {
+      for (const etag of ['"a b"', '"ü"', '"a"\r\nX-Evil: 1', `"${"x".repeat(200)}"`]) {
+        expect(await ask("/validators", { etag }), etag).toMatchObject({ ok: true, status: 200 });
+        expect(seen, etag).toEqual([expect.objectContaining({ ifNoneMatch: undefined, ifModifiedSince: undefined })]);
+      }
+      for (const lastModified of ["Tue\r\nX-Evil: 1", "heute, früh", "x".repeat(65)]) {
+        expect(await ask("/validators", { lastModified }), lastModified).toMatchObject({ ok: true, status: 200 });
+        expect(seen, lastModified).toEqual([expect.objectContaining({ ifNoneMatch: undefined, ifModifiedSince: undefined })]);
+      }
+    });
+
+    it("drops an answer's validator that is too long or not printable ASCII", async () => {
+      const given = (etag: string, modified: string) => ask(`/validators-given?etag=${encodeURIComponent(etag)}&modified=${encodeURIComponent(modified)}`);
+      const longest = `"${"e".repeat(198)}"`;
+      expect(await given(longest, "m".repeat(64))).toMatchObject({ ok: true, etag: longest, lastModified: "m".repeat(64) });
+      for (const [etag, modified] of [
+        [`"${"e".repeat(199)}"`, "m".repeat(65)],
+        ['"ü"', "früh"],
+        ['"a b"', ""],
+        ["", " "],
+      ] as const) {
+        const result = await given(etag, modified);
+        expect(result).toMatchObject({ ok: true, body: CALENDAR });
+        expect(result, etag).not.toHaveProperty("etag");
+        expect(result, modified).not.toHaveProperty("lastModified");
+      }
+    });
   });
 
   it("reports a missing page", async () => {
@@ -375,6 +537,12 @@ describe("safe fetcher", () => {
     expect(await fetcher({ resolve: () => Promise.reject(timedOut) })(at("site.test", "/page"), { accept: "text/html" })).toEqual({ ok: false, reason: "timeout" });
     const missing = Object.assign(new Error("queryA ENOTFOUND"), { code: "ENOTFOUND" });
     expect(await fetcher({ resolve: () => Promise.reject(missing) })(at("site.test", "/page"), { accept: "text/html" })).toEqual({ ok: false, reason: "notFound" });
+  });
+
+  it("marks a lookup the name servers could not answer: the name may well exist", async () => {
+    const answers = (code: string) => fetcher({ resolve: () => Promise.reject(Object.assign(new Error(`queryA ${code}`), { code })) })(at("site.test", "/page"), { accept: "text/html" });
+    for (const code of ["ESERVFAIL", "EREFUSED", "ECONNREFUSED", "EBADRESP"]) expect(await answers(code), code).toEqual({ ok: false, reason: "notFound", unanswered: true });
+    for (const code of ["ENOTFOUND", "ENODATA", "EBADNAME"]) expect(await answers(code), code).toEqual({ ok: false, reason: "notFound" });
   });
 });
 
@@ -437,6 +605,24 @@ describe("createDnsResolve", () => {
     const fetchStarted = Date.now();
     expect(await slow(at("slow.example", "/page"), { accept: "text/html" })).toEqual({ ok: false, reason: "timeout" });
     expect(Date.now() - fetchStarted).toBeLessThan(2_000);
+  });
+
+  it("tells a name that does not exist from a name server in trouble", async () => {
+    const byName = createSocket("udp4");
+    byName.on("message", (query, from) => {
+      const reply = answer(query);
+      const missing = query.includes("missing");
+      reply.writeUInt16BE(missing ? 0x8183 : 0x8182, 2); // NXDOMAIN or SERVFAIL
+      reply.writeUInt16BE(0, 6);
+      byName.send(reply.subarray(0, query.length), from.port, from.address);
+    });
+    try {
+      const ask = createSafeFetcher({ resolve: createDnsResolve({ servers: [await listen(byName)], timeoutMs: 1_000 }), protocol: "http:", allowLoopbackForTests: true, port });
+      expect(await ask(at("missing.example", "/page"), { accept: "text/html" })).toEqual({ ok: false, reason: "notFound" });
+      expect(await ask(at("trouble.example", "/page"), { accept: "text/html" })).toEqual({ ok: false, reason: "notFound", unanswered: true });
+    } finally {
+      byName.close();
+    }
   });
 
   it("is what production uses, with one 2 s try: no getaddrinfo, which cannot be timed or cancelled", () => {
