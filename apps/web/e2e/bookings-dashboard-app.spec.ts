@@ -726,10 +726,11 @@ async function smallTargets(page: Page): Promise<string[]> {
         // The week's bookings repeat the agenda's rows beside it, which open the same detail at full size (WCAG 2.5.8's
         // "Equivalent" exception): a quarter of an hour is 12 px tall there.
         if (element.hasAttribute("data-grid-booking") && document.querySelector("[data-agenda]")) continue;
-        // A visually hidden radio's target is its label; a row's title button covers its row (DataList's ::after).
+        // A radio's target is its label, whether its dot is drawn (RadioCard) or hidden; a row's title button covers its
+        // row (DataList's ::after).
         const after = getComputedStyle(element, "::after");
         const target =
-          box.width <= 1 && box.height <= 1
+          (box.width <= 1 && box.height <= 1) || element.matches("label input[type=radio]")
             ? element.closest("label")?.getBoundingClientRect()
             : after.position === "absolute" && after.content !== "none"
               ? (element.offsetParent ?? element).getBoundingClientRect()
