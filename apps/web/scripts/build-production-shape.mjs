@@ -65,6 +65,8 @@ export const DROPPED = [
  *   `unavailable` without the manual-publishing flag, and asks for a sign-in once it is there).
  * - `LINKYO_ANALYTICS=on`: production has had the cookie-free counter on since 2026-11-25 (ADR 0081); static pages read
  *   it while they are built.
+ * - A maintenance secret, as production has once the owner's O.7 steps set one: the bookings job's 404 without the flag
+ *   is then the flag's doing, not a missing secret's (B5 review F4).
  */
 export const PRODUCTION_SETTINGS = {
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:9",
@@ -72,6 +74,7 @@ export const PRODUCTION_SETTINGS = {
   SUPABASE_SECRET_KEY: "sb_secret_productionShapeDummy_000000000000",
   AI_IP_SALT_SECRET: "production-shape-dummy-salt",
   LINKYO_ANALYTICS: "on",
+  MAINTENANCE_SECRET: "production-shape-forced",
 };
 
 /** The build's and the server's environment: the caller's without the dropped variables, then production's settings and the forced ones. */

@@ -170,9 +170,9 @@ for (const row of BOOKINGS_ABSENT) {
   });
 }
 
-// Plan B5: the bookings job (pg_cron's worker_call) is absent without the flag, even for a caller with the forced run's
-// maintenance secret (production has none yet; check-production-shape-forced.mjs sets it, and with the flag the route
-// answers 202, so this row fails there as it must).
+// Plan B5: the bookings job (pg_cron's worker_call) is absent without the flag, even for a caller with the server's own
+// maintenance secret (the shape sets one, as production has after O.7, so the 404 is the flag's; with the flag the
+// route answers 202, so this row fails in check-production-shape-forced.mjs as it must).
 test("no bookings job: POST /api/maintenance/bookings with a maintenance secret", async ({ request }) => {
   const response = await request.post("/api/maintenance/bookings", { headers: { authorization: "Bearer production-shape-forced" }, maxRedirects: 0 });
   expect(response.status(), "the bookings job needs NEXT_PUBLIC_BOOKINGS").toBe(404);

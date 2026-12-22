@@ -392,6 +392,15 @@ test.describe("bookings off: nothing of them is reachable @real", () => {
       for (const path of [`/api/bookings/${name}/slots?option=${account.option}&from=${hourIn(3).slice(0, 10)}`, `/api/bookings/${name}`, "/api/bookings/ics"]) {
         expect((await request.get(path)).status(), path).toBe(404);
       }
+      // The bookings job too, for a caller with the server's own maintenance secret (CI's real-e2e sets local-maint):
+      // without the flag the route answers 404 with no body, so it never runs the outbox (B5 review F4).
+      const secret = process.env.MAINTENANCE_SECRET ?? "";
+      expect(secret, "this run's MAINTENANCE_SECRET (the server's), so the 404 is the flag's").not.toBe("");
+      for (const method of ["POST", "GET"] as const) {
+        const response = await request.fetch("/api/maintenance/bookings", { method, headers: { authorization: `Bearer ${secret}` }, maxRedirects: 0 });
+        expect(response.status(), `${method} /api/maintenance/bookings`).toBe(404);
+        expect(await response.text(), `${method} /api/maintenance/bookings`).toBe("");
+      }
     } finally {
       await removeBookingAccount(account);
       await removeBookingAccount(renamed);
