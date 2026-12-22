@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ipForLog, type RequestPlace } from "@/lib/request-context";
+import { missingInDatabase } from "@/lib/supabase/missing";
 import type { Db } from "@/lib/supabase/server";
 
 import type { AuthError, Result } from "../types";
@@ -51,6 +52,17 @@ export async function recordSignIn(
     ...(input.sessionId ? { session_id: input.sessionId } : {}),
   });
   if (error) console.error("record_sign_in failed", error.message);
+}
+
+/**
+ * Keeps that this person just typed the code from their mailbox (H2.1): a team member may then set up the second step in
+ * this session. The database ignores everybody who is not on the team. Never throws: a database without the function
+ * keeps nothing, and signing in goes on.
+ */
+export async function teamMailProof(service: Db, userId: string, sessionId: string | null): Promise<void> {
+  if (!sessionId) return;
+  const { error } = await service.rpc("team_mail_proof", { member: userId, signed_in_session: sessionId });
+  if (error && !missingInDatabase(error)) console.error("team_mail_proof failed", error.code);
 }
 
 export async function isBlocked(service: Db, place: RequestPlace): Promise<boolean> {

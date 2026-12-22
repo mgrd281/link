@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { deviceBody, fail, isBlocked, json, recordSignIn, sessionIdOf } from "@/features/account/server/auth";
+import { deviceBody, fail, isBlocked, json, recordSignIn, sessionIdOf, teamMailProof } from "@/features/account/server/auth";
 import { ensureFirstSite } from "@/features/account/server/first-site";
 import { cleanRef, settleReferral } from "@/features/account/server/referrals";
 import { normalizeEmail } from "@/features/account/username";
@@ -78,7 +78,12 @@ export async function POST(request: Request) {
     return fail("suspended");
   }
   await ensureFirstSite(service, data.user);
-  await recordSignIn(service, { email, result: "success", place, device: input, sessionId: sessionIdOf(data.session.access_token) });
+  const sessionId = sessionIdOf(data.session.access_token);
+  await Promise.all([
+    recordSignIn(service, { email, result: "success", place, device: input, sessionId }),
+    // Only here: a link, a password and the app's hand-off open a session too, without anybody reading the mailbox.
+    teamMailProof(service, data.user.id, sessionId),
+  ]);
   // A new account from an invite link: the checks need the sign-in just logged, and this browser's code.
   await settleReferral(service, data.user.id, cleanRef(input.signUp?.ref));
   return json({ ok: true, session: { access_token: data.session.access_token, refresh_token: data.session.refresh_token } });
