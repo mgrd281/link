@@ -188,7 +188,7 @@ export function seedDemo(locale: OwnerLocale, now: number): DemoData {
     const mails: BookingMail[] =
       email === null
         ? []
-        : [{ id: newId(), kind: input.status === "requested" ? "request_received" : "confirmation", recipient: "visitor", state: "queued", delivery: null, sequence: 0, createdAt: iso(created), expiresAt: iso(input.start) }];
+        : [{ id: newId(), kind: input.status === "requested" ? "request_received" : "confirmation", recipient: "visitor", state: "queued", delivery: null, sequence: 0, createdAt: iso(created), expiresAt: iso(input.start), dueAt: iso(created), sentAt: null }];
     return {
       id: newId(),
       reference: reference(),
@@ -420,7 +420,7 @@ export function createDemoClient({
   };
 
   const queueMail = (booking: DemoBooking, kind: string, now: number) => {
-    booking.mails.push({ id: newId(), kind, recipient: "visitor", state: "queued", delivery: null, sequence: booking.sequence, createdAt: iso(now), expiresAt: iso(Math.max(now + HOUR, Date.parse(booking.startsAt))) });
+    booking.mails.push({ id: newId(), kind, recipient: "visitor", state: "queued", delivery: null, sequence: booking.sequence, createdAt: iso(now), expiresAt: iso(Math.max(now + HOUR, Date.parse(booking.startsAt))), dueAt: iso(now), sentAt: null });
   };
 
   /* eslint-disable @typescript-eslint/require-await -- the demo answers at once; `async` keeps a thrown BookingsError a

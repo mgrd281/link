@@ -79,6 +79,9 @@ export interface BookingMail {
   sequence: number;
   createdAt: string;
   expiresAt: string;
+  /** When it is to go out (a reminder: its lead before the start), and when it went out (B5 review F10). */
+  dueAt: string | null;
+  sentAt: string | null;
 }
 
 /** The detail (`my_booking` with `my_booking_notifications`). */

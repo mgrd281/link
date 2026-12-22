@@ -2888,6 +2888,10 @@
           "superseded": "Ersetzt",
           "unknown": "Unklar"
         },
+        "at": {
+          "due": "geht am {time} raus",
+          "sent": "gesendet am {time}"
+        },
         "unknown": {
           "them": "Ob diese E-Mail rausging, lässt sich nicht sicher sagen. Sie wird nicht noch einmal gesendet. Frag am besten bei {name} nach.",
           "you": "Ob diese E-Mail rausging, lässt sich nicht sicher sagen. Sie wird nicht noch einmal gesendet. Schau am besten in dein Postfach."

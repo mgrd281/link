@@ -6,7 +6,7 @@ import en from "@/messages/en.json";
 
 import { readMail } from "./read";
 import type { BookingDetail, BookingMail } from "./types";
-import { canResend, MAIL_LOOK, MAIL_WORDS, mailWord, type MailWord } from "./ui";
+import { canResend, MAIL_LOOK, MAIL_WORDS, mailStamp, mailWord, POLLING_WINDOW_MS, type MailWord } from "./ui";
 
 /*
  * Each e-mail's state in the booking's detail (ADR 0110 §12; plan B5 MAIL-1, after the merge with B6), read from
@@ -27,6 +27,8 @@ const mail = (over: Partial<BookingMail> = {}): BookingMail => ({
   sequence: 0,
   createdAt: "2027-03-01T08:00:00.000Z",
   expiresAt: LATER,
+  dueAt: "2027-03-01T08:00:00.000Z",
+  sentAt: null,
   ...over,
 });
 
@@ -38,6 +40,31 @@ describe("an e-mail's state as the database answers it", () => {
       expect(readMail({ id: "m1", kind: "confirmation", recipient: "visitor", state, delivery: null, sequence: 0 })?.state).toBe(state);
     }
     expect(readMail({ id: "m1", kind: "confirmation", recipient: "visitor", state: "sent", delivery: "accepted" })?.delivery).toBe("accepted");
+  });
+
+  it("reads when an e-mail is due and when it went out (B5 review F10)", () => {
+    const read = readMail({ id: "m1", kind: "reminder", recipient: "visitor", state: "sent", delivery: "accepted", created_at: "2027-03-01T08:00:00Z", due_at: "2027-03-20T09:00:00Z", sent_at: "2027-03-20T09:00:04Z" });
+    expect(read?.dueAt).toBe("2027-03-20T09:00:00.000Z");
+    expect(read?.sentAt).toBe("2027-03-20T09:00:04.000Z");
+    const bare = readMail({ id: "m1", kind: "confirmation", recipient: "visitor", state: "queued" });
+    expect([bare?.dueAt, bare?.sentAt]).toEqual([null, null]);
+  });
+});
+
+describe("when an e-mail's row says it happened (B5 review F10)", () => {
+  it("names a waiting e-mail's due time, a sent one's send time, else when it was written", () => {
+    const reminder = mail({ kind: "reminder", dueAt: "2027-03-20T09:00:00.000Z" });
+    expect(mailStamp(reminder)).toEqual({ word: "due", at: "2027-03-20T09:00:00.000Z" });
+    expect(mailStamp(mail({ state: "sent", delivery: "accepted", sentAt: "2027-03-01T08:00:05.000Z" }))).toEqual({ word: "sent", at: "2027-03-01T08:00:05.000Z" });
+    expect(mailStamp(mail({ state: "failed", dueAt: null }))).toEqual({ word: "created", at: "2027-03-01T08:00:00.000Z" });
+    expect(mailStamp(mail({ dueAt: null }))).toEqual({ word: "created", at: "2027-03-01T08:00:00.000Z" });
+  });
+
+  it("has a word for 'goes out on' and 'sent on' in de, en and ar", () => {
+    for (const messages of [de, en, ar]) {
+      expect(messages.app.bookings.mail.at.due).toContain("{time}");
+      expect(messages.app.bookings.mail.at.sent).toContain("{time}");
+    }
   });
 });
 
@@ -52,6 +79,16 @@ describe("an e-mail's state in words", () => {
     expect(mailWord(mail({ state: "expired" }))).toBe("expired");
     expect(mailWord(mail({ state: "superseded" }))).toBe("superseded");
     expect(mailWord(mail({ state: "unknown" }))).toBe("unknown");
+  });
+
+  it("says 'Gesendet' once the window for the mail service's word has closed, not 'Unterwegs' for good (B5 review F9)", () => {
+    const sentAt = "2027-03-01T08:00:00.000Z";
+    const accepted = mail({ state: "sent", delivery: "accepted", sentAt });
+    expect(POLLING_WINDOW_MS).toBe(48 * 60 * 60 * 1000);
+    expect(mailWord(accepted, Date.parse(sentAt) + POLLING_WINDOW_MS - 60_000)).toBe("accepted");
+    expect(mailWord(accepted, Date.parse(sentAt) + POLLING_WINDOW_MS + 60_000)).toBe("sent");
+    expect(mailWord(accepted)).toBe("accepted");
+    expect(mailWord(mail({ state: "sent", delivery: "delivered", sentAt }), Date.parse(sentAt) + 30 * 24 * 3_600_000)).toBe("delivered");
   });
 
   it("gives every word a glyph and a fill, and a word in de, en and ar", () => {

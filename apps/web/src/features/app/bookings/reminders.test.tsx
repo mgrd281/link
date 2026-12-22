@@ -90,7 +90,7 @@ describe("Erinnerungen in Optionen", () => {
 });
 
 describe("reminder e-mails in the detail", () => {
-  const mail = (kind: string): BookingMail => ({ id: kind, kind, recipient: "visitor", state: "queued", delivery: null, sequence: 0, createdAt: "2027-03-01T08:00:00.000Z", expiresAt: "2027-03-02T08:00:00.000Z" });
+  const mail = (kind: string): BookingMail => ({ id: kind, kind, recipient: "visitor", state: "queued", delivery: null, sequence: 0, createdAt: "2027-03-01T08:00:00.000Z", expiresAt: "2027-03-02T08:00:00.000Z", dueAt: null, sentAt: null });
   const mails = [mail("confirmation"), mail("reminder")];
 
   it("are listed only while reminders are on", () => {

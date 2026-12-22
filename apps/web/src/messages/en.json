@@ -2888,6 +2888,10 @@
           "superseded": "Replaced",
           "unknown": "Unclear"
         },
+        "at": {
+          "due": "goes out {time}",
+          "sent": "sent {time}"
+        },
         "unknown": {
           "them": "We can't tell for sure whether this email went out. It won't be sent again. Best check with {name}.",
           "you": "We can't tell for sure whether this email went out. It won't be sent again. Best check your inbox."

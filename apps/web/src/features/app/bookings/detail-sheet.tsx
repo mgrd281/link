@@ -19,7 +19,7 @@ import { MoveView } from "./move-view";
 import { shownMails } from "./reminder-choice";
 import { FreshChip, MailChip, StatusChip } from "./status";
 import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
-import { canResend, isLive, newKey, saveFile } from "./ui";
+import { canResend, isLive, mailStamp, newKey, saveFile } from "./ui";
 import { useBookingWords } from "./words";
 
 /*
@@ -416,6 +416,11 @@ function DetailBody({
   const visitorZone = detail.visitorTimeZone && offsetMinutes(detail.visitorTimeZone, start) !== offsetMinutes(zone, start) ? detail.visitorTimeZone : null;
   const theirs = visitorZone ? formatterIn(locale, visitorZone, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).formatRange(start, new Date(detail.endsAt)) : null;
   const stamp = (at: string) => formatterIn(locale, zone, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(at));
+  // A waiting e-mail's due time, a sent one's send time (a reminder written weeks ahead never looks stuck, F10).
+  const mailTime = (mail: BookingMail) => {
+    const { word, at } = mailStamp(mail);
+    return word === "created" ? stamp(at) : t(`mail.at.${word}`, { time: stamp(at) });
+  };
   const hasPerson = [detail.visitorName, detail.visitorEmail, detail.visitorPhone, detail.visitorAddress, detail.visitorNote].some(Boolean);
 
   const canDecide = detail.status === "requested";
@@ -566,9 +571,12 @@ function DetailBody({
                 <li key={mail.id} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-mail={mail.kind}>
                   <span className="min-w-0 flex-1 text-small">
                     {t(`mail.kinds.${KNOWN_KINDS.includes(mail.kind) ? mail.kind : "other"}`)}
-                    <span className="text-fg-secondary"> · {t(mail.recipient === "owner" ? "mail.toYou" : "mail.toThem", { name })} · {stamp(mail.createdAt)}</span>
+                    <span className="text-fg-secondary">
+                      {" "}
+                      · {t(mail.recipient === "owner" ? "mail.toYou" : "mail.toThem", { name })} · {mailTime(mail)}
+                    </span>
                   </span>
-                  <MailChip mail={mail} />
+                  <MailChip mail={mail} now={now} />
                   {resendable ? (
                     <Button size="sm" variant="secondary" icon={icons.send} loading={busy === `resend-${mail.id}`} onClick={() => onResend(mail)}>
                       {t("mail.resend")}

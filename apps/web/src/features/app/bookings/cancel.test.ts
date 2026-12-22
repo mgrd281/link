@@ -20,6 +20,8 @@ const mail = (over: Partial<BookingMail> = {}): BookingMail => ({
   sequence: 1,
   createdAt: "2027-03-01T08:00:00.000Z",
   expiresAt: "2027-03-02T09:00:00.000Z",
+  dueAt: "2027-03-01T08:00:00.000Z",
+  sentAt: null,
   ...over,
 });
 

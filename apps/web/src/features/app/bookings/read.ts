@@ -222,6 +222,8 @@ export function readMail(value: unknown): BookingMail | null {
     sequence: num(value.sequence),
     createdAt: instant(value.created_at) ?? new Date(0).toISOString(),
     expiresAt: instant(value.expires_at) ?? new Date(0).toISOString(),
+    dueAt: instant(value.due_at),
+    sentAt: instant(value.sent_at),
   };
 }
 

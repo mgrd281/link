@@ -605,13 +605,13 @@ test.describe("Buchungen with the demo's sample", () => {
     await openDemo(page);
     // The demo sends nothing, so its e-mails only wait or are replaced. Here the states the sender writes (plan B5) are
     // put into the store as my_booking_notifications would answer them, to see every word the owner can meet.
-    await page.evaluate((stamp) => {
+    await page.evaluate(([stamp, old]) => {
       const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
       const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
       const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { bookings: { visitorName: string; startsAt: string; mails: unknown[] }[] };
       const lea = data.bookings.find((booking) => booking.visitorName === "Lea Brandt");
       if (!lea) throw new Error("no Lea in the sample");
-      const mail = (id: string, kind: string, recipient: string, state: string, delivery: string | null) => ({ id, kind, recipient, state, delivery, sequence: 0, createdAt: stamp, expiresAt: state === "expired" ? stamp : lea.startsAt });
+      const mail = (id: string, kind: string, recipient: string, state: string, delivery: string | null, at = stamp) => ({ id, kind, recipient, state, delivery, sequence: 0, createdAt: at, expiresAt: state === "expired" ? stamp : lea.startsAt, dueAt: at, sentAt: state === "sent" ? at : null });
       lea.mails = [
         mail("m-accepted", "confirmation", "visitor", "sent", "accepted"),
         mail("m-delivered", "updated", "visitor", "sent", "delivered"),
@@ -619,15 +619,19 @@ test.describe("Buchungen with the demo's sample", () => {
         mail("m-failed", "declined", "visitor", "failed", null),
         mail("m-unknown", "cancelled", "visitor", "unknown", null),
         mail("m-owner", "owner_new", "owner", "unknown", null),
+        // Sent three days ago and no final word since: past the 48 hours the job asks, so "Gesendet", not "Unterwegs" (F9).
+        mail("m-old", "link_resend", "visitor", "sent", "accepted", old),
       ];
       localStorage.setItem(key, JSON.stringify(data));
-    }, new Date(PINNED.getTime() - 60 * MINUTE).toISOString());
+    }, [new Date(PINNED.getTime() - 60 * MINUTE).toISOString(), new Date(PINNED.getTime() - 72 * 60 * MINUTE).toISOString()]);
     await page.reload();
     await ready(page, "overview");
     const sheet = await openBooking(page, "Lea Brandt");
     const mails = sheet.locator("[data-mails] li");
-    await expect(mails.locator("[data-mail-state]")).toHaveText(["Unterwegs", "Zugestellt", "Nicht gesendet (zu spät)", "Fehlgeschlagen", "Unklar", "Unklar"]);
+    await expect(mails.locator("[data-mail-state]")).toHaveText(["Unterwegs", "Zugestellt", "Nicht gesendet (zu spät)", "Fehlgeschlagen", "Unklar", "Unklar", "Gesendet"]);
     await expect(mails.nth(0).locator("[data-mail-state]")).toHaveAttribute("data-mail-state", "accepted");
+    // A sent row shows when it went out (F10).
+    await expect(mails.nth(0)).toContainText("gesendet am");
     // Unclear: it may have gone out, so nothing offers to send it again; the owner is told what to do.
     const unclear = mails.filter({ hasText: "Absage" });
     await expect(unclear.locator("[data-mail-hint]")).toHaveText("Ob diese E-Mail rausging, lässt sich nicht sicher sagen. Sie wird nicht noch einmal gesendet. Frag am besten bei Lea Brandt nach.");

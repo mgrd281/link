@@ -38,13 +38,34 @@ export const MAIL_WORDS = ["queued", "sent", "accepted", "delivered", "undeliver
 export type MailWord = (typeof MAIL_WORDS)[number];
 
 /**
- * An e-mail's state as one word (ADR 0110 §12): "Wartet" until the sender took it; "Unterwegs" once the mail service
- * accepted it; "Zugestellt" or "Nicht zustellbar" only when the mail service says so; "Nicht gesendet (zu spät)" past its
- * time; "Unklar" when nobody can tell whether it went out (MAIL-1): it is not sent again, the owner is asked to check.
+ * How long the job asks the mail service what became of a sent e-mail (`booking_notifications_polling` reads rows sent
+ * in the last 48 hours). After that no final word comes any more.
  */
-export function mailWord(mail: Pick<BookingMail, "state" | "delivery">): MailWord {
-  if (mail.state === "sent") return mail.delivery === "accepted" ? "accepted" : mail.delivery === "delivered" ? "delivered" : mail.delivery === "undeliverable" ? "undeliverable" : "sent";
-  return mail.state;
+export const POLLING_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * An e-mail's state as one word (ADR 0110 §12): "Wartet" until the sender took it; "Unterwegs" once the mail service
+ * accepted it, and "Gesendet" once the window for its final word has closed without one (B5 review F9: never "on its
+ * way" for good); "Zugestellt" or "Nicht zustellbar" only when the mail service says so; "Nicht gesendet (zu spät)" past
+ * its time; "Unklar" when nobody can tell whether it went out (MAIL-1): it is not sent again, the owner is asked to check.
+ */
+export function mailWord(mail: Pick<BookingMail, "state" | "delivery"> & Partial<Pick<BookingMail, "sentAt">>, now?: number): MailWord {
+  if (mail.state !== "sent") return mail.state;
+  if (mail.delivery === "accepted") {
+    const sentAt = mail.sentAt ? Date.parse(mail.sentAt) : Number.NaN;
+    return now !== undefined && now - sentAt > POLLING_WINDOW_MS ? "sent" : "accepted";
+  }
+  return mail.delivery === "delivered" ? "delivered" : mail.delivery === "undeliverable" ? "undeliverable" : "sent";
+}
+
+/**
+ * The time an e-mail's row shows (B5 review F10): a waiting one's due time ("geht am … raus", a reminder's weeks ahead),
+ * a sent one's send time, else when it was written.
+ */
+export function mailStamp(mail: Pick<BookingMail, "state" | "createdAt" | "dueAt" | "sentAt">): { word: "due" | "sent" | "created"; at: string } {
+  if (mail.state === "queued" && mail.dueAt) return { word: "due", at: mail.dueAt };
+  if (mail.sentAt) return { word: "sent", at: mail.sentAt };
+  return { word: "created", at: mail.createdAt };
 }
 
 export const MAIL_LOOK: Readonly<Record<MailWord, { icon: LucideIcon; tone: ChipTone }>> = {
