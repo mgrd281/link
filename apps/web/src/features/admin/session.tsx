@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Icon, LogoSymbol, TextField } from "@linkyo/ui";
-import { ArrowRight, KeyRound, LogOut, ShieldX, type LucideIcon } from "lucide-react";
+import { Button, Icon, TextField } from "@linkyo/ui";
+import { ArrowRight, KeyRound, LogOut, ShieldX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 
@@ -12,7 +12,12 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { bdi } from "./bidi";
-import { refreshLive, useLiveTeam } from "./live";
+import { GateCard } from "./gate-card";
+import { forgetLive, refreshLive, useLiveTeam } from "./live";
+import { MfaGate } from "./mfa/gate";
+import { gateStep } from "./mfa/gate-step";
+import { useSkipped } from "./mfa/skip";
+import { StepUpHost } from "./mfa/step-up-host";
 import { adminStore, useAdminDb } from "./store";
 import { can, type AdminDb, type Member, type Permission, type Role } from "./types";
 
@@ -52,7 +57,10 @@ function LiveGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (snapshot.status !== "signedOut") return;
+    // The next sign-in starts from what the database says then, not from this session's screens or second step.
+    forgetLive();
+    router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [snapshot.status, pathname, router]);
   if (snapshot.status !== "signedIn") return <BrandSplash />;
   return <LiveTeamGate account={snapshot.account}>{children}</LiveTeamGate>;
@@ -62,12 +70,16 @@ function LiveTeamGate({ account, children }: { account: Account; children: React
   const team = useLiveTeam();
   const local = useAdminDb();
   const [viewAs, setViewAs] = useState<Role | null>(null);
+  const skipped = useSkipped(account.id);
   // Another account signed in: read the team again.
   useEffect(() => {
     void refreshLive();
   }, [account.id]);
   if (team.status === "loading" || local === null) return <BrandSplash />;
   if (team.status === "none") return <NoAccess account={account} />;
+  // The second step (H2.1): a card in front of the console until this session has it, or "later" while it is no must.
+  const step = gateStep(team.mfa, skipped);
+  if (team.mfa && step !== "open") return <MfaGate step={step} mfa={team.mfa} owner={team.me.role === "owner"} accountId={account.id} />;
   const role = team.me.role === "owner" && viewAs ? viewAs : team.me.role;
   // Prepared pages are still kept in this browser and published by script; their history with them.
   const pageActivity = local.activity.filter((event) => event.action.startsWith("page.") || event.action.startsWith("invite."));
@@ -86,7 +98,12 @@ function LiveTeamGate({ account, children }: { account: Account; children: React
     setViewAs,
     can: (permission) => can(role, permission),
   };
-  return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
+  return (
+    <AdminContext.Provider value={value}>
+      {children}
+      <StepUpHost />
+    </AdminContext.Provider>
+  );
 }
 
 /** Demo: the team lives in this browser; the first visitor with the team code becomes its owner. */
@@ -117,26 +134,6 @@ function DemoGate({ children }: { children: ReactNode }) {
     can: (permission) => can(role, permission),
   };
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
-}
-
-function GateCard({ icon, title, lead, children }: { icon: LucideIcon; title: string; lead: ReactNode; children: ReactNode }) {
-  return (
-    <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-10 text-fg">
-      <div className="grid w-full max-w-preview grid-cols-1 gap-6 rounded-xl border border-line bg-surface p-6 md:p-8">
-        <div className="flex items-center gap-3">
-          <LogoSymbol className="size-control-lg" />
-          <span className="grid size-control-lg place-items-center rounded-lg bg-selected text-selected-fg">
-            <Icon icon={icon} size="md" />
-          </span>
-        </div>
-        <div className="grid grid-cols-1 gap-2">
-          <h1 className="text-h2 tracking-tight">{title}</h1>
-          <div className="text-body text-fg-secondary">{lead}</div>
-        </div>
-        {children}
-      </div>
-    </main>
-  );
 }
 
 /** First visit: the team code proves this person belongs to Linkyo; they become the owner. */

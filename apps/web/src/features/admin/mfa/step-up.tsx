@@ -1,14 +1,13 @@
 "use client";
 
 import { refreshLive } from "../live";
-
 import type { MfaRefusal } from "./answers";
 import { askAgain } from "./skip";
 
 /*
  * The step-up (H2.1): an action that moves money, deletes an account or changes rights needs a code typed in the last
  * ten minutes. The database refuses it with `linkyo:stepUpRequired` before it reads or changes anything; the console
- * then asks for the code and runs the same action once more.
+ * then asks for the code (step-up-host.tsx draws the dialog) and runs the same action once more.
  */
 
 /** What an action answers when the member closed the code dialog, or the gate took over: say nothing more. */
@@ -28,7 +27,7 @@ function show(next: Ask | null) {
 
 /** The one open question, for the dialog that answers it (`StepUpHost`). */
 export const stepUpAsk = {
-  subscribe(host: () => void): () => void {
+  subscribe: (host: () => void): (() => void) => {
     hosts.add(host);
     return () => {
       hosts.delete(host);
@@ -37,7 +36,7 @@ export const stepUpAsk = {
     };
   },
   get: (): boolean => open !== null,
-  answer(passed: boolean): void {
+  answer: (passed: boolean): void => {
     const asked = open;
     if (!asked) return;
     show(null);
