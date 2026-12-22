@@ -2795,6 +2795,7 @@
         "reference": "Booking number",
         "source": "Source",
         "byYou": "Added by you",
+        "cancelReason": "Reason for cancelling",
         "bookedBy": "Booked by",
         "name": "Name",
         "email": "Email",

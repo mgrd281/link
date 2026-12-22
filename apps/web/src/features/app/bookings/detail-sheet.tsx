@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Banner, Button, ConfirmDialog, Icon, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
+import { Badge, Banner, Button, cn, ConfirmDialog, Icon, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
 import { UserX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -340,10 +340,10 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
   );
 }
 
-/** One fact of the booking: a label and its value, as a definition list's pair. */
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+/** One fact of the booking: a label and its value, as a definition list's pair (`wide`: across both columns). */
+function Fact({ label, children, wide = false, marker }: { label: string; children: ReactNode; wide?: boolean; marker?: string }) {
   return (
-    <div className="grid gap-0.5">
+    <div className={cn("grid gap-0.5", wide && "sm:col-span-2")} {...(marker ? { [`data-${marker}`]: "" } : {})}>
       <dt className="text-caption text-fg-secondary">{label}</dt>
       <dd className="text-body wrap-anywhere">{children}</dd>
     </div>
@@ -482,6 +482,14 @@ function DetailBody({
           <bdi dir="ltr">{detail.reference}</bdi>
         </Fact>
         {detail.source === "owner" ? <Fact label={t("detail.source")}>{t("detail.byYou")}</Fact> : null}
+        {/* The manage page tells the person "{name} sieht, was du hier schreibst" (B5 review F3). */}
+        {detail.status === "cancelled_visitor" && detail.cancelReason ? (
+          <Fact label={t("detail.cancelReason")} wide marker="cancel-reason">
+            <span dir="auto" className="whitespace-pre-line">
+              {detail.cancelReason}
+            </span>
+          </Fact>
+        ) : null}
       </dl>
 
       <section aria-labelledby={`${historyId}-person`} className="grid gap-3">

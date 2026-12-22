@@ -2795,6 +2795,7 @@
         "reference": "Buchungsnummer",
         "source": "Quelle",
         "byYou": "Von dir eingetragen",
+        "cancelReason": "Grund der Absage",
         "bookedBy": "Gebucht von",
         "name": "Name",
         "email": "E-Mail",
