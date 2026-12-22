@@ -208,5 +208,34 @@ describe("the general builder", () => {
     expect(props(calendar, "METHOD")).toHaveLength(0);
     expect(one(event(calendar), "URL").value).toBe("https://example.com/a,b;c");
     expect(one(event(calendar), "DURATION").value).toBe("PT1H");
+    for (const name of ["CALSCALE", "X-WR-CALNAME", "REFRESH-INTERVAL", "X-PUBLISHED-TTL"]) expect(props(calendar, name), name).toHaveLength(0);
+  });
+});
+
+describe("a published calendar (the subscription feed, ADR 0110 §13)", () => {
+  const feed = (overrides: Partial<Parameters<typeof buildCalendar>[0]> = {}) =>
+    buildCalendar({ prodId: "-//Linkyo//Bookings Feed//EN", method: "PUBLISH", calscale: true, name: "Linkyo-Buchungen", refresh: "PT1H", events: [], ...overrides });
+
+  it("names itself and says how often to come back, before its events", () => {
+    const text = feed();
+    const calendar = parseCalendar(text);
+    expect(one(calendar, "CALSCALE").value).toBe("GREGORIAN");
+    expect(one(calendar, "METHOD").value).toBe("PUBLISH");
+    expect(one(calendar, "X-WR-CALNAME").value).toBe("Linkyo-Buchungen");
+    expect(one(calendar, "REFRESH-INTERVAL")).toEqual({ name: "REFRESH-INTERVAL", params: { VALUE: "DURATION" }, value: "PT1H" });
+    expect(one(calendar, "X-PUBLISHED-TTL").value).toBe("PT1H");
+    expect(calendar.components).toHaveLength(0);
+    expect(text).toContain("\r\nREFRESH-INTERVAL;VALUE=DURATION:PT1H\r\n");
+  });
+
+  it("escapes the name, so a line break in it adds no property", () => {
+    const text = feed({ name: "Mila; Sol,\r\nX-INJECTED:1" });
+    const calendar = parseCalendar(text);
+    expect(props(calendar, "X-INJECTED")).toHaveLength(0);
+    expect(unescapeText(one(calendar, "X-WR-CALNAME").value)).toBe("Mila; Sol,\nX-INJECTED:1");
+  });
+
+  it("refuses a refresh time that is not a duration ahead", () => {
+    for (const refresh of ["1 hour", "", "-PT1H", "P", "PT", "PT1H\r\nX-INJECTED:1"]) expect(() => feed({ refresh }), JSON.stringify(refresh)).toThrow(/refresh/);
   });
 });

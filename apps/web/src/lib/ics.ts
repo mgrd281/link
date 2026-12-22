@@ -1,6 +1,7 @@
 /**
- * iCalendar files (RFC 5545), written by hand: the booking invite of ADR 0110 §13 and the live reminder
- * (`features/directions/poster/live-time.ts`). Pure and small, so a creator page's island can carry it.
+ * iCalendar files (RFC 5545), written by hand: the booking invite and the subscription feed of ADR 0110 §13
+ * (`features/bookings/server/feed.ts`) and the live reminder (`features/directions/poster/live-time.ts`). Pure and
+ * small, so a creator page's island can carry it.
  *
  * - Every line ends with CRLF and is folded at 75 octets; a fold never splits a UTF-8 character.
  * - Text values escape `\`, `;`, `,` and line breaks; every other control character is stripped, so a name holding
@@ -11,7 +12,8 @@
  *   calendars later.
  */
 
-export type IcsMethod = "REQUEST" | "CANCEL";
+/** PUBLISH: a calendar to subscribe to, which asks nobody to answer. */
+export type IcsMethod = "REQUEST" | "CANCEL" | "PUBLISH";
 export type IcsStatus = "CONFIRMED" | "TENTATIVE" | "CANCELLED";
 
 export interface IcsPerson {
@@ -45,7 +47,13 @@ export interface IcsEvent {
 
 export interface IcsCalendar {
   prodId: string;
+  /** `CALSCALE:GREGORIAN`, for a calendar others subscribe to. */
+  calscale?: true | undefined;
   method?: IcsMethod | undefined;
+  /** The name a subscriber's calendar app shows (`X-WR-CALNAME`). */
+  name?: string | undefined;
+  /** How long a copy is good for, a duration such as "PT1H": `REFRESH-INTERVAL` (RFC 7986) and Outlook's `X-PUBLISHED-TTL`. */
+  refresh?: string | undefined;
   events: readonly IcsEvent[];
 }
 
@@ -149,7 +157,13 @@ function eventLines(event: IcsEvent): string[] {
 /** A whole calendar file: every line folded, each ending with CRLF. */
 export function buildCalendar(calendar: IcsCalendar): string {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:${escapeText(calendar.prodId)}`];
+  if (calendar.calscale) lines.push("CALSCALE:GREGORIAN");
   if (calendar.method) lines.push(`METHOD:${calendar.method}`);
+  if (calendar.name !== undefined) lines.push(`X-WR-CALNAME:${escapeText(calendar.name)}`);
+  if (calendar.refresh !== undefined) {
+    if (!DURATION.test(calendar.refresh) || !/^P.*\d/.test(calendar.refresh)) throw new Error("ics: the refresh time is not a duration");
+    lines.push(`REFRESH-INTERVAL;VALUE=DURATION:${calendar.refresh}`, `X-PUBLISHED-TTL:${calendar.refresh}`);
+  }
   for (const event of calendar.events) lines.push(...eventLines(event));
   lines.push("END:VCALENDAR");
   return lines.map((line) => `${foldLine(line)}${CRLF}`).join("");
@@ -157,7 +171,7 @@ export function buildCalendar(calendar: IcsCalendar): string {
 
 export interface BookingInviteInput {
   /** REQUEST on create and on every change, CANCEL on cancel. */
-  method: IcsMethod;
+  method: Exclude<IcsMethod, "PUBLISH">;
   /** The booking's id: a bare UUID, no host (nothing from the site's address, so a domain change never duplicates it). */
   uid: string;
   /** `bookings.sequence`: higher on every change. */
