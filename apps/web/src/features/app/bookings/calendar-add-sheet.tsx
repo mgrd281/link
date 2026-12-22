@@ -100,7 +100,7 @@ export function CalendarAddSheet({
         if (!next) onClose();
       }}
       // Between the two buttons of a 320 px screen the German title's longest word only fits a size smaller.
-      title={<span className="max-xs:text-small">{t("sheet.title")}</span>}
+      title={<span className="max-xs:text-small max-xs:font-semibold">{t("sheet.title")}</span>}
       closeLabel={tEdit("close")}
       confirm={{ label: t("sheet.submit"), onConfirm: () => void add(), busy }}
       cancel={{ label: tEdit("cancel"), onCancel: onClose }}
