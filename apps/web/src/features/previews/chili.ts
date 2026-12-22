@@ -23,11 +23,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * - Google Maps (maps.app.goo.gl/C9MPUHa6MuaKneYc9): "chilimassage", Masseur, Wexstraße 36, 20355 Hamburg, the phone
  *   number +49 176 41412161 and his Instagram as the listing's website.
  * - Instagram: the two handles only. Instagram shows neither profile without signing in, so no follower counts.
- * - Ratings, not shown: yipi 4.8 shown, average 4.75 from 16 reviews, read 21 Dec 2026 (4.7 from 15 on 18 Dec);
- *   Google 4.9, count not re-checked (without signing in Google names neither the number of reviews nor their
- *   period). Three reasons keep them off the page: neither names its period; neither platform says whether the
- *   reviewers used the service (§ 5b(3) UWG), so the page could not say it either; and the figure changes week by
- *   week, so a number on the page would soon be wrong (§ 5a UWG).
+ * - Guest feedback in the prepared view only (chili-reviews.tsx). The yipi rating, count and three summaries
+ *   are attributed and dated. The Google reviews link remains separate because we have no current Google count.
  *
  * - OpenStreetMap (© OpenStreetMap contributors, ODbL), read on 19 Dec 2026, for the map and the way there: the
  *   streets and buildings around Wexstraße 36; the walk to the S-Bahn station Stadthausbrücke's entrance on
@@ -104,7 +101,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * certificate photo with other people.
  *
  * Left out on purpose: his surname (yipi names him "Perfiliev", its address says "quandt": not settled), the
- * reviews' words and their writers' names (quotes need the writers' consent, which the page cannot have), any
+ * reviewers' own words and identities, any
  * health claim (the treatments are named as his listing names them, both lymphatic massages as "Wellness"),
  * any professional title for him: "Masseur" (his Google listing's category) and "Physiotherapeut" are protected in Germany (MPhG), and
  * "Therapeut" would promise a treatment; the page says he studied physiotherapy in Poland, as he does, and names
@@ -460,7 +457,7 @@ const COPY: Record<Locale, Copy> = {
   de: {
     tagline: "Massage in Hamburg · mit Vitalii",
     // The name and the line say "Massage" already.
-    bio: `Druck und Schwerpunkt nach Ihrem Wunsch${NB}– im Studio oder bei Ihnen zu Hause.`,
+    bio: `30${NB}Minuten für den Rücken oder 90 für den ganzen Körper?`,
     location: "Hamburg-Neustadt",
     stats: [
       [`ab ${String(FROM)}${NB}€`, "pro Massage"],
@@ -521,7 +518,7 @@ const COPY: Record<Locale, Copy> = {
   },
   en: {
     tagline: "Massage in Hamburg · with Vitalii",
-    bio: `Pressure and focus the way you like them${NB}– in the studio or in your own home.`,
+    bio: `30${NB}minutes for your back or 90 for a full-body massage?`,
     location: "Hamburg-Neustadt, Germany",
     stats: [
       [`from €${String(FROM)}`, "per massage"],
@@ -577,7 +574,7 @@ const COPY: Record<Locale, Copy> = {
   },
   ar: {
     tagline: "مساج في هامبورغ · مع فيتالي",
-    bio: "الضغط ومناطق التركيز كما تحب، في الاستوديو أو في منزلك.",
+    bio: "نصف ساعة للظهر أم 90 دقيقة للجسم كله؟",
     location: "هامبورغ-نويشتات، ألمانيا",
     // The price as it stands in the prices (an isolated "39 €"), the radius in Arabic letters.
     stats: [
