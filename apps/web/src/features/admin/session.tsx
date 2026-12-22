@@ -13,7 +13,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { bdi } from "./bidi";
 import { GateCard } from "./gate-card";
-import { forgetLive, refreshLive, useLiveTeam } from "./live";
+import { refreshLive, useLiveTeam } from "./live";
 import { MfaGate } from "./mfa/gate";
 import { gateStep } from "./mfa/gate-step";
 import { useSkipped } from "./mfa/skip";
@@ -57,10 +57,7 @@ function LiveGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (snapshot.status !== "signedOut") return;
-    // The next sign-in starts from what the database says then, not from this session's screens or second step.
-    forgetLive();
-    router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [snapshot.status, pathname, router]);
   if (snapshot.status !== "signedIn") return <BrandSplash />;
   return <LiveTeamGate account={snapshot.account}>{children}</LiveTeamGate>;
@@ -76,6 +73,8 @@ function LiveTeamGate({ account, children }: { account: Account; children: React
     void refreshLive();
   }, [account.id]);
   if (team.status === "loading" || local === null) return <BrandSplash />;
+  // Read for the account before this one (another tab signed in as somebody else): its answer is on the way.
+  if (team.status === "ready" && team.account !== account.id) return <BrandSplash />;
   if (team.status === "none") return <NoAccess account={account} />;
   // The second step (H2.1): a card in front of the console until this session has it, or "later" while it is no must.
   const step = gateStep(team.mfa, skipped);

@@ -125,7 +125,7 @@ function CodeForm({ factor, registers, submit, describedBy, focused = false, onB
     onBusy?.(true);
     const outcome = await check(code);
     onBusy?.(false);
-    // "mail": the gate has looked again and shows the card for it; the set-up shows it by itself.
+    // "mail": the gate has looked again and shows the card for it; the card shows it as well, should that look fail.
     if (outcome === "mail") onMail?.();
     return outcome === "open" || outcome === "mail" ? null : outcome;
   }, describedBy);
@@ -168,12 +168,24 @@ function CodeCard({ mfa, owner, onSkip }: CardProps) {
   );
 }
 
-function ForeignCard({ mfa, owner, onSkip }: CardProps) {
+function ForeignCard(props: CardProps) {
+  const { mfa, owner, onSkip } = props;
   const t = useTranslations("admin.mfa");
   const id = useId();
+  const [mail, setMail] = useState(false);
+  if (mail) return <MailCard {...props} />;
   return (
     <GateCard id={id} icon={ShieldAlert} title={t("foreign.title")} lead={t("foreign.lead")}>
-      <CodeForm factor={mfa.factor ?? ""} registers submit={t("code.submit")} describedBy={`${id}-lead`} focused />
+      <CodeForm
+        factor={mfa.factor ?? ""}
+        registers
+        submit={t("code.submit")}
+        describedBy={`${id}-lead`}
+        focused
+        onMail={() => {
+          setMail(true);
+        }}
+      />
       <div className="grid grid-cols-1 gap-2 rounded-lg bg-canvas-muted p-4 text-small text-fg-secondary">
         <p>{t("foreign.notMine")}</p>
         {owner ? <OwnerHelp /> : null}
@@ -259,7 +271,8 @@ function SetupCard(props: CardProps) {
     // Another factor was confirmed meanwhile: look again, the gate then shows its card.
     if (setup.error === "blocked") await refreshLive();
     setBusy(false);
-    setError(setup.error);
+    // The words for "off" lead on by "later", which is there only while the second step is no must.
+    setError(setup.error === "off" && !onSkip ? "failed" : setup.error);
   };
 
   if (mail) return <MailCard {...props} />;

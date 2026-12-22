@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { accountStore } from "@/features/account/store";
 import { parseConsoleStats, type ConsoleStats } from "@/features/analytics/answer";
 import { measured, withPageStats } from "@/features/analytics/console";
 import { browserSupabase } from "@/lib/supabase/browser";
@@ -33,9 +34,10 @@ export type LiveTeam =
   | { status: "none" }
   /**
    * `mfa`: the member's second step, null on a database without it. While this session lacks it (`ok` false) the team
-   * and its log are not read and stay empty: the gate asks for the code first (session.tsx).
+   * and its log are not read and stay empty: the gate asks for the code first (session.tsx). `account`: whose session
+   * this was read with, so nobody ever sees the console as the account before them left it.
    */
-  | { status: "ready"; me: LiveMember; permissions: readonly Permission[]; mfa: MfaState | null; members: LiveMember[]; activity: ActivityEvent[] };
+  | { status: "ready"; account: string | null; me: LiveMember; permissions: readonly Permission[]; mfa: MfaState | null; members: LiveMember[]; activity: ActivityEvent[] };
 
 export interface LiveCustomers {
   ready: boolean;
@@ -106,24 +108,31 @@ interface TeamRow {
   mfaSince?: string | null;
 }
 
-/** The account the team was last read for: a failed read keeps what is shown for that account only. */
-let readFor: string | null = null;
+/** A sign-out anywhere in this tab ends what was read: the next session starts from what the database says then. */
+let watching = false;
+function forgetOnSignOut() {
+  if (watching) return;
+  watching = true;
+  accountStore.subscribe(() => {
+    if (accountStore.getSnapshot().status === "signedOut") forgetLive();
+  });
+}
 
 const team = liveStore<LiveTeam>({ status: "loading" }, async (shown) => {
+  forgetOnSignOut();
   const supabase = browserSupabase();
   const { data: session } = await supabase.auth.getSession();
   const account = session.session?.user.id ?? null;
   const { data: meData, error } = await supabase.rpc("admin_me");
   // The network was away for a moment (or the server failed): that says nothing about who is on the team, so a member
   // keeps the screen they had, and `refreshLive()` answers false.
-  if (error && shown.status === "ready" && readFor === account) return shown;
+  if (error && shown.status === "ready" && shown.account === account) return shown;
   if (error || !meData) return { status: "none" };
-  readFor = account;
   const me = fromJson<{ role: Role; email: string; permissions: Permission[] }>(meData);
   const mfa = readMfa(meData);
   if (mfa && !mfa.ok) {
     // Every team function but admin_me() refuses this session: ask nothing that could only fail.
-    return { status: "ready", me: { id: "", email: me.email, name: me.email, role: me.role, addedAt: "" }, permissions: me.permissions, mfa, members: [], activity: [] };
+    return { status: "ready", account, me: { id: "", email: me.email, name: me.email, role: me.role, addedAt: "" }, permissions: me.permissions, mfa, members: [], activity: [] };
   }
   const [teamResult, activityResult] = await Promise.all([
     supabase.rpc("admin_team"),
@@ -134,6 +143,7 @@ const team = liveStore<LiveTeam>({ status: "loading" }, async (shown) => {
   const self = members.find((member) => member.email === me.email);
   return {
     status: "ready",
+    account,
     me: { id: self?.id ?? "", email: me.email, name: self?.name ?? me.email, role: me.role, addedAt: self?.addedAt ?? "" },
     permissions: me.permissions,
     mfa,
@@ -204,9 +214,8 @@ export async function refreshLive(): Promise<boolean> {
   return team.get() !== shown;
 }
 
-/** The session ended: the next one starts without the last one's team, customers and second step. */
-export function forgetLive(): void {
-  readFor = null;
+/** Back to nothing read: team, customers and second step of the session that ended. */
+function forgetLive(): void {
   team.forget();
   customers.forget();
 }

@@ -83,7 +83,8 @@ export function useCodeEntry(check: (code: string) => Promise<CodeError | null>,
             if (error) setError(null);
             if (value.length === LENGTH && value !== tried.current) void send(value);
           }}
-          error={error ? words(error) : null}
+          // "off" speaks of setting up and of "later": here the code just did not work.
+          error={error ? words(error === "off" ? "failed" : error) : null}
           describedBy={describedBy}
         />
       </div>

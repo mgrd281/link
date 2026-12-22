@@ -6,6 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 interface Answer { data: unknown; error: { code?: string; message: string } | null }
+const session = vi.hoisted(() => ({ status: "signedIn", listeners: new Set<() => void>() }));
+vi.mock("@/features/account/store", () => ({
+  accountStore: {
+    getSnapshot: () => ({ status: session.status }),
+    subscribe: (listener: () => void) => {
+      session.listeners.add(listener);
+      return () => session.listeners.delete(listener);
+    },
+  },
+}));
 const db = vi.hoisted(() => ({ user: "u1", calls: [] as string[], answer: (_name: string): unknown => null }));
 vi.mock("@/lib/supabase/browser", () => ({
   loadBrowserSupabase: () => Promise.resolve({}),
@@ -38,6 +48,8 @@ async function fresh() {
 beforeEach(() => {
   db.user = "u1";
   db.calls = [];
+  session.status = "signedIn";
+  session.listeners.clear();
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -80,7 +92,7 @@ describe("the console's reads and the second step", () => {
     expect([...db.calls].sort()).toEqual(["admin_me", "admin_me"]);
     const team = live.liveTeam();
     // Still a member: the account menu keeps the way into the team area, and the gate knows the role.
-    expect(team).toMatchObject({ status: "ready", me: { email: "elke@example.com", role: "owner" }, members: [], activity: [], mfa: { ok: false, step: "registered", factor: "f1" } });
+    expect(team).toMatchObject({ status: "ready", account: "u1", me: { email: "elke@example.com", role: "owner" }, members: [], activity: [], mfa: { ok: false, step: "registered", factor: "f1" } });
     // Not an old database: empty permissions there would read as one (customers/access.ts).
     expect(live.liveCustomers()).toMatchObject({ ready: true, customers: [], access: { legacy: false, withheld: false } });
   });
@@ -141,12 +153,33 @@ describe("two reads at once", () => {
 });
 
 describe("signing out", () => {
-  it("forgets what the last session read", async () => {
-    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+  const change = (status: string) => {
+    session.status = status;
+    for (const listener of session.listeners) listener();
+  };
+
+  it("anywhere in the tab forgets what the session read, its second step first of all", async () => {
+    db.answer = answers({ admin_me: fine(me({ mfa: mfa({ here: true, state: "registered", factor: "f1" }) })), admin_team: fine(TEAM) });
     const live = await fresh();
     await live.refreshLive();
-    live.forgetLive();
+    change("signedIn");
+    expect(live.liveTeam().status).toBe("ready");
+    change("signedOut");
     expect(live.liveTeam()).toEqual({ status: "loading" });
     expect(live.liveCustomers().ready).toBe(false);
+  });
+
+  it("does not show an answer that was on its way", async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    db.answer = (name) => (name === "admin_me" ? new Promise<Answer>((resolve) => (answer = resolve)) : fine([]));
+    const live = await fresh();
+    const read = live.refreshLive();
+    await vi.waitFor(() => {
+      expect(db.calls).toHaveLength(2);
+    });
+    change("signedOut");
+    answer(fine(me()));
+    await Promise.race([read, new Promise((resolve) => setTimeout(resolve, 20))]);
+    expect(live.liveTeam()).toEqual({ status: "loading" });
   });
 });
