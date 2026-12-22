@@ -627,6 +627,8 @@ test.describe("Chili Massage's prepared page", () => {
       await page.goto(`/${locale}/p/chilimassage#studio-directions`);
       const map = page.locator('[data-block="map"]');
       await expect(map.locator("a")).toHaveAttribute("href", `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`);
+      // The walk is drawn on the map. Its description also conveys the station and duration to screen readers.
+      await expect(map.locator("a")).toHaveAccessibleDescription(/Stadthausbrücke.*4|4.*Stadthausbrücke/u);
       await expect(page.locator('[data-block="google-maps"]')).toHaveAttribute("href", "https://maps.app.goo.gl/C9MPUHa6MuaKneYc9");
       await expect(page.locator('[data-block="apple-maps"]')).toHaveAttribute("href", `https://maps.apple.com/?daddr=${encodeURIComponent(address)}`);
       await map.locator("address + button").tap();

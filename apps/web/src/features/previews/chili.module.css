@@ -313,7 +313,7 @@
      Shorter screens need that space for the band's own links above the bottom dock. */
   @media (height >= 41rem) {
     .page [data-block="contact"] section {
-      scroll-margin-block-start: calc(var(--spacing-32) + var(--spacing-6));
+      scroll-margin-block-start: var(--spacing-32);
     }
   }
 }

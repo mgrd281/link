@@ -426,7 +426,7 @@ interface Copy {
    * The way there: the drawn map (to the route), then his Google Maps listing and the way in Apple Maps, each named,
    * then the map's credit in words.
    */
-  directions: { place: string; nearby: string; walk: string; credit: string; mapAlt: string; google: Words; apple: Words };
+  directions: { place: string; description: string; credit: string; mapAlt: string; google: Words; apple: Words };
   /**
    * The closing band: its line, his opening hours in words (derived from CHILI_HOURS), and what calling him is called
    * (the booking's words are the band's action).
@@ -486,8 +486,7 @@ const COPY: Record<Locale, Copy> = {
     },
     directions: {
       place: "Wexstraße 36, 20355 Hamburg",
-      nearby: "Nahe Großneumarkt und Michel.",
-      walk: `Von der S${NBH}Bahn Stadthausbrücke etwa 4${NB}Minuten zu Fuß.`,
+      description: `Nahe Großneumarkt und Michel. Von der S${NBH}Bahn Stadthausbrücke etwa 4${NB}Minuten zu Fuß.`,
       credit: `©${NB}OpenStreetMap · openstreetmap.org/copyright`,
       // Short: the link's name starts with it, and the description says the rest.
       mapAlt: "Karte mit dem Fußweg zum Studio",
@@ -544,8 +543,7 @@ const COPY: Record<Locale, Copy> = {
     },
     directions: {
       place: "Wexstraße 36, 20355 Hamburg",
-      nearby: "Near Großneumarkt and St Michael’s Church (the Michel).",
-      walk: `About 4${NB}minutes on foot from Stadthausbrücke S${NBH}Bahn station.`,
+      description: `Near Großneumarkt and St Michael’s Church (the Michel). About 4${NB}minutes on foot from Stadthausbrücke S${NBH}Bahn station.`,
       credit: `©${NB}OpenStreetMap · openstreetmap.org/copyright`,
       mapAlt: "Map of the walk to the studio",
       google: { title: "Open in Google Maps", subtitle: "The studio’s listing" },
@@ -602,8 +600,7 @@ const COPY: Record<Locale, Copy> = {
     directions: {
       place: "Wexstraße 36, 20355 Hamburg",
       // The church as Arabic names it, with the name the map prints.
-      nearby: `قرب ساحة${NB}${ltr("Großneumarkt")} وكنيسة القديس ميخائيل (${ltr("Michel")})`,
-      walk: `وعلى بُعد نحو 4${NB}دقائق سيرًا من محطة ${ltr(`S${NBH}Bahn Stadthausbrücke`)}.`,
+      description: `قرب ساحة${NB}${ltr("Großneumarkt")} وكنيسة القديس ميخائيل (${ltr("Michel")})، وعلى بُعد نحو 4${NB}دقائق سيرًا من محطة ${ltr(`S${NBH}Bahn Stadthausbrücke`)}.`,
       credit: rtlLine(`${ltr(`©${NB}OpenStreetMap`)} · ${ltr("openstreetmap.org/copyright")}`),
       mapAlt: "خريطة طريق المشي إلى الاستوديو",
       google: { title: "افتح في خرائط Google", subtitle: "ملف الاستوديو" },
@@ -646,9 +643,8 @@ export function chiliAbout(locale: Locale) {
   return COPY[locale].about;
 }
 
-export function chiliDirections(locale: Locale) {
-  const { directions, route } = COPY[locale];
-  return { nearby: directions.nearby, route: route.title };
+export function chiliRouteTitle(locale: Locale) {
+  return COPY[locale].route.title;
 }
 
 function chiliPage(locale: Locale): Page {
@@ -709,7 +705,7 @@ function chiliPage(locale: Locale): Page {
       visible: true,
       highlight: true,
       title: copy.directions.place,
-      description: [copy.directions.nearby, copy.directions.walk].join(locale === "ar" ? "، " : " "),
+      description: copy.directions.description,
       url: DIRECTIONS,
       image: { src: MAP.src[locale], alt: copy.directions.mapAlt, focal: [...MAP.focal], w: MAP.w, h: MAP.h },
     },
