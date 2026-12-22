@@ -67,58 +67,62 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
   const editable = can("team.manage") && !isMe && !lastOwner;
 
   return (
-    <li className="flex min-w-0 flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+    <li className="flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0 sm:items-center">
       <Avatar name={member.name} />
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate text-body font-semibold">
-          {member.name}
-          {isMe ? <span className="font-regular text-fg-tertiary"> · {t("you")}</span> : null}
+      {/* Phone: the role and its buttons stand under the name, so neither runs into the other. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:flex-nowrap">
+        <span className={editable ? "grid min-w-0 basis-full gap-0.5 sm:flex-1 sm:basis-0" : "grid min-w-0 flex-1 gap-0.5"}>
+          {/* Each in its own direction, at the row's start: in Arabic a long Latin name loses its end, not its beginning. */}
+          <span className="flex min-w-0 gap-1 text-body font-semibold">
+            <bdi className="truncate">{member.name}</bdi>
+            {isMe ? <span className="shrink-0 font-regular text-fg-tertiary"> · {t("you")}</span> : null}
+          </span>
+          <span dir="ltr" className="w-fit max-w-full truncate text-small text-fg-secondary">
+            {member.email}
+          </span>
+          <SecondStep member={member} />
         </span>
-        <span dir="ltr" className="truncate text-start text-small text-fg-secondary">
-          {member.email}
-        </span>
-        <SecondStep member={member} />
-      </span>
-      {editable ? (
-        <>
-          <Select
-            id={id}
-            label={t("roleOf", { name: member.name })}
-            hideLabel
-            value={member.role}
-            onValueChange={(next) => {
-              void actions.setRole(member.email, next).then((changed) => {
-                if (changed === STEP_UP_CANCELLED) return;
-                toast(
-                  changed
-                    ? { title: t("roleChanged", { name: member.name, role: tRoles(`${next}.name`) }), tone: "success" }
-                    : { title: t("failed"), tone: "danger" },
-                );
-              });
-            }}
-            options={ROLES.map((role) => ({ value: role, label: tRoles(`${role}.name`) }))}
-            className="w-auto"
-          />
-          <IconButton icon={Trash2} label={t("remove", { name: member.name })} className="text-danger-strong" onClick={() => setRemoving(true)} />
-          <ConfirmDialog
-            open={removing}
-            onOpenChange={setRemoving}
-            title={t("removeTitle", { name: member.name })}
-            description={t("removeBody")}
-            confirmLabel={t("removeConfirm")}
-            cancelLabel={t("cancel")}
-            onConfirm={() => {
-              void actions.removeMember(member.email).then((removed) => {
-                if (!removed) toast({ title: t("failed"), tone: "danger" });
-              });
-              setRemoving(false);
-            }}
-          />
-        </>
-      ) : (
-        <RoleBadge role={member.role} size="md" />
-      )}
-      <ResetSecondStep member={member} />
+        {editable ? (
+          <>
+            <Select
+              id={id}
+              label={t("roleOf", { name: member.name })}
+              hideLabel
+              value={member.role}
+              onValueChange={(next) => {
+                void actions.setRole(member.email, next).then((changed) => {
+                  if (changed === STEP_UP_CANCELLED) return;
+                  toast(
+                    changed
+                      ? { title: t("roleChanged", { name: member.name, role: tRoles(`${next}.name`) }), tone: "success" }
+                      : { title: t("failed"), tone: "danger" },
+                  );
+                });
+              }}
+              options={ROLES.map((role) => ({ value: role, label: tRoles(`${role}.name`) }))}
+              className="me-auto w-auto sm:me-0"
+            />
+            <IconButton icon={Trash2} label={t("remove", { name: member.name })} className="text-danger-strong" onClick={() => setRemoving(true)} />
+            <ConfirmDialog
+              open={removing}
+              onOpenChange={setRemoving}
+              title={t("removeTitle", { name: member.name })}
+              description={t("removeBody")}
+              confirmLabel={t("removeConfirm")}
+              cancelLabel={t("cancel")}
+              onConfirm={() => {
+                void actions.removeMember(member.email).then((removed) => {
+                  if (!removed) toast({ title: t("failed"), tone: "danger" });
+                });
+                setRemoving(false);
+              }}
+            />
+          </>
+        ) : (
+          <RoleBadge role={member.role} size="md" />
+        )}
+        <ResetSecondStep member={member} />
+      </div>
     </li>
   );
 }
