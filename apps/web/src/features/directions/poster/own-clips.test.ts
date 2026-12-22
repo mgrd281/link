@@ -104,15 +104,30 @@ describe("a creator's own clips in a row of shorts", () => {
     }
   });
 
-  it("show each link's words whole, and keep 4 px around the cards wherever the row stands in the column, so no word and no focus ring is cut", () => {
-    for (const markup of [render("en", [clip("a", "A long name that runs on over three lines in a narrow column"), clip("b", "Two")]), canvas("en", [{ id: "clips", type: "shorts", visible: true, highlight: false, items: [clip("a", "One"), clip("b", "Two"), clip("c", "Three")] }])]) {
+  it("show each link's words whole, and keep 4 px for the cards' focus rings wherever the row stands in the column, its end on the column's edge", () => {
+    const column = render("en", [clip("a", "A long name that runs on over three lines in a narrow column"), clip("b", "Two")]);
+    const desk = canvas("en", [{ id: "clips", type: "shorts", visible: true, highlight: false, items: [clip("a", "One"), clip("b", "Two"), clip("c", "Three")] }]);
+    for (const markup of [column, desk]) {
       const links = [...markup.matchAll(/<a href="https:\/\/shop\.example\/products\/[a-z]+" dir="auto" class="([^"]*)"/gu)].map((match) => match[1] ?? "");
       expect(links.length).toBeGreaterThan(0);
       for (const link of links) expect(link).not.toMatch(/line-clamp/u);
-      const track = /<ul [^>]*class="([^"]*)"[^>]*><li[^>]*><span data-own-clip/u.exec(markup)?.[1] ?? "";
-      expect(track.split(" ")).toEqual(expect.arrayContaining(["@prose:-mx-1", "@prose:-mt-1", "@prose:scroll-px-1", "@prose:px-1", "@prose:pt-1"]));
-      expect(track.split(" ")).not.toEqual(expect.arrayContaining(["@prose:px-0"]));
+      const track = (/<ul [^>]*class="([^"]*)"[^>]*><li[^>]*><span data-own-clip/u.exec(markup)?.[1] ?? "").split(" ");
+      // From layout.prose: 4 px above the cards and before the first (the list reaches 4 px out on its start side)...
+      expect(track).toEqual(expect.arrayContaining(["@prose:-ms-1", "@prose:-mt-1", "@prose:scroll-px-1", "@prose:ps-1", "@prose:pt-1"]));
+      // ...and after the last one as its margin, which the scroll reaches: the list's end stays on the column's edge, so
+      // the card the row cuts ends there (on the column it ran 4 px past the column's words at 1440, ADR 0094).
+      for (const name of ["@prose:-mx-1", "@prose:-me-1", "@prose:px-1", "@prose:pe-1"]) expect(track, name).not.toContain(name);
+      const cards = [...markup.matchAll(/<li class="([^"]*)"><span data-own-clip/gu)].map((match) => (match[1] ?? "").split(" "));
+      expect(cards.length).toBeGreaterThan(1);
+      for (const card of cards) expect(card).toContain("@prose:last:me-1");
     }
+    // On the canvas from layout.work, where the cards stand whole, the 4 px stand at both ends of the list instead: a
+    // margin after the last card would make a full row scroll by 4 px. A page on the column has no such class.
+    const track = (html: string) => (/<ul [^>]*class="([^"]*)"[^>]*><li[^>]*><span data-own-clip/u.exec(html)?.[1] ?? "").split(" ");
+    expect(track(desk)).toEqual(expect.arrayContaining(["@work:-me-1", "@work:pe-1"]));
+    expect(desk.match(/<li class="[^"]*@work:last:me-0[^"]*"><span data-own-clip/gu)).toHaveLength(3);
+    expect(track(column).filter((name) => name.startsWith("@work:"))).toEqual([]);
+    expect(column).not.toContain("@work:last:me-0");
   });
 
   it("loop from /media/motion over their first frame, each with a link to what it shows", () => {

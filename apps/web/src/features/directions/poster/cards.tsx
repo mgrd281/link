@@ -462,14 +462,17 @@ export function ShortsRail({
   // reader hears of a scrollable row. A longer row shows six and a half, so the cut card says there is
   // more; every short is a button, so it needs no stop of its own (Tab walks the cards and brings each
   // whole into view; the buttons page it), and the list keeps the row's name. From layout.prose, where the
-  // row stands in the column and no longer has the phone's gutter beside it, the list keeps 4 px around its
-  // cards (the scrolling list clips what passes its edge), so their focus rings are never cut.
+  // row stands in the column and no longer has the phone's gutter beside it, the scrolling list clips what passes
+  // its edge, so it keeps 4 px for its cards' focus rings: above them, before the first and after the last (the last
+  // card's margin, which the scroll reaches). Its end stays on the column's edge, so the card the row cuts ends where
+  // the column's words end, not 4 px past them. On the canvas from layout.work, where the cards stand whole, the list
+  // keeps the 4 px at both ends instead (a margin after the last would make a full row scroll by 4 px).
   const pages = block.items.length > SHORTS_ROW;
   const scrolls = desk && !pages;
   const track = (
     <ul
       {...(desk ? (pages ? { "data-rail-track": "", "aria-label": label } : { "data-scroll-track": "" }) : {})}
-      className={cn("flex gap-3", railTrack, "@prose:-mx-1 @prose:-mt-1 @prose:scroll-px-1 @prose:px-1 @prose:pt-1", desk && columns && "@work:gap-6")}
+      className={cn("flex gap-3", railTrack, "@prose:-ms-1 @prose:-mt-1 @prose:scroll-px-1 @prose:ps-1 @prose:pt-1", desk && "@work:-me-1 @work:pe-1", desk && columns && "@work:gap-6")}
     >
       {block.items.map((item, index) => (
         // Two fifths of the row at every phone width, so the next card always shows (about half of it at 360 to
@@ -478,7 +481,8 @@ export function ShortsRail({
         <li
           key={`${String(index)}:${item.url}`}
           className={cn(
-            "grid w-2/5 shrink-0 snap-start content-start gap-2",
+            "grid w-2/5 shrink-0 snap-start content-start gap-2 @prose:last:me-1",
+            desk && "@work:last:me-0",
             desk &&
               (columns
                 ? thirds

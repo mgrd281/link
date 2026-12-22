@@ -114,6 +114,61 @@ for (const locale of LOCALES) {
   }
 }
 
+/**
+ * A row of shorts from layout.prose, where it stands in the column without the phone's gutter beside it: where the
+ * scrolling list's box stands against its frame (the column), and where its first and last cards stand in it at the
+ * start of the scroll and at its end. Lengths in px, along the reading direction (start and end, not left and right).
+ */
+const shortsRow = (page: Page, block: string) =>
+  page.evaluate(async (id) => {
+    const list = document.querySelector(`[data-block="${id}"] ul`);
+    const frame = list?.parentElement;
+    if (!(list instanceof HTMLElement) || !frame) return null;
+    const rtl = getComputedStyle(list).direction === "rtl";
+    const edges = frame.getBoundingClientRect();
+    // Distances from the frame's start edge, measured inward (the frame does not move while the list scrolls).
+    const along = (box: DOMRect) => ({ start: rtl ? edges.right - box.right : box.left - edges.left, end: rtl ? edges.right - box.left : box.right - edges.left });
+    const width = edges.width;
+    const cards = () => [...list.children].map((item) => along(item.getBoundingClientRect()));
+    list.scrollLeft = 0;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const atStart = { list: along(list.getBoundingClientRect()), first: cards()[0], scrolls: list.scrollWidth > list.clientWidth + 1 };
+    list.style.scrollSnapType = "none";
+    list.scrollLeft = (rtl ? -1 : 1) * list.scrollWidth;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const atEnd = { list: along(list.getBoundingClientRect()), last: cards().at(-1) };
+    list.style.scrollSnapType = "";
+    list.scrollLeft = 0;
+    return { width, atStart, atEnd };
+  }, block);
+
+for (const { path, block, widths, what } of [
+  // The poster sample's music page in a template on the column (the picture baseline's poster captures at 1440).
+  { path: (locale: Locale) => `/${locale}/directions/poster?template=atelier&chrome=0`, block: "shorts", widths: [768, 1440], what: "a column page's shorts" },
+  // Chili's own clips on the canvas below layout.work, where the row of three still scrolls.
+  { path: (locale: Locale) => `/${locale}/p/chilimassage`, block: "clips", widths: [768, 1024], what: "a canvas page's own clips" },
+]) {
+  for (const locale of ["de", "ar"] as const) {
+    for (const width of widths) {
+      test(`${locale} at ${String(width)} px: ${what} end on the column's edge, and keep 4 px for the first and last cards' focus rings`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path(locale));
+        const row = await shortsRow(page, block);
+        if (!row?.atStart.first || !row.atEnd.last) throw new Error(`no row of shorts "${block}"`);
+        expect(row.atStart.scrolls, "the row scrolls").toBe(true);
+        // The card the row cuts ends where the column's words end: the scrolling list's end is the column's end.
+        expect(Math.abs(row.atStart.list.end - row.width), `the list's end against the column's end (${String(row.atStart.list.end)} of ${String(row.width)})`).toBeLessThanOrEqual(0.5);
+        // The first card stands on the column's start edge, 4 px inside the list's box: room for its focus ring.
+        expect(Math.abs(row.atStart.first.start)).toBeLessThanOrEqual(0.5);
+        expect(row.atStart.first.start - row.atStart.list.start).toBeGreaterThanOrEqual(3.5);
+        // At the end of the scroll the last card stands 4 px inside the list's end: room for its focus ring there too.
+        expect(row.atEnd.list.end - row.atEnd.last.end).toBeGreaterThanOrEqual(3.5);
+        expect(row.atEnd.list.end - row.atEnd.last.end).toBeLessThanOrEqual(4.5);
+      });
+    }
+  }
+}
+
 test("a short's view count is heard once, as words", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/de/p/nizar");
