@@ -63,4 +63,12 @@ describe("/api/maintenance/bookings", () => {
     vi.stubEnv("CRON_SECRET", "local-cron");
     expect(route.GET(request("GET", "local-cron")).status).toBe(202);
   });
+
+  it("takes BOOKING_WORKER_SECRET, the secret pg_cron's worker_call sends (B5-R8; no other route takes it: maintenance.test.ts)", () => {
+    vi.stubEnv("BOOKING_WORKER_SECRET", "local-worker");
+    expect(route.POST(request("POST", "local-worker")).status).toBe(202);
+    expect(route.GET(request("GET", "local-worker")).status).toBe(202);
+    vi.stubEnv("BOOKING_WORKER_SECRET", "");
+    expect(route.POST(request("POST", "local-worker")).status).toBe(404);
+  });
 });

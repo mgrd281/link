@@ -133,13 +133,21 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
 #### The Vault entries of the bookings job (O.7d)
 
 Run once in the SQL editor of the hosted project, after migration 24, with the site's address (`https://…`, no path,
-no trailing slash) and the same `MAINTENANCE_SECRET` Vercel has. Never add `worker_env` there: only the local script
-(`apps/web/scripts/local-booking-vault.mjs`) writes it, and with it `worker_call` would post the secret to an `http`
-address.
+no trailing slash) and the same `BOOKING_WORKER_SECRET` Vercel has (a value of its own, `openssl rand -base64 48`,
+never `MAINTENANCE_SECRET`: only `/api/maintenance/bookings` accepts it, B5 review R8). Never add `worker_env` there:
+only the local script (`apps/web/scripts/local-booking-vault.mjs`) writes it, and with it `worker_call` would post the
+secret to an `http` address.
+
+pg_net keeps each request it has not sent yet, with its `Authorization` header, in `net.http_request_queue`, and
+Supabase grants `anon` and `authenticated` usage on schema `net` and select on its tables (as `supabase_admin`; a
+migration cannot revoke that). Only the Data API's exposed schemas keep clients out. Before the Vault entries go in,
+check in the dashboard (Project Settings › Data API › Exposed schemas) that `net` is not listed, and ask Supabase
+support (or run as `supabase_admin` where the plan allows) `revoke usage on schema net from anon, authenticated;`.
+A leaked worker secret opens the bookings job only.
 
 ```sql
 select vault.create_secret('https://<site address>', 'worker_origin');
-select vault.create_secret('<MAINTENANCE_SECRET>', 'worker_secret');
+select vault.create_secret('<BOOKING_WORKER_SECRET>', 'worker_secret');
 -- check (prints a request id; Database → Cron Jobs then shows linkyo-booking-notify succeeding every 5 minutes):
 select public.worker_call('bookings');
 ```

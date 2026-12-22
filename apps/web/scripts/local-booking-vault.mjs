@@ -4,14 +4,15 @@
  * database that is not on this machine, and it is the only writer of the Vault entry `worker_env = local`, which lets
  * `worker_call()` post to an http origin. No go-live step runs it.
  *
- *   node apps/web/scripts/local-booking-vault.mjs [--port=3100] [--secret=local-maint]   # check, then write Vault
+ *   node apps/web/scripts/local-booking-vault.mjs [--port=3100] [--secret=local-worker]  # check, then write Vault
  *   node apps/web/scripts/local-booking-vault.mjs --clear                                  # empty the three entries
  *
  * First it checks that the database container reaches the dev server at http://host.docker.internal:<port>: a
  * `net.http_get` to the bookings route (any answer counts, a 404 included) and its row in `net._http_response`. Under a
  * hand-started `dockerd` (cloud sessions) that name often does not resolve: then it writes nothing, says so, and points
  * to `scripts/local-booking-timer.mjs`, which calls the route every minute instead. With it, it writes `worker_origin`
- * (`http://host.docker.internal:<port>`), `worker_secret` (the route's MAINTENANCE_SECRET) and `worker_env` = `local`.
+ * (`http://host.docker.internal:<port>`), `worker_secret` (the dev server's BOOKING_WORKER_SECRET, which only the
+ * bookings route accepts; MAINTENANCE_SECRET when that is unset) and `worker_env` = `local`.
  * It talks to LINKYO_LOCAL_DB_URL (default postgresql://postgres:postgres@127.0.0.1:54322/postgres) through `psql`.
  */
 import { spawnSync } from "node:child_process";
@@ -20,7 +21,7 @@ const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const option = (name, fallback) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const url = process.env.LINKYO_LOCAL_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const port = Number(option("port", process.env.PORT ?? "3100"));
-const secret = option("secret", process.env.MAINTENANCE_SECRET ?? "local-maint");
+const secret = option("secret", process.env.BOOKING_WORKER_SECRET || process.env.MAINTENANCE_SECRET || "local-maint");
 const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
 function psql(sql) {
