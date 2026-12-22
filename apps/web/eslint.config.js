@@ -13,5 +13,6 @@ export default [
       ],
     },
   },
-  { ignores: ["public/**", ".next/**", ".next-production/**"] },
+  // Every Next build folder: `.next`, and any other NEXT_DIST_DIR (`.next-production`, `.next-bookings`, …).
+  { ignores: ["public/**", ".next/**", ".next-*/**"] },
 ];

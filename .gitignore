@@ -5,7 +5,8 @@ node_modules/
 # builds
 dist/
 .next/
-.next-production/
+# any other NEXT_DIST_DIR: .next-production (SA-7), .next-bookings, …
+.next-*/
 out/
 build/
 # …but not the app's /app/build route folder (Next.js routes are source, not build output).
