@@ -120,6 +120,8 @@ describe("Chili Massage's preview", () => {
 
     const { cssVars, palette } = resolvePreviewTheme("chilimassage", CHILI_THEME, locale);
     expect(palette.bg).not.toBe(base.palette.bg);
+    expect(cssVars["--creator-portrait-bg"]).toBe(base.palette.bg);
+    expect(cssVars["--creator-portrait-ink"]).toBe(base.palette.accent);
     expect(cssVars["--creator-bg"]).toBe(palette.bg);
     expect(cssVars["--creator-accent"]).toBe(palette.accent);
     expect(cssVars["--creator-surface-2"]).toBe(palette.surface2);

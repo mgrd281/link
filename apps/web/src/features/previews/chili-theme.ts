@@ -29,6 +29,9 @@ export function resolvePreviewTheme(slug: string, config: CreatorThemeConfig, lo
       "--creator-accent-fg": palette.accentFg,
       "--creator-accent-edge": palette.accentEdge,
       "--creator-champagne": champagne.$value,
+      // Keep the original sand palette behind the portrait, independently of the studio canvas.
+      "--creator-portrait-bg": theme.palette.bg,
+      "--creator-portrait-ink": theme.palette.accent,
     },
   };
 }

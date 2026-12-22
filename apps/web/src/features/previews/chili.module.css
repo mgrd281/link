@@ -71,8 +71,9 @@
 }
 
 .page header > div:first-child {
-  --portrait-light: radial-gradient(ellipse at 46% 40%, var(--creator-surface) 12%, var(--paper) 48%,
-    color-mix(in srgb, var(--sage) 87%, var(--pine)) 100%);
+  --portrait-brass: color-mix(in srgb, var(--color-warning-600) 55%, var(--creator-line-strong));
+  --portrait-light: radial-gradient(ellipse at 38% 30%, var(--creator-surface) 0%, var(--creator-portrait-bg) 40%,
+    color-mix(in srgb, var(--hero-top) 85%, var(--portrait-brass)) 100%);
 
   max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32));
   isolation: isolate;
@@ -88,13 +89,7 @@
 /* Let the very top meet Safari's sampled toolbar colour before the light reaches the portrait. */
 @media (width < 40rem) {
   .page header > div:first-child {
-    /* Paint only the crown of the arch, so the line ends before reaching the arms. */
-    --arch: radial-gradient(ellipse 54% 90% at 50% 100%, transparent 95%, var(--creator-bg) 95.5% 99%,
-      var(--brass) 99.3% 99.55%, var(--creator-bg) 99.9%);
-
-    background-image: linear-gradient(var(--hero-top), transparent 5%), var(--arch), var(--portrait-light);
-    background-size: 100% 100%, 100% 54%, 100% 100%;
-    background-repeat: no-repeat;
+    background-image: linear-gradient(var(--hero-top), transparent 18%), var(--portrait-light);
   }
 
   .page header img {
@@ -108,16 +103,16 @@
   position: absolute;
   pointer-events: none;
   mask: var(--sprig) center / contain no-repeat;
-  background-color: var(--creator-accent);
 }
 
 .page header > div:first-child::before {
-  inset-block-start: 13%;
+  background-color: var(--creator-portrait-ink);
+  inset-block-start: 12%;
   inset-inline-end: -4%;
-  width: 26.5%;
+  width: 26%;
   aspect-ratio: 23 / 44;
   z-index: var(--z-raised);
-  opacity: 0.58;
+  opacity: 0.45;
 }
 
 .page:dir(rtl) header > div:first-child::before,
