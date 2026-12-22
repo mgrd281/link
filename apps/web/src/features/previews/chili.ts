@@ -38,7 +38,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *
  * Design: Atelier, set like Elijah Buchan's page (CHILI_THEME below; the founder on 19 Dec 2026: "Elijah Buchan's
  * design is much better", with Vitalii's photo at the top of the page). His portrait opens the page edge to edge on a
- * phone and fades into it; under it his studio's name, its line in capitals, one sentence, then the page's three
+ * phone and fades into it below his watch; under it his studio's name, its line in capitals, his training, then the three
  * actions: the booking on yipi first (filled, and the compact bar's action once the photo has gone), calling him, the
  * way there; then three figures. Three numbered sections follow, as on Elijah's page, then the closing band:
  * - 01 Massagen & Preise opens with a row of three short clips (below), their "Symbolvideos" line right under it, then
@@ -479,8 +479,7 @@ interface Copy {
 const COPY: Record<Locale, Copy> = {
   de: {
     tagline: "Massage in Hamburg · mit Vitalii",
-    // The name and the line say "Massage" already.
-    bio: `30${NB}Minuten für den Rücken oder 90 für den ganzen Körper?`,
+    bio: "Ich habe in Polen Physiotherapie studiert und in Thailand einen Massagekurs besucht.",
     location: "Hamburg-Neustadt",
     stats: [
       [`ab ${String(FROM)}${NB}€`, "pro Massage"],
@@ -541,7 +540,7 @@ const COPY: Record<Locale, Copy> = {
   },
   en: {
     tagline: "Massage in Hamburg · with Vitalii",
-    bio: `30${NB}minutes for your back or 90 for a full-body massage?`,
+    bio: "I studied physiotherapy in Poland and took a massage course in Thailand.",
     location: "Hamburg-Neustadt, Germany",
     stats: [
       [`from €${String(FROM)}`, "per massage"],
@@ -597,7 +596,7 @@ const COPY: Record<Locale, Copy> = {
   },
   ar: {
     tagline: "مساج في هامبورغ · مع فيتالي",
-    bio: "نصف ساعة للظهر أم 90 دقيقة للجسم كله؟",
+    bio: "درستُ العلاج الطبيعي في بولندا وتدرّبتُ على المساج في تايلاند.",
     location: "هامبورغ-نويشتات، ألمانيا",
     // The price as it stands in the prices (an isolated "39 €"), the radius in Arabic letters.
     stats: [

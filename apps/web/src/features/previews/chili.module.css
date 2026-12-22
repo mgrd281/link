@@ -78,10 +78,15 @@
   max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32));
   isolation: isolate;
   background-image: var(--portrait-light);
+  animation: none;
 }
 
-/* Soften the portrait's flat studio backdrop without changing the source photograph. */
+/* Keep the 4:5 portrait intact even when the booking limits its height. Extend the
+   photo's own backdrop into the side gaps before blending with the warm light. */
 .page header img {
+  object-fit: contain;
+  object-position: center bottom !important;
+  background-image: linear-gradient(var(--hero-top), var(--hero-top));
   mix-blend-mode: multiply;
   filter: brightness(1.075) saturate(0.94);
 }
@@ -127,7 +132,7 @@
   max-width: var(--spacing-32);
   aspect-ratio: 1;
   inset-inline-start: 5%;
-  bottom: 26%;
+  bottom: 36%;
   border-radius: var(--radius-full);
   background: var(--seal) center / contain no-repeat;
   outline: var(--border-width-focus) solid var(--creator-bg);
@@ -154,12 +159,12 @@
 
 .page header p + p {
   font-size: var(--text-body);
-  max-width: 39ch;
-  margin-top: var(--spacing-3);
+  max-width: 42ch;
+  margin-top: var(--spacing-2);
 }
 
 .page [data-hero-links] {
-  margin-top: var(--spacing-5);
+  margin-top: var(--spacing-4);
 }
 
 .page [data-block="booking"] a {
@@ -321,11 +326,18 @@
   color: var(--pine);
 }
 
-
-/* Short screens crop from below the face, keeping the hair clear of the preview badge. */
 @container (width < 70rem) {
-  .page header img {
-    object-position: center top !important;
+  /* The watch ends at 89% of the photograph. Only soften the forearms below it. */
+  .page header > div:first-child {
+    mask-image: linear-gradient(var(--pine) 89%, transparent 97%);
+  }
+
+  .page header > div:last-child {
+    margin-top: calc(-1 * var(--spacing-2));
+  }
+
+  .page [data-hero-links] + div {
+    margin-top: var(--spacing-4);
   }
 
   /* Leave room for the sticky bar and the map actions when jumping to the booking band. */
@@ -369,11 +381,12 @@
 }
 
 @container (width >= 40rem) {
+  /* A shallow landscape frame needs an elliptical arch to keep the seal inside it. */
   .page header > div:first-child {
     max-width: 52svh;
     max-height: min(115cqi, 55svh, 100svh - 3 * var(--spacing-24));
-    border-start-start-radius: var(--radius-full);
-    border-start-end-radius: var(--radius-full);
+    border-start-start-radius: 50%;
+    border-start-end-radius: 50%;
   }
 
   .page h2 {
@@ -453,7 +466,6 @@
   .page header > div:first-child::after {
     width: 24%;
     inset-inline-start: -12%;
-    bottom: 10%;
     outline-width: var(--spacing-1);
   }
 
