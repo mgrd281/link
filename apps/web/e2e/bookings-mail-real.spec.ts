@@ -220,6 +220,30 @@ test.describe("booking e-mails @real", () => {
     expect(await mailOf(to(visitor, "booking-confirmation"))).toHaveLength(1);
   });
 
+  test("under manual approval the code turns the hold into a request: request_received to the person, the request to the owner, no confirmation (B5 acceptance) @real", async ({ request, baseURL }) => {
+    await sql(`update public.booking_settings set approval = 'manual' where profile_id = ${literal(account.id)};`);
+    const data = bookingRequest(account, { formStart: formStartFor(account.username, 0) });
+    const visitor = String(data.email);
+    const created = await book(request, baseURL, data);
+    expect(created.booking.status).toBe("pending_code");
+    const [codeMail] = await mailOf(to(visitor, "booking-code"));
+    const code = /\b(\d{6})\b/.exec(codeMail?.text ?? "")?.[1] ?? "";
+    expect(code).toMatch(/^\d{6}$/);
+    const confirmed = await request.post(`/api/bookings/${account.username}/code`, { headers: ownPage(baseURL, nextAddress()), data: { token: created.manageToken, action: "confirm", code } });
+    expect(confirmed.status()).toBe(200);
+    expect(((await confirmed.json()) as { booking: { status: string } }).booking.status).toBe("requested");
+    expect((await bookingByReference(created.booking.reference)).status).toBe("requested");
+    const [received] = await mailOf(to(visitor, "booking-request"));
+    expect(received?.text).toContain(created.booking.reference);
+    const ownerRequest = await mailOf((mails) => to(account.email, "booking-owner-request")(mails).filter((mail) => mail.text.includes(created.booking.reference)));
+    expect(ownerRequest).toHaveLength(1);
+    // Nothing confirms what the owner has not accepted: give a late send its time, then look again.
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    expect(await readCapturedMail({ to: visitor, tag: "booking-confirmation" })).toHaveLength(0);
+    expect(await readCapturedMail({ to: visitor, tag: "booking-request" })).toHaveLength(1);
+    expect((await readCapturedMail({ to: account.email, tag: "booking-owner-new" })).filter((mail) => mail.text.includes(created.booking.reference))).toHaveLength(0);
+  });
+
   test("\"Link erneut senden\" sends the address's bookings with their manage links; \"Korrigieren\" mails the new address and kills the old link @real", async ({ request, baseURL }) => {
     const data = bookingRequest(account);
     const visitor = String(data.email);
