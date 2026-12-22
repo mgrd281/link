@@ -198,24 +198,38 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
 
 - [ ] **O.7b** Apply **every** pending migration, in timestamp order, one at a time, with the read-only check after
       each: the booking migrations, the scheduler, the calendars, the team's bookings migration, H2.1's team MFA
-      migration, H3.1's `<ts>_client_errors.sql`, H3.3's `<ts>_system_state.sql` and `<ts>_maintenance_jobs.sql` (owner
-      decision 24), in whatever order their timestamps give (ADR 0110 §26 step 2). Never skip
-      one to apply a later one first: `supabase db push` then refuses the skipped one, and a later migration may depend
-      on it. H2.1's migration only adds the aal2 checks and the `team_settings.mfa_required` switch (off); it locks nobody
-      out.
+      migration (`20261224100000_team_mfa.sql`), H3.1's `20261224110000_client_errors.sql`, H3.3's
+      `20261224120000_system_state.sql` and `<ts>_maintenance_jobs.sql` (owner decision 24), in whatever order their
+      timestamps give (ADR 0110 §26 step 2). Never skip one to apply a later one first: `supabase db push` then refuses
+      the skipped one, and a later migration may depend on it. H2.1's migration only adds the aal2 checks and the
+      `team_settings.mfa_required` switch (off); it locks nobody out. Look at the last check of go-live row 16: O.7e
+      waits for it.
       *Check:* `schema_migrations` lists every file of `supabase/migrations/` on the default branch, in the same order.
-- [ ] **O.7c** In Vercel add `BOOKING_EMAIL_FROM` (`termine@mail.<domain>`) and `BOOKING_TOKEN_SECRET` (another
-      `openssl rand -base64 48`). Redeploy. To rotate it later, move the old value to `BOOKING_TOKEN_SECRET_PREVIOUS` and
-      set a new one; links already sent keep working (ADR 0110 §9).
+- [ ] **O.7c** In Vercel add `BOOKING_EMAIL_FROM` (`termine@mail.<domain>`), `BOOKING_TOKEN_SECRET` and
+      `BOOKING_WORKER_SECRET` (each its own `openssl rand -base64 48`, never one of the secrets of O.5). Redeploy. To
+      rotate the token secret later, move the old value to `BOOKING_TOKEN_SECRET_PREVIOUS` and set a new one; links
+      already sent keep working (ADR 0110 §9).
 - [ ] **O.7d** In Supabase → SQL editor run the Vault snippet from `docs/SUPABASE_SETUP.md`, pasting the site address
-      (`https://…`) and your `MAINTENANCE_SECRET` into it. Never add a `worker_env` entry on the hosted project: only the
-      local script writes it. Wait 10 minutes.
-      *Check:* the team console's System card shows a green heartbeat for "bookings" (and, with owner decision 24 on,
-      for "storage-purge" and "report-digest").
-- [ ] **O.7e** Every team member opens the console and sets up the authenticator app it asks for; then run the
-      one-line SQL snippet from `docs/SUPABASE_SETUP.md` that sets `team_settings.mfa_required = true` (a setting, not a
-      migration, so it never holds up a later migration; ADR 0110 §26 step 10).
-      *Check:* signing in to the console asks for the 6-digit code; revealing a visitor address without it is refused.
+      (`https://…`) and your `BOOKING_WORKER_SECRET` into it, **not** `MAINTENANCE_SECRET`: the database keeps every
+      request it has not sent yet, secret included, in a table Supabase lets `anon` read, and `BOOKING_WORKER_SECRET`
+      opens the two booking jobs only (B5 review R8). Never add a `worker_env` entry on the hosted project: only the
+      local script writes it. Wait 20 minutes (the calendars' job runs every 15).
+      *Check:* bookings are still off, and the owner's Übersicht › System shows the tile "Termin-Job, letzter guter
+      Lauf" as "In Ordnung", and a time for "Kalender lesen, letzter guter Lauf" under "Alle Einzelheiten zeigen"
+      (and, with owner decision 24 on, for "storage-purge" and "report-digest"). While bookings are off the jobs only
+      rehearse: they write this heartbeat and send nothing.
+- [ ] **O.7e** Every team member opens the console and sets up the authenticator app it asks for. Work through "Switch
+      it on" in `docs/TEAM_MFA.md` (a second owner, two ways into Supabase, each member asked in person), then run
+      `select public.team_mfa_require(true);` in the SQL editor. It refuses, and names who is missing, until everyone
+      has it (a setting, not a migration, so it never holds up a later migration; ADR 0110 §26 step 10).
+      *Check:* signing in to the console asks for the 6-digit code, with no way past it; revealing a visitor address
+      without it is refused.
+- [ ] **O.7e2 Failure reports.** Read the draft of the Datenschutz section "Fehlerberichte aus dem Dashboard"
+      (`fehlerberichte()` in `features/legal/texts.ts`) and have the lawyer look at it with O.2 (legal basis Art. 6
+      Abs. 1 lit. f DSGVO; § 25 TDDDG for reading the error in the browser). Then set `NEXT_PUBLIC_ERROR_REPORTS=1` in
+      Vercel and redeploy. Before that nothing is sent and the live page says nothing about it.
+      *Check:* `/de/datenschutz` shows "Fehlerberichte aus dem Dashboard", and the owner's Übersicht says "In den
+      letzten 7 Tagen hat kein Browser einen Fehler gemeldet." (or lists what was reported).
 - [ ] **O.7f** Run `node scripts/check-bookings-live.mjs` with the read-only key the docs name (or ask the build team to
       run it with you). It must print "ready"; it fails on a demo build, without Vault, without the heartbeat or with
       team MFA off.
@@ -1243,8 +1257,8 @@ health of mail and jobs, before any real booking exists (design critique W11).
    Supabase dashboard reset) written in `docs/` before enforcement; `linkyo-team-console` skill and ADR update.
    **Enforcement is a setting, not a migration**: the migration adds `team_settings.mfa_required` (default false) and
    the aal2 checks apply only while it is true; the owner switches it on with a one-line SQL snippet in
-   `docs/SUPABASE_SETUP.md` after every member has enrolled (O.7e). The migration itself therefore applies in timestamp order with all the others (O.7b) and can never hold up a
-   later migration or lock anyone out on the day it is applied.
+   `docs/SUPABASE_SETUP.md` after every member has enrolled (O.7e). The migration itself therefore applies in timestamp
+   order with all the others (O.7b) and can never hold up a later migration or lock anyone out on the day it is applied.
 2. **H3.1 Client error beacon.** `POST /api/client-error` (first-party, cookie-free, no personal data, rate-limited,
    Frankfurt) from `app/[locale]/app/(shell)/error.tsx` (`:11` drops the error today), `app/global-error.tsx` and
    `unhandledrejection` in `instrumentation-client.ts`, via `sendBeacon`; `<ts>_client_errors.sql` with a purge job
@@ -1266,8 +1280,33 @@ health of mail and jobs, before any real booking exists (design critique W11).
 
 **Risks.** Locking out the founder: the recovery path is written and tried locally before the migration goes to O.
 
-**Owner.** O.4 (TOTP on), O.6 (second owner), O.7b (the migration, in timestamp order), O.7e (team enrols, then the
-setting); owner decision 25.
+**Owner.** O.4 (TOTP on), O.6 (second owner), O.7b (the migrations, in timestamp order), O.7d (the heartbeat before the
+flag), O.7e (team enrols, then the setting), O.7e2 (failure reports); owner decision 25.
+
+**Status (2026-12-22, branch `work/h`).** All three items are built. Not done yet: the phase's reviews, its full gates
+and the merge. Nothing is applied to the hosted project. The decisions, where the build differs from the text above,
+the measured bytes and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md).
+
+- **H2.1, built:** `20261224100000_team_mfa.sql` (entry 27, go-live row 16) with `team_mfa.test.sql`; the gate's cards
+  and the code dialog (`features/admin/mfa/**`); the key button on Team & Rechte; [TEAM_MFA.md](TEAM_MFA.md).
+  Different from the text: only the member's **registered** factor counts, and registering it needs the code typed
+  from the mailbox; `admin_me()` answers without the second step, with no permissions, so that the gate knows what to
+  ask; the switch is `team_mfa_require(true)`, which refuses while anybody is missing; a fresh code is asked in 12
+  functions, not for suspending or moderation. With the switch off nobody is kept out: every card can be skipped, and
+  no action asks for a fresh code.
+- **H3.1, built:** `20261224110000_client_errors.sql` (entry 28, row 17) with `client_errors.test.sql`; the listener
+  in the layouts of `/app` and `/admin` (`features/errors/client-error/**`), `POST /api/client-error`, the owner's
+  list "Fehler im Dashboard" on Übersicht. Different from the text: a listener in two layouts instead of
+  `instrumentation-client.ts` (which every page would load), `fetch` without cookies instead of `sendBeacon`, and a
+  switch of its own, `NEXT_PUBLIC_ERROR_REPORTS`, off until the owner has approved the Datenschutz section (O.7e2).
+  With the switch off the route answers 404; on, it answers 204 and drops the report while the migration is missing.
+- **H3.3, built:** `20261224120000_system_state.sql` (entry 29, row 18) with `system_state.test.sql`; the System card
+  (`features/admin/system/**`, `GET /api/admin/system`), for owners only. While bookings are off their parts are grey,
+  or green where a rehearsal has just beaten.
+- **Added: the heartbeat before the flag.** Both booking jobs answered 404 while bookings were off, so O.7d's check
+  could never have passed. With real accounts and `BOOKING_WORKER_SECRET` they now rehearse: 202 and one heartbeat,
+  nothing sent (ADR 0110 §12 and §16).
+- **Open:** a reader for the Arabic words; the owner's questions O1 to O8 in ADR 0128.
 
 ---
 

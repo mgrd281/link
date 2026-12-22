@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds` and `bookings` ([ADR 0110](DECISIONS/0110-appointments.md), slice 1) are local only: they wait for the founder's go-ahead, in the go-live order below. The bookings migration also waits for the read-only counts of O.7a (below). |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)) and `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)) are local only: they wait for the founder's go-ahead, in the go-live order below. The first booking migration also waits for the read-only counts of O.7a (below). |
 | 4. Auth e-mails | **Blocked.** Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain**, which the founder has not chosen yet. |
 | 2. Keys into Vercel | **Not done, on purpose.** Connecting the project switches the live deployment from demo to real accounts; without working sign-in e-mails nobody could sign up. It waits for step 4. |
 | 5–6. First owner, deploy | Wait for step 2. |
@@ -147,6 +147,29 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `linkyo-booking-calendars`) — local only. Needs migrations 24 and 25. It adds the enum value inside its own
     transaction (fine on Postgres 12 or later, as nothing uses the value before the commit). Rollback: the header of the
     file lists it, in order (the enum value stays: Postgres cannot drop one).
+27. `20261224100000_team_mfa.sql` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md), programme H2.1: the team's
+    second step. The tables `team_settings` (one row, the switch `mfa_required`, **off**) and `team_mail_proofs` (who
+    typed the code from their mailbox, when and in which session), `team_members.mfa_factor_id` and `mfa_since`, and
+    13 functions, two of them for the SQL editor alone: `team_mfa_require(true or false)` and
+    `team_mfa_reset('<e-mail>')`. 15 functions are replaced whole, with the same names and rights: `has_permission`,
+    `require_permission`, `admin_me`, `admin_team` and 11 team functions that move money, delete an account or change
+    rights) — local only. It changes nobody's access while the switch is off; how to switch it on and every way back
+    in: [TEAM_MFA.md](TEAM_MFA.md). Needs `20261121120000_referrals.sql`, `20261124100100_admin_money.sql`, migration
+    17 and Supabase Auth with its MFA tables. It warns when the role that applies it may not delete from
+    `auth.mfa_factors`: then never switch it on. Rollback: the header of the file lists it, in order (reset every
+    member first, or their factor stays and Supabase refuses to change their address; the policy; the 15 functions as
+    they were; then the 13 functions, the two tables and the two columns).
+28. `20261224110000_client_errors.sql` (ADR 0128, programme H3.1: failure reports of the dashboard and the team area.
+    The table `client_errors`, one row per kind of failure and Berlin day, `client_error_record()` and
+    `client_errors_purge()` for the server, `admin_client_errors()` for the owner, and the pg_cron job
+    `linkyo-purge-client-errors`) — local only. Needs `20261119100200_team.sql`, `20261123100300_ai.sql` and pg_cron.
+    Nothing is sent before `NEXT_PUBLIC_ERROR_REPORTS=1` (O.7e2). Rollback: unschedule the job, drop the three functions
+    and the table.
+29. `20261224120000_system_state.sql` (ADR 0128, programme H3.3: `admin_system_state()`, what the owner's System card on
+    the console's Übersicht reads: heartbeats, the booking e-mails by result, stale calendars, browser errors and the
+    last run of every `linkyo-` job; counts and times only) — local only. Needs only `20261119100200_team.sql`: a part
+    whose tables are missing is empty, so it may come before or after any other. Rollback: drop the function; the card
+    then shows what the server knows by itself and says that the migration is missing.
 
 #### The Vault entries of the bookings job (O.7d)
 
@@ -170,6 +193,22 @@ select vault.create_secret('<BOOKING_WORKER_SECRET>', 'worker_secret');
 -- check (prints a request id; Database → Cron Jobs then shows linkyo-booking-notify succeeding every 5 minutes):
 select public.worker_call('bookings');
 ```
+
+**This works before bookings go live.** While `NEXT_PUBLIC_BOOKINGS` is off, both job routes answer 404 to everybody but
+one: with real accounts, a caller holding `BOOKING_WORKER_SECRET` gets 202, and the job only rehearses
+(`features/bookings/server/rehearsal.ts`). It writes one heartbeat and does nothing else: no e-mail, no calendar read,
+no time zone comparison. The bookings heartbeat counts as good only when booking e-mails could go out:
+`EMAIL_TRANSPORT=tem` with its settings, `BOOKING_EMAIL_FROM` and `BOOKING_TOKEN_SECRET`. So O.7d can be checked with
+the flag still off:
+
+- in the team area, Übersicht › System: the tile "Termin-Job, letzter guter Lauf" says "In Ordnung", and under "Alle
+  Einzelheiten zeigen" the line "Kalender lesen, letzter guter Lauf" has a time (the calendars' job runs every 15
+  minutes);
+- or in the SQL editor: `select job, last_run_at, last_ok_at from public.booking_heartbeat;`.
+
+No row at all: the secret in Vault and `BOOKING_WORKER_SECRET` in Vercel differ, Vercel was not redeployed after the
+variable was added, or `worker_origin` is wrong. A run but no good one (`"ok":false` in the log line
+`bookings_rehearsal`): one of the e-mail settings above is missing.
 
 To change one later: `select vault.update_secret((select id from vault.decrypted_secrets where name = 'worker_origin'),
 'https://<new address>');`.
@@ -202,7 +241,6 @@ check fails stops the order.
 | 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1, 2 and 3 | `select to_regclass('public.site_releases') is not null;`, `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` and the same for `'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure` |
 | 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
 | 6 | `20261205100000_release_countdown.sql` ([ADR 0099](DECISIONS/0099-release-countdown.md)); it refuses to run before step 3 or on a server older than Postgres 16 (its guard uses `pg_input_is_valid`), and it follows step 4 in name order | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regprocedure('public.release_turns_between(jsonb,timestamptz,timestamptz)') is not null;` and `select prosrc like '%release_turns_between(%' from pg_proc where oid = 'public.block_turns_between(jsonb,timestamptz,timestamptz)'::regprocedure;` |
-
 | 7 | `20261207100000_event_feeds.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md)); it refuses to run before step 4 | `select to_regclass('public.event_feeds') is not null;`, `select to_regprocedure('public.public_event_feeds(text,integer)') is not null;` and `select to_regprocedure('public.event_feeds_claim(integer,integer)') is not null;`; `select count(*) = 1 from cron.job where jobname = 'linkyo-event-feeds-sweep';` |
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
 | 9 | `20261220100000_bookings.sql` ([ADR 0110](DECISIONS/0110-appointments.md)), only in O.7b's order (after phase B8, with every pending migration before it, in timestamp order); it refuses to run before steps 4 and 7 or while an account holds one of the five names. O.7a's counts (below) come first | Before it: O.7a's query answers `accounts = 0`. After it: `select to_regclass('public.bookings') is not null;`, `select to_regprocedure('public.booking_create(jsonb)') is not null;`, `select count(*) = 2 from cron.job where jobname in ('linkyo-booking-tick', 'linkyo-booking-purge');`, `select count(*) = 5 from public.reserved_usernames where username in ('termin', 'termine', 'appointments', 'booking', 'bookings');` and `select count(*) = 1 from pg_trigger where tgname = 'bookings_cancel_on_account_delete' and tgrelid = 'public.profiles'::regclass;`; O.7a's query then answers 0 for both kinds of projects |
@@ -212,12 +250,21 @@ check fails stops the order.
 | 13 | `20261221110000_booking_scheduler.sql` (ADR 0110 §12, plan B5), right after step 12 in the same O.7b window; then O.7d's Vault entries (below) | `select to_regprocedure('public.worker_call(public.worker_job)') is not null;`, `select to_regprocedure('public.booking_notification_done(uuid,uuid,text,text,text,boolean)') is not null;`, `select not has_function_privilege('service_role', 'public.worker_call(public.worker_job)', 'execute');`, `select public.booking_limit('send_tries') = 6;` and `select count(*) = 2 from cron.job where jobname in ('linkyo-booking-notify', 'linkyo-cron-history');` |
 | 14 | `20261222100000_booking_send_review.sql` (ADR 0110 §12, the B5 review), right after step 13 in the same O.7b window | `select to_regprocedure('public.booking_notification_start(uuid,uuid,text,integer)') is not null;`, `select to_regprocedure('public.booking_notification_owned(text[])') is not null;`, `select not has_function_privilege('anon', 'public.booking_notification_start(uuid,uuid,text,integer)', 'execute');` and `select prosrc like '%interval ''1 minute''%' from pg_proc where oid = 'public.booking_notifications_polling(integer)'::regprocedure;` |
 | 15 | `20261223100000_booking_calendars.sql` (ADR 0110 §13, plan B7), right after step 14 in the same O.7b window; it refuses to run before step 14. Nothing new in Vault (O.7d's two entries serve its job too) | `select to_regclass('public.connections') is not null;`, `select not has_table_privilege('authenticated', 'public.connections', 'select');`, `select to_regprocedure('public.booking_calendars_claim(integer,integer,integer,text,uuid,uuid)') is not null;`, `select not has_function_privilege('authenticated', 'public.booking_feed(text)', 'execute');`, `select 'booking-calendars' = any (enum_range(null::public.worker_job)::text[]);`, `select public.booking_limit('max_calendars') = 3;` and `select count(*) = 1 from cron.job where jobname = 'linkyo-booking-calendars';`; then `select public.worker_call('booking-calendars');` prints a request id |
+| 16 | `20261224100000_team_mfa.sql` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md), programme H2.1), right after step 15 in the same O.7b window. It changes nobody's access: the switch comes later, by hand ([TEAM_MFA.md](TEAM_MFA.md), O.7e). In the Auth settings TOTP is on (section 4) | `select mfa_required = false from public.team_settings;`, `select not has_table_privilege('authenticated', 'public.team_settings', 'select') and not has_table_privilege('service_role', 'public.team_mail_proofs', 'select');`, `select not has_function_privilege('service_role', 'public.team_mfa_require(boolean)', 'execute');`, `select prosrc like '%team_mfa_ok%' from pg_proc where oid = 'public.has_permission(text)'::regprocedure;` and, **before the switch may go on**, `select has_table_privilege('postgres', 'auth.mfa_factors', 'delete') and has_table_privilege('postgres', 'auth.sessions', 'delete');`. If only the last one is `false`, go on with step 17 and leave the switch off: a reset could not remove a lost phone |
+| 17 | `20261224110000_client_errors.sql` (ADR 0128, programme H3.1), right after step 16 in the same O.7b window. Nothing is sent before O.7e2 | `select to_regclass('public.client_errors') is not null and not has_table_privilege('authenticated', 'public.client_errors', 'select');`, `select not has_function_privilege('authenticated', 'public.client_error_record(jsonb)', 'execute');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-client-errors';` |
+| 18 | `20261224120000_system_state.sql` (ADR 0128, programme H3.3), right after step 17 in the same O.7b window | `select has_function_privilege('authenticated', 'public.admin_system_state()', 'execute') and not has_function_privilege('anon', 'public.admin_system_state()', 'execute');`; then the owner's Übersicht shows the System card without "Der Datenbank fehlt die Migration für diese Karte" |
 
-Steps 13 and 14 come before `NEXT_PUBLIC_BOOKINGS=1` on production: without them no booking e-mail leaves, not even a
-hold's code. `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
-booking line off until both answer (B5 review R9); the job and the inline sends stop with `db_missing`, releasing every
-row untried, until step 14 is there. Step 15 belongs to the same window: without it bookings work, but Optionen shows
-no Kalender group, so no calendar can be connected and no feed made.
+Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
+a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
+booking line off until both answer (B5 review R9), and the job and the inline sends stop with `db_missing`, releasing
+every row untried, until step 14 is there. Without 15 bookings would work but Optionen would show no Kalender group: no
+calendar could be connected and no feed made, so a time already taken in a creator's own calendar would still be
+offered.
+
+Steps 16 to 18 come in the same O.7b window, in timestamp order like every other. The site and the console work without
+them: no card of the second step appears, a failure report is dropped, and the System card shows only what the server
+knows by itself. Bookings still wait for what they prepare: the second step as a must (O.7e) and the green heartbeat on
+the System card (O.7d).
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
@@ -273,7 +320,7 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6, 1 more with migration 19, 2 more with migration 20, 2 more with migration 24 and 1 more with migration 26)
+### Scheduled jobs (6, 1 more with migration 19, 2 more with migration 20, 2 more with migration 24, 1 more with migration 26 and 1 more with migration 28)
 
 The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
 Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
@@ -288,10 +335,14 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-ai-cleanup` | every 5 minutes | fails AI runs stuck for 10 minutes and releases their budget, drops drafts after 7 days and the run log after 30 days, budget days after 90 |
 | `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
 | `linkyo-booking-tick` (migration 20) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
-| `linkyo-booking-purge` (migration 20) | daily 03:57 | bookings (ADR 0110 §17): clears the personal fields of bookings that ended more than the account's retention (default 90 days) ago, deletes holds that were never confirmed after 1 day and cancelled, declined and expired bookings 30 days after they closed, the limits' counters after 1 day and the e-mail rows without a booking 7 days after they finished; e-mail rows past their expiry stop waiting |
+| `linkyo-booking-purge` (migration 20; its rules as migration 26 replaced them) | daily 03:57 | bookings (ADR 0110 §17). **Clears the personal fields** of bookings that ended longer ago than the account's retention (default 90 days) and of cancelled ones 30 days after the cancellation. **Deletes** holds that were never confirmed after 1 day, and declined and expired bookings 30 days after they closed; cancelled ones too, but only once their date is past: until then the empty row stays, because the creator's own calendar may still hold the event, known only by the booking's id. E-mail rows past their expiry stop waiting; the content of every finished one is emptied; those without a booking go 7 days after they finished, the limits' counters after 1 day. **Busy times** go 2 days after they ended, and all of a calendar's once it has had no good read for 30 days (bookings off, the account suspended or the calendar broken); its next read is then a full one |
 | `linkyo-booking-notify` (migration 24) | every 5 minutes | bookings (ADR 0110 §12): `worker_call('bookings')` posts to `/api/maintenance/bookings` (5 s timeout; the route answers 202 and sends the outbox, polls delivery and writes the heartbeat); posts nothing until the Vault entries above exist |
 | `linkyo-cron-history` (migration 24) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
 | `linkyo-booking-calendars` (migration 26) | every 15 minutes | busy calendars (ADR 0110 §13): `worker_call('booking-calendars')` posts to `/api/maintenance/booking-calendars` with the same worker secret (5 s timeout; the route answers 202, reads the due calendars of accounts with bookings on, stores their busy times and writes the heartbeat `booking-calendars`); posts nothing until the Vault entries above exist |
+| `linkyo-purge-client-errors` (migration 28) | daily 04:07 | failure reports (ADR 0128): deletes the rows of 30 days ago and older, by Berlin days |
+
+The System card on the console's Übersicht (owners only, migration 29) shows the last run of each and says when one is
+late, switched off or failed last time.
 
 ### Storage buckets
 
@@ -401,6 +452,10 @@ In Authentication → URL Configuration, or with `PATCH /v1/projects/<ref>/confi
   - secure email change on;
   - email OTP length 6, OTP expiry 600 seconds (10 minutes);
   - minimum interval between emails per user: 30 seconds (the app offers a new code after 30 s).
+- **The team's second step** ([TEAM_MFA.md](TEAM_MFA.md); Authentication → Multi-Factor): the authenticator app (TOTP)
+  on, for setting it up and for checking codes; the phone factor off. "Secure email change" above matters here too:
+  without it, one open session is enough to move a member's address to another mailbox. Supabase can write to an account
+  when a factor is added or removed; that is worth switching on once SMTP works, as Linkyo sends no such e-mail itself.
 - **SMTP (first):** the built-in mailer sends only to the project's team, a few e-mails per hour,
   and on the Free plan it does not allow template edits. Set up custom SMTP with Scaleway TEM
   (`docs/SETUP_ACCOUNTS.md` row 5):
@@ -438,4 +493,4 @@ Redeploy on Vercel (environment variables apply to new deployments). Then check:
   window leads to the sign-up with "You were invited to Linkyo" (or the inviter's page name), and
   after the code is entered `select state from public.referrals order by created_at desc limit 1;`
   says `qualified`;
-- `select jobname from cron.job;` lists the six jobs above.
+- `select jobname from cron.job;` lists the jobs above whose migrations this database has.
