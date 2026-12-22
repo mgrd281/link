@@ -768,6 +768,17 @@ test.describe("Kalender's screens (SA-2, SA-3, SA-4)", () => {
         await applyCell(page, cell);
         await openDemo(page, { locale });
         await withCalendars(page, THREE[locale], locale);
+        // The system's palette is on: the group's words take its text colour, whatever the console's is.
+        expect(
+          await group(page).evaluate((section) => {
+            const probe = section.appendChild(document.createElement("span"));
+            probe.style.color = "CanvasText";
+            const system = getComputedStyle(probe).color;
+            probe.remove();
+            const words = [...section.querySelectorAll("p")].map((text) => getComputedStyle(text).color);
+            return words.length > 0 && words.every((color) => color === system);
+          }),
+        ).toBe(true);
 
         const cards = await group(page)
           .getByRole("radio")
@@ -814,9 +825,17 @@ test.describe("Kalender's screens (SA-2, SA-3, SA-4)", () => {
         expect(await knob(words.allDay)).toEqual({ end: true, lines: true });
         expect(await knob(words.feedNames)).toEqual({ end: false, lines: true });
 
-        for (const row of await calendars(page).filter({ hasText: words.errors.gone }).all())
-          await expect(row.locator("svg:visible").first()).toBeVisible();
-        await expect(calendars(page).nth(1).getByText(words.staleOpen)).toBeVisible();
+        // Each warning keeps its own glyph beside its words: the box without a button, whose glyphs would count too.
+        for (const [index, reason] of [words.errors.timeout, words.errors.gone].entries()) {
+          const warning = calendars(page)
+            .nth(index + 1)
+            .locator("div")
+            .filter({ hasText: words.staleOpen, hasNot: page.getByRole("button") })
+            .filter({ has: page.locator("svg") })
+            .first();
+          await expect(warning).toContainText(reason);
+          await expect(warning.locator("svg").first()).toBeVisible();
+        }
         await capture(page, "b7", "calendars-three", cell, { of: group(page) });
         expect(await axe(page, "#kalender")).toEqual([]);
       });
