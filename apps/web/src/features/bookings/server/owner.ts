@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
+import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import type { AvailabilityRows } from "@/features/bookings/slots";
 import type { Json } from "@/lib/supabase/database.types";
 import type { Db } from "@/lib/supabase/server";
@@ -11,19 +12,21 @@ import { missingInDatabase } from "@/lib/supabase/missing";
 import { addDays } from "@/lib/time/zoned";
 
 import { readAvailability, readDay, MAX_RANGE_DAYS } from "./availability";
+import { CalendarDatabaseError, calendarEnv, readOneForOwner } from "./calendars";
 import { emailKeys } from "./keys";
 import { outboxEnv, sendClaimed as sendOutboxClaimed } from "./outbox";
 import { BUSY_RETRY_SECONDS, limitWait, secondsToNextBerlinDay, sqlCode, type DatabaseError } from "./respond";
 import type { BookingSecrets } from "./tokens";
 
 /*
- * The owner's actions that send mail (ADR 0110 §4, §14; plan B6 item 2a), behind `POST /api/bookings/owner`. The
- * database functions are granted to the service role only (20261220120000_booking_review.sql) and take the account
- * first: the route passes the signed-in user's id, never one from the body. The address keys (the account's HMAC and
- * the global one) are computed here, never in the browser; the e-mails each call wrote come back unclaimed and are
- * claimed by id (`booking_notifications_claim_ids`) for `sendClaimed` in `after()`. Over the global cap a move, a
- * cancellation or a decision stands without its e-mail (`mailed: false`); a resend or a code is refused (`limit`
- * with `email`), as is a booking's fourth resend of a Berlin day (`resend`).
+ * The owner's actions that send mail, and the read of a connected calendar (ADR 0110 §4, §13, §14; plan B6 item 2a, B7
+ * item 4), behind `POST /api/bookings/owner`. The database functions are granted to the service role only
+ * (20261220120000_booking_review.sql, 20261223100000_booking_calendars.sql) and take the account first: the route passes
+ * the signed-in user's id, never one from the body. The address keys (the account's HMAC and the global one) are
+ * computed here, never in the browser; the e-mails each call wrote come back unclaimed and are claimed by id
+ * (`booking_notifications_claim_ids`) for `sendClaimed` in `after()`. Over the global cap a move, a cancellation or a
+ * decision stands without its e-mail (`mailed: false`); a resend or a code is refused (`limit` with `email`), as is a
+ * booking's fourth resend of a Berlin day (`resend`).
  */
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,6 +54,7 @@ export const ownerBody = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("resend"), notification: id }),
   z.strictObject({ action: z.literal("notifyEmail"), email: z.string().max(400) }),
   z.strictObject({ action: z.literal("times"), booking: id, fromDay: z.string().max(10), toDay: z.string().max(10) }),
+  z.strictObject({ action: z.literal("calendarRead"), connection: id }),
 ]);
 export type OwnerBody = z.infer<typeof ownerBody>;
 
@@ -233,6 +237,19 @@ export async function runOwnerAction(service: Db, account: string, body: OwnerBo
       if (read.kind === "error") return ownerRefusal(read.error, now);
       const rows: AvailabilityRows | null = read.kind === "rows" ? read.rows : null;
       return { ok: true, status: 200, body: { ok: true, rows }, mails: [] };
+    }
+    case "calendarRead": {
+      let outcome: "read" | "tooSoon" | "notFound";
+      try {
+        outcome = await readOneForOwner(calendarEnv(service), account, body.connection);
+      } catch (error) {
+        if (error instanceof CalendarDatabaseError) return ownerRefusal(error.database, now);
+        throw error;
+      }
+      if (outcome === "notFound") return refused(404, "notFound");
+      if (outcome === "tooSoon") return refused(429, "tooSoon", {}, { "Retry-After": String(BOOKING_LIMITS.calendarManualReadSeconds) });
+      // The calendar's own state (`my_booking_calendars`) says whether it could be read.
+      return { ok: true, status: 200, body: { ok: true }, mails: [] };
     }
   }
 }

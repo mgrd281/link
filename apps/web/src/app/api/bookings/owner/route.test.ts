@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as NextServer from "next/server";
 
 import type * as Auth from "@/features/account/server/auth";
+import type { SafeFetch } from "@/features/ai/server/safe-fetch";
+import type * as CalendarFetch from "@/features/bookings/server/calendar-fetch";
 import type * as Flags from "@/lib/flags";
 
 /**
@@ -15,6 +17,7 @@ import type * as Flags from "@/lib/flags";
 const flags = vi.hoisted(() => ({ bookings: true }));
 const blocked = vi.hoisted(() => ({ value: false }));
 const afterQueue = vi.hoisted(() => [] as (() => unknown)[]);
+const calendarSite = vi.hoisted(() => vi.fn<SafeFetch>());
 
 interface Answer {
   data: unknown;
@@ -43,6 +46,10 @@ vi.mock("@/lib/flags", async (importOriginal) => ({
 vi.mock("@/features/account/server/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof Auth>()),
   isBlocked: () => Promise.resolve(blocked.value),
+}));
+vi.mock("@/features/bookings/server/calendar-fetch", async (importOriginal) => ({
+  ...(await importOriginal<typeof CalendarFetch>()),
+  calendarFetcher: () => calendarSite,
 }));
 vi.mock("@/lib/server/user", () => ({
   requireUser: (request: Request) =>
@@ -84,6 +91,8 @@ const SECRET = "a-booking-secret-for-the-route-tests-000001";
 
 const route = await import("./route");
 const { emailKeys } = await import("@/features/bookings/server/keys");
+const { CALENDAR_FETCH_MS } = await import("@/features/bookings/server/calendar-fetch");
+const { CALENDAR_PARSE_MS } = await import("@/features/bookings/server/ical-import");
 
 const post = (body: unknown, token = "good") =>
   new Request("http://localhost:3100/api/bookings/owner", {
@@ -344,5 +353,84 @@ describe("POST /api/bookings/owner: the actions", () => {
     expect(await json(response)).toEqual({ ok: true, rows: null });
     expect(calledWith("booking_availability")[0]).toEqual({ handle: "mila", from_day: "2027-03-01", to_day: "2027-03-07", except_booking: BOOKING });
     expect((await route.POST(post({ action: "times", booking: BOOKING, fromDay: "2027-03-01", toDay: "2027-05-01" }))).status).toBe(400);
+  });
+});
+
+describe("POST /api/bookings/owner: calendarRead (plan B7)", () => {
+  const CONNECTION = "3f2b1a0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c";
+  const CLAIM = "4a3c2b1d-0e9f-4a8b-9c7d-6e5f4a3b2c1d";
+  const ADDRESS = "https://calendar.example.org/private-7f3a9c/basic.ics";
+  const claimed = {
+    id: CONNECTION,
+    profile_id: ACCOUNT,
+    claim: CLAIM,
+    url: ADDRESS,
+    etag: null,
+    last_modified: null,
+    time_zone: "Europe/Berlin",
+    window_from: "2027-02-25T07:00:00+00:00",
+    window_to: "2027-05-09T07:00:00+00:00",
+    own_ids: [],
+  };
+  const file = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:1", "DTSTART:20270301T090000Z", "DTEND:20270301T100000Z", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+  const readNow = (connection: unknown = CONNECTION) => route.POST(post({ action: "calendarRead", connection }));
+
+  beforeEach(() => {
+    calendarSite.mockReset();
+    calendarSite.mockResolvedValue({ ok: true, url: ADDRESS, status: 200, contentType: "text/calendar", body: file, etag: '"v1"' });
+    db.rpcs.set("booking_calendars_claim", () => ({ data: [claimed], error: null }));
+    db.rpcs.set("booking_calendar_store", () => ({ data: true, error: null }));
+  });
+
+  it("reads the signed-in account's calendar before it answers and stores it; the answer holds nothing of the address", async () => {
+    const response = await readNow();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await json(response)).toEqual({ ok: true });
+    expect(calledWith("booking_calendars_claim")).toEqual([{ max_rows: 1, lease_seconds: 60, min_age_seconds: 60, connection: CONNECTION, account: ACCOUNT }]);
+    expect(calendarSite).toHaveBeenCalledTimes(1);
+    expect(calledWith("booking_calendar_store")).toMatchObject([
+      { connection: CONNECTION, claim: CLAIM, spans: [{ start: "2027-03-01T09:00:00.000Z", end: "2027-03-01T10:00:00.000Z", allDay: false }], etag: '"v1"', window_end: claimed.window_to },
+    ]);
+    expect(afterQueue).toHaveLength(0);
+    // The longest read (the file's 15 s, the parser's 3 s) ends well before the function does.
+    expect(CALENDAR_FETCH_MS + CALENDAR_PARSE_MS + 5_000).toBeLessThan(route.maxDuration * 1_000);
+  });
+
+  it("answers 200 for a calendar that cannot be read too: its state in the list says so", async () => {
+    calendarSite.mockResolvedValue({ ok: false, reason: "notFound", status: 404 });
+    db.rpcs.set("booking_calendar_failed", () => ({ data: "broken", error: null }));
+    const response = await readNow();
+    expect([response.status, await json(response)]).toEqual([200, { ok: true }]);
+    expect(calledWith("booking_calendar_failed")).toEqual([{ connection: CONNECTION, claim: CLAIM, code: "gone", permanent: true }]);
+  });
+
+  it("429 tooSoon with the wait while the last read is under a minute old or running", async () => {
+    db.rpcs.set("booking_calendars_claim", () => ({ data: [], error: null }));
+    db.tables.set("connections", { data: { id: CONNECTION }, error: null });
+    const response = await readNow();
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("60");
+    expect(await json(response)).toEqual({ ok: false, error: "tooSoon" });
+    expect(calendarSite).not.toHaveBeenCalled();
+  });
+
+  it("404 for a calendar that is gone or another account's", async () => {
+    db.rpcs.set("booking_calendars_claim", () => ({ data: [], error: null }));
+    const response = await readNow();
+    expect([response.status, await json(response)]).toEqual([404, { ok: false, error: "notFound" }]);
+    expect(calendarSite).not.toHaveBeenCalled();
+  });
+
+  it("takes a calendar's id and nothing else (400), and maps the database's trouble as every action does", async () => {
+    for (const body of [{ action: "calendarRead" }, { action: "calendarRead", connection: "x" }, { action: "calendarRead", connection: CONNECTION, url: ADDRESS }, { action: "calendarRead", connection: CONNECTION, account: OTHER }]) {
+      expect((await route.POST(post(body))).status).toBe(400);
+    }
+    expect(db.calls).toEqual([]);
+    db.rpcs.set("booking_calendars_claim", () => ({ data: null, error: { code: "PGRST202", message: "no such function" } }));
+    expect((await readNow()).status).toBe(503);
+    db.rpcs.set("booking_calendars_claim", () => ({ data: null, error: { code: "40P01", message: "deadlock" } }));
+    const locked = await readNow();
+    expect([locked.status, await json(locked)]).toEqual([503, { ok: false, error: "busy_retry" }]);
   });
 });

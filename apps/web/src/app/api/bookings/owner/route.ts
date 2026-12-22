@@ -13,6 +13,8 @@ import { serviceSupabase } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** `calendarRead` waits for the calendar: at most 15 s for the file and 3 s to read it. */
+export const maxDuration = 30;
 
 /** A burst brake per client address and per account (the real limits are the database's, ADR 0110 §10). */
 const ADDRESS_LIMIT = rateLimit({ name: "bookings-owner-address", max: 120, windowMs: MINUTE });
@@ -22,7 +24,8 @@ const ACCOUNT_LIMIT = rateLimit({ name: "bookings-owner-account", max: 60, windo
 const MAX_BODY = 4096;
 
 /**
- * The owner's actions that send mail, and the live times of a move (ADR 0110 §4, §14; plan B6 item 2a):
+ * The owner's actions that send mail, the live times of a move, and "Neu lesen" of a connected calendar (ADR 0110 §4,
+ * §13, §14; plan B6 item 2a, B7 item 4):
  *
  *   POST { action: "add", optionId, startsAt, name, email?, phone?, address?, note?, locale?, override, key }
  *   POST { action: "move", booking, startsAt, optionId, key, override }
@@ -31,13 +34,15 @@ const MAX_BODY = 4096;
  *   POST { action: "resend", notification }
  *   POST { action: "notifyEmail", email }
  *   POST { action: "times", booking, fromDay, toDay }        the move's days without the booking itself
+ *   POST { action: "calendarRead", connection }              reads the calendar now; its state says what came of it
  *   200  { ok: true, … }                                       saved, warnings, mailed, decided; or rows
  *
  * - Bearer only (`requireUser`, as `/api/account/publish`): 401 for a refused token, 503 when Auth cannot check it.
  *   The functions run as the service role with the signed-in account's id first; none takes an account from the body.
  * - Off until live: 404 without real accounts or without the flag; 503 `unavailable` without the booking secret.
  * - Refusals: 409 `taken`, `state`, `too_late`, `conflict`; 410 `option`; 404 `notFound`; 400 `invalid` with the
- *   field; 422 `key_reuse`; 429 `limit` with the reason (`email`, `resend`, `notify_code`) and `Retry-After`; 503
+ *   field; 422 `key_reuse`; 429 `limit` with the reason (`email`, `resend`, `notify_code`) and `Retry-After`, or
+ *   `tooSoon` (a calendar whose last read began less than a minute ago, whoever asked for it); 503
  *   `busy_retry` with `Retry-After: 2` for a lock wait or a deadlock; 403 `forbidden` (suspended, blocked address).
  * - The e-mails a call wrote are claimed by id before the answer and sent in `after()` (plan B5 sends them).
  */
