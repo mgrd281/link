@@ -110,6 +110,9 @@ describe("the server's side", () => {
     expect(refusal({ code: "XX000", message: "boom" })).toEqual({ status: 500, error: "server" });
     expect(refusal({ code: "57014", message: "canceling statement due to statement timeout" })).toEqual({ status: 500, error: "server" });
     expect(refusal({ code: "P0001", message: "linkyo:customerCancelled" })).toEqual({ status: 409, error: "customerCancelled" });
+    // For want of the second step (H2.1): the same Postgres code as "forbidden", a word of its own.
+    expect(refusal({ code: "42501", message: "linkyo:mfaRequired" })).toEqual({ status: 403, error: "mfaRequired" });
+    expect(refusal({ code: "42501", message: "linkyo:stepUpRequired" })).toEqual({ status: 403, error: "stepUpRequired" });
     expect(missingFunction({ code: "42883" })).toBe(true);
     expect(missingFunction({ code: "42501", message: "linkyo:forbidden" })).toBe(false);
   });
@@ -162,7 +165,7 @@ describe("the server's side", () => {
 });
 
 describe("what the console says", () => {
-  const codes = ["paymentsOff", "unauthorized", "forbidden", "notFound", "locked", "noPayment", "notAvailable", "notConfigured", "stripe", "notRecorded", "customerCancelled", "server", "invalid", "network"];
+  const codes = ["paymentsOff", "unauthorized", "forbidden", "notFound", "locked", "noPayment", "notAvailable", "notConfigured", "stripe", "notRecorded", "customerCancelled", "server", "invalid", "network", "mfaRequired", "stepUpRequired"];
 
   it("has a sentence for every answer, in every language", () => {
     for (const messages of [de, en, ar]) {

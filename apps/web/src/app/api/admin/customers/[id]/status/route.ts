@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { revalidateCreatorPages } from "@/features/creator/revalidate";
 import { decide } from "@/features/moderation/server/decide";
 import { decideDeps } from "@/features/moderation/server/deps";
@@ -53,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { error } = await signedIn.db.rpc("admin_set_status", { customer: customer.data, next: "suspended" });
     if (error) {
       const forbidden = error.code === "42501";
-      return Response.json({ ok: false, error: forbidden ? "forbidden" : "server" }, { status: forbidden ? 403 : 500, headers: noStore });
+      return Response.json({ ok: false, error: mfaRefusal(error) ?? (forbidden ? "forbidden" : "server") }, { status: forbidden ? 403 : 500, headers: noStore });
     }
     const { username, slugs } = await customerAddress(customer.data);
     revalidateCreatorPages([username], slugs);
@@ -63,7 +64,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { error } = await signedIn.db.rpc("admin_set_status", { customer: customer.data, next: "active" });
   if (error) {
     const forbidden = error.code === "42501";
-    return Response.json({ ok: false, error: forbidden ? "forbidden" : "server" }, { status: forbidden ? 403 : 500, headers: noStore });
+    return Response.json({ ok: false, error: mfaRefusal(error) ?? (forbidden ? "forbidden" : "server") }, { status: forbidden ? 403 : 500, headers: noStore });
   }
   const { username, slugs } = await customerAddress(customer.data);
   revalidateCreatorPages([username], slugs);

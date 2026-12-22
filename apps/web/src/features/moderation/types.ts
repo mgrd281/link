@@ -202,6 +202,8 @@ export type DecideError =
   | "invalid"
   | "unauthorized"
   | "forbidden"
+  /** The team member's second step is missing (H2.1). */
+  | "mfaRequired"
   | "notFound"
   | "alreadyDecided"
   | "alreadyDone"

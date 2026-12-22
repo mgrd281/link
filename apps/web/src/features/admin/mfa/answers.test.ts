@@ -75,6 +75,10 @@ describe("mfaPassed", () => {
     expect(mfaPassed({ role: "viewer", email: "team@example.com", permissions: [] })).toBe(true);
     expect(mfaPassed(me(null))).toBe(true);
   });
+
+  it("is false whenever the answer says so, also when the rest of it cannot be read: the routes decide on it alone", () => {
+    for (const mfa of [{ ok: false }, { ...REGISTERED, ok: false, state: "pending" }]) expect(mfaPassed(me(mfa)), JSON.stringify(mfa)).toBe(false);
+  });
 });
 
 it("imports nothing: live.ts brings it into the dashboard's bundle", () => {

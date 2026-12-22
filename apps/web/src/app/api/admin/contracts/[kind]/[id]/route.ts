@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { cancellationConfirmation } from "@/features/email/templates/cancellation-confirmation";
 import { contractDecision, type ContractDecision } from "@/features/email/templates/contract-decision";
 import type { EmailLocale, EmailT } from "@/features/email/templates/render";
@@ -29,6 +30,8 @@ const CANCELLATION_DECISION = { schedule: "scheduled", endNow: "ended", rejectCa
 
 /** A team function's refusal as an HTTP answer. */
 function refusal(message: string): Response {
+  const second = mfaRefusal({ message });
+  if (second) return json({ ok: false, error: second }, 403);
   if (message.includes("linkyo:forbidden")) return json({ ok: false, error: "forbidden" }, 403);
   if (message.includes("linkyo:notFound")) return json({ ok: false, error: "notFound" }, 404);
   if (message.includes("linkyo:invalid")) return json({ ok: false, error: "invalid" }, 400);

@@ -1,5 +1,6 @@
 import { missingFunction } from "@/features/admin/billing";
 import { deliver } from "@/features/admin/mail";
+import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { refundIssued } from "@/features/email/templates/refund-issued";
 import type { EmailLocale } from "@/features/email/templates/render";
 import { loadEmailTranslator, orderRefundable, RefundNotRecorded, resolveOrderRefund, supabaseContractsDb } from "@/features/payments/server/contracts";
@@ -39,6 +40,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (target.error) {
     // A database without the function (20261123100500_team_fixes.sql not applied): nothing happened.
     if (missingFunction(target.error)) return json({ ok: false, error: "notAvailable" }, 409);
+    const second = mfaRefusal(target.error);
+    if (second) return json({ ok: false, error: second }, 403);
     if (target.error.message.includes("linkyo:forbidden")) return json({ ok: false, error: "forbidden" }, 403);
     if (target.error.message.includes("linkyo:notFound")) return json({ ok: false, error: "notFound" }, 404);
     if (target.error.message.includes("linkyo:locked")) return json({ ok: false, error: "locked" }, 409);

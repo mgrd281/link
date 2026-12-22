@@ -1,4 +1,5 @@
 import { subscriptionSource, type Customer } from "./customers/model";
+import { mfaRefusal, type MfaRefusal } from "./mfa/answers";
 
 /**
  * Money in the team console (ADR 0073, team money through Stripe). A console button may say money
@@ -33,7 +34,9 @@ export type BillingError =
   /** Something went wrong and it is not known whether Stripe was asked: check Stripe before sending it again. */
   | "server"
   | "invalid"
-  | "network";
+  | "network"
+  /** The member's second step is missing, or a fresh code is asked for first (H2.1). Nothing changed. */
+  | MfaRefusal;
 
 export type BillingAnswer = { ok: true; mailed: boolean; endsAt?: string | null } | { ok: false; error: BillingError };
 
@@ -52,6 +55,8 @@ const ERRORS: readonly BillingError[] = [
   "server",
   "invalid",
   "network",
+  "mfaRequired",
+  "stepUpRequired",
 ];
 
 export interface BillingContext {
@@ -174,6 +179,8 @@ export const missingFunction = (error: { code?: string | undefined; message?: st
 export function refusal(error: { code?: string | undefined; message?: string | undefined }): { status: number; error: BillingError } {
   const message = error.message ?? "";
   if (missingFunction(error)) return { status: 409, error: "notAvailable" };
+  const second = mfaRefusal(error);
+  if (second) return { status: 403, error: second };
   if (message.includes("linkyo:forbidden")) return { status: 403, error: "forbidden" };
   if (message.includes("linkyo:notFound")) return { status: 404, error: "notFound" };
   if (message.includes("linkyo:locked")) return { status: 409, error: "locked" };

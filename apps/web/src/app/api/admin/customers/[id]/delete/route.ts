@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { revalidateCreatorPages } from "@/features/creator/revalidate";
 import { removeAccountFiles } from "@/lib/server/storage-purge";
 import { requireUser } from "@/lib/server/user";
@@ -29,7 +30,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { error } = await signedIn.db.rpc("admin_delete_customer", { customer: customer.data });
   if (error) {
     const forbidden = error.code === "42501";
-    return Response.json({ ok: false, error: forbidden ? "forbidden" : "serverError" }, { status: forbidden ? 403 : 500, headers: noStore });
+    return Response.json({ ok: false, error: mfaRefusal(error) ?? (forbidden ? "forbidden" : "serverError") }, { status: forbidden ? 403 : 500, headers: noStore });
   }
   revalidateCreatorPages([username], slugs);
   try {

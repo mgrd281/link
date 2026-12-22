@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * PRE-3: with real accounts the team console asked for the prepared pages without a team token and
  * got 401 on every Overview and Creators screen. The route now also takes the signed-in member's
- * own session and checks the role on the server (admin_me, as that member); the demo's team token
- * works as before.
+ * own session and checks the role on the server (admin_me, as that member). Since the second step
+ * (H2.1) that session must have passed it, and the demo's team token opens the list only in the demo.
  */
 
 interface State {
@@ -61,6 +63,10 @@ beforeEach(() => {
   state.calls = [];
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("GET /api/admin/prepared", () => {
   it("answers 401 without a team token or a session", async () => {
     const response = await get();
@@ -95,6 +101,22 @@ describe("GET /api/admin/prepared", () => {
       expect(response.status).toBe(403);
       expect(await response.json()).toEqual({ pages: [] });
     }
+  });
+
+  it("answers 403 for a member whose session has not passed the second step, and lists again once it has", async () => {
+    const mfa = { required: true, ok: false, here: false, state: "registered", factor: "f1", mailFresh: false };
+    state.me = { role: "owner", email: "mara@example.com", permissions: [], mfa };
+    const refused = await get("Bearer member-session");
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ pages: [] });
+    state.me = { role: "owner", email: "mara@example.com", permissions: ["pages.view"], mfa: { ...mfa, ok: true, here: true } };
+    expect((await get("Bearer member-session")).status).toBe(200);
+  });
+
+  it("answers 401 to the demo's team token with real accounts: it would walk past the second step", async () => {
+    vi.stubEnv("LINKYO_ADMIN_CODE_SHA256", createHash("sha256").update("local-test-team-code").digest("hex"));
+    expect((await get(`Bearer ${teamToken()}`)).status).toBe(401);
+    expect(state.calls).toEqual([]);
   });
 
   it("answers 401 for a session the server does not accept", async () => {

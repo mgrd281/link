@@ -77,6 +77,8 @@ describe("reading a decision request", () => {
 
   it("answers each refusal of the database with its own word", () => {
     expect(refusal({ code: "42501", message: "linkyo:forbidden" })).toEqual({ status: 403, error: "forbidden" });
+    // For want of the second step (H2.1): never "forbidden", the console asks for the code instead.
+    expect(refusal({ code: "42501", message: "linkyo:mfaRequired" })).toEqual({ status: 403, error: "mfaRequired" });
     expect(refusal({ code: "PGRST202", message: "Could not find the function" })).toEqual({ status: 409, error: "unavailable" });
     expect(refusal({ code: "P0001", message: "linkyo:alreadyDecided" })).toEqual({ status: 409, error: "alreadyDecided" });
     expect(refusal({ code: "P0001", message: "linkyo:blockNotFound" })).toEqual({ status: 409, error: "blockNotFound" });

@@ -47,5 +47,8 @@ export function readMfa(me: unknown): MfaState | null {
   return { required, ok, here, step, factor, mailFresh };
 }
 
-/** Whether the member's session may use the team area: true on a database without the second step. */
-export const mfaPassed = (me: unknown): boolean => readMfa(me)?.ok ?? true;
+/**
+ * Whether the member's session may use the team area: true on a database without the second step. An `ok: false` counts
+ * whatever the rest looks like: the routes that list prepared pages have no other word to go by.
+ */
+export const mfaPassed = (me: unknown): boolean => record(record(me).mfa).ok !== false;

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { reportDecision } from "@/features/email/templates/report-notices";
 import type { EmailLocale, EmailT } from "@/features/email/templates/render";
 import { statementOfReasons } from "@/features/email/templates/statement-of-reasons";
@@ -50,6 +51,8 @@ export function parseDecision(raw: unknown): DecideInput | null {
 export function refusal(error: { code?: string | undefined; message?: string | undefined }): { status: number; error: DecideError } {
   const message = error.message ?? "";
   if (missingFunction(error)) return { status: 409, error: "unavailable" };
+  // The same Postgres code as "forbidden", so first. Moderation asks for no fresh code (ADR 0128).
+  if (mfaRefusal(error) === "mfaRequired") return { status: 403, error: "mfaRequired" };
   if (error.code === "42501" || message.includes("linkyo:forbidden")) return { status: 403, error: "forbidden" };
   const known: [string, DecideError, number][] = [
     ["linkyo:notFound", "notFound", 404],

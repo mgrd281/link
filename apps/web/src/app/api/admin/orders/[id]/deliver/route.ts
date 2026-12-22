@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { deliver } from "@/features/admin/mail";
+import { mfaPassed, mfaRefusal } from "@/features/admin/mfa/answers";
 import { proposalDelivered } from "@/features/email/templates/proposal-delivered";
 import type { EmailLocale } from "@/features/email/templates/render";
 import { json, paymentsOff, readJson, siteOrigin } from "@/features/payments/server/get-payments";
@@ -34,10 +35,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // The proposal must belong to this order (read as the team member: row-level security decides).
   const owner = await db.from("site_proposals").select("order_id").eq("id", parsed.data.proposalId).maybeSingle();
   if (owner.error) return json({ ok: false, error: "server" }, 500);
+  if (!owner.data) {
+    // Row-level security shows no proposal to a member without the second step (H2.1): say that, not "not found".
+    const me = await db.rpc("admin_me");
+    if (!me.error && !mfaPassed(me.data)) return json({ ok: false, error: "mfaRequired" }, 403);
+  }
   if (owner.data?.order_id !== id) return json({ ok: false, error: "notFound" }, 404);
 
   const { data, error } = await db.rpc("admin_deliver_proposal", { proposal: parsed.data.proposalId });
   if (error) {
+    const second = mfaRefusal(error);
+    if (second) return json({ ok: false, error: second }, 403);
     if (error.message.includes("linkyo:forbidden")) return json({ ok: false, error: "forbidden" }, 403);
     if (error.message.includes("linkyo:locked")) return json({ ok: false, error: "locked" }, 409);
     if (error.message.includes("linkyo:incomplete")) return json({ ok: false, error: "incomplete" }, 409);

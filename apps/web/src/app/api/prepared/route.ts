@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { checkToken, isTeamMember } from "@/features/admin/server";
+import { mfaPassed } from "@/features/admin/mfa/answers";
+import { isTeamMember } from "@/features/admin/server";
 import { findPrepared } from "@/features/previews/claim";
 import { requireUser } from "@/lib/server/user";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -15,15 +16,15 @@ const body = z.object({
 const noStore = { "Cache-Control": "no-store" };
 
 /**
- * The team: the team token (the code entered in this browser), or a signed-in account that
- * `admin_me()` names a team role, checked as that account (the same test as `/api/admin/prepared`).
+ * The team, asked only with real accounts: a signed-in account that `admin_me()` names a team role and whose session
+ * passed the second step, checked as that account (the same test as `/api/admin/prepared`). The demo's team token
+ * opens nothing here: it would walk past the second step (ADR 0128).
  */
 async function teamCaller(request: Request): Promise<boolean> {
-  if (checkToken(request.headers.get("authorization"))) return true;
   const signedIn = await requireUser(request);
   if (signedIn instanceof Response) return false;
   const { data, error } = await signedIn.db.rpc("admin_me");
-  return !error && isTeamMember(data);
+  return !error && isTeamMember(data) && mfaPassed(data);
 }
 
 /**

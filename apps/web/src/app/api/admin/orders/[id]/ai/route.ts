@@ -1,6 +1,7 @@
 import { NO_IMAGE, profileSchema } from "@linkyo/blocks";
 import { after } from "next/server";
 
+import { mfaRefusal } from "@/features/admin/mfa/answers";
 import type { AiRunEvent } from "@/features/ai/events";
 import { createPlanCaller } from "@/features/ai/server/claude";
 import { aiConfigured } from "@/features/ai/server/config";
@@ -39,16 +40,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!UUID.test(id)) return json({ ok: false, error: "notFound" }, 404);
   const { user, db } = signedIn;
 
-  const allowed = await db.rpc("has_permission", { wanted: "pages.edit" });
-  if (allowed.error) return json({ ok: false, error: "server" }, 500);
-  if (!allowed.data) return json({ ok: false, error: "forbidden" }, 403);
-
+  // The order first: it refuses with its reason (the second step, H2.1), where has_permission could only say no.
   const loaded = await db.rpc("admin_order", { target: id });
   if (loaded.error) {
+    const second = mfaRefusal(loaded.error);
+    if (second) return json({ ok: false, error: second }, 403);
     if (loaded.error.message.includes("linkyo:notFound")) return json({ ok: false, error: "notFound" }, 404);
     if (loaded.error.message.includes("linkyo:forbidden")) return json({ ok: false, error: "forbidden" }, 403);
     return json({ ok: false, error: "server" }, 500);
   }
+  const allowed = await db.rpc("has_permission", { wanted: "pages.edit" });
+  if (allowed.error) return json({ ok: false, error: "server" }, 500);
+  if (!allowed.data) return json({ ok: false, error: "forbidden" }, 403);
+
   const order = record(loaded.data);
   if (order.withdrawalPending === true || order.status === "refunded" || order.status === "withdrawn") return json({ ok: false, error: "locked" }, 409);
   if (order.package !== "start") return json({ ok: false, error: "package" }, 409);
