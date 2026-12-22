@@ -48,7 +48,8 @@ describe("the failure reports' island", () => {
   it("is nothing creator pages, booking pages, the website, sign-up or the checkout know of", () => {
     const elsewhere = FILES.filter((file) => /^(?:features\/(?:creator|directions|bookings|marketing|checkout|account\/auth|legal|previews)|app\/(?:b|u|og)|app\/\[locale\]\/(?!app\/|admin\/))\/?/.test(file));
     expect(elsewhere.length).toBeGreaterThan(300);
-    expect(elsewhere.filter((file) => /client-error|linkyo:crash/.test(SOURCES.get(file) ?? ""))).toEqual([]);
+    // In quotes: an import or an address. The privacy statement's comment may name the folder it describes.
+    expect(elsewhere.filter((file) => /"[^"\n]*client-error|linkyo:crash/.test(SOURCES.get(file) ?? ""))).toEqual([]);
   });
 
   it("hears a crash from the two screens a boundary draws inside the frame, whose errors no window event names", () => {
