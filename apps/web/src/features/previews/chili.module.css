@@ -235,8 +235,8 @@
   gap: var(--spacing-5);
 }
 
-/* The sticky header already reserves space at the top of a direct link to the bio. */
-.page [data-desk-body] > section:has([data-block="about"]) {
+/* The sticky header already reserves space at the top of a direct link. */
+.page [data-desk-body] > section:has([data-block="about"], [data-block="map"]) {
   scroll-margin-block-start: 0;
 }
 
@@ -262,33 +262,8 @@
   vertical-align: middle;
 }
 
-.page [data-own-clip],
-.page [data-block="map"] a {
+.page [data-own-clip] {
   border-radius: var(--radius-lg);
-}
-
-.page [data-link-list] a {
-  height: 100%;
-  padding-block: var(--spacing-5);
-  color: var(--pine);
-}
-
-.page [data-link-list] a > span {
-  gap: var(--spacing-2) var(--spacing-4);
-}
-
-.page [data-link-list] a > svg {
-  color: var(--creator-accent);
-  background-color: var(--creator-surface-2);
-  width: var(--spacing-control-sm);
-  height: var(--spacing-control-sm);
-  padding: var(--spacing-2);
-  border-radius: var(--radius-full);
-}
-
-.page [data-block="map"] a > span + span > span:first-child {
-  color: var(--pine);
-  font-size: var(--text-h3);
 }
 
 /* The closing band repeats the botanical engraving and reverses the booking colours. */
@@ -523,14 +498,6 @@
   .page h2 {
     font-size: calc(var(--text-display-sm) + var(--spacing-2));
   }
-
-  .page [data-link-list] a {
-    padding-block: var(--spacing-6);
-  }
-
-  .page [data-link-list] a > span > span:last-child > span {
-    font-size: var(--text-small);
-  }
 }
 
 /* The stem starts at (18, 435) in the sprig's 230 × 440 drawing. Its RTL mirror also mirrors the reveal. */
@@ -598,12 +565,7 @@
     background-color: var(--creator-accent);
   }
 
-  .page [data-link-list] a:hover > svg {
-    background-color: var(--pine);
-    color: var(--creator-bg);
-  }
-
-  .page :is([data-link-list] a, .menu a):hover {
+  .page .menu a:hover {
     color: var(--creator-accent);
   }
 }

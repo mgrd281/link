@@ -110,7 +110,7 @@ export function PosterRenderer({
   className,
   sectionAnchorPrefix,
   renderLinkList,
-  renderAbout,
+  renderSection,
   page,
   theme,
   preview = false,
@@ -130,7 +130,8 @@ export function PosterRenderer({
   sectionAnchorPrefix?: string | undefined;
   /** Prepared pages may give a section's links a specialised layout. Other lists keep the standard rows. */
   renderLinkList?: ((section: string, links: readonly BlockOf<"link">[], locale: Profile["locale"]) => ReactNode) | undefined;
-  renderAbout?: PortfolioContext["renderAbout"];
+  /** Prepared layouts can replace the body of a section. Its heading, navigation and place on the page stay shared. */
+  renderSection?: ((section: Section, locale: Profile["locale"]) => ReactNode) | undefined;
   page: Page;
   theme: ResolvedCreatorTheme;
   preview?: boolean;
@@ -303,7 +304,6 @@ export function PosterRenderer({
       )
     : undefined;
   const portfolio: PortfolioContext = {
-    renderAbout,
     theme,
     locale: profile.locale,
     ownerName: profile.displayName,
@@ -327,7 +327,9 @@ export function PosterRenderer({
   // The list look of a section's links (`layout.links` "list", a page key like `desktop`): consecutive plain links stand
   // as one list (./link-list.tsx). Every page without the key takes the tiles path below, whose markup is unchanged.
   const listLook = layout.links === "list";
-  const listSection = (section: Section): ReactNode[] => {
+  const listSection = (section: Section): ReactNode => {
+    const prepared = renderSection?.(section, profile.locale);
+    if (prepared !== null && prepared !== undefined) return prepared;
     const view = (item: PosterItem) => (
       <PosterItemView
         key={itemKey(item)}
@@ -913,8 +915,6 @@ function TitleRow({ action, block, children }: { action: Action | undefined; blo
 
 /** What a portfolio's blocks need from their page: its projects and quotes, where project pages live, the canvas. */
 interface PortfolioContext {
-  /** A prepared page can give its own biography a distinct layout while keeping the section heading and analytics. */
-  renderAbout?: ((block: BlockOf<"about">, locale: Profile["locale"]) => ReactNode) | undefined;
   theme: ResolvedCreatorTheme;
   locale: Profile["locale"];
   ownerName: string;
@@ -1106,7 +1106,7 @@ function PosterBlock({
       return block.items.some((item) => hasImage(item.logo)) ? <BrandGrid block={block} {...(portfolio.desk ? { desk: true } : {})} /> : <BrandNames block={block} wide={portfolio.wide} />;
     case "about":
       // Werkbogen (marker titles) sets the lead in its display face; Tiefdruck and the others in the body face.
-      return portfolio.renderAbout?.(block, portfolio.locale) ?? <AboutSection block={block} wide={portfolio.wide} lead={portfolio.theme.layout.headings === "marker" ? "display" : "body"} />;
+      return <AboutSection block={block} wide={portfolio.wide} lead={portfolio.theme.layout.headings === "marker" ? "display" : "body"} />;
     case "tools":
       return <ToolsSection block={block} />;
     case "timeline":

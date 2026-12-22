@@ -619,6 +619,40 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
+  test("directions let visitors copy the studio address, enlarge the walking map and return to it", async ({ browser }) => {
+    const address = "Wexstraße 36, 20355 Hamburg";
+    for (const locale of LOCALES) {
+      const page = await phone(browser);
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.goto(`/${locale}/p/chilimassage#studio-directions`);
+      const map = page.locator('[data-block="map"]');
+      await expect(map.locator("a")).toHaveAttribute("href", `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`);
+      await expect(page.locator('[data-block="google-maps"]')).toHaveAttribute("href", "https://maps.app.goo.gl/C9MPUHa6MuaKneYc9");
+      await expect(page.locator('[data-block="apple-maps"]')).toHaveAttribute("href", `https://maps.apple.com/?daddr=${encodeURIComponent(address)}`);
+      await map.locator("address + button").tap();
+      await expect(map.locator("[aria-live]")).not.toHaveText("");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+
+      const expand = map.locator("[data-map-expand]");
+      await expand.tap();
+      const viewer = page.getByRole("dialog", { name: address });
+      const pane = viewer.getByRole("region");
+      await expect(viewer).toBeVisible();
+      await expect.poll(() => pane.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+      const width = () => pane.evaluate((element) => element.scrollWidth);
+      const start = await width();
+      expect(start).toBeGreaterThan(PHONE.viewport.width);
+      await viewer.locator("output + button").tap();
+      await expect.poll(width).toBeGreaterThan(start);
+      await viewer.locator("button:has(+ output)").tap();
+      await expect.poll(width).toBe(start);
+      await page.keyboard.press("Escape");
+      await expect(viewer).toBeHidden();
+      await expect(expand).toBeFocused();
+      await page.context().close();
+    }
+  });
+
   test("the price column on the canvas (1440): the prices end at the row's end, its right edge in German and its left in Arabic; what a row says without a figure stands under its name", async ({ browser }) => {
     for (const locale of ["de", "ar"] as const) {
       const page = await sized(browser, { width: 1440, height: 900 });
@@ -1198,14 +1232,14 @@ test.describe("Chili Massage's section navigation", () => {
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * booking, calling him, the way there, the row of clips (a scroll region on a phone) and each clip's button and link,
- * the location selector, the six price cards, the section's action, the map, its two links, the band's four links, the footer's two, then
+ * the location selector, the six price cards, the section's action, the map, its zoom and copy buttons, the two map apps, the band's four links, the footer's two, then
  * Linkyo's dock. On the canvas the section's action stands at the end of its title's row, so it comes before the clips,
  * and the row, whole across the canvas, is no stop of its own. No stop is covered by the compact bar or the dock.
  */
 const START = ["badge", "badge", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips", "clips", "clips", "clips"];
 const PRICES = ["treatment-classic", "treatment-back", "treatment-hot-stone", "treatment-lomi-lomi", "treatment-brazilian-lymph", "treatment-lymph"];
-const END = ["map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "footer", "footer", "dock", "dock"];
+const END = ["map", "map", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "footer", "footer", "dock", "dock"];
 const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "treatments", ...END];
 const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, ...END];
 

@@ -1,0 +1,115 @@
+.control {
+  display: grid;
+  place-items: center;
+  width: var(--spacing-touch-target);
+  height: var(--spacing-touch-target);
+  flex: none;
+  color: var(--pine);
+  background-color: var(--creator-surface);
+  border: var(--rule);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.control[data-map-expand] {
+  position: absolute;
+  inset-block-start: var(--spacing-3);
+  inset-inline-end: var(--spacing-3);
+  z-index: var(--z-raised);
+}
+
+.control[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.control:focus-visible,
+.pane:focus-visible {
+  outline: var(--border-width-focus) solid var(--pine);
+  outline-offset: var(--border-width-focus-offset);
+}
+
+.control[data-map-expand]:focus-visible {
+  outline-color: var(--creator-surface);
+  border: var(--border-width-focus) solid var(--pine);
+}
+
+@media (hover: hover) {
+  .control:not([aria-disabled="true"]):hover {
+    background-color: var(--creator-surface-2);
+  }
+}
+
+.viewer[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  border: none;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  background-color: var(--creator-bg);
+  color: var(--pine);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.bar,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-4);
+}
+
+.bar {
+  justify-content: space-between;
+}
+
+.bar h3 {
+  font-family: var(--display);
+  font-size: var(--text-h3);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.pane {
+  container-type: size;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  user-select: none;
+  background-color: var(--creator-surface-2);
+  cursor: grab;
+}
+
+.pane:active {
+  cursor: grabbing;
+}
+
+/* Auto margins centre a smaller map and leave both edges reachable at larger scales. */
+.sheet {
+  position: relative;
+  margin: auto;
+  flex: none;
+  width: calc(min(100cqw, 100cqh * 16 / 9) * var(--map-scale));
+  aspect-ratio: 16 / 9;
+  pointer-events: none;
+}
+
+.controls {
+  justify-content: center;
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.controls output {
+  min-width: var(--spacing-12);
+  text-align: center;
+}

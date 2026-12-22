@@ -1,0 +1,374 @@
+.directions {
+  --color-focus: var(--pine);
+  --edge: var(--spacing-5);
+  --round: var(--radius-lg);
+
+  display: grid;
+  min-width: 0;
+  gap: var(--spacing-3);
+  color: var(--pine);
+}
+
+.panel {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  border: var(--rule);
+  border-radius: var(--round);
+  background: var(--creator-surface);
+}
+
+.map {
+  display: contents;
+}
+
+.frame {
+  position: relative;
+  min-width: 0;
+  border-start-start-radius: var(--round);
+  border-start-end-radius: var(--round);
+  background: var(--pine);
+}
+
+.route {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.route:focus-visible {
+  outline: var(--border-width-focus) solid var(--creator-surface);
+  outline-offset: calc(-1 * var(--spacing-1));
+}
+
+.info {
+  padding: var(--edge);
+  min-width: 0;
+}
+
+.location {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.location address {
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-medium);
+  font-style: normal;
+  line-height: var(--leading-snug);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.location address bdi {
+  display: block;
+  text-align: match-parent;
+}
+
+.location address bdi:first-child {
+  font-family: var(--display);
+  font-weight: var(--font-weight-regular);
+  font-size: var(--text-h1);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-snug);
+  margin-block-end: var(--spacing-1);
+}
+
+.copy {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--spacing-touch-target);
+  aspect-ratio: 1;
+  background: var(--creator-surface-2);
+  border-radius: var(--radius-full);
+  color: var(--pine);
+}
+
+.copy svg {
+  width: var(--spacing-icon-md);
+  height: var(--spacing-icon-md);
+}
+
+.copy:has(+ [aria-live]:not(:empty)) {
+  background: var(--pine);
+  color: var(--creator-surface);
+}
+
+.near {
+  margin-block-start: var(--spacing-2);
+  color: var(--creator-fg-muted);
+  font-size: var(--text-small);
+  text-wrap: pretty;
+}
+
+.trip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-block-start: var(--spacing-4);
+  padding-block-start: var(--spacing-4);
+  border-block-start: var(--rule);
+}
+
+.trip::before {
+  content: "";
+  grid-area: 1 / 2;
+  border-block-start: var(--border-width-focus) dotted var(--brass);
+}
+
+.trip > div {
+  display: grid;
+  grid-template-columns: var(--spacing-8) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-0_5) var(--spacing-2);
+}
+
+.trip > div::before {
+  content: "";
+  grid-row: span 2;
+  width: 100%;
+  aspect-ratio: 1;
+  background-color: var(--pine);
+  mask: var(--art) center / contain no-repeat;
+}
+
+.trip > div:first-child {
+  --art: url("./chili-station.svg");
+}
+
+.trip > div:last-child {
+  --art: url("./chili-walk.svg");
+}
+
+.trip > div:last-child:dir(rtl)::before {
+  transform: scaleX(-1);
+}
+
+.trip dt {
+  font-size: var(--text-caption);
+  color: var(--creator-fg-muted);
+}
+
+.trip dd {
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+  overflow-wrap: anywhere;
+}
+
+.apps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-2);
+  margin: 0 var(--edge) var(--edge);
+}
+
+.provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--spacing-control-lg);
+  padding: var(--spacing-2);
+  gap: var(--spacing-2);
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+  border-radius: var(--radius-full);
+  color: var(--creator-accent-fg);
+  background: var(--pine);
+  text-align: center;
+}
+
+.provider:last-child {
+  color: var(--pine);
+  border: var(--border-width-hairline) solid color-mix(in srgb, var(--pine) 60%, var(--creator-surface));
+  background: var(--creator-bg);
+}
+
+.credit {
+  color: var(--creator-fg-muted);
+  font-size: var(--text-caption);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@container (width < 24rem) {
+  .directions {
+    --edge: var(--spacing-4);
+  }
+
+  .trip > div {
+    grid-template-columns: var(--spacing-6) minmax(0, 1fr);
+    gap: var(--spacing-0_5) var(--spacing-1);
+  }
+
+  .trip,
+  .provider {
+    gap: var(--spacing-1);
+  }
+
+  .provider {
+    padding-inline: var(--spacing-1);
+  }
+}
+
+@container (width < 22rem) {
+  .directions {
+    --edge: var(--spacing-3);
+  }
+
+  .trip > div {
+    grid-template-columns: var(--spacing-5) minmax(0, 1fr);
+  }
+
+  .provider svg {
+    width: var(--spacing-4);
+    height: var(--spacing-4);
+  }
+
+  .provider {
+    padding-inline: var(--spacing-0_5);
+  }
+}
+
+@container (width >= 40rem) {
+  .directions {
+    --edge: var(--spacing-6);
+  }
+
+  .location address bdi:first-child {
+    font-size: var(--text-display-sm);
+  }
+
+  .trip dd,
+  .provider {
+    font-size: var(--text-body);
+  }
+
+  .trip dt {
+    font-size: var(--text-small);
+  }
+
+  .apps {
+    gap: var(--spacing-3);
+  }
+}
+
+@container (width >= 70rem) {
+  .directions {
+    --edge: var(--spacing-8);
+    --round: var(--radius-xl);
+  }
+
+  .panel {
+    grid-template-columns: 7fr 5fr;
+    grid-template-rows: 1fr auto;
+  }
+
+  .frame {
+    display: grid;
+    grid-row: 1 / 3;
+    align-items: center;
+    border-start-end-radius: 0;
+    border-end-start-radius: var(--round);
+  }
+
+  .info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-block-end: var(--spacing-6);
+  }
+
+  .near {
+    font-size: var(--text-body);
+  }
+
+  .trip {
+    margin-block-start: var(--spacing-6);
+    padding-block-start: var(--spacing-6);
+    gap: var(--spacing-4);
+  }
+
+  .trip > div {
+    grid-template-columns: var(--spacing-10) minmax(0, 1fr);
+  }
+
+  .credit {
+    text-align: start;
+  }
+}
+
+@media (hover: hover) {
+  .copy:hover {
+    background: var(--pine);
+    color: var(--creator-surface);
+  }
+}
+
+/* A single moving point follows the walk from the station on the existing map.
+   Without scroll-driven motion, the complete route is already printed on the map. */
+.walk {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  color: var(--color-warning-50);
+  stroke: currentcolor;
+  opacity: 0;
+}
+
+@keyframes follow {
+  0% { opacity: 0; stroke-dashoffset: 0; }
+  8% { opacity: 1; }
+  73% { opacity: 1; }
+  80%, 100% { opacity: 0; stroke-dashoffset: -100; }
+}
+
+@keyframes arrival {
+  0%, 74% { opacity: 0; scale: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; scale: 2; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+    .route {
+      view-timeline-name: --walk;
+      view-timeline-inset: 0 var(--spacing-20);
+    }
+
+    .walk {
+      opacity: 1;
+    }
+
+    .walk path {
+      animation-name: follow;
+      stroke-dasharray: 0.1 102;
+      stroke-width: var(--spacing-6);
+    }
+
+    .walk circle {
+      animation-name: arrival;
+      transform-origin: center;
+      transform-box: fill-box;
+      stroke-width: var(--spacing-1);
+    }
+
+    .walk :is(path, circle) {
+      animation-duration: auto;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: --walk;
+      animation-range: entry 65% cover 55%;
+    }
+  }
+}

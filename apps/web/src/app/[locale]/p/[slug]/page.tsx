@@ -11,7 +11,7 @@ import { browserThemeColor, rootBackground } from "@/features/directions/poster/
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { documentsView } from "@/features/documents/view";
 import { kitFooterLink } from "@/features/media-kit/entry";
-import { renderChiliAbout } from "@/features/previews/chili-about";
+import { renderChiliSection } from "@/features/previews/chili-sections";
 import { ChiliHeader, studioPrefix } from "@/features/previews/chili-header";
 import { renderChiliList } from "@/features/previews/chili-prices";
 import studio from "@/features/previews/chili.module.css";
@@ -145,7 +145,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         now={now}
         className={chili ? studio.page : undefined}
         sectionAnchorPrefix={chili ? studioPrefix : undefined}
-        renderAbout={chili ? renderChiliAbout : undefined}
+        renderSection={chili ? renderChiliSection : undefined}
         renderLinkList={chili ? renderChiliList : undefined}
         overlay={chili ? <ChiliHeader page={page}>{chrome.overlay}</ChiliHeader> : chrome.overlay}
         dock={chrome.dock}
