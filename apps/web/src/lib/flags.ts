@@ -56,6 +56,19 @@ export function readBookingsLive(accounts: boolean, flag: boolean, migrated: boo
 }
 
 /**
+ * Failure reports of the dashboard and the team area (ADR 0128): only for exactly "1". Off: no listener, no report,
+ * POST /api/client-error does not exist (404) and the Datenschutz does not mention them. Production gets it through the
+ * owner's step, after the migration is applied and the Datenschutz passage approved. With the flag and no real accounts
+ * (the demo) the listeners stand, but nothing is sent.
+ */
+export function readErrorReports(value: string | undefined): boolean {
+  return value === "1";
+}
+
+/** The listeners under /app and /admin, POST /api/client-error and, with real accounts, the Datenschutz section on them. */
+export const errorReportsEnabled: boolean = readErrorReports(process.env.NEXT_PUBLIC_ERROR_REPORTS);
+
+/**
  * Cookie-free page analytics (Stage 3): a server switch, read on each request. Only the exact value
  * "on" turns it on; production has had it on since 2026-11-25 (ADR 0081, "Update"). Unset means
  * creator pages render no beacon island, /api/collect answers 204 and stores nothing, and real-mode

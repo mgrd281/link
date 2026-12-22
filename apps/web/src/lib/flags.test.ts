@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { analyticsEnabled, readBookings, readBookingsLive, readManualPublishing } from "./flags";
+import { analyticsEnabled, readBookings, readBookingsLive, readErrorReports, readManualPublishing } from "./flags";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
 
@@ -108,6 +108,45 @@ describe("bookings live (siteState().bookings, ADR 0110 §16)", () => {
     ] as const) {
       expect(readBookingsLive(accounts, flag, migrated), JSON.stringify({ accounts, flag, migrated })).toBe(false);
     }
+  });
+});
+
+describe("the switch for failure reports (ADR 0128)", () => {
+  it("is on only for exactly \"1\"", () => {
+    expect(readErrorReports("1")).toBe(true);
+    for (const value of [undefined, "", "0", "true", "on", "yes", " 1", "1 ", "01"]) expect(readErrorReports(value), JSON.stringify(value)).toBe(false);
+  });
+
+  it("is fixed at build time and takes no accounts argument: the demo with the flag has the listeners, and sends nothing", () => {
+    expect(readErrorReports.length).toBe(1);
+    const flags = readFileSync(path.join(ROOT, "apps/web/src/lib/flags.ts"), "utf8");
+    expect(flags).toContain("export const errorReportsEnabled: boolean = readErrorReports(process.env.NEXT_PUBLIC_ERROR_REPORTS);");
+  });
+
+  it("is listed in .env.example, empty, and declared for the build task in turbo.json", () => {
+    expect(readFileSync(path.join(ROOT, ".env.example"), "utf8")).toMatch(/^NEXT_PUBLIC_ERROR_REPORTS=\s/m);
+    const turbo = JSON.parse(readFileSync(path.join(ROOT, "turbo.json"), "utf8")) as { tasks: { build: { env: string[] } } };
+    expect(turbo.tasks.build.env).toContain("NEXT_PUBLIC_ERROR_REPORTS");
+  });
+
+  it("is on for the CI jobs that build and test the app, at the job's level, and never in the production shape", () => {
+    const ci = readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    const job = (name: string) => {
+      const start = ci.search(new RegExp(`^  ${name}:$`, "m"));
+      expect(start, name).toBeGreaterThan(-1);
+      const next = ci.slice(start + 1).search(/^ {2}[\w-]+:$/m);
+      return next === -1 ? ci.slice(start) : ci.slice(start, start + 1 + next);
+    };
+    for (const name of ["quality", "e2e", "e2e-bookings", "real-e2e", "real-e2e-bookings"]) {
+      // The job's own `env:` block (six spaces), so the build and the test runner both see it.
+      expect(job(name), name).toMatch(/^ {4}env:\n(?: {6}[^\n]*\n)*? {6}NEXT_PUBLIC_ERROR_REPORTS: "1"$/m);
+    }
+    expect(job("production-shape")).not.toContain("NEXT_PUBLIC_ERROR_REPORTS");
+  });
+
+  it("is forced on in the run that proves every row of the production shape can fail", () => {
+    const forced = readFileSync(path.join(ROOT, "apps/web/scripts/check-production-shape-forced.mjs"), "utf8");
+    expect(forced).toMatch(/^export const FORCED = \[[^\]]*"NEXT_PUBLIC_ERROR_REPORTS=1"/m);
   });
 });
 
