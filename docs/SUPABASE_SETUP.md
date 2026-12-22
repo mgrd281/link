@@ -216,7 +216,8 @@ check fails stops the order.
 Steps 13 and 14 come before `NEXT_PUBLIC_BOOKINGS=1` on production: without them no booking e-mail leaves, not even a
 hold's code. `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
 booking line off until both answer (B5 review R9); the job and the inline sends stop with `db_missing`, releasing every
-row untried, until step 14 is there.
+row untried, until step 14 is there. Step 15 belongs to the same window: without it bookings work, but Optionen shows
+no Kalender group, so no calendar can be connected and no feed made.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims

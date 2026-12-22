@@ -169,7 +169,7 @@ ADR 0124 (page languages, the `~lang` key) and ADR 0125 (custom domains), which 
 | Manage page | `/<locale>/termin#<token>`; without a fragment the code form (§9) | `app/[locale]/termin/page.tsx` |
 | Dashboard | `/<locale>/app/bookings` (the shell's folders are English: `analytics`, `design`, `editor`, `media-kit`, `settings`, `work`) | `app/[locale]/app/(shell)/bookings/**` |
 | Team | `/<locale>/admin/bookings` | `app/[locale]/admin/(shell)/bookings/**` |
-| APIs | `/api/bookings/**`, `/api/maintenance/bookings`, `/api/maintenance/booking-calendars` | route handlers (§4, §12) |
+| APIs | `/api/bookings/**`, `/api/booking-feed/<token>` (§13), `/api/maintenance/bookings`, `/api/maintenance/booking-calendars` | route handlers (§4, §12) |
 
 - **The rewrite.** `creatorRewrite` (`lib/creator-path.ts:57`) maps `termin` and `termine` explicitly, before
   `isSecondPart` (`:36`), to `/b/<key>`, not to `/u/<username>/termin`, whatever the flag says (see "The old project
@@ -283,11 +283,11 @@ Four migrations, each sorting after the newest one at its merge (this branch end
 | `payment_note` | text ≤ 200, default '' ("Bar oder Karte im Studio", "Rechnung nach dem Termin") |
 | `page_action` | boolean default true (the derived action of §7) |
 | `hours_are_opening` | boolean default false ("Sind deine Buchungszeiten deine Öffnungszeiten?", §7) |
-| `busy_stale` | text `open` \| `closed`, default `open` (§13) |
+| `busy_stale` | text `open` \| `closed`, default `open` (§13); `busy_all_day` boolean default true (all-day events of connected calendars block their days, slice 7) |
 | `retention_days` | int in (30, 90, 365), default 90 |
 | `dpa_version` | text null, references `booking_dpa_versions(version)`; `dpa_accepted_at` timestamptz null |
 | `health_answer` | text null `no` \| `yes`; `health_answered_at` timestamptz null (§17) |
-| `feed_token_hash` | text null unique; `feed_includes_names` boolean default false |
+| `feed_token_hash` | text null unique; `feed_includes_names` boolean default false; `feed_rotated_at` timestamptz null (since when this address is active, slice 7) |
 | `revision` | int default 0 (bumped by every configuration save; the dashboard's conflict check) |
 | `created_at`, `updated_at` | timestamptz |
 
@@ -411,7 +411,7 @@ the unique ones above.
 | `recipient` | text `visitor` \| `owner` |
 | `sequence` | int (the booking's sequence when written; a `cancelled` row from the deletion trigger carries `sequence + 1`, §17) |
 | `nth` | smallint default 0 (which reminder of `reminder_minutes`; which send of a code) |
-| `dedupe_key` | text null unique; set only on rows without a booking (`link_resend`, `notify_email_code`, `calendar_stale`), from the `booking_limits` row that admitted the send (`<scope>:<key hash>:<Berlin day>:<n>`) |
+| `dedupe_key` | text null unique; set only on rows without a booking (`link_resend`, `notify_email_code`, `calendar_stale`), from the `booking_limits` row that admitted the send (`<scope>:<key hash>:<Berlin day>:<n>`); for `calendar_stale` `calendar_stale:<connection id>:<Berlin day>` |
 | `due_at`, `expires_at` | timestamptz (§12) |
 | `state` | text `queued`, `sent`, `failed`, `expired`, `superseded` |
 | `delivery` | text null `accepted`, `delivered`, `undeliverable` (from TEM, §12); `provider_id` text null |
@@ -465,10 +465,11 @@ milliseconds). The team reads through `admin_*` functions only (§15). Anonymous
 | service | `booking_id_by_reference(reference)`, `booking_token_version(id)` | `{ id, token_version }` and `token_version` only, for the code form and the token check; the route derives the expected manage code or mac itself and compares in constant time (§9). |
 | service | `booking_for_manage(booking_id, token_version)` | The visitor's own booking for the manage page (no HMAC, no limits data), called only after the route verified the token or code; a version that moved on answers nothing. |
 | service | `booking_visitor_cancel(booking_id, token_version, reason, key)`, `booking_visitor_reschedule(booking_id, token_version, starts_at, option_id, key, request_hash)`, `booking_visitor_forget(booking_id, token_version)`, `booking_email_correct(booking_id, token_version, new_email, email_hmac, global_hmac)`, `booking_link_resend(handle, email_hmac)` | §8, §9. The correction takes both HMACs of the new address, computed in the route (the subkeys live only in Vercel), replaces `email_hmac`, and runs the global per-address cap and the per-account limits on the new address; pgTAP: after a correction the link resend for the old address's HMAC finds nothing. |
-| authenticated | `booking_settings_save(patch, expected_revision)`, `booking_places_save(list, …)`, `booking_services_save(list, …)` (with options), `booking_hours_save(week, …)`, `booking_overrides_save(day, ranges)`, `booking_time_off_save(row)`, `booking_time_off_delete(id)`, `booking_holiday_override_save(day, open)`, `booking_dpa_accept(version)`, `booking_health_answer(answer)`, `booking_notify_email_confirm(code)`, `booking_feed_rotate()` | Owner writes that send nothing; each checks `auth.uid()` and `is_active()`, validates, bumps `revision` and returns it. |
+| authenticated | `booking_settings_save(patch, expected_revision)`, `booking_places_save(list, …)`, `booking_services_save(list, …)` (with options), `booking_hours_save(week, …)`, `booking_overrides_save(day, ranges)`, `booking_time_off_save(row)`, `booking_time_off_delete(id)`, `booking_holiday_override_save(day, open)`, `booking_dpa_accept(version)`, `booking_health_answer(answer)`, `booking_notify_email_confirm(code)`, `booking_feed_rotate()`, `booking_feed_stop()` (slice 7) | Owner writes that send nothing; each checks `auth.uid()` and `is_active()`, validates, bumps `revision` and returns it. |
 | service, through `POST /api/bookings/owner` | `booking_owner_add(account, input)` (the input carries `email_hmac`, `global_hmac` and `override`), `booking_owner_move(account, booking, starts_at, option_id, key, override, hash)`, `booking_owner_cancel(account, booking, message)`, `booking_owner_decide(account, booking, accept, message)`, `booking_owner_resend(account, notification_id)`, `booking_notify_email_start(account, email, global_hmac)` | Owner writes that send mail, granted to the service role only (review of B2 and B3, `20261220120000_booking_review.sql`; they were granted to `authenticated` before, so a signed-in account could call them from the browser with an HMAC of its choosing). The dashboard calls them only through the route, which checks the user (`requireUser`), passes the account's id first and computes both HMACs of an address; `booking_owner_of(account)` refuses an account that is not active (`linkyo:forbidden`). They insert their first-send rows **unclaimed** and return the row ids; the route claims those ids through the service-only `booking_notifications_claim_ids(ids, lease_seconds)` and sends them in `after()`. `booking_owner_add` refuses an e-mail without both HMACs and keeps the global one on the booking (`bookings.email_global_hmac`, never granted to a client, purged with the personal fields), so every mail of the owner to a visitor (add, move, cancel, decide, resend) and every notification-address code counts against the address's cap across Linkyo (`email_global_day`): over it a move, cancel or decision stands without its mail (`mailed: false`), a resend or a code is refused (`linkyo:limit`, detail `email`). A booking's e-mails are resent at most 3 times a Berlin day (`owner_resends_booking_day`, detail `resend`). |
 | authenticated | `booking_owner_no_show`, `booking_owner_forget(id, all_of_visitor)`, `my_bookings_state()`, `my_bookings(filter, query, from, to, cursor)`, `my_booking(id)` (with its events), `my_booking_notifications(id)`, `my_booking_stats(from, to)`, `my_booking_export()` | §14. |
-| authenticated | `booking_calendar_add(url, label)`, `booking_calendar_remove(id)`, `my_booking_calendars()` | Slice 7 (§13). |
+| authenticated | `booking_calendar_add(url, label)`, `booking_calendar_remove(id)`, `my_booking_calendars()`, `my_booking_busy(from_at, to_at)` (at most 31 days, for the week view) | Slice 7 (§13). None of them ever returns a calendar's address. |
+| service | `booking_calendars_claim(max_rows, lease_seconds, min_age_seconds, handle, connection, account)`, `booking_calendar_store(connection, claim, spans, …)`, `booking_calendar_not_modified(connection, claim)`, `booking_calendar_failed(connection, claim, code, permanent)`, `booking_feed(token_hash)` | Slice 7 (§13): one read of a calendar under one claim, and what the feed holds. The claim alone hands out a calendar's address, to the server. |
 | service | `booking_notifications_claim(max, lease_seconds, reminders_on)`, `booking_notifications_claim_ids(ids, lease_seconds)`, `booking_notification_done(id, claim, outcome, provider_id, error_code, permanent)`, `booking_notification_delivery(provider_id, delivery)`, `booking_heartbeat_beat(job, ok)` | §12. |
 | cron | `bookings_tick()`, `booking_purge()`, `worker_call(job)` | §12, §17. `worker_call` is executable by its owner only. |
 | service | `booking_cancel_all_future(profile_id, reason)` | Team decisions (§15) and the deletion trigger (§17); rows unclaimed, sent by the job. |
@@ -1119,11 +1120,12 @@ form with one e-mail field (§9).
    the pages, the `.ics` form of §9 (POST, the token in the body); in e-mails, the attached invite and no `.ics` link,
    because a link there would either expire or put the file behind a GET. In the iPhone app the owner's "Zu meinem
    Kalender" goes through the bridge's `download`, as `remind()` does. Never for a request that is not accepted.
-3. **The creator's private feed:** `webcal://<host>/api/bookings/feed/<token>` (`text/calendar`, upcoming plus the
-   last 30 days, `REFRESH-INTERVAL;VALUE=DURATION:PT1H`, `X-PUBLISHED-TTL:PT1H`, ETag and 304,
-   `Cache-Control: private, max-age=300`, rate limited). The token is stored hashed and rotates in one tap. The feed
-   carries service and first name only with `feed_includes_names`; never an e-mail, phone, address or manage link (the
-   calendar provider, often in the US, receives it). The dashboard says plainly that Google refreshes subscribed
+3. **The creator's private feed:** `webcal://<host>/api/booking-feed/<token>` (outside `/api/bookings/`, where `feed`
+   would be a creator's name; `text/calendar`, everything upcoming plus the last 30 days,
+   `REFRESH-INTERVAL;VALUE=DURATION:PT1H`, `X-PUBLISHED-TTL:PT1H`, ETag and 304, `Cache-Control: private, max-age=300`,
+   rate limited). The token is stored hashed, so the address is shown once, rotates in one tap and can be ended. The
+   feed carries service and first name only with `feed_includes_names`; never an e-mail, phone, address or manage link
+   (the calendar provider, often in the US, receives it). The dashboard says plainly that Google refreshes subscribed
    calendars on its own schedule, often hours later, so the feed is for viewing, never for conflict checks.
 4. **Busy times from the creator's own calendars (slice 7):** the creator pastes the secret iCal address of a Google,
    Outlook or iCloud calendar (iCloud with a warning that its link is public); at most three. The address is a secret
@@ -1788,11 +1790,11 @@ Engineering review: E0 is its verdict, EG its gaps, EW its "wrong" items, in the
 | EG13e | B1's TEM check must confirm `text/calendar; method=REQUEST` | The real-send check names that exact part, with the fallback recorded (§11; prerequisite P3). |
 | EG14 | tzdata drift; canonical names | Parity script over 400 days (CI, launch, daily); canonical names via the alias map (§6). |
 | EG15 | Validate `visitor_time_zone` | Server validation and canonicalisation; invalid → creator's zone (§6). |
-| EG16a | 1 MiB cap too small; parse as a stream | Cap raised to 8 MiB for this caller (`safe-fetch.ts:108`, `:458`). Streaming rejected: safe-fetch returns one string (`:396`) and a linear pass is bounded at that size (§13, Rejected). |
-| EG16b | Fail closed after 6 h takes pages offline | `busy_stale` is the creator's choice (default open) with an e-mail alert (§3, §13). |
-| EG16c | A refresh inside a slot request breaks p95 | Refresh scheduled in `after()`, last copy served (§13). |
-| EG16d | safe-fetch must allow text/calendar | Already true: parameters are cut before the check (`safe-fetch.ts:346-347`) and an exact type match passes (`:233-236`); a test is added, no change needed (§13). |
-| EG16e | Buffers against busy blocks? | Yes: busy spans count as bookings without own buffers (§5, §13). |
+| EG16a | 1 MiB cap too small; parse as a stream | Cap raised to 8 MiB for this caller (`safe-fetch.ts:108`, `:458`). Streaming rejected: safe-fetch returns one string (`:396`) and a linear pass is bounded at that size (§13, Rejected). Verified: `ical-import.test.ts` (an 8 MiB file within the time) and `safe-fetch.test.ts` ("reads a calendar of exactly 8 MiB with maxBytes 8 MiB, and refuses one byte more"). |
+| EG16b | Fail closed after 6 h takes pages offline | `busy_stale` is the creator's choice (default open) with an e-mail alert (§3, §13). Verified: `bookings_calendars.test.sql` (sections 9 and 10) and `bookings-calendars-real` ("a stale calendar alerts once a day and follows busy_stale"). |
+| EG16c | A refresh inside a slot request breaks p95 | Refresh scheduled in `after()`, last copy served (§13). Verified: the slots route's unit ("answers an old copy as it is and reads the calendar once, after the answer"), `bookings-calendars-real` ("a slot request never fetches; an old copy is refreshed after the answer") and `bookings-load-real` with three calendars. |
+| EG16d | safe-fetch must allow text/calendar | Already true: parameters are cut before the check (`safe-fetch.ts:346-347`) and an exact type match passes (`:233-236`); a test is added, no change needed (§13). Verified: `safe-fetch.test.ts` ("reads a calendar sent as text/calendar; charset=UTF-8 …"). |
+| EG16e | Buffers against busy blocks? | Yes: busy spans count as bookings without own buffers (§5, §13). Verified: `bookings_calendars.test.sql` (section 10), `slots.test.ts`, the property test `slots-sql.test.ts` and `bookings-calendars-real` ("a busy event blocks a time; buffers and travel apply"). |
 | EG17 | Manage page needs JS; link rewriters | Code form with reference and manage code; rewriters in the client matrix (§9, §25). |
 | EG18a | No creator-side erasure | `booking_owner_forget` (§4, §14, §17). |
 | EG18b | Art. 13 notice in the creator's name | Generated per creator in the visitor's language (§17). |
@@ -1815,7 +1817,7 @@ Engineering review: E0 is its verdict, EG its gaps, EW its "wrong" items, in the
 | EW10 | IP limits by full IPv6 address | `addressKey` /64 hashed (§10). |
 | EW11 | `requested` expiry ignores the start | `least(t + 24 h, starts_at − 30 min)`; refused under 15 minutes (§5). |
 | EW12 | Reminder rule incomplete | Only `confirmed`, same sequence, before `starts_at − 15 min`; per-kind expiry; rows written at confirmation (§12). |
-| EW13 | Manage link in the creator's invite | Creator copy carries the dashboard link; the feed never a manage link (§13). |
+| EW13 | Manage link in the creator's invite | Creator copy carries the dashboard link; the feed never a manage link (§13). Verified for the feed: `feed.test.ts` ("never adds a manage link, e-mail, phone or address") and `bookings-calendars-real` ("the feed subscribes, rotation kills the old address"). |
 | EW14 | ORGANIZER = the creator; PUBLISH when hidden | ORGANIZER = the booking sender, always REQUEST/CANCEL. Partly not taken: "visitor and creator as ATTENDEE" in one file would print the creator's address into the visitor's invite, so each copy names only its own recipient (§13). |
 | EW15 | UID host from an open domain | UID is the bare booking UUID (§13). |
 | EW16 | Holidays as rows | Computed from `holiday_region` in TS and SQL; per-date overrides; partial holidays offered (§6). |
@@ -2100,8 +2102,8 @@ production, and is done only when its acceptance passes in demo mode and in real
 
 - Files: `supabase/migrations/<ts>_booking_calendars.sql` (`connections`, `booking_busy`, owner functions, the
   calendars job) with its pgTAP and the cron list; `app/api/maintenance/booking-calendars/route.ts`;
-  `app/api/bookings/feed/[token]/route.ts`; `features/bookings/server/ical-import.ts` (fetch, parse, expand);
-  Optionen › Kalender; the `calendar_stale` template.
+  `app/api/booking-feed/[token]/route.ts`; `features/bookings/server/calendar-fetch.ts` (fetch) and
+  `ical-import.ts` (parse, expand); Optionen › Kalender; the `calendar_stale` template.
 - Tests: parser units (RRULE, EXDATE, RECURRENCE-ID, transparent, cancelled, all-day, Windows zones, own UIDs dropped,
   an 8 MiB file); safe-fetch with `text/calendar; charset=UTF-8`; feed units (no manage link, no contact data); e2e:
   a busy event blocks a time, the feed subscribes, rotation kills the old address, a stale calendar shows its note and
@@ -2853,6 +2855,78 @@ the flag.
   folders were removed, no longer applies. Turbo's `test` task also hashes `/.gitignore` and `.claude/skills/**`, which
   `build-folders.test.ts` and the ADR tests read.
 
+**Plan B7 (calendars without credentials), 2026-12-22**, branch `claude/busy-darwin-5ybtm0` (`dfd3d50` to the
+documentation commit). Items 1 to 4 of the plan's B7 are built. Item 5 is open: a person on the team has to export real
+Google, Outlook and iCloud test calendars. With `NEXT_PUBLIC_BOOKINGS` unset nothing new is reachable: the job's route
+and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
+
+- **Where it lives:** `supabase/migrations/20261223100000_booking_calendars.sql` (hosted: `docs/SUPABASE_SETUP.md` entry
+  26 and go-live step 15) with `supabase/tests/bookings_calendars.test.sql`; in `features/bookings/server/`
+  `calendar-fetch.ts` (one calendar over HTTP), `ical-import.ts` (the parser), `windows-zones.ts`, `calendars.ts` (the
+  job, the refresh after a slot read, the owner's read) and `feed.ts`; the conditional request in
+  `features/ai/server/safe-fetch.ts`; `app/api/maintenance/booking-calendars/route.ts` and
+  `app/api/booking-feed/[token]/route.ts`; `staleMail` in `features/email/templates/booking-mail.ts`; in
+  `features/app/bookings/` `calendars-group.tsx`, `calendar-add-sheet.tsx`, `calendar-address.ts` and
+  `calendar-status.ts`; the help article `kalender`; `e2e/mocks/calendar.handler.mjs`, `e2e/calendars.ts` and the specs
+  `bookings-calendars-real`, `bookings-calendars-real-app` and `bookings-calendars-app`.
+- **Where the build differs from the text above:**
+  - **The feed's address** is `/api/booking-feed/<token>` (§1 and §13 now say so), not `/api/bookings/feed/<token>`:
+    `feed` is a name a creator can have, and a static segment there would take that creator's booking routes. A trailing
+    `.ics` is accepted.
+  - **The address is shown once,** right after it is made or replaced, since only its hash is stored. Afterwards the
+    pane says since when it is active (`feed_rotated_at`). `booking_feed_stop()` ends the feed without making a new one.
+  - **What the feed holds:** `requested` (as TENTATIVE) and `confirmed` bookings, and `completed` and `no_show` ones of
+    the last 30 days; at most 2,000. Holds, declined, expired and cancelled ones are left out, so a cancelled one goes
+    at the calendar app's next refresh. Without `feed_includes_names` each reads "Buchung", "Booking" or "حجز" in
+    `owner_locale`.
+  - **`busy_stale = closed`** closes the whole account, not one calendar's days: while any calendar has had no good read
+    for 30 minutes, no time is offered (`busyClosed`), from the moment the note appears. The 6 hours only send the
+    e-mail.
+  - **All-day events** follow a column the text only calls "a setting": `booking_settings.busy_all_day`, default true.
+    The spans are stored with `all_day` and left out where times are judged, so the switch needs no new fetch.
+  - **`connections` holds more than §3 lists:** the state `new` (never read), `host`, `url_hash` (the same address only
+    once per account), `last_modified`, `window_end` and `read_zone` (how far, and in which zone, the stored copy was
+    read: a condition is sent only when both still fit), `events`, and the claim of the read in progress. The provider
+    check allows `ics` alone; plan B9 widens it.
+  - **`booking_calendar_add` takes** `https`, `webcal` and `webcals`, without user info, a port or an IP address, at
+    most 2,048 characters, and 10 adds in 24 hours. The owner's own read ("Neu lesen", and right after the add) goes
+    through `POST /api/bookings/owner` (`calendarRead`), at most once a minute per calendar, also while bookings are
+    off.
+  - **Fetching:** the type rule for `text/calendar` is wider than §13's test: some servers send `text/plain`,
+    `application/octet-stream` or no type, and `ical-import.ts` refuses what is no calendar. A 401, 403, 404 or 410 is
+    `gone` and turns the calendar `broken`; a broken one is tried once an hour.
+  - **RRULE** is read in the parts `ical-import.ts` lists at its top. An event with any other part blocks its first date
+    only and is counted in the job's log line (`unsupported`).
+  - **The job claims one calendar at a time per worker** (4 workers), so a claim never lapses while it waits, and claims
+    nothing after 25 s of its 60: about 50 calendars a run when each takes 2 s.
+  - **The refresh after a slot read** (the slots route and the booking page) runs at most once a minute per account and
+    server process. The times read for a move on the manage page start none: the job covers them.
+  - **`worker_call`** sends Vault's `worker_secret` here too, so both job routes accept `BOOKING_WORKER_SECRET` (the B5
+    review; §12 still names `MAINTENANCE_SECRET`).
+  - **`busy` in the engine** comes after `taken` on both sides. A day whose times all fail for `busy` reads as booked
+    out, like `taken`. An owner's entry or move over a busy time is a warning, saved only with `override`.
+  - **The week view** reads its own busy times (`my_booking_busy`, at most 31 days) and draws them apart from bookings.
+  - **`calendarProviders()`** returns nothing, and no screen asks it yet: plan B9 connects it.
+- **For the tests:** `BOOKING_CALENDAR_TEST_PORT` sends every calendar read to a stand-in on `127.0.0.1`, whatever the
+  host, so a test adds an address with the shape of a real one. The server ignores it while `VERCEL` or `VERCEL_ENV` is
+  set.
+- **A route's own `Referrer-Policy` did not reach the browser:** a header in `next.config.ts` for all addresses won over
+  the one the feed's route set. A later rule there now sends `no-referrer` for the feed and `/api/bookings/ics`, and
+  `csp.test.ts` holds it (`bc250c5`). The route's unit test had passed all along.
+- **Open risks:**
+  - the three `*.synthetic.ics` files are written by hand after the providers' formats; a real export may differ in ways
+    no test shows (plan B7 item 5);
+  - the feed has not been subscribed to from a real calendar app, and the stale e-mail has not been seen in a real
+    client (the client matrix waits for O.3);
+  - the feed's token is part of its address, so the platform's access logs may hold it; Linkyo's own logs never do. A
+    new address or the end of the feed makes it worthless;
+  - the feed allows 30 reads a minute per address; a calendar provider that fetches for many creators from one address
+    could reach that and answer later;
+  - postgres may not delete a Vault row, so every removed calendar leaves an emptied entry (`calendar-removed:<id>`):
+    for B8's purge;
+  - more than about 50 calendars at once make the copies older than 15 minutes; the heartbeat and the counts in the log
+    show it (H3.3).
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -3529,3 +3603,36 @@ local stack for real accounts; ADR merge note "B5 wired into B6's dashboard"):
   the pending Absagen, Optionen without reminders (demo) and with two (real, switch on); axe 0 on the detail, the
   dialog and the reminder group.
 - **Not run:** anything against the hosted project; Lighthouse (no visitor page changed); iOS.
+
+**Plan B7 (calendars without credentials), 2026-12-22**, branch `claude/busy-darwin-5ybtm0` (Chromium, the local stack
+and the stand-in for calendars; no request to a real calendar). These are the builders' runs, made before the phase's
+reviews and the full gates:
+
+- **Database:** `db:reset`, then `db:test` 18 files and 2,428 tests, PASS; `db:lint` clean; `database.types.ts` written
+  again. `bookings_calendars.test.sql` holds 259 of them: grants, adding and its refusals, the owner's list without an
+  address, removal and account deletion (the Vault entry emptied, the busy times gone), claims, the three outcomes of a
+  read, the 6-hour alert once a Berlin day, slots with buffers and travel, the feed's exact keys, the settings and the
+  cron job. `ai.test.sql` lists the new job.
+- **Parity** (`slots-sql.test.ts`, `LINKYO_LOCAL_DB=1`, 10,000 random cases a run, half of the accounts with a
+  calendar): no case differs with the seeds 2097458952 (2,925 bookable, 1,327 busy), 209251961 (3,416 and 1,622) and 3
+  (3,259 and 1,062). Three rules broken on purpose in `slots.ts` are caught: a touching edge counted as busy (37 cases
+  differ), the buffer before left out (43), `busyClosed` ignored (49).
+- **Units:** `safe-fetch.test.ts` and `calendar-fetch.test.ts` 127 passed; the bookings units 772 passed and 1 skipped
+  (58 files); the feed and the e-mails 473 passed and 5 skipped (14 files, six new e-mail snapshots); the server with
+  its routes 1,005 passed and 1 skipped (83 files); the dashboard's 176 passed (18 files). The slowest 8 MiB file made
+  to be slow is stopped at 3.0 s (`parse_timeout`); the others take 0.3 to 1.0 s.
+- **Real accounts, bookings on (production build), desktop:** CI's list of booking specs 115 passed and 5 skipped.
+  `bookings-calendars-real` four times over: 24 passed. `bookings-calendars-real-app` on desktop and phone and
+  `bookings-logs-real`, three times over: 33 passed. With bookings off: 3 passed and 24 skipped (the job's route, and
+  the feed asked with a token that exists: 404).
+- **Slots with three calendars** (4,500 busy times in all, 504 of them within the 7 days read; 40 reads): p95 54.8 and
+  57.4 ms in two runs, the slowest read 104.3 ms, against 54.1 and 89.1 ms without calendars. §24 allows 300 ms. While
+  the stand-in held its answer for 3 s, a slot read answered in 25 ms.
+- **Demo, bookings on (production build), desktop and mobile:** `bookings-calendars-app`, `bookings-dashboard-app` and
+  `bookings-setup-app` 117 passed and 19 skipped (the picture matrix and forced colours run on desktop only; SA-7's four
+  need a build without the flag); `dashboard-polish`'s Buchungen and G.3 tests 4 passed. The Kalender group is captured
+  empty, with a new address, with three calendars and with the sheet open, at seven widths in de, en and ar, light and
+  dark (`test-results/matrix/b7`), axe at 0 with motion and without; forced colours in de and ar.
+- **Budget:** Optionen's first load is 394,303 B of 420,000 (demo build, bookings on).
+- **Not run:** anything against the hosted project; a real calendar provider or calendar app; the client matrix (O.3);
+  Lighthouse and SA-8 (no creator or visitor page changed); iOS.

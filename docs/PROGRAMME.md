@@ -883,9 +883,9 @@ B4.
    with real accounts (`bookings-dashboard-app.spec.ts`, `bookings-dashboard-real-app.spec.ts`, desktop and mobile; the
    Buchungen test in `console-theme-app.spec.ts`; G.3's reflow at 320). First load 386.8 to 388.5 KB of 420. **Open:**
    from `lg` the detail is the kit Sheet's side panel (modal, over a scrim), not a pane beside the agenda. Not drawn
-   until they work: the calendars and the feed address (B7 items 3 and 4; `BookingsClient.rotateFeed()` waits for
-   them), the reminders (B5's scheduler) and the AVV's German text (B8's page; the summary and "Akzeptieren" are
-   here). The e-mails read "Wartet" until B5 sends them.
+   until they work: the calendars and the feed address (built in B7, items 3 and 4), the reminders (B5's scheduler)
+   and the AVV's German text (B8's page; the summary and "Akzeptieren" are here). The e-mails read "Wartet" until B5
+   sends them.
 2a. `app/api/bookings/owner/route.ts`: every owner action that sends mail (add, move, cancel, decide, resend, the
    notification address's code) checks the user (`requireUser`, as `app/api/account/publish/route.ts` does) and calls
    the service-role function with the account's id first (`booking_owner_add(account, input)`, `_move`, `_cancel`,
@@ -1172,12 +1172,13 @@ Google, Outlook and Apple covered in wave 1.
 1. `supabase/migrations/<ts>_booking_calendars.sql`: `public.connections` (`provider` `ics`, Vault secret, state, ETag),
    `booking_busy` (start and end only), `booking_calendar_add`, `booking_calendar_remove`, `my_booking_calendars`, the
    `booking-calendars` job every 15 minutes through `worker_call`; pgTAP `bookings_calendars.test.sql`; the cron list.
-2. `app/api/maintenance/booking-calendars/route.ts`; `features/bookings/server/ical-import.ts` (fetch through
-   `features/ai/server/safe-fetch.ts` with `maxBytes` 8 MiB and a 15 s budget, conditional requests; one linear parse;
-   RRULE, EXDATE and RECURRENCE-ID over the booking window; transparent and cancelled events free; all-day busy by a
-   setting; Windows zone names; the account's own booking UIDs dropped).
-3. `app/api/bookings/feed/[token]/route.ts` (webcal, upcoming plus 30 days, ETag and 304, `private, max-age=300`, rate
-   limited; names only with `feed_includes_names`; never e-mail, phone, address or manage link); rotation.
+2. `app/api/maintenance/booking-calendars/route.ts`; `features/bookings/server/calendar-fetch.ts` (fetch through
+   `features/ai/server/safe-fetch.ts` with `maxBytes` 8 MiB and a 15 s budget, conditional requests) and
+   `ical-import.ts` (one linear parse; RRULE, EXDATE and RECURRENCE-ID over the booking window; transparent and
+   cancelled events free; all-day busy by a setting; Windows zone names; the account's own booking UIDs dropped).
+3. `app/api/booking-feed/[token]/route.ts` (webcal, upcoming plus the last 30 days, ETag and 304,
+   `private, max-age=300`, rate limited; names only with `feed_includes_names`; never e-mail, phone, address or manage
+   link); rotation and an end.
 4. Optionen › Kalender: feed, up to three busy calendars by label and host, the stale note, `busy_stale`; Google and
    Microsoft only when `calendarProviders()` returns them (never in wave 1). The 6-hour alert is an outbox row of kind
    `calendar_stale` (`dedupe_key` per connection and Berlin day, null `booking_id`), sent by the B5 job with the
@@ -1201,7 +1202,28 @@ Google, Outlook and Apple covered in wave 1.
 **Risks.** Large or odd ICS files (cap, timeout, tolerant parse); VTIMEZONE definitions (IANA name when present, else
 the offset).
 
-**Owner.** Nothing (Google and Microsoft are B9).
+**Owner.** Nothing in the accounts (Google and Microsoft are B9). Item 5 needs a person: three exports from throwaway
+calendars.
+
+**Status (2026-12-22, branch `claude/busy-darwin-5ybtm0`).** Items 1 to 4 are built; item 5 is open. Behind
+`NEXT_PUBLIC_BOOKINGS`, not yet published. Where the build differs from the text, and the open risks, are in ADR 0110
+(merge notes, plan B7); the runs are under "Verified" there.
+
+- **Item 1, built:** `supabase/migrations/20261223100000_booking_calendars.sql` (`docs/SUPABASE_SETUP.md` entry 26,
+  go-live step 15) and `bookings_calendars.test.sql`. Added to the plan: `booking_settings.busy_all_day` and
+  `feed_rotated_at`, `booking_feed_stop()`, `my_booking_busy(from, to)` for the week view and
+  `booking_feed(token_hash)`.
+- **Item 2, built:** the job (four calendars at a time), the refresh in `after()` when a slot read meets a copy older
+  than 15 minutes, and the owner's "Neu lesen", at most once a minute per calendar.
+- **Item 3, built:** the feed at `/api/booking-feed/<token>`. A creator can be called "feed", so it is no folder beside
+  `/api/bookings/[username]`. The address is shown once, can be replaced and can be ended.
+- **Item 4, built:** Optionen › Kalender with the feed, the calendars, the all-day switch and `busy_stale`; the busy
+  times in the week view; the stale e-mail in de, en and ar; the help article `kalender`. `calendarProviders()` returns
+  nothing, so no screen offers a Google or Microsoft account. `closed` offers no times at all while a calendar has not
+  been read for 30 minutes.
+- **Item 5, open (a person on the team):** `google.synthetic.ics`, `outlook.synthetic.ics` and `icloud.synthetic.ics`
+  are written by hand after the providers' formats. Real exports from throwaway calendars replace them, as the README in
+  that folder says; their expected spans go into `ical-import.test.ts`.
 
 ---
 
