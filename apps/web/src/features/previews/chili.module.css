@@ -534,9 +534,51 @@
   }
 }
 
+/* The stem starts at (18, 435) in the sprig's 230 × 440 drawing. Its RTL mirror also mirrors the reveal. */
+@keyframes sprig {
+  from {
+    clip-path: circle(0% at 8% 99%);
+    opacity: 0;
+  }
+
+  to {
+    clip-path: circle(140% at 8% 99%);
+  }
+}
+
+@keyframes seal {
+  from {
+    rotate: -9deg;
+    scale: 0.88;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page header > div:first-child::before {
+    animation: sprig var(--duration-reveal) var(--ease-glide);
+  }
+
+  .page header > div:first-child::after {
+    animation: seal var(--duration-slow) var(--ease-emphasized) calc(var(--duration-micro) / 2) backwards;
+  }
+}
+
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .page [data-hero-pair] a {
     transition-property: scale, border-color;
+  }
+
+  .page [data-hero-pair] svg {
+    transition: rotate var(--duration-standard) var(--ease-standard), translate var(--duration-standard) var(--ease-standard);
+  }
+
+  .page [data-hero-pair] [data-block="call"]:is(:hover, :focus-visible) svg {
+    rotate: -12deg;
+  }
+
+  .page [data-hero-pair] [data-block="route"]:is(:hover, :focus-visible) svg {
+    translate: var(--spacing-0_5) calc(-1 * var(--spacing-0_5));
   }
 }
 
