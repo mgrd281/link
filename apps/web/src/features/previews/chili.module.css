@@ -153,8 +153,8 @@
   min-height: calc(var(--spacing-control-lg) + var(--spacing-1));
   padding-inline: var(--spacing-1) var(--spacing-3);
   border-radius: var(--radius-full);
-  background-color: color-mix(in srgb, var(--creator-accent) 10%, var(--creator-surface));
-  border-color: color-mix(in srgb, var(--pine) 16%, var(--creator-surface));
+  background-color: var(--creator-surface);
+  border-color: color-mix(in srgb, var(--pine) 72%, var(--creator-surface));
   color: var(--pine);
   letter-spacing: var(--tracking-snug);
 }
@@ -162,10 +162,10 @@
 .page [data-hero-pair] svg {
   width: var(--spacing-icon-md);
   height: var(--spacing-icon-md);
-  color: var(--creator-accent);
+  color: inherit;
 }
 
-/* The studio's two-tone marks take their ink from the theme. Keep the original line icons in forced colours. */
+/* Cut the handset and arrow out of pine discs. Keep the original line icons in forced colours. */
 @media (forced-colors: none) {
   .page [data-hero-pair] [data-block="call"] {
     --mark: url("./chili-call.svg");
@@ -175,12 +175,14 @@
     --mark: url("./chili-route.svg");
   }
 
-  @supports (mask-image: none) {
+  @supports (mask-composite: exclude) {
     .page [data-hero-pair] :is([data-block="call"], [data-block="route"]) > svg {
       width: var(--mark-size);
       height: var(--mark-size);
+      border-radius: var(--radius-full);
       background-color: currentcolor;
-      mask: var(--mark) center / contain no-repeat;
+      mask: linear-gradient(currentcolor 0 0), var(--mark) center / contain no-repeat;
+      mask-composite: exclude;
     }
   }
 }
@@ -544,7 +546,7 @@
   }
 
   .page [data-hero-pair] a:hover {
-    border-color: var(--creator-accent);
+    border-color: var(--pine);
   }
 
   .page [data-section-action="foot"]:hover {
