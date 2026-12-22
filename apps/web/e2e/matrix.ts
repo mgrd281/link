@@ -138,6 +138,20 @@ export interface Settled {
 }
 
 /**
+ * Waits until React has hydrated everything inside `scope` (a selector): every element there carries React's fiber,
+ * then two frames, so the hydration has been committed. Before that a click is the browser's alone, and a node a test
+ * adds is thrown away when React meets it. The network going quiet is not enough on a busy machine: an island's code
+ * can have arrived and still not have run.
+ */
+export async function hydrated(page: Page, scope: string): Promise<void> {
+  await page.waitForFunction((selector) => {
+    const elements = [...document.querySelectorAll(`${selector} *`)];
+    return elements.length > 0 && elements.every((element) => Object.keys(element).some((key) => key.startsWith("__reactFiber")));
+  }, scope);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/**
  * Brings the page's animations to rest, deterministically: two frames first (so a scroll that just happened has
  * reached the scroll timelines), then it waits for every running time-based animation to end by itself (an endless
  * loop, a paused or idle one and a scroll-driven one count as at rest). One that cannot end within `timeout` (the hero

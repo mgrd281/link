@@ -5,7 +5,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
-import { applyCell, axe, AXE_TAGS, capture, cellName, matrix, settle, type Cell, type MatrixLocale } from "./matrix";
+import { applyCell, axe, AXE_TAGS, capture, cellName, hydrated, matrix, settle, type Cell, type MatrixLocale } from "./matrix";
 
 /**
  * Kit v3, second half (ADR 0127, D2.2) on /design: the combobox in every build; the booking pickers (steps with the
@@ -40,8 +40,10 @@ async function openKit(page: Page, cell: Cell, options: { console?: boolean } = 
   await page.goto(`/${cell.locale}/design#kitV3`);
   const section = page.locator("#kitV3");
   await expect(section.locator('[data-kit-piece="combobox"]')).toBeVisible();
-  // The specimens are an island of their own: wait for its code, so keys and clicks reach React.
+  // The specimens are an island of their own: wait for its code, so keys and clicks reach React (and a copy a test
+  // adds is not thrown away by a hydration that comes after it).
   await page.waitForLoadState("networkidle");
+  await hydrated(page, "#kitV3");
   if (options.console) await page.locator("main").evaluate((main) => main.setAttribute("data-console", "frame"));
   await settle(page);
   return section;
