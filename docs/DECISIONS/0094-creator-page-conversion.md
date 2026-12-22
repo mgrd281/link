@@ -882,8 +882,11 @@ lettering, and served from `/media/motion/buchan-*.mp4` like every sample clip; 
 has no field for an own clip yet (a creator's upload would go to Storage, as the hero's clip will).
 
 **A row of own clips without products (2026-12-22).** Chili Massage's prices now open with three own clips (licensed
-stock footage, each labelled as such, each one's words a link to the booking of the treatment it shows) in place of
-one film. On the canvas, own clips stand on the products' four columns so that they line up with a shop's products
+stock footage, labelled as such, each one's words a link to his booking in the page's own booking words, "Online
+buchen") in place of one film. A stock clip stands for no product or treatment of the creator's: strangers' footage
+under "Hot-Stone-Massage buchen" would say what that treatment involves and who gives it (§ 5 Abs. 1 S. 2 Nr. 1 and 3
+UWG), and a "Symbolvideo" label does not undo that. Only a creator's own footage of their own product leads to that
+product (Elijah's). On the canvas, own clips stand on the products' four columns so that they line up with a shop's products
 (Elijah's Shop); a section with no products has nothing to line up with, and three clips there left the row's last
 column empty. So a row of three own clips whose section shows no products shares the canvas in thirds (`ShortsRail`'s
 `apart`, worked out per section by the poster renderer); beside products, and for any other count, the four columns

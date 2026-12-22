@@ -144,8 +144,14 @@ grade below; about 10 minutes, 2.5 GB of work files): `apps/web/public/media/mot
   `poster: { src: "sample:ex-clip-<key>", alt, tone, w: 360, h: 640 }` and `motion: { src: "sample:motion-<key>" }`.
   `tone` is the still's measured tone: "dark" gives the clip's pause button the white focus ring (the page's accent ring
   fell to 1.2 : 1 on the stones). On a canvas page three clips in a section without products share the canvas in thirds.
-  Each title is the clip's link and is named by where it leads (WCAG 2.4.4: "Hot-Stone-Massage buchen",
-  not what the clip shows); the alt, opening "Video:", says what the clip shows.
+  Each title is the clip's link and is named by where it leads (WCAG 2.4.4), not by what the clip shows. A
+  stock clip never stands for one of the creator's products or treatments: its link takes the page's own
+  booking words ("Online buchen", as the compact bar says), because strangers' footage under
+  "Hot-Stone-Massage buchen" says what that treatment involves and who gives it (§ 5 Abs. 1 S. 2 Nr. 1 and 3
+  UWG), which a "Symbolvideo" label does not undo; only a creator's own footage of their own product leads to
+  that product (Elijah's). Ask at the handover whether the creator approves the clips (whose hands they show,
+  tools such as a massage candle he may not use). The alt, opening "Video:", says what the still shows: the
+  clip's frame 0, all that a visitor with reduced motion or data saver gets, so nothing that enters later.
 - **Label it as stock footage, visibly**, in a small text block right under the row: "Symbolvideos" (en
   "Stock footage", ar "فيديوهات تعبيرية"), then only what is shown (below).
 

@@ -228,16 +228,18 @@ describe("Chili Massage's preview", () => {
     ]);
   });
 
-  it("opens Massagen & Preise with three own clips, each a link named by where it leads, and labels them as stock footage right under them, before the six treatments", () => {
-    const titles = {
-      de: ["Klassische Massage buchen", "Hot-Stone-Massage buchen", "Lomi-Lomi-Massage buchen"],
-      en: ["Book a classic massage", "Book a hot stone massage", "Book a Lomi Lomi massage"],
-      ar: ["احجز مساجًا كلاسيكيًا", "احجز مساجًا بالأحجار الساخنة", "احجز مساج لومي لومي"],
-    };
+  it("opens Massagen & Preise with three own clips, each a link to his booking that names no treatment, and labels them as stock footage right under them, before the six treatments", () => {
+    // Each clip's link is his booking in the page's own words for it (the compact bar's and the band's), never a
+    // treatment: stock footage of strangers' hands, a massage candle and a still life stands for none of his (§ 5 UWG).
+    const titles = { de: "Online buchen", en: "Book online", ar: "احجز موعدًا" };
     const labels = { de: /^Symbolvideos: /u, en: /^Stock footage: /u, ar: /^فيديوهات تعبيرية: /u };
     const said = { de: /^Video: /u, en: /^Video: /u, ar: /^فيديو: /u };
-    // The treatment each clip's link books, as the price list names it (the row's title, its first word in German).
-    const treatments = { de: ["Klassische", "Hot-Stone", "Lomi-Lomi"], en: ["classic", "hot stone", "Lomi Lomi"], ar: ["كلاسيكي", "بالأحجار الساخنة", "لومي لومي"] };
+    // No treatment named in a clip's words: none of the price list's names or their first words.
+    const treatments = { de: /Klassisch|Rücken|Hot-?Stone|Lomi|Lymph|Massage/iu, en: /classic|back|hot stone|Lomi|lymph|massage/iu, ar: /كلاسيكي|الظهر|الأحجار|لومي|لمفاوي|مساج/u };
+    // What a still shows is its clip's frame 0: the oil clip's tealights and the calm clip's stalk come only later.
+    const later = /Teelicht|tealight|شموع صغيرة|Halm|stalk|عود عشب/iu;
+    // The clips are keyed by their files alone: none is paired with a treatment.
+    expect(CHILI_CLIPS).toEqual(CLIPS.map((clip) => ({ key: clip.key })));
     // No role, no place, no "your massage", no health claim: nothing says the hands are his or the room his studio.
     const notHis = /Vitalii|Studio|Chili|Ihre?\b|\byour\b|bei\s|Masseur|Therapeut|therapist|masseuse|entspann|relax|heil|cure|فيتالي|الاستوديو|مساجك|جلستك|مدلك|معالج|استرخاء/iu;
     for (const locale of LOCALES) {
@@ -268,19 +270,20 @@ describe("Chili Massage's preview", () => {
         expect(item.poster, `${locale} ${clip.key}`).toEqual({ src: clip.still, alt: item.poster.alt, tone: "dark", w: 360, h: 640 });
         expect(item.motion, `${locale} ${clip.key}`).toEqual({ src: clip.motion });
         expect(item.views, `${locale} ${clip.key}`).toBeUndefined();
-        // Its words are its link: the booking of the treatment it stands for, named by where it leads (WCAG 2.4.4).
+        // Its words are its link, named by where it leads (WCAG 2.4.4): his booking, as the compact bar names it.
         expect(item.url, `${locale} ${clip.key}`).toBe(BOOKING);
-        expect(item.title, `${locale} ${clip.key}`).toBe(titles[locale][index]);
-        expect(item.title, `${locale} ${clip.key}`).toContain(treatments[locale][index]);
-        const price = blocks.find((block) => block.id === `treatment-${CHILI_CLIPS[index]?.treatment}`);
-        expect(price?.type === "link" && price.title.toLocaleLowerCase(locale), `${locale} ${clip.key}`).toContain((treatments[locale][index] ?? "").toLocaleLowerCase(locale));
-        // Its still says what the clip shows, as a video, and says nothing of him or his studio.
+        expect(item.title, `${locale} ${clip.key}`).toBe(titles[locale]);
+        expect(item.title, `${locale} ${clip.key}`).not.toMatch(treatments[locale]);
+        const bar = blocks.find((block) => block.id === pages[locale]?.profile.barAction);
+        expect(bar?.type === "link" && bar.barLabel, `${locale} ${clip.key}`).toBe(item.title);
+        // Its still says what it shows (frame 0), as a video, and says nothing of him or his studio.
         expect(item.poster.alt, `${locale} ${clip.key}`).toMatch(said[locale]);
         expect(item.poster.alt.length, `${locale} ${clip.key}`).toBeGreaterThan(30);
         expect(item.poster.alt, `${locale} ${clip.key}`).not.toMatch(notHis);
+        expect(item.poster.alt, `${locale} ${clip.key}`).not.toMatch(later);
       });
-      // Three different names and three different descriptions.
-      expect(new Set(row.items.map((item) => item.title)).size, locale).toBe(3);
+      // One name, the booking's, for one address; three different descriptions.
+      expect(new Set(row.items.map((item) => item.title)).size, locale).toBe(1);
       expect(new Set(row.items.map((item) => item.poster.alt)).size, locale).toBe(3);
       // Their line is words everybody sees, in the same section: stock footage first, then only what is shown.
       const caption = blocks[ids.indexOf("clips") + 1];

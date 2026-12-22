@@ -9,8 +9,9 @@ import en from "../src/messages/en.json" with { type: "json" };
 /**
  * Chili Massage's prepared page (features/previews/chili.ts) on Atelier, like Elijah Buchan's: his portrait opens the
  * page edge to edge on a phone and the booking is its first action. "Massagen & Preise" opens with a row of three own
- * clips (licensed stock footage, a shorts block of own clips, ADR 0094), each one's words a link to the booking of the
- * treatment it stands for, labelled "Symbolvideos" right under them, then the six treatments; no generated documents
+ * clips (licensed stock footage, a shorts block of own clips, ADR 0094), each one's words a link to his booking in the
+ * page's booking words (no treatment: stock footage stands for none of his), labelled "Symbolvideos" right under them,
+ * then the six treatments; no generated documents
  * are offered (a studio, not an application). On a computer the canvas desktop layout (ADR 0093) sets the words beside
  * his photo; Massagen & Preise runs across the canvas under its title, its booking at the end of the title's row, the
  * three clips in thirds of the canvas, their line under them and the prices in two columns under that.
@@ -23,7 +24,7 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const LOCALES = ["de", "en", "ar"] as const satisfies readonly Locale[];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const BOOKING = "https://yipi.life/p/vitaliiquandt";
-/** The three clips' files, in the row's order (the price list's: classic, hot stone, Lomi Lomi). */
+/** The three clips' files, in the row's order (oil, stones, calm). */
 const CLIPS = CHILI_CLIPS.map((clip) => `/media/motion/${clip.key}.mp4`);
 const WORDS: Record<Locale, { section: string; row: string; caption: RegExp; play: string; pause: string }> = {
   de: { section: "Massagen & Preise", row: "Clips, scrollbare Reihe", caption: /^Symbolvideos: /u, play: "Bewegtes Bild abspielen", pause: "Bewegtes Bild anhalten" },
@@ -189,7 +190,7 @@ test.describe("Chili Massage's prepared page", () => {
 
       // Massagen & Preise opens with a row of three own clips, a scrollable row named in the page's language: each
       // one's still described, its clip from our own server and never fetched before it plays, its button a control of
-      // its own, and its words a link to the booking, named by where it leads.
+      // its own, and its words a link to his booking, named by where it leads.
       const row = page.getByRole("region", { name: WORDS[locale].row, exact: true });
       await expect(row).toHaveCount(1);
       const own = page.locator('[data-block="clips"] [data-own-clip]');
@@ -202,7 +203,8 @@ test.describe("Chili Massage's prepared page", () => {
         await expect(clip.locator("video")).toHaveAttribute("preload", "none");
         await expect(clip.getByRole("button", { name: WORDS[locale].play, exact: true })).toHaveCount(1);
         await expect(clip.locator("a")).toHaveCount(0);
-        await expect(row.getByRole("link", { name: item.title, exact: true })).toHaveAttribute("href", BOOKING);
+        // His booking in the compact bar's words: one name for one address, never a treatment's.
+        await expect(row.getByRole("link", { name: item.title, exact: true }).nth(index)).toHaveAttribute("href", BOOKING);
       }
       // The film and the drawn card are gone.
       await expect(page.locator('[data-block="film"], [data-block="hot-stone-feature"], [data-picture-clip]')).toHaveCount(0);
