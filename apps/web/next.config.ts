@@ -87,6 +87,9 @@ const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   // and Next.js refuses the forms without JavaScript (server actions) as a cross-site request. The later rule wins
   // over the site's `strict-origin-when-cross-origin` above.
   ...BOOKING_CSP_SOURCES.map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "strict-origin" }] })),
+  // The calendar feed, whose address is its key, and an appointment's file name no address to anyone (plan B7). The rule
+  // stands here and not only in the routes: over a header of this list Next.js drops the same one of a route's answer.
+  ...["/api/booking-feed/:token", "/api/bookings/ics"].map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "no-referrer" }] })),
   // A prepared page's link preview stays out of search, like the page itself (its metadata says noindex).
   { source: `/${languages}/p/:slug/opengraph-image`, headers: [{ key: "X-Robots-Tag", value: "noindex, noimageindex" }] },
   // A clip's still named by its content (features/examples/clip-stills.ts: <key>.<first 8 hex of its SHA-256>.jpg) never

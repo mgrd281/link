@@ -92,6 +92,13 @@ describe("the booking routes' enforced policy (ADR 0110 §17, EW20)", () => {
     expect(config).toContain(referrer);
     expect(config.indexOf(referrer)).toBeGreaterThan(config.indexOf('{ source: "/:path*", headers: securityHeaders }'));
   });
+
+  it("the calendar feed and an appointment's file send no Referer: a rule here, since the site's beats a route's own header", () => {
+    const config = readFileSync(path.resolve(import.meta.dirname, "../../next.config.ts"), "utf8");
+    const rule = '...["/api/booking-feed/:token", "/api/bookings/ics"].map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "no-referrer" }] })),';
+    expect(config).toContain(rule);
+    expect(config.indexOf(rule)).toBeGreaterThan(config.indexOf('{ source: "/:path*", headers: securityHeaders }'));
+  });
 });
 
 describe("reports", () => {
