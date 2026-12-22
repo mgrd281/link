@@ -2796,6 +2796,39 @@ the flag.
   have passed; `app-mode-guard.test.ts` fails on `features/app/bookings/ui.ts:99` (B6's file, failing at `591c46e`
   as well).
 
+- **The B5 review** (2026-12-22, `cc591d4..`): 34 findings, each checked against the code; every one held.
+  - **Sending (R1–R6):** only a 429 or 503 backs off unsettled (`NOT_TAKEN`); a 500, 502, 504 or 408 is settled
+    through the list like a timeout. A 401, 403 or 404 releases every held row untried and stops the run (`tem_auth`,
+    `tem_quota`, `tem_path`), as a list refused that way leaves its row unsettled. The new migration
+    `20261222100000_booking_send_review.sql` gives the sender a last word before each send
+    (`booking_notification_start`: still claimed with 15 s left, no open attempt, a reminder's booking still confirmed,
+    unmoved and before its cut-off; it stores `sent_subject`), keeps ids a reset or a superseded send drops
+    (`previous_provider_ids`, named by `booking_notification_owned`), and settling reads the list from 5 s before the
+    attempt and matches the stored subject without bidi marks. Code deployed before the migration releases the run's
+    rows and stops with `db_missing`.
+  - **SQL and setup (R7–R10):** `booking_owner_resend` refuses `unknown` (`linkyo:state`). Vault's `worker_secret` is
+    `BOOKING_WORKER_SECRET`, which only the bookings job route accepts (pg_net keeps the header in schema `net`; the
+    hosted revoke on that schema needs `supabase_admin`, owner step). `bookingsMigrated` also asks `booking_job_fresh`.
+    The account deletion wakes `siteUrl()`'s job only on that site. Polling skips the first minute after a send.
+  - **E-mails (F1–F7, F12–F14):** a discreet e-mail opens with a hidden preheader and puts the service after time,
+    place and price; cancelled and declined e-mails offer only the booking, a reminder past the cut-off says changes
+    go through the creator, a lapsed request has its own subject, the creator reads the visitor's cancellation reason
+    (snapshot `visitorReason`) and, for a request, by when to answer; the button and the invite open the booking
+    (`?booking=`); Arabic leads are neutral; English says "booking number" and "email"; the invite's file name follows
+    the language. The §17 notice's wording (de "in deren Auftrag", ar "نيابةً عنه") is queued for the lawyer in
+    `REVIEWED_WORDS`, unchanged.
+  - **Dashboard (F3, F8–F11):** a cancelled-by-the-person booking shows "Grund der Absage"; Arabic `unknown` reads
+    "غير معروف"; an accepted row older than 48 hours reads "Gesendet"; each row says when it goes out or went out
+    (`due_at`, `sent_at`); the two reminder pickers keep their order and the footer says "Keine" in the first removes
+    both.
+  - **Tests and CI:** turbo's `test` task hashes the migrations and the root files the units read; the scheduler's
+    pgTAP runs beside the local Vault script; EW19's mapping is pgTAP; the "bookings off" @real test and the production
+    shape call the job route with a real secret; the reminders-on tests run in `real-e2e-bookings` with the switch on;
+    a code confirmed under manual approval is an @real line; the heartbeat restore only undoes its own write.
+- **Open risks:** whether TEM keeps U+2068/U+2069 in a stored subject is unverified (settling ignores them either way);
+  the §17 wording waits for the lawyer; a reminder's lead time shorter than `cancel_until_minutes` is allowed and only
+  the e-mail adapts.
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5

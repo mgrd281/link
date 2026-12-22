@@ -1063,8 +1063,9 @@ flow's and the dashboard's mail assertions run here.
    and `search` narrowing to this row's subject and reference). One match proves the send: the row takes its id and
    goes on as sent. No match after TEM's listing has caught up (a second look after a minute) proves nothing sent:
    then, and only then, the row is retried. Anything else (the listing fails, several matches, no way to tell) marks
-   the row `unknown` for a manual check in the console and never resends it. The other transient cases (a 5xx or 429
-   answer, where TEM said it did not take the mail) keep their backoff.
+   the row `unknown` for a manual check in the console and never resends it. Only a 429 or a 503 (TEM said it did not
+   take the mail) keeps the backoff; a 500, 502, 504 or 408 can come after TEM stored the mail and is settled like a
+   timeout (B5 review R1).
 8. **MAIL-2 (minor): right-to-left survives Gmail.** `features/email/templates/render.ts:216` puts `lang` and `dir`
    only on `<html>`, which Gmail drops, so an Arabic e-mail would read left to right there. Every template sets `lang`
    and `dir` on the body's first wrapper too (the column `div`), and the booking templates of item 4 inherit it.
@@ -1083,7 +1084,8 @@ flow's and the dashboard's mail assertions run here.
 
 - MAIL-1 units with a fake TEM: a send that times out after TEM accepted it is found through "List emails" and never
   sent again; one TEM did not take is retried once the second look finds nothing; a failing listing or two matches
-  leave the row `unknown`, shown in the console, with no second send; a 5xx or 429 keeps its backoff.
+  leave the row `unknown`, shown in the console, with no second send; a 429 or 503 keeps its backoff, a 500, 502, 504
+  or 408 is settled like a timeout.
 - MAIL-2: every rendered e-mail in ar carries `dir="rtl"` and `lang="ar"` on `<html>` and on the body's first wrapper
   (a unit over every template), in de and en `ltr`.
 - MAIL-1b units with a fake TEM and a fake clock: a first send claimed at insert whose sender stopped after TEM took it

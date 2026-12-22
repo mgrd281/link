@@ -210,9 +210,18 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   blind**: it reconciles through TEM's "List emails" (`GET …/regions/{region}/emails` with `mail_rcpt` = the recipient,
   `since`/`until` around the attempt, `subject` and `search` narrowed to the row's subject and reference). One match:
   take its id, the row is sent. No match after a second look a minute later: then, and only then, retry. Anything else
-  (the listing fails, several matches): mark the row `unknown` for a manual check in the console, never resend. A 5xx
-  or 429 (TEM said it did not take it) keeps the backoff of 1, 5, 15 and 60 minutes, at most 6 tries, never past
-  `expires_at`; a permanent 4xx fails at once. An answer without an id is already `permanent` in the sender.
+  (the listing fails, several matches): mark the row `unknown` for a manual check in the console, never resend. Only a
+  429 or 503 (`NOT_TAKEN` in `outbox.ts`: TEM said it did not take it) keeps the backoff of 1, 5, 15 and 60 minutes, at
+  most 6 tries, never past `expires_at`; a 500, 502, 504 or 408 may come after TEM stored the mail and is settled like
+  a timeout. A 401, 403 or 404 refuses the account, not the message: the run releases every held row untried and stops
+  (`tem_auth`, `tem_quota`, `tem_path`). Any other 4xx fails at once. An answer without an id is already `permanent`.
+- **The sender's last word (B5 review).** Right before each send `booking_notification_start(id, claim, subject,
+  margin)` checks under the row's lock that the row is still queued under this claim with the margin left on the lease
+  and no open attempt, and that a reminder's booking is still confirmed, unmoved and before its cut-off; it starts the
+  attempt and stores the exact subject sent (`sent_subject`). A no releases the row untried. Settling matches that
+  stored subject (bidi marks ignored), reads the list from 5 s before the attempt, and skips ids the database names
+  through `booking_notification_owned` (`provider_id` plus `previous_provider_ids`). Polling skips the first minute
+  after a send; the dashboard reads an accepted row older than 48 hours as "Gesendet".
 - **Right to left survives Gmail (MAIL-2).** `features/email/templates/render.ts` puts `lang` and `dir` only on
   `<html>`, which Gmail drops. Every template sets them on the body's first wrapper too (the column `div`); a unit
   renders every e-mail in ar (`rtl`) and de/en (`ltr`).
@@ -302,6 +311,9 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   accounts it needs a sending transport (`tem`, or `capture` off Vercel and outside production; `console` never),
   `SUPABASE_SECRET_KEY`, `BOOKING_TOKEN_SECRET` (≥ 32 bytes), `MAINTENANCE_SECRET`, `AI_IP_SALT_SECRET`,
   `BOOKING_EMAIL_FROM`, and `SCW_*` for production with `tem`. Every variable it reads is in `turbo.json`.
+- **pg_cron's secret.** Vault's `worker_secret` holds `BOOKING_WORKER_SECRET`, which only `/api/maintenance/bookings`
+  accepts (beside `MAINTENANCE_SECRET`): `pg_net` keeps each request with its header in tables of schema `net`, so the
+  secret it sends must open nothing else. `bookingsMigrated` needs both `booking_offer` and `booking_job_fresh`.
 - **SA-7 (production shape).** `e2e/production-shape.spec.ts` `BOOKINGS_ABSENT` lists every booking route (404 with no
   body; the owner route too) plus the manage page, the example flows and their slots route, the dashboard panes and the
   example pages' links. The flow's pages (`/<name>/termin`, `/b/<name>`) cannot be rows: they read the creator's page
