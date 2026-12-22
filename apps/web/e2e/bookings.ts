@@ -53,7 +53,8 @@ const PLACE_ROWS: Record<NonNullable<SeedOptions["place"]>, string> = {
 
 /**
  * An account whose page is public and whose bookings are open around the clock on every day (Europe/Berlin, no notice,
- * 60 days ahead), with one service of one free option (at a studio unless `place` says otherwise).
+ * 60 days ahead), with one service of one free option (at a studio unless `place` says otherwise). The row's empty
+ * tokens are what Auth writes itself: one row without them and it cannot list the machine's accounts any more.
  */
 export async function seedBookingAccount({ prefix = "bk", minutes = 60, approval = "auto", blocks = [], place = "studio", title = "Beratung" }: SeedOptions = {}): Promise<BookingAccount> {
   const id = randomUUID();
@@ -68,9 +69,9 @@ export async function seedBookingAccount({ prefix = "bk", minutes = 60, approval
   const seeded = await session(`
 begin;
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at,
-    email_confirmed_at)
+    email_confirmed_at, confirmation_token, recovery_token, email_change, email_change_token_new)
   values (${user}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', ${literal(email)},
-    jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now());
+    jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now(), '', '', '', '');
 insert into public.sites (profile_id, onboarded, theme, page, legal)
   values (${user}, true, '{}', ${literal(JSON.stringify(page))}::jsonb,
     jsonb_build_object('name', 'Mara Seebach', 'address', 'Musterstraße 1, 10115 Berlin', 'email', ${literal(email)}));
@@ -139,9 +140,9 @@ export async function seedChiliAccount({ prefix = "chili" }: { prefix?: string }
   const seeded = await session(`
 begin;
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at,
-    email_confirmed_at)
+    email_confirmed_at, confirmation_token, recovery_token, email_change, email_change_token_new)
   values (${user}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', ${literal(email)},
-    jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now());
+    jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now(), '', '', '', '');
 insert into public.sites (profile_id, onboarded, theme, page, legal)
   values (${user}, true, '{}', ${literal(JSON.stringify(page))}::jsonb,
     jsonb_build_object('name', 'Chili Massage', 'address', 'Lindenstraße 5, 10969 Berlin', 'email', ${literal(email)}));
@@ -422,3 +423,33 @@ export const inOrder = (where: Locator, text: string, first: string, last: strin
     },
     [text, first, last] as const,
   );
+
+/** A job's heartbeat at the server's clock, as text that keeps its microseconds. */
+const stampOf = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const minutesAgo = (minutes: number | null) => (minutes === null ? "null" : `now() - ${literal(`${String(minutes)} minutes`)}::interval`);
+
+/**
+ * Sets a job's heartbeat: it last ended well `ok` minutes ago and last ran `run` minutes ago (null: never). Resolves to
+ * the way back: the row as it was, but only while it still holds what was written here. The jobs run in other specs of
+ * the same run (bookings-mail-real asserts its own fresh heartbeat), and a restore over a job's newer write would make
+ * those fail (B5 review F8).
+ */
+export async function setHeartbeat(job: string, { ok, run }: { ok: number | null; run: number | null }): Promise<() => Promise<void>> {
+  const row = `select 'run', coalesce(${stampOf("last_run_at")}, 'none') from public.booking_heartbeat where job = ${literal(job)};
+select 'ok', coalesce(${stampOf("last_ok_at")}, 'none') from public.booking_heartbeat where job = ${literal(job)};`;
+  const set = await session(`${row}
+insert into public.booking_heartbeat (job, last_run_at, last_ok_at) values (${literal(job)}, ${minutesAgo(run)}, ${minutesAgo(ok)})
+  on conflict (job) do update set last_run_at = excluded.last_run_at, last_ok_at = excluded.last_ok_at;
+${row.replace("'run'", "'run written'").replace("'ok'", "'ok written'")}`);
+  expect(set.code, set.messages).toBe(0);
+  const time = (value: string) => (value === "none" ? "null" : `${literal(value)}::timestamptz`);
+  const ours = `job = ${literal(job)} and last_run_at is not distinct from ${time(field(set, "run written"))} and last_ok_at is not distinct from ${time(field(set, "ok written"))}`;
+  const before = set.rows.some((line) => line.startsWith("run|"));
+  const restore = before
+    ? `update public.booking_heartbeat set last_run_at = ${time(field(set, "run"))}, last_ok_at = ${time(field(set, "ok"))} where ${ours};`
+    : `delete from public.booking_heartbeat where ${ours};`;
+  return async () => {
+    const back = await session(restore);
+    expect(back.code, back.messages).toBe(0);
+  };
+}

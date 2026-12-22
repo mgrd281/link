@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
-import { bookingByReference, bookingRequest, bookingSecretKnown, bookingsOn, nextAddress, outboxOf, ownPage, removeBookingAccount, seedBookingAccount, type BookingAccount, type SeedOptions } from "./bookings";
+import { bookingByReference, bookingRequest, bookingSecretKnown, bookingsOn, nextAddress, outboxOf, ownPage, removeBookingAccount, seedBookingAccount, setHeartbeat, type BookingAccount, type SeedOptions } from "./bookings";
 import { actions, closeSheet, CSV_COLUMNS, csvCells, fillAdd, focusAgain, fromMore, openAdd, openBooking, ready, rows, toasts, visibleButton } from "./bookings-dashboard";
 import { field, literal, session, type Session } from "./db";
 import { expect, readCapturedMail, realEnabled, signIn, test } from "./real";
@@ -700,31 +700,6 @@ ${extra("owner_changed", "owner", "unknown", null, 4)}
  */
 const remindersSwitch = process.env.LINKYO_BOOKING_REMINDERS?.trim() === "on";
 
-/**
- * The bookings job's heartbeat as just ended well, given back as it was after the test, but only while it still holds
- * what this test wrote: the job runs in other specs of the same run (bookings-mail-real's job test asserts its own fresh
- * heartbeat), and a restore over the job's newer write would make that test fail (B5 review F8).
- */
-async function freshHeartbeat(): Promise<() => Promise<void>> {
-  const stamp = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-  const before = await sql(`select 'ok', coalesce(${stamp("last_ok_at")}, 'none') from public.booking_heartbeat where job = 'bookings';`);
-  const previous = before.rows.some((line) => line.startsWith("ok|")) ? field(before, "ok") : null;
-  const written = field(
-    await sql(`insert into public.booking_heartbeat (job, last_run_at, last_ok_at) values ('bookings', now(), now())
-  on conflict (job) do update set last_run_at = excluded.last_run_at, last_ok_at = excluded.last_ok_at
-  returning 'wrote', ${stamp("last_ok_at")};`),
-    "wrote",
-  );
-  return async () => {
-    const ours = `job = 'bookings' and last_ok_at = ${literal(written)}::timestamptz`;
-    await sql(
-      previous === null
-        ? `delete from public.booking_heartbeat where ${ours};`
-        : `update public.booking_heartbeat set last_ok_at = ${previous === "none" ? "null" : `${literal(previous)}::timestamptz`} where ${ours};`,
-    );
-  };
-}
-
 /** The account's reminder lead times as stored. */
 async function reminderMinutes(account: BookingAccount): Promise<string> {
   return field(await sql(`select 'minutes', reminder_minutes::text from public.booking_settings where profile_id = ${literal(account.id)};`), "minutes");
@@ -733,7 +708,7 @@ async function reminderMinutes(account: BookingAccount): Promise<string> {
 test.describe("Buchungen: honest reminders @real", () => {
   test("reminders off: with the switch off (even with a fresh heartbeat) Optionen offers no reminder and the detail lists no reminder e-mail @real", async ({ page, request, baseURL }) => {
     test.skip(remindersSwitch, "This run has LINKYO_BOOKING_REMINDERS=on.");
-    const restore = await freshHeartbeat();
+    const restore = await setHeartbeat("bookings", { ok: 0, run: 0 });
     try {
       const account = await seed();
       const lea = await book(request, baseURL, account, berlinAt(dayAhead(3), "10:00"), "Lea Brandt");
@@ -756,7 +731,7 @@ test.describe("Buchungen: honest reminders @real", () => {
   test("reminders on: Optionen sets the first and a second reminder, saved as reminder_minutes; a new booking gets them and the detail lists them @real", async ({ page, request, baseURL }) => {
     test.skip(!remindersSwitch, "Needs a run with LINKYO_BOOKING_REMINDERS=on (the server's switch).");
     test.setTimeout(180_000);
-    const restore = await freshHeartbeat();
+    const restore = await setHeartbeat("bookings", { ok: 0, run: 0 });
     try {
       const account = await seed();
       // A new account has no booking yet, so its overview draws no agenda to wait for: start on Optionen.
