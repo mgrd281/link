@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { maintenanceAllowed } from "./maintenance";
+import { maintenanceAllowed, routeSecretAllowed } from "./maintenance";
 
 /**
  * maintenanceAllowed: a maintenance route runs only for a bearer token equal to MAINTENANCE_SECRET or
@@ -98,5 +98,25 @@ describe("maintenanceAllowed", () => {
     expect(call("Bearer late-secret")).toBe(true);
     secrets(undefined, undefined);
     expect(call("Bearer late-secret")).toBe(false);
+  });
+});
+
+describe("routeSecretAllowed", () => {
+  const worker = (authorization?: string) =>
+    routeSecretAllowed(new Request("http://localhost/api/maintenance/bookings", authorization === undefined ? {} : { headers: { authorization } }), "BOOKING_WORKER_SECRET");
+
+  it("accepts that one secret and neither of the other two", () => {
+    secrets("maint-secret", "cron-secret");
+    vi.stubEnv("BOOKING_WORKER_SECRET", "worker-secret");
+    expect(worker("Bearer worker-secret")).toBe(true);
+    for (const refused of [undefined, "Bearer maint-secret", "Bearer cron-secret", "Bearer worker-secre", "Bearer worker-secret extra", "Basic worker-secret", "Bearer "]) expect(worker(refused), refused).toBe(false);
+  });
+
+  it("refuses everything while it is unset or empty", () => {
+    secrets("maint-secret", "cron-secret");
+    for (const value of [undefined, ""]) {
+      vi.stubEnv("BOOKING_WORKER_SECRET", value);
+      for (const refused of ["Bearer ", "Bearer", "Bearer undefined", "Bearer maint-secret"]) expect(worker(refused), refused).toBe(false);
+    }
   });
 });

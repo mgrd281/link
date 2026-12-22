@@ -18,6 +18,8 @@ import { bearer } from "@/lib/server/user";
  * in. Tokens are compared in constant time over their SHA-256 digests (same length whatever was
  * sent), and the environment is read on every call. A route answers 404 when this says no, as if
  * it did not exist (ADR 0097).
+ * `routeSecretAllowed` asks for a route's own secret alone: while bookings are off, the two booking jobs rehearse for
+ * pg_cron and stay a 404 for the other two (features/bookings/server/rehearsal.ts).
  */
 const SECRETS = ["MAINTENANCE_SECRET", "CRON_SECRET"] as const;
 
@@ -26,15 +28,25 @@ export type RouteSecret = "BOOKING_WORKER_SECRET";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
-export function maintenanceAllowed(request: Request, also: readonly RouteSecret[] = []): boolean {
+/** Whether the request's bearer token is one of these secrets; an unset or empty one never matches. */
+function holds(request: Request, names: readonly (RouteSecret | (typeof SECRETS)[number])[]): boolean {
   const token = bearer(request);
   if (!token) return false;
   const given = digest(token);
   let allowed = false;
   // Every set secret is compared, whichever matches first, so the time taken does not say which one did.
-  for (const name of [...SECRETS, ...also]) {
+  for (const name of names) {
     const secret = process.env[name] ?? "";
     if (secret !== "" && timingSafeEqual(given, digest(secret))) allowed = true;
   }
   return allowed;
+}
+
+export function maintenanceAllowed(request: Request, also: readonly RouteSecret[] = []): boolean {
+  return holds(request, [...SECRETS, ...also]);
+}
+
+/** The caller holds this route's own secret; the two general ones do not count. */
+export function routeSecretAllowed(request: Request, name: RouteSecret): boolean {
+  return holds(request, [name]);
 }
