@@ -308,6 +308,14 @@
   .page header img {
     object-position: center top !important;
   }
+
+  /* When jumping to the booking band, leave room for both the sticky bar and the map actions.
+     Shorter screens need that space for the band's own links above the bottom dock. */
+  @media (height >= 41rem) {
+    .page [data-block="contact"] section {
+      scroll-margin-block-start: calc(var(--spacing-32) + var(--spacing-6));
+    }
+  }
 }
 
 /* Let the short booking note stay on one line on compact phones. */
