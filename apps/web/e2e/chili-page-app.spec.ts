@@ -23,6 +23,11 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const LOCALES = ["de", "en", "ar"] as const satisfies readonly Locale[];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const BOOKING = "https://yipi.life/p/vitaliiquandt";
+const REVIEWS = {
+  de: "Google-Bewertungen lesen",
+  en: "Read Google reviews",
+  ar: "اقرأ التقييمات على Google",
+};
 /** Yipi's entries in display order. A home visit uses the same service as the corresponding studio length. */
 const SERVICES = [
   ["classic", 60, "f5bdf699ac3b4399b63f8a6ed590731b"],
@@ -1190,6 +1195,10 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         await expect(about.locator("blockquote svg")).toHaveAttribute("aria-hidden", "true");
         await expect(about.locator("dl dt")).toHaveText([...bio.facts.map(([label]) => label), bio.languages.label]);
         await expect(about.locator("dl dd")).toHaveText([...bio.facts.map(([, value]) => value), bio.languages.value]);
+        const reviews = about.getByRole("link", { name: REVIEWS[locale], exact: true });
+        await expect(reviews).toBeVisible();
+        await expect(reviews).toHaveAttribute("href", "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1");
+        expect(await reviews.evaluate((link) => link.getBoundingClientRect().height), at).toBeGreaterThanOrEqual(44);
         const quotation = await about.locator("blockquote").boundingBox();
         const facts = await about.locator("dl").boundingBox();
         if (!quotation || !facts) throw new Error(at);
@@ -1331,14 +1340,14 @@ test.describe("Chili Massage's section navigation", () => {
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * booking, calling him, directions and the three playback buttons (with a scroll region on a phone), the location
- * selector, all 15 rate links, the section's action, the map, zoom, map credit, copy button, the two map apps, the band's
+ * selector, all 15 rate links, the section's action, Google reviews, the map, zoom, map credit, copy button, the two map apps, the band's
  * four links, then the credit, privacy and report links. On the canvas the treatment action comes before the clips.
  * No stop is covered by the compact bar.
  */
 const START = ["badge", "badge", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips"];
 const PRICES = RATES.map((rate) => rate.block);
-const END = ["map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
+const END = ["about", "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
 const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "treatments", ...END];
 const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, ...END];
 

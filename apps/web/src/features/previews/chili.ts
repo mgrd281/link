@@ -166,6 +166,10 @@ type Locale = "de" | "en" | "ar";
 export const CHILI_BOOKING_URL = "https://yipi.life/p/vitaliiquandt";
 /** His Google Maps listing, as the founder sent it (without the share parameter): "In Google Maps öffnen" opens it. */
 const MAPS = "https://maps.app.goo.gl/C9MPUHa6MuaKneYc9";
+/** Google Maps' read-reviews link for the feature ID in the studio's shared listing above.
+ * The directions card keeps the original listing link for visitors using the Maps app. */
+export const CHILI_REVIEWS_URL =
+  "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1";
 /** Google Maps with the way to the studio already asked for (Maps URLs, `api=1`): "Route planen" and the map open it. */
 const DIRECTIONS = "https://www.google.com/maps/dir/?api=1&destination=Wexstra%C3%9Fe%2036%2C%2020355%20Hamburg";
 /** The same way in Apple Maps, for iPhones. */
@@ -434,6 +438,7 @@ interface Copy {
   treatments: { action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment] };
   about: {
     title: string;
+    reviews: string;
     motto: string;
     approach: string;
     languages: { label: string; lead: string; value: string };
@@ -493,6 +498,7 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "Über Vitalii",
+      reviews: "Google-Bewertungen lesen",
       motto: "„Den Menschen zu dienen ist die höchste Belohnung.“",
       approach: "Vor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab.",
       languages: { label: "Sprachen", lead: "Ich spreche", value: "Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch" },
@@ -550,6 +556,7 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "About Vitalii",
+      reviews: "Read Google reviews",
       motto: "“Serving people is the highest reward.”",
       approach: "Before each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you.",
       languages: { label: "Languages", lead: "I speak", value: "German, English, Ukrainian, Russian, Polish and Spanish" },
@@ -606,6 +613,7 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "عن فيتالي",
+      reviews: "اقرأ التقييمات على Google",
       motto: "«خدمة الناس هي أعظم مكافأة.»",
       approach: "قبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك.",
       languages: { label: "اللغات", lead: "أتحدث", value: "الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية" },
