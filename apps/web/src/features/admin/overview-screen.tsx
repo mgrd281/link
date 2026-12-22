@@ -14,6 +14,7 @@ import { touchSegmented } from "@/lib/touch";
 import { ActivityList } from "./activity-screen";
 import { bdi, isolate } from "./bidi";
 import { ColumnChart, RankedBars } from "./charts";
+import { ClientErrors } from "./client-errors";
 import { useCustomers } from "./customers/data";
 import { daysAgo, riskFlags } from "./customers/model";
 import { kpis, lastDevice, mrrByMonth, REST, shares, signupsPerDay } from "./customers/stats";
@@ -24,6 +25,7 @@ import { count, country, money, percent, signed, signedMoney, signedPoints, time
 import { useOrderMoney } from "./orders/money";
 import { countOf, dueOrders, useQueues, waitingContract } from "./queues";
 import { useAdmin } from "./session";
+import { SystemCard } from "./system/card";
 
 const RANGES = ["7", "30", "90"] as const;
 /** Trials that end within this many days are listed under "Needs a look". */
@@ -192,6 +194,8 @@ export function OverviewScreen() {
         ) : null
       }
     >
+      {/* The owner's: outside `ready`, because neither needs the customers. "View as" another role takes both away. */}
+      {role === "owner" ? <SystemCard /> : null}
       {ready && withheld(role) ? (
         <>
           <FiguresWithheld />
@@ -423,6 +427,7 @@ export function OverviewScreen() {
           <DemoNote />
         </>
       ) : null}
+      <ClientErrors />
     </Screen>
   );
 }
