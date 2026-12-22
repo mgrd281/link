@@ -1146,6 +1146,11 @@ words for `sent` + `accepted` ("Angenommen"), `expired` ("Nicht gesendet (zu sp�
 `POST /api/bookings/owner` is proven over HTTP here (the dashboard's button is B6's). The team console's view of
 `unknown` rows is B8's (`admin_booking`).
 
+**Merge with the release (2026-12-22).** Item 1's migration is
+`supabase/migrations/20261221110000_booking_scheduler.sql`: written as `20261221100000_…`, the version B6's
+`booking_home.sql` already had, it moved one version on, after `booking_home`, which neither builds on it nor is built
+on by it (`docs/SUPABASE_SETUP.md` entries 23 and 24, go-live steps 12 and 13).
+
 ---
 
 ## Phase B7 — Calendars without credentials (slice 7)

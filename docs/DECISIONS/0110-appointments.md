@@ -2701,8 +2701,8 @@ two old maintenance jobs) waits for owner decision 24. With `NEXT_PUBLIC_BOOKING
 job route answers 404 (a production-shape row says so), the inline sends run only after a booking write, which needs
 the flag.
 
-- **Where it lives:** `supabase/migrations/20261221100000_booking_scheduler.sql` (hosted: `docs/SUPABASE_SETUP.md`
-  entry 23 and the Vault snippet of O.7d) with `supabase/tests/bookings_scheduler.test.sql`;
+- **Where it lives:** `supabase/migrations/20261221110000_booking_scheduler.sql` (hosted: `docs/SUPABASE_SETUP.md`
+  entry 24 and the Vault snippet of O.7d) with `supabase/tests/bookings_scheduler.test.sql`;
   `features/bookings/server/outbox.ts` (inline, by id, the job; settling; delivery polling), `mail-transport.ts`,
   `reminders.ts` (`siteState().bookingReminders`), `zone-parity.ts`; `features/email/lister.ts` with
   `TemEmailLister` (`tem-sender.ts`) and `CaptureEmailLister` (`capture-sender.ts`);
@@ -2754,6 +2754,18 @@ the flag.
   `my_booking_notifications` (the SQL already returns them); the reminder settings shown only with
   `siteState().bookingReminders`; the dashboard's cancel button (the route it calls is proven here over HTTP). The team
   console's list of `unknown` rows is B8's (`admin_booking`).
+- **After the merge with the release `6965554`** (2026-12-22, B4, B6 and their review): B6's
+  `20261221100000_booking_home.sql` and this lane's scheduler migration had the same version, and Supabase keys
+  `schema_migrations` by the version alone, so `db reset` and a hosted apply would have stopped at the second. The
+  scheduler moved to `20261221110000_booking_scheduler.sql`, after `booking_home`. Neither builds on the other
+  (`booking_home` replaces only `my_bookings_state()`, which the scheduler does not touch; the scheduler's precondition
+  names migrations 20 and 22), and no function, grant, trigger or cron job is defined in both, so no body had to be
+  joined. `docs/SUPABASE_SETUP.md` lists them as entries 23 and 24 and go-live steps 12 and 13 (their read-only checks
+  answer `true` on the local stack); `lib/supabase/migrations.test.ts` fails on a shared version. On the local stack:
+  `db:reset` applies both in that order, `db:types` leaves `database.types.ts` unchanged, `db:test` passes 2145 tests in
+  17 files (`ai.test.sql`'s 13 jobs are exactly what the migrations schedule), `db:lint` is clean; `pnpm typecheck` is
+  clean and `apps/web`'s units pass (4990 passed, 6 skipped; `app-mode-guard.test.ts` passes since the release's review
+  fixes).
 - **Open risks:** the cancellation e-mail of a request that was never accepted still attaches a CANCEL; the
   notification-address code e-mail prints Berlin times and the link resend the creator's zone (neither snapshot
   carries the reader's zone); the delivery polling keeps asking about rows TEM cannot answer for until 48 hours
