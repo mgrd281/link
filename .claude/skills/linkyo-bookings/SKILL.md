@@ -92,16 +92,19 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 - **The clock.** Writes and jobs read `public.booking_clock()` (`clock_timestamp()`) after taking their lock, never
   `now()` (the transaction's start, before the wait). pgTAP replaces `booking_clock()` inside its rolled-back
   transaction to fix time. Reads (the offer, the hours) use `now()`.
-- **Locks.** Every write of one account serialises on its `booking_settings` row under `lock_timeout = '3s'`, and
-  takes the profile row `for key share` **before** it (`booking_settings_lock`), the order an account deletion takes;
-  the other order deadlocked (40P01). The routes answer 55P03 and 40P01 alike: 503 `busy_retry` with
+- **Locks.** Every write of one account serialises on its `booking_settings` row under `lock_timeout = '3s'`, and takes
+  the profile row `for key share` **before** it (`booking_settings_lock`), the order an account deletion takes; the
+  other order deadlocked (40P01). `booking_calendar_store` does the same before the calendar's row (`connections`), as
+  its busy times' foreign key needs the profile. The routes answer 55P03 and 40P01 alike: 503 `busy_retry` with
   `Retry-After: 2` (`respond.ts` `databaseRefusal`), and the island retries with the same idempotency key.
 - **Codes are made in SQL.** The 6-digit hold code and the notification-address code come from `booking_code_new()`,
   are stored only as SHA-256 over `<id>:<code>`, and reach the mail through the code row's snapshot, emptied once the
   row leaves `queued`. `booking_code(id, action, code)` takes the typed code; its actions are `confirm`, `resend`,
   `extend` and `release`.
 - **Cron.** `linkyo-booking-tick` every minute (`bookings_tick()`: holds past expiry → `expired`, requests past expiry
-  → `declined` with reason `lapsed`, finished → `completed`), `linkyo-booking-purge` at 03:57 UTC. A new job updates
+  → `declined` with reason `lapsed`, finished → `completed`), `linkyo-booking-purge` at 03:57 UTC (`booking_purge()`,
+  last replaced by the calendars' migration, 20261223100000: a cancelled booking keeps its row, emptied, until its date;
+  busy times go 2 days after they are over, all of a calendar's after 30 days without a good read). A new job updates
   `ai.test.sql`'s list in the same change. `cron.job_run_details` is not purged yet (ADR merge note, open).
 - **Account deletion.** The trigger `bookings_cancel_on_account_delete` (`booking_profile_deleted`) queues one
   cancellation per future booking with `sequence + 1`; `/api/account/delete` sends nothing itself.
@@ -261,10 +264,11 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
   the deletion trigger's row carries `sequence + 1`); `DTSTAMP`, `DTSTART`, `DTEND` in **UTC** (`…Z`); `ORGANIZER` the
   booking sender (`BOOKING_EMAIL_FROM`) named "<Name> über Linkyo"; exactly one `ATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE`
   per copy (the visitor in theirs, the creator's notification address in theirs); `VALARM` DISPLAY `-PT1H`.
-- **UTC, not TZID.** The writer has no `TZID` and no `VTIMEZONE`. Keep it so: a `TZID` parameter needs a matching
-  `VTIMEZONE` component in the same file (RFC 5545 §3.2.19). B7's **reader** of creators' busy calendars must handle
-  both: `TZID` with a `VTIMEZONE` (the IANA name when present, else its offsets), Windows zone names through a table,
-  floating and all-day dates (plan B7 item 2, "Risks").
+- **UTC, not TZID.** The writer has no `TZID` parameter, and no `VTIMEZONE` beside an event (`buildCalendar` without
+  events writes one for UTC, as a file needs a component). Keep it so: a `TZID` parameter needs a matching `VTIMEZONE`
+  component in the same file (RFC 5545 §3.2.19). B7's **reader** of creators' busy calendars must handle both: `TZID`
+  with a `VTIMEZONE` (the IANA name when present, else its offsets), Windows zone names through a table, floating and
+  all-day dates (plan B7 item 2, "Risks").
 - **The visitor's copy** carries the manage link and reference in `DESCRIPTION`; the creator's copy never does, only
   the dashboard link. Add-to-calendar links (Google, Outlook.com, Microsoft 365) carry title, time and place, never the
   manage link or reference. No e-mail carries an `.ics` link: the invite is attached. `POST /api/bookings/ics` (token
@@ -272,7 +276,14 @@ built. **Production shows nothing of bookings** until the owner's go-live steps 
 - **B7's feed** (`/api/bookings/feed/<token>`, not built): upcoming plus the last 30 days, `REFRESH-INTERVAL` and
   `X-PUBLISHED-TTL` PT1H, ETag and 304, `private, max-age=300`, rate limited; the token stored hashed and rotated
   (`booking_feed_rotate`, `BookingsClient.rotateFeed()`); names only with `feed_includes_names`; never an e-mail,
-  phone, address or manage link. The busy-calendar reader drops events whose UID is one of the account's booking ids.
+  phone, address or manage link. The busy-calendar reader drops events whose UID is one of the account's booking ids
+  (the latest 5,000, any status, over or not).
+- **When a busy calendar is read** (`booking_calendars_claim`): every 15 minutes and after a visitor's stale slot read,
+  those that failed last after the others, never for an account that is not active. `last_read_at` null means due at
+  once: only an owner's save sets it (bookings switched on; another zone or more days ahead than the copy was read for,
+  `booking_calendars_outdated`, also from the trigger on `booking_services`), and the claim sets it again, so a calendar
+  that fails is never claimed twice in one run. Never let a read or a failure clear it. The alert's 6 hours count from
+  `greatest(coalesce(last_ok_at, created_at), reading_since)`.
 - Tests: `lib/ics.test.ts` (folding, escaping, injection, REQUEST/CANCEL, a round trip through `parseCalendar`);
   `@real` specs parse captured invites (same UID, SEQUENCE 1 after a move, METHOD:CANCEL with SEQUENCE 2).
 
