@@ -192,6 +192,8 @@
 
 /* Share the spare room evenly, letting the longer directions label take the width it needs. */
 .page [data-hero-pair] {
+  --call-size: calc(var(--spacing-8) + var(--spacing-1));
+
   grid-template-columns: auto auto;
 }
 
@@ -210,6 +212,21 @@
   height: var(--spacing-icon-lg);
   stroke-width: 1.7;
   color: inherit;
+}
+
+/* Keep the label in place and the line handset available in forced colours. */
+@media (forced-colors: none) {
+  @supports (mask-composite: exclude) {
+    .page [data-hero-pair] [data-block="call"] > svg {
+      width: var(--call-size);
+      height: var(--call-size);
+      margin-inline-start: calc(var(--spacing-icon-lg) - var(--call-size));
+      border-radius: var(--radius-full);
+      background-color: currentcolor;
+      mask: linear-gradient(currentcolor 0 0), url("./chili-call.svg") center / contain no-repeat;
+      mask-composite: exclude;
+    }
+  }
 }
 
 .page [data-block="treatments"][data-section-action],
@@ -394,6 +411,10 @@
 }
 
 @container (width < 22.5rem) {
+  .page [data-hero-pair] {
+    --call-size: var(--spacing-8);
+  }
+
   .page [data-hero-pair] a {
     font-size: var(--text-small);
   }
@@ -550,6 +571,10 @@
   .page [data-block="booking"] a {
     padding-inline-start: var(--spacing-4);
     gap: var(--spacing-4);
+  }
+
+  .page [data-hero-pair] {
+    --call-size: var(--spacing-control-md);
   }
 
   .page [data-hero-pair] a {
