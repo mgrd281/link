@@ -1552,6 +1552,15 @@ way: 339,195 B before, 339,223 B after. The registry's chunk grows by 35 B (22 B
 not compress, the rest the helper that builds the addresses), two other chunks shrink by 7 B, the framework is the same
 to the byte. So the ratchet stands at 339,228 B (339,198 B and 30 B).
 
+It did not move after the merge with B5 (22 December 2026, `rel-b5`). The production-shape build
+(`scripts/build-production-shape.mjs`), which weighs Home 19 to 23 B more than the demo build, measured 339,242 B there,
+14 B over, while the demo build without bookings measured 339,221 B: since `90f688b` with Chili's work (339,156 B) the
+release had added 65 B to Home and the ratchet 30 B. B5 adds nothing to Home's first load (its own build with bookings
+on: 339,139 B, B6's 338,849 B and Chili's 290 B). Instead of a raise, the three still addresses in
+`features/examples/clip-stills.ts` are written out whole rather than built by a helper from key and hash, which takes
+44 B off every `/app` route's first load: Home is 339,177 B on the demo build without bookings and 339,198 B on
+the production shape, against the same 339,228 B.
+
 ### 25. Tests
 
 - **Unit (vitest):**

@@ -97,6 +97,6 @@ for name in stones oil calm; do
   hash=$(sha256sum "$WORK/$key.jpg" | cut -c1-8)
   rm -f "$MOTION/$key".*.jpg "$MOTION/$key.jpg"
   cp "$WORK/$key.jpg" "$MOTION/$key.$hash.jpg"
-  echo "$key: still $key.$hash.jpg (clip-stills.ts: still(\"$key\", \"$hash\"))"
+  echo "$key: still $key.$hash.jpg (clip-stills.ts: \"sample:ex-clip-$key\": { src: \"/media/motion/$key.$hash.jpg\", width: 360, height: 640 })"
 done
 ls -l "$MOTION"/chili-clip-*.mp4 "$MOTION"/chili-clip-*.jpg
