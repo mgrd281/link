@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "../src/lib/supabase/database.types";
 import { toJson } from "../src/lib/supabase/json";
-import { addTeamMember, createRealAccount, expect, realEnabled, seedMedia, seedPage, service, signIn, test, uniqueName } from "./real";
+import { createRealAccount, createTeamMember, expect, realEnabled, seedMedia, seedPage, service, signIn, teamTokenOf, test, uniqueName } from "./real";
 
 /**
  * Public creator pages at `/<username>` and going live without demo mode (plan §1.8). The `@real`
@@ -418,10 +418,7 @@ test.describe("project pages @real", () => {
 
   test("suspending or deleting an account drops its project pages and their previews at once @real", async ({ page }) => {
     const owner = await publicAccount("prj-gone", "de", {}, [project("p1", "werkhalle", "Werkhalle", { was: ["halle-alt"] })]);
-    const team = uniqueName("prj-team");
-    await createRealAccount({ ...team, locale: "de", onboarded: true });
-    await addTeamMember(team.email, "admin");
-    const teamToken = await tokenFor(team.email);
+    const teamToken = await teamTokenOf(await createTeamMember("prj-team", "admin"));
     const status = async (path: string) => (await page.request.get(path, { maxRedirects: 0 })).status();
     const visit = async (name: string) => ({
       page: await status(`/${name}/werkhalle`),

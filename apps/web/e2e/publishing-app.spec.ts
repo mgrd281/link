@@ -10,7 +10,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
-import { addTeamMember, createRealAccount, expect, realEnabled, seedPage, seedRelease, service, signIn, test, uniqueName, type RealAccount } from "./real";
+import { createRealAccount, createTeamMember, expect, realEnabled, seedPage, seedRelease, service, signIn, signInTeam, test, uniqueName, type RealAccount } from "./real";
 
 /**
  * Manual publishing (ADR 0098): the working copy and what visitors see ("release"). The demo cases run in a demo
@@ -997,9 +997,7 @@ test.describe("manual publishing with real accounts @real", () => {
     await saveElsewhere(account.id, [realLink("shop", "Mein Laden")]);
     expect(await visitor(request, account.username)).toContain("Gefälschte Tickets");
 
-    const { username: bossName, email: bossEmail } = uniqueName("pub-boss");
-    await createRealAccount({ email: bossEmail, username: bossName, locale: "de", onboarded: true });
-    await addTeamMember(bossEmail, "owner");
+    const boss = await createTeamMember("pub-boss", "owner");
     const reporter = `${uniqueName("reporter").username}@example.com`;
     const filed = await request.post("/api/reports", {
       data: { page: account.username, category: "fraud", explanation: "Der Link verkauft Tickets für ein Konzert, das es nicht gibt.", name: "Kai Beispiel", email: reporter, goodFaith: true, locale: "de" },
@@ -1007,7 +1005,7 @@ test.describe("manual publishing with real accounts @real", () => {
     expect(filed.status()).toBe(201);
     const { data: report } = await service().from("reports").select("id").eq("page", account.username).eq("reporter_email", reporter).single();
 
-    await signIn(page, bossEmail, "/de/admin/reports");
+    await signInTeam(page, boss, "/de/admin/reports");
     await page.waitForURL("**/de/admin/reports");
     const card = page.locator(`[data-report="${report?.id ?? ""}"]`);
     await card.getByRole("button", { name: de.admin.reports.decide }).click();

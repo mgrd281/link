@@ -3,6 +3,9 @@ import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "../src/lib/supabase/database.types";
 
+import { clearMail, latestMail, mail, MAILPIT, typedSignIn as logIn, type MailSummary } from "./mailpit";
+import { enrolTeamMember, signInTeam, type TeamMember } from "./real";
+
 /**
  * Real accounts against a local Supabase stack (pnpm db:start). Runs only when the app was built
  * with Supabase settings and E2E_SUPABASE=1 is set; the regular suite covers demo mode.
@@ -13,39 +16,11 @@ import type { Database } from "../src/lib/supabase/database.types";
 
 const enabled = process.env.E2E_SUPABASE === "1";
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
 test.skip(!enabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
 test.describe.configure({ mode: "serial" });
 
 const admin = () => createClient<Database>(URL_, process.env.SUPABASE_SECRET_KEY ?? "", { auth: { persistSession: false } });
-
-interface MailSummary {
-  ID: string;
-}
-
-/** Empties this address's inbox in Mailpit, so the next email is the one we wait for. */
-async function clearMail(page: Page, to: string) {
-  await page.request.delete(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
-}
-
-/** The newest email to this address in Mailpit: its 6-digit code and its one-click link. */
-async function latestMail(page: Page, to: string): Promise<{ code: string; link: string } | null> {
-  const search = await page.request.get(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
-  const { messages } = (await search.json()) as { messages: MailSummary[] };
-  const newest = messages[0];
-  if (!newest) return null;
-  const detail = await page.request.get(`${MAILPIT}/api/v1/message/${newest.ID}`);
-  const { HTML } = (await detail.json()) as { HTML: string };
-  const code = />\s*(\d{6})\s*</.exec(HTML)?.[1] ?? "";
-  const link = (/href="([^"]*token_hash=[^"]*)"/.exec(HTML)?.[1] ?? "").replaceAll("&amp;", "&");
-  return code ? { code, link } : null;
-}
-
-async function mail(page: Page, to: string): Promise<{ code: string; link: string }> {
-  await expect.poll(async () => (await latestMail(page, to)) !== null, { timeout: 15_000 }).toBe(true);
-  return (await latestMail(page, to)) ?? { code: "", link: "" };
-}
 
 async function profileOf(email: string): Promise<{ id: string; confirmed: boolean } | null> {
   const { data } = await admin().auth.admin.listUsers({ perPage: 200 });
@@ -56,18 +31,6 @@ async function profileOf(email: string): Promise<{ id: string; confirmed: boolea
 async function signIns(id: string) {
   const { data } = await admin().from("sign_ins").select("result, ip, device_id").eq("profile_id", id).order("at", { ascending: false });
   return data ?? [];
-}
-
-/** Signing in: the email, then (when `enter`) the code from the email. */
-async function logIn(page: Page, email: string, { enter = true }: { enter?: boolean } = {}) {
-  await clearMail(page, email);
-  await page.goto("/de/login");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("E-Mail").fill(email);
-  await page.getByRole("button", { name: "Code senden", exact: true }).click();
-  if (!enter) return;
-  await expect(page.getByRole("heading", { name: "Gib deinen Code ein" })).toBeVisible();
-  await page.getByLabel("Anmeldecode").fill((await mail(page, email)).code);
 }
 
 const name = `real-${Date.now().toString(36)}`;
@@ -253,6 +216,8 @@ const customerEmail = `${customerName}@example.com`;
 /** A new page's name is a first guess from its address: "cust-…" shows as "Cust …". */
 const customerShown = `Cust ${stamp.charAt(0).toUpperCase()}${stamp.slice(1)}`;
 const ownerEmail = `boss-${stamp}@example.com`;
+/** The owner with their second step (H2.1), so the console opens whether the team must have one or not. */
+let boss: TeamMember;
 
 /** A confirmed account made directly in the database (the sign-up flow is covered above). */
 async function account(emailAddress: string, username: string) {
@@ -283,11 +248,11 @@ test("the console is only for team members: the database decides, no code", asyn
 });
 
 test("the owner finds a customer, suspends them, writes a note and blocks an address; all in the database and the log", async ({ page }) => {
-  await account(ownerEmail, `boss-${stamp}`);
+  const ownerId = await account(ownerEmail, `boss-${stamp}`);
   await admin().rpc("make_owner", { owner_email: ownerEmail });
-  await logInEn(page, ownerEmail);
+  boss = await enrolTeamMember({ id: ownerId, email: ownerEmail, username: `boss-${stamp}` });
 
-  await page.goto("/en/admin/customers");
+  await signInTeam(page, boss, "/en/admin/customers");
   await page.getByLabel("Search").fill(customerName);
   await page.locator("main a[href*='/admin/customers/']").locator("visible=true").first().click();
   await expect(page.getByRole("heading", { level: 1, name: customerShown })).toBeVisible();
@@ -413,8 +378,7 @@ test("a friend who signs up through an invite link in another browser counts; th
 
   // The owner (made by the console test above) removes it as fraud in the customer's Invites tab.
   const ownerPage = await (await browser.newContext()).newPage();
-  await logInEn(ownerPage, ownerEmail);
-  await ownerPage.goto("/en/admin/customers");
+  await signInTeam(ownerPage, boss, "/en/admin/customers");
   await ownerPage.getByLabel("Search").fill(inviterName);
   await ownerPage.locator("main a[href*='/admin/customers/']").locator("visible=true").first().click();
   await ownerPage.getByRole("radio", { name: "Invites" }).click();

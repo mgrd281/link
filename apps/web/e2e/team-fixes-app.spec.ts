@@ -1,11 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { createClient } from "@supabase/supabase-js";
+import type { Json } from "../src/lib/supabase/database.types";
 
-import type { Database, Json } from "../src/lib/supabase/database.types";
-
-import { addTeamMember, createRealAccount, expect, readCapturedMail, realEnabled, seedMedia, seedPage, service, signIn, test, uniqueName, type RealAccount } from "./real";
+import { clientAs, createRealAccount, createTeamMember, expect, readCapturedMail, realEnabled, seedMedia, seedPage, service, signIn, signInTeam, teamClientAs, teamTokenOf, test, uniqueName, type RealAccount, type TeamMember } from "./real";
 
 /**
  * The team console and the proposal review after the review of stage S4: what happens when a step
@@ -19,33 +17,12 @@ import { addTeamMember, createRealAccount, expect, readCapturedMail, realEnabled
  * - a proposal's pictures belong to the customer, and a draft's story pictures stay private.
  */
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
 const MOCK_STRIPE = `http://127.0.0.1:${process.env.MOCK_STRIPE_PORT ?? "54398"}`;
 const DAY = 24 * 3600 * 1000;
-
-type Role = Database["public"]["Enums"]["team_role"];
-
-/** A database client acting as this account (row-level security and team functions as that person). */
-async function clientAs(email: string) {
-  const { data, error } = await service().auth.admin.generateLink({ type: "magiclink", email });
-  if (error) throw new Error(error.message);
-  const client = createClient<Database>(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const verified = await client.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" });
-  if (verified.error) throw new Error(verified.error.message);
-  return client;
-}
 
 async function customer(prefix: string): Promise<RealAccount> {
   const { username, email } = uniqueName(prefix);
   return createRealAccount({ email, username, locale: "de", onboarded: true, page: seedPage(username, "de", { displayName: "Mila Berg", bio: "Sängerin aus Köln" }) });
-}
-
-async function teamMember(prefix: string, role: Role): Promise<RealAccount> {
-  const { username, email } = uniqueName(prefix);
-  const account = await createRealAccount({ email, username, locale: "de", onboarded: true });
-  await addTeamMember(email, role);
-  return account;
 }
 
 /** A paid, confirmed and briefed order of this account (made in the database, as the webhook and the briefing route would). */
@@ -71,8 +48,8 @@ async function seededOrder(account: RealAccount, product: "service-start" | "ser
 }
 
 /** The customer's current page saved as the round's draft; `deliver` hands it over. */
-async function proposalFor(member: RealAccount, owner: RealAccount, orderId: string, deliver: boolean): Promise<string> {
-  const as = await clientAs(member.email);
+async function proposalFor(member: TeamMember, owner: RealAccount, orderId: string, deliver: boolean): Promise<string> {
+  const as = await teamClientAs(member);
   const site = (await service().from("sites").select("page, theme").eq("profile_id", owner.id).single()).data;
   const saved = await as.rpc("admin_save_proposal", { target: orderId, page: site?.page ?? {}, theme: site?.theme ?? {} });
   expect(saved.error).toBeNull();
@@ -92,8 +69,6 @@ async function subscriptionCalls(subscription: string): Promise<{ method: string
   return ((await response.json()) as { requests: { method: string; body: Record<string, unknown> }[] }).requests;
 }
 
-const tokenOf = async (email: string) => (await (await clientAs(email)).auth.getSession()).data.session?.access_token ?? "";
-
 test.describe("team console and proposal review: failures and second clicks @real", () => {
   test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
 
@@ -101,17 +76,17 @@ test.describe("team console and proposal review: failures and second clicks @rea
     test.setTimeout(180_000);
     const owner = await customer("tf-wd");
     const order = await seededOrder(owner);
-    const admin = await teamMember("tf-wd-admin", "admin");
+    const admin = await createTeamMember("tf-wd-admin", "admin");
     const db = service();
     const first = (await withdraw(owner, order.number)).data as { id: string };
     const second = (await withdraw(owner, order.number)).data as { id: string };
 
     // "Refund" on the order waits for the decision: it would be booked as the voluntary money-back.
-    await signIn(page, admin.email, `/de/admin/orders/${order.id}`);
+    await signInTeam(page, admin, `/de/admin/orders/${order.id}`);
     await expect(page.locator("[data-withdrawal-lock]")).toBeVisible();
     await expect(page.getByRole("button", { name: "Erstatten" })).toBeDisabled();
     await expect(page.locator("[data-refund-locked]")).toContainText("Für diesen Auftrag wartet ein Widerruf.");
-    const token = await tokenOf(admin.email);
+    const token = await teamTokenOf(admin);
     const direct = await request.post(`/api/admin/orders/${order.id}/refund`, { headers: { Authorization: `Bearer ${token}` } });
     expect(direct.status()).toBe(409);
     expect(await refundsFor(order.paymentIntent)).toHaveLength(0);
@@ -169,8 +144,8 @@ test.describe("team console and proposal review: failures and second clicks @rea
   test("the team's refund names its member in the timeline and the activity log @real", async ({ page }) => {
     const owner = await customer("tf-refund");
     const order = await seededOrder(owner);
-    const boss = await teamMember("tf-owner", "owner");
-    await signIn(page, boss.email, `/de/admin/orders/${order.id}`);
+    const boss = await createTeamMember("tf-owner", "owner");
+    await signInTeam(page, boss, `/de/admin/orders/${order.id}`);
     await page.getByRole("button", { name: "Erstatten" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Erstatten" }).click();
     await expect(page.locator("header").getByText("Erstattet")).toBeVisible();
@@ -202,9 +177,9 @@ test.describe("team console and proposal review: failures and second clicks @rea
       .select("id")
       .single();
     const id = held.data?.id ?? "";
-    const admin = await teamMember("tf-cx-admin", "admin");
+    const admin = await createTeamMember("tf-cx-admin", "admin");
 
-    await signIn(page, admin.email, "/de/admin/orders");
+    await signInTeam(page, admin, "/de/admin/orders");
     await page.waitForURL(/\/de\/admin\/orders$/);
     await page.goto("/de/admin/orders?tab=contracts");
     const item = page.locator(`[data-contract-id="${id}"]`);
@@ -219,7 +194,7 @@ test.describe("team console and proposal review: failures and second clicks @rea
     await expect(item.getByRole("button", { name: "Kündigung zurücknehmen" })).toBeVisible();
 
     // A second member's stale list: scheduling again, ending or rejecting does nothing and mails nothing.
-    const token = await tokenOf(admin.email);
+    const token = await teamTokenOf(admin);
     for (const action of ["schedule", "endNow", "rejectCancellation"]) {
       const again = await request.post(`/api/admin/contracts/cancellation/${id}`, { headers: { Authorization: `Bearer ${token}` }, data: { action, note: "aus einer alten Liste" } });
       expect(again.status(), action).toBe(409);
@@ -233,7 +208,7 @@ test.describe("team console and proposal review: failures and second clicks @rea
     test.setTimeout(120_000);
     const owner = await customer("tf-apply");
     const order = await seededOrder(owner);
-    const editor = await teamMember("tf-apply-ed", "admin");
+    const editor = await createTeamMember("tf-apply-ed", "admin");
     const proposal = await proposalFor(editor, owner, order.id, true);
 
     await signIn(page, owner.email, `/de/app/proposals/${proposal}`);
@@ -269,7 +244,7 @@ test.describe("team console and proposal review: failures and second clicks @rea
   test("a refused change request says so and shows the new state instead of 'try again' @real", async ({ page }) => {
     const owner = await customer("tf-refused");
     const order = await seededOrder(owner);
-    const editor = await teamMember("tf-refused-ed", "admin");
+    const editor = await createTeamMember("tf-refused-ed", "admin");
     const proposal = await proposalFor(editor, owner, order.id, true);
     await signIn(page, owner.email, `/de/app/proposals/${proposal}`);
     await page.getByRole("button", { name: "Änderungen anfragen" }).click();
@@ -287,11 +262,11 @@ test.describe("team console and proposal review: failures and second clicks @rea
   test("a read that failed is not an empty queue, and a saved draft is not replaced without asking @real", async ({ page }) => {
     const owner = await customer("tf-load");
     const order = await seededOrder(owner);
-    const editor = await teamMember("tf-load-ed", "editor");
+    const editor = await createTeamMember("tf-load-ed", "editor");
     const draft = await proposalFor(editor, owner, order.id, false);
     const before = (await service().from("site_proposals").select("page, updated_at").eq("id", draft).single()).data;
 
-    await signIn(page, editor.email, "/de/admin/orders");
+    await signInTeam(page, editor, "/de/admin/orders");
     await page.waitForURL(/\/de\/admin\/orders$/);
     await expect(page.locator(`[data-order="${order.number}"]:visible`)).toBeVisible();
     // The queue's request fails (an expired session, a dropped connection).
@@ -332,8 +307,8 @@ test.describe("team console and proposal review: failures and second clicks @rea
     const owner = await customer("tf-media");
     const stranger = await customer("tf-media-other");
     const order = await seededOrder(owner, "service-premium");
-    const editor = await teamMember("tf-media-ed", "editor");
-    const asEditor = await clientAs(editor.email);
+    const editor = await createTeamMember("tf-media-ed", "editor");
+    const asEditor = await teamClientAs(editor);
     const asOwner = await clientAs(owner.email);
     const picture = await readFile("src/assets/samples/mila-avatar.jpg");
 

@@ -2,11 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 
-import type { Database, Json } from "../src/lib/supabase/database.types";
+import type { Json } from "../src/lib/supabase/database.types";
 
-import { addTeamMember, createRealAccount, expect, readCapturedMail, realEnabled, seedPage, service, signIn, test, uniqueName, type RealAccount } from "./real";
+import { clientAs, createRealAccount, createTeamMember, expect, readCapturedMail, realEnabled, seedPage, service, signIn, signInTeam, teamClientAs, teamTokenOf, test, uniqueName, type RealAccount } from "./real";
 
 /**
  * The team console's page-service queue and the customer's proposal review (plan §1.7, §3.2 WP7):
@@ -17,33 +16,12 @@ import { addTeamMember, createRealAccount, expect, readCapturedMail, realEnabled
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
 const MOCK_STRIPE = `http://127.0.0.1:${process.env.MOCK_STRIPE_PORT ?? "54398"}`;
 const DAY = 24 * 3600 * 1000;
-
-type Role = Database["public"]["Enums"]["team_role"];
-
-/** A database client acting as this account (row-level security and team functions as that person). */
-async function clientAs(email: string) {
-  const { data, error } = await service().auth.admin.generateLink({ type: "magiclink", email });
-  if (error) throw new Error(error.message);
-  const client = createClient<Database>(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const verified = await client.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" });
-  if (verified.error) throw new Error(verified.error.message);
-  return client;
-}
 
 async function customer(prefix: string): Promise<RealAccount> {
   const { username, email } = uniqueName(prefix);
   return createRealAccount({ email, username, locale: "de", onboarded: true, page: seedPage(username, "de", { displayName: "Mila Berg", bio: "Sängerin aus Köln" }) });
-}
-
-async function teamMember(prefix: string, role: Role): Promise<RealAccount> {
-  const { username, email } = uniqueName(prefix);
-  const account = await createRealAccount({ email, username, locale: "de", onboarded: true });
-  await addTeamMember(email, role);
-  return account;
 }
 
 /** A paid, confirmed order of this account with its briefing (made in the database, as the webhook and the briefing route would). */
@@ -108,11 +86,11 @@ test.describe("team orders and the customer's proposal review @real", () => {
     test.setTimeout(300_000);
     const owner = await customer("ord-start");
     const order = await seededOrder(owner, { wishes: `Ich bin Mila, Sängerin aus Köln. [[fixture:de-music#${tag}]]` });
-    const editor = await teamMember("ord-editor", "editor");
+    const editor = await createTeamMember("ord-editor", "editor");
     const before = await sitePage(owner.id);
 
     // The queue lists it with an SLA chip that has words.
-    await signIn(page, editor.email, "/de/admin/orders");
+    await signInTeam(page, editor, "/de/admin/orders");
     await page.waitForURL(/\/de\/admin\/orders$/);
     const row = queueRow(page, order.number);
     await expect(row).toBeVisible();
@@ -192,7 +170,7 @@ test.describe("team orders and the customer's proposal review @real", () => {
     expect(refused.status()).toBe(409);
 
     // The team sees the request and delivers round 1.
-    await signIn(page, editor.email, `/de/admin/orders/${order.id}`);
+    await signInTeam(page, editor, `/de/admin/orders/${order.id}`);
     await expect(page.locator("header").getByText("Änderungen angefragt")).toBeVisible();
     await expect(page.getByText("Bitte die Tour-Daten nach oben.")).toBeVisible();
     await page.getByRole("link", { name: "Vorschlag bearbeiten" }).click();
@@ -220,9 +198,9 @@ test.describe("team orders and the customer's proposal review @real", () => {
     test.setTimeout(180_000);
     const owner = await customer("ord-premium");
     const order = await seededOrder(owner, { product: "service-premium" });
-    const editor = await teamMember("ord-ed-premium", "editor");
+    const editor = await createTeamMember("ord-ed-premium", "editor");
 
-    await signIn(page, editor.email, `/de/admin/orders/${order.id}`);
+    await signInTeam(page, editor, `/de/admin/orders/${order.id}`);
     await expect(page.getByRole("heading", { level: 1, name: order.number })).toBeVisible();
     // No AI button for Premium: a person designs it.
     await expect(page.getByRole("button", { name: "Entwurf mit KI erstellen" })).toHaveCount(0);
@@ -269,8 +247,8 @@ test.describe("team orders and the customer's proposal review @real", () => {
   test("a viewer sees the queue but no actions; the AI switch is read-only for them @real", async ({ page }) => {
     const owner = await customer("ord-view");
     const order = await seededOrder(owner);
-    const viewer = await teamMember("ord-viewer", "viewer");
-    await signIn(page, viewer.email, "/de/admin/orders");
+    const viewer = await createTeamMember("ord-viewer", "viewer");
+    await signInTeam(page, viewer, "/de/admin/orders");
     await page.waitForURL(/\/de\/admin\/orders$/);
     await expect(queueRow(page, order.number)).toBeVisible();
     await expect(page.locator("[data-ai-switch]").getByRole("switch")).toBeDisabled();
@@ -285,9 +263,9 @@ test.describe("team orders and the customer's proposal review @real", () => {
     test.setTimeout(120_000);
     const owner = await customer("ord-refund");
     const order = await seededOrder(owner);
-    const boss = await teamMember("ord-owner", "owner");
+    const boss = await createTeamMember("ord-owner", "owner");
 
-    await signIn(page, boss.email, `/de/admin/orders/${order.id}`);
+    await signInTeam(page, boss, `/de/admin/orders/${order.id}`);
     await page.getByRole("button", { name: "Erstatten" }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(`24,99 € für ${order.number} erstatten?`);
@@ -304,7 +282,7 @@ test.describe("team orders and the customer's proposal review @real", () => {
     // A second order of the same account, delivered: the money-back was used, so no refund line.
     const next = await seededOrder(owner);
     const site = (await service().from("sites").select("page, theme").eq("profile_id", owner.id).single()).data;
-    const asBoss = await clientAs(boss.email);
+    const asBoss = await teamClientAs(boss);
     const saved = await asBoss.rpc("admin_save_proposal", { target: next.id, page: site?.page ?? {}, theme: site?.theme ?? {} });
     expect(saved.error).toBeNull();
     expect((await asBoss.rpc("admin_deliver_proposal", { proposal: saved.data ?? "" })).error).toBeNull();
@@ -317,12 +295,12 @@ test.describe("team orders and the customer's proposal review @real", () => {
     test.setTimeout(180_000);
     const owner = await customer("ord-wd");
     const order = await seededOrder(owner);
-    const admin = await teamMember("ord-admin", "admin");
+    const admin = await createTeamMember("ord-admin", "admin");
     const db = service();
     await db.rpc("record_withdrawal", { name: "Mila Berg", email: owner.email, contract: order.number, ip_hash: `e2e-${randomUUID()}` });
 
     // While it is pending, the order's work is locked.
-    await signIn(page, admin.email, `/de/admin/orders/${order.id}`);
+    await signInTeam(page, admin, `/de/admin/orders/${order.id}`);
     await expect(page.locator("[data-withdrawal-lock]")).toBeVisible();
     for (const name of ["Mir zuweisen", "Entwurf mit KI erstellen", "Vorschlag bearbeiten", "Vorschlag übergeben"]) await expect(page.getByRole("button", { name })).toBeDisabled();
 
@@ -389,10 +367,10 @@ test.describe("team orders and the customer's proposal review @real", () => {
       ip_hash: `e2e-${randomUUID()}`,
     })).data as { id: string };
     await db.rpc("confirm_cancellation", { target: made.id, decision: "scheduled", effective: new Date(Date.now() + 20 * DAY).toISOString() });
-    const admin = await teamMember("ord-cx-admin", "admin");
+    const admin = await createTeamMember("ord-cx-admin", "admin");
 
     // The sign-in link carries a path only; the tab comes after.
-    await signIn(page, admin.email, "/de/admin/orders");
+    await signInTeam(page, admin, "/de/admin/orders");
     await page.waitForURL(/\/de\/admin\/orders$/);
     await page.goto("/de/admin/orders?tab=contracts");
     const item = page.locator(`[data-contract-id="${made.id}"]`);
@@ -400,7 +378,7 @@ test.describe("team orders and the customer's proposal review @real", () => {
     const dialog = page.getByRole("alertdialog");
     await expect(dialog.getByRole("button", { name: "Kündigung zurücknehmen" })).toBeDisabled();
     // The route refuses it too.
-    const token = (await (await clientAs(admin.email)).auth.getSession()).data.session?.access_token ?? "";
+    const token = await teamTokenOf(admin);
     const refused = await request.post(`/api/admin/contracts/cancellation/${made.id}`, { headers: { Authorization: `Bearer ${token}` }, data: { action: "resume" } });
     expect(refused.status()).toBe(400);
     expect(await refused.json()).toMatchObject({ error: "noteRequired" });
@@ -411,13 +389,13 @@ test.describe("team orders and the customer's proposal review @real", () => {
     test.setTimeout(240_000);
     const owner = await customer("ord-axe");
     const order = await seededOrder(owner);
-    const admin = await teamMember("ord-axe-admin", "admin");
-    const asAdmin = await clientAs(admin.email);
+    const admin = await createTeamMember("ord-axe-admin", "admin");
+    const asAdmin = await teamClientAs(admin);
     const site = (await service().from("sites").select("page, theme").eq("profile_id", owner.id).single()).data;
     const saved = await asAdmin.rpc("admin_save_proposal", { target: order.id, page: site?.page ?? {}, theme: site?.theme ?? {}, message: "Hallo Mila, hier ist dein Vorschlag." });
     await asAdmin.rpc("admin_deliver_proposal", { proposal: saved.data ?? "" });
 
-    await signIn(page, admin.email, "/de/admin/orders");
+    await signInTeam(page, admin, "/de/admin/orders");
     await page.waitForURL(/\/de\/admin\/orders$/);
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });

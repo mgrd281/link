@@ -9,7 +9,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
-import { addTeamMember, createRealAccount, expect, readCapturedMail, realEnabled, seedPage, service, signIn, test, uniqueName, type RealAccount } from "./real";
+import { createRealAccount, createTeamMember, expect, PUBLISHABLE_KEY, readCapturedMail, realEnabled, seedPage, service, signInTeam, SUPABASE_URL, teamTokenOf, test, uniqueName, type RealAccount } from "./real";
 
 /**
  * Notice and action (DSA Art. 16 and 17; Stage 4, WP4.1). The public form at /melden, the team's
@@ -198,18 +198,6 @@ base.describe("reports in a demo build", () => {
 });
 
 // ── Real accounts ───────────────────────────────────────────────────────────────────────────────
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
-
-/** An access token of this account (to call the team's routes as that member). */
-async function tokenOf(email: string): Promise<string> {
-  const { data, error } = await service().auth.admin.generateLink({ type: "magiclink", email });
-  if (error) throw new Error(error.message);
-  const client = createClient<Database>(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const verified = await client.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" });
-  if (verified.error || !verified.data.session) throw new Error(verified.error?.message ?? "no session");
-  return verified.data.session.access_token;
-}
 
 async function creator(prefix: string): Promise<RealAccount> {
   const { username, email } = uniqueName(prefix);
@@ -225,12 +213,7 @@ async function creator(prefix: string): Promise<RealAccount> {
   });
 }
 
-async function owner(prefix = "mod-owner"): Promise<RealAccount> {
-  const { username, email } = uniqueName(prefix);
-  const account = await createRealAccount({ email, username, locale: "de", onboarded: true });
-  await addTeamMember(email, "owner");
-  return account;
-}
+const owner = (prefix = "mod-owner") => createTeamMember(prefix, "owner");
 
 async function fileReport(request: APIRequestContext, page: string, reporter: string, category = "fraud"): Promise<string> {
   const answer = await request.post("/api/reports", {
@@ -297,7 +280,7 @@ test.describe("notice and action with real accounts @real", () => {
     await page.goto(`/${mona.username}`);
     await expect(page.getByText("Gefälschte Tickets")).toBeVisible();
 
-    await signIn(page, boss.email, "/de/admin/reports");
+    await signInTeam(page, boss, "/de/admin/reports");
     await page.waitForURL("**/de/admin/reports");
     await expect(page.locator("[data-waiting]").locator("visible=true").first()).toBeVisible();
     const card = page.locator(`[data-report="${id}"]`);
@@ -329,7 +312,7 @@ test.describe("notice and action with real accounts @real", () => {
     const nils = await creator("mod-offline");
     const sven = await creator("mod-suspend");
     const boss = await owner();
-    const token = await tokenOf(boss.email);
+    const token = await teamTokenOf(boss);
     const headers = { Authorization: `Bearer ${token}` };
     const reporter = `${uniqueName("reporter").username}@example.com`;
 
