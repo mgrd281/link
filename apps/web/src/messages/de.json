@@ -5586,7 +5586,7 @@
           "cron": "Geplante Aufgaben",
           "cronValue": "{fine} von {all}",
           "errors": "Fehler im Browser seit gestern",
-          "mailsQueued": "{count} warten"
+          "mailsQueued": "{count, plural, one {# wartet} other {# warten}}"
         },
         "problemsLabel": "Was du ansehen solltest",
         "problems": {
@@ -5599,15 +5599,15 @@
             "fix": "Prüfe worker_origin und worker_secret im Supabase Vault und BOOKING_WORKER_SECRET in Vercel."
           },
           "bookingsJobFailing": {
-            "what": "Der Termin-Job startet, endet aber mit einem Fehler. Letzter guter Lauf: {when}.",
+            "what": "Der Termin-Job startet, endet aber mit einem Fehler. Letzter guter Lauf: {when}",
             "fix": "Öffne in Vercel die Logs von /api/maintenance/bookings. Oft fehlt eine Einstellung für den E-Mail-Versand."
           },
           "bookingsJobNeverOk": {
-            "what": "Der Termin-Job startet, ist aber noch nie gut zu Ende gegangen.",
+            "what": "Der Termin-Job startet, ist aber noch nie fehlerfrei durchgelaufen.",
             "fix": "Öffne in Vercel die Logs von /api/maintenance/bookings. Oft fehlt eine Einstellung für den E-Mail-Versand."
           },
           "bookingsJobStale": {
-            "what": "Der Termin-Job läuft nicht mehr. Letzter guter Lauf: {when}.",
+            "what": "Der Termin-Job läuft nicht mehr. Letzter guter Lauf: {when}",
             "fix": "Prüfe in Supabase unter Database → Cron Jobs die Aufgabe linkyo-booking-notify und im Vault worker_origin und worker_secret."
           },
           "calendarsJobNever": {
@@ -5615,24 +5615,24 @@
             "fix": "Prüfe in Supabase unter Database → Cron Jobs die Aufgabe linkyo-booking-calendars und in Vercel die Logs von /api/maintenance/booking-calendars."
           },
           "calendarsJobStale": {
-            "what": "Die Kalender der Creator werden nicht mehr gelesen. Letzter guter Lauf: {when}.",
+            "what": "Die Kalender der Creator werden nicht mehr gelesen. Letzter guter Lauf: {when}",
             "fix": "Prüfe in Supabase unter Database → Cron Jobs die Aufgabe linkyo-booking-calendars und in Vercel die Logs von /api/maintenance/booking-calendars."
           },
           "calendarsStale": {
             "what": "{stale} von {connected} verbundenen Kalendern sind veraltet.",
-            "fix": "Einzelne alte Kalender sind normal. So viele auf einmal sprechen für einen Fehler beim Lesen: Sieh in Vercel in die Logs."
+            "fix": "Einzelne veraltete Kalender sind normal. So viele auf einmal sprechen für einen Fehler beim Lesen: Sieh dir in Vercel die Logs an."
           },
           "parityMismatch": {
-            "what": "Server und Datenbank rechnen mit verschiedenen Zeitzonen-Regeln. Termine könnten zur falschen Uhrzeit stehen.",
+            "what": "Server und Datenbank rechnen mit verschiedenen Zeitzonen-Regeln. Termine könnten mit falscher Uhrzeit erscheinen.",
             "fix": "Lass das Entwicklungsteam apps/web/scripts/check-zone-parity.mjs ausführen, bevor neue Termine dazukommen. Nach der Reparatur bleibt diese Zeile bis zu 24 Stunden stehen."
           },
           "parityLate": {
-            "what": "Der tägliche Zeitzonen-Vergleich ist überfällig. Letzter guter Vergleich: {when}.",
-            "fix": "Er läuft zusammen mit dem Termin-Job. Bleibt das morgen so, sieh in Vercel in die Logs von /api/maintenance/bookings."
+            "what": "Der tägliche Zeitzonen-Vergleich ist überfällig. Letzter guter Vergleich: {when}",
+            "fix": "Er läuft zusammen mit dem Termin-Job. Steht das morgen noch hier, sieh dir in Vercel die Logs von /api/maintenance/bookings an."
           },
           "mailsWaiting": {
-            "what": "{count, plural, one {Eine Termin-E-Mail liegt} other {# Termin-E-Mails liegen}} zu lange in der Warteschlange. Am längsten fällig: {when}.",
-            "fix": "Der Termin-Job läuft, kommt aber nicht nach. Öffne in Vercel die Logs von /api/maintenance/bookings."
+            "what": "{count, plural, one {Eine Termin-E-Mail liegt} other {# Termin-E-Mails liegen}} zu lange in der Warteschlange. Älteste Fälligkeit: {when}",
+            "fix": "Der Termin-Job läuft, kommt aber nicht hinterher. Öffne in Vercel die Logs von /api/maintenance/bookings."
           },
           "mailsFailed": {
             "what": "{count, plural, one {Eine Termin-E-Mail ist} other {# Termin-E-Mails sind}} in den letzten 24 Stunden vielleicht nicht angekommen.",
@@ -5643,7 +5643,7 @@
             "fix": "Öffne in Supabase unter Database → Cron Jobs den Verlauf der Aufgabe."
           },
           "cronTick": {
-            "what": "Termine werden nicht mehr abgeschlossen und abgelaufene Zeiten nicht mehr freigegeben.",
+            "what": "Vergangene Termine werden nicht mehr abgeschlossen und abgelaufene Reservierungen nicht mehr freigegeben.",
             "fix": "Prüfe in Supabase unter Database → Cron Jobs die Aufgabe linkyo-booking-tick."
           },
           "clientErrors": {
@@ -5663,7 +5663,7 @@
             "fix": "Setze in Vercel EMAIL_TRANSPORT=tem."
           },
           "bookingEmailOff": {
-            "what": "Termin-E-Mails haben keinen Absender und gehen nicht hinaus.",
+            "what": "Termin-E-Mails haben keinen Absender und gehen nicht raus.",
             "fix": "Setze in Vercel BOOKING_EMAIL_FROM."
           },
           "reportsNoDatabase": {
@@ -5679,29 +5679,29 @@
             "fix": "Spiele die Migration ein, wie es docs/SUPABASE_SETUP.md beschreibt, oder schalte es in Vercel wieder aus."
           },
           "schedulerDown": {
-            "what": "Der Zeitplaner der Datenbank läuft nicht. Noch keine geplante Aufgabe ist je gelaufen.",
-            "fix": "Prüfe in Supabase unter Database → Cron Jobs, ob die Aufgaben da und eingeschaltet sind."
+            "what": "Der Zeitplaner der Datenbank läuft nicht. Bisher ist noch keine geplante Aufgabe gelaufen.",
+            "fix": "Prüfe in Supabase unter Database → Cron Jobs, ob die Aufgaben vorhanden und eingeschaltet sind."
           },
           "parityNever": {
-            "what": "Server und Datenbank haben ihre Zeitzonen-Regeln noch nie verglichen.",
-            "fix": "Der Vergleich läuft einmal am Tag mit dem Termin-Job. Bleibt das morgen so, sieh in Vercel in die Logs von /api/maintenance/bookings."
+            "what": "Die Zeitzonen-Regeln von Server und Datenbank wurden noch nie verglichen.",
+            "fix": "Der Vergleich läuft einmal am Tag mit dem Termin-Job. Steht das morgen noch hier, sieh dir in Vercel die Logs von /api/maintenance/bookings an."
           },
           "mailsRetrying": {
-            "what": "{count, plural, one {Eine Termin-E-Mail geht} other {# Termin-E-Mails gehen}} gerade nicht hinaus. Linkyo versucht es weiter und gibt nach sechs Versuchen auf.",
+            "what": "{count, plural, one {Eine Termin-E-Mail geht} other {# Termin-E-Mails gehen}} gerade nicht raus. Linkyo versucht es weiter und gibt nach sechs Versuchen auf.",
             "fix": "Meist liegt es am E-Mail-Anbieter. Sieh im Konto bei Scaleway nach und prüfe in Vercel die drei SCW-Einträge."
           }
         },
         "details": {
           "show": "Alle Einzelheiten zeigen",
           "hide": "Einzelheiten ausblenden",
-          "setup": "Eingerichtet",
+          "setup": "Einrichtung",
           "bookings": "Termine",
           "cron": "Geplante Aufgaben"
         },
         "setup": {
           "reports": "Meldeformular",
           "email": "E-Mail-Versand",
-          "bookingEmail": "Absender für Termine",
+          "bookingEmail": "Absender der Termin-E-Mails",
           "payments": "Zahlungen",
           "statistics": "Statistik",
           "bookings": "Termine",
@@ -5734,7 +5734,7 @@
           "connected": "Verbundene Kalender",
           "stale": "Davon veraltet",
           "broken": "Davon nicht lesbar",
-          "retrying": "Davon nach einem Fehlversuch"
+          "retrying": "Davon mit Fehlversuch"
         },
         "mails": {
           "caption": "Termin-E-Mails nach Ergebnis",
@@ -5766,12 +5766,12 @@
           "linkyo-booking-calendars": "Kalender lesen",
           "linkyo-booking-notify": "Termin-E-Mails senden",
           "linkyo-booking-purge": "Alte Termindaten löschen",
-          "linkyo-booking-tick": "Termine abschließen und freigeben",
+          "linkyo-booking-tick": "Termine abschließen und Zeiten freigeben",
           "linkyo-cron-history": "Laufprotokoll kürzen",
           "linkyo-event-feeds-sweep": "Tourdaten aufräumen",
           "linkyo-purge-client-errors": "Alte Browserfehler löschen",
           "linkyo-purge-form-limits": "Formularzähler löschen",
-          "linkyo-purge-page-stats": "Alte Statistik löschen",
+          "linkyo-purge-page-stats": "Alte Statistikdaten löschen",
           "linkyo-purge-reports": "Alte Meldungsdaten löschen",
           "linkyo-purge-sign-ins": "Alte Anmeldungen löschen",
           "linkyo-purge-unconfirmed": "Unbestätigte Konten löschen",
@@ -6837,23 +6837,23 @@
         "copied": "Kopiert",
         "others": "Danach wirst du auf Geräten abgemeldet, auf denen du ohne diesen Code angemeldet bist.",
         "submit": "Einrichten",
-        "expired": "Dieser Code zum Scannen ist abgelaufen.",
+        "expired": "Dieser QR-Code ist abgelaufen.",
         "again": "Neuen Code zeigen",
-        "copyFailed": "Das Kopieren hat nicht geklappt. Du kannst den Schlüssel markieren."
+        "copyFailed": "Das Kopieren hat nicht geklappt. Markiere den Schlüssel und kopiere ihn selbst."
       },
       "code": {
-        "label": "6-stelliger Code aus der App",
+        "label": "6‑stelliger Code aus der App",
         "title": "Gib deinen Code ein",
         "lead": "Öffne deine Authenticator-App und nimm den Code für Linkyo.",
         "submit": "Weiter",
         "skip": "Ohne Code weiter",
         "lostTitle": "Handy verloren oder neu?",
         "lostBody": "Bitte eine Inhaberin oder einen Inhaber, deinen zweiten Schritt unter „Team & Rechte“ zurückzusetzen. Danach richtest du ihn neu ein.",
-        "lostOwner": "Gibt es außer dir niemanden mit dieser Rolle? Dann setzt du ihn in der Datenbank zurück. Wie das geht, steht in der Anleitung TEAM_MFA."
+        "lostOwner": "Bist du die einzige Person mit dieser Rolle? Dann setzt du den zweiten Schritt in der Datenbank zurück. Wie das geht, steht in der Anleitung TEAM_MFA."
       },
       "mail": {
         "title": "Bitte melde dich neu an",
-        "lead": "Den zweiten Schritt richtest du kurz nach einer Anmeldung mit deiner E-Mail ein. Tippe dabei den 6-stelligen Code aus der E-Mail ein, statt auf den Link zu gehen. So kann es niemand anderes für dich tun.",
+        "lead": "Den zweiten Schritt kannst du nur kurz nach einer Anmeldung mit deiner E-Mail einrichten. Gib dabei den 6‑stelligen Code aus der E-Mail ein, statt auf den Link zu tippen. So kann es niemand anderes für dich tun.",
         "submit": "Abmelden und neu anmelden"
       },
       "foreign": {
@@ -6883,7 +6883,7 @@
     "clientErrors": {
       "title": "Fehler im Dashboard",
       "lead": "Was in den Browsern der Creator und des Teams schiefging. Ohne Namen, Adressen und Konten, nach 30 Tagen gelöscht.",
-      "summary": "Heute {today, plural, =0 {kein Fehler} one {# Fehler} other {# Fehler}}, in 7 Tagen {week, plural, =0 {keiner} one {# Fehler} other {# Fehler}}.",
+      "summary": "Heute {today, plural, =0 {kein Fehler} one {# Fehler} other {# Fehler}}, in den letzten 7 Tagen {week, plural, =0 {keiner} one {# Fehler} other {# Fehler}}.",
       "none": "In den letzten 7 Tagen hat kein Browser einen Fehler gemeldet.",
       "capped": "Heute kamen 200 verschiedene Fehler an. Neue Arten zählen wir erst morgen wieder.",
       "kind": {

@@ -5599,15 +5599,15 @@
             "fix": "Check worker_origin and worker_secret in Supabase Vault and BOOKING_WORKER_SECRET in Vercel."
           },
           "bookingsJobFailing": {
-            "what": "The booking job starts but ends with an error. Last good run: {when}.",
+            "what": "The booking job starts but ends with an error. Last good run: {when}",
             "fix": "Open the logs of /api/maintenance/bookings in Vercel. Often a setting for sending email is missing."
           },
           "bookingsJobNeverOk": {
-            "what": "The booking job starts but has never finished well.",
+            "what": "The booking job starts but has never finished without an error.",
             "fix": "Open the logs of /api/maintenance/bookings in Vercel. Often a setting for sending email is missing."
           },
           "bookingsJobStale": {
-            "what": "The booking job has stopped. Last good run: {when}.",
+            "what": "The booking job has stopped. Last good run: {when}",
             "fix": "Check the task linkyo-booking-notify in Supabase under Database → Cron Jobs, and worker_origin and worker_secret in Vault."
           },
           "calendarsJobNever": {
@@ -5615,7 +5615,7 @@
             "fix": "Check the task linkyo-booking-calendars in Supabase under Database → Cron Jobs, and the logs of /api/maintenance/booking-calendars in Vercel."
           },
           "calendarsJobStale": {
-            "what": "The creators' calendars are no longer being read. Last good run: {when}.",
+            "what": "The creators' calendars are no longer being read. Last good run: {when}",
             "fix": "Check the task linkyo-booking-calendars in Supabase under Database → Cron Jobs, and the logs of /api/maintenance/booking-calendars in Vercel."
           },
           "calendarsStale": {
@@ -5624,14 +5624,14 @@
           },
           "parityMismatch": {
             "what": "Server and database use different time zone rules. Appointments could show at the wrong time.",
-            "fix": "Have the build team run apps/web/scripts/check-zone-parity.mjs before new appointments come in. After the repair this line stays for up to 24 hours."
+            "fix": "Have the development team run apps/web/scripts/check-zone-parity.mjs before new appointments come in. After the repair this line stays for up to 24 hours."
           },
           "parityLate": {
-            "what": "The daily time zone check is overdue. Last good check: {when}.",
+            "what": "The daily time zone check is overdue. Last good check: {when}",
             "fix": "It runs with the booking job. If this is still here tomorrow, look at the logs of /api/maintenance/bookings in Vercel."
           },
           "mailsWaiting": {
-            "what": "{count, plural, one {One booking email has} other {# booking emails have}} been in the queue too long. Longest overdue: {when}.",
+            "what": "{count, plural, one {One booking email has} other {# booking emails have}} been in the queue too long. The oldest was due: {when}",
             "fix": "The booking job runs but can't keep up. Open the logs of /api/maintenance/bookings in Vercel."
           },
           "mailsFailed": {
@@ -5643,7 +5643,7 @@
             "fix": "Open the task's history in Supabase under Database → Cron Jobs."
           },
           "cronTick": {
-            "what": "Appointments are no longer closed, and expired times are no longer released.",
+            "what": "Past appointments are no longer closed, and expired reservations are no longer released.",
             "fix": "Check the task linkyo-booking-tick in Supabase under Database → Cron Jobs."
           },
           "clientErrors": {
@@ -5651,7 +5651,7 @@
             "fix": "“Dashboard errors” on this page shows which ones."
           },
           "emailBroken": {
-            "what": "Sending email is set up wrongly. Linkyo can't send its own emails. Sign-in codes are not affected: Supabase sends those.",
+            "what": "Email sending isn't set up correctly. Linkyo can't send its own emails. Sign-in codes are not affected: Supabase sends those.",
             "fix": "Check EMAIL_TRANSPORT, EMAIL_FROM and the three SCW entries in Vercel."
           },
           "emailOff": {
@@ -5683,7 +5683,7 @@
             "fix": "Check in Supabase under Database → Cron Jobs whether the tasks are there and switched on."
           },
           "parityNever": {
-            "what": "Server and database have never compared their time zone rules.",
+            "what": "The time zone rules of server and database have never been compared.",
             "fix": "The check runs once a day with the booking job. If this is still here tomorrow, look at the logs of /api/maintenance/bookings in Vercel."
           },
           "mailsRetrying": {
@@ -5694,14 +5694,14 @@
         "details": {
           "show": "Show all details",
           "hide": "Hide details",
-          "setup": "Set up",
+          "setup": "Setup",
           "bookings": "Bookings",
           "cron": "Scheduled tasks"
         },
         "setup": {
           "reports": "Report form",
           "email": "Email sending",
-          "bookingEmail": "Sender for bookings",
+          "bookingEmail": "Sender of booking emails",
           "payments": "Payments",
           "statistics": "Statistics",
           "bookings": "Bookings",
@@ -5766,7 +5766,7 @@
           "linkyo-booking-calendars": "Read calendars",
           "linkyo-booking-notify": "Send booking emails",
           "linkyo-booking-purge": "Delete old booking data",
-          "linkyo-booking-tick": "Close and release bookings",
+          "linkyo-booking-tick": "Close bookings and release times",
           "linkyo-cron-history": "Trim the run log",
           "linkyo-event-feeds-sweep": "Clean up tour dates",
           "linkyo-purge-client-errors": "Delete old browser errors",
@@ -6827,7 +6827,7 @@
     "mfa": {
       "setup": {
         "title": "Set up your second step",
-        "lead": "The team area shows customer data. So besides your email it asks for a code from your phone. Setting it up takes a minute.",
+        "lead": "The team area shows customer data. That's why it asks for a code from your phone as well as your email. Setting it up takes a minute.",
         "start": "Set it up now",
         "later": "Later",
         "scan": "Open an authenticator app on your phone and scan this code.",
@@ -6837,36 +6837,36 @@
         "copied": "Copied",
         "others": "After that you are signed out on devices where you signed in without this code.",
         "submit": "Set up",
-        "expired": "This code to scan has expired.",
+        "expired": "This QR code has expired.",
         "again": "Show a new code",
-        "copyFailed": "Copying didn't work. You can select the key instead."
+        "copyFailed": "Copying didn't work. Select the key and copy it yourself."
       },
       "code": {
-        "label": "6-digit code from the app",
+        "label": "6‑digit code from the app",
         "title": "Enter your code",
         "lead": "Open your authenticator app and use the code for Linkyo.",
         "submit": "Continue",
         "skip": "Continue without a code",
-        "lostTitle": "Lost your phone, or a new one?",
-        "lostBody": "Ask an owner to reset your second step under “Team & roles”. Then you set it up again.",
-        "lostOwner": "Is nobody else an owner? Then you reset it in the database. The guide TEAM_MFA says how."
+        "lostTitle": "Lost your phone, or got a new one?",
+        "lostBody": "Ask an owner to reset your second step under “Team & roles”. Then set it up again.",
+        "lostOwner": "Are you the only owner? Then reset the second step in the database. The guide TEAM_MFA says how."
       },
       "mail": {
         "title": "Please sign in again",
-        "lead": "You set up the second step shortly after signing in with your email. When you do, type in the 6-digit code from the email instead of opening the link. That way nobody else can do it for you.",
+        "lead": "You can only set up the second step shortly after signing in with your email. When you sign in, enter the 6‑digit code from the email instead of tapping the link. That way nobody else can do it for you.",
         "submit": "Sign out and sign in again"
       },
       "foreign": {
         "title": "Confirm your second step",
         "lead": "Your account has a second step that isn't confirmed yet. Did you just set it up? Then enter the code from the app.",
-        "notMine": "Wasn't it you? Then enter nothing and ask an owner to reset it."
+        "notMine": "Wasn't it you? Then don't enter anything, and ask an owner to reset it."
       },
       "lost": {
         "title": "Your second step is missing",
-        "lead": "It is no longer connected to your account. Ask an owner to reset it. Then you set it up again."
+        "lead": "It is no longer connected to your account. Ask an owner to reset it. Then set it up again."
       },
       "stepUp": {
-        "title": "To be safe: your code",
+        "title": "For security, enter your code",
         "lead": "This needs a fresh code from your authenticator app.",
         "submit": "Confirm",
         "cancel": "Cancel",
@@ -6877,15 +6877,15 @@
         "off": "The second step can't be set up here yet. Use “Later” to go on.",
         "blocked": "Your account already has a second step. Ask an owner to reset it.",
         "failed": "That didn't work. Please try again.",
-        "session": "Your sign-in has ended. Please sign in again."
+        "session": "Your session has ended. Please sign in again."
       }
     },
     "clientErrors": {
       "title": "Dashboard errors",
       "lead": "What went wrong in the browsers of creators and the team. Without names, addresses or accounts, deleted after 30 days.",
-      "summary": "Today {today, plural, =0 {no errors} one {# error} other {# errors}}, in 7 days {week, plural, =0 {none} one {# error} other {# errors}}.",
+      "summary": "{today, plural, =0 {No errors} one {# error} other {# errors}} today, {week, plural, =0 {none} one {# error} other {# errors}} in the last 7 days.",
       "none": "No browser reported an error in the last 7 days.",
-      "capped": "200 different errors came in today. New kinds are counted again tomorrow.",
+      "capped": "200 different errors came in today. New kinds aren't counted until tomorrow.",
       "kind": {
         "screen": "Screen crashed",
         "page": "Whole page crashed",
@@ -6895,7 +6895,7 @@
         "chunk": "File not loaded"
       },
       "hits": "{count, plural, one {# time} other {# times}}",
-      "lastSeen": "last {when}",
+      "lastSeen": "last seen {when}",
       "release": "Version {release}",
       "details": "Technical details",
       "more": "{count, plural, one {One more kind} other {# more kinds}} in the last 7 days."
