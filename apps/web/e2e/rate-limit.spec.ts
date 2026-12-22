@@ -63,6 +63,12 @@ test.describe("rate limits", () => {
     await limitHolds(60, 60, (from) => request.post("/api/csp-report", { headers: { "x-forwarded-for": from, "content-type": "application/csp-report" }, data: JSON.stringify(report) }));
   });
 
+  test("/api/client-error: 20 reports per address a minute", async ({ request, baseURL }) => {
+    test.skip(process.env.NEXT_PUBLIC_ERROR_REPORTS !== "1", "Without the switch the route is a 404 (NEXT_PUBLIC_ERROR_REPORTS=1 for the build and this run).");
+    // Nothing a report could be read from: counted, then dropped, so the stub build stores nothing either.
+    await limitHolds(20, 60, (from) => request.post("/api/client-error", { headers: { "x-forwarded-for": from, origin: baseURL ?? "", "content-type": "text/plain" }, data: "not a report" }));
+  });
+
   test("the team gate says \"too many attempts\" past the limit, not \"wrong code\", also for the right code", async ({ page }) => {
     test.skip(STUB, "The demo's team code works only in a demo build.");
     const name = `rl-${Date.now().toString(36)}`;
