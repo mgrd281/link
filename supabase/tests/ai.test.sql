@@ -296,10 +296,10 @@ select is_empty($$ select 1 from public.ai_budget_days where day < (now() at tim
   'budget days go after 90 days');
 select isnt((select jobid from cron.job where jobname = 'linkyo-ai-cleanup'), null, 'every 5 minutes');
 select is((select array_agg(jobname::text order by jobname) from cron.job where jobname like 'linkyo-%'),
-  array['linkyo-ai-cleanup', 'linkyo-booking-notify', 'linkyo-booking-purge', 'linkyo-booking-tick', 'linkyo-cron-history', 'linkyo-event-feeds-sweep',
+  array['linkyo-ai-cleanup', 'linkyo-booking-calendars', 'linkyo-booking-notify', 'linkyo-booking-purge', 'linkyo-booking-tick', 'linkyo-cron-history', 'linkyo-event-feeds-sweep',
     'linkyo-purge-form-limits', 'linkyo-purge-page-stats', 'linkyo-purge-reports', 'linkyo-purge-sign-ins',
     'linkyo-purge-unconfirmed', 'linkyo-service-maintenance', 'linkyo-settle-referrals'],
-  'thirteen nightly or frequent jobs in all');
+  'fourteen nightly or frequent jobs in all');
 
 select * from finish();
 rollback;

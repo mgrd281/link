@@ -174,9 +174,9 @@ select is((select n.nspname::text from pg_extension e join pg_namespace n on n.o
 select tables_are('public', array(
   select t from unnest(array['booking_dpa_versions', 'booking_settings', 'booking_places', 'booking_services',
     'booking_service_options', 'booking_hours', 'booking_day_overrides', 'booking_time_off', 'booking_holiday_overrides',
-    'bookings', 'booking_events', 'booking_notifications', 'booking_limits', 'booking_heartbeat']) t
+    'bookings', 'booking_events', 'booking_notifications', 'booking_limits', 'booking_heartbeat', 'booking_busy']) t
   union select c.relname::text from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-    and c.relname::text not like 'booking%'), 'the fourteen booking tables exist beside the others');
+    and c.relname::text not like 'booking%'), 'the fifteen booking tables exist beside the others (slice 7: booking_busy)');
 select is((select count(*)::int from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
     and (c.relname like 'booking%') and not c.relrowsecurity), 0, 'row level security is on for every booking table');
 select hasnt_column('public', 'bookings', 'ip_hash', 'bookings hold no IP hash (EW22)');
@@ -203,8 +203,10 @@ select is((select array_agg(u.username::text order by u.username) from public.re
 select is(public.username_status('termin'), 'reservedUsername', 'so nobody can own linkyo.app/termin');
 select is((select array_agg(j.jobname || ' | ' || j.schedule || ' | ' || j.command order by j.jobname) from cron.job j
     where j.jobname like 'linkyo-booking-%' and j.jobname <> 'linkyo-booking-notify'),
-  array['linkyo-booking-purge | 57 3 * * * | select public.booking_purge()',
-    'linkyo-booking-tick | * * * * * | select public.bookings_tick()'], 'the tick runs every minute, the purge daily at 03:57');
+  array['linkyo-booking-calendars | */15 * * * * | select public.worker_call(''booking-calendars'')',
+    'linkyo-booking-purge | 57 3 * * * | select public.booking_purge()',
+    'linkyo-booking-tick | * * * * * | select public.bookings_tick()'],
+  'the calendars are read every 15 minutes, the tick runs every minute, the purge daily at 03:57');
 select has_trigger('public', 'profiles', 'bookings_cancel_on_account_delete', 'a profile''s deletion cancels its bookings first');
 
 -- ── Grants: who may call what, and the hidden columns ──────────────────────────────────────
@@ -220,7 +222,9 @@ select is(
     'booking_holidays(text,date,date)', 'booking_zone_offsets(text,timestamp with time zone,integer)',
     'booking_owner_add(uuid,jsonb)', 'booking_owner_move(uuid,uuid,timestamp with time zone,uuid,uuid,boolean,text)',
     'booking_owner_cancel(uuid,uuid,text)', 'booking_owner_decide(uuid,uuid,boolean,text)', 'booking_owner_resend(uuid,uuid)',
-    'booking_notify_email_start(uuid,text,text)']) f
+    'booking_notify_email_start(uuid,text,text)', 'booking_calendars_claim(integer,integer,integer,text,uuid,uuid)',
+    'booking_calendar_store(uuid,uuid,jsonb,text,text,timestamp with time zone,text)',
+    'booking_calendar_not_modified(uuid,uuid)', 'booking_calendar_failed(uuid,uuid,text,boolean)', 'booking_feed(text)']) f
     where has_function_privilege('service_role', 'public.' || f, 'execute')
       and not has_function_privilege('anon', 'public.' || f, 'execute')
       and not has_function_privilege('authenticated', 'public.' || f, 'execute')),
@@ -235,8 +239,10 @@ select is(
     'booking_holidays(text,date,date)', 'booking_zone_offsets(text,timestamp with time zone,integer)',
     'booking_owner_add(uuid,jsonb)', 'booking_owner_move(uuid,uuid,timestamp with time zone,uuid,uuid,boolean,text)',
     'booking_owner_cancel(uuid,uuid,text)', 'booking_owner_decide(uuid,uuid,boolean,text)', 'booking_owner_resend(uuid,uuid)',
-    'booking_notify_email_start(uuid,text,text)']) f),
-  'the server''s functions run for the service role only, the owner''s writes that mail someone too (review 1)');
+    'booking_notify_email_start(uuid,text,text)', 'booking_calendars_claim(integer,integer,integer,text,uuid,uuid)',
+    'booking_calendar_store(uuid,uuid,jsonb,text,text,timestamp with time zone,text)',
+    'booking_calendar_not_modified(uuid,uuid)', 'booking_calendar_failed(uuid,uuid,text,boolean)', 'booking_feed(text)']) f),
+  'the server''s functions run for the service role only, the owner''s writes that mail someone too (review 1), the calendar job''s and the feed''s too (slice 7)');
 select is((select count(*)::int from unnest(array['booking_owner_add(jsonb)',
     'booking_owner_move(uuid,timestamp with time zone,uuid,uuid,boolean,text)', 'booking_owner_cancel(uuid,text)',
     'booking_owner_decide(uuid,boolean,text)', 'booking_owner_resend(uuid)', 'booking_notify_email_start(text)']) f
@@ -249,10 +255,12 @@ select is(
     'booking_holiday_override_save(date,boolean,integer)', 'booking_dpa_accept(text)', 'booking_health_answer(text)',
     'booking_notify_email_confirm(text)', 'booking_feed_rotate()', 'booking_owner_no_show(uuid)',
     'booking_owner_forget(uuid,boolean)', 'my_bookings_state()', 'my_bookings(text,text,timestamp with time zone,timestamp with time zone,text)',
-    'my_booking(uuid)', 'my_booking_notifications(uuid)', 'my_booking_stats(date,date)', 'my_booking_export()']) f
+    'my_booking(uuid)', 'my_booking_notifications(uuid)', 'my_booking_stats(date,date)', 'my_booking_export()',
+    'booking_calendar_add(text,text)', 'booking_calendar_remove(uuid)', 'my_booking_calendars()',
+    'my_booking_busy(timestamp with time zone,timestamp with time zone)', 'booking_feed_stop()']) f
     where has_function_privilege('authenticated', 'public.' || f, 'execute')
       and not has_function_privilege('anon', 'public.' || f, 'execute')),
-  20, 'the owner''s 20 functions run for signed-in people only');
+  25, 'the owner''s 25 functions run for signed-in people only (slice 7 adds the calendars'' and the feed''s 5)');
 select ok(has_function_privilege('anon', 'public.public_page_extras(text,integer)', 'execute')
     and has_function_privilege('anon', 'public.booking_offer(text)', 'execute'),
   'visitors read the page extras and the offer');
@@ -261,7 +269,7 @@ select is(
     and p.proname in ('booking_clock', 'booking_limit', 'booking_offer_for', 'booking_hours_for', 'booking_slot_problems',
       'booking_time_problems', 'booking_notify', 'booking_snapshot', 'booking_forget', 'booking_settings_lock',
       'booking_expire_due', 'bookings_tick', 'booking_purge', 'booking_profile_deleted', 'booking_rename_project_slugs',
-      'booking_owner_of', 'booking_mail_take')
+      'booking_owner_of', 'booking_mail_take', 'booking_owner_contact', 'booking_calendar_secret_clear')
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
   0, 'the internal functions and the jobs run for nobody from outside');
 select is(
@@ -273,8 +281,8 @@ select is(
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
     and (p.prosrc ~ 'booking_settings_lock\(' or p.prosrc ~ 'booking_settings x where x\.profile_id = \w+ for update')
-    and 'lock_timeout=3s' = any (p.proconfig)), 27,
-  'the 27 of them: 13 for the server (its 7 and the owner''s 6 that mail someone), 12 for the owner''s settings and 2 for the owner''s other writes');
+    and 'lock_timeout=3s' = any (p.proconfig)), 30,
+  'the 30 of them: 13 for the server (its 7 and the owner''s 6 that mail someone), 15 for the owner''s settings (slice 7: adding and removing a calendar, stopping the feed) and 2 for the owner''s other writes');
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
     where p.pronamespace = 'public'::regnamespace
@@ -984,7 +992,7 @@ select is(
   (select count(*)::int from pg_proc p
     where p.pronamespace = 'public'::regnamespace and 'lock_timeout=3s' = any (p.proconfig)
       and strpos(p.prosrc, 'booking_clock()') > 0),
-  23, 'the 23 of them that judge by the time (booking_notification_start of the B5 review is the 23rd)');
+  26, 'the 26 of them that judge by the time (booking_notification_start of the B5 review is the 23rd; slice 7 adds booking_calendar_add, booking_calendar_remove and booking_feed_rotate)');
 
 -- ── A hold and its code (EG8, ADR §8) ───────────────────────────────────────────────────────
 /** A code that is surely not the hold's. */

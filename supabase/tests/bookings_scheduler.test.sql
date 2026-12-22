@@ -73,7 +73,7 @@ select ok(not public.worker_origin_ok(null, 'local'), 'no origin never passes');
 select is(pg_temp.error_of($$select public.worker_call('storage-purge')$$),
   '22P02 invalid input value for enum worker_job: "storage-purge"', 'worker_call takes only the enum''s jobs (item 5 adds none)');
 select is((select array_agg(e.enumlabel::text order by e.enumsortorder) from pg_enum e where e.enumtypid = 'public.worker_job'::regtype),
-  array['bookings'], 'the enum holds bookings only (booking-calendars comes with slice 7)');
+  array['bookings', 'booking-calendars'], 'the enum holds the two jobs');
 
 -- The local Vault script (apps/web/scripts/local-booking-vault.mjs) may have left these names on a shared stack (its
 -- --clear only empties them), and vault.secrets keeps names unique: this transaction starts without them.
