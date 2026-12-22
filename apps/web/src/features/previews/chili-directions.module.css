@@ -40,6 +40,8 @@
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
+  pointer-events: none;
+  border-radius: inherit;
   direction: ltr;
 }
 
@@ -199,8 +201,12 @@
 }
 
 @container (width < 22rem) {
-  .apps {
-    padding-inline: var(--spacing-3);
+  .directions {
+    --edge: var(--spacing-3);
+  }
+
+  .location {
+    padding-block: var(--edge);
   }
 }
 
