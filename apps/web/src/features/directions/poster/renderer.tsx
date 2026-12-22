@@ -1172,14 +1172,13 @@ function PosterBlock({
             <BlockMotion
               src={block.motion.src}
               focal={block.image.focal}
-              tone={block.image.tone}
               link={{ href: block.url, className: cn("block rounded-creator-card", pressable), frame, children: still }}
             />
           </div>
         ) : (
           <span data-picture-clip className={frame}>
             {still}
-            <BlockMotion src={block.motion.src} focal={block.image.focal} tone={block.image.tone} />
+            <BlockMotion src={block.motion.src} focal={block.image.focal} />
           </span>
         );
       }

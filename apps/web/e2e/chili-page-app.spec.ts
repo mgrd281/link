@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
 import { CHILI_CLIPS, CHILI_OFFER, chiliAr, chiliDe, chiliEn, chiliHours } from "../src/features/previews/chili";
 import ar from "../src/messages/ar.json" with { type: "json" };
@@ -26,11 +26,14 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
 const BOOKING = "https://yipi.life/p/vitaliiquandt";
 /** The three clips' files, in the row's order (oil, stones, calm). */
 const CLIPS = CHILI_CLIPS.map((clip) => `/media/motion/${clip.key}.mp4`);
-const WORDS: Record<Locale, { section: string; row: string; caption: RegExp; play: string; pause: string }> = {
-  de: { section: "Massagen & Preise", row: "Clips, scrollbare Reihe", caption: /^Symbolvideos: /u, play: "Bewegtes Bild abspielen", pause: "Bewegtes Bild anhalten" },
-  en: { section: "Massages & prices", row: "Clips, scrollable row", caption: /^Stock footage: /u, play: "Play the moving picture", pause: "Pause the moving picture" },
-  ar: { section: "أنواع المساج والأسعار", row: "مقاطع، صف قابل للتمرير", caption: /^فيديوهات تعبيرية: /u, play: "تشغيل الصورة المتحركة", pause: "إيقاف الصورة المتحركة" },
+const WORDS: Record<Locale, { section: string; row: string; caption: RegExp }> = {
+  de: { section: "Massagen & Preise", row: "Clips, scrollbare Reihe", caption: /^Symbolvideos: /u },
+  en: { section: "Massages & prices", row: "Clips, scrollable row", caption: /^Stock footage: /u },
+  ar: { section: "أنواع المساج والأسعار", row: "مقاطع، صف قابل للتمرير", caption: /^فيديوهات تعبيرية: /u },
 };
+/** Each clip's button, named for its place in the row (1 to 3): "Video 2 abspielen", "Pause video 2". */
+const BUTTON = (locale: Locale, verb: "play" | "pause", position: number) =>
+  ({ de, en, ar })[locale].creator[verb === "play" ? "clipPlay" : "clipPause"].replace("{position}", String(position));
 /** Each clip's link words and its still's description, as the page states them (features/previews/chili.ts). */
 const ITEMS = Object.fromEntries(
   (
@@ -120,24 +123,6 @@ const brightness = async (page: Page, x: number, y: number): Promise<number> => 
   }, png);
 };
 
-/** The colour of one CSS pixel of the screen (the mean of its device pixels), worked out in the page from a PNG. */
-const pixel = async (page: Page, x: number, y: number): Promise<[number, number, number]> => {
-  const png = (await page.screenshot({ clip: { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 } })).toString("base64");
-  return page.evaluate(async (data) => {
-    const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
-    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("no canvas");
-    context.drawImage(bitmap, 0, 0);
-    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
-    const sum: [number, number, number] = [0, 0, 0];
-    for (let index = 0; index < pixels.length; index += 4) for (const channel of [0, 1, 2] as const) sum[channel] += pixels[index + channel] ?? 0;
-    const count = pixels.length / 4;
-    return [sum[0] / count, sum[1] / count, sum[2] / count] as [number, number, number];
-  }, png);
-};
-
 /** The WCAG contrast ratio of two sRGB colours (0 to 255 a channel). */
 const contrast = (a: readonly number[], b: readonly number[]): number => {
   const luminance = (rgb: readonly number[]) => {
@@ -146,6 +131,54 @@ const contrast = (a: readonly number[], b: readonly number[]): number => {
   };
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (light + 0.05) / (dark + 0.05);
+};
+
+/**
+ * A round button's focus ring read all round it on a 2× screenshot: at every 10° its outer tone (the outline, at the
+ * middle of its band), its inner tone (the button's border, at the middle of its band) and what lies 4 px beyond the
+ * ring (the clip).
+ */
+const ringAround = async (page: Page, button: Locator) => {
+  const ring = await button.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      outline: style.outlineColor,
+      outlineWidth: parseFloat(style.outlineWidth),
+      offset: parseFloat(style.outlineOffset),
+      border: style.borderTopColor,
+      borderWidth: parseFloat(style.borderTopWidth),
+      box: element.getBoundingClientRect().toJSON() as DOMRect,
+    };
+  });
+  const margin = 12;
+  const origin = { x: Math.floor(ring.box.left) - margin, y: Math.floor(ring.box.top) - margin };
+  const size = Math.ceil(ring.box.width) + 2 * margin + 1;
+  const png = (await page.screenshot({ clip: { ...origin, width: size, height: size } })).toString("base64");
+  const radius = ring.box.width / 2;
+  const centre = { x: ring.box.left + radius - origin.x, y: ring.box.top + radius - origin.y };
+  const radii = { outer: radius + ring.offset + ring.outlineWidth / 2, inner: radius - ring.borderWidth / 2, beside: radius + ring.offset + ring.outlineWidth + 4 };
+  const samples = await page.evaluate(
+    async ({ data, centre, size, radii }) => {
+      const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("no canvas");
+      context.drawImage(bitmap, 0, 0);
+      const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      const scale = bitmap.width / size;
+      const at = (r: number, degrees: number): [number, number, number] => {
+        const angle = (degrees * Math.PI) / 180;
+        const x = Math.floor((centre.x + r * Math.cos(angle)) * scale);
+        const y = Math.floor((centre.y + r * Math.sin(angle)) * scale);
+        const index = (y * bitmap.width + x) * 4;
+        return [pixels[index] ?? 0, pixels[index + 1] ?? 0, pixels[index + 2] ?? 0];
+      };
+      return Array.from({ length: 36 }, (_, step) => ({ angle: step * 10, outer: at(radii.outer, step * 10), inner: at(radii.inner, step * 10), beside: at(radii.beside, step * 10) }));
+    },
+    { data: png, centre, size, radii },
+  );
+  return { ...ring, samples };
 };
 
 /** The clips' videos, in the row's order: whether each plays, what it may load, and how much of it shows over its still. */
@@ -201,7 +234,10 @@ test.describe("Chili Massage's prepared page", () => {
         await expect(clip.locator("img")).toHaveAttribute("src", new RegExp(`${CHILI_CLIPS[index]?.key ?? "-"}\\.jpg`, "u"));
         await expect(clip.locator("video")).toHaveAttribute("src", CLIPS[index] ?? "");
         await expect(clip.locator("video")).toHaveAttribute("preload", "none");
-        await expect(clip.getByRole("button", { name: WORDS[locale].play, exact: true })).toHaveCount(1);
+        // Its button is named for its place in the row and described by its still, so the three are told apart.
+        const button = clip.getByRole("button", { name: BUTTON(locale, "play", index + 1), exact: true });
+        await expect(button).toHaveCount(1);
+        await expect(button).toHaveAccessibleDescription(item.alt);
         await expect(clip.locator("a")).toHaveCount(0);
         // His booking in the compact bar's words: one name for one address, never a treatment's.
         await expect(row.getByRole("link", { name: item.title, exact: true }).nth(index)).toHaveAttribute("href", BOOKING);
@@ -288,11 +324,11 @@ test.describe("Chili Massage's prepared page", () => {
       // WCAG 2.2.2: the visitor can stop each one, and start it again; the others go on.
       for (const index of [0, 1, 2]) {
         await own.nth(index).scrollIntoViewIfNeeded();
-        await own.nth(index).getByRole("button", { name: WORDS[locale].pause, exact: true }).click();
+        await own.nth(index).getByRole("button", { name: BUTTON(locale, "pause", index + 1), exact: true }).click();
         await expect.poll(async () => (await clipVideos(page))[index]?.paused).toBe(true);
         const others = (await clipVideos(page)).filter((_, other) => other !== index);
         for (const video of others) expect(video.paused, `${locale}: another clip after pausing ${String(index)}`).toBe(false);
-        await own.nth(index).getByRole("button", { name: WORDS[locale].play, exact: true }).click();
+        await own.nth(index).getByRole("button", { name: BUTTON(locale, "play", index + 1), exact: true }).click();
         await expect.poll(async () => (await clipVideos(page))[index]?.paused).toBe(false);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -572,7 +608,7 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("the clips: each a 360 × 640 file of at most 0.7 MB, a frame with a fill before its still arrives, and a white focus ring on each button, at least 3 : 1 against the clip beside it", async ({ browser, request }) => {
+  test("the clips: each a 360 × 640 file of at most 0.7 MB, and a frame with a fill before its still arrives", async ({ browser, request }) => {
     for (const clip of CLIPS) {
       const file = await request.get(clip);
       expect(file.status(), clip).toBe(200);
@@ -590,25 +626,214 @@ test.describe("Chili Massage's prepared page", () => {
         await frame.scrollIntoViewIfNeeded();
         await expect(frame.locator("img")).toHaveJSProperty("complete", true);
         expect(await frame.locator("video").evaluate((video: HTMLVideoElement) => [video.videoWidth, video.readyState]), locale).toEqual([0, 0]);
-        // Reached by the keyboard, the button shows its ring: white, on the dark clip (the page's pine ring fell to
-        // 1.2 : 1 on the stones).
-        const button = frame.getByRole("button", { name: WORDS[locale].play, exact: true });
-        for (let step = 0; step < 80 && !(await button.evaluate((element) => element === document.activeElement)); step += 1) await page.keyboard.press("Tab");
-        expect(await button.evaluate((element) => element.matches(":focus-visible")), locale).toBe(true);
-        await frame.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest" }));
-        await page.waitForTimeout(300);
-        const ring = await button.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return { color: style.outlineColor, width: parseFloat(style.outlineWidth), offset: parseFloat(style.outlineOffset), box: element.getBoundingClientRect().toJSON() as DOMRect };
-        });
-        expect(ring.color, locale).toBe("rgb(255, 255, 255)");
-        // Sampled on the screen: the ring's middle above the button, and the clip 3 px beyond the ring.
-        const x = ring.box.left + ring.box.width / 2;
-        const onRing = await pixel(page, x, ring.box.top - ring.offset - ring.width / 2);
-        const beside = await pixel(page, x, ring.box.top - ring.offset - ring.width - 3);
-        expect(contrast(onRing, beside), `${locale} ${String(index)}: ${onRing.join(",")} on ${beside.join(",")}`).toBeGreaterThanOrEqual(3);
       }
       await page.context().close();
+    }
+  });
+
+  test("the clips' buttons: a two-tone focus ring all round each one, on its still and while it plays, at 320 and 390 px (de and ar)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const locale of ["de", "ar"] as const) {
+      for (const width of [320, 390]) {
+        for (const reducedMotion of ["reduce", "no-preference"] as const) {
+          const context = await browser.newContext({ ...PHONE, viewport: { width, height: 844 }, reducedMotion });
+          await context.addInitScript(() => window.localStorage.setItem("linkyo.privacy.v1", "essential"));
+          const page = await context.newPage();
+          await page.goto(`/${locale}/p/chilimassage`);
+          const own = page.locator('[data-block="clips"] [data-own-clip]');
+          for (const index of [0, 1, 2]) {
+            const at = `${locale} ${String(width)} ${reducedMotion} clip ${String(index + 1)}`;
+            const frame = own.nth(index);
+            // The clip's one button, whatever its name: Tab scrolls the row out of view on the way, which stops the clip.
+            const button = frame.locator("button");
+            await expect(button).toHaveCount(1);
+            // Reached by the keyboard, the button shows its ring.
+            for (let step = 0; step < 80 && !(await button.evaluate((element) => element === document.activeElement)); step += 1) await page.keyboard.press("Tab");
+            expect(await button.evaluate((element) => element.matches(":focus-visible")), at).toBe(true);
+            await frame.evaluate((element) => element.scrollIntoView({ block: "center", inline: "center" }));
+            if (reducedMotion === "no-preference") await expect.poll(async () => (await clipVideos(page))[index]?.paused, { timeout: 15_000 }).toBe(false);
+            await expect(button, at).toHaveAccessibleName(BUTTON(locale, reducedMotion === "reduce" ? "play" : "pause", index + 1));
+            expect(await button.evaluate((element) => element.matches(":focus-visible")), at).toBe(true);
+            await page.waitForTimeout(300);
+            // On the still once; while it plays, at four moments of its loop (the oil clip's flame moves under it).
+            for (const moment of reducedMotion === "reduce" ? [0] : [0, 1, 2, 3]) {
+              if (moment > 0) await page.waitForTimeout(1_500);
+              const ring = await ringAround(page, button);
+              // White outside, ink inside, each the focus width, the outline right on the border.
+              expect(ring.outline, at).toBe("rgb(255, 255, 255)");
+              expect(ring.border, at).toBe("rgb(10, 10, 11)");
+              expect([ring.outlineWidth, ring.borderWidth, ring.offset], at).toEqual([2, 2, 0]);
+              for (const sample of ring.samples) {
+                const where = `${at} at ${String(moment * 1.5)} s, ${String(sample.angle)}°: ${sample.outer.join(",")} | ${sample.inner.join(",")} on ${sample.beside.join(",")}`;
+                // Both tones drawn all round (9 : 1 apart, WCAG technique C40), and one of them at least 3 : 1 against
+                // the clip beside the ring, whatever the clip shows there.
+                expect(contrast(sample.outer, sample.inner), where).toBeGreaterThanOrEqual(9);
+                expect(Math.max(contrast(sample.outer, sample.beside), contrast(sample.inner, sample.beside)), where).toBeGreaterThanOrEqual(3);
+              }
+            }
+          }
+          await context.close();
+        }
+      }
+    }
+  });
+
+  test("the clips' buttons stand in the clip's bottom end corner, beside its link, and take a finger at 44 px or more (de and ar)", async ({ browser }) => {
+    for (const locale of ["de", "ar"] as const) {
+      const page = await phone(browser);
+      await page.goto(`/${locale}/p/chilimassage`);
+      expect(await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches), locale).toBe(true);
+      const own = page.locator('[data-block="clips"] [data-own-clip]');
+      for (const index of [0, 1, 2]) {
+        const at = `${locale} clip ${String(index + 1)}`;
+        const frame = own.nth(index);
+        await frame.evaluate((element) => element.scrollIntoView({ block: "center", inline: "center" }));
+        await page.waitForTimeout(300);
+        const reach = await frame.getByRole("button", { name: BUTTON(locale, "play", index + 1), exact: true }).evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const clip = element.closest("[data-own-clip]")?.getBoundingClientRect();
+          const x = box.left + box.width / 2;
+          const y = box.top + box.height / 2;
+          // 22 px from its middle in each direction (a 44 px target), the button answers the tap.
+          const hits = [
+            [-22, 0],
+            [22, 0],
+            [0, -22],
+            [0, 22],
+          ].map(([dx = 0, dy = 0]) => document.elementFromPoint(x + dx, y + dy) === element);
+          return { hits, box: box.toJSON() as DOMRect, clip: clip?.toJSON() as DOMRect | undefined };
+        });
+        expect(reach.hits, at).toEqual([true, true, true, true]);
+        if (!reach.clip) throw new Error(at);
+        // The bottom end corner: 12 px from the clip's bottom and from its end (the left in Arabic).
+        expect(Math.round(reach.clip.bottom - reach.box.bottom), at).toBe(12);
+        expect(Math.round(locale === "ar" ? reach.box.left - reach.clip.left : reach.clip.right - reach.box.right), at).toBe(12);
+      }
+      await page.context().close();
+    }
+  });
+
+  test("the clips' links show their words whole at 320, 360 and 390 px (de, en, ar), also with WCAG 1.4.12's text spacing", async ({ browser }) => {
+    const SPACING = "*, *::before, *::after { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-block-end: 2em !important; }";
+    for (const locale of LOCALES) {
+      for (const width of [320, 360, 390]) {
+        const page = await bare(browser, { width, height: 740 });
+        await page.goto(`/${locale}/p/chilimassage`);
+        await page.evaluate(() => document.fonts.ready);
+        for (const spaced of [false, true]) {
+          const at = `${locale} ${String(width)}${spaced ? " spaced" : ""}`;
+          if (spaced) await page.addStyleTag({ content: SPACING });
+          const links = await page.locator('[data-block="clips"] li > a').evaluateAll((elements) =>
+            elements.map((element) => ({
+              text: element.textContent.trim(),
+              clamp: getComputedStyle(element).webkitLineClamp,
+              tall: element.scrollHeight - element.clientHeight,
+              wide: element.scrollWidth - element.clientWidth,
+            })),
+          );
+          expect(links, at).toHaveLength(3);
+          for (const link of links) {
+            expect(link.text, at).toBe(ITEMS[locale][0]?.title);
+            expect(link.clamp, at).toBe("none");
+            expect(link.tall, `${at}: "${link.text}" cut below`).toBeLessThanOrEqual(1);
+            expect(link.wide, `${at}: "${link.text}" cut beside`).toBeLessThanOrEqual(1);
+          }
+        }
+        await page.context().close();
+      }
+    }
+  });
+
+  test("a short laptop window (1366 × 650, de and ar): a clip and its link stand in one view, and Tab walks each clip's button and link without sending the page up and down", async ({ browser }) => {
+    for (const locale of ["de", "ar"] as const) {
+      const page = await bare(browser, { width: 1366, height: 650 });
+      await page.goto(`/${locale}/p/chilimassage`);
+      await page.evaluate(() => document.fonts.ready);
+      const boxes = await clipBoxes(page);
+      for (const [index, clip] of boxes.clips.entries()) {
+        const link = boxes.links[index];
+        if (!link) throw new Error(`${locale} ${String(index)}`);
+        // Under the 64 px bar, the clip and its link fit the window.
+        expect(link.bottom - clip.top, `${locale} clip ${String(index + 1)}`).toBeLessThanOrEqual(650 - 64);
+        expect(Math.round((clip.height / clip.width) * 100), locale).toBe(178);
+      }
+      const inRow = () => page.evaluate(() => Boolean(document.activeElement?.closest('[data-block="clips"]')));
+      for (let step = 0; step < 40 && !(await inRow()); step += 1) await page.keyboard.press("Tab");
+      const stops: { tag: string; scrollY: number; top: number; bottom: number }[] = [];
+      for (let step = 0; step < 6; step += 1) {
+        if (step > 0) await page.keyboard.press("Tab");
+        await page.waitForTimeout(150);
+        stops.push(
+          await page.evaluate(() => {
+            const element = document.activeElement;
+            const box = element?.getBoundingClientRect();
+            return { tag: element?.closest('[data-block="clips"]') ? element.tagName.toLowerCase() : "elsewhere", scrollY: window.scrollY, top: box?.top ?? Number.NaN, bottom: box?.bottom ?? Number.NaN };
+          }),
+        );
+      }
+      expect(stops.map((stop) => stop.tag), locale).toEqual(["button", "a", "button", "a", "button", "a"]);
+      // Each stop in view under the bar, and the page moves at most a link's height between them.
+      for (const stop of stops) {
+        expect(stop.top, locale).toBeGreaterThanOrEqual(64);
+        expect(stop.bottom, locale).toBeLessThanOrEqual(650);
+      }
+      const ys = stops.map((stop) => stop.scrollY);
+      expect(Math.max(...ys) - Math.min(...ys), `${locale}: ${ys.join(", ")}`).toBeLessThanOrEqual(48);
+      await page.context().close();
+    }
+  });
+
+  test("no focus ring in the clips' row is cut, from a 320 px phone to the canvas (de and ar): not by the scrolling row, not by the screen's edge", async ({ browser }) => {
+    test.setTimeout(180_000);
+    for (const locale of ["de", "ar"] as const) {
+      for (const size of [
+        { width: 320, height: 640 },
+        { width: 390, height: 844 },
+        { width: 768, height: 1024 },
+        { width: 1024, height: 768 },
+        { width: 1440, height: 900 },
+      ]) {
+        const at = `${locale} ${String(size.width)}`;
+        const page = await bare(browser, size);
+        await page.goto(`/${locale}/p/chilimassage`);
+        await page.evaluate(() => document.fonts.ready);
+        const inRow = () => page.evaluate(() => Boolean(document.activeElement?.closest('[data-block="clips"]')));
+        for (let step = 0; step < 40 && !(await inRow()); step += 1) await page.keyboard.press("Tab");
+        const stops: { tag: string; name: string; cut: string[] }[] = [];
+        while ((await inRow()) && stops.length < 10) {
+          await page.waitForTimeout(150);
+          stops.push(
+            await page.evaluate(() => {
+              const element = document.activeElement as HTMLElement;
+              const style = getComputedStyle(element);
+              // The ring's outer edge: the outline beyond the box by its offset and width (none beyond it when drawn inside).
+              const out = Math.max(0, parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth));
+              const box = element.getBoundingClientRect();
+              const ring = { left: box.left - out, right: box.right + out, top: box.top - out, bottom: box.bottom + out };
+              const cut: string[] = [];
+              if (ring.left < -0.5 || ring.right > window.innerWidth + 0.5) cut.push(`the screen's edge at ${String(Math.round(ring.left))}…${String(Math.round(ring.right))}`);
+              for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+                const overflow = getComputedStyle(parent);
+                if (overflow.overflowX === "visible" && overflow.overflowY === "visible") continue;
+                const edge = parent.getBoundingClientRect();
+                const sides = [
+                  ["left", edge.left - ring.left],
+                  ["right", ring.right - edge.right],
+                  ["top", edge.top - ring.top],
+                  ["bottom", ring.bottom - edge.bottom],
+                ] as const;
+                for (const [side, by] of sides) if (by > 0.5) cut.push(`${parent.tagName.toLowerCase()}.${(parent.getAttribute("class") ?? "").split(" ").slice(0, 3).join(".")} cuts ${side} by ${by.toFixed(1)}`);
+              }
+              return { tag: element.tagName.toLowerCase(), name: (element.getAttribute("aria-label") ?? element.textContent).replace(/\s+/gu, " ").trim().slice(0, 40), cut };
+            }),
+          );
+          await page.keyboard.press("Tab");
+        }
+        // The row's own stop while it scrolls, then each clip's button and link.
+        expect(stops.filter((stop) => stop.tag !== "div").map((stop) => stop.tag), at).toEqual(["button", "a", "button", "a", "button", "a"]);
+        for (const stop of stops) expect(stop.cut, `${at}: "${stop.name}"`).toEqual([]);
+        await page.context().close();
+      }
     }
   });
 

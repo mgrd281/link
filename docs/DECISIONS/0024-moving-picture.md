@@ -51,8 +51,11 @@ flow, and not only as its hero.
   hero's player and button (`BlockMotion`): muted, looped, only while in view, never on its own for
   reduced motion or data saver, hidden from assistive technology, cropped at the picture's focal point.
   The button keeps the hero's 32 px disc with a 44 px hit area on touch, at the inline end (it mirrors in
-  Arabic). With an address the picture stays one link: the still and the clip inside it (the clip lets
-  every tap through), the button after it as a control of its own, so there is no button inside a link.
+  Arabic), and takes the own clips' two-tone focus ring (`focus-ring-duo`, ADR 0094): a ring of one colour
+  fell under 3 : 1 where the picture turned that colour (a light ring on a pale sky, the accent on a dark
+  picture), and of a white outline on an ink border one tone always stands out (WCAG 1.4.11). With an
+  address the picture stays one link: the still and the clip inside it (the clip lets every tap through),
+  the button after it as a control of its own, so there is no button inside a link.
   On a canvas page (ADR 0093) the block keeps the creator column (a 4:5 clip stands 560 × 700 px), unless
   items of the column follow it: then it leads its section as a feature (`deskRuns`, ADR 0093).
 - **Privacy.** Public pages keep a block's clip, an image block's or a short's, only when it is one of
@@ -63,5 +66,12 @@ flow, and not only as its hero.
 - **Editor.** There is no field for a block's clip (Linkyo places them). A new link or new words keep it;
   a new picture, or none, drops it, since its first frame would no longer match the still. A short's own
   clip follows the same rule, and the form says so under the picture.
+- **Tested in a browser.** Since Chili Massage's film gave way to his row of clips (22 December 2026), no
+  page in the repository gives an image block a clip. The Poster sample keeps one in front of a browser:
+  `/<locale>/directions/poster?page=picture-clip` (`features/directions/poster/sample-picture-clip.ts`, the
+  gallery's Mixkit clip after the tour), and `e2e/picture-clip-app.spec.ts` checks on a phone in German and
+  Arabic that it loads nothing below the first view, plays muted from our own server once in view, pauses
+  and plays from its button, keeps its still for reduced motion, and that its button's ring keeps 3 : 1
+  against the clip all round.
 
 **Status.** Applied.

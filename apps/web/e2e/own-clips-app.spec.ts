@@ -15,10 +15,11 @@ const PATH = (locale: Locale) => `/${locale}/p/elijahbuchan`;
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const CLIPS = ["buchan-rain", "buchan-puffer", "buchan-fleece"] as const;
 const PRODUCTS = ["water-reactive-cheetah-rain-jacket-pink", "water-reactive-cheetah-puffer-brown", "reversible-buchan-fleece-brown-black"] as const;
+/** `pause` and `play` name the first clip's button: each one is named for its place in the row (creator.clipPause). */
 const WORDS: Record<Locale, { row: string; pause: string; play: string; titles: string[] }> = {
-  en: { row: "Clips, scrollable row", pause: "Pause the moving picture", play: "Play the moving picture", titles: ["Pink Rain Jacket in the rain", "Brown Puffer in the rain", "Reversible Fleece, both sides"] },
-  de: { row: "Clips, scrollbare Reihe", pause: "Bewegtes Bild anhalten", play: "Bewegtes Bild abspielen", titles: ["Rosa Regenjacke im Regen", "Braune Pufferjacke im Regen", "Wende-Fleece, beide Seiten"] },
-  ar: { row: "مقاطع، صف قابل للتمرير", pause: "إيقاف الصورة المتحركة", play: "تشغيل الصورة المتحركة", titles: ["سترة المطر الوردية تحت المطر", "البافر البني تحت المطر", "فليس بوجهين: وجه مقاوم للماء"] },
+  en: { row: "Clips, scrollable row", pause: "Pause video 1", play: "Play video 1", titles: ["Pink Rain Jacket in the rain", "Brown Puffer in the rain", "Reversible Fleece, both sides"] },
+  de: { row: "Clips, scrollbare Reihe", pause: "Video 1 anhalten", play: "Video 1 abspielen", titles: ["Rosa Regenjacke im Regen", "Braune Pufferjacke im Regen", "Wende-Fleece, beide Seiten"] },
+  ar: { row: "مقاطع، صف قابل للتمرير", pause: "إيقاف الفيديو 1", play: "تشغيل الفيديو 1", titles: ["سترة المطر الوردية تحت المطر", "البافر البني تحت المطر", "فليس بوجهين: وجه مقاوم للماء"] },
 };
 
 /** Each clip's video: its address, whether it plays, and how far it is. */

@@ -737,6 +737,8 @@
     "watchOn": "Watch \"{title}\" on {provider}",
     "motionPause": "Pause the moving picture",
     "motionPlay": "Play the moving picture",
+    "clipPlay": "Play video {position}",
+    "clipPause": "Pause video {position}",
     "get": "Get",
     "open": "Open",
     "getApp": "{store, select, appstore {Get {app} on the App Store} googleplay {Get {app} on Google Play} other {Open {app} on the web}}",

@@ -890,9 +890,20 @@ product (Elijah's). On the canvas, own clips stand on the products' four columns
 (Elijah's Shop); a section with no products has nothing to line up with, and three clips there left the row's last
 column empty. So a row of three own clips whose section shows no products shares the canvas in thirds (`ShortsRail`'s
 `apart`, worked out per section by the poster renderer); beside products, and for any other count, the four columns
-stay, and every other page's markup is unchanged. An own clip whose first frame measures dark (`poster.tone`) gives
-its pause button the white focus ring, as a dark image block's moving picture does: the page's accent ring fell to
-1.2 : 1 on such a clip (WCAG 1.4.11). Their stills are served beside their clips (`/media/motion/<key>.jpg`,
+stay, and every other page's markup is unchanged. A third is never wider than the window's height allows (less the
+bar and the link: `(100svh − spacing-32) × 9 / 16`), so on a short laptop screen a clip and its link stand in one view
+and Tab does not send the page up and down between them.
+
+An own clip's pause button (`ClipMotion`) stands in the clip's bottom end corner, next to its link, so the keyboard's
+stops go down the clip and on, and its ring is two-tone: a white outline right on an ink border, each the focus width
+(`focus-ring-duo`, globals.css; WCAG technique C40). One tone stands 3 : 1 against anything the clip shows beside the
+button; a ring of one colour cannot (the white ring the dark stills had fell under 3 : 1 on the oil clip's candle
+flame, the page's accent ring to 1.2 : 1 on the stones). The button takes a finger 46 px across on a touch screen
+(WCAG 2.5.8), is named for its place in the row ("Video 2 anhalten", `creator.clipPlay`/`clipPause`) and described by
+its still's alt (WCAG 2.4.6). The clip's words are shown whole, never clamped, so no link loses its end at 320 px or
+with WCAG 1.4.12's text spacing; the row's track keeps 4 px round its clips from layout.prose, so no focus ring is cut
+by the scrolling row, and on a phone the row's own focus ring is drawn inside it (`railFrame`), which runs to the
+screen's edges. Their stills are served beside their clips (`/media/motion/<key>.jpg`,
 `features/examples/clip-stills.ts`), known by their size alone, so no blurred preview of them travels in the
 dashboard's first load; `MediaImage` draws a sample picture without a blur placeholder when it has none.
 

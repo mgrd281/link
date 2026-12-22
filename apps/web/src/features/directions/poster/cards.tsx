@@ -11,7 +11,7 @@ import { linkStyleClasses } from "@/features/creator/link-button";
 
 import { LinkGlyph, MediaImage, mediaSizes, Monogram, PlatformGlyph, platformName, useCreatorFormat } from "../shared/creator-kit";
 import { ClickToLoad, NewsletterForm } from "../shared/islands";
-import { HeroMotion } from "../shared/motion";
+import { ClipMotion } from "../shared/motion";
 import { deskRow, deskSizes } from "../shared/platforms";
 import { RailButtons } from "../shared/rail-buttons";
 import { ScrollRegion } from "../shared/scroll-region";
@@ -461,14 +461,15 @@ export function ShortsRail({
   // only while it scrolls (ScrollRegion: below layout.work, as on every page), and from there no screen
   // reader hears of a scrollable row. A longer row shows six and a half, so the cut card says there is
   // more; every short is a button, so it needs no stop of its own (Tab walks the cards and brings each
-  // whole into view; the buttons page it), and the list keeps the row's name. The list keeps 4 px around
-  // its cards, so their focus rings are never cut.
+  // whole into view; the buttons page it), and the list keeps the row's name. From layout.prose, where the
+  // row stands in the column and no longer has the phone's gutter beside it, the list keeps 4 px around its
+  // cards (the scrolling list clips what passes its edge), so their focus rings are never cut.
   const pages = block.items.length > SHORTS_ROW;
   const scrolls = desk && !pages;
   const track = (
     <ul
       {...(desk ? (pages ? { "data-rail-track": "", "aria-label": label } : { "data-scroll-track": "" }) : {})}
-      className={desk ? cn("flex gap-3", railTrack, "@work:-mx-1 @work:-mt-1 @work:scroll-px-1 @work:px-1 @work:pt-1", columns && "@work:gap-6") : cn("flex gap-3", railTrack)}
+      className={cn("flex gap-3", railTrack, "@prose:-mx-1 @prose:-mt-1 @prose:scroll-px-1 @prose:px-1 @prose:pt-1", desk && columns && "@work:gap-6")}
     >
       {block.items.map((item, index) => (
         // Two fifths of the row at every phone width, so the next card always shows (about half of it at 360 to
@@ -481,7 +482,9 @@ export function ShortsRail({
             desk &&
               (columns
                 ? thirds
-                  ? "@work:w-[calc((100%-2*var(--spacing-6))/3)]"
+                  ? // A third of the canvas, but never taller than the window less its bar and air for the link
+                    // (spacing-32), so a clip and its link stand in one view on a short laptop window.
+                    "@work:w-[calc((100%-2*var(--spacing-6))/3)] @work:max-w-[calc((100svh-var(--spacing-32))*var(--aspect-short))]"
                   : "@work:w-[calc((100%-3*var(--spacing-6))/4)]"
                 : pages
                   ? "@work:w-[calc((100%-6*var(--spacing-3))/6.5)]"
@@ -490,21 +493,32 @@ export function ShortsRail({
         >
           {item.motion ? (
             // The creator's own clip (ADR 0094): its first frame, the clip looping over it once it is in view (still
-            // for reduced motion and data saver, a button that pauses it), and its words leading to what it shows.
-            // It loads nothing from elsewhere, so the privacy notice does not speak of it.
+            // for reduced motion and data saver, a button that pauses it, named for its place in the row and
+            // described by the still), and its words, a link to where the creator says (the product it shows, when the
+            // footage is theirs; never a product or treatment for stock footage). The link's words show whole at
+            // every width and under text spacing (WCAG 1.4.10, 1.4.12): a link cut to "Massage…" no longer says
+            // where it leads. It loads nothing from elsewhere, so the privacy notice does not speak of it.
             <>
               <span data-own-clip className="relative block aspect-short overflow-hidden rounded-creator-card bg-creator-surface-2">
-                <MediaImage src={item.poster.src} focal={item.poster.focal} alt={item.poster.alt} sizes={columns ? deskRow(thirds ? 3 : 4, "6", mediaSizes.short) : desk ? deskRow(SHORTS_ROW, "3", mediaSizes.short) : mediaSizes.short} />
-                {/* A dark clip's button takes the white focus ring (the accent ring can fall under 3 : 1 on it). */}
-                <HeroMotion src={item.motion.src} {...(item.poster.tone === "dark" ? { tone: "dark" as const } : {})} />
+                <MediaImage
+                  id={`${block.id}-clip-${String(index + 1)}`}
+                  src={item.poster.src}
+                  focal={item.poster.focal}
+                  alt={item.poster.alt}
+                  sizes={columns ? deskRow(thirds ? 3 : 4, "6", mediaSizes.short) : desk ? deskRow(SHORTS_ROW, "3", mediaSizes.short) : mediaSizes.short}
+                />
+                <ClipMotion
+                  src={item.motion.src}
+                  names={{ play: t("clipPlay", { position: String(index + 1) }), pause: t("clipPause", { position: String(index + 1) }) }}
+                  describedBy={`${block.id}-clip-${String(index + 1)}`}
+                />
               </span>
               <a
                 href={item.url}
                 dir="auto"
                 className={cn(
                   pageSide,
-                  "line-clamp-2 rounded-xs text-small leading-snug font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none",
-                  desk && "@work:line-clamp-3",
+                  "rounded-xs text-small leading-snug font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none",
                 )}
               >
                 {ltrIslands(item.title)} <Icon icon={ArrowUpRight} size="sm" className="inline rtl:-scale-x-100" />

@@ -30,6 +30,7 @@ export function MediaImage({
   className,
   priority = false,
   focal,
+  id,
 }: {
   src: string;
   alt: string;
@@ -38,6 +39,8 @@ export function MediaImage({
   priority?: boolean;
   /** Where the subject is (0-1, 0-1): cropping keeps it in view. Centered when not given. */
   focal?: readonly [number, number] | undefined;
+  /** The picture's id, for a control it describes (an own clip's button, `aria-describedby`). */
+  id?: string | undefined;
 }) {
   // No picture yet (new creators, links pasted before metadata arrives), or one on someone else's
   // server that our optimizer does not re-serve: a calm tile, never a broken image and never a
@@ -45,6 +48,7 @@ export function MediaImage({
   if (!hasImage({ src }) || isForeignImage(src)) {
     return (
       <span
+        id={id}
         role={alt ? "img" : undefined}
         aria-label={alt || undefined}
         className={cn(
@@ -59,6 +63,7 @@ export function MediaImage({
   const resolved = resolveMedia(src);
   return (
     <PlainImage
+      id={id}
       src={resolved}
       alt={alt}
       fill

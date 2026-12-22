@@ -142,8 +142,11 @@ grade below; about 10 minutes, 2.5 GB of work files): `apps/web/public/media/mot
   CREDITS.md one row per clip (creator, clip id and title, the crop, the clip page, the licence).
 - **Placement.** `{ id: "clips", type: "shorts", items: […] }`, each item `{ title, url, poster, motion }` with
   `poster: { src: "sample:ex-clip-<key>", alt, tone, w: 360, h: 640 }` and `motion: { src: "sample:motion-<key>" }`.
-  `tone` is the still's measured tone: "dark" gives the clip's pause button the white focus ring (the page's accent ring
-  fell to 1.2 : 1 on the stones). On a canvas page three clips in a section without products share the canvas in thirds.
+  `tone` is the still's measured tone. Each clip's pause button stands in its bottom end corner, beside its link, and
+  draws a two-tone focus ring (white outside, ink inside), which keeps 3 : 1 against whatever the clip shows under it,
+  a candle's flame or a dark stone (WCAG 1.4.11, technique C40); it is named for its place ("Video 2 anhalten") and
+  described by its still's alt. On a canvas page three clips in a section without products share the canvas in thirds,
+  each no wider than the window's height allows, so a clip and its link fit a short laptop screen together.
   Each title is the clip's link and is named by where it leads (WCAG 2.4.4), not by what the clip shows. A
   stock clip never stands for one of the creator's products or treatments: its link takes the page's own
   booking words ("Online buchen", as the compact bar says), because strangers' footage under

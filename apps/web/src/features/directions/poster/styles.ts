@@ -76,8 +76,14 @@ export function sectionTitle(style: HeadingStyle): { className: string; style?: 
 /** Block titles sit one level below their section title (h2 at the top of the page, h3 inside a section). */
 export type HeadingTag = "h2" | "h3";
 
-/** Horizontal scrollers bleed to the screen edge on phones and align with the column on wide screens. */
-export const railFrame = "-mx-creator-gutter min-w-0 rounded-creator-card focus-visible:focus-ring @prose:mx-0";
+/**
+ * Horizontal scrollers bleed to the screen edge on phones and align with the column on wide screens. A row that scrolls
+ * is a Tab stop of its own (a scroll region); on a phone it runs from edge to edge, so its ring is drawn just inside
+ * its box there (an outline set in by its own width), or its sides would fall outside the screen and only its top and
+ * bottom would show.
+ */
+export const railFrame =
+  "-mx-creator-gutter min-w-0 rounded-creator-card focus-visible:focus-ring @max-prose:focus-visible:outline-offset-[calc(var(--border-width-focus)*-1)] @prose:mx-0";
 // No scrollbar (the founder's choice, 1 Dec 2026): on a phone the grey bar under a row while it is swiped read as a stray
 // line; the cut card at the row's end already says there is more.
 export const railTrack = "mk-no-scrollbar snap-x snap-mandatory scroll-px-creator-gutter overflow-x-auto px-creator-gutter pb-1 @prose:scroll-px-0 @prose:px-0";
