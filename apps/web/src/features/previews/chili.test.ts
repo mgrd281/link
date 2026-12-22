@@ -386,10 +386,11 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("credits OpenStreetMap under the map in the shortest form its guidelines accept, the licence's address printed, outside the map's link", () => {
-    // The owner's choice (22 Dec 2026): the OSMF Attribution Guidelines' minimum. "© OpenStreetMap" is an accepted
-    // form; a line that cannot link "OpenStreetMap" to openstreetmap.org/copyright prints that address instead. No
-    // "Karte:"/"Map:"/"الخريطة:", no contributors, no "ODbL": the line is the same in every language.
+  it("credits OpenStreetMap under the map in a short form its guidelines accept, the licence's address printed, outside the map's link", () => {
+    // The owner's choice (22 Dec 2026): a short line the OSMF Attribution Guidelines accept. They ask for attribution
+    // "to “OpenStreetMap”" and list "© OpenStreetMap" among the accepted historical forms; a line that cannot link
+    // "OpenStreetMap" to openstreetmap.org/copyright prints that address instead. No "Karte:"/"Map:"/"الخريطة:", no
+    // contributors, no "ODbL": the line is the same in every language.
     const bare = (text: string) => text.replaceAll(/[\u200E\u200F\u2066-\u2069]/gu, "");
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];

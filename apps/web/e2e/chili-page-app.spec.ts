@@ -280,7 +280,8 @@ test.describe("Chili Massage's prepared page", () => {
       // No icon row under the actions: Instagram is linked twice, each account by its handle in the closing band.
       await expect(page.locator('main a[href^="https://www.instagram.com/"]')).toHaveCount(2);
       // The map's credit stands in words under the map's links, not in the map's own link: "© OpenStreetMap" and the
-      // licence page's address, nothing more (the owner's choice of 22 Dec 2026, the OSMF guidelines' minimum).
+      // licence page's address, nothing more (the owner's choice of 22 Dec 2026, a short form the OSMF guidelines
+      // accept).
       const credit = page.locator('[data-block="map-credit"]');
       await expect(credit).toContainText("OpenStreetMap");
       await expect(credit).toContainText("openstreetmap.org/copyright");

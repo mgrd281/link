@@ -37,8 +37,9 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   labels in German and Arabic in chili-map-de.png and chili-map-ar.png), so no map service is loaded. The picture
  *   carries its credit in a corner, too small to read on a phone; so a note of its own under the map's links (not in
  *   the map's card, whose link would read it out as part of its name) says
- *   "© OpenStreetMap · openstreetmap.org/copyright", the same in every language: the shortest form the OSMF
- *   Attribution Guidelines (2021-06-25) accept, with the licence page's address printed out, as they ask where
+ *   "© OpenStreetMap · openstreetmap.org/copyright", the same in every language: a short form the OSMF Attribution
+ *   Guidelines (2021-06-25) accept ("© OpenStreetMap" is one of their historical forms; what they ask for is
+ *   attribution to "OpenStreetMap"), with the licence page's address printed out, as they ask where
  *   "OpenStreetMap" cannot be a link to it (a text block holds no link, and the map's goes to Google Maps). The
  *   owner's choice of 22 Dec 2026 (ADR 0094); the line stays as long as the picture does. The map and "Route planen"
  *   ask Google Maps for the way to the address his listings give, "In Apple Karten öffnen" Apple Maps.
