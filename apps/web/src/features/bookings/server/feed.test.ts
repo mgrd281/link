@@ -92,6 +92,15 @@ describe("the feed builder", () => {
     expect(summary(await feed({}, [row({ service: null })]))).toBe("Buchung");
   });
 
+  it("shows the first word only, whatever white space follows it: an owner may paste a name", async () => {
+    for (const space of [" ", "\u00a0", "\u202f", "\t", "\u2003 "]) {
+      const text = await feed({}, [row({ firstName: `Lena${space}Muster` })]);
+      expect(summary(text), JSON.stringify(space)).toBe("Massage 60 · Lena");
+      expect(text).not.toContain("Muster");
+    }
+    expect(summary(await feed({}, [row({ firstName: "\u00a0Lena" })]))).toBe("Massage 60 · Lena");
+  });
+
   it("leaves out a first name that is an address or a phone number: a visitor may have typed one as their name", async () => {
     for (const firstName of [
       "lena@example.com",

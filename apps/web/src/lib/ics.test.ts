@@ -224,8 +224,28 @@ describe("a published calendar (the subscription feed, ADR 0110 §13)", () => {
     expect(one(calendar, "X-WR-CALNAME").value).toBe("Linkyo-Buchungen");
     expect(one(calendar, "REFRESH-INTERVAL")).toEqual({ name: "REFRESH-INTERVAL", params: { VALUE: "DURATION" }, value: "PT1H" });
     expect(one(calendar, "X-PUBLISHED-TTL").value).toBe("PT1H");
-    expect(calendar.components).toHaveLength(0);
+    expect(calendar.components.filter((component) => component.name === "VEVENT")).toHaveLength(0);
     expect(text).toContain("\r\nREFRESH-INTERVAL;VALUE=DURATION:PT1H\r\n");
+  });
+
+  it("holds a component even without an event, as RFC 5545 §3.6 asks: UTC as a time zone, which shows nothing", () => {
+    const text = feed();
+    const [zone, ...rest] = parseCalendar(text).components;
+    expect(rest).toEqual([]);
+    expect(zone?.name).toBe("VTIMEZONE");
+    if (!zone) return;
+    expect(one(zone, "TZID").value).toBe("Etc/UTC");
+    expect(zone.components.map((component) => component.name)).toEqual(["STANDARD"]);
+    const [standard] = zone.components;
+    expect(standard?.properties.map(({ name, value }) => `${name}:${value}`)).toEqual([
+      "DTSTART:19700101T000000",
+      "TZOFFSETFROM:+0000",
+      "TZOFFSETTO:+0000",
+    ]);
+    // The same bytes every time (the feed's ETag), and nothing of it beside an event.
+    expect(feed()).toBe(text);
+    const event = { uid: "a", stamp: new Date(0), start: new Date(0), end: new Date(3_600_000), summary: "Buchung" };
+    expect(feed({ events: [event] })).not.toContain("VTIMEZONE");
   });
 
   it("escapes the name, so a line break in it adds no property", () => {
