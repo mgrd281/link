@@ -1,0 +1,208 @@
+/* One spread on the canvas, with the quotation above the biography on phones. */
+.bio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--radius-lg);
+  background-color: var(--creator-surface);
+  color: var(--creator-fg);
+}
+
+.motto {
+  --ink: color-mix(in srgb, var(--brass) 38%, var(--creator-surface));
+
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-5);
+  padding: var(--spacing-6);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--pine);
+  color: var(--creator-surface);
+}
+
+.motto::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: calc(-1 * var(--spacing-1));
+  bottom: calc(-1 * var(--spacing-1));
+  width: 43%;
+  max-height: 50%;
+  aspect-ratio: 230 / 185;
+  background-color: var(--ink);
+  mask: url("./chili-plumeria.svg") bottom right / contain no-repeat;
+  pointer-events: none;
+}
+
+.motto:dir(rtl)::before {
+  transform: scaleX(-1);
+}
+
+.motto p {
+  font-family: var(--display);
+  font-size: clamp(var(--text-h2), 8.5cqi, var(--text-display-sm));
+  line-height: var(--leading-tight);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: var(--tracking-snug);
+  text-wrap: balance;
+}
+
+.motto p:lang(ar) {
+  line-height: var(--leading-snug);
+}
+
+.ink {
+  width: 40%;
+  max-width: var(--spacing-32);
+  rotate: -6deg;
+  color: var(--ink);
+  stroke-width: calc(1.5 * var(--icon-stroke));
+}
+
+.details {
+  min-width: 0;
+  padding: var(--spacing-5);
+  border: var(--rule);
+  border-block-start: none;
+  border-end-start-radius: var(--radius-lg);
+  border-end-end-radius: var(--radius-lg);
+  font-size: var(--text-body);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.details p {
+  text-wrap: balance;
+  padding-block-end: var(--spacing-4);
+}
+
+.details dl > div {
+  display: grid;
+  grid-template-columns: var(--spacing-10) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-3);
+  padding-block: var(--spacing-3);
+  border-block-start: var(--rule);
+}
+
+.details dl > div::before {
+  content: "";
+  grid-row: span 2;
+  width: 100%;
+  aspect-ratio: 1;
+  background-color: var(--pine);
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.details dl > div:first-child {
+  --icon: url("./chili-study.svg");
+}
+
+.details dl > div:nth-child(2) {
+  --icon: url("./chili-courses.svg");
+}
+
+.details dl > div:last-child {
+  --icon: url("./chili-languages.svg");
+
+  padding-block-end: 0;
+}
+
+.details dt {
+  color: var(--creator-fg-muted);
+  font-weight: var(--font-weight-medium);
+  font-size: var(--text-small);
+  line-height: var(--leading-snug);
+}
+
+.details dd {
+  text-wrap: balance;
+  color: var(--pine);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+@container (width < 24rem) {
+  .motto,
+  .details {
+    padding: var(--spacing-4);
+  }
+
+  .details dl > div {
+    grid-template-columns: var(--spacing-8) minmax(0, 1fr);
+  }
+}
+
+@container (width >= 70rem) {
+  .bio {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: var(--radius-xl);
+  }
+
+  .motto {
+    padding: var(--spacing-12);
+    border-radius: 0;
+    border-start-start-radius: var(--radius-xl);
+    border-end-start-radius: var(--radius-xl);
+  }
+
+  .motto p {
+    font-size: calc(var(--text-display-sm) + var(--spacing-2));
+  }
+
+  .ink {
+    max-width: none;
+  }
+
+  .details {
+    padding: var(--spacing-8) var(--spacing-10);
+    border-block-start: var(--rule);
+    border-inline-start: none;
+    border-radius: 0;
+    border-start-end-radius: var(--radius-xl);
+    border-end-end-radius: var(--radius-xl);
+  }
+
+  .details p {
+    font-size: var(--text-body-lg);
+    padding-block-end: var(--spacing-5);
+  }
+
+  .details dl > div {
+    gap: var(--spacing-1) var(--spacing-4);
+    padding-block: var(--spacing-4);
+  }
+}
+
+/* Only the decorative lettering follows the scroll. The quote remains fully readable at rest. */
+@keyframes write {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 100%) {
+    .motto {
+      view-timeline-name: --motto;
+      view-timeline-inset: 0 var(--spacing-20);
+    }
+
+    .ink path {
+      stroke-dasharray: 1;
+      animation: write auto linear both;
+      animation-timeline: --motto;
+      animation-range: entry 60% entry 80%;
+    }
+
+    .ink path:nth-child(2) {
+      animation-range: entry 80% entry 110%;
+    }
+
+    .ink path:last-child {
+      animation-range: entry 110% entry 120%;
+    }
+  }
+}

@@ -419,7 +419,13 @@ interface Copy {
    */
   clips: { alts: [string, string, string]; caption: string };
   treatments: { action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment]; note: string };
-  about: { title: string; text: string; facts: [string, string][] };
+  about: {
+    title: string;
+    motto: string;
+    approach: string;
+    languages: { label: string; lead: string; value: string };
+    facts: [string, string][];
+  };
   /**
    * The way there: the drawn map (to the route), then his Google Maps listing and the way in Apple Maps, each named,
    * then the map's credit in words.
@@ -476,9 +482,9 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "Über Vitalii",
-      text: "„Den Menschen zu dienen ist die höchste Belohnung.“\n\nVor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab. Ich spreche Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch.",
-      // A fact's value holds at most 40 letters (packages/blocks): the six languages stand in the words above, the home
-      // visits in the figures and the prices.
+      motto: "„Den Menschen zu dienen ist die höchste Belohnung.“",
+      approach: "Vor der Massage besprechen wir, worauf Sie den Schwerpunkt legen möchten, und ich stimme Druck und Intensität auf Sie ab.",
+      languages: { label: "Sprachen", lead: "Ich spreche", value: "Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch" },
       facts: [
         ["Studium", "Physiotherapie in Polen"],
         ["Massagekurse", "Thailand und weitere Länder"],
@@ -534,7 +540,9 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "About Vitalii",
-      text: "“Serving people is the highest reward.”\n\nBefore each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you. I speak German, English, Ukrainian, Russian, Polish and Spanish.",
+      motto: "“Serving people is the highest reward.”",
+      approach: "Before each massage we talk about which areas you’d like me to focus on, and I adjust the pressure and intensity to suit you.",
+      languages: { label: "Languages", lead: "I speak", value: "German, English, Ukrainian, Russian, Polish and Spanish" },
       facts: [
         ["Education", "Physiotherapy in Poland"],
         ["Massage courses", "Thailand and other countries"],
@@ -589,7 +597,9 @@ const COPY: Record<Locale, Copy> = {
     },
     about: {
       title: "عن فيتالي",
-      text: "«خدمة الناس هي أعظم مكافأة.»\n\nقبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك. أتحدث الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية.",
+      motto: "«خدمة الناس هي أعظم مكافأة.»",
+      approach: "قبل الجلسة نتفق على المناطق التي تريد أن أركّز عليها، وأضبط الضغط والشدة بما يناسبك.",
+      languages: { label: "اللغات", lead: "أتحدث", value: "الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية" },
       facts: [
         ["الدراسة", "العلاج الطبيعي في بولندا"],
         ["دورات المساج", "تايلاند وبلدان أخرى"],
@@ -636,8 +646,14 @@ const CLIP_SIZE = { w: 360, h: 640 } as const;
  */
 const MAP = { src: { de: "sample:pv-chili-map-de", en: "sample:pv-chili-map", ar: "sample:pv-chili-map-ar" }, focal: [0.5, 0.5], w: 1600, h: 900 } as const;
 
+/** The illustrated bio and the standard about block share the same words, including all six languages. */
+export function chiliAbout(locale: Locale) {
+  return COPY[locale].about;
+}
+
 function chiliPage(locale: Locale): Page {
   const copy = COPY[locale];
+  const { motto, approach, languages } = copy.about;
   const blocks: Block[] = [
     // No icon row: one Instagram icon alone under the actions said neither which account it was nor why it stood
     // there; both accounts, each by its handle, close the page, so the figures follow the actions directly.
@@ -671,16 +687,15 @@ function chiliPage(locale: Locale): Page {
       (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
     ),
     { id: "treatments-note", type: "text", visible: true, highlight: false, text: copy.treatments.note, size: "small" },
-    // 02 Über Vitalii: his motto, a paragraph of its own that the section sets as a quotation (AboutSection, `isMotto`),
-    // then how a massage begins and his languages, after his listing. The facts: his studies and his massage courses. No
-    // photo: the page opens with his.
+    // 02 Über Vitalii. A standard fact holds at most 40 letters, so the language list stays in the text here.
+    // The prepared page draws it as a third fact next to his studies and courses. The hero already shows his portrait.
     {
       id: "about",
       type: "about",
       visible: true,
       highlight: false,
       title: copy.about.title,
-      text: copy.about.text,
+      text: `${motto}\n\n${approach} ${languages.lead} ${languages.value}.`,
       facts: copy.about.facts.map(([label, value]) => ({ label, value })),
     },
     // 03 Anfahrt: the neighbourhood drawn from OpenStreetMap (a picture of ours, so the page still loads nothing from

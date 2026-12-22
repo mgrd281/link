@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
-import { CHILI_CLIPS, CHILI_OFFER, chiliAr, chiliDe, chiliEn, chiliHours } from "../src/features/previews/chili";
+import { CHILI_CLIPS, CHILI_OFFER, chiliAbout, chiliAr, chiliDe, chiliEn, chiliHours } from "../src/features/previews/chili";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -1044,6 +1044,23 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         });
         expect(motto.text, at).toMatch(/^[„“"«].+[“”"»]$/u);
         expect(motto.quote, at).toBeGreaterThan(motto.body);
+
+        // A single bio: the motto above the details on a phone, alongside them on the canvas.
+        const bio = chiliAbout(locale);
+        await expect(about.locator("blockquote p")).toHaveText(bio.motto);
+        await expect(about.locator("blockquote svg")).toHaveAttribute("aria-hidden", "true");
+        await expect(about.locator("dl dt")).toHaveText([...bio.facts.map(([label]) => label), bio.languages.label]);
+        await expect(about.locator("dl dd")).toHaveText([...bio.facts.map(([, value]) => value), bio.languages.value]);
+        const quotation = await about.locator("blockquote").boundingBox();
+        const facts = await about.locator("dl").boundingBox();
+        if (!quotation || !facts) throw new Error(at);
+        if (size.width < 1120) {
+          expect(quotation.y + quotation.height, at).toBeLessThanOrEqual(facts.y);
+        } else if (locale === "ar") {
+          expect(facts.x + facts.width, at).toBeLessThanOrEqual(quotation.x);
+        } else {
+          expect(quotation.x + quotation.width, at).toBeLessThanOrEqual(facts.x);
+        }
 
         // Small print (P7): the clips' line, the note under the prices and the map's credit, smaller than About's words.
         for (const id of ["clips-caption", "treatments-note", "map-credit"]) {

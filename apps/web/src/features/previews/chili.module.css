@@ -100,8 +100,7 @@
 }
 
 .page h1,
-.page h2,
-.page blockquote p {
+.page h2 {
   font-family: var(--display);
   color: var(--pine);
   line-height: var(--leading-tight);
@@ -242,6 +241,11 @@
   gap: var(--spacing-5);
 }
 
+/* The sticky header already reserves space at the top of a direct link to the bio. */
+.page [data-desk-body] > section:has([data-block="about"]) {
+  scroll-margin-block-start: 0;
+}
+
 .page [data-desk-body] > section > div:has(> h2) {
   align-items: center;
 }
@@ -286,23 +290,6 @@
   height: var(--spacing-control-sm);
   padding: var(--spacing-2);
   border-radius: var(--radius-full);
-}
-
-.page blockquote p {
-  --creator-display-weight: var(--font-weight-regular);
-  --creator-display-tracking: var(--tracking-normal);
-
-  font-size: var(--text-h2);
-}
-
-.page [data-block="about"] dl {
-  color: var(--pine);
-}
-
-.page [data-block="about"] dt {
-  color: var(--creator-accent);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
 }
 
 .page [data-block="map"] a > span + span > span:first-child {
@@ -396,10 +383,6 @@
 
   .page h2 {
     font-size: var(--text-display-sm);
-  }
-
-  .page blockquote p {
-    font-size: var(--text-h1);
   }
 }
 

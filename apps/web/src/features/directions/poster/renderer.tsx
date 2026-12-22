@@ -110,6 +110,7 @@ export function PosterRenderer({
   className,
   sectionAnchorPrefix,
   renderLinkList,
+  renderAbout,
   page,
   theme,
   preview = false,
@@ -129,6 +130,7 @@ export function PosterRenderer({
   sectionAnchorPrefix?: string | undefined;
   /** Prepared pages may give a section's links a specialised layout. Other lists keep the standard rows. */
   renderLinkList?: ((section: string, links: readonly BlockOf<"link">[], locale: Profile["locale"]) => ReactNode) | undefined;
+  renderAbout?: PortfolioContext["renderAbout"];
   page: Page;
   theme: ResolvedCreatorTheme;
   preview?: boolean;
@@ -301,6 +303,7 @@ export function PosterRenderer({
       )
     : undefined;
   const portfolio: PortfolioContext = {
+    renderAbout,
     theme,
     locale: profile.locale,
     ownerName: profile.displayName,
@@ -910,6 +913,8 @@ function TitleRow({ action, block, children }: { action: Action | undefined; blo
 
 /** What a portfolio's blocks need from their page: its projects and quotes, where project pages live, the canvas. */
 interface PortfolioContext {
+  /** A prepared page can give its own biography a distinct layout while keeping the section heading and analytics. */
+  renderAbout?: ((block: BlockOf<"about">, locale: Profile["locale"]) => ReactNode) | undefined;
   theme: ResolvedCreatorTheme;
   locale: Profile["locale"];
   ownerName: string;
@@ -1101,7 +1106,7 @@ function PosterBlock({
       return block.items.some((item) => hasImage(item.logo)) ? <BrandGrid block={block} {...(portfolio.desk ? { desk: true } : {})} /> : <BrandNames block={block} wide={portfolio.wide} />;
     case "about":
       // Werkbogen (marker titles) sets the lead in its display face; Tiefdruck and the others in the body face.
-      return <AboutSection block={block} wide={portfolio.wide} lead={portfolio.theme.layout.headings === "marker" ? "display" : "body"} />;
+      return portfolio.renderAbout?.(block, portfolio.locale) ?? <AboutSection block={block} wide={portfolio.wide} lead={portfolio.theme.layout.headings === "marker" ? "display" : "body"} />;
     case "tools":
       return <ToolsSection block={block} />;
     case "timeline":

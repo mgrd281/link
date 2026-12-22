@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 185" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <!-- Five overlapping lobes. Each petal draws only the seam it folds over. -->
+    <g id="petal">
+      <path d="M0 0C-12-4-20-19-16-32C-12-47 1-59 15-55C28-51 32-37 25.49-25.1C11.89-24.89.1-12.65 0 0Z" fill="currentColor" opacity=".14" stroke="none"/>
+      <path d="M0 0C-12-4-20-19-16-32C-12-47 1-59 15-55C28-51 32-37 25.49-25.1" stroke-width="1.55"/>
+      <path d="M0 0C-13-13-11-34 2-47Q11-56 20-52C2-63-22-40-16-19Q-12-5 0 0Z" fill="currentColor" stroke="none" opacity=".21"/>
+      <path d="M-1-1C-11-15-13-32 2-47Q10-55 19-53" stroke-width=".92"/>
+      <path d="M-2-3C-6-13-6-24-2-31C-4-23-4-14-2-3ZM0-4Q-4-27 12-42Q-3-25 0-4ZM1-7Q5-27 22-35Q7-26 1-7ZM-7-8Q-15-19-13-32Q-14-19-7-8Z" stroke="none" fill="currentColor" opacity=".86"/>
+      <path d="M3-12Q7-26 17-34M8-18Q15-26 23-28M-13-35Q-8-45-3-48M-12-19Q-13-29-8-37M-8-41L-4-46" stroke-width=".64" opacity=".83"/>
+    </g>
+    <g id="leaf">
+      <path d="M0 0C-19-25-20-64 14-99C10-65 33-31 0 0Z" fill="currentColor" fill-opacity=".08"/>
+      <path d="M0 0C2-39-5-51 14-99C10-65 33-31 0 0Z" fill="currentColor" fill-opacity=".14" stroke-width="1"/>
+      <path d="M1-12Q11-19 15-32M1-20Q12-29 17-43M1-30Q12-39 16-52M2-41Q11-48 15-62M4-52Q12-59 14-71M7-66Q12-72 13-79M1-14Q-6-20-9-33M1-25Q-8-34-10-47M1-36Q-5-43-7-56M2-47Q-3-54-3-66M5-59Q2-67 3-76" stroke-width=".85"/>
+    </g>
+    <g id="bud">
+      <path d="M0 0C-3-7-11-12-9-24C-8-30-4-34-1-34Q2-31 6-29C15-22 8-11 0 0Z" fill="currentColor" fill-opacity=".26"/>
+      <path d="M-1-2Q-8-21 6-29M-3-30Q-10-19-3-9M4-24Q-2-17 0-5M4-5L0 0L-6-4" stroke-width="1"/>
+    </g>
+  </defs>
+  <use href="#leaf" transform="translate(178 76) rotate(19) scale(.94 .80)"/>
+  <use href="#leaf" transform="translate(132 153) rotate(-108) scale(.8 1.24)"/>
+  <use href="#leaf" transform="translate(182 137) rotate(30) scale(.73 .72)"/>
+  <use href="#bud" transform="translate(51 136) rotate(-67) scale(.85)"/>
+  <use href="#bud" transform="translate(34 142) rotate(-112) scale(.74)"/>
+  <use href="#bud" transform="translate(165 52) rotate(-9) scale(.89)"/>
+  <path d="M228 184C209 161 187 154 155 140C188 152 211 161 228 181Z" fill="currentColor"/>
+  <path d="M181 152C169 132 190 96 178 76M168 146Q155 144 132 153M180 149Q180 140 182 137M177 73Q171 59 165 52M83 138Q58 132 34 142M66 136Q56 136 51 136"/>
+  <g transform="translate(121 94) rotate(-9)">
+    <use href="#petal"/>
+    <use href="#petal" transform="rotate(72)"/>
+    <use href="#petal" transform="rotate(144)"/>
+    <use href="#petal" transform="rotate(216)"/>
+    <use href="#petal" transform="rotate(288)"/>
+  </g>
+</svg>
