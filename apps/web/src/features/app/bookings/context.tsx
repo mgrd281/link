@@ -55,6 +55,8 @@ export interface BookingsContextValue {
    * the reminder e-mails show only while it is on (ADR 0110 §12, "Honest reminders").
    */
   reminders: boolean;
+  /** `siteState().bookings`, read like `reminders`: the help page has its article about the calendars only then. */
+  help: boolean;
 }
 
 const BookingsContext = createContext<BookingsContextValue | null>(null);
@@ -65,7 +67,7 @@ export function useBookings(): BookingsContextValue {
   return value;
 }
 
-export function BookingsProvider({ children, onFresh, reminders = false }: { children: ReactNode; onFresh: (count: number) => string; reminders?: boolean }) {
+export function BookingsProvider({ children, onFresh, reminders = false, help = false }: { children: ReactNode; onFresh: (count: number) => string; reminders?: boolean; help?: boolean }) {
   const lang = useLocale() as OwnerLocale;
   const locale = useMemo(() => bookingLocale(lang), [lang]);
   const [client, setClient] = useState<BookingsClient | null>(null);
@@ -186,8 +188,9 @@ export function BookingsProvider({ children, onFresh, reminders = false }: { chi
       sheet,
       open: setSheet,
       reminders,
+      help,
     }),
-    [client, state, failure, lang, locale, version, now, refresh, revision, fresh, noticeRows, ownRow, say, spoken, sheet, reminders],
+    [client, state, failure, lang, locale, version, now, refresh, revision, fresh, noticeRows, ownRow, say, spoken, sheet, reminders, help],
   );
   return <BookingsContext.Provider value={value}>{children}</BookingsContext.Provider>;
 }

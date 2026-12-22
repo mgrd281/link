@@ -20,6 +20,10 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 export default async function BookingsLayout({ children }: { children: ReactNode }) {
   if (!bookingsEnabled) notFound();
   if (supabaseEnabled) await connection();
-  const { bookingReminders } = await siteState();
-  return <BookingsPlace reminders={bookingReminders === true}>{children}</BookingsPlace>;
+  const { bookings, bookingReminders } = await siteState();
+  return (
+    <BookingsPlace reminders={bookingReminders === true} help={bookings}>
+      {children}
+    </BookingsPlace>
+  );
 }

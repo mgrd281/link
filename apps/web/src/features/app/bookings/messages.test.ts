@@ -5,7 +5,7 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import { BOOKING_FILTERS, GATE_REASONS, PLACE_KINDS } from "./types";
+import { BOOKING_FILTERS, CALENDAR_ERRORS, GATE_REASONS, PLACE_KINDS } from "./types";
 
 /*
  * Buchungen's words (ADR 0110 §1, §14; plan B6): every string formats without an ICU error in de, en and ar, keeps
@@ -167,5 +167,40 @@ describe("Buchungen's words", () => {
 
   it("say what really happens to the person: told by e-mail, or to be told by you, by name (ADR 0110 §14)", () => {
     for (const locale of LOCALES) for (const key of ["toast.mailed", "toast.noMail", "toast.mailCapped", "add.capped", "dialogs.cancel.mailed", "dialogs.cancel.noMail"]) expect(words[locale].get(`app.bookings.${key}`), `${locale} ${key}`).toContain("{name}");
+  });
+
+  it("name every way a calendar's read can fail", () => {
+    for (const locale of LOCALES) {
+      const named = [...words[locale].keys()].filter((key) => key.startsWith("app.bookings.options.calendars.errors.")).map((key) => key.split(".").at(-1));
+      expect(named.sort(), locale).toEqual([...CALENDAR_ERRORS].sort());
+    }
+  });
+});
+
+/*
+ * No word offers to link a Google, Microsoft or iCloud account (ADR 0110 §13, plan B7): there is no such link before B9.
+ * Read in every place that speaks of the owner's calendar: the dashboard, the help article, the e-mails and the feed.
+ */
+describe("the words about calendars", () => {
+  const PLACES = ["app.bookings", "help.articles.kalender", "email.booking", "booking.ics"] as const;
+  const SERVICE = "(google|microsoft|outlook|icloud)";
+  const LINK = "(verbinden|verbunden|verbinde|connect|ربط)";
+  const offers = [new RegExp(`${SERVICE}[^.]{0,40}${LINK}`, "iu"), new RegExp(`${LINK}[^.]{0,40}${SERVICE}`, "iu")];
+  const at = (locale: (typeof LOCALES)[number], path: string) => path.split(".").reduce<unknown>((node, key) => (node as Messages | undefined)?.[key], FILES[locale]);
+
+  it("are there in all four places, in every language", () => {
+    for (const locale of LOCALES) for (const place of PLACES) expect(leaves(at(locale, place), place).size, `${locale} ${place}`).toBeGreaterThan(0);
+  });
+
+  it("never offer to connect a calendar service", () => {
+    for (const bad of ["Google Kalender verbinden", "Connect Outlook", "ربط تقويم Google", "Verbinde dich mit iCloud"]) expect(offers.some((pattern) => pattern.test(bad)), bad).toBe(true);
+    for (const locale of LOCALES)
+      for (const place of PLACES)
+        for (const [key, message] of leaves(at(locale, place), place)) for (const pattern of offers) expect(message, `${locale} ${key}`).not.toMatch(pattern);
+  });
+
+  it("never speak of connecting in Optionen › Kalender", () => {
+    for (const locale of LOCALES)
+      for (const [key, message] of leaves(at(locale, "app.bookings.options.calendars"), "calendars")) expect(message, `${locale} ${key}`).not.toMatch(/verbind|verbund|connect|ربط/iu);
   });
 });

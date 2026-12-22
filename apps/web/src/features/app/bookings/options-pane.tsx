@@ -2,11 +2,10 @@
 
 import { Banner, Button, Icon, icons, Segmented, Skeleton, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { accountStore, useSignedIn } from "@/features/account/store";
 import { isEmail, legalStatus, missingLegalFields } from "@/features/app/legal";
-import { Link } from "@/i18n/navigation";
 import { dayIn } from "@/lib/time/zoned";
 import { touchSegmented } from "@/lib/touch";
 
@@ -16,9 +15,11 @@ import { usePublishing } from "../publishing/publishing-context";
 import { SwitchListRow } from "../settings/switch-list-row";
 import { useSite } from "../site-context";
 
+import { CalendarsGroup } from "./calendars-group";
 import { useBookings } from "./context";
 import { takeBookingNotice } from "./notice";
 import { bookingsPaneHref } from "./panes";
+import { PlaceLink } from "./place-link";
 import { RemindersGroup } from "./reminders-group";
 import { spanText } from "./span";
 import type { BookingSettings, BookingsState, GateReason } from "./types";
@@ -33,7 +34,8 @@ import { useBookingWords } from "./words";
  * mich weiterleiten", "Diskrete E-Mails"); the legal state (legal notice, AVV, the health question); retention; "Auf
  * meiner Seite zeigen"; and the reminders (`RemindersGroup`), only while `siteState().bookingReminders` is on (the switch
  * LINKYO_BOOKING_REMINDERS and a fresh job heartbeat, read by the place's layout): while it is off nothing here speaks of
- * reminders. The calendars wait for the feed route (plan B7): no control shows before it works.
+ * reminders. After the rules come the calendars (`CalendarsGroup`): the bookings in the owner's calendar, and the busy
+ * times of the owner's calendars on the page.
  */
 
 const NOTICES = [0, 60, 120, 240, 720, 1440, 2880, 10080];
@@ -76,6 +78,7 @@ export function OptionsPane() {
     <div className="grid min-w-0 grid-cols-1 gap-8" data-bookings-options>
       <AcceptGroup state={state} />
       <RulesGroup settings={state.settings} />
+      <CalendarsGroup settings={state.settings} />
       <FieldsGroup settings={state.settings} />
       {/* Keyed by the saved texts: a save elsewhere starts the draft over. */}
       <TextsGroup key={`${state.settings.policy}\u0000${state.settings.paymentNote}`} settings={state.settings} />
@@ -142,16 +145,6 @@ function AcceptGroup({ state }: { state: BookingsState }) {
         </section>
       ) : null}
     </div>
-  );
-}
-
-/** A dashboard link: body-coloured, bold, with an icon (ADR 0062). */
-function PlaceLink({ href, icon, children }: { href: string; icon: typeof icons.settings; children: ReactNode }) {
-  return (
-    <Link href={href} className="inline-flex min-h-touch-target items-center gap-2 justify-self-start text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring">
-      <Icon icon={icon} size="sm" />
-      {children}
-    </Link>
   );
 }
 
