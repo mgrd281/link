@@ -99,7 +99,8 @@ export function CalendarAddSheet({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title={t("sheet.title")}
+      // Between the two buttons of a 320 px screen the German title's longest word only fits a size smaller.
+      title={<span className="max-xs:text-small">{t("sheet.title")}</span>}
       closeLabel={tEdit("close")}
       confirm={{ label: t("sheet.submit"), onConfirm: () => void add(), busy }}
       cancel={{ label: tEdit("cancel"), onCancel: onClose }}
