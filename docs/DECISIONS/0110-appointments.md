@@ -1163,8 +1163,8 @@ form with one e-mail field (§9).
      when bookings were switched on or the reads began again after a suspension (`reading_since`). The e-mail says that
      new and changed events are missing, or, when no copy is left (never read, or deleted after 30 days, §17), that none
      of the busy times is known. What happens to bookings is the creator's choice (`busy_stale`): `open` (default) keeps
-     using the last copy; `closed` makes that calendar's days unbookable until it reads again (only while bookings are
-     on: off, nothing reads the calendars and only the owner sets a time). A provider's hiccup never takes the page
+     using the last copy; `closed` offers no time on the whole account until every calendar reads again (only while
+     bookings are on: off, nothing reads the calendars and only the owner sets a time). A provider's hiccup never takes the page
      offline unless the creator chose so.
 
 **Wave 2, designed now, built only after the owner registers and verifies both apps (plan B9):** Google Calendar API and
