@@ -21,9 +21,15 @@ import { bookingSecrets, manageCode, manageToken, type BookingSecrets } from "./
  * - the job (`runOutboxJob`, `/api/maintenance/bookings`, woken by pg_cron every 5 minutes): batches of 5 under a
  *   60-second lease, no new batch after 45 seconds, then the delivery polling, the daily zone parity, the heartbeat;
  * - never twice: `booking_notification_done` changes nothing without the row's live claim, and an attempt nobody heard
- *   back from (a timeout, a lost connection, a sender that stopped before its done: `unsettled_at`) is settled through
- *   the transport's list before the row may go again (MAIL-1, MAIL-1b). One match: sent with that id. Nothing on two
- *   looks a minute apart: due again. A failing list or several matches: 'unknown', for a person to check.
+ *   back from (a timeout, a lost connection, a gateway's 500, 502, 504 or 408, a sender that stopped before its done:
+ *   `unsettled_at`) is settled through the transport's list before the row may go again (MAIL-1, MAIL-1b). One match:
+ *   sent with that id. Nothing on two looks a minute apart: due again. A failing list or several matches: 'unknown',
+ *   for a person to check. Only 429 and 503 (TEM said it did not take the mail) back off without settling;
+ * - right before each send, `booking_notification_start` has the last word under the row's lock (B5 review R3, R4): the
+ *   row is still queued under this claim with the margin left (a reminder: its booking still confirmed, unmoved, before
+ *   the cut-off). It starts the attempt and keeps the exact subject, which settling matches against (R6). No: released;
+ * - a refusal of the account rather than the message (TEM's 401, 403 or 404, its quota) fails no row (R2): every held
+ *   row is released untried and the run stops, not ok, so the heartbeat goes stale and the reminder settings hide.
  * Logs hold counts and codes only: never an address, a name, a code or a subject.
  */
 
@@ -41,8 +47,10 @@ export const JOB_SEND_DEADLINE_MS = 46_000;
 export const JOB_EXTRAS_BEFORE_MS = 30_000;
 /** Rows whose delivery one run asks about. */
 export const POLL_ROWS = 50;
-/** How far around an unanswered attempt the list is read: the request may have been accepted until its timeout. */
-export const SETTLE_BEFORE_MS = 60_000;
+/** How far around an unanswered attempt the list is read: from its start (attempted_at, written right before the send)
+ * less a few seconds of clock skew, until five minutes after it (the request may have been accepted until its timeout).
+ * Never a minute before: an earlier attempt's e-mail must not count as this one's (B5-R5). */
+export const SETTLE_BEFORE_MS = 5_000;
 export const SETTLE_AFTER_MS = 5 * 60_000;
 /** The heartbeat's job names. */
 export const JOB_NAME = "bookings";
@@ -67,6 +75,8 @@ export interface OutboxRow {
   attempted_at: string | null;
   unsettled_at: string | null;
   settle_looks: number;
+  /** The exact subject of the attempt in flight, written by `booking_notification_start` (B5-R6). */
+  sent_subject: string | null;
   snapshot: unknown;
 }
 
@@ -147,6 +157,27 @@ export function renderRow(env: Pick<OutboxEnv, "secrets" | "site" | "ownHosts" |
   return bookingEmail({ ...base, manage, manageFor, site: env.site, sender, ownHosts: env.ownHosts, now: env.now() }, t);
 }
 
+/** The transport refused the account, not the message (B5-R2): its key, its permissions, its quota or its path. */
+export class TransportRefused extends Error {
+  constructor(readonly code: "tem_auth" | "tem_quota" | "tem_path") {
+    super(code);
+    this.name = "TransportRefused";
+  }
+}
+
+/** A 401, a 403 (TEM's "quotas_exceeded" among them) or a 404 on TEM's project or region path. Releasing the row is
+ * safe: TEM took nothing it answered with these. */
+function refusal(error: unknown): TransportRefused | null {
+  if (!(error instanceof EmailSendError)) return null;
+  if (error.status === 401) return new TransportRefused("tem_auth");
+  if (error.status === 403) return new TransportRefused(error.providerCode === "quotas_exceeded" ? "tem_quota" : "tem_auth");
+  if (error.status === 404) return new TransportRefused("tem_path");
+  return null;
+}
+
+/** HTTP answers that say the transport did not take the mail: back off and try again without settling. */
+const NOT_TAKEN = new Set([429, 503]);
+
 /** An error as a code for `last_error` (^[a-z0-9_]{1,40}$), never its message. */
 function errorCode(error: unknown): { outcome: DoneOutcome; code: string; permanent: boolean } {
   if (error instanceof BookingMailError) return { outcome: "failed", code: "snapshot", permanent: true };
@@ -155,8 +186,10 @@ function errorCode(error: unknown): { outcome: DoneOutcome; code: string; perman
     // it. Settled through the list like a timeout, never failed and never resent blind (review of B5).
     if (error.failure === "permanent" && error.status !== undefined && error.status >= 200 && error.status < 300) return { outcome: "uncertain", code: "no_id", permanent: false };
     if (error.failure === "permanent") return { outcome: "failed", code: error.status === undefined ? "refused" : `status_${String(error.status)}`, permanent: true };
-    // TEM answered and said it did not take the mail (5xx, 408, 429): back off and try again.
-    if (error.status !== undefined) return { outcome: "failed", code: `status_${String(error.status)}`, permanent: false };
+    // TEM said it did not take the mail (429, 503): back off and try again.
+    if (error.status !== undefined && NOT_TAKEN.has(error.status)) return { outcome: "failed", code: `status_${String(error.status)}`, permanent: false };
+    // A 500, a gateway's 502 or 504, a 408: the backend may already have stored it (B5-R1). Settled like a timeout.
+    if (error.status !== undefined) return { outcome: "uncertain", code: `status_${String(error.status)}`, permanent: false };
     // No answer: it may have gone. Never resent before the list settles it (MAIL-1).
     return { outcome: "uncertain", code: error.message.includes("timed out") ? "timeout" : "network", permanent: false };
   }
@@ -182,8 +215,10 @@ async function done(env: OutboxEnv, row: OutboxRow, outcome: DoneOutcome, extra:
 }
 
 /**
- * Settles an unanswered attempt through the transport's list (MAIL-1, MAIL-1b): the same recipient and subject (the mail
- * is rendered again from the same snapshot), accepted from a minute before the attempt to five minutes after it.
+ * Settles an unanswered attempt through the transport's list (MAIL-1, MAIL-1b): the same recipient and the exact subject
+ * that was sent (`sent_subject`; the mail rendered again only for a row that has none), accepted from a few seconds
+ * before the attempt to five minutes after it. A list the transport refuses (401, 403, 404) leaves the row unsettled
+ * for a later run and stops this one.
  */
 async function settle(env: OutboxEnv, row: OutboxRow, message: EmailMessage): Promise<string | null> {
   const lister = env.transport?.lister ?? null;
@@ -192,18 +227,24 @@ async function settle(env: OutboxEnv, row: OutboxRow, message: EmailMessage): Pr
   const until = Math.min(attempt + SETTLE_AFTER_MS, env.now().getTime());
   let found;
   try {
-    found = await lister.find({ to: message.to, subject: message.subject, since: new Date(attempt - SETTLE_BEFORE_MS), until: new Date(until) });
-  } catch {
+    found = await lister.find({ to: message.to, subject: row.sent_subject ?? message.subject, since: new Date(attempt - SETTLE_BEFORE_MS), until: new Date(until) });
+  } catch (error) {
+    const refused = refusal(error);
+    if (refused !== null) {
+      await done(env, row, "released");
+      throw refused;
+    }
     return done(env, row, "unknown", { code: "list_failed" });
   }
-  // An e-mail another row already owns (an earlier code send, the same subject a minute before) is not this one.
+  // An e-mail a row already owns, as its id or as one an earlier attempt left behind (a resend's reset, a send whose
+  // row was superseded mid-send), is not this one (B5-R5).
   const ids = found.map((email) => email.id);
   let owned: Set<string>;
   if (ids.length === 0) owned = new Set();
   else {
-    const { data, error } = await env.db.from("booking_notifications").select("provider_id").in("provider_id", ids);
+    const { data, error } = await env.db.rpc("booking_notification_owned", { ids });
     if (error) return done(env, row, "unknown", { code: "list_failed" });
-    owned = new Set(data.flatMap((other) => (other.provider_id === null ? [] : [other.provider_id])));
+    owned = new Set(data);
   }
   const candidates = found.filter((email) => !owned.has(email.id));
   if (candidates.length === 1 && candidates[0] !== undefined) return done(env, row, "found", { providerId: candidates[0].id });
@@ -211,9 +252,13 @@ async function settle(env: OutboxEnv, row: OutboxRow, message: EmailMessage): Pr
   return done(env, row, "not_found");
 }
 
-/** One held row: settle it if an earlier attempt is unanswered, else send it, then mark it. Answers its new state. */
+/**
+ * One held row: settle it if an earlier attempt is unanswered, else send it, then mark it. Answers its new state. Throws
+ * `TransportRefused` (after releasing the row) when the transport refuses the account.
+ */
 export async function processRow(env: OutboxEnv, row: OutboxRow): Promise<string | null> {
   const transport = env.transport;
+  if (row.claim === null) return null;
   if (transport === null || (row.recipient === "visitor" && env.secrets === null)) return done(env, row, "failed", { code: "config", permanent: false });
   let message: EmailMessage;
   try {
@@ -224,12 +269,25 @@ export async function processRow(env: OutboxEnv, row: OutboxRow): Promise<string
     return done(env, row, failure.outcome === "uncertain" ? "failed" : failure.outcome, { code: failure.code, permanent: failure.permanent });
   }
   if (row.unsettled_at !== null) return settle(env, row, message);
-  // Send only well inside the claim: a lease that lapses mid-send would let another sender take the row.
-  if (row.claimed_until === null || Date.parse(row.claimed_until) - env.now().getTime() < SEND_MARGIN_MS) return null;
+  // The last word, under the row's lock and by the database's clock: still queued under this claim, well inside the
+  // lease (one that lapses mid-send would let another sender take the row), a reminder still due. Else released
+  // untried: no attempt recorded, no try counted, so nothing needs settling (B5-R3, B5-R4).
+  const { data: go, error: notStarted } = await env.db.rpc("booking_notification_start", {
+    notification: row.id,
+    start_claim: row.claim,
+    subject: message.subject,
+    margin_seconds: SEND_MARGIN_MS / 1000,
+  });
+  if (notStarted || !go) return done(env, row, "released");
   try {
     const result = await transport.sender.send(message);
     return await done(env, row, "sent", { providerId: result.id });
   } catch (error) {
+    const refused = refusal(error);
+    if (refused !== null) {
+      await done(env, row, "released");
+      throw refused;
+    }
     const failure = errorCode(error);
     return done(env, row, failure.outcome, { code: failure.code, permanent: failure.permanent });
   }
@@ -247,15 +305,25 @@ async function heldRows(env: OutboxEnv, claims: ReadonlyMap<string, string>): Pr
 }
 
 /** Processes the held rows one after the other; answers how many reached each state. Past `stopAt` (a clock value)
- * the rest are released untried. */
+ * the rest are released untried; so are they when the transport refuses the account, and the refusal is thrown on. */
 async function processAll(env: OutboxEnv, claims: ReadonlyMap<string, string>, stopAt?: () => boolean): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
-  for (const row of await heldRows(env, claims)) {
-    const state = (stopAt?.() === true ? await done(env, row, "released") : await processRow(env, row)) ?? "left";
-    counts[state] = (counts[state] ?? 0) + 1;
+  const held = await heldRows(env, claims);
+  for (const [index, row] of held.entries()) {
+    let state: string | null;
+    try {
+      state = stopAt?.() === true ? await done(env, row, "released") : await processRow(env, row);
+    } catch (error) {
+      if (error instanceof TransportRefused) for (const rest of held.slice(index + 1)) await done(env, rest, "released");
+      throw error;
+    }
+    counts[state ?? "left"] = (counts[state ?? "left"] ?? 0) + 1;
   }
   return counts;
 }
+
+/** What a log line may say about a failed send: a refusal's code, else the error's name. */
+const failureName = (error: unknown) => (error instanceof TransportRefused ? error.code : error instanceof Error ? error.name : "unknown");
 
 /** The first sends one answer listed under its claim (`{ claim, notifications: [{ id }] }`), sent now. */
 export function sendHeld(env: OutboxEnv, claim: string, ids: readonly string[]): Promise<Record<string, number>> {
@@ -287,7 +355,7 @@ export function sendInline(answer: unknown, env: () => OutboxEnv = outboxEnv): v
       try {
         await sendHeld(env(), sends.claim, sends.ids);
       } catch (error) {
-        console.error("bookings: inline send failed", error instanceof Error ? error.name : "unknown");
+        console.error("bookings: inline send failed", failureName(error));
       }
     });
   } catch {
@@ -302,7 +370,7 @@ export function sendClaimedAfter(mails: readonly { id: string; claim: string }[]
     try {
       await sendClaimed(env(), mails);
     } catch (error) {
-      console.error("bookings: owner send failed", error instanceof Error ? error.name : "unknown");
+      console.error("bookings: owner send failed", failureName(error));
     }
   });
 }

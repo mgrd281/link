@@ -28,6 +28,12 @@ export const TEM_TIMEOUT_MS = 8000;
 
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
+/** TEM's word for a refusal (its error body's `type`, e.g. "quotas_exceeded", "denied_authentication"), if it says. */
+async function refusalType(response: Response): Promise<string | undefined> {
+  const body = (await response.json().catch(() => null)) as { type?: unknown } | null;
+  return typeof body?.type === "string" && /^[a-z0-9_]{1,40}$/.test(body.type) ? body.type : undefined;
+}
+
 /** The request body TEM expects (`CreateEmailRequest`); the new fields only when the message has them. */
 export function temBody(message: EmailMessage, config: Pick<TemConfig, "from" | "projectId">): Record<string, unknown> {
   const sender = parseSender(config.from);
@@ -71,7 +77,9 @@ export class TemEmailSender implements EmailSender {
       const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
       throw new EmailSendError(timedOut ? `Transactional e-mail timed out after ${String(TEM_TIMEOUT_MS)} ms` : "Transactional e-mail could not be reached", "transient", undefined, { cause: error });
     }
-    if (!response.ok) throw new EmailSendError(`Transactional e-mail failed with status ${String(response.status)}`, failureOfStatus(response.status), response.status);
+    if (!response.ok) {
+      throw new EmailSendError(`Transactional e-mail failed with status ${String(response.status)}`, failureOfStatus(response.status), response.status, { providerCode: await refusalType(response) });
+    }
     const body = (await response.json().catch(() => ({}))) as { emails?: { id?: string; message_id?: string }[] };
     const sent = body.emails?.[0];
     if (!sent?.id) throw new EmailSendError("Transactional e-mail answered without an id", "permanent", response.status);
@@ -91,8 +99,9 @@ const LIST_PAGE_SIZE = 20;
 
 /**
  * TEM's "List emails" and "Get an email" (MAIL-1): `GET …/regions/{region}/emails` with `project_id`, `mail_rcpt`,
- * `since`, `until` and `subject`, then an exact match on recipient and subject here, since TEM's subject filter may
- * match loosely. Each call aborts after TEM_TIMEOUT_MS; any failure (no answer, a non-2xx status, a body that is not a
+ * `since` and `until`, then the match on recipient and subject here (`sameEmail`). The subject is not sent as a filter
+ * (B5-R6): TEM's filter may match loosely, or not at all when it stored the subject without its bidi marks; one
+ * recipient's e-mails within a few minutes fit one page. Each call aborts after TEM_TIMEOUT_MS; any failure (no answer, a non-2xx status, a body that is not a
  * list) throws, and the outbox then marks the row 'unknown' instead of guessing.
  */
 export class TemEmailLister implements EmailLister {
@@ -106,7 +115,9 @@ export class TemEmailLister implements EmailLister {
     const url = new URL(`https://api.scaleway.com/transactional-email/v1alpha1/regions/${encodeURIComponent(region)}/${path}`);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
     const response = await this.fetcher(url, { method: "GET", headers: { "X-Auth-Token": secretKey }, signal: AbortSignal.timeout(TEM_TIMEOUT_MS) });
-    if (!response.ok) throw new EmailSendError(`Transactional e-mail list failed with status ${String(response.status)}`, failureOfStatus(response.status), response.status);
+    if (!response.ok) {
+      throw new EmailSendError(`Transactional e-mail list failed with status ${String(response.status)}`, failureOfStatus(response.status), response.status, { providerCode: await refusalType(response) });
+    }
     return response.json();
   }
 
@@ -116,7 +127,6 @@ export class TemEmailLister implements EmailLister {
       mail_rcpt: query.to,
       since: query.since.toISOString(),
       until: query.until.toISOString(),
-      subject: query.subject,
       page_size: String(LIST_PAGE_SIZE),
     })) as { emails?: unknown; total_count?: unknown };
     if (!Array.isArray(body.emails)) throw new EmailSendError("Transactional e-mail list answered without a list", "transient");

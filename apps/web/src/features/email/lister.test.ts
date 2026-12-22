@@ -5,7 +5,9 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { CaptureEmailLister, captureTime } from "./capture-sender";
-import { deliveryOfStatus, TemEmailLister } from "./tem-sender";
+import { sameEmail } from "./lister";
+import { deliveryOfStatus, TemEmailLister, TemEmailSender } from "./tem-sender";
+import { EmailSendError } from "./types";
 
 /** The transports' lists behind MAIL-1's settling and the delivery polling (ADR 0110 §12). */
 describe("TemEmailLister", () => {
@@ -13,7 +15,7 @@ describe("TemEmailLister", () => {
   const since = new Date("2027-03-01T07:59:00Z");
   const until = new Date("2027-03-01T08:05:00Z");
 
-  it("asks TEM's List emails for one recipient, subject and window, and keeps exact matches only", async () => {
+  it("asks TEM's List emails for one recipient and window, and keeps exact subject matches only", async () => {
     const fetcher = vi.fn((_input: string | URL | Request, _init?: RequestInit) =>
       Promise.resolve(
         Response.json({
@@ -34,10 +36,38 @@ describe("TemEmailLister", () => {
       mail_rcpt: "ana@example.com",
       since: since.toISOString(),
       until: until.toISOString(),
-      subject: "Termin bestätigt",
       page_size: "20",
     });
     expect(fetcher.mock.calls[0]?.[1]).toMatchObject({ method: "GET", headers: { "X-Auth-Token": "scw-test" } });
+  });
+
+  it("matches a subject whose bidi isolate marks TEM dropped (B5-R6): the marks never decide the match", async () => {
+    const sent = "تم تأكيد موعدك: \u2068Massage\u2069، \u2068الأربعاء 10 مارس\u2069";
+    const fetcher = () =>
+      Promise.resolve(
+        Response.json({
+          emails: [
+            { id: "plain", mail_rcpt: "ana@example.com", subject: "تم تأكيد موعدك: Massage، الأربعاء 10 مارس" },
+            { id: "other", mail_rcpt: "ana@example.com", subject: "تم تأكيد موعدك: Yoga، الأربعاء 10 مارس" },
+          ],
+          total_count: 2,
+        }),
+      );
+    const found = await new TemEmailLister(config, fetcher).find({ to: "ana@example.com", subject: sent, since, until });
+    expect(found.map((email) => email.id)).toEqual(["plain"]);
+    expect(sameEmail({ to: "a@b.c", subject: "\u200fA\u202aB\u202c" }, { to: "A@B.C", subject: "AB" })).toBe(true);
+    expect(sameEmail({ to: "a@b.c", subject: "A B" }, { to: "a@b.c", subject: "AB" })).toBe(false);
+  });
+
+  it("keeps TEM's error type on a refused send (B5-R2: a 403 quotas_exceeded is the account's, not the message's)", async () => {
+    const answer = (status: number, body: unknown) => () => Promise.resolve(Response.json(body, { status }));
+    const message = { to: "ana@example.com", subject: "s", text: "t", html: "<p>t</p>", locale: "de", tag: "booking-confirmation" } as const;
+    const sender = (fetcher: typeof fetch) => new TemEmailSender({ ...config, from: "termine@mail.linkyo.test" }, fetcher);
+    const quota = await sender(answer(403, { message: "quota(s) exceeded for this resource", type: "quotas_exceeded" }) as typeof fetch).send(message).catch((error: unknown) => error);
+    expect(quota).toBeInstanceOf(EmailSendError);
+    expect(quota).toMatchObject({ status: 403, providerCode: "quotas_exceeded" });
+    const unreadable = await sender(() => Promise.resolve(new Response("<html>", { status: 401 }))).send(message).catch((error: unknown) => error);
+    expect(unreadable).toMatchObject({ status: 401, providerCode: undefined });
   });
 
   it("throws when the list fails, answers no list or is too long to tell (the row then becomes unknown)", async () => {

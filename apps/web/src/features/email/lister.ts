@@ -31,7 +31,14 @@ export interface EmailLister {
   delivery(id: string): Promise<DeliveryState>;
 }
 
-/** Whether a listed e-mail is the one asked for (transports may match the subject loosely). */
+/** Bidi marks and isolates: the Arabic subjects wrap Latin values in U+2068 … U+2069, which a transport may drop. */
+const BIDI_CONTROLS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/**
+ * Whether a listed e-mail is the one asked for: the same recipient (case-insensitive) and the same subject, compared
+ * without bidi controls (B5-R6: whether TEM keeps the isolate marks is not known, and they never tell two e-mails
+ * apart). Transports may match the subject loosely, so this is the match that counts.
+ */
 export function sameEmail(listed: Pick<ListedEmail, "to" | "subject">, query: Pick<SentQuery, "to" | "subject">): boolean {
-  return listed.to.trim().toLowerCase() === query.to.trim().toLowerCase() && listed.subject === query.subject;
+  return listed.to.trim().toLowerCase() === query.to.trim().toLowerCase() && listed.subject.replace(BIDI_CONTROLS, "") === query.subject.replace(BIDI_CONTROLS, "");
 }

@@ -73,14 +73,18 @@ export interface EmailSendResult {
 export type EmailFailure = "permanent" | "transient";
 
 export class EmailSendError extends Error {
+  /** The transport's own word for a refusal, when its answer says (TEM's `type`, e.g. "quotas_exceeded"). */
+  readonly providerCode: string | undefined;
+
   constructor(
     message: string,
     readonly failure: EmailFailure,
     readonly status?: number,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; providerCode?: string | undefined },
   ) {
-    super(message, options);
+    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = "EmailSendError";
+    this.providerCode = options?.providerCode;
   }
 }
 

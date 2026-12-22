@@ -281,6 +281,15 @@ describe("POST /api/bookings/owner: the actions", () => {
     expect(calledWith("booking_owner_resend")[0]).toEqual({ account: ACCOUNT, notification: MAIL });
   });
 
+  it("resends: an e-mail nobody could settle ('unknown') is refused by the database, 409 state, nothing is sent (B5-R7)", async () => {
+    db.rpcs.set("booking_owner_resend", () => raise("state", "unknown"));
+    const response = await route.POST(post({ action: "resend", notification: MAIL }));
+    expect(response.status).toBe(409);
+    expect(await json(response)).toEqual({ ok: false, error: "state" });
+    expect(afterQueue).toHaveLength(0);
+    expect(calledWith("booking_notifications_claim_ids")).toEqual([]);
+  });
+
   it("the notification address: only the global HMAC goes to the database, the code limit is 429 'notify_code'", async () => {
     db.rpcs.set("booking_notify_email_start", () => ({ data: { revision: 4, expires_at: "2027-02-26T07:15:00Z", notifications: [{ id: MAIL, kind: "notify_email_code", recipient: "owner" }] }, error: null }));
     const response = await route.POST(post({ action: "notifyEmail", email: " Me@Example.com " }));
