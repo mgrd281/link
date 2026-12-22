@@ -364,20 +364,21 @@ test.describe("example flows with bookings on", () => {
     });
   }
 
-  test("widths 320, 360×640, 390, 768, 1024 and 1440 in de and ar: no sideways scrolling on any step; axe 0", async ({ page }) => {
-    const sizes = [
+  // Widths 320, 360×640, 390, 768, 1024 and 1440 in de and ar, a test each: twelve sizes with two pages and two axe
+  // runs each did not fit one test's 60 s while another worker was busy.
+  for (const lang of ["de", "ar"] as const) {
+    for (const size of [
       { width: 320, height: 640 },
       { width: 360, height: 640 },
       { width: 390, height: 844 },
       { width: 768, height: 1024 },
       { width: 1024, height: 768 },
       { width: 1440, height: 900 },
-    ];
-    for (const lang of ["de", "ar"] as const) {
-      for (const size of sizes) {
+    ]) {
+      const where = `${lang} ${String(size.width)}×${String(size.height)}`;
+      test(`${where}: no sideways scrolling on any step; axe 0`, async ({ page }) => {
         await page.setViewportSize(size);
         await page.goto(flowPath("moritz-albrecht", lang));
-        const where = `${lang} ${String(size.width)}×${String(size.height)}`;
         expect(await fits(page), `${where}, step 1`).toBe(true);
         await toStep3(page, true);
         expect(await fits(page), `${where}, step 3`).toBe(true);
@@ -386,9 +387,9 @@ test.describe("example flows with bookings on", () => {
         await expect(times(page).first()).toBeVisible();
         expect(await fits(page), `${where}, step 2`).toBe(true);
         expect(await axeSettled(page), where).toEqual([]);
-      }
+      });
     }
-  });
+  }
 
   test("360×640 with the keyboard open (360×350 left): every field of step 3 and its button come into view when focused", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
