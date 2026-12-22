@@ -663,7 +663,7 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("guest summaries name yipi separately from Google and only hot stone preselects a service", async ({ browser }) => {
+  test("the three yipi reviews scroll one card at a time in either direction and only hot stone preselects a service", async ({ browser }) => {
     for (const locale of LOCALES) {
       const page = await phone(browser, "reduce");
       await page.goto(`/${locale}/p/chilimassage#studio-reviews`);
@@ -673,7 +673,7 @@ test.describe("Chili Massage's prepared page", () => {
       await expect(panel.locator("a").first()).toHaveAttribute("href", BOOKING);
       await expect(panel.locator("a").first()).toContainText(/4[.,]8.*16.*yipi/u);
       await expect(panel).not.toContainText("Google");
-      await panel.getByRole("button").click();
+      await panel.locator('button[popovertarget="chili-review-source"]').first().click();
       const note = panel.locator("[popover]");
       await expect(note).toBeVisible();
       await expect(note).toContainText("2026");
@@ -681,18 +681,28 @@ test.describe("Chili Massage's prepared page", () => {
       await expect(note).toBeHidden();
 
       const firstHeight = await panel.evaluate((node) => node.clientHeight);
-      const choices = panel.getByRole("radio");
-      await expect(choices).toHaveCount(3);
-      await expect(choices.first()).toBeChecked();
-      for (const [index, day] of [[1, "11"], [2, "09"], [0, "16"]] as const) {
-        await choices.nth(index).check();
-        const summary = panel.locator("[data-review]:visible");
-        await expect(summary).toHaveCount(1);
+      const track = panel.locator("[data-reviews-track]");
+      const cards = track.locator("[data-review]");
+      const buttons = panel.locator("[data-rail-buttons] button");
+      const back = buttons.first();
+      const next = buttons.last();
+      await expect(cards).toHaveCount(3);
+      await expect(cards.first()).toBeInViewport({ ratio: 0.99 });
+      await expect(cards.nth(1)).toBeInViewport();
+      await expect(cards.nth(1)).not.toBeInViewport({ ratio: 0.5 });
+      await expect(back).toBeDisabled();
+      await expect(next).toBeEnabled();
+      for (const [index, day, button] of [[1, "11", next], [2, "09", next], [1, "11", back], [0, "16", back]] as const) {
+        await button.tap();
+        const summary = cards.nth(index);
+        await expect(summary).toBeInViewport({ ratio: 0.99 });
         await expect(summary.locator("time")).toHaveAttribute("datetime", `2026-12-${day}`);
         const target = index === 0 ? `${BOOKING}/booking/date?serviceId=b18b985efbc243508433461cff87a10a&serviceLocationType=STUDIO` : BOOKING;
         await expect(summary.getByRole("link")).toHaveAttribute("href", target);
+        if (index === 2) await expect(next).toBeDisabled();
         expect(await panel.evaluate((node) => node.clientHeight)).toBe(firstHeight);
       }
+      await expect(back).toBeDisabled();
       await page.context().close();
     }
   });
@@ -1374,14 +1384,15 @@ test.describe("Chili Massage's section navigation", () => {
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * booking, calling him, directions and the three playback buttons (with a scroll region on a phone), the location
- * selector, all 15 rate links, the section's action, Google reviews, the yipi source, note, topic and booking, the map, zoom, map credit, copy button, the two map apps, the band's
+ * selector, all 15 rate links, the section's action, Google reviews, the yipi note, source, two arrows and three booking links, the map, zoom,
+ * map credit, copy button, the two map apps, the band's
  * four links, then the credit, privacy and report links. On the canvas the treatment action comes before the clips.
  * No stop is covered by the compact bar.
  */
 const START = ["badge", "badge", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips"];
 const PRICES = RATES.map((rate) => rate.block);
-const END = ["about", "about", "about", "about", "about", "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
+const END = [...Array<string>(8).fill("about"), "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
 const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "treatments", ...END];
 const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, ...END];
 
