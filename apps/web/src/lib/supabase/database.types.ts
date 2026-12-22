@@ -1269,6 +1269,61 @@ export type Database = {
           },
         ];
       };
+      client_errors: {
+        Row: {
+          browsers: string[];
+          day: string;
+          devices: string[];
+          digest: string | null;
+          first_at: string;
+          hits: number;
+          kind: string;
+          last_at: string;
+          locale: string;
+          message: string;
+          name: string;
+          release: string | null;
+          route: string;
+          signature: string;
+          stack: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          browsers: string[];
+          day: string;
+          devices: string[];
+          digest?: string | null;
+          first_at?: string;
+          hits?: number;
+          kind: string;
+          last_at?: string;
+          locale: string;
+          message: string;
+          name: string;
+          release?: string | null;
+          route: string;
+          signature: string;
+          stack?: string;
+        };
+        Update: {
+          browsers?: string[];
+          day?: string;
+          devices?: string[];
+          digest?: string | null;
+          first_at?: string;
+          hits?: number;
+          kind?: string;
+          last_at?: string;
+          locale?: string;
+          message?: string;
+          name?: string;
+          release?: string | null;
+          route?: string;
+          signature?: string;
+          stack?: string;
+        };
+        Relationships: [];
+      };
       connections: {
         Row: {
           claim: string | null;
@@ -2524,10 +2579,39 @@ export type Database = {
           },
         ];
       };
+      team_mail_proofs: {
+        Row: {
+          proven_at: string;
+          session_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          proven_at?: string;
+          session_id: string;
+          user_id: string;
+        };
+        Update: {
+          proven_at?: string;
+          session_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "team_mail_proofs_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "team_members";
+            referencedColumns: ["user_id"];
+          },
+        ];
+      };
       team_members: {
         Row: {
           added_at: string;
           added_by: string | null;
+          mfa_factor_id: string | null;
+          mfa_since: string | null;
           role: Database["public"]["Enums"]["team_role"];
           user_id: string;
         };
@@ -2535,14 +2619,37 @@ export type Database = {
         Insert: {
           added_at?: string;
           added_by?: string | null;
+          mfa_factor_id?: string | null;
+          mfa_since?: string | null;
           role: Database["public"]["Enums"]["team_role"];
           user_id: string;
         };
         Update: {
           added_at?: string;
           added_by?: string | null;
+          mfa_factor_id?: string | null;
+          mfa_since?: string | null;
           role?: Database["public"]["Enums"]["team_role"];
           user_id?: string;
+        };
+        Relationships: [];
+      };
+      team_settings: {
+        Row: {
+          id: boolean;
+          mfa_required: boolean;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: boolean;
+          mfa_required?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          mfa_required?: boolean;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -2690,6 +2797,7 @@ export type Database = {
       admin_assign_order: { Args: { member?: string; target: string }; Returns: undefined };
       admin_block_ip: { Args: { address: unknown; why: string }; Returns: undefined };
       admin_blocked_ips: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_client_errors: { Args: { days?: number }; Returns: Json };
       admin_contract_requests: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_customer_referrals: { Args: { customer: string }; Returns: Json };
       admin_customers: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -2727,6 +2835,7 @@ export type Database = {
       admin_refund_order: { Args: { target: string }; Returns: Json };
       admin_remove_member: { Args: { member: string }; Returns: undefined };
       admin_reports: { Args: { max_rows?: number; state?: string }; Returns: Json };
+      admin_reset_member_mfa: { Args: { member: string }; Returns: undefined };
       admin_resolve_cancellation: { Args: { decision: string; note: string; target: string }; Returns: Json };
       admin_resolve_withdrawal: {
         Args: { decision: string; note?: string; refund_cents?: number; target: string };
@@ -2784,6 +2893,7 @@ export type Database = {
       };
       admin_set_verified: { Args: { customer: string; value: boolean }; Returns: undefined };
       admin_sign_out_device: { Args: { customer: string; device: string }; Returns: number };
+      admin_system_state: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_team: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_unblock_ip: { Args: { address: unknown }; Returns: undefined };
       ai_allowance: { Args: { account: string }; Returns: Json };
@@ -3202,6 +3312,8 @@ export type Database = {
       bookings_tick: { Args: Record<PropertyKey, never>; Returns: Json };
       cancellation_step_allowed: { Args: { current: string; next: string }; Returns: boolean };
       change_username: { Args: { candidate: string }; Returns: string };
+      client_error_record: { Args: { report: Json }; Returns: string };
+      client_errors_purge: { Args: Record<PropertyKey, never>; Returns: number };
       confirm_cancellation: {
         Args: { decision: string; effective?: string; target: string };
         Returns: undefined;
@@ -3459,6 +3571,7 @@ export type Database = {
       reports_accepting: { Args: Record<PropertyKey, never>; Returns: boolean };
       request_verification: { Args: { links: string[]; note?: string }; Returns: string };
       require_permission: { Args: { wanted: string }; Returns: undefined };
+      require_step_up: { Args: { always?: boolean }; Returns: undefined };
       same_network: { Args: { a: unknown; b: unknown }; Returns: boolean };
       service_capacity: { Args: Record<PropertyKey, never>; Returns: number };
       service_load: {
@@ -3469,6 +3582,7 @@ export type Database = {
         }[];
       };
       service_maintenance: { Args: Record<PropertyKey, never>; Returns: Json };
+      session_code_at: { Args: Record<PropertyKey, never>; Returns: string };
       set_order_briefing: {
         Args: { account: string; briefing: Json; due: string; target: string };
         Returns: string;
@@ -3493,7 +3607,17 @@ export type Database = {
         };
         Returns: Json;
       };
+      team_mail_fresh: { Args: Record<PropertyKey, never>; Returns: boolean };
+      team_mail_proof: { Args: { member: string; signed_in_session: string }; Returns: boolean };
       team_may_upload_for: { Args: { folder: string }; Returns: boolean };
+      team_mfa_clear: { Args: { member: string }; Returns: undefined };
+      team_mfa_ok: { Args: Record<PropertyKey, never>; Returns: boolean };
+      team_mfa_register: { Args: { factor: string }; Returns: undefined };
+      team_mfa_require: { Args: { required: boolean }; Returns: Json };
+      team_mfa_required: { Args: Record<PropertyKey, never>; Returns: boolean };
+      team_mfa_reset: { Args: { member_email: string }; Returns: undefined };
+      team_mfa_session: { Args: Record<PropertyKey, never>; Returns: boolean };
+      team_mfa_state: { Args: { member: string }; Returns: Json };
       update_pro_subscription: {
         Args: { next: Database["public"]["Enums"]["entitlement_status"]; subscription: string };
         Returns: undefined;
