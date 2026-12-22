@@ -78,7 +78,7 @@ function staleSnapshot(locale: EmailLocale, extra: { owner?: Record<string, unkn
     kind: "calendar_stale",
     recipient: "owner",
     owner: { displayName: "Chili Massagen", email: "chili@example.com", locale, timeZone: "Europe/Berlin", discreet: false, ...extra.owner },
-    calendar: { id: "11111111-2222-4333-8444-555555555555", label: "Privat", host: "calendar.google.com", lastOkAt: "2027-03-01T00:30:00+00:00", since: "2027-03-01T00:30:00+00:00", ...extra.calendar },
+    calendar: { id: "11111111-2222-4333-8444-555555555555", label: "Privat", host: "calendar.google.com", lastOkAt: "2027-03-01T00:30:00+00:00", since: "2027-03-01T00:30:00+00:00", known: true, ...extra.calendar },
     busyStale: extra.busyStale ?? "open",
   };
 }
@@ -341,6 +341,24 @@ describe("the calendar that cannot be read (calendar_stale, ADR 0110 §11, §12)
       expect(stale(locale).text).not.toContain(closed);
       expect(stale(locale, { busyStale: "closed" }).text).toContain(closed);
       expect(stale(locale, { busyStale: "closed" }).text).not.toContain(open);
+    }
+  });
+
+  it("says that none of its busy times is known before a first read, and once the purge has deleted them (§17)", () => {
+    const missing = {
+      de: ["neue und geänderte Termine", "kennen wir die belegten Zeiten darin nicht."],
+      en: ["new or changed events", "we do not know its busy times."],
+      ar: ["المواعيد الجديدة أو المعدّلة", "لا نعرف الأوقات المشغولة فيه."],
+    } as const;
+    for (const locale of ["de", "en", "ar"] as const) {
+      const [some, all] = missing[locale];
+      const kept = stale(locale, { calendar: { known: true } });
+      const none = stale(locale, { calendar: { known: false } });
+      expect(kept.text).toContain(some);
+      expect(kept.text).not.toContain(all);
+      expect(none.text).toContain(all);
+      expect(none.text).not.toContain(some);
+      expect(none.subject).toBe(kept.subject);
     }
   });
 

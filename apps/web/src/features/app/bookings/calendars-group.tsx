@@ -12,7 +12,8 @@ import { haptic } from "@/lib/haptics";
 import { ListGroup } from "../list";
 import { SwitchListRow } from "../settings/switch-list-row";
 
-import { calendarSince, calendarStatus, feedSince } from "./calendar-status";
+import { feedAddresses } from "./calendar-address";
+import { calendarSince, calendarStatus, feedSince, type CalendarStatus } from "./calendar-status";
 import { useBookings } from "./context";
 import { PlaceLink } from "./place-link";
 import {
@@ -36,12 +37,16 @@ const CalendarAddSheet = dynamic(
  * Optionen › Kalender (ADR 0110 §13, §14), in two directions. Out: an address the owner's calendar app subscribes to,
  * shown once, right after it is made; it lives in this component's state only and is never read back. In: up to three
  * calendars by their secret iCal address, whose busy times close the page's times; each row says when it was read, or
- * since when it could not be and why. Then what all-day events do, and what the page offers while a calendar cannot be
+ * since when it could not be and why. While bookings are off nothing reads them by itself (D-14), so a read's age is no
+ * warning then and one line says so. Then what all-day events do, and what the page offers while a calendar cannot be
  * read. Services an account could be linked with (`calendarProviders()`) are none yet, so nothing here offers one.
  *
  * `#kalender` leads here from the e-mail about a calendar that cannot be read: the pane reads its data first, so the
  * group itself takes the reader there once it is drawn. While the database has no calendars yet (`unavailable`) the
  * whole group stays away.
+ *
+ * Each of the two groups saves one change at a time. While one is on its way the buttons that ask a question and the
+ * choices are `aria-disabled` (never `disabled`, so focus stays): what was confirmed would be dropped otherwise.
  */
 
 const ANCHOR = "kalender";
@@ -54,8 +59,11 @@ const FOCUS_MS = 60;
 const focusSoon = (id: string) =>
   window.setTimeout(() => document.getElementById(id)?.focus({ preventScroll: true }), FOCUS_MS);
 
-/** The account's calendars, read with every new version of the place; an older answer never replaces a newer one. */
-function useCalendars() {
+/**
+ * The account's calendars, read with every new version of the place; an older answer never replaces a newer one. Read by
+ * the pane, whose first line has to know of a calendar that was not read too.
+ */
+export function useCalendars() {
   const { client, version } = useBookings();
   const [list, setList] = useState<CalendarConnection[] | null>(null);
   const [failure, setFailure] = useState<BookingsErrorCode | null>(null);
@@ -84,10 +92,11 @@ function useCalendars() {
   return { list, setList, failure, reload };
 }
 
-export function CalendarsGroup({ settings }: { settings: BookingSettings }) {
+export type Calendars = ReturnType<typeof useCalendars>;
+
+export function CalendarsGroup({ settings, calendars }: { settings: BookingSettings; calendars: Calendars }) {
   const t = useTranslations("app.bookings.options.calendars");
   const { help } = useBookings();
-  const calendars = useCalendars();
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (window.location.hash !== `#${ANCHOR}`) return;
@@ -121,35 +130,44 @@ export function FeedGroup({ settings }: { settings: BookingSettings }) {
   const tEdit = useTranslations("app.edit");
   const { client, locale, zone } = useBookings();
   const { busy, run } = useSave();
-  const [address, setAddress] = useState<string | null>(null);
+  const [addresses, setAddresses] = useState<FeedAddressPair | null>(null);
   const [asking, setAsking] = useState<"rotate" | "stop" | null>(null);
+  // Which button's work is on its way: the names switch saves through the same `busy`.
+  const [working, setWorking] = useState<"rotate" | "stop" | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
   // The button that made the address is gone: focus goes on to the address, which is there this once.
   useEffect(() => {
-    if (!address) return undefined;
+    if (!addresses) return undefined;
     const timer = window.setTimeout(() => field.current?.focus(), FOCUS_MS);
     return () => window.clearTimeout(timer);
-  }, [address]);
+  }, [addresses]);
 
   const rotate = () => {
     if (!client || busy) return;
+    setWorking("rotate");
     void run(async (revision) => {
       const token = await client.rotateFeed();
       if (!token) throw new BookingsError("failed");
-      setAddress(`webcal://${window.location.host}/api/booking-feed/${token}`);
+      setAddresses(feedAddresses(window.location.host, token));
       return revision + 1;
-    });
+    }).then(() => setWorking(null));
   };
   const stop = () => {
     if (!client || busy) return;
+    setWorking("stop");
     void run(async (revision) => {
       await client.stopFeed();
-      setAddress(null);
+      setAddresses(null);
       return revision + 1;
     }).then((done) => {
+      setWorking(null);
       if (done) focusSoon(FEED_TITLE_ID);
     });
+  };
+  /** The question about a new address or the end, never while something else is being saved. */
+  const ask = (question: "rotate" | "stop") => {
+    if (!busy) setAsking(question);
   };
 
   return (
@@ -157,11 +175,11 @@ export function FeedGroup({ settings }: { settings: BookingSettings }) {
       <ListGroup title={t("feedTitle")} titleId={FEED_TITLE_ID} headingLevel={3} footer={t("feedDelay")}>
         <li
           className="grid grid-cols-1 gap-4 p-4"
-          data-calendar-feed={address ? "new" : settings.feed ? "active" : "none"}
+          data-calendar-feed={addresses ? "new" : settings.feed ? "active" : "none"}
         >
           <p className="text-small text-fg-secondary text-pretty">{t("feedLead")}</p>
-          {address ? (
-            <FeedAddress key={address} address={address} field={field} />
+          {addresses ? (
+            <FeedAddress key={addresses.copy} addresses={addresses} field={field} />
           ) : settings.feed ? (
             <>
               {settings.feedSince ? (
@@ -174,12 +192,18 @@ export function FeedGroup({ settings }: { settings: BookingSettings }) {
                 <Button
                   variant="secondary"
                   icon={icons.refresh}
-                  loading={busy && asking === null}
-                  onClick={() => setAsking("rotate")}
+                  loading={working === "rotate"}
+                  aria-disabled={busy ? true : undefined}
+                  onClick={() => ask("rotate")}
                 >
                   {t("feedRotate")}
                 </Button>
-                <Button variant="destructive" onClick={() => setAsking("stop")}>
+                <Button
+                  variant="destructive"
+                  loading={working === "stop"}
+                  aria-disabled={busy ? true : undefined}
+                  onClick={() => ask("stop")}
+                >
                   {t("feedStop")}
                 </Button>
               </div>
@@ -188,7 +212,8 @@ export function FeedGroup({ settings }: { settings: BookingSettings }) {
             <Button
               variant="secondary"
               icon={icons.addToCalendar}
-              loading={busy}
+              loading={working === "rotate"}
+              aria-disabled={busy ? true : undefined}
               className="justify-self-start"
               onClick={rotate}
             >
@@ -230,15 +255,23 @@ export function FeedGroup({ settings }: { settings: BookingSettings }) {
   );
 }
 
+type FeedAddressPair = ReturnType<typeof feedAddresses>;
+
 /** The new address in a read-only field that shows all of it at any width, to copy or to open in the calendar app. */
-function FeedAddress({ address, field }: { address: string; field: RefObject<HTMLTextAreaElement | null> }) {
+export function FeedAddress({
+  addresses,
+  field,
+}: {
+  addresses: FeedAddressPair;
+  field: RefObject<HTMLTextAreaElement | null>;
+}) {
   const t = useTranslations("app.bookings.options.calendars");
   const tShare = useTranslations("app.share");
   const { say } = useBookings();
   const id = useId();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    if (await copyText(address)) {
+    if (await copyText(addresses.copy)) {
       setCopied(true);
       haptic();
       say(t("feedCopied"));
@@ -262,7 +295,7 @@ function FeedAddress({ address, field }: { address: string; field: RefObject<HTM
           dir="ltr"
           rows={4}
           spellCheck={false}
-          value={address}
+          value={addresses.copy}
           aria-describedby={`${id}-once`}
           onFocus={(event) => event.currentTarget.select()}
           className="border-line-input bg-surface-elevated text-small text-fg focus-visible:focus-field field-sizing-content w-full min-w-0 resize-none rounded-md border px-3 py-2 text-start font-mono break-all outline-none"
@@ -277,7 +310,7 @@ function FeedAddress({ address, field }: { address: string; field: RefObject<HTM
           {t("feedCopy")}
         </Button>
         <Button asChild variant="secondary" icon={icons.addToCalendar}>
-          <a href={address}>{t("feedOpen")}</a>
+          <a href={addresses.open}>{t("feedOpen")}</a>
         </Button>
         {/* Said by the place's live region too. */}
         {copied ? (
@@ -290,8 +323,6 @@ function FeedAddress({ address, field }: { address: string; field: RefObject<HTM
     </div>
   );
 }
-
-type Calendars = ReturnType<typeof useCalendars>;
 
 /** In: the calendars whose busy times close the page's times, and what they do there. */
 export function BusyGroup({
@@ -316,14 +347,25 @@ export function BusyGroup({
   const full = (list?.length ?? 0) >= MAX_CALENDARS;
 
   const statusText = (calendar: CalendarConnection) => {
-    const status = calendarStatus(calendar);
+    const status = calendarStatus(calendar, settings.enabled);
     if (status.kind === "reading") return t("reading");
-    if (status.kind === "read")
-      return t("readAt", { time: formatTime(locale, zone, new Date(status.at)), count: status.count });
+    if (status.kind === "waiting") return t(reading.has(calendar.id) ? "reading" : "staleNever");
+    if (status.kind === "read") {
+      const { at, count } = status;
+      // Its busy times are deleted: that it held none would be wrong.
+      if (count === null) return t("readOnDay", { since: calendarSince(locale, zone, at) });
+      // With the job every quarter of an hour the time says enough; without it the read may be days old.
+      return settings.enabled
+        ? t("readAt", { time: formatTime(locale, zone, new Date(at)), count })
+        : t("readOn", { since: calendarSince(locale, zone, at), count });
+    }
     return status.since ? t("stale", { since: calendarSince(locale, zone, status.since) }) : t("staleNever");
   };
 
-  /** Reads one now. `quiet`: right after it was added, when the job reads it soon anyway, so nothing is said of a failure. */
+  /**
+   * Reads one now and says how it went. The route answers "read" whatever came of it: the calendar's own state tells.
+   * `quiet`: right after it was added, when no button of its own was pressed, so nothing comes as a toast.
+   */
   const readNow = async (id: string, quiet = false) => {
     if (!client || reading.has(id)) return;
     setReading((current) => new Set(current).add(id));
@@ -331,7 +373,12 @@ export function BusyGroup({
       const answer = await client.readCalendar(id);
       if (answer === "tooSoon" && !quiet) toast({ title: t("readTooSoon") });
       const found = (await reload())?.find((calendar) => calendar.id === id);
-      if (answer === "read" && found) say(statusText(found));
+      if (answer !== "read" || !found) return;
+      const failure = found.lastError === null ? null : t(`errors.${found.lastError}`);
+      if (failure === null) say(statusText(found));
+      // The row says it in a banner that announces nothing, or keeps the good read before: a press needs its answer.
+      else if (quiet) say(`${statusText(found)}. ${failure}`);
+      else toast({ title: failure, tone: "danger" });
     } catch (error) {
       if (!quiet) toast({ title: words.errorText(error), tone: "danger" });
       void reload();
@@ -394,14 +441,24 @@ export function BusyGroup({
                     <CalendarRow
                       key={calendar.id}
                       calendar={calendar}
+                      status={calendarStatus(calendar, settings.enabled)}
                       text={statusText(calendar)}
                       closed={settings.busyStale === "closed"}
                       reading={reading.has(calendar.id)}
+                      saving={busy}
                       onRead={() => void readNow(calendar.id)}
-                      onRemove={() => setAsked(calendar)}
+                      onRemove={() => {
+                        if (!busy) setAsked(calendar);
+                      }}
                     />
                   ))}
                 </ul>
+              )}
+              {settings.enabled || list.length === 0 ? null : (
+                <p className="text-small text-fg flex items-start gap-2 text-pretty" data-calendars-off>
+                  <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
+                  {t("off")}
+                </p>
               )}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {/* Never `disabled`: after the third calendar focus comes back here, and the reason is read with it. */}
@@ -444,6 +501,8 @@ export function BusyGroup({
                 name={choice}
                 value="open"
                 checked={settings.busyStale === "open"}
+                aria-disabled={busy ? true : undefined}
+                className={busy ? "opacity-disabled cursor-not-allowed" : undefined}
                 onChange={() => save({ busyStale: "open" })}
                 label={t("staleChoiceOpen")}
               />
@@ -451,6 +510,8 @@ export function BusyGroup({
                 name={choice}
                 value="closed"
                 checked={settings.busyStale === "closed"}
+                aria-disabled={busy ? true : undefined}
+                className={busy ? "opacity-disabled cursor-not-allowed" : undefined}
                 onChange={() => save({ busyStale: "closed" })}
                 label={t("staleChoiceClosed")}
               />
@@ -492,24 +553,28 @@ export function BusyGroup({
  */
 function CalendarRow({
   calendar,
+  status,
   text,
   closed,
   reading,
+  saving,
   onRead,
   onRemove,
 }: {
   calendar: CalendarConnection;
+  status: CalendarStatus;
   /** The status in words (`statusText`). */
   text: string;
   /** The page offers no times while a calendar cannot be read (`busyStale`). */
   closed: boolean;
   reading: boolean;
+  /** A change of the group is being saved: "Entfernen" waits. */
+  saving: boolean;
   onRead: () => void;
   onRemove: () => void;
 }) {
   const t = useTranslations("app.bookings.options.calendars");
   const id = useId();
-  const status = calendarStatus(calendar);
   return (
     <li
       className="border-line grid grid-cols-1 gap-3 border-t pt-4"
@@ -549,6 +614,7 @@ function CalendarRow({
             variant="destructive"
             icon={icons.delete}
             aria-describedby={id}
+            aria-disabled={saving ? true : undefined}
             onClick={onRemove}
           >
             {t("remove")}

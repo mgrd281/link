@@ -106,6 +106,7 @@ export function MoveView({
 
   const ready = loaded?.key === from;
   const engine = useMemo(() => (ready && loaded.rows ? slotEngine(loaded.rows, { fromDay: from, toDay: to }) : null), [ready, loaded, from, to]);
+  const struck = useStruckWords(loaded?.rows);
   const days = useMemo(() => (engine && optionId ? engine.days(optionId, now) : null), [engine, optionId, now]);
   const monthDays = useMemo(() => {
     if (!monthLoaded?.rows || monthLoaded.key !== month || !optionId) return null;
@@ -152,7 +153,7 @@ export function MoveView({
     if (entry < today) return `${month}${listComma(locale)}${t("past")}`;
     const state = stateOf(entry);
     const count = days?.find((item) => item.day === entry)?.slots.length ?? 0;
-    return `${month}${listComma(locale)}${state === "open" ? t("free", { count }) : t(state === "full" ? "full" : "closed")}`;
+    return `${month}${listComma(locale)}${state === "open" ? t("free", { count }) : state === "full" ? struck.full : t("closed")}`;
   };
   const range = formatterIn(locale, "UTC", { day: "numeric", month: "long" }).formatRange(new Date(`${from}T12:00:00Z`), new Date(`${to}T12:00:00Z`));
   const sample = choice ? new Date(choice) : new Date(`${day}T12:00:00Z`);
@@ -196,7 +197,7 @@ export function MoveView({
               unavailable={(entry) => {
                 if (outside || !monthDays) return undefined;
                 const found = monthDays.find((item) => item.day === entry);
-                return found && found.state !== "open" ? t(found.state === "full" ? "full" : "closed") : undefined;
+                return found && found.state !== "open" ? (found.state === "full" ? struck.full : t("closed")) : undefined;
               }}
               selected={day}
               today={today}
@@ -210,7 +211,7 @@ export function MoveView({
               onMonthChange={(next) => setMonth(next)}
               previous={{ label: tFlow("previousMonth"), href: "?month=previous" }}
               next={{ label: tFlow("nextMonth"), href: "?month=next" }}
-              legend={tFlow("legend")}
+              legend={struck.legend}
             />
           </div>
         ) : null}
@@ -288,7 +289,7 @@ export function MoveView({
         </div>
       ) : (
         <div className="grid gap-4">
-          {loaded.rows === null ? <p className="text-small text-fg-secondary">{t("noCalendar")}</p> : null}
+          <WhyNoTimes rows={loaded.rows} />
           {periods.length > 0 ? (
             <TimeSlotGroup name="move-times" legend={t("times", { day: dayWords(locale, day, true) })} periods={periods} value={choice ?? ""} onChange={onChoice} />
           ) : (
@@ -313,6 +314,28 @@ export function MoveView({
       )}
     </div>
   );
+}
+
+/** Why the week has no times at all, when they are not simply taken: it could not be read, or a calendar was not. */
+export function WhyNoTimes({ rows }: { rows: AvailabilityRows | null }) {
+  const t = useTranslations("app.bookings.move");
+  const reason = rows === null ? "noCalendar" : rows.busyClosed ? "calendarUnread" : null;
+  return reason ? (
+    <p className="text-small text-fg-secondary" data-no-times={reason}>
+      {t(reason)}
+    </p>
+  ) : null;
+}
+
+/**
+ * What a struck-through day says, and the legend under the month: booked out or closed; only that no time is free while
+ * a calendar that was not read closes every time, as nobody has booked the days out then.
+ */
+export function useStruckWords(rows: AvailabilityRows | null | undefined): { full: string; legend: string } {
+  const t = useTranslations("app.bookings.move");
+  const tFlow = useTranslations("booking.flow");
+  const none = t("free", { count: 0 });
+  return rows?.busyClosed ? { full: none, legend: none } : { full: t("full"), legend: tFlow("legend") };
 }
 
 /** "2026-12" → "2027-01". */

@@ -199,13 +199,13 @@ test.describe("Optionen › Kalender with a real account @real", () => {
     const account = await openOptions(page);
     const status = async (address: string) =>
       (
-        await request.get(address.replace("webcal:", "http:"), {
+        await request.get(address.replace("https:", "http:"), {
           headers: { "x-forwarded-for": nextAddress() },
         })
       ).status();
     const address = async () => {
       const shown = feed(page).getByRole("textbox", { name: WORDS.feedAddress });
-      await expect(shown).toHaveValue(/^webcal:\/\/[^/]+\/api\/booking-feed\/[0-9a-f]{64}$/);
+      await expect(shown).toHaveValue(/^https:\/\/[^/]+\/api\/booking-feed\/[0-9a-f]{64}$/);
       return shown.inputValue();
     };
     await expect(feed(page)).toHaveAttribute("data-calendar-feed", "none");

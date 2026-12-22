@@ -1,6 +1,7 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
+import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
@@ -233,6 +234,12 @@ describe("the words about calendars", () => {
 
   it("say what is missing while a calendar cannot be read: its new and changed events, not all of them (the last copy still counts)", () => {
     say("email.booking.lead.calendar_stale", { de: /sehen wir neue und geänderte Termine darin nicht\.$/, en: /we do not see new or changed events in it\.$/, ar: /لا نرى المواعيد الجديدة أو المعدّلة فيه\.$/ });
+  });
+
+  it("say when the kept times are deleted, and that nothing is known of the calendar then (ADR 0110 §17)", () => {
+    const days = String(BOOKING_LIMITS.purgeClosedDays);
+    say(`${HELP}.3`, { de: new RegExp(`Nach ${days} Tagen ohne Lesen löscht Linkyo die gemerkten Zeiten\\.$`), en: new RegExp(`After ${days} days without a read, Linkyo deletes the times it kept\\.$`), ar: new RegExp(`بعد ${days} يومًا دون قراءة يحذف Linkyo الأوقات التي احتفظ بها\\.$`) });
+    say("email.booking.lead.calendarStaleUnknown", { de: /kennen wir die belegten Zeiten darin nicht\.$/, en: /we do not know its busy times\.$/, ar: /لا نعرف الأوقات المشغولة فيه\.$/ });
   });
 
   it("promise one e-mail a day per calendar, as the database writes them", () => {

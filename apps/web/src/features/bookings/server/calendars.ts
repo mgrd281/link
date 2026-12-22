@@ -16,7 +16,7 @@ import { sqlCode, type DatabaseError } from "./respond";
  * claim (`booking_calendars_claim`): fetched and parsed (calendar-fetch.ts), then written under that claim as its busy
  * times, as unchanged or as failed with a code. Three callers:
  * - the job (`runCalendarJob`, /api/maintenance/booking-calendars, woken by pg_cron every 15 minutes): every calendar of
- *   an account whose bookings are on, CALENDAR_PARALLEL at a time, those whose last read failed after the others;
+ *   an account whose bookings are on, CALENDAR_PARALLEL at a time, one whose last read failed or was slow an hour later;
  * - a visitor's slot read whose copy is old (`scheduleCalendarRefresh`): the answer is made from the copy, and the
  *   calendars are read after it has gone. A slot request never waits for a calendar;
  * - the owner's "Neu lesen" (`readOneForOwner`): one calendar, at once, at most once a minute.

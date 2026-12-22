@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { calendarLabel, isIcloudAddress, readCalendarAddress, withSchemes } from "./calendar-address";
+import {
+  addressProblem,
+  calendarLabel,
+  feedAddresses,
+  isIcloudAddress,
+  readCalendarAddress,
+  withSchemes,
+} from "./calendar-address";
 
 /* The rules of booking_calendar_add (supabase/tests/bookings_calendars.test.sql proves the database's side). */
 
@@ -50,6 +57,34 @@ describe("a calendar's secret address", () => {
     const address = `https://example.org/${"a".repeat(2048 - "https://example.org/".length)}`;
     expect(readCalendarAddress(address)?.address).toHaveLength(2048);
     expect(readCalendarAddress(`${address}a`)).toBeNull();
+  });
+});
+
+describe("why an address is refused", () => {
+  it("asks for another scheme only where there is none that works", () => {
+    for (const typed of ["", "example.org/x.ics", "http://example.org/x", "ftp://example.org/x"])
+      expect(addressProblem(typed), typed).toBe("url");
+  });
+
+  it("says that Linkyo cannot read one that has the right scheme: a port, a login, an IP address", () => {
+    for (const typed of [
+      "https://cloud.example.org:8443/remote.php/dav/public-calendars/abc?export",
+      "https://anna:pw@cal.example.org/x.ics",
+      "  WEBCAL://192.168.0.4/x.ics",
+      "webcals://cal.example.org:443/x.ics",
+    ]) {
+      expect(readCalendarAddress(typed), typed).toBeNull();
+      expect(addressProblem(typed), typed).toBe("unreadable");
+    }
+  });
+});
+
+describe("the feed's address", () => {
+  it("is copied with https, so its token never leaves unencrypted; only the link that opens an app has webcal", () => {
+    expect(feedAddresses("linkyo.app", "0a1b")).toEqual({
+      copy: "https://linkyo.app/api/booking-feed/0a1b",
+      open: "webcal://linkyo.app/api/booking-feed/0a1b",
+    });
   });
 });
 

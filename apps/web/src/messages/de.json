@@ -3373,6 +3373,7 @@
           "reading": "Wird gelesen …",
           "readAt": "Gelesen um {time} · {count, plural, =0 {keine belegten Zeiten} one {# belegte Zeit} other {# belegte Zeiten}}",
           "readOn": "Gelesen am {since} · {count, plural, =0 {keine belegten Zeiten} one {# belegte Zeit} other {# belegte Zeiten}}",
+          "readOnDay": "Gelesen am {since}",
           "stale": "Kalender seit {since} nicht gelesen",
           "staleNever": "Kalender noch nicht gelesen",
           "staleOpen": "Bis er wieder gelesen wird, kann jemand eine Zeit buchen, die dort belegt ist.",
@@ -7183,7 +7184,8 @@
         "owner_changed": "{visitor} hat den Termin verschoben.",
         "owner_cancelled": "{visitor} hat den Termin abgesagt.",
         "notify_email_code": "Mit diesem Code bestätigst du die Adresse für deine Buchungs-E-Mails:",
-        "calendar_stale": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, sehen wir neue und geänderte Termine darin nicht."
+        "calendar_stale": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, sehen wir neue und geänderte Termine darin nicht.",
+        "calendarStaleUnknown": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, kennen wir die belegten Zeiten darin nicht."
       },
       "codeValid": "Der Code gilt bis {time}, {zone}. Teile ihn mit niemandem.",
       "codeIgnore": "Du hast nichts angefragt? Dann ignoriere diese E-Mail einfach.",
@@ -7901,7 +7903,7 @@
           "Unter Buchungen › Optionen › Kalender erstellst du eine Adresse für dein Kalender-Abo. Dein Kalender zeigt dann deine Buchungen, ohne E-Mail-Adressen, Telefonnummern oder Anschriften. Leistung und Vorname zeigt er nur, wenn du das einschaltest.",
           "Google Kalender liest Abos nur alle paar Stunden. Ob eine Zeit frei ist, prüft Linkyo deshalb immer mit seinen eigenen Daten.",
           "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten. Es merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht.",
-          "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-Mail, höchstens eine am Tag je Kalender.",
+          "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-Mail, höchstens eine am Tag je Kalender. Nach 30 Tagen ohne Lesen löscht Linkyo die gemerkten Zeiten.",
           "Die Adresse wird verschlüsselt gespeichert und nie wieder angezeigt. Ein iCloud-Link ist öffentlich: Wer ihn kennt, sieht deine Termine."
         ]
       },
