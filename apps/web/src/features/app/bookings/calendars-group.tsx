@@ -352,6 +352,8 @@ export function BusyGroup({
     if (status.kind === "waiting") return t(reading.has(calendar.id) ? "reading" : "staleNever");
     if (status.kind === "read") {
       const { at, count } = status;
+      // Its busy times are deleted: that it held none would be wrong.
+      if (count === null) return t("readOnDay", { since: calendarSince(locale, zone, at) });
       // With the job every quarter of an hour the time says enough; without it the read may be days old.
       return settings.enabled
         ? t("readAt", { time: formatTime(locale, zone, new Date(at)), count })

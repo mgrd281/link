@@ -14,7 +14,8 @@ export type CalendarStatus =
   | { kind: "reading" }
   /** Never read, and nothing reads it by itself while bookings are off. */
   | { kind: "waiting" }
-  | { kind: "read"; at: string; count: number }
+  /** `count`: its busy times; null once they are deleted, 30 days after the last good read (booking_purge). */
+  | { kind: "read"; at: string; count: number | null }
   /**
    * `since`: the last good read, null when there never was one. `stale`: 30 minutes have passed without one, so the
    * owner's choice for such a calendar holds (`busyStale`) and the note says what it means for the page.
@@ -35,7 +36,7 @@ export function calendarStatus(
   if (stale || state === "broken" || (lastOkAt === null && lastError !== null))
     return { kind: "unread", since: lastOkAt, error: lastError, stale };
   if (lastOkAt === null) return { kind: enabled ? "reading" : "waiting" };
-  return { kind: "read", at: lastOkAt, count: events ?? 0 };
+  return { kind: "read", at: lastOkAt, count: events };
 }
 
 /**

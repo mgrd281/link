@@ -232,6 +232,17 @@ describe("a calendar's row", () => {
     expect(text(busy([calendar()]))).not.toContain("Solange Buchungen aus sind");
   });
 
+  it("names no busy times once they are deleted (30 days without a read), only the day they were read", () => {
+    const old = calendar({ stale: true, events: null });
+    const row = (lang: Lang) => text(busy([old], { enabled: false }, lang));
+    expect(row("de")).toContain("Gelesen am 22. Dezember um 14:05 ");
+    expect(row("de")).not.toMatch(/belegte|·/);
+    expect(row("en")).toMatch(/Read on December 22 at \S+( [ap]m)? /i);
+    expect(row("en")).not.toMatch(/busy time|·/);
+    expect(row("ar")).toContain("قُرئ يوم 22 ديسمبر في 14:05 ");
+    expect(row("ar")).not.toContain("·");
+  });
+
   it("while bookings are off, still says that one was never read, and why one cannot be", () => {
     const never = busy([calendar({ state: "new", lastReadAt: null, lastOkAt: null, events: null })], {
       enabled: false,

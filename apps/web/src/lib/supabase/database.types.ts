@@ -1287,8 +1287,8 @@ export type Database = {
           provider: string;
           read_zone: string | null;
           reading_since: string | null;
-          reread: boolean;
           refreshed_at: string | null;
+          reread: boolean;
           scopes: string[];
           state: string;
           url_hash: string;
@@ -1313,8 +1313,8 @@ export type Database = {
           provider: string;
           read_zone?: string | null;
           reading_since?: string | null;
-          reread?: boolean;
           refreshed_at?: string | null;
+          reread?: boolean;
           scopes?: string[];
           state?: string;
           url_hash: string;
@@ -1338,8 +1338,8 @@ export type Database = {
           provider?: string;
           read_zone?: string | null;
           reading_since?: string | null;
-          reread?: boolean;
           refreshed_at?: string | null;
+          reread?: boolean;
           scopes?: string[];
           state?: string;
           url_hash?: string;

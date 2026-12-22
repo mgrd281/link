@@ -767,8 +767,8 @@ select is((select n.snapshot - 'owner' - 'calendar' from public.booking_notifica
 select is((select n.snapshot -> 'calendar' from public.booking_notifications n
     where n.dedupe_key like 'calendar_stale:' || pg_temp.conn('kalle', 'Google') || ':%'),
   jsonb_build_object('id', pg_temp.conn('kalle', 'Google'), 'label', 'Google', 'host', 'calendar.google.com',
-    'lastOkAt', pg_temp.berlin('2027-03-01 10:00'), 'since', pg_temp.berlin('2027-03-01 10:00')),
-  'the calendar by id, label and host with its last good read: never its address');
+    'lastOkAt', pg_temp.berlin('2027-03-01 10:00'), 'since', pg_temp.berlin('2027-03-01 10:00'), 'known', true),
+  'the calendar by id, label and host with its last good read, and that its busy times are kept: never its address');
 select is((select n.snapshot -> 'owner' from public.booking_notifications n
     where n.dedupe_key like 'calendar_stale:' || pg_temp.conn('kalle', 'Google') || ':%'),
   '{"displayName": "Kalle Studio", "email": "kalle@example.com", "locale": "de", "timeZone": "Europe/Berlin", "discreet": false}'::jsonb,
@@ -1187,10 +1187,14 @@ end;
 $$;
 select is(pg_temp.alerts(pg_temp.conn('nele', 'A')), 0, 'nor after 5 h 45 min of failed reads');
 select pg_temp.clock('2027-04-03 14:00');
+update public.connections set events = null where id = pg_temp.conn('nele', 'B'); -- as the purge leaves it
 select is(pg_temp.job_reads(false), array['A', 'B'], 'after 6 hours of them');
 select is((select n.snapshot -> 'calendar' ->> 'since' from public.booking_notifications n
     where n.dedupe_key = 'calendar_stale:' || pg_temp.conn('nele', 'A') || ':2027-04-03'),
   (select to_jsonb(pg_temp.berlin('2027-04-03 08:00')) #>> '{}'), 'the owner hears of it, since the first of them');
+select is((select array_agg(n.snapshot -> 'calendar' ->> 'known' order by n.snapshot -> 'calendar' ->> 'label') from public.booking_notifications n
+    where n.dedupe_key = any (select 'calendar_stale:' || pg_temp.conn('nele', l) || ':2027-04-03' from unnest(array['A', 'B']) l)),
+  array['true', 'false'], 'and whether the busy times of its last read are still there, or deleted');
 
 -- Bookings switched on: the calendars are due at once, and the 6 hours begin.
 select pg_temp.clock('2027-04-03 14:15');

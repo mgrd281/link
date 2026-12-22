@@ -13,7 +13,7 @@ describe("what a calendar's row says", () => {
     ).toEqual({ kind: "reading" });
   });
 
-  it("says when it was read and how many busy times it holds, none counted as 0", () => {
+  it("says when it was read and how many busy times it holds, and no count once they are deleted", () => {
     expect(
       calendarStatus({ state: "ok", stale: false, lastOkAt: AT, lastError: null, events: 12 }, true),
     ).toEqual({
@@ -22,8 +22,12 @@ describe("what a calendar's row says", () => {
       count: 12,
     });
     expect(
-      calendarStatus({ state: "ok", stale: false, lastOkAt: AT, lastError: null, events: null }, true),
+      calendarStatus({ state: "ok", stale: false, lastOkAt: AT, lastError: null, events: 0 }, true),
     ).toEqual({ kind: "read", at: AT, count: 0 });
+    // The daily purge deletes a copy after 30 days without a good read, and the count with it.
+    expect(
+      calendarStatus({ state: "ok", stale: true, lastOkAt: AT, lastError: null, events: null }, false),
+    ).toEqual({ kind: "read", at: AT, count: null });
   });
 
   it("keeps the last good read while a later one failed and may work the next time", () => {

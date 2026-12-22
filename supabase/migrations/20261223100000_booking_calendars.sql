@@ -848,7 +848,8 @@ $$;
  * The alert (ADR §12, §13; EG16b): when bookings are on and Linkyo has tried for 6 hours without a good read (since the
  * last one, since the add when there never was one, or since reading_since when nobody tried before that), one outbox
  * row 'calendar_stale' to the owner, due now and expiring in 24 hours, at most one per calendar and Berlin day (its
- * dedupe key), with the calendar by id, label and host (never its address) and since when it could not be read.
+ * dedupe key), with the calendar by id, label and host (never its address), since when it could not be read, and whether
+ * its busy times are known: none are before the first good read, or once the purge has deleted them.
  */
 create function public.booking_calendar_failed(connection uuid, claim uuid, code text, permanent boolean) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -883,7 +884,7 @@ begin
         jsonb_build_object('kind', 'calendar_stale', 'recipient', 'owner',
           'owner', public.booking_owner_contact(c.profile_id),
           'calendar', jsonb_build_object('id', c.id, 'label', c.label, 'host', c.host, 'lastOkAt', c.last_ok_at,
-            'since', unread_since),
+            'since', unread_since, 'known', c.events is not null),
           'busyStale', s.busy_stale))
     on conflict on constraint dedupe_key_unique do nothing;
   end if;

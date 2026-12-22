@@ -48,7 +48,7 @@ const calendarStale =
           kind: "calendar_stale",
           recipient: "owner",
           owner: { displayName: "Mila", email: "mila@example.com", locale, timeZone: "Europe/Berlin", discreet },
-          calendar: { id: "44444444-5555-4666-8777-888888888888", label, host: "calendar.google.com", lastOkAt: ordered.toISOString(), since: ordered.toISOString() },
+          calendar: { id: "44444444-5555-4666-8777-888888888888", label, host: "calendar.google.com", lastOkAt: ordered.toISOString(), since: ordered.toISOString(), known: true },
           busyStale,
         },
         site: SITE,

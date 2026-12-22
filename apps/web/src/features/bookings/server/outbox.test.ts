@@ -391,7 +391,7 @@ describe("a calendar that cannot be read (calendar_stale): a row without a booki
         kind: "calendar_stale",
         recipient: "owner",
         owner: { displayName: "Chili Massagen", email: "chili@example.com", locale: "ar", timeZone: "Europe/Berlin", discreet: false },
-        calendar: { id: ID, label: "Privat", host: "calendar.google.com", lastOkAt: null, since: "2027-03-01T01:00:00+00:00" },
+        calendar: { id: ID, label: "Privat", host: "calendar.google.com", lastOkAt: null, since: "2027-03-01T01:00:00+00:00", known: false },
         busyStale: "open",
       },
     });
