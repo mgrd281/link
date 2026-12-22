@@ -317,8 +317,9 @@ function readDemoCalendar(calendar: DemoCalendar, now: number): void {
   calendar.events = DEMO_EVENTS;
 }
 
-/** The job's reads since the last one, up to `now`. */
+/** The job's reads since the last one, up to `now`; none while bookings are off, as `booking_calendars_claim` (D-14). */
 function runCalendarJob(data: DemoData, now: number): void {
+  if (!data.settings.enabled) return;
   for (const calendar of data.calendars) {
     const last = Date.parse(calendar.lastReadAt ?? calendar.createdAt);
     const due = Math.floor((now - last) / READ_EVERY);

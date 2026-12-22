@@ -15,14 +15,14 @@ import { usePublishing } from "../publishing/publishing-context";
 import { SwitchListRow } from "../settings/switch-list-row";
 import { useSite } from "../site-context";
 
-import { CalendarsGroup } from "./calendars-group";
+import { CalendarsGroup, useCalendars } from "./calendars-group";
 import { useBookings } from "./context";
 import { takeBookingNotice } from "./notice";
 import { bookingsPaneHref } from "./panes";
 import { PlaceLink } from "./place-link";
 import { RemindersGroup } from "./reminders-group";
 import { spanText } from "./span";
-import type { BookingSettings, BookingsState, GateReason } from "./types";
+import type { BookingSettings, BookingsState, CalendarConnection, GateReason } from "./types";
 import { dayWords } from "./ui";
 import { useSave } from "./use-save";
 import { useBookingWords } from "./words";
@@ -55,6 +55,7 @@ export function OptionsPane() {
   const t = useTranslations("app.bookings");
   const words = useBookingWords();
   const { state, failure, refresh, reminders } = useBookings();
+  const calendars = useCalendars();
   if (!state) {
     return failure ? (
       <Banner
@@ -76,9 +77,9 @@ export function OptionsPane() {
   }
   return (
     <div className="grid min-w-0 grid-cols-1 gap-8" data-bookings-options>
-      <AcceptGroup state={state} />
+      <AcceptGroup state={state} calendars={calendars.list} />
       <RulesGroup settings={state.settings} />
-      <CalendarsGroup settings={state.settings} />
+      <CalendarsGroup settings={state.settings} calendars={calendars} />
       <FieldsGroup settings={state.settings} />
       {/* Keyed by the saved texts: a save elsewhere starts the draft over. */}
       <TextsGroup key={`${state.settings.policy}\u0000${state.settings.paymentNote}`} settings={state.settings} />
@@ -91,7 +92,8 @@ export function OptionsPane() {
   );
 }
 
-function AcceptGroup({ state }: { state: BookingsState }) {
+/** `calendars`: the owner's own (null until they are read), one of which may keep the page from offering any time. */
+export function AcceptGroup({ state, calendars }: { state: BookingsState; calendars: readonly CalendarConnection[] | null }) {
   const t = useTranslations("app.bookings.options");
   const tNotice = useTranslations("app.bookings.notice");
   const { account } = useSignedIn();
@@ -100,7 +102,9 @@ function AcceptGroup({ state }: { state: BookingsState }) {
   const { busy, run } = useSave();
   const { settings } = state;
   const missing = state.reasons.filter((reason) => reason !== "disabled");
-  const description = state.open ? t("accept.open") : settings.enabled ? t("accept.waiting") : t("accept.off");
+  // The gate knows nothing of it: open, and still no time to book (`busyClosed` in the slot engine).
+  const unread = settings.busyStale === "closed" && (calendars?.some((calendar) => calendar.stale) ?? false);
+  const description = state.open ? t(unread ? "accept.unread" : "accept.open") : settings.enabled ? t("accept.waiting") : t("accept.off");
   return (
     <div className="grid min-w-0 gap-4" data-accept>
       {state.dpa.graceUntil ? (

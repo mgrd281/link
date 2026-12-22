@@ -142,6 +142,22 @@ describe("the demo's calendars (plan B7, D.1)", () => {
     expect(stale).toMatchObject({ state: "stale", stale: true, lastError: "timeout", lastOkAt: new Date(PINNED).toISOString(), events: 12 });
   });
 
+  it("reads no calendar by itself while bookings are off, as the job does not (D-14), and catches up once they are on", async () => {
+    const { client, time } = pinned();
+    const { id } = await client.addCalendar("https://example.org/x.ics", null);
+    await client.readCalendar(id);
+    const { settings } = await client.state();
+    const revision = await client.saveSettings({ enabled: false }, settings.revision);
+    time.now += 45 * MINUTE;
+    expect((await client.calendars())[0]).toMatchObject({ state: "ok", stale: true, lastOkAt: new Date(PINNED).toISOString() });
+    // The owner's own read still works.
+    expect(await client.readCalendar(id)).toBe("read");
+    expect((await client.calendars())[0]).toMatchObject({ stale: false });
+    time.now += 45 * MINUTE;
+    await client.saveSettings({ enabled: true }, revision);
+    expect((await client.calendars())[0]).toMatchObject({ state: "ok", stale: false });
+  });
+
   it("has two busy times in the current week once a calendar was read, one of them all day", async () => {
     const { client } = pinned();
     const [from, to] = ["2027-05-09T22:00:00.000Z", "2027-05-16T22:00:00.000Z"];
