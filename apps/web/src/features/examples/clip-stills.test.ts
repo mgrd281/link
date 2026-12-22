@@ -65,6 +65,18 @@ describe("clip stills served beside their clips", () => {
     const pattern = new RegExp(`^${(rule?.[1] ?? "").replace(":still(", "(").replaceAll("\\\\", "\\")}$`, "u");
     for (const name of named) expect(`/media/motion/${name ?? ""}`).toMatch(pattern);
     for (const name of ["chili-clip-oil.jpg", "chili-clip-oil.mp4", "lina.mp4", "chili-clip-oil.41350cca.mp4"]) expect(`/media/motion/${name}`).not.toMatch(pattern);
+    // Next matches a header rule's source without regard to case (experimental.caseSensitiveRoutes is off), so the rule
+    // also takes "x.41350CCA.JPG". Every file in the folder it takes, in any case, must be a registered still whose name
+    // carries the start of its own SHA-256: a date-stamped "lina.20261222.jpg" (eight digits are hex too) or a still left
+    // out of clip-stills.ts would otherwise be kept a year unchecked.
+    const anyCase = new RegExp(pattern.source, "iu");
+    const registered = new Map(Object.values(clipStills).map((still) => [still.src, still]));
+    for (const name of readdirSync(publicFile("/media/motion"))) {
+      const src = `/media/motion/${name}`;
+      if (!anyCase.test(src)) continue;
+      expect(registered.has(src), `${name} is served for a year but is no registered still (clip-stills.ts)`).toBe(true);
+      expect(createHash("sha256").update(readFileSync(publicFile(src))).digest("hex").slice(0, 8), name).toBe(name.split(".").at(-2));
+    }
   });
 
   it("is drawn on a creator page through the optimizer without a blur placeholder", () => {

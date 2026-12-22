@@ -91,7 +91,8 @@ const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   { source: `/${languages}/p/:slug/opengraph-image`, headers: [{ key: "X-Robots-Tag", value: "noindex, noimageindex" }] },
   // A clip's still named by its content (features/examples/clip-stills.ts: <key>.<first 8 hex of its SHA-256>.jpg) never
   // changes under its name, so it is kept a year; the image optimizer takes this over for its sizes of it (instead of
-  // its 4 h). Clips and other files in the folder keep the default.
+  // its 4 h). Clips and other files in the folder keep the default. Next matches the source without regard to case
+  // (experimental.caseSensitiveRoutes is off), so clip-stills.test.ts checks every file it takes, in any case.
   { source: "/media/motion/:still([a-z0-9-]+\\.[0-9a-f]{8}\\.jpg)", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
 ];
 
