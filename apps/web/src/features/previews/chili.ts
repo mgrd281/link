@@ -338,28 +338,42 @@ const MENU: Record<Locale, { minutes: (n: number) => string; euros: (n: number) 
   },
 };
 
-/**
- * A treatment's lines as the price list shows them, from CHILI_OFFER: a price without a length first, then one line
- * per length his listing names (the studio's price, and the home visit's beside it), then a home visit without a
- * length. A treatment he gives only in his studio says so on the line that opens it: beside its descriptor ("Mit warmen
- * Basaltsteinen · nur im Studio"), else alone ("Nur im Studio"). `descriptor` opens the lines.
- */
-function menu(locale: Locale, id: ChiliTreatmentId, descriptor?: string): string {
+/** Both the plain link and the illustrated menu use these rows. An unnamed length stays unnamed. */
+export function chiliRates(locale: Locale, id: ChiliTreatmentId) {
   const words = MENU[locale];
   const offer = CHILI_OFFER[id];
-  const price = (minutes: number, place: ChiliPlace) => offer.stated.find(([length, where]) => length === minutes && where === place)?.[2];
+  const amounts = (euros?: number) => (euros === undefined ? undefined : words.euros(euros));
+  const durations = [...new Set(offer.stated.map(([length]) => length))].sort((a, b) => a - b);
+  const rows = durations.map((minutes) => {
+    const price = (place: ChiliPlace) =>
+      offer.stated.find(([length, where]) => length === minutes && where === place)?.[2];
+    return {
+      duration: words.minutes(minutes),
+      studio: amounts(price("studio")),
+      visit: amounts(price("visit")),
+    };
+  });
+  const visits = offer.unstated?.visit !== undefined || rows.some((row) => row.visit !== undefined);
+  return { rows, visits, studio: amounts(offer.unstated?.studio), visit: amounts(offer.unstated?.visit) };
+}
+
+/** Plain text for places that render the treatment as a standard creator link. */
+function menu(locale: Locale, id: ChiliTreatmentId, descriptor?: string): string {
+  const words = MENU[locale];
+  const rates = chiliRates(locale, id);
   const lines: string[] = [];
-  if (offer.unstated?.studio !== undefined) lines.push(words.euros(offer.unstated.studio));
-  for (const minutes of [...new Set(offer.stated.map(([length]) => length))].sort((a, b) => a - b)) {
-    const studio = price(minutes, "studio");
-    const visit = price(minutes, "visit");
-    lines.push([words.minutes(minutes), ...(studio === undefined ? [] : [words.euros(studio)]), ...(visit === undefined ? [] : [words.visit(words.euros(visit), false)])].join(" · "));
+  if (rates.studio) lines.push(rates.studio);
+  for (const { duration, studio, visit } of rates.rows) {
+    lines.push([duration, studio, visit && words.visit(visit, false)].filter(Boolean).join(" · "));
   }
-  if (offer.unstated?.visit !== undefined) lines.push(words.visit(words.euros(offer.unstated.visit), true));
-  const visits = offer.stated.some(([, place]) => place === "visit") || offer.unstated?.visit !== undefined;
+  if (rates.visit) lines.push(words.visit(rates.visit, true));
   // "Nur im Studio" has one place in every row: the line that opens it, beside the descriptor or alone, never among
   // the prices (on the canvas that line stands under the treatment's name, the prices at the end).
-  const studio = visits ? undefined : descriptor === undefined ? words.studioOnly(true) : `${descriptor} · ${words.studioOnly(false)}`;
+  const studio = rates.visits
+    ? undefined
+    : descriptor === undefined
+      ? words.studioOnly(true)
+      : `${descriptor} · ${words.studioOnly(false)}`;
   const head = studio ?? descriptor;
   return [...(head === undefined ? [] : [head]), ...lines].map(words.line).join("\n");
 }

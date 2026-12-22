@@ -558,6 +558,56 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
+  test("the venue selector keeps each price with its treatment and offers only available home visits", async ({
+    browser,
+  }) => {
+    for (const locale of LOCALES) {
+      const page = await phone(browser);
+      await page.goto(`/${locale}/p/chilimassage#studio-prices`);
+      const menu = page.locator("[data-treatment-menu]");
+      const cards = menu.getByRole("link");
+      const prices = () =>
+        cards.evaluateAll((links) =>
+          links.map((link) => [
+            link.getAttribute("data-block"),
+            ...[...link.querySelectorAll("td")]
+              .filter((cell) => cell.getClientRects().length > 0)
+              .map((cell) => Number(cell.textContent.replace(/\D/gu, ""))),
+          ]),
+        );
+      await expect(menu.getByRole("radio")).toHaveCount(3);
+      await expect(menu.locator('[value="all"]')).toBeChecked();
+      const all = await prices();
+      expect(all).toEqual([
+        ["treatment-classic", 69, 99, 89, 119],
+        ["treatment-back", 39, 99, 69, 99],
+        ["treatment-hot-stone", 99],
+        ["treatment-lomi-lomi", 79, 109],
+        ["treatment-brazilian-lymph", 99, 120],
+        ["treatment-lymph", 99, 109],
+      ]);
+      await menu.locator('[value="visit"]').check();
+      expect(await prices()).toEqual([
+        ["treatment-classic", 99, 119],
+        ["treatment-back", 99, 99],
+        ["treatment-brazilian-lymph", 120],
+      ]);
+      await expect(cards.first()).not.toHaveAccessibleName(/69|89/u);
+      await menu.locator('[value="studio"]').check();
+      expect(await prices()).toEqual([
+        ["treatment-classic", 69, 89],
+        ["treatment-back", 39, 69],
+        ["treatment-hot-stone", 99],
+        ["treatment-lomi-lomi", 79, 109],
+        ["treatment-brazilian-lymph", 99],
+        ["treatment-lymph", 99, 109],
+      ]);
+      await menu.locator('[value="all"]').check();
+      expect(await prices()).toEqual(all);
+      await page.context().close();
+    }
+  });
+
   test("the price column on the canvas (1440): the prices end at the row's end, its right edge in German and its left in Arabic; what a row says without a figure stands under its name", async ({ browser }) => {
     for (const locale of ["de", "ar"] as const) {
       const page = await sized(browser, { width: 1440, height: 900 });
@@ -565,7 +615,7 @@ test.describe("Chili Massage's prepared page", () => {
       await page.evaluate(() => document.fonts.ready);
       const rows = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLAnchorElement>('a[data-block^="treatment-"]')].map((row) => {
-          // The row's words (the icon stands after them): the title, then the box of its lines.
+          // The title and price table share the full inner width of each card.
           const words = row.querySelector(":scope > span")?.getBoundingClientRect();
           const box = (line: Element) => {
             const range = document.createRange();
@@ -573,8 +623,8 @@ test.describe("Chili Massage's prepared page", () => {
             const { left, right } = range.getBoundingClientRect();
             return { left, right, text: line.textContent };
           };
-          // The prices: the last box of the row's words. What opens the row without a figure: its lead.
-          const lines = [...row.querySelectorAll(":scope > span > span:last-child > span")].map(box);
+          // Check the final amount of every rate and the introductory text below the title.
+          const lines = [...row.querySelectorAll(":scope > table > tbody > tr > td:last-child")].map(box);
           const lead = [...row.querySelectorAll("[data-link-lead] > span")].map(box);
           return { id: row.dataset.block ?? "", left: words?.left ?? Number.NaN, right: words?.right ?? Number.NaN, lines, lead };
         }),
@@ -1120,7 +1170,7 @@ test.describe("Chili Massage's section navigation", () => {
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * booking, calling him, the way there, the row of clips (a scroll region on a phone) and each clip's button and link,
- * the six price rows, the section's action, the map, its two links, the band's four links, the footer's two, then
+ * the location selector, the six price cards, the section's action, the map, its two links, the band's four links, the footer's two, then
  * Linkyo's dock. On the canvas the section's action stands at the end of its title's row, so it comes before the clips,
  * and the row, whole across the canvas, is no stop of its own. No stop is covered by the compact bar or the dock.
  */
@@ -1128,8 +1178,8 @@ const START = ["badge", "badge", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips", "clips", "clips", "clips"];
 const PRICES = ["treatment-classic", "treatment-back", "treatment-hot-stone", "treatment-lomi-lomi", "treatment-brazilian-lymph", "treatment-lymph"];
 const END = ["map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "footer", "footer", "dock", "dock"];
-const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, ...PRICES, "treatments", ...END];
-const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, ...PRICES, ...END];
+const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "treatments", ...END];
+const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, ...END];
 
 test.describe("Chili Massage's prepared page by keyboard", () => {
   for (const locale of LOCALES) {

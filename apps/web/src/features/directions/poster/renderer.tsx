@@ -109,6 +109,7 @@ export function stripProjects(run: readonly BlockOf<"project">[]): BlockOf<"proj
 export function PosterRenderer({
   className,
   sectionAnchorPrefix,
+  renderLinkList,
   page,
   theme,
   preview = false,
@@ -126,6 +127,8 @@ export function PosterRenderer({
   /** Optional styling and named destinations for a prepared canvas page with section navigation. */
   className?: string | undefined;
   sectionAnchorPrefix?: string | undefined;
+  /** Prepared pages may give a section's links a specialised layout. Other lists keep the standard rows. */
+  renderLinkList?: ((section: string, links: readonly BlockOf<"link">[], locale: Profile["locale"]) => ReactNode) | undefined;
   page: Page;
   theme: ResolvedCreatorTheme;
   preview?: boolean;
@@ -348,7 +351,7 @@ export function PosterRenderer({
       listParts(items).map((part) => {
         if (part.kind === "item") return column(part.item) ? narrow(itemKey(part.item), view(part.item)) : view(part.item);
         const key = `list-${part.links[0]?.id ?? ""}`;
-        const list = <LinkList key={key} links={part.links} desk={desk} columns={columns} preview={preview} />;
+        const list = renderLinkList?.(section.id, part.links, profile.locale) ?? <LinkList key={key} links={part.links} desk={desk} columns={columns} preview={preview} />;
         return columns === 1 && column(null) ? narrow(key, list) : list;
       });
     // A section beside its title on a canvas page: the list takes the eight columns, the other items the creator column.
