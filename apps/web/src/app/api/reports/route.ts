@@ -1,5 +1,5 @@
 import { deliver } from "@/features/admin/mail";
-import { reportInputSchema } from "@/features/moderation/form";
+import { reportInputSchema } from "@/features/moderation/server/input";
 import { loadTranslator, submitReport } from "@/features/moderation/server/submit";
 import { MINUTE, retryHeaders } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
