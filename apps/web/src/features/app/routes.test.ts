@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { articleListed, HELP_ARTICLES, helpHref, isHelpSlug } from "@/features/help/articles";
-import { manualPublishingEnabled } from "@/lib/flags";
+import { bookingsEnabled, manualPublishingEnabled } from "@/lib/flags";
+import { supabaseEnabled } from "@/lib/supabase/config";
 
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
@@ -14,6 +15,7 @@ import {
   DESIGN_TABS,
   designTabFrom,
   hasSectionPanel,
+  HELP_REQUIRES,
   HELP_SWITCHES,
   helpFor,
   helpLink,
@@ -123,8 +125,11 @@ describe("dashboard routes", () => {
       // The agenda, the week and the lists take the width, only with bookings on.
       expect(isGrownPath(path, true), path).toBe(true);
       expect(isGrownPath(path, false), path).toBe(false);
-      // No help article until plan B8: the "?" opens the help page.
-      expect(helpFor(path), path).toBeUndefined();
+      // Its help article, only where the build has bookings and real accounts (the demo's help has no booking article).
+      const article = { overview: "buchungen-aendern", services: "buchungen-einrichten", hours: "buchungszeiten", options: "buchungen-einrichten" }[pane];
+      expect(helpFor(path), path).toBe(supabaseEnabled && bookingsEnabled ? article : undefined);
+      expect(helpFor(path, { bookings: true }), path).toBe(bookingsEnabled ? article : undefined);
+      expect(helpFor(path, { bookings: false }), path).toBeUndefined();
     }
     for (const path of ["/app/bookings/nowhere", "/app/bookingsx"]) expect(routeInfo(path, true), path).toEqual(routeInfo("/app"));
     // ADR 0110 §1's word for the place, the same in the bar and in the tab title.
@@ -267,6 +272,18 @@ describe("help for a screen (W-04)", () => {
     expect(HELP_SWITCHES).not.toHaveProperty("statistics");
     // Articles without a switch are linked whatever the switches say.
     for (const path of ["/app", "/app/editor", "/app/analytics", "/app/settings/account"]) expect(helpFor(path, {}), path).toBe(helpFor(path));
+  });
+
+  it("knows of each linked article the switch the article itself follows (HELP_REQUIRES is a copy)", () => {
+    const linked = HELP_ARTICLES.filter((article) => Object.hasOwn(HELP_REQUIRES, article.slug));
+    expect(linked.map((article) => article.slug).sort()).toEqual(Object.keys(HELP_REQUIRES).sort());
+    for (const article of linked) expect(HELP_REQUIRES[article.slug], article.slug).toBe("requires" in article ? article.requires : undefined);
+    // Every article a screen links to either follows no switch or is in the copy.
+    for (const path of ["/app", "/app/editor", "/app/work", "/app/design", "/app/analytics", "/app/settings/address", "/app/settings/legal", "/app/settings/account", ...BOOKINGS_PANES.map(bookingsPaneHref)]) {
+      const article = HELP_ARTICLES.find((entry) => entry.slug === helpFor(path, { publishing: true, bookings: true }));
+      if (article !== undefined && "requires" in article) expect(HELP_REQUIRES[article.slug], path).toBe(article.requires);
+    }
+    expect(HELP_SWITCHES.bookings).toBe(supabaseEnabled && bookingsEnabled);
   });
 
   it("links the manual publishing article only in a build with manual publishing (ADR 0098)", () => {

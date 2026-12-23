@@ -1,13 +1,15 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
+import { REMINDER_MAX, REMINDER_PRESETS } from "@/features/app/bookings/reminder-choice";
+import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import { SITE_NUMBERS } from "@/features/marketing/pages/numbers";
 import { plainTags } from "@/features/marketing/pages/text";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import { articleKeys, articleListed, HELP_ARTICLES, HELP_GROUPS, HELP_SLUGS, helpHref, isHelpSlug, type HelpArticle } from "./articles";
+import { articleKeys, articleListed, HELP_ARTICLES, HELP_GROUPS, HELP_SLUGS, helpHref, isHelpSlug, listedGroups, type HelpArticle } from "./articles";
 import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./search";
 
 /**
@@ -20,7 +22,7 @@ import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./s
 const FILES = { de, en, ar } as const;
 type Locale = keyof typeof FILES;
 
-function articlesIn(locale: Locale, statistics = true, publishing = true, tourDates = true, bookings = true): SearchableArticle[] {
+function articlesIn(locale: Locale, statistics = true, publishing = true, tourDates = true, bookings = true, bookingReminders = bookings): SearchableArticle[] {
   const t = createTranslator({
     locale,
     messages: FILES[locale],
@@ -30,7 +32,7 @@ function articlesIn(locale: Locale, statistics = true, publishing = true, tourDa
   });
   const plain = (key: string) => t.markup(key as never, { ...SITE_NUMBERS, ...plainTags } as never);
   // As the help page lists them: an article that follows a switch (`requires`) shows only while it is on.
-  return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing, bookings })).map((article) => {
+  return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing, bookings, bookingReminders })).map((article) => {
     const base = `help.articles.${article.slug}`;
     const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, { statistics, tourDates });
     return { slug: article.slug, title: plain(`${base}.title`), summary: plain(summary), body: body.map(plain) };
@@ -51,7 +53,14 @@ describe("help articles", () => {
       "design",
       "veroeffentlichen",
       "sprachen",
+      "buchungen-einrichten",
+      "buchungszeiten",
+      "zeitzonen",
+      "termin-buchen",
+      "buchungen-aendern",
+      "erinnerungen",
       "kalender",
+      "buchungsdaten",
       "teilen",
       "statistik",
       "datenschutz-seite",
@@ -117,13 +126,62 @@ describe("help articles", () => {
     expect(matchArticles(articlesIn("ar", true, true), "تجاهل التغييرات").map((entry) => entry.slug)).toEqual(["veroeffentlichen"]);
   });
 
+  it("lists the group Buchungen only where bookings are live, and the reminders article only while they are sent (ADR 0110 §12, §16)", () => {
+    const booking = HELP_ARTICLES.filter((entry) => entry.group === "bookings");
+    expect(booking.map((entry) => entry.slug)).toEqual(["buchungen-einrichten", "buchungszeiten", "zeitzonen", "termin-buchen", "buchungen-aendern", "erinnerungen", "kalender", "buchungsdaten"]);
+    for (const entry of booking) expect(entry.requires, entry.slug).toBe(entry.slug === "erinnerungen" ? "bookingReminders" : "bookings");
+    const listed = (bookings: boolean, bookingReminders = bookings) => HELP_ARTICLES.filter((entry) => articleListed(entry, { statistics: true, publishing: true, bookings, bookingReminders }));
+    expect(listedGroups(listed(true))).toEqual([...HELP_GROUPS]);
+    // Off: the four groups and fourteen articles of before, in the same order.
+    expect(listedGroups(listed(false))).toEqual(["start", "page", "share", "account"]);
+    expect(listed(false)).toEqual(HELP_ARTICLES.filter((entry) => entry.group !== "bookings"));
+    expect(listed(false)).toHaveLength(14);
+    expect(listed(true).filter((entry) => !listed(true, false).includes(entry)).map((entry) => entry.slug)).toEqual(["erinnerungen"]);
+  });
+
+  /** An article's paragraphs as one text. */
+  const bodyOf = (locale: Locale, slug: string) => articlesIn(locale).find((entry) => entry.slug === slug)?.body.join(" ") ?? "";
+
+  it("quotes in the booking articles only words the booking screens really show", () => {
+    const quoted = { de: /„([^“]+)“/g, en: /“([^”]+)”/g, ar: /«([^»]+)»/g };
+    for (const locale of ["de", "en", "ar"] as const) {
+      const shown = new Set<string>();
+      const walk = (node: unknown): void => {
+        if (typeof node === "string") shown.add(node.replace(/<\/?bdi>/g, ""));
+        else if (typeof node === "object" && node !== null) Object.values(node).forEach(walk);
+      };
+      walk([FILES[locale].app.bookings, FILES[locale].app.nav.bookings, FILES[locale].booking]);
+      // "Frei" in the calendar article is the calendar app's word, not ours.
+      for (const { slug } of HELP_ARTICLES.filter((entry) => entry.group === "bookings" && entry.slug !== "kalender")) {
+        const words = [...bodyOf(locale, slug).matchAll(quoted[locale])].map((match) => match[1] ?? "");
+        for (const word of words) expect(shown.has(word), `${locale}, ${slug}: ${word}`).toBe(true);
+        expect(words.length, `${locale}, ${slug}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("names in the booking articles the numbers the code has", () => {
+    const { requestHours, purgeClosedDays, maxCalendars } = BOOKING_LIMITS;
+    for (const locale of ["de", "en", "ar"] as const) {
+      const holds = (slug: string, ...numbers: number[]) => {
+        for (const number of numbers) expect(bodyOf(locale, slug), `${locale}, ${slug}`).toMatch(new RegExp(`(^|\\D)${String(number)}(\\D|$)`));
+      };
+      // 5 to 480 minutes and 30, 90 or 365 days: `minutes_range` and `retention_days_known` in 20261220100000_bookings.sql.
+      holds("buchungen-einrichten", 5, 480, requestHours);
+      holds("buchungsdaten", 30, 90, 365, purgeClosedDays);
+      holds("erinnerungen", REMINDER_PRESETS[0] ?? 0, REMINDER_MAX / 1440, 24);
+    }
+    // /funktionen says "drei", "three" and "ثلاثة".
+    expect(maxCalendars).toBe(3);
+  });
+
   it("lists the article about bookings and the own calendar only where bookings are live (ADR 0110 §13, plan B7)", () => {
     const article = HELP_ARTICLES.find((entry) => entry.slug === "kalender");
-    expect(article).toEqual({ slug: "kalender", group: "page", requires: "bookings" });
+    expect(article).toEqual({ slug: "kalender", group: "bookings", requires: "bookings" });
     for (const locale of ["de", "en", "ar"] as const) {
       const listed = (bookings: boolean) => articlesIn(locale, true, true, true, bookings);
       expect(listed(true).find((entry) => entry.slug === "kalender")?.body, locale).toHaveLength(5);
-      expect(listed(false).map((entry) => entry.slug), locale).toEqual(listed(true).map((entry) => entry.slug).filter((slug) => slug !== "kalender"));
+      expect(listed(false).map((entry) => entry.slug), locale).not.toContain("kalender");
       // Found by its words only while it is listed.
       expect(matchArticles(listed(true), "iCal").map((entry) => entry.slug), locale).toEqual(["kalender"]);
       expect(matchArticles(listed(false), "iCal"), locale).toEqual([]);

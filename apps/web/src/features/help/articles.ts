@@ -1,5 +1,7 @@
 import type { SiteStateKey } from "@/features/marketing/pricing";
 
+import { helpAddress } from "./href";
+
 /**
  * The help articles of /hilfe, as data. Each has a stable slug: it is the article's anchor on the
  * help page (`/de/hilfe#statistik`) and the name other places link to (the dashboard's help entry,
@@ -11,7 +13,7 @@ import type { SiteStateKey } from "@/features/marketing/pricing";
  * switch it follows (`requires`), and shows only where that part is on.
  */
 
-export const HELP_GROUPS = ["start", "page", "share", "account"] as const;
+export const HELP_GROUPS = ["start", "page", "bookings", "share", "account"] as const;
 export type HelpGroup = (typeof HELP_GROUPS)[number];
 
 /** A page of the website an article points on to, under its body. */
@@ -46,7 +48,7 @@ export type HelpSwitches = Partial<Readonly<Record<SiteStateKey, boolean>>>;
 /** Whether a build with these switches lists the article: always, or while the switch it `requires` is on. */
 export const articleListed = (article: HelpArticle, switches: HelpSwitches): boolean => article.requires === undefined || switches[article.requires] === true;
 
-/** In reading order: getting started, the page, sharing and counting, the account and its data. */
+/** In reading order: getting started, the page, bookings, sharing and counting, the account and its data. */
 export const HELP_ARTICLES = [
   { slug: "registrieren", group: "start" },
   { slug: "willkommen", group: "start" },
@@ -59,8 +61,17 @@ export const HELP_ARTICLES = [
   // Manual publishing (ADR 0098): only where the build has it.
   { slug: "veroeffentlichen", group: "page", requires: "publishing" },
   { slug: "sprachen", group: "page" },
-  // Bookings in the creator's own calendar and its busy times (ADR 0110 §13): only where bookings are live.
-  { slug: "kalender", group: "page", requires: "bookings" },
+  // Appointments (ADR 0110), in the order a creator meets them: only where bookings are live. The reminders article
+  // follows the reminders' own switch (§12, "Honest reminders"): it is not there while none is sent.
+  { slug: "buchungen-einrichten", group: "bookings", requires: "bookings" },
+  { slug: "buchungszeiten", group: "bookings", requires: "bookings" },
+  { slug: "zeitzonen", group: "bookings", requires: "bookings" },
+  { slug: "termin-buchen", group: "bookings", requires: "bookings" },
+  { slug: "buchungen-aendern", group: "bookings", requires: "bookings" },
+  { slug: "erinnerungen", group: "bookings", requires: "bookingReminders" },
+  // Bookings in the creator's own calendar and its busy times (§13).
+  { slug: "kalender", group: "bookings", requires: "bookings" },
+  { slug: "buchungsdaten", group: "bookings", requires: "bookings" },
   // QR scans count as their own source: said after both QR paragraphs (the downloadable code, then the one a page
   // shows on computers, ADR 0101), only while pages are counted.
   { slug: "teilen", group: "share", counting: { after: 3 } },
@@ -104,4 +115,7 @@ export const HELP_SLUGS: readonly HelpSlug[] = HELP_ARTICLES.map((article) => ar
 export const isHelpSlug = (value: string): value is HelpSlug => (HELP_SLUGS as readonly string[]).includes(value);
 
 /** Where an article is read: the help page in the visitor's language, opened at the article. */
-export const helpHref = (locale: string, slug?: HelpSlug): string => `/${locale}/hilfe${slug ? `#${slug}` : ""}`;
+export const helpHref = (locale: string, slug?: HelpSlug): string => helpAddress(locale, slug);
+
+/** The groups that have an article to show, in reading order: a group whose articles all follow a switch goes with it. */
+export const listedGroups = (articles: readonly { group: HelpGroup }[]): HelpGroup[] => HELP_GROUPS.filter((group) => articles.some((article) => article.group === group));

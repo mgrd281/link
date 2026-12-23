@@ -2,7 +2,7 @@
 
 import { tokens } from "@linkyo/tokens";
 import { Button, cn, Icon, IconButton, Kbd, Segmented, Spinner, TooltipProvider, useDragToDismiss } from "@linkyo/ui";
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Globe, LayoutGrid, Pause, Play, Search, SearchX, X } from "lucide-react";
+import { ArrowRight, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Globe, LayoutGrid, Pause, Play, Search, SearchX, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
 import {
@@ -28,6 +28,15 @@ import { CardFace, CATEGORY_ICONS, type GalleryItem } from "./gallery-card";
 import { CATEGORIES, type Category } from "./looks";
 
 export type { GalleryItem } from "./gallery-card";
+
+/** What the category row chooses: everything, a category, or the example pages whose booking flow can be tried. */
+type Filter = Category | "all" | "bookings";
+
+/** The extra category "Terminbuchung" (ADR 0110 §16): the pages in it and its word. Only while bookings are live. */
+export interface Bookable {
+  label: string;
+  slugs: readonly string[];
+}
 
 type Language = GalleryItem["locale"] | "all";
 const LANGUAGES = ["de", "en", "ar"] as const;
@@ -101,6 +110,9 @@ function SearchField({
   );
 }
 
+/** The row's choices in order; "Terminbuchung" stands after the portfolios, where a build has it. */
+export const categoryRow = (bookable: boolean): Filter[] => ["all", ...CATEGORIES].flatMap((key) => (bookable && key === "portfolio" ? [key, "bookings"] : [key])) as Filter[];
+
 /**
  * The categories in one row, each with its icon and how many pages match. Scrolls sideways; arrows
  * appear on larger screens when there is more, and the row fades out at the edges (ScrollRow).
@@ -111,17 +123,19 @@ function CategoryBar({
   onChange,
   counts,
   total,
+  bookable,
 }: {
-  value: Category | "all";
-  onChange: (next: Category | "all") => void;
+  value: Filter;
+  onChange: (next: Filter) => void;
   counts: Record<Category, number>;
   total: number;
+  bookable?: { label: string; count: number } | undefined;
 }) {
   const t = useTranslations("examples");
   return (
     <ScrollRow label={t("filter")} labels={{ back: t("scroll.back"), next: t("scroll.next") }} fade="from-canvas" className="min-w-0 flex-1">
-      {(["all", ...CATEGORIES] as const).map((key) => {
-        const count = key === "all" ? total : counts[key];
+      {categoryRow(bookable !== undefined).map((key) => {
+        const count = key === "all" ? total : key === "bookings" ? (bookable?.count ?? 0) : counts[key];
         return (
           <button
             key={key}
@@ -137,8 +151,8 @@ function CategoryBar({
             // A 44 px target on touch: the chip stays 40 px and the invisible extension reaches into the row's own padding.
             className="group relative inline-flex h-control-md shrink-0 items-center gap-2 rounded-full bg-canvas-muted ps-3 pe-2 text-small font-medium text-fg-secondary transition-[background-color,color,scale] duration-micro ease-spring before:absolute before:inset-0 pointer-coarse:before:-inset-0.5 hover:bg-selected hover:text-fg focus-visible:focus-ring active:scale-pressed aria-pressed:bg-primary aria-pressed:text-primary-fg aria-pressed:hover:bg-primary-hover aria-pressed:hover:text-primary-fg data-empty:text-fg-tertiary"
           >
-            <Icon icon={key === "all" ? LayoutGrid : CATEGORY_ICONS[key]} size="sm" />
-            {key === "all" ? t("all") : t(`categories.${key}`)}
+            <Icon icon={key === "all" ? LayoutGrid : key === "bookings" ? CalendarClock : CATEGORY_ICONS[key]} size="sm" />
+            {key === "all" ? t("all") : key === "bookings" ? bookable?.label : t(`categories.${key}`)}
             <span className="min-w-6 rounded-full bg-surface px-2 py-0.5 text-center text-caption text-fg-secondary tabular-nums transition-colors duration-micro ease-standard group-aria-pressed:bg-primary-fg group-aria-pressed:text-primary group-data-empty:hidden">
               {count}
             </span>
@@ -241,9 +255,9 @@ const STEP = 12;
  * A link may name a category ("/templates?category=portfolio#gallery", from the Portfolio page): the
  * gallery opens with that chip chosen. Read in the browser only, so the page stays static.
  */
-const askedCategory = (): Category | null => {
+const askedCategory = (bookable: boolean): Exclude<Filter, "all"> | null => {
   const asked = new URLSearchParams(window.location.search).get("category");
-  return CATEGORIES.find((key) => key === asked) ?? null;
+  return categoryRow(bookable).find((key): key is Exclude<Filter, "all"> => key === asked && key !== "all") ?? null;
 };
 const stayPut = () => () => undefined;
 
@@ -255,13 +269,16 @@ const stayPut = () => () => undefined;
  *
  * The grid shows twelve cards, then twelve more at each "Show more" (any filter starts over at
  * twelve): the page opens fast and stays easy to scan; the preview still flips through all results.
+ *
+ * `bookable`: the category "Terminbuchung", given only while bookings are live (the page leaves the prop out otherwise,
+ * so its HTML says nothing of it). It cuts across the categories: a page in it keeps its own category's chip and label.
  */
-export function ExampleGallery({ items, intro, wall }: { items: GalleryItem[]; intro: ReactNode; wall: ReactNode }) {
+export function ExampleGallery({ items, intro, wall, bookable }: { items: GalleryItem[]; intro: ReactNode; wall: ReactNode; bookable?: Bookable }) {
   const t = useTranslations("examples");
   const locale = useLocale();
   // The chip the visitor chose; until then the one the address names, else "all".
-  const asked = useSyncExternalStore(stayPut, askedCategory, () => null);
-  const [chosen, setCategory] = useState<Category | "all" | null>(null);
+  const asked = useSyncExternalStore(stayPut, () => askedCategory(bookable !== undefined), () => null);
+  const [chosen, setCategory] = useState<Filter | null>(null);
   const category = chosen ?? asked ?? "all";
   const [language, setLanguage] = useState<Language>("all");
   const [query, setQuery] = useState("");
@@ -330,13 +347,14 @@ export function ExampleGallery({ items, intro, wall }: { items: GalleryItem[]; i
               item.keywords ?? "",
               t(`categories.${item.category}`),
               item.badge ? t(`badges.${item.badge}`) : "",
+              bookable?.slugs.includes(item.slug) ? bookable.label : "",
               t(`languages.${item.locale}`),
               ...item.links,
             ].join(" "),
           ),
         ]),
       ),
-    [items, t],
+    [items, t, bookable],
   );
 
   const terms = fold(settled).split(/\s+/).filter(Boolean);
@@ -345,7 +363,8 @@ export function ExampleGallery({ items, intro, wall }: { items: GalleryItem[]; i
       (language === "all" || item.locale === language) &&
       terms.every((term) => haystack.get(item.slug)?.includes(term)),
   );
-  const shown = category === "all" ? matching : matching.filter((item) => item.category === category);
+  const canBook = matching.filter((item) => bookable?.slugs.includes(item.slug));
+  const shown = category === "all" ? matching : category === "bookings" ? canBook : matching.filter((item) => item.category === category);
   const counts = Object.fromEntries(
     CATEGORIES.map((key) => [key, matching.filter((item) => item.category === key).length]),
   ) as Record<Category, number>;
@@ -573,6 +592,7 @@ export function ExampleGallery({ items, intro, wall }: { items: GalleryItem[]; i
               }}
               counts={counts}
               total={matching.length}
+              bookable={bookable && { label: bookable.label, count: canBook.length }}
             />
           </div>
         </div>

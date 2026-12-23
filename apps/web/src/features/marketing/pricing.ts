@@ -66,7 +66,9 @@ export interface Plan {
  * Free line that is there today wherever pages are counted; where they are not, the line says it is
  * planned instead of claiming it. Manual publishing and tour dates from Ticketmaster are Free lines the
  * same way (ADR 0098, ADR 0104; no plan gate): there today where the build has them, planned where not.
- * Free's lines keep the program's order (PLAN I-13): templates, links, media, tourDates, publishing,
+ * Appointment booking is a Free line too (ADR 0110 §22), but only where bookings are live: until then it is
+ * not listed at all, not even as planned.
+ * Free's lines keep the program's order (PLAN I-13): templates, links, media, tourDates, bookings, publishing,
  * statistics, imprint.
  */
 export function pricingPlans(state: SiteState): Plan[] {
@@ -80,6 +82,7 @@ export function pricingPlans(state: SiteState): Plan[] {
         { key: "pricing.free.lines.links", when: "now" },
         { key: "pricing.free.lines.media", when: "now" },
         { key: "pricing.free.lines.tourDates", when: state.tourDates ? "now" : "planned" },
+        ...(state.bookings ? [{ key: "pricing.free.lines.bookings", when: "now" as const }] : []),
         { key: "pricing.free.lines.publishing", when: state.publishing ? "now" : "planned" },
         { key: "pricing.free.lines.statistics", when: state.statistics ? "now" : "planned" },
         { key: "pricing.free.lines.imprint", when: "now" },

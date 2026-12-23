@@ -1,7 +1,7 @@
 import { Icon, icons } from "@linkyo/ui";
 import { getTranslations } from "next-intl/server";
 
-import { articleKeys, articleListed, HELP_ARTICLES, HELP_GROUPS, type HelpRelated } from "@/features/help/articles";
+import { articleKeys, articleListed, HELP_ARTICLES, type HelpRelated, listedGroups } from "@/features/help/articles";
 import { HelpCenter, type HelpCenterArticle } from "@/features/help/help-center";
 import { Link } from "@/i18n/navigation";
 
@@ -52,7 +52,7 @@ export async function HelpPage({ locale }: { locale: string }) {
       related: "related" in article ? { href: article.related, label: t(RELATED[article.related].label), inApp: RELATED[article.related].inApp } : undefined,
     };
   });
-  const groups = HELP_GROUPS.map((key) => ({ key, label: t(`sitePages.help.groups.${key}`) }));
+  const groups = listedGroups(articles).map((key) => ({ key, label: t(`sitePages.help.groups.${key}`) }));
   return (
     <SitePage current="help" icon={icons.help} eyebrow={t("sitePages.help.eyebrow")} title={t("sitePages.help.title")} lead={rich("sitePages.help.lead")}>
       <HelpCenter articles={articles} groups={groups} contactHref="/kontakt" />

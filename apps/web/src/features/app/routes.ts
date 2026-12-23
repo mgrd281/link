@@ -1,5 +1,8 @@
-import { articleListed, HELP_ARTICLES, helpHref, type HelpSlug, type HelpSwitches } from "@/features/help/articles";
+import type { HelpSlug, HelpSwitches } from "@/features/help/articles";
+import { helpAddress } from "@/features/help/href";
+import type { SiteStateKey } from "@/features/marketing/pricing";
 import { bookingsEnabled, manualPublishingEnabled } from "@/lib/flags";
+import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { BOOKINGS_HREF, BOOKINGS_PANES, bookingsPaneHref } from "./bookings/panes";
 
@@ -240,7 +243,20 @@ const HELP_FOR: Readonly<Record<string, HelpSlug>> = {
   "/app/settings/address": "seitenadresse",
   "/app/settings/legal": "impressum",
   "/app/settings/account": "konto-loeschen",
-  // Buchungen has no article yet: its help group comes with plan B8 (ADR 0110 §14), so its "?" opens the help page.
+  // Buchungen's panes (ADR 0110 §14); their articles follow bookings (`HELP_REQUIRES`).
+  ...(bookingsEnabled
+    ? { "/app/bookings": "buchungen-aendern", "/app/bookings/services": "buchungen-einrichten", "/app/bookings/hours": "buchungszeiten", "/app/bookings/options": "buchungen-einrichten" }
+    : {}),
+};
+
+/**
+ * The switch each article above follows, where it follows one: a copy of the articles' own `requires`, so the shell every
+ * dashboard page loads does not carry the list of all articles (routes.test.ts holds the two equal).
+ */
+export const HELP_REQUIRES: Partial<Record<HelpSlug, SiteStateKey>> = {
+  "buchungen-einrichten": "bookings",
+  buchungszeiten: "bookings",
+  "buchungen-aendern": "bookings",
 };
 
 /**
@@ -251,16 +267,19 @@ const HELP_FOR: Readonly<Record<string, HelpSlug>> = {
 export const HELP_SWITCHES: HelpSwitches = {
   // Manual publishing (ADR 0098): a build flag, so the browser knows it.
   publishing: manualPublishingEnabled,
+  // Bookings (ADR 0110 §16): the browser knows the flag and real accounts, the two parts a build decides. The third, the
+  // migration, comes before the flag (O.7b, O.7h); until it does, the link opens the help page without the article.
+  bookings: supabaseEnabled && bookingsEnabled,
 };
 
 export function helpFor(pathname: string, switches: HelpSwitches = HELP_SWITCHES): HelpSlug | undefined {
   const slug = HELP_FOR[pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname];
-  const article = HELP_ARTICLES.find((entry) => entry.slug === slug);
-  return article && articleListed(article, switches) ? article.slug : undefined;
+  const requires = slug && HELP_REQUIRES[slug];
+  return requires === undefined || switches[requires] === true ? slug : undefined;
 }
 
 /**
  * A help article (`helpHref`, `/de/hilfe#statistik`) as the dashboard's own links take it: without the
  * language, which `Link` from i18n/navigation puts in front. Help opens in the same tab (W-04).
  */
-export const helpLink = (locale: string, slug?: HelpSlug): string => helpHref(locale, slug).slice(locale.length + 1);
+export const helpLink = (locale: string, slug?: HelpSlug): string => helpAddress(locale, slug).slice(locale.length + 1);

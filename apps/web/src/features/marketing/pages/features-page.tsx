@@ -13,20 +13,22 @@ import { SECTION_TITLE } from "../headings";
 import { PROJECT_SHOTS } from "../portfolio/shots";
 import { FinalCta } from "../sections";
 import { siteState } from "../site-state";
-import { featurePoints, type FeatureGroup } from "./feature-points";
+import { FEATURE_GROUP_IDS, featureGroups, featurePoints, type FeatureGroup } from "./feature-points";
 import { SITE_NUMBERS } from "./numbers";
 import { SitePage, standaloneLink } from "./site-page";
 import { bdi } from "./text";
 
-/** The groups in reading order, each with its anchor, its glyph and where it leads. */
-const GROUPS: { key: FeatureGroup; id: string; icon: LucideIcon; href: string; points: boolean }[] = [
-  { key: "page", id: "seite", icon: icons.page, href: "/templates", points: true },
-  { key: "portfolio", id: "portfolio", icon: icons.portfolio, href: "/portfolio", points: true },
-  { key: "design", id: "design", icon: icons.design, href: "/templates", points: true },
-  { key: "statistics", id: "statistik", icon: icons.analytics, href: "/sicherheit#statistik", points: true },
+/** Each group's glyph and where it leads (its place and its anchor: feature-points.ts). */
+const GROUPS: Record<FeatureGroup, { icon: LucideIcon; href: string; points: boolean }> = {
+  page: { icon: icons.page, href: "/templates", points: true },
+  // The gallery with its category "Terminbuchung" chosen: the example pages whose booking flow can be tried.
+  bookings: { icon: icons.booking, href: "/templates?category=bookings#gallery", points: true },
+  portfolio: { icon: icons.portfolio, href: "/portfolio", points: true },
+  design: { icon: icons.design, href: "/templates", points: true },
+  statistics: { icon: icons.analytics, href: "/sicherheit#statistik", points: true },
   // Privacy shows its facts beside it instead of points.
-  { key: "privacy", id: "datenschutz", icon: icons.security, href: "/sicherheit", points: false },
-];
+  privacy: { icon: icons.security, href: "/sicherheit", points: false },
+};
 
 /** The privacy group's facts, as a creator page shows them when it opens (asserted by e2e/creator-privacy-app.spec.ts). */
 const FACTS = ["cookies", "trackers", "embeds", "hosting"] as const;
@@ -43,8 +45,8 @@ function Phone({ shot, alt }: { shot: StaticImageData; alt: string }) {
 }
 
 /**
- * /funktionen: what a creator gets today, in five groups (the page, portfolio, design, statistics,
- * privacy). Each shows the thing itself: a real page captured from the product, the live theme engine,
+ * /funktionen: what a creator gets today, in groups (the page, portfolio, design, statistics, privacy; appointment
+ * booking after the page while bookings are live, `featureGroups`). Each shows the thing itself: a real page captured from the product, the live theme engine,
  * the analytics card with its sample numbers, or what a creator page does when it opens; and each leads
  * on (to the gallery, the Portfolio page or the security page). Where creator pages are not counted,
  * the statistics group says it is planned instead of claiming it; manual publishing is a point of the
@@ -53,9 +55,11 @@ function Phone({ shot, alt }: { shot: StaticImageData; alt: string }) {
 export async function FeaturesPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "sitePages.features" });
   const state = await siteState();
+  const groups = featureGroups(state).map((key) => ({ key, id: FEATURE_GROUP_IDS[key], ...GROUPS[key] }));
   const project = PROJECT_SHOTS["ronja-feldkamp"];
   const pictures: Record<FeatureGroup, ReactNode> = {
     page: <Phone shot={EXAMPLE_SHOTS["juno-kade"]} alt={t("groups.page.picture")} />,
+    bookings: <Phone shot={EXAMPLE_SHOTS["moritz-albrecht"]} alt={t("groups.bookings.picture")} />,
     portfolio: project ? <Phone shot={project.image} alt={t("groups.portfolio.picture")} /> : null,
     design: (
       <div className="grid w-full max-w-prose gap-6">
@@ -82,7 +86,7 @@ export async function FeaturesPage({ locale }: { locale: string }) {
     <SitePage current="features" icon={icons.features} eyebrow={t("eyebrow")} title={t("title")} lead={t("lead")}>
       <nav aria-label={t("nav")} className="mx-auto w-full max-w-content px-5 md:px-10">
         <ul className="flex flex-wrap gap-2">
-          {GROUPS.map((group) => (
+          {groups.map((group) => (
             <li key={group.key}>
               <a
                 href={`#${group.id}`}
@@ -96,7 +100,7 @@ export async function FeaturesPage({ locale }: { locale: string }) {
         </ul>
       </nav>
       <div className="mx-auto grid w-full max-w-content gap-4 px-5 pt-8 md:px-10 md:pt-12">
-        {GROUPS.map((group, index) => {
+        {groups.map((group, index) => {
           const points = group.points ? featurePoints(group.key, (t.raw(`groups.${group.key}.points`) as unknown[]).length, state) : null;
           const planned = group.key === "statistics" && !state.statistics;
           return (

@@ -3,12 +3,14 @@ import { ArrowDown, ArrowRight, Info, LayoutTemplate } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { EXAMPLE_FLOW_SLUGS } from "@/features/bookings/examples";
 import { ExampleGallery } from "@/features/examples/gallery";
 import { galleryItems, visitorFirst } from "@/features/examples/gallery-items";
 import { SITE_COUNTS } from "@/features/examples/looks";
 import { MarketingFooter } from "@/features/marketing/footer";
 import { MarketingHeader } from "@/features/marketing/header";
 import { PageWall } from "@/features/marketing/page-wall";
+import { siteState } from "@/features/marketing/site-state";
 import { Link } from "@/i18n/navigation";
 import { localeAlternates } from "@/lib/seo";
 
@@ -39,6 +41,9 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
   // The visitor's own language every other card.
   const examples = visitorFirst(all, locale);
   const items = [...examples, ...people];
+  // "Terminbuchung": the examples whose own booking link leads through the real steps, only while bookings are live. Left
+  // out of the props otherwise: React writes a prop that is undefined into the page as well.
+  const bookable = (await siteState()).bookings ? { bookable: { label: (await getTranslations("booking.block"))("name"), slugs: EXAMPLE_FLOW_SLUGS } } : {};
 
   // One vocabulary everywhere: designs (the templates) and example pages (the cards below).
   const stats = [
@@ -53,6 +58,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
       <main id="main" className="max-w-content mx-auto grid grid-cols-1 gap-16 px-5 pt-12 md:px-10">
         <ExampleGallery
           items={items}
+          {...bookable}
           // The same tilted wall of pages as beside the sign-in form, standing still: a full-bleed band
           // on phones, a framed panel as tall as the intro beside it on wide screens. Rendered here, on
           // the server: it ships no script.

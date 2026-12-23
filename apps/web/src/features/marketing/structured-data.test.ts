@@ -86,4 +86,12 @@ describe("home page structured data", () => {
       priceSpecification: { "@type": "UnitPriceSpecification", price: "8.00", unitCode: "MON", valueAddedTaxIncluded: VAT_MODE === "standard19" },
     });
   });
+
+  it("claims nothing of bookings: the blocks are the same with bookings live and off (plan B8)", () => {
+    for (const locale of ["de", "en", "ar"] as const) {
+      const off: SiteState = { payments: false, statistics: true, publishing: true, tourDates: false, bookings: false, bookingReminders: false };
+      expect(build(locale, { ...off, bookings: true, bookingReminders: true }).parsed, locale).toEqual(build(locale, off).parsed);
+      expect(JSON.stringify(build(locale, off).parsed), locale).not.toMatch(/Terminbuchung|[Aa]ppointment booking|حجز المواعيد/);
+    }
+  });
 });

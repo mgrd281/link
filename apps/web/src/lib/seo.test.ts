@@ -42,6 +42,10 @@ describe("the sitemap", () => {
     expect(publicPaths({ payments: true })).toEqual([...PUBLIC_PATHS, ...PAID_PATHS]);
   });
 
+  it("lists no booking address: a creator's /termin and Linkyo's own are noindex, with bookings on as well (plan B8)", () => {
+    for (const entry of sitemapEntries({ base, payments: true })) expect(entry.url).not.toMatch(/\/(termin|b)(\/|$)/);
+  });
+
   it("gives the home page the highest priority", () => {
     const entries = sitemapEntries({ base, payments: false });
     expect(entries.filter((entry) => entry.priority === 1).map((entry) => new URL(entry.url).pathname).sort()).toEqual(["/ar", "/de", "/en"]);
