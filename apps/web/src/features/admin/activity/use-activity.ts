@@ -132,7 +132,7 @@ export interface ActivityWish extends Omit<ActivityQuery, "actors"> {
 /** How long after the last key the database is asked. */
 const SEARCH_WAIT = 300;
 
-function useSettled(value: string): string {
+export function useSettled(value: string): string {
   const [settled, setSettled] = useState(value);
   useEffect(() => {
     if (value === settled) return;

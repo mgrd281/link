@@ -4,8 +4,8 @@ import type { RewardRow } from "@/features/referrals/types";
 
 /**
  * Customers as the team sees them: account, page, subscription and security. One shape for the
- * demo (sample customers + the accounts on this device) and for real accounts (`admin_customers()`,
- * a team-only database function), so the screens never change.
+ * demo (sample customers + the accounts on this device) and for real accounts (team-only database functions,
+ * customers/queries.ts), so the screens never change.
  */
 
 export const PLANS = ["free", "pro"] as const;
@@ -56,6 +56,8 @@ export interface Subscription {
   renewsAt?: string | undefined;
   trialEndsAt?: string | undefined;
   canceledAt?: string | undefined;
+  /** How many there are, where a list says so and leaves them out (`customer_rows()`). */
+  invoiceCount?: number | undefined;
   invoices: Invoice[];
 }
 
@@ -96,7 +98,7 @@ export interface Customer {
     template: string;
     blocks: number;
     onboarded: boolean;
-    /** 0 where views are not measured (`viewsMeasured` of `useCustomers()`). */
+    /** 0 where views are not measured (`viewsMeasured` of customers/queries.ts). */
     views30: number;
     clicks30: number;
   };

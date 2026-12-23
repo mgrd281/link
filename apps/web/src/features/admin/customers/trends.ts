@@ -18,7 +18,7 @@ export interface Trend {
   series: number[];
 }
 
-const trend = (value: number, previous: number, series: number[]): Trend => ({ value, previous, change: value - previous, series });
+export const trend = (value: number, previous: number, series: number[]): Trend => ({ value, previous, change: value - previous, series });
 
 /** `points` instants spread evenly over the `days` before `now`, oldest first, `now` last. */
 export function samples(now: number, days: number, points = 12): number[] {
