@@ -1287,11 +1287,6 @@
       "title1": "One link.",
       "title2": "Everything you create.",
       "lead": "Music, videos, dates and a shop on one page. Ready in five minutes.",
-      "pills": [
-        "Free forever",
-        "No cookies",
-        "Data in Frankfurt"
-      ],
       "deck": {
         "carousel": "carousel",
         "slide": "slide",
@@ -1317,49 +1312,11 @@
       "reserved": "This address is reserved. Try another one.",
       "going": "Taking you to sign-up…"
     },
-    "proof": {
-      "title": "Built on three promises",
-      "cookies": {
-        "value": "0",
-        "label": "cookies on your page. No banner needed."
-      },
-      "eu": {
-        "value": "100 %",
-        "label": "of your data stored in Frankfurt, Germany."
-      },
-      "free": {
-        "value": "0 €",
-        "label": "for everything you need to start. No card."
-      }
-    },
     "templates": {
       "title": "Pages with character",
       "lead": "Music, sport, comedy, shops, consulting: every page in its own look. All examples are made up – yours will look just as good.",
       "label": "Templates",
       "open": "See {name}'s example page"
-    },
-    "story": {
-      "title": "Everything you make. One page.",
-      "lead": "Your page groups itself into clear sections. You add things — Linkyo arranges them.",
-      "steps": [
-        {
-          "title": "Your portrait, front and center",
-          "body": "A full-width photo fades into your page, your name set like a poster. On scroll, a compact bar with your name and a share button takes over."
-        },
-        {
-          "title": "Shows that sort themselves",
-          "body": "Add dates once. Visitors filter by month, sold-out shows grey out, past ones leave by themselves, the rest link straight to tickets."
-        },
-        {
-          "title": "One tap to every service",
-          "body": "Paste a release once and fans pick Spotify, Apple Music, YouTube Music or wherever they listen."
-        },
-        {
-          "title": "Merch, partners, the right label",
-          "body": "A two-up shop, partner logos, and paid links labelled as ads — the way German law expects."
-        }
-      ],
-      "phone": "A creator page scrolling from the portrait to the shop"
     },
     "paste": {
       "title": "Paste a link. Done.",
@@ -1389,8 +1346,8 @@
       "remove": "Remove {title}"
     },
     "analytics": {
-      "title": "Analytics without cookies",
-      "lead": "See which links work and where your visitors come from — counted anonymously, so there is nothing to consent to.",
+      "title": "Stats for your page",
+      "lead": "See which links work and where your visitors come from.",
       "visitors": "Visitors",
       "clicks": "Clicks",
       "ctr": "Click rate",
@@ -1412,9 +1369,9 @@
         "Vinyl"
       ],
       "points": [
-        "No cookies, no fingerprinting",
+        "Counting stores nothing on your visitors’ devices",
         "No ad pixels on your page",
-        "Hosted in Frankfurt"
+        "The numbers are stored in Frankfurt"
       ]
     },
     "pricing": {
@@ -1537,21 +1494,16 @@
     },
     "final": {
       "title": "Get started. It's free.",
-      "lead": "Choose your address and start with a template that fits your photo. No credit card, no notice period.",
-      "soon": "Coming to Pro:"
+      "lead": "Choose your address and start with a template that fits what you do."
     },
     "footer": {
       "tagline": "One link. Everything you create.",
       "product": "Product",
-      "legal": "Legal",
       "templates": "Templates",
       "pricing": "Pricing",
       "faq": "FAQ",
       "editor": "Try the editor",
-      "imprint": "Imprint",
-      "privacy": "Privacy",
-      "terms": "Terms",
-      "made": "Made in Germany · Hosted in Frankfurt",
+      "made": "Made in Germany · Data in Frankfurt",
       "rights": "© 2026 Linkyo",
       "features": "Features",
       "portfolio": "Portfolio",
@@ -1567,20 +1519,23 @@
     "skip": "Skip to content",
     "trust": {
       "title": "What you can count on",
-      "items": [
-        {
-          "title": "Hosted in Frankfurt",
-          "body": "Your page and your data live in data centres in Germany. We pick EU providers first."
-        },
-        {
-          "title": "No cookies, no banner",
-          "body": "Your page sets no cookies and loads no trackers. Videos load only after a tap – nothing to click away."
-        },
-        {
+      "items": {
+        "free": {
           "title": "Free for good",
-          "body": "Templates, links and cookie-free analytics cost nothing. No credit card, no notice period."
+          "short": "Free for good",
+          "body": "Templates, links and stats cost nothing. There is no trial that runs out."
+        },
+        "privacy": {
+          "title": "No cookies, no trackers",
+          "short": "No trackers",
+          "body": "Your page loads nothing from other providers on its own; a YouTube video plays only after a tap."
+        },
+        "data": {
+          "title": "Your data in Frankfurt",
+          "short": "Data in Frankfurt",
+          "body": "We store accounts, pages and uploaded pictures at Supabase in Frankfurt, Germany."
         }
-      ]
+      }
     },
     "features": {
       "title1": "Everything you need.",
@@ -1649,7 +1604,7 @@
       "limit": "Six links are enough to try it.",
       "added": "On your page",
       "cta": "Keep this page",
-      "ctaHint": "Free · no card · your draft comes along",
+      "ctaHint": "Free · your draft comes along",
       "photo": {
         "add": "Add a photo",
         "change": "Change photo",
@@ -1711,7 +1666,7 @@
       "analyticsBadge": "In the works",
       "faqFree": "Yes. All templates, links and sections cost nothing. Cookie-free analytics is planned.",
       "faqFreePaid": "Yes. All templates, links and sections cost nothing. Pro includes AI drafts; your own domain, selling and an email list are planned.",
-      "trustFree": "Templates and links cost nothing. No credit card, no notice period."
+      "trustFree": "Templates and links cost nothing. There is no trial that runs out."
     },
     "portfolio": {
       "title": "Portfolios with project pages",
@@ -8197,7 +8152,7 @@
             "body": "German, English and Arabic from the start. Arabic pages read right to left, with a typeface that fits their template."
           },
           "hosting": {
-            "title": "Hosted in Frankfurt",
+            "title": "Data in Frankfurt",
             "body": "The server functions run at Vercel in Frankfurt, Germany, and pages are delivered through Vercel’s global network. Accounts, pages and pictures are stored at Supabase in Frankfurt."
           },
           "honest": {

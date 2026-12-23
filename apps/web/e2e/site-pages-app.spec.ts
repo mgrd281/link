@@ -10,9 +10,8 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 /**
  * The website's own pages (Stage 4, WP4.2): Hilfe, Kontakt, Funktionen, Über uns, Changelog and
- * Sicherheit & Datenschutz in German, English and Arabic; their link previews; the help search; the
- * header, menu and footer that lead there; the pricing comparison; the home page's structured data;
- * and the laptop type of the hero. Runs on the laptop and the phone project.
+ * Sicherheit & Datenschutz in German, English and Arabic; their link previews; the help search; and the laptop type of
+ * the hero. Runs on the laptop and the phone project. Prices: pricing-app.spec.ts; header, menu, footer: site-frame-app.spec.ts.
  */
 const MESSAGES = { de, en, ar } as const;
 type Locale = keyof typeof MESSAGES;
@@ -190,74 +189,6 @@ test("search engines find the site pages in every language", async ({ request })
   for (const locale of LOCALES) for (const { path } of PAGES) expect(sitemap).toContain(`/${locale}${path}</loc>`);
   // The page service only where it can be booked.
   expect(sitemap).not.toContain("/service</loc>");
-});
-
-test("the home page carries Organization, WebSite, SoftwareApplication (the free plan) and FAQPage as JSON-LD", async ({ page }) => {
-  await page.goto("/de");
-  const blocks = await page.locator('script[type="application/ld+json"]').evaluateAll((scripts) => scripts.map((script) => JSON.parse(script.textContent) as Record<string, unknown>));
-  expect(blocks.map((block) => block["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
-  const application = blocks[2] as { offers: { price: string; name: string }[] };
-  expect(application.offers).toEqual([expect.objectContaining({ name: "Free", price: "0", priceCurrency: "EUR" })]);
-  const faq = blocks[3] as { mainEntity: { name: string }[] };
-  // The questions are the ones the page shows.
-  for (const { name } of faq.mainEntity) expect(await page.locator("#faq, #pricing").getByText(name, { exact: true }).count(), name).toBeGreaterThan(0);
-});
-
-test.describe("pricing", () => {
-  test("Free now, Pro and the page service with the start: prices from ADR 0066, nothing to buy, no feature 'in Arbeit' that is live", async ({ page }) => {
-    await page.goto("/de");
-    const pricing = page.locator("#pricing");
-    const card = (plan: string) => pricing.locator(`[data-plan="${plan}"]`);
-    await expect(card("free").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.now);
-    await expect(card("pro").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.launch);
-    await expect(card("service").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.launch);
-    // Each card's price line: Free, Pro's month and the page service's first package (ADR 0066).
-    await expect(card("free").locator("[data-price]")).toContainText(/0\s€/);
-    await expect(card("pro").locator("[data-price]")).toContainText(/8,00\s€/);
-    await expect(card("service").locator("[data-price]")).toContainText(/ab 24,99\s€/);
-    await expect(card("service")).toContainText(/79,99\s€/);
-    await expect(card("pro")).toContainText(de.marketing.pricing.when.planned);
-    // Only Free leads somewhere: there is nothing to buy yet.
-    await expect(card("free").getByRole("link", { name: de.marketing.pricing.free.cta })).toHaveAttribute("href", "/de/signup");
-    await expect(card("pro").getByRole("link")).toHaveCount(0);
-    await expect(card("service").getByRole("link")).toHaveCount(0);
-    await expect(pricing).not.toContainText("in Arbeit");
-    await expect(card("free")).toContainText(de.marketing.pricing.free.lines.statistics);
-    // The questions about paying and cancelling, as the code answers them before the start.
-    await expect(pricing.getByRole("heading", { level: 3, name: de.marketing.pricing.billing.title })).toBeVisible();
-    await expect(pricing).toContainText(de.marketing.pricing.billing.items.when.q);
-  });
-});
-
-test.describe("the way there: header, menu and footer", () => {
-  test("the footer leads to the six site pages", async ({ page }) => {
-    await page.goto("/en");
-    const footer = page.getByRole("contentinfo");
-    for (const [name, href] of [
-      [en.marketing.footer.help, "/en/help"],
-      [en.marketing.footer.contact, "/en/contact"],
-      [en.marketing.footer.features, "/en/features"],
-      [en.marketing.footer.about, "/en/about"],
-      [en.marketing.footer.changelog, "/en/changelog"],
-      [en.marketing.footer.security, "/en/security"],
-    ] as const) {
-      await expect(footer.getByRole("link", { name, exact: true }), name).toHaveAttribute("href", href);
-    }
-  });
-
-  test("the phone menu leads to Features and Help, each glyph from the registry", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-    const page = await context.newPage();
-    await page.goto("/de");
-    await page.getByRole("button", { name: de.marketing.nav.menu }).click();
-    const menu = page.locator("#mk-menu");
-    await expect(menu.getByRole("link", { name: new RegExp(`^${de.marketing.nav.features}`) })).toHaveAttribute("href", "/de/funktionen");
-    await expect(menu.getByRole("link", { name: new RegExp(`^${de.marketing.nav.help}`) })).toHaveAttribute("href", "/de/hilfe");
-    // Lucide marks each glyph with its name: the registry's blocks, layout-template, folder-kanban, tag and circle-question-mark.
-    const glyphs = await menu.locator("nav svg").evaluateAll((svgs) => svgs.map((svg) => svg.getAttribute("class") ?? ""));
-    expect(glyphs.filter((name) => /lucide-(blocks|layout-template|folder-kanban|tag|circle-question-mark)\b/.test(name))).toHaveLength(5);
-    await context.close();
-  });
 });
 
 test.describe("laptop type", () => {

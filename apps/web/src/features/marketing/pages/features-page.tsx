@@ -12,7 +12,7 @@ import { EXAMPLE_SHOTS } from "../examples";
 import { AnalyticsCard, Languages, ReadableColors } from "../features";
 import { SECTION_TITLE } from "../headings";
 import { PROJECT_SHOTS } from "../portfolio/shots";
-import { FinalCta } from "../sections";
+import { FinalCta } from "../final-cta";
 import { siteState } from "../site-state";
 import { FEATURE_GROUP_IDS, featureGroups, featurePoints, type FeatureGroup } from "./feature-points";
 import { SITE_NUMBERS } from "./numbers";

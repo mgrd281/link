@@ -1287,11 +1287,6 @@
       "title1": "Ein Link.",
       "title2": "Alles, was du erschaffst.",
       "lead": "Musik, Videos, Termine und Shop auf einer Seite. In fünf Minuten fertig.",
-      "pills": [
-        "Dauerhaft kostenlos",
-        "Ohne Cookies",
-        "Daten in Frankfurt"
-      ],
       "deck": {
         "carousel": "Karussell",
         "slide": "Seite",
@@ -1317,49 +1312,11 @@
       "reserved": "Diese Adresse ist reserviert. Probier eine andere.",
       "going": "Weiter zur Registrierung …"
     },
-    "proof": {
-      "title": "Gebaut auf drei Versprechen",
-      "cookies": {
-        "value": "0",
-        "label": "Cookies auf deiner Seite. Kein Banner nötig."
-      },
-      "eu": {
-        "value": "100 %",
-        "label": "deiner Daten liegen in Frankfurt."
-      },
-      "free": {
-        "value": "0 €",
-        "label": "für alles, was du zum Start brauchst. Ohne Karte."
-      }
-    },
     "templates": {
       "title": "Seiten mit Charakter",
       "lead": "Musik, Sport, Comedy, Läden, Beratung: jede Seite im eigenen Look. Alle Beispiele sind erfunden – deine wird genauso gut.",
       "label": "Vorlagen",
       "open": "Beispielseite von {name} ansehen"
-    },
-    "story": {
-      "title": "Alles, was du machst. Eine Seite.",
-      "lead": "Deine Seite ordnet sich selbst in klare Abschnitte. Du fügst hinzu – Linkyo sortiert.",
-      "steps": [
-        {
-          "title": "Dein Porträt, ganz vorne",
-          "body": "Ein Foto über die volle Breite geht in deine Seite über, dein Name wie auf einem Plakat. Beim Scrollen übernimmt eine kompakte Leiste mit Name und Teilen-Knopf."
-        },
-        {
-          "title": "Termine, die sich selbst sortieren",
-          "body": "Einmal eintragen. Besucher filtern nach Monat, ausverkaufte Shows werden grau, vergangene verschwinden von selbst, alles andere führt direkt zu den Tickets."
-        },
-        {
-          "title": "Ein Tipp zu jedem Dienst",
-          "body": "Release einmal einfügen – Fans wählen Spotify, Apple Music, YouTube Music oder wo sie eben hören."
-        },
-        {
-          "title": "Merch, Partner, richtig gekennzeichnet",
-          "body": "Ein Shop im Zweier-Raster, Partner-Logos und bezahlte Links als Anzeige markiert – so, wie es das deutsche Recht erwartet."
-        }
-      ],
-      "phone": "Eine Creator-Seite, die vom Porträt bis zum Shop scrollt"
     },
     "paste": {
       "title": "Link einfügen. Fertig.",
@@ -1389,8 +1346,8 @@
       "remove": "{title} entfernen"
     },
     "analytics": {
-      "title": "Analytics ohne Cookies",
-      "lead": "Sieh, welche Links funktionieren und woher deine Besucher kommen – anonym gezählt, also gibt es nichts zuzustimmen.",
+      "title": "Statistik für deine Seite",
+      "lead": "Sieh, welche Links funktionieren und woher deine Besucher kommen.",
       "visitors": "Besucher",
       "clicks": "Klicks",
       "ctr": "Klickrate",
@@ -1412,9 +1369,9 @@
         "Vinyl"
       ],
       "points": [
-        "Keine Cookies, kein Fingerprinting",
+        "Die Zählung speichert nichts auf den Geräten deiner Besucher",
         "Keine Werbe-Pixel auf deiner Seite",
-        "Gehostet in Frankfurt"
+        "Die Zahlen liegen in Frankfurt"
       ]
     },
     "pricing": {
@@ -1537,21 +1494,16 @@
     },
     "final": {
       "title": "Leg los. Kostet nichts.",
-      "lead": "Wähle deine Adresse und starte mit einer Vorlage, die zu deinem Foto passt. Ohne Kreditkarte, ohne Kündigungsfrist.",
-      "soon": "Bald in Pro:"
+      "lead": "Wähl deine Adresse und starte mit einer Vorlage, die zu dem passt, was du machst."
     },
     "footer": {
       "tagline": "Ein Link. Alles, was du erschaffst.",
       "product": "Produkt",
-      "legal": "Rechtliches",
       "templates": "Vorlagen",
       "pricing": "Preise",
       "faq": "FAQ",
       "editor": "Editor ausprobieren",
-      "imprint": "Impressum",
-      "privacy": "Datenschutz",
-      "terms": "AGB",
-      "made": "Gemacht in Deutschland · Gehostet in Frankfurt",
+      "made": "Gemacht in Deutschland · Daten in Frankfurt",
       "rights": "© 2026 Linkyo",
       "features": "Funktionen",
       "portfolio": "Portfolio",
@@ -1567,20 +1519,23 @@
     "skip": "Zum Inhalt springen",
     "trust": {
       "title": "Worauf du dich verlassen kannst",
-      "items": [
-        {
-          "title": "Gehostet in Frankfurt",
-          "body": "Deine Seite und deine Daten liegen in Rechenzentren in Deutschland. Wir wählen Anbieter aus der EU zuerst."
-        },
-        {
-          "title": "Ohne Cookies, ohne Banner",
-          "body": "Deine Seite setzt keine Cookies und lädt keine Tracker. Videos laden erst nach einem Tipp – nichts zum Wegklicken."
-        },
-        {
+      "items": {
+        "free": {
           "title": "Dauerhaft kostenlos",
-          "body": "Vorlagen, Links und Analytics ohne Cookies kosten nichts. Ohne Kreditkarte, ohne Kündigungsfrist."
+          "short": "Dauerhaft kostenlos",
+          "body": "Vorlagen, Links und Statistik kosten nichts. Es gibt keine Testphase, die abläuft."
+        },
+        "privacy": {
+          "title": "Ohne Cookies, ohne Tracker",
+          "short": "Ohne Tracker",
+          "body": "Deine Seite lädt von sich aus nichts von anderen Anbietern; ein YouTube-Video spielt erst nach einem Tipp."
+        },
+        "data": {
+          "title": "Deine Daten in Frankfurt",
+          "short": "Daten in Frankfurt",
+          "body": "Konten, Seiten und hochgeladene Bilder speichern wir bei Supabase in Frankfurt am Main."
         }
-      ]
+      }
     },
     "features": {
       "title1": "Alles, was du brauchst.",
@@ -1649,7 +1604,7 @@
       "limit": "Sechs Links reichen zum Ausprobieren.",
       "added": "Auf deiner Seite",
       "cta": "Diese Seite sichern",
-      "ctaHint": "Kostenlos · ohne Kreditkarte · dein Entwurf kommt mit",
+      "ctaHint": "Kostenlos · dein Entwurf kommt mit",
       "photo": {
         "add": "Foto hinzufügen",
         "change": "Foto ändern",
@@ -1711,7 +1666,7 @@
       "analyticsBadge": "In Arbeit",
       "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Analytics ohne Cookies ist geplant.",
       "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mail-Liste sind geplant.",
-      "trustFree": "Vorlagen und Links kosten nichts. Ohne Kreditkarte, ohne Kündigungsfrist."
+      "trustFree": "Vorlagen und Links kosten nichts. Es gibt keine Testphase, die abläuft."
     },
     "portfolio": {
       "title": "Portfolios mit Projektseiten",
@@ -8197,7 +8152,7 @@
             "body": "Deutsch, Englisch und Arabisch von Anfang an. Arabische Seiten lesen sich von rechts nach links, mit einer Schrift, die zu ihrer Vorlage passt."
           },
           "hosting": {
-            "title": "Gehostet in Frankfurt",
+            "title": "Daten in Frankfurt",
             "body": "Die Server-Funktionen laufen bei Vercel in Frankfurt am Main, ausgeliefert wird über das weltweite Netz von Vercel. Konten, Seiten und Bilder liegen bei Supabase in Frankfurt."
           },
           "honest": {

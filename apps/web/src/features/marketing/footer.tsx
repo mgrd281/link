@@ -1,4 +1,4 @@
-import { Logo } from "@linkyo/ui";
+import { cn, Logo } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { ThemeSwitch } from "@/components/theme-switch";
@@ -6,6 +6,8 @@ import { LegalLinks } from "@/features/legal/legal-links";
 import { Link } from "@/i18n/navigation";
 import { sitePath } from "@/i18n/pathnames";
 import { paymentsEnabled } from "@/lib/flags";
+
+import { container } from "./section";
 
 // Phones: each link is a 44 px row, as in an app's list, and gives way under the finger; wide screens: compact.
 const linkClass =
@@ -58,11 +60,11 @@ function groups(payments: boolean): { key: "product" | "support" | "company"; li
  * named only (LegalLinks). Not inside the iPhone app (`data-app-hide`, app mode), where help and legal
  * pages stand alone: the footer leads to the prices and the rest of the website.
  */
-export function MarketingFooter() {
+export function MarketingFooter({ wide = false }: { /** The home page: its footer starts on the hero's line. */ wide?: boolean }) {
   const t = useTranslations("marketing.footer");
   const locale = useLocale();
   return (
-    <footer data-app-hide className="mx-auto grid max-w-content gap-10 px-5 pt-12 pb-10 md:px-10 md:pt-24">
+    <footer data-app-hide className={cn(container(wide), "grid gap-10 pt-12 pb-10 md:pt-24")}>
       <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
         <div className="grid content-start gap-3">
           <Logo className="h-8" title="Linkyo" />

@@ -6,7 +6,7 @@ import { legalLinksVisible } from "@/features/legal/company";
 import { Link } from "@/i18n/navigation";
 import { sitePath } from "@/i18n/pathnames";
 
-import { FinalCta } from "../sections";
+import { FinalCta } from "../final-cta";
 import { siteState } from "../site-state";
 import { SitePage, SiteSection, standaloneLink } from "./site-page";
 import { bdi } from "./text";

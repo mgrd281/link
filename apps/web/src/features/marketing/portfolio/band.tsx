@@ -11,6 +11,7 @@ import { EXAMPLE_SHOTS, type ExampleShot } from "../examples";
 import { SECTION_TITLE } from "../headings";
 import { Picture } from "../picture";
 import { source } from "../picture-source";
+import { container } from "../section";
 import { pageHref, portfolioExamples } from "./model";
 
 const hasShot = (slug: LookId): slug is LookId & ExampleShot => slug in EXAMPLE_SHOTS;
@@ -27,7 +28,7 @@ export function PortfolioBand() {
   const t = useTranslations("marketing.portfolio");
   const tTemplates = useTranslations("marketing.templates");
   return (
-    <section id="portfolio-band" aria-labelledby="portfolio-band-title" className="mx-auto w-full max-w-content scroll-mt-24 px-5 py-12 md:px-10 md:py-24">
+    <section id="portfolio-band" aria-labelledby="portfolio-band-title" className={cn(container(true), "scroll-mt-24 py-12 md:py-24")}>
       <Card tone="muted" size="lg" className="grid items-center gap-10 overflow-hidden md:p-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:p-16">
         <div className="mk-reveal grid justify-items-start gap-5">
           <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">

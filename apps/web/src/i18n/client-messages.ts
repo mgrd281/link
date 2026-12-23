@@ -103,7 +103,7 @@ const SITE = [
   // where it shows, TRY_AI).
   "marketing.nav",
   "marketing.claim",
-  "marketing.hero",
+  "marketing.hero.deck",
   "marketing.try",
   "marketing.paste",
   "marketing.features.look",

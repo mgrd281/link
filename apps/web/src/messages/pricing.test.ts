@@ -1,7 +1,8 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
-import { billingQuestions, faqQuestions, freeTrustBody, pricingPlans, pricingValues, type MessageRef, type SiteState } from "@/features/marketing/pricing";
+import { billingQuestions, faqQuestions, pricingPlans, pricingValues, type MessageRef, type SiteState } from "@/features/marketing/pricing";
+import { promiseBody } from "@/features/marketing/promises";
 import { REVISIONS, VAT_MODE } from "@/features/payments/prices";
 
 import ar from "./ar.json";
@@ -57,7 +58,7 @@ function sentences(locale: Locale, state: SiteState): string[] {
   const text = plain(locale);
   const lines = pricingPlans(state).flatMap((plan) => plan.lines.map((line) => text({ key: line.key, values: pricingValues(locale) })));
   const questions = [...faqQuestions(state, FILES[locale].marketing.faq.items.length), ...billingQuestions(state, locale)].flatMap(({ q, a }) => [text(q), text(a)]);
-  return [...lines, ...questions, text(freeTrustBody(state))];
+  return [...lines, ...questions, text(promiseBody("free", state))];
 }
 
 describe("the pricing comparison", () => {

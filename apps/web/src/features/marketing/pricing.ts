@@ -168,8 +168,3 @@ export function faqQuestions(state: SiteState, count: number): QuestionRef[] {
     a: { key: index === 0 ? first : `faq.items.${String(index)}.a`, values: {} },
   }));
 }
-
-/** The third trust card ("free for good"): it names the statistics only where pages are counted. */
-export function freeTrustBody(state: SiteState): MessageRef {
-  return { key: state.statistics ? "trust.items.2.body" : "real.trustFree", values: {} };
-}
