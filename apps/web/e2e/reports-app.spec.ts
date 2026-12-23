@@ -143,7 +143,7 @@ base.describe("reports in a demo build", () => {
     await baseExpect(page.getByRole("dialog").getByRole("radio")).toHaveCount(1);
     await page.getByRole("dialog").getByLabel(t.dialog.reasonDismiss).fill("There is no such page on Linkyo; nothing to restrict.");
     await page.getByRole("dialog").getByRole("button", { name: t.dialog.confirm }).click();
-    await baseExpect(page.locator("[data-report]")).toHaveCount(2);
+    await baseExpect(page.locator("[data-report]")).toHaveCount(open - 2);
 
     await page.goto("/en/admin/activity");
     const log = page.locator("main");
