@@ -27,7 +27,8 @@ interface Loose {
 
 function build(locale: Locale, state: SiteState) {
   const t = createTranslator({ locale, messages: FILES[locale], namespace: "marketing" }) as unknown as Loose;
-  const plain = ({ key, values }: MessageRef) => t.markup(key, { ...values, bdi: (chunks: string) => chunks });
+  // Search engines get the words without the joiner that keeps "E-Mail" on one line on the page (U+2060).
+  const plain = ({ key, values }: MessageRef) => t.markup(key, { ...values, bdi: (chunks: string) => chunks }).replaceAll("\u2060", "");
   const faq = faqQuestions(state, locale).map(({ q, a }) => ({ q: plain(q), a: plain(a) }));
   const billing = billingQuestions(state, locale).map(({ q, a }) => ({ q: plain(q), a: plain(a) }));
   const input = { base, locale, description: "Linkyo", names: { free: t("pricing.free.name"), pro: t("pricing.pro.name") }, state };

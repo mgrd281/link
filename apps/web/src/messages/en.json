@@ -1699,7 +1699,7 @@
     },
     "fields": {
       "username": "Your address",
-      "usernameHint": "Lowercase letters, numbers and dashes, 3–30 characters.",
+      "usernameHint": "Lowercase letters, numbers and dashes, 3 to 30 characters.",
       "usernameOk": "linkyo.app/{name} is available",
       "email": "Email",
       "password": "Password",
@@ -1711,7 +1711,7 @@
     "errors": {
       "required": "Please enter your email.",
       "invalidEmail": "This email address looks incomplete, e.g. name@example.com.",
-      "invalidUsername": "Only lowercase letters, numbers and dashes, 3–30 characters.",
+      "invalidUsername": "Only lowercase letters, numbers and dashes, 3 to 30 characters.",
       "reservedUsername": "This address is reserved for Linkyo. Try another one.",
       "usernameTaken": "This address is taken. Try a variation, e.g. with a dash.",
       "emailTaken": "There is already an account with this email.",

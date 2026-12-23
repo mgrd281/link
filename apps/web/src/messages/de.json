@@ -1406,7 +1406,7 @@
           "free": "Alles aus Free",
           "domain": "Eigene Domain",
           "selling": "Produkte und Downloads verkaufen",
-          "list": "E-Mail-Liste"
+          "list": "E-⁠Mail-Liste"
         }
       },
       "leadPaid": "Free kostet nichts. Ohne Kreditkarte, ohne Kündigungsfrist.",
@@ -1439,7 +1439,7 @@
         "items": {
           "card": {
             "q": "Brauche ich eine Kreditkarte?",
-            "a": "Nein. Zum Registrieren brauchst du nur deine E-Mail-Adresse, keine Zahlungsdaten."
+            "a": "Nein. Zum Registrieren brauchst du nur deine E-⁠Mail-Adresse, keine Zahlungsdaten."
           },
           "when": {
             "q": "Ab wann kann ich Pro buchen?",
@@ -1473,10 +1473,10 @@
       "items": {
         "free": {
           "q": "Ist Linkyo wirklich kostenlos?",
-          "a": "Ja. Alle Vorlagen, Links, Abschnitte und die Statistik kosten nichts. Zum Registrieren reicht deine E-Mail-Adresse, ohne Zahlungsdaten. Pro kommt später, mit KI-Entwürfen für {price} im Monat."
+          "a": "Ja. Alle Vorlagen, Links, Abschnitte und die Statistik kosten nichts. Zum Registrieren reicht deine E-⁠Mail-Adresse, ohne Zahlungsdaten. Pro kommt später, mit KI-Entwürfen für {price} im Monat."
         },
         "move": {
-          "q": "Ich habe schon eine Link-Seite. Fange ich von vorn an?",
+          "q": "Ich habe schon eine Link-⁠Seite. Fange ich von vorn an?",
           "a": "Nein. Füg beim Einrichten die Adresse deiner bisherigen Seite ein. Von Beacons, bio.link, lnk.bio und Carrd übernehmen wir deine Profile und Links, wenn die Seite das Auslesen erlaubt. Linktree erlaubt es nicht: Dort kopierst du deine Links und fügst sie auf einmal ein."
         },
         "own": {
@@ -1646,7 +1646,7 @@
         "field": "Dein Link",
         "placeholder": "Website oder Link-Seite …",
         "cta": "Mit KI bauen – kostenlos",
-        "hint": "Erster Entwurf kostenlos · nur deine E-Mail",
+        "hint": "Erster Entwurf kostenlos · nur deine E-⁠Mail",
         "empty": "Füge zuerst einen Link ein.",
         "slot": "Aufzeichnung · Schritt {current} von {total}: {name}",
         "all": "Alle Schritte"
@@ -1667,8 +1667,8 @@
     "real": {
       "metaDescription": "Die Creator-Seite, die in fünf Minuten nach Premium aussieht: Designs mit Charakter, Portfolios mit Projektseiten, Musik, Shows und Shop. Kostenlos starten, Daten in Frankfurt.",
       "analyticsBadge": "In Arbeit",
-      "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Zum Registrieren reicht deine E-Mail-Adresse, ohne Zahlungsdaten. Eine Statistik ohne Cookies ist geplant.",
-      "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mail-Liste sind geplant.",
+      "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Zum Registrieren reicht deine E-⁠Mail-Adresse, ohne Zahlungsdaten. Eine Statistik ohne Cookies ist geplant.",
+      "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-⁠Mail-Liste sind geplant.",
       "trustFree": "Vorlagen und Links kosten nichts. Es gibt keine Testphase, die abläuft."
     },
     "portfolio": {
@@ -1699,7 +1699,7 @@
     },
     "fields": {
       "username": "Deine Adresse",
-      "usernameHint": "Kleinbuchstaben, Zahlen und Bindestriche, 3–30 Zeichen.",
+      "usernameHint": "Kleinbuchstaben, Zahlen und Bindestriche, 3 bis 30 Zeichen.",
       "usernameOk": "linkyo.app/{name} ist frei",
       "email": "E-Mail",
       "password": "Passwort",
@@ -1711,7 +1711,7 @@
     "errors": {
       "required": "Bitte gib deine E-Mail ein.",
       "invalidEmail": "Diese E-Mail-Adresse sieht unvollständig aus, z. B. name@beispiel.de.",
-      "invalidUsername": "Nur Kleinbuchstaben, Zahlen und Bindestriche, 3–30 Zeichen.",
+      "invalidUsername": "Nur Kleinbuchstaben, Zahlen und Bindestriche, 3 bis 30 Zeichen.",
       "reservedUsername": "Diese Adresse ist für Linkyo reserviert. Probier eine andere.",
       "usernameTaken": "Diese Adresse ist schon vergeben. Probier eine Variante, z. B. mit Bindestrich.",
       "emailTaken": "Mit dieser E-Mail gibt es schon ein Konto.",
@@ -8028,12 +8028,12 @@
       },
       "eyebrow": "Kontakt",
       "title": "Schreib uns.",
-      "lead": "Eine Frage zu deinem Konto, ein Fehler oder eine Idee: Schreib uns eine E-Mail.",
+      "lead": "Eine Frage zu deinem Konto, ein Fehler oder eine Idee: Schreib uns eine E-⁠Mail.",
       "email": {
-        "title": "E-Mail",
+        "title": "E-⁠Mail",
         "lead": "Für alles rund um Linkyo.",
         "missing": "Die Kontaktadresse wird gerade eingerichtet.",
-        "titleBeside": "Lieber per E-Mail?"
+        "titleBeside": "Lieber per E-⁠Mail?"
       },
       "help": {
         "title": "Erst nachlesen?",
@@ -8049,7 +8049,7 @@
         "title": "Anbieter",
         "body": "Wer Linkyo betreibt, mit Name, Anschrift und allen Angaben zum Anbieter, steht im Impressum."
       },
-      "leadForm": "Eine Frage zu deinem Konto, ein Fehler oder eine Idee: Schreib uns hier oder per E-Mail.",
+      "leadForm": "Eine Frage zu deinem Konto, ein Fehler oder eine Idee: Schreib uns hier oder per E-⁠Mail.",
       "form": {
         "title": "Nachricht schreiben"
       }
@@ -8083,7 +8083,7 @@
           "lead": "Leute wählen Leistung, Tag und Uhrzeit direkt auf deiner Seite, ohne eigenes Konto. Jede Buchung steht in deinem Dashboard.",
           "points": [
             "Deine Zeiten, Pausen, Abwesenheiten und deutsche Feiertage, in deiner Zeitzone",
-            "Bestätigung per E-Mail mit Kalendereintrag und einem Link zum Verschieben und Absagen",
+            "Bestätigung per E-⁠Mail mit Kalendereintrag und einem Link zum Verschieben und Absagen",
             "Belegte Zeiten aus bis zu drei eigenen Kalendern bietet deine Seite nicht an"
           ],
           "action": "Beispiele ansehen",
@@ -8194,7 +8194,7 @@
       },
       "who": {
         "title": "Wer dahintersteht",
-        "body": "Wer Linkyo betreibt, steht mit Name und Anschrift im Impressum. Erreichen kannst du uns per E-Mail.",
+        "body": "Wer Linkyo betreibt, steht mit Name und Anschrift im Impressum. Erreichen kannst du uns per E-⁠Mail.",
         "contact": "Kontakt"
       }
     },
@@ -8357,7 +8357,7 @@
           "items": {
             "off": "Der KI-Assistent, der aus deinen Links einen Entwurf für deine Seite macht, ist im Moment ausgeschaltet.",
             "on": "Der KI-Assistent macht aus deinen Links einen Entwurf für deine Seite.",
-            "photos": "Der KI-Anbieter bekommt keine Fotos. E-Mail-Adressen und Telefonnummern entfernen wir aus jedem Text, bevor er gesendet wird.",
+            "photos": "Der KI-Anbieter bekommt keine Fotos. E-⁠Mail-Adressen und Telefonnummern entfernen wir aus jedem Text, bevor er gesendet wird.",
             "publish": "Die KI veröffentlicht nichts: Was auf deine Seite kommt, entscheidest du."
           }
         },
@@ -8372,7 +8372,7 @@
         "account": {
           "title": "Dein Konto",
           "items": {
-            "code": "Du meldest dich mit einem 6-stelligen Code an, den wir an deine E-Mail-Adresse schicken.",
+            "code": "Du meldest dich mit einem 6-stelligen Code an, den wir an deine E-⁠Mail-Adresse schicken.",
             "signIns": "Unter „Einstellungen“ › „Konto“ siehst du deine letzten Anmeldungen mit IP-Adresse, ungefährem Ort und Gerät. Wir speichern sie 30 Tage.",
             "delete": "Löschst du dein Konto, löschen wir Konto, Seite, hochgeladene Bilder und Statistik."
           }
@@ -8426,11 +8426,11 @@
     "articles": {
       "registrieren": {
         "title": "Registrieren und anmelden",
-        "summary": "Mit deiner E-Mail-Adresse und einem 6-stelligen Code, ohne Passwort.",
+        "summary": "Mit deiner E-⁠Mail-Adresse und einem 6-stelligen Code, ohne Passwort.",
         "body": [
-          "Tipp auf „Kostenlos registrieren“ und gib deine E-Mail-Adresse ein. Wir schicken dir einen 6-stelligen Code. Gib ihn ein oder tipp auf den Link in der E-Mail, dann ist dein Konto da.",
+          "Tipp auf „Kostenlos registrieren“ und gib deine E-⁠Mail-Adresse ein. Wir schicken dir einen 6-stelligen Code. Gib ihn ein oder tipp auf den Link in der E-⁠Mail, dann ist dein Konto da.",
           "Kommt nichts an, schau in deinen Spam-Ordner. Nach einer kurzen Wartezeit kannst du einen neuen Code anfordern; es gilt immer nur der neueste.",
-          "Zum Anmelden gehst du genauso vor: E-Mail-Adresse eingeben, Code eingeben."
+          "Zum Anmelden gehst du genauso vor: E-⁠Mail-Adresse eingeben, Code eingeben."
         ],
         "words": "Account Konto erstellen anlegen Login einloggen Passwort vergessen"
       },
@@ -8525,7 +8525,7 @@
         "summary": "Leistung, Ort, Zeiten und Rechtliches: Dann kann man auf deiner Seite buchen.",
         "body": [
           "Unter „Buchungen“ in deinem Dashboard tippst du auf „Buchungen einrichten“ und gehst durch vier Schritte: Leistung, Ort, Zeiten, Rechtliches. Leistungen, die schon auf deiner Seite stehen, kannst du übernehmen. Am Ende tippst du auf „Buchungen einschalten“.",
-          "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis, Ab-Preis, kostenlos oder auf Anfrage. Mehrere Dauern oder Orte gehen auch. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie: Er kommt erst mit der Bestätigung per E-Mail, oder du schickst ihn selbst.",
+          "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis, Ab-Preis, kostenlos oder auf Anfrage. Mehrere Dauern oder Orte gehen auch. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie: Er kommt erst mit der Bestätigung per E-⁠Mail, oder du schickst ihn selbst.",
           "Buchen kann man, sobald deine Seite öffentlich ist, dein Impressum vollständig ist und du die Vereinbarung zur Auftragsverarbeitung (AVV) akzeptiert und die Frage nach Gesundheitsleistungen beantwortet hast. Was noch fehlt, steht unter „Buchungen“ › „Optionen“. Für Gesundheitsleistungen ist die Buchung über Linkyo noch nicht verfügbar.",
           "Unter „Optionen“ legst du auch fest, wie kurzfristig und wie weit im Voraus man buchen kann, wie viele Buchungen ein Tag höchstens hat und ob neue Buchungen sofort bestätigt sind oder erst als Anfrage kommen. Hausbesuche kommen am Anfang immer als Anfrage; das änderst du unter „Leistungen“ beim Ort. Eine Anfrage beantwortest du bis zu der Zeit, die dabeisteht, spätestens nach 24 Stunden. Sonst läuft sie ab."
         ]
@@ -8551,11 +8551,11 @@
       },
       "termin-buchen": {
         "title": "Was Leute beim Buchen sehen",
-        "summary": "Drei Schritte, kein Konto, eine Bestätigung per E-Mail.",
+        "summary": "Drei Schritte, kein Konto, eine Bestätigung per E-⁠Mail.",
         "body": [
-          "Wer bucht, wählt eine Leistung, dann Tag und Uhrzeit, und gibt zuletzt Name und E-Mail-Adresse ein. Bei einem Hausbesuch kommt die Adresse dazu. Nach Telefonnummer und Notiz fragt die Seite nur, wenn du das unter „Optionen“ einschaltest. Die Schritte gibt es auf Deutsch, Englisch und Arabisch.",
-          "Danach kommt eine E-Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest.",
-          "Kommt der Seite etwas ungewöhnlich vor, zum Beispiel viele Buchungen in kurzer Zeit, fragt sie erst nach einem Code aus einer E-Mail, bevor eine Zeit gebucht ist. Das macht es schwer, deine Zeiten mit erfundenen Adressen zu blockieren.",
+          "Wer bucht, wählt eine Leistung, dann Tag und Uhrzeit, und gibt zuletzt Name und E-⁠Mail-Adresse ein. Bei einem Hausbesuch kommt die Adresse dazu. Nach Telefonnummer und Notiz fragt die Seite nur, wenn du das unter „Optionen“ einschaltest. Die Schritte gibt es auf Deutsch, Englisch und Arabisch.",
+          "Danach kommt eine E-⁠Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest.",
+          "Kommt der Seite etwas ungewöhnlich vor, zum Beispiel viele Buchungen in kurzer Zeit, fragt sie erst nach einem Code aus einer E-⁠Mail, bevor eine Zeit gebucht ist. Das macht es schwer, deine Zeiten mit erfundenen Adressen zu blockieren.",
           "Zu deinen freien Zeiten führt „Termin buchen“ auf deiner Seite. Du kannst auch direkt dorthin verlinken: mit der Adresse deiner Seite und /termin am Ende."
         ]
       },
@@ -8563,17 +8563,17 @@
         "title": "Buchungen verschieben und absagen",
         "summary": "Was du ändern kannst und was die Person, die gebucht hat, selbst ändert.",
         "body": [
-          "Öffne die Buchung unter „Buchungen“. Dort verschiebst du sie, sagst sie ab oder beantwortest eine Anfrage. Hat die Person eine E-Mail-Adresse angegeben, bekommt sie darüber eine E-Mail.",
-          "Wer gebucht hat, öffnet den Termin über den Link in der E-Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht es nur noch über dich.",
-          "Ist der Link verloren, schickt ihn „Link erneut senden“ ganz unten auf der Buchungsseite noch einmal. Ohne Link geht es auch mit der Buchungsnummer, die mit LY- beginnt, und dem Code aus der E-Mail. Die Adresse dafür steht in derselben E-Mail.",
+          "Öffne die Buchung unter „Buchungen“. Dort verschiebst du sie, sagst sie ab oder beantwortest eine Anfrage. Hat die Person eine E-⁠Mail-Adresse angegeben, bekommt sie darüber eine E-⁠Mail.",
+          "Wer gebucht hat, öffnet den Termin über den Link in der E-⁠Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht es nur noch über dich.",
+          "Ist der Link verloren, schickt ihn „Link erneut senden“ ganz unten auf der Buchungsseite noch einmal. Ohne Link geht es auch mit der Buchungsnummer, die mit LY- beginnt, und dem Code aus der E-⁠Mail. Die Adresse dafür steht in derselben E-⁠Mail.",
           "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
         ]
       },
       "erinnerungen": {
         "title": "Erinnerungen an Termine",
-        "summary": "Eine oder zwei E-Mails vor dem Termin.",
+        "summary": "Eine oder zwei E-⁠Mails vor dem Termin.",
         "body": [
-          "Unter „Buchungen“ › „Optionen“ stellst du ein, wann die Person, die gebucht hat, eine Erinnerung per E-Mail bekommt: von 30 Minuten bis 7 Tage vorher. Eine zweite Erinnerung ist möglich. Am Anfang ist es eine, einen Tag vorher.",
+          "Unter „Buchungen“ › „Optionen“ stellst du ein, wann die Person, die gebucht hat, eine Erinnerung per E-⁠Mail bekommt: von 30 Minuten bis 7 Tage vorher. Eine zweite Erinnerung ist möglich. Am Anfang ist es eine, einen Tag vorher.",
           "Eine neue Einstellung gilt für Buchungen, die danach eingehen oder verschoben werden. Verschiebst du einen Termin, wandert die Erinnerung mit; sagst du ihn ab, entfällt sie.",
           "Liegt die Zeit der Erinnerung beim Buchen schon zurück, geht keine raus."
         ]
@@ -8582,10 +8582,10 @@
         "title": "Buchungen und dein Kalender",
         "summary": "Buchungen im eigenen Kalender sehen und belegte Zeiten sperren.",
         "body": [
-          "Unter Buchungen › Optionen › Kalender erstellst du eine Adresse für dein Kalender-Abo. Dein Kalender zeigt dann deine Buchungen, ohne E-Mail-Adressen, Telefonnummern oder Anschriften. Leistung und Vorname zeigt er nur, wenn du das einschaltest.",
+          "Unter Buchungen › Optionen › Kalender erstellst du eine Adresse für dein Kalender-Abo. Dein Kalender zeigt dann deine Buchungen, ohne E-⁠Mail-Adressen, Telefonnummern oder Anschriften. Leistung und Vorname zeigt er nur, wenn du das einschaltest.",
           "Google Kalender liest Abos nur alle paar Stunden. Ob eine Zeit frei ist, prüft Linkyo deshalb immer mit seinen eigenen Daten.",
           "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten. Es merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht.",
-          "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-Mail, höchstens eine am Tag je Kalender. Nach 30 Tagen ohne Lesen löscht Linkyo die gemerkten Zeiten.",
+          "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-⁠Mail, höchstens eine am Tag je Kalender. Nach 30 Tagen ohne Lesen löscht Linkyo die gemerkten Zeiten.",
           "Die Adresse wird verschlüsselt gespeichert und nie wieder angezeigt. Ein iCloud-Link ist öffentlich: Wer ihn kennt, sieht deine Termine."
         ]
       },
@@ -8593,10 +8593,10 @@
         "title": "Angaben der Leute, die buchen",
         "summary": "Wo die Angaben stehen, wann sie gelöscht werden und wie du sie früher löschst.",
         "body": [
-          "Name, E-Mail-Adresse und alles, was du sonst abfragst, stehen bei der Buchung in deinem Dashboard, nie auf deiner Seite. Frag nur, was du brauchst, und bitte nicht nach der Gesundheit.",
+          "Name, E-⁠Mail-Adresse und alles, was du sonst abfragst, stehen bei der Buchung in deinem Dashboard, nie auf deiner Seite. Frag nur, was du brauchst, und bitte nicht nach der Gesundheit.",
           "Linkyo löscht diese Angaben nach einer Frist, die du unter „Buchungen“ › „Optionen“ wählst: 30, 90 oder 365 Tage nach dem Termin, am Anfang 90. Der Termin bleibt ohne Namen in deiner Liste. Bei abgesagten Terminen und abgelehnten Anfragen sind die Angaben nach spätestens 30 Tagen gelöscht; danach verschwindet auch der Eintrag.",
-          "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-Mail.",
-          "In der „Übersicht“ findest du unter den drei Punkten („Mehr“) auch „Als CSV exportieren“: So lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt allen, deren E-Mail-Adresse bei der Buchung steht."
+          "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-⁠Mail.",
+          "In der „Übersicht“ findest du unter den drei Punkten („Mehr“) auch „Als CSV exportieren“: So lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt allen, deren E-⁠Mail-Adresse bei der Buchung steht."
         ]
       },
       "teilen": {
@@ -8637,9 +8637,9 @@
       },
       "impressum": {
         "title": "Impressum für deine Seite",
-        "summary": "Unter „Einstellungen“ › „Impressum deiner Seite“ trägst du Name, Anschrift, E-Mail-Adresse und Telefon ein.",
+        "summary": "Unter „Einstellungen“ › „Impressum deiner Seite“ trägst du Name, Anschrift, E-⁠Mail-Adresse und Telefon ein.",
         "body": [
-          "Vollständig ist es mit Name, Anschrift und einer gültigen E-Mail-Adresse; die Telefonnummer ist freiwillig.",
+          "Vollständig ist es mit Name, Anschrift und einer gültigen E-⁠Mail-Adresse; die Telefonnummer ist freiwillig.",
           "Sobald du es ausgefüllt hast, verlinkt deine Seite es unten als „Impressum“."
         ],
         "words": "Anbieterkennzeichnung Pflichtangaben"
@@ -9111,7 +9111,7 @@
       "email": "Deine E-Mail-Adresse",
       "message": "Deine Nachricht",
       "limit": "Limit erreicht",
-      "privacy": "Deine Nachricht geht als E-Mail an uns; auf der Website speichern wir sie nicht. Wie wir mit deinen Daten umgehen, steht in der <policy>Datenschutzerklärung</policy>.",
+      "privacy": "Deine Nachricht geht als E-⁠Mail an uns; auf der Website speichern wir sie nicht. Wie wir mit deinen Daten umgehen, steht in der <policy>Datenschutzerklärung</policy>.",
       "submit": "Nachricht senden"
     },
     "errors": {

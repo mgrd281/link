@@ -216,7 +216,7 @@ describe("help articles", () => {
     }
     // It says what stays out of the calendar, how often a calendar is read, and when an e-mail comes.
     const body = articlesIn("de").find((entry) => entry.slug === "kalender")?.body.join(" ") ?? "";
-    for (const words of ["ohne E-Mail-Adressen, Telefonnummern oder Anschriften", "alle 15 Minuten", "länger als 30 Minuten", "Nach 6 Stunden"]) expect(body).toContain(words);
+    for (const words of ["ohne E-\u2060Mail-Adressen, Telefonnummern oder Anschriften", "alle 15 Minuten", "länger als 30 Minuten", "Nach 6 Stunden"]) expect(body).toContain(words);
   });
 
   it("says in the manual publishing article what always applies at once, and that it is in every plan", () => {

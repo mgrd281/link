@@ -24,7 +24,9 @@ test("the home page tells search engines the free plan and exactly the five ques
   expect(blocks.map((block) => block["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
   expect((blocks[2] as { offers: unknown[] }).offers).toEqual([expect.objectContaining({ name: "Free", price: "0", priceCurrency: "EUR" })]);
   expect(asked(blocks[3])).toHaveLength(5);
-  for (const name of asked(blocks[3])) await expect(page.locator("#faq").getByText(name, { exact: true })).toHaveCount(1);
+  // The same words; the page's own carry the invisible joiner that keeps "Link-Seite" on one line (line-breaks.test.ts).
+  const shown = (await page.locator("#faq summary").allTextContents()).map((text) => text.replaceAll("\u2060", "").trim());
+  for (const name of asked(blocks[3])) expect(shown).toContain(name);
 });
 
 test("the home page does not repeat itself: cookies twice at most, a credit card once", async ({ page }) => {
