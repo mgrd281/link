@@ -2,13 +2,14 @@
 
 import { isUsernameFormat } from "@linkyo/blocks/rules";
 import { Button, cn, Icon, icons } from "@linkyo/ui";
-import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { KnownUsername } from "@/features/account/types";
 import { addressFromTyped } from "@/features/account/username";
 import { CHECK_DELAY, checkUsername } from "@/features/account/username-check";
 import { useRouter } from "@/i18n/navigation";
+import { useEarlyInput } from "@/lib/early-input";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
 
 /** What the line under the field says: the rules, which address a name becomes, that it is free, taken, reserved or not one, or that sign-up opens. */
@@ -42,6 +43,9 @@ function useKnownUsername(name: string): KnownUsername | null {
 /** The arrow leans forward when the button is hovered (mirrored in Arabic). */
 const ARROW = "transition-transform duration-micro group-hover/button:translate-x-0.5 rtl:group-hover/button:-translate-x-0.5";
 
+/** Anything but an e-mail address, which must never stand in an address bar ("@nora" and "linkyo.app/@nora" may). */
+const NO_EMAIL = "(?!.*[^\\s\\/]@\\S).*";
+
 /** The page's name inside a line: it keeps its own direction in Arabic. */
 const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
 
@@ -52,13 +56,16 @@ const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
  * `/api/username`, ADR 0130; the demo cannot know and says nothing); a taken or reserved one stays here to be changed.
  * Everything else goes on to sign-up with the address filled in, an empty field without one: a slow or missing answer
  * never holds anyone up, the server decides when the account is made.
+ * Sent before the page's scripts are there, the plain form does the same: it opens sign-up with what was typed (`?name=`),
+ * and sign-up makes the address of it.
  * `tone="brand"` is for a Linkyo Teal surface: white button with teal text, white messages.
  */
 export function ClaimForm({ id, className, tone = "default" }: { id: string; className?: string; tone?: "default" | "brand" }) {
   const t = useTranslations("marketing.claim");
   const [value, setValue] = useState("");
   const [sent, setSent] = useState<"invalid" | "going" | null>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const early = useEarlyInput();
+  const locale = useLocale();
   const router = useRouter();
   const name = addressFromTyped(value);
   const known = useKnownUsername(name);
@@ -66,10 +73,14 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
   const made = name !== value.trim().toLowerCase();
   const line: Line = sent ?? (known === null ? "hint" : known === "unknown" && made ? "becomes" : LINE[known]);
   const refused = REFUSED.includes(line);
+  const refuse = () => {
+    if (!refused) setSent("invalid");
+    document.getElementById(id)?.focus();
+  };
 
   return (
     <form
-      noValidate
+      action={`/${locale}/signup`}
       onSubmit={(event) => {
         event.preventDefault();
         // Nothing typed is no mistake: sign-up needs no address (ADR 0039, the welcome flow asks for one).
@@ -79,8 +90,7 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
           return;
         }
         if (!isUsernameFormat(name) || refused) {
-          if (!refused) setSent("invalid");
-          field.current?.focus();
+          refuse();
           return;
         }
         setSent("going");
@@ -102,8 +112,15 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
         <div dir="ltr" className="flex min-w-0 flex-1 items-center ps-3">
           <span className="shrink-0 text-body-lg text-fg-tertiary">{`${CREATOR_DOMAIN}/`}</span>
           <input
-            ref={field}
+            ref={early(setValue)}
             id={id}
+            name="name"
+            pattern={NO_EMAIL}
+            // Said in our words, under the field.
+            onInvalid={(event) => {
+              event.preventDefault();
+              refuse();
+            }}
             value={value}
             onChange={(event) => {
               setValue(event.target.value);
