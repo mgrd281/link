@@ -40,8 +40,9 @@ async function owner(page: Page, locale: "de" | "en" | "ar" = "de", name = `team
   return name;
 }
 
-async function axe(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+async function axe(page: Page, only?: string) {
+  const builder = new AxeBuilder({ page }).withTags(WCAG);
+  const results = await (only ? builder.include(only) : builder).analyze();
   return results.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× — ${v.nodes[0]?.target.join(" ")}`);
 }
 
@@ -173,6 +174,10 @@ async function viewAs(page: Page, role: "editor" | "viewer") {
 const focusOnMain = (page: Page) => expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main");
 
 test.describe("team console: one account button, a search over the sections", () => {
+  test.beforeEach(async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize(PHONE);
+  });
+
   test("the account menu holds the role, the appearance and the way to the dashboard", async ({ page }) => {
     const name = await owner(page);
     // The name and the role stand on the button at the foot of the sidebar and nowhere else around the screen.
@@ -190,7 +195,8 @@ test.describe("team console: one account button, a search over the sections", ()
     // The arrow keys reach every entry, the last one too.
     await page.keyboard.press("End");
     await expect(menu.getByRole("menuitem", { name: de.admin.shell.logout })).toBeFocused();
-    expect(await axe(page)).toEqual([]);
+    // The menu alone: Radix hides the page behind an open one from screen readers, its links included.
+    expect(await axe(page, "[role=menu]")).toEqual([]);
     await menu.getByRole("menuitemradio", { name: de.common.theme.system }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
     await page.keyboard.press("Escape");

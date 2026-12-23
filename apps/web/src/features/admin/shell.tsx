@@ -433,14 +433,15 @@ function Frame({ children }: { children: ReactNode }) {
               {t("team")}
             </Badge>
           </Link>
+          {/* Phones have no ⌘K: the search opens from here. */}
           <button
             type="button"
-            aria-label={tPalette("open")}
             aria-haspopup="dialog"
             onClick={() => setPalette(true)}
             className="grid size-touch-target place-items-center rounded-md transition-colors duration-micro hover:bg-hover active:bg-pressed focus-visible:focus-ring"
           >
             <Icon icon={icons.search} size="md" />
+            <span className="sr-only">{tPalette("open")}</span>
           </button>
           <AccountMenu
             trigger={
