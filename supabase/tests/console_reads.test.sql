@@ -306,6 +306,8 @@ $$;
 select unalike(pg_temp.plan(q), '%Function Scan%', '11 written into the question, as a view is: ' || q) from unnest(array['select b.status from public.customer_base() b', 'select v.views from public.page_views30() v',
   'select f.id from public.customers_found('''', null, null, null, true, true) f where f.fits', 'select f.flags from public.sign_in_flags() f']) q;
 select unalike(pg_temp.plan('select b.status from public.customer_base() b'), '% sites %', '11 a status opens no page');
+-- An earlier file may leave numbers of an empty table behind; then every way looks alike to the planner.
+analyze public.profiles;
 set local enable_seqscan = off;
 select is(pg_temp.rows_read('select public.admin_customer_lookup(page_name => ''cr-15'')', 'public.profiles'), 1::bigint, '11 a page is looked up by its index');
 
