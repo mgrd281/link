@@ -1430,7 +1430,7 @@
         "once": "one-off",
         "lines": {
           "start": "Start, {start}: our AI drafts it, a person from our team checks and refines it. {startRounds, plural, one {# round of changes} other {# rounds of changes}}.",
-          "premium": "Premium, {premium}: a person from our team designs your page, with a marketing kit. {premiumRounds, plural, one {# round of changes} other {# rounds of changes}}."
+          "premium": "Premium, {premium}: a person from our team designs your page, with two bio texts, three story pictures and a posting plan for four weeks. {premiumRounds, plural, one {# round of changes} other {# rounds of changes}}."
         },
         "cta": "See the page service"
       },
@@ -8390,7 +8390,7 @@
     "pricing": {
       "meta": {
         "title": "Pricing · Linkyo",
-        "description": "What Linkyo costs: your page is free, with every template and no credit card. Plus Pro and the page service compared, and answers about cancelling."
+        "description": "What Linkyo costs: your page is free, with every template and no credit card. Plus Free and Pro compared, the page service, and answers about cancelling."
       },
       "eyebrow": "Pricing",
       "title": "What Linkyo costs.",

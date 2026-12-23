@@ -1430,7 +1430,7 @@
         "once": "einmalig",
         "lines": {
           "start": "Start, {start}: Unsere KI entwirft, ein Mensch aus unserem Team prüft und verfeinert. {startRounds, plural, one {# Änderungsrunde} other {# Änderungsrunden}}.",
-          "premium": "Premium, {premium}: Ein Mensch aus unserem Team gestaltet deine Seite, mit Marketing-Paket. {premiumRounds, plural, one {# Änderungsrunde} other {# Änderungsrunden}}."
+          "premium": "Premium, {premium}: Ein Mensch aus unserem Team gestaltet deine Seite, mit zwei Bio-Texten, drei Story-Bildern und einem Posting-Plan für vier Wochen. {premiumRounds, plural, one {# Änderungsrunde} other {# Änderungsrunden}}."
         },
         "cta": "Zum Seitenservice"
       },
@@ -8390,7 +8390,7 @@
     "pricing": {
       "meta": {
         "title": "Preise · Linkyo",
-        "description": "Was Linkyo kostet: Deine Seite ist kostenlos, mit allen Vorlagen und ohne Kreditkarte. Dazu Pro und der Seitenservice im Vergleich und Antworten zum Kündigen."
+        "description": "Was Linkyo kostet: Deine Seite ist kostenlos, mit allen Vorlagen und ohne Kreditkarte. Dazu Free und Pro im Vergleich, der Seitenservice und Antworten zum Kündigen."
       },
       "eyebrow": "Preise",
       "title": "Was Linkyo kostet.",
