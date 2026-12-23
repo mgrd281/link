@@ -350,7 +350,8 @@ test.describe("the console asks for what it shows", () => {
     page.on("download", () => (made += 1));
     team.set("admin_customers_page", "500");
     await button.click();
-    await expect(page.getByText(t.customers.exportUnread)).toBeVisible();
+    // The message, and for a moment the same words for a screen reader.
+    await expect(page.getByText(t.customers.exportUnread).first()).toBeVisible();
     await expect(button).toBeEnabled();
     expect(team.of("admin_customers_exported")).toHaveLength(1);
     expect(made).toBe(0);
