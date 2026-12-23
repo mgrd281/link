@@ -7004,6 +7004,7 @@
         "page": "Seite",
         "person": "Gebucht von",
         "created": "Eingegangen",
+        "clock": "Zeiten auf der Uhr des Creators: {zone}",
         "source": "Quelle",
         "sources": {
           "visitor": "Über die Seite gebucht",

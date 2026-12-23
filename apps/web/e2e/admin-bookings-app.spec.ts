@@ -152,6 +152,19 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     expect(await page.content()).not.toMatch(NOBODY);
   });
 
+  test("B2b: a member on another clock reads whose clock the e-mails and the history are on", async ({ browser }) => {
+    for (const [timezoneId, names] of [["Asia/Dubai", 2], ["Europe/Berlin", 0]] as const) {
+      const context = await browser.newContext({ timezoneId });
+      const page = await context.newPage();
+      await ownerAt(page, `${PLACE}/LY-4K7QX2`);
+      await expect(record(page)).toBeVisible();
+      const clocks = record(page).locator("[data-clock]");
+      await expect(clocks, timezoneId).toHaveCount(names);
+      for (const clock of await clocks.all()) await expect(clock).toHaveText(/Uhr des Creators: Mitteleuropäische \S+ \(UTC\+[12]\)/);
+      await context.close();
+    }
+  });
+
   test("B3: a wrong number is said at the field; one nobody has leads back to the search", async ({ page }) => {
     await ownerAt(page, PLACE);
     await lookUp(page, "reference", "LY-12");

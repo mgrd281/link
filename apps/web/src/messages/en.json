@@ -7004,6 +7004,7 @@
         "page": "Page",
         "person": "Booked by",
         "created": "Received",
+        "clock": "Times on the creator's clock: {zone}",
         "source": "Source",
         "sources": {
           "visitor": "Booked on the page",

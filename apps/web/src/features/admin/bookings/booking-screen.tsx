@@ -27,12 +27,17 @@ import { useBooking } from "./read";
 import { cancelText, mayResend, type BookingRecord, type Contact, type Reason, type TeamMail } from "./types";
 import { BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
 
-/** Every time on this screen is on the creator's clock, as the appointment is. */
+/**
+ * Every time on this screen is on the creator's clock, as the appointment is. `elsewhere`: that clock by name where the
+ * member's own shows another time; the list of e-mails with problems they come from is on theirs.
+ */
 function useTimes(record: BookingRecord) {
   const locale = useLocale();
   const zone = record.creator.timeZone ?? "UTC";
   const start = new Date(record.startsAt);
-  const thisYear = dayIn(zone, new Date()).slice(0, 4);
+  const today = new Date();
+  const thisYear = dayIn(zone, today).slice(0, 4);
+  const clockName = zoneLabel(locale, zone, today);
   /** The year only where it is another one. */
   const stamp = (at: string) => {
     const date = new Date(at);
@@ -44,6 +49,7 @@ function useTimes(record: BookingRecord) {
     clock: formatterIn(locale, zone, clockOptions(locale, zone)).formatRange(start, new Date(record.endsAt)),
     length: formatMinutes(locale, record.minutes),
     zone: zoneLabel(locale, zone, start),
+    elsewhere: clockName === zoneLabel(locale, new Intl.DateTimeFormat().resolvedOptions().timeZone, today) ? null : clockName,
     stamp,
   };
 }
@@ -181,6 +187,15 @@ function ContactPanel({ contact, id, onHide }: { contact: Contact; id: string; o
 
 // ── Its e-mails and its history ─────────────────────────────────────────────────────────────────
 
+function Clock({ zone }: { zone: string | null }) {
+  const t = useBookingWords();
+  return zone === null ? null : (
+    <p data-clock className="text-caption text-pretty text-fg-secondary">
+      {t.rich("record.clock", { zone, bdi })}
+    </p>
+  );
+}
+
 function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: string; busy: string | null; onResend: ((mail: TeamMail) => void) | null }) {
   const t = useBookingWords();
   const times = useTimes(record);
@@ -189,6 +204,7 @@ function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: stri
   const again = onResend === null ? [] : mails.filter((mail) => mayResend(mail, mails));
   return (
     <Panel id={id} title={t("mails.title")}>
+      <Clock zone={mails.length === 0 ? null : times.elsewhere} />
       {mails.length === 0 ? (
         <p className="text-small text-fg-secondary">{t("mails.none")}</p>
       ) : (
@@ -231,6 +247,7 @@ function History({ record }: { record: BookingRecord }) {
   const times = useTimes(record);
   return (
     <Panel title={t("history.title")}>
+      <Clock zone={times.elsewhere} />
       <ol data-history className="grid min-w-0 grid-cols-1 gap-4">
         {record.events.map((event, index) => (
           <li key={`${event.at}-${String(index)}`} data-event={event.action} className="grid min-w-0 gap-0.5 border-s border-line-strong ps-3">
