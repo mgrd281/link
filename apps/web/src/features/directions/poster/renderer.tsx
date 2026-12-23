@@ -109,6 +109,7 @@ export function stripProjects(run: readonly BlockOf<"project">[]): BlockOf<"proj
 export function PosterRenderer({
   className,
   sectionAnchorPrefix,
+  heroAfterTagline,
   renderLinkList,
   renderSection,
   showClipLinks = true,
@@ -129,6 +130,8 @@ export function PosterRenderer({
   /** Optional styling and named destinations for a prepared canvas page with section navigation. */
   className?: string | undefined;
   sectionAnchorPrefix?: string | undefined;
+  /** Prepared pages may show a source alongside the introduction without putting it in the profile. */
+  heroAfterTagline?: ReactNode;
   /** Prepared pages may give a section's links a specialised layout. Other lists keep the standard rows. */
   renderLinkList?: ((section: string, links: readonly BlockOf<"link">[], locale: Profile["locale"]) => ReactNode) | undefined;
   /** Prepared layouts can replace the body of a section. Its heading, navigation and place on the page stay shared. */
@@ -360,7 +363,9 @@ export function PosterRenderer({
       listParts(items).map((part) => {
         if (part.kind === "item") return column(part.item) ? narrow(itemKey(part.item), view(part.item)) : view(part.item);
         const key = `list-${part.links[0]?.id ?? ""}`;
-        const list = renderLinkList?.(section.id, part.links, profile.locale) ?? <LinkList key={key} links={part.links} desk={desk} columns={columns} preview={preview} />;
+        const preparedList = renderLinkList?.(section.id, part.links, profile.locale);
+        if (preparedList !== null && preparedList !== undefined) return preparedList;
+        const list = <LinkList key={key} links={part.links} desk={desk} columns={columns} preview={preview} />;
         return columns === 1 && column(null) ? narrow(key, list) : list;
       });
     // A section beside its title on a canvas page: the list takes the eight columns, the other items the creator column.
@@ -406,6 +411,7 @@ export function PosterRenderer({
       ruled={desk && spread}
       span={spanOf(section)}
       action={section.action}
+      actionAfterFirst={Boolean(renderLinkList && listLook && section.items[0]?.kind === "block" && section.items[0].block.type === "link")}
       sectionId={section.id}
       anchor={sectionAnchorPrefix && section.title ? sectionAnchorPrefix + section.id : undefined}
       // A section of work says how many projects it holds, the hero plate's project included.
@@ -536,6 +542,7 @@ export function PosterRenderer({
     ) : (
       <PosterHero
         {...heroProps}
+        afterTagline={heroAfterTagline}
         {...(desk ? { desk: true } : {})}
         {...(opening ? { opening, links: lifted ? (listLook ? <HeroLinkPair section={lifted} linkStyle={linkStyle} preview={preview} /> : sectionView(lifted, false)) : undefined } : {})}
         {...(banner ? { banner } : {})}
@@ -754,6 +761,7 @@ function PosterSection({
   span,
   projects,
   ruled = false,
+  actionAfterFirst = false,
   action,
   sectionId,
   anchor,
@@ -779,6 +787,8 @@ function PosterSection({
    * canvas, its title numbered (01, 02 …) like a portfolio's, and its items stand further apart.
    */
   ruled?: boolean | undefined;
+  /** Place the mobile action directly after a prepared list that leads the section, before trailing media. */
+  actionAfterFirst?: boolean;
   /** The section's one action (ADR 0094, audit item 25), from its header block (`sectionId`). */
   action?: Action | undefined;
   sectionId: string;
@@ -857,7 +867,13 @@ function PosterSection({
         <div className={cn("grid min-w-0 grid-cols-1 gap-3", ruled && !beside && "@work:gap-8", beside && "@work:col-span-8 @work:col-start-5", beside && !free && "@work:max-w-creator")}>
           {/* With an action the content and its foot are siblings; without one the children stand alone, as they did
               (an extra sibling would shift the React ids of everything inside). */}
-          {foot ? (
+          {foot && actionAfterFirst && Array.isArray(children) ? (
+            <>
+              {children[0]}
+              {foot}
+              {children.slice(1)}
+            </>
+          ) : foot ? (
             <>
               {children}
               {foot}

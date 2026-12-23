@@ -59,7 +59,7 @@ describe("canvas desktop (ADR 0093)", () => {
     expect(isCanvasMedia({ kind: "projects", blocks: [] })).toBe(false);
   });
 
-  it("runs a section that opens with a row of clips or a moving picture across the canvas, a film and its line beside what follows", () => {
+  it("runs a section with a row of clips or a moving picture across the canvas, a film and its line beside what follows", () => {
     const ids = (items: readonly PosterItem[]) => items.map((item) => (item.kind === "block" ? item.block.id : item.kind));
     const plan = (items: readonly PosterItem[]) => deskRuns(items, (one) => !isCanvasMedia(one)).map((run) => `${run.lead === undefined ? (run.column ? "column" : "media") : `feature/${String(run.lead)}`}:${ids(run.items).join(",")}`);
     const sections = groupSections(chiliDe.blocks.filter((block) => isBlockActive(block, NOW)));
@@ -67,11 +67,11 @@ describe("canvas desktop (ADR 0093)", () => {
     if (!treatments) throw new Error("treatments");
     // Across the canvas under its title (so its booking stands at the end of the title's row), not beside it.
     expect(deskSpan(treatments)).toBe("wide");
-    // Chili Massage's prices open with a row of three own clips on the canvas's columns; their line and the six prices
-    // follow under them, with two columns of prices across the canvas.
+    // Keep all the treatments together before the gallery and its shared stock-footage caption.
     expect(plan(treatments.items)).toEqual([
+      "column:treatment-classic,treatment-back,treatment-hot-stone,treatment-lomi-lomi,treatment-brazilian-lymph,treatment-lymph",
       "media:clips",
-      "column:clips-caption,treatment-classic,treatment-back,treatment-hot-stone,treatment-lomi-lomi,treatment-brazilian-lymph,treatment-lymph",
+      "column:clips-caption",
     ]);
 
     const image = { id: "f", type: "image" as const, visible: true, highlight: false, image: { src: "/f.jpg", alt: "F" } };

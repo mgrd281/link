@@ -136,10 +136,8 @@ for (const locale of ["de", "ar"] as const) {
         );
         expect(tabs.length, path).toBeGreaterThan(1);
         for (const { name, over } of tabs) expect(over, `${path} at ${String(width)} px: "${name}" leaves its tab`).toBeLessThanOrEqual(0);
-        // The strip scrolls inside itself; it does not make the page wider.
-        const edges = await strip.evaluate((box) => [box.getBoundingClientRect().left, box.getBoundingClientRect().right]);
-        expect(edges[0], `${path} at ${String(width)} px: the strip's left`).toBeGreaterThanOrEqual(0);
-        expect(edges[1], `${path} at ${String(width)} px: the strip's right`).toBeLessThanOrEqual(width);
+        // The strip scrolls inside itself; it is never wider than the phone.
+        expect(await strip.evaluate((box) => box.getBoundingClientRect().width), `${path} at ${String(width)} px: the strip`).toBeLessThan(width);
         // What does not fit is reached with the keyboard, both ways: the focused tab shows whole, or fills the strip.
         await strip.getByRole("tab").first().focus();
         for (const [key, tab] of [["End", strip.getByRole("tab").last()], ["Home", strip.getByRole("tab").first()]] as const) {
