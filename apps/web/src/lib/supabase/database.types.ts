@@ -2808,6 +2808,7 @@ export type Database = {
       };
       admin_add_note: { Args: { body: string; customer: string }; Returns: Json };
       admin_ai_status: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_analytics: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_assign_order: { Args: { member?: string; target: string }; Returns: undefined };
       admin_block_ip: { Args: { address: unknown; why: string }; Returns: undefined };
       admin_blocked_ips: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -2821,9 +2822,23 @@ export type Database = {
       admin_bookings_summary: { Args: { days?: number }; Returns: Json };
       admin_client_errors: { Args: { days?: number }; Returns: Json };
       admin_contract_requests: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_customer: { Args: { target: string }; Returns: Json };
+      admin_customer_lookup: { Args: { page_name?: string; target?: string }; Returns: Json };
       admin_customer_referrals: { Args: { customer: string }; Returns: Json };
       admin_customers: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_customers_exported: { Args: { row_count: number }; Returns: undefined };
+      admin_customers_page: {
+        Args: {
+          page?: number;
+          place?: string;
+          plans?: string[];
+          search_text?: string;
+          size?: number;
+          sort?: string;
+          statuses?: string[];
+        };
+        Returns: Json;
+      };
       admin_delete_customer: { Args: { customer: string }; Returns: undefined };
       admin_deliver_proposal: { Args: { proposal: string }; Returns: Json };
       admin_lift_moderation: { Args: { decision: string; why: string }; Returns: Json };
@@ -2848,6 +2863,7 @@ export type Database = {
       admin_order: { Args: { target: string }; Returns: Json };
       admin_order_refund_target: { Args: { target: string }; Returns: Json };
       admin_orders: { Args: { scope?: string }; Returns: Json };
+      admin_overview: { Args: { months?: number; range_days?: number }; Returns: Json };
       admin_page_stats: { Args: { days?: number }; Returns: Json };
       admin_pro_money_done: { Args: { action: string; customer: string; ref: string }; Returns: boolean };
       admin_pro_refund_target: { Args: { customer: string; invoice: string }; Returns: Json };
@@ -2914,6 +2930,7 @@ export type Database = {
         Returns: undefined;
       };
       admin_set_verified: { Args: { customer: string; value: boolean }; Returns: undefined };
+      admin_sign_ins_page: { Args: { page?: number; pane?: string; size?: number }; Returns: Json };
       admin_sign_out_device: { Args: { customer: string; device: string }; Returns: number };
       admin_system_state: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_team: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -3353,7 +3370,44 @@ export type Database = {
         Args: { decision: string; effective?: string; target: string };
         Returns: undefined;
       };
+      customer_base: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          blocks: number;
+          canceled_at: string;
+          country: string;
+          created_at: string;
+          device: Json;
+          id: string;
+          kind: string;
+          last_seen_at: string;
+          locale: string;
+          onboarded: boolean;
+          plan: string;
+          renews_at: string;
+          started_at: string;
+          status: string;
+          stripe: boolean;
+          sub_status: string;
+          template: string;
+          trial_ends_at: string;
+          username: string;
+          verified: boolean;
+        }[];
+      };
       customer_label: { Args: { customer: string }; Returns: string };
+      customer_pays: {
+        Args: {
+          canceled_at: string;
+          created_at: string;
+          moment: string;
+          plan: string;
+          started_at: string;
+          status: string;
+          stripe: boolean;
+        };
+        Returns: boolean;
+      };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       email_identity: { Args: { address: string }; Returns: string };
       event_day_end: { Args: { day: string }; Returns: string };
@@ -3510,6 +3564,14 @@ export type Database = {
         Returns: string;
       };
       page_stats_salt: { Args: Record<PropertyKey, never>; Returns: Json };
+      page_views30: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          clicks: number;
+          profile_id: string;
+          views: number;
+        }[];
+      };
       pages_due_refresh: {
         Args: { after?: string; since: string; until: string };
         Returns: {
@@ -3626,6 +3688,16 @@ export type Database = {
       settle_referral: { Args: { invitee: string; ref?: string }; Returns: string };
       settle_withdrawal: { Args: { target: string }; Returns: undefined };
       shown_page: { Args: { release: Json; working: Json }; Returns: Json };
+      sign_in_flags: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          at: string;
+          flags: string[];
+          id: string;
+          profile_id: string;
+          result: string;
+        }[];
+      };
       start_manual_publishing: { Args: Record<PropertyKey, never>; Returns: Json };
       stop_manual_publishing: { Args: { expected: string }; Returns: Json };
       story_handed_to_me: { Args: { path: string }; Returns: boolean };
