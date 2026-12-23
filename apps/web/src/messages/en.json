@@ -1379,7 +1379,7 @@
       "lead": "Your page costs nothing, and you don’t need a credit card.",
       "free": {
         "name": "Free",
-        "price": "0 €",
+        "price": "€0",
         "per": "forever",
         "cta": "Sign up for free",
         "lead": "Everything your page needs.",
