@@ -13,7 +13,7 @@ import { PAGE_ROWS, readActivity, type ActivityPage, type ActivityRequest } from
 export interface ActivityState {
   status: "loading" | "failed" | "ready";
   /** Newest first; empty while there is no answer, which says nothing about the log. */
-  events: readonly ActivityEvent[];
+  events: ActivityEvent[];
   /** The page after the last one shown: none, there to ask for, on its way, or not readable (`loadMore` tries again). */
   more: "none" | "yes" | "loading" | "failed";
   /** Only this many of the newest entries were looked at: the database cannot give the older ones yet. */
