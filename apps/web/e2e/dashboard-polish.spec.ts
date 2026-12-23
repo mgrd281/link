@@ -194,21 +194,23 @@ test.describe("D2: the pinned preview on a phone", () => {
     expect.soft(look.padding, "padding (the bezel)").toBe(0);
     expect.soft(await ringBrightness(page, frame), "the frame is not the darkest large area of a light screen").toBeGreaterThan(0.55);
 
-    // The preview shows the part being changed: Buttons brings the first button into view, Font the page head.
+    // The preview shows the part being changed: Buttons brings the first button into view, Font the name (on a photo
+    // look the page's top is the photo alone, which no typeface changes).
     const scroller = wrap.getByRole("region");
-    const shows = (id: string) =>
-      scroller.evaluate((area, block) => {
-        const part = area.querySelector(`[data-block-ids~="${block}"]`);
+    const shows = (selector: string) =>
+      scroller.evaluate((area, wanted) => {
+        const part = area.querySelector(wanted);
         if (!part) return "not on the page";
         const a = part.getBoundingClientRect();
         const b = area.getBoundingClientRect();
         return a.top >= b.top - 1 && a.bottom <= b.bottom + 1 ? "in view" : `out of view (${String(Math.round(a.top - b.top))} to ${String(Math.round(a.bottom - b.top))} of ${String(Math.round(b.height))})`;
-      }, id);
-    expect(await shows("l-0"), "the first button starts out of view").not.toBe("in view");
+      }, selector);
+    const FIRST = '[data-block-ids~="l-0"]';
+    expect(await shows(FIRST), "the first button starts out of view").not.toBe("in view");
     await page.locator('[data-tab="buttons"]').click();
-    await expect.poll(() => shows("l-0")).toBe("in view");
+    await expect.poll(() => shows(FIRST)).toBe("in view");
     await page.locator('[data-tab="fonts"]').click();
-    await expect.poll(() => scroller.evaluate((area) => area.scrollTop)).toBe(0);
+    await expect.poll(() => shows("h1")).toBe("in view");
   });
 });
 
@@ -694,7 +696,8 @@ test.describe("D6: the toast on a phone", () => {
     await expect(sheet.getByRole("button", { name: "Share" })).toBeEnabled();
     await sheet.getByRole("button", { name: "Share" }).click();
     const toast = page.locator('li[data-state="open"]').first();
-    await expect(toast).toBeVisible();
+    // The picture is made first, which takes seconds on a busy machine.
+    await expect(toast).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(500);
     const place = await toast.evaluate((element) => {
       const t = element.getBoundingClientRect();

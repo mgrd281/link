@@ -137,7 +137,7 @@ test.describe("plan and share tools (demo)", () => {
     await row.click();
     await page.waitForURL("**/de/app/settings/plan");
     await expect(page.getByRole("heading", { name: "Dein Plan" })).toBeVisible();
-    await expect(page.getByText("Ohne Kosten und ohne Ablauf")).toBeVisible();
+    await expect(page.getByText("Läuft nicht ab")).toBeVisible();
     await expect(page.getByText("Pro kommt später.")).toBeVisible();
     await expect(page.getByText("Deine Seite mit allen Designs")).toBeVisible();
     await expect(page.getByText("KI-Entwürfe gibt es nur mit echten Konten.")).toBeVisible();
@@ -155,7 +155,7 @@ test.describe("plan and share tools (demo)", () => {
     await page.goto("/ar/app/settings/plan");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByText("الخطة المجانية").first()).toBeVisible();
-    await expect(page.getByText("بلا تكلفة وبلا تاريخ انتهاء")).toBeVisible();
+    await expect(page.getByText("بلا تاريخ انتهاء", { exact: true })).toBeVisible();
     await expect(page.getByText("يأتي Pro لاحقًا.")).toBeVisible();
     expect(await axe(page)).toEqual([]);
     await shot(page, "plan-demo-ar", "phone");
@@ -338,7 +338,7 @@ test.describe("plan with payments in test mode (stub)", () => {
     await planRows(page);
     await quota(page, { enabled: true, plan: "free", allowance: 1, used: 0, left: 1, period: "life", resetsAt: null });
     await page.goto("/de/app/settings/plan");
-    await expect(page.getByText("Ohne Kosten und ohne Ablauf")).toBeVisible();
+    await expect(page.getByText("Läuft nicht ab")).toBeVisible();
     const upgrade = page.getByRole("link", { name: /Pro holen/ });
     await expect(upgrade).toHaveAttribute("href", "/de/checkout/pro");
     await expect(upgrade).toContainText("8,00 €");

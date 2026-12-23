@@ -115,6 +115,8 @@ const IMPORTED_LEGAL = {
 
 /** Leaves an unsaved edit in the legal notice, then goes back to Settings without reloading (drafts live in memory). */
 async function legalDraft(page: Page, name: string) {
+  // With the section panel folded a laptop's pane has its "‹ Settings" too.
+  await page.addInitScript(() => window.localStorage.setItem("linkyo.navPanel", "folded"));
   await page.goto("/en/app/settings/legal");
   await page.getByLabel("Full name or company").fill(name);
   await expect(page.getByRole("button", { name: "Discard" })).toBeVisible();
@@ -135,8 +137,6 @@ const legalRow = (page: Page) =>
     .getByRole("listitem")
     .filter({ has: page.getByText("Legal notice", { exact: true }) })
     .getByRole("link");
-/** The section panel's link to it: on a laptop the only one in Settings once the notice is complete. */
-const legalPanelLink = (page: Page) => page.locator("#nav-panel").getByRole("link", { name: "Legal notice", exact: true });
 /** The shell's save status while the legal notice has unsaved edits. */
 const legalUnsaved = (page: Page) =>
   page.getByRole("link", { name: "Legal notice not saved" }).locator("visible=true");
@@ -145,7 +145,6 @@ const pageLanguage = (page: Page) => page.getByRole("combobox", { name: "Page la
 test.describe("settings: import and undo", () => {
   test("an import replaces an unsaved legal notice too, so the pane shows the imported one", async ({
     page,
-    isMobile,
   }) => {
     await signedIn(page);
     await legalDraft(page, "Draft Name");
@@ -157,7 +156,7 @@ test.describe("settings: import and undo", () => {
     });
     await expect(profileRow(page)).toContainText("Imported Name");
     await expect(legalUnsaved(page)).toHaveCount(0);
-    await (isMobile ? legalRow(page) : legalPanelLink(page)).click();
+    await legalRow(page).click();
     await page.waitForURL("**/en/app/settings/legal");
     await expect(page.getByLabel("Full name or company")).toHaveValue(IMPORTED_LEGAL.name);
     // Nothing waits to be saved over it.

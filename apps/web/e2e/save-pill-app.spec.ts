@@ -122,6 +122,8 @@ test.describe("the save state in the phone's bar", () => {
       }
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        // The pill's colours fade over: axe reads them at rest.
+        await expect.poll(() => bar(page).evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
         expect(await axe(page), colorScheme).toEqual([]);
       }
     });

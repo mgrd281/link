@@ -250,6 +250,30 @@ test.describe("one notice at a time, on a phone", () => {
     await expectUnderStep(page, hint(page));
   });
 
+  test("a prepared page is no news once its owner has looked at it by any door", async ({ page }) => {
+    await signedIn(page, "de");
+    await home(page, "de", { name: "Mila", prepared: true, bookings: { empty: true } });
+    await expectHome(page, "prepared");
+    // Not by the notice: the eye in the bar, a bookmark.
+    await page.goto("/de/app/preview");
+    await expect(page.locator("main")).toBeVisible();
+    await expect.poll(() => page.evaluate((key) => (window.localStorage.getItem(key) ?? "").includes('"seen":true'), STORAGE_KEY)).toBe(true);
+    await page.goto("/de/app");
+    await expectHome(page, null);
+  });
+
+  test("on a paused page the notice about changes does not say what visitors see", async ({ page }) => {
+    await signedIn(page, "de");
+    await home(page, "de", { name: "Mila", unpublished: [link("l-new", "Tour 2027")], bookings: { empty: true } });
+    await page.goto("/de/app/settings/visibility");
+    await page.getByRole("switch", { name: de.app.visibility.pause }).click();
+    await expect(page.getByRole("switch", { name: de.app.visibility.pause })).toBeChecked();
+    await expect.poll(() => page.evaluate((key) => (window.localStorage.getItem(key) ?? "").includes('"paused":true'), STORAGE_KEY)).toBe(true);
+    await page.goto("/de/app");
+    await expectHome(page, "changes");
+    await expect(notices(page)).toContainText(de.app.publishing.notice.paused);
+  });
+
   for (const [locale, name] of [
     ["de", "Maximiliane Hohenberg-Winterst"],
     ["ar", "عبد الرحمن بن محمد آل الشيخ علي"],

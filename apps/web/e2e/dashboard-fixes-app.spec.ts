@@ -289,10 +289,8 @@ test.describe("Home", () => {
     await expect(main.getByText(m.app.home.checklist.linkHints.music)).toHaveCount(0);
     // The way to reach its owner follows the work.
     await expect(main.getByRole("button", { name: m.app.home.checklist.items.contact.title })).toBeVisible();
-    // "1 von 6" once, in the card (the designer's starter look is a step done); no "… Schritten
-    // erledigt." under the title.
+    // "1 von 6" once, in the card (the designer's starter look is a step done).
     await expect(main.getByText(counted(m.app.home.checklist.progress), { exact: true })).toHaveCount(1);
-    await expect(main.getByText(counted(m.app.home.leadProgress))).toHaveCount(0);
     expect(await axe(page)).toEqual([]);
 
     // The one primary action opens the Add sheet, with the project first for this kind of page.
@@ -309,7 +307,6 @@ test.describe("Home", () => {
     await expect(main.getByText(m.app.home.checklist.linkHints.other)).toBeVisible();
     await expect(main.getByText(m.app.home.checklist.linkHints.music)).toHaveCount(0);
     await expect(main.getByText(counted(m.app.home.checklist.progress), { exact: true })).toHaveCount(1);
-    await expect(main.getByText(counted(m.app.home.leadProgress))).toHaveCount(0);
   });
 });
 

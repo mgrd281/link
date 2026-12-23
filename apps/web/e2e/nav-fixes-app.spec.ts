@@ -65,6 +65,7 @@ test.describe("dashboard navigation", () => {
   });
 
   test("a back link opens its screen when history holds another one before it", async ({ page, isMobile }) => {
+    await foldPanel(page);
     await signedIn(page);
     await settingsEntry(page, isMobile).click();
     await page.locator("#main").getByRole("link", { name: /^Legal notice/ }).click();
@@ -91,6 +92,7 @@ test.describe("dashboard navigation", () => {
 
   test("two Backs, then a back link: it steps back only when its parent is the page before", async ({ page, isMobile }) => {
     test.skip(isMobile, "the sidebar links to Settings from a pane on wide screens only");
+    await foldPanel(page);
     await signedIn(page);
     await place(page, "Settings").click();
     await page.locator("#main").getByRole("link", { name: /^Legal notice/ }).click();
@@ -204,7 +206,8 @@ test.describe("dashboard navigation", () => {
       await at(page, "/app");
       await expect(heading(page)).toBeFocused();
     } else {
-      // A pane's "‹ Settings" leaves with the pane.
+      // A pane's "‹ Settings", there with the section panel folded, leaves with the pane.
+      await foldPanel(page);
       await page.goto("/en/app/settings/legal");
       await back(page, "Settings").focus();
       await page.keyboard.press("Enter");

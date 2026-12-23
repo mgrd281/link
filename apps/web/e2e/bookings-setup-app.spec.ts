@@ -421,10 +421,11 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(page.locator("main")).toBeVisible();
     // Done: the step waits only among the finished ones ("Erledigte anzeigen"), once Home has read the bookings' state
     // (a lazy chunk after the first paint); no open booking step is left.
-    const waitingDone = `${de.app.bookings.home.waitingTask.title} ${de.app.home.checklist.isDone}`;
-    await expect(page.getByRole("button", { name: waitingDone, exact: true })).toHaveCount(1);
+    // A finished step says what was done, never "noch nicht offen" with a tick.
+    const setUpDone = `${de.app.bookings.home.task.title} ${de.app.home.checklist.isDone}`;
+    await expect(page.getByRole("button", { name: setUpDone, exact: true })).toHaveCount(1);
     await expect(page.getByRole("button", { name: waitingTask })).toHaveCount(0);
-    await expect(page.getByText(de.app.bookings.home.task.title)).toHaveCount(0);
+    await expect(page.getByText(de.app.bookings.home.waitingTask.title)).toHaveCount(0);
   });
 
   test("\"Später\" closes without switching anything on", async ({ page }) => {
