@@ -1,6 +1,5 @@
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
-import { analyticsEnabled, errorReportsEnabled, manualPublishingEnabled } from "@/lib/flags";
-import { supabaseEnabled } from "@/lib/supabase/config";
+import { analyticsEnabled, manualPublishingEnabled } from "@/lib/flags";
 
 /**
  * What the legal texts describe, one field per switch of the running build: a section, an AGB item or
@@ -21,11 +20,6 @@ export interface LegalOptions {
    * on dates from connected services does not follow it: contract terms stay the same the day the key is set.
    */
   tourDates?: boolean;
-  /**
-   * The dashboard and the team area report their failures (ADR 0128, NEXT_PUBLIC_ERROR_REPORTS with real accounts): the
-   * Datenschutz says what a report holds and how long it is kept (#fehlerberichte).
-   */
-  errorReports?: boolean;
 }
 
 /**
@@ -34,5 +28,5 @@ export interface LegalOptions {
  * (§ 312f BGB). Server only: some switches are server variables.
  */
 export function legalOptions(): Required<LegalOptions> {
-  return { statistics: analyticsEnabled(), publishing: manualPublishingEnabled, tourDates: eventFeedsEnabled(), errorReports: errorReportsEnabled && supabaseEnabled };
+  return { statistics: analyticsEnabled(), publishing: manualPublishingEnabled, tourDates: eventFeedsEnabled() };
 }

@@ -25,8 +25,16 @@ export function scrubText(raw: string): string {
     .replace(/Invalid regular expression: .*$/, "Invalid regular expression: <text>")
     .replace(/Cannot convert .* to a BigInt/, "Cannot convert <text> to a BigInt")
     .replace(/Failed to parse URL from .*$/, "Failed to parse URL from <text>")
-    .replace(/\((reading|setting) '(\w+)'\)/g, (whole: string, verb: string, key: string) => (OWN_NAMES.has(key) ? `(${verb} ${key})` : whole))
+    .replace(/Unexpected (\w+) .* is not valid JSON/, "Unexpected $1 <text> is not valid JSON")
+    .replace(
+      /(operator to search for|Iterator value|Invalid (?:time zone specified|currency code) ?:|[Cc]an(?:not|'t) (?:create|add|define|redefine) property|Object or null:|Class extends value|Promise resolver) .*$/,
+      "$1 <text>",
+    )
+    // To the last quote: a value may hold an apostrophe itself.
+    .replace(/\((reading|setting) '(.*)'\)/, (_whole: string, verb: string, key: string) => `(${verb} ${OWN_NAMES.has(key) ? key : "<text>"})`)
     .replace(/"[^"]*"|“[^”]*”|„[^“”]*[“”]|«[^»]*»|`[^`]*`|'[^']*'/g, "<text>")
+    // A letter right after a quoted text: the value held a quote or an apostrophe of its own, so its end is unknown.
+    .replace(/<text>[\p{L}\p{N}].*$/u, "<text>")
     .replace(/["“„«`].*$/, "<text>")
     .replace(/\b[a-z][a-z0-9+.-]{1,20}:\/\/\S*|\b(?:data|blob|mailto|tel|javascript):\S+/gi, "<url>")
     .replace(/\S*%[0-9a-f]{2}\S*/gi, "<text>")
