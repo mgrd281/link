@@ -8263,6 +8263,14 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
+        "dashboardFocus": {
+          "title": "Ein aufgeräumtes Dashboard",
+          "items": [
+            "Start zeigt oben immer nur einen Hinweis, dein nächster Schritt bleibt im Blick.",
+            "Auf Tablets siehst du deine Seite beim Bearbeiten daneben; Design zeigt zuerst zwei Reihen Vorlagen.",
+            "Einstellungen haben überall dieselbe Reihenfolge; auf Laptops stehen Plan, Seitenadresse, Impressum, Sichtbarkeit und Konto links in der Leiste."
+          ]
+        },
         "tourDates": {
           "title": "Tourdaten von <bdi>Ticketmaster</bdi>",
           "items": [

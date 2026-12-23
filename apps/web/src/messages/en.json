@@ -8263,6 +8263,14 @@
       "lead": "What is new on the website, on the pages and in the dashboard, with dates. Newest changes first.",
       "more": "Read more",
       "entries": {
+        "dashboardFocus": {
+          "title": "A tidier dashboard",
+          "items": [
+            "Home shows one notice at a time, so your next step stays in sight.",
+            "On tablets your page sits beside you while you edit; Design starts with two rows of templates.",
+            "Settings keep one order everywhere; on laptops, plan, page address, legal notice, visibility and account are in the sidebar on the left."
+          ]
+        },
         "tourDates": {
           "title": "Tour dates from <bdi>Ticketmaster</bdi>",
           "items": [
