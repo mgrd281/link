@@ -143,14 +143,13 @@ delete from public.audit_log;
 select is((select array_agg(r.role || ' ' || r.permission order by r.permission, r.role) from public.role_permissions r where r.permission like 'bookings.%'),
   array['owner bookings.manage', 'admin bookings.manage', 'owner bookings.view', 'admin bookings.view', 'viewer bookings.view'],
   '1 owner and admin manage, viewer looks, editor neither');
-create temporary table fns (f text, writes boolean);
-insert into fns values ('admin_bookings_summary(integer)', false), ('admin_bookings_account(uuid)', false), ('admin_booking(text)', false),
-  ('admin_booking_contact(text,text)', true), ('admin_booking_find(text)', true), ('admin_booking_resend(text,uuid)', true),
-  ('admin_booking_cancel(text,text)', true), ('admin_bookings_cancel_future(uuid)', true);
+create temporary table fns (f text);
+insert into fns values ('admin_bookings_summary(integer)'), ('admin_bookings_account(uuid)'), ('admin_booking(text)'),
+  ('admin_booking_contact(text,text)'), ('admin_booking_find(text)'), ('admin_booking_resend(text,uuid)'),
+  ('admin_booking_cancel(text,text)'), ('admin_bookings_cancel_future(uuid)');
 select ok(has_function_privilege('authenticated', 'public.' || f, 'execute') and not has_function_privilege('anon', 'public.' || f, 'execute')
   and not has_function_privilege('service_role', 'public.' || f, 'execute'), '1 only signed-in accounts may call ' || f) from fns;
-select ok(p.prosecdef and 'search_path=""' = any (p.proconfig) and p.provolatile = (case when writes then 'v' else 's' end)::"char",
-  '1 security definer, empty search_path, ' || case when writes then 'volatile' else 'stable' end || ': ' || f)
+select ok(p.prosecdef and 'search_path=""' = any (p.proconfig) and p.provolatile = 'v', '1 security definer, empty search_path, volatile (the clock is): ' || f)
   from fns join pg_proc p on p.oid = ('public.' || f)::regprocedure;
 select ok(not has_function_privilege(r, 'public.' || f, 'execute'), '1 ' || r || ' may not call ' || f)
   from unnest(array['anon', 'authenticated', 'service_role']) r

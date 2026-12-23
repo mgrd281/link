@@ -3063,6 +3063,7 @@ export type Database = {
         Returns: boolean;
       };
       booking_link_resend: { Args: { handle: string; hmac: string; ip_key?: string }; Returns: Json };
+      booking_mail_fits: { Args: { kind: string; status: string }; Returns: boolean };
       booking_mail_take: {
         Args: { account: string; address_key: string; booking: string; moment: string };
         Returns: boolean;

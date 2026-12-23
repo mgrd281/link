@@ -176,13 +176,14 @@ $$;
 create index bookings_visitor_address on public.bookings (lower(visitor_email::text)) where visitor_email is not null;
 
 -- ── Reads: counts, one account, one booking (the visitor masked) ────────────────────────────
+-- They write nothing, and are volatile because they read booking_clock(), as my_bookings_state() and my_booking_calendars() are.
 /**
  * The figures of the console's Buchungen screen over the last `days` (1 to 30: rows older than that are partly purged,
  * so a longer window would count too few; ADR §17). Counts, times, our own jobs' names, and at most 20 references whose
  * e-mail went wrong; never a visitor, an address or a calendar. bookings.view.
  */
 create function public.admin_bookings_summary(days integer default 30) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' as $$
 declare
   moment timestamptz;
   since timestamptz;
@@ -266,7 +267,7 @@ $$;
  * bookings answers configured: false with zeros. bookings.view.
  */
 create function public.admin_bookings_account(customer uuid) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' as $$
 declare
   account public.profiles;
   s public.booking_settings;
@@ -316,7 +317,7 @@ $$;
  * cap aside). An unknown reference, and one whose booking was purged, is 'linkyo:notFound'. bookings.view.
  */
 create function public.admin_booking(ref text) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' as $$
 declare
   b public.bookings;
   moment timestamptz;
