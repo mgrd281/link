@@ -18,7 +18,8 @@ import { expect, realEnabled, signIn, test } from "./real";
  *
  * Everything is written to the database before the first visit, because the page is cached for a minute; the one test
  * that changes something afterwards is about exactly that. The seeded account is open around the clock (e2e/bookings.ts),
- * so "open" needs no pinned clock.
+ * and knows no public holidays (the 24th of December would say "bis 24:00", the 25th closed), so "open" needs no pinned
+ * clock.
  */
 
 test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
@@ -51,7 +52,7 @@ async function seed(options: Parameters<typeof seedBookingAccount>[0] = {}): Pro
 
 const wear = (account: BookingAccount, theme: CreatorThemeConfig) => sql(`update public.sites set theme = ${literal(JSON.stringify(theme))}::jsonb where profile_id = ${literal(account.id)};`);
 /** The owner's yes to "Sind deine Buchungszeiten deine Öffnungszeiten?". */
-const sayOpening = (account: BookingAccount) => sql(`update public.booking_settings set hours_are_opening = true, holiday_region = 'DE-BE' where profile_id = ${literal(account.id)};`);
+const sayOpening = (account: BookingAccount) => sql(`update public.booking_settings set hours_are_opening = true, holiday_region = null where profile_id = ${literal(account.id)};`);
 
 /** Auth reads its token columns as text: the ones the SQL seed leaves null become empty, so the account can sign in. */
 const mayEnter = (account: BookingAccount) =>
