@@ -558,12 +558,15 @@ Every existing screen moved onto the tokens and the kit above (programme phase "
    the dashboard keeps `TextAreaInput`, a thin wrapper that adds its words and its counter. `SwitchRow` and
    `SwitchListRow` are one row (`features/app/switch-row.tsx`). 130 surfaces built from classes became `Card` or
    `EmptyState`. A hand-built card is a lint error (`linkyo/no-hand-built-card`); what is no card stands with its reason
-   in `packages/config/eslint/kit-exceptions.js`.
+   in `packages/config/eslint/kit-exceptions.js`, or in a comment on its line. The rule reads one element at a time: a look
+   put together from a constant of another file, or from classes of two nested elements, gets past it.
 2. **The booking screens went through the same codemods.** Only the visitor's manage page still draws the kit's look by
    hand: its island may weigh 12 KB, and `Card` would bring the kit into it.
 3. **What switches the whole content below it is `Tabs`** (in the team console: one customer, orders, reports, referrals,
    a prepared page). What filters a list or sets something stays a `Segmented`. The console gets the one panel fade that
-   `Tabs` has had since D2.2; the dashboard gets no motion it did not have.
+   `Tabs` has had since D2.2; the dashboard gets no motion it did not have. Tabs share the width out where that fits and
+   scroll in their strip where it does not: none gets narrower than its words. `TabsRoot` around a screen is a real box,
+   never `contents`, or Next.js opens the page at its end.
 4. **`Card`, `muted`, has no frame at all.** It carried an invisible one, 1 px on every side; only `/design` used it.
    The dashboard's two dashed boxes (an empty page, an empty Work screen) took the kit's corners with `EmptyState`: 28 px, as
    every dashed box has had since D2.2, instead of 20.
@@ -573,21 +576,27 @@ Every existing screen moved onto the tokens and the kit above (programme phase "
 5. **Screens take a meaning from `@linkyo/ui`, never a glyph from `lucide-react`** (`linkyo/icons-from-kit`, an error).
    `icons` holds the shared vocabulary and is one object, which every page with an icon loads whole. A meaning of one or
    two screens is therefore a single export of `packages/ui/src/glyphs.ts` (`themeLightIcon`, `hostingIcon`, …). The one
-   exception is a table of pictograms for content (a page kind, a block type), a file of its own named `*-icons.ts`.
-6. **`DIRECTIONAL` lists the 15 glyphs the product draws** instead of 55. `packages/ui/test/directional.test.ts` knows all
-   of lucide's directional glyphs and fails when a screen draws one the set does not know, so no arrow stays unmirrored in
-   Arabic.
+   exception is a table of pictograms for content (a page kind, a block type), a file of its own named `*-icons.ts`. The
+   rule covers every way in: an import, a re-export, `import()` and a glyph's own file.
+6. **`DIRECTIONAL` lists the 15 glyphs the product draws** instead of 55. `packages/ui/test/directional.test.ts` holds the
+   55 and compares glyphs, not names (lucide exports most of them under several). It fails when a screen draws one of them
+   that the set does not know, and when a drawn glyph has a direction in its name (`Left`, `Forward`, `Indent` …) that
+   nobody has placed in one of the test's two lists, mirrors or stays.
 
 ### Light, dark, Automatic (D2.5)
 
 7. **Three choices everywhere.** The website's switch offered light and dark only, so whoever had touched it once could
    not hand the look back to the device there. It offers Automatic as Settings does, and shows it until somebody picks
-   another.
+   another. The switch reads what the page wears (`<html data-theme>`), not what is stored, so it is right as well where
+   the browser stores nothing.
 8. **The browser's bars follow the choice.** `theme-color` came in two metas chosen by the device's setting, so a dark page
    on a light phone had a white bar. `lib/theme-script.ts` flips the `media` of that pair ("all" and "not all"), never the
    `content`: React recognises the server's metas by it and would add a second pair.
 9. **The same look in every tab and after Back.** The script follows the `storage` event (before, the switch in a second
-   tab moved and the page did not) and `pageshow` of a page the browser kept in memory.
+   tab moved and the page did not) and `pageshow` of a page the browser kept in memory. Next.js answers a page that says
+   "not found" while it renders with an empty document, and React does not run the script it creates there: the not-found and
+   error pages run it once before the paint (`lib/use-head-script.ts`; they load when they are shown, so no other page
+   carries it).
 10. **A screen with another ground adds a meta, it does not rewrite one** (`useBrowserColor`). The owner's view of the page
     and of the media kit wrote into the light meta of the pair: in dark the bar stayed the dashboard's.
 11. Creator pages are untouched: their `theme-color` has no such query, and the script leaves it alone.
@@ -632,5 +641,75 @@ Every existing screen moved onto the tokens and the kit above (programme phase "
 Still in force: the companion per pairing and its `unicode-range`, one glyph per meaning, strokes in real pixels,
 self-mirroring glyphs, and the button shapes.
 
-**Verified (D2.3–D2.7).** «date, commit, unit and e2e counts, route budgets before and after, the pages whose pictures
-changed»
+### Review of D2.3–D2.7 (fixes)
+
+A review of `98cb9a67..807be317` (without the merge `130dc570`) found eight points. Each fix has a test that fails without
+it, the guides apart:
+
+- **A prepared page opened at its end.** The tabs around the team's page editor were `display: contents`. Next.js looks for
+  the first box of a new page to open it at its top, found none, and scrolled to the end whenever the editor was reached by a
+  link or by making a page (phone 176 of 176 px, a filled page 553 of 554). They are a plain block now, and the bar still
+  sticks to the end of the page. `console-tabs-app`: from the dialog and from the list, de and ar.
+- **Tabs over each other.** Tabs that share the width out could get narrower than their words: with letters at 200 % the
+  labels of reports and referrals ran into each other at 320 and 390 px. A tab keeps room for its words, and a strip that is
+  too wide scrolls inside itself; the focus ring therefore lies inside the tab in every strip. The strip also moves to the
+  focused tab: Chromium leaves one alone that shows in part, which cut off the end of every long strip before. Unit and
+  `console-tabs-app`.
+- **The theme switch without storage** and **the look on pages the browser draws itself:** points 7 and 9 above.
+  `theme-app`: storage that cannot be read and storage that takes nothing new; an unknown example, an example's missing
+  project and media kit, a team address without payments, and the website after the way home. The second fault was older
+  than D2.
+- **The mirroring guard:** point 6 above.
+- **The kit's two rules** could be got round. `no-hand-built-card` now follows joined strings, constants of the file,
+  template expressions and class maps, knows `nav`, `main`, `fieldset`, `span`, `table` and `blockquote`, and takes a framed
+  quiet box with padding for a card. It found one: the page draft on the sign-up page, now `Card`, `muted`, so its hairline
+  is gone. `icons-from-kit` also sees a glyph passed on, fetched later or taken from its own file. A name imported from
+  another file cannot be followed.
+- **Guides** that named files, imports and limits from before D2.
+- **Specs of the phase that failed:** since `807be317` `console-tabs-app` counted the empty, hidden panels of `Tabs` too;
+  `ui-fixes-app` and, with real accounts, `supabase.spec.ts` still looked for the radios that became tabs.
+
+**Verified (D2.3–D2.7).**
+
+Measured on `work/d2` on 2026-12-23, after the review's fixes; demo build (no Supabase variables, bookings off):
+
+- **Gates.** `pnpm lint` (token guard included), `pnpm typecheck` and `pnpm test` pass at `e654a56f`: config 150, ui 143,
+  blocks 635, tokens 102 and web 6,573 passed (6 skipped), 0 failed. After it only the kit's `TabStrip` changed (the
+  strip follows the focus): the kit's units, its lint and the types passed again.
+- **Production build** (`f980ba98`): `next build` passes.
+- **Route budgets,** first load against the build before the phase (`18095e32`): no route of 82 is heavier, the median is
+  3.2 KB lighter. `/app` 338.6 → 334.9 KB of 335.5, editor 519.4 → 517.3 of 526.2, `/app/design` 490.7 → 467.2 of 476.5,
+  settings 480.8 → 479.9 of 488.7, media kit 494.2 → 491.6 of 499.6, sign-up 342.6 → 339.3 of 345.7; the HTML of `/de`
+  57.5 → 57.1 KB of 60. The most went from `/kuendigen` (368.0 → 295.9) and `/melden` (377.3 → 305.5). Page code of the
+  creator pages is unchanged; `/[locale]/p/[slug]` stays over its ratchet as before (35.0 KB of 33.9, Chili Massage).
+- **Playwright** on that build, desktop and mobile:
+  - team area, theme and kit (`console-tabs-app`, `theme-app`, `not-found-app`, `kit-v3-app`, `reports-app`, `admin`,
+    `admin-phone-app`, `admin-polish-app`): 212 passed, 31 skipped, 1 failed. The failure was the new tabs test, which
+    measured the page instead of the strip; corrected, `console-tabs-app` passes (12 of 12);
+  - dashboard, website and creator pages (`design-system-v2-app`, `dashboard-polish`, `dashboard-fixes-app`,
+    `console-theme-app`, `icons-rtl-app`, `settings-fixes-app`, `app-mode-app`, `creator-polish-app`,
+    `portfolio-landing-app`, `home`, `pwa-app`, `portfolio-project-app`, `media-kit-app`, `ui-fixes-app`,
+    `admin-orders-phone-app`, `admin-system-app`, `team-fixes-app`): 398 passed, 79 skipped, 3 failed. Two were the
+    old radios named above (corrected, passed); the third is the media kit's 1.5 s wait under load, as in D2.2 (18 of 18
+    when repeated);
+  - `a11y` (axe, WCAG 2.2 AA), `touch-targets`, `focus-not-obscured-app` and `security-headers-app`: 879 passed, 14
+    skipped;
+  - `try-phone` and `client-errors-app` passed at `e654a56f`.
+- **Pictures.** The review's fixes were compared before and after at 320, 390 and 1440 in de and ar and looked at: the page
+  draft on sign-up (light, dark), the tabs of reports, referrals and a prepared page at normal size and at 200 %, a prepared
+  page as it opens, an unknown example in dark. Changed: the draft's hairline, the tabs at 200 %, where the page opens, and
+  the look of the unknown page.
+- **The release's gates** (2026-12-23), on `db4f1e54`: the phase with the team's bookings of plan B8 joined, before the last
+  two changes of the tab strip.
+  - The demo suite whole, desktop and mobile: 3,420 passed, 5 failed. Four are the test of the tabs at 200 % named above;
+    the fifth, `nav-panel-app` in dark, measured the links' colours while they still changed (120 ms after the switch of the
+    scheme). The spec waits now: 16 of 16.
+  - `supabase.spec.ts` with real accounts: 14 passed. The stand-in database (`stub-app`, `admin-hosted-app`,
+    `admin-orders-phone-app`): 64 passed, and 10 with bookings on.
+  - Bookings on, on `b77706f1` before the review's fixes: 454 and 4 passed; the production shape 106 rows, 105 of them
+    failing when forced. Both were repeated after the fixes with the website phase on top: 150 and 4 passed, 110 rows,
+    109 forced.
+- **Not done:** a comparison of the pictures of every screen of the adoption; a real phone, Safari, Firefox, a screen
+  reader.
+- **Left as it was:** with letters at 200 % on a phone the team's header and phone bar still run together, and
+  the reports page gets wider than the phone (its header and the cards' chips).

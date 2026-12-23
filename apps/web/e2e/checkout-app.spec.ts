@@ -390,7 +390,7 @@ test.describe("page service and checkout @real", () => {
     await expect(card("pro").locator("[data-price]")).toContainText(/8,00\s€/);
     await expect(card("pro").getByRole("link", { name: "Pro bestellen" })).toHaveAttribute("href", "/de/checkout/pro");
     await expect(card("service").getByRole("link", { name: "Zum Seitenservice" })).toHaveAttribute("href", "/de/service");
-    await expect(page.locator("#faq")).toContainText("Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mail-Liste sind geplant.");
+    await expect(page.locator("#faq")).toContainText("Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-\u2060Mail-Liste sind geplant.");
     // The statistics: a Free line where the build counts pages, never "in Arbeit" beside a live line.
     const statistics = card("free").locator('li[data-when="now"]', { hasText: "Statistik: Aufrufe, Klicks und Herkunft" });
     // LINKYO_ANALYTICS while building decides; not counted, the line is on /funktionen under "Geplant" and not here.

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { CREATOR_DOMAIN } from "@/lib/page-url";
+import { useHeadScript } from "@/lib/use-head-script";
 
 /** What the people index (`/api/people/<locale>`) says about a page: its owner's name and its address. */
 interface Owner {
@@ -83,6 +84,8 @@ export function ProjectNotFoundLink() {
  */
 export function ProjectNotFound() {
   const t = useTranslations("creator.portfolio");
+  // An example's missing project is drawn in the browser alone: Linkyo's page takes the visitor's look there too.
+  useHeadScript();
   return (
     <main className="bg-canvas text-fg grid min-h-dvh place-items-center px-4 py-16">
       <div className="grid max-w-prose justify-items-center gap-6 text-center">

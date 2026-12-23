@@ -143,6 +143,8 @@ test("the site pages are accessible in light and dark (axe), with nothing moving
 });
 
 test.describe("help", () => {
+  /** What people type about the prices, and the article says in other words. */
+  const ASKED = { de: "Tarif", en: "pricing", ar: "فاتورة" } as const;
   /** A word that only one article's body holds, in each language. */
   const BODY_WORDS = { de: "Prüfwert", en: "prefetches", ar: "قيمة تحقق" } as const;
 
@@ -160,6 +162,10 @@ test.describe("help", () => {
       await expect(articles.first()).toHaveAttribute("open", "");
       await expect(articles.first().getByText(BODY_WORDS[locale]).first()).toBeVisible();
       await expect(page.getByRole("status")).not.toBeEmpty();
+      // What people type is found too, though the article says it in other words; those words are never on the page.
+      await search.fill(ASKED[locale]);
+      await expect(page.locator('[data-help-article="kosten"]')).toBeVisible();
+      await expect(page.locator('[data-help-article="kosten"]')).not.toContainText(ASKED[locale]);
       // Nothing matches: the empty state names the search and offers a way on.
       await search.fill(locale === "ar" ? "زرافة" : "xylophon");
       await expect(articles).toHaveCount(0);
@@ -189,6 +195,25 @@ test.describe("help", () => {
     await page.goto("/de/hilfe");
     await expect(page.locator('[data-help-article="kosten"]')).toBeHidden();
     await expect(page.locator('[data-help-article="app"]')).toBeHidden();
+  });
+
+  // From the first paint on: until the page's script runs, the markup alone hides what only the website shows.
+  test("inside the iPhone app the prices never show, not even before the script runs", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL: baseURL ?? "", javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/de/hilfe");
+    await expect(page.locator('[data-help-article="kosten"]')).toBeVisible();
+    await page.route("**/de/hilfe", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace("<html ", '<html data-app="ios" ') });
+    });
+    await page.goto("/de/hilfe");
+    await expect(page.locator("html")).toHaveAttribute("data-app", "ios");
+    for (const slug of ["kosten", "app"]) await expect(page.locator(`[data-help-article="${slug}"]`)).toBeHidden();
+    await expect(page.locator('[data-help-article="statistik"]')).toBeVisible();
+    // Links from other articles to them are gone as well, and so are the website's bars.
+    await expect(page.locator('a[href="#kosten"]:visible, header:visible, footer:visible')).toHaveCount(0);
+    await context.close();
   });
 
   test("an address with an article's slug opens that article", async ({ page }) => {

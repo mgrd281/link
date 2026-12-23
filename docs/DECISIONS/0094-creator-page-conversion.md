@@ -882,10 +882,11 @@ lettering, and served from `/media/motion/buchan-*.mp4` like every sample clip; 
 (`sample:ex-clip-buchan-*`), credited in `src/assets/examples/CREDITS.md`. Follow-up: the dashboard's shorts editor
 has no field for an own clip yet (a creator's upload would go to Storage, as the hero's clip will).
 
-**A row of own clips without products (2026-12-22).** Chili Massage's prices now open with three own clips (licensed
-stock footage, labelled as such, each one's words a link to his booking in the page's own booking words, "Online
-buchen") in place of one film. A stock clip stands for no product or treatment of the creator's: strangers' footage
-under "Hot-Stone-Massage buchen" would say what that treatment involves and who gives it (§ 5 Abs. 1 S. 2 Nr. 1 and 3
+**A row of own clips without products (2026-12-22).** Chili Massage replaced one film with three licensed stock clips.
+The prepared page puts prices and booking before the clips so visitors can choose a session without scrolling past
+the gallery. A shared “Symbolvideos” caption stays directly beneath the row. The underlying blocks retain the general
+“Online buchen” destination for each clip. Linking stock footage to “Hot-Stone-Massage buchen” would imply that
+the video shows how that treatment is performed and who gives it (§ 5 Abs. 1 S. 2 Nr. 1 and 3
 UWG), and a "Symbolvideo" label does not undo that. Only a creator's own footage of their own product leads to that
 product (Elijah's). On the canvas, own clips stand on the products' four columns so that they line up with a shop's products
 (Elijah's Shop); a section with no products has nothing to line up with, and three clips there left the row's last
@@ -954,8 +955,8 @@ colour (`features/directions/poster/browser-top.ts`: `phoneTop`, `browserThemeCo
 
 - **Chrome and older Safari** read the page's `theme-color` (`#…` under `(max-width: 639.98px)`, the page colour from
   640 px) and the document's background (html, body under the same query). Both stay.
-- **Safari 26 ignores `theme-color`; what it takes instead is not documented, and nothing here has been checked on
-  iOS 26.** What is known: on the owner's iPhone Chili Massage's strip was the page's cream (measured 249, 244, 239)
+- **Safari 26 ignores `theme-color`.** Its sampling behaviour is undocumented. On the owner's iPhone Chili Massage's
+  strip originally showed the page's cream (measured 249, 244, 239)
   over a photo whose backdrop is #EFE8E2 (238, 233, 228), a visible seam, although html and body were #EFE8E2 under the
   phone query; Elijah's near-white strip sat over his dark photo top (#21231F) the same way. So Safari 26 did not take
   the document's background alone. Two readings fit, and Chromium (`document.elementsFromPoint`) cannot tell which:
@@ -990,9 +991,15 @@ colour (`features/directions/poster/browser-top.ts`: `phoneTop`, `browserThemeCo
   what shows then is a short fade from the photo's top colour at the top edge into the page, where the page used to
   show its near-white. That is accepted: it is the colour the photo then brings to the top edge, and the colour the
   browser's top already takes (theme-color) in Chrome.
-- **Open:** check on iOS 26 Safari (a device or the iOS 26 Simulator) that the strip now takes #EFE8E2 on
-  `/de/p/chilimassage` and #21231F on `/de/p/elijahbuchan`. If it does, a build without the bar's fill (or without the
-  frame's) tells which reading is Safari's, and the other box can go back to transparent.
+- **iOS 26 Safari on the owner's iPhone.** On loading `/de/p/chilimassage`, the browser strip now matches the photo.
+  After scrolling past the portrait and back to the top, the strip stays cream. This leaves a hard edge above the
+  portrait. Checking the initial paint alone misses the problem.
+- **Chili Massage compact bar.** The background must be opaque from the first visible frame so the text does not
+  overlap the figures below. Only the controls fade in. When hidden, the bar should immediately resume `hero.top`
+  so the photo and bar agree at the top edge. This uses the existing visibility state and CSS.
+- **Open device check.** Repeat the full scroll and return in iOS 26 Safari. Check that the strip matches the
+  portrait both times (#EFE8E2 for Chili and #21231F for `/de/p/elijahbuchan`). Browser automation can verify the
+  page's computed colours, but only Safari with its browser controls can confirm the strip colour.
 - Tests: `strip-top.test.ts` (the frame and the away bar carry the colour only for the portrait hero with `hero.top`,
   de, en and ar, with a moving picture; never for mono and duotone, and the bar keeps the page's colour without
   `hero.top`), `e2e/browser-top-app.spec.ts` (in the build: the first painted box at y = 1, the away bar's fill, the

@@ -79,8 +79,9 @@ export function HeroMotionIsland({
       if (!stopped.current && visible) void play();
     };
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry?.isIntersecting ?? false;
+      (entries) => {
+        // On a busy page one call can carry several entries, oldest first: the last one is how it is now.
+        for (const entry of entries) visible = entry.isIntersecting;
         if (!visible) {
           element.pause();
           return;

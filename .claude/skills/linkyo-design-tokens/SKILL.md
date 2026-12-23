@@ -96,7 +96,8 @@ reports unknown classes.
   taps on "move down" when it was tried. Lists glide with `useFlip`, pushes use `motion-safe:animate-page-in`. Do not add either
   without new measurements and, in the dashboard, the owner's answer to ADR 0061.
 - **Light, dark, Automatic (ADR 0127, D2.5):** `ThemeSwitch` always offers the three (`words` shows them beside the
-  icons). Nothing stored means Automatic. `lib/theme-script.ts` keeps `<html data-theme>` and the browser's bars in
+  icons). No choice means Automatic; the switch reads what the page wears (`data-theme`), so it is right where the
+  browser stores nothing. `lib/theme-script.ts` keeps `<html data-theme>` and the browser's bars in
   step: it flips the `media` of the `theme-color` pair, never the `content`. A page that sets its own colour gives a
   `theme-color` without a `prefers-color-scheme` query (creator pages) and is left alone; a client screen that shows
   another ground uses `useBrowserColor` (`features/app/use-browser-color.ts`), never a write into the first meta.
@@ -126,7 +127,8 @@ reports unknown classes.
 - **No direct `lucide-react` import** outside `packages/ui` (`linkyo/icons-from-kit`). The one exception is a
   table of pictograms for content (a page kind, a block type, a link's icon): a file of its own whose name
   ends in `-icons.ts`. The type `LucideIcon` is free everywhere. A new glyph that points along the line of
-  text goes into `DIRECTIONAL`, or `packages/ui/test/directional.test.ts` fails.
+  text goes into `DIRECTIONAL`, or `packages/ui/test/directional.test.ts` fails; so does one with a direction in its name
+  that the test's two lists (mirrors, stays) do not place yet.
 - **Deprecated aliases are banned** (`no-restricted-imports` in `packages/config/eslint`):
   `AlertTriangle` → `icons.warning`, `MoreHorizontal` → `icons.more`, `BarChart3`/`ChartColumn` →
   `icons.analytics` (`ChartNoAxesColumn`), `Music2` → `icons.music`, `Briefcase` → `workIcon`.
@@ -296,6 +298,10 @@ D2.2): `FieldShell` (label, hint, error with a glyph, one polite live region; `T
 surface built from `rounded-lg border bg-surface` by hand is a lint error, `linkyo/no-hand-built-card`, and what is
 no card is listed with its reason in `packages/config/eslint/kit-exceptions.js`), `RadioCard` (the whole card is the
 target; unavailable said in words), `Banner` (info/success/warning/danger, `announce`), `EmptyState`.
+A field that is in the server's HTML and controlled by React takes `ref={early(setValue)}` from `useEarlyInput()`
+(`apps/web/src/lib/early-input.ts`): without it, what was typed before the scripts arrived is wiped. Its form has
+`method="dialog"` (sent early it does nothing) unless its words may stand in an address bar (ADR 0130, item 10). A list that can
+differ from one load to the next also needs `autoComplete="off"` on its form: a browser puts a tick back by its place.
 The pickers (D2.2, second half): `TimeSlotGroup` (radio group per period, 44 px, tabular figures; the
 caller formats the times with `lib/time/zoned.ts`), `Calendar` (a `<table>` of links from `hrefFor(day)`
 on the server and without JavaScript; the APG grid with a roving tab stop after hydration; arrows

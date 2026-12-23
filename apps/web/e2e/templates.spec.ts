@@ -491,9 +491,12 @@ test.describe("template gallery", () => {
     await page.getByRole("button", { name: /^Preview Rafael Duarte – / }).click();
     const dialog = page.getByRole("dialog");
     const tabs = dialog.frameLocator('iframe[title="Page preview: Rafael Duarte"]').getByRole("tab");
-    await tabs.first().focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(tabs.nth(1)).toBeFocused();
+    // The page in the frame has a script of its own: a key pressed before it runs does nothing (seen once on a busy machine).
+    await expect(async () => {
+      await tabs.first().focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(tabs.nth(1)).toBeFocused({ timeout: 1_000 });
+    }).toPass();
     // Still the same page: the arrow moved the tab, not the gallery.
     await expect(dialog.locator('iframe[title="Page preview: Rafael Duarte"]')).toBeVisible();
   });

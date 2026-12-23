@@ -222,6 +222,9 @@ jobs:
           # Tour dates (ADR 0104): a dummy that only the local Discovery API stand-in accepts; the privacy policy,
           # pricing and help read the switch when they are built. Never a real key: E7 is still open.
           TICKETMASTER_API_KEY: tm-local-test
+          # /melden is rendered while building and says there whether reports are taken, which needs the key; without it
+          # the page answers "not yet" for its first five minutes and reports-app.spec.ts finds no form.
+          SUPABASE_SECRET_KEY: ${{ steps.supabase.outputs.secret_key }}
       # The same budgets on the build with real accounts (the production configuration, ADR 0008).
       - name: Route budgets (real accounts)
         run: node apps/web/scripts/check-route-budgets.mjs

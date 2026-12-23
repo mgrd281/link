@@ -2,25 +2,27 @@
 
 import { isUsernameFormat } from "@linkyo/blocks/rules";
 import { Button, cn, Icon, icons } from "@linkyo/ui";
-import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { KnownUsername } from "@/features/account/types";
+import { addressFromTyped } from "@/features/account/username";
 import { CHECK_DELAY, checkUsername } from "@/features/account/username-check";
 import { useRouter } from "@/i18n/navigation";
+import { useEarlyInput } from "@/lib/early-input";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
 
-/** What the line under the field says: the rules, that the address is free, taken, reserved or malformed, or that sign-up opens. */
-type Line = "hint" | "free" | "taken" | "reserved" | "invalid" | "going";
+/** What the line under the field says: the rules, which address a name becomes, that it is free, taken, reserved or not one, or that sign-up opens. */
+type Line = "hint" | "becomes" | "free" | "taken" | "reserved" | "invalid" | "going";
 
 const LINE: Record<KnownUsername, Line> = { ok: "free", usernameTaken: "taken", reservedUsername: "reserved", invalidUsername: "hint", unknown: "hint" };
 const REFUSED: readonly Line[] = ["taken", "reserved", "invalid"];
 
 /**
  * What is known about the name in the field: asked once typing rests, and only for a well-formed one (the format itself is
- * said when the form is sent, not while someone is still typing). "unknown" until then, in the demo and offline.
+ * said when the form is sent, not while someone is still typing). `null` until then; "unknown" in the demo and offline.
  */
-function useKnownUsername(name: string): KnownUsername {
+function useKnownUsername(name: string): KnownUsername | null {
   const [answer, setAnswer] = useState<{ name: string; status: KnownUsername } | null>(null);
   useEffect(() => {
     if (!isUsernameFormat(name)) return;
@@ -35,44 +37,60 @@ function useKnownUsername(name: string): KnownUsername {
       window.clearTimeout(timer);
     };
   }, [name]);
-  return answer?.name === name ? answer.status : "unknown";
+  return answer?.name === name ? answer.status : null;
 }
 
 /** The arrow leans forward when the button is hovered (mirrored in Arabic). */
 const ARROW = "transition-transform duration-micro group-hover/button:translate-x-0.5 rtl:group-hover/button:-translate-x-0.5";
 
+/** Anything but an e-mail address, which must never stand in an address bar ("@nora" and "linkyo.app/@nora" may). */
+const NO_EMAIL = "(?!.*[^\\s\\/]@\\S).*";
+
+/** The page's name inside a line: it keeps its own direction in Arabic. */
+const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
+
 /**
- * Claim your address. While a name is typed, the line under the field says whether it is free (real accounts only,
+ * Claim your address. What is typed need not be one yet: "Nora Müller" claims nora-muller, a pasted
+ * "https://linkyo.app/nora" claims nora (`addressFromTyped`), and the line under the field names the address then. While a
+ * name is typed, that line also says whether the address is free (real accounts only,
  * `/api/username`, ADR 0130; the demo cannot know and says nothing); a taken or reserved one stays here to be changed.
  * Everything else goes on to sign-up with the address filled in, an empty field without one: a slow or missing answer
  * never holds anyone up, the server decides when the account is made.
+ * Sent before the page's scripts are there, the plain form does the same: it opens sign-up with what was typed (`?name=`),
+ * and sign-up makes the address of it.
  * `tone="brand"` is for a Linkyo Teal surface: white button with teal text, white messages.
  */
 export function ClaimForm({ id, className, tone = "default" }: { id: string; className?: string; tone?: "default" | "brand" }) {
   const t = useTranslations("marketing.claim");
   const [value, setValue] = useState("");
   const [sent, setSent] = useState<"invalid" | "going" | null>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const early = useEarlyInput();
+  const locale = useLocale();
   const router = useRouter();
-  const name = value.trim().toLowerCase();
+  const name = addressFromTyped(value);
   const known = useKnownUsername(name);
-  const line: Line = sent ?? LINE[known];
+  // What was typed is not the address itself: the line says which one it becomes, once typing rests.
+  const made = name !== value.trim().toLowerCase();
+  const line: Line = sent ?? (known === null ? "hint" : known === "unknown" && made ? "becomes" : LINE[known]);
   const refused = REFUSED.includes(line);
+  const refuse = () => {
+    if (!refused) setSent("invalid");
+    document.getElementById(id)?.focus();
+  };
 
   return (
     <form
-      noValidate
+      action={`/${locale}/signup`}
       onSubmit={(event) => {
         event.preventDefault();
         // Nothing typed is no mistake: sign-up needs no address (ADR 0039, the welcome flow asks for one).
-        if (name === "") {
+        if (value.trim() === "") {
           setSent("going");
           router.push("/signup");
           return;
         }
         if (!isUsernameFormat(name) || refused) {
-          if (!refused) setSent("invalid");
-          field.current?.focus();
+          refuse();
           return;
         }
         setSent("going");
@@ -94,8 +112,15 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
         <div dir="ltr" className="flex min-w-0 flex-1 items-center ps-3">
           <span className="shrink-0 text-body-lg text-fg-tertiary">{`${CREATOR_DOMAIN}/`}</span>
           <input
-            ref={field}
+            ref={early(setValue)}
             id={id}
+            name="name"
+            pattern={NO_EMAIL}
+            // Said in our words, under the field.
+            onInvalid={(event) => {
+              event.preventDefault();
+              refuse();
+            }}
             value={value}
             onChange={(event) => {
               setValue(event.target.value);
@@ -111,7 +136,7 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
             className="h-control-lg min-w-0 flex-1 bg-transparent text-body-lg font-medium text-fg outline-none placeholder:text-fg-tertiary"
           />
         </div>
-        <Button type="submit" variant="primary" size="cta" className={cn("sm:h-control-lg", tone === "brand" && "bg-primary-fg text-primary hover:bg-primary-fg active:bg-primary-fg")} trailing={<Icon icon={icons.forward} size="md" className={ARROW} />}>
+        <Button type="submit" variant="primary" size="cta" className={cn("tight:control-wrap sm:h-control-lg", tone === "brand" && "bg-primary-fg text-primary hover:bg-primary-fg active:bg-primary-fg")} trailing={<Icon icon={icons.forward} size="md" className={ARROW} />}>
           {t("cta")}
         </Button>
       </div>
@@ -126,8 +151,10 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
         <p id={`${id}-answer`} role="status" data-claim-line={line} className={cn("flex items-start gap-2", tone === "default" && refused && "text-danger-strong")}>
           {line === "hint" ? null : (
             <>
-              <Icon icon={refused ? icons.error : icons.success} size="sm" className={cn("mt-0.5 shrink-0", tone === "default" && !refused && "text-success-strong")} />
-              <span className="min-w-0">{t(line)}</span>
+              <Icon icon={refused ? icons.error : line === "becomes" ? icons.link : icons.success} size="sm" className={cn("mt-0.5 shrink-0", tone === "default" && !refused && line !== "becomes" && "text-success-strong")} />
+              <span className="min-w-0">
+                {line === "becomes" || (made && (line === "free" || line === "taken")) ? t.rich(`made.${line}`, { name, bdi }) : t(line)}
+              </span>
             </>
           )}
         </p>

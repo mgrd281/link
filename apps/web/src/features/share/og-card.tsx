@@ -177,6 +177,7 @@ const TATWEEL = 0x0640;
 const LAM_ALEF: Partial<Record<number, number>> = { 0x0622: 0xfef5, 0x0623: 0xfef7, 0x0625: 0xfef9, 0x0627: 0xfefb };
 /** Vowel signs, shadda and other marks sit on a letter and do not interrupt the joining. */
 const MARK = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]/;
+const MARKS = new RegExp(MARK, "g");
 /** Yeh, Farsi yeh and alef maksura: at the end of a word Plex Arabic tucks them under the letter before. */
 const FINAL_YEH = new Set([0x064a, 0x06cc, 0x0649]);
 /**
@@ -248,14 +249,45 @@ function ArabicWord({ word }: { word: string }) {
   );
 }
 
+/** One piece of a right-to-left line: an Arabic word, a run of Latin words, or a sign on its own. */
+interface Run {
+  kind: "arabic" | "latin" | "sign";
+  words: string;
+  /** The sign that closes a Latin run in an Arabic sentence ("Linkyo."): it stands at the run's left end. */
+  tail: string;
+}
+
+/**
+ * A line's pieces, in reading order. Latin words form runs; signs like "·" stand alone, since Satori misplaces a neutral
+ * sign next to Arabic. A closing sign after a Latin run belongs to the Arabic sentence, so it is split off and goes to the
+ * run's left; in a line without Arabic (a creator's Latin name) it stays with the name.
+ */
+export function lineRuns(line: readonly string[], sentence: string = line.join(" ")): Run[] {
+  const runs: Run[] = [];
+  for (const word of line) {
+    const kind = ARABIC.test(word) ? "arabic" : /[A-Za-z0-9]/.test(word) ? "latin" : "sign";
+    const last = runs.at(-1);
+    if (last && kind === "latin" && last.kind === kind) last.words += ` ${word}`;
+    else runs.push({ kind, words: word, tail: "" });
+  }
+  if (!ARABIC.test(sentence)) return runs;
+  return runs.map((run) => {
+    if (run.kind !== "latin") return run;
+    const [, words = run.words, tail = ""] = /^(.*?)([.!?\u060C\u061B\u061F\u2026:]*)$/u.exec(run.words) ?? [];
+    return { ...run, words, tail };
+  });
+}
+
 /**
  * Satori has only partial bidi: it lays words out left to right and measures Arabic wrongly (see
  * ArabicWord). So right-to-left text is broken into lines here (by an estimate of the width), each
  * line is split into Arabic words and Latin runs ("Inter Miami"), and they are placed from the right
  * (row-reverse) with a word space between them, each keeping its own direction.
+ * Vowel signs and shadda are left out: Satori does not place them on their letter (the shadda of "يكلّف" stood in the
+ * next letter), and Arabic reads without them.
  */
 export function RtlText({ text, size, width, style }: { text: string; size: number; width: number; style?: Record<string, string | number> }) {
-  const words = text.split(/\s+/).filter(Boolean);
+  const words = text.replace(MARKS, "").split(/\s+/).filter(Boolean);
   // Plex Arabic averages about 0.6 em per character (measured), a little more to be safe.
   const perLine = Math.max(8, Math.floor(width / (size * 0.62)));
   const lines: string[][] = [];
@@ -267,19 +299,18 @@ export function RtlText({ text, size, width, style }: { text: string; size: numb
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", fontSize: size, ...style }}>
       {lines.map((line, index) => {
-        // Latin words form runs; signs like "·" stand alone, since Satori misplaces a neutral sign
-        // next to Arabic.
-        const runs: { kind: "arabic" | "latin" | "sign"; words: string[] }[] = [];
-        for (const word of line) {
-          const kind = ARABIC.test(word) ? "arabic" : /[A-Za-z0-9]/.test(word) ? "latin" : "sign";
-          const last = runs.at(-1);
-          if (last && kind === "latin" && last.kind === kind) last.words.push(word);
-          else runs.push({ kind, words: [word] });
-        }
+        const runs = lineRuns(line, text);
         return (
           <div key={`${index}-${line.join(" ")}`} style={{ display: "flex", flexDirection: "row-reverse", columnGap: "0.25em" }}>
             {runs.map((run, at) =>
-              run.kind === "arabic" ? <ArabicWord key={`${at}-${run.words.join(" ")}`} word={run.words.join(" ")} /> : <span key={`${at}-${run.words.join(" ")}`}>{run.words.join(" ")}</span>,
+              run.kind === "arabic" ? (
+                <ArabicWord key={`${at}-${run.words}`} word={run.words} />
+              ) : (
+                <div key={`${at}-${run.words}`} style={{ display: "flex", flexDirection: "row-reverse" }}>
+                  <span>{run.words}</span>
+                  {run.tail ? <span>{run.tail}</span> : null}
+                </div>
+              ),
             )}
           </div>
         );

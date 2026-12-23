@@ -2,7 +2,7 @@
 
 import type { Page } from "@linkyo/blocks";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
-import { cn } from "@linkyo/ui";
+import { Card, cn } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -89,7 +89,7 @@ export function DraftThumbnail() {
 
   if (!draft) return null;
   return (
-    <figure className="flex items-center gap-4 rounded-xl border border-line bg-canvas-muted p-3 motion-safe:animate-rise-in">
+    <Card as="figure" tone="muted" size="none" className="flex items-center gap-4 rounded-panel p-3 motion-safe:animate-rise-in">
       {/* A little phone with the top of the page: decoration, the caption says what it is. */}
       <div aria-hidden className="w-20 shrink-0 rounded-lg border border-line-strong bg-ink p-1">
         <div ref={screen} className="relative aspect-portrait overflow-hidden rounded-md bg-creator-bg" style={themeStyle(draft.theme)}>
@@ -107,6 +107,6 @@ export function DraftThumbnail() {
         <span className="text-body font-semibold text-balance">{t("title")}</span>
         <span className="text-small text-pretty text-fg-secondary">{t("caption")}</span>
       </figcaption>
-    </figure>
+    </Card>
   );
 }

@@ -45,7 +45,7 @@ export function Bookings({ state }: { state: SiteState }) {
             ))}
           </ul>
           <div className="grid w-full justify-items-start gap-2">
-            <Button asChild variant="primary" size="cta" className="w-full sm:w-auto">
+            <Button asChild variant="primary" size="cta" className="w-full tight:control-wrap sm:w-auto">
               {/* A plain link: the flow is a document of its own with its own language. */}
               <a href={exampleFlowHref(slug, locale)}>
                 {t("cta")}

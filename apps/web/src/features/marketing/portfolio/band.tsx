@@ -38,7 +38,7 @@ export function PortfolioBand() {
             {t("title")}
           </h2>
           <p className="max-w-prose text-body-lg text-pretty text-fg-secondary">{t("lead")}</p>
-          <Button asChild variant="primary" size="cta" className="group mt-1 w-full sm:w-auto">
+          <Button asChild variant="primary" size="cta" className="group mt-1 w-full tight:control-wrap sm:w-auto">
             <Link href="/portfolio">
               {t("cta")}
               <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
@@ -56,6 +56,7 @@ export function PortfolioBand() {
                   aria-label={tTemplates("open", { name })}
                   className="group block rounded-xl focus-visible:focus-ring"
                 >
+                  {/* eslint-disable-next-line linkyo/no-hand-built-card -- a picture's frame: its fill shows until the picture is there */}
                   <span className="relative block aspect-short overflow-hidden rounded-xl border border-line bg-surface transition-[translate] duration-standard ease-standard group-hover:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
                     {/* The phone's own colour shows until its picture is there (no blurred preview in the page). */}
                     <Picture src={source(EXAMPLE_SHOTS[slug])} alt="" fill sizes={phoneSizes.side} className="object-cover object-top" />

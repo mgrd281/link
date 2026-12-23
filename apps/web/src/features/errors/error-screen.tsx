@@ -8,6 +8,7 @@ import { useAppMode, useKeepAppSignal } from "@/features/app-mode/use-app-mode";
 import { Link, usePathname } from "@/i18n/navigation";
 import { errorReportsEnabled } from "@/lib/flags";
 import { supabaseEnabled } from "@/lib/supabase/config";
+import { useHeadScript } from "@/lib/use-head-script";
 
 import { AREA_HOME, areaOf, isOrderPath, type ErrorArea } from "./area";
 
@@ -22,6 +23,9 @@ function ErrorFrame({ area, children }: { area: ErrorArea; children: ReactNode }
   // A dashboard address that can never exist stops the server's stream in the layout; React then renders
   // the whole document in the browser and drops the app's `<html data-app>`, which this puts back.
   useKeepAppSignal();
+  // Nor did the layout's script run in such a document: the chosen look and the browser's bars (after the line above,
+  // which tells that script that it is in the app).
+  useHeadScript();
   const inConsole = area === "app";
   return (
     <main

@@ -12,13 +12,31 @@ test.describe("marketing home", () => {
   test("hero states the promise and claims an address with real username rules", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/One link\.\s*Everything you create\./);
     const field = page.getByRole("textbox", { name: "Choose your page address" }).first();
-    await field.fill("-bad");
-    await field.press("Enter");
-    await expect(page.getByText("Use 3–30 lowercase letters").first()).toBeVisible();
-    await expect(field).toHaveAttribute("aria-invalid", "true");
+    // Too short, letters no address has, and an e-mail address (it stays private): said here, with what an address needs.
+    for (const typed of ["ab", "متجر سارة", "mila@example.com"]) {
+      await field.fill(typed);
+      await field.press("Enter");
+      await expect(page.getByText(en.marketing.claim.invalid).first(), typed).toBeVisible();
+      await expect(field, typed).toHaveAttribute("aria-invalid", "true");
+      expect(new URL(page.url()).pathname, typed).toBe("/en");
+    }
     await field.fill("mila-aurel");
     await field.press("Enter");
     await page.waitForURL("**/en/signup?name=mila-aurel");
+  });
+
+  test("a name or a pasted page address claims the address it stands for, and the line under the field names it", async ({ page }) => {
+    const field = page.getByRole("textbox", { name: "Choose your page address" }).first();
+    await field.fill("Nora Müller");
+    await expect(page.locator("[data-claim-line]").first()).toHaveText("Your address will be nora-muller.");
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await field.press("Enter");
+    await page.waitForURL("**/en/signup?name=nora-muller");
+    await page.goBack();
+    // Sent before the line has said it: it goes on all the same.
+    await field.fill("https://linkyo.app/nora");
+    await field.press("Enter");
+    await page.waitForURL("**/en/signup?name=nora");
   });
 
   test("try it: an App Store link becomes an app card, a GitHub skill a card with its install command", async ({ page }) => {
@@ -93,9 +111,49 @@ test.describe("marketing home", () => {
     await expect(strip.getByRole("link")).toHaveCount(16);
     // Driven by scrolling (a view timeline), never by a clock; so no pause button (WCAG 2.2.2).
     await expect(strip).toHaveCSS("animation-name", "mk-drift");
-    expect(await strip.evaluate((list) => getComputedStyle(list).getPropertyValue("animation-timeline"))).toContain("view");
+    expect(await strip.evaluate((list) => getComputedStyle(list).getPropertyValue("animation-timeline"))).toBe("--mk-drift");
     await expect(page.getByRole("button", { name: /^(Pause|Play) the template strip$/ })).toHaveCount(0);
   });
+
+  // The strip leads with six pages in the visitor's language (D3.8): on a laptop, where the mouse cannot scroll the row,
+  // they are what is there to see. It stands still while it comes in and moves on from the first card.
+  for (const locale of ["de", "en", "ar"] as const) {
+    test(`${locale}: the strip comes in with its first card, shows the visitor's language in the middle and slides on`, async ({ page }) => {
+      for (const [width, height] of [[1024, 768], [1440, 900], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`/${locale}`);
+        const scroller = page.locator("[data-drift-scroller]");
+        await scroller.scrollIntoViewIfNeeded();
+        /** Puts the row's middle at `share` of the window's height, and says where the row stands and which cards are whole. */
+        const at = (share: number) =>
+          scroller.evaluate(async (box, wanted) => {
+            const rect = box.getBoundingClientRect();
+            window.scrollTo({ top: window.scrollY + rect.top + rect.height / 2 - wanted * window.innerHeight, behavior: "instant" });
+            await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+            const row = box.querySelector("ul");
+            const whole = [...box.querySelectorAll("a")].flatMap((card, index) => {
+              const { left, right } = card.getBoundingClientRect();
+              return left >= 0 && right <= window.innerWidth ? [{ place: index + 1, language: card.pathname.split("/")[1] }] : [];
+            });
+            // In percent of the row ("-12.3% 0px"); "none" before it starts.
+            return { x: row ? parseFloat(getComputedStyle(row).translate) || 0 : NaN, whole };
+          }, share);
+        const where = `${width} x ${height}`;
+        const entering = await at(0.95);
+        expect(entering.x, `${where}: still while it comes in`).toBeCloseTo(0, 1);
+        expect(entering.whole[0]?.place, where).toBe(1);
+        const middle = await at(0.5);
+        expect(middle.whole[0]?.place, `${where}: the first whole card in the middle`).toBeLessThanOrEqual(2);
+        // Whatever of the leading six fits is there: every whole card up to the sixth is a page in this language.
+        const leading = middle.whole.filter((card) => card.place <= 6);
+        expect(leading.length, where).toBeGreaterThanOrEqual(Math.min(5, middle.whole.length));
+        expect([...new Set(leading.map((card) => card.language))], where).toEqual([locale]);
+        // It slides on in the reading direction as the page goes up.
+        const leaving = await at(0.15);
+        expect((leaving.x - middle.x) * (locale === "ar" ? 1 : -1), `${where}: percent of the row`).toBeGreaterThan(5);
+      }
+    });
+  }
 
   test("ten pages take turns, three in view; the one in front scrolls by itself; a face brings any page forward", async ({ page }) => {
     const deck = page.getByRole("region", { name: "Example pages" });
@@ -351,6 +409,30 @@ test.describe("marketing home", () => {
     await expect(page.locator("#analytics").getByRole("listitem").filter({ hasText: en.marketing.analytics.points[0] ?? "" })).toBeVisible();
   });
 
+  test("step 4: the days under the sample bars never touch, in every language down to 320 px", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const width of [320, 340, 360, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      for (const locale of ["en", "de", "ar"] as const) {
+        await page.goto(`/${locale}`);
+        const days = await page.locator('#analytics figure [role="img"] span[aria-hidden]').evaluateAll((names) =>
+          names
+            .filter((name) => getComputedStyle(name).visibility === "visible")
+            .map((name) => {
+              const range = document.createRange();
+              range.selectNodeContents(name);
+              const { left, right } = range.getBoundingClientRect();
+              return { left, right };
+            })
+            .sort((one, other) => one.left - other.left),
+        );
+        expect(days.length, `${locale} at ${width} px`).toBeGreaterThanOrEqual(3);
+        const gaps = days.slice(1).map((day, index) => day.left - (days[index]?.right ?? 0));
+        expect(Math.min(...gaps), `${locale} at ${width} px`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   /**
    * The sample tile's three figures sit side by side in a card that is only about 290 px wide at
    * laptop width. "Click rate" was cut to "Click ra…" (the label was truncated), and "12,480" stuck out of
@@ -478,6 +560,107 @@ test("on phones a visitor first learns what Linkyo is and sees pages, then meets
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(header).toBeHidden();
   await context.close();
+});
+
+test("try it: the demo starts although a busy page reports \"not yet\" and \"here\" in one call", async ({ page }) => {
+  // While scripts are still working, Chromium hands an observer two entries at once: taken before the scroll, and after it.
+  // Here every observer of the playground is made to wait for the second one, so this happens on every run.
+  await page.addInitScript(() => {
+    const Native = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Native {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        const held: IntersectionObserverEntry[] = [];
+        super((entries, observer) => {
+          held.push(...entries);
+          const waits = entries.some(({ target, isIntersecting }) => !isIntersecting && target.querySelector("#try [role=tablist]"));
+          if (waits) document.documentElement.dataset.waiting = String(Number(document.documentElement.dataset.waiting ?? 0) + 1);
+          else callback(held.splice(0), observer);
+        }, options);
+      }
+    };
+  });
+  await page.goto("/en");
+  // Both observers have looked: the one that loads the phone and the one that starts the demo.
+  await expect(page.locator("html")).toHaveAttribute("data-waiting", "2");
+  const playground = page.locator("#try");
+  await playground.evaluate((element) => {
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+  });
+  await expect(playground.getByRole("button", { name: "Stop demo" })).toBeVisible();
+  await expect(playground.locator("[data-try-preview]")).toBeVisible();
+});
+
+test("the sample figures count up although a busy page reports \"not yet\" and \"here\" in one call", async ({ page }) => {
+  // As above, for the three figures of the analytics card (count-up.tsx): "not yet" waits until "here" comes with it.
+  await page.addInitScript(() => {
+    const Native = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Native {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        const held: IntersectionObserverEntry[] = [];
+        super((entries, observer) => {
+          held.push(...entries);
+          const waits = entries.some(({ target, isIntersecting }) => !isIntersecting && target.matches("dd > span"));
+          if (waits) document.documentElement.dataset.waiting = String(Number(document.documentElement.dataset.waiting ?? 0) + 1);
+          else callback(held.splice(0), observer);
+        }, options);
+      }
+    };
+  });
+  await page.goto("/en");
+  await expect(page.locator("html")).toHaveAttribute("data-waiting", "3");
+  const figure = page.locator("dd", { has: page.locator(".sr-only", { hasText: "12,480" }) });
+  const digits = figure.locator("[aria-hidden]");
+  await expect(digits).toHaveText("0");
+  await figure.evaluate((element) => {
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+  });
+  await expect(digits).toHaveText("12,480");
+});
+
+test("try it: what a visitor does before the page's scripts arrive counts: a typed name stays, a field in use is theirs", async ({ page }) => {
+  let arrive: () => void = () => undefined;
+  let scripts = Promise.resolve();
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  const playground = page.locator("#try");
+  const name = playground.getByLabel("Your name", { exact: true });
+  const open = async () => {
+    scripts = new Promise((resolve) => (arrive = resolve));
+    await page.goto("/en", { waitUntil: "commit" });
+    await playground.evaluate((element) => {
+      element.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    await name.click();
+  };
+  const preview = playground.locator("[data-try-preview]");
+
+  await open();
+  await page.keyboard.type("Lea Hartmann");
+  arrive();
+  await expect(preview.getByRole("heading", { level: 1, includeHidden: true })).toHaveText("Lea Hartmann", { timeout: 15_000 });
+  await expect(name).toHaveValue("Lea Hartmann");
+  await expect(playground.getByRole("link", { name: "Keep this page" })).toHaveAttribute("href", /name=lea-hartmann&display=Lea\+Hartmann/);
+
+  // Somebody else called Lou, already at the next field: the start of the persona's name is theirs all the same.
+  await open();
+  await page.keyboard.type("Lou");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Potter");
+  arrive();
+  await expect(preview.getByRole("heading", { level: 1, includeHidden: true })).toHaveText("Lou", { timeout: 15_000 });
+  await expect(name).toHaveValue("Lou");
+  await expect(playground.getByLabel("One line about you", { exact: true })).toHaveValue("Potter");
+
+  // Only tapped, nothing typed yet: the demo does not type into it.
+  await open();
+  arrive();
+  await expect(preview).toBeVisible({ timeout: 15_000 });
+  await expect(playground.getByRole("button", { name: "Watch", exact: true })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(playground.getByRole("button", { name: "Stop demo" })).toHaveCount(0);
+  await expect(name).toHaveValue("");
 });
 
 test("on phones the page sits above its controls; keeping it carries the visitor's own name, photo, look and links into the welcome flow", async ({ browser }) => {

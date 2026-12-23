@@ -30,7 +30,8 @@ for (const locale of ["de", "en", "ar"] as const) {
     await field(page).focus();
     // What stands under the form moves exactly when the form grows or shrinks.
     const form = page.locator("main form").filter({ has: page.locator("input[inputmode=url]") }).first();
-    const height = async () => (await form.boundingBox())?.height;
+    // To a hundredth of a pixel: the browser's own sums differ by less (189.99994 and 190).
+    const height = async () => Math.round(((await form.boundingBox())?.height ?? 0) * 100) / 100;
     const before = await height();
     expect(before).toBeGreaterThan(0);
     await field(page).fill(LONG);
@@ -49,6 +50,16 @@ for (const locale of ["de", "en", "ar"] as const) {
     await field(page).press("Enter");
     await expect(field(page)).toBeFocused();
     expect(new URL(page.url()).pathname).toBe(`/${locale}`);
+    // A name is asked about as the address it becomes, and the line says which (the longest one, on two lines at most).
+    await field(page).fill("A Very Long Name With 30 Chars");
+    await expect(line(page)).toContainText(words.made.taken.replace(/<\/?bdi>/g, "").replace("{name}", LONG));
+    expect(await height()).toBe(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    // Not one at all: said once it is sent, without moving anything either.
+    await field(page).fill("متجر");
+    await field(page).press("Enter");
+    await expect(line(page)).toContainText(words.invalid);
+    expect(await height()).toBe(before);
     // Reserved is known in the browser: nobody is asked.
     await field(page).fill("admin");
     await expect(line(page)).toContainText(words.reserved);

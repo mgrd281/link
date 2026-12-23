@@ -37,7 +37,7 @@ function PlanLines({ plan, className }: { plan: Plan; className?: string }) {
 
 function PlanAction({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Button asChild variant="primary" size="cta" className="group w-full px-4 text-center whitespace-normal sm:px-6">
+    <Button asChild variant="primary" size="cta" className="group w-full px-4 text-center whitespace-normal tight:control-wrap sm:px-6">
       <Link href={href}>
         {children}
         <Icon icon={icons.forward} size="md" className={ARROW} />

@@ -87,7 +87,7 @@ export async function PricingPage({ locale, state, structuredData }: { locale: "
             </tbody>
           </table>
           {state.payments ? (
-            <Button asChild variant="primary" size="cta" className="w-full sm:w-auto">
+            <Button asChild variant="primary" size="cta" className="w-full tight:control-wrap sm:w-auto">
               <Link href="/checkout/pro">{m("pricing.proLive.cta")}</Link>
             </Button>
           ) : null}
