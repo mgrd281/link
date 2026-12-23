@@ -2791,6 +2791,17 @@ export type Database = {
         Returns: boolean;
       };
       admin_activity: { Args: { max_rows?: number }; Returns: Json };
+      admin_activity_page: {
+        Args: {
+          about_id?: string;
+          actors?: string[];
+          before_id?: number;
+          kinds?: string[];
+          max_rows?: number;
+          search_text?: string;
+        };
+        Returns: Json;
+      };
       admin_add_member: {
         Args: { member_email: string; member_role: Database["public"]["Enums"]["team_role"] };
         Returns: undefined;
