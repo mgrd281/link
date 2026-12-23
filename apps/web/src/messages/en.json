@@ -1427,6 +1427,7 @@
           "links": "Links and sections at no extra cost",
           "media": "Music, shows, videos, shop links",
           "tourDates": "Tour dates from <bdi>Ticketmaster</bdi>, kept current",
+          "bookings": "Appointment booking on your page",
           "publishing": "Prepare changes and publish them when you choose",
           "statistics": "Cookie-free analytics",
           "imprint": "An imprint for your page"
@@ -5378,7 +5379,9 @@
       "subscriptions": "Team · Subscriptions",
       "security": "Team · Security",
       "analytics": "Team · Analytics",
-      "reports": "Team · Reports"
+      "reports": "Team · Reports",
+      "bookings": "Team · Bookings",
+      "booking": "Team · Booking"
     },
     "gate": {
       "setupTitle": "Set up the team area",
@@ -5441,7 +5444,8 @@
         "reports": "{count, plural, one {# open report} other {# open reports}}",
         "reportsOverdue": "{count, plural, one {# open report} other {# open reports}}, {overdue, plural, one {# past the target} other {# past the target}}"
       },
-      "reports": "Reports"
+      "reports": "Reports",
+      "bookings": "Bookings"
     },
     "roles": {
       "owner": {
@@ -5480,7 +5484,9 @@
       "analytics_view": "See analytics",
       "orders_view": "See page-service orders",
       "customers_export": "Export the customer list (CSV)",
-      "reports_manage": "Handle reports (hide, take offline, suspend)"
+      "reports_manage": "Handle reports (hide, take offline, suspend)",
+      "bookings_view": "See bookings (personal details masked)",
+      "bookings_manage": "Handle bookings (resend emails, cancel, show contact details, search by email address)"
     },
     "status": {
       "draft": "Draft",
@@ -6118,7 +6124,12 @@
         "member_mfa": "{actor} set up the second step",
         "member_mfa_reset": "{actor} reset the second step of {target}",
         "team_mfa_on": "The second step is now required for the team",
-        "team_mfa_off": "The second step is no longer required for the team"
+        "team_mfa_off": "The second step is no longer required for the team",
+        "booking_cancel": "{actor} cancelled booking {target}",
+        "booking_resend": "{actor} resent an email for booking {target}",
+        "booking_contact_viewed": "{actor} viewed the contact details of booking {target}",
+        "booking_cancel_future": "{actor} cancelled the future bookings of {target}",
+        "booking_find": "{actor} searched bookings by an email address"
       }
     },
     "preview": {
@@ -6278,7 +6289,8 @@
         "billing": "Subscription",
         "security": "Security",
         "notes": "Notes",
-        "invites": "Invites"
+        "invites": "Invites",
+        "bookings": "Bookings"
       },
       "account": "Account",
       "page": "Page",
@@ -6392,7 +6404,8 @@
         "moderation_hide": "{actor} hid content",
         "moderation_unpublish": "{actor} took the page offline",
         "moderation_lift": "{actor} lifted a restriction",
-        "report_dismiss": "{actor} dismissed a report"
+        "report_dismiss": "{actor} dismissed a report",
+        "booking_cancel_future": "{actor} cancelled the future bookings"
       },
       "sources": {
         "stripe": "Stripe (paid)",
@@ -6778,6 +6791,7 @@
         "blockOff": "{label} (switched off by the creator)",
         "blockUnpublished": "{label} (not published yet)",
         "mediaKit": "Media kit",
+        "bookings": "Bookings (services and booking page)",
         "loading": "Loading the page …",
         "ground": "Ground",
         "reason": "Reasons for the creator",
@@ -6823,7 +6837,8 @@
         "none": "–"
       },
       "sla": "Target {hours} h",
-      "demo": "Sample data: these reports are made up. Decisions stay in this browser, and nothing is sent."
+      "demo": "Sample data: these reports are made up. Decisions stay in this browser, and nothing is sent.",
+      "bookings": "Bookings"
     },
     "mfa": {
       "setup": {
@@ -6900,6 +6915,267 @@
       "release": "Version {release}",
       "details": "Technical details",
       "more": "{count, plural, one {One more kind} other {# more kinds}} in the last 7 days."
+    },
+    "bookings": {
+      "title": "Bookings",
+      "lead": "Look up bookings and see whether emails, the booking job and calendars are running.",
+      "demo": "Sample data: every name, address and booking is made up. What you do here is forgotten when you reload, and no email goes out. Only the database with real accounts asks for a code.",
+      "hidden": {
+        "title": "Bookings aren't visible to your role",
+        "lead": "If you need access, ask an owner."
+      },
+      "missing": {
+        "title": "Bookings don't exist here yet",
+        "body": "The database doesn't know the team's booking functions yet."
+      },
+      "lookup": {
+        "title": "Look up",
+        "by": "Search by",
+        "ways": {
+          "reference": "Number",
+          "page": "Page",
+          "email": "Email"
+        },
+        "submit": "Search",
+        "searching": "Searching …",
+        "reference": {
+          "label": "Booking number",
+          "hint": "It is in every email about the booking, for example {example}.",
+          "error": "That is not a booking number: LY, then six letters or digits."
+        },
+        "page": {
+          "label": "Page",
+          "hint": "Name or full address, for example {example}.",
+          "error": "That is not the name of a page.",
+          "title": "Bookings on {page}",
+          "unknown": "There is no page {page}."
+        },
+        "email": {
+          "label": "Email address used for the booking",
+          "hint": "Asks for a fresh code. The team's activity log says that you searched, not the address.",
+          "error": "That is not an email address.",
+          "title": "{count, plural, =0 {No booking with this address} one {# booking with this address} other {# bookings with this address}}",
+          "shown": "{count, plural, one {The newest one is shown.} other {The newest # are shown.}}",
+          "deleted": "Personal details are deleted after a while. This search no longer finds those bookings; the number often still does."
+        }
+      },
+      "columns": {
+        "service": "Service",
+        "person": "Booked by",
+        "creator": "Page"
+      },
+      "figures": {
+        "title": "{count, plural, one {The last day} other {The last # days}}",
+        "created": "New bookings",
+        "cancelled": "Cancelled",
+        "noShow": "No-shows",
+        "noShowOf": "{part} of {all} appointments",
+        "noShowNone": "No appointment is over yet",
+        "creatorsOn": "Pages taking bookings",
+        "now": "right now"
+      },
+      "health": {
+        "title": "Is everything running?",
+        "failed": "Failed emails in the period",
+        "undeliverable": "Undeliverable emails in the period",
+        "unknown": "Unclear emails in the period",
+        "due": "Due emails still waiting",
+        "retrying": "Emails that need another try"
+      },
+      "problems": {
+        "title": "Emails with problems",
+        "lead": "The latest in the period, {max} at most.",
+        "none": "None in the period.",
+        "booking": "Booking",
+        "mail": "Email",
+        "at": "Time"
+      },
+      "record": {
+        "missing": {
+          "title": "This booking doesn't exist",
+          "lead": "Nothing is stored for {reference}. Check the number. We delete cancelled, declined and expired bookings completely after some time.",
+          "action": "To the search"
+        },
+        "facts": "Booking",
+        "when": "When",
+        "service": "Service",
+        "place": "Place",
+        "page": "Page",
+        "person": "Booked by",
+        "created": "Received",
+        "source": "Source",
+        "sources": {
+          "visitor": "Booked on the page",
+          "owner": "Added by the creator"
+        },
+        "masked": "Name and email address are masked.",
+        "noEmail": "no email address",
+        "gone": {
+          "forgotten": "The personal details were deleted on request.",
+          "retention": "The personal details were deleted when their time was up."
+        },
+        "actions": "Step in"
+      },
+      "secondStep": {
+        "title": "Requires two-factor sign-in",
+        "record": "Showing contact details and cancelling only work when you are signed in with your second step.",
+        "lookup": "Searching by email address only works when you are signed in with your second step.",
+        "action": "To the second step"
+      },
+      "contact": {
+        "open": "Show contact details",
+        "askTitle": "Show the contact details of {reference}?",
+        "askBody": "You then see name, email address and phone number. The team's activity log says that you looked.",
+        "confirm": "Show",
+        "title": "Contact details",
+        "note": "Visible until you leave this page or hide them, for ten minutes at most.",
+        "hide": "Hide",
+        "hiddenNews": "Contact details are hidden.",
+        "name": "Name",
+        "email": "Email",
+        "phone": "Phone",
+        "none": "Not given",
+        "copy": "Copy {label}",
+        "copied": "{label} copied"
+      },
+      "reason": {
+        "label": "Why?",
+        "visitor_asked": "The person who booked asked for it",
+        "creator_asked": "The creator asked for it",
+        "abuse": "Abuse or spam",
+        "legal": "Legal reason"
+      },
+      "cancel": {
+        "open": "Cancel booking",
+        "askTitle": "Cancel booking {reference}?",
+        "askMail": "The time becomes free again. The cancellation goes by email to the booking's address and to the creator. This can't be undone.",
+        "askNoMail": "The time becomes free again. Only the creator gets an email. This can't be undone.",
+        "askHold": "The time becomes free again. The code from the email hasn't been entered yet, so no cancellation goes out. This can't be undone.",
+        "confirm": "Cancel booking",
+        "keep": "Keep booking",
+        "done": "Booking cancelled",
+        "doneNoMail": "Booking cancelled. No email goes to the booking's address.",
+        "demo": "Booking cancelled. The demo sends no email."
+      },
+      "back": "Never mind",
+      "mails": {
+        "title": "Emails",
+        "none": "No emails yet.",
+        "toVisitor": "to the booking's address",
+        "toOwner": "to the creator",
+        "due": "goes out {time}",
+        "sent": "sent {time}",
+        "created": "created {time}",
+        "unknownHint": "We can't tell for sure whether this email went out. It won't be sent again.",
+        "resend": "Resend",
+        "resendLabel": "Resend: {kind}",
+        "resent": "Sending again",
+        "resentDemo": "The demo sends no email.",
+        "states": {
+          "queued": "Waiting",
+          "sent": "Sent",
+          "accepted": "On its way",
+          "delivered": "Delivered",
+          "undeliverable": "Undeliverable",
+          "failed": "Failed",
+          "expired": "Not sent (too late)",
+          "superseded": "Replaced",
+          "unknown": "Unclear"
+        },
+        "kinds": {
+          "confirmation": "Confirmation",
+          "request_received": "Request received",
+          "code": "Code",
+          "updated": "Change",
+          "cancelled": "Cancellation",
+          "declined": "Decline",
+          "reminder": "Reminder",
+          "owner_new": "New booking",
+          "owner_request": "New request",
+          "owner_changed": "Booking changed",
+          "owner_cancelled": "Booking cancelled",
+          "other": "Email"
+        }
+      },
+      "history": {
+        "title": "Booking history",
+        "moved": "Rescheduled: {from} → {to}",
+        "actors": {
+          "visitor": "on the booking page",
+          "owner": "by the creator",
+          "system": "automatically",
+          "team": "by the Linkyo team"
+        },
+        "actions": {
+          "created": "Booked",
+          "code_confirmed": "Code confirmed",
+          "accepted": "Accepted",
+          "declined": "Declined",
+          "expired": "Expired",
+          "moved": "Rescheduled",
+          "cancelled": "Cancelled",
+          "no_show": "No-show",
+          "completed": "Done",
+          "email_corrected": "Email address corrected",
+          "forgotten": "Personal details deleted",
+          "resent": "Resend requested",
+          "other": "Changed"
+        }
+      },
+      "errors": {
+        "forbidden": "Your role may not do that.",
+        "state": "This booking has changed in the meantime.",
+        "unclear": "It is unclear whether this email already went out. It won't be sent again.",
+        "too_late": "It's too late for that now.",
+        "notFound": "This booking no longer exists.",
+        "gone": "The personal details have been deleted in the meantime.",
+        "notStopped": "This works only once the account is suspended, the page offline or the bookings hidden.",
+        "notYourself": "Your own account is excluded from this.",
+        "limitResend": "This booking's emails were already resent three times today. You can again tomorrow.",
+        "limitEmail": "No more emails to this address today. You can again tomorrow.",
+        "limit": "That was very often in a short time. Please try again later.",
+        "busy": "It's busy right now. Please try again in a moment.",
+        "unavailable": "This database can't do that yet.",
+        "failed": "That didn't work. Please try again."
+      },
+      "future": {
+        "label": "Cancel future bookings",
+        "hint": "{count, plural, one {There is # booking.} other {There are # bookings.}} Whoever already got an email about their booking gets the cancellation too, within five minutes. We ask for a fresh code first. This can't be undone.",
+        "counting": "Counting future bookings …",
+        "unknown": "The future bookings could not be counted. If you decide now, they stay.",
+        "retry": "Count again",
+        "needsStep": "Future bookings stay: cancelling them requires two-factor sign-in.",
+        "done": "{count, plural, =0 {No future booking cancelled} one {# future booking cancelled} other {# future bookings cancelled}}",
+        "notDone": "The future bookings still stand. Cancel them in the customer's account under “Bookings”.",
+        "unclear": "It is unclear whether the future bookings were cancelled. Check the customer's account under “Bookings”.",
+        "askTitle": "Cancel the future bookings on {page}?"
+      },
+      "tab": {
+        "never": "Bookings aren't set up here yet.",
+        "state": "Taking bookings",
+        "on": "On",
+        "off": "Off",
+        "hidden": "Hidden by the team",
+        "zone": "Time zone",
+        "upcoming": "Future bookings",
+        "requests": "Of these, open requests",
+        "created": "New in 30 days",
+        "services": "Services",
+        "noServices": "No services yet.",
+        "serviceOff": "Off",
+        "calendars": "Calendars",
+        "calendar": "Calendar {number}",
+        "noCalendars": "No calendar connected.",
+        "calendarStates": {
+          "ok": "Being read",
+          "new": "Not read yet",
+          "stale": "Out of date",
+          "broken": "Can't be read",
+          "paused": "Paused"
+        },
+        "calendarRead": "Last read {when}",
+        "customer": "To the customer's account"
+      }
     }
   },
   "examples": {
@@ -7426,6 +7702,7 @@
         "suspend": "On {date} we suspended your account. Your page {page} is offline, and you can't sign in until we lift the suspension."
       },
       "mediaKit": "Media kit",
+      "bookings": "Bookings",
       "whyTitle": "Why",
       "fromReport": "It followed a report we received on {date}. We don't say who reported it. This is what we found:",
       "ownFinding": "It followed our team's own review. This is what we found:",
@@ -7495,6 +7772,7 @@
         "owner_request": "{visitor} is asking for an appointment. Accept or decline the request in your dashboard.",
         "owner_changed": "{visitor} moved the appointment.",
         "owner_cancelled": "{visitor} cancelled the appointment.",
+        "owner_cancelledTeam": "The Linkyo team cancelled the appointment with {visitor}.",
         "notify_email_code": "Use this code to confirm the address for your booking emails:",
         "calendar_stale": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not see new or changed events in it.",
         "calendarStaleUnknown": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not know its busy times."
@@ -7751,6 +8029,7 @@
       "groups": {
         "start": "Getting started",
         "page": "Your page",
+        "bookings": "Bookings",
         "share": "Sharing and stats",
         "account": "Account and data"
       },
@@ -7812,6 +8091,17 @@
           ],
           "action": "See example pages",
           "picture": "Juno Kade’s example page on a phone"
+        },
+        "bookings": {
+          "title": "Appointment booking",
+          "lead": "People choose a service, a day and a time right on your page, without an account of their own. Every booking is in your dashboard.",
+          "points": [
+            "Your hours, breaks, time off and German public holidays, in your time zone",
+            "Confirmation by email with a calendar entry and a link to reschedule or cancel",
+            "Your page doesn’t offer busy times from up to three calendars of your own"
+          ],
+          "action": "See examples",
+          "picture": "Moritz Albrecht’s example page on a phone, with a button to book"
         },
         "portfolio": {
           "title": "Portfolio",
@@ -8208,6 +8498,64 @@
           "“App language” applies only to you, in this browser."
         ]
       },
+      "buchungen-einrichten": {
+        "title": "Setting up bookings",
+        "summary": "A service, a place, your times and the legal part: then people can book on your page.",
+        "body": [
+          "Under “Bookings” in your dashboard you tap “Set up bookings” and go through four steps: service, place, times, legal. You can take over services that are already on your page. At the end you tap “Turn on bookings”.",
+          "A service has a length of 5 to 480 minutes, a place (studio, home visit, video call or phone call) and a price: a fixed price, a starting price, free or on request. People pay you directly, not through Linkyo. Your page never shows a video link; it comes by email with the confirmation.",
+          "People can book once your page is public, your legal notice is complete and you have accepted the data processing agreement. What is still missing is listed under “Bookings” › “Options”. Booking through Linkyo is not available for health services yet.",
+          "Under “Options” you also decide how short the notice may be, how far ahead people can book, how many bookings a day has at most, and whether new bookings are confirmed at once or come as a request first. You answer a request by the time shown with it, after 24 hours at the latest. Otherwise it expires."
+        ]
+      },
+      "buchungszeiten": {
+        "title": "Booking hours and public holidays",
+        "summary": "Weekly hours, breaks, single days, time off and public holidays.",
+        "body": [
+          "Under “Bookings” › “Hours” you set when people can book you on each day of the week. A break is a gap between two time ranges.",
+          "You can add other hours for single days; on such a day only they apply. Nobody can book during time off, whether it is whole days or a few hours.",
+          "If your time zone is set to Germany, you are closed on public holidays. Choose your state so its holidays count too; you can open single days. For other countries Linkyo doesn’t calculate holidays yet: add days off there as time off.",
+          "When you change your hours or add time off, existing bookings stay as they are. Cancel them one by one if you need to."
+        ]
+      },
+      "zeitzonen": {
+        "title": "Time zones in bookings",
+        "summary": "Your hours are in your time zone. People booking see their own as well.",
+        "body": [
+          "Your booking hours are in the time zone shown under “Bookings” › “Hours”. You change it there too.",
+          "The booking page names this time zone. If someone is in another one, they also see the time in their own and can switch to it with “Show in my time zone”.",
+          "Linkyo takes daylight saving time into account. If you change your time zone, existing bookings keep their moment; only new times are offered differently."
+        ]
+      },
+      "termin-buchen": {
+        "title": "What people see when they book",
+        "summary": "Three steps, no account, a confirmation by email.",
+        "body": [
+          "To book, people choose a service, then a day and a time, and finally enter their name and email address. For a home visit they add the address. The page asks for a phone number and a note only if you turn that on under “Options”. The steps are available in German, English and Arabic.",
+          "Then an email arrives with the booking number and a link to reschedule or cancel; for a confirmed booking it also carries a calendar entry. If bookings come to you as a request first, it says that you still have to answer.",
+          "When there are unusually many bookings, the page first asks for a code from an email before a time is booked. That way nobody can fill your times with made-up addresses.",
+          "“Book an appointment” on your page leads to your free times. You can also share them directly: it is your page’s address with /termin at the end."
+        ]
+      },
+      "buchungen-aendern": {
+        "title": "Rescheduling and cancelling bookings",
+        "summary": "What you can change, and what the person who booked changes on their own.",
+        "body": [
+          "Open the booking under “Bookings”. There you reschedule it, cancel it or answer a request. If the person gave an email address, they get an email about it.",
+          "The person who booked opens the appointment with the link in the email and can reschedule or cancel it there. You decide until when and how often under “Options”: “Cancel until” and “Self-rescheduling”. After that, only you can change it.",
+          "If the link is lost, “Send the link again” at the very bottom of the booking page sends it once more. The booking number, which starts with LY-, and the code from the email work as well.",
+          "Appointments made on the phone or in person you enter yourself with “Add booking”. If someone didn’t come, choose “Mark as no-show”; no message goes out about it."
+        ]
+      },
+      "erinnerungen": {
+        "title": "Appointment reminders",
+        "summary": "One or two emails before the appointment.",
+        "body": [
+          "Under “Bookings” › “Options” you set when the person who booked gets an email reminder: from 30 minutes to 7 days before. A second reminder is possible. At first there is one, 24 hours before.",
+          "A new setting applies to bookings made or moved from then on. If you reschedule an appointment, the reminder moves with it; if you cancel it, the reminder is dropped.",
+          "If the time for the reminder has already passed when someone books, none is sent."
+        ]
+      },
       "kalender": {
         "title": "Bookings and your calendar",
         "summary": "See bookings in your own calendar and block busy times.",
@@ -8217,6 +8565,16 @@
           "Busy times: add the secret iCal address of up to three calendars, for example from Google Calendar, Outlook or iCloud. While you accept bookings, Linkyo reads them every 15 minutes. It keeps only start and end, never titles. At those times your page offers nothing, with your buffers and travel times before and after. Events marked “free” in your calendar do not count.",
           "If a calendar cannot be read for more than 30 minutes, you see a note. You decide whether your page keeps offering times then. After 6 hours you get an e-mail, at most one a day per calendar. After 30 days without a read, Linkyo deletes the times it kept.",
           "The address is stored encrypted and never shown again. An iCloud link is public: anyone who has it sees your events."
+        ]
+      },
+      "buchungsdaten": {
+        "title": "Details of the people who book",
+        "summary": "Where the details are, when they are deleted and how to delete them sooner.",
+        "body": [
+          "The name, the email address and whatever else you ask for are with the booking in your dashboard, never on your page. Ask only for what you need, and please not about health.",
+          "Linkyo deletes these details after a period you choose under “Bookings” › “Options”: 30, 90 or 365 days after the appointment, 90 at first. The booking stays, without a name. For a cancelled appointment it happens 30 days after the cancellation at the latest.",
+          "Once the appointment is over or cancelled, you can also do it right away with “Delete details” on the booking. The person who booked can then delete their own details too, with the link in the email.",
+          "“Export as CSV” downloads your bookings as a file. If you delete your account, Linkyo cancels all upcoming appointments and writes to the people who booked them."
         ]
       },
       "teilen": {

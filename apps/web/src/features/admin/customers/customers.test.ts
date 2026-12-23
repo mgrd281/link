@@ -7,7 +7,7 @@ import { parseUserAgent } from "@/features/account/device";
 import type { LoginEvent } from "@/features/account/types";
 import { PRICES } from "@/features/payments/prices";
 
-import { can, PERMISSIONS, ROLE_PERMISSIONS, ROLES } from "../types";
+import { can, PERMISSIONS, readableActivity, ROLE_PERMISSIONS, ROLES, type ActivityEvent, type Role } from "../types";
 import { DAY, hasPro, isPaying, monthlyRevenue, PLAN_PRICE, revenueAt, riskFlags, subscriptionSource, withRewards, type Customer } from "./model";
 import { sampleCustomers } from "./sample";
 import { cohorts, csvCell, customersCsv, funnel, kpis, mrrAt, mrrByMonth, REST, shares, signupsPerDay, visitedCount } from "./stats";
@@ -332,11 +332,25 @@ describe("roles", () => {
     const team = readFileSync(join(migrations, "20261119100200_team.sql"), "utf8");
     const money = readFileSync(join(migrations, "20261124100100_admin_money.sql"), "utf8");
     const reports = readFileSync(join(migrations, "20261128100000_reports.sql"), "utf8");
+    const bookings = readFileSync(join(migrations, "20261225100000_booking_team.sql"), "utf8");
     // Every permission the app knows is granted somewhere in the database.
-    for (const permission of PERMISSIONS) expect(`${team}\n${money}\n${reports}`).toContain(`'${permission}'`);
+    for (const permission of PERMISSIONS) expect(`${team}\n${money}\n${reports}\n${bookings}`).toContain(`'${permission}'`);
     expect(money).toContain("delete from public.role_permissions where role = 'editor' and permission = 'customers.view'");
     expect(reports).toContain("('owner', 'reports.manage'), ('admin', 'reports.manage')");
     expect(ROLES.filter((role) => can(role, "reports.manage"))).toEqual(["owner", "admin"]);
-    expect(Object.fromEntries(ROLES.map((role) => [role, ROLE_PERMISSIONS[role].length]))).toEqual({ owner: 19, admin: 17, editor: 5, viewer: 6 });
+    for (const permission of ["bookings.view", "bookings.manage"] as const) {
+      const roles = ROLES.filter((role) => can(role, permission));
+      expect(roles).toEqual(permission === "bookings.view" ? ["owner", "admin", "viewer"] : ["owner", "admin"]);
+      for (const role of ROLES) expect(bookings.includes(`('${role}', '${permission}')`), `${role} ${permission}`).toBe(roles.includes(role));
+    }
+    expect(Object.fromEntries(ROLES.map((role) => [role, ROLE_PERMISSIONS[role].length]))).toEqual({ owner: 21, admin: 19, editor: 5, viewer: 7 });
+  });
+
+  it("an editor reads the activity log without the entries on bookings (plan B8)", () => {
+    const event = (action: ActivityEvent["action"]): ActivityEvent => ({ id: action, at: "2026-12-25T10:00:00Z", actor: "ana@example.com", action, target: "LY-4K7QX2" });
+    const events = [event("booking.contact_viewed"), event("page.edit"), event("booking.find")];
+    const read = (role: Role) => readableActivity(events, (permission) => can(role, permission)).map(({ action }) => action);
+    expect(read("editor")).toEqual(["page.edit"]);
+    for (const role of ["owner", "admin", "viewer"] as const) expect(read(role), role).toEqual(events.map(({ action }) => action));
   });
 });

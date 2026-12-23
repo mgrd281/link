@@ -457,7 +457,9 @@ function ownerMail(input: BookingMailInput, kind: "owner_new" | "owner_request" 
   const service = plain(booking.service, locale);
   // The button and the invite open this booking in the dashboard (`?booking=`, F12).
   const dashboard = `${input.site.replace(/\/$/, "")}/${locale}/app/bookings?booking=${encodeURIComponent(booking.id)}`;
-  const lead = t(`email.booking.lead.${kind}`, { visitor: visitorName });
+  // Cancelled by the Linkyo team for the visitor or the creator (admin_booking_cancel), not by the visitor.
+  const byTeam = kind === "owner_cancelled" && textAt(snapshot, "reason") === "team";
+  const lead = t(`email.booking.lead.${byTeam ? "owner_cancelledTeam" : kind}`, { visitor: visitorName });
   const what = t("email.booking.what", { service });
 
   const blocks: EmailBlock[] = [{ kind: "text", text: lead }];

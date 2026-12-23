@@ -24,8 +24,8 @@ function leaves(node: unknown, prefix: string, out = new Map<string, string>()):
 
 const flat = Object.fromEntries(LOCALES.map((locale) => [locale, leaves(FILES[locale], "")])) as Record<(typeof LOCALES)[number], Map<string, string>>;
 
-/** The booking strings: the visitor's (`booking.*`), the dashboard's (`app.bookings.*`) and the ones B6 adds elsewhere. */
-const BOOKING_PREFIXES = ["booking.", "app.bookings.", "app.home.bookings.", "app.welcome.bookings.", "app.edit.booking.", "app.palette.words.bookings"];
+/** The booking strings: the visitor's (`booking.*`), the dashboard's (`app.bookings.*`), the ones B6 adds elsewhere and the team's (`admin.bookings.*`). */
+const BOOKING_PREFIXES = ["booking.", "app.bookings.", "app.home.bookings.", "app.welcome.bookings.", "app.edit.booking.", "app.palette.words.bookings", "admin.bookings."];
 const isBooking = (key: string) => BOOKING_PREFIXES.some((prefix) => key.startsWith(prefix));
 
 describe("one spelling, one meaning (ADR 0110 §1)", () => {

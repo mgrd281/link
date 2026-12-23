@@ -59,6 +59,8 @@ const TRY_AI = TRY_AI_ANY ? (["ai.run", "app.ai.platform", "app.ai.review.topics
  * flag, not even in its data). The team console, the design system and the prototypes never read them.
  */
 const BOOKINGS_DASHBOARD = bookingsEnabled ? ([] as const) : (["!app.bookings", "!app.palette.words.bookings"] as const);
+/** The team console's booking words (`admin.bookings`, plan B8): the same rule, for the console alone. */
+const BOOKINGS_CONSOLE = bookingsEnabled ? ([] as const) : (["!admin.bookings"] as const);
 
 /**
  * Island words that no example page renders, left out of the website's words (`SITE`) only: creator
@@ -125,6 +127,12 @@ const SITE = [
 ] as const;
 
 /**
+ * The information pages' words and the help articles: the website renders them on the server, and no screen of the
+ * dashboard, the team console or the prototypes reads them in the browser. Together about 11 KB gzip in every page's HTML.
+ */
+const SITE_ONLY = ["!sitePages", "!help.articles"] as const;
+
+/**
  * Which messages reach the browser, per route group (E-03, ADR 0008). A page's server components read
  * every message on the server; only the words its client components read travel in the page (inside
  * the HTML, once per page). Each group's provider (`ClientMessages`) passes exactly its list:
@@ -156,10 +164,10 @@ export const CLIENT_NAMESPACES = {
   legal: [...SITE, "legal", "orders.package"],
   checkout: [...SITE, "checkout", "orders.package", "service"],
   // `pwa`: the manifest's and the offline page's words, written on the server only (features/pwa).
-  app: ["*", "!admin", "!email", "!design", "!pwa", ...BOOKINGS_DASHBOARD],
-  admin: ["*", "!email", "!pwa", "!app.bookings"],
-  design: ["*", "!admin", "!email", "!pwa", "!app.bookings"],
-  directions: ["*", "!admin", "!email", "!pwa", "!app.bookings"],
+  app: ["*", "!admin", "!email", "!design", "!pwa", ...SITE_ONLY, ...BOOKINGS_DASHBOARD],
+  admin: ["*", "!email", "!pwa", "!app.bookings", ...SITE_ONLY, ...BOOKINGS_CONSOLE],
+  design: ["*", "!admin", "!email", "!pwa", "!app.bookings", ...SITE_ONLY],
+  directions: ["*", "!admin", "!email", "!pwa", "!app.bookings", ...SITE_ONLY],
   // Of a portfolio's words only those its islands read travel (CREATOR_ISLANDS). The rest is server-rendered.
   creator: [...CREATOR_ISLANDS, "common"],
 } as const satisfies Record<string, readonly string[]>;

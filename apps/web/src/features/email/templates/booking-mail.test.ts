@@ -527,6 +527,18 @@ describe("the B5 review's mail fixes", () => {
     expect(bookingEmail(base, t("de")).text).not.toContain("Grund von");
   });
 
+  it("the creator reads who cancelled: the visitor, or the Linkyo team (ADR 0110 §15)", () => {
+    const words = { de: "Das Linkyo-Team hat den Termin mit Ana Lima abgesagt.", en: "The Linkyo team cancelled the appointment with Ana Lima.", ar: "تم إلغاء الموعد مع" } as const;
+    for (const locale of LOCALES) {
+      const base = inputFor("owner_cancelled", locale);
+      const lead = (over: object) => plainText(bookingEmail({ ...base, snapshot: { ...base.snapshot, ...over } }, t(locale)).text).slice(0, 80);
+      expect(lead({ reason: "team" }), locale).toContain(words[locale]);
+      expect(lead({}), locale).not.toContain(words[locale]);
+      // A visitor's own word travels as `visitorReason`: writing "team" there makes nobody else the author.
+      expect(lead({ visitorReason: "team" }), locale).not.toContain(words[locale]);
+    }
+  });
+
   it("F4: a reminder after the cut-off neither invites a change nor names the cut-off, and points to the creator", () => {
     const late = (locale: EmailLocale, minutes: number) => bookingEmail({ ...inputFor("reminder", locale), snapshot: snapshot("reminder", "visitor", locale, { reminderMinutes: minutes }) }, t(locale));
     const after = late("de", 120);

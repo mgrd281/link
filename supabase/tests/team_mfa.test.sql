@@ -103,15 +103,16 @@ select throws_ok('insert into public.team_settings (id) values (false)', '23514'
 -- ── 4–5 The switch off: as today ────────────────────────────────────────────────────────────
 select set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.who('cara'), 'role', 'authenticated')::text, true);
 set local role authenticated;
-select is(jsonb_array_length(public.admin_me() -> 'permissions'), 19, '4 off: an owner has 19 permissions');
+select is(jsonb_array_length(public.admin_me() -> 'permissions'), 21, '4 off: an owner has 21 permissions');
 select is(public.admin_me() -> 'mfa', '{"required": false, "ok": true, "here": false, "state": "none", "factor": null, "mailFresh": false}'::jsonb, '4 off: the mfa object');
 select isnt(public.admin_team(), null, '4 off: admin_team answers');
 select isnt(public.admin_customers(), null, '4 off: admin_customers answers');
 select isnt(public.admin_activity(), null, '4 off: admin_activity answers');
 reset role;
-select cmp_ok((select count(*)::int from team_calls), '>=', 46, '5 every team function is checked');
-select is((select coalesce(array_agg(name), '{}') from team_calls where pg_temp.error_of(call) ~ 'mfaRequired|stepUpRequired'), '{}'::text[],
-  '5 off: no team function asks for the second factor');
+select cmp_ok((select count(*)::int from team_calls), '>=', 54, '5 every team function is checked');
+select is((select coalesce(array_agg(name order by name), '{}') from team_calls where pg_temp.error_of(call) ~ 'mfaRequired|stepUpRequired'),
+  array['admin_booking_cancel', 'admin_booking_contact', 'admin_booking_find', 'admin_bookings_cancel_future'],
+  '5 off: only the four that touch a visitor''s data or bookings ask for the second factor (always: ADR 0110 §15)');
 
 -- ── 6–9 The switch on, a session without the second factor ──────────────────────────────────
 select pg_temp.switch(true);
@@ -180,12 +181,13 @@ rollback to gone;
 -- ── 12–17 The step-up ───────────────────────────────────────────────────────────────────────
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.proname like 'admin\_%' and p.prosrc like '%require_step_up(%'),
-  array['admin_add_member', 'admin_delete_customer', 'admin_pro_refund_target', 'admin_pro_subscription_target', 'admin_refund_order',
+  array['admin_add_member', 'admin_booking_cancel', 'admin_booking_contact', 'admin_booking_find', 'admin_bookings_cancel_future', 'admin_delete_customer', 'admin_pro_refund_target', 'admin_pro_subscription_target', 'admin_refund_order',
     'admin_remove_member', 'admin_reset_member_mfa', 'admin_resolve_cancellation', 'admin_resolve_withdrawal', 'admin_set_reward',
-    'admin_set_role', 'admin_set_subscription'], '12 the twelve functions that ask for a fresh code');
+    'admin_set_role', 'admin_set_subscription'], '12 the sixteen functions that ask for a fresh code');
 create temporary table step_calls (call text);
 insert into step_calls values
   ('admin_add_member(''ben@example.com'', ''viewer'')'), ('admin_delete_customer(pg_temp.who(''ben''))'),
+  ('admin_booking_cancel(null, null)'), ('admin_booking_contact(null, null)'), ('admin_booking_find(null)'), ('admin_bookings_cancel_future(null)'),
   ('admin_pro_refund_target(null, null)'), ('admin_pro_subscription_target(null, ''cancel'')'), ('admin_refund_order(null)'),
   ('admin_remove_member(pg_temp.who(''dan''))'), ('admin_reset_member_mfa(pg_temp.who(''dan''))'),
   ('admin_resolve_cancellation(null, ''scheduled'', null)'), ('admin_resolve_withdrawal(null, ''accepted'')'),

@@ -26,6 +26,7 @@ import { useOrderMoney } from "./orders/money";
 import { countOf, dueOrders, useQueues, waitingContract } from "./queues";
 import { useAdmin } from "./session";
 import { SystemCard } from "./system/card";
+import { readableActivity } from "./types";
 
 const RANGES = ["7", "30", "90"] as const;
 /** Trials that end within this many days are listed under "Needs a look". */
@@ -145,6 +146,7 @@ export function OverviewScreen() {
   const reportsLate = countOf(queues.reports, (data) => data.overdue);
   const queueValue = (status: string, value: number | null) => (status === "failed" ? "–" : status === "loading" ? "…" : (value ?? 0));
 
+  const latest = readableActivity(db.activity, can).slice(0, 4);
   // Prepared pages and the team's latest work: needs no customer data, so it shows for every role.
   const teamWork = (
     <Panel
@@ -174,7 +176,7 @@ export function OverviewScreen() {
           </div>
         ))}
       </dl>
-      {db.activity.length > 0 ? <ActivityList events={db.activity.slice(0, 4)} now={now} /> : <p className="text-small text-fg-secondary">{t("noActivity")}</p>}
+      {latest.length > 0 ? <ActivityList events={latest} now={now} /> : <p className="text-small text-fg-secondary">{t("noActivity")}</p>}
     </Panel>
   );
 

@@ -42,7 +42,7 @@ import { touchSegmented } from "@/lib/touch";
 import { timeAgo } from "./format";
 import { bdi } from "./bidi";
 import { useAdmin } from "./session";
-import type { ActivityEvent } from "./types";
+import { readableActivity, type ActivityEvent } from "./types";
 
 const ICONS: Record<ActivityEvent["action"], LucideIcon> = {
   "team.setup": ShieldCheck,
@@ -108,13 +108,18 @@ const ICONS: Record<ActivityEvent["action"], LucideIcon> = {
   "moderation.unpublish": icons.reports,
   "moderation.lift": icons.preview,
   "report.dismiss": icons.reports,
+  "booking.cancel": icons.cancelBooking,
+  "booking.resend": icons.send,
+  "booking.contact_viewed": icons.preview,
+  "booking.cancel_future": icons.cancelBooking,
+  "booking.find": icons.search,
 };
 
 /** Real accounts read actions straight from the database, which may know names this build does not. */
 const iconFor = (action: string): LucideIcon => (ICONS as Partial<Record<string, LucideIcon>>)[action] ?? History;
 
-/** About one customer (their account, money or invite program), not a page the team prepares. */
-export const isCustomerEvent = (action: ActivityEvent["action"]) => /^(customer|ip|referral|reward|verification|order|withdrawal|cancellation|moderation|report)\./.test(action);
+/** About one customer (their account, money, invite program or bookings), not a page the team prepares. */
+export const isCustomerEvent = (action: ActivityEvent["action"]) => /^(customer|ip|referral|reward|verification|order|withdrawal|cancellation|moderation|report|booking)\./.test(action);
 
 type Filter = "all" | "customers" | "pages" | "team";
 const inFilter = (event: ActivityEvent, filter: Filter) => {
@@ -158,10 +163,10 @@ export function ActivityList({ events, now }: { events: ActivityEvent[]; now: nu
 export function ActivityScreen() {
   const t = useTranslations("admin.activity");
   const locale = useLocale();
-  const { db } = useAdmin();
+  const { db, can } = useAdmin();
   const now = useNow();
   const [filter, setFilter] = useState<Filter>("all");
-  const events = db.activity.filter((event) => inFilter(event, filter));
+  const events = readableActivity(db.activity, can).filter((event) => inFilter(event, filter));
   const day = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" });
   const groups = events.reduce<{ key: string; label: string; events: ActivityEvent[] }[]>((all, event) => {
     const label = day.format(new Date(event.at));

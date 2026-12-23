@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { BOOKING_LIMITS } from "@/features/bookings/limits";
+import { normaliseReference } from "@/features/bookings/reference";
 import type { Db } from "@/lib/supabase/server";
 
 import type { VisitorCall } from "./guard";
@@ -73,16 +74,6 @@ export async function authoriseToken(call: VisitorCall, token: unknown): Promise
   if (valid && named !== null && version !== null) return { id, version };
   if (ipCounter !== null) await countFailure(call.client, ipCounter, TOKEN_FAILURES_HOUR);
   return notFound();
-}
-
-const REFERENCE = /^LY-?([0-9A-Z]{6})$/;
-
-/** A typed reference as the database spells it (`LY-` and six Crockford characters), or null. */
-export function normaliseReference(input: unknown): string | null {
-  if (typeof input !== "string" || input.length > 20) return null;
-  const match = REFERENCE.exec(input.replace(/\s+/g, "").toUpperCase());
-  const tail = match?.[1]?.replace(/[IL]/g, "1").replace(/O/g, "0");
-  return tail !== undefined && /^[0-9A-HJKMNP-TV-Z]{6}$/.test(tail) ? `LY-${tail}` : null;
 }
 
 /** The booking a reference and its manage code open, or the refusal. */

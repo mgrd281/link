@@ -95,6 +95,28 @@ describe("client messages per route group (E-03)", () => {
     }
   });
 
+  it("gives the team console its booking words only with bookings on, and no other area ever (plan B8)", () => {
+    for (const [locale, catalogue] of Object.entries(CATALOGUES)) {
+      expect(has(catalogue, "admin.bookings.title"), locale).toBe(true);
+      expect(has(clientMessages(catalogue, "admin"), "admin.bookings"), locale).toBe(bookingsEnabled);
+      // The handful outside `admin.bookings` stays in the signed-in console, like `admin.nav.orders` without payments.
+      expect(has(clientMessages(catalogue, "admin"), "admin.nav.bookings"), locale).toBe(true);
+      for (const group of Object.keys(CLIENT_NAMESPACES).filter((name) => name !== "admin") as (keyof typeof CLIENT_NAMESPACES)[]) expect(has(clientMessages(catalogue, group), "admin"), `${group} in ${locale}`).toBe(false);
+    }
+  });
+
+  it("keeps the information pages' words and the help articles on the server: no page of any group carries them", () => {
+    for (const [locale, catalogue] of Object.entries(CATALOGUES)) {
+      for (const group of Object.keys(CLIENT_NAMESPACES) as (keyof typeof CLIENT_NAMESPACES)[]) {
+        const messages = clientMessages(catalogue, group);
+        expect(has(messages, "sitePages"), `${group} in ${locale}`).toBe(false);
+        expect(has(messages, "help.articles"), `${group} in ${locale}`).toBe(false);
+      }
+      // The help page's search still gets its own words.
+      expect(has(clientMessages(catalogue, "help"), "help.search"), locale).toBe(true);
+    }
+  });
+
   it("leaves the AI run's words out of the website while no AI tab can show (phase 1: no real recording)", () => {
     const site = clientMessages(DE, "site");
     for (const path of ["ai.run", "app.ai.platform", "app.ai.review.topics", "marketing.try.ai"]) expect(has(site, path), path).toBe(TRY_AI_ANY);

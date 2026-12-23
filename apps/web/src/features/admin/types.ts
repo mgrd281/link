@@ -29,6 +29,10 @@ export const PERMISSIONS = [
   "analytics.view",
   // Reports from the public form (DSA notice and action, 20261128100000_reports.sql): read and decide.
   "reports.manage",
+  // Creators' bookings (ADR 0110 §15, 20261225100000_booking_team.sql): read with the visitor masked; send an e-mail
+  // again, show a visitor's contact, cancel, find by address.
+  "bookings.view",
+  "bookings.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -36,17 +40,25 @@ export type Permission = (typeof PERMISSIONS)[number];
  * Owners can do everything; admins everything but the team itself and deleting customers. Editors
  * build pages and work on page-service orders without seeing customers (no e-mail addresses);
  * viewers read everything but export nothing. Reports (names and e-mail addresses of the people who
- * report, and the decisions) are for owners and admins only. Mirrored in `public.role_permissions`
- * (supabase/migrations/…_team.sql, …_admin_money.sql and …_reports.sql; the pgTAP matrix compares the counts).
+ * report, and the decisions) are for owners and admins only. Editors see nothing of bookings; viewers see them masked.
+ * Mirrored in `public.role_permissions` (supabase/migrations/…_team.sql, …_admin_money.sql, …_reports.sql and
+ * …_booking_team.sql; the pgTAP matrix compares the counts).
  */
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: PERMISSIONS,
   admin: PERMISSIONS.filter((permission) => permission !== "team.manage" && permission !== "customers.delete"),
   editor: ["pages.create", "pages.edit", "activity.view", "orders.view", "analytics.view"],
-  viewer: ["activity.view", "customers.view", "orders.view", "billing.view", "security.view", "analytics.view"],
+  viewer: ["activity.view", "customers.view", "orders.view", "billing.view", "security.view", "analytics.view", "bookings.view"],
 };
 
 export const can = (role: Role | null, permission: Permission) => role !== null && ROLE_PERMISSIONS[role].includes(permission);
+
+/**
+ * What a role may read of the activity log: entries on bookings only with `bookings.view`. The database leaves them out
+ * for a member without it (admin_activity); here for the demo and for an owner who looks at the console as an editor.
+ */
+export const readableActivity = (events: readonly ActivityEvent[], allowed: (permission: Permission) => boolean): ActivityEvent[] =>
+  events.filter((event) => !event.action.startsWith("booking.") || allowed("bookings.view"));
 
 export interface Member {
   email: string;
@@ -155,7 +167,14 @@ export interface ActivityEvent {
     | "moderation.hide"
     | "moderation.unpublish"
     | "moderation.lift"
-    | "report.dismiss";
+    | "report.dismiss"
+    // The team's work on bookings (ADR 0110 §15): the target is the booking's number, for cancel_future the page, for find
+    // nothing. Written by the database (and by the demo).
+    | "booking.cancel"
+    | "booking.resend"
+    | "booking.contact_viewed"
+    | "booking.cancel_future"
+    | "booking.find";
   target: string;
 }
 

@@ -74,6 +74,7 @@ vi.mock("@/features/moderation/server/deps", () => ({
     revalidate: () => state.done.push("revalidate"),
   }),
 }));
+vi.mock("@/features/bookings/server/guard", () => ({ bookingRoutesOn: () => true }));
 vi.mock("@/features/ai/server/config", async (original) => ({ ...(await original<object>()), aiConfigured: () => true }));
 
 const ID = "3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f";
@@ -105,9 +106,12 @@ const ROUTES = {
   "contracts/[kind]/[id], handled": { decides: "admin_mark_contract_handled", send: () => post(import("./contracts/[kind]/[id]/route"), { kind: "withdrawal", id: ID }, { action: "handled" }) },
   moderation: { decides: "admin_moderate", send: () => post(import("./moderation/route"), {}, { decision: "unpublish", customer: ID, reason: REASON, ground: "terms" }) },
   "moderation/lift": { decides: "admin_lift_moderation", send: () => post(import("./moderation/lift/route"), {}, { decision: ID, reason: REASON }) },
+  "bookings, resending": { decides: "admin_booking_resend", send: () => post(import("./bookings/route"), {}, { action: "resend", reference: "LY-7K3M9Q", notification: ID }) },
+  "bookings, cancelling one": { decides: "admin_booking_cancel", send: () => post(import("./bookings/route"), {}, { action: "cancel", reference: "LY-7K3M9Q", reason: "abuse" }) },
+  "bookings, cancelling the future ones": { decides: "admin_bookings_cancel_future", send: () => post(import("./bookings/route"), {}, { action: "cancelFuture", customer: ID }) },
 } as const;
-/** Moderation is not among the twelve functions that ask for a fresh code (the contract's D6). */
-const NO_STEP_UP = new Set(["admin_moderate", "admin_set_status", "admin_lift_moderation", "admin_order", "admin_deliver_proposal", "admin_mark_contract_handled"]);
+/** Moderation is not among the sixteen functions that ask for a fresh code (the contract's D6), nor is a resend. */
+const NO_STEP_UP = new Set(["admin_moderate", "admin_set_status", "admin_lift_moderation", "admin_order", "admin_deliver_proposal", "admin_mark_contract_handled", "admin_booking_resend"]);
 
 beforeEach(() => {
   state.refuse = {};

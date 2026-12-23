@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { SelectField } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
+import { bookingsEnabled } from "@/lib/flags";
 import { haptic } from "@/lib/haptics";
 
 import { useConsoleActions } from "./actions";
@@ -18,6 +19,9 @@ import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { useAdmin } from "./session";
 import { RoleBadge } from "./shell";
 import { PERMISSIONS, ROLE_PERMISSIONS, ROLES, type Member, type Role } from "./types";
+
+/** The matrix's rows: without the bookings flag nothing names bookings (ADR 0110 §16). */
+const SHOWN_PERMISSIONS = PERMISSIONS.filter((permission) => bookingsEnabled || !permission.startsWith("bookings."));
 
 /**
  * Who is on the team and what each role may do. Members sign in with their own Linkyo account (the
@@ -193,7 +197,7 @@ function PermissionsMatrix() {
       </div>
       {/* Phones: one row per permission with the four roles under it, so no role is cut off at the side (A-11). */}
       <ul aria-label={t("matrixTitle")} data-permissions-list className="grid divide-y divide-line md:hidden">
-        {PERMISSIONS.map((permission) => (
+        {SHOWN_PERMISSIONS.map((permission) => (
           <li key={permission} className="grid gap-2 py-3 first:pt-0 last:pb-0">
             <p className="text-small font-medium">{tPermissions.rich(permission.replace(".", "_"), { bdi })}</p>
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
@@ -226,7 +230,7 @@ function PermissionsMatrix() {
             </tr>
           </thead>
           <tbody>
-            {PERMISSIONS.map((permission) => (
+            {SHOWN_PERMISSIONS.map((permission) => (
               <tr key={permission} className="border-b border-line last:border-b-0">
                 <th scope="row" className="py-2 pe-3 text-start font-regular">
                   {tPermissions.rich(permission.replace(".", "_"), { bdi })}

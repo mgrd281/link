@@ -9,14 +9,15 @@ import en from "./en.json";
 
 /*
  * The words of the programme phase "Before the bookings flag": the team's second step (`admin.mfa`, the team screen),
- * the owner's error panel (`admin.clientErrors`) and System card (`admin.overview.system`). parity.test.ts holds the keys,
+ * the owner's error panel (`admin.clientErrors`) and System card (`admin.overview.system`); and the team's bookings
+ * (`admin.bookings`, plan B8). parity.test.ts holds the keys,
  * features/admin/arabic-bdi.test.ts the isolated Latin runs; this file holds what a reader would stumble over: counts,
  * a full stop behind "vor 5 Min.", names in quotes that no longer match the screen they name.
  */
 
 const FILES = { de, en, ar } as const;
 const LOCALES = ["de", "en", "ar"] as const;
-const SCOPES = ["admin.mfa", "admin.clientErrors", "admin.overview.system"];
+const SCOPES = ["admin.mfa", "admin.clientErrors", "admin.overview.system", "admin.bookings"];
 const NOW = Date.parse("2026-12-22T14:32:00Z");
 
 function leaves(node: unknown, prefix: string, out = new Map<string, string>()): Map<string, string> {

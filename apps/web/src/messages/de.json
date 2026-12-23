@@ -1427,6 +1427,7 @@
           "links": "Links und Abschnitte ohne Aufpreis",
           "media": "Musik, Shows, Videos, Shop-Links",
           "tourDates": "Tourdaten von <bdi>Ticketmaster</bdi>, automatisch aktuell",
+          "bookings": "Terminbuchung auf deiner Seite",
           "publishing": "Änderungen in Ruhe vorbereiten und selbst veröffentlichen",
           "statistics": "Analytics ohne Cookies",
           "imprint": "Impressum für deine Seite"
@@ -5378,7 +5379,9 @@
       "subscriptions": "Team · Abos",
       "security": "Team · Sicherheit",
       "analytics": "Team · Analysen",
-      "reports": "Team · Meldungen"
+      "reports": "Team · Meldungen",
+      "bookings": "Team · Buchungen",
+      "booking": "Team · Buchung"
     },
     "gate": {
       "setupTitle": "Teambereich einrichten",
@@ -5441,7 +5444,8 @@
         "reports": "{count, plural, one {# Meldung offen} other {# Meldungen offen}}",
         "reportsOverdue": "{count, plural, one {# Meldung offen} other {# Meldungen offen}}, {overdue, plural, one {# über dem Ziel} other {# über dem Ziel}}"
       },
-      "reports": "Meldungen"
+      "reports": "Meldungen",
+      "bookings": "Buchungen"
     },
     "roles": {
       "owner": {
@@ -5480,7 +5484,9 @@
       "analytics_view": "Analysen sehen",
       "orders_view": "Aufträge des Seitenservice sehen",
       "customers_export": "Kundenliste exportieren (CSV)",
-      "reports_manage": "Meldungen bearbeiten (ausblenden, offline nehmen, sperren)"
+      "reports_manage": "Meldungen bearbeiten (ausblenden, offline nehmen, sperren)",
+      "bookings_view": "Buchungen sehen (Angaben zur Person verdeckt)",
+      "bookings_manage": "Buchungen betreuen (E-Mails erneut senden, absagen, Kontaktdaten zeigen, nach E-Mail-Adresse suchen)"
     },
     "status": {
       "draft": "Entwurf",
@@ -6118,7 +6124,12 @@
         "member_mfa": "{actor} hat den zweiten Schritt eingerichtet",
         "member_mfa_reset": "{actor} hat den zweiten Schritt von {target} zurückgesetzt",
         "team_mfa_on": "Der zweite Schritt ist jetzt Pflicht im Team",
-        "team_mfa_off": "Der zweite Schritt ist im Team keine Pflicht mehr"
+        "team_mfa_off": "Der zweite Schritt ist im Team keine Pflicht mehr",
+        "booking_cancel": "{actor} hat die Buchung {target} abgesagt",
+        "booking_resend": "{actor} hat eine E-Mail zur Buchung {target} erneut gesendet",
+        "booking_contact_viewed": "{actor} hat die Kontaktdaten zur Buchung {target} angesehen",
+        "booking_cancel_future": "{actor} hat die künftigen Buchungen von {target} abgesagt",
+        "booking_find": "{actor} hat Buchungen nach einer E-Mail-Adresse durchsucht"
       }
     },
     "preview": {
@@ -6278,7 +6289,8 @@
         "billing": "Abo",
         "security": "Sicherheit",
         "notes": "Notizen",
-        "invites": "Einladungen"
+        "invites": "Einladungen",
+        "bookings": "Buchungen"
       },
       "account": "Konto",
       "page": "Seite",
@@ -6392,7 +6404,8 @@
         "moderation_hide": "{actor} hat einen Inhalt ausgeblendet",
         "moderation_unpublish": "{actor} hat die Seite offline genommen",
         "moderation_lift": "{actor} hat eine Einschränkung aufgehoben",
-        "report_dismiss": "{actor} hat eine Meldung abgewiesen"
+        "report_dismiss": "{actor} hat eine Meldung abgewiesen",
+        "booking_cancel_future": "{actor} hat die künftigen Buchungen abgesagt"
       },
       "sources": {
         "stripe": "Stripe (bezahlt)",
@@ -6778,6 +6791,7 @@
         "blockOff": "{label} (vom Creator ausgeschaltet)",
         "blockUnpublished": "{label} (noch nicht veröffentlicht)",
         "mediaKit": "Media-Kit",
+        "bookings": "Buchungen (Angebot und Buchungsseite)",
         "loading": "Die Seite wird geladen …",
         "ground": "Grundlage",
         "reason": "Begründung für den Creator",
@@ -6823,7 +6837,8 @@
         "none": "–"
       },
       "sla": "Ziel {hours} Std.",
-      "demo": "Beispieldaten: Diese Meldungen sind erfunden. Entscheidungen bleiben in diesem Browser, und nichts wird verschickt."
+      "demo": "Beispieldaten: Diese Meldungen sind erfunden. Entscheidungen bleiben in diesem Browser, und nichts wird verschickt.",
+      "bookings": "Buchungen"
     },
     "mfa": {
       "setup": {
@@ -6900,6 +6915,267 @@
       "release": "Version {release}",
       "details": "Technische Details",
       "more": "{count, plural, one {Noch eine weitere Art} other {Noch # weitere Arten}} in den letzten 7 Tagen."
+    },
+    "bookings": {
+      "title": "Buchungen",
+      "lead": "Buchungen nachschlagen und sehen, ob E-Mails, Termin-Job und Kalender laufen.",
+      "demo": "Beispieldaten: Alle Namen, Adressen und Buchungen sind erfunden. Was du hier tust, vergisst die Seite beim Neuladen, und es geht keine E-Mail raus. Nach einem Code fragt nur die Datenbank mit echten Konten.",
+      "hidden": {
+        "title": "Buchungen sind für deine Rolle nicht sichtbar",
+        "lead": "Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber."
+      },
+      "missing": {
+        "title": "Buchungen gibt es hier noch nicht",
+        "body": "Die Datenbank kennt die Team-Funktionen für Buchungen noch nicht."
+      },
+      "lookup": {
+        "title": "Nachschlagen",
+        "by": "Suchen nach",
+        "ways": {
+          "reference": "Nummer",
+          "page": "Seite",
+          "email": "E-Mail"
+        },
+        "submit": "Suchen",
+        "searching": "Suche läuft …",
+        "reference": {
+          "label": "Buchungsnummer",
+          "hint": "Steht in jeder E-Mail zur Buchung, zum Beispiel {example}.",
+          "error": "So sieht keine Buchungsnummer aus: LY, dann sechs Buchstaben oder Ziffern."
+        },
+        "page": {
+          "label": "Seite",
+          "hint": "Name oder ganze Adresse, zum Beispiel {example}.",
+          "error": "Das ist kein Name einer Seite.",
+          "title": "Buchungen auf {page}",
+          "unknown": "Die Seite {page} gibt es nicht."
+        },
+        "email": {
+          "label": "E-Mail-Adresse, mit der gebucht wurde",
+          "hint": "Fragt nach einem frischen Code. Im Verlauf des Teams steht, dass gesucht wurde, nicht die Adresse.",
+          "error": "Das ist keine E-Mail-Adresse.",
+          "title": "{count, plural, =0 {Keine Buchung mit dieser Adresse} one {# Buchung mit dieser Adresse} other {# Buchungen mit dieser Adresse}}",
+          "shown": "{count, plural, one {Die neueste ist zu sehen.} other {Die neuesten # sind zu sehen.}}",
+          "deleted": "Angaben zur Person werden nach einer Weile gelöscht. Solche Buchungen findet diese Suche nicht mehr, die Nummer oft noch."
+        }
+      },
+      "columns": {
+        "service": "Leistung",
+        "person": "Gebucht von",
+        "creator": "Seite"
+      },
+      "figures": {
+        "title": "{count, plural, one {Der letzte Tag} other {Die letzten # Tage}}",
+        "created": "Neue Buchungen",
+        "cancelled": "Abgesagt",
+        "noShow": "Nicht erschienen",
+        "noShowOf": "{part} von {all} Terminen",
+        "noShowNone": "Noch kein Termin vorbei",
+        "creatorsOn": "Seiten, die Buchungen annehmen",
+        "now": "zurzeit"
+      },
+      "health": {
+        "title": "Läuft alles?",
+        "failed": "Fehlgeschlagene E-Mails im Zeitraum",
+        "undeliverable": "Nicht zustellbare E-Mails im Zeitraum",
+        "unknown": "Unklare E-Mails im Zeitraum",
+        "due": "Fällige E-Mails, die noch warten",
+        "retrying": "E-Mails, die einen neuen Versuch brauchen"
+      },
+      "problems": {
+        "title": "E-Mails mit Problemen",
+        "lead": "Die letzten im Zeitraum, höchstens {max}.",
+        "none": "Keine im Zeitraum.",
+        "booking": "Buchung",
+        "mail": "E-Mail",
+        "at": "Zeitpunkt"
+      },
+      "record": {
+        "missing": {
+          "title": "Diese Buchung gibt es nicht",
+          "lead": "Zu {reference} ist nichts gespeichert. Prüf die Nummer. Abgesagte, abgelehnte und abgelaufene Buchungen löschen wir nach einiger Zeit ganz.",
+          "action": "Zur Suche"
+        },
+        "facts": "Buchung",
+        "when": "Wann",
+        "service": "Leistung",
+        "place": "Ort",
+        "page": "Seite",
+        "person": "Gebucht von",
+        "created": "Eingegangen",
+        "source": "Quelle",
+        "sources": {
+          "visitor": "Über die Seite gebucht",
+          "owner": "Vom Creator eingetragen"
+        },
+        "masked": "Name und E-Mail-Adresse sind verdeckt.",
+        "noEmail": "ohne E-Mail-Adresse",
+        "gone": {
+          "forgotten": "Die Angaben zur Person wurden auf Wunsch gelöscht.",
+          "retention": "Die Angaben zur Person wurden nach Ablauf der Frist gelöscht."
+        },
+        "actions": "Eingreifen"
+      },
+      "secondStep": {
+        "title": "Erfordert Zwei-Faktor-Anmeldung",
+        "record": "Kontaktdaten zeigen und absagen geht nur, wenn du mit deinem zweiten Schritt angemeldet bist.",
+        "lookup": "Per E-Mail-Adresse suchen geht nur, wenn du mit deinem zweiten Schritt angemeldet bist.",
+        "action": "Zum zweiten Schritt"
+      },
+      "contact": {
+        "open": "Kontaktdaten zeigen",
+        "askTitle": "Kontaktdaten zu {reference} zeigen?",
+        "askBody": "Du siehst dann Name, E-Mail-Adresse und Telefonnummer. Im Verlauf des Teams steht, dass du sie angesehen hast.",
+        "confirm": "Zeigen",
+        "title": "Kontaktdaten",
+        "note": "Zu sehen, bis du diese Seite verlässt oder sie ausblendest, höchstens zehn Minuten.",
+        "hide": "Ausblenden",
+        "hiddenNews": "Kontaktdaten sind ausgeblendet.",
+        "name": "Name",
+        "email": "E-Mail",
+        "phone": "Telefon",
+        "none": "Nicht angegeben",
+        "copy": "{label} kopieren",
+        "copied": "{label} kopiert"
+      },
+      "reason": {
+        "label": "Warum?",
+        "visitor_asked": "Die Person, die gebucht hat, bittet darum",
+        "creator_asked": "Der Creator bittet darum",
+        "abuse": "Missbrauch oder Spam",
+        "legal": "Rechtlicher Grund"
+      },
+      "cancel": {
+        "open": "Buchung absagen",
+        "askTitle": "Buchung {reference} absagen?",
+        "askMail": "Die Zeit wird wieder frei. Die Absage geht per E-Mail an die Adresse der Buchung und an den Creator. Das lässt sich nicht zurücknehmen.",
+        "askNoMail": "Die Zeit wird wieder frei. Nur der Creator bekommt eine E-Mail. Das lässt sich nicht zurücknehmen.",
+        "askHold": "Die Zeit wird wieder frei. Der Code aus der E-Mail wurde noch nicht eingegeben, deshalb geht keine Absage raus. Das lässt sich nicht zurücknehmen.",
+        "confirm": "Absagen",
+        "keep": "Nicht absagen",
+        "done": "Buchung abgesagt",
+        "doneNoMail": "Buchung abgesagt. An die Adresse der Buchung geht keine E-Mail.",
+        "demo": "Buchung abgesagt. In der Demo geht keine E-Mail raus."
+      },
+      "back": "Abbrechen",
+      "mails": {
+        "title": "E-Mails",
+        "none": "Noch keine E-Mails.",
+        "toVisitor": "an die Adresse der Buchung",
+        "toOwner": "an den Creator",
+        "due": "geht am {time} raus",
+        "sent": "gesendet am {time}",
+        "created": "erstellt am {time}",
+        "unknownHint": "Ob diese E-Mail rausging, lässt sich nicht sicher sagen. Sie wird nicht noch einmal gesendet.",
+        "resend": "Erneut senden",
+        "resendLabel": "{kind} erneut senden",
+        "resent": "Wird erneut gesendet",
+        "resentDemo": "In der Demo geht keine E-Mail raus.",
+        "states": {
+          "queued": "Wartet",
+          "sent": "Gesendet",
+          "accepted": "Unterwegs",
+          "delivered": "Zugestellt",
+          "undeliverable": "Nicht zustellbar",
+          "failed": "Fehlgeschlagen",
+          "expired": "Nicht gesendet (zu spät)",
+          "superseded": "Ersetzt",
+          "unknown": "Unklar"
+        },
+        "kinds": {
+          "confirmation": "Bestätigung",
+          "request_received": "Anfrage erhalten",
+          "code": "Code",
+          "updated": "Änderung",
+          "cancelled": "Absage",
+          "declined": "Ablehnung",
+          "reminder": "Erinnerung",
+          "owner_new": "Neue Buchung",
+          "owner_request": "Neue Anfrage",
+          "owner_changed": "Buchung geändert",
+          "owner_cancelled": "Buchung abgesagt",
+          "other": "E-Mail"
+        }
+      },
+      "history": {
+        "title": "Verlauf der Buchung",
+        "moved": "Verschoben: {from} → {to}",
+        "actors": {
+          "visitor": "über die Buchungsseite",
+          "owner": "vom Creator",
+          "system": "automatisch",
+          "team": "vom Linkyo-Team"
+        },
+        "actions": {
+          "created": "Gebucht",
+          "code_confirmed": "Code bestätigt",
+          "accepted": "Angenommen",
+          "declined": "Abgelehnt",
+          "expired": "Abgelaufen",
+          "moved": "Verschoben",
+          "cancelled": "Abgesagt",
+          "no_show": "Nicht erschienen",
+          "completed": "Erledigt",
+          "email_corrected": "E-Mail-Adresse korrigiert",
+          "forgotten": "Angaben zur Person gelöscht",
+          "resent": "Erneut senden angefordert",
+          "other": "Geändert"
+        }
+      },
+      "errors": {
+        "forbidden": "Das darf deine Rolle nicht.",
+        "state": "Diese Buchung hat sich inzwischen geändert.",
+        "unclear": "Ob diese E-Mail schon rausging, ist unklar. Sie wird nicht noch einmal gesendet.",
+        "too_late": "Dafür ist es jetzt zu spät.",
+        "notFound": "Diese Buchung gibt es nicht mehr.",
+        "gone": "Die Angaben zur Person sind inzwischen gelöscht.",
+        "notStopped": "Das geht erst, wenn das Konto gesperrt, die Seite offline oder die Buchungen ausgeblendet sind.",
+        "notYourself": "Dein eigenes Konto ist davon ausgenommen.",
+        "limitResend": "Die E-Mails dieser Buchung gingen heute schon dreimal erneut raus. Morgen geht es wieder.",
+        "limitEmail": "An diese Adresse gehen heute keine E-Mails mehr. Morgen geht es wieder.",
+        "limit": "Das war sehr oft in kurzer Zeit. Bitte versuch es später noch einmal.",
+        "busy": "Gerade ist viel los. Bitte versuch es gleich noch einmal.",
+        "unavailable": "Das kann diese Datenbank noch nicht.",
+        "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal."
+      },
+      "future": {
+        "label": "Künftige Buchungen absagen",
+        "hint": "{count, plural, one {Es ist # Buchung.} other {Es sind # Buchungen.}} Wer schon eine E-Mail zur Buchung bekommen hat, bekommt in höchstens fünf Minuten auch die Absage. Vorher fragen wir nach einem frischen Code. Das lässt sich nicht zurücknehmen.",
+        "counting": "Künftige Buchungen werden gezählt …",
+        "unknown": "Die künftigen Buchungen ließen sich nicht zählen. Entscheidest du jetzt, bleiben sie bestehen.",
+        "retry": "Noch einmal zählen",
+        "needsStep": "Künftige Buchungen bleiben bestehen: Sie abzusagen erfordert die Zwei-Faktor-Anmeldung.",
+        "done": "{count, plural, =0 {Keine künftige Buchung abgesagt} one {# künftige Buchung abgesagt} other {# künftige Buchungen abgesagt}}",
+        "notDone": "Die künftigen Buchungen stehen noch. Absagen geht beim Kundenkonto unter „Buchungen“.",
+        "unclear": "Ob die künftigen Buchungen abgesagt sind, ist unklar. Sieh beim Kundenkonto unter „Buchungen“ nach.",
+        "askTitle": "Künftige Buchungen auf {page} absagen?"
+      },
+      "tab": {
+        "never": "Buchungen sind hier noch nicht eingerichtet.",
+        "state": "Annahme",
+        "on": "An",
+        "off": "Aus",
+        "hidden": "Vom Team ausgeblendet",
+        "zone": "Zeitzone",
+        "upcoming": "Künftige Buchungen",
+        "requests": "Davon offene Anfragen",
+        "created": "Neu in 30 Tagen",
+        "services": "Leistungen",
+        "noServices": "Noch keine Leistungen.",
+        "serviceOff": "Aus",
+        "calendars": "Kalender",
+        "calendar": "Kalender {number}",
+        "noCalendars": "Kein Kalender verbunden.",
+        "calendarStates": {
+          "ok": "Wird gelesen",
+          "new": "Noch nicht gelesen",
+          "stale": "Veraltet",
+          "broken": "Nicht lesbar",
+          "paused": "Pausiert"
+        },
+        "calendarRead": "Zuletzt gelesen {when}",
+        "customer": "Zum Kundenkonto"
+      }
     }
   },
   "examples": {
@@ -7426,6 +7702,7 @@
         "suspend": "Wir haben dein Konto am {date} gesperrt. Deine Seite {page} ist offline, und du kannst dich nicht anmelden, bis wir die Sperre aufheben."
       },
       "mediaKit": "Media-Kit",
+      "bookings": "Buchungen",
       "whyTitle": "Warum",
       "fromReport": "Anlass war eine Meldung, die am {date} bei uns einging. Wer gemeldet hat, nennen wir nicht. Das haben wir festgestellt:",
       "ownFinding": "Anlass war eine eigene Prüfung unseres Teams. Das haben wir festgestellt:",
@@ -7495,6 +7772,7 @@
         "owner_request": "{visitor} fragt einen Termin an. Nimm die Anfrage im Dashboard an oder lehne sie ab.",
         "owner_changed": "{visitor} hat den Termin verschoben.",
         "owner_cancelled": "{visitor} hat den Termin abgesagt.",
+        "owner_cancelledTeam": "Das Linkyo-Team hat den Termin mit {visitor} abgesagt.",
         "notify_email_code": "Mit diesem Code bestätigst du die Adresse für deine Buchungs-E-Mails:",
         "calendar_stale": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, sehen wir neue und geänderte Termine darin nicht.",
         "calendarStaleUnknown": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, kennen wir die belegten Zeiten darin nicht."
@@ -7751,6 +8029,7 @@
       "groups": {
         "start": "Loslegen",
         "page": "Deine Seite",
+        "bookings": "Buchungen",
         "share": "Teilen und Statistik",
         "account": "Konto und Daten"
       },
@@ -7812,6 +8091,17 @@
           ],
           "action": "Beispielseiten ansehen",
           "picture": "Die Beispielseite von Juno Kade auf einem Handy"
+        },
+        "bookings": {
+          "title": "Terminbuchung",
+          "lead": "Leute wählen Leistung, Tag und Uhrzeit direkt auf deiner Seite, ohne eigenes Konto. Jede Buchung steht in deinem Dashboard.",
+          "points": [
+            "Deine Zeiten, Pausen, Abwesenheiten und deutsche Feiertage, in deiner Zeitzone",
+            "Bestätigung per E-Mail mit Kalendereintrag und einem Link zum Verschieben und Absagen",
+            "Belegte Zeiten aus bis zu drei eigenen Kalendern bietet deine Seite nicht an"
+          ],
+          "action": "Beispiele ansehen",
+          "picture": "Die Beispielseite von Moritz Albrecht auf einem Handy, mit einem Button zum Buchen"
         },
         "portfolio": {
           "title": "Portfolio",
@@ -8208,6 +8498,64 @@
           "„Sprache der App“ gilt nur für dich, in diesem Browser."
         ]
       },
+      "buchungen-einrichten": {
+        "title": "Buchungen einrichten",
+        "summary": "Leistung, Ort, Zeiten und Rechtliches: Dann kann man auf deiner Seite buchen.",
+        "body": [
+          "Unter „Buchungen“ in deinem Dashboard tippst du auf „Buchungen einrichten“ und gehst durch vier Schritte: Leistung, Ort, Zeiten, Rechtliches. Leistungen, die schon auf deiner Seite stehen, kannst du übernehmen. Am Ende tippst du auf „Buchungen einschalten“.",
+          "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis, Ab-Preis, kostenlos oder auf Anfrage. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie; er kommt erst mit der Bestätigung per E-Mail.",
+          "Buchen kann man, sobald deine Seite öffentlich ist, dein Impressum vollständig ist und du die Vereinbarung zur Auftragsverarbeitung (AVV) akzeptiert hast. Was noch fehlt, steht unter „Buchungen“ › „Optionen“. Für Gesundheitsleistungen ist die Buchung über Linkyo noch nicht verfügbar.",
+          "Unter „Optionen“ legst du auch fest, wie kurzfristig und wie weit im Voraus man buchen kann, wie viele Buchungen ein Tag höchstens hat und ob neue Buchungen sofort bestätigt sind oder erst als Anfrage kommen. Eine Anfrage beantwortest du bis zu der Zeit, die dabeisteht, spätestens nach 24 Stunden. Sonst läuft sie ab."
+        ]
+      },
+      "buchungszeiten": {
+        "title": "Buchungszeiten und Feiertage",
+        "summary": "Wochenzeiten, Pausen, einzelne Tage, Abwesenheiten und Feiertage.",
+        "body": [
+          "Unter „Buchungen“ › „Zeiten“ legst du für jeden Wochentag fest, wann man bei dir buchen kann. Eine Pause ist eine Lücke zwischen zwei Zeiträumen.",
+          "Für einzelne Tage kannst du andere Zeiten eintragen; an so einem Tag gelten nur sie. Während einer Abwesenheit kann niemand buchen, ob für ganze Tage oder ein paar Stunden.",
+          "Steht deine Zeitzone auf Deutschland, ist an Feiertagen geschlossen. Wähle dein Bundesland, damit auch seine Feiertage zählen; einzelne Tage kannst du öffnen. Für andere Länder berechnet Linkyo noch keine Feiertage: Trag freie Tage dort als Abwesenheit ein.",
+          "Änderst du deine Zeiten oder trägst eine Abwesenheit ein, bleiben bestehende Buchungen, wie sie sind. Sag sie bei Bedarf einzeln ab."
+        ]
+      },
+      "zeitzonen": {
+        "title": "Zeitzonen bei Buchungen",
+        "summary": "Deine Zeiten gelten in deiner Zeitzone. Wer bucht, sieht auch die eigene.",
+        "body": [
+          "Deine Buchungszeiten gelten in der Zeitzone, die unter „Buchungen“ › „Zeiten“ steht. Dort änderst du sie auch.",
+          "Auf der Buchungsseite steht diese Zeitzone dabei. Ist die Person in einer anderen, sieht sie die Uhrzeit auch in ihrer eigenen und kann mit „In meiner Zeitzone anzeigen“ ganz dorthin wechseln.",
+          "Sommerzeit und Winterzeit rechnet Linkyo ein. Änderst du deine Zeitzone, bleiben bestehende Buchungen auf ihrem Zeitpunkt; nur neue Zeiten werden anders angeboten."
+        ]
+      },
+      "termin-buchen": {
+        "title": "Was Leute beim Buchen sehen",
+        "summary": "Drei Schritte, kein Konto, eine Bestätigung per E-Mail.",
+        "body": [
+          "Wer bucht, wählt eine Leistung, dann Tag und Uhrzeit, und gibt zuletzt Name und E-Mail-Adresse ein. Bei einem Hausbesuch kommt die Adresse dazu. Nach Telefonnummer und Notiz fragt die Seite nur, wenn du das unter „Optionen“ einschaltest. Die Schritte gibt es auf Deutsch, Englisch und Arabisch.",
+          "Danach kommt eine E-Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest.",
+          "Bei ungewöhnlich vielen Buchungen fragt die Seite erst nach einem Code aus einer E-Mail, bevor eine Zeit gebucht ist. So kann niemand mit erfundenen Adressen deine Zeiten belegen.",
+          "Zu deinen freien Zeiten führt „Termin buchen“ auf deiner Seite. Du kannst sie auch direkt teilen: Es ist die Adresse deiner Seite mit /termin am Ende."
+        ]
+      },
+      "buchungen-aendern": {
+        "title": "Buchungen verschieben und absagen",
+        "summary": "Was du ändern kannst und was die Person, die gebucht hat, selbst ändert.",
+        "body": [
+          "Öffne die Buchung unter „Buchungen“. Dort verschiebst du sie, sagst sie ab oder beantwortest eine Anfrage. Hat die Person eine E-Mail-Adresse angegeben, bekommt sie darüber eine E-Mail.",
+          "Wer gebucht hat, öffnet den Termin über den Link in der E-Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht es nur noch über dich.",
+          "Ist der Link verloren, schickt ihn „Link erneut senden“ ganz unten auf der Buchungsseite noch einmal. Mit der Buchungsnummer, die mit LY- beginnt, und dem Code aus der E-Mail geht es auch.",
+          "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
+        ]
+      },
+      "erinnerungen": {
+        "title": "Erinnerungen an Termine",
+        "summary": "Eine oder zwei E-Mails vor dem Termin.",
+        "body": [
+          "Unter „Buchungen“ › „Optionen“ stellst du ein, wann die Person, die gebucht hat, eine Erinnerung per E-Mail bekommt: von 30 Minuten bis 7 Tage vorher. Eine zweite Erinnerung ist möglich. Am Anfang ist es eine, 24 Stunden vorher.",
+          "Eine neue Einstellung gilt für Buchungen, die danach eingehen oder verschoben werden. Verschiebst du einen Termin, wandert die Erinnerung mit; sagst du ihn ab, entfällt sie.",
+          "Liegt die Zeit der Erinnerung beim Buchen schon zurück, geht keine raus."
+        ]
+      },
       "kalender": {
         "title": "Buchungen und dein Kalender",
         "summary": "Buchungen im eigenen Kalender sehen und belegte Zeiten sperren.",
@@ -8217,6 +8565,16 @@
           "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten. Es merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht.",
           "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-Mail, höchstens eine am Tag je Kalender. Nach 30 Tagen ohne Lesen löscht Linkyo die gemerkten Zeiten.",
           "Die Adresse wird verschlüsselt gespeichert und nie wieder angezeigt. Ein iCloud-Link ist öffentlich: Wer ihn kennt, sieht deine Termine."
+        ]
+      },
+      "buchungsdaten": {
+        "title": "Angaben der Leute, die buchen",
+        "summary": "Wo die Angaben stehen, wann sie gelöscht werden und wie du sie früher löschst.",
+        "body": [
+          "Name, E-Mail-Adresse und alles, was du sonst abfragst, stehen bei der Buchung in deinem Dashboard, nie auf deiner Seite. Frag nur, was du brauchst, und bitte nicht nach der Gesundheit.",
+          "Linkyo löscht diese Angaben nach einer Frist, die du unter „Buchungen“ › „Optionen“ wählst: 30, 90 oder 365 Tage nach dem Termin, am Anfang 90. Die Buchung bleibt ohne Namen stehen. Bei einem abgesagten Termin ist es spätestens 30 Tage nach der Absage so weit.",
+          "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-Mail.",
+          "Mit „Als CSV exportieren“ lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt den Leuten, die sie gebucht haben."
         ]
       },
       "teilen": {

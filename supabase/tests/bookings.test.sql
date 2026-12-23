@@ -282,8 +282,8 @@ select is(
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
     and (p.prosrc ~ 'booking_settings_lock\(' or p.prosrc ~ 'booking_settings x where x\.profile_id = \w+ for update')
-    and 'lock_timeout=3s' = any (p.proconfig)), 30,
-  'the 30 of them: 13 for the server (its 7 and the owner''s 6 that mail someone), 15 for the owner''s settings (slice 7: adding and removing a calendar, stopping the feed) and 2 for the owner''s other writes');
+    and 'lock_timeout=3s' = any (p.proconfig)), 33,
+  'the 33 of them: 13 for the server (its 7 and the owner''s 6 that mail someone), 15 for the owner''s settings (slice 7: adding and removing a calendar, stopping the feed), 2 for the owner''s other writes and 3 for the team (B8: resend, cancel, cancel the future ones)');
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
     where p.pronamespace = 'public'::regnamespace
@@ -993,7 +993,7 @@ select is(
   (select count(*)::int from pg_proc p
     where p.pronamespace = 'public'::regnamespace and 'lock_timeout=3s' = any (p.proconfig)
       and strpos(p.prosrc, 'booking_clock()') > 0),
-  26, 'the 26 of them that judge by the time (booking_notification_start of the B5 review is the 23rd; slice 7 adds booking_calendar_add, booking_calendar_remove and booking_feed_rotate)');
+  28, 'the 28 of them that judge by the time (booking_notification_start of the B5 review is the 23rd; slice 7 adds booking_calendar_add, booking_calendar_remove and booking_feed_rotate, B8 admin_booking_resend and admin_booking_cancel)');
 
 -- ── A hold and its code (EG8, ADR §8) ───────────────────────────────────────────────────────
 /** A code that is surely not the hold's. */

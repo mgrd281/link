@@ -2800,6 +2800,14 @@ export type Database = {
       admin_assign_order: { Args: { member?: string; target: string }; Returns: undefined };
       admin_block_ip: { Args: { address: unknown; why: string }; Returns: undefined };
       admin_blocked_ips: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_booking: { Args: { ref: string }; Returns: Json };
+      admin_booking_cancel: { Args: { reason: string; ref: string }; Returns: Json };
+      admin_booking_contact: { Args: { reason: string; ref: string }; Returns: Json };
+      admin_booking_find: { Args: { email: string }; Returns: Json };
+      admin_booking_resend: { Args: { notification: string; ref: string }; Returns: Json };
+      admin_bookings_account: { Args: { customer: string }; Returns: Json };
+      admin_bookings_cancel_future: { Args: { customer: string }; Returns: Json };
+      admin_bookings_summary: { Args: { days?: number }; Returns: Json };
       admin_client_errors: { Args: { days?: number }; Returns: Json };
       admin_contract_requests: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_customer_referrals: { Args: { customer: string }; Returns: Json };
@@ -3060,6 +3068,8 @@ export type Database = {
         Returns: boolean;
       };
       booking_mailed: { Args: { booking: string }; Returns: boolean };
+      booking_mask_email: { Args: { email: string }; Returns: string };
+      booking_mask_name: { Args: { name: string }; Returns: string };
       booking_notification_delivery: { Args: { delivery: string; sent_id: string }; Returns: number };
       booking_notification_done: {
         Args: {
@@ -3283,6 +3293,8 @@ export type Database = {
         Returns: Json;
       };
       booking_status: { Args: { handle: string; request_key: string }; Returns: Json };
+      booking_stopped: { Args: { account: string }; Returns: boolean };
+      booking_team_limit: { Args: { logged: string; most: number }; Returns: undefined };
       booking_time_off_delete: { Args: { expected_revision: number; time_off_id: string }; Returns: Json };
       booking_time_off_save: { Args: { entry: Json; expected_revision: number }; Returns: Json };
       booking_time_problems: { Args: { account: string; from_at: string; to_at: string }; Returns: string[] };
